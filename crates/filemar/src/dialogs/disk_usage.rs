@@ -179,7 +179,7 @@ impl DiskUsage {
                 }
             };
             let origin = self.layout.borrow().bounds.origin;
-            (format!("{name}\n{size}"), at - origin)
+            (MapTip { name, size }, at - origin)
         });
         let (layout, current, pointer, paint_tree) = (self.layout.clone(), self.current, self.pointer, tree.clone());
         div()
@@ -227,7 +227,7 @@ impl DiskUsage {
                 )
                 .size_full(),
             )
-            .when_some(tooltip, |d, (text, at)| d.child(tooltip_box(text, at, p)))
+            .when_some(tooltip, |d, (tip, at)| d.child(tooltip_box(tip, at, p)))
     }
 }
 
@@ -240,10 +240,16 @@ fn unreadable_folders(count: u64, p: &Palette) -> Option<Div> {
     })
 }
 
+/// What the map says about the item under the pointer.
+struct MapTip {
+    /// Its path, or what the cell stands for.
+    name: String,
+    /// Its size, as shown.
+    size: String,
+}
+
 /// The hover text of the map, next to the pointer.
-fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
-    let mut lines = text.lines();
-    let (first, second) = (lines.next().unwrap_or_default().to_owned(), lines.next().unwrap_or_default().to_owned());
+fn tooltip_box(tip: MapTip, at: Point<Pixels>, p: &Palette) -> Div {
     div()
         .absolute()
         .left(at.x + px(14.0))
@@ -257,8 +263,8 @@ fn tooltip_box(text: String, at: Point<Pixels>, p: &Palette) -> Div {
         .border_color(p.divider)
         .shadow_md()
         .text_size(px(m::FONT_SMALL))
-        .child(div().child(first))
-        .child(div().text_color(p.text_secondary).child(second))
+        .child(div().child(tip.name))
+        .child(div().text_color(p.text_secondary).child(tip.size))
 }
 
 impl Render for DiskUsage {

@@ -7,6 +7,7 @@ use super::state::Browsing;
 use crate::list::loader::{Loader, Msg, Sorting};
 use crate::list::{FileList, ListEvent};
 use filemar_fs::listing;
+use filemar_fs::path::Place;
 use gpui::Context;
 
 /// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
@@ -66,8 +67,8 @@ impl FileList {
                     None => self.annotations.take_note(note),
                 },
                 Msg::NeedsLogin => {
-                    if let Some(place) = self.core.place() {
-                        cx.emit(ListEvent::NeedsLogin(place.clone()));
+                    if let Some(Place::Remote(folder)) = self.core.place() {
+                        cx.emit(ListEvent::NeedsLogin(folder.clone()));
                     }
                 }
                 Msg::Done(result) => {

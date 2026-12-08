@@ -121,7 +121,7 @@ fn date_controls(dialog: &SavedSearchDialog, p: &Palette, window: &Window, cx: &
 impl Render for SavedSearchDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
-        let problem = self.problem(cx);
+        let problem = self.entered(cx).err();
         let save_text = match self.mode() {
             DialogMode::New => t("saved_search.save"),
             DialogMode::Edit => t("common.save"),
@@ -149,18 +149,18 @@ impl Render for SavedSearchDialog {
         });
         let suggestion = self.suggested_name(cx);
         inputs.name.update(cx, |i, _| i.set_placeholder(suggestion));
-        let name_problem = self.name_problem(cx).map(|id| {
+        let name_problem = self.name_problem(cx).map(|problem| {
             div()
                 .ml(px(m::SAVED_SEARCH_LABEL))
                 .mt(px(4.0))
                 .text_size(px(m::FONT_SMALL))
                 .text_color(Tone::Error.color(p))
-                .child(t(id))
+                .child(problem.to_string())
         });
         // The reason Save is disabled; the name's own problem stands below its field already.
-        let status = problem
-            .filter(|_| name_problem.is_none())
-            .map(|id| div().flex_1().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(t(id)));
+        let status = problem.filter(|_| name_problem.is_none()).map(|problem| {
+            div().flex_1().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(problem.to_string())
+        });
         let sizes = div()
             .flex()
             .items_center()

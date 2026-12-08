@@ -4,6 +4,7 @@
 //! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
 //! dialogs, menus, the command palette), since a native window would stay on top of it.
 
+use super::load::PreviewSource;
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
@@ -32,8 +33,8 @@ impl HasPreview for PreviewPane {
 impl PreviewPane {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let settings = SettingsStore::read(cx);
-        let native = settings.layout.pane_system_previews;
-        PreviewPane { preview: Preview::new(native, cx), native: None, covered: false }
+        let source = PreviewSource::system_if(settings.layout.pane_system_previews);
+        PreviewPane { preview: Preview::new(source, cx), native: None, covered: false }
     }
 
     /// Whether something of filemar's lies over the pane (the native preview hides meanwhile).
@@ -47,7 +48,7 @@ impl PreviewPane {
     /// Follows the setting `pane_system_previews`: attaches or drops the host and reloads the item when it changed.
     fn sync_native(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let on = SettingsStore::read(cx).layout.pane_system_previews;
-        self.preview.set_native(on);
+        self.preview.set_source(PreviewSource::system_if(on));
         if !on {
             self.native = None;
         } else if self.native.is_none() {

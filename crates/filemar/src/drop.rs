@@ -77,26 +77,50 @@ pub(crate) trait DragSource {
 
 /// What a drag started in filemar carries.
 pub(crate) struct Dragged {
-    pub(crate) items: Vec<Item>,
-    pub(crate) origin: DragOrigin,
+    items: Vec<Item>,
+    origin: DragOrigin,
 }
 
 impl Dragged {
     /// A drag of nothing: every drop target ignores it.
     pub(crate) fn nothing() -> Dragged {
-        Dragged { items: Vec::new(), origin: DragOrigin::Places }
+        Dragged::places(Vec::new())
+    }
+
+    /// Items of a folder on this computer or on a server.
+    pub(crate) fn places(items: Vec<Item>) -> Dragged {
+        Dragged { items, origin: DragOrigin::Places }
+    }
+
+    /// Items inside an archive: a worker starts extracting their copies now.
+    pub(crate) fn archive(items: Vec<Item>) -> Dragged {
+        let inside = items.iter().filter_map(|i| crate::archive::item_location(&i.path)).collect();
+        Dragged { items, origin: DragOrigin::Archive(Extraction::start(inside)) }
+    }
+
+    /// Items of the shelf.
+    pub(crate) fn shelf(items: Vec<Item>) -> Dragged {
+        Dragged { items, origin: DragOrigin::Shelf }
     }
 }
 
 /// Where the items of a drag started in filemar come from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DragOrigin {
+enum DragOrigin {
     /// A folder on this computer or on a server.
     Places,
-    /// Inside an archive: they are extracted for the drop and can only be copied.
-    Archive,
+    /// Inside an archive: their extracted copies are dropped, and they can only be copied.
+    Archive(Arc<Extraction>),
     /// The shelf: wherever they are dropped, they leave it.
     Shelf,
+}
+
+/// What a file drag carries.
+enum Load {
+    /// Items of a list or of the shelf of filemar.
+    Own(Dragged),
+    /// Files of another program ([`ExternalPaths`]): only their paths, the kinds are not known. Moved only with
+    /// Shift.
+    External(Arc<[PathBuf]>),
 }
 
 impl FileDrag {
@@ -111,20 +135,7 @@ impl FileDrag {
 
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
     pub(crate) fn fill(&self, dragged: Dragged, cx: &App) -> Arc<Drag> {
-        let Dragged { items, origin } = dragged;
-        let (in_archive, from_shelf) = (origin == DragOrigin::Archive, origin == DragOrigin::Shelf);
-        let (paths, kinds): (Vec<PathBuf>, Vec<ItemKind>) = items.into_iter().map(|i| (i.path, i.kind)).unzip();
-        let extraction = in_archive
-            .then(|| Extraction::start(paths.iter().filter_map(|p| crate::archive::item_location(p)).collect()));
-        let mut drag = Drag::new(paths.into(), cx);
-        // Items inside an archive have no path of their own to move, link or take off the shelf.
-        if in_archive {
-            drag.sources.clear();
-        }
-        drag.kinds = kinds;
-        drag.prepared = extraction;
-        drag.from_shelf = from_shelf;
-        let drag = Arc::new(drag);
+        let drag = Arc::new(Drag::new(Load::Own(dragged), cx));
         *self.0.borrow_mut() = Some(drag.clone());
         drag
     }
@@ -144,20 +155,12 @@ impl DragId {
 /// A file drag: the items, where they come from and what is needed for the move-or-copy rule.
 pub(crate) struct Drag {
     id: DragId,
-    paths: Arc<[PathBuf]>,
-    /// The kinds of `paths` (filled for drags started in filemar).
-    kinds: Vec<ItemKind>,
+    load: Load,
     /// The dragged items on this computer or on a server, read once when the drag is made; none for items inside an
     /// archive.
     sources: Vec<ItemPath>,
-    /// Items from a ZIP file: their extracted copies, filled by a worker started with the drag.
-    prepared: Option<Arc<Extraction>>,
-    /// Dragged out of the shelf: a drop takes them off it.
-    from_shelf: bool,
     /// The volumes known when the drag started.
     mounts: Arc<MountPoints>,
-    /// Dragged in from another program ([`ExternalPaths`]): moved only with Shift.
-    external: bool,
 }
 
 /// Where a drop would go and what it would do.
@@ -191,29 +194,49 @@ struct DropHover {
 impl gpui::Global for DropHover {}
 
 impl Drag {
-    /// The dragged items; a kind not known (dragged in from another program) is a file's.
-    fn items(&self) -> Vec<Item> {
-        let kinds = self.kinds.iter().copied().chain(std::iter::repeat(ItemKind::File));
-        self.paths.iter().zip(kinds).map(|(path, kind)| Item::new(path, kind)).collect()
-    }
-
-    pub(crate) fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
-        let sources = paths.iter().filter_map(|p| crate::archive::item_path(p)).collect();
-        Drag {
-            id: DragId::next(),
-            paths,
-            kinds: Vec::new(),
-            sources,
-            prepared: None,
-            from_shelf: false,
-            mounts: crate::app_state::discovery::current_mounts(cx),
-            external: false,
+    /// The items of a drag started in filemar; none for files of another program, whose kinds are not known.
+    fn items(&self) -> &[Item] {
+        match &self.load {
+            Load::Own(dragged) => &dragged.items,
+            Load::External(_) => &[],
         }
     }
 
-    /// The dragged items.
-    pub(crate) fn paths(&self) -> &Arc<[PathBuf]> {
-        &self.paths
+    fn new(load: Load, cx: &App) -> Self {
+        let source = |path: &PathBuf| crate::archive::item_path(path);
+        let sources = match &load {
+            // Items inside an archive have no path of their own to move, link or take off the shelf.
+            Load::Own(Dragged { origin: DragOrigin::Archive(_), .. }) => Vec::new(),
+            Load::Own(Dragged { items, origin: DragOrigin::Places | DragOrigin::Shelf }) => {
+                items.iter().filter_map(|i| source(&i.path)).collect()
+            }
+            Load::External(paths) => paths.iter().filter_map(source).collect(),
+        };
+        Drag { id: DragId::next(), load, sources, mounts: crate::app_state::discovery::current_mounts(cx) }
+    }
+
+    /// The paths of the dragged items.
+    pub(crate) fn paths(&self) -> Vec<PathBuf> {
+        match &self.load {
+            Load::Own(dragged) => dragged.items.iter().map(|i| i.path.clone()).collect(),
+            Load::External(paths) => paths.to_vec(),
+        }
+    }
+
+    /// How many items are dragged.
+    fn count(&self) -> usize {
+        match &self.load {
+            Load::Own(dragged) => dragged.items.len(),
+            Load::External(paths) => paths.len(),
+        }
+    }
+
+    /// Where the items of a drag started in filemar come from.
+    fn origin(&self) -> Option<&DragOrigin> {
+        match &self.load {
+            Load::Own(dragged) => Some(&dragged.origin),
+            Load::External(_) => None,
+        }
     }
 
     /// The dragged items on this computer or on a server; none for items inside an archive.
@@ -227,41 +250,61 @@ impl Drag {
 
     /// The real files the drag hands on, and how far they are.
     pub(crate) fn prepared(&self) -> Prepared<'_> {
-        self.prepared.as_ref().map_or(Prepared::NotNeeded, |e| e.state())
+        self.extraction().map_or(Prepared::NotNeeded, |e| e.state())
     }
 
     /// Items from an archive: the extraction of their copies.
     pub(crate) fn extraction(&self) -> Option<&Arc<Extraction>> {
-        self.prepared.as_ref()
-    }
-
-    /// The dragged items lie inside an archive: they are only copied out of it.
-    pub(crate) fn is_from_archive(&self) -> bool {
-        self.prepared.is_some()
+        match self.origin()? {
+            DragOrigin::Archive(extraction) => Some(extraction),
+            DragOrigin::Places | DragOrigin::Shelf => None,
+        }
     }
 
     /// The extracted copies are handed on (a drop, a drag out of the window): they stay until filemar exits.
     pub(crate) fn keep_copies(&self) {
-        if let Some(extraction) = &self.prepared {
+        if let Some(extraction) = self.extraction() {
             extraction.keep();
         }
     }
 
     /// Dragged out of the shelf: a drop takes them off it.
     pub(crate) fn is_from_shelf(&self) -> bool {
-        self.from_shelf
+        matches!(self.origin(), Some(DragOrigin::Shelf))
+    }
+
+    /// Whether the shelf takes the items: not its own, nor items inside an archive (they have no path to keep).
+    pub(crate) fn shelf_takes(&self) -> bool {
+        let takes = match self.origin() {
+            Some(DragOrigin::Places) | None => true,
+            Some(DragOrigin::Archive(_) | DragOrigin::Shelf) => false,
+        };
+        takes && self.count() > 0
     }
 
     /// Files dragged in from another program.
     pub(crate) fn external(paths: &ExternalPaths, cx: &App) -> Self {
-        Drag { external: true, ..Drag::new(paths.paths().into(), cx) }
+        Drag::new(Load::External(paths.paths().into()), cx)
+    }
+
+    /// The effect of a drop with neither Ctrl nor Shift held, into a folder on the items' drive (`same_drive`) or
+    /// on another one.
+    fn plain_effect(&self, same_drive: bool) -> DropEffect {
+        match self.origin() {
+            Some(DragOrigin::Places | DragOrigin::Shelf) if same_drive => DropEffect::Move,
+            Some(DragOrigin::Places | DragOrigin::Shelf) => DropEffect::Copy,
+            // The archive itself stays as it is.
+            Some(DragOrigin::Archive(_)) => DropEffect::Copy,
+            // The program the files come from may only offer a copy.
+            None => DropEffect::Copy,
+        }
     }
 
     /// The effect of dropping into `folder` with `keys` held.
     pub(crate) fn effect_into(&self, folder: &Place, keys: DragKeys) -> DropEffect {
         // Only a folder on this computer or a server takes items.
         let Some(target) = folder.item_path() else { return DropEffect::None };
-        if self.paths.is_empty() {
+        if self.count() == 0 {
             return DropEffect::None;
         }
         let case = self.mounts.case();
@@ -272,11 +315,12 @@ impl Drag {
         let same_folder = first.and_then(ItemPath::parent).is_some_and(|p| p.same(&target, case));
         // Alt or Ctrl+Shift links (Explorer), only items on this computer into a folder on it: not to items inside
         // an archive, nor to or from a server.
-        let linkable = self.prepared.is_none() && folder.items_local() && first.is_some_and(ItemPath::is_local);
+        let in_archive = self.extraction().is_some();
+        let linkable = !in_archive && folder.items_local() && first.is_some_and(ItemPath::is_local);
         if (keys.alt || (keys.ctrl && keys.shift)) && linkable {
             return DropEffect::Link;
         }
-        if self.prepared.is_some() {
+        if in_archive {
             // Items of an archive are copied out; the archive itself stays as it is.
             return if same_folder { DropEffect::None } else { DropEffect::Copy };
         }
@@ -287,10 +331,7 @@ impl Drag {
         match (keys.ctrl, keys.shift) {
             (true, _) => DropEffect::Copy,
             (false, true) => DropEffect::Move,
-            (false, false) if !self.external && first.is_some_and(|first| self.same_drive(first, &target)) => {
-                DropEffect::Move
-            }
-            (false, false) => DropEffect::Copy,
+            (false, false) => self.plain_effect(first.is_some_and(|first| self.same_drive(first, &target))),
         }
     }
 
@@ -399,7 +440,7 @@ pub(crate) fn tag_target<E: InteractiveElement>(element: E, tag: TagId, highligh
         })
         .on_drop::<FileDrag>(move |drag, window, cx| {
             if let Some(d) = drag.current() {
-                tag_dropped(d.paths.to_vec(), &tag, window, cx);
+                tag_dropped(d.paths(), &tag, window, cx);
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
@@ -413,13 +454,12 @@ pub(crate) fn tag_target<E: InteractiveElement>(element: E, tag: TagId, highligh
 /// `highlight` while a drop there would add something. Items inside a ZIP file and items dragged out of the shelf
 /// itself are refused.
 pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -> E {
-    let takes = |d: &Drag| d.prepared.is_none() && !d.from_shelf && !d.paths.is_empty();
     let shelf = |window: &Window, cx: &mut App| {
         hover(DropTarget::Shelf, window, cx);
     };
     element
         .drag_over::<FileDrag>(move |style, drag, window, cx| match drag.current() {
-            Some(d) if takes(&d) => {
+            Some(d) if d.shelf_takes() => {
                 shelf(window, cx);
                 style.bg(highlight)
             }
@@ -433,8 +473,8 @@ pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -
             style.bg(highlight)
         })
         .on_drop::<FileDrag>(move |drag, _, cx| {
-            if let Some(d) = drag.current().filter(|d| takes(d)) {
-                crate::shelf::add(d.items(), cx);
+            if let Some(d) = drag.current().filter(|d| d.shelf_takes()) {
+                crate::shelf::add(d.items().to_vec(), cx);
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
@@ -471,7 +511,7 @@ fn over(
 /// copied from their extracted files (waiting for them in the background if the extraction is still running).
 pub(crate) fn drop_into(drag: &Drag, folder: &Place, window: &mut Window, cx: &mut App) {
     let effect = drag.effect_into(folder, keys(window));
-    if drag.from_shelf && effect != DropEffect::None {
+    if drag.is_from_shelf() && effect != DropEffect::None {
         crate::shelf::remove(&drag.sources, cx);
     }
     let Some(host) = host(cx) else { return };
@@ -491,7 +531,7 @@ pub(crate) fn drop_into(drag: &Drag, folder: &Place, window: &mut Window, cx: &m
 pub(crate) fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<gpui::ExternalDragPayload> {
     let drag = drag.current()?;
     let files: Vec<Item> = match drag.prepared() {
-        Prepared::NotNeeded => drag.items(),
+        Prepared::NotNeeded => drag.items().to_vec(),
         Prepared::Ready(paths) => {
             drag.keep_copies();
             let kind = |p: &LocalPath| if p.is_dir() { ItemKind::Folder } else { ItemKind::File };
@@ -515,7 +555,7 @@ pub(crate) struct DragBadge {
 impl Render for DragBadge {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let target = cx.try_global::<DropHover>().and_then(|h| h.shown.clone());
-        let n = self.drag.as_ref().map_or(0, |d| d.paths.len());
+        let n = self.drag.as_ref().map_or(0, |d| d.count());
         let label = target.and_then(|t| match t {
             DropTarget::Folder { folder, effect } => effect_label(effect, &folder),
             DropTarget::Shelf => Some(filemar_i18n::t("shelf.drop_label").to_owned()),

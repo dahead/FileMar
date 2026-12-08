@@ -463,7 +463,7 @@ Two sub-steps at different places in the order:
   requests, typed drop units.
 - Findings: L10, L12, L14, L17, L18, A35, A36, A46, A64.
 
-#### D27 Dialogs, menus and the rest of the window
+#### D27 Dialogs, menus and the rest of the window **done**
 
 - Typed dialog modes and answers, typed tooltips, the pane row's kind as an enum, typed menu parts and geometry,
   quick filter chips from typed criteria, the palette's entries as typed items, the toolbar's special buttons as

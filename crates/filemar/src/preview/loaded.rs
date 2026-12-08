@@ -5,6 +5,7 @@ use super::doc::{self, TextDoc};
 use super::highlight::{self, CommentStyle};
 use crate::remote_files::MaterializeError;
 use filemar_fs::path::LocalPath;
+use filemar_fs::usage::Dimensions;
 use filemar_i18n::{t, tf};
 use gpui::RenderImage;
 use std::fmt;
@@ -35,9 +36,9 @@ pub(crate) enum Loaded {
     Image {
         image: Arc<RenderImage>,
         /// Size of the decoded image (px).
-        size: (u32, u32),
+        size: Dimensions,
         /// Size of the file's image when it was scaled down for the preview.
-        original: Option<(u32, u32)>,
+        original: Option<Dimensions>,
     },
     /// Nothing to show, and why.
     Nothing(NoPreview),

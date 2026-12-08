@@ -29,12 +29,27 @@ use gpui::{
     px,
 };
 
+/// A server to log in to: its address and the user given apart from it (`None`: the address's own, or none).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ServerLogin {
+    pub(crate) address: ServerAddress,
+    pub(crate) user: Option<UserName>,
+}
+
+/// What the dialog's fields start with.
+pub(crate) enum Filled {
+    /// The address typed the last time, as text: it may be unfinished.
+    Typed(String),
+    /// A server that needs a login, or a remembered one.
+    Server(ServerLogin),
+}
+
 pub(crate) enum ConnectEvent {
     Cancel,
     /// Connected: the share's folder; `remember` holds the address and user to keep in the settings.
     Connected {
         folder: Place,
-        remember: Option<(ServerAddress, Option<UserName>)>,
+        remember: Option<ServerLogin>,
     },
 }
 
@@ -103,8 +118,12 @@ impl Focusable for ConnectServer {
 }
 
 impl ConnectServer {
-    /// Filled with `address` and `user` (the address connected last, or a remembered server).
-    pub(crate) fn new(address: &str, user: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Its fields start with `filled` (the address connected last, or a server's address and user).
+    pub(crate) fn new(filled: &Filled, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (address, user) = match filled {
+            Filled::Typed(address) => (address.clone(), None),
+            Filled::Server(login) => (login.address.to_string(), login.user.as_ref()),
+        };
         let field = |placeholder: &str, masked: bool, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| {
@@ -137,13 +156,14 @@ impl ConnectServer {
             a.select_all(cx);
         });
         let user_field = field(t("connect.optional"), false, window, cx);
-        user_field.update(cx, |u, cx| u.set_text(user, cx));
+        user_field.update(cx, |u, cx| u.set_text(user.map_or("", UserName::as_str), cx));
         let password = field(t("connect.optional"), true, window, cx);
         Self {
             address: address_field,
             user: user_field,
             password,
-            remember: !address.is_empty() && !user.is_empty(),
+            // A server that comes with its user was remembered.
+            remember: user.is_some(),
             drive: None,
             letters,
             menus: DropdownSlot::default(),
@@ -185,7 +205,8 @@ impl ConnectServer {
             drive: self.drive.map(|letter| DriveMapping { letter, persistent: self.remember }),
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
-        let remember = (self.remember && self.drive.is_none()).then(|| (remembered, self.typed_user(cx)));
+        let remember = (self.remember && self.drive.is_none())
+            .then(|| ServerLogin { address: remembered, user: self.typed_user(cx) });
         let work = move || platform.network().connect_server(&request);
         filemar_ui_base::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
@@ -208,7 +229,9 @@ impl ConnectServer {
             password: Secret::typed(self.password.read(cx).text()),
             accept_host_key: self.host_key.take(),
         };
-        let remember = self.remember.then(|| self.parsed(cx).ok().map(|a| (a, self.typed_user(cx)))).flatten();
+        let user = self.typed_user(cx);
+        let remember =
+            self.remember.then(|| self.parsed(cx).ok().map(|address| ServerLogin { address, user })).flatten();
         let work = move || -> Result<Place, ConnectError> {
             filemar_remote::hub().login(&remote.server, &login)?;
             Ok(crate::remote_files::start_folder(remote)?)

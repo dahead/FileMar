@@ -28,18 +28,24 @@ fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loade
 /// The folder's items, folders first, with a summary as the caption.
 pub(super) fn folder(path: &LocalPath) -> Loaded {
     let platform = filemar_platform::current();
-    let mut entries: Vec<(bool, String, u64)> = Vec::new();
+    /// One line of the listing.
+    struct Entry {
+        folder: bool,
+        name: String,
+        size: u64,
+    }
+    let mut entries: Vec<Entry> = Vec::new();
     let (mut files, mut folders, mut bytes) = (0u64, 0u64, 0u64);
     let result = platform.dir_reader().read_dir(path, &mut |name, meta| {
-        let dir = meta.kind.is_folder();
-        if dir {
+        let folder = meta.kind.is_folder();
+        if folder {
             folders += 1;
         } else {
             files += 1;
             bytes += meta.size;
         }
         if entries.len() < MAX_ENTRIES && !meta.attrs.has(Attr::Hidden) {
-            entries.push((dir, name.to_string_lossy().into_owned(), meta.size));
+            entries.push(Entry { folder, name: name.to_string_lossy().into_owned(), size: meta.size });
         }
     });
     if let Err(e) = result {
@@ -48,11 +54,11 @@ pub(super) fn folder(path: &LocalPath) -> Loaded {
     if entries.is_empty() && files + folders == 0 {
         return Loaded::Nothing(NoPreview::FolderEmpty);
     }
-    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_fs::listing::natural_cmp(&a.1, &b.1)));
+    entries.sort_by(|a, b| b.folder.cmp(&a.folder).then_with(|| filemar_fs::listing::natural_cmp(&a.name, &b.name)));
     let mut out = String::new();
     let mut size = String::new();
-    for (dir, name, len) in &entries {
-        if *dir {
+    for Entry { folder, name, size: len } in &entries {
+        if *folder {
             let _ = writeln!(out, "{name}{}", std::path::MAIN_SEPARATOR);
         } else {
             format::size_human(*len, &mut size);

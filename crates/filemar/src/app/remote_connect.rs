@@ -8,7 +8,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::dialogs::connect_server::{ConnectEvent, ConnectServer};
+use crate::dialogs::connect_server::{ConnectEvent, ConnectServer, Filled, ServerLogin};
 use crate::network::NetworkMonitor;
 use filemar_fs::server::{ServerAddress, UserName};
 use gpui::AppContext as _;
@@ -22,33 +22,35 @@ impl ItemActions {
         user: Option<UserName>,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let typed = (address.to_string(), user.as_ref().map(UserName::to_string).unwrap_or_default());
-        let Some(remote) = address.remote(user) else {
-            return self.connect_server(Some(typed), wcx);
+        let login = ServerLogin { address, user };
+        let Some(remote) = login.address.remote(login.user.clone()) else {
+            return self.connect_server(Some(login), wcx);
         };
-        let (address, user) = typed;
         // Whatever keeps it from connecting, the dialog asks for the rest and says why.
         let work = move || crate::remote_files::start_folder(remote).ok();
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "connect-server", work, |root, result, window, cx| {
             root.with_part(item_actions::at, window, cx, |items, wcx| match result {
                 None => {}
                 Some(Some(folder)) => wcx.later(workspace::at, move |w, wcx| w.go(folder, wcx)),
-                Some(None) => items.connect_server(Some((address, user)), wcx),
+                Some(None) => items.connect_server(Some(login), wcx),
             });
         });
     }
 
-    /// Tools → Connect to server (both systems), also a remembered server's entry: filled with `server` (address
-    /// and user; `None`: the address connected last). The share is shown once it is connected.
-    pub(super) fn connect_server(&mut self, server: Option<(String, String)>, wcx: &mut WinCx<'_, '_>) {
-        let (address, user) = server.unwrap_or_else(|| (self.last_server().to_owned(), String::new()));
+    /// Tools → Connect to server (both systems), also a remembered server's entry and a server folder that needs a
+    /// login: filled with `server` (`None`: the address connected last). The share is shown once it is connected.
+    pub(super) fn connect_server(&mut self, server: Option<ServerLogin>, wcx: &mut WinCx<'_, '_>) {
+        let filled = match server {
+            Some(login) => Filled::Server(login),
+            None => Filled::Typed(self.last_server().to_owned()),
+        };
         let window = &mut *wcx.window;
-        let dialog = wcx.cx.new(|cx| ConnectServer::new(&address, &user, window, cx));
+        let dialog = wcx.cx.new(|cx| ConnectServer::new(&filled, window, cx));
         let entity = dialog.clone();
         let answer = move |items: &mut ItemActions, e: &ConnectEvent, wcx: &mut WinCx<'_, '_>| {
             items.set_last_server(entity.read(wcx.cx).address(wcx.cx));
             if let ConnectEvent::Connected { folder, remember } = e {
-                if let Some((address, user)) = remember {
+                if let Some(ServerLogin { address, user }) = remember {
                     SettingsStore::change(wcx.cx, |s| {
                         s.tools.cloud.remember_server(address.clone(), user.clone());
                     });

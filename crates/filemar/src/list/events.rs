@@ -4,6 +4,7 @@ use super::FileList;
 use super::Scope;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::Place;
+use filemar_fs::server::RemotePath;
 use filemar_view::view_cx::ViewEvent;
 use gpui::{EventEmitter, Pixels, Point};
 
@@ -27,7 +28,7 @@ pub(crate) enum ListEvent {
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
     /// The shown server folder needs a login the user gives (a password, a host key to accept).
-    NeedsLogin(Place),
+    NeedsLogin(RemotePath),
     /// The local copy of an opened server file was saved with changes: offer to upload it.
     RemoteEdited(crate::remote_files::RemoteCopy),
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").

@@ -4,6 +4,7 @@
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::cloud::{Direction, DryRun, SyncFailure, SyncPair, SyncPairId};
@@ -30,11 +31,21 @@ pub(crate) enum SyncPairEvent {
     Save(SyncPair),
 }
 
+/// Names one dry run of the dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct RunId(u64);
+
+impl RunId {
+    fn next(self) -> RunId {
+        RunId(self.0 + 1)
+    }
+}
+
 /// The preview's state.
 enum Preview {
     None,
-    /// The dry run with this number runs (a newer one replaces it: its result is not shown).
-    Running(u64),
+    /// This dry run runs (a newer one replaces it: its result is not shown).
+    Running(RunId),
     /// No rsync program was found.
     NoProgram,
     Done(Result<DryRun, SyncFailure>),
@@ -50,9 +61,9 @@ pub(crate) struct SyncPairDialog {
     direction: Direction,
     delete: bool,
     preview: Preview,
-    /// Number of the last dry run started.
-    runs: u64,
-    editing: bool,
+    /// The last dry run started.
+    last_run: RunId,
+    mode: DialogMode,
 }
 
 impl EventEmitter<SyncPairEvent> for SyncPairDialog {}
@@ -65,8 +76,8 @@ impl Focusable for SyncPairDialog {
 }
 
 impl SyncPairDialog {
-    /// Filled with `pair`; `editing` says whether it is stored already (the title and Save's text follow).
-    pub(crate) fn new(pair: SyncPair, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Filled with `pair`; `mode` says whether it is stored already (the title and Save's text follow).
+    pub(crate) fn new(pair: SyncPair, mode: DialogMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // `rows` above 1: a multi-line field, where Enter starts a line and Ctrl+Enter saves.
         let field = |text: &str, placeholder: &str, rows: usize, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
@@ -103,8 +114,8 @@ impl SyncPairDialog {
             direction: pair.direction,
             delete: pair.delete,
             preview: Preview::None,
-            runs: 0,
-            editing,
+            last_run: RunId::default(),
+            mode,
         }
     }
 
@@ -147,8 +158,8 @@ impl SyncPairDialog {
             cx.notify();
             return;
         };
-        self.runs += 1;
-        let run = self.runs;
+        self.last_run = self.last_run.next();
+        let run = self.last_run;
         self.preview = Preview::Running(run);
         let work = move || crate::sync::job::dry_run(&program, &pair, rsync.flavor);
         filemar_ui_base::worker::run(cx, "rsync-preview", work, move |this, result, cx| {
@@ -194,7 +205,10 @@ impl Render for SyncPairDialog {
         let label = |text: &'static str| div().mt(px(10.0)).mb(px(4.0)).child(t(text));
         let pair = self.pair(cx);
         let problem = pair.problem();
-        let save_text = if self.editing { t("common.save") } else { t("cloud.add_pair") };
+        let save_text = match self.mode {
+            DialogMode::Edit => t("common.save"),
+            DialogMode::New => t("cloud.add_pair"),
+        };
         let save = match problem {
             None => {
                 widgets::primary_button("pair_save", save_text, p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
@@ -244,7 +258,10 @@ impl Render for SyncPairDialog {
         if self.delete && status.is_none() {
             status = Some(small(t("cloud.delete_warning").to_owned(), Tone::Warning.color(p)));
         }
-        let title = if self.editing { t("cloud.edit_pair_title") } else { t("cloud.new_pair_title") };
+        let title = match self.mode {
+            DialogMode::Edit => t("cloud.edit_pair_title"),
+            DialogMode::New => t("cloud.new_pair_title"),
+        };
         modal::dialog_frame(m::CONFIRM_WIDTH + 140.0, p)
             .id("sync_pair")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

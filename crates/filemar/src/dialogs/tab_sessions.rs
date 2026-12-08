@@ -31,8 +31,25 @@ pub(crate) enum OpenMode {
     /// This window's tabs are closed (they can be reopened) and the session's tabs take their place; the window
     /// asks first when that closes pinned tabs or ends running shells.
     Replace,
-    /// [`OpenMode::Replace`] after the user confirmed the question.
-    ReplaceConfirmed,
+}
+
+/// A session being renamed in its row.
+struct Renaming {
+    session: TabSessionId,
+    field: Entity<TextInput>,
+    _sub: Subscription,
+}
+
+/// Where "Replace tabs" stands when it would close pinned tabs or end running shells.
+enum ReplaceCheck {
+    NotAsked,
+    /// The row of `session` asks `question`.
+    Asked {
+        session: TabSessionId,
+        question: String,
+    },
+    /// The user said yes for this session.
+    Confirmed(TabSessionId),
 }
 
 /// What the dialog asks the window to do.
@@ -66,13 +83,11 @@ impl From<SessionMenu> for gpui::ElementId {
 
 pub(crate) struct TabSessions {
     name: Entity<TextInput>,
-    /// The session being renamed and its field.
-    renaming: Option<(TabSessionId, Entity<TextInput>, Subscription)>,
+    renaming: Option<Renaming>,
     /// The last deleted session (offered for undo).
     deleted: Option<SavedTabSession>,
     tab_count: usize,
-    /// "Replace tabs" of a session waits for confirmation: the session and the question.
-    confirm_replace: Option<(TabSessionId, String)>,
+    replace: ReplaceCheck,
     menus: DropdownSlot<SessionMenu>,
     focus: FocusHandle,
     _sub: Subscription,
@@ -100,7 +115,7 @@ impl TabSessions {
             renaming: None,
             deleted: None,
             tab_count,
-            confirm_replace: None,
+            replace: ReplaceCheck::NotAsked,
             menus: DropdownSlot::default(),
             focus: cx.focus_handle(),
             _sub: sub,
@@ -114,7 +129,12 @@ impl TabSessions {
 
     /// "Replace tabs" of session `id` would close pinned tabs or end shells: the row asks `question` first.
     pub(crate) fn ask_replace(&mut self, id: TabSessionId, question: String) {
-        self.confirm_replace = Some((id, question));
+        self.replace = ReplaceCheck::Asked { session: id, question };
+    }
+
+    /// Whether the user said yes to the question "Replace tabs" of session `id` asked.
+    pub(crate) fn replace_confirmed(&self, id: TabSessionId) -> bool {
+        matches!(self.replace, ReplaceCheck::Confirmed(session) if session == id)
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -148,7 +168,7 @@ impl TabSessions {
             }
             _ => {}
         });
-        self.renaming = Some((id, field, sub));
+        self.renaming = Some(Renaming { session: id, field, _sub: sub });
         cx.notify();
     }
 
@@ -161,8 +181,8 @@ impl TabSessions {
         cx: &mut Context<Self>,
     ) -> Div {
         let id = session.id;
-        if let Some((_, field, _)) = self.renaming.as_ref().filter(|(r, _, _)| *r == id) {
-            return div().py(px(4.0)).child(text_field(field, p, window, cx).w(px(240.0)));
+        if let Some(renaming) = self.renaming.as_ref().filter(|r| r.session == id) {
+            return div().py(px(4.0)).child(text_field(&renaming.field, p, window, cx).w(px(240.0)));
         }
         let mut date = String::new();
         filemar_ui_base::format::date(session.saved, &mut date);
@@ -194,11 +214,14 @@ impl TabSessions {
         );
         let emit = |action: fn(TabSessionId) -> SessionAction| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, cx| {
-                this.confirm_replace = None;
+                this.replace = ReplaceCheck::NotAsked;
                 cx.emit(action(id))
             })
         };
-        let question = self.confirm_replace.as_ref().filter(|(k, _)| *k == id).map(|(_, q)| q.clone());
+        let question = match &self.replace {
+            ReplaceCheck::Asked { session, question } if *session == id => Some(question.clone()),
+            ReplaceCheck::Asked { .. } | ReplaceCheck::NotAsked | ReplaceCheck::Confirmed(_) => None,
+        };
         let row = div()
             .flex()
             .flex_col()
@@ -245,12 +268,14 @@ impl TabSessions {
                 .items_center()
                 .gap(px(8.0))
                 .child(div().flex_1().text_color(Tone::Warning.color(p)).child(question))
-                .child(
-                    primary_button(("replace-yes", i), t("sessions.replace_tabs"), p)
-                        .on_click(emit(|i| SessionAction::Open(i, OpenMode::ReplaceConfirmed))),
-                )
+                .child(primary_button(("replace-yes", i), t("sessions.replace_tabs"), p).on_click(cx.listener(
+                    move |this, _, _, cx| {
+                        this.replace = ReplaceCheck::Confirmed(id);
+                        cx.emit(SessionAction::Open(id, OpenMode::Replace))
+                    },
+                )))
                 .child(button(("replace-no", i), t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| {
-                    this.confirm_replace = None;
+                    this.replace = ReplaceCheck::NotAsked;
                     cx.notify();
                 }))),
         )

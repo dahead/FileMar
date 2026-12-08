@@ -4,7 +4,7 @@ use crate::widgets::bounded::Bounded;
 use chrono::NaiveDate;
 use filemar_fs::listing::Kind;
 use filemar_fs::search::{Modified, Period, SizeUnit};
-use filemar_i18n::{Choice, tr_mark};
+use filemar_i18n::{Choice, t, tr_mark};
 
 /// Which kind of date range the dialog shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,13 +66,56 @@ pub(super) struct Choices {
     pub(super) period: Period,
 }
 
-/// A date range as the dialog shows it: its kind, the count and unit of a relative range (a week when it has none)
-/// and the two dates of a fixed one.
-pub(super) fn date_range(modified: &Modified) -> (DateMode, u32, Period, Option<NaiveDate>, Option<NaiveDate>) {
-    match modified {
-        Modified::Any => (DateMode::Any, 7, Period::Days, None, None),
-        Modified::Within { count, unit } => (DateMode::Within, *count, *unit, None, None),
-        Modified::OlderThan { count, unit } => (DateMode::OlderThan, *count, *unit, None, None),
-        Modified::Between { from, to } => (DateMode::Between, 7, Period::Days, *from, *to),
+/// A date range as the dialog's fields start with it.
+pub(super) struct DateInput {
+    pub(super) mode: DateMode,
+    /// Count and unit of a relative range (a week when the range is not relative).
+    pub(super) count: u32,
+    pub(super) period: Period,
+    /// The two dates of a fixed range.
+    pub(super) from: Option<NaiveDate>,
+    pub(super) to: Option<NaiveDate>,
+}
+
+impl DateInput {
+    pub(super) fn of(modified: &Modified) -> DateInput {
+        let week = |mode| DateInput { mode, count: 7, period: Period::Days, from: None, to: None };
+        match *modified {
+            Modified::Any => week(DateMode::Any),
+            Modified::Within { count, unit } => DateInput { count, period: unit, ..week(DateMode::Within) },
+            Modified::OlderThan { count, unit } => DateInput { count, period: unit, ..week(DateMode::OlderThan) },
+            Modified::Between { from, to } => DateInput { from, to, ..week(DateMode::Between) },
+        }
+    }
+}
+
+/// Why the search cannot be saved yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SavedSearchProblem {
+    FolderNeeded,
+    /// A saved search runs only on this computer.
+    FolderOnServer,
+    FolderNotFound,
+    /// Another saved search has the name.
+    NameTaken,
+    /// A size is no whole number.
+    SizeInvalid,
+    /// The smallest size is above the largest.
+    SizeRange,
+    /// A date cannot be read, or the range has neither date.
+    DateInvalid,
+}
+
+impl std::fmt::Display for SavedSearchProblem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            SavedSearchProblem::FolderNeeded => t("saved_search.folder_needed"),
+            SavedSearchProblem::FolderOnServer => t("list.search_not_on_server"),
+            SavedSearchProblem::FolderNotFound => t("saved_search.folder_not_found"),
+            SavedSearchProblem::NameTaken => t("saved_search.name_taken"),
+            SavedSearchProblem::SizeInvalid => t("saved_search.size_invalid"),
+            SavedSearchProblem::SizeRange => t("saved_search.size_range"),
+            SavedSearchProblem::DateInvalid => t("saved_search.date_invalid"),
+        })
     }
 }

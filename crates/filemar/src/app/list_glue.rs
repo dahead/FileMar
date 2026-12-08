@@ -16,6 +16,7 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::dialogs::confirm::{Confirm, Proceed};
+use crate::dialogs::connect_server::ServerLogin;
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::TabId;
 use filemar_view::view_cx::ViewEvent;
@@ -94,8 +95,7 @@ impl Root {
             ListEvent::NeedsLogin(folder)
                 if !self.dialogs.is_open() && self.workspace.active_list().as_ref() == Some(&list) =>
             {
-                let address = folder.to_string();
-                let server = Some((address, String::new()));
+                let server = Some(ServerLogin { address: folder.clone().into(), user: None });
                 self.with_part(item_actions::at, window, cx, |i, wcx| i.connect_server(server, wcx));
             }
             ListEvent::NeedsLogin(_) => {}

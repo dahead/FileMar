@@ -2,10 +2,12 @@
 //! drawn by [`Preview::body`].
 
 use super::image_view::ImageView;
-use super::load;
+use super::load::{self, PreviewSource};
 use super::loaded::Loaded;
 use super::render::{TextView, message, spinner, text_view};
+use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{Item, ItemLocation, LocalPath};
+use filemar_fs::usage::Dimensions;
 use filemar_i18n::t;
 use filemar_platform::preview_host::HostState;
 use filemar_ui_base::theme::Palette;
@@ -32,12 +34,28 @@ pub(crate) enum Content {
     Native(LocalPath),
 }
 
+/// Names one load of a preview: only the answer to the newest one is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct RequestId(u64);
+
+impl RequestId {
+    fn next(self) -> RequestId {
+        RequestId(self.0 + 1)
+    }
+}
+
 struct Request {
-    id: u64,
+    id: RequestId,
     /// Where the item lies (`None`: a virtual place, nothing to read).
     at: Option<ItemLocation>,
-    folder: bool,
-    native: bool,
+    kind: ItemKind,
+    source: PreviewSource,
+}
+
+/// What the worker loaded for the request `id`.
+struct Answer {
+    id: RequestId,
+    loaded: Loaded,
 }
 
 /// Owners of a [`Preview`] (pane, quick look): the body's listeners reach the preview through this.
@@ -49,10 +67,11 @@ pub(crate) struct Preview {
     target: Option<Item>,
     content: Content,
     requests: Option<Sender<Request>>,
-    results: Option<Receiver<(u64, Loaded)>>,
-    request_id: u64,
-    /// Types with a system preview handler are left to it (quick look; the pane when the setting says so).
-    native: bool,
+    results: Option<Receiver<Answer>>,
+    request_id: RequestId,
+    /// Who shows the types the system has a preview handler for (the system in quick look; in the pane when the
+    /// setting says so).
+    source: PreviewSource,
     /// The state of the native preview, drawn below it (spinner, failure message).
     native_state: HostState,
     /// Where the native preview goes (window coordinates), set while drawing the body.
@@ -66,8 +85,8 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    /// `native`: let the system's preview handlers show the types they handle. Finished loads notify the owner.
-    pub(crate) fn new<V: HasPreview>(native: bool, cx: &mut Context<V>) -> Self {
+    /// `source`: who shows the types the system's preview handlers handle. Finished loads notify the owner.
+    pub(crate) fn new<V: HasPreview>(source: PreviewSource, cx: &mut Context<V>) -> Self {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -86,8 +105,8 @@ impl Preview {
             content: Content::Nothing,
             requests: None,
             results: None,
-            request_id: 0,
-            native,
+            request_id: RequestId::default(),
+            source,
             native_state: HostState::Hidden,
             native_area: Rc::default(),
             retired: Vec::new(),
@@ -114,13 +133,13 @@ impl Preview {
         }
     }
 
-    /// Lets the system's preview handlers show the types they handle, or not; reloads the shown item when that
-    /// changes. Returns whether it changed.
-    pub(crate) fn set_native(&mut self, native: bool) -> bool {
-        if self.native == native {
+    /// Who shows the types the system's preview handlers handle; reloads the shown item when that changes. Returns
+    /// whether it changed.
+    pub(crate) fn set_source(&mut self, source: PreviewSource) -> bool {
+        if self.source == source {
             return false;
         }
-        self.native = native;
+        self.source = source;
         let target = self.target.take();
         self.set_target(target);
         true
@@ -132,7 +151,7 @@ impl Preview {
             return false;
         }
         self.target = target;
-        self.request_id += 1;
+        self.request_id = self.request_id.next();
         let Some(item) = self.target.clone() else {
             self.set_content(Content::Nothing);
             return true;
@@ -143,7 +162,7 @@ impl Preview {
         self.set_content(Content::Loading);
         if let Some(tx) = &self.requests {
             let at = crate::archive::item_location(&item.path);
-            let _ = tx.send(Request { id: self.request_id, at, folder: item.is_folder(), native: self.native });
+            let _ = tx.send(Request { id: self.request_id, at, kind: item.kind, source: self.source });
         }
         true
     }
@@ -165,8 +184,8 @@ impl Preview {
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(request.at.as_ref(), request.folder, request.native);
-                if res_tx.send((request.id, loaded)).is_err() {
+                let loaded = load::load(request.at.as_ref(), request.kind, request.source);
+                if res_tx.send(Answer { id: request.id, loaded }).is_err() {
                     return;
                 }
                 wake();
@@ -182,7 +201,7 @@ impl Preview {
     fn poll<V: 'static>(&mut self, cx: &mut Context<V>) {
         let Some(rx) = &self.results else { return };
         let mut newest = None;
-        while let Ok((id, loaded)) = rx.try_recv() {
+        while let Ok(Answer { id, loaded }) = rx.try_recv() {
             if id == self.request_id {
                 newest = Some(loaded);
             }
@@ -204,8 +223,8 @@ impl Preview {
     pub(crate) fn caption(&self) -> Option<String> {
         match &self.content {
             Content::Image(view) => {
-                let (w, h) = view.original().unwrap_or(view.size());
-                Some(filemar_i18n::tf!("preview.pixels", w, h))
+                let Dimensions { width, height } = view.original().unwrap_or(view.size());
+                Some(filemar_i18n::tf!("preview.pixels", width, height))
             }
             Content::Text(view) => view.caption(),
             _ => None,

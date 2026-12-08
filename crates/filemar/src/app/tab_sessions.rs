@@ -38,6 +38,7 @@ impl Workspace {
         wcx: &mut WinCx<'_, '_, OwnTabs>,
     ) {
         if let SessionAction::Open(id, OpenMode::Replace) = action
+            && !dialog.read_with(wcx.cx, |d, _| d.replace_confirmed(*id)).unwrap_or(false)
             && let Some(question) = self.replace_question()
         {
             let _ = dialog.update(wcx.cx, |d, cx| {
@@ -104,7 +105,7 @@ impl Workspace {
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.shells().restore_terminals(TabScope::Only(&ids), wcx);
                     }
-                    OpenMode::Replace | OpenMode::ReplaceConfirmed => {
+                    OpenMode::Replace => {
                         let old: Vec<TabId> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
                         let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).

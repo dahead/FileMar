@@ -2,6 +2,7 @@
 //! toggles between fit and actual pixels, Ctrl+wheel zooms around the pointer, dragging or the wheel pans a zoomed
 //! image.
 
+use filemar_fs::usage::Dimensions;
 use gpui::{
     AnyElement, Bounds, Context, Corners, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderImage, ScrollDelta,
@@ -22,7 +23,7 @@ const CLICK_SLOP: f32 = 3.0;
 #[derive(Clone, Copy)]
 struct Geometry {
     /// Decoded size (px).
-    size: (u32, u32),
+    size: Dimensions,
     /// `None`: fit into the area; else image pixels per device pixel.
     zoom: Option<f32>,
     /// Offset of the image's center from the area's center.
@@ -32,7 +33,7 @@ struct Geometry {
 impl Geometry {
     /// Size in window pixels at device scale `scale` (one image pixel per device pixel).
     fn natural(&self, scale: f32) -> Size<Pixels> {
-        size(px(self.size.0 as f32 / scale), px(self.size.1 as f32 / scale))
+        size(px(self.size.width as f32 / scale), px(self.size.height as f32 / scale))
     }
 
     fn fit(&self, bounds: Bounds<Pixels>, scale: f32) -> f32 {
@@ -58,33 +59,50 @@ impl Geometry {
     }
 }
 
+/// A press on the image that is still held.
+#[derive(Clone, Copy)]
+struct Press {
+    /// Where the pointer went down.
+    start: Point<Pixels>,
+    /// The pan offset then.
+    offset: Point<Pixels>,
+    /// A click until the pointer moved far enough, then a drag that pans.
+    gesture: Gesture,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gesture {
+    Click,
+    Drag,
+}
+
 pub(crate) struct ImageView {
     image: Arc<RenderImage>,
     /// Decoded size (px).
-    size: (u32, u32),
+    size: Dimensions,
     /// The file's own size when the preview was scaled down.
-    original: Option<(u32, u32)>,
+    original: Option<Dimensions>,
     geo: Geometry,
-    /// The press of a click or drag: where it started, the offset then and whether it became a drag.
-    press: Option<(Point<Pixels>, Point<Pixels>, bool)>,
+    /// The press of a click or drag.
+    press: Option<Press>,
     /// Area and device scale of the last draw (for zooming around the pointer).
     last: Rc<Cell<(Bounds<Pixels>, f32)>>,
 }
 
 impl ImageView {
-    pub(crate) fn new(image: Arc<RenderImage>, size: (u32, u32), original: Option<(u32, u32)>) -> Self {
+    pub(crate) fn new(image: Arc<RenderImage>, size: Dimensions, original: Option<Dimensions>) -> Self {
         let last = Rc::new(Cell::new((Bounds::default(), 1.0)));
         let geo = Geometry { size, zoom: None, offset: Point::default() };
         ImageView { image, size, original, geo, press: None, last }
     }
 
     /// Decoded size (px).
-    pub(crate) fn size(&self) -> (u32, u32) {
+    pub(crate) fn size(&self) -> Dimensions {
         self.size
     }
 
     /// The file's own size when the preview was scaled down.
-    pub(crate) fn original(&self) -> Option<(u32, u32)> {
+    pub(crate) fn original(&self) -> Option<Dimensions> {
         self.original
     }
 
@@ -153,7 +171,9 @@ impl ImageView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |owner, e: &MouseDownEvent, _, _| {
-                    with_image(owner, image_of, |v| v.press = Some((e.position, v.geo.offset, false)));
+                    with_image(owner, image_of, |v| {
+                        v.press = Some(Press { start: e.position, offset: v.geo.offset, gesture: Gesture::Click })
+                    });
                 }),
             )
             .on_mouse_move(cx.listener(move |owner, e: &MouseMoveEvent, _, cx| {
@@ -163,12 +183,12 @@ impl ImageView {
                         v.press = None;
                         return false;
                     }
-                    let Some((start, offset, dragging)) = v.press else { return false };
+                    let Some(Press { start, offset, gesture }) = v.press else { return false };
                     let d = e.position - start;
-                    if !dragging && d.x.abs().max(d.y.abs()) < px(CLICK_SLOP) {
+                    if gesture == Gesture::Click && d.x.abs().max(d.y.abs()) < px(CLICK_SLOP) {
                         return false;
                     }
-                    v.press = Some((start, offset, true));
+                    v.press = Some(Press { start, offset, gesture: Gesture::Drag });
                     if v.geo.zoom.is_some() {
                         v.geo.offset = offset + d;
                         v.clamp();
@@ -183,7 +203,7 @@ impl ImageView {
                 MouseButton::Left,
                 cx.listener(move |owner, e: &MouseUpEvent, _, cx| {
                     with_image(owner, image_of, |v| {
-                        if let Some((_, _, false)) = v.press.take() {
+                        if let Some(Press { gesture: Gesture::Click, .. }) = v.press.take() {
                             v.toggle(e.position);
                         }
                     });

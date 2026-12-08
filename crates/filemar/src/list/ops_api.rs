@@ -3,7 +3,7 @@
 //! are the pane's).
 
 use super::FileList;
-use crate::drop::{Drag, DragOrigin, Dragged, FileDrag};
+use crate::drop::{Drag, Dragged, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
@@ -102,13 +102,12 @@ impl FileList {
         }
         // Picked items of a drawn view (deeper than the shown folder) drag themselves.
         if self.has_view_targets(views) {
-            return Dragged { items: self.targets(views).items, origin: DragOrigin::Places };
+            return Dragged::places(self.targets(views).items);
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
-        let origin = match self.core.place() {
-            Some(Place::Archive(_)) => DragOrigin::Archive,
-            _ => DragOrigin::Places,
-        };
-        Dragged { items: self.selected_items(), origin }
+        match self.core.place() {
+            Some(Place::Archive(_)) => Dragged::archive(self.selected_items()),
+            _ => Dragged::places(self.selected_items()),
+        }
     }
 }

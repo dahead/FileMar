@@ -4,7 +4,9 @@
 
 use super::format::{PreviewFormat, TextFormat};
 use super::loaded::{Loaded, NoPreview, build};
+use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{ItemLocation, LocalPath};
+use filemar_fs::usage::Dimensions;
 use filemar_platform::Image;
 use filemar_ui_base::theme::metrics as m;
 use gpui::RenderImage;
@@ -17,18 +19,51 @@ const IMAGE_MAX: u32 = 2048;
 /// Text previews show at most this many lines.
 const MAX_LINES: usize = 3000;
 
-/// Loads the preview of the item at `at` (`None`: a virtual place), a folder or a file (blocking). `native`: a type
-/// with a system preview handler is left to it (after images and known text types).
-pub(super) fn load(at: Option<&ItemLocation>, folder: bool, native: bool) -> Loaded {
-    match (at, folder) {
+/// Who shows a file of a type the system has a preview handler for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PreviewSource {
+    /// The system's preview handler, in a native window (after images and known text types, which filemar shows).
+    System,
+    /// filemar itself: text, a thumbnail or a hex dump.
+    Own,
+}
+
+impl PreviewSource {
+    /// The system's preview handlers when `on` (the setting), else filemar's own previews.
+    pub(crate) fn system_if(on: bool) -> PreviewSource {
+        if on { PreviewSource::System } else { PreviewSource::Own }
+    }
+}
+
+/// Text read for a preview, up to a limit.
+struct TextRead {
+    text: String,
+    /// The file has more than was read or is shown.
+    truncated: bool,
+}
+
+impl TextRead {
+    /// At most [`MAX_LINES`] lines of it.
+    fn limit_lines(self) -> TextRead {
+        match self.text.match_indices('\n').nth(MAX_LINES) {
+            Some((pos, _)) => TextRead { text: self.text[..pos].to_owned(), truncated: true },
+            None => self,
+        }
+    }
+}
+
+/// Loads the preview of the item at `at` (`None`: a virtual place) of `kind` (blocking); `source` says who shows
+/// the types the system has a preview handler for.
+pub(super) fn load(at: Option<&ItemLocation>, kind: ItemKind, source: PreviewSource) -> Loaded {
+    match (at, kind.is_folder()) {
         (Some(ItemLocation::Local(path)), true) => super::formats::folder(path),
-        (Some(ItemLocation::Local(path)), false) => load_file(path, native),
+        (Some(ItemLocation::Local(path)), false) => load_file(path, source),
         // A server's folders are not read.
         (Some(ItemLocation::Remote(_)), true) => Loaded::Nothing(NoPreview::ServerFolder),
         // A server's file through a local copy (kept while the file stays the same).
         (Some(ItemLocation::Remote(remote)), false) => {
             match crate::remote_files::preview_copy(remote, crate::remote_files::PREVIEW_MAX) {
-                Ok(Some(copy)) => load_file(&copy, native),
+                Ok(Some(copy)) => load_file(&copy, source),
                 Ok(None) => Loaded::Nothing(NoPreview::ServerFileTooLarge),
                 Err(e) => Loaded::Nothing(NoPreview::ServerCopy(e)),
             }
@@ -43,7 +78,7 @@ pub(super) fn load(at: Option<&ItemLocation>, folder: bool, native: bool) -> Loa
 }
 
 /// [`load`] for a file on this computer.
-fn load_file(path: &LocalPath, native: bool) -> Loaded {
+fn load_file(path: &LocalPath, source: PreviewSource) -> Loaded {
     let platform = filemar_platform::current();
     // A named pipe or a device would block every reader (thumbnailers too) until something writes.
     match std::fs::metadata(path) {
@@ -65,18 +100,20 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
         }
         PreviewFormat::Table(_) | PreviewFormat::Text(_) | PreviewFormat::Other => {}
     }
-    if native && !format.is_known_text() && platform.previews().is_some_and(|p| p.has_preview_handler(path)) {
-        return Loaded::Native(path.clone());
+    let handled = || platform.previews().is_some_and(|p| p.has_preview_handler(path));
+    match source {
+        PreviewSource::System if !format.is_known_text() && handled() => return Loaded::Native(path.clone()),
+        PreviewSource::System | PreviewSource::Own => {}
     }
     match read_text(path, m::PREVIEW_MAX_TEXT) {
-        Ok(Some((text, truncated))) => match format {
-            PreviewFormat::Table(separator) => super::formats::table(&text, separator, truncated),
-            PreviewFormat::Text(kind) => text_loaded(text, kind, truncated),
-            PreviewFormat::Image | PreviewFormat::Archive(_) | PreviewFormat::Other if text.is_empty() => {
+        Ok(Some(read)) => match format {
+            PreviewFormat::Table(separator) => super::formats::table(&read.text, separator, read.truncated),
+            PreviewFormat::Text(kind) => text_loaded(read, kind),
+            PreviewFormat::Image | PreviewFormat::Archive(_) | PreviewFormat::Other if read.text.is_empty() => {
                 thumbnail_or_hex(path)
             }
             PreviewFormat::Image | PreviewFormat::Archive(_) | PreviewFormat::Other => {
-                text_loaded(text, TextFormat::Plain, truncated)
+                text_loaded(read, TextFormat::Plain)
             }
         },
         Ok(None) => thumbnail_or_hex(path),
@@ -84,11 +121,14 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
     }
 }
 
-/// `text` (read up to the limit; `truncated` when there is more) styled as `kind`.
-fn text_loaded(text: String, kind: TextFormat, truncated: bool) -> Loaded {
-    let text = if kind == TextFormat::Json && !truncated { pretty_json(&text).unwrap_or(text) } else { text };
-    let (text, cut) = limit_lines(text);
-    Loaded::Text { doc: build(&text, kind.into()), truncated: truncated || cut, caption: None }
+/// The text read, styled as `kind`.
+fn text_loaded(read: TextRead, kind: TextFormat) -> Loaded {
+    let read = match pretty_json(&read.text) {
+        Some(pretty) if kind == TextFormat::Json && !read.truncated => TextRead { text: pretty, truncated: false },
+        _ => read,
+    };
+    let TextRead { text, truncated } = read.limit_lines();
+    Loaded::Text { doc: build(&text, kind.into()), truncated, caption: None }
 }
 
 /// A file that is no text: the system's thumbnail (PDF, Office, video), else a hex dump.
@@ -100,7 +140,7 @@ fn thumbnail_or_hex(path: &LocalPath) -> Loaded {
 }
 
 /// A decoded image as GPUI draws it (BGRA), converted here so the UI thread only uploads it.
-fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
+fn image_loaded(image: Image, original: Option<Dimensions>) -> Loaded {
     let Image { width, height, mut rgba } = image;
     for px in rgba.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
@@ -110,16 +150,16 @@ fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
     };
     let frame = image::Frame::new(buffer);
     let image = Arc::new(RenderImage::new(smallvec::smallvec![frame]));
-    Loaded::Image { image, size: (width, height), original }
+    Loaded::Image { image, size: Dimensions { width, height }, original }
 }
 
 /// Size of an image without decoding it.
-fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+fn image_dimensions(path: &Path) -> Option<Dimensions> {
     image_size::size(path)
 }
 
 /// The first `max` bytes as text; `None` for binary content (NUL bytes or invalid UTF-8 that is not Latin-1-like).
-fn read_text(path: &Path, max: usize) -> std::io::Result<Option<(String, bool)>> {
+fn read_text(path: &Path, max: usize) -> std::io::Result<Option<TextRead>> {
     let file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
     let mut bytes = Vec::with_capacity((len as usize).min(max));
@@ -141,7 +181,7 @@ fn read_text(path: &Path, max: usize) -> std::io::Result<Option<(String, bool)>>
             }
         }
     };
-    Ok(Some((text.trim_start_matches('\u{feff}').to_owned(), truncated)))
+    Ok(Some(TextRead { text: text.trim_start_matches('\u{feff}').to_owned(), truncated }))
 }
 
 fn pretty_json(text: &str) -> Option<String> {
@@ -149,19 +189,13 @@ fn pretty_json(text: &str) -> Option<String> {
     serde_json::to_string_pretty(&value).ok()
 }
 
-fn limit_lines(text: String) -> (String, bool) {
-    match text.match_indices('\n').nth(MAX_LINES) {
-        Some((pos, _)) => (text[..pos].to_owned(), true),
-        None => (text, false),
-    }
-}
-
 /// Reading image headers without the `imagesize` crate: PNG, GIF, BMP and JPEG are enough for the caption.
 mod image_size {
+    use filemar_fs::usage::Dimensions;
     use std::io::Read;
     use std::path::Path;
 
-    pub(super) fn size(path: &Path) -> Option<(u32, u32)> {
+    pub(super) fn size(path: &Path) -> Option<Dimensions> {
         let mut head = [0u8; 64 * 1024];
         let mut file = std::fs::File::open(path).ok()?;
         let n = file.read(&mut head).ok()?;
@@ -170,13 +204,13 @@ mod image_size {
         let le16 = |o: usize| h.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as u32);
         let le32 = |o: usize| h.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
         if h.starts_with(b"\x89PNG") {
-            return Some((be32(16)?, be32(20)?));
+            return Some(Dimensions { width: be32(16)?, height: be32(20)? });
         }
         if h.starts_with(b"GIF8") {
-            return Some((le16(6)?, le16(8)?));
+            return Some(Dimensions { width: le16(6)?, height: le16(8)? });
         }
         if h.starts_with(b"BM") {
-            return Some((le32(18)?, (le32(22)? as i32).unsigned_abs()));
+            return Some(Dimensions { width: le32(18)?, height: (le32(22)? as i32).unsigned_abs() });
         }
         if h.starts_with(&[0xFF, 0xD8]) {
             let mut i = 2;
@@ -189,7 +223,7 @@ mod image_size {
                 if (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
                     let height = u16::from_be_bytes([h[i + 5], h[i + 6]]) as u32;
                     let width = u16::from_be_bytes([h[i + 7], h[i + 8]]) as u32;
-                    return Some((width, height));
+                    return Some(Dimensions { width, height });
                 }
                 i += 2 + len;
             }

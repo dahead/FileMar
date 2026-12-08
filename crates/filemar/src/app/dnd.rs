@@ -49,7 +49,7 @@ impl DropHost for WindowDrops {
 
     fn link(&self, drag: &Drag, folder: LocalPath, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
-        let paths = drag.paths().to_vec();
+        let paths = drag.paths();
         let origin = root.read(cx).id;
         super::clipboard::make_links(paths, folder, &origin, cx);
     }
@@ -97,7 +97,7 @@ impl Transfers {
         }
         // ZIP items leave as their extracted copies, once these are ready (copy only).
         let (paths, allowed) = match drag.prepared() {
-            Prepared::NotNeeded => (drag.paths().to_vec(), DropEffects::COPY_MOVE),
+            Prepared::NotNeeded => (drag.paths(), DropEffects::COPY_MOVE),
             Prepared::Ready(paths) => {
                 drag.keep_copies();
                 let paths = paths.iter().map(|p| p.to_path_buf()).collect();
@@ -154,7 +154,7 @@ pub(super) fn file_drag_moved(
     cx: &mut Context<Root>,
 ) {
     let Some(drag) = e.drag(cx).current() else { return };
-    let takes = !drag.is_from_shelf() && !drag.is_from_archive() && !drag.paths().is_empty();
+    let takes = drag.shelf_takes();
     root.with_part(super::shelf::at, window, cx, |s, wcx| s.drag_moved(super::shelf::DragOver::of(takes), wcx.cx));
     let at = e.event.position;
     root.with_part(file_ops::at, window, cx, |t, wcx| t.drag_moved(drag, at, wcx));

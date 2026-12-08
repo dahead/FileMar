@@ -74,6 +74,14 @@ impl<'de> serde::Deserialize<'de> for ServerAddress {
     }
 }
 
+impl From<RemotePath> for ServerAddress {
+    /// The address of a folder filemar opens itself.
+    fn from(at: RemotePath) -> ServerAddress {
+        let Server { scheme, user, host, port } = at.server;
+        ServerAddress { server: Server { scheme: scheme.into(), user, host, port }, path: at.path }
+    }
+}
+
 impl ServerAddress {
     /// Parses what the user typed.
     pub fn parse(text: &str) -> Result<ServerAddress, AddressError> {

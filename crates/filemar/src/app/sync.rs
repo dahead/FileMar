@@ -11,6 +11,7 @@ use super::item_actions::ItemActions;
 use super::part::{WinCx, WinRead, WindowRequest};
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
+use crate::dialogs::DialogMode;
 use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::dialogs::sync_pair::{SyncPairDialog, SyncPairEvent};
 use crate::network::NetworkMonitor;
@@ -47,13 +48,13 @@ pub(super) enum OpenedFrom {
 /// settings.
 pub(super) fn edit_pair(id: Option<SyncPairId>, local: Option<PathBuf>, from: OpenedFrom, wcx: &mut WinCx<'_, '_>) {
     let stored = id.and_then(|id| SettingsStore::read(wcx.cx).tools.cloud.pair(id).cloned());
-    let editing = stored.is_some();
+    let mode = if stored.is_some() { DialogMode::Edit } else { DialogMode::New };
     let pair = stored.unwrap_or_else(|| SyncPair {
         local: local.as_deref().and_then(crate::archive::local_path),
         ..Default::default()
     });
     let window = &mut *wcx.window;
-    let dialog = wcx.cx.new(|cx| SyncPairDialog::new(pair, editing, window, cx));
+    let dialog = wcx.cx.new(|cx| SyncPairDialog::new(pair, mode, window, cx));
     let answer = move |_: &mut ItemActions, e: &SyncPairEvent, wcx: &mut WinCx<'_, '_>| {
         if let SyncPairEvent::Save(pair) = e {
             SettingsStore::change(wcx.cx, |s| {

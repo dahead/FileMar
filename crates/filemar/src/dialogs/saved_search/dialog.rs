@@ -1,6 +1,6 @@
 //! The saved search dialog's entity: the fields, the choices, the folder lookup, the checks and Save.
 
-use super::choices::{self, Choices, DateMode, PeriodCount};
+use super::choices::{Choices, DateInput, DateMode, PeriodCount, SavedSearchProblem};
 use super::folder_check::FolderCheck;
 use super::inputs::Inputs;
 use crate::app_state::settings_store::SettingsStore;
@@ -10,10 +10,9 @@ use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::copy_path::PathStyle;
 use filemar_fs::listing::ExtList;
-use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::path::LocalPath;
 use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
-use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
 use std::path::{Path, PathBuf};
 
@@ -76,7 +75,7 @@ impl SavedSearchDialog {
             input
         };
         let size_text = |limit: Option<SizeLimit>| limit.map(|l| l.value.to_string()).unwrap_or_default();
-        let (date_mode, count, period, from, to) = choices::date_range(&search.modified);
+        let DateInput { mode: date_mode, count, period, from, to } = DateInput::of(&search.modified);
         let count = cx.new(|cx| NumberField::new(PeriodCount::new(count), window, cx));
         cx.subscribe(&count, |this, _, e: &NumberEvent<PeriodCount>, cx| match e {
             NumberEvent::Submit => this.save(cx),
@@ -179,98 +178,97 @@ impl SavedSearchDialog {
         });
     }
 
-    /// A size field's limit: `Ok(None)` when empty, `Err` when it is not a whole number.
-    fn size(input: &Entity<TextInput>, unit: SizeUnit, cx: &App) -> Result<Option<SizeLimit>, ()> {
+    /// A size field's limit; `None` when the field is empty.
+    fn size(input: &Entity<TextInput>, unit: SizeUnit, cx: &App) -> Result<Option<SizeLimit>, SavedSearchProblem> {
         let text = input.read(cx).text().trim();
         if text.is_empty() {
             return Ok(None);
         }
-        text.parse::<u64>().map(|value| Some(SizeLimit { value, unit })).map_err(|_| ())
+        let value = text.parse::<u64>().map_err(|_| SavedSearchProblem::SizeInvalid)?;
+        Ok(Some(SizeLimit { value, unit }))
     }
 
-    /// The search as entered (the name filled in when left empty).
-    pub(super) fn search(&self, cx: &App) -> SavedSearch {
+    /// The folder on this computer the folder field names.
+    fn folder(&self, cx: &App) -> Result<LocalPath, SavedSearchProblem> {
+        let text = self.inputs.folder.read(cx).text().trim();
+        if text.is_empty() {
+            return Err(SavedSearchProblem::FolderNeeded);
+        }
+        let place = crate::nav::typed::place(text, None).map_err(|_| SavedSearchProblem::FolderNotFound)?;
+        if place.is_remote() {
+            return Err(SavedSearchProblem::FolderOnServer);
+        }
+        place.into_local_folder().filter(|_| !self.folder_check.missing()).ok_or(SavedSearchProblem::FolderNotFound)
+    }
+
+    /// The date range as chosen and typed.
+    fn modified(&self, cx: &App) -> Result<Modified, SavedSearchProblem> {
+        let (inputs, choices) = (&self.inputs, &self.choices);
+        let count = inputs.count.read(cx).value().get();
+        // A date field: `None` when it is empty.
+        let date = |e: &Entity<TextInput>| match e.read(cx).text().trim() {
+            "" => Ok(None),
+            text => search::parse_date(text).map(Some).ok_or(SavedSearchProblem::DateInvalid),
+        };
+        Ok(match choices.date_mode {
+            DateMode::Any => Modified::Any,
+            DateMode::Within => Modified::Within { count, unit: choices.period },
+            DateMode::OlderThan => Modified::OlderThan { count, unit: choices.period },
+            DateMode::Between => match (date(&inputs.from)?, date(&inputs.to)?) {
+                (None, None) => return Err(SavedSearchProblem::DateInvalid),
+                (from, to) => Modified::Between { from, to },
+            },
+        })
+    }
+
+    /// The search as entered (the name filled in when left empty), or why it cannot be saved yet.
+    pub(super) fn entered(&self, cx: &App) -> Result<SavedSearch, SavedSearchProblem> {
         let (inputs, choices) = (&self.inputs, &self.choices);
         let text = |e: &Entity<TextInput>| e.read(cx).text().trim().to_owned();
-        let date = |e: &Entity<TextInput>| search::parse_date(e.read(cx).text());
+        let folder = self.folder(cx)?;
+        if let Some(problem) = self.name_problem(cx) {
+            return Err(problem);
+        }
         let name = match text(&inputs.name) {
             n if n.is_empty() => self.suggested_name(cx),
             n => n,
         };
-        let count = inputs.count.read(cx).value().get();
-        let modified = match choices.date_mode {
-            DateMode::Any => Modified::Any,
-            DateMode::Within => Modified::Within { count, unit: choices.period },
-            DateMode::OlderThan => Modified::OlderThan { count, unit: choices.period },
-            DateMode::Between => Modified::Between { from: date(&inputs.from), to: date(&inputs.to) },
-        };
-        SavedSearch {
+        let min_size = Self::size(&inputs.min_size, choices.min_unit, cx);
+        let max_size = Self::size(&inputs.max_size, choices.max_unit, cx);
+        let (min_size, max_size) = (min_size?, max_size?);
+        if let (Some(min), Some(max)) = (min_size, max_size)
+            && min.bytes() > max.bytes()
+        {
+            return Err(SavedSearchProblem::SizeRange);
+        }
+        Ok(SavedSearch {
             id: self.id,
             name,
-            folder: local_folder(inputs.folder.read(cx).text()),
+            folder: Some(folder),
             subfolders: choices.subfolders,
             hidden: choices.hidden,
             name_pattern: text(&inputs.name_pattern),
             extensions: ExtList::parse(inputs.extensions.read(cx).text()),
             content: text(&inputs.content),
             kind: choices.kind,
-            min_size: Self::size(&inputs.min_size, choices.min_unit, cx).ok().flatten(),
-            max_size: Self::size(&inputs.max_size, choices.max_unit, cx).ok().flatten(),
-            modified,
-        }
+            min_size,
+            max_size,
+            modified: self.modified(cx)?,
+        })
     }
 
-    /// Why the name field's text cannot be taken (a message id), shown beside the field.
-    pub(super) fn name_problem(&self, cx: &App) -> Option<&'static str> {
+    /// Why the name field's text cannot be taken, shown beside the field.
+    pub(super) fn name_problem(&self, cx: &App) -> Option<SavedSearchProblem> {
         let name = self.inputs.name.read(cx).text().trim();
         (!name.is_empty() && search::saved_name_taken(&self.others, name, self.id))
-            .then_some(tr_mark!("saved_search.name_taken"))
-    }
-
-    /// Why the search cannot be saved yet (a message id); `None` when it can.
-    pub(super) fn problem(&self, cx: &App) -> Option<&'static str> {
-        let (inputs, choices) = (&self.inputs, &self.choices);
-        let folder = inputs.folder.read(cx).text().trim();
-        if folder.is_empty() {
-            return Some(tr_mark!("saved_search.folder_needed"));
-        }
-        if on_server(folder) {
-            return Some(tr_mark!("list.search_not_on_server"));
-        }
-        if self.folder_check.missing() || local_folder(folder).is_none() {
-            return Some(tr_mark!("saved_search.folder_not_found"));
-        }
-        if let Some(problem) = self.name_problem(cx) {
-            return Some(problem);
-        }
-        let (min, max) =
-            (Self::size(&inputs.min_size, choices.min_unit, cx), Self::size(&inputs.max_size, choices.max_unit, cx));
-        match (min, max) {
-            (Err(()), _) | (_, Err(())) => return Some(tr_mark!("saved_search.size_invalid")),
-            (Ok(Some(min)), Ok(Some(max))) if min.bytes() > max.bytes() => {
-                return Some(tr_mark!("saved_search.size_range"));
-            }
-            _ => {}
-        }
-        if choices.date_mode == DateMode::Between {
-            let date = |e: &Entity<TextInput>| {
-                let text = e.read(cx).text().trim();
-                text.is_empty() || search::parse_date(text).is_some()
-            };
-            let both_empty =
-                inputs.from.read(cx).text().trim().is_empty() && inputs.to.read(cx).text().trim().is_empty();
-            if !date(&inputs.from) || !date(&inputs.to) || both_empty {
-                return Some(tr_mark!("saved_search.date_invalid"));
-            }
-        }
-        None
+            .then_some(SavedSearchProblem::NameTaken)
     }
 
     /// Saves unless something is missing; also before the folder is looked up (a folder that is gone by the time
     /// the search runs only finds nothing).
     pub(super) fn save(&mut self, cx: &mut Context<Self>) {
-        if self.problem(cx).is_none() {
-            cx.emit(SavedSearchEvent::Save(Box::new(self.search(cx))));
+        if let Ok(search) = self.entered(cx) {
+            cx.emit(SavedSearchEvent::Save(Box::new(search)));
         }
     }
 
@@ -291,9 +289,4 @@ impl SavedSearchDialog {
 /// Whether the typed folder is a server's (a saved search runs only on this computer).
 fn on_server(text: &str) -> bool {
     crate::nav::typed::place(text, None).is_ok_and(|place| place.is_remote())
-}
-
-/// The folder on this computer the typed text names; `None` for any other place and for no text.
-fn local_folder(text: &str) -> Option<LocalPath> {
-    crate::nav::typed::place(text.trim(), None).ok().and_then(Place::into_local_folder)
 }

@@ -3,6 +3,7 @@
 //! keys). Opening and closing fade and grow quickly unless Reduce motion is on. Types with a system
 //! preview handler (Windows: PDF, Office, mail) are shown by it in a native window over the preview area.
 
+use super::load::PreviewSource;
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
 use crate::app_state::settings_store::SettingsStore;
@@ -46,7 +47,7 @@ impl QuickLook {
     /// Quick look of one window; attaches the system's preview host to `window` where there is one.
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let native = NativeSlot::attach(window, cx);
-        QuickLook { open: false, preview: Preview::new(true, cx), anim: None, t: 0.0, native }
+        QuickLook { open: false, preview: Preview::new(PreviewSource::System, cx), anim: None, t: 0.0, native }
     }
 
     pub(crate) fn is_open(&self) -> bool {
