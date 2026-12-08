@@ -5,7 +5,7 @@
 use super::Then;
 use super::input::Look;
 use super::level::Placement;
-use crate::model::{Action, Glide, Opening, Player, Room};
+use crate::model::{Action, Glide, Opening, Player, Pose, Room};
 use crate::theme as tf;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
@@ -27,23 +27,17 @@ pub(crate) struct Steering {
 }
 
 impl Steering {
-    /// Glides the player to `(x, y)` looking along `angle`, then does `then`.
+    /// Glides the player into the pose `to`, then does `then`.
     pub(crate) fn walk_to(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        (x, y, angle): (f32, f32, f32),
+        to: Pose,
         duration: std::time::Duration,
         then: Then,
         cx: &mut App,
     ) {
         let d = filemar_ui_base::anim::duration(duration, vcx.host().settings(cx));
-        let p = self.player;
-        let glide = Glide {
-            from: (p.x(), p.y(), p.angle()),
-            to: (x, y, angle),
-            start: filemar_ui_base::anim::now(),
-            duration: d,
-        };
+        let glide = Glide { from: self.player.pose(), to, start: filemar_ui_base::anim::now(), duration: d };
         self.glide = Some((glide, then));
         self.held.clear();
         vcx.notify();
@@ -72,8 +66,7 @@ impl Steering {
     pub(crate) fn glide_to(&mut self, now: f64, room: &Room) {
         let dt = self.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
         let Some((glide, _)) = &self.glide else { return };
-        let ((x, y, angle), _) = glide.at(now);
-        self.player.glide_to(x, y, angle);
+        self.player.glide_to(glide.pose_at(now));
         self.player.settle(room, dt);
         self.last = Some(now);
     }
@@ -107,11 +100,10 @@ impl Steering {
     pub(crate) fn place(&mut self, room: &Room, place: Placement) {
         match place {
             Placement::Arrive(door) => {
-                let d = room.doors()[door];
-                let (x, y) = d.front(0.7);
-                self.player = Player::at(room, x, y, d.facing() + std::f32::consts::PI);
+                let pose = room.door(door).map_or(room.spawn(), |d| d.come_through(0.7));
+                self.player = Player::at(room, pose);
             }
-            Placement::Spawn => self.player = Player::at(room, room.spawn().0, room.spawn().1, room.spawn().2),
+            Placement::Spawn => self.player = Player::at(room, room.spawn()),
             Placement::Keep => {
                 self.player.keep_inside(room);
                 self.player.settle(room, 0.0);
@@ -121,12 +113,10 @@ impl Steering {
 
     /// Puts the player in front of `item` (a file on its spot, or a folder's door), if the room holds it.
     pub(crate) fn face(&mut self, room: &Room, item: ItemIx) {
-        if let Some(s) = room.spot_of(item).map(|s| room.spots()[s]) {
-            let (x, y, angle) = room.view_of(&s);
-            self.player = Player::at(room, x, y, angle);
-        } else if let Some(d) = room.door_of(Opening::Folder(item)).map(|d| room.doors()[d]) {
-            let (x, y) = d.front(1.3);
-            self.player = Player::at(room, x, y, d.facing());
+        if let Some(s) = room.spot_of(item) {
+            self.player = Player::at(room, room.view_of(s));
+        } else if let Some(d) = room.door_of(Opening::Folder(item)).and_then(|d| room.door(d)) {
+            self.player = Player::at(room, d.seen_from(1.3));
         }
     }
 }

@@ -6,7 +6,7 @@
 use super::hud::FpsHud;
 use super::level::Level;
 use super::{Fps, Overlay, Target, Then};
-use crate::model::{Opening, Task};
+use crate::model::{Opening, Task, WingId};
 use crate::theme as tf;
 use filemar_core::settings::ClassicMode;
 use filemar_fs::listing::ItemIx;
@@ -35,7 +35,7 @@ impl Fps {
             Then::Wing(w) => {
                 // The plan may have changed during the glide or beam: follow the list first, then check the wing.
                 self.sync(vcx);
-                if w as usize >= self.level.plan.wings.len() {
+                if !self.level.plan.holds(w) {
                     return vcx.notify();
                 }
                 let place = self.level.enter_wing(vcx, w);
@@ -50,13 +50,12 @@ impl Fps {
         let Some(target) = self.level.aimed(&vcx.read(), self.arms.aim) else { return };
         match target {
             Target::Door(d) => {
-                let door = self.level.room.doors()[d as usize];
+                let Some(&door) = self.level.room.door(d) else { return };
                 if door.opening == Opening::Exit {
                     return self.parent(vcx, cx);
                 }
-                let Some(then) = self.level.door_then(&vcx.read(), d as usize) else { return };
-                let (x, y) = door.front(0.05);
-                self.steer.walk_to(vcx, (x, y, door.facing()), tf::ENTER, then, cx);
+                let Some(then) = self.level.door_then(&vcx.read(), door.opening) else { return };
+                self.steer.walk_to(vcx, door.seen_from(0.05), tf::ENTER, then, cx);
             }
             Target::File(item) => {
                 // An archive opens like a folder (a file on a server is no place).
@@ -81,12 +80,9 @@ impl Fps {
             self.screen.toast(vcx, t("fps.top_level").to_owned());
             return vcx.notify();
         }
-        let exit = self.level.room.way_out().filter(|_| self.level.wing == 0).copied();
+        let exit = self.level.room.way_out().filter(|_| self.level.wing == WingId::HALL).copied();
         match exit {
-            Some(d) => {
-                let (x, y) = d.front(0.05);
-                self.steer.walk_to(vcx, (x, y, d.facing()), tf::LEAVE, Then::Parent, cx);
-            }
+            Some(d) => self.steer.walk_to(vcx, d.seen_from(0.05), tf::LEAVE, Then::Parent, cx),
             None => self.then(vcx, Then::Parent),
         }
     }
@@ -106,8 +102,8 @@ pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target
     if task == Task::Second {
         let room = &level.room;
         let center = match target {
-            Some(Target::File(i)) => room.spot_of(i).map(|s| (room.spots()[s].x, room.spots()[s].y)),
-            Some(Target::Door(d)) => Some(room.doors()[d as usize].front(0.5)),
+            Some(Target::File(i)) => room.spot_of(i).map(|s| (s.x, s.y)),
+            Some(Target::Door(d)) => room.door(d).map(|door| door.front(0.5)),
             None => None,
         };
         if let Some((cx0, cy0)) = center {

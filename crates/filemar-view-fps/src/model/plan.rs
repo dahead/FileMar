@@ -9,27 +9,48 @@ pub(crate) const ROOM_MAX: usize = 120;
 /// The most wing doors of one hall.
 pub(crate) const FAN: usize = 16;
 
+/// A wing of a folder's plan.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct WingId(u16);
+
+impl WingId {
+    /// The hall the player enters a folder through.
+    pub(crate) const HALL: WingId = WingId(0);
+}
+
 /// A wing: the items it holds (positions in the view's order), the wing it hangs from and its own wings.
 #[derive(Clone, Debug)]
 pub(crate) struct Wing {
-    pub parent: Option<u16>,
+    pub parent: Option<WingId>,
     pub range: Range<usize>,
-    pub children: Vec<u16>,
+    pub children: Vec<WingId>,
 }
 
-/// A folder's rooms: wing 0 is the hall the player enters.
+/// A folder's rooms, the hall first.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
-    pub wings: Vec<Wing>,
+    wings: Vec<Wing>,
+}
+
+impl std::ops::Index<WingId> for Plan {
+    type Output = Wing;
+
+    fn index(&self, wing: WingId) -> &Wing {
+        &self.wings[usize::from(wing.0)]
+    }
 }
 
 impl Plan {
+    /// Whether the plan has wing `wing` (a plan made for fewer items has fewer wings).
+    pub(crate) fn holds(&self, wing: WingId) -> bool {
+        usize::from(wing.0) < self.wings.len()
+    }
+
     /// The room (wing without wings of its own) that holds view position `pos`.
-    pub(crate) fn leaf_of(&self, pos: usize) -> u16 {
-        let mut w = 0u16;
+    pub(crate) fn leaf_of(&self, pos: usize) -> WingId {
+        let mut w = WingId::HALL;
         loop {
-            let wing = &self.wings[w as usize];
-            match wing.children.iter().find(|&&c| self.wings[c as usize].range.contains(&pos)) {
+            match self[w].children.iter().find(|&&c| self[c].range.contains(&pos)) {
                 Some(&c) => w = c,
                 None => return w,
             }
@@ -44,8 +65,8 @@ pub(crate) fn plan(n: usize) -> Plan {
     plan
 }
 
-fn split(plan: &mut Plan, range: Range<usize>, parent: Option<u16>) -> u16 {
-    let index = plan.wings.len() as u16;
+fn split(plan: &mut Plan, range: Range<usize>, parent: Option<WingId>) -> WingId {
+    let index = WingId(plan.wings.len() as u16);
     plan.wings.push(Wing { parent, range: range.clone(), children: Vec::new() });
     let len = range.len();
     if len <= ROOM_MAX {
@@ -62,7 +83,7 @@ fn split(plan: &mut Plan, range: Range<usize>, parent: Option<u16>) -> u16 {
         let (a, b) = (range.start + len * k / parts, range.start + len * (k + 1) / parts);
         children.push(split(plan, a..b, Some(index)));
     }
-    plan.wings[index as usize].children = children;
+    plan.wings[usize::from(index.0)].children = children;
     index
 }
 

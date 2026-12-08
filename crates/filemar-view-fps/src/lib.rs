@@ -81,14 +81,14 @@ pub(crate) enum Target {
     /// A file standing in the room (its item).
     File(ItemIx),
     /// A door of the room.
-    Door(u16),
+    Door(model::DoorIx),
 }
 
 /// What happens when a glide ends.
 #[derive(Clone, Debug)]
 pub(crate) enum Then {
     Enter(Place),
-    Wing(u16),
+    Wing(model::WingId),
     Parent,
     /// In front of a file (its item).
     Teleport(ItemRef),

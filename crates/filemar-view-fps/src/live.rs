@@ -77,7 +77,7 @@ impl Live {
         // The spots of a room built for other item indices stand for other files.
         let room_fits = level.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
         for &i in applied.removed.iter().filter(|_| room_fits) {
-            let Some(s) = level.room.spot_of(i).map(|s| level.room.spots()[s]) else { continue };
+            let Some(s) = level.room.spot_of(i) else { continue };
             let class = class(&vcx.read(), i);
             let scale = sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);
             let z = level.room.ground(s.x, s.y);

@@ -2,7 +2,7 @@
 //! too high to step up (sliding along them like the classic games); the feet follow the floor, climbing a step or
 //! dropping down a ledge smoothly. The glide walks the player somewhere by itself (out of the room).
 
-use super::room::Room;
+use super::room::{Pose, Room};
 use std::f32::consts::{PI, TAU};
 
 /// The player's radius (cells): how close a wall can come.
@@ -56,9 +56,14 @@ impl Player {
         self.walked
     }
 
-    /// A player standing on the floor of `room` at `(x, y)`.
-    pub(crate) fn at(room: &Room, x: f32, y: f32, angle: f32) -> Self {
+    /// A player standing on the floor of `room` in `pose`.
+    pub(crate) fn at(room: &Room, pose: Pose) -> Self {
+        let Pose { x, y, angle } = pose;
         Player { x, y, z: room.ground(x, y), angle, ..Default::default() }
+    }
+
+    pub(crate) fn pose(&self) -> Pose {
+        Pose { x: self.x, y: self.y, angle: self.angle }
     }
 
     /// The height of the eye.
@@ -80,8 +85,9 @@ impl Player {
         (self.angle.cos(), self.angle.sin())
     }
 
-    /// Moves to `x`, `y` facing `angle` (a glide), counting the distance as walked (for the head bob).
-    pub(crate) fn glide_to(&mut self, x: f32, y: f32, angle: f32) {
+    /// Moves into `pose` (a glide), counting the distance as walked (for the head bob).
+    pub(crate) fn glide_to(&mut self, pose: Pose) {
+        let Pose { x, y, angle } = pose;
         self.walked += ((x - self.x).powi(2) + (y - self.y).powi(2)).sqrt();
         (self.x, self.y, self.angle) = (x, y, angle);
     }
@@ -139,19 +145,28 @@ pub(crate) fn turn_between(a: f32, b: f32) -> f32 {
 /// A walk the view makes by itself: from a pose to a pose over `duration` seconds, eased out.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Glide {
-    pub from: (f32, f32, f32),
-    pub to: (f32, f32, f32),
+    pub from: Pose,
+    pub to: Pose,
     pub start: f64,
     pub duration: f32,
 }
 
 impl Glide {
-    /// The pose at time `now` and whether the glide is done.
-    pub(crate) fn at(&self, now: f64) -> ((f32, f32, f32), bool) {
-        let t = if self.duration <= 0.0 { 1.0 } else { (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0) };
+    /// How much of the glide's time has passed at `now` (0 to 1).
+    fn progress(&self, now: f64) -> f32 {
+        if self.duration <= 0.0 { 1.0 } else { (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0) }
+    }
+
+    /// The pose at time `now`.
+    pub(crate) fn pose_at(&self, now: f64) -> Pose {
+        let t = self.progress(now);
         let e = 1.0 - (1.0 - t) * (1.0 - t);
         let (a, b) = (self.from, self.to);
-        let angle = a.2 + turn_between(a.2, b.2) * e;
-        ((a.0 + (b.0 - a.0) * e, a.1 + (b.1 - a.1) * e, angle), t >= 1.0)
+        Pose { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, angle: a.angle + turn_between(a.angle, b.angle) * e }
+    }
+
+    /// Whether the glide has arrived at `now`.
+    pub(crate) fn done(&self, now: f64) -> bool {
+        self.progress(now) >= 1.0
     }
 }

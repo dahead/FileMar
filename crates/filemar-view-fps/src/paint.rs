@@ -7,7 +7,6 @@ use super::level::Level;
 use super::live::Watch;
 use super::render::{self, DoorLook, SpriteDraw, SpriteLook};
 use super::{Fps, Overlay, Target, labels};
-use crate::model::Opening;
 use crate::model::Weapon;
 use crate::theme as tf;
 use filemar_fs::time::Timestamp;
@@ -38,7 +37,7 @@ impl ViewPaint for Fps {
     fn advance(&mut self, vcx: &mut ViewMut<'_>, _: Bounds<Pixels>, _: &mut Window, _: &mut App) -> FrameInfo {
         let now = filemar_ui_base::anim::now();
         let mut arrived = false;
-        if self.steer.glide.as_ref().is_some_and(|(glide, _)| glide.at(now).1) {
+        if self.steer.glide.as_ref().is_some_and(|(glide, _)| glide.done(now)) {
             self.steer.glide_to(now, &self.level.room);
             if let Some((_, then)) = self.steer.glide.take() {
                 self.then(vcx, then);
@@ -120,10 +119,7 @@ impl ViewPaint for Fps {
             accent,
         };
         let aim = render::render(&mut self.paint.canvas, &scene, &mut sprites);
-        self.arms.aim = aim.and_then(|a| match a {
-            render::Aim::Sprite(i) => sprites[i].item.map(Target::File),
-            render::Aim::Door(d) => Some(Target::Door(d)),
-        });
+        self.arms.aim = aim;
         self.paint.sprites = sprites;
         let image = self.paint.canvas.image.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {
@@ -179,20 +175,13 @@ impl FpsCanvas {
     ) -> bool {
         let mut doors = std::mem::take(&mut self.doors);
         doors.clear();
-        for (d, door) in level.room.doors().iter().enumerate() {
-            let item = match door.opening {
-                Opening::Folder(i) => Some(i),
-                _ => None,
-            };
-            let height = match door.opening {
-                Opening::Folder(i) => watch.counts.door_height(&vcx.read(), i),
-                _ => tf::DOOR_MAX,
-            };
+        for (d, door) in level.room.doors() {
+            let item = door.opening.folder();
             doors.push(DoorLook {
-                kind: level.door_kind(&vcx.read(), d),
-                height,
+                kind: level.door_kind(&vcx.read(), door.opening),
+                height: item.map_or(tf::DOOR_MAX, |i| watch.counts.door_height(&vcx.read(), i)),
                 tagged: item.is_some_and(|i| vcx.core.sel().is_selected(i)),
-                aimed: aimed == Some(Target::Door(d as u16)),
+                aimed: aimed == Some(Target::Door(d)),
             });
         }
         self.doors = doors;

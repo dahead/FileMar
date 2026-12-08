@@ -4,8 +4,10 @@
 //! [`Style::lay_out`](super::layout::Style::lay_out) lays a room out; files stand on the floor and are not solid, the player walks
 //! through them.
 
+use super::plan::WingId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::FileClass;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 /// What a door leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,16 +19,90 @@ pub(crate) enum Opening {
     /// A subfolder: its item.
     Folder(ItemIx),
     /// A wing of the same folder.
-    Wing(u16),
+    Wing(WingId),
 }
 
-/// A door: its wall cell, the direction from it into the room and the height of the floor in front of it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Door {
+impl Opening {
+    /// The subfolder behind the door.
+    pub(crate) fn folder(self) -> Option<ItemIx> {
+        match self {
+            Opening::Folder(item) => Some(item),
+            Opening::Exit | Opening::Back | Opening::Wing(_) => None,
+        }
+    }
+}
+
+/// A cell of the grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct CellPos {
     pub x: i32,
     pub y: i32,
-    pub nx: i32,
-    pub ny: i32,
+}
+
+/// The side something faces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Facing {
+    North,
+    South,
+    East,
+    West,
+}
+
+impl Facing {
+    /// One cell that way.
+    pub(crate) fn normal(self) -> (i32, i32) {
+        match self {
+            Facing::North => (0, -1),
+            Facing::South => (0, 1),
+            Facing::East => (1, 0),
+            Facing::West => (-1, 0),
+        }
+    }
+
+    /// The heading that looks that way.
+    pub(crate) fn angle(self) -> f32 {
+        match self {
+            Facing::North => -FRAC_PI_2,
+            Facing::South => FRAC_PI_2,
+            Facing::East => 0.0,
+            Facing::West => PI,
+        }
+    }
+
+    pub(crate) fn opposite(self) -> Facing {
+        match self {
+            Facing::North => Facing::South,
+            Facing::South => Facing::North,
+            Facing::East => Facing::West,
+            Facing::West => Facing::East,
+        }
+    }
+}
+
+/// Where a player stands and looks: a point (cells) and a heading (radians: 0 east, increasing towards south).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Pose {
+    pub x: f32,
+    pub y: f32,
+    pub angle: f32,
+}
+
+/// A door of a room: its place among the room's doors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DoorIx(u16);
+
+impl DoorIx {
+    /// The door's place in a list that holds one entry per door of the room.
+    pub(crate) fn slot(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+/// A door: its wall cell, the side it faces (into the room) and the height of the floor in front of it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Door {
+    pub at: CellPos,
+    pub facing: Facing,
     pub z: f32,
     pub opening: Opening,
 }
@@ -34,12 +110,20 @@ pub(crate) struct Door {
 impl Door {
     /// The point `dist` cells in front of the door's middle.
     pub(crate) fn front(&self, dist: f32) -> (f32, f32) {
-        (self.x as f32 + 0.5 + (self.nx as f32) * (0.5 + dist), self.y as f32 + 0.5 + (self.ny as f32) * (0.5 + dist))
+        let (nx, ny) = self.facing.normal();
+        (self.at.x as f32 + 0.5 + (nx as f32) * (0.5 + dist), self.at.y as f32 + 0.5 + (ny as f32) * (0.5 + dist))
     }
 
-    /// The angle looking at the door from in front of it.
-    pub(crate) fn facing(&self) -> f32 {
-        (-(self.ny as f32)).atan2(-(self.nx as f32))
+    /// Standing `dist` cells in front of the door, looking at it.
+    pub(crate) fn seen_from(&self, dist: f32) -> Pose {
+        let (x, y) = self.front(dist);
+        Pose { x, y, angle: self.facing.opposite().angle() }
+    }
+
+    /// Standing `dist` cells in front of the door, looking into the room.
+    pub(crate) fn come_through(&self, dist: f32) -> Pose {
+        let (x, y) = self.front(dist);
+        Pose { x, y, angle: self.facing.angle() }
     }
 }
 
@@ -68,25 +152,21 @@ pub(crate) struct Sign {
 pub(crate) enum Cell {
     Floor,
     Wall,
-    /// A door: its index in [`Room::doors`].
-    Door(u16),
+    Door(DoorIx),
 }
-
-pub(super) const WALL: u16 = u16::MAX;
-pub(super) const FLOOR: u16 = u16::MAX - 1;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Room {
     w: i32,
     h: i32,
-    cells: Vec<u16>,
+    cells: Vec<Cell>,
     floors: Vec<f32>,
     ceilings: Vec<f32>,
     doors: Vec<Door>,
     spots: Vec<Spot>,
     signs: Vec<Sign>,
-    /// Where the player arrives (x, y, angle).
-    spawn: (f32, f32, f32),
+    /// Where the player arrives.
+    spawn: Pose,
     /// The aisle's middle (x of its cells' centers): where the player stands to look at a file.
     aisle: f32,
 }
@@ -98,7 +178,7 @@ impl Room {
         Room {
             w,
             h,
-            cells: vec![WALL; n],
+            cells: vec![Cell::Wall; n],
             floors: vec![0.0; n],
             ceilings: vec![ceiling; n],
             aisle,
@@ -114,8 +194,13 @@ impl Room {
         self.h
     }
 
-    pub(crate) fn doors(&self) -> &[Door] {
-        &self.doors
+    /// The room's doors, the way out first.
+    pub(crate) fn doors(&self) -> impl Iterator<Item = (DoorIx, &Door)> {
+        self.doors.iter().enumerate().map(|(i, door)| (DoorIx(i as u16), door))
+    }
+
+    pub(crate) fn door(&self, d: DoorIx) -> Option<&Door> {
+        self.doors.get(d.slot())
     }
 
     pub(crate) fn spots(&self) -> &[Spot] {
@@ -126,8 +211,8 @@ impl Room {
         &self.signs
     }
 
-    /// Where the player arrives (x, y, angle).
-    pub(crate) fn spawn(&self) -> (f32, f32, f32) {
+    /// Where the player arrives.
+    pub(crate) fn spawn(&self) -> Pose {
         self.spawn
     }
 
@@ -142,11 +227,7 @@ impl Room {
     }
 
     pub(crate) fn cell(&self, x: i32, y: i32) -> Cell {
-        match self.index(x, y).map(|i| self.cells[i]) {
-            None | Some(WALL) => Cell::Wall,
-            Some(FLOOR) => Cell::Floor,
-            Some(d) => Cell::Door(d),
-        }
+        self.index(x, y).map_or(Cell::Wall, |i| self.cells[i])
     }
 
     /// Whether the player cannot stand in the cell.
@@ -171,12 +252,13 @@ impl Room {
         self.floor_at(x.floor() as i32, y.floor() as i32)
     }
 
-    pub(crate) fn door_of(&self, opening: Opening) -> Option<usize> {
-        self.doors.iter().position(|d| d.opening == opening)
+    pub(crate) fn door_of(&self, opening: Opening) -> Option<DoorIx> {
+        self.doors().find(|(_, door)| door.opening == opening).map(|(d, _)| d)
     }
 
-    pub(crate) fn spot_of(&self, item: ItemIx) -> Option<usize> {
-        self.spots.iter().position(|s| s.item == item)
+    /// The spot file `item` stands on.
+    pub(crate) fn spot_of(&self, item: ItemIx) -> Option<&Spot> {
+        self.spots.iter().find(|s| s.item == item)
     }
 
     /// The door of the way out (exit or back).
@@ -185,23 +267,21 @@ impl Room {
     }
 
     /// Where to stand to look at file `s`: in the aisle on its row, facing it.
-    pub(crate) fn view_of(&self, s: &Spot) -> (f32, f32, f32) {
-        let side = if s.x < self.aisle { -1.0 } else { 1.0 };
-        let x = self.aisle + side * 0.6;
-        let angle = if side < 0.0 { std::f32::consts::PI } else { 0.0 };
-        (x, s.y, angle)
+    pub(crate) fn view_of(&self, s: &Spot) -> Pose {
+        let (side, facing) = if s.x < self.aisle { (-1.0, Facing::West) } else { (1.0, Facing::East) };
+        Pose { x: self.aisle + side * 0.6, y: s.y, angle: facing.angle() }
     }
 
-    pub(super) fn set(&mut self, x: i32, y: i32, v: u16) {
-        if let Some(i) = self.index(x, y) {
-            self.cells[i] = v;
+    pub(super) fn set(&mut self, at: CellPos, cell: Cell) {
+        if let Some(i) = self.index(at.x, at.y) {
+            self.cells[i] = cell;
         }
     }
 
     /// Puts door `d` into its wall cell.
     pub(super) fn add_door(&mut self, d: Door) {
-        let i = self.doors.len() as u16;
-        self.set(d.x, d.y, i);
+        let ix = DoorIx(self.doors.len() as u16);
+        self.set(d.at, Cell::Door(ix));
         self.doors.push(d);
     }
 
@@ -218,12 +298,12 @@ impl Room {
         self.signs.push(sign);
     }
 
-    pub(super) fn set_spawn(&mut self, spawn: (f32, f32, f32)) {
+    pub(super) fn set_spawn(&mut self, spawn: Pose) {
         self.spawn = spawn;
     }
 
-    pub(super) fn set_heights(&mut self, x: i32, y: i32, floor: f32, ceiling: f32) {
-        if let Some(i) = self.index(x, y) {
+    pub(super) fn set_heights(&mut self, at: CellPos, floor: f32, ceiling: f32) {
+        if let Some(i) = self.index(at.x, at.y) {
             self.floors[i] = floor;
             self.ceilings[i] = ceiling;
         }

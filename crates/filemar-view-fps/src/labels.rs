@@ -66,8 +66,8 @@ impl FpsCanvas {
     ) {
         let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let mut buf = String::new();
-        for (d, door) in level.room.doors().iter().enumerate() {
-            let (fx, fy) = (door.x as f32 + 0.5 + door.nx as f32 * 0.5, door.y as f32 + 0.5 + door.ny as f32 * 0.5);
+        for (d, door) in level.room.doors() {
+            let (fx, fy) = door.front(0.0);
             let Some((sx, depth)) = cam.project(&p, fx, fy) else { continue };
             if depth > tf::DOOR_FAR_RANGE || !self.column_clear(sx, depth) {
                 continue;
@@ -78,7 +78,7 @@ impl FpsCanvas {
             if far && (sx - self.canvas.image.w as f32 / 2.0).abs() > cone {
                 continue;
             }
-            let height = self.doors.get(d).map_or(tf::DOOR_MAX, |l| l.height);
+            let height = self.doors.get(d.slot()).map_or(tf::DOOR_MAX, |l| l.height);
             let at = self.to_window(sx, cam.y_at(door.z + height + 0.03, depth));
             let size = if depth < 2.5 {
                 Size::Map
@@ -98,7 +98,7 @@ impl FpsCanvas {
                 }
                 Opening::Back => (Cow::Borrowed(t("fps.back_to_hall")), tf::WING_SIGN),
                 Opening::Wing(w) => {
-                    let n = level.plan.wings[w as usize].range.len();
+                    let n = level.plan[w].range.len();
                     buf.push_str(&tn!("common.items", n, n));
                     (level.wing_range(&vcx.read(), w).into(), tf::WING_SIGN)
                 }
@@ -212,17 +212,17 @@ pub(crate) fn paint_aimed(
             let path = vcx.item_location(item).map(|f| f.to_string()).unwrap_or_default();
             (vcx.display_name(item).to_owned(), detail, path)
         }
-        (Target::Door(d), None) => match level.room.doors()[d as usize].opening {
-            Opening::Exit => {
+        (Target::Door(d), None) => match level.room.door(d).map(|door| door.opening) {
+            Some(Opening::Exit) => {
                 let path = vcx.core.parent(true).map(|p| p.address(&[]).into_owned()).unwrap_or_default();
                 (t("fps.exit").to_owned(), t("fps.exit_hint").to_owned(), path)
             }
-            Opening::Back => (t("fps.back_to_hall").to_owned(), String::new(), String::new()),
-            Opening::Wing(w) => {
-                let n = level.plan.wings[w as usize].range.len();
+            Some(Opening::Back) => (t("fps.back_to_hall").to_owned(), String::new(), String::new()),
+            Some(Opening::Wing(w)) => {
+                let n = level.plan[w].range.len();
                 (level.wing_range(vcx, w), tn!("common.items", n, n), String::new())
             }
-            Opening::Folder(_) => return,
+            Some(Opening::Folder(_)) | None => return,
         },
         (Target::File(_), None) => return,
     };

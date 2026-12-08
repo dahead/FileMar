@@ -6,8 +6,8 @@
 //! textures repeat on taller walls. Every pixel gets its depth for the sprites.
 
 use super::art::{self, Art, DoorKind, Tex};
-use super::render::{Aim, Camera, Canvas, DoorLook, Scene};
-use crate::model::Cell;
+use super::render::{Camera, Canvas, DoorLook, Scene};
+use crate::model::{Cell, DoorIx};
 use crate::model::{March, Side};
 use crate::theme as tf;
 
@@ -39,7 +39,7 @@ fn wall_v(z: f32) -> f32 {
 }
 
 /// Draws the world into `c`; returns the door under the crosshair.
-pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<Aim> {
+pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<DoorIx> {
     let (p, (dx, dy), (qx, qy)) = (&s.player, cam.dir, cam.plane);
     let (w, h) = (c.image.w, c.image.h);
     let art::Surfaces { wall, floor: floor_tex, ceiling: ceiling_tex } = a.surfaces(s.theme);
@@ -105,9 +105,19 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
                         break;
                     }
                 }
-                Cell::Door(i) if s.doors.get(i as usize).is_some() => {
-                    let look = s.doors[i as usize];
-                    let base = room.doors()[i as usize].z;
+                Cell::Wall => {
+                    column.face(c, cam, wall, at.u, d, f, top, bottom);
+                    c.z[x] = d;
+                    break;
+                }
+                Cell::Door(i) => {
+                    // A door without its look (a room rebuilt since the looks were made) is drawn as wall.
+                    let Some((look, door)) = s.doors.get(i.slot()).zip(room.door(i)) else {
+                        column.face(c, cam, wall, at.u, d, f, top, bottom);
+                        c.z[x] = d;
+                        break;
+                    };
+                    let (look, base) = (*look, door.z);
                     for y in rows(top, bottom, h) {
                         let z = eye - (y as f32 + 0.5 - cam.horizon) * d / cam.focal;
                         let idx = y * w + x;
@@ -115,13 +125,8 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
                         c.zb[idx] = d;
                     }
                     if x == w / 2 && d <= s.reach {
-                        aim = Some(Aim::Door(i));
+                        aim = Some(i);
                     }
-                    c.z[x] = d;
-                    break;
-                }
-                _ => {
-                    column.face(c, cam, wall, at.u, d, f, top, bottom);
                     c.z[x] = d;
                     break;
                 }

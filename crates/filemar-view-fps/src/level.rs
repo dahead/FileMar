@@ -4,7 +4,7 @@
 
 use super::art::{DoorKind, RoomTheme};
 use super::{Target, Then};
-use crate::model::{self, Opening, Plan, Room, Style};
+use crate::model::{self, DoorIx, Opening, Plan, Room, Style, WingId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
@@ -21,10 +21,10 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 #[derive(Default)]
 pub(crate) struct Level {
     pub(crate) plan: Plan,
-    pub(crate) wing: u16,
+    pub(crate) wing: WingId,
     pub(crate) room: Room,
     spot_names: Vec<u64>,
-    pub(crate) built: Option<(ViewStamp, u64, u16)>,
+    pub(crate) built: Option<(ViewStamp, u64, WingId)>,
     pub(crate) folder: Option<Place>,
     pub(crate) came_from: Option<Place>,
     pub(crate) theme: RoomTheme,
@@ -38,8 +38,8 @@ pub(crate) enum Placement {
     Keep,
     /// At the room's spawn point.
     Spawn,
-    /// In front of door `.0`, looking into the room.
-    Arrive(usize),
+    /// In front of a door, looking into the room.
+    Arrive(DoorIx),
 }
 
 /// What [`Level::sync`] changed: whether the folder is another one, and where the player stands.
@@ -77,9 +77,9 @@ impl Level {
         self.plan = model::plan(vcx.core.shown().view().len());
         if folder == FolderVisit::New {
             self.folder = vcx.core.place().cloned();
-            self.wing = 0;
-        } else if self.wing as usize >= self.plan.wings.len() {
-            self.wing = 0;
+            self.wing = WingId::HALL;
+        } else if !self.plan.holds(self.wing) {
+            self.wing = WingId::HALL;
         }
         let arrival = self.arrival(vcx);
         if let Some((wing, _)) = arrival {
@@ -91,8 +91,9 @@ impl Level {
         }
         self.build_room(vcx, keep.as_ref());
         self.built = Some((key.0, key.1, self.wing));
-        let place = match arrival {
-            Some((_, door)) => Placement::Arrive(door),
+        let door = arrival.and_then(|(_, folder)| self.room.door_of(Opening::Folder(folder)));
+        let place = match door {
+            Some(door) => Placement::Arrive(door),
             None if folder == FolderVisit::New || !same_wing => Placement::Spawn,
             None => Placement::Keep,
         };
@@ -100,7 +101,7 @@ impl Level {
     }
 
     /// Shows wing `w`, entered from the wing shown now: the player arrives at the door back to it.
-    pub(crate) fn enter_wing(&mut self, vcx: &mut ViewMut<'_>, w: u16) -> Placement {
+    pub(crate) fn enter_wing(&mut self, vcx: &mut ViewMut<'_>, w: WingId) -> Placement {
         let from = self.wing;
         self.show_wing(vcx, w);
         match self.room.door_of(Opening::Wing(from)) {
@@ -117,14 +118,15 @@ impl Level {
         }
     }
 
-    fn show_wing(&mut self, vcx: &mut ViewMut<'_>, w: u16) {
+    fn show_wing(&mut self, vcx: &mut ViewMut<'_>, w: WingId) {
         self.wing = w;
         self.build_room(vcx, None);
         self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), w));
     }
 
-    /// The wing and door the player arrives at after walking out of a subfolder, once that folder is listed.
-    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<(u16, usize)> {
+    /// The wing the player arrives in after walking out of a subfolder and that folder's item (the player arrives
+    /// at its door), once the folder is listed.
+    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<(WingId, ItemIx)> {
         self.came_from.as_ref()?;
         if vcx.is_loading() {
             return None;
@@ -133,16 +135,12 @@ impl Level {
         let name = from.name()?;
         let pos = vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)?;
         let item = vcx.core.shown().view()[pos];
-        let wing = self.plan.leaf_of(pos);
-        let w = &self.plan.wings[wing as usize];
-        let doors = door_openings(&vcx.read(), w);
-        let door = doors.iter().position(|&o| o == Opening::Folder(item))? + 1;
-        Some((wing, door))
+        Some((self.plan.leaf_of(pos), item))
     }
 
     fn build_room(&mut self, vcx: &mut ViewMut<'_>, keep: Option<&Room>) {
-        let w = self.plan.wings[self.wing as usize].clone();
-        let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
+        let w = self.plan[self.wing].clone();
+        let out = if self.wing == WingId::HALL { Opening::Exit } else { Opening::Back };
         let doors = door_openings(&vcx.read(), &w);
         let files: Vec<(ItemIx, FileClass)> = if w.children.is_empty() {
             let range = vcx.core.shown().view()[w.range.clone()].iter().copied();
@@ -184,9 +182,9 @@ impl Level {
         h.finish()
     }
 
-    /// The kind of door `d` of the room.
-    pub(crate) fn door_kind(&self, vcx: &ViewRead<'_>, d: usize) -> DoorKind {
-        match self.room.doors()[d].opening {
+    /// The kind of a door with `opening`.
+    pub(crate) fn door_kind(&self, vcx: &ViewRead<'_>, opening: Opening) -> DoorKind {
+        match opening {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
@@ -220,18 +218,15 @@ impl Level {
     pub(crate) fn target_item(&self, t: Target) -> Option<ItemIx> {
         match t {
             Target::File(i) => Some(i),
-            Target::Door(d) => match self.room.doors().get(d as usize)?.opening {
-                Opening::Folder(i) => Some(i),
-                _ => None,
-            },
+            Target::Door(d) => self.room.door(d)?.opening.folder(),
         }
     }
 
-    /// What going through door `d` of the room leads to (`None`: a way back with nothing behind it).
-    pub(crate) fn door_then(&self, vcx: &ViewRead<'_>, d: usize) -> Option<Then> {
-        Some(match self.room.doors().get(d)?.opening {
+    /// What going through a door with `opening` leads to (`None`: a way back with nothing behind it).
+    pub(crate) fn door_then(&self, vcx: &ViewRead<'_>, opening: Opening) -> Option<Then> {
+        Some(match opening {
             Opening::Exit => Then::Parent,
-            Opening::Back => Then::Wing(self.plan.wings[self.wing as usize].parent?),
+            Opening::Back => Then::Wing(self.plan[self.wing].parent?),
             Opening::Wing(w) => Then::Wing(w),
             Opening::Folder(i) => Then::Enter(vcx.item_place(i)?),
         })
@@ -239,8 +234,8 @@ impl Level {
 
     /// "first – last": the names a wing holds, each cut to as few letters as tell it apart from the neighboring
     /// wings (like a dictionary's guide words).
-    pub(crate) fn wing_range(&self, vcx: &ViewRead<'_>, wing: u16) -> String {
-        let r = self.plan.wings[wing as usize].range.clone();
+    pub(crate) fn wing_range(&self, vcx: &ViewRead<'_>, wing: WingId) -> String {
+        let r = self.plan[wing].range.clone();
         if r.is_empty() {
             return String::new();
         }

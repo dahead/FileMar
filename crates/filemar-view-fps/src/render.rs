@@ -4,6 +4,7 @@
 //! distance in a few steps. What the crosshair is on comes out of the same pass. Nothing here allocates once the
 //! buffers have their size.
 
+use super::Target;
 use super::art::{self, ACCENT_KEY, Art, DoorKind, RoomTheme, Tex};
 use crate::model::{Player, Room, Weapon};
 use crate::theme as tf;
@@ -90,15 +91,6 @@ pub(super) struct Scene<'a> {
     pub(crate) accent: u32,
 }
 
-/// What the crosshair is on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Aim {
-    /// A sprite: its index in the frame's sprites.
-    Sprite(usize),
-    /// A door: its index in the room.
-    Door(u16),
-}
-
 /// Camera values shared by the passes.
 #[derive(Clone, Copy)]
 pub(super) struct Camera {
@@ -149,18 +141,18 @@ impl Camera {
 }
 
 /// Draws `scene` into `c` with `sprites` (sorted here, far to near); returns what the crosshair is on.
-pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> Option<Aim> {
+pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> Option<Target> {
     let a = art::art();
     let mut cam = Camera::new(&s.player, s.fov, c.image.w, c.image.h, s.bob);
     cam.range = s.light;
-    let mut aim = super::world::world(c, s, &cam, a);
+    let mut aim = super::world::world(c, s, &cam, a).map(Target::Door);
     for sp in sprites.iter_mut() {
         sp.depth = cam.project(&s.player, sp.x, sp.y).map_or(-1.0, |p| p.1);
     }
     sprites.sort_unstable_by(|x, y| y.depth.total_cmp(&x.depth));
-    for (i, sp) in sprites.iter().enumerate() {
-        if draw_sprite(c, &cam, s, a, sp) {
-            aim = Some(Aim::Sprite(i));
+    for sp in sprites.iter() {
+        if let Some(file) = draw_sprite(c, &cam, s, a, sp) {
+            aim = Some(Target::File(file));
         }
     }
     if let Some(weapon) = s.weapon {
@@ -169,12 +161,12 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> O
     aim
 }
 
-/// Draws one sprite; returns whether it lies under the crosshair (in front of what was found so far).
-fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw) -> bool {
+/// Draws one sprite; returns its file when it lies under the crosshair (in front of what was found so far).
+fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw) -> Option<ItemIx> {
     if sp.depth <= 0.05 || sp.alpha <= 0.0 {
-        return false;
+        return None;
     }
-    let Some((sx, depth)) = cam.project(&s.player, sp.x, sp.y) else { return false };
+    let (sx, depth) = cam.project(&s.player, sp.x, sp.y)?;
     let size = cam.focal / depth * sp.scale;
     let (w, h) = (c.image.w as i32, c.image.h as i32);
     let bottom = cam.y_at(sp.z, depth);
@@ -207,10 +199,8 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     // Aiming is horizontal only, like the games' vertical auto-aim: small files stand below the crosshair.
     let cx = c.image.w as f32 / 2.0;
     let slack = tf::AIM_SLACK;
-    sp.item.is_some()
-        && depth <= s.reach
-        && depth < c.z[c.image.w / 2]
-        && (left - slack..=left + size + slack).contains(&cx)
+    let aimed = depth <= s.reach && depth < c.z[c.image.w / 2] && (left - slack..=left + size + slack).contains(&cx);
+    sp.item.filter(|_| aimed)
 }
 
 fn sprite_color(t: u32, look: SpriteLook, f: f32, accent: u32, x: i32, y: i32) -> u32 {

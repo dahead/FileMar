@@ -9,7 +9,7 @@ use super::hud::FpsHud;
 use super::hud::OwnHit;
 use super::labels::label_colors;
 use super::level::Level;
-use crate::model::{Cell, Opening, Player, Room};
+use crate::model::{Cell, DoorIx, Facing, Opening, Player, Room};
 use crate::theme as tf;
 use filemar_fs::path::Place;
 use filemar_fs::tree::FileClass;
@@ -88,7 +88,8 @@ impl FpsHud {
                     }
                     Cell::Wall => pt.rect(sq, 0.0, WALL),
                     Cell::Door(d) => {
-                        pt.rect(sq, 0.0, door_color(level.door_kind(&vcx.read(), d as usize)));
+                        let Some(door) = r.door(d) else { continue };
+                        pt.rect(sq, 0.0, door_color(level.door_kind(&vcx.read(), door.opening)));
                         rows.push((sq, PanelHit::Own(OwnHit::Door(d))));
                     }
                 }
@@ -160,7 +161,7 @@ impl FpsHud {
 
     /// A click on the automap closes it: a visited folder travels there; returns the door clicked (walked
     /// through by the caller).
-    pub(crate) fn automap_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> Option<u16> {
+    pub(crate) fn automap_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> Option<DoorIx> {
         self.overlay = Overlay::None;
         if let Some((_, place)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
             if Some(&place) != vcx.core.place() {
@@ -170,7 +171,7 @@ impl FpsHud {
         }
         match self.hud.panel.hit(p) {
             Some(PanelHit::Own(OwnHit::Door(d))) => Some(d),
-            _ => None,
+            Some(PanelHit::Row(_) | PanelHit::Drop(_) | PanelHit::LetGo) | None => None,
         }
     }
 }
@@ -183,19 +184,23 @@ fn paint_map_names(vcx: &ViewRead<'_>, pt: &mut Painter, level: &Level, plan: Re
     let Plate { text, .. } = label_colors(vcx.host().settings(pt.cx));
     let r = &level.room;
     let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
-    for (k, d) in r.doors().iter().enumerate() {
+    for (k, (_, d)) in r.doors().enumerate() {
         let name = match d.opening {
             Opening::Folder(i) => vcx.display_name(i).to_owned(),
             Opening::Wing(w) => level.wing_range(vcx, w),
             Opening::Exit | Opening::Back => continue,
         };
-        let (line, _) = pt.name_line_in(&name, Size::Small, text, if d.ny != 0 { 4.0 * cell } else { 7.0 * cell });
+        let room = match d.facing {
+            Facing::North | Facing::South => 4.0 * cell,
+            Facing::East | Facing::West => 7.0 * cell,
+        };
+        let (line, _) = pt.name_line_in(&name, Size::Small, text, room);
         let width = f32::from(line.width());
-        let c = at(d.x as f32 + 0.5, d.y as f32 + 0.5);
-        let (x, y) = match (d.nx, d.ny) {
-            (1, _) => (c.x + cell * 0.8, c.y),
-            (-1, _) => (c.x - cell * 0.8 - width, c.y),
-            _ => (c.x - width / 2.0, c.y + cell * if k % 2 == 0 { 0.9 } else { 1.6 }),
+        let c = at(d.at.x as f32 + 0.5, d.at.y as f32 + 0.5);
+        let (x, y) = match d.facing {
+            Facing::East => (c.x + cell * 0.8, c.y),
+            Facing::West => (c.x - cell * 0.8 - width, c.y),
+            Facing::North | Facing::South => (c.x - width / 2.0, c.y + cell * if k % 2 == 0 { 0.9 } else { 1.6 }),
         };
         let bg = Rect::from_min_size(v2(x - 3.0, y - tf::MAP_ROW / 2.0 + 3.0), v2(width + 6.0, tf::MAP_ROW - 6.0));
         pt.rect(bg, tf::PLATE_RADIUS, tf::PLATE);

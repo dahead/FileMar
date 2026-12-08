@@ -8,7 +8,7 @@ use super::labels::label_colors;
 use super::level::Level;
 use super::pack::Pack;
 use super::weapons::Arms;
-use crate::model::Action;
+use crate::model::{Action, WingId};
 use crate::theme as tf;
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
@@ -38,7 +38,7 @@ pub(crate) struct FpsHud {
 /// What only this view's panels hold: a door of the automap.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum OwnHit {
-    Door(u16),
+    Door(crate::model::DoorIx),
 }
 
 /// The clickable parts of the last frame's overlays.
@@ -114,7 +114,7 @@ impl FpsHud {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tf::HUD_GAP;
         }
         let mut x = self.hud.crumbs.paint(&vcx.read(), pt, bar, right, tf::HUD_PAD, tf::PLATE_LOOK);
-        if level.plan.wings.len() > 1 && level.wing > 0 {
+        if level.wing != WingId::HALL {
             x += pt.text(v2(x, y), Align::Left, breadcrumbs::SEPARATOR, Size::Body, tf::PLATE_DIM);
             pt.text(v2(x, y), Align::Left, &level.wing_range(&vcx.read(), level.wing), Size::Body, tf::WING_SIGN);
         }

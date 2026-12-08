@@ -89,7 +89,10 @@ impl Fps {
             Task::Primary => {
                 let then = match self.level.aimed(&vcx.read(), self.arms.aim) {
                     Some(Target::File(item)) => Some(Then::Teleport(vcx.core.content().item_ref(item))),
-                    Some(Target::Door(d)) => self.level.door_then(&vcx.read(), d as usize),
+                    Some(Target::Door(d)) => {
+                        let opening = self.level.room.door(d).map(|door| door.opening);
+                        opening.and_then(|o| self.level.door_then(&vcx.read(), o))
+                    }
                     None => None,
                 };
                 let Some(then) = then else {
