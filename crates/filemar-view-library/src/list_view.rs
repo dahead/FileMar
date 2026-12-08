@@ -81,8 +81,8 @@ impl ViewQueries for Library {
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
-        let (rect, key) = self.tip_spot(vcx)?;
-        Some(ViewTip { rect, id: ("library_tip", key as usize), text: SharedString::from(self.tip_text(vcx)) })
+        let tip = self.tip_spot(vcx)?;
+        Some(ViewTip { rect: tip.rect, id: tip.spot.id().of_tip(), text: SharedString::from(self.tip_text(vcx)) })
     }
 }
 

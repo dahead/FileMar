@@ -5,18 +5,40 @@
 //! ([`fill`](crate::model::fill)). Only the boards in view are laid out, each frame.
 
 use super::Library;
-use super::{Hit, Spot};
-use crate::model::{Volume, fill, rows};
+use super::RowsKey;
+use crate::model::{Shelf, SubShelf, Volume, fill, rows};
+use crate::spot::{Hit, Spot};
 use crate::theme as ts;
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
-/// A board's place: its shelf and (the first shelf) its row.
+/// A board's place: a row of the folder's own shelf, or a subfolder's shelf (one board).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Board {
-    pub(crate) shelf: u32,
-    pub(crate) row: u32,
+pub(crate) enum Board {
+    Own { row: u32 },
+    Sub(SubShelf),
+}
+
+impl Board {
+    pub(crate) fn shelf(self) -> Shelf {
+        match self {
+            Board::Own { .. } => Shelf::Own,
+            Board::Sub(s) => Shelf::Sub(s),
+        }
+    }
+
+    /// Whether it is its shelf's first board, the one with the name plate.
+    fn starts_shelf(self) -> bool {
+        matches!(self, Board::Own { row: 0 } | Board::Sub(_))
+    }
+}
+
+/// A board in view in the last frame: its number in the bookcase and its top edge in window coordinates.
+#[derive(Clone, Copy)]
+pub(crate) struct BoardInView {
+    pub(crate) board: u32,
+    pub(crate) top: f32,
 }
 
 impl Library {
@@ -24,13 +46,13 @@ impl Library {
     /// changed).
     pub(crate) fn rows(&mut self, vcx: &mut ViewMut<'_>) {
         let room = (self.map.area().width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
-        let key = (self.shelved.key(), vcx.core.content().version(), room.to_bits());
+        let key = RowsKey { shelved: self.shelved.key(), content: vcx.core.content().version(), room };
         if self.rows_key == Some(key) {
             return;
         }
         self.rows_key = Some(key);
         let vcx = vcx.read();
-        let shelved = self.shelved.get((vcx.core.view_stamp(), self.local(&vcx)));
+        let shelved = self.shelved.get(self.shelved_key(&vcx));
         let (files, volumes) = shelved.map_or((&[][..], &[][..]), |sh| (&sh.files[..], &sh.volumes[..]));
         let listing = vcx.core.listing();
         let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i).size));
@@ -44,16 +66,16 @@ impl Library {
 
     pub(crate) fn board(&self, b: u32) -> Board {
         let rows0 = self.rows.len() as u32;
-        if b < rows0 { Board { shelf: 0, row: b } } else { Board { shelf: b - rows0 + 1, row: 0 } }
+        if b < rows0 { Board::Own { row: b } } else { Board::Sub(SubShelf::new((b - rows0) as usize)) }
     }
 
     /// The board a volume, plate or end piece stands on.
     pub(crate) fn board_of(&self, spot: Spot) -> u32 {
         let rows0 = self.rows.len() as u32;
         match spot {
-            Spot::Book(0, k) => self.rows.partition_point(|&start| start <= k).saturating_sub(1) as u32,
-            Spot::Plate(0) | Spot::More(0) => 0,
-            Spot::Book(s, _) | Spot::Plate(s) | Spot::More(s) => rows0 + s - 1,
+            Spot::Book(Shelf::Own, k) => self.rows.partition_point(|&start| start <= k).saturating_sub(1) as u32,
+            Spot::Plate(Shelf::Own) => 0,
+            Spot::Book(Shelf::Sub(s), _) | Spot::Plate(Shelf::Sub(s)) | Spot::More(s) => rows0 + s.index() as u32,
         }
     }
 
@@ -84,7 +106,7 @@ impl Library {
         self.map.clamp_scroll(max);
     }
 
-    /// The boards in view (board, top edge) and every piece on them, for this frame.
+    /// The boards in view and every piece on them, for this frame.
     pub(crate) fn layout(&mut self, vcx: &mut ViewMut<'_>) {
         let (mut boards, mut hits) = (std::mem::take(&mut self.boards), self.map.take_hits());
         boards.clear();
@@ -97,7 +119,7 @@ impl Library {
             if top > area.bottom() {
                 break;
             }
-            boards.push((b, top));
+            boards.push(BoardInView { board: b, top });
             self.pieces(&vcx.read(), b, &mut hits);
         }
         self.boards = boards;
@@ -111,40 +133,44 @@ impl Library {
         let base = top + ts::SHELF_H - ts::BOARD;
         let tallest = ts::SHELF_H - ts::BOARD - ts::HEADROOM;
         let left = self.map.area().left() + ts::MARGIN;
-        if board.row == 0 {
+        let shelf = board.shelf();
+        if board.starts_shelf() {
             let plate_top = base - tallest / 2.0 - ts::PLATE_H / 2.0;
             let rect = Rect::from_min_size(v2(left, plate_top), v2(ts::PLATE_W - ts::PLATE_PAD, ts::PLATE_H));
-            out.push(Hit { rect, spot: Spot::Plate(board.shelf) });
+            out.push(Hit { rect, spot: Spot::Plate(shelf) });
         }
         let start = left + ts::PLATE_W;
         let mut x = start;
         let mut place = |out: &mut Vec<Hit>, k: u32, volume: Volume, width: f32, shade: f32| {
             let h = tallest * ts::height(volume, shade);
             let rect = Rect::from_min_size(v2(x, base - h), v2(width, h));
-            out.push(Hit { rect, spot: Spot::Book(board.shelf, k) });
+            out.push(Hit { rect, spot: Spot::Book(shelf, k) });
             x += width + ts::GAP;
         };
-        if board.shelf == 0 {
-            let Some(sh) = self.shelved(vcx) else { return };
-            let from = self.rows[board.row as usize] as usize;
-            let to = self.rows.get(board.row as usize + 1).map_or(sh.files.len(), |&t| t as usize);
-            for k in from..to.min(sh.files.len()) {
-                let item = sh.files[k];
-                let v = sh.volumes[k];
-                place(
-                    out,
-                    k as u32,
-                    v,
-                    ts::width(v, vcx.core.listing().item(item).size),
-                    shade_of(vcx.core.listing().name(item)),
-                );
+        let sub = match board {
+            Board::Sub(sub) => sub,
+            Board::Own { row } => {
+                let Some(sh) = self.shelved(vcx) else { return };
+                let from = self.rows[row as usize] as usize;
+                let to = self.rows.get(row as usize + 1).map_or(sh.files.len(), |&t| t as usize);
+                for k in from..to.min(sh.files.len()) {
+                    let item = sh.files[k];
+                    let v = sh.volumes[k];
+                    place(
+                        out,
+                        k as u32,
+                        v,
+                        ts::width(v, vcx.core.listing().item(item).size),
+                        shade_of(vcx.core.listing().name(item)),
+                    );
+                }
+                return;
             }
-            return;
-        }
-        let Some(read) = self.shelf(vcx, board.shelf) else { return };
+        };
+        let Some(read) = self.shelf(vcx, sub) else { return };
         let listing = &read.shelf().listing;
         let width = |i: ItemIx| ts::width(read.shelf().volumes[i], listing.item(i).size);
-        let n = self.placed(vcx, board.shelf);
+        let n = self.placed(vcx, shelf);
         for (k, &i) in read.shown()[..n].iter().enumerate() {
             let shade = shade_of(listing.name(i));
             place(out, k as u32, read.shelf().volumes[i], width(i), shade);
@@ -152,17 +178,15 @@ impl Library {
         if n < read.shown().len() {
             let h = tallest * ts::height(Volume::Paperback, 1.0);
             let rect = Rect::from_min_size(v2(x, base - h), v2(ts::MORE_W, h));
-            out.push(Hit { rect, spot: Spot::More(board.shelf) });
+            out.push(Hit { rect, spot: Spot::More(sub) });
         }
     }
 
-    /// How many volumes of shelf `s` stand on its boards: all of the first shelf's, as many of a read subfolder's
+    /// How many volumes of `shelf` stand on its boards: all of the first shelf's, as many of a read subfolder's
     /// as fit one board beside its plate and end piece, none of an unread one's.
-    pub(crate) fn placed(&self, vcx: &ViewRead<'_>, s: u32) -> usize {
-        if s == 0 {
-            return self.shelved(vcx).map_or(0, |sh| sh.files.len());
-        }
-        let Some(read) = self.shelf(vcx, s) else { return 0 };
+    pub(crate) fn placed(&self, vcx: &ViewRead<'_>, shelf: Shelf) -> usize {
+        let Shelf::Sub(sub) = shelf else { return self.shelved(vcx).map_or(0, |sh| sh.files.len()) };
+        let Some(read) = self.shelf(vcx, sub) else { return 0 };
         let room = self.map.area().right() - ts::MARGIN - (self.map.area().left() + ts::MARGIN + ts::PLATE_W);
         let listing = &read.shelf().listing;
         let width = |i: ItemIx| ts::width(read.shelf().volumes[i], listing.item(i).size);
@@ -185,7 +209,7 @@ impl Library {
     /// The board under the window point `p` in the last frame.
     pub(crate) fn board_at(&self, p: filemar_ui_base::geom::V2) -> Option<u32> {
         let inside = self.map.contains(p);
-        self.boards.iter().find(|&&(_, top)| inside && p.y >= top && p.y < top + ts::SHELF_H).map(|&(b, _)| b)
+        self.boards.iter().find(|b| inside && p.y >= b.top && p.y < b.top + ts::SHELF_H).map(|b| b.board)
     }
 }
 

@@ -1,6 +1,6 @@
 //! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
-//! rules and the icon cache, which is the views' [`ItemIcons`].
+//! rules, the platform's folder reader and path comparison, and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
@@ -13,12 +13,13 @@ use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
-use filemar_fs::path::LocalPath;
+use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
+use std::sync::Arc;
 
 /// The one host every list hands its views.
 pub(crate) static HOST: AppViewHost = AppViewHost;
@@ -61,6 +62,14 @@ impl ViewHost for AppViewHost {
 
     fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)> {
         crate::tag_index::items_under(folder)
+    }
+
+    fn dir_reader(&self) -> Arc<dyn DirReader> {
+        filemar_platform::current().dir_reader()
+    }
+
+    fn path_case(&self) -> PathCase {
+        filemar_platform::current().path_case()
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {

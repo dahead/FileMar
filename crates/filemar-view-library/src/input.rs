@@ -8,7 +8,8 @@
 //! Type-ahead finds a volume by name on any shelf read.
 
 use super::Library;
-use super::{Hit, Spot};
+use crate::model::{Shelf, SubShelf};
+use crate::spot::{Hit, Shown, Spot};
 use crate::theme as ts;
 use filemar_core::keys::Key;
 use filemar_ui_base::geom::V2;
@@ -19,7 +20,6 @@ use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::{
     App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
 };
-use std::path::PathBuf;
 
 /// The left button held down: on the free wall without Ctrl, a click lets the selection go; on a selected piece
 /// without Ctrl or Shift, a click that does not drag selects that piece alone.
@@ -28,7 +28,14 @@ pub(crate) struct Press {
     clears: bool,
     /// A press on a selected volume: it alone is selected on release if the pointer stayed and it still shows the
     /// same path (the shelves may change meanwhile).
-    single: Option<(Spot, V2, PathBuf)>,
+    single: Option<SinglePress>,
+}
+
+/// A press on a selected piece: the piece as it showed then, and where the pointer went down.
+#[derive(Clone)]
+struct SinglePress {
+    shown: Shown,
+    at: V2,
 }
 
 impl Library {
@@ -66,7 +73,7 @@ impl Library {
         let Some(target) = target else { return true };
         if command && !mods.shift {
             self.picks.set_cursor(Some(target));
-        } else if target != Spot::Plate(0) && !matches!(target, Spot::More(_)) {
+        } else if target.selectable() {
             self.select(vcx, target, false, mods.shift);
         } else {
             self.picks.set_cursor(Some(target));
@@ -79,7 +86,7 @@ impl Library {
 
     /// The pieces of the keyboard's board, and where the keyboard is among them.
     fn cursor_board(&self, vcx: &ViewRead<'_>) -> (u32, Vec<Hit>, Option<usize>) {
-        let cursor = self.picks.cursor().unwrap_or(Spot::Plate(0));
+        let cursor = self.picks.cursor().unwrap_or(Spot::OWN_PLATE);
         let b = self.board_of(cursor).min(self.board_count().saturating_sub(1));
         let mut pieces = Vec::new();
         self.pieces(vcx, b, &mut pieces);
@@ -118,7 +125,7 @@ impl Library {
         let mut pieces = Vec::new();
         self.pieces(vcx, b, &mut pieces);
         // The shown folder's own plate stands for nothing to select.
-        let mut pieces = pieces.iter().map(|h| h.spot).filter(|&s| s != Spot::Plate(0));
+        let mut pieces = pieces.iter().map(|h| h.spot).filter(|&s| s != Spot::OWN_PLATE);
         if first { pieces.next() } else { pieces.next_back() }
     }
 
@@ -126,12 +133,12 @@ impl Library {
     /// starts with `prefix` (lowercase), on the first shelf or a subfolder's shelf that is read.
     pub(crate) fn type_ahead_to(&mut self, vcx: &mut ViewMut<'_>, prefix: &str, skip_current: bool) {
         let Some(sh) = self.shelved(&vcx.read()) else { return };
-        let (files, dirs) = (sh.files.len() as u32, sh.dirs.len() as u32);
+        let (files, dirs) = (sh.files.len() as u32, sh.dirs.len());
         let mut spots: Vec<Spot> = Vec::new();
-        spots.extend((0..files).map(|k| Spot::Book(0, k)));
-        for s in 1..=dirs {
-            spots.push(Spot::Plate(s));
-            let b = self.board_of(Spot::Plate(s));
+        spots.extend((0..files).map(|k| Spot::Book(Shelf::Own, k)));
+        for plate in (0..dirs).map(|s| Spot::Plate(Shelf::Sub(SubShelf::new(s)))) {
+            spots.push(plate);
+            let b = self.board_of(plate);
             let mut pieces = Vec::new();
             self.pieces(&vcx.read(), b, &mut pieces);
             spots.extend(pieces.iter().filter(|h| matches!(h.spot, Spot::Book(..))).map(|h| h.spot));
@@ -170,7 +177,7 @@ impl ViewMouse for Library {
         vcx.request(ListRequest::EndTypeAhead);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let spot = self.spot(p).filter(|&s| s != Spot::Plate(0) || e.button != MouseButton::Left);
+        let spot = self.spot(p).filter(|&s| s != Spot::OWN_PLATE || e.button != MouseButton::Left);
         match (e.button, spot) {
             (MouseButton::Left, Some(s)) if e.click_count == 2 && !command && !mods.shift => self.open(vcx, s),
             (MouseButton::Left, _) if e.click_count == 2 => {}
@@ -184,14 +191,15 @@ impl ViewMouse for Library {
                     self.select(vcx, s, command, mods.shift);
                 }
                 vcx.core.pointer_mut().drag_armed = self.selected(&vcx.read(), s);
-                let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|item| (s, p, item.path));
+                let single =
+                    keep.then(|| self.shown_at(&vcx.read(), s)).flatten().map(|shown| SinglePress { shown, at: p });
                 self.drops.set_press(Some(Press { clears: false, single }));
             }
             (MouseButton::Left, None) => {
                 self.drops.set_press(Some(Press { clears: !command && !mods.shift, single: None }));
             }
             (MouseButton::Middle, Some(s)) => self.open_in_new_tab(vcx, s),
-            (MouseButton::Right, Some(s)) if s != Spot::Plate(0) && !matches!(s, Spot::More(_)) => {
+            (MouseButton::Right, Some(s)) if s.selectable() => {
                 if !self.selected(&vcx.read(), s) {
                     self.select(vcx, s, false, false);
                 }
@@ -233,11 +241,11 @@ impl ViewMouse for Library {
             self.clear_selection(vcx);
             vcx.notify();
         }
-        if let Some((spot, at, path)) = press.single
+        if let Some(SinglePress { shown, at }) = press.single
             && ((p.x - at.x).powi(2) + (p.y - at.y).powi(2)).sqrt() < filemar_view::pointer::DRAG_THRESHOLD
-            && self.path(&vcx.read(), spot).is_some_and(|now| now.path == path)
+            && self.still_shown(&vcx.read(), &shown)
         {
-            self.select(vcx, spot, false, false);
+            self.select(vcx, shown.spot, false, false);
             vcx.notify();
         }
         false

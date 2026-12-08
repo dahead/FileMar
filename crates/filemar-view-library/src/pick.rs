@@ -7,9 +7,10 @@
 //! drop goes into.
 
 use super::Library;
-use super::Spot;
+use crate::model::{Shelf, SubShelf};
+use crate::spot::{Shown, Spot};
 use crate::theme as ts;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{FileItem, ItemIx, Listing};
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
@@ -21,27 +22,43 @@ use filemar_view::deep::DeepItem;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_parts::DropView;
+use std::ffi::OsStr;
 use std::path::PathBuf;
+
+/// A volume on a subfolder's shelf: the shelf's folder, its listing and the volume's item in it.
+struct SubBook<'a> {
+    folder: PathBuf,
+    listing: &'a Listing,
+    item: ItemIx,
+}
+
+impl SubBook<'_> {
+    fn name(&self) -> &OsStr {
+        self.listing.os_name(self.item)
+    }
+
+    fn file(&self) -> &FileItem {
+        self.listing.item(self.item)
+    }
+}
 
 impl Library {
     /// The list item `spot` stands for: a volume of the first shelf, a subfolder's plate.
     pub(crate) fn item(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<ItemIx> {
         let sh = self.shelved(vcx)?;
         match spot {
-            Spot::Book(0, k) => sh.files.get(k as usize).copied(),
-            Spot::Plate(s) if s > 0 => sh.dirs.get(s as usize - 1).copied(),
-            _ => None,
+            Spot::Book(Shelf::Own, k) => sh.files.get(k as usize).copied(),
+            Spot::Plate(Shelf::Sub(s)) => sh.dir(s),
+            Spot::Book(Shelf::Sub(_), _) | Spot::Plate(Shelf::Own) | Spot::More(_) => None,
         }
     }
 
-    /// The shelf's folder and the item (in the shelf's listing) of a volume on a subfolder's shelf.
-    fn deep_of(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<(PathBuf, ItemIx)> {
-        let Spot::Book(s, k) = spot else { return None };
-        if s == 0 {
-            return None;
-        }
+    /// The volume on a subfolder's shelf `spot` stands for.
+    fn sub_book(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<SubBook<'_>> {
+        let Spot::Book(Shelf::Sub(s), k) = spot else { return None };
         let read = self.shelf(vcx, s)?;
-        Some((self.shelf_path(vcx, s)?, *read.shown().get(k as usize)?))
+        let item = *read.shown().get(k as usize)?;
+        Some(SubBook { folder: self.shelf_path(vcx, Shelf::Sub(s))?, listing: &read.shelf().listing, item })
     }
 
     /// What `spot` stands for (the end piece: its shelf's folder).
@@ -50,11 +67,10 @@ impl Library {
             return Some(Item::new(vcx.item_location(item)?.to_path_buf(), vcx.core.listing().item(item).kind()));
         }
         match spot {
-            Spot::Plate(s) | Spot::More(s) => Some(Item::folder(self.shelf_path(vcx, s)?)),
-            Spot::Book(s, _) => {
-                let (folder, i) = self.deep_of(vcx, spot)?;
-                let listing = &self.shelf(vcx, s)?.shelf().listing;
-                Some(Item::new(folder.join(listing.os_name(i)), listing.item(i).kind()))
+            Spot::Plate(_) | Spot::More(_) => Some(Item::folder(self.shelf_path(vcx, spot.shelf())?)),
+            Spot::Book(..) => {
+                let book = self.sub_book(vcx, spot)?;
+                Some(Item::new(book.folder.join(book.name()), book.file().kind()))
             }
         }
     }
@@ -72,8 +88,8 @@ impl Library {
         if let Some(item) = self.item(vcx, spot) {
             return Some(vcx.core.listing().lower(item));
         }
-        let Spot::Book(s, k) = spot else { return None };
-        let read = self.shelf(vcx, s).filter(|_| s > 0)?;
+        let Spot::Book(Shelf::Sub(s), k) = spot else { return None };
+        let read = self.shelf(vcx, s)?;
         Some(read.shelf().listing.lower(*read.shown().get(k as usize)?))
     }
 
@@ -82,9 +98,7 @@ impl Library {
         if let Some(item) = self.item(vcx, spot) {
             return vcx.core.sel().is_selected(item);
         }
-        let Some((folder, i)) = self.deep_of(vcx, spot) else { return false };
-        let read = self.shelf(vcx, spot.shelf());
-        read.is_some_and(|r| vcx.core.deep().contains(&folder, r.shelf().listing.os_name(i)))
+        self.sub_book(vcx, spot).is_some_and(|book| vcx.core.deep().contains(&book.folder, book.name()))
     }
 
     /// Selects (`on`) or deselects `spot`.
@@ -97,14 +111,12 @@ impl Library {
             }
             return;
         }
-        let Some((folder, i)) = self.deep_of(&vcx.read(), spot) else { return };
-        let Some(shelf) = self.shelf(&vcx.read(), spot.shelf()).map(|r| r.shelf().clone()) else { return };
-        let name = shelf.listing.os_name(i);
+        let Some(book) = self.sub_book(&vcx.read(), spot) else { return };
         if on {
-            let it = shelf.listing.item(i);
-            vcx.core.deep_mut().select(&folder, name, DeepItem { kind: it.kind(), size: it.size });
+            let it = book.file();
+            vcx.core.deep_mut().select(&book.folder, book.name(), DeepItem { kind: it.kind(), size: it.size });
         } else {
-            vcx.core.deep_mut().deselect(&folder, name);
+            vcx.core.deep_mut().deselect(&book.folder, book.name());
         }
     }
 
@@ -122,16 +134,21 @@ impl Library {
                 self.clear_selection(vcx);
             }
             let ((sa, ka), (sb, kb)) = if (s0, k0) <= (s1, k1) { ((s0, k0), (s1, k1)) } else { ((s1, k1), (s0, k0)) };
-            for s in sa..=sb {
+            let mut s = sa;
+            loop {
                 let from = if s == sa { ka } else { 0 };
                 let to = if s == sb { kb + 1 } else { self.placed(&vcx.read(), s) as u32 };
                 for k in from..to {
                     self.set(vcx, Spot::Book(s, k), true);
                 }
+                if s == sb {
+                    break;
+                }
+                s = s.below();
             }
             return;
         }
-        self.picks.set_anchor(self.path(&vcx.read(), spot).map(|item| (spot, item.path)));
+        self.picks.set_anchor(self.shown_at(&vcx.read(), spot));
         if toggle {
             let on = !self.selected(&vcx.read(), spot);
             return self.set(vcx, spot, on);
@@ -145,8 +162,18 @@ impl Library {
 
     /// The volume a Shift click extends from, while it still shows what was clicked.
     fn anchor(&self, vcx: &ViewRead<'_>) -> Option<Spot> {
-        let (spot, path) = self.picks.anchor()?;
-        self.path(vcx, *spot).is_some_and(|now| now.path == *path).then_some(*spot)
+        let anchor = self.picks.anchor()?;
+        self.still_shown(vcx, anchor).then_some(anchor.spot)
+    }
+
+    /// `spot` with the path it shows now, to remember it.
+    pub(crate) fn shown_at(&self, vcx: &ViewRead<'_>, spot: Spot) -> Option<Shown> {
+        self.path(vcx, spot).map(|item| Shown { spot, path: item.path })
+    }
+
+    /// Whether the remembered spot still shows the path it showed.
+    pub(crate) fn still_shown(&self, vcx: &ViewRead<'_>, shown: &Shown) -> bool {
+        self.path(vcx, shown.spot).is_some_and(|now| now.path == shown.path)
     }
 
     /// Lets the list's selection and the books selected below the folder go.
@@ -163,8 +190,11 @@ impl Library {
         let Some(item) = vcx.core.sel().cursor() else { return };
         let Some(sh) = self.shelved(&vcx.read()) else { return };
         let spot = match sh.files.iter().position(|&i| i == item) {
-            Some(k) => Some(Spot::Book(0, k as u32)),
-            None => sh.dirs.iter().position(|&i| i == item).map(|s| Spot::Plate(s as u32 + 1)),
+            Some(k) => Some(Spot::Book(Shelf::Own, k as u32)),
+            None => {
+                let dir = sh.dirs.iter().position(|&i| i == item);
+                dir.map(|s| Spot::Plate(Shelf::Sub(SubShelf::new(s))))
+            }
         };
         if spot.is_some() {
             self.picks.set_cursor(spot);
@@ -176,7 +206,7 @@ impl Library {
     /// file opens.
     pub(crate) fn open(&mut self, vcx: &mut ViewMut<'_>, spot: Spot) {
         let Some(item) = self.path(&vcx.read(), spot) else { return };
-        if matches!(spot, Spot::Plate(0)) {
+        if spot == Spot::OWN_PLATE {
             return;
         }
         if item.is_folder() {
@@ -191,7 +221,7 @@ impl Library {
 
     /// A middle click on a folder's piece opens it in a new tab.
     pub(crate) fn open_in_new_tab(&mut self, vcx: &mut ViewMut<'_>, spot: Spot) {
-        let folder = self.path(&vcx.read(), spot).is_some_and(|i| i.is_folder() && spot != Spot::Plate(0));
+        let folder = self.path(&vcx.read(), spot).is_some_and(|i| i.is_folder() && spot != Spot::OWN_PLATE);
         if let Some(place) = self.place(&vcx.read(), spot).filter(|_| folder) {
             vcx.emit(ViewEvent::OpenInNewTab(place));
         }
@@ -235,10 +265,7 @@ impl Library {
                         let it = vcx.core.listing().item(item);
                         (it.size, it.modified)
                     }
-                    None => self.deep_of(vcx, spot).zip(self.shelf(vcx, spot.shelf())).map_or((0, None), |(d, r)| {
-                        let it = r.shelf().listing.item(d.1);
-                        (it.size, it.modified)
-                    }),
+                    None => self.sub_book(vcx, spot).map_or((0, None), |book| (book.file().size, book.file().modified)),
                 };
                 if !shown.is_folder() {
                     size_human(size, &mut buf);
@@ -252,18 +279,18 @@ impl Library {
                 }
                 text
             }
-            Spot::Plate(s) => {
-                let name = self.shelf_path(vcx, s).and_then(|p| p.file_name().map(|n| n.to_os_string()));
+            Spot::Plate(shelf) => {
+                let name = self.shelf_path(vcx, shelf).and_then(|p| p.file_name().map(|n| n.to_os_string()));
                 let mut text = name.map_or_else(
                     || vcx.core.folder().to_string_lossy().into_owned(),
                     |n| n.to_string_lossy().into_owned(),
                 );
-                if let Some(n) = self.shelf_count(vcx, s) {
+                if let Some(n) = self.shelf_count(vcx, shelf) {
                     filemar_ui_base::format::thousands(n as u64, &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&filemar_i18n::tn!("common.items", n, buf));
                 }
-                if let Some(error) = self.shelf_error(vcx, s) {
+                if let Some(error) = shelf.sub().and_then(|s| self.shelf_error(vcx, s)) {
                     text.push_str("  ·  ");
                     text.push_str(&error.to_string());
                 }
@@ -278,31 +305,32 @@ impl Library {
     }
 
     /// Why subfolder shelf `s` could not be read.
-    fn shelf_error(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&super::ShelfError> {
-        let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
+    fn shelf_error(&self, vcx: &ViewRead<'_>, s: SubShelf) -> Option<&super::ShelfError> {
+        let item = self.shelved(vcx)?.dir(s)?;
         match self.shelves.get(vcx.core.listing().os_name(item))? {
             super::ShelfState::Failed { error, .. } => Some(error),
             _ => None,
         }
     }
 
-    /// How many items shelf `s` holds (a subfolder's only once read).
-    pub(crate) fn shelf_count(&self, vcx: &ViewRead<'_>, s: u32) -> Option<usize> {
-        if s == 0 {
-            return self.shelved(vcx).map(|sh| sh.files.len());
+    /// How many items `shelf` holds (a subfolder's only once read).
+    pub(crate) fn shelf_count(&self, vcx: &ViewRead<'_>, shelf: Shelf) -> Option<usize> {
+        match shelf {
+            Shelf::Own => self.shelved(vcx).map(|sh| sh.files.len()),
+            Shelf::Sub(s) => self.shelf(vcx, s).map(|r| r.shown().len()),
         }
-        self.shelf(vcx, s).map(|r| r.shown().len())
     }
 
     /// How many volumes of shelf `s` its end piece stands for.
-    pub(crate) fn more(&self, vcx: &ViewRead<'_>, s: u32) -> usize {
-        let placed = self.map.hits().iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == s)).count();
-        self.shelf_count(vcx, s).unwrap_or(0).saturating_sub(placed)
+    pub(crate) fn more(&self, vcx: &ViewRead<'_>, s: SubShelf) -> usize {
+        let shelf = Shelf::Sub(s);
+        let placed = self.map.hits().iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == shelf)).count();
+        self.shelf_count(vcx, shelf).unwrap_or(0).saturating_sub(placed)
     }
 }
 
 impl DropView for Library {
-    type Key = u64;
+    type Key = Spot;
 
     /// The folder a drop at `p` goes into: a box's or a folder plate's folder, else the shelf's under the pointer,
     /// else the shown folder; `None` refuses a folder dropped onto itself or into a folder below it.
@@ -311,7 +339,7 @@ impl DropView for Library {
         let target = match spot {
             Some(s @ Spot::Book(..)) if self.path(&vcx.read(), s).is_some_and(|i| i.is_folder()) => s,
             Some(s) => Spot::Plate(s.shelf()),
-            None => Spot::Plate(self.board_at(p).map_or(0, |b| self.board(b).shelf)),
+            None => Spot::Plate(self.board_at(p).map_or(Shelf::Own, |b| self.board(b).shelf())),
         };
         let place = self.place(&vcx.read(), target).or_else(|| vcx.core.place().cloned())?;
         if filemar_view::view_parts::into_itself(&place, dragged) {
@@ -327,7 +355,7 @@ impl DropView for Library {
         self.drops.take_drop()
     }
 
-    fn drop_key(&self) -> Option<u64> {
-        self.drops.drop().map(Spot::key)
+    fn drop_key(&self) -> Option<Spot> {
+        self.drops.drop()
     }
 }

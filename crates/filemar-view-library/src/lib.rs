@@ -6,7 +6,8 @@
 //! server folders, search results and virtual folders put every item on the first shelf. Books of the first shelf and
 //! the plates are the list's own items; books and boxes of subfolder shelves are kept as the selection below the folder
 //! (`filemar_view::deep`), so every command works on all of them. [`layout`] places the boards and volumes, [`paint`]
-//! paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps volumes to items, selection, tooltips and drops.
+//! paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps volumes to items, selection, tooltips and drops;
+//! [`spot`] names the pieces.
 
 mod input;
 mod layout;
@@ -16,14 +17,16 @@ mod paint;
 mod pick;
 mod read;
 mod shelves;
+mod spot;
 mod theme;
 
-use crate::model::Volume;
+use crate::layout::BoardInView;
+use crate::model::{Shelf, SubShelf, Volume};
+use crate::spot::{Hit, Shown, Spot, TipAt};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::LocalPath;
-use filemar_ui_base::geom::Rect;
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
@@ -60,41 +63,6 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: None,
 };
 
-/// What lies under the pointer, or what the keyboard is on.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Spot {
-    /// A volume: its shelf (0: the folder's own items) and its place among the shelf's shown volumes.
-    Book(u32, u32),
-    /// The name plate of a shelf (0: the shown folder's own).
-    Plate(u32),
-    /// The end piece of a shelf that holds more than one shelf width.
-    More(u32),
-}
-
-impl Spot {
-    fn shelf(self) -> u32 {
-        match self {
-            Spot::Book(s, _) | Spot::Plate(s) | Spot::More(s) => s,
-        }
-    }
-
-    /// A number for the spot (a tooltip's id, what a drag is over).
-    fn key(self) -> u64 {
-        match self {
-            Spot::Book(s, k) => (u64::from(s) << 32) | u64::from(k),
-            Spot::Plate(s) => (1 << 62) | u64::from(s),
-            Spot::More(s) => (1 << 63) | u64::from(s),
-        }
-    }
-}
-
-/// A piece drawn in the last frame: where it is and what it is.
-#[derive(Clone, Copy)]
-struct Hit {
-    rect: Rect,
-    spot: Spot,
-}
-
 #[derive(Default)]
 pub(crate) struct Library {
     /// The subfolders' shelves and their reading.
@@ -106,15 +74,14 @@ pub(crate) struct Library {
     /// Where each board of the first shelf starts in its items, and the items, their sizes (content version) and the
     /// width it was made for.
     rows: Vec<u32>,
-    rows_key: Option<(Option<ShelvedKey>, u64, u32)>,
-    /// The view's area, how far the bookcase is scrolled down and what the last frame drew; the boards in view
-    /// (board, top edge).
+    rows_key: Option<RowsKey>,
+    /// The view's area, how far the bookcase is scrolled down and what the last frame drew; the boards in view.
     map: HitMap<Hit>,
-    boards: Vec<(u32, f32)>,
+    boards: Vec<BoardInView>,
     hover: Hover<Spot>,
     /// The keyboard's volume, the volume a Shift click extends from (with its path: the shelves may change before
     /// the next click), and the list's cursor item it last followed.
-    picks: Picks<Spot, (Spot, PathBuf)>,
+    picks: Picks<Spot, Shown>,
     /// Scroll the cursor's board into view in the next frame.
     reveal: bool,
     /// What a drag is over (a shelf by its plate, or a box), and the press waiting for its release.
@@ -122,7 +89,20 @@ pub(crate) struct Library {
 }
 
 /// What [`Shelved`] is taken from: the shown items, and whether subfolders get shelves.
-type ShelvedKey = (ViewStamp, bool);
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct ShelvedKey {
+    stamp: ViewStamp,
+    sub_shelves: bool,
+}
+
+/// What the first shelf's rows are made for: its items, their sizes (the content's version) and the width the
+/// volumes have.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct RowsKey {
+    pub(crate) shelved: Option<ShelvedKey>,
+    pub(crate) content: u64,
+    pub(crate) room: f32,
+}
 
 /// The first shelf's items (list items in shelf order) and their volumes, and the subfolders (one shelf each, list
 /// items).
@@ -133,24 +113,36 @@ pub(crate) struct Shelved {
     pub(crate) dirs: Vec<ItemIx>,
 }
 
+impl Shelved {
+    /// The subfolder (a list item) shelf `s` is of.
+    pub(crate) fn dir(&self, s: SubShelf) -> Option<ItemIx> {
+        self.dirs.get(s.index()).copied()
+    }
+}
+
 impl Library {
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
     pub(crate) fn local(&self, vcx: &ViewRead<'_>) -> bool {
         vcx.feed() == Feed::Disk
     }
 
-    /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
-    /// after the last paint: the piece's indices belong to the old items.
-    pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
+    /// What the first shelf's items and the subfolders are taken from now.
+    pub(crate) fn shelved_key(&self, vcx: &ViewRead<'_>) -> ShelvedKey {
+        ShelvedKey { stamp: vcx.core.view_stamp(), sub_shelves: self.local(vcx) }
+    }
+
+    /// The tooltip to show: the hovered piece on screen. None once the list changed after the last paint: the
+    /// piece's indices belong to the old items.
+    pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<TipAt> {
         let current = self.shelved(vcx).is_some();
         let (rect, spot) = self.hover.tip().filter(|_| vcx.core.mode() == crate::MODE && current)?;
-        Some((rect, spot.key()))
+        Some(TipAt { rect, spot })
     }
 
     /// The first shelf's items and the subfolders, while they were taken from the list as it is now; `None` between
     /// a change and the next paint.
     pub(crate) fn shelved(&self, vcx: &ViewRead<'_>) -> Option<&Shelved> {
-        self.shelved.get((vcx.core.view_stamp(), self.local(vcx)))
+        self.shelved.get(self.shelved_key(vcx))
     }
 
     /// The watcher saw subfolders of the shown folder change: their shelves are read again once in view.
@@ -166,7 +158,7 @@ impl Library {
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
     pub(crate) fn folders_changed(&mut self, vcx: &mut ViewMut<'_>, folders: &[LocalPath]) {
         let Some(root) = self.shelves.root().map(PathBuf::from) else { return };
-        let case = filemar_platform::current().path_case();
+        let case = vcx.host().path_case();
         let mut any = false;
         for f in folders {
             let Some(parent) = f.parent() else { continue };
@@ -198,8 +190,9 @@ impl Library {
 
     /// The first shelf's items and the subfolders, again after the list changed.
     fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let local = self.local(&vcx.read());
-        let Some(sh) = self.shelved.rebuild((vcx.core.view_stamp(), local)) else { return };
+        let key = self.shelved_key(&vcx.read());
+        let local = key.sub_shelves;
+        let Some(sh) = self.shelved.rebuild(key) else { return };
         sh.files.clear();
         sh.dirs.clear();
         sh.volumes.clear();
@@ -219,27 +212,25 @@ impl Library {
         self.dir_count = sh.dirs.len();
     }
 
-    /// The shelf of subfolder shelf `s` (1..), read.
-    fn shelf(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&ReadShelf> {
-        let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
+    /// The shelf of subfolder shelf `s`, read.
+    fn shelf(&self, vcx: &ViewRead<'_>, s: SubShelf) -> Option<&ReadShelf> {
+        let item = self.shelved(vcx)?.dir(s)?;
         self.shelves.get(vcx.core.listing().os_name(item))?.read()
     }
 
-    /// The folder shelf `s` stands for (0: the shown folder).
-    fn shelf_path(&self, vcx: &ViewRead<'_>, s: u32) -> Option<PathBuf> {
-        if s == 0 {
-            return Some(vcx.core.folder().to_path_buf());
+    /// The folder `shelf` stands for.
+    fn shelf_path(&self, vcx: &ViewRead<'_>, shelf: Shelf) -> Option<PathBuf> {
+        match shelf {
+            Shelf::Own => Some(vcx.core.folder().to_path_buf()),
+            Shelf::Sub(s) => Some(vcx.item_location(self.shelved(vcx)?.dir(s)?)?.to_path_buf()),
         }
-        let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
-        Some(vcx.item_location(item)?.to_path_buf())
     }
 
-    /// The folder of shelf `s` on this computer (for the e-books' covers); `None` where the shown folder is not one.
-    fn local_shelf<'v>(&self, vcx: &'v ViewRead<'_>, s: u32) -> Option<std::borrow::Cow<'v, LocalPath>> {
-        if s == 0 {
-            return vcx.core.local_folder().map(std::borrow::Cow::Borrowed);
+    /// The folder of `shelf` on this computer (for the e-books' covers); `None` where the shown folder is not one.
+    fn local_shelf<'v>(&self, vcx: &'v ViewRead<'_>, shelf: Shelf) -> Option<std::borrow::Cow<'v, LocalPath>> {
+        match shelf {
+            Shelf::Own => vcx.core.local_folder().map(std::borrow::Cow::Borrowed),
+            Shelf::Sub(s) => vcx.local_item(self.shelved(vcx)?.dir(s)?).map(|i| std::borrow::Cow::Owned(i.path())),
         }
-        let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
-        vcx.local_item(item).map(|i| std::borrow::Cow::Owned(i.path()))
     }
 }

@@ -2,7 +2,8 @@
 //! first shelf, each subfolder is a shelf of its own, read only when it comes into view ([`read_shelf`]). A book's
 //! spine is as thick as the logarithm of its size ([`spine`]); its volume (paperback, tall volume, carton, face-out
 //! e-book, a box for a folder) follows its kind ([`Volume::of`]). [`fill`] finds how many volumes one shelf holds,
-//! [`rows`] breaks a long row of volumes into shelves.
+//! [`rows`] breaks a long row of volumes into shelves. A [`Shelf`] names one shelf of the bookcase, a
+//! [`ShelfListing`] is what a subfolder's shelf holds.
 
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
@@ -11,6 +12,48 @@ use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
 use std::io;
+
+/// A shelf of the bookcase: the shown folder's own items, or one of its subfolders. In the bookcase's order: the
+/// folder's own shelf first, then the subfolders'.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum Shelf {
+    Own,
+    Sub(SubShelf),
+}
+
+impl Shelf {
+    /// The subfolder's shelf this is, if it is one.
+    pub(crate) fn sub(self) -> Option<SubShelf> {
+        match self {
+            Shelf::Own => None,
+            Shelf::Sub(s) => Some(s),
+        }
+    }
+
+    /// The shelf below this one in the bookcase.
+    pub(crate) fn below(self) -> Shelf {
+        match self {
+            Shelf::Own => Shelf::Sub(SubShelf(0)),
+            Shelf::Sub(SubShelf(n)) => Shelf::Sub(SubShelf(n + 1)),
+        }
+    }
+}
+
+/// A subfolder's shelf: the subfolder's place among the shown folder's subfolders, from 0.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) struct SubShelf(u32);
+
+impl SubShelf {
+    /// The shelf of the subfolder at `index` among the subfolders.
+    pub(crate) fn new(index: usize) -> SubShelf {
+        SubShelf(index as u32)
+    }
+
+    /// The subfolder's place among the subfolders.
+    pub(crate) fn index(self) -> usize {
+        self.0 as usize
+    }
+}
 
 /// How a file stands on a shelf.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,22 +115,22 @@ pub(crate) fn spine(size: u64, min: f32, max: f32) -> f32 {
 
 /// A subfolder's shelf as read: its items and their order on the shelf (e-books first, the boxes last, each part
 /// in the tab's sort order) with each item's volume. Hidden items are kept; the view leaves them out.
-pub(crate) struct Shelf {
+pub(crate) struct ShelfListing {
     pub listing: Listing,
     pub order: Vec<ItemIx>,
     /// The volume of each item, by item index.
     pub volumes: ItemVec<Volume>,
 }
 
-impl Shelf {
+impl ShelfListing {
     /// The shelf of the items in `listing`, sorted by `sort`.
-    pub(crate) fn new(listing: Listing, sort: SortOrder) -> Shelf {
+    pub(crate) fn new(listing: Listing, sort: SortOrder) -> ShelfListing {
         let mut order: Vec<ItemIx> = listing.ixs().collect();
         sort_indices(&listing, &mut order, sort, FolderPlacement::Last);
         let volumes: ItemVec<Volume> = listing.ixs().map(|i| Volume::of(&listing.file_type(i))).collect();
         // Stable: each part keeps the sort order.
         order.sort_by_key(|&i| volumes[i].rank());
-        Shelf { listing, order, volumes }
+        ShelfListing { listing, order, volumes }
     }
 }
 
@@ -99,7 +142,7 @@ pub(crate) fn read_shelf(
     reader: &dyn DirReader,
     control: &Control,
     sort: SortOrder,
-) -> io::Result<Shelf> {
+) -> io::Result<ShelfListing> {
     let mut listing = Listing::default();
     reader.read_dir_until(
         dir,
@@ -108,7 +151,7 @@ pub(crate) fn read_shelf(
         },
         control,
     )?;
-    Ok(Shelf::new(listing, sort))
+    Ok(ShelfListing::new(listing, sort))
 }
 
 /// How many of the volumes with the widths `widths` (in shelf order, each followed by `gap`) stand on a shelf

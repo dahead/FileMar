@@ -6,7 +6,7 @@
 //! [`ts::KEPT`] read shelves, the ones seen longest ago are dropped. Books selected on a shelf that are gone when it
 //! is read again leave the selection.
 
-use crate::model::{Shelf, read_shelf};
+use crate::model::{ShelfListing, read_shelf};
 use crate::theme as ts;
 use filemar_core::folder_colors::{FolderColors, Rgb};
 use filemar_fs::control::Control;
@@ -20,7 +20,7 @@ use std::sync::Arc;
 /// What a reading sends back: the shelf of subfolder `name` and the sort order it was read with, or why it could
 /// not be read.
 pub(crate) enum LibraryMsg {
-    Shelf(OsString, SortOrder, Result<Arc<Shelf>, ShelfError>),
+    Shelf { name: OsString, sort: SortOrder, result: Result<Arc<ShelfListing>, ShelfError> },
 }
 
 /// Why a shelf stays empty; worded where the view names the shelf.
@@ -51,7 +51,7 @@ pub(crate) enum ShelfState {
 /// A shelf that was read: its items, the shown ones in shelf order (hidden ones left out unless shown), the
 /// folder colors of its boxes, and whether it is to be read again once in view.
 pub(crate) struct ReadShelf {
-    shelf: Arc<Shelf>,
+    shelf: Arc<ShelfListing>,
     shown: Vec<ItemIx>,
     hidden: bool,
     colors: Vec<Option<Rgb>>,
@@ -64,7 +64,7 @@ pub(crate) struct ReadShelf {
 }
 
 impl ReadShelf {
-    pub(crate) fn shelf(&self) -> &Arc<Shelf> {
+    pub(crate) fn shelf(&self) -> &Arc<ShelfListing> {
         &self.shelf
     }
 
@@ -270,12 +270,8 @@ impl Shelves {
         // Only a folder on this computer has shelves of its subfolders.
         let Some(path) = vcx.core.local_folder().map(|folder| folder.join(&name)) else { return };
         let control = Control::new();
-        let (id, send, reader, sort) = (
-            self.generation,
-            vcx.core.view_sender(super::ID),
-            filemar_platform::current().dir_reader(),
-            vcx.core.shown().sort(),
-        );
+        let (id, send, sort) = (self.generation, vcx.core.view_sender(super::ID), vcx.core.shown().sort());
+        let reader = vcx.host().dir_reader();
         let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.states.get_mut(&name) {
@@ -292,11 +288,11 @@ impl Shelves {
                 return;
             }
             let result = result.map(Arc::new).map_err(ShelfError::Unreadable);
-            send.send(id, LibraryMsg::Shelf(name, sort, result));
+            send.send(id, LibraryMsg::Shelf { name, sort, result });
         });
         // The shelf shows why it stays empty instead of reading for ever.
         if !started {
-            failed.send(id, LibraryMsg::Shelf(unread, sort, Err(ShelfError::NotStarted)));
+            failed.send(id, LibraryMsg::Shelf { name: unread, sort, result: Err(ShelfError::NotStarted) });
         }
     }
 
@@ -305,7 +301,7 @@ impl Shelves {
         if id != self.generation {
             return;
         }
-        let LibraryMsg::Shelf(name, sort, result) = msg;
+        let LibraryMsg::Shelf { name, sort, result } = msg;
         // A reading cancelled after it was done was already taken off the count.
         if self.states.get(&name).is_some_and(ShelfState::reading) {
             self.running = self.running.saturating_sub(1);
@@ -336,7 +332,7 @@ impl Shelves {
     }
 
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
-    fn drop_gone(&mut self, vcx: &mut ViewMut<'_>, name: &OsString, shelf: &Shelf) {
+    fn drop_gone(&mut self, vcx: &mut ViewMut<'_>, name: &OsString, shelf: &ShelfListing) {
         let folder = vcx.core.folder().join(name);
         let Some(selected) = vcx.core.deep().of(&folder) else { return };
         let listing = &shelf.listing;

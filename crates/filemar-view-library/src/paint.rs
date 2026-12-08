@@ -5,9 +5,10 @@
 //! being read, with the selected, hovered, keyboard's and drop states on top.
 
 use super::Library;
+use super::ShelfState;
 use super::layout::shade_of;
-use super::{Hit, ShelfState, Spot};
-use crate::model::Volume;
+use crate::model::{Shelf, SubShelf, Volume};
+use crate::spot::{Hit, Spot};
 use crate::theme::{self as ts, LibraryColors};
 use filemar_fs::listing::Ext;
 use filemar_fs::path::LocalPath;
@@ -33,8 +34,15 @@ struct Piece<'a> {
     /// Its folder color (a box) and its opacity.
     color: Option<Rgba>,
     fade: f32,
-    /// The thumbnail's folder, name and stamp (an e-book on this computer).
-    thumb: Option<(std::borrow::Cow<'a, LocalPath>, &'a std::ffi::OsStr, ThumbStamp)>,
+    /// Where its cover comes from (an e-book on this computer).
+    cover: Option<Cover<'a>>,
+}
+
+/// What an e-book's cover is asked from the thumbnailer with: the file's folder and name, and its stamp.
+struct Cover<'a> {
+    folder: std::borrow::Cow<'a, LocalPath>,
+    name: &'a std::ffi::OsStr,
+    stamp: ThumbStamp,
 }
 
 impl Library {
@@ -59,7 +67,7 @@ impl Library {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
+        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.spot);
         let free = over && !self.drops.pressing();
         let hovered = if free { self.spot(pointer) } else { None };
         let tip = hovered.and_then(|s| Some((self.rect(s)?, s)));
@@ -79,7 +87,7 @@ impl Library {
                 icons.wait(list);
             }
         });
-        if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {
+        if self.tip_spot(&vcx.read()).map(|t| t.spot) != old_tip {
             vcx.notify(); // the tooltip target moved (render places it)
         }
     }
@@ -90,30 +98,28 @@ impl Library {
         pt.rect(self.map.area(), 0.0, colors.wall);
         let (left, right) = (self.map.area().left() + ts::MARGIN, self.map.area().right() - ts::MARGIN);
         let tallest = ts::SHELF_H - ts::BOARD - ts::HEADROOM;
-        for &(b, top) in &self.boards {
-            let board = self.board(b);
+        for in_view in &self.boards {
+            let top = in_view.top;
+            let board = self.board(in_view.board);
             let base = top + ts::SHELF_H - ts::BOARD;
-            if self.drops.is_drop(Spot::Plate(board.shelf)) {
+            if self.drops.is_drop(Spot::Plate(board.shelf())) {
                 pt.rect(
                     Rect::from_min_max(v2(left, top + ts::HEADROOM / 2.0), v2(right, base)),
                     ts::RADIUS,
                     colors.drop,
                 );
             }
-            let paint = board
-                .shelf
-                .checked_sub(1)
-                .and_then(|s| self.shelved(vcx)?.dirs.get(s as usize))
-                .and_then(|&i| vcx.folder_color(i).map(|c| mix(c.to_rgba(), colors.board, 0.45)));
+            let sub = board.shelf().sub();
+            let dir = sub.and_then(|s| self.shelved(vcx)?.dir(s));
+            let paint = dir.and_then(|i| vcx.folder_color(i).map(|c| mix(c.to_rgba(), colors.board, 0.45)));
             let plank = Rect::from_min_max(v2(left, base), v2(right, base + ts::BOARD));
             pt.rect(plank, ts::RADIUS, paint.unwrap_or(colors.board));
             pt.rect(Rect::from_min_size(plank.min, v2(plank.width(), 2.0)), 0.0, colors.board_edge);
-            if board.shelf == 0 {
+            if sub.is_none() {
                 continue;
             }
             let x = left + ts::PLATE_W;
-            let dir = self.shelved(vcx).and_then(|sh| sh.dirs.get(board.shelf as usize - 1));
-            let name = dir.map(|&i| vcx.core.listing().os_name(i));
+            let name = dir.map(|i| vcx.core.listing().os_name(i));
             match name.and_then(|n| self.shelves.get(n)) {
                 Some(ShelfState::Read(_)) => {}
                 Some(ShelfState::Failed { .. }) => {
@@ -143,7 +149,7 @@ impl Library {
         scale: f32,
     ) {
         // The books selected on the shelf painted now (looked up once per shelf, not per book).
-        let mut deep: Option<(u32, Option<&std::collections::HashMap<std::ffi::OsString, _>>)> = None;
+        let mut deep: Option<(SubShelf, Option<&std::collections::HashMap<std::ffi::OsString, _>>)> = None;
         for hit in self.map.hits() {
             let r = hit.rect;
             match hit.spot {
@@ -161,9 +167,10 @@ impl Library {
             }
             let selected = match (hit.spot, self.item(vcx, hit.spot)) {
                 (_, Some(item)) => vcx.core.sel().is_selected(item),
-                (Spot::Book(s, k), None) if !vcx.core.deep().is_empty() => {
+                (Spot::Book(Shelf::Sub(s), k), None) if !vcx.core.deep().is_empty() => {
                     if deep.is_none_or(|(shelf, _)| shelf != s) {
-                        deep = Some((s, self.shelf_path(vcx, s).and_then(|p| vcx.core.deep().of(&p))));
+                        let folder = self.shelf_path(vcx, Shelf::Sub(s));
+                        deep = Some((s, folder.and_then(|p| vcx.core.deep().of(&p))));
                     }
                     let names = deep.and_then(|(_, names)| names);
                     let read = self.shelf(vcx, s);
@@ -189,9 +196,9 @@ impl Library {
     }
 
     /// A shelf's brass plate: the folder's name and how many items its shelf holds (once known).
-    fn paint_library_plate(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &LibraryColors, r: Rect, s: u32) {
+    fn paint_library_plate(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &LibraryColors, r: Rect, s: Shelf) {
         pt.rect(r, ts::RADIUS, colors.plate);
-        let item = s.checked_sub(1).and_then(|k| self.shelved(vcx)?.dirs.get(k as usize)).copied();
+        let item = s.sub().and_then(|sub| self.shelved(vcx)?.dir(sub));
         let name = match item {
             Some(i) => vcx.display_name(i),
             None => vcx
@@ -218,22 +225,22 @@ impl Library {
 
     /// What the volume of `hit` is painted from.
     fn piece<'a>(&'a self, vcx: &'a ViewRead<'_>, hit: &Hit) -> Option<Piece<'a>> {
-        let Spot::Book(s, k) = hit.spot else { return None };
-        if s == 0 {
+        let Spot::Book(shelf, k) = hit.spot else { return None };
+        let Shelf::Sub(s) = shelf else {
             let sh = self.shelved(vcx)?;
             let item = *sh.files.get(k as usize)?;
             let i = item;
             let it = vcx.core.listing().item(i);
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(RgbExt::to_rgba)).flatten();
-            let thumb = (volume == Volume::Ebook && !vcx.in_search())
-                .then(|| self.local_shelf(vcx, 0))
+            let cover = (volume == Volume::Ebook && !vcx.in_search())
+                .then(|| self.local_shelf(vcx, shelf))
                 .flatten()
-                .map(|folder| (folder, vcx.core.listing().os_name(i), ThumbStamp::of(it)));
+                .map(|folder| Cover { folder, name: vcx.core.listing().os_name(i), stamp: ThumbStamp::of(it) });
             let (name, ext) = (vcx.display_name(i), vcx.core.listing().ext(i));
             let fade = vcx.fade(item, it);
-            return Some(Piece { name, ext, class: FileClass::of(ext), volume, color, fade, thumb });
-        }
+            return Some(Piece { name, ext, class: FileClass::of(ext), volume, color, fade, cover });
+        };
         let read = self.shelf(vcx, s)?;
         let &i = read.shown().get(k as usize)?;
         let listing = &read.shelf().listing;
@@ -241,12 +248,13 @@ impl Library {
         let volume = read.shelf().volumes[i];
         let color = read.colors().get(k as usize).copied().flatten().map(RgbExt::to_rgba);
         let fade = if it.is_hidden() { filemar_ui_base::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
-        let thumb = (volume == Volume::Ebook)
-            .then(|| self.local_shelf(vcx, s))
-            .flatten()
-            .map(|folder| (folder, listing.os_name(i), ThumbStamp::of(it)));
+        let cover = (volume == Volume::Ebook).then(|| self.local_shelf(vcx, shelf)).flatten().map(|folder| Cover {
+            folder,
+            name: listing.os_name(i),
+            stamp: ThumbStamp::of(it),
+        });
         let ext = listing.ext(i);
-        Some(Piece { name: listing.name(i), ext, class: FileClass::of(ext), volume, color, fade, thumb })
+        Some(Piece { name: listing.name(i), ext, class: FileClass::of(ext), volume, color, fade, cover })
     }
 }
 
@@ -287,8 +295,8 @@ fn paint_volume(
             let fill = fade(colors.book(FileClass::Document, shade));
             pt.rect(r, ts::RADIUS, fill);
             let px = (r.height() * scale).round() as u32;
-            let cover = icons.zip(piece.thumb.as_ref()).and_then(|((icons, generation), (folder, name, stamp))| {
-                icons.thumbnail(LocalItem::In(folder, name), *stamp, px, generation)
+            let cover = icons.zip(piece.cover.as_ref()).and_then(|((icons, generation), cover)| {
+                icons.thumbnail(LocalItem::In(&cover.folder, cover.name), cover.stamp, px, generation)
             });
             match cover {
                 Some(icon) => {
