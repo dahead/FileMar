@@ -4,6 +4,7 @@
 use super::Frame;
 use crate::model::Projector;
 use crate::model::{Behind, BlockId, KnownSize, Look, Owner, Seen};
+use crate::screen::v2_of;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_i18n::t;
 use filemar_ui_base::format;
@@ -54,13 +55,13 @@ impl Frame<'_> {
         labels.sort_unstable_by(|a, b| b.dist.total_cmp(&a.dist));
         for &Seen { what: b, dist } in labels.iter() {
             let block = &self.stage.scene[b];
-            let Some(anchor) = pr.point(block.label_anchor()) else { continue };
+            let Some(anchor) = pr.point(block.label_anchor()).map(v2_of) else { continue };
             let marked = self.hover.is_hovered(b) || self.is_selected(vcx, block.owner);
             let text = if marked { c.accent } else { c.label_text };
             let alpha =
                 if block.is_platform() { (1.0 - dist / sm::PLATFORM_LABEL_DISTANCE).clamp(0.4, 1.0) } else { 1.0 };
             // The anchor is the label's bottom middle.
-            let center = v2(anchor[0], anchor[1] - pt.line_height(Size::Body) / 2.0);
+            let center = v2(anchor.x, anchor.y - pt.line_height(Size::Body) / 2.0);
             label(pt, self.name(vcx, block.owner), center, text, faded(c.label_bg, alpha), None);
         }
     }
@@ -89,10 +90,9 @@ impl Frame<'_> {
             .hover
             .hovered()
             .or_else(|| vcx.core.sel().cursor().and_then(|i| self.stage.block_of_item(self.key, i)))?;
-        let mut lines: [String; 4] = Default::default();
-        self.describe(vcx, b, &mut lines);
+        let info = self.describe(vcx, b);
         let (title, _) = pt.name_line(self.name(vcx, self.stage.scene[b].owner), c.label_text, 420.0);
-        let rows = lines.each_ref().map(|l| (!l.is_empty()).then(|| pt.shape(l, Size::Small, c.label_text)));
+        let rows = info.lines().map(|l| l.map(|l| pt.shape(l, Size::Small, c.label_text)));
         let shown = rows.iter().flatten();
         let width = shown.clone().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
@@ -111,55 +111,68 @@ impl Frame<'_> {
         Some(panel.right())
     }
 
-    /// What the information panel says about block `b`: kind and size, a folder's total size, what is not shown,
-    /// where it is.
-    fn describe(&self, vcx: &ViewRead<'_>, b: BlockId, out: &mut [String; 4]) {
+    /// What the information panel says about block `b`.
+    fn describe(&self, vcx: &ViewRead<'_>, b: BlockId) -> InfoPanel {
         let block = &self.stage.scene[b];
         let platform = self.stage.scene.group_at(b);
+        let human = |bytes: u64| {
+            let mut text = String::new();
+            format::size_human(bytes, &mut text);
+            text
+        };
+        let total = match platform.map_or(KnownSize::Unknown, |g| g.size) {
+            KnownSize::Exact(bytes) => Some(filemar_i18n::tf!("scape.size_in_all", human(bytes))),
+            KnownSize::AtLeast(bytes) => Some(filemar_i18n::tf!("scape.size_at_least", human(bytes))),
+            KnownSize::Unknown => None,
+        };
         let more = platform.map_or(0, |g| g.more);
-        let mut text = String::new();
-        match platform.map_or(KnownSize::Unknown, |g| g.size) {
-            KnownSize::Exact(bytes) => {
-                format::size_human(bytes, &mut text);
-                out[1] = filemar_i18n::tf!("scape.size_in_all", text);
-            }
-            KnownSize::AtLeast(bytes) => {
-                format::size_human(bytes, &mut text);
-                out[1] = filemar_i18n::tf!("scape.size_at_least", text);
-            }
-            KnownSize::Unknown => {}
-        }
-        match block.owner {
+        let hidden = (more > 0).then(|| filemar_i18n::tn!("scape.more_not_shown", more as usize, more));
+        let (kind, path) = match block.owner {
             Owner::Root => {
-                out[0] = filemar_i18n::tn!("common.items", vcx.core.shown().view().len(), vcx.core.shown().view().len())
+                let shown = vcx.core.shown().view().len();
+                (Some(filemar_i18n::tn!("common.items", shown, shown)), None)
             }
             Owner::Row(row) => {
                 let it = vcx.core.listing().item(vcx.core.shown().view()[row]);
-                if it.is_dir() {
-                    out[0] = t("list.folder").to_owned();
-                } else {
-                    format::size_human(it.size, &mut out[0]);
-                }
+                (Some(if it.is_dir() { t("list.folder").to_owned() } else { human(it.size) }), None)
             }
-            Owner::Node(n) => {
-                let Some(tree) = &self.survey.tree else { return };
-                let node = &tree[n];
-                match block.look {
-                    Look::File(_) => format::size_human(node.size, &mut out[0]),
-                    Look::Platform { read: true } => {
-                        let entries = node.contents().map_or(0, |c| c.entries);
-                        out[0] = filemar_i18n::tn!("common.items", entries as usize, entries)
-                    }
-                    Look::Platform { read: false } => out[0] = t("scape.not_read").to_owned(),
+            Owner::Node(n) => match &self.survey.tree {
+                Some(tree) => {
+                    let node = &tree[n];
+                    let kind = match block.look {
+                        Look::File(_) => human(node.size),
+                        Look::Platform { read: true } => {
+                            let entries = node.contents().map_or(0, |c| c.entries);
+                            filemar_i18n::tn!("common.items", entries as usize, entries)
+                        }
+                        Look::Platform { read: false } => t("scape.not_read").to_owned(),
+                    };
+                    (Some(kind), Some(tree.path(vcx.core.folder(), n)))
                 }
-                let path = tree.path(vcx.core.folder(), n);
-                out[3] = path.to_string_lossy().into_owned();
-            }
-            Owner::Behind(i) => self.survey.describe_behind(i, out),
-        }
-        if more > 0 {
-            out[2] = filemar_i18n::tn!("scape.more_not_shown", more as usize, more);
-        }
+                None => (None, None),
+            },
+            Owner::Behind(entry) => self.survey.describe_behind(entry).unzip(),
+        };
+        InfoPanel { kind, total, hidden, path: path.map(|p| p.to_string_lossy().into_owned()) }
+    }
+}
+
+/// What the information panel says about an item below its name; a line it has nothing to say for is left out.
+struct InfoPanel {
+    /// What it is: a file's size, a folder, a folder's number of items.
+    kind: Option<String>,
+    /// A folder's size with everything below it.
+    total: Option<String>,
+    /// How many of a folder's entries are not shown.
+    hidden: Option<String>,
+    /// Where it is, for what the list does not show itself.
+    path: Option<String>,
+}
+
+impl InfoPanel {
+    /// The lines from top to bottom.
+    fn lines(&self) -> [Option<&str>; 4] {
+        [&self.kind, &self.total, &self.hidden, &self.path].map(|l| l.as_deref())
     }
 }
 

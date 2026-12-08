@@ -1,8 +1,8 @@
 //! The 3D view's camera ([`Rig`]): flights, rides, the glide after a prune, walking, the overview and the bird's-eye
 //! view, and the wheel's dolly.
 
-use super::Rig;
 use super::input::Press;
+use super::{Motion, Rig};
 use crate::model;
 use crate::model::{Camera, Flight, Glide, Scene, Travel};
 use crate::theme as sm;
@@ -12,19 +12,19 @@ impl Rig {
     /// Starts a flight of the camera to `to`.
     pub(super) fn fly(&mut self, to: Camera, settings: &Settings) {
         let duration = filemar_ui_base::anim::duration(sm::FLIGHT, settings);
-        self.flight = Some(Flight::new(self.camera, to, filemar_ui_base::anim::now(), duration));
-        (self.travel, self.moved, self.birds_eye) = (None, true, false);
+        self.motion = Motion::Flight(Flight::new(self.camera, to, filemar_ui_base::anim::now(), duration));
+        (self.moved, self.birds_eye) = (true, false);
     }
 
     /// Rides along a wire (`travel`, the FSN view).
     pub(super) fn ride(&mut self, travel: Travel) {
-        self.travel = Some(travel);
-        (self.flight, self.moved, self.birds_eye) = (None, true, false);
+        self.motion = Motion::Ride(travel);
+        (self.moved, self.birds_eye) = (true, false);
     }
 
     /// The user moved the camera.
     pub(super) fn user_moved(&mut self) {
-        (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, true, false);
+        (self.motion, self.moved, self.birds_eye) = (Motion::Still, true, false);
     }
 
     /// The user turned the camera (pixels dragged).
@@ -36,7 +36,7 @@ impl Rig {
     /// The camera stands at `to`, placed for a new folder: nothing moves, the user did not move it.
     pub(super) fn place(&mut self, to: Camera) {
         self.camera = to;
-        (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, false, false);
+        (self.motion, self.moved, self.birds_eye) = (Motion::Still, false, false);
     }
 
     /// A rebuilt scene's overview `to`: an unmoved camera keeps to it while items stream in (a flight heads for it).
@@ -44,9 +44,9 @@ impl Rig {
         if self.moved {
             return;
         }
-        match self.flight {
-            Some(f) => self.flight = Some(f.retarget(to, filemar_ui_base::anim::now())),
-            None => self.camera = to,
+        match &self.motion {
+            Motion::Flight(f) => self.motion = Motion::Flight(f.retarget(to, filemar_ui_base::anim::now())),
+            Motion::Still | Motion::Ride(_) => self.camera = to,
         }
     }
 
@@ -54,8 +54,7 @@ impl Rig {
     /// heading for the overview while the items stream in.
     pub(super) fn arrive(&mut self, start: Camera, to: Camera, duration: f32) {
         self.camera = start;
-        self.flight = Some(Flight::new(start, to, filemar_ui_base::anim::now(), duration));
-        self.travel = None;
+        self.motion = Motion::Flight(Flight::new(start, to, filemar_ui_base::anim::now(), duration));
         self.moved = false;
     }
 
@@ -74,18 +73,15 @@ impl Rig {
     /// sprints) and `scene` along a glide; returns whether something keeps moving (another frame is needed).
     pub(super) fn tick(&mut self, scene: &mut Scene, press: Option<&Press>, shift: bool) -> bool {
         let now = filemar_ui_base::anim::now();
-        if let Some(f) = self.flight {
-            let (camera, done) = f.at(now);
-            self.camera = camera;
-            if done {
-                self.flight = None;
-            }
-        }
-        if let Some(t) = &self.travel {
-            let (camera, done) = t.at(now);
-            self.camera = camera;
-            if done {
-                self.travel = None;
+        let moved = match &self.motion {
+            Motion::Still => None,
+            Motion::Flight(f) => Some(f.at(now)),
+            Motion::Ride(t) => Some(t.at(now)),
+        };
+        if let Some(at) = moved {
+            self.camera = at.camera;
+            if at.arrived {
+                self.motion = Motion::Still;
             }
         }
         if let Some(g) = &self.glide
@@ -104,7 +100,7 @@ impl Rig {
         } else {
             self.last_step = None;
         }
-        self.flight.is_some() || self.travel.is_some() || self.glide.is_some() || walking
+        !matches!(self.motion, Motion::Still) || self.glide.is_some() || walking
     }
 
     /// Moves the camera along its view by `notches` of the wheel (zoom: one each way).

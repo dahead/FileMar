@@ -34,13 +34,21 @@ pub(crate) fn local_hour(now: Timestamp) -> f32 {
 }
 
 /// A star: its direction from the eye (normalized, above the horizon), size and brightness (both 0…1).
-pub(crate) fn star(i: u32) -> (Vec3, f32, f32) {
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Star {
+    pub dir: Vec3,
+    pub size: f32,
+    pub bright: f32,
+}
+
+/// The `i`-th star.
+pub(crate) fn star(i: u32) -> Star {
     let yaw = hash(i, 1) * std::f32::consts::TAU;
     // More stars near the horizon than overhead, as a sphere has.
     let elevation = (0.03 + hash(i, 2) * 0.97).asin() * 0.95;
     let (se, ce) = elevation.sin_cos();
     let (sy, cy) = yaw.sin_cos();
-    (vec3(sy * ce, se, -cy * ce), hash(i, 3), hash(i, 4))
+    Star { dir: vec3(sy * ce, se, -cy * ce), size: hash(i, 3), bright: hash(i, 4) }
 }
 
 /// A number in 0…1 from `i` and `k`.

@@ -77,14 +77,18 @@ impl Survey {
         }
     }
 
-    /// What the information panel says about hinterland entry `entry` (first line) and its path (last line).
-    pub(super) fn describe_behind(&self, entry: Behind, out: &mut [String; 4]) {
-        let Some(h) = self.behind.as_deref() else { return };
-        match entry {
-            Behind::Parent => out[0] = filemar_i18n::t("scape.parent_folder").to_owned(),
-            Behind::Sibling(_) => out[0] = filemar_i18n::t("list.folder").to_owned(),
-            Behind::File(file) => filemar_ui_base::format::size_human(h.file_size(file), &mut out[0]),
-        }
-        out[3] = h.path(entry).to_string_lossy().into_owned();
+    /// What the information panel says about hinterland entry `entry`: what it is (a file: its size) and its path.
+    pub(super) fn describe_behind(&self, entry: Behind) -> Option<(String, PathBuf)> {
+        let h = self.behind.as_deref()?;
+        let kind = match entry {
+            Behind::Parent => filemar_i18n::t("scape.parent_folder").to_owned(),
+            Behind::Sibling(_) => filemar_i18n::t("list.folder").to_owned(),
+            Behind::File(file) => {
+                let mut size = String::new();
+                filemar_ui_base::format::size_human(h.file_size(file), &mut size);
+                size
+            }
+        };
+        Some((kind, h.path(entry)))
     }
 }

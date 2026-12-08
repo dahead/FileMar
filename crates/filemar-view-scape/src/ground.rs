@@ -8,11 +8,12 @@ use crate::model::Camera;
 use crate::model::{Link, RoadId, Scene};
 use crate::model::{P2, Projector};
 use crate::model::{Vec3, vec3};
+use crate::screen::{pp, v2_of};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
-use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
+use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point};
 
 /// One path per fog band, nearest first.
 type Bands = [Option<Path<Pixels>>; sm::FOG_BANDS];
@@ -55,9 +56,9 @@ fn stars(pt: &mut Painter, pr: &Projector, camera: &Camera, sky: Rect, c: &Scape
         return;
     }
     for i in 0..sm::STARS {
-        let (dir, size, bright) = model::star(i);
+        let model::Star { dir, size, bright } = model::star(i);
         let Some(p) = pr.point(camera.pos + dir * 1000.0) else { continue };
-        let at = v2(p[0], p[1]);
+        let at = v2_of(p);
         if !sky.contains(at) {
             continue;
         }
@@ -209,10 +210,6 @@ fn dashes(l: &Link) -> impl Iterator<Item = (Vec3, Vec3)> {
         let t = i as f32 * sm::DASH_PERIOD / len;
         (l.a.lerp(l.b, t), l.a.lerp(l.b, (t + sm::DASH / len).min(1.0)))
     })
-}
-
-fn pp(p: P2) -> gpui::Point<Pixels> {
-    point(px(p[0]), px(p[1]))
 }
 
 /// Adds the line `a`–`b` of `width` pixels to `path` as two triangles (no stroke tessellation), its ends reaching

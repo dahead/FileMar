@@ -8,9 +8,10 @@ use super::{Scape, Sight};
 use crate::model;
 use crate::model::Projector;
 use crate::model::{Behind, BlockId, MemberIx, Owner, RoadId, Scene, Seen};
+use crate::screen::v2_of;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_fs::tree::NodeId;
-use filemar_ui_base::geom::{V2, v2};
+use filemar_ui_base::geom::V2;
 use filemar_ui_base::text::Painter;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -162,11 +163,11 @@ impl Frame<'_> {
         order.sort_unstable_by(|a, b| b.dist.total_cmp(&a.dist));
         for seen in order.iter() {
             let m = scene[seen.what];
-            let Some(p) = pr.point(m.sign).filter(|p| self.paint.area.contains(v2(p[0], p[1]))) else { continue };
+            let Some(p) = pr.point(m.sign).map(v2_of).filter(|&p| self.paint.area.contains(p)) else { continue };
             let owner = scene[m.block].owner;
             let marked = self.hover.is_hovered(m.block) || self.picked.is_selected(vcx, owner);
             let text = if marked { c.accent } else { c.label_text };
-            super::paint::label(pt, self.survey.name(vcx, owner), v2(p[0], p[1]), text, c.label_bg, Some(c.road));
+            super::paint::label(pt, self.survey.name(vcx, owner), p, text, c.label_bg, Some(c.road));
         }
     }
 }

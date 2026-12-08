@@ -11,18 +11,44 @@ use crate::model::FOV_Y;
 use crate::model::P2;
 use crate::model::{BlockId, Scene, Vec3};
 use crate::model::{MapFrame, platform_at};
+use crate::screen::pp;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::view_cx::ViewRead;
-use gpui::{MouseButton, Path, Pixels, point, px};
+use gpui::{MouseButton, Path, Pixels, point};
 
 #[derive(Default)]
 pub(super) struct MapState {
-    /// The panel in the last paint (window coordinates), the tree's area in it and its frame (`None`: not shown).
-    shown: Option<(Rect, Rect, MapFrame)>,
-    /// A left button press on the panel: the pointer's last place and its travel since the press (pixels).
-    press: Option<(V2, f32)>,
+    /// The map as placed for the last paint (`None`: not shown).
+    shown: Option<Placed>,
+    /// A left button press on the panel.
+    press: Option<MapPress>,
+}
+
+/// The map in a frame: the panel (window coordinates), the tree's area in it and how the ground maps onto that.
+#[derive(Clone, Copy)]
+struct Placed {
+    panel: Rect,
+    inner: Rect,
+    frame: MapFrame,
+}
+
+/// A left button held down on the panel: the pointer's last place and its travel since the press (pixels).
+#[derive(Clone, Copy)]
+struct MapPress {
+    last: V2,
+    moved: f32,
+}
+
+/// What a move of the pointer is to the map.
+pub(super) enum MapDrag {
+    /// Nothing: no press on the map is held.
+    NotMine,
+    /// The map's, not yet past the drag threshold.
+    Pending,
+    /// A drag: the camera looks at this ground spot.
+    Look(Vec3),
 }
 
 /// What a release on the map does.
@@ -47,13 +73,13 @@ impl MapState {
             let size = v2(f.size()[0], f.size()[1]);
             let min = v2(area.right() - sm::MAP_MARGIN - size.x - 2.0 * sm::MAP_PAD, area.top() + sm::MAP_MARGIN);
             let panel = Rect::from_min_size(min, size + v2(2.0, 2.0) * sm::MAP_PAD);
-            (panel, Rect::from_min_size(min + v2(sm::MAP_PAD, sm::MAP_PAD), size), f)
+            Placed { panel, inner: Rect::from_min_size(min + v2(sm::MAP_PAD, sm::MAP_PAD), size), frame: f }
         });
     }
 
     /// Whether the window point `p` is over the map.
     pub(super) fn contains(&self, p: V2) -> bool {
-        self.shown.is_some_and(|(panel, ..)| panel.contains(p))
+        self.shown.is_some_and(|s| s.panel.contains(p))
     }
 
     /// A button went down at `p`; returns whether the map took it (the left button starts a click or a drag).
@@ -62,22 +88,24 @@ impl MapState {
             return false;
         }
         if button == MouseButton::Left {
-            self.press = Some((p, 0.0));
+            self.press = Some(MapPress { last: p, moved: 0.0 });
         }
         true
     }
 
-    /// The pointer moved to `p` with `pressed` held: `None` when the map does not take it, else the ground spot the
-    /// camera looks at once a drag is past the drag threshold.
-    pub(super) fn drag(&mut self, p: V2, pressed: Option<MouseButton>) -> Option<Option<Vec3>> {
-        let (last, moved) = self.press?;
+    /// The pointer moved to `p` with `pressed` held.
+    pub(super) fn drag(&mut self, p: V2, pressed: Option<MouseButton>) -> MapDrag {
+        let Some(press) = self.press else { return MapDrag::NotMine };
         if pressed != Some(MouseButton::Left) {
             self.press = None;
-            return None;
+            return MapDrag::NotMine;
         }
-        let moved = moved + (p.x - last.x).abs() + (p.y - last.y).abs();
-        self.press = Some((p, moved));
-        Some(self.ground(p).filter(|_| moved >= sm::DRAG_THRESHOLD))
+        let moved = press.moved + (p.x - press.last.x).abs() + (p.y - press.last.y).abs();
+        self.press = Some(MapPress { last: p, moved });
+        match self.ground(p).filter(|_| moved >= sm::DRAG_THRESHOLD) {
+            Some(spot) => MapDrag::Look(spot),
+            None => MapDrag::Pending,
+        }
     }
 
     /// A button went up at `p` over `scene` (`current`: the scene is the one of the list as it is now). A click
@@ -86,8 +114,10 @@ impl MapState {
         if button != MouseButton::Left {
             return if self.contains(p) { MapUp::Taken } else { MapUp::Not };
         }
-        let Some((_, moved)) = self.press.take() else { return MapUp::Not };
-        let Some((.., frame)) = self.shown.filter(|_| moved < sm::DRAG_THRESHOLD) else { return MapUp::Taken };
+        let Some(press) = self.press.take() else { return MapUp::Not };
+        let Some(Placed { frame, .. }) = self.shown.filter(|_| press.moved < sm::DRAG_THRESHOLD) else {
+            return MapUp::Taken;
+        };
         let Some(spot) = self.ground(p) else { return MapUp::Taken };
         // A scene older than the view would name other items; the next frame builds the current one.
         match platform_at(scene, spot, sm::MAP_HIT_PIXELS / frame.scale()).filter(|_| current) {
@@ -98,7 +128,7 @@ impl MapState {
 
     /// The ground point under window point `p`, kept within the map.
     fn ground(&self, p: V2) -> Option<Vec3> {
-        let (_, inner, frame) = self.shown?;
+        let Placed { inner, frame, .. } = self.shown?;
         let m = [(p.x - inner.left()).clamp(0.0, inner.width()), (p.y - inner.top()).clamp(0.0, inner.height())];
         Some(frame.to_ground(m))
     }
@@ -106,7 +136,7 @@ impl MapState {
 
 impl Frame<'_> {
     pub(super) fn paint_map(&self, vcx: &ViewRead<'_>, pt: &mut Painter, c: &ScapeColors) {
-        let Some((panel, inner, frame)) = self.fsn.map.shown else { return };
+        let Some(Placed { panel, inner, frame }) = self.fsn.map.shown else { return };
         pt.rect(panel, sm::MAP_RADIUS, c.map_bg);
         pt.stroke(panel, sm::MAP_RADIUS, 1.0, c.map_rim);
         let at = |p: Vec3| -> P2 {
@@ -174,8 +204,4 @@ fn square(path: &mut Option<Path<Pixels>>, a: P2, b: P2, min: f32) {
     let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
     path.push_triangle((c[0], c[1], c[2]), solid);
     path.push_triangle((c[0], c[2], c[3]), solid);
-}
-
-fn pp(p: P2) -> gpui::Point<Pixels> {
-    point(px(p[0]), px(p[1]))
 }

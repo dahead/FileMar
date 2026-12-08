@@ -15,14 +15,37 @@ pub(super) struct Sight<'a> {
     pub(super) survey: &'a Survey,
 }
 
-/// The folder names of the relative path `rel`.
-pub(super) fn names(rel: &Path) -> Vec<OsString> {
-    rel.components()
-        .filter_map(|c| match c {
+/// The folder names leading down from a folder to one below it (none: the folder itself).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Descent(Vec<OsString>);
+
+impl Descent {
+    /// The way down from `upper` to `lower` (`None`: `lower` is neither `upper` nor below it).
+    pub(super) fn between(upper: &Path, lower: &Path) -> Option<Descent> {
+        let rel = lower.strip_prefix(upper).ok()?;
+        let names = rel.components().filter_map(|c| match c {
             Component::Normal(n) => Some(n.to_owned()),
-            _ => None,
-        })
-        .collect()
+            Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir => None,
+        });
+        Some(Descent(names.collect()))
+    }
+
+    pub(super) fn names(&self) -> &[OsString] {
+        &self.0
+    }
+
+    /// Whether it leads nowhere: both folders are the same.
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// How far the scene follows a way down: the platform of the deepest folder it has, and whether that is the
+/// folder the way leads to.
+#[derive(Clone, Copy)]
+pub(super) struct Reached {
+    pub(super) platform: BlockId,
+    pub(super) whole: bool,
 }
 
 impl Sight<'_> {
@@ -38,10 +61,10 @@ impl Sight<'_> {
         }
     }
 
-    /// The platform in the current scene of the folder `down` names below the shown one, or of the deepest folder
-    /// on the way there that the scene has, with the number of names it got through.
-    pub(super) fn platform_of(self, vcx: &ViewRead<'_>, down: &[OsString]) -> Option<(BlockId, usize)> {
-        let (first, rest) = down.split_first()?;
+    /// The platform in the current scene of the folder `down` leads to below the shown one, or of the deepest
+    /// folder on the way there that the scene has.
+    pub(super) fn platform_of(self, vcx: &ViewRead<'_>, down: &Descent) -> Option<Reached> {
+        let (first, rest) = down.names().split_first()?;
         let scene = &self.stage.scene;
         let row_named = |row: filemar_fs::listing::Row| {
             row.item(vcx.core.shown().view()).is_some_and(|i| vcx.core.listing().os_name(i) == first.as_os_str())
@@ -49,7 +72,8 @@ impl Sight<'_> {
         let (mut found, _) =
             scene.blocks_by_id().find(|(_, b)| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?;
         let mut depth = 1;
-        let Some(tree) = self.survey.tree.as_deref() else { return Some((found, depth)) };
+        let reached = |platform, depth: usize| Reached { platform, whole: depth == down.names().len() };
+        let Some(tree) = self.survey.tree.as_deref() else { return Some(reached(found, depth)) };
         let mut node = tree.tops().find(|&n| tree.os_name(n) == first.as_os_str());
         for name in rest {
             let child = node
@@ -59,18 +83,17 @@ impl Sight<'_> {
                 None => break,
             }
         }
-        Some((found, depth))
+        Some(reached(found, depth))
     }
 
     /// The platform of folder `path` in the scene: the shown folder, a folder below it, the parent or a sibling.
     pub(super) fn block_of_path(self, vcx: &ViewRead<'_>, path: &Path) -> Option<BlockId> {
         let scene = &self.stage.scene;
-        if let Ok(rel) = path.strip_prefix(vcx.core.folder()) {
-            let names = names(rel);
-            if names.is_empty() {
+        if let Some(down) = Descent::between(vcx.core.folder(), path) {
+            if down.is_empty() {
                 return scene.root().map(|_| BlockId::ROOT);
             }
-            return self.platform_of(vcx, &names).filter(|&(_, depth)| depth == names.len()).map(|(b, _)| b);
+            return self.platform_of(vcx, &down).filter(|r| r.whole).map(|r| r.platform);
         }
         let h = self.survey.behind.as_deref()?;
         if path == h.parent() {

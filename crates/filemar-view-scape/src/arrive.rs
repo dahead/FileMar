@@ -5,14 +5,13 @@
 //! hinterland flies into its platform like into a subfolder's. Other moves place the camera at the overview at
 //! once, and with reduced motion every flight arrives at once. Every such move joins the lit trail.
 
-use super::sight::names;
+use super::sight::Descent;
 use super::{Scape, ScapeMode, Sight, is_landscape};
 use crate::model::Camera;
 use crate::model::Owner;
 use crate::model::Vec3;
 use crate::theme as sm;
 use filemar_view::view_cx::ViewMut;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// A flight waiting for the scene of the folder it leads to.
@@ -26,7 +25,7 @@ enum Arrival {
     Into(Camera),
     /// Out to a folder above: the camera relative to the old root's front, and the names leading down from the
     /// new folder to the old one.
-    Out { camera: Camera, down: Vec<OsString> },
+    Out { camera: Camera, down: Descent },
 }
 
 /// `camera` moved by `offset` on the ground.
@@ -53,13 +52,12 @@ impl Scape {
         let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder().parent()) {
             let front = scene[b].front();
             Some(Arrival::Into(shifted(camera, -front)))
-        } else if let Ok(rel) = to.strip_prefix(vcx.core.folder()) {
-            sight.platform_of(vcx, &names(rel)).map(|(b, _)| {
-                let front = scene[b].front();
+        } else if let Some(down) = Descent::between(vcx.core.folder(), to) {
+            sight.platform_of(vcx, &down).map(|reached| {
+                let front = scene[reached.platform].front();
                 Arrival::Into(shifted(camera, -front))
             })
-        } else if let Ok(rel) = vcx.core.folder().strip_prefix(to) {
-            let down = names(rel);
+        } else if let Some(down) = Descent::between(to, vcx.core.folder()) {
             let root = scene.root().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
         } else {
@@ -80,7 +78,7 @@ impl Scape {
                 None => return,
             },
             Arrival::Out { camera, down } => match sight.platform_of(&vcx.read(), down) {
-                Some((b, _)) => shifted(*camera, scene[b].front()),
+                Some(reached) => shifted(*camera, scene[reached.platform].front()),
                 None => {
                     if vcx.is_loading() {
                         self.rig.arrival = Some(pending);

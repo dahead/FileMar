@@ -5,16 +5,13 @@
 
 use super::paint::Frame;
 use crate::model::{BlockId, vec3};
-use crate::model::{P2, Poly, Projector};
+use crate::model::{Poly, Projector};
+use crate::screen::pp;
 use crate::theme::{self as sm, ScapeColors};
-use gpui::{Path, Pixels, Window, point, px};
+use gpui::{Path, Pixels, Window, point};
 
 /// The widest a block gets (a tall one, world units): a platform farther than this shows no block in detail.
 const MAX_BLOCK_SIZE: f32 = 8.0;
-
-fn pp(p: P2) -> gpui::Point<Pixels> {
-    point(px(p[0]), px(p[1]))
-}
 
 impl Frame<'_> {
     /// The shadows of the near blocks standing on platform `platform`, whose top is at height `top`.

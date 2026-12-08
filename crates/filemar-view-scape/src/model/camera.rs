@@ -72,6 +72,19 @@ fn shortest_angle(from: f32, to: f32) -> f32 {
     (to - from + PI).rem_euclid(TAU) - PI
 }
 
+/// Where a moving camera is, and whether it has arrived.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Underway {
+    pub camera: Camera,
+    pub arrived: bool,
+}
+
+impl Underway {
+    fn arrived(camera: Camera) -> Underway {
+        Underway { camera, arrived: true }
+    }
+}
+
 /// A move of the camera to `to`, started at time `start` (seconds) from `from`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Flight {
@@ -89,23 +102,23 @@ impl Flight {
 
     /// The same flight heading for `to` instead: from where it is at `now`, arriving when it would have.
     pub(crate) fn retarget(&self, to: Camera, now: f64) -> Flight {
-        let (from, _) = self.at(now);
+        let from = self.at(now).camera;
         let left = (self.start + f64::from(self.duration) - now).max(0.0) as f32;
         Flight { from, to, start: now, duration: left }
     }
 
-    /// The pose at time `now` and whether the flight has arrived.
-    pub(crate) fn at(&self, now: f64) -> (Camera, bool) {
+    /// Where the flight is at time `now`.
+    pub(crate) fn at(&self, now: f64) -> Underway {
         if self.duration <= 0.0 {
-            return (self.to, true);
+            return Underway::arrived(self.to);
         }
         let t = ((now - self.start) as f32 / self.duration).clamp(0.0, 1.0);
         if t >= 1.0 {
-            return (self.to, true);
+            return Underway::arrived(self.to);
         }
         // Ease-out (cubic): fast start, gentle arrival.
         let eased = 1.0 - (1.0 - t).powi(3);
-        (self.from.lerp(&self.to, eased), false)
+        Underway { camera: self.from.lerp(&self.to, eased), arrived: false }
     }
 }
 
@@ -128,15 +141,17 @@ impl Travel {
         Travel { way, from, to, start, duration }
     }
 
-    /// The pose at time `now` and whether the ride has arrived.
-    pub(crate) fn at(&self, now: f64) -> (Camera, bool) {
-        let (Some(&first), Some(&last)) = (self.way.first(), self.way.last()) else { return (self.to, true) };
+    /// Where the ride is at time `now`.
+    pub(crate) fn at(&self, now: f64) -> Underway {
+        let (Some(&first), Some(&last)) = (self.way.first(), self.way.last()) else {
+            return Underway::arrived(self.to);
+        };
         if self.duration <= 0.0 {
-            return (self.to, true);
+            return Underway::arrived(self.to);
         }
         let t = ((now - self.start) as f32 / self.duration).clamp(0.0, 1.0);
         if t >= 1.0 {
-            return (self.to, true);
+            return Underway::arrived(self.to);
         }
         let k = t * t * (3.0 - 2.0 * t);
         let offset = self.to.pos - last;
@@ -144,6 +159,6 @@ impl Travel {
         let mut camera = self.from.lerp(&self.to, k);
         camera.pos = along(&self.way, k) + offset + gap * (1.0 - k);
         camera.pos.y = camera.pos.y.max(MIN_EYE_HEIGHT);
-        (camera, false)
+        Underway { camera, arrived: false }
     }
 }

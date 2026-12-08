@@ -6,9 +6,10 @@
 use super::paint::Frame;
 use crate::model::{Aabb, BlockId, Seen, vec3};
 use crate::model::{P2, Projector};
+use crate::screen::fill;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_view::view_cx::ViewRead;
-use gpui::{Path, Pixels, Rgba, Window, point, px};
+use gpui::{Rgba, Window};
 
 /// Points of a spot's rim, and of a cone's outline (the rim and the apex).
 const RIM: usize = sm::CONE_SEGMENTS;
@@ -89,18 +90,4 @@ fn convex_hull(pts: &mut [P2], out: &mut [P2]) -> usize {
         n -= 1;
     }
     n
-}
-
-fn pp(p: P2) -> gpui::Point<Pixels> {
-    point(px(p[0]), px(p[1]))
-}
-
-/// A convex polygon as one path.
-fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
-    let Some((first, rest)) = pts.split_first() else { return };
-    let mut path = Path::new(pp(*first));
-    for &p in rest {
-        path.line_to(pp(p));
-    }
-    window.paint_path(path, color);
 }

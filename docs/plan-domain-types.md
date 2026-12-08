@@ -542,7 +542,7 @@ Two sub-steps at different places in the order:
   outcomes, link and sibling checks behind the host port, one `Stack` record.
 - Findings: PL2, PL3, PL4, PL5, PL6, PL7, PL8, PL9, PL10, PL11, PL12.
 
-#### D38 Landscape and FSN view
+#### D38 Landscape and FSN view **done**
 
 - `ScapeMode` decided once, `BlockId`/`RoadId`/`MemberIx`, `PaintEntry`, `Owner` with typed payloads and a `Parent`
   variant, `DirSource`, `FolderSize`, `NodeFlags`, a `SceneKey` struct, places instead of path text, `WalkKey`,

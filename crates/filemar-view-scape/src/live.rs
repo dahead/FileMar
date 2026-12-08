@@ -6,7 +6,7 @@
 //! with reduced motion, and nothing is drawn once it is over. Sinking and gliding blocks join the frame's painting
 //! order as entries of their own ([`PaintEntry`]), so nearer blocks still cover them.
 
-use super::sight::{Sight, names};
+use super::sight::{Descent, Sight};
 use super::{SceneKey, Stage, is_landscape};
 use crate::model;
 use crate::model::{Aabb, Vec3, along, vec3};
@@ -22,7 +22,6 @@ use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
 use filemar_view::item_fingerprint::{Arrivals, ItemFingerprint};
 use filemar_view::view_cx::ViewRead;
-use std::ffi::OsString;
 use std::path::PathBuf;
 
 /// What a frame paints in its order from far to near: a block of the scene, or one on its way.
@@ -123,9 +122,9 @@ pub(super) struct Live {
     changed: Vec<PathBuf>,
 }
 
-/// The node of `tree` that the folder names `down` lead to below the shown folder.
-pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<NodeId> {
-    let (first, rest) = down.split_first()?;
+/// The node of `tree` that `down` leads to below the shown folder.
+pub(super) fn find_node(tree: &Tree, down: &Descent) -> Option<NodeId> {
+    let (first, rest) = down.names().split_first()?;
     let mut node = tree.tops().find(|&n| tree.os_name(n) == first.as_os_str())?;
     for name in rest {
         node = tree.children(node).find(|&c| tree[c].is_folder() && tree.os_name(c) == name.as_os_str())?;
@@ -232,8 +231,7 @@ impl Live {
         }
         let (now, version) = (filemar_ui_base::anim::now(), sight.survey.tree_version + 1);
         for folder in &changed {
-            let Ok(rel) = folder.strip_prefix(vcx.core.folder()) else { continue };
-            let down = names(rel);
+            let Some(down) = Descent::between(vcx.core.folder(), folder) else { continue };
             let (Some(was), Some(is)) = (find_node(&old, &down), find_node(new, &down)) else { continue };
             for c in new.children(is) {
                 if !old.children(was).any(|o| old.os_name(o) == new.os_name(c)) {

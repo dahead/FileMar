@@ -6,6 +6,7 @@ use crate::model;
 use crate::model::Projector;
 use crate::model::Vec3;
 use crate::model::{BlockId, EntryKind, Owner, RootEntries, RootEntry};
+use crate::screen::v2_of;
 use crate::theme as sm;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
@@ -91,21 +92,21 @@ impl Stage {
             return false;
         }
         let inner = Rect::from_center_size(area.center(), v2(area.width() * 0.8, area.height() * 0.8));
-        pr.point(center).is_some_and(|p| inner.contains(v2(p[0], p[1])))
+        pr.point(center).is_some_and(|p| inner.contains(v2_of(p)))
     }
 
     /// Whether the middle of block `b` is on the screen (the view's `area`).
     pub(super) fn in_view(&self, b: BlockId, pr: &Projector, area: Rect) -> bool {
         let center = self.scene[b].aabb.center();
-        pr.point(center).is_some_and(|p| area.contains(v2(p[0], p[1])))
+        pr.point(center).is_some_and(|p| area.contains(v2_of(p)))
     }
 
     /// Where the rename field goes in the landscape: over the label of the renamed item.
     pub(super) fn field_rect(&self, key: SceneKey, item: ItemIx, pr: &Projector, area: Rect, h: f32) -> Option<Rect> {
         let b = self.block_of_item(key, item)?;
         let anchor = self.scene[b].label_anchor();
-        let p = pr.point(anchor)?;
-        let r = Rect::from_center_size(v2(p[0], p[1] - h / 2.0), v2(sm::RENAME_WIDTH, h));
+        let p = v2_of(pr.point(anchor)?);
+        let r = Rect::from_center_size(v2(p.x, p.y - h / 2.0), v2(sm::RENAME_WIDTH, h));
         area.contains(r.center()).then_some(r)
     }
 

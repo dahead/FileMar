@@ -4,7 +4,7 @@
 //! it into screen polygons (no matrices, no allocation), [`view`] picks what one frame paints and [`sky`] lights the
 //! sky by the clock. [`fsn`] lays out the FSN view (mode `"Fsn"`) as the same kind of scene, closer to the original;
 //! [`steps`] are its arrow keys and [`glide`] moves its scene into a new layout after a prune; [`found`] lights its
-//! search's ways and [`map`] draws its overview map.
+//! search's ways and [`map`] draws its overview map. Blocks, roads and road members are named by the ids in [`ids`].
 
 mod behind;
 mod camera;
@@ -33,7 +33,7 @@ pub(crate) use math::{Aabb, Vec3, along, length, vec3};
 pub(crate) use project::{P2, Poly, Projector, Side, faces};
 pub(crate) use route::{leg, route};
 pub(crate) use scene::{Block, EntryKind, KnownSize, Link, Look, MAX_ROOT_DIRS, Owner, RootEntries, RootEntry, Scene};
-pub(crate) use sky::{Daylight, daylight, local_hour, star};
+pub(crate) use sky::{Daylight, Star, daylight, local_hour, star};
 pub(crate) use steps::Step;
 pub(crate) use view::Seen;
 pub(crate) use view::{

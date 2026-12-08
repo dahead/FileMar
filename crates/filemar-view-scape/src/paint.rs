@@ -21,13 +21,15 @@ use crate::model;
 use crate::model::vec3;
 use crate::model::{Owner, Seen};
 use crate::model::{P2, Poly, Projector, Side, faces};
+pub(super) use crate::screen::fill;
+use crate::screen::v2_of;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
-use gpui::{Bounds, Hitbox, Path, Pixels, Rgba, Window, point, px};
+use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
 
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 
@@ -288,26 +290,13 @@ impl Frame<'_> {
     }
 }
 
-fn pp(p: P2) -> gpui::Point<Pixels> {
-    point(px(p[0]), px(p[1]))
-}
-
 /// The screen rectangle around `pts`.
 fn bounding(pts: &[P2]) -> Rect {
     let (mut lo, mut hi) = (v2(f32::MAX, f32::MAX), v2(f32::MIN, f32::MIN));
-    for p in pts {
-        (lo.x, lo.y, hi.x, hi.y) = (lo.x.min(p[0]), lo.y.min(p[1]), hi.x.max(p[0]), hi.y.max(p[1]));
+    for p in pts.iter().map(|&p| v2_of(p)) {
+        (lo.x, lo.y, hi.x, hi.y) = (lo.x.min(p.x), lo.y.min(p.y), hi.x.max(p.x), hi.y.max(p.y));
     }
     Rect::from_min_max(lo, hi)
-}
-
-/// A convex polygon as one path (a triangle fan).
-pub(super) fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
-    let mut path = Path::new(pp(pts[0]));
-    for &p in &pts[1..] {
-        path.line_to(pp(p));
-    }
-    window.paint_path(path, color);
 }
 
 pub(super) fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {

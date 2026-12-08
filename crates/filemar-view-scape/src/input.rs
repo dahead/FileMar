@@ -8,7 +8,7 @@
 //! the presses on it (`super::map`). Other keys are the list's.
 
 use super::fsn::step_of;
-use super::map::MapUp;
+use super::map::{MapDrag, MapUp};
 use super::picked::Pick;
 use super::road::{LineUnder, pick_road, pick_way};
 use super::{Scape, ScapeMode};
@@ -31,26 +31,58 @@ use gpui::{
 /// GPUI reports a wheel notch as 3 lines.
 const LINES_PER_NOTCH: f32 = 3.0;
 
-/// Walking keys held down (bits: forward, back, left, right, down, up).
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct KeysHeld(u8);
+/// A key that walks while the right button is held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WalkKey {
+    Forward,
+    Back,
+    Left,
+    Right,
+    Down,
+    Up,
+}
 
-impl KeysHeld {
-    fn bit(key: &str) -> Option<u8> {
-        let bit = match key {
-            k if k.eq_ignore_ascii_case("w") => 0,
-            k if k.eq_ignore_ascii_case("s") => 1,
-            k if k.eq_ignore_ascii_case("a") => 2,
-            k if k.eq_ignore_ascii_case("d") => 3,
-            k if k.eq_ignore_ascii_case("q") => 4,
-            k if k.eq_ignore_ascii_case("e") => 5,
+impl WalkKey {
+    /// The walking key `key` is: W, S, A, D, Q (down) and E (up).
+    fn of(key: Key) -> Option<WalkKey> {
+        Some(match key {
+            Key::W => WalkKey::Forward,
+            Key::S => WalkKey::Back,
+            Key::A => WalkKey::Left,
+            Key::D => WalkKey::Right,
+            Key::Q => WalkKey::Down,
+            Key::E => WalkKey::Up,
             _ => return None,
-        };
-        Some(1 << bit)
+        })
     }
 
-    fn axis(self, pos: u8, neg: u8) -> f32 {
-        f32::from(self.0 >> pos & 1) - f32::from(self.0 >> neg & 1)
+    /// The walking key of keystroke `ks`.
+    fn of_stroke(ks: &Keystroke) -> Option<WalkKey> {
+        Key::of(ks).and_then(WalkKey::of)
+    }
+}
+
+/// The walking keys held down.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct KeysHeld {
+    forward: bool,
+    back: bool,
+    left: bool,
+    right: bool,
+    down: bool,
+    up: bool,
+}
+
+impl KeysHeld {
+    fn slot(&mut self, key: WalkKey) -> &mut bool {
+        match key {
+            WalkKey::Forward => &mut self.forward,
+            WalkKey::Back => &mut self.back,
+            WalkKey::Left => &mut self.left,
+            WalkKey::Right => &mut self.right,
+            WalkKey::Down => &mut self.down,
+            WalkKey::Up => &mut self.up,
+        }
     }
 
     /// The walking direction (not normalized) from the keys held, only while the right button is down (`press`).
@@ -58,14 +90,16 @@ impl KeysHeld {
         if !press.is_some_and(|p| p.button == MouseButton::Right) || self == KeysHeld::default() {
             return Vec3::ZERO;
         }
-        let k = self;
-        camera.flat_forward() * k.axis(0, 1) + camera.right() * k.axis(3, 2) + vec3(0.0, k.axis(5, 4), 0.0)
+        let axis = |pos: bool, neg: bool| f32::from(u8::from(pos)) - f32::from(u8::from(neg));
+        camera.flat_forward() * axis(self.forward, self.back)
+            + camera.right() * axis(self.right, self.left)
+            + vec3(0.0, axis(self.up, self.down), 0.0)
     }
 
     /// A key went up: it no longer walks.
     pub(super) fn release(&mut self, ks: &Keystroke) {
-        if let Some(bit) = KeysHeld::bit(&ks.key) {
-            self.0 &= !bit;
+        if let Some(key) = WalkKey::of_stroke(ks) {
+            *self.slot(key) = false;
         }
     }
 }
@@ -128,13 +162,13 @@ impl Scape {
             return true;
         }
         let walking = self.drops.press().is_some_and(|p| p.button == MouseButton::Right);
-        match KeysHeld::bit(&ks.key) {
-            Some(bit) if walking && !(m.control || m.platform || m.alt) => {
-                self.rig.keys.0 |= bit;
+        match WalkKey::of_stroke(ks) {
+            Some(key) if walking && !(m.control || m.platform || m.alt) => {
+                *self.rig.keys.slot(key) = true;
                 vcx.notify();
                 true
             }
-            _ => false,
+            Some(_) | None => false,
         }
     }
 }
@@ -233,15 +267,17 @@ impl ViewMouse for Scape {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
         let (p, pressed) = (V2::from_point(e.position), e.pressed_button);
         vcx.core.pointer_mut().pos = p;
-        if let Some(spot) = self.fsn.map.drag(p, pressed) {
+        match self.fsn.map.drag(p, pressed) {
+            MapDrag::NotMine => {}
+            MapDrag::Pending => return None,
             // A drag on the map: the camera looks at the spot under the pointer.
-            if let Some(spot) = spot {
+            MapDrag::Look(spot) => {
                 let to = model::fsn_look_at(spot, &self.rig.camera);
                 self.rig.user_moved();
                 self.rig.camera = to;
                 vcx.notify();
+                return None;
             }
-            return None;
         }
         let over = over && !self.fsn.map.contains(p);
         if let Some(press) = self.drops.press_mut() {

@@ -9,7 +9,8 @@ use super::beams::Beams;
 use super::live::find_node;
 use super::picked::Picked;
 use super::road::pick_way;
-use super::sight::names;
+use super::sight::Descent;
+use super::trail::TrailStep;
 use super::{FsnState, Scape, ScapeMode, Sight, Stage, is_landscape};
 use crate::model::Step;
 use crate::model::Travel;
@@ -100,9 +101,8 @@ impl FsnState {
     fn pruned_owners(&self, vcx: &ViewRead<'_>, tree: Option<&Tree>) -> HashSet<Owner> {
         let mut owners = HashSet::new();
         for path in &self.pruned {
-            let Ok(rel) = path.strip_prefix(vcx.core.folder()) else { continue };
-            let down = names(rel);
-            let owner = match &down[..] {
+            let Some(down) = Descent::between(vcx.core.folder(), path) else { continue };
+            let owner = match down.names() {
                 [] => Some(Owner::Root),
                 [name] => vcx
                     .core
@@ -179,7 +179,7 @@ impl Scape {
         if let (Some(folder), Some(sub)) =
             (sight.block_path(&vcx.read(), parent), sight.block_path(&vcx.read(), m.block))
         {
-            self.fx.trail.note_step(folder, sub);
+            self.fx.trail.note_step(TrailStep { folder, sub });
             self.fx.trail.rebuilt(&vcx.read(), sight);
         }
         self.picked.select_block(vcx, &self.stage.scene, target);

@@ -12,18 +12,31 @@ use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub(super) struct Trail {
-    /// Steps taken in this tab (folder, subfolder), oldest first.
-    steps: Vec<(PathBuf, PathBuf)>,
+    /// Steps taken in this tab, oldest first.
+    steps: Vec<TrailStep>,
     /// The lines lighting them in the current scene.
     pub(crate) lines: Vec<(Vec3, Vec3)>,
 }
 
+/// A step between a folder and one of its subfolders.
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct TrailStep {
+    pub(super) folder: PathBuf,
+    pub(super) sub: PathBuf,
+}
+
+impl TrailStep {
+    fn new(folder: &Path, sub: &Path) -> TrailStep {
+        TrailStep { folder: folder.to_path_buf(), sub: sub.to_path_buf() }
+    }
+}
+
 /// The steps from `upper` down to `lower` below it, one per level.
-fn steps_down(upper: &Path, lower: &Path, out: &mut Vec<(PathBuf, PathBuf)>) {
+fn steps_down(upper: &Path, lower: &Path, out: &mut Vec<TrailStep>) {
     let mut p = lower;
     while p != upper {
         let Some(parent) = p.parent() else { break };
-        out.push((parent.to_path_buf(), p.to_path_buf()));
+        out.push(TrailStep::new(parent, p));
         p = parent;
     }
 }
@@ -39,18 +52,17 @@ impl Trail {
         } else if let (Some(a), Some(b)) = (from.parent(), to.parent())
             && a == b
         {
-            steps.push((a.to_path_buf(), from.to_path_buf()));
-            steps.push((a.to_path_buf(), to.to_path_buf()));
+            steps.push(TrailStep::new(a, from));
+            steps.push(TrailStep::new(a, to));
         }
-        for (folder, sub) in steps {
-            self.note_step(folder, sub);
+        for step in steps {
+            self.note_step(step);
         }
     }
 
-    /// The step between `folder` and its subfolder `sub` joins the trail (the lines follow at the next rebuild).
-    pub(super) fn note_step(&mut self, folder: PathBuf, sub: PathBuf) {
+    /// `step` joins the trail (the lines follow at the next rebuild).
+    pub(super) fn note_step(&mut self, step: TrailStep) {
         let trail = &mut self.steps;
-        let step = (folder, sub);
         if !trail.contains(&step) {
             trail.push(step);
         }
@@ -61,10 +73,9 @@ impl Trail {
     /// Finds the trail's roads in the rebuilt scene.
     pub(super) fn rebuilt(&mut self, vcx: &ViewRead<'_>, sight: Sight<'_>) {
         self.lines.clear();
-        for (folder, sub) in &self.steps {
-            let (Some(parent), Some(child)) = (sight.block_of_path(vcx, folder), sight.block_of_path(vcx, sub)) else {
-                continue;
-            };
+        for step in &self.steps {
+            let (parent, child) = (sight.block_of_path(vcx, &step.folder), sight.block_of_path(vcx, &step.sub));
+            let (Some(parent), Some(child)) = (parent, child) else { continue };
             let scene = &sight.stage.scene;
             let Some(leg) = model::leg(scene, child) else { continue };
             if scene[leg.road].parent == parent {

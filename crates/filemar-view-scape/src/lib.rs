@@ -16,7 +16,8 @@
 //!
 //! [`Scape`] only composes its parts and routes between them: the scene and its indexes ([`Stage`]), the camera's
 //! motion ([`Rig`]), the scan ([`Survey`]), the picks, the effects on the scene and the FSN view's own state; what
-//! reads the scene and the scan together goes through a [`Sight`] ([`sight`]).
+//! reads the scene and the scan together goes through a [`Sight`] ([`sight`]). Which of the two views shows the list
+//! is a [`ScapeMode`] ([`mode`]); projected points become GPUI's in [`screen`].
 
 mod arrive;
 mod beams;
@@ -37,6 +38,7 @@ mod picked;
 mod road;
 mod scan;
 mod scene;
+mod screen;
 mod shadow;
 mod sight;
 mod states;
@@ -132,15 +134,14 @@ struct Stage {
     root_cols: usize,
 }
 
-/// The camera and how it moves: a flight, the FSN view's ride along a wire, the glide into the layout after a prune,
-/// the flight waiting for the next folder's scene, whether the camera is in (or flying to) the bird's-eye view,
-/// whether the user moved it since it was placed (until then it follows the overview while items stream in), the
-/// time of the last walking step and the walking keys held.
+/// The camera and how it moves, the glide into the layout after a prune, the flight waiting for the next folder's
+/// scene, whether the camera is in (or flying to) the bird's-eye view, whether the user moved it since it was placed
+/// (until then it follows the overview while items stream in), the time of the last walking step and the walking
+/// keys held.
 #[derive(Default)]
 struct Rig {
     camera: Camera,
-    flight: Option<Flight>,
-    travel: Option<Travel>,
+    motion: Motion,
     glide: Option<Glide>,
     arrival: Option<arrive::Pending>,
     birds_eye: bool,
@@ -154,6 +155,16 @@ struct Rig {
 struct Placed {
     place: Option<PlacedFor>,
     followed: Option<NamedRef>,
+}
+
+/// How the camera moves on its own.
+#[derive(Default)]
+enum Motion {
+    #[default]
+    Still,
+    Flight(Flight),
+    /// The FSN view's ride along a wire.
+    Ride(Travel),
 }
 
 /// What the camera was placed for.
