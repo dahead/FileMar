@@ -8,6 +8,7 @@
 
 use super::Hit;
 use super::Timeline;
+use crate::model::{Ix, SkyPos, TowerIx};
 use crate::theme as tm;
 use filemar_core::keys::Key;
 use filemar_fs::listing::Row;
@@ -137,7 +138,7 @@ impl Timeline {
         let (a, b) = (range.0.min(range.1), range.0.max(range.1));
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
-        let items = towers.flat_map(|i| order.by_pos[self.sky.towers()[i].positions()].iter().copied());
+        let items = towers.flat_map(|i| order.by_pos.of(self.sky[i].positions()).iter().copied());
         vcx.core.sel_mut().apply_band(items);
     }
 
@@ -163,16 +164,16 @@ impl Timeline {
                 }
                 let Some(order) = self.order(&vcx.read()) else { return };
                 let range = self.sky.positions_in(stretch);
-                for pos in range.clone() {
+                for pos in range {
                     vcx.core.sel_mut().set(order.by_pos[pos], true);
                 }
-                if !range.is_empty() {
-                    let (first, last) = (order.by_pos[range.start], order.by_pos[range.end - 1]);
+                if let Some(last) = range.last() {
+                    let (first, last) = (order.by_pos[range.start()], order.by_pos[last]);
                     vcx.core.sel_mut().set_anchor(Some(first));
                     vcx.core.sel_mut().set_cursor(Some(last));
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
-                    if let Some(i) = self.sky.tower_of(range.start) {
+                    if let Some(i) = self.sky.tower_of(range.start()) {
                         self.show_tower(vcx, i, cx);
                     }
                 }
@@ -192,37 +193,36 @@ impl Timeline {
             return false;
         };
         let sky = &self.sky;
-        let n = sky.towers().len();
-        let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
+        let Some((order, last)) = self.order(&vcx.read()).zip(sky.last_tower()) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
         let current = vcx.core.sel().cursor().and_then(|c| order.pos_of(c));
-        let last = n - 1;
         let target = match (current.and_then(|pos| Some((pos, sky.tower_of(pos)?))), to) {
             // Without an item to start from: going back starts at the newest tower, anything else at the oldest.
-            (None, TowerMove::Along(d)) if d < 0 => sky.towers()[last].first as usize,
-            (None, TowerMove::Last) => sky.towers()[last].first as usize,
-            (None, TowerMove::Along(_) | TowerMove::Across(_) | TowerMove::First) => 0,
+            (None, TowerMove::Along(d)) if d < 0 => sky[last].positions().start(),
+            (None, TowerMove::Last) => sky[last].positions().start(),
+            (None, TowerMove::Along(_) | TowerMove::Across(_) | TowerMove::First) => SkyPos::default(),
             (Some((pos, i)), TowerMove::Across(d)) => {
-                let r = sky.towers()[i].positions();
-                pos.saturating_add_signed(d).clamp(r.start, r.end - 1)
+                let r = sky[i].positions();
+                let level = pos.since(r.start()).saturating_add_signed(d);
+                r.start().forward(level.min(r.len() - 1))
             }
             (Some((pos, i)), TowerMove::Along(_) | TowerMove::First | TowerMove::Last) => {
                 let tower = match to {
-                    TowerMove::Along(d) => i.saturating_add_signed(d).min(last),
-                    TowerMove::First => 0,
+                    TowerMove::Along(d) => TowerIx::new(i.as_usize().saturating_add_signed(d)).min(last),
+                    TowerMove::First => TowerIx::default(),
                     TowerMove::Last | TowerMove::Across(_) => last,
                 };
-                let level = pos - sky.towers()[i].first as usize;
-                let t = sky.towers()[tower];
-                t.first as usize + level.min(t.count as usize - 1)
+                let level = pos.since(sky[i].positions().start());
+                let t = sky[tower].positions();
+                t.start().forward(level.min(t.len() - 1))
             }
         };
         let item = order.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
             vcx.core.sel_mut().select_range(
-                &order.by_pos,
-                Row::new(target),
+                order.by_pos.as_slice(),
+                Row::new(target.as_usize()),
                 if command { SelectMode::Add } else { SelectMode::Replace },
             );
         } else if command {
@@ -297,8 +297,8 @@ impl ViewMouse for Timeline {
                         && let Some(order) = order
                     {
                         vcx.core.sel_mut().select_range(
-                            &order.by_pos,
-                            Row::new(pos),
+                            order.by_pos.as_slice(),
+                            Row::new(pos.as_usize()),
                             if command { SelectMode::Add } else { SelectMode::Replace },
                         );
                     } else if command {

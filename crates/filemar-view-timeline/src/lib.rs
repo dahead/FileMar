@@ -41,7 +41,7 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use crate::model::Skyline;
-use crate::model::{AxisTime, Shape, StackClass, Stretch, TimeUnit, When};
+use crate::model::{AxisTime, PosVec, Shape, SkyPos, StackClass, Stretch, TimeUnit, When};
 use crate::theme as tm;
 use filemar_core::settings::Column;
 use filemar_core::settings::ModeId;
@@ -161,17 +161,17 @@ struct AxisLabel {
     stretch: Stretch,
 }
 
-/// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
+/// The items in the skyline's order, and each shown item's position in it.
 #[derive(Default)]
 pub(crate) struct Order {
-    pub(crate) by_pos: Vec<ItemIx>,
-    item_pos: ItemVec<u32>,
+    pub(crate) by_pos: PosVec<ItemIx>,
+    item_pos: ItemVec<Option<SkyPos>>,
 }
 
 impl Order {
     /// The position of `item` in the skyline's order.
-    pub(crate) fn pos_of(&self, item: ItemIx) -> Option<usize> {
-        self.item_pos.get(item).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+    pub(crate) fn pos_of(&self, item: ItemIx) -> Option<SkyPos> {
+        self.item_pos.get(item).copied().flatten()
     }
 }
 
@@ -309,7 +309,7 @@ impl Timeline {
             return None;
         }
         let pos = self.hit(p)?.segment()?;
-        self.sky.order().get(pos).map(|&row| Row::new(row as usize))
+        self.sky.row_at(pos)
     }
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).
@@ -318,7 +318,7 @@ impl Timeline {
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.
-    fn pos_of(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<usize> {
+    fn pos_of(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<SkyPos> {
         self.order(vcx)?.pos_of(item)
     }
 

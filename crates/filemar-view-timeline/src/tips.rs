@@ -4,7 +4,7 @@
 //! text in the view.
 
 use super::{Hit, Timeline};
-use crate::model::{self, TimeUnit};
+use crate::model::{self, Ix, TimeUnit, TowerIx};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::time::Timestamp;
@@ -17,14 +17,14 @@ use filemar_view::view_roles::TIP_SEPARATOR;
 impl Timeline {
     /// The dots of the jump before tower `i` on screen: the room between the two towers, a little to either side
     /// of the axis.
-    pub(super) fn gap_rect(&self, i: usize) -> Option<Rect> {
-        let (prev, t) = (self.sky.towers().get(i.checked_sub(1)?)?, self.sky.towers().get(i)?);
+    pub(super) fn gap_rect(&self, i: TowerIx) -> Option<Rect> {
+        let (prev, t) = (self.sky.tower(i.prev()?)?, self.sky.tower(i)?);
         Some(self.frame.rect(prev.u + self.bar(), t.u, -tm::GAP_HOT, tm::GAP_HOT))
     }
 
     /// The fade of cut tower `i` on screen, with the mark above it.
-    fn fade_rect(&self, i: usize) -> Option<Rect> {
-        let u = self.sky.towers().get(i)?.u;
+    fn fade_rect(&self, i: TowerIx) -> Option<Rect> {
+        let u = self.sky.tower(i)?.u;
         let st = self.stand(i, 1.0);
         Some(self.frame.rect(u, u + self.bar(), st.h - st.fade(), st.mark().1))
     }
@@ -79,7 +79,7 @@ impl Timeline {
             Hit::Cut { tower, .. } => (2, tower, self.fade_rect(tower)?),
             Hit::Segment(_) | Hit::Label(..) => return None,
         };
-        Some((rect, kind << 56 | (self.towers.placed & 0xFF_FFFF) << 32 | i as u64))
+        Some((rect, kind << 56 | (self.towers.placed & 0xFF_FFFF) << 32 | i.as_usize() as u64))
     }
 
     /// The text of the mark's tooltip: the empty span a jump skips, or how much taller a cut tower is and how many
@@ -88,9 +88,7 @@ impl Timeline {
         let mut buf = String::new();
         match self.hover.hovered() {
             Some(Hit::Gap(i)) => {
-                let (Some(prev), Some(t)) =
-                    (i.checked_sub(1).and_then(|p| self.sky.towers().get(p)), self.sky.towers().get(i))
-                else {
+                let (Some(prev), Some(t)) = (i.prev().and_then(|p| self.sky.tower(p)), self.sky.tower(i)) else {
                     return String::new();
                 };
                 // A jump lies between two units of time.
@@ -106,8 +104,8 @@ impl Timeline {
                 }
             }
             Some(Hit::Cut { tower, .. }) => {
-                let Some(t) = self.sky.towers().get(tower) else { return String::new() };
-                let hidden = t.positions().end - self.first_hidden(tower, self.stand(tower, 1.0));
+                let Some(t) = self.sky.tower(tower) else { return String::new() };
+                let hidden = t.positions().end().since(self.first_hidden(tower, self.stand(tower, 1.0)));
                 format::decimal(f64::from(t.units / self.sky.reference().max(1e-3)), 1, &mut buf);
                 let mut text = tf!("timeline.cut_taller", buf);
                 if hidden > 0 {

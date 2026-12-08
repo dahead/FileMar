@@ -6,6 +6,7 @@
 
 use super::Hit;
 use super::Timeline;
+use crate::model::{PosVec, SkyPos};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::FileType;
 use filemar_ui_base::anim::Anim;
@@ -27,7 +28,7 @@ enum SpotKey {
 #[derive(Default)]
 pub(super) struct Spot {
     /// Lit, by position in the skyline's order, and what for.
-    lit: Vec<bool>,
+    lit: PosVec<bool>,
     key: Option<SpotKey>,
     light: Anim,
     /// Alt was down at the last paint, and the window was told it was used (not pressed alone for the menu bar).
@@ -95,9 +96,9 @@ impl Timeline {
 
     /// Marks the positions the spotlight lights for `key`.
     fn find_spot(&mut self, vcx: &mut ViewMut<'_>, key: &SpotKey) {
-        let mut lit = std::mem::take(&mut self.spot.lit);
+        let mut lit = self.spot.lit.take();
         lit.clear();
-        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
+        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| o.by_pos.as_slice());
         let items = by_pos.iter().copied();
         match key {
             SpotKey::Kind { ty: FileType::Folder, .. } => {
@@ -111,7 +112,7 @@ impl Timeline {
                 lit.extend(items.map(|i| vcx.core.listing().lower(i).starts_with(text.as_str())))
             }
         }
-        self.spot.lit = lit;
+        self.spot.lit = PosVec::from_vec(lit);
     }
 
     /// The spotlight's strength at `now` (0: off).
@@ -124,7 +125,7 @@ impl Timeline {
     }
 
     /// Whether the spotlight lights position `pos`.
-    pub(super) fn lit(&self, pos: usize) -> bool {
+    pub(super) fn lit(&self, pos: SkyPos) -> bool {
         self.spot.lit.get(pos).copied().unwrap_or(false)
     }
 

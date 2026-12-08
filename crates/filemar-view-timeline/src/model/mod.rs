@@ -6,10 +6,12 @@
 mod axis_time;
 mod calendar;
 mod class;
+mod ix;
 mod skyline;
 mod unit;
 pub(crate) use axis_time::{AxisTime, LabelRow, Stretch, UnitSpan, When};
 pub(crate) use class::StackClass;
+pub(crate) use ix::{Ix, PosVec, SkyPos, TowerIx};
 pub(crate) use unit::TimeUnit;
 
 /// A unit fits a time span when the span covers at least two and at most this many of its units.

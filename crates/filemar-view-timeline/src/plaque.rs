@@ -38,9 +38,9 @@ impl Timeline {
         }
         let range = self.sky.positions_in(stretch);
         let count = range.len();
-        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
+        let items = self.order(&vcx.read()).map_or(&[][..], |o| o.by_pos.of(range));
         let bytes: u64 =
-            by_pos[range].iter().map(|&i| vcx.core.listing().item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
+            items.iter().map(|&i| vcx.core.listing().item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
         let format = vcx.date_format();
         let mut date = std::mem::take(&mut self.plaque.date);
         let mut buf = String::new();
@@ -85,7 +85,7 @@ impl Timeline {
         let (stretch, hot) = match self.hover.hovered() {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
-                let tower = self.sky.towers()[i];
+                let tower = self.sky[i];
                 let along = f.zero + tower.u + self.bar() / 2.0;
                 let hot = if f.orientation == Orientation::Vertical {
                     let right = f.axis - tm::LABEL_OFFSET + 3.0;

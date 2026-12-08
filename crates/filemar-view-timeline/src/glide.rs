@@ -5,6 +5,7 @@
 //! is.
 
 use super::Timeline;
+use crate::model::TowerIx;
 use crate::theme as tm;
 use filemar_core::step::Step;
 use filemar_view::view_cx::ViewMut;
@@ -21,8 +22,8 @@ pub(super) struct Glide {
 impl Timeline {
     /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
     /// long. Returns whether a glide started (another frame is needed).
-    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: usize, cx: &gpui::App) -> bool {
-        let Some(tower) = self.sky.towers().get(i) else { return false };
+    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: TowerIx, cx: &gpui::App) -> bool {
+        let Some(tower) = self.sky.tower(i) else { return false };
         let (u, bar) = (tower.u, self.bar());
         let view = self.frame.length() - 2.0 * tm::LANE_PAD;
         // Where the view goes: a glide under way counts with its end.

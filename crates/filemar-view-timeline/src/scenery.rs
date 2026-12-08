@@ -5,6 +5,7 @@
 //! Nothing of it moves on its own; what it shows is found once per build of the towers (the windows once a minute).
 
 use super::{Frame, Timeline, fx};
+use crate::model::{Ix, PosVec, SkyPos, TowerIx};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::Rect;
@@ -20,7 +21,8 @@ use gpui::Rgba;
 pub(super) struct Recent {
     /// The build of the towers and the minute since the epoch they were found for.
     key: Option<(u64, i64)>,
-    by_pos: Vec<bool>,
+    by_pos: PosVec<bool>,
+    /// Whether each tower holds one, oldest tower first.
     towers: Vec<bool>,
 }
 
@@ -49,13 +51,13 @@ impl Timeline {
     }
 
     /// Whether the segment at position `pos` is a lit window.
-    pub(super) fn window_at(&self, pos: usize) -> bool {
+    pub(super) fn window_at(&self, pos: SkyPos) -> bool {
         self.scenery.recent.by_pos.get(pos).copied().unwrap_or(false)
     }
 
     /// Whether tower `i` holds a lit window.
-    pub(super) fn tower_lit(&self, i: usize) -> bool {
-        self.scenery.recent.towers.get(i).copied().unwrap_or(false)
+    pub(super) fn tower_lit(&self, i: TowerIx) -> bool {
+        self.scenery.recent.towers.get(i.as_usize()).copied().unwrap_or(false)
     }
 }
 
@@ -70,14 +72,13 @@ impl Timeline {
         }
         let mut r = std::mem::take(&mut self.scenery.recent);
         r.key = Some(key);
-        r.by_pos.clear();
-        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
-        r.by_pos.extend(by_pos.iter().map(|&i| {
+        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| o.by_pos.as_slice());
+        r.by_pos.set(by_pos.iter().map(|&i| {
             let it = vcx.core.listing().item(i);
             !it.is_dir() && FileAge::of(it.modified, now) == FileAge::Recent
         }));
         r.towers.clear();
-        r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));
+        r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos.of(t.positions()).contains(&true)));
         self.scenery.recent = r;
     }
 
@@ -127,9 +128,9 @@ impl Timeline {
         let (u0, u1) = f.lane_range();
         let w = self.bar();
         let side = (sky.pitch() - w).max(0.0) * tm::BACKDROP_SIDE;
-        for g in &sky.groups()[sky.groups_of(sky.visible(u0 - w, u1))] {
-            let r = g.tower_range();
-            let (a, b) = (sky.towers()[r.start].u - side, sky.towers()[r.end - 1].u + w + side);
+        for g in sky.groups_of(sky.visible(u0 - w, u1)) {
+            let (Some(first), Some(last)) = (sky.towers_of(g).first(), sky.towers_of(g).last()) else { continue };
+            let (a, b) = (first.u - side, last.u + w + side);
             let grow = self.scenery.fx.grow(f.zero + (a + b) / 2.0, &f, now);
             let h = g.units / sky.group_max() * f.sky * tm::BACKDROP_SHARE * grow;
             if h >= 1.0 {
@@ -149,7 +150,7 @@ impl Timeline {
         // The run under way: the middles of its first and last tower.
         let mut run: Option<(f32, f32)> = None;
         for i in self.sky.visible(u0 - p, u1 + p) {
-            let t = self.sky.towers()[i];
+            let t = self.sky[i];
             let mid = t.u + w / 2.0;
             run = match (run, t.rest) {
                 (Some((a, _)), true) if !t.after_jump => Some((a, mid)),

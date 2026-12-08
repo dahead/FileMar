@@ -8,19 +8,34 @@
 
 use super::axis_time::{Stretch, UnitSpan, When};
 use super::class::StackClass;
+use super::ix::{Ix, PosVec, SkyPos, Span, TowerIx};
 use super::{calendar, unit::TimeUnit};
-use std::ops::Range;
+use filemar_fs::listing::Row;
+use std::ops::Index;
+
+/// The place of a run in [`Skyline::runs`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct RunIx(u32);
+
+impl Ix for RunIx {
+    fn new(i: usize) -> Self {
+        RunIx(i as u32)
+    }
+
+    fn as_usize(self) -> usize {
+        self.0 as usize
+    }
+}
 
 /// One tower: the items of one unit of time, or those without a date.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Tower {
     /// The start of its unit (or that it holds the items without a date).
     pub when: When,
-    /// Its first item as a position in [`Skyline::order`]; the items are `first..first + count`.
-    pub first: u32,
-    pub count: u32,
+    /// Its segments, from the bottom.
+    positions: Span<SkyPos>,
     /// Its runs of one class in [`Skyline::runs`].
-    pub runs: (u32, u32),
+    runs: Span<RunIx>,
     /// Empty units lie between it and the tower before.
     pub after_jump: bool,
     /// Its unit is a time of rest (a weekend day, a night hour).
@@ -40,27 +55,17 @@ impl Tower {
         }
     }
 
-    pub(crate) fn positions(&self) -> Range<usize> {
-        self.first as usize..(self.first + self.count) as usize
-    }
-
-    pub(crate) fn run_range(&self) -> Range<usize> {
-        self.runs.0 as usize..self.runs.1 as usize
+    /// Its segments, from the bottom.
+    pub(crate) fn positions(&self) -> Span<SkyPos> {
+        self.positions
     }
 }
 
-/// The towers in one unit of the next coarser unit (a year's months): `towers` is their range in
-/// [`Skyline::towers`], `units` the sum of their heights.
+/// The towers in one unit of the next coarser unit (a year's months), and the sum of their heights in units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Group {
-    pub towers: (u32, u32),
+    pub towers: Span<TowerIx>,
     pub units: f32,
-}
-
-impl Group {
-    pub(crate) fn tower_range(&self) -> Range<usize> {
-        self.towers.0 as usize..self.towers.1 as usize
-    }
 }
 
 /// Consecutive segments of one class in a tower.
@@ -74,16 +79,15 @@ pub(crate) struct Run {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Skyline {
-    /// The rows of the shown items by tower, class and time.
-    order: Vec<u32>,
-    /// The time and the class of each position in `order`.
-    times: Vec<When>,
-    classes: Vec<StackClass>,
-    /// The position in `order` of each row.
-    position: Vec<u32>,
+    /// The rows of the shown items by tower, class and time: the row of each position.
+    order: PosVec<Row>,
+    /// The class of each position.
+    classes: PosVec<StackClass>,
+    /// The position of each row.
+    position: Vec<SkyPos>,
     /// Weight of each position (units) and the units below it in its tower.
-    weight: Vec<f32>,
-    base: Vec<f32>,
+    weight: PosVec<f32>,
+    base: PosVec<f32>,
     towers: Vec<Tower>,
     runs: Vec<Run>,
     /// The groups of the next coarser unit (none for years), and the height of the tallest in units.
@@ -93,7 +97,7 @@ pub(crate) struct Skyline {
     reference: f32,
     pitch: f32,
     /// Scratch for sorting.
-    keys: Vec<(u32, StackClass)>,
+    keys: Vec<(TowerIx, StackClass)>,
 }
 
 /// The groups of the next coarser unit and the height of the tallest, in units.
@@ -103,38 +107,72 @@ struct Groups {
     max: f32,
 }
 
+/// The tower at a place along the axis.
+impl Index<TowerIx> for Skyline {
+    type Output = Tower;
+
+    fn index(&self, i: TowerIx) -> &Tower {
+        &self.towers[i.as_usize()]
+    }
+}
+
 impl Skyline {
-    /// The rows of the shown items by tower, class and time.
-    pub(crate) fn order(&self) -> &[u32] {
-        &self.order
+    /// The rows of the shown items in the skyline's order: by tower, class and time.
+    pub(crate) fn rows(&self) -> &[Row] {
+        self.order.as_slice()
     }
 
-    /// The class of each position in [`Skyline::order`].
-    pub(crate) fn classes(&self) -> &[StackClass] {
-        &self.classes
+    /// The row of the item at `pos`.
+    pub(crate) fn row_at(&self, pos: SkyPos) -> Option<Row> {
+        self.order.get(pos).copied()
     }
 
-    /// The position in [`Skyline::order`] of each row.
-    pub(crate) fn position(&self) -> &[u32] {
-        &self.position
+    /// The position of the item shown in `row`.
+    pub(crate) fn pos_of_row(&self, row: Row) -> Option<SkyPos> {
+        self.position.get(row.as_usize()).copied()
     }
 
-    /// Weight of each position (units).
-    pub(crate) fn weight(&self) -> &[f32] {
-        &self.weight
+    pub(crate) fn class(&self, pos: SkyPos) -> StackClass {
+        self.classes[pos]
     }
 
-    /// The units below each position in its tower.
-    pub(crate) fn base(&self) -> &[f32] {
-        &self.base
+    /// The weight of the segment at `pos` (units).
+    pub(crate) fn weight(&self, pos: SkyPos) -> f32 {
+        self.weight[pos]
     }
 
+    /// The units below the segment at `pos` in its tower.
+    pub(crate) fn base(&self, pos: SkyPos) -> f32 {
+        self.base[pos]
+    }
+
+    /// The first of `positions` (those of one tower) with at least `units` below it; their end where there is
+    /// none.
+    pub(crate) fn first_above(&self, positions: Span<SkyPos>, units: f32) -> SkyPos {
+        positions.start().forward(self.base.of(positions).partition_point(|&b| b < units))
+    }
+
+    /// The towers, oldest first.
     pub(crate) fn towers(&self) -> &[Tower] {
         &self.towers
     }
 
-    pub(crate) fn runs(&self) -> &[Run] {
-        &self.runs
+    pub(crate) fn tower(&self, i: TowerIx) -> Option<&Tower> {
+        self.towers.get(i.as_usize())
+    }
+
+    pub(crate) fn last_tower(&self) -> Option<TowerIx> {
+        Span::first(self.towers.len()).last()
+    }
+
+    /// The runs of one class of `tower`, from the bottom.
+    pub(crate) fn runs_of(&self, tower: &Tower) -> &[Run] {
+        &self.runs[tower.runs.range()]
+    }
+
+    /// The towers of `group`.
+    pub(crate) fn towers_of(&self, group: &Group) -> &[Tower] {
+        &self.towers[group.towers.range()]
     }
 
     /// The groups of the next coarser unit (none for years).
@@ -158,18 +196,18 @@ impl Skyline {
     /// [`Skyline::place`].
     pub(crate) fn build(&mut self, times: &[When], classes: &[StackClass], unit: TimeUnit) {
         let n = times.len();
-        self.order.clear();
-        self.order.extend(0..n as u32);
-        self.order.sort_by_key(|&row| times[row as usize]);
+        let mut order = self.order.take();
+        order.clear();
+        order.extend((0..n).map(Row::new));
+        order.sort_by_key(|row| times[row.as_usize()]);
         // The unit of each row, walking in time order: calendar math only where a unit ends.
         self.keys.clear();
-        self.keys.resize(n, (0, StackClass::Folder));
+        self.keys.resize(n, (TowerIx::default(), StackClass::Folder));
         self.towers.clear();
         let tower = |when, after_jump, rest| Tower {
             when,
-            first: 0,
-            count: 0,
-            runs: (0, 0),
+            positions: Span::default(),
+            runs: Span::default(),
             after_jump,
             rest,
             u: 0.0,
@@ -177,8 +215,8 @@ impl Skyline {
         };
         // The end of the last dated tower's unit. The items without a date come first, into a tower of their own.
         let mut end = None;
-        for &row in &self.order {
-            match times[row as usize] {
+        for &row in &order {
+            match times[row.as_usize()] {
                 When::NoDate if self.towers.is_empty() => self.towers.push(tower(When::NoDate, false, false)),
                 When::NoDate => {}
                 When::At(t) if end.is_none_or(|e| t >= e) => {
@@ -189,28 +227,26 @@ impl Skyline {
                 }
                 When::At(_) => {}
             }
-            self.keys[row as usize] = (self.towers.len() as u32 - 1, classes[row as usize]);
+            self.keys[row.as_usize()] = (TowerIx::new(self.towers.len() - 1), classes[row.as_usize()]);
         }
         // Stable: equal tower and class keep the time order.
         let keys = &self.keys;
-        self.order.sort_by_key(|&row| keys[row as usize]);
-        self.times.clear();
-        self.times.extend(self.order.iter().map(|&row| times[row as usize]));
-        self.classes.clear();
-        self.classes.extend(self.order.iter().map(|&row| classes[row as usize]));
+        order.sort_by_key(|row| keys[row.as_usize()]);
+        self.classes.set(order.iter().map(|row| classes[row.as_usize()]));
         self.position.clear();
-        self.position.resize(n, 0);
-        for (pos, &row) in self.order.iter().enumerate() {
-            self.position[row as usize] = pos as u32;
+        self.position.resize(n, SkyPos::default());
+        for (pos, row) in order.iter().enumerate() {
+            self.position[row.as_usize()] = SkyPos::new(pos);
         }
-        let mut pos = 0u32;
+        let mut pos = 0;
         for (i, tower) in self.towers.iter_mut().enumerate() {
-            tower.first = pos;
-            while (pos as usize) < n && self.keys[self.order[pos as usize] as usize].0 == i as u32 {
+            let first = pos;
+            while pos < n && self.keys[order[pos].as_usize()].0 == TowerIx::new(i) {
                 pos += 1;
             }
-            tower.count = pos - tower.first;
+            tower.positions = Span::new(SkyPos::new(first), SkyPos::new(pos));
         }
+        self.order = PosVec::from_vec(order);
         self.groups.list.clear();
         if let Some(coarse) = unit.coarser() {
             let mut last = None;
@@ -218,52 +254,53 @@ impl Skyline {
                 // The tower of the items without a date stands in no group.
                 let Some(start) = tower.when.time() else { continue };
                 let g = calendar::floor(start, coarse);
+                let (i, after) = (TowerIx::new(i), TowerIx::new(i + 1));
                 match self.groups.list.last_mut() {
-                    Some(group) if last == Some(g) => group.towers.1 = i as u32 + 1,
-                    _ => self.groups.list.push(Group { towers: (i as u32, i as u32 + 1), units: 0.0 }),
+                    Some(group) if last == Some(g) => group.towers = Span::new(group.towers.start(), after),
+                    _ => self.groups.list.push(Group { towers: Span::new(i, after), units: 0.0 }),
                 }
                 last = Some(g);
             }
         }
         self.groups.max = 0.0;
-        self.weight.clear();
-        self.base.clear();
+        self.weight.set([]);
+        self.base.set([]);
         self.runs.clear();
         self.pitch = 0.0;
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.order.is_empty()
+        self.order.len() == 0
     }
 
     /// Sets each segment's weight: `weigh(row)` gives its units. Then the runs, the towers' heights and the
     /// reference height.
-    pub(crate) fn weigh(&mut self, weigh: impl Fn(u32) -> f32) {
-        let n = self.order.len();
-        self.weight.clear();
-        self.weight.extend(self.order.iter().map(|&row| weigh(row).max(0.0)));
-        self.base.clear();
-        self.base.resize(n, 0.0);
+    pub(crate) fn weigh(&mut self, weigh: impl Fn(Row) -> f32) {
+        self.weight.set(self.order.as_slice().iter().map(|&row| weigh(row).max(0.0)));
+        let mut base = self.base.take();
+        base.clear();
+        base.resize(self.order.len(), 0.0);
         self.runs.clear();
         for tower in &mut self.towers {
             let mut sum = 0.0;
-            let first_run = self.runs.len() as u32;
-            for pos in tower.positions() {
-                self.base[pos] = sum;
-                let class = self.classes[pos];
-                let own = self.runs.len() as u32 > first_run;
+            let first_run = self.runs.len();
+            for pos in tower.positions {
+                base[pos.as_usize()] = sum;
+                let (class, weight) = (self.classes[pos], self.weight[pos]);
+                let own = self.runs.len() > first_run;
                 match self.runs.last_mut() {
-                    Some(r) if own && r.class == class => r.units += self.weight[pos],
-                    _ => self.runs.push(Run { class, base: sum, units: self.weight[pos] }),
+                    Some(r) if own && r.class == class => r.units += weight,
+                    _ => self.runs.push(Run { class, base: sum, units: weight }),
                 }
-                sum += self.weight[pos];
+                sum += weight;
             }
             tower.units = sum;
-            tower.runs = (first_run, self.runs.len() as u32);
+            tower.runs = Span::new(RunIx::new(first_run), RunIx::new(self.runs.len()));
         }
+        self.base = PosVec::from_vec(base);
         self.reference = reference(self.towers.iter().map(|t| t.units));
         for group in &mut self.groups.list {
-            group.units = self.towers[group.tower_range()].iter().map(|t| t.units).sum();
+            group.units = self.towers[group.towers.range()].iter().map(|t| t.units).sum();
         }
         self.groups.max = self.groups.list.iter().map(|g| g.units).fold(0.0, f32::max);
     }
@@ -293,65 +330,83 @@ impl Skyline {
     }
 
     /// The towers that may reach into `u0..u1`.
-    pub(crate) fn visible(&self, u0: f32, u1: f32) -> Range<usize> {
+    pub(crate) fn visible(&self, u0: f32, u1: f32) -> Span<TowerIx> {
         let first = self.towers.partition_point(|t| t.u + self.pitch < u0);
         let last = self.towers.partition_point(|t| t.u <= u1);
-        first..last.max(first)
+        Span::new(TowerIx::new(first), TowerIx::new(last))
     }
 
     /// The groups holding a tower of `towers`.
-    pub(crate) fn groups_of(&self, towers: Range<usize>) -> Range<usize> {
-        let first = self.groups.list.partition_point(|g| (g.towers.1 as usize) <= towers.start);
-        let last = self.groups.list.partition_point(|g| (g.towers.0 as usize) < towers.end);
-        first..last.max(first)
+    pub(crate) fn groups_of(&self, towers: Span<TowerIx>) -> &[Group] {
+        let first = self.groups.list.partition_point(|g| g.towers.end() <= towers.start());
+        let last = self.groups.list.partition_point(|g| g.towers.start() < towers.end());
+        &self.groups.list[first..last.max(first)]
     }
 
     /// The tower whose slot covers `u`.
-    pub(crate) fn tower_at(&self, u: f32) -> Option<usize> {
-        let i = self.towers.partition_point(|t| t.u <= u).checked_sub(1)?;
-        (u < self.towers[i].u + self.pitch).then_some(i)
+    pub(crate) fn tower_at(&self, u: f32) -> Option<TowerIx> {
+        let i = self.tower_after(u)?.prev()?;
+        (u < self[i].u + self.pitch).then_some(i)
+    }
+
+    /// The first tower standing after `u` (the place after the last tower where none does); `None` without
+    /// towers.
+    pub(crate) fn tower_after(&self, u: f32) -> Option<TowerIx> {
+        (!self.towers.is_empty()).then(|| TowerIx::new(self.towers.partition_point(|t| t.u <= u)))
+    }
+
+    /// The tower whose slot covers `u`, else the nearest one after it, else the last.
+    pub(crate) fn tower_near(&self, u: f32) -> Option<TowerIx> {
+        self.tower_at(u).or_else(|| Some(self.tower_after(u)?.min(self.last_tower()?)))
     }
 
     /// The tower standing at `t` (the one whose unit holds that time), else the nearest one after it.
-    pub(crate) fn tower_near_time(&self, t: When) -> Option<usize> {
+    pub(crate) fn tower_near_time(&self, t: When) -> Option<TowerIx> {
         let i = self.towers.partition_point(|tw| tw.when <= t);
-        match i.checked_sub(1) {
-            Some(prev) => Some(prev),
-            None => (!self.towers.is_empty()).then_some(0),
-        }
+        (!self.towers.is_empty()).then(|| TowerIx::new(i.saturating_sub(1)))
     }
 
-    /// The tower holding position `pos` of [`Skyline::order`].
-    pub(crate) fn tower_of(&self, pos: usize) -> Option<usize> {
-        let i = self.towers.partition_point(|t| t.first as usize <= pos).checked_sub(1)?;
-        self.towers[i].positions().contains(&pos).then_some(i)
+    /// The towers standing just before and at or after `t` on the axis.
+    pub(crate) fn around_time(&self, t: When) -> (Option<&Tower>, Option<&Tower>) {
+        let i = self.towers.partition_point(|tw| tw.when < t);
+        (i.checked_sub(1).map(|k| &self.towers[k]), self.towers.get(i))
+    }
+
+    /// The tower holding position `pos`.
+    pub(crate) fn tower_of(&self, pos: SkyPos) -> Option<TowerIx> {
+        let i = self.towers.partition_point(|t| t.positions.start() <= pos).checked_sub(1)?;
+        self.towers[i].positions.contains(pos).then_some(TowerIx::new(i))
     }
 
     /// The segment of tower `i` at height `units` above the axis (the top one for a height above it).
-    pub(crate) fn segment_at(&self, i: usize, units: f32) -> Option<usize> {
-        let range = self.towers.get(i)?.positions();
-        if range.is_empty() || units < 0.0 {
+    pub(crate) fn segment_at(&self, i: TowerIx, units: f32) -> Option<SkyPos> {
+        let positions = self.tower(i)?.positions;
+        if positions.is_empty() || units < 0.0 {
             return None;
         }
-        let k = self.base[range.clone()].partition_point(|&b| b <= units);
-        Some(range.start + k.max(1) - 1)
+        let k = self.base.of(positions).partition_point(|&b| b <= units);
+        Some(positions.start().forward(k.max(1) - 1))
     }
 
     /// The positions `stretch` holds: those of the towers whose unit starts in its unit, or of the tower of the
     /// items without a date.
-    pub(crate) fn positions_in(&self, stretch: Stretch) -> Range<usize> {
+    pub(crate) fn positions_in(&self, stretch: Stretch) -> Span<SkyPos> {
         let span = match stretch {
             // That tower comes first, where there is one.
             Stretch::NoDate => {
-                return self.towers.first().filter(|t| t.when == When::NoDate).map_or(0..0, Tower::positions);
+                return self
+                    .towers
+                    .first()
+                    .filter(|t| t.when == When::NoDate)
+                    .map_or(Span::default(), Tower::positions);
             }
             Stretch::Unit(unit) => unit.span(),
         };
         let a = self.towers.partition_point(|t| t.when < When::At(span.start));
         let b = self.towers.partition_point(|t| t.when < When::At(span.end));
         match (self.towers.get(a), b.checked_sub(1).and_then(|l| self.towers.get(l))) {
-            (Some(first), Some(last)) if a < b => first.first as usize..(last.first + last.count) as usize,
-            _ => 0..0,
+            (Some(first), Some(last)) if a < b => Span::new(first.positions.start(), last.positions.end()),
+            _ => Span::default(),
         }
     }
 }

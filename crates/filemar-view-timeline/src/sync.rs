@@ -9,7 +9,7 @@ use super::fx::Travel;
 use crate::model::{self, StackClass, When};
 use crate::theme as tm;
 use crate::{Anchor, ItemsKey};
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::geom::v2;
@@ -40,8 +40,8 @@ impl Timeline {
 
     /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
     /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
-    fn weight(&self, vcx: &ViewRead<'_>, row: u32) -> f32 {
-        let item = vcx.core.shown().view()[row as usize];
+    fn weight(&self, vcx: &ViewRead<'_>, row: Row) -> f32 {
+        let item = vcx.core.shown().view()[row];
         let it = vcx.core.listing().item(item);
         if !it.is_dir() {
             return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
@@ -96,12 +96,11 @@ impl Timeline {
             self.sky.build(&self.towers.times, &self.towers.classes, unit);
             self.towers.placed += 1;
             if let Some(order) = self.towers.order.rebuild((self.towers.placed, vcx.core.view_stamp())) {
-                order.by_pos.clear();
-                order.by_pos.extend(self.sky.order().iter().map(|&row| vcx.core.shown().view()[row as usize]));
+                order.by_pos.set(self.sky.rows().iter().map(|&row| vcx.core.shown().view()[row]));
                 order.item_pos.clear();
-                order.item_pos.resize(vcx.core.listing().len(), u32::MAX);
-                for (pos, &item) in order.by_pos.iter().enumerate() {
-                    order.item_pos[item] = pos as u32;
+                order.item_pos.resize(vcx.core.listing().len(), None);
+                for (pos, &item) in order.by_pos.iter() {
+                    order.item_pos[item] = Some(pos);
                 }
             }
             self.weights.weighed = None;
@@ -127,7 +126,7 @@ impl Timeline {
             && let Some(i) = self.sky.tower_near_time(when)
         {
             // The new unit lands with the anchor's tower where the anchor was.
-            let u = self.sky.towers()[i].u + self.bar() / 2.0;
+            let u = self.sky[i].u + self.bar() / 2.0;
             let offset = frame.start() + self.lead() + u - at;
             self.set_offset(vcx, offset);
         }

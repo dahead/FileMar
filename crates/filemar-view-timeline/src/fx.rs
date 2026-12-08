@@ -7,6 +7,7 @@
 
 use super::Frame;
 use super::Timeline;
+use crate::model::TowerIx;
 use crate::theme::{self as tm, SkyColors};
 use filemar_core::step::Step;
 use filemar_ui_base::anim::Anim;
@@ -75,7 +76,7 @@ pub(super) struct Effects {
     /// A travel waiting for the first towers (the folder is still being read).
     pending: Option<Travel>,
     /// The hovered tower and its glow.
-    pub(crate) glow_tower: Option<usize>,
+    pub(crate) glow_tower: Option<TowerIx>,
     pub(crate) glow: Anim,
 }
 
@@ -106,7 +107,7 @@ impl Effects {
     }
 
     /// The pointer moved onto another tower (or off the towers).
-    pub(super) fn hover(&mut self, tower: Option<usize>, now: f64, glow_duration: f32) {
+    pub(super) fn hover(&mut self, tower: Option<TowerIx>, now: f64, glow_duration: f32) {
         if tower == self.glow_tower {
             return;
         }
@@ -139,9 +140,9 @@ impl Timeline {
             .cursor()
             .and_then(|c| self.pos_of(&vcx.read(), c))
             .and_then(|p| self.sky.tower_of(p))
-            .or_else(|| self.sky.towers().len().checked_sub(1));
+            .or_else(|| self.sky.last_tower());
         let at = landing
-            .or_else(|| tower.map(|i| f.zero + self.sky.towers()[i].u + self.bar() / 2.0))
+            .or_else(|| tower.map(|i| f.zero + self.sky[i].u + self.bar() / 2.0))
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = filemar_ui_base::anim::now();

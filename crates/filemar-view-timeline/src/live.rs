@@ -70,9 +70,8 @@ impl Live {
 
 /// The lane position of the tower standing at `time`: its own, or between its neighbors where it is gone.
 fn lane_u(sky: &Skyline, time: When) -> Option<f32> {
-    let i = sky.towers().partition_point(|t| t.when < time);
     let pitch = sky.pitch();
-    Some(match (i.checked_sub(1).map(|k| sky.towers()[k]), sky.towers().get(i)) {
+    Some(match sky.around_time(time) {
         (_, Some(t)) if t.when == time => t.u,
         (Some(a), Some(b)) => (a.u + b.u) / 2.0,
         (Some(a), None) => a.u + pitch,
@@ -133,12 +132,12 @@ impl Timeline {
             }
             let Some(pos) = self.pos_of(&vcx.read(), item) else { continue };
             let Some(i) = self.sky.tower_of(pos) else { continue };
-            let tower = self.sky.towers()[i];
+            let tower = self.sky[i];
             if tower.u + self.bar() < u0 || tower.u > u1 {
                 continue;
             }
             let (v0, v1) = self.span(pos, self.stand(i, 1.0));
-            let color = match self.sky.classes()[pos] {
+            let color = match self.sky.class(pos) {
                 StackClass::Folder => self.folder_color(&vcx.read(), item, &colors),
                 class @ StackClass::File(_) => colors.segment(class),
             };
@@ -171,7 +170,7 @@ impl Timeline {
             if v0 >= st.hidden_from() {
                 continue;
             }
-            let u = self.sky.towers()[i].u;
+            let u = self.sky[i].u;
             let e = (now - start) as f32;
             let k = 1.0 - (1.0 - (e / tm::LIVE_GROW).clamp(0.0, 1.0)).powi(3);
             let front = v0 + (v1 - v0) * k;
