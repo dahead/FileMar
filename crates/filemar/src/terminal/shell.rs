@@ -1,7 +1,7 @@
 //! One shell without GPUI: the process (started once its view has a size), its emulator ([`filemar_term::Term`]) and
 //! the threads that connect them ([`super::io`]). Ending the shell: [`Shell::restart`] or dropping it.
 
-use super::io::{self, Ctl, IoShared, Wake};
+use super::io::{self, Ctl, IoShared, ShellState, Wake};
 use filemar_core::launch::{self, ShellFamily, ShellId, ShellInfo};
 use filemar_fs::path::LocalPath;
 use filemar_platform::pty::PtySize;
@@ -52,7 +52,7 @@ impl Shell {
     }
 
     pub(crate) fn started(&self) -> bool {
-        self.tx.is_some() || self.shared.failed()
+        self.tx.is_some() || self.shared.state() == ShellState::Failed
     }
 
     /// Starts the shell once the shells are known and the view has its size (called when the view is laid out).
@@ -78,7 +78,7 @@ impl Shell {
 
     /// The shell process ended by itself (not a failed start): its session can go.
     pub(crate) fn exited(&self) -> bool {
-        self.shared.ended() && !self.shared.failed()
+        self.shared.state() == ShellState::Exited
     }
 
     pub(crate) fn write(&mut self, bytes: Vec<u8>) {

@@ -47,7 +47,9 @@ const ANSI_LIGHT: [Rgba; 16] = [
     c(0x2A2C33),
 ];
 
-/// A terminal's colors as computed from the palette in [`Colors::new`] (a plain record).
+/// A terminal's colors as computed from the palette in [`Colors::new`] (a plain record). Two palettes that give the
+/// same colors compare equal, so rows shaped for one need no reshaping for the other.
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct Colors {
     pub(super) fg: Rgba,
     pub(super) bg: Rgba,
@@ -55,8 +57,6 @@ pub(super) struct Colors {
     pub(super) selection: Rgba,
     /// The 16 ANSI colors for the palette's brightness.
     pub(super) ansi: &'static [Rgba; 16],
-    /// Identity of the palette: cached rows are rebuilt when it changes.
-    pub(super) key: usize,
 }
 
 impl Colors {
@@ -69,7 +69,6 @@ impl Colors {
             cursor: p.text,
             selection,
             ansi: p.brightness.dark_or(&ANSI_DARK, &ANSI_LIGHT),
-            key: p as *const Palette as usize,
         }
     }
 

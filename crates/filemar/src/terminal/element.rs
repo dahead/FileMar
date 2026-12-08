@@ -3,7 +3,7 @@
 //! has a size and tells a running shell when the size changes. The rows' shaping is [`super::rows`].
 
 use super::colors::Colors;
-use super::rows::{self, RowCaches};
+use super::rows::{self, RowCaches, ShapedFor};
 use super::session::TermSession;
 use super::shell::Shell;
 use super::view::{TermView, Unit};
@@ -229,11 +229,11 @@ fn build_frame(
 ) -> Frame {
     let (origin, cell) = (view.origin(), view.cell());
     let mut rows = view.take_rows();
-    let key = (colors.key, m::TERMINAL_FONT.to_bits(), window.scale_factor().to_bits());
+    let shaped_for = ShapedFor { colors: *colors, font_size: px(m::TERMINAL_FONT), scale: window.scale_factor() };
     let selection = view.selection_range();
     let (selected, cursor) = {
         let mut t = shell.term();
-        read_frame(view, &mut t, &mut rows, key, selection, focused, colors)
+        read_frame(view, &mut t, &mut rows, shaped_for, selection, focused, colors)
     };
     rows.shape_copied(colors, font, cell.width, window);
     let cursor = cursor.map(|(row, col, width, shape, glyph)| {
@@ -253,7 +253,7 @@ fn read_frame(
     view: &mut TermView,
     t: &mut Term,
     rows: &mut RowCaches,
-    key: (usize, u32, u32),
+    shaped_for: ShapedFor,
     selection: Option<Unit>,
     focused: bool,
     colors: &Colors,
@@ -261,7 +261,7 @@ fn read_frame(
     let (cols, lines) = (t.cols(), t.lines());
     let scroll = view.clamp_scroll(t.history_len());
     t.stamp_rows(scroll);
-    rows.prepare(key, lines);
+    rows.prepare(shaped_for, lines);
     let mut selected = Vec::with_capacity(lines);
     for i in 0..lines {
         rows.copy_changed(i, t.view_row(scroll, i));

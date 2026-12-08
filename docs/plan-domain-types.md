@@ -434,7 +434,7 @@ Two sub-steps at different places in the order:
   Plural}` entries, `LanguageCode`, `SourcePos`, `MessageId`, `CallKind`, `Progress`.
 - Findings: I2, I3, I4, I5, I7, I8, I9, I10, I11.
 
-#### D23 Terminal emulator and the terminal UI
+#### D23 Terminal emulator and the terminal UI **done**
 
 - `Attrs` set and `Width::{Single, WideHead, WideTail}` for cells, `Option<MarkIx>` instead of `0`, CSI parameters as
   `Option`s, erase and report modes as enums, charsets as named fields, positions and ranges as structs, `LineNo`

@@ -7,7 +7,7 @@ use filemar_fs::path::LocalPath;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use filemar_term::Term;
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -24,33 +24,59 @@ pub(super) enum Ctl {
 /// Called by the I/O threads when there is new output (or the shell ended).
 pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
 
+/// How far a shell is. Its byte form lets the shell's threads hand it over in an atomic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub(super) enum ShellState {
+    /// Not started yet, or started and its output still open.
+    Running = 0,
+    /// The shell's output ended: it exited or was killed.
+    Exited = 1,
+    /// The shell could not be started; the terminal shows why.
+    Failed = 2,
+}
+
+impl TryFrom<u8> for ShellState {
+    type Error = u8;
+
+    fn try_from(byte: u8) -> Result<ShellState, u8> {
+        [ShellState::Running, ShellState::Exited, ShellState::Failed]
+            .into_iter()
+            .find(|state| *state as u8 == byte)
+            .ok_or(byte)
+    }
+}
+
 /// State shared between a session and its threads.
 pub(super) struct IoShared {
     /// Wakes the session on the UI thread (it merges wake-ups and redraws once).
     wake: Wake,
-    /// The shell's output ended (it exited or was killed).
-    exited: AtomicBool,
-    /// The shell could not be started; the terminal shows why.
-    failed: AtomicBool,
+    /// A [`ShellState`] as its byte.
+    state: AtomicU8,
 }
 
 impl IoShared {
     pub(super) fn new(wake: Wake) -> Arc<IoShared> {
-        Arc::new(IoShared { wake, exited: AtomicBool::new(false), failed: AtomicBool::new(false) })
+        Arc::new(IoShared { wake, state: AtomicU8::new(ShellState::Running as u8) })
     }
 
     fn repaint(&self) {
         (self.wake)();
     }
 
-    /// The shell's output ended (it exited, was killed or could not start).
-    pub(super) fn ended(&self) -> bool {
-        self.exited.load(Ordering::Acquire)
+    pub(super) fn state(&self) -> ShellState {
+        // Only `ShellState` bytes are ever stored.
+        ShellState::try_from(self.state.load(Ordering::Acquire)).unwrap_or(ShellState::Failed)
     }
 
-    /// The shell could not be started.
-    pub(super) fn failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+    /// The shell's output ended; a failed start stays a failed start.
+    fn set_exited(&self) {
+        let (running, exited) = (ShellState::Running as u8, ShellState::Exited as u8);
+        let _ = self.state.compare_exchange(running, exited, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    fn set_failed(&self) {
+        self.state.store(ShellState::Failed as u8, Ordering::Release);
     }
 }
 
@@ -153,7 +179,7 @@ fn read_output(mut reader: Box<dyn Read + Send>, term: Arc<Mutex<Term>>, shared:
         }
         shared.repaint();
     }
-    shared.exited.store(true, Ordering::Release);
+    shared.set_exited();
     shared.repaint();
 }
 
@@ -164,7 +190,6 @@ pub(super) fn fail(term: &Mutex<Term>, shared: &IoShared, message: &str) {
 }
 
 fn fail_now(shared: &IoShared) {
-    shared.failed.store(true, Ordering::Release);
-    shared.exited.store(true, Ordering::Release);
+    shared.set_failed();
     shared.repaint();
 }

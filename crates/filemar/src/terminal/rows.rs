@@ -39,19 +39,27 @@ impl RowCache {
     }
 }
 
-/// The visible rows' caches and what they were shaped for (palette, font size, scale).
+/// What rows are shaped for: shaped text is only good for these colors, this font size and this window scale.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct ShapedFor {
+    pub(super) colors: Colors,
+    pub(super) font_size: Pixels,
+    pub(super) scale: f32,
+}
+
+/// The visible rows' caches and what they were shaped for (`None`: nothing shaped yet).
 #[derive(Default)]
 pub(crate) struct RowCaches {
     rows: Vec<RowCache>,
-    key: (usize, u32, u32),
+    shaped_for: Option<ShapedFor>,
 }
 
 impl RowCaches {
-    /// Ready for `lines` rows shaped for `key`: everything is dropped when the key changed.
-    pub(super) fn prepare(&mut self, key: (usize, u32, u32), lines: usize) {
-        if self.key != key {
+    /// Ready for `lines` rows shaped for `shaped_for`: everything is dropped when that changed.
+    pub(super) fn prepare(&mut self, shaped_for: ShapedFor, lines: usize) {
+        if self.shaped_for != Some(shaped_for) {
             self.rows.clear();
-            self.key = key;
+            self.shaped_for = Some(shaped_for);
         }
         self.rows.resize_with(lines, RowCache::default);
     }

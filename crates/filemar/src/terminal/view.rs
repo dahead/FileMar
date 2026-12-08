@@ -27,16 +27,35 @@ impl Selection {
     }
 }
 
+/// What a selection grows by while dragging.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum SelectBy {
+    #[default]
+    Cell,
+    Word,
+    Line,
+}
+
+impl SelectBy {
+    /// What the `clicks`-th click in a row selects: cell, word, line, then cell again.
+    fn from_clicks(clicks: usize) -> SelectBy {
+        match clicks.max(1) % 3 {
+            1 => SelectBy::Cell,
+            2 => SelectBy::Word,
+            _ => SelectBy::Line,
+        }
+    }
+}
+
 /// What the pointer is doing.
 #[derive(Default)]
 struct Gesture {
-    /// How the selection grows while dragging: 1 = cells, 2 = words, 3 = lines.
-    select_by: u8,
+    select_by: SelectBy,
     /// Unit under the press that started a selection drag.
     anchor: Option<Unit>,
     /// Button held for mouse reporting, and the cell last reported.
     held: Option<MouseButton>,
-    last_cell: (usize, usize),
+    last_cell: CellPos,
     /// Fractional wheel lines not applied yet.
     wheel: f32,
 }
@@ -168,61 +187,61 @@ impl TermView {
         self.gesture.anchor.is_some() || self.gesture.held.is_some()
     }
 
-    /// The cell under `pos` (clamped to the grid): visible row and column.
-    fn cell_at(&self, pos: Point<Pixels>, cols: usize, lines: usize) -> (usize, usize) {
+    /// The cell under `pos` (clamped to the grid).
+    fn cell_at(&self, pos: Point<Pixels>, cols: usize, lines: usize) -> CellPos {
         let rel = pos - self.origin;
         let w = f32::from(self.cell.width).max(1.0);
         let h = f32::from(self.cell.height).max(1.0);
         let col = (f32::from(rel.x) / w).floor().clamp(0.0, cols as f32 - 1.0) as usize;
         let row = (f32::from(rel.y) / h).floor().clamp(0.0, lines as f32 - 1.0) as usize;
-        (row, col)
+        CellPos { row, col }
     }
 
-    /// Cell, word or line under (`row`, `col`) as a selection unit.
-    fn unit_at(&self, term: &Term, row: usize, col: usize, by: u8) -> Unit {
-        let line = term.view_line(self.scroll, row);
-        let at = LinePos { line, col };
+    /// Cell, word or line under `cell` as a selection unit.
+    fn unit_at(&self, term: &Term, cell: CellPos, by: SelectBy) -> Unit {
+        let line = term.view_line(self.scroll, cell.row);
+        let at = LinePos { line, col: cell.col };
         let cols = |first, last| (LinePos { line, col: first }, LinePos { line, col: last });
         match by {
-            3 => cols(0, term.cols() - 1),
-            2 => term.word_at(at).map_or((at, at), |word| cols(word.first, word.last)),
-            _ => (at, at),
+            SelectBy::Line => cols(0, term.cols() - 1),
+            SelectBy::Word => term.word_at(at).map_or((at, at), |word| cols(word.first, word.last)),
+            SelectBy::Cell => (at, at),
         }
     }
 
     /// A button went down: reported to a program that asked for the mouse (unless Shift is held), else the left
     /// button starts a selection by cell, word or line (the right button opens the area's context menu).
     pub(super) fn press(&mut self, e: &MouseDownEvent, term: &Term) -> Press {
-        let (row, col) = self.cell_at(e.position, term.cols(), term.lines());
+        let cell = self.cell_at(e.position, term.cols(), term.lines());
         let modes = term.modes();
         if modes.mouse != MouseMode::Off && !e.modifiers.shift {
             let Some(b) = mouse_button(e.button) else { return Press::Ignored };
             let mut out = Vec::new();
-            terminal::encode_mouse(MouseEvent::Press(b), CellPos { row, col }, mods(e.modifiers), modes, &mut out);
+            terminal::encode_mouse(MouseEvent::Press(b), cell, mods(e.modifiers), modes, &mut out);
             self.gesture.held = Some(b);
-            self.gesture.last_cell = (row, col);
+            self.gesture.last_cell = cell;
             return Press::Report(out);
         }
         if e.button != gpui::MouseButton::Left {
             return Press::Ignored;
         }
-        let clicks = ((e.click_count.max(1) - 1) % 3 + 1) as u8;
-        self.gesture.select_by = clicks;
-        let unit = self.unit_at(term, row, col, clicks);
-        self.selection = (clicks > 1).then_some(Selection { anchor: unit, head: unit });
+        let by = SelectBy::from_clicks(e.click_count);
+        self.gesture.select_by = by;
+        let unit = self.unit_at(term, cell, by);
+        self.selection = (by != SelectBy::Cell).then_some(Selection { anchor: unit, head: unit });
         self.gesture.anchor = Some(unit);
         Press::Select
     }
 
     /// The pointer moved while a button is held (anywhere in the window): reported motion or the selection.
     pub(super) fn drag(&mut self, at: Point<Pixels>, term: &Term) -> Drag {
-        let (row, col) = self.cell_at(at, term.cols(), term.lines());
+        let cell = self.cell_at(at, term.cols(), term.lines());
         if let Some(held) = self.gesture.held {
-            return Drag::Report(self.report_motion(term, held, row, col, Mods::default()));
+            return Drag::Report(self.report_motion(term, held, cell, Mods::default()));
         }
         let Some(anchor) = self.gesture.anchor else { return Drag::Unchanged };
-        let head = self.unit_at(term, row, col, self.gesture.select_by.max(1));
-        if self.gesture.select_by > 1 || anchor != head {
+        let head = self.unit_at(term, cell, self.gesture.select_by);
+        if self.gesture.select_by != SelectBy::Cell || anchor != head {
             let selection = Some(Selection { anchor, head });
             if self.selection != selection {
                 self.selection = selection;
@@ -237,10 +256,9 @@ impl TermView {
         self.gesture.anchor = None;
         let mut out = Vec::new();
         if let Some(b) = self.gesture.held.take() {
-            let (row, col) = self.gesture.last_cell;
             terminal::encode_mouse(
                 MouseEvent::Release(b),
-                CellPos { row, col },
+                self.gesture.last_cell,
                 Mods::default(),
                 term.modes(),
                 &mut out,
@@ -254,17 +272,17 @@ impl TermView {
         if e.pressed_button.is_some() || term.modes().mouse == MouseMode::Off || e.modifiers.shift {
             return Vec::new();
         }
-        let (row, col) = self.cell_at(e.position, term.cols(), term.lines());
-        self.report_motion(term, MouseButton::None, row, col, mods(e.modifiers))
+        let cell = self.cell_at(e.position, term.cols(), term.lines());
+        self.report_motion(term, MouseButton::None, cell, mods(e.modifiers))
     }
 
-    fn report_motion(&mut self, term: &Term, held: MouseButton, row: usize, col: usize, m: Mods) -> Vec<u8> {
+    fn report_motion(&mut self, term: &Term, held: MouseButton, cell: CellPos, m: Mods) -> Vec<u8> {
         let mut out = Vec::new();
-        if (row, col) == self.gesture.last_cell {
+        if cell == self.gesture.last_cell {
             return out;
         }
-        self.gesture.last_cell = (row, col);
-        terminal::encode_mouse(MouseEvent::Motion(held), CellPos { row, col }, m, term.modes(), &mut out);
+        self.gesture.last_cell = cell;
+        terminal::encode_mouse(MouseEvent::Motion(held), cell, m, term.modes(), &mut out);
         out
     }
 
@@ -282,14 +300,14 @@ impl TermView {
             return None;
         }
         let modes = term.modes();
-        let (row, col) = self.cell_at(e.position, term.cols(), term.lines());
+        let cell = self.cell_at(e.position, term.cols(), term.lines());
         let m = mods(e.modifiers);
         let mut out = Vec::new();
         for _ in 0..steps.unsigned_abs() {
             let up = steps > 0;
             if modes.mouse != MouseMode::Off {
                 let ev = if up { MouseEvent::WheelUp } else { MouseEvent::WheelDown };
-                terminal::encode_mouse(ev, CellPos { row, col }, m, modes, &mut out);
+                terminal::encode_mouse(ev, cell, m, modes, &mut out);
             } else if modes.screen == ScreenKind::Alternate {
                 let key = if up { terminal::Key::Up } else { terminal::Key::Down };
                 terminal::encode_key(key, Mods::default(), modes, &mut out);
