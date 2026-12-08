@@ -77,7 +77,7 @@ impl FileList {
             }
         }
         if let Some(result) = done {
-            filemar_ui_base::trace::end("refresh");
+            filemar_ui_base::trace::end(filemar_ui_base::trace::Stretch::Refresh);
             let sort_again = self.browsing.finish(result);
             super::budget::check(cx);
             if sort_again {

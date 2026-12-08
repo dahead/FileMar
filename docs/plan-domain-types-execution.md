@@ -208,7 +208,7 @@ Review item 6 is closed after D9e.
 | D26g | the trash's deletion date as a column of its own (`Column::Deleted`, not sortable) beside the item's real modified date, which sorting, grouping and filtering use as everywhere (decided 2026-12-08) | L12 |
 | D27a | window parts and menus | A25, A30, A32, A38, A52, A60, A66, TL3, NV5 |
 | D27b | dialogs and drag source | A57, DL6 (dialog part), DL7, DL8, DR1, DR2, PV3 |
-| D28 | icons, runner, widgets, stored files and trace; K5 (watchdog exit code 3) | IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10, U6 |
+| D28 **done** | icons, runner, widgets, stored files and trace; K5 (watchdog exit code 3). Found done at entry: the thumbnail stamp, the live generations, the places source and version, `Neighbor(Step)`, the home fallback. WG8: UTF-16 offsets are a type of their own, byte offsets stay `usize` (what `str` indexes with) | IC4, WG3, WG4, WG6 (roles), WG8, WG9, A1, A3, SV5, SV10, U6 |
 
 ### Part B – the views
 

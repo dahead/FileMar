@@ -198,7 +198,7 @@ impl Render for JobsView {
         div()
             .id("jobs-view")
             .track_focus(&self.focus)
-            .key_context("JobsView")
+            .key_context(crate::widgets::KeyContext::JobsView.as_str())
             .on_key_down(cx.listener(Self::key_down))
             .size_full()
             .flex()

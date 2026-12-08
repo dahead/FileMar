@@ -5,12 +5,12 @@ use crate::network::{NetSnapshot, NetworkMonitor};
 use crate::places::{Places, SharedPlaces};
 use filemar_core::launch::CustomShell;
 use filemar_core::launch::ShellInfo;
+use filemar_core::store::ConfigDir;
 use filemar_fs::path::MountPoints;
 use filemar_i18n::Language;
 use filemar_platform::{Location, LocationGroup, Platform};
 use gpui::{App, Global};
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 pub(crate) struct Discovery {
@@ -21,7 +21,7 @@ pub(crate) struct Discovery {
     /// The OS UI language, used while the language setting follows the system.
     system_language: Language,
     /// Folder of the settings and session files.
-    config_dir: PathBuf,
+    config_dir: ConfigDir,
     /// Which paths are places with their own icon ([`Self::places_for`]).
     places: RefCell<PlacesCache>,
 }
@@ -46,7 +46,7 @@ impl Global for Discovery {}
 
 impl Discovery {
     /// Starts reading the locations and the shells in the background.
-    pub(crate) fn start(platform: &'static dyn Platform, config_dir: PathBuf) -> Self {
+    pub(crate) fn start(platform: &'static dyn Platform, config_dir: ConfigDir) -> Self {
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
         filemar_ui_base::worker::detach("locations", move || {
@@ -77,7 +77,7 @@ impl Discovery {
     }
 
     /// Folder of the settings and session files.
-    pub(crate) fn config_dir(&self) -> &Path {
+    pub(crate) fn config_dir(&self) -> &ConfigDir {
         &self.config_dir
     }
 

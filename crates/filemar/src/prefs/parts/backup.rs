@@ -13,9 +13,6 @@ use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, PathPromptOptions};
 use std::path::{Path, PathBuf};
 
-/// The copy of the settings an import replaces, in the config folder.
-pub(crate) const BEFORE_IMPORT: &str = "settings.before-import.toml";
-
 /// The file name the export dialog suggests.
 const EXPORT_NAME: &str = "filemar-settings.toml";
 
@@ -121,7 +118,7 @@ impl Backup {
     pub(crate) fn replace(&mut self, current: Settings, tx: UnboundedSender<Msg>, cx: &mut App) {
         let Some(Replace { settings, from, .. }) = self.question.take() else { return };
         self.running = true;
-        let copy = Discovery::get(cx).config_dir().join(BEFORE_IMPORT);
+        let copy = Discovery::get(cx).config_dir().settings_before_import();
         filemar_ui_base::worker::spawn("settings-import", move || {
             // No copy, no import: the current settings would be gone for good.
             let done = match current.export(&copy) {

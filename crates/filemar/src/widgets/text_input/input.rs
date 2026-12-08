@@ -8,7 +8,8 @@ use super::event::InputEvent;
 use super::history::Edit;
 use super::keys::{self, KeyAction};
 use super::options::FieldOptions;
-use super::painted::Painted;
+use super::painted::{Painted, PaintedLine};
+use super::shape::Shape;
 use filemar_fs::path::NameShape;
 use gpui::{
     App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -21,8 +22,8 @@ pub(crate) struct TextInput {
     placeholder: SharedString,
     buffer: EditBuffer,
     painted: Painted,
-    /// Several lines ([`TextInput::multiline`]).
-    area: Option<Area>,
+    /// One line, or several ([`TextInput::multiline`]).
+    shape: Shape,
     options: FieldOptions,
     /// A name being renamed ([`TextInput::set_name`]): whether it has an extension to keep apart.
     name_shape: Option<NameShape>,
@@ -34,7 +35,7 @@ pub(crate) struct TextInput {
 pub(super) struct FieldParts<'a> {
     pub(super) buffer: &'a EditBuffer,
     pub(super) painted: &'a Painted,
-    pub(super) area: Option<&'a Area>,
+    pub(super) shape: &'a Shape,
     pub(super) placeholder: &'a SharedString,
     pub(super) options: FieldOptions,
     pub(super) focus: &'a FocusHandle,
@@ -58,7 +59,7 @@ impl TextInput {
             placeholder: SharedString::default(),
             buffer: EditBuffer::default(),
             painted: Painted::default(),
-            area: None,
+            shape: Shape::Line(PaintedLine::default()),
             options: FieldOptions::default(),
             name_shape: None,
             selecting: false,
@@ -73,13 +74,13 @@ impl TextInput {
     /// A field of several lines, `rows` of them visible: Enter starts a new line and Ctrl+Enter submits; lines do
     /// not wrap, they move sideways together to keep the caret in view, and the field scrolls vertically.
     pub(crate) fn multiline(mut self, rows: usize) -> Self {
-        self.area = Some(Area::new(rows));
+        self.shape = Shape::Area(Area::new(rows));
         self
     }
 
     /// Lines visible without scrolling (1 for a one-line field).
     pub(crate) fn rows(&self) -> usize {
-        self.area.as_ref().map_or(1, Area::rows)
+        self.shape.rows()
     }
 
     /// How the field behaves towards its owner (forwarded keys, masked, the owner pastes).
@@ -155,36 +156,32 @@ impl TextInput {
         FieldParts {
             buffer: &self.buffer,
             painted: &self.painted,
-            area: self.area.as_ref(),
+            shape: &self.shape,
             placeholder: &self.placeholder,
             options: self.options,
             focus: &self.focus,
         }
     }
 
-    pub(super) fn parts_mut(&mut self) -> (&mut EditBuffer, &mut Painted, Option<&mut Area>) {
-        (&mut self.buffer, &mut self.painted, self.area.as_mut())
+    pub(super) fn parts_mut(&mut self) -> (&mut EditBuffer, &mut Painted, &mut Shape) {
+        (&mut self.buffer, &mut self.painted, &mut self.shape)
     }
 
     /// The text changed: Up / Down aim at the new column, the owner hears of it, the field redraws.
     pub(super) fn edited(&mut self, cx: &mut Context<Self>) {
-        if let Some(area) = self.area.as_mut() {
-            area.forget_goal();
-        }
+        self.shape.forget_goal();
         cx.emit(InputEvent::Changed);
         cx.notify();
     }
 
     /// The caret moved: Up / Down aim at the new column, the field redraws.
     fn moved(&mut self, cx: &mut Context<Self>) {
-        if let Some(area) = self.area.as_mut() {
-            area.forget_goal();
-        }
+        self.shape.forget_goal();
         cx.notify();
     }
 
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let action = keys::key_action(e, &self.buffer, self.options, self.area.as_ref().map(Area::rows));
+        let action = keys::key_action(e, &self.buffer, self.options, self.shape.area().map(Area::rows));
         if self.apply(action, window, cx) {
             cx.stop_propagation();
         }
@@ -199,11 +196,12 @@ impl TextInput {
                 self.moved(cx);
             }
             KeyAction::Lines { by, how } => {
-                let Some(area) = self.area.as_ref() else { return true };
+                // Only a field of several lines maps keys to line moves.
+                let Some(area) = self.shape.area() else { return true };
                 let (to, goal) = area.line_move(&self.buffer, by, window);
                 self.buffer.caret_to(to, how);
                 self.moved(cx);
-                if let Some(area) = self.area.as_mut() {
+                if let Some(area) = self.shape.area_mut() {
                     area.set_goal(goal);
                 }
             }
@@ -248,20 +246,14 @@ impl TextInput {
             return;
         }
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            let line = match self.area {
-                Some(_) => text.replace("\r\n", "\n").replace('\r', "\n"),
-                None => text.replace(['\r', '\n'], " "),
-            };
-            self.buffer.edit(Edit::Other, self.buffer.selected(), &line);
+            let text = self.shape.clean_paste(&text);
+            self.buffer.edit(Edit::Other, self.buffer.selected(), &text);
             self.edited(cx);
         }
     }
 
     fn index_at(&self, position: Point<Pixels>, window: &Window) -> usize {
-        match &self.area {
-            Some(area) => area.index_at(&self.buffer, &self.painted, position, window),
-            None => self.painted.index_at(&self.buffer, position),
-        }
+        self.shape.index_at(&self.buffer, &self.painted, position, window)
     }
 
     pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

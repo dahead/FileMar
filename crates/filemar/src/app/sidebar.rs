@@ -121,7 +121,7 @@ impl NavPane {
         div()
             .id("sidebar")
             .track_focus(self.sidebar_focus())
-            .key_context("Sidebar")
+            .key_context(crate::widgets::KeyContext::Sidebar.as_str())
             .on_key_down(wcx.cx.listener(|root, e: &KeyDownEvent, window, cx| {
                 if root.with_part(nav_pane::at, window, cx, |pane, wcx| pane.key(e, wcx)) {
                     cx.stop_propagation();

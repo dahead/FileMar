@@ -2,7 +2,7 @@
 //! defaults are in use: at the bottom of the file list like the cards of the file operations, in every window, each
 //! until the user closes it.
 
-use crate::app_state::notices::{Store, StoreNotices};
+use crate::app_state::notices::StoreNotices;
 use crate::ops::look::{self, Icon};
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
@@ -15,9 +15,10 @@ pub(super) fn cards(p: &'static Palette, cx: &App) -> Vec<AnyElement> {
     let notices = StoreNotices::get(cx);
     notices
         .iter()
-        .map(|notice| {
-            let store = notice.store;
-            let close = look::icon_button(("store-notice-close", close_id(store)), Icon::Close, p)
+        .enumerate()
+        .map(|(i, notice)| {
+            let store = notice.file;
+            let close = look::icon_button(("store-notice-close", i), Icon::Close, p)
                 .tooltip(Tooltip::text(t("common.close")))
                 .on_click(move |_, _, cx| StoreNotices::close(store, cx));
             let title = div().flex_1().min_w_0().truncate().child(notice.title.clone());
@@ -32,13 +33,4 @@ pub(super) fn cards(p: &'static Palette, cx: &App) -> Vec<AnyElement> {
             look::card(p).child(header).child(look::indented().child(text)).into_any_element()
         })
         .collect()
-}
-
-/// The close button's id within the card stack.
-fn close_id(store: Store) -> usize {
-    match store {
-        Store::Settings => 0,
-        Store::Session => 1,
-        Store::TagIndex => 2,
-    }
 }

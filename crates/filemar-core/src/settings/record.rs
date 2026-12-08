@@ -4,6 +4,7 @@
 use super::groups::*;
 use super::store::{ImportError, LeftOut, NamelessList};
 use crate::shortcuts::Shortcuts;
+use crate::store::{ConfigDir, StoredFile};
 use crate::view_sections::ViewSections;
 use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
@@ -45,8 +46,8 @@ impl Settings {
     /// Loads `settings.toml` from `dir` (defaults if missing or broken). A value that cannot be read – one of a
     /// newer version, a typo – costs its own field only; the report names those. The lists that lost entries without a name (third part) are not shown to the user; the app writes them to
     /// its trace log.
-    pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report, Vec<NamelessList>) {
-        let (mut s, report) = crate::store::load::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+    pub fn load(dir: &ConfigDir, case: PathCase) -> (Settings, crate::store::Report, Vec<NamelessList>) {
+        let (mut s, report) = crate::store::load::<Settings>(&dir.file(StoredFile::Settings));
         let nameless = s.drop_nameless();
         (s.normalized(case), report, nameless)
     }
@@ -98,7 +99,7 @@ impl Settings {
         self
     }
 
-    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
-        crate::store::save(&dir.join(crate::store::SETTINGS_FILE), self)
+    pub fn save(&self, dir: &ConfigDir) -> std::io::Result<()> {
+        crate::store::save(&dir.file(StoredFile::Settings), self)
     }
 }

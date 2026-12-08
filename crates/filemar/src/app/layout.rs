@@ -56,7 +56,7 @@ impl Render for Root {
         let mut root = div()
             .id("root")
             .track_focus(&self.focus)
-            .key_context("Window")
+            .key_context(crate::widgets::KeyContext::Window.as_str())
             .on_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(|root, e: &gpui::ModifiersChangedEvent, window, cx| {
                 // Alt alone does nothing while a dialog or an overlay is open (they are modal).

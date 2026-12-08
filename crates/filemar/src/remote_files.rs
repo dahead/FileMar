@@ -76,7 +76,7 @@ pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> Result<Option<Local
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (remote, FileStamp::listed(&meta)).hash(&mut h);
     // In filemar's own temporary folder.
-    let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
+    let folder = filemar_platform::temp::TempCache::RemotePreview.folder(h.finish())?;
     let (copy, folder) = (LocalPath::from_system(folder.join(remote.name())), LocalPath::from_system(folder));
     if copy.is_file() {
         return Ok(Some(copy));
@@ -89,7 +89,7 @@ pub(crate) fn preview_copy(remote: &RemotePath, max: u64) -> Result<Option<Local
 /// file, has none). Blocking.
 fn open_copies(remotes: Vec<RemotePath>) -> Result<Vec<RemoteCopy>, MaterializeError> {
     // In filemar's own temporary folder.
-    let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
+    let folder = LocalPath::from_system(filemar_platform::temp::TempArea::RemoteOpen.new_folder()?);
     download(remotes.clone(), &folder)?;
     let copy =
         |remote: RemotePath| (!remote.is_root()).then(|| RemoteCopy { local: folder.join(remote.name()), remote });
@@ -289,7 +289,7 @@ pub(crate) fn materialize_with(
         return Ok(out);
     }
     // In filemar's own temporary folder: closed to other users, removed when filemar exits.
-    let temp = filemar_platform::temp::subfolder("zip")?;
+    let temp = filemar_platform::temp::TempArea::Extracted.new_folder()?;
     made(&temp);
     for (archive, items) in by_archive {
         let files = filemar_platform::current().files();

@@ -82,11 +82,10 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     } else if tray_setting {
         after_first_frame(first_window, cx, tray::sync);
     }
-    let config_dir = Discovery::get(cx).config_dir().to_path_buf();
     let sink: peers::PeerSink = Arc::new(move |event| {
         let _ = inbox.unbounded_send(Inbound::Peer(event));
     });
-    let peers = peers::Peers::start(config_dir, sink);
+    let peers = peers::Peers::start(Discovery::get(cx).config_dir(), sink);
     if let Some(peers) = &peers {
         peers.refresh();
         peers.announce();

@@ -14,8 +14,28 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Where the stats of a folder's changed entries go: a list showing it.
+/// Hands the stats of a folder's changed entries to a list.
 pub(crate) type StatSend = Box<dyn Fn(PathBuf, Vec<Change>) + Send>;
+
+/// A list showing a folder whose changed entries are read: where their stats go.
+pub(crate) struct StatReceiver {
+    pub(crate) list: EntityId,
+    pub(crate) send: StatSend,
+}
+
+/// The lane of a list's folder reads: one read at a time per drive and list.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct ListLane {
+    pub(crate) drive: DriveKey,
+    pub(crate) list: EntityId,
+}
+
+/// The lane of a folder's stats: names that change while a stat waits for its drive are read with it.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct StatLane {
+    pub(crate) drive: DriveKey,
+    pub(crate) folder: LocalPath,
+}
 
 /// Reads the stats of changed entries of `folder` and hands them to the lists showing it. A newer task for the same
 /// folder is folded into a waiting one: its names are added, and so is its list.
@@ -23,7 +43,7 @@ pub(crate) struct StatTask {
     pub(crate) folder: LocalPath,
     pub(crate) names: Vec<OsString>,
     pub(crate) reader: Arc<dyn DirReader>,
-    pub(crate) sends: Vec<(EntityId, StatSend)>,
+    pub(crate) receivers: Vec<StatReceiver>,
 }
 
 impl LaneTask for StatTask {
@@ -32,11 +52,11 @@ impl LaneTask for StatTask {
         let folder = &self.folder;
         self.reader
             .stat_names(folder, &self.names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
-        if let Some(((_, last), rest)) = self.sends.split_last() {
-            for (_, send) in rest {
-                send(self.folder.to_path_buf(), changes.clone());
+        if let Some((last, rest)) = self.receivers.split_last() {
+            for receiver in rest {
+                (receiver.send)(self.folder.to_path_buf(), changes.clone());
             }
-            last(self.folder.into_path_buf(), changes);
+            (last.send)(self.folder.into_path_buf(), changes);
         }
     }
 
@@ -46,10 +66,10 @@ impl LaneTask for StatTask {
                 self.names.push(name);
             }
         }
-        for (list, send) in next.sends {
-            match self.sends.iter_mut().find(|(l, _)| *l == list) {
-                Some(slot) => slot.1 = send,
-                None => self.sends.push((list, send)),
+        for receiver in next.receivers {
+            match self.receivers.iter_mut().find(|r| r.list == receiver.list) {
+                Some(slot) => *slot = receiver,
+                None => self.receivers.push(receiver),
             }
         }
     }
@@ -79,11 +99,11 @@ impl LaneTask for SizesTask {
 /// The lanes of the app; made at the start.
 pub(crate) struct WorkerLanes {
     /// Reading a folder, per drive and list.
-    pub(crate) list: Lanes<(DriveKey, EntityId), LaneJob>,
+    pub(crate) list: Lanes<ListLane, LaneJob>,
     /// The free space of a drive: the newest request wins.
     pub(crate) disk: Lanes<DriveKey, LaneJob>,
     /// The stats of changed entries, per drive and folder.
-    pub(crate) stat: Lanes<(DriveKey, PathBuf), StatTask>,
+    pub(crate) stat: Lanes<StatLane, StatTask>,
     pub(crate) sizes: Lanes<DriveKey, SizesTask>,
 }
 

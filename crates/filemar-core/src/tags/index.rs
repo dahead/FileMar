@@ -9,9 +9,6 @@ use filemar_fs::tags::TagId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 
-/// File name of the index in the config folder.
-pub const INDEX_FILE: &str = "tags.json";
-
 /// Tagged items by path key ([`PathCase::path_key`]). Set the path case after loading.
 #[derive(Clone, Debug, Default)]
 pub struct TagIndex {

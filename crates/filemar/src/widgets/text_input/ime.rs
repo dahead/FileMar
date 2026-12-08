@@ -3,6 +3,7 @@
 
 use super::history::Edit;
 use super::input::TextInput;
+use super::utf16::{self, Utf16Offset};
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, UTF16Selection, Window};
 use std::ops::Range;
 
@@ -14,20 +15,21 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
-        let buffer = self.parts().buffer;
-        let range = buffer.range_from_utf16(&range);
-        actual.replace(buffer.range_to_utf16(&range));
-        Some(buffer.text()[range].to_owned())
+        let text = self.parts().buffer.text();
+        let range = utf16::bytes_in(text, &utf16::range_from_platform(&range));
+        actual.replace(utf16::range_to_platform(&utf16::range_of_bytes(text, &range)));
+        Some(text[range].to_owned())
     }
 
     fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
         let buffer = self.parts().buffer;
-        Some(UTF16Selection { range: buffer.range_to_utf16(&buffer.selected()), reversed: buffer.reversed() })
+        let range = utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), &buffer.selected()));
+        Some(UTF16Selection { range, reversed: buffer.reversed() })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
         let buffer = self.parts().buffer;
-        buffer.marked().map(|r| buffer.range_to_utf16(r))
+        buffer.marked().map(|r| utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), r)))
     }
 
     fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
@@ -44,7 +46,7 @@ impl EntityInputHandler for TextInput {
         let buffer = self.parts_mut().0;
         let range = range
             .as_ref()
-            .map(|r| buffer.range_from_utf16(r))
+            .map(|r| utf16::bytes_in(buffer.text(), &utf16::range_from_platform(r)))
             .or(buffer.marked().cloned())
             .unwrap_or(buffer.selected());
         // A composition was a step since it began.
@@ -67,10 +69,12 @@ impl EntityInputHandler for TextInput {
         let buffer = self.parts_mut().0;
         let range = range
             .as_ref()
-            .map(|r| buffer.range_from_utf16(r))
+            .map(|r| utf16::bytes_in(buffer.text(), &utf16::range_from_platform(r)))
             .or(buffer.marked().cloned())
             .unwrap_or(buffer.selected());
-        buffer.compose(range, text, new_selected.as_ref());
+        // The input method's caret counts in the composition (`text`), not in the whole field.
+        let caret = new_selected.as_ref().map(|r| utf16::bytes_in(text, &utf16::range_from_platform(r)));
+        buffer.compose(range, text, caret);
         cx.notify();
     }
 
@@ -82,11 +86,8 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let parts = self.parts();
-        let range = parts.buffer.range_from_utf16(&range);
-        match parts.area {
-            Some(area) => area.bounds_for(parts.buffer, parts.painted, range, window),
-            None => parts.painted.bounds_for(range, bounds),
-        }
+        let range = utf16::bytes_in(parts.buffer.text(), &utf16::range_from_platform(&range));
+        parts.shape.bounds_for(parts.buffer, parts.painted, range, bounds, window)
     }
 
     fn character_index_for_point(
@@ -96,13 +97,7 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let parts = self.parts();
-        let index = match parts.area {
-            Some(area) => {
-                parts.painted.bounds()?.localize(&p)?;
-                area.index_at(parts.buffer, parts.painted, p, window)
-            }
-            None => parts.painted.character_at(parts.buffer, p)?,
-        };
-        Some(parts.buffer.offset_to_utf16(index))
+        let index = parts.shape.character_at(parts.buffer, parts.painted, p, window)?;
+        Some(Utf16Offset::of_byte(parts.buffer.text(), index).to_platform())
     }
 }

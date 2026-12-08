@@ -10,6 +10,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::update::{InstallError, ReadyUpdate, StartFailure, Updater};
 use crate::window_list::Windows;
 use crate::windows;
+use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_fs::ids::Pid;
 use gpui::{App, BorrowAppContext as _, WindowHandle};
 use std::path::PathBuf;
@@ -141,7 +142,7 @@ pub(super) fn exiting(cx: &mut App) {
 /// quit. A process that does not own the session hands over its windows in a file of its own instead, so the
 /// owner's `session.json` stays.
 enum Handoff {
-    Session(Box<filemar_core::session::Session>, PathBuf),
+    Session(Box<filemar_core::session::Session>, ConfigDir),
     Windows(Vec<filemar_core::session::WindowSession>, PathBuf),
 }
 
@@ -151,10 +152,10 @@ impl Handoff {
     fn collect(cx: &mut App) -> Handoff {
         windows::session::collect(state::hidden_sessions(cx), cx);
         if SessionStore::is_separate(cx) {
-            let path = filemar_core::session::Session::handoff_path(Discovery::get(cx).config_dir(), Pid::current());
+            let path = Discovery::get(cx).config_dir().file(StoredFile::RestartHandoff(Pid::current()));
             return Handoff::Windows(SessionStore::read(cx).windows.clone(), path);
         }
-        Handoff::Session(Box::new(SessionStore::read(cx).clone()), Discovery::get(cx).config_dir().to_path_buf())
+        Handoff::Session(Box::new(SessionStore::read(cx).clone()), Discovery::get(cx).config_dir().clone())
     }
 
     /// Writes it (on a worker: never on the UI thread).
@@ -167,8 +168,8 @@ impl Handoff {
 }
 
 /// Removes the windows handed to a restart that did not happen (no file: nothing to do).
-fn remove_handoff(config_dir: &std::path::Path) {
-    let _ = std::fs::remove_file(filemar_core::session::Session::handoff_path(config_dir, Pid::current()));
+fn remove_handoff(config_dir: &ConfigDir) {
+    let _ = std::fs::remove_file(config_dir.file(StoredFile::RestartHandoff(Pid::current())));
 }
 
 /// The switches of the restarted process: it waits for this one (named by its process id) to quit.

@@ -13,7 +13,7 @@ use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
 use filemar_ui_base::color::{self, RgbaExt as _};
-use filemar_view::icon::IconGeneration;
+use filemar_view::icon::{Icon, IconGeneration};
 use gpui::RenderImage;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -56,9 +56,23 @@ pub(super) struct Request {
     pub(crate) scope: Scope,
 }
 
+impl Job {
+    /// The answer when nothing was found (or the request panicked).
+    fn empty_output(&self) -> Output {
+        match self {
+            Job::TypeName { .. } => Output::Name(None),
+            Job::Type { .. }
+            | Job::Item { .. }
+            | Job::Program { .. }
+            | Job::Thumb { .. }
+            | Job::Folder { .. }
+            | Job::Place { .. } => Output::Image(None),
+        }
+    }
+}
+
 pub(super) enum Output {
-    /// The image with its size in pixels.
-    Image(Option<(Arc<RenderImage>, u32, u32)>),
+    Image(Option<Icon>),
     Name(Option<String>),
     /// The folder was left before the request was served.
     Skipped,
@@ -124,12 +138,8 @@ pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx:
 
 /// [`run`], turning a panic into "nothing found" so the thread survives it.
 fn run_guarded(job: Job) -> Output {
-    let name = matches!(job, Job::TypeName { .. });
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).unwrap_or(if name {
-        Output::Name(None)
-    } else {
-        Output::Image(None)
-    })
+    let empty = job.empty_output();
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).unwrap_or(empty)
 }
 
 fn run(job: Job) -> Output {
@@ -147,7 +157,7 @@ fn run(job: Job) -> Output {
 }
 
 /// The platform's RGBA image as a GPUI image (BGRA, as the sprite atlas wants it).
-pub(super) fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u32)> {
+pub(super) fn render_image(mut image: Image) -> Option<Icon> {
     let (w, h) = (image.width, image.height);
     if w == 0 || h == 0 || image.rgba.len() != (w as usize) * (h as usize) * 4 {
         return None;
@@ -157,7 +167,7 @@ pub(super) fn render_image(mut image: Image) -> Option<(Arc<RenderImage>, u32, u
     }
     let buffer = image::RgbaImage::from_raw(w, h, image.rgba)?;
     let frame = image::Frame::new(buffer);
-    Some((Arc::new(RenderImage::new(smallvec::smallvec![frame])), w, h))
+    Some(Icon { image: Arc::new(RenderImage::new(smallvec::smallvec![frame])), width: w, height: h })
 }
 
 /// Paints a folder icon in `color`, keeping its shading: each pixel gets the color scaled by its brightness

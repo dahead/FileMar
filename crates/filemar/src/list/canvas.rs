@@ -38,9 +38,12 @@ impl FileList {
         self.prepare(cx);
         self.leave_views(views, window, cx);
         self.paint_view(views, bounds, hitbox, window, cx);
-        filemar_ui_base::trace::end("tab switch");
+        filemar_ui_base::trace::end(filemar_ui_base::trace::Stretch::TabSwitch);
         if !self.core.shown().view().is_empty() {
-            filemar_ui_base::trace::end_n("show folder", Some(self.core.shown().view().len()));
+            filemar_ui_base::trace::end_n(
+                filemar_ui_base::trace::Stretch::ShowFolder,
+                Some(self.core.shown().view().len()),
+            );
         }
     }
 

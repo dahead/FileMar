@@ -4,30 +4,62 @@
 
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use std::path::{Path, PathBuf};
+use filemar_core::store::{ConfigDir, StoredFile};
+use std::io;
 use std::sync::mpsc::{Sender, channel};
+
+/// A record the app writes to its file in the config folder while it runs.
+pub(crate) trait Saved: Send + 'static {
+    /// The file it is kept in.
+    const FILE: StoredFile;
+
+    fn save(&self, dir: &ConfigDir) -> io::Result<()>;
+
+    /// What the user is told when it could not be written: they go on working with a state that is gone at the
+    /// next start.
+    fn cannot_save(e: &io::Error) -> String;
+}
+
+impl Saved for Settings {
+    const FILE: StoredFile = StoredFile::Settings;
+
+    fn save(&self, dir: &ConfigDir) -> io::Result<()> {
+        Settings::save(self, dir)
+    }
+
+    fn cannot_save(e: &io::Error) -> String {
+        filemar_i18n::tf!("app.settings_cannot_saved", e)
+    }
+}
+
+impl Saved for Session {
+    const FILE: StoredFile = StoredFile::Session;
+
+    fn save(&self, dir: &ConfigDir) -> io::Result<()> {
+        Session::save(self, dir)
+    }
+
+    fn cannot_save(e: &io::Error) -> String {
+        filemar_i18n::tf!("app.open_tabs_windows_cannot", e)
+    }
+}
 
 pub(crate) struct Saver<T> {
     tx: Option<Sender<T>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl<T: Send + 'static> Saver<T> {
-    fn new(name: &str, dir: PathBuf, save: fn(&T, &Path) -> std::io::Result<()>) -> Self {
+impl<T: Saved> Saver<T> {
+    /// Starts the thread that writes `T`'s file in `dir`.
+    pub(crate) fn new(dir: ConfigDir) -> Self {
         let (tx, rx) = channel::<T>();
-        let what = name.to_owned();
-        let spawned = filemar_ui_base::worker::service(format!("save-{name}"), move || {
+        let spawned = filemar_ui_base::worker::service(format!("save-{}", T::FILE.log_name()), move || {
             while let Ok(mut value) = rx.recv() {
                 while let Ok(newer) = rx.try_recv() {
                     value = newer;
                 }
-                if let Err(e) = save(&value, &dir) {
-                    // The user goes on working with settings that are gone at the next start: say so.
-                    let text = match what.as_str() {
-                        "settings" => filemar_i18n::tf!("app.settings_cannot_saved", e),
-                        _ => filemar_i18n::tf!("app.open_tabs_windows_cannot", e),
-                    };
-                    filemar_ui_base::notice::error(text);
+                if let Err(e) = value.save(&dir) {
+                    filemar_ui_base::notice::error(T::cannot_save(&e));
                 }
             }
         });
@@ -55,12 +87,4 @@ impl<T: Send + 'static> Saver<T> {
             let _ = thread.join();
         }
     }
-}
-
-pub(crate) fn settings_saver(dir: PathBuf) -> Saver<Settings> {
-    Saver::new("settings", dir, Settings::save)
-}
-
-pub(crate) fn session_saver(dir: PathBuf) -> Saver<Session> {
-    Saver::new("session", dir, Session::save)
 }

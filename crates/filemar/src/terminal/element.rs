@@ -29,7 +29,7 @@ impl Render for TermSession {
             .id(("terminal", self.id().get()))
             .size_full()
             .track_focus(&focus)
-            .key_context("Terminal")
+            .key_context(crate::widgets::KeyContext::Terminal.as_str())
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))

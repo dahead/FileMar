@@ -1,6 +1,6 @@
-//! What the last paint of a field left behind for the pointer and the input method: the shaped line of a one-line
-//! field, the field's bounds, how far the text is moved sideways to keep the caret in view, and whether the field had
-//! the focus.
+//! What the last paint of a field left behind for the pointer and the input method: the field's bounds, how far
+//! the text is moved sideways to keep the caret in view, and whether the field had the focus ([`Painted`]); for a
+//! one-line field also its shaped line ([`PaintedLine`]).
 
 use super::buffer::EditBuffer;
 use gpui::{Bounds, Pixels, Point, ShapedLine, Window, point};
@@ -19,8 +19,6 @@ pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 
 
 #[derive(Default)]
 pub(super) struct Painted {
-    /// The shaped line of a one-line field.
-    line: Option<ShapedLine>,
     bounds: Option<Bounds<Pixels>>,
     /// How far the line is moved to the left so the caret stays inside the field.
     scroll_x: Pixels,
@@ -48,20 +46,25 @@ impl Painted {
         crate::widgets::focus::reveal_on_focus(focused, &mut self.was_focused, target, window);
     }
 
-    /// A one-line field was painted: its line and bounds.
-    pub(super) fn record(&mut self, line: ShapedLine, bounds: Bounds<Pixels>) {
-        self.line = Some(line);
-        self.bounds = Some(bounds);
-    }
-
-    /// A multi-line field was painted at `bounds`.
+    /// The field was painted at `bounds`.
     pub(super) fn set_bounds(&mut self, bounds: Bounds<Pixels>) {
         self.bounds = Some(bounds);
     }
+}
 
-    /// The text offset under the pointer in a one-line field.
-    pub(super) fn index_at(&self, buffer: &EditBuffer, position: Point<Pixels>) -> usize {
-        let (Some(bounds), Some(line)) = (self.bounds.as_ref(), self.line.as_ref()) else { return 0 };
+/// The line of a one-line field as it was last painted (none before the first paint).
+#[derive(Default)]
+pub(super) struct PaintedLine(Option<Box<ShapedLine>>);
+
+impl PaintedLine {
+    /// The field painted `line`.
+    pub(super) fn record(&mut self, line: ShapedLine) {
+        self.0 = Some(Box::new(line));
+    }
+
+    /// The text offset under the pointer.
+    pub(super) fn index_at(&self, buffer: &EditBuffer, painted: &Painted, position: Point<Pixels>) -> usize {
+        let (Some(bounds), Some(line)) = (painted.bounds.as_ref(), self.0.as_ref()) else { return 0 };
         let text = buffer.text();
         if text.is_empty() || position.y < bounds.top() {
             return 0;
@@ -70,23 +73,28 @@ impl Painted {
             return text.len();
         }
         // A masked field shows one star per byte: a position between the stars of one character is moved to its start.
-        buffer.char_floor(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x))
+        buffer.char_floor(line.closest_index_for_x(position.x - bounds.left() + painted.scroll_x))
     }
 
-    /// Where the bytes `range` of a one-line field are drawn in a field at `bounds` (for the input method).
-    pub(super) fn bounds_for(&self, range: Range<usize>, bounds: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
-        let layout = self.line.as_ref()?;
-        let left = bounds.left() - self.scroll_x;
+    /// Where the bytes `range` are drawn in a field at `bounds` (for the input method).
+    pub(super) fn bounds_for(
+        &self,
+        painted: &Painted,
+        range: Range<usize>,
+        bounds: Bounds<Pixels>,
+    ) -> Option<Bounds<Pixels>> {
+        let layout = self.0.as_ref()?;
+        let left = bounds.left() - painted.scroll_x;
         Some(Bounds::from_corners(
             point(left + layout.x_for_index(range.start), bounds.top()),
             point(left + layout.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
-    /// The text offset of the character at window point `p` of a one-line field, if `p` is on it.
-    pub(super) fn character_at(&self, buffer: &EditBuffer, p: Point<Pixels>) -> Option<usize> {
-        let local = self.bounds?.localize(&p)?;
-        let index = self.line.as_ref()?.index_for_x(local.x + self.scroll_x)?;
+    /// The text offset of the character at window point `p`, if `p` is on it.
+    pub(super) fn character_at(&self, buffer: &EditBuffer, painted: &Painted, p: Point<Pixels>) -> Option<usize> {
+        let local = painted.bounds?.localize(&p)?;
+        let index = self.0.as_ref()?.index_for_x(local.x + painted.scroll_x)?;
         Some(buffer.char_floor(index))
     }
 }

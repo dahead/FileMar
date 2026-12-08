@@ -3,7 +3,7 @@
 //! folder in the background, replacing the items only when the new listing is complete.
 
 use super::state::{CoreStash, Snapshot};
-use crate::app_state::lanes::{StatSend, StatTask, WorkerLanes, log_failed};
+use crate::app_state::lanes::{ListLane, StatLane, StatReceiver, StatSend, StatTask, WorkerLanes, log_failed};
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::loader::{Loader, Sorting};
 use crate::list::receive::Async;
@@ -40,7 +40,7 @@ impl FileList {
 
     /// Shows `place` without recording it in the history (back / forward, first show).
     pub(in crate::list) fn show_folder(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
-        filemar_ui_base::trace::begin("show folder");
+        filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::ShowFolder);
         // While the landscape still shows the folder being left: where its camera flies from.
         self.broadcast(views, ListChange::Leaving(&place), cx);
         if self.finding.in_search() {
@@ -159,7 +159,7 @@ impl FileList {
             .map(|i| self.core.listing().os_name(i).to_os_string())
             .collect();
         self.start_loading(true, cx);
-        filemar_ui_base::trace::begin("refresh");
+        filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::Refresh);
         // The views compare it with the one their scans were made for.
         self.core.content_mut().new_refresh();
         self.browsing.reselect(names);
@@ -185,9 +185,9 @@ impl FileList {
         let Some(folder) = self.core.local_folder().cloned() else { return };
         let (reader, send) = (filemar_platform::current().dir_reader(), self.sender());
         let send: StatSend = Box::new(move |folder, changes| send(Async::Changes(folder, changes)));
-        // Per drive and folder: names that change while a stat waits for its drive are read with it.
-        let lane = (WorkerLanes::drive(&folder, cx), folder.to_path_buf());
-        let task = StatTask { folder, names, reader, sends: vec![(cx.entity_id(), send)] };
+        let lane = StatLane { drive: WorkerLanes::drive(&folder, cx), folder: folder.clone() };
+        let receivers = vec![StatReceiver { list: cx.entity_id(), send }];
+        let task = StatTask { folder, names, reader, receivers };
         log_failed("watch-stat", WorkerLanes::get(cx).stat.submit(lane, task));
     }
 
@@ -276,8 +276,8 @@ impl FileList {
         let Some(place) = self.core.place().cloned() else { return false };
         let mut loader = ahead.unwrap_or_else(|| {
             let reader = filemar_platform::current().dir_reader();
-            // One read at a time per drive and list: a drive that hangs gets no further threads.
-            let lane = (WorkerLanes::drive(self.core.folder(), cx), cx.entity_id());
+            // A drive that hangs gets no further threads.
+            let lane = ListLane { drive: WorkerLanes::drive(self.core.folder(), cx), list: cx.entity_id() };
             let lanes = WorkerLanes::get(cx).list.clone();
             Loader::start(
                 place,

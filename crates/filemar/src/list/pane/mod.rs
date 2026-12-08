@@ -79,7 +79,7 @@ impl Render for ListPane {
             self.with_list(cx, |l, views, cx| l.overlays(views, p, window, cx));
         let root = div()
             .id("file_list")
-            .key_context("FileList")
+            .key_context(crate::widgets::KeyContext::FileList.as_str())
             .track_focus(&focus)
             .on_key_down(cx.listener(|pane, e, window, cx| pane.with_list(cx, |l, v, cx| l.key_down(v, e, window, cx))))
             .on_key_up(cx.listener(|pane, e, window, cx| pane.with_list(cx, |l, v, cx| l.key_up(v, e, window, cx))))

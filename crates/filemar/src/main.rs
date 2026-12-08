@@ -52,13 +52,13 @@ mod window_ref;
 mod windows;
 
 use crate::app_state::settings_store::SettingsStore;
-use app_state::notices::{Store, StoreNotice, StoreNotices};
+use app_state::notices::{StoreNotice, StoreNotices};
 use filemar_core::machine::FontFamily;
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::store::{ConfigDir, StoredFile};
 use gpui::App;
-use std::path::Path;
 
 fn main() {
     // Before anything else (single thread): a program started after an update tells the old one that it runs.
@@ -69,11 +69,11 @@ fn main() {
     filemar_platform::log_to(filemar_ui_base::trace::PlatformLog);
     let platform = filemar_platform::current();
     platform.system().limit_memory();
-    let config_dir = filemar_core::store::config_dir();
+    let config_dir = ConfigDir::current();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (mut settings, settings_report, nameless) = Settings::load(&config_dir, platform.path_case());
     settings.list.map_modes(|mode| crate::app::views::registry().known(mode));
-    filemar_ui_base::trace::load_report("settings", &settings_report);
+    filemar_ui_base::trace::load_report(StoredFile::Settings, &settings_report);
     for list in nameless {
         filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {}", list.key()));
     }
@@ -106,7 +106,7 @@ fn main() {
         Session::default()
     } else {
         let (session, report) = Session::load(&config_dir);
-        filemar_ui_base::trace::load_report("session", &report);
+        filemar_ui_base::trace::load_report(StoredFile::Session, &report);
         session_report = report;
         session
     };
@@ -134,7 +134,7 @@ fn main() {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.system().register_restart();
         }
-        if let Some(notice) = StoreNotice::of(Store::Settings, &settings_report) {
+        if let Some(notice) = StoreNotice::of(StoredFile::Settings, &settings_report) {
             StoreNotices::show(notice, cx);
             // Values left out are saved away right after the start (the file as it was stays as `settings.bad`), so the next start
             // reads a clean file instead of reporting them again. An unreadable file is left for the user to repair:
@@ -143,7 +143,7 @@ fn main() {
                 SettingsStore::change(cx, |_| ());
             }
         }
-        if let Some(notice) = StoreNotice::of(Store::Session, &session_report) {
+        if let Some(notice) = StoreNotice::of(StoredFile::Session, &session_report) {
             StoreNotices::show(notice, cx);
         }
         tag_index::watch(cx);
@@ -154,10 +154,10 @@ fn main() {
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.
-fn ui_font_family(config_dir: &Path) -> Option<FontFamily> {
+fn ui_font_family(config_dir: &ConfigDir) -> Option<FontFamily> {
     let platform = filemar_platform::current();
     let (mut machine, report) = MachineCache::load(config_dir);
-    filemar_ui_base::trace::load_report("machine cache", &report);
+    filemar_ui_base::trace::load_report(StoredFile::MachineCache, &report);
     if let Some(family) = machine.ui_font.as_ref().and_then(|f| f.family.clone()) {
         return Some(family);
     }
@@ -166,7 +166,7 @@ fn ui_font_family(config_dir: &Path) -> Option<FontFamily> {
     if machine.ui_font != face {
         machine.ui_font = face;
         if let Err(e) = machine.save(config_dir) {
-            filemar_ui_base::trace::log(&format!("cannot save {}: {e}", filemar_core::machine::MACHINE_FILE));
+            filemar_ui_base::trace::log(&format!("cannot save {}: {e}", StoredFile::MachineCache.file_name()));
         }
     }
     family

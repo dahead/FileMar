@@ -232,5 +232,5 @@ fn nested_cache(archive: &ArchiveFile, entry: &ArchivePath) -> io::Result<PathBu
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (&archive.path, entry, FileStamp::read(archive.path.as_path()).ok()).hash(&mut h);
-    Ok(filemar_platform::temp::dir()?.join("nested").join(format!("{:016x}", h.finish())))
+    filemar_platform::temp::TempCache::NestedArchive.folder(h.finish())
 }

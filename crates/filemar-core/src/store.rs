@@ -10,20 +10,82 @@
 pub(crate) mod lenient;
 pub(crate) mod text;
 
+use filemar_fs::ids::Pid;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use std::borrow::Cow;
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub(crate) const SETTINGS_FILE: &str = "settings.toml";
-pub(crate) const SESSION_FILE: &str = "session.json";
+/// A file filemar keeps in its config folder and reads back value by value ([`load`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoredFile {
+    Settings,
+    Session,
+    TagIndex,
+    /// What was found out about this computer once (the UI font).
+    MachineCache,
+    /// The windows a restarting process that did not own the session left for the process replacing it; named
+    /// after the process that wrote it.
+    RestartHandoff(Pid),
+}
 
-/// The config folder.
-pub fn config_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("FILEMAR_CONFIG_DIR").filter(|d| !d.is_empty()) {
-        return PathBuf::from(dir);
+impl StoredFile {
+    /// The file's name in the config folder.
+    pub fn file_name(self) -> Cow<'static, str> {
+        match self {
+            StoredFile::Settings => "settings.toml".into(),
+            StoredFile::Session => "session.json".into(),
+            StoredFile::TagIndex => "tags.json".into(),
+            StoredFile::MachineCache => "machine.toml".into(),
+            StoredFile::RestartHandoff(pid) => format!("restart-{pid}.json").into(),
+        }
     }
-    dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(crate::APP_NAME)
+
+    /// What the file is called in the trace log and in thread names ("settings", "tag-index").
+    pub fn log_name(self) -> &'static str {
+        match self {
+            StoredFile::Settings => "settings",
+            StoredFile::Session => "session",
+            StoredFile::TagIndex => "tag-index",
+            StoredFile::MachineCache => "machine-cache",
+            StoredFile::RestartHandoff(_) => "restart-handoff",
+        }
+    }
+}
+
+/// The config folder: every path inside it is made here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigDir(PathBuf);
+
+impl ConfigDir {
+    /// The config folder of this process (`FILEMAR_CONFIG_DIR`, else the system's place for it).
+    pub fn current() -> ConfigDir {
+        if let Some(dir) = std::env::var_os("FILEMAR_CONFIG_DIR").filter(|d| !d.is_empty()) {
+            return ConfigDir(PathBuf::from(dir));
+        }
+        ConfigDir(dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(crate::APP_NAME))
+    }
+
+    /// The folder itself (to show it, to open it).
+    pub fn as_path(&self) -> &Path {
+        &self.0
+    }
+
+    /// Where `file` is kept.
+    pub fn file(&self, file: StoredFile) -> PathBuf {
+        self.0.join(&*file.file_name())
+    }
+
+    /// Where the processes sharing this config folder leave their markers (single instance off).
+    pub fn peers_dir(&self) -> PathBuf {
+        self.0.join("peers")
+    }
+
+    /// Where the settings in use are kept before imported ones replace them.
+    pub fn settings_before_import(&self) -> PathBuf {
+        self.0.join("settings.before-import.toml")
+    }
 }
 
 /// Local data that is not roamed (logs): `%LOCALAPPDATA%\filemar`, `~/.local/share/filemar`.

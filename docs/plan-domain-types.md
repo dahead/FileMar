@@ -471,7 +471,7 @@ Two sub-steps at different places in the order:
   named structs (NV5, with A38's `OpenPicker`).
 - Findings: A25, A30, A32, A38, A52, A57, A60, A66, DL6 (dialog part), DL7, DL8, DR1, DR2, TL3, PV3, NV5.
 
-#### D28 Icons, runner and widgets
+#### D28 Icons, runner and widgets **done**
 
 - Icon cache keys and results as types; the process runner's tray and peers typed (D21, D19 cover the rest); the
   remaining widget findings: key contexts as a `KeyContext` enum, menu entries without flag bags, menu roles, typed

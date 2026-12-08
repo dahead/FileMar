@@ -4,7 +4,6 @@
 //! are replaced only after a question, and a copy of them is kept next to `settings.toml`.
 
 use super::dialog::SettingsDialog;
-use super::parts::backup::BEFORE_IMPORT;
 use super::rows::Rows;
 use crate::action_error::Action;
 use crate::app_state::discovery::Discovery;
@@ -46,7 +45,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
     };
     r.add(line);
     if let Some((path, left_out)) = backup.question() {
-        let copy = Discovery::get(cx).config_dir().join(BEFORE_IMPORT);
+        let copy = Discovery::get(cx).config_dir().settings_before_import();
         let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
         if !left_out.is_empty() {
             text.push(' ');
@@ -82,7 +81,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
 /// Where the settings live, with a button that opens the folder.
 pub(crate) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let p = r.p();
-    let (platform, config_dir) = (filemar_platform::current(), Discovery::get(cx).config_dir().to_path_buf());
+    let (platform, config_dir) = (filemar_platform::current(), Discovery::get(cx).config_dir().as_path().to_path_buf());
     r.section(t("prefs.settings_folder"));
     let folder = config_dir.to_string_lossy().into_owned();
     let label = t("prefs.open_settings_folder");

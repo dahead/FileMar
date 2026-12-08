@@ -36,7 +36,7 @@ impl EditBuffer {
         &self.text
     }
 
-    /// The selected bytes (empty at the caret).
+    /// The selected bytes (empty at the caret). Every offset of the buffer counts bytes of its text.
     pub(super) fn selected(&self) -> Range<usize> {
         self.selection.range()
     }
@@ -180,60 +180,16 @@ impl EditBuffer {
         true
     }
 
-    /// An input method puts `text` in place of `range` and keeps composing it; `caret`: its caret in UTF-16 units
-    /// of `text` (`None`: after it).
-    pub(super) fn compose(&mut self, range: Range<usize>, text: &str, caret: Option<&Range<usize>>) {
+    /// An input method puts `text` in place of `range` and keeps composing it; `caret`: its caret as bytes of `text`
+    /// (`None`: after it).
+    pub(super) fn compose(&mut self, range: Range<usize>, text: &str, caret: Option<Range<usize>>) {
         if self.marked.is_none() && !text.is_empty() {
             self.history.before(Edit::Typing, self.snapshot(), text);
         }
         self.text.replace_range(range.clone(), text);
         self.marked = (!text.is_empty()).then(|| range.start..range.start + text.len());
         // The input method's caret counts in the composition (`text`), not in the whole field.
-        self.selection.place(
-            caret
-                .map(|r| utf16_range_in(text, r))
-                .map(|r| r.start + range.start..r.end + range.start)
-                .unwrap_or_else(|| range.start + text.len()..range.start + text.len()),
-        );
+        let caret = caret.unwrap_or(text.len()..text.len());
+        self.selection.place(caret.start + range.start..caret.end + range.start);
     }
-
-    pub(super) fn offset_from_utf16(&self, offset: usize) -> usize {
-        let mut utf8 = 0;
-        let mut utf16 = 0;
-        for ch in self.text.chars() {
-            if utf16 >= offset {
-                break;
-            }
-            utf16 += ch.len_utf16();
-            utf8 += ch.len_utf8();
-        }
-        utf8
-    }
-
-    pub(super) fn offset_to_utf16(&self, offset: usize) -> usize {
-        self.text[..offset.min(self.text.len())].chars().map(char::len_utf16).sum()
-    }
-
-    pub(super) fn range_to_utf16(&self, r: &Range<usize>) -> Range<usize> {
-        self.offset_to_utf16(r.start)..self.offset_to_utf16(r.end)
-    }
-
-    pub(super) fn range_from_utf16(&self, r: &Range<usize>) -> Range<usize> {
-        self.offset_from_utf16(r.start)..self.offset_from_utf16(r.end)
-    }
-}
-
-/// `range` in UTF-16 units of `text` as byte offsets into `text` (an input method's caret inside its composition).
-fn utf16_range_in(text: &str, range: &Range<usize>) -> Range<usize> {
-    let byte = |offset: usize| {
-        let mut utf16 = 0;
-        for (i, ch) in text.char_indices() {
-            if utf16 >= offset {
-                return i;
-            }
-            utf16 += ch.len_utf16();
-        }
-        text.len()
-    };
-    byte(range.start)..byte(range.end)
 }

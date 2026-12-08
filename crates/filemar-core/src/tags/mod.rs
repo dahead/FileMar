@@ -10,7 +10,7 @@ mod item;
 mod list;
 mod store;
 
-pub use index::{INDEX_FILE, TagIndex};
+pub use index::TagIndex;
 pub use item::{ItemTags, TagChange};
 pub use list::{TagDef, TagList, TagNameProblem, gray};
 pub use store::{ATTRIBUTE, Retagged, TagStore, TagWriteResult, TagsUnsupported, unsupported, write_change};

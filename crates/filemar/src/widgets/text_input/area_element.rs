@@ -2,7 +2,7 @@
 //! patterns): every line shaped, the selection across lines, the caret, and the field scrolled so the caret stays in
 //! view – sideways together, vertically with the overlay scroll bar ([`crate::widgets::scroll`]).
 
-use super::area::shape;
+use super::area::{Revealed, shape};
 use super::input::TextInput;
 use super::lines::row_of;
 use super::painted::{CARET, scroll_for};
@@ -91,6 +91,10 @@ impl Element for AreaElement {
         cx: &mut App,
     ) -> AreaPrepaint {
         let input = self.input.read(cx).parts();
+        // This element paints fields of several lines only.
+        let Some(area) = input.shape.area() else {
+            return AreaPrepaint { origin: bounds.origin, lines: Vec::new(), selection: Vec::new(), cursor: None };
+        };
         let content = input.buffer.text();
         let p = self.palette;
         let style = window.text_style();
@@ -147,10 +151,9 @@ impl Element for AreaElement {
         }
         let cursor = (empty || sel.is_empty())
             .then(|| fill(Bounds::new(point(left + caret_x, top(row)), size(px(CARET), lh)), p.text));
-        let area = input.area.expect("a multi-line field");
         let view = area.scroll().bounds();
-        let wanted = (c, content.len());
-        let reveal = focused && area.revealed() != wanted && view.size.height > px(0.);
+        let wanted = Revealed { caret: c, len: content.len() };
+        let reveal = focused && area.revealed() != Some(wanted) && view.size.height > px(0.);
         let mut scrolled = false;
         if reveal {
             let offset = area.scroll().offset();
@@ -170,9 +173,9 @@ impl Element for AreaElement {
             // The whole field, not its long content, is what a dialog scrolls into view.
             let target = if view.size.height > px(0.) { view } else { bounds };
             self.input.update(cx, |input, _| {
-                let (_, painted, area) = input.parts_mut();
+                let (_, painted, shape) = input.parts_mut();
                 painted.update(scroll, focused, target, window);
-                if reveal && let Some(area) = area {
+                if reveal && let Some(area) = shape.area_mut() {
                     area.set_revealed(wanted);
                 }
             });

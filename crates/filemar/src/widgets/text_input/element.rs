@@ -158,7 +158,13 @@ impl Element for TextElement {
                 window.paint_quad(cursor);
             }
         });
-        self.input.update(cx, |input, _| input.parts_mut().1.record(line, bounds));
+        self.input.update(cx, |input, _| {
+            let (_, painted, shape) = input.parts_mut();
+            painted.set_bounds(bounds);
+            if let Some(painted_line) = shape.line_mut() {
+                painted_line.record(line);
+            }
+        });
     }
 }
 
@@ -167,7 +173,7 @@ impl Render for TextInput {
         let theme = filemar_ui_base::theme::chosen(cx);
         let palette = filemar_ui_base::theme::palette(theme, window, cx);
         let parts = self.parts();
-        let field = match parts.area {
+        let field = match parts.shape.area() {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
             Some(area) => div().h_full().child(
                 div()
@@ -190,7 +196,7 @@ impl Render for TextInput {
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .key_context("TextInput")
+            .key_context(crate::widgets::KeyContext::TextInput.as_str())
             .track_focus(parts.focus)
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))

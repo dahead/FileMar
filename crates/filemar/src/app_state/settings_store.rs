@@ -4,8 +4,8 @@
 
 use crate::persist::{self, Saver};
 use filemar_core::settings::Settings;
+use filemar_core::store::ConfigDir;
 use gpui::{App, BorrowAppContext as _, Global};
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// Settings changes within this time are written together (a Ctrl+wheel zoom, clicking through themes).
@@ -30,8 +30,8 @@ impl Global for SettingsStore {}
 
 impl SettingsStore {
     /// Starts the saver thread for `config_dir`.
-    pub(crate) fn new(settings: Settings, config_dir: PathBuf) -> Self {
-        let saver = persist::settings_saver(config_dir);
+    pub(crate) fn new(settings: Settings, config_dir: ConfigDir) -> Self {
+        let saver = persist::Saver::new(config_dir);
         Self { settings, saver, save_pending: false, version: 0, followers: Vec::new() }
     }
 

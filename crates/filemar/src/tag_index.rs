@@ -2,14 +2,14 @@
 //! the lists read and what filemar writes, answers which items carry a tag, and is written back a few seconds
 //! after the last change and at exit. The UI thread only sends messages and never waits for the file.
 
-use crate::app_state::notices::{Store, StoreNotice, StoreNotices};
+use crate::app_state::notices::{StoreNotice, StoreNotices};
 use filemar_core::store;
-use filemar_core::tags::{INDEX_FILE, ItemTags, TagIndex};
+use filemar_core::store::{ConfigDir, StoredFile};
+use filemar_core::tags::{ItemTags, TagIndex};
 use filemar_fs::path::{FileName, LocalPath, PathCase};
 use filemar_fs::tags::TagId;
 use futures::channel::oneshot;
 use gpui::{App, BorrowAppContext as _, Global};
-use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
@@ -85,14 +85,14 @@ impl TagIndexService {
         cx.global::<Self>()
     }
 
-    pub(crate) fn start(dir: PathBuf, case: PathCase) -> Self {
+    pub(crate) fn start(dir: ConfigDir, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
         let (report_tx, report) = oneshot::channel();
         let _ = WORKERS.set(tx.clone());
         let spawned = filemar_ui_base::worker::service("tag-index", move || {
-            let file = dir.join(INDEX_FILE);
+            let file = dir.file(StoredFile::TagIndex);
             let (mut index, report): (TagIndex, _) = store::load(&file);
-            filemar_ui_base::trace::load_report("tag index", &report);
+            filemar_ui_base::trace::load_report(StoredFile::TagIndex, &report);
             let _ = report_tx.send(report);
             index.set_case(case);
             let mut saved = index.version();
@@ -147,7 +147,7 @@ pub(crate) fn watch(cx: &mut App) {
     let Some(loaded) = cx.update_global::<TagIndexService, _>(|t, _| t.take_report()) else { return };
     cx.spawn(async move |cx| {
         let Ok(report) = loaded.await else { return };
-        if let Some(notice) = StoreNotice::of(Store::TagIndex, &report) {
+        if let Some(notice) = StoreNotice::of(StoredFile::TagIndex, &report) {
             cx.update(|cx| StoreNotices::show(notice, cx));
         }
     })

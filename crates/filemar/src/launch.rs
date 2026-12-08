@@ -4,8 +4,9 @@
 use filemar_core::launch::{self, Forwarded, Switch, Target};
 use filemar_core::session::{Session, TabState, TabStrip, WindowSession};
 use filemar_core::settings::Settings;
+use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_platform::instance::{self, Primary, Role};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// How long a restarted process (update, administrator rights) waits for the old one to quit.
 const RESTART_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -73,7 +74,7 @@ pub(crate) enum Instance {
 
 /// Becomes the single instance, or hands the command line to the running one. A restart waits for the old process
 /// to quit and takes its place instead.
-pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &Path) -> Instance {
+pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &ConfigDir) -> Instance {
     let name = instance_name(config_dir);
     let role = if command_line.restart() {
         instance::acquire_after_exit(&name, RESTART_WAIT)
@@ -92,11 +93,12 @@ pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &Path) -> 
 
 /// The socket name: with its own config folder (`FILEMAR_CONFIG_DIR`) filemar is another instance, so a test run
 /// never hands its folders to the filemar on the desktop. FNV-1a keeps the name the same across builds.
-fn instance_name(config_dir: &Path) -> String {
+fn instance_name(config_dir: &ConfigDir) -> String {
     if std::env::var_os("FILEMAR_CONFIG_DIR").is_none_or(|d| d.is_empty()) {
         return filemar_core::APP_NAME.to_owned();
     }
     let hash = config_dir
+        .as_path()
         .to_string_lossy()
         .bytes()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
@@ -105,8 +107,8 @@ fn instance_name(config_dir: &Path) -> String {
 
 /// Whether another filemar process with this config folder runs (single instance off): then this one is not part
 /// of the session.
-pub(crate) fn another_process_runs(config_dir: &Path) -> bool {
-    let dir = config_dir.join("peers");
+pub(crate) fn another_process_runs(config_dir: &ConfigDir) -> bool {
+    let dir = config_dir.peers_dir();
     filemar_platform::peers::peer_ids(&dir)
         .into_iter()
         .any(|pid| filemar_platform::peers::alive(filemar_core::APP_NAME, &dir, pid))
@@ -114,9 +116,9 @@ pub(crate) fn another_process_runs(config_dir: &Path) -> bool {
 
 /// A restart with single instance off: waits (up to [`RESTART_WAIT`]) until the process being replaced has quit, so
 /// it has written its session and is not taken for another running process.
-pub(crate) fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
+pub(crate) fn wait_for_replaced(command_line: &CommandLine, config_dir: &ConfigDir) {
     let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return };
-    let dir = config_dir.join("peers");
+    let dir = config_dir.peers_dir();
     let until = std::time::Instant::now() + RESTART_WAIT;
     while filemar_platform::peers::alive(filemar_core::APP_NAME, &dir, pid) && std::time::Instant::now() < until {
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -134,14 +136,15 @@ pub(crate) enum Replaced {
 }
 
 /// What the process this one replaces (`--restart --from-pid=<id>`) left for it.
-pub(crate) fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
+pub(crate) fn replaced(command_line: &CommandLine, config_dir: &ConfigDir) -> Replaced {
     let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return Replaced::Nothing };
-    let path = Session::handoff_path(config_dir, pid);
+    let handoff = StoredFile::RestartHandoff(pid);
+    let path = config_dir.file(handoff);
     if !path.exists() {
         return Replaced::Owner;
     }
     let (windows, report) = filemar_core::store::load(&path);
-    filemar_ui_base::trace::load_report("restart handoff", &report);
+    filemar_ui_base::trace::load_report(handoff, &report);
     let _ = std::fs::remove_file(&path);
     Replaced::Windows(windows)
 }

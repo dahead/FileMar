@@ -225,7 +225,7 @@ impl OpsDialogs {
         let backdrop = div()
             .id("ops-dialog-backdrop")
             .track_focus(&self.focus)
-            .key_context(crate::widgets::focus::DIALOG)
+            .key_context(crate::widgets::KeyContext::Dialog.as_str())
             .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
                 root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.key(e, wcx))
             }))

@@ -10,6 +10,7 @@ pub(crate) mod cursor;
 pub(crate) mod drag;
 pub(crate) mod dropdown;
 pub(crate) mod focus;
+mod key_context;
 pub(crate) mod menu;
 pub(crate) mod modal;
 pub(crate) mod number_field;
@@ -21,6 +22,7 @@ pub(crate) mod text_input;
 pub(crate) mod wheel_zoom;
 
 pub(crate) use focus::{Control, Kind};
+pub(crate) use key_context::KeyContext;
 pub(crate) use text_input::{InputEvent, TextInput};
 
 use filemar_ui_base::theme::{Palette, metrics as m, mix};

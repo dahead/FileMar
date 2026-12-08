@@ -1,7 +1,7 @@
 //! The popup menu entity: the entries, the highlighted one, the open submenu and the pointer's state; keys and the
 //! rows' pointer handlers ([`super::view`]) change it, and it tells its owner through [`MenuEvent`]s.
 
-use super::entry::{MenuEntry, shallow_copy};
+use super::entry::{ItemRole, MenuEntry};
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
@@ -24,6 +24,50 @@ pub(crate) enum MenuEvent {
     Neighbor(Step),
 }
 
+/// Where a menu stands among the menus open with it; it decides what Left, Right and Esc do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MenuRole {
+    /// A menu on its own (a context menu, a button's menu).
+    Popup,
+    /// A menu of the menu bar: Left / Right go to the neighboring menus, Esc gives the keyboard back to the bar.
+    BarMenu,
+    /// A submenu: Left and Esc close it alone.
+    Submenu,
+}
+
+impl MenuRole {
+    /// What Right says on an entry that opens no submenu.
+    fn right(self) -> Option<MenuEvent> {
+        match self {
+            MenuRole::Popup => None,
+            MenuRole::BarMenu | MenuRole::Submenu => Some(MenuEvent::Neighbor(Step::Next)),
+        }
+    }
+
+    /// What Left says.
+    fn left(self) -> Option<MenuEvent> {
+        match self {
+            MenuRole::Popup => None,
+            MenuRole::BarMenu => Some(MenuEvent::Neighbor(Step::Previous)),
+            MenuRole::Submenu => Some(MenuEvent::Back),
+        }
+    }
+
+    /// What Esc says.
+    fn escape(self) -> MenuEvent {
+        match self {
+            MenuRole::Popup => MenuEvent::Dismissed,
+            MenuRole::BarMenu => MenuEvent::Escape,
+            MenuRole::Submenu => MenuEvent::Back,
+        }
+    }
+
+    /// A submenu's Right goes on to the owner: only the bar has a next menu.
+    fn passes_neighbor(self) -> bool {
+        self == MenuRole::BarMenu
+    }
+}
+
 pub(crate) struct PopupMenu {
     entries: Rc<Vec<MenuEntry>>,
     focus: FocusHandle,
@@ -36,10 +80,7 @@ pub(crate) struct PopupMenu {
     /// Long menus (subfolder picker, list of tabs) scroll beyond this height (and every menu beyond the window's).
     max_height: Option<Pixels>,
     scroll: ScrollHandle,
-    /// A submenu: Left and Esc close it alone.
-    is_sub: bool,
-    /// A menu of the menu bar: Left / Right go to the neighboring menus.
-    neighbors: bool,
+    role: MenuRole,
     /// The pointer is over this menu (its parent keeps it open while the pointer travels to it).
     pointer_inside: bool,
     /// A submenu waiting to open or close until the pointer rests.
@@ -79,8 +120,7 @@ impl PopupMenu {
             min_width: px(m::MENU_MIN_WIDTH),
             max_height: None,
             scroll: ScrollHandle::new(),
-            is_sub: false,
-            neighbors: false,
+            role: MenuRole::Popup,
             pointer_inside: false,
             hover_task: None,
             release_chooses: false,
@@ -94,8 +134,8 @@ impl PopupMenu {
     }
 
     /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`], Esc [`MenuEvent::Escape`].
-    pub(crate) fn set_neighbors(&mut self) {
-        self.neighbors = true;
+    pub(crate) fn set_bar_menu(&mut self) {
+        self.role = MenuRole::BarMenu;
     }
 
     /// Opened while a button is held down: releasing over an item chooses it, like a browser's history menu.
@@ -160,7 +200,7 @@ impl PopupMenu {
 
     pub(super) fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         match self.entries.get(index) {
-            Some(MenuEntry::Item { enabled: true, action, .. }) => {
+            Some(MenuEntry::Item { role: ItemRole::Action { enabled: true, action }, .. }) => {
                 let action = action.clone();
                 cx.emit(MenuEvent::Dismissed);
                 action(window, cx);
@@ -177,11 +217,11 @@ impl PopupMenu {
         }
         let entries = Rc::clone(&self.entries);
         let Some(MenuEntry::Submenu { entries: children, .. }) = entries.get(index) else { return };
-        // Submenu entries are rebuilt as shallow copies sharing the actions (menus are small).
-        let copy = children.iter().map(shallow_copy).collect();
+        // The submenu gets copies of the entries, which share the actions (menus are small).
+        let copy = children.clone();
         let sub = cx.new(|cx| {
             let mut menu = PopupMenu::new(copy, cx);
-            menu.is_sub = true;
+            menu.role = MenuRole::Submenu;
             menu
         });
         cx.subscribe_in(&sub, window, |this, _, e: &MenuEvent, window, cx| match e {
@@ -196,7 +236,7 @@ impl PopupMenu {
             }
             // Right on an entry of a submenu: the bar's next menu (only a bar's menu passes it on).
             MenuEvent::Neighbor(step) => {
-                if this.neighbors {
+                if this.role.passes_neighbor() {
                     cx.emit(MenuEvent::Neighbor(*step));
                 }
             }
@@ -277,11 +317,15 @@ impl PopupMenu {
                     self.enter_sub(window, cx);
                 }
             }
-            Some(Key::ArrowRight) if self.is_sub || self.neighbors => cx.emit(MenuEvent::Neighbor(Step::Next)),
-            Some(Key::ArrowLeft | Key::Escape) if self.is_sub => cx.emit(MenuEvent::Back),
-            Some(Key::ArrowLeft) if self.neighbors => cx.emit(MenuEvent::Neighbor(Step::Previous)),
-            Some(Key::Escape) if self.neighbors => cx.emit(MenuEvent::Escape),
-            Some(Key::Escape) => cx.emit(MenuEvent::Dismissed),
+            Some(Key::ArrowRight) => match self.role.right() {
+                Some(event) => cx.emit(event),
+                None => return,
+            },
+            Some(Key::ArrowLeft) => match self.role.left() {
+                Some(event) => cx.emit(event),
+                None => return,
+            },
+            Some(Key::Escape) => cx.emit(self.role.escape()),
             // Tab stays in the menu: it must not move the focus behind it.
             Some(Key::Tab) => {}
             _ => return,

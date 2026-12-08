@@ -213,7 +213,7 @@ impl Menus {
     pub(super) fn open_bar(&mut self, menu: Menu, entries: Vec<MenuEntry>, by: OpenedBy, wcx: &mut WinCx<'_, '_>) {
         let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
         popup.update(wcx.cx, |popup, cx| {
-            popup.set_neighbors();
+            popup.set_bar_menu();
             if by == OpenedBy::Keyboard {
                 popup.highlight_first(cx);
             }

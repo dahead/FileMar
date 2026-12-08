@@ -1,7 +1,7 @@
 //! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, separators, the open submenu beside its
 //! entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
 
-use super::entry::{MenuEntry, MenuHint};
+use super::entry::{Check, Emphasis, ItemRole, MenuEntry, MenuHint};
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -21,16 +21,19 @@ impl Render for PopupMenu {
         let p = filemar_ui_base::theme::palette(theme, window, cx);
         // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
         let look = self.look();
-        let checks = look
-            .entries
-            .iter()
-            .any(|e| matches!(e, MenuEntry::Item { checked: Some(_), .. } | MenuEntry::Submenu { checked: true, .. }));
-        let dots = look.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. }));
+        let columns = Columns {
+            checks: look.entries.iter().any(|e| match e {
+                MenuEntry::Item { check, .. } => *check != Check::None,
+                MenuEntry::Submenu { checked, .. } => *checked,
+                MenuEntry::Header { .. } | MenuEntry::Separator => false,
+            }),
+            dots: look.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. })),
+        };
         let limit = window.viewport_size().height - px(2.0 * WINDOW_MARGIN);
         let mut list = div()
             .id("menu")
             .track_focus(look.focus)
-            .key_context("Menu")
+            .key_context(crate::widgets::KeyContext::Menu.as_str())
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.press_outside(cx)))
             .occlude()
@@ -52,10 +55,29 @@ impl Render for PopupMenu {
             .track_scroll(look.scroll);
         let entries = Rc::clone(look.entries);
         for (i, entry) in entries.iter().enumerate() {
-            list = list.child(row_of(&look, i, entry, (checks, dots), p, cx));
+            list = list.child(row_of(&look, i, entry, columns, p, cx));
         }
         list
     }
+}
+
+/// The columns every row of a menu keeps free once one row uses them.
+#[derive(Clone, Copy)]
+struct Columns {
+    checks: bool,
+    dots: bool,
+}
+
+/// How one row is drawn.
+struct RowLook {
+    label: SharedString,
+    /// The right column: a shortcut, a note, a submenu's arrow.
+    right: Option<SharedString>,
+    check: Check,
+    enabled: bool,
+    dot: Option<Rgba>,
+    emphasis: Emphasis,
+    indent: bool,
 }
 
 /// Entry `i` of the menu as a row, with the handlers that hover, choose and open submenus.
@@ -63,17 +85,13 @@ fn row_of(
     look: &MenuLook<'_>,
     i: usize,
     entry: &MenuEntry,
-    (checks, dots): (bool, bool),
+    columns: Columns,
     p: &Palette,
     cx: &mut Context<PopupMenu>,
 ) -> AnyElement {
     let hovered = look.hovered == Some(i);
-    let row = |label: SharedString,
-               right: Option<SharedString>,
-               check: Option<bool>,
-               enabled: bool,
-               dot: Option<Rgba>,
-               (bold, indent, current, partial): (bool, bool, bool, bool)| {
+    let row = |RowLook { label, right, check, enabled, dot, emphasis, indent }: RowLook| {
+        let current = emphasis == Emphasis::Current;
         div()
             .id(i)
             .relative()
@@ -91,21 +109,26 @@ fn row_of(
             })
             .when(hovered && enabled, |d| d.bg(mix(p.popup, p.text, 0.08)))
             .when(!enabled, |d| d.text_color(p.text_tertiary))
-            .when(checks, |d| {
+            .when(columns.checks, |d| {
                 let mark = match check {
-                    Some(true) => "✓",
-                    _ if partial => "–",
-                    _ => "",
+                    Check::On => "✓",
+                    Check::Partial => "–",
+                    Check::Off | Check::None => "",
                 };
                 d.child(div().flex_none().w(px(14.0)).child(mark))
             })
-            .when(dots, |d| d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c))))
+            .when(columns.dots, |d| {
+                d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c)))
+            })
             .child(
                 div()
                     .flex_1()
                     .whitespace_nowrap()
-                    .when(bold, |d| d.font_weight(FontWeight::BOLD))
-                    .when(current, |d| d.font_weight(FontWeight::SEMIBOLD))
+                    .map(|d| match emphasis {
+                        Emphasis::Normal => d,
+                        Emphasis::Default => d.font_weight(FontWeight::BOLD),
+                        Emphasis::Current => d.font_weight(FontWeight::SEMIBOLD),
+                    })
                     .child(label),
             )
             .children(right.map(|r| div().pl(px(24.0)).text_color(p.text_secondary).child(r)))
@@ -113,50 +136,63 @@ fn row_of(
     match entry {
         MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
         MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
-        MenuEntry::Item {
-            label, hint, checked, partial, enabled, dot, middle, bold, tooltip, indent, current, ..
-        } => {
+        MenuEntry::Item { label, hint, check, role, dot, middle, emphasis, tooltip, indent } => {
             let (middle, tooltip) = (middle.clone(), tooltip.clone());
-            let flags = (*bold, *indent, *current, *partial);
-            row(label.clone(), hint.as_ref().map(MenuHint::text), *checked, *enabled, *dot, flags)
-                .on_hover(cx.listener(move |this, over: &bool, window, cx| {
-                    if *over {
-                        this.hover(i, window, cx);
-                    }
-                }))
-                .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
-                // The press that opened the menu held down: its release here chooses (it is no click here).
-                .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
-                .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip)))
-                .when_some(middle, |d, middle| {
-                    d.on_mouse_up(
-                        MouseButton::Middle,
-                        cx.listener(move |_, _, window, cx| {
-                            cx.emit(MenuEvent::Dismissed);
-                            middle(window, cx);
-                        }),
-                    )
-                })
-                .into_any_element()
+            row(RowLook {
+                label: label.clone(),
+                right: hint.as_ref().map(MenuHint::text),
+                check: *check,
+                enabled: matches!(role, ItemRole::Action { enabled: true, .. }),
+                dot: *dot,
+                emphasis: *emphasis,
+                indent: *indent,
+            })
+            .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                if *over {
+                    this.hover(i, window, cx);
+                }
+            }))
+            .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+            // The press that opened the menu held down: its release here chooses (it is no click here).
+            .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
+            .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip)))
+            .when_some(middle, |d, middle| {
+                d.on_mouse_up(
+                    MouseButton::Middle,
+                    cx.listener(move |_, _, window, cx| {
+                        cx.emit(MenuEvent::Dismissed);
+                        middle(window, cx);
+                    }),
+                )
+            })
+            .into_any_element()
         }
         MenuEntry::Submenu { label, checked, .. } => {
             let sub = look.sub.filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-            row(label.clone(), Some("›".into()), Some(*checked), true, None, (false, false, false, false))
-                .relative()
-                .on_hover(cx.listener(move |this, over: &bool, window, cx| {
-                    if *over {
-                        this.hover(i, window, cx);
-                    }
-                }))
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)))
-                .children(sub.map(|menu| {
-                    // Anchored left of this menu and pushed past its right edge; without room on the right the
-                    // anchor switches sides and the submenu opens to the left instead of covering this menu.
-                    let width = look.scroll.bounds().size.width;
-                    let sub = anchored().offset(gpui::point(width + px(2.0), px(0.0))).child(menu);
-                    div().absolute().top(px(-4.0)).left(px(-6.0)).child(deferred(sub).with_priority(2))
-                }))
-                .into_any_element()
+            row(RowLook {
+                label: label.clone(),
+                right: Some("›".into()),
+                check: if *checked { Check::On } else { Check::Off },
+                enabled: true,
+                dot: None,
+                emphasis: Emphasis::Normal,
+                indent: false,
+            })
+            .relative()
+            .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                if *over {
+                    this.hover(i, window, cx);
+                }
+            }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)))
+            .children(sub.map(|menu| {
+                // Anchored left of this menu and pushed past its right edge; without room on the right the
+                // anchor switches sides and the submenu opens to the left instead of covering this menu.
+                let width = look.scroll.bounds().size.width;
+                let sub = anchored().offset(gpui::point(width + px(2.0), px(0.0))).child(menu);
+                div().absolute().top(px(-4.0)).left(px(-6.0)).child(deferred(sub).with_priority(2))
+            }))
+            .into_any_element()
         }
     }
 }

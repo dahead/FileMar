@@ -88,16 +88,15 @@ impl Images {
                 self.missing += 1;
                 Slot::Missing
             }
-            Output::Image(Some((image, width, height))) => {
+            Output::Image(Some(icon)) => {
                 let thumbnail = key.is_thumbnail();
                 let per_folder = key.is_per_folder();
-                let cost = width as usize * height as usize * 4;
+                let cost = icon.width as usize * icon.height as usize * 4;
                 if thumbnail {
                     self.thumbnails += cost;
                 } else if per_folder {
                     self.item_icons += cost;
                 }
-                let icon = Icon { image, width, height };
                 Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost }
             }
         };

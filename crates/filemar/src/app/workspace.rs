@@ -129,7 +129,7 @@ impl Workspace {
 
     /// Shows tab `index`, creating its view on first show; it takes the keyboard.
     pub(super) fn activate(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
-        filemar_ui_base::trace::begin("tab switch");
+        filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::TabSwitch);
         self.views.activate(&mut self.tabs, index, wcx);
     }
 
@@ -150,7 +150,7 @@ impl Workspace {
     /// Applies a tab command like the tab bar's own (closing the last tab closes the window).
     pub(super) fn tab_cmd(&mut self, cmd: TabCmd, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         if matches!(cmd, TabCmd::Activate(_)) {
-            filemar_ui_base::trace::begin("tab switch");
+            filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::TabSwitch);
         }
         let mut out = Vec::new();
         menu::apply(&mut self.tabs, cmd, &mut out);

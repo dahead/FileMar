@@ -94,10 +94,11 @@ impl filemar_platform::DiagnosticSink for PlatformLog {
     }
 }
 
-/// Records what reading the stored file `what` ("settings", "session", "tag index", …) had to leave out and where
-/// the file as it was is kept (`<file>.bad`), or that no copy could be made (nothing when it was read cleanly).
-pub fn load_report(what: &str, report: &filemar_core::store::Report) {
+/// Records what reading the stored file `file` had to leave out and where the file as it was is kept
+/// (`<file>.bad`), or that no copy could be made (nothing when it was read cleanly).
+pub fn load_report(file: filemar_core::store::StoredFile, report: &filemar_core::store::Report) {
     use filemar_core::store::{FieldPath, LoadState};
+    let what = file.log_name();
     let kept = || match &report.copy {
         Some(copy) => format!("kept as {}", copy.display()),
         None => "no copy could be made".to_owned(),
@@ -148,39 +149,61 @@ fn record(what: &str, count: Option<usize>, started: Instant) {
     }
 }
 
-thread_local! {
-    /// The stretches begun and not yet ended, by name: a UI-thread-only cache for timings that end in another call
-    /// (a navigation until the paint that shows its rows), as the end has no context to hold it in.
-    static BEGUN: std::cell::RefCell<Vec<(&'static str, Instant)>> = const { std::cell::RefCell::new(Vec::new()) };
+/// A timing that begins in one call and ends in another (a navigation until the paint that shows its rows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stretch {
+    /// From going to a folder until its first rows are painted.
+    ShowFolder,
+    /// From asking for a folder's items again until they are merged.
+    Refresh,
+    /// From choosing a tab until its list is painted.
+    TabSwitch,
 }
 
-/// Starts the stretch `what`, ended by [`end`] (a running one starts again).
-pub fn begin(what: &'static str) {
+impl Stretch {
+    /// The stretch's name in the trace log.
+    fn label(self) -> &'static str {
+        match self {
+            Stretch::ShowFolder => "show folder",
+            Stretch::Refresh => "refresh",
+            Stretch::TabSwitch => "tab switch",
+        }
+    }
+}
+
+thread_local! {
+    /// The stretches begun and not yet ended: a UI-thread-only cache, as the end has no context to hold the start
+    /// in.
+    static BEGUN: std::cell::RefCell<Vec<(Stretch, Instant)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Starts `stretch`, ended by [`end`] (a running one starts again).
+pub fn begin(stretch: Stretch) {
     if !timing() {
         return;
     }
     BEGUN.with_borrow_mut(|begun| {
-        begun.retain(|(w, _)| *w != what);
-        begun.push((what, Instant::now()));
+        begun.retain(|(s, _)| *s != stretch);
+        begun.push((stretch, Instant::now()));
     });
 }
 
-/// Ends the stretch `what` and records it; nothing when it was not begun.
-pub fn end(what: &'static str) {
-    end_n(what, None);
+/// Ends `stretch` and records it; nothing when it was not begun.
+pub fn end(stretch: Stretch) {
+    end_n(stretch, None);
 }
 
 /// Like [`end`], with a count recorded beside it.
-pub fn end_n(what: &'static str, count: Option<usize>) {
+pub fn end_n(stretch: Stretch, count: Option<usize>) {
     if !timing() {
         return;
     }
     let started = BEGUN.with_borrow_mut(|begun| {
-        let at = begun.iter().position(|(w, _)| *w == what)?;
+        let at = begun.iter().position(|(s, _)| *s == stretch)?;
         Some(begun.swap_remove(at).1)
     });
     if let Some(started) = started {
-        record(what, count, started);
+        record(stretch.label(), count, started);
     }
 }
 
@@ -202,6 +225,9 @@ pub struct ExitWatch {
 }
 
 const WATCHDOG: Duration = Duration::from_secs(4);
+/// The process' exit code when the watchdog ended it: the exit hung, which is no normal end for whoever started
+/// filemar.
+pub const WATCHDOG_EXIT_CODE: i32 = 3;
 const SLOW: Duration = Duration::from_secs(1);
 
 fn exit_log() -> PathBuf {
@@ -224,7 +250,8 @@ fn append_log(started: Instant, steps: &[(f64, &'static str)], note: &str) {
 }
 
 impl ExitWatch {
-    /// Starts the watchdog: if the exit is not done within 4 s, the process ends anyway.
+    /// Starts the watchdog: if the exit is not done within 4 s, the process ends anyway, with
+    /// [`WATCHDOG_EXIT_CODE`].
     pub fn start() -> Self {
         mark("exit");
         if TRACE.get().is_some_and(|t| t.file.is_some()) {
@@ -237,7 +264,7 @@ impl ExitWatch {
             if !done.load(Ordering::Acquire) {
                 let steps = steps.lock().map(|s| s.clone()).unwrap_or_default();
                 append_log(started, &steps, "stopped by the watchdog after 4 s");
-                std::process::exit(0);
+                std::process::exit(WATCHDOG_EXIT_CODE);
             }
         });
         if let Err(e) = watchdog {

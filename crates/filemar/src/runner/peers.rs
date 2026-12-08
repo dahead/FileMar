@@ -9,6 +9,7 @@ use crate::tabs::TabId;
 use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
 use crate::window_ref::WindowRef;
 use filemar_core::session::WindowId;
+use filemar_core::store::ConfigDir;
 use filemar_fs::ids::Pid;
 use filemar_platform::peers::{self, PeerServer};
 use serde::{Deserialize, Serialize};
@@ -137,8 +138,8 @@ pub(crate) struct Peers {
 
 impl Peers {
     /// Joins the other filemar processes; `sink` takes what the others ask and what the worker learns.
-    pub(crate) fn start(config_dir: PathBuf, sink: PeerSink) -> Option<Peers> {
-        let dir = config_dir.join("peers");
+    pub(crate) fn start(config_dir: &ConfigDir, sink: PeerSink) -> Option<Peers> {
+        let dir = config_dir.peers_dir();
         let mut server = PeerServer::start(filemar_core::APP_NAME, &dir)
             .map_err(|e| filemar_ui_base::trace::log(&format!("no tab exchange with other filemar processes: {e}")))
             .ok()?;
@@ -216,10 +217,10 @@ impl Peers {
 
     /// This process quits: its marker goes away and the others learn it (waits briefly for each of them: this runs
     /// on the UI thread, and a hung peer must not hold up the exit).
-    pub(crate) fn leave(self, config_dir: &std::path::Path) {
+    pub(crate) fn leave(self, config_dir: &ConfigDir) {
         drop(self._server);
         let message = serde_json::to_vec(&PeerRequest::Changed).unwrap_or_default();
-        for pid in peers::peer_ids(&config_dir.join("peers")) {
+        for pid in peers::peer_ids(&config_dir.peers_dir()) {
             let _ = peers::request_within(filemar_core::APP_NAME, pid, &message, LEAVE_TIMEOUT);
         }
     }

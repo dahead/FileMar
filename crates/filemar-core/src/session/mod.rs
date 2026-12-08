@@ -2,9 +2,9 @@
 //! sessions and recent folders. Saved often, so it is separate from the settings.
 
 use crate::navigation::{RecentFiles, RecentPlaces};
+use crate::store::{ConfigDir, StoredFile};
 use filemar_fs::time::{self, Timestamp};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 mod ids;
 mod record;
@@ -70,18 +70,12 @@ impl Default for WindowGeometry {
 
 impl Session {
     /// Loads `session.json` from `dir` (defaults if missing or broken) and what had to be left out.
-    pub fn load(dir: &Path) -> (Session, crate::store::Report) {
-        crate::store::load(&dir.join(crate::store::SESSION_FILE))
+    pub fn load(dir: &ConfigDir) -> (Session, crate::store::Report) {
+        crate::store::load(&dir.file(StoredFile::Session))
     }
 
-    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
-        crate::store::save(&dir.join(crate::store::SESSION_FILE), self)
-    }
-
-    /// The file in which process `pid`, which does not own the session (single instance off), hands its windows to
-    /// the process restarting it.
-    pub fn handoff_path(dir: &Path, pid: filemar_fs::ids::Pid) -> std::path::PathBuf {
-        dir.join(format!("restart-{pid}.json"))
+    pub fn save(&self, dir: &ConfigDir) -> std::io::Result<()> {
+        crate::store::save(&dir.file(StoredFile::Session), self)
     }
 
     /// Adds `window`, closed `at`, to the closed windows (newest last, at most [`MAX_CLOSED_WINDOWS`]).

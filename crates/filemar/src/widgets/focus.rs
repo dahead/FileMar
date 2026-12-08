@@ -6,6 +6,7 @@
 //! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
 //! ([`reveal_listener`]).
 
+use super::key_context::KeyContext;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
@@ -17,12 +18,6 @@ use gpui::{
 };
 use std::cell::Cell;
 
-/// Key context of a focused push button (Enter clicks it instead of the dialog's default button).
-const BUTTON: &str = "Button";
-/// Key context of a focused check box or radio button (Space toggles it, Enter is the default button).
-const TOGGLE: &str = "Toggle";
-/// Key context of a modal dialog: Tab stays inside it.
-pub(crate) const DIALOG: &str = "Dialog";
 /// Room left between a revealed control and the edge of its scroll area.
 const REVEAL_MARGIN: f32 = 8.0;
 /// Width of the focus ring and its distance from the control.
@@ -34,6 +29,16 @@ pub(crate) enum Kind {
     Button,
     /// Space clicks it; Enter belongs to the dialog.
     Toggle,
+}
+
+impl Kind {
+    /// The key context a focused control of this kind sets.
+    fn context(self) -> KeyContext {
+        match self {
+            Kind::Button => KeyContext::Button,
+            Kind::Toggle => KeyContext::Toggle,
+        }
+    }
 }
 
 /// A control that can have the keyboard focus: the wrapped element with a focus handle of its own (kept across
@@ -139,8 +144,7 @@ impl gpui::Element for Control {
                     (state.focus.clone(), state)
                 }),
             };
-            let context = if self.kind == Kind::Button { BUTTON } else { TOGGLE };
-            inner = inner.track_focus(&focus).key_context(context);
+            inner = inner.track_focus(&focus).key_context(self.kind.context().as_str());
             self.focus = Some(focus);
         }
         let mut element = inner.into_any_element();
@@ -261,9 +265,9 @@ pub(super) fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, 
 /// button (no click of the control).
 pub(crate) fn dialog_keys<E: InteractiveElement>(element: E) -> E {
     element
-        .key_context(DIALOG)
+        .key_context(KeyContext::Dialog.as_str())
         .capture_key_down(|e: &KeyDownEvent, window, _| {
-            if Key::of(&e.keystroke) == Some(Key::Enter) && has_context(window, TOGGLE) {
+            if Key::of(&e.keystroke) == Some(Key::Enter) && KeyContext::Toggle.is_active(window) {
                 window.prevent_default();
             }
         })
@@ -290,7 +294,7 @@ pub(crate) fn cycle(step: Step, window: &mut Window, cx: &mut App) {
             Step::Previous => window.focus_prev(cx),
             Step::Next => window.focus_next(cx),
         }
-        if has_context(window, DIALOG) {
+        if KeyContext::Dialog.is_active(window) {
             return;
         }
     }
@@ -301,9 +305,5 @@ pub(crate) fn cycle(step: Step, window: &mut Window, cx: &mut App) {
 
 /// Enter goes to the focused push button: the dialog's own Enter (its default button) steps aside.
 pub(crate) fn on_button(window: &Window) -> bool {
-    has_context(window, BUTTON)
-}
-
-fn has_context(window: &Window, name: &str) -> bool {
-    window.context_stack().iter().any(|c| c.contains(name))
+    KeyContext::Button.is_active(window)
 }

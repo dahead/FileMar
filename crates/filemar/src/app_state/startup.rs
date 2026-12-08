@@ -16,6 +16,7 @@ use crate::update::Updater;
 use filemar_core::machine::FontFamily;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
+use filemar_core::store::ConfigDir;
 use filemar_ui_base::worker::Repaint;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ use std::sync::Arc;
 pub(crate) struct Start {
     pub(crate) settings: Settings,
     pub(crate) session: Session,
-    pub(crate) config_dir: PathBuf,
+    pub(crate) config_dir: ConfigDir,
     /// Another filemar process owns the session (single instance off).
     pub(crate) separate: bool,
     /// Wakes the UI thread from the services' threads.

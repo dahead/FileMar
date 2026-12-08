@@ -34,14 +34,21 @@ pub(super) struct Area {
     scroll: ScrollHandle,
     /// Where Up / Down aim, from the line's start: kept over several moves in a row, like editors do.
     goal_x: Option<Pixels>,
-    /// Caret and text length last scrolled into view: only a moved caret or a changed text scrolls the field, so
-    /// the mouse wheel is free to look elsewhere.
-    revealed: (usize, usize),
+    /// What was last scrolled into view (nothing yet in a new field): only a moved caret or a changed text
+    /// scrolls the field, so the mouse wheel is free to look elsewhere.
+    revealed: Option<Revealed>,
+}
+
+/// The caret and the text's length as they were when the caret was scrolled into view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Revealed {
+    pub(super) caret: usize,
+    pub(super) len: usize,
 }
 
 impl Area {
     pub(super) fn new(rows: usize) -> Area {
-        Area { rows: rows.max(1), scroll: ScrollHandle::new(), goal_x: None, revealed: (usize::MAX, 0) }
+        Area { rows: rows.max(1), scroll: ScrollHandle::new(), goal_x: None, revealed: None }
     }
 
     pub(super) fn rows(&self) -> usize {
@@ -61,13 +68,13 @@ impl Area {
         self.goal_x = Some(x);
     }
 
-    /// Caret and text length last scrolled into view.
-    pub(super) fn revealed(&self) -> (usize, usize) {
+    /// What was last scrolled into view.
+    pub(super) fn revealed(&self) -> Option<Revealed> {
         self.revealed
     }
 
-    pub(super) fn set_revealed(&mut self, revealed: (usize, usize)) {
-        self.revealed = revealed;
+    pub(super) fn set_revealed(&mut self, revealed: Revealed) {
+        self.revealed = Some(revealed);
     }
 
     /// Where a move by `by` lines from the caret lands, aiming at the column the caret had before the first move;

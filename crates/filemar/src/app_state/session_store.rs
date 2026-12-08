@@ -3,9 +3,9 @@
 
 use crate::persist::{self, Saver};
 use filemar_core::session::Session;
+use filemar_core::store::ConfigDir;
 use filemar_fs::path::Place;
 use gpui::{App, BorrowAppContext as _, Global};
-use std::path::PathBuf;
 
 pub(crate) struct SessionStore {
     /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
@@ -19,8 +19,8 @@ impl Global for SessionStore {}
 
 impl SessionStore {
     /// Starts the saver thread for `config_dir`; a `separate` process gets one that writes nothing.
-    pub(crate) fn new(session: Session, config_dir: PathBuf, separate: bool) -> Self {
-        let mut saver = persist::session_saver(config_dir);
+    pub(crate) fn new(session: Session, config_dir: ConfigDir, separate: bool) -> Self {
+        let mut saver = persist::Saver::new(config_dir);
         if separate {
             saver.disable();
         }

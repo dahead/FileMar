@@ -1,12 +1,10 @@
 //! Facts detected about this machine and cached between starts (`machine.toml`): not preferences, so they live
 //! apart from the settings and can be deleted at any time (they are detected again).
 
+use crate::store::{ConfigDir, StoredFile};
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::path::Path;
 use std::str::FromStr;
-
-pub const MACHINE_FILE: &str = "machine.toml";
 
 /// Result of the background GPU probe of an earlier start.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,11 +72,11 @@ pub struct MachineCache {
 
 impl MachineCache {
     /// Loads `machine.toml` from `dir` (defaults if missing or broken) and what had to be left out.
-    pub fn load(dir: &Path) -> (MachineCache, crate::store::Report) {
-        crate::store::load(&dir.join(MACHINE_FILE))
+    pub fn load(dir: &ConfigDir) -> (MachineCache, crate::store::Report) {
+        crate::store::load(&dir.file(StoredFile::MachineCache))
     }
 
-    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
-        crate::store::save(&dir.join(MACHINE_FILE), self)
+    pub fn save(&self, dir: &ConfigDir) -> std::io::Result<()> {
+        crate::store::save(&dir.file(StoredFile::MachineCache), self)
     }
 }
