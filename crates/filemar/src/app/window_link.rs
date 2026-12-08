@@ -5,7 +5,7 @@
 
 use super::Root;
 use super::dialog::Ask;
-use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use super::part::{CommandTarget, WinCx, WinLayout, WinRead, WindowRequest};
 use super::window_link;
 use super::workspace;
 use crate::app_state::session_store::SessionStore;
@@ -69,7 +69,7 @@ impl WindowLink {
 
     /// The window's state without its tabs.
     fn frame(read: WinRead<'_>) -> WindowSession {
-        let (geometry, sidebar_width) = read.layout();
+        let WinLayout { geometry, sidebar_width } = read.layout();
         WindowSession { id: Some(*read.id()), strip: Default::default(), geometry, sidebar_width, closed_at: None }
     }
 

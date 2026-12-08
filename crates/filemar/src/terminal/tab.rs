@@ -12,6 +12,10 @@ use gpui::{App, Bounds, Entity, Pixels, Point};
 use std::cell::Cell;
 use std::rc::Rc;
 
+/// A shell's place among its tab's shells, in the order of their pills. It holds until a shell is added or removed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ShellIx(usize);
+
 pub(crate) struct TabTerminals {
     sessions: Vec<Entity<TermSession>>,
     active: usize,
@@ -80,17 +84,27 @@ impl TabTerminals {
         &self.sessions
     }
 
-    pub(crate) fn active(&self) -> usize {
-        self.active
+    /// The sessions with their places.
+    pub(crate) fn sessions_ix(&self) -> impl Iterator<Item = (ShellIx, &Entity<TermSession>)> {
+        self.sessions.iter().enumerate().map(|(i, s)| (ShellIx(i), s))
+    }
+
+    /// The shown session's place.
+    pub(crate) fn active(&self) -> ShellIx {
+        ShellIx(self.active)
+    }
+
+    pub(crate) fn session(&self, ix: ShellIx) -> Option<&Entity<TermSession>> {
+        self.sessions.get(ix.0)
     }
 
     pub(crate) fn active_session(&self) -> Option<&Entity<TermSession>> {
         self.sessions.get(self.active)
     }
 
-    /// Makes session `index` the shown one (the last one for an index past the end).
-    pub(crate) fn activate(&mut self, index: usize) {
-        self.active = index.min(self.sessions.len().saturating_sub(1));
+    /// Makes session `ix` the shown one (the last one for a place past the end).
+    pub(crate) fn activate(&mut self, ix: ShellIx) {
+        self.active = ix.0.min(self.sessions.len().saturating_sub(1));
     }
 
     pub(crate) fn placement(&self) -> TerminalPlacement {
@@ -162,8 +176,9 @@ impl TabTerminals {
         self.set_hidden(false);
     }
 
-    /// Removes session `index` (its shell ends when the last handle is dropped).
-    pub(crate) fn remove(&mut self, index: usize) -> Option<Entity<TermSession>> {
+    /// Removes session `ix` (its shell ends when the last handle is dropped).
+    pub(crate) fn remove(&mut self, ix: ShellIx) -> Option<Entity<TermSession>> {
+        let index = ix.0;
         if index >= self.sessions.len() {
             return None;
         }

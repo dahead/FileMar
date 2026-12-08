@@ -2,7 +2,7 @@
 //! The shell gets the keyboard focus when clicked and gives it up when the user clicks elsewhere in the window.
 //! What the user asks for goes to the window as an [`AreaAction`] (it owns the tabs and the menus).
 
-use super::tab::TabTerminals;
+use super::tab::{ShellIx, TabTerminals};
 use crate::widgets::Tooltip;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
@@ -16,8 +16,8 @@ use std::rc::Rc;
 
 /// What the user asked for in the terminal area; the window carries it out.
 pub(crate) enum AreaAction {
-    Activate(usize),
-    Close(usize),
+    Activate(ShellIx),
+    Close(ShellIx),
     /// A new shell of this kind (`None`: the default shell) in this tab.
     New(Option<filemar_core::launch::ShellId>),
     Hide,
@@ -32,8 +32,8 @@ pub(crate) enum AreaAction {
 
 #[derive(Clone, Copy)]
 pub(crate) enum MenuKind {
-    View(usize),
-    Pill(usize),
+    View(ShellIx),
+    Pill(ShellIx),
     Shells,
     /// Where the shells stand: below or right of the list.
     Place,
@@ -108,7 +108,7 @@ fn strip_bar(
 ) -> Div {
     let h = m::TERMINAL_STRIP_HEIGHT - 8.0;
     let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0)).overflow_hidden();
-    for (i, s) in terms.sessions().iter().enumerate() {
+    for (i, s) in terms.sessions_ix() {
         let session = s.read(cx);
         let (title, id) = (session.shell().title(), session.id());
         let active = i == terms.active();

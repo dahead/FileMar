@@ -36,8 +36,15 @@ use std::path::PathBuf;
 pub(super) struct WinFacts {
     tab_only: bool,
     popup_open: bool,
-    /// The window's geometry and the navigation pane's width (for the window's session).
-    layout: (WindowGeometry, f32),
+    layout: WinLayout,
+}
+
+/// How the window is laid out, as its session keeps it.
+#[derive(Clone, Copy)]
+pub(super) struct WinLayout {
+    pub(super) geometry: WindowGeometry,
+    /// The navigation pane's width.
+    pub(super) sidebar_width: f32,
 }
 
 /// What a part may read of the window besides itself: the tabs (the active tab and its list), the window's session
@@ -82,8 +89,7 @@ impl<'a, T> WinRead<'a, T> {
         Self { tabs, id, pane, facts }
     }
 
-    /// The window's geometry and the navigation pane's width.
-    pub(super) fn layout(&self) -> (WindowGeometry, f32) {
+    pub(super) fn layout(&self) -> WinLayout {
         self.facts.layout
     }
 
@@ -277,7 +283,10 @@ impl Root {
         WinFacts {
             tab_only: self.bars.frame().tab_only(),
             popup_open: self.bars.menus().popup_open(),
-            layout: (self.bars.frame().geometry(), self.panes.pane().sidebar_width()),
+            layout: WinLayout {
+                geometry: self.bars.frame().geometry(),
+                sidebar_width: self.panes.pane().sidebar_width(),
+            },
         }
     }
 

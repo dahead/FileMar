@@ -59,8 +59,8 @@ pub(super) struct Frame {
     shown_name: Option<String>,
     /// The window under a detached tab drag, which shows a gap for the tabs.
     hover_target: Option<WindowHandle<Root>>,
-    /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
-    border_sent: Option<Option<Rgb>>,
+    /// The border color given to the system (Windows 11 draws the border).
+    border: BorderState,
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
 }
@@ -76,7 +76,7 @@ impl Frame {
             caption_hover: None,
             shown_name: None,
             hover_target: None,
-            border_sent: None,
+            border: BorderState::Unsent,
             font: font.map(|f| SharedString::from(f.as_str().to_owned())),
         }
     }
@@ -192,13 +192,22 @@ impl Frame {
     }
     /// Gives the system the border color `wanted` (where it draws the border) when it changed.
     pub(super) fn send_border(&mut self, wanted: Option<Rgb>, window: &Window) {
-        if self.border_sent != Some(wanted)
+        if self.border != BorderState::Sent(wanted)
             && let Some(native) = native_window(window)
         {
-            self.border_sent = Some(wanted);
+            self.border = BorderState::Sent(wanted);
             filemar_platform::ui_thread().set_window_border_color(native, wanted);
         }
     }
+}
+
+/// What the system was told about the window border's color.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BorderState {
+    /// Nothing yet.
+    Unsent,
+    /// This color (`None`: the system's own).
+    Sent(Option<Rgb>),
 }
 
 impl CommandTarget for Frame {

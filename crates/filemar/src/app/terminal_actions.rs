@@ -12,7 +12,7 @@ use crate::tabs::OpenTab;
 use crate::tabs::Tabs;
 use crate::tabs::{TabId, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
-use crate::terminal::tab::TabTerminals;
+use crate::terminal::tab::{ShellIx, TabTerminals};
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
@@ -28,7 +28,23 @@ const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Mo
 const PASTE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL, Key::V);
 
 /// A shells operation a menu entry runs on shell `usize` of the active tab.
-type ShellOp = fn(&mut Shells<'_>, usize, &mut WinCx<'_, '_, OwnTabs>);
+/// What an entry of the terminal area's context menus does.
+#[derive(Clone)]
+enum ShellMenuOp {
+    Copy(ShellIx),
+    Paste(ShellIx),
+    Restart(ShellIx),
+    ClearScrollback(ShellIx),
+    /// The shell becomes a shell tab of its own.
+    ToTab(ShellIx),
+    /// The shell goes beside the list of a tab showing its folder.
+    ToFolderTab(ShellIx),
+    Close(ShellIx),
+    /// The shells stand below or right of the list.
+    Place(TerminalPlacement),
+    /// A new shell of this kind.
+    New(ShellId),
+}
 
 /// Where a new shell opens: in the active tab's terminals, or in a shell tab of its own.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -323,23 +339,38 @@ impl<'a> Shells<'a> {
         wcx.request(WindowRequest::Notify);
     }
 
+    /// Carries out an entry of the terminal area's context menus.
+    fn menu_op(&mut self, op: ShellMenuOp, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        match op {
+            ShellMenuOp::Copy(ix) => self.with_session(ix, wcx.cx, |s, cx| s.copy(cx)),
+            ShellMenuOp::Paste(ix) => self.with_session(ix, wcx.cx, |s, cx| s.paste(cx)),
+            ShellMenuOp::Restart(ix) => self.restart_shell(ix, wcx),
+            ShellMenuOp::ClearScrollback(ix) => self.clear_scrollback(ix, wcx),
+            ShellMenuOp::ToTab(ix) => self.shell_to_tab(ix, wcx),
+            ShellMenuOp::ToFolderTab(ix) => self.shell_to_folder_tab(ix, wcx),
+            ShellMenuOp::Close(ix) => self.area_action(AreaAction::Close(ix), wcx),
+            ShellMenuOp::Place(placement) => self.area_action(AreaAction::Place(placement), wcx),
+            ShellMenuOp::New(shell) => self.area_action(AreaAction::New(Some(shell)), wcx),
+        }
+    }
+
     /// Runs `f` on session `index` of the active tab.
-    fn with_session(&self, index: usize, cx: &mut App, f: fn(&mut TermSession, &mut Context<TermSession>)) {
-        if let Some(s) = self.tabs.strip().active_tab().terms().sessions().get(index).cloned() {
+    fn with_session(&self, index: ShellIx, cx: &mut App, f: fn(&mut TermSession, &mut Context<TermSession>)) {
+        if let Some(s) = self.tabs.strip().active_tab().terms().session(index).cloned() {
             s.update(cx, f);
         }
     }
 
-    fn restart_shell(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    fn restart_shell(&mut self, index: ShellIx, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.with_session(index, wcx.cx, TermSession::restart);
     }
 
-    fn clear_scrollback(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    fn clear_scrollback(&mut self, index: ShellIx, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         self.with_session(index, wcx.cx, TermSession::clear_history);
     }
 
     /// Moves session `index` into a tab of its own.
-    fn shell_to_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    fn shell_to_tab(&mut self, index: ShellIx, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         self.insert_shell_tab(session, wcx);
         self.close_empty_shell_tabs();
@@ -347,7 +378,7 @@ impl<'a> Shells<'a> {
     }
 
     /// Moves session `index` of a shell tab back below the list of a folder tab.
-    fn shell_to_folder_tab(&mut self, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    fn shell_to_folder_tab(&mut self, index: ShellIx, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         let folder = session.read(wcx.cx).shell().folder();
         let target = self.folder_tab_for(folder.as_ref());
@@ -401,12 +432,12 @@ impl<'a> Shells<'a> {
     /// The context menus of the terminal area.
     fn area_menu(&mut self, kind: MenuKind, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let entity = wcx.cx.entity();
-        let run = move |f: ShellOp, index: usize| {
+        let run = move |op: ShellMenuOp| {
             let entity = entity.clone();
             move |window: &mut Window, cx: &mut App| {
                 entity.update(cx, |root, cx| {
                     root.with_part(workspace::at, window, cx, |w, wcx| {
-                        f(&mut w.shells(), index, wcx);
+                        w.shells().menu_op(op.clone(), wcx);
                         refocus_terminal_later(wcx);
                     })
                 })
@@ -414,75 +445,46 @@ impl<'a> Shells<'a> {
         };
         let terms = self.tabs.strip().active_tab().terms();
         let shell_tab = terms.shell_tab();
-        let session_entries = |index: usize| {
-            let mut entries =
-                vec![MenuEntry::item(t("common.restart_shell"), run(|s, i, wcx| s.restart_shell(i, wcx), index))];
-            if shell_tab {
-                let entry = MenuEntry::item(
-                    t("common.move_shell_folder_tab"),
-                    run(|s, i, wcx| s.shell_to_folder_tab(i, wcx), index),
-                );
-                entries.push(entry);
+        let session_entries = |ix: ShellIx| {
+            let to_tab = if shell_tab {
+                MenuEntry::item(t("common.move_shell_folder_tab"), run(ShellMenuOp::ToFolderTab(ix)))
             } else {
-                entries.push(MenuEntry::item(
-                    t("common.move_shell_new_tab"),
-                    run(|s, i, wcx| s.shell_to_tab(i, wcx), index),
-                ));
-            }
-            entries.push(MenuEntry::item(
-                t("common.close_shell"),
-                run(|w, i, wcx| w.area_action(AreaAction::Close(i), wcx), index),
-            ));
-            entries
+                MenuEntry::item(t("common.move_shell_new_tab"), run(ShellMenuOp::ToTab(ix)))
+            };
+            vec![
+                MenuEntry::item(t("common.restart_shell"), run(ShellMenuOp::Restart(ix))),
+                to_tab,
+                MenuEntry::item(t("common.close_shell"), run(ShellMenuOp::Close(ix))),
+            ]
         };
         let entries = match kind {
-            MenuKind::View(index) => {
-                let has_selection = terms.sessions().get(index).is_some_and(|s| s.read(wcx.cx).view().has_selection());
-                let copy = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.copy(cx)), index);
-                let paste = run(|w, i, wcx| w.with_session(i, wcx.cx, |s, cx| s.paste(cx)), index);
+            MenuKind::View(ix) => {
+                let has_selection = terms.session(ix).is_some_and(|s| s.read(wcx.cx).view().has_selection());
                 let mut entries = vec![
-                    MenuEntry::item(t("common.copy"), copy).shortcut(Some(COPY_KEY)).enabled(has_selection),
-                    MenuEntry::item(t("common.paste"), paste).shortcut(Some(PASTE_KEY)),
+                    MenuEntry::item(t("common.copy"), run(ShellMenuOp::Copy(ix)))
+                        .shortcut(Some(COPY_KEY))
+                        .enabled(has_selection),
+                    MenuEntry::item(t("common.paste"), run(ShellMenuOp::Paste(ix))).shortcut(Some(PASTE_KEY)),
                     MenuEntry::Separator,
                 ];
-                entries.extend(session_entries(index));
-                entries.push(MenuEntry::item(
-                    t("common.clear_scrollback"),
-                    run(|s, i, wcx| s.clear_scrollback(i, wcx), index),
-                ));
+                entries.extend(session_entries(ix));
+                entries.push(MenuEntry::item(t("common.clear_scrollback"), run(ShellMenuOp::ClearScrollback(ix))));
                 entries
             }
-            MenuKind::Pill(index) => session_entries(index),
+            MenuKind::Pill(ix) => session_entries(ix),
             MenuKind::Place => TerminalPlacement::ALL
                 .iter()
-                .enumerate()
-                .map(|(index, &placement)| {
-                    // `run` takes plain functions: the placement travels as its index in `TerminalPlacement::ALL`.
-                    let place =
-                        run(|w, i, wcx| w.area_action(AreaAction::Place(TerminalPlacement::ALL[i]), wcx), index);
-                    MenuEntry::item(t(placement.label()), place).checked(terms.placement() == placement)
+                .map(|&placement| {
+                    MenuEntry::item(t(placement.label()), run(ShellMenuOp::Place(placement)))
+                        .checked(terms.placement() == placement)
                 })
                 .collect(),
-            MenuKind::Shells => {
-                let shells = Discovery::get(wcx.cx)
-                    .shell_list(&SettingsStore::read(wcx.cx).terminal.custom_shells)
-                    .unwrap_or_default();
-                let entity = wcx.cx.entity();
-                shells
-                    .into_iter()
-                    .map(|shell| {
-                        let entity = entity.clone();
-                        MenuEntry::item(shell.name.to_string(), move |window, cx| {
-                            entity.update(cx, |root, cx| {
-                                root.with_part(workspace::at, window, cx, |w, wcx| {
-                                    w.shells().area_action(AreaAction::New(Some(shell.id.clone())), wcx);
-                                    refocus_terminal_later(wcx);
-                                })
-                            })
-                        })
-                    })
-                    .collect()
-            }
+            MenuKind::Shells => Discovery::get(wcx.cx)
+                .shell_list(&SettingsStore::read(wcx.cx).terminal.custom_shells)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|shell| MenuEntry::item(shell.name.to_string(), run(ShellMenuOp::New(shell.id))))
+                .collect(),
         };
         if !entries.is_empty() {
             wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
