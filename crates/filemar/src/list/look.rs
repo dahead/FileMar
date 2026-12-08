@@ -26,10 +26,28 @@ pub(super) struct LookState {
     /// The saved look of the shown folder as last read, and the settings version it was read at.
     saved: Option<Look>,
     seen_version: u64,
-    /// A preset of its own: the settings are neither read nor written.
-    pub(crate) fixed: bool,
-    /// The list's own look while a preset is shown.
-    aside: Option<Look>,
+    mode: LookMode,
+}
+
+/// Whose look the list shows.
+#[derive(Default)]
+enum LookMode {
+    /// Its own, or the shown folder's saved one.
+    #[default]
+    Own,
+    /// A preset (the compare result): the settings are neither read nor written, and the list's own look waits
+    /// `aside` until it leaves the preset.
+    Preset { aside: Look },
+}
+
+/// What following the settings changed of the shown folder's look ([`LookState::follow`]).
+pub(super) enum LookChange {
+    /// Nothing: a preset is shown, the settings were already seen, or the saved look is the same.
+    None,
+    /// Only the saved look (forgotten, or the one shown anyway).
+    SavedOnly,
+    /// The saved look, which the list has to show.
+    Show(Look),
 }
 
 impl LookState {
@@ -38,10 +56,15 @@ impl LookState {
         LookState { views: look.views, ..Default::default() }
     }
 
+    /// A preset is shown: nothing of the look is read from or written to the settings.
+    pub(super) fn is_preset(&self) -> bool {
+        matches!(self.mode, LookMode::Preset { .. })
+    }
+
     /// Whether the shown folder has a saved look and whether it is `current`, the look the list shows.
     pub(super) fn folder_state(&self, current: &Look) -> FolderViewState {
         match &self.saved {
-            _ if self.fixed => FolderViewState::Unavailable,
+            _ if self.is_preset() => FolderViewState::Unavailable,
             None => FolderViewState::Unsaved,
             Some(look) if look == current => FolderViewState::Saved,
             Some(_) => FolderViewState::Changed,
@@ -49,19 +72,20 @@ impl LookState {
     }
 
     /// Follows the settings at `version`, in which the shown folder has the saved look `saved`; `current` is the
-    /// look the list shows. `None` when nothing changed (a preset of its own, the version already seen, the same
-    /// saved look); `Some(Some(look))` when the saved look changed and the list has to show it, `Some(None)` when
-    /// only the saved look changed (forgotten, or the one shown anyway).
-    pub(super) fn follow(&mut self, version: u64, saved: Option<&Look>, current: &Look) -> Option<Option<Look>> {
-        if self.fixed || self.seen_version == version {
-            return None;
+    /// look the list shows.
+    pub(super) fn follow(&mut self, version: u64, saved: Option<&Look>, current: &Look) -> LookChange {
+        if self.is_preset() || self.seen_version == version {
+            return LookChange::None;
         }
         self.seen_version = version;
         if saved == self.saved.as_ref() {
-            return None;
+            return LookChange::None;
         }
         self.saved = saved.cloned();
-        Some(saved.filter(|&look| look != current).cloned())
+        match saved.filter(|&look| look != current) {
+            Some(look) => LookChange::Show(look.clone()),
+            None => LookChange::SavedOnly,
+        }
     }
 }
 
@@ -94,7 +118,10 @@ impl FileList {
 
     /// The list's own look (a preset of its own aside), as its tab keeps it.
     pub(crate) fn own_look(&self) -> Look {
-        self.look.aside.clone().filter(|_| self.look.fixed).unwrap_or_else(|| self.current_look())
+        match &self.look.mode {
+            LookMode::Preset { aside } => aside.clone(),
+            LookMode::Own => self.current_look(),
+        }
     }
 
     /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
@@ -118,10 +145,9 @@ impl FileList {
     /// the caller. A view walked through (the landscape) stays shown.
     pub(super) fn load_look(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         // A compare view has its own look, never stored; leaving it takes the list's own look back.
-        self.look.fixed = self.in_compare_view();
-        if self.look.fixed {
-            if self.look.aside.is_none() {
-                self.look.aside = Some(self.current_look());
+        if self.in_compare_view() {
+            if !self.look.is_preset() {
+                self.look.mode = LookMode::Preset { aside: self.current_look() };
             }
             let view = self.take_look(super::annotations::preset());
             self.switch_mode(views, view, true, cx);
@@ -129,8 +155,8 @@ impl FileList {
             return;
         }
         let mut view = self.core.mode();
-        if let Some(own) = self.look.aside.take() {
-            view = self.take_look(own);
+        if let LookMode::Preset { aside } = std::mem::take(&mut self.look.mode) {
+            view = self.take_look(aside);
         }
         let settings = SettingsStore::read(cx);
         self.look.seen_version = SettingsStore::version(cx);
@@ -159,8 +185,12 @@ impl FileList {
         let (settings, version) = (SettingsStore::read(cx), SettingsStore::version(cx));
         let saved = settings.list.saved_look(self.core.folder(), filemar_platform::current().path_case());
         let before = self.current_look();
-        let Some(changed) = self.look.follow(version, saved, &before) else { return };
-        if let Some(look) = changed {
+        let look = match self.look.follow(version, saved, &before) {
+            LookChange::None => return,
+            LookChange::SavedOnly => None,
+            LookChange::Show(look) => Some(look),
+        };
+        if let Some(look) = look {
             // Not entered: a view switched by a change elsewhere keeps its scan, room or level (entering the metro
             // map would scan it again, the first-person view would build its room anew).
             self.apply_look_changes(views, &before, look, false, cx);
@@ -224,7 +254,7 @@ impl FileList {
         }
         // Only `set_mode` changes the view here.
         self.apply_look_changes(views, &before, look, true, cx);
-        if !self.look.fixed {
+        if !self.look.is_preset() {
             cx.emit(ListEvent::LookChanged);
         }
     }
@@ -246,7 +276,7 @@ impl FileList {
 
     /// Saves the list's look for the shown folder: from now on the folder opens with it.
     pub(crate) fn save_folder_view(&mut self, cx: &mut Context<Self>) {
-        if self.look.fixed {
+        if self.look.is_preset() {
             return;
         }
         let (folder, case, look) =
@@ -260,7 +290,7 @@ impl FileList {
 
     /// Forgets the shown folder's saved look: it shows the look of the tab browsing into it again.
     pub(crate) fn forget_folder_view(&mut self, cx: &mut Context<Self>) {
-        if self.look.fixed {
+        if self.look.is_preset() {
             return;
         }
         let (folder, case) = (self.core.folder().to_path_buf(), filemar_platform::current().path_case());
