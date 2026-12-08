@@ -15,7 +15,7 @@ use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
-use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
+use filemar_fs::path::{ItemAccess, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::tags::TagSet;
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::TransferMode;
@@ -74,9 +74,9 @@ pub enum ViewEvent {
     OpenInNewTab(Place),
     /// These files were opened (recent files).
     Opened(Vec<ItemPath>),
-    /// Copy or move these items into `target` (`read_only`: some lie where nothing can be removed from, they are
-    /// only copied).
-    Transfer { mode: TransferMode, sources: Vec<ItemLocation>, read_only: bool, target: Place },
+    /// Copy or move these items into `target` (`access`: read-only when some lie where nothing can be removed from,
+    /// they are only copied).
+    Transfer { mode: TransferMode, sources: Vec<ItemLocation>, access: ItemAccess, target: Place },
     /// Move these files to the trash, first asking when `ask`.
     Trash { paths: Vec<LocalPath>, ask: Option<Measured> },
     /// Alt was held for something in the view (the window's menu bar does not open on its release).

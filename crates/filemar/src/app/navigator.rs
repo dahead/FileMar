@@ -11,7 +11,7 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::nav::{Edit, NavAction, NavBar};
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::navigation::HistoryDirection;
 use filemar_fs::path::Place;
@@ -113,7 +113,7 @@ impl Navigator {
                 }),
             );
         }
-        let size = (gpui::px(320.0), Some(gpui::px(480.0)));
+        let size = MenuSize { width: gpui::px(320.0), max_height: Some(gpui::px(480.0)) };
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(size))));
     }
 

@@ -103,23 +103,104 @@ const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
     Run(Cmd::CompareNavigateTogether),
 ];
 
-/// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
-const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
-    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("common.add_favorites"))),
-    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items"))),
-    None,
-    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("common.navigation_pane"))),
-    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("common.preview_pane"))),
-    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("common.command_bar"))),
-    None,
-    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, tr_mark!("toolbar.show_hide_shell"))),
+/// An item of the command bar's right side.
+enum ToolbarItem {
+    /// A button that runs a command and shows whether it is on: element id, glyph, command, tooltip.
+    Toggle {
+        id: &'static str,
+        glyph: Glyph,
+        cmd: Cmd,
+        tip: &'static str,
+    },
+    Divider,
+    /// The button that saves or forgets the shown folder's view.
+    FolderView,
+    /// The shell button: shows or hides the shell, whatever has the keyboard.
+    Shell,
+}
+
+/// The right side's items in their order.
+const RIGHT_ITEMS: &[ToolbarItem] = &[
+    ToolbarItem::FolderView,
+    toggle("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("common.add_favorites")),
+    toggle("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items")),
+    ToolbarItem::Divider,
+    toggle("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("common.navigation_pane")),
+    toggle("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("common.preview_pane")),
+    toggle("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("common.command_bar")),
+    ToolbarItem::Divider,
+    ToolbarItem::Shell,
 ];
+
+const fn toggle(id: &'static str, glyph: Glyph, cmd: Cmd, tip: &'static str) -> ToolbarItem {
+    ToolbarItem::Toggle { id, glyph, cmd, tip }
+}
+
+/// A command bar button with a drop-down menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ToolButton {
+    New,
+    Sort,
+    Group,
+    View,
+    /// The arrow right of the shell button.
+    ShellMenu,
+}
+
+impl ToolButton {
+    /// The button's element id.
+    fn id(self) -> &'static str {
+        match self {
+            ToolButton::New => "new",
+            ToolButton::Sort => "sort",
+            ToolButton::Group => "group",
+            ToolButton::View => "view",
+            ToolButton::ShellMenu => "shell_menu",
+        }
+    }
+
+    /// The drop-down the button opens.
+    pub(super) fn menu(self) -> DropDown {
+        match self {
+            ToolButton::New => DropDown::Commands(NEW_MENU),
+            ToolButton::Sort => DropDown::Flat(SORT_MENU),
+            ToolButton::Group => DropDown::Flat(GROUP_MENU),
+            ToolButton::View => DropDown::Commands(&VIEW_MENU),
+            ToolButton::ShellMenu => DropDown::Menu(Menu::Shell),
+        }
+    }
+
+    /// What the mouse wheel and Ctrl+click over the button step through.
+    fn cycle(self) -> Option<Cycle> {
+        match self {
+            ToolButton::Sort => Some(Cycle::Sort),
+            ToolButton::Group => Some(Cycle::Group),
+            ToolButton::View => Some(Cycle::View),
+            ToolButton::New | ToolButton::ShellMenu => None,
+        }
+    }
+}
+
+/// The drop-down open under a command bar button.
+struct OpenTool {
+    button: ToolButton,
+    popup: Entity<PopupMenu>,
+    _closed: Subscription,
+}
+
+/// A custom command shown as a button.
+struct CustomButton {
+    id: CustomCommandId,
+    name: String,
+    program: String,
+    /// The command applies to the selection.
+    applies: bool,
+}
 
 /// The command bar's drop-down menus: the one open under a button and the wheel stepping through a button's choices.
 #[derive(Default)]
 pub(super) struct ToolMenu {
-    /// The drop-down menu open under a command bar button.
-    open: Option<(&'static str, Entity<PopupMenu>, Subscription)>,
+    open: Option<OpenTool>,
     /// Wheel movement over the Sort / View button not yet turned into a step (touchpads scroll in pixels).
     wheel: f32,
 }
@@ -177,15 +258,11 @@ impl Menus {
         let label = |text: &'static str| (!compact).then(|| t(text));
         // The left buttons give way to the open filter in narrow windows.
         let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
-        let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("common.new")));
-        left = left.child(self.drop_down(
-            "new",
-            new.tooltip(t("toolbar.new_folder_text_document")),
-            DropDown::Commands(NEW_MENU),
-            None,
-            p,
-            cx,
-        ));
+        let new = Item::icon(ToolButton::New.id(), Glyph::New)
+            .dropdown()
+            .label(label(tr_mark!("common.new")))
+            .tooltip(t("toolbar.new_folder_text_document"));
+        left = left.child(self.drop_down(ToolButton::New, new, p, cx));
         left = left.child(toolbar::divider(p));
         for (id, glyph, cmd) in [
             ("cut", Glyph::Cut, Cmd::Cut),
@@ -198,70 +275,66 @@ impl Menus {
             left = left.child(run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
-        let sort = Item::icon("sort", Glyph::Sort)
+        let sort = Item::icon(ToolButton::Sort.id(), Glyph::Sort)
             .dropdown()
             .label(label(tr_mark!("toolbar.sort")))
             .tooltip(t("toolbar.sort_wheel_next"));
-        left = left.child(self.drop_down("sort", sort, DropDown::Flat(SORT_MENU), Some(Cycle::Sort), p, cx));
-        let group = Item::icon("group", Glyph::Group)
+        left = left.child(self.drop_down(ToolButton::Sort, sort, p, cx));
+        let group = Item::icon(ToolButton::Group.id(), Glyph::Group)
             .dropdown()
             .label(label(tr_mark!("common.group_by")))
             .tooltip(t("toolbar.group_wheel_next"));
-        left = left.child(self.drop_down("group", group, DropDown::Flat(GROUP_MENU), Some(Cycle::Group), p, cx));
-        let view = Item::icon("view", Glyph::View)
+        left = left.child(self.drop_down(ToolButton::Group, group, p, cx));
+        let view = Item::icon(ToolButton::View.id(), Glyph::View)
             .dropdown()
             .label(label(tr_mark!("common.view")))
             .tooltip(t("toolbar.view_wheel_next"));
-        left = left.child(self.drop_down("view", view, DropDown::Commands(&VIEW_MENU), Some(Cycle::View), p, cx));
-        for (id, name, program, enabled) in custom_buttons(states.read(), cx) {
-            let mut item = Item::icon(("custom", id.get()), Glyph::New).tooltip(name.clone()).enabled(enabled);
-            item.glyph = None;
+        left = left.child(self.drop_down(ToolButton::View, view, p, cx));
+        for CustomButton { id, name, program, applies } in custom_buttons(states.read(), cx) {
+            let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies);
             // The program's icon; its name when there is none.
-            match custom_icon(&program, window, cx) {
+            let item = match custom_icon(&program, window, cx) {
                 Some(icon) => {
-                    let opacity = if enabled { 1.0 } else { 0.45 };
-                    item.image =
-                        Some(gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element());
+                    let opacity = if applies { 1.0 } else { 0.45 };
+                    item.image(gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element())
                 }
-                None => item.label = Some(name.into()),
-            }
+                None => item.named(name),
+            };
             left = left.child(toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
-                if enabled {
+                if applies {
                     root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx));
                 }
             })));
         }
 
         let mut right = div().flex().flex_none().items_center().gap(px(2.0)).child(toolbar::divider(p));
-        for button in TOGGLES {
-            let Some((id, glyph, cmd, tip)) = *button else {
-                right = right.child(toolbar::divider(p));
-                continue;
-            };
-            if cmd == Cmd::ToggleFavorite {
-                right = right.child(folder_view_button(states.read(), p, cx));
-            }
-            let checked = states.checked(cmd, cx) == Some(true);
-            let item = Item::icon(id, glyph)
-                .checked(checked)
+        // A button that shows whether `cmd` is on.
+        let state_item = |id: &'static str, glyph, cmd, tip, cx: &mut Context<Root>| {
+            Item::icon(id, glyph)
+                .checked(states.checked(cmd, cx) == Some(true))
                 .enabled(states.enabled(cmd, cx))
-                .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
-            if cmd == Cmd::ToggleShell {
-                // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply here.
-                right = right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
-                    root.with_part(workspace::at, window, cx, |w, wcx| w.shells().shell_button(wcx));
-                })));
-            } else {
-                right = right.child(run_button(item, cmd, p, cx));
-            }
+                .tooltip(Command::get(cmd).tooltip_as(t(tip), cx))
+        };
+        for item in RIGHT_ITEMS {
+            right = match *item {
+                ToolbarItem::Divider => right.child(toolbar::divider(p)),
+                ToolbarItem::FolderView => right.child(folder_view_button(states.read(), p, cx)),
+                ToolbarItem::Toggle { id, glyph, cmd, tip } => {
+                    right.child(run_button(state_item(id, glyph, cmd, tip, cx), cmd, p, cx))
+                }
+                ToolbarItem::Shell => {
+                    let tip = tr_mark!("toolbar.show_hide_shell");
+                    let item = state_item("shell", Glyph::Terminal, Cmd::ToggleShell, tip, cx);
+                    // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply
+                    // here.
+                    right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
+                        root.with_part(workspace::at, window, cx, |w, wcx| w.shells().shell_button(wcx));
+                    })))
+                }
+            };
         }
-        let mut shell_menu = Item::icon("shell_menu", Glyph::Chevron).tooltip(t("toolbar.shell_menu_new_shell"));
-        shell_menu.glyph = None;
-        shell_menu.dropdown = true;
-        right = right.child(
-            self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), None, p, cx)
-                .min_w(px(m::TOOL_CHEVRON + 8.0)),
-        );
+        let shell_menu = Item::plain(ToolButton::ShellMenu.id()).dropdown().tooltip(t("toolbar.shell_menu_new_shell"));
+        right = right.child(self.drop_down(ToolButton::ShellMenu, shell_menu, p, cx).min_w(px(m::TOOL_CHEVRON + 8.0)));
         right = right.child(toolbar::divider(p)).child(inputs.shelf);
         let gear = Item::icon("settings", Glyph::Gear)
             .tooltip(Command::get(Cmd::Settings).tooltip_as(t("toolbar.settings"), cx));
@@ -283,28 +356,26 @@ impl Menus {
             .child(right)
     }
 
-    /// A button with a drop-down menu shown right under it; with `cycle` the mouse wheel and Ctrl+click step through
-    /// the menu's choices instead.
+    /// `button` with its drop-down menu shown right under it; where the button steps through its choices, the mouse
+    /// wheel and Ctrl+click do that instead.
     fn drop_down(
         &self,
-        id: &'static str,
+        button: ToolButton,
         item: Item,
-        menu: DropDown,
-        cycle: Option<Cycle>,
         p: &Palette,
         cx: &mut Context<Root>,
     ) -> gpui::Stateful<gpui::Div> {
-        let open = self.tools().open.as_ref().filter(|(i, _, _)| *i == id).map(|(_, e, _)| e.clone());
+        let open = self.tools().open.as_ref().filter(|open| open.button == button).map(|open| open.popup.clone());
         toolbar::button(item, p)
             .relative()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     let modifiers = e.modifiers;
-                    root.with_part(menus::at, window, cx, |m, wcx| m.tool_pressed(id, menu, cycle, modifiers, wcx));
+                    root.with_part(menus::at, window, cx, |m, wcx| m.tool_pressed(button, modifiers, wcx));
                 }),
             )
-            .when_some(cycle, |d, what| {
+            .when_some(button.cycle(), |d, what| {
                 d.on_scroll_wheel(cx.listener(move |root, e: &ScrollWheelEvent, window, cx| {
                     let delta = e.delta;
                     root.with_part(menus::at, window, cx, |m, wcx| m.tool_wheel(what, delta, wcx));
@@ -319,24 +390,17 @@ impl Menus {
             }))
     }
 
-    /// A press on button `id`: with `cycle` and Ctrl a step through its choices (Shift: back), else its drop-down
-    /// opens or closes.
-    fn tool_pressed(
-        &mut self,
-        id: &'static str,
-        menu: DropDown,
-        cycle: Option<Cycle>,
-        modifiers: Modifiers,
-        wcx: &mut WinCx<'_, '_>,
-    ) {
+    /// A press on `button`: with Ctrl a step through its choices where it has some (Shift: back), else its
+    /// drop-down opens or closes.
+    fn tool_pressed(&mut self, button: ToolButton, modifiers: Modifiers, wcx: &mut WinCx<'_, '_>) {
         wcx.cx.stop_propagation();
-        if let Some(what) = cycle.filter(|_| modifiers.control) {
+        if let Some(what) = button.cycle().filter(|_| modifiers.control) {
             self.tools_mut().close();
             wcx.request(WindowRequest::Cycle(what, if modifiers.shift { Step::Previous } else { Step::Next }));
-        } else if self.tools().open.as_ref().is_some_and(|(i, _, _)| *i == id) {
+        } else if self.tools().open.as_ref().is_some_and(|open| open.button == button) {
             self.tools_mut().close();
         } else {
-            wcx.request(WindowRequest::Menu(MenuRequest::Tool(id, menu)));
+            wcx.request(WindowRequest::Menu(MenuRequest::Tool(button)));
         }
         wcx.request(WindowRequest::Notify);
     }
@@ -350,13 +414,13 @@ impl Menus {
         }
     }
 
-    /// Opens button `id`'s drop-down with `entries` (the window built them, [`drop_down_entries`]).
-    pub(super) fn open_tool(&mut self, id: &'static str, entries: Vec<MenuEntry>, wcx: &mut WinCx<'_, '_>) {
+    /// Opens `button`'s drop-down with `entries` (the window built them, [`drop_down_entries`]).
+    pub(super) fn open_tool(&mut self, button: ToolButton, entries: Vec<MenuEntry>, wcx: &mut WinCx<'_, '_>) {
         let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
-        let sub = wcx.cx.subscribe_in(&popup, wcx.window, |root, _, _: &MenuEvent, window, cx| {
+        let closed = wcx.cx.subscribe_in(&popup, wcx.window, |root, _, _: &MenuEvent, window, cx| {
             root.with_part(menus::at, window, cx, Menus::tool_closed);
         });
-        self.tools_mut().open = Some((id, popup, sub));
+        self.tools_mut().open = Some(OpenTool { button, popup, _closed: closed });
     }
 
     /// The drop-down closed: the list takes the keyboard back.
@@ -385,14 +449,15 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
     run_button(item, cmd, p, cx)
 }
 
-/// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.
-fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<(CustomCommandId, String, String, bool)> {
+/// The custom commands shown as buttons.
+fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<CustomButton> {
     let commands = &SettingsStore::read(cx).tools.custom_commands;
     filemar_core::custom_commands::ready(commands)
         .filter(|c| c.on_toolbar)
         .filter_map(|c| {
             let program = c.call.program.as_ref()?.to_string();
-            Some((c.id, c.name.clone(), program, super::item_actions::custom_applies(read, c, cx)))
+            let applies = super::item_actions::custom_applies(read, c, cx);
+            Some(CustomButton { id: c.id, name: c.name.clone(), program, applies })
         })
         .collect()
 }

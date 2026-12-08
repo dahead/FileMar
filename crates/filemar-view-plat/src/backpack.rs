@@ -4,8 +4,8 @@
 //! carried files away is in [`super::trash`].
 
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
+use filemar_fs::path::{ItemAccess, ItemLocation};
 use filemar_fs::transfer::TransferMode;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -87,8 +87,8 @@ impl Backpack {
         let sources = std::mem::take(&mut self.carried);
         let count = sources.len();
         let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
-        let read_only = std::mem::take(&mut self.from_read_only);
-        vcx.emit(ViewEvent::Transfer { mode, sources, read_only, target });
+        let access = ItemAccess::removable_if(!std::mem::take(&mut self.from_read_only));
+        vcx.emit(ViewEvent::Transfer { mode, sources, access, target });
         Ok(Dropped { count, into, mode })
     }
 

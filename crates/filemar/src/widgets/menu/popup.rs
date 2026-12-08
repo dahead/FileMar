@@ -68,6 +68,22 @@ impl MenuRole {
     }
 }
 
+/// A popup menu's size where it is not the one its entries need.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct MenuSize {
+    /// The least width.
+    pub(crate) width: Pixels,
+    /// The menu scrolls beyond this height (`None`: as high as its entries).
+    pub(crate) max_height: Option<Pixels>,
+}
+
+impl MenuSize {
+    /// At least `width` wide, as high as the entries.
+    pub(crate) fn wide(width: Pixels) -> MenuSize {
+        MenuSize { width, max_height: None }
+    }
+}
+
 pub(crate) struct PopupMenu {
     entries: Rc<Vec<MenuEntry>>,
     focus: FocusHandle,
@@ -127,10 +143,10 @@ impl PopupMenu {
         }
     }
 
-    /// Scrolls beyond `height`; at least `width` wide.
-    pub(crate) fn set_size(&mut self, width: Pixels, height: Option<Pixels>) {
-        self.min_width = width;
-        self.max_height = height;
+    /// At least `size.width` wide; scrolls beyond `size.max_height`.
+    pub(crate) fn set_size(&mut self, size: MenuSize) {
+        self.min_width = size.width;
+        self.max_height = size.max_height;
     }
 
     /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`], Esc [`MenuEvent::Escape`].

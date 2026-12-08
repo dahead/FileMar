@@ -26,4 +26,4 @@ pub use server::{Connector, HostName, Protocol, Scheme, Server, ServerScheme, Us
 pub use server_name::ServerName;
 pub use server_path::ServerPath;
 pub use text_form::PlaceError;
-pub use value::{ArchiveLocation, NestedArchive, Place};
+pub use value::{ArchiveLocation, ItemAccess, NestedArchive, Place};

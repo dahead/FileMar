@@ -6,7 +6,7 @@
 use super::FileList;
 use filemar_fs::compare::{Candidate, FileIx, Keep, LinkPair, kept};
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_fs::path::Place;
+use filemar_fs::path::{ItemAccess, Place};
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 
@@ -25,6 +25,11 @@ impl FileList {
     /// items are files with real paths).
     pub(crate) fn items_removable(&self) -> bool {
         self.core.place().is_some_and(Place::items_removable)
+    }
+
+    /// What a transfer may do with the selected items: move them away, or only copy them.
+    pub(crate) fn item_access(&self) -> ItemAccess {
+        self.core.place().map_or(ItemAccess::ReadOnly, Place::item_access)
     }
 
     /// The shown compare view has a duplicate group.

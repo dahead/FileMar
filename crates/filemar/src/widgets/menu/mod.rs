@@ -14,5 +14,5 @@ mod popup;
 mod view;
 
 pub(crate) use entry::{MenuEntry, prune};
-pub(crate) use popup::{MenuEvent, PopupMenu};
+pub(crate) use popup::{MenuEvent, MenuSize, PopupMenu};
 pub(crate) use view::overlay;

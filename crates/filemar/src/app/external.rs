@@ -5,7 +5,7 @@ use super::file_ops::Transfers;
 use super::part::WinCx;
 use crate::action_error::Action;
 use crate::ops;
-use filemar_fs::path::{ItemLocation, ItemPath, Place};
+use filemar_fs::path::{ItemAccess, ItemLocation, ItemPath, Place};
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::notice::Notice;
@@ -17,14 +17,14 @@ impl Transfers {
         &mut self,
         mode: TransferMode,
         sources: Vec<ItemLocation>,
-        read_only: bool,
+        access: ItemAccess,
         target: Place,
         wcx: &mut WinCx<'_, '_>,
     ) {
         let Some(target) = target.item_path().filter(|_| !sources.is_empty()) else {
             return;
         };
-        if read_only {
+        if access == ItemAccess::ReadOnly {
             if mode == TransferMode::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
                 let work = move || crate::remote_files::materialize(&sources);

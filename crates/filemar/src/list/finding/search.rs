@@ -18,7 +18,46 @@ use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+/// The search whose results the list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SearchState {
+    /// No search: the list shows a folder's items (or a saved search's view before its results).
+    None,
+    Running(SearchKind),
+    Done(SearchKind),
+}
+
+/// Where a search comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SearchKind {
+    /// Typed into the search box: it can be kept as a saved search.
+    Typed,
+    /// A saved search, whose view shows the results: it can be edited.
+    Saved,
+}
+
+impl SearchState {
+    pub(crate) fn is_running(self) -> bool {
+        matches!(self, SearchState::Running(_))
+    }
+
+    /// Where the shown search comes from.
+    pub(crate) fn kind(self) -> Option<SearchKind> {
+        match self {
+            SearchState::None => None,
+            SearchState::Running(kind) | SearchState::Done(kind) => Some(kind),
+        }
+    }
+}
+
 impl FileList {
+    /// The search whose results the list shows.
+    pub(crate) fn search_state(&self) -> SearchState {
+        let Some(results) = self.finding.results() else { return SearchState::None };
+        let kind = if self.in_saved_search() { SearchKind::Saved } else { SearchKind::Typed };
+        if results.is_running() { SearchState::Running(kind) } else { SearchState::Done(kind) }
+    }
+
     pub(crate) fn search_scope(&self) -> Option<Scope> {
         self.finding.results().map(Results::scope)
     }

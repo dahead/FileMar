@@ -12,7 +12,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::find;
 use crate::list::Scope;
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{Tooltip, pen};
 use filemar_core::keys::Key;
 use filemar_i18n::t;
@@ -168,7 +168,7 @@ impl SearchUi {
         }));
         entries.extend(super::saved_searches::go_menu(wcx.read, cx));
         let at = point(e.position().x - px(14.0), e.position().y + px(14.0));
-        wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some((px(240.0), None)))));
+        wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(MenuSize::wide(px(240.0))))));
     }
 }
 

@@ -11,9 +11,9 @@ use super::search_ui::SearchUi;
 use crate::app_state::settings_store::SettingsStore;
 use crate::find::chips::{CHIPS, Chip, ChipChoice};
 use crate::find::{self};
-use crate::list::{FileList, ListPane};
+use crate::list::{FileList, ListPane, SearchKind};
 use crate::widgets::Tooltip;
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{MenuEntry, MenuSize};
 use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
@@ -23,15 +23,23 @@ use gpui::{
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
 
+/// The filter with its chips, as far as it is open.
+pub(super) struct FilterOpen {
+    /// The active tab's list.
+    pub(super) list: Option<Entity<FileList>>,
+    /// How far it is open (0 … 1, animated).
+    pub(super) shown: f32,
+}
+
 impl SearchUi {
-    /// How far the filter with its chips is open (0 … 1, animated), and the active tab's list.
-    pub(super) fn filter_open(&mut self, wcx: &mut WinCx<'_, '_>) -> (Option<Entity<FileList>>, f32) {
+    /// How far the filter with its chips is open, and the active tab's list.
+    pub(super) fn filter_open(&mut self, wcx: &mut WinCx<'_, '_>) -> FilterOpen {
         let list = wcx.read.active_list();
         let focused = self.search_focused(wcx.window, wcx.cx) || self.filter_focused(wcx.window, wcx.cx);
         let menu_open = wcx.read.popup_open();
         let wanted = list.as_ref().is_some_and(|l| self.wants_bar(l.read(wcx.cx), focused, menu_open));
         let shown = self.animate_bar(wanted, wcx.window, wcx.cx);
-        (list, shown)
+        FilterOpen { list, shown }
     }
 
     /// The pointer entered or left the filter's section or the chips bar (they stay open while it is over them).
@@ -43,7 +51,7 @@ impl SearchUi {
     /// The chips bar below the navigation bar while the command bar is hidden, at its animated height; `None` while
     /// it is closed.
     pub(super) fn chips_bar(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
-        let (list, shown) = self.filter_open(wcx);
+        let FilterOpen { list, shown } = self.filter_open(wcx);
         let (list, pane) = (list?, wcx.read.active_pane()?);
         if shown <= 0.0 {
             return None;
@@ -101,7 +109,8 @@ pub(super) fn add_summary(
             .text_color(p.text_secondary)
             .child(summary),
     );
-    if list.read(cx).is_search_running() {
+    let search = list.read(cx).search_state();
+    if search.is_running() {
         // A calm bar sliding along while the search goes on (its length is not known).
         row = row.child(
             div().flex_none().ml(px(8.0)).child(crate::widgets::controls::busy_indicator(m::SEARCH_BUSY_WIDTH, p)),
@@ -123,12 +132,10 @@ pub(super) fn add_summary(
         );
     }
     // A search can be kept as a saved search, a saved search's view edits its search.
-    let (saved, searching) = (list.read(cx).in_saved_search(), list.read(cx).search_scope().is_some());
-    let action = match (saved, searching) {
-        (true, true) => Some((crate::commands::Cmd::EditSavedSearch, t("find.edit_search"))),
-        (false, true) => Some((crate::commands::Cmd::NewSavedSearch, t("find.save_search"))),
-        _ => None,
-    };
+    let action = search.kind().map(|kind| match kind {
+        SearchKind::Saved => (crate::commands::Cmd::EditSavedSearch, t("find.edit_search")),
+        SearchKind::Typed => (crate::commands::Cmd::NewSavedSearch, t("find.save_search")),
+    });
     if let Some((cmd, label)) = action {
         let tip = crate::commands::Command::get(cmd).tooltip(cx);
         row = row.child(
@@ -246,7 +253,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
         }
     };
     let at = point(e.position().x - px(16.0), e.position().y + px(16.0));
-    wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some((px(200.0), None)))));
+    wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(MenuSize::wide(px(200.0))))));
 }
 
 /// The rounded frame of a chip (and of the Stop button).

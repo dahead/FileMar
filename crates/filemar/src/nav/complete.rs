@@ -3,6 +3,7 @@
 //! to the chosen folder. The folder's subfolders are read in the background once per folder.
 
 use super::picker::Subfolder;
+use filemar_core::step::Step;
 use filemar_fs::path::Place;
 use std::sync::Arc;
 
@@ -64,17 +65,17 @@ impl Completion {
         self.subfolders = Some(subfolders);
     }
 
-    /// Moves the choice down (`true`) or up.
-    pub(crate) fn step(&mut self, down: bool) {
+    /// Moves the choice to the next suggestion (down) or the previous one, around the ends.
+    pub(crate) fn step(&mut self, step: Step) {
         let n = self.items.len();
         if n == 0 {
             return;
         }
-        self.selected = Some(match (self.selected, down) {
-            (None, true) => 0,
-            (None, false) => n - 1,
-            (Some(i), true) => (i + 1) % n,
-            (Some(i), false) => (i + n - 1) % n,
+        self.selected = Some(match (self.selected, step) {
+            (None, Step::Next) => 0,
+            (None, Step::Previous) => n - 1,
+            (Some(i), Step::Next) => (i + 1) % n,
+            (Some(i), Step::Previous) => (i + n - 1) % n,
         });
     }
 

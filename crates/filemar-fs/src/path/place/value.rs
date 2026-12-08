@@ -149,6 +149,11 @@ impl Place {
         self.items_renamable() || matches!(self, Place::Compare(_))
     }
 
+    /// What a transfer may do with the items lying here.
+    pub fn item_access(&self) -> ItemAccess {
+        ItemAccess::removable_if(self.items_removable())
+    }
+
     /// The items are files on this computer at paths of their own: a local folder's, and those of the views over
     /// many folders (a tag's items, a saved search's results, a comparison's files), which can be compared.
     pub fn items_have_real_paths(&self) -> bool {
@@ -361,4 +366,19 @@ fn share_server(path: &Path) -> Option<&str> {
     let mut parts = rest.trim_end_matches(['\\', '/']).split(['\\', '/']);
     let (server, share) = (parts.next()?, parts.next()?);
     (parts.next().is_none() && !share.is_empty()).then_some(server)
+}
+
+/// What a transfer may do with the items it takes: move them away, or only read them (an archive's entries, which
+/// are extracted and copied).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemAccess {
+    Removable,
+    ReadOnly,
+}
+
+impl ItemAccess {
+    /// `Removable` when the items can be taken away from where they lie.
+    pub fn removable_if(removable: bool) -> ItemAccess {
+        if removable { ItemAccess::Removable } else { ItemAccess::ReadOnly }
+    }
 }

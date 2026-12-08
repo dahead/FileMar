@@ -18,6 +18,13 @@ use std::path::{Path, PathBuf};
 /// Opening more files at once than this asks first.
 pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
 
+/// What New creates in the shown folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NewEntry {
+    Folder,
+    TextDocument,
+}
+
 /// What "Select by pattern" does with the matching items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PatternAction {
@@ -203,12 +210,12 @@ impl FileList {
         cx.notify();
     }
 
-    /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
-    /// worker; the new item is then selected and renamed.
-    pub(crate) fn create_new(&mut self, folder: bool) {
-        let (name, new) = match folder {
-            true => (tr_mark!("common.new_folder"), NewItem::Folder),
-            false => (tr_mark!("list.new_text_document_txt"), NewItem::File(Vec::new())),
+    /// Creates "New folder" or "New text document.txt" with the first free name on a worker; the new item is then
+    /// selected and renamed.
+    pub(crate) fn create_new(&mut self, what: NewEntry) {
+        let (name, new) = match what {
+            NewEntry::Folder => (tr_mark!("common.new_folder"), NewItem::Folder),
+            NewEntry::TextDocument => (tr_mark!("list.new_text_document_txt"), NewItem::File(Vec::new())),
         };
         self.create_item(filemar_i18n::t(name), new);
     }

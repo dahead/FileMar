@@ -304,20 +304,11 @@ impl MenuBuilder<'_> {
         for entry in super::volumes::volume_entries(&path, &self.states.entity().downgrade(), self.cx) {
             self.push(group, entry);
         }
-        let path = &path;
-        let snapshot = NetworkMonitor::get(self.cx).snapshot();
-        let Some(loc) = snapshot.locations.iter().find(|l| *l.path == **path) else { return };
-        let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
-        let (path, source) = (loc.path.clone(), loc.network.clone());
-        let entry = match source {
-            Some(source) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).reconnect(path.clone(), source.clone());
-            }),
-            _ if disconnected => return,
-            _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
-                NetworkMonitor::get(cx).disconnect(path.clone());
-            }),
-        };
+        let Some(location) = crate::archive::local_path(&path) else { return };
+        let Some(action) = NetworkMonitor::get(self.cx).action_at(&location) else { return };
+        let entry = MenuEntry::item(action.label(), move |_, cx| {
+            NetworkMonitor::get(cx).act(location.clone(), action.clone());
+        });
         self.push(group, entry);
     }
 

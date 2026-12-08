@@ -18,7 +18,7 @@ use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::properties::PropertiesOf;
 use crate::dialogs::{DialogEvent, Properties};
-use crate::list::{FileList, FolderViewState, ListPane};
+use crate::list::{FileList, FolderViewState, ListPane, NewEntry};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_fs::listing::{GroupBy, SortOrder};
@@ -28,6 +28,13 @@ use filemar_ui_base::notice::Notice;
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
 use std::path::Path;
+
+/// What an item command does with the favorites.
+#[derive(Clone, Copy)]
+enum FavoriteChange {
+    Add,
+    Remove,
+}
 
 /// The choices the item dialogs remember per window.
 #[derive(Default)]
@@ -58,12 +65,8 @@ impl ActiveList {
     /// list's selection (the shown folder while nothing is selected).
     fn item_properties(wcx: &mut WinCx<'_, '_>) {
         if let Some(row) = wcx.read.pane_row() {
-            let root = row.local_folder().is_some_and(|folder| folder.parent().is_none());
-            let volume = !row.is_sub()
-                && row.place().is_some_and(|place| !place.is_remote())
-                && (row.section == crate::sidebar::Section::Drives || row.state.network.is_some() || root);
-            let of = match row.local_folder().filter(|_| volume) {
-                Some(folder) => PropertiesOf::Volumes(vec![folder.clone()]),
+            let of = match row.volume() {
+                Some(volume) => PropertiesOf::Volumes(vec![volume.clone()]),
                 None => PropertiesOf::Items(row.command_path().iter().filter_map(|p| item_location(p)).collect()),
             };
             return Self::open_properties(of, wcx);
@@ -157,19 +160,18 @@ impl ActiveList {
         wcx.cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
     }
 
-    /// Adds the files and folders an item command acts on to the favorites (`add`) or removes them.
-    fn favorite_selection(add: bool, wcx: &mut WinCx<'_, '_>) {
+    /// Adds the files and folders an item command acts on to the favorites, or removes them.
+    fn favorite_selection(change: FavoriteChange, wcx: &mut WinCx<'_, '_>) {
         let Some(targets) = wcx.read.targets(wcx.cx) else { return };
         SettingsStore::change(wcx.cx, |s| {
             let case = filemar_platform::current().path_case();
             for target in &targets.items {
                 let Some(favorite) = crate::archive::favorite_target(&target.path, target.kind) else { continue };
                 let list = &mut s.navigation.favorites;
-                if add {
-                    list.add(Favorite::new(favorite), case);
-                } else {
-                    list.remove(&favorite, case);
-                }
+                match change {
+                    FavoriteChange::Add => list.add(Favorite::new(favorite), case),
+                    FavoriteChange::Remove => list.remove(&favorite, case),
+                };
             }
         });
     }
@@ -212,7 +214,8 @@ impl CommandTarget for ActiveList {
             }
             Cmd::CopyPath => Self::copy_item_paths(PathFormat::Full, wcx),
             Cmd::CopyName => Self::copy_item_paths(PathFormat::Name, wcx),
-            Cmd::AddToFavorites | Cmd::RemoveFromFavorites => Self::favorite_selection(cmd == Cmd::AddToFavorites, wcx),
+            Cmd::AddToFavorites => Self::favorite_selection(FavoriteChange::Add, wcx),
+            Cmd::RemoveFromFavorites => Self::favorite_selection(FavoriteChange::Remove, wcx),
             Cmd::ToggleFavorite => {
                 let target = FavoriteTarget::Folder(wcx.read.tabs().strip().active_tab().place().clone());
                 SettingsStore::change(wcx.cx, |s| {
@@ -405,8 +408,8 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::GoToDifference(step) => l.go_to_difference(step, cx),
         Cmd::Rename if l.is_renaming() => l.next_rename_part(cx),
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
-        Cmd::NewFolder => l.create_new(true),
-        Cmd::NewTextDocument => l.create_new(false),
+        Cmd::NewFolder => l.create_new(NewEntry::Folder),
+        Cmd::NewTextDocument => l.create_new(NewEntry::TextDocument),
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),

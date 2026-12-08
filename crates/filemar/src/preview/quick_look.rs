@@ -18,6 +18,7 @@ use gpui::{
 use std::time::Instant;
 
 /// What the user asked quick look for; the window carries it out.
+#[derive(Clone, Copy)]
 pub(crate) enum QuickLookEvent {
     Close,
     Open,

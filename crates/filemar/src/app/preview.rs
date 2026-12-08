@@ -23,17 +23,18 @@ impl PreviewPart {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Root>) -> Self {
         let quick_look = cx.new(|cx| QuickLook::new(window, cx));
         let sub = cx.subscribe_in(&quick_look, window, |root, _, event: &QuickLookEvent, window, cx| {
-            let open = matches!(event, QuickLookEvent::Open);
-            root.with_part(preview::at, window, cx, |p, wcx| p.quick_look_event(open, wcx));
+            let event = *event;
+            root.with_part(preview::at, window, cx, |p, wcx| p.quick_look_event(event, wcx));
         });
         PreviewPart { pane: None, quick_look, _quick_look_events: sub }
     }
 
     /// Quick look asked to close, or to open its item (closed first, then the window runs Open).
-    fn quick_look_event(&mut self, open: bool, wcx: &mut WinCx<'_, '_>) {
+    fn quick_look_event(&mut self, event: QuickLookEvent, wcx: &mut WinCx<'_, '_>) {
         self.close_quick_look(wcx.cx);
-        if open {
-            wcx.request(WindowRequest::Run(Cmd::Open));
+        match event {
+            QuickLookEvent::Open => wcx.request(WindowRequest::Run(Cmd::Open)),
+            QuickLookEvent::Close => {}
         }
     }
 
@@ -140,7 +141,5 @@ impl CommandTarget for PreviewPart {
         }
     }
 }
-
-impl Root {}
 
 pub(super) use super::side_panes::preview_at as at;

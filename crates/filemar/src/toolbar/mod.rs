@@ -13,12 +13,18 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
+/// A button's icon.
+pub(crate) enum ToolIcon {
+    Glyph(Glyph),
+    /// An image (custom commands show their program's icon).
+    Image(AnyElement),
+}
+
 /// What a button shows.
 pub(crate) struct Item {
     pub(crate) id: ElementId,
-    pub(crate) glyph: Option<Glyph>,
-    /// An image instead of a glyph (custom commands show their program's icon).
-    pub(crate) image: Option<AnyElement>,
+    /// `None`: a button of its label or its drop-down arrow alone.
+    pub(crate) icon: Option<ToolIcon>,
     pub(crate) label: Option<SharedString>,
     pub(crate) dropdown: bool,
     pub(crate) enabled: bool,
@@ -28,16 +34,12 @@ pub(crate) struct Item {
 
 impl Item {
     pub(crate) fn icon(id: impl Into<ElementId>, glyph: Glyph) -> Self {
-        Item {
-            id: id.into(),
-            glyph: Some(glyph),
-            image: None,
-            label: None,
-            dropdown: false,
-            enabled: true,
-            checked: false,
-            tooltip: None,
-        }
+        Item { icon: Some(ToolIcon::Glyph(glyph)), ..Item::plain(id) }
+    }
+
+    /// A button without an icon.
+    pub(crate) fn plain(id: impl Into<ElementId>) -> Self {
+        Item { id: id.into(), icon: None, label: None, dropdown: false, enabled: true, checked: false, tooltip: None }
     }
 
     pub(crate) fn dropdown(mut self) -> Self {
@@ -57,6 +59,18 @@ impl Item {
 
     pub(crate) fn label(mut self, label: Option<&'static str>) -> Self {
         self.label = label.map(SharedString::new_static);
+        self
+    }
+
+    /// Shows `image` as the icon.
+    pub(crate) fn image(mut self, image: AnyElement) -> Self {
+        self.icon = Some(ToolIcon::Image(image));
+        self
+    }
+
+    /// Shows `name` as the label.
+    pub(crate) fn named(mut self, name: impl Into<SharedString>) -> Self {
+        self.label = Some(name.into());
         self
     }
 
@@ -86,10 +100,12 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .text_color(color)
         .when_some(base, |d, fill| d.bg(fill))
         .when(item.enabled, |d| d.hover(move |s| s.bg(hover)).active(|s| s.bg(mix(p.layer, p.text, 0.05))));
-    if let Some(glyph) = item.glyph {
-        el = el.child(glyphs::icon(glyph, if accent { p.accent } else { color }, accent));
-    } else if let Some(image) = item.image {
-        el = el.child(image);
+    match item.icon {
+        Some(ToolIcon::Glyph(glyph)) => {
+            el = el.child(glyphs::icon(glyph, if accent { p.accent } else { color }, accent));
+        }
+        Some(ToolIcon::Image(image)) => el = el.child(image),
+        None => {}
     }
     if let Some(label) = item.label {
         el = el.child(label);

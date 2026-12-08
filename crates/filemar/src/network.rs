@@ -21,6 +21,25 @@ const INTERVAL: Duration = Duration::from_secs(90);
 /// Wait after a network change before checking (new addresses and routes need a moment).
 const SETTLE: Duration = Duration::from_secs(1);
 
+/// What can be done with a network location, by what the system knows of it.
+#[derive(Clone, Debug)]
+pub(crate) enum NetworkAction {
+    /// Connect a remembered drive to its source again.
+    Reconnect(NetworkSource),
+    /// Disconnect a drive or unmount a mount.
+    Disconnect,
+}
+
+impl NetworkAction {
+    /// The action's name in a menu.
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            NetworkAction::Reconnect(_) => filemar_i18n::t("common.reconnect"),
+            NetworkAction::Disconnect => filemar_i18n::t("common.disconnect"),
+        }
+    }
+}
+
 /// What the last check found of a network location; `reachable`: it answered within the time limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NetState {
@@ -131,6 +150,26 @@ impl NetworkMonitor {
             filemar_ui_base::trace::log(&format!("filemar: cannot start the network-monitor thread: {e}"));
         }
         Self { snapshot, wake, repaint, failure: Arc::default(), cloud_wanted, pair_folders }
+    }
+
+    /// What the menu of the network location at `path` offers: to connect a remembered drive again, else to
+    /// disconnect it. None for a path that is no network location, and for a remembered drive whose source the
+    /// system does not name.
+    pub(crate) fn action_at(&self, path: &LocalPath) -> Option<NetworkAction> {
+        let snapshot = self.snapshot();
+        let location = snapshot.locations.iter().find(|l| l.path == *path)?;
+        match location.kind {
+            LocationKind::NetworkDrive { connected: false } => location.network.clone().map(NetworkAction::Reconnect),
+            _ => Some(NetworkAction::Disconnect),
+        }
+    }
+
+    /// Carries out `action` on the network location at `path`.
+    pub(crate) fn act(&self, path: LocalPath, action: NetworkAction) {
+        match action {
+            NetworkAction::Reconnect(source) => self.reconnect(path, source),
+            NetworkAction::Disconnect => self.disconnect(path),
+        }
     }
 
     /// Connects the remembered drive at `path` to its `source` again on a worker (the system may ask for a

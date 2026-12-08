@@ -4,6 +4,7 @@
 //! open.
 
 use super::Root;
+use super::clipboard::PasteInto;
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
@@ -109,8 +110,8 @@ fn transfer_to_other_half(mode: TransferMode, wcx: &mut WinCx<'_, '_>) {
     let Some(pane) = wcx.read.active_pane() else { return };
     let list = pane.read(wcx.cx).shown(wcx.cx);
     // A compare view's items are real files: moved like any others.
-    let (sources, read_only) = (crate::archive::item_locations(&list.targets().items), !list.items_removable());
-    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, read_only, target, wcx));
+    let (sources, access) = (crate::archive::item_locations(&list.targets().items), list.item_access());
+    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, access, target, wcx));
 }
 
 /// Sets (or with `None` removes) the color of the folders an item command acts on.
@@ -142,7 +143,8 @@ impl CommandTarget for Transfers {
             Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),
             Cmd::Delete => super::delete::delete(DeleteMode::Trash, wcx),
             Cmd::DeletePermanently => super::delete::delete(DeleteMode::Permanent, wcx),
-            Cmd::Paste | Cmd::PasteIntoFolder => self.paste_command(cmd == Cmd::PasteIntoFolder, wcx),
+            Cmd::Paste => self.paste_command(PasteInto::ShownFolder, wcx),
+            Cmd::PasteIntoFolder => self.paste_command(PasteInto::SelectedFolder, wcx),
             Cmd::ExtractTo => self.dialogs.open_extract_to(wcx),
             Cmd::CopyTo => self.dialogs.open_transfer_to(TransferMode::Copy, wcx),
             Cmd::MoveTo => self.dialogs.open_transfer_to(TransferMode::Move, wcx),

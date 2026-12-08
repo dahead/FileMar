@@ -57,10 +57,10 @@ pub(crate) mod view_states;
 mod worker_link;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
-pub(crate) use actions::PatternAction;
+pub(crate) use actions::{NewEntry, PatternAction};
 pub(crate) use annotations::{CompareSelection, CompareShow, TagCheck, filter_mark_label, mark_color};
 pub(crate) use filemar_view::core::ListingStamp;
-pub(crate) use finding::Scope;
+pub(crate) use finding::{Scope, SearchKind};
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;

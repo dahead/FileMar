@@ -21,7 +21,7 @@ pub use naming::{
 };
 pub use paths::{PathCase, PathKey, normalize, trim_trailing_separator};
 pub use place::{
-    ArchiveFile, ArchiveFormat, ArchiveLocation, ArchivePath, Connector, FolderFormat, HostName, ItemLocation,
-    ItemPath, LocalPath, NestedArchive, NoItemPath, Place, PlaceError, PlaceRules, Protocol, RemotePath, Rules, Scheme,
-    Server, ServerName, ServerPath, ServerScheme, TarCompression, UserName,
+    ArchiveFile, ArchiveFormat, ArchiveLocation, ArchivePath, Connector, FolderFormat, HostName, ItemAccess,
+    ItemLocation, ItemPath, LocalPath, NestedArchive, NoItemPath, Place, PlaceError, PlaceRules, Protocol, RemotePath,
+    Rules, Scheme, Server, ServerName, ServerPath, ServerScheme, TarCompression, UserName,
 };

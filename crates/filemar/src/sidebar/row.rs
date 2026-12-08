@@ -182,6 +182,15 @@ impl Row {
         matches!(self.kind, RowKind::File(_))
     }
 
+    /// The volume the row stands for, whose properties are its capacity and free space: an entry of the Drives
+    /// section, a network location or the root of a file system on this computer.
+    pub(crate) fn volume(&self) -> Option<&LocalPath> {
+        let RowKind::Place { place, .. } = &self.kind else { return None };
+        let folder = place.local_folder()?;
+        let volume = self.section == Section::Drives || self.state.network.is_some() || folder.parent().is_none();
+        volume.then_some(folder)
+    }
+
     /// A row of the folder tree (a subfolder, or the line for the ones left out), not an entry of the section.
     pub(crate) fn is_sub(&self) -> bool {
         matches!(self.kind, RowKind::Subfolder(_) | RowKind::More { .. })

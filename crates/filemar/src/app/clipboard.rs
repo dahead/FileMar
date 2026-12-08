@@ -60,17 +60,28 @@ impl Transfers {
         }
     }
 
-    /// Paste (into the shown folder, or the pane's folder Paste acts on) and Paste into folder (the selected folder,
-    /// or the pane's).
-    pub(super) fn paste_command(&mut self, into_folder: bool, wcx: &mut WinCx<'_, '_>) {
+    /// Paste and Paste into folder; for an item command started from the navigation pane both paste into the
+    /// pane's folder.
+    pub(super) fn paste_command(&mut self, into: PasteInto, wcx: &mut WinCx<'_, '_>) {
         let row = wcx.read.pane_row().and_then(Row::command_path);
-        if !into_folder {
-            return self.paste(row, wcx);
-        }
-        if let Some(folder) = row.or_else(|| selected_single_folder(wcx.read.active_pane(), wcx.cx)) {
-            self.paste(Some(folder), wcx);
+        match into {
+            PasteInto::ShownFolder => self.paste(row, wcx),
+            PasteInto::SelectedFolder => {
+                if let Some(folder) = row.or_else(|| selected_single_folder(wcx.read.active_pane(), wcx.cx)) {
+                    self.paste(Some(folder), wcx);
+                }
+            }
         }
     }
+}
+
+/// Where a paste command puts the clipboard's items.
+#[derive(Clone, Copy)]
+pub(super) enum PasteInto {
+    /// The folder the list shows (Paste).
+    ShownFolder,
+    /// The one selected folder (Paste into folder).
+    SelectedFolder,
 }
 
 /// What reading the clipboard's files on a worker gave.

@@ -24,7 +24,7 @@ impl SearchUi {
     /// The filter part of the command bar: it takes the free width between the left buttons and the toggles and
     /// stands at its right end, the button when closed, field, chips and summary when open (sliding open).
     pub(super) fn filter_section(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
-        let (list, shown) = self.filter_open(wcx);
+        let super::chips::FilterOpen { list, shown } = self.filter_open(wcx);
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
         let section = div().flex().flex_1().h_full().items_center().justify_end().overflow_hidden();
         let open = list.filter(|_| shown > 0.0 || self.bar_opening());

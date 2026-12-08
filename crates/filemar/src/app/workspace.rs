@@ -257,7 +257,7 @@ impl Workspace {
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(
             entries,
             at,
-            Some((gpui::px(320.0), Some(gpui::px(520.0)))),
+            Some(crate::widgets::menu::MenuSize { width: gpui::px(320.0), max_height: Some(gpui::px(520.0)) }),
         )));
     }
 

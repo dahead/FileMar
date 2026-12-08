@@ -15,5 +15,6 @@ mod state;
 
 pub(in crate::list) use results::Results;
 pub(crate) use scope::Scope;
+pub(crate) use search::SearchKind;
 pub(crate) use state::FindState;
 pub(in crate::list) use state::Finding;

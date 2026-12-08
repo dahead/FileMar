@@ -38,9 +38,16 @@ pub(crate) struct OpenPicker {
     pub(crate) folder: Place,
 }
 
+/// The subfolders read last: of which place, with or without the hidden ones.
+struct LastRead {
+    folder: Place,
+    hidden: Hidden,
+    subfolders: Subfolders,
+}
+
 #[derive(Default)]
 pub(crate) struct Picker {
-    last: Option<(Place, Hidden, Subfolders)>,
+    last: Option<LastRead>,
     open: Option<OpenPicker>,
 }
 
@@ -56,11 +63,14 @@ impl Picker {
 
     /// The cached subfolders of `folder`, if they were read last.
     pub(crate) fn cached(&self, folder: &Place, hidden: Hidden) -> Option<Subfolders> {
-        self.last.as_ref().filter(|(f, h, _)| f == folder && *h == hidden).map(|(_, _, s)| s.clone())
+        self.last
+            .as_ref()
+            .filter(|last| last.folder == *folder && last.hidden == hidden)
+            .map(|last| last.subfolders.clone())
     }
 
     pub(crate) fn store(&mut self, folder: Place, hidden: Hidden, result: Subfolders) {
-        self.last = Some((folder, hidden, result));
+        self.last = Some(LastRead { folder, hidden, subfolders: result });
     }
 }
 
