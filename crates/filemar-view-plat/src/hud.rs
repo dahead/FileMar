@@ -11,8 +11,9 @@ use super::labels::{label_colors, sign_text};
 use super::trash::{DiscardRefusal, Thrown};
 use super::{Overlay, Stage};
 use crate::model::Action;
+use crate::model::PartIx;
 use crate::theme as tp;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
@@ -128,7 +129,7 @@ impl PlatHud {
         ];
         let parts = super::parts(vcx);
         if parts > 1 {
-            stats.insert(0, tf!("plat.part_of", stage.course.part + 1, parts));
+            stats.insert(0, tf!("plat.part_of", stage.course.part.number(), parts));
         }
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tp::HUD_GAP;
@@ -157,13 +158,13 @@ impl PlatHud {
         let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
-        for p in 1..super::parts(vcx) {
-            let x = x_of((p * crate::model::PART_ITEMS) as f32);
+        for part in PartIx::all(vcx.core.shown().view().len()).skip(1) {
+            let x = x_of(part.first_row().as_usize() as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.top() + 4.0), v2(1.0, tp::STRIP_HEIGHT - 8.0)), 0.0, tp::OUTLINE);
         }
         let mut free_from = f32::MIN;
-        for &(pos, sign) in &stage.watch.groups {
-            let x = x_of(pos as f32);
+        for &super::live::SignGroup { pos, sign } in &stage.watch.groups {
+            let x = x_of(pos.as_usize() as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.bottom() - 5.0), v2(1.0, 4.0)), 0.0, tp::PLATE_DIM);
             if x < free_from {
                 continue;
@@ -173,10 +174,10 @@ impl PlatHud {
             free_from = x + w + tp::STRIP_GAP + 2.0;
         }
         let c = stage.course;
-        let at = c.at.and_then(|k| c.level.objects.get(k)).map(|o| o.pos);
-        let here = at.or_else(|| c.house.and_then(|k| c.level.houses.get(k)).map(|h| h.pos)).map_or_else(
-            || (c.part * crate::model::PART_ITEMS) as f32 + c.progress_in_part(stage.player.body.x()),
-            |pos| pos as f32,
+        let at = c.at.and_then(|k| c.level.object(k)).map(|o| o.pos);
+        let here = at.or_else(|| c.house.and_then(|k| c.level.house(k)).map(|h| h.pos)).map_or_else(
+            || c.part.first_row().as_usize() as f32 + c.progress_in_part(stage.player.body.x()),
+            |pos| pos.as_usize() as f32,
         );
         let x = x_of(here);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
@@ -200,7 +201,7 @@ impl PlatHud {
             let pos = ((k * vcx.core.shown().view().len() as f32) as usize)
                 .min(vcx.core.shown().view().len().saturating_sub(1));
             self.moved_once = true;
-            return Some(Act::WarpPos(pos));
+            return Some(Act::WarpPos(Row::new(pos)));
         }
         // The top bar takes its clicks.
         (p.y < area.top() + tp::HUD_HEIGHT).then_some(Act::None)

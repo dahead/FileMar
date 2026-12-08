@@ -6,7 +6,7 @@
 
 use super::bell;
 use super::body::{Body, Facing, Input, JUMP_HEIGHT};
-use super::level::Level;
+use super::level::{Level, ObjectIx};
 use super::terrain::{EPS, MAX_RISE};
 
 /// Seconds per simulated step, and the most simulated time per tile of the level.
@@ -23,9 +23,9 @@ pub(crate) enum Problem {
     /// Moving toward `dir` (in the given style) the character got stuck at `x`.
     Stuck { x: f32, dir: Facing, style: Style },
     /// Crossing the level rang the bell of object `object` at `x`.
-    Rung { x: f32, object: usize, dir: Facing, style: Style },
+    Rung { x: f32, object: ObjectIx, dir: Facing, style: Style },
     /// A jump straight up from object `object`'s pedestal does not ring its bell.
-    BellOutOfReach { object: usize },
+    BellOutOfReach { object: ObjectIx },
 }
 
 /// How a traversal moves.
@@ -65,7 +65,7 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
             }
         }
     }
-    for (k, o) in level.objects.iter().enumerate() {
+    for (k, o) in level.objects_by_ix() {
         if !rings_from_below(level, k, o.x) {
             out.push(Problem::BellOutOfReach { object: k });
         }
@@ -74,7 +74,7 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
 }
 
 /// Whether a jump straight up from the middle of object `k`'s pedestal (at `x`) rings its bell.
-fn rings_from_below(level: &Level, k: usize, x: f32) -> bool {
+fn rings_from_below(level: &Level, k: ObjectIx, x: f32) -> bool {
     let mut body = Body::default();
     body.place_on(level, x);
     let mut input = Input { dir: None, run: false, jump_held: true, jump_pressed: true };

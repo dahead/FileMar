@@ -28,7 +28,7 @@ pub(super) fn terrain(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
         let zone = s.level.zone_at(tx);
         let (left, right) = ((f.x0 * T).round() as i32, (f.x1 * T).round() as i32 - 1);
         let pedestal = f.kind == FloorKind::Pedestal;
-        let fanned = pedestal && s.fanned.is_some_and(|(a, b)| tx >= a && tx < b);
+        let fanned = pedestal && s.fanned.is_some_and(|span| span.contains(tx));
         for y in top.max(0)..c.h as i32 {
             let dy = y - top;
             let p = if pedestal && y < base {

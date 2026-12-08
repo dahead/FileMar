@@ -24,8 +24,10 @@ pub(crate) use body::{Body, Facing, HALF_W, Input};
 pub(crate) use exhibit::{Exhibit, FileProblem, HouseKind, MarkShape};
 pub(crate) use house::{HOUSE_W, height as house_height, lit as house_lit};
 pub(crate) use kind::{Content, Family, Ground, ThemeId, classify};
-pub(crate) use level::{Entry, FILE_W, GROUND, Level, PART_ITEMS, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
+pub(crate) use level::{
+    Entry, EntryKind, FILE_W, GROUND, HouseIx, Level, Object, ObjectIx, PartIx, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X,
+};
 pub(crate) use reach::check as check_reach;
 pub(crate) use settings::{Action, PlatPixels, PlatSettings};
 pub(crate) use sign::{Sign, Signer};
-pub(crate) use terrain::{EPS as TERRAIN_EPS, FloorKind, SizeClass};
+pub(crate) use terrain::{EPS as TERRAIN_EPS, FloorKind, SizeClass, Span};

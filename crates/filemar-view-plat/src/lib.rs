@@ -75,10 +75,11 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
-use crate::model::{Body, Ground};
-use crate::model::{GROUND, PART_ITEMS, WAY_UP_X};
+use crate::model::{Body, Ground, PartIx};
+use crate::model::{GROUND, WAY_UP_X};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
+use filemar_fs::listing::Row;
 use filemar_fs::path::Place;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -163,7 +164,12 @@ impl Plat {
     /// same folder rebuilds the level around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let cleanup = PREFS.get(&vcx.host().settings(cx).views).cleanup;
-        let key = (vcx.core.view_stamp(), vcx.core.content().version(), self.course.part, cleanup);
+        let key = course::BuiltFor {
+            view: vcx.core.view_stamp(),
+            content: vcx.core.content().version(),
+            part: self.course.part,
+            cleanup,
+        };
         if self.course.built == Some(key) {
             return;
         }
@@ -173,7 +179,7 @@ impl Plat {
             if let Some(place) = vcx.core.place() {
                 self.screen.visited.visit(place);
             }
-            self.course.part = 0;
+            self.course.part = PartIx::default();
             self.watch.live = Default::default();
             self.player.auto = None;
             self.exhibits.fanned = None;
@@ -182,14 +188,14 @@ impl Plat {
             let depth = vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len());
             self.course.ground = if depth > crate::theme::UNDERGROUND { Ground::Cave } else { Ground::Surface };
         }
-        self.course.part = self.course.part.min(parts(&vcx.read()) - 1);
+        self.course.part = self.course.part.min(PartIx::last(vcx.core.shown().view().len()));
         let arrival = self.course.arrival(vcx);
         if let Some(pos) = arrival {
-            self.course.part = pos / PART_ITEMS;
+            self.course.part = PartIx::of(pos);
         }
         let anchor = if new_folder { None } else { self.course.anchor(self.player.body.x()) };
         self.course.build(vcx, &mut self.exhibits, cleanup);
-        self.course.built = Some((key.0, key.1, self.course.part, cleanup));
+        self.course.built = Some(course::BuiltFor { part: self.course.part, ..key });
         let r = vcx.read();
         let stacks = self.exhibits.stacks_now(&r);
         match arrival.and_then(|pos| self.course.spot(&r, pos, stacks)) {
@@ -203,7 +209,7 @@ impl Plat {
             }
             None => {
                 // Back where the anchor says after the level was rebuilt (the camera moves along).
-                let x = anchor.and_then(|(pos, dx)| self.course.spot(&r, pos, stacks).map(|x| x + dx));
+                let x = anchor.and_then(|a| self.course.spot(&r, a.pos, stacks).map(|x| x + a.dx));
                 self.player.keep_place(&self.course.level, x, &mut self.camera.cam);
             }
         }
@@ -216,7 +222,7 @@ impl Plat {
     }
 
     /// Shows another part of the level with the character at its left end (`at_end`: its right end).
-    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: usize, at_end: bool, cx: &gpui::App) {
+    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at_end: bool, cx: &gpui::App) {
         self.course.part = part;
         self.rebuild(vcx, cx);
         let x = if at_end { self.course.level.width - 1.0 } else { 1.0 };
@@ -224,11 +230,11 @@ impl Plat {
         self.camera.cam = None;
     }
 
-    /// Puts the character at the item at list position `pos` (switching to its part) and makes it the cursor.
-    fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: usize, cx: &gpui::App) {
-        let Some(&item) = vcx.core.shown().view().get(pos) else { return };
-        if pos / PART_ITEMS != self.course.part {
-            self.course.part = pos / PART_ITEMS;
+    /// Puts the character at the item in list row `pos` (switching to its part) and makes it the cursor.
+    fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: Row, cx: &gpui::App) {
+        let Some(item) = pos.item(vcx.core.shown().view()) else { return };
+        if PartIx::of(pos) != self.course.part {
+            self.course.part = PartIx::of(pos);
             self.course.built = None;
         }
         self.sync(vcx, cx);
@@ -244,7 +250,7 @@ impl Plat {
 
 /// How many parts the folder's level has.
 fn parts(vcx: &ViewRead<'_>) -> usize {
-    vcx.core.shown().view().len().div_ceil(PART_ITEMS).max(1)
+    PartIx::count(vcx.core.shown().view().len())
 }
 
 /// A number that stays the same for the same value.

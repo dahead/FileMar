@@ -22,22 +22,22 @@ impl Stage<'_> {
     /// The item drawn under window position `p`: a file in front, else a house behind.
     pub(crate) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemIx> {
         let l = self.course.level_items(vcx)?;
-        if let Some(k) = self.object_under(vcx, p) {
-            return Some(l.objects[k].item);
+        if let Some(o) = self.object_under(vcx, p) {
+            return Some(o.item);
         }
         let q = self.level_point(p);
         let x = q.x / T;
-        let h = l.houses.get(l.house_at(x)?)?;
+        let h = l.house(l.house_at(x)?)?;
         let base = GROUND - TERRACE;
         let top = base - crate::model::house_height(self.watch.count(vcx, h.item));
         (q.y >= top * T && q.y <= base * T).then_some(h.item)
     }
 
-    /// The object (index in the level) drawn under window position `p`.
-    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    /// The object drawn under window position `p`.
+    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<&crate::model::Object> {
         let q = self.level_point(p);
         let slack = 3.0;
-        self.course.level.objects.iter().position(|o| {
+        self.course.level.objects.iter().find(|o| {
             let (x, y) = (o.x * T, o.y * T);
             let h = self.exhibit(vcx, o.item).height();
             let half = h / 2.0;

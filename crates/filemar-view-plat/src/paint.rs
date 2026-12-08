@@ -102,11 +102,8 @@ impl Plat {
         };
         let theme = Theme::on(self.paint.theme, self.course.ground);
         let tiles = art::art().tiles(self.paint.theme, self.course.ground);
-        let way_on = if self.course.part + 1 < super::parts(&vcx.read()) || self.watch.next_folder().is_some() {
-            WayOn::Open
-        } else {
-            WayOn::None
-        };
+        let more_parts = self.course.part.next(vcx.core.shown().view().len()).is_some();
+        let way_on = if more_parts || self.watch.next_folder().is_some() { WayOn::Open } else { WayOn::None };
         moving |= self.exhibits.thumbnails(vcx, &draws, cx);
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
         let mut houses = std::mem::take(&mut self.paint.house_draws);
@@ -189,7 +186,7 @@ impl Stage<'_> {
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let today = Timestamp::now();
         let mut animating = false;
-        for (k, o) in self.course.level.objects.iter().enumerate() {
+        for (k, o) in self.course.level.objects_by_ix() {
             let (x, y) = (o.x * T, o.y * T);
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;

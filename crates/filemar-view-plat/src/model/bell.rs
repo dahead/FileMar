@@ -6,7 +6,7 @@
 //! verifies this for every level it is given.
 
 use super::body::{Body, HALF_W, JUMP_HEIGHT};
-use super::level::{Level, Object};
+use super::level::{Level, Object, ObjectIx};
 
 /// The bell's bottom above its file's floor, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
 pub(crate) const RISE: f32 = 5.0;
@@ -28,10 +28,10 @@ pub(super) const fn reachable() -> bool {
 }
 
 /// The object whose bell the step that moved `body` from feet height `y_before` rang, if any.
-pub(crate) fn rung(level: &Level, y_before: f32, body: &Body) -> Option<usize> {
-    let (tx, ty) = body.takeoff()?;
-    let k = level.object_at(tx, ty)?;
-    let o = &level.objects[k];
+pub(crate) fn rung(level: &Level, y_before: f32, body: &Body) -> Option<ObjectIx> {
+    let from = body.takeoff()?;
+    let k = level.object_at(from.x, from.y)?;
+    let o = &level[k];
     let b = bottom(o);
     let (head_before, head) = (y_before - HEAD, body.y() - HEAD);
     let crossed = head_before > b && head <= b;

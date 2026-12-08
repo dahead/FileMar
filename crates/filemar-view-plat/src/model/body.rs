@@ -57,6 +57,13 @@ pub(crate) struct Input {
     pub jump_pressed: bool,
 }
 
+/// Where the feet were when a jump started.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Takeoff {
+    pub x: f32,
+    pub y: f32,
+}
+
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Events {
@@ -78,8 +85,8 @@ pub(crate) struct Body {
     facing: Facing,
     /// Tiles walked (for the run animation).
     walked: f32,
-    /// Where the feet were when the jump in progress started (`None`: not jumping).
-    takeoff: Option<(f32, f32)>,
+    /// Where the jump in progress started (`None`: not jumping).
+    takeoff: Option<Takeoff>,
     coyote: f32,
     buffer: f32,
 }
@@ -119,8 +126,8 @@ impl Body {
         self.walked
     }
 
-    /// Where the feet were when the jump in progress started (`None`: not jumping).
-    pub(crate) fn takeoff(&self) -> Option<(f32, f32)> {
+    /// Where the jump in progress started (`None`: not jumping).
+    pub(crate) fn takeoff(&self) -> Option<Takeoff> {
         self.takeoff
     }
 
@@ -191,7 +198,7 @@ impl Body {
         if self.buffer > 0.0 && self.coyote > 0.0 {
             self.vy = -Self::jump_speed();
             (self.grounded, self.buffer, self.coyote) = (false, 0.0, 0.0);
-            self.takeoff = Some((self.x, self.y));
+            self.takeoff = Some(Takeoff { x: self.x, y: self.y });
             ev.jumped = true;
         }
         if !input.jump_held && self.vy < 0.0 {

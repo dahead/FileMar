@@ -3,15 +3,29 @@
 //! which item the character's place means; building it is in [`super::stacks`].
 
 use super::stacks::Stacks;
-use crate::model::{Ground, Level};
-use filemar_fs::listing::ItemIx;
+use crate::model::{Ground, HouseIx, Level, ObjectIx, PartIx, Span};
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_view::built::ViewStamp;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
-/// What the level was built for: load generation, view version, content version, part, cleanup mode.
-pub(crate) type BuiltFor = (ViewStamp, u64, usize, bool);
+/// What the level was built for: the shown items, the content's version, the part and the cleanup mode.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct BuiltFor {
+    pub(crate) view: ViewStamp,
+    pub(crate) content: u64,
+    pub(crate) part: PartIx,
+    pub(crate) cleanup: bool,
+}
+
+/// Where the character stands relative to the files and houses: the list row of the nearest one at or left of it
+/// and how far right of that one's middle (a rebuilt level puts the character there again).
+#[derive(Clone, Copy)]
+pub(crate) struct Anchor {
+    pub(crate) pos: Row,
+    pub(crate) dx: f32,
+}
 
 /// The level and what it was built for: the level, the part shown, what it was built for, the folder it shows
 /// (another one starts the character at the left end), the folder just left upwards (the character arrives at its
@@ -20,58 +34,54 @@ pub(crate) type BuiltFor = (ViewStamp, u64, usize, bool);
 #[derive(Default)]
 pub(crate) struct Course {
     pub(crate) level: Level,
-    pub(crate) part: usize,
+    pub(crate) part: PartIx,
     pub(crate) built: Option<BuiltFor>,
     pub(crate) folder: Option<Place>,
     pub(crate) came_from: Option<Place>,
     pub(crate) start_at: Option<ItemRef>,
     pub(crate) seed: u32,
     pub(crate) ground: Ground,
-    pub(crate) at: Option<usize>,
-    pub(crate) house: Option<usize>,
+    pub(crate) at: Option<ObjectIx>,
+    pub(crate) house: Option<HouseIx>,
 }
 
 impl Course {
-    /// Where the character (at `x`) stands relative to the files and houses: the list position of the nearest one at
-    /// or left of it and how far right of that one's middle (a rebuilt level puts it there again).
-    pub(crate) fn anchor(&self, x: f32) -> Option<(usize, f32)> {
+    /// Where the character (at `x`) stands relative to the files and houses.
+    pub(crate) fn anchor(&self, x: f32) -> Option<Anchor> {
         let l = &self.level;
-        let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| (o.pos, o.x));
-        let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| (h.pos, h.x));
-        let (pos, at) = match (file, house) {
-            (Some(f), Some(h)) => {
-                if f.1 >= h.1 {
-                    f
-                } else {
-                    h
-                }
-            }
-            (f, h) => f.or(h)?,
-        };
-        Some((pos, x - at))
+        let at = |pos: Row, middle: f32| Anchor { pos, dx: x - middle };
+        let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| at(o.pos, o.x));
+        let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| at(h.pos, h.x));
+        match (file, house) {
+            // The nearer one: the one the character is less far right of.
+            (Some(f), Some(h)) => Some(if f.dx <= h.dx { f } else { h }),
+            (f, h) => f.or(h),
+        }
     }
 
-    /// The list position the character arrives at, once the folder is listed: the folder it came up from, or the
-    /// list's cursor when the view was switched on.
-    pub(crate) fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<usize> {
+    /// The list row the character arrives at, once the folder is listed: the folder it came up from (found by its
+    /// name among the shown items, which are all the list knows of it), or the list's cursor when the view was
+    /// switched on.
+    pub(crate) fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<Row> {
         if vcx.is_loading() {
             return None;
         }
+        let view = vcx.core.shown().view();
         if let Some(r) = self.start_at.take() {
             let item = vcx.core.content().resolve(r)?;
-            return vcx.core.shown().view().iter().position(|&i| i == item);
+            return filemar_fs::listing::row_of(view, item);
         }
         let from = self.came_from.take()?;
         let name = from.name()?;
-        vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)
+        view.iter().position(|&i| vcx.core.listing().os_name(i) == name).map(Row::new)
     }
 
-    /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its
+    /// The x where the character stands at the item in list row `pos` of the shown part: its file's (or its
     /// stack's, by `stacks`) middle, or its house's.
-    pub(crate) fn spot(&self, vcx: &ViewRead<'_>, pos: usize, stacks: Option<&Stacks>) -> Option<f32> {
+    pub(crate) fn spot(&self, vcx: &ViewRead<'_>, pos: Row, stacks: Option<&Stacks>) -> Option<f32> {
         let l = self.level_items(vcx)?;
-        let item = *vcx.core.shown().view().get(pos)?;
-        let front = stacks.and_then(|s| s.stack_of.get(&item)).copied().unwrap_or(item);
+        let item = pos.item(vcx.core.shown().view())?;
+        let front = stacks.and_then(|s| s.stack_of(item)).map_or(item, |stack| stack.front);
         let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
         file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
     }
@@ -86,17 +96,22 @@ impl Course {
     /// The level for what reads its files' and houses' list items: only while it was built for the items shown
     /// now, `None` between a change of the list and the next paint (its geometry stays usable).
     pub(crate) fn level_items(&self, vcx: &ViewRead<'_>) -> Option<&Level> {
-        self.built.is_some_and(|b| b.0 == vcx.core.view_stamp()).then_some(&self.level)
+        self.built.is_some_and(|b| b.view == vcx.core.view_stamp()).then_some(&self.level)
+    }
+
+    /// Whether the level was built in the cleanup mode (problem files show as critters).
+    pub(crate) fn cleanup(&self) -> bool {
+        self.built.is_some_and(|b| b.cleanup)
     }
 
     /// The list item the character stands at.
     pub(crate) fn at_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
-        self.at.and_then(|k| self.level_items(vcx)?.objects.get(k)).map(|o| o.item)
+        self.at.and_then(|k| self.level_items(vcx)?.object(k)).map(|o| o.item)
     }
 
     /// The folder (list item) of the house the character stands in front of.
     pub(crate) fn house_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
-        self.house.and_then(|k| self.level_items(vcx)?.houses.get(k)).map(|h| h.item)
+        self.house.and_then(|k| self.level_items(vcx)?.house(k)).map(|h| h.item)
     }
 
     /// The highlighted target: the file the character stands at, else the house in front.
@@ -110,11 +125,11 @@ impl Course {
     }
 
     /// The slots of the fanned-out stack's files (tiles).
-    pub(crate) fn fanned_range(&self) -> Option<(f32, f32)> {
+    pub(crate) fn fanned_range(&self) -> Option<Span> {
         let objects = &self.level.objects;
         let first = objects.iter().find(|o| o.fanned)?;
         let last = objects.iter().rfind(|o| o.fanned)?;
-        Some((first.x0, last.x1))
+        Some(Span { x0: first.x0, x1: last.x1 })
     }
 
     /// How many items into the shown part the character (at `x`) is, by the files and houses left of it.

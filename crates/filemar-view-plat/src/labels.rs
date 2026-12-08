@@ -51,9 +51,8 @@ pub(super) fn parent_name(vcx: &ViewRead<'_>) -> String {
 impl Stage<'_> {
     /// What the way on at the right end leads to (`None`: nowhere).
     pub(super) fn way_on_text(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        let (part, parts) = (self.course.part, super::parts(vcx));
-        if part + 1 < parts {
-            return Some(tf!("plat.part_of", part + 2, parts));
+        if let Some(next) = self.course.part.next(vcx.core.shown().view().len()) {
+            return Some(tf!("plat.part_of", next.number(), super::parts(vcx)));
         }
         self.watch.next_folder().map(|p| p.label(&[]).into_owned())
     }
@@ -68,14 +67,15 @@ impl Stage<'_> {
         let ground = GROUND * T;
         let course = self.course;
         // The ways at both ends.
-        let up = if course.part > 0 {
-            tf!("plat.part_of", course.part, super::parts(vcx))
-        } else {
-            let name = parent_name(vcx);
-            if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
+        let up = match course.part.prev() {
+            Some(prev) => tf!("plat.part_of", prev.number(), super::parts(vcx)),
+            None => {
+                let name = parent_name(vcx);
+                if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
+            }
         };
         let at = self.screen_at(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
-        let arrow = if course.part > 0 { "←" } else { "↑" };
+        let arrow = if course.part.prev().is_some() { "←" } else { "↑" };
         paint_plate(
             pt,
             at,
@@ -105,7 +105,7 @@ impl Stage<'_> {
             let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.paint.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        for (k, o) in course.level.objects.iter().enumerate() {
+        for (k, o) in course.level.objects_by_ix() {
             if !visible(o.x * T) || course.at == Some(k) {
                 continue;
             }
@@ -134,7 +134,7 @@ impl Stage<'_> {
         let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let room = HOUSE_W * T * self.paint.px - 2.0;
-        for (k, h) in self.course.level.houses.iter().enumerate() {
+        for (k, h) in self.course.level.houses_by_ix() {
             if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.course.house == Some(k) {
                 continue;
             }

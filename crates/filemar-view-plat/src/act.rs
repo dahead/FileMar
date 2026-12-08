@@ -11,7 +11,7 @@ use super::{Overlay, Plat, Then};
 use crate::model::{Action, Exhibit, Facing, HouseKind};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -49,9 +49,9 @@ pub(crate) enum Act {
     Parent,
     /// Back to the view the tab had before.
     Leave,
-    /// Puts the character at a list item, or at a list position.
+    /// Puts the character at a list item, or at a list row.
     WarpTo(ItemIx),
-    WarpPos(usize),
+    WarpPos(Row),
     /// Goes to another folder.
     Navigate(Place),
     /// The context menu at a point: of an item (selected first), or of the folder.
@@ -135,7 +135,7 @@ impl Plat {
                 vcx.request(ListRequest::SetMode(mode));
             }
             Act::WarpTo(item) => {
-                if let Some(pos) = vcx.core.shown().view().iter().position(|&i| i == item) {
+                if let Some(pos) = filemar_fs::listing::row_of(vcx.core.shown().view(), item) {
                     self.warp_to_pos(vcx, pos, cx);
                 }
             }
@@ -177,7 +177,7 @@ impl Plat {
         let y_before = self.player.body.y();
         let ev = self.player.body.step(&self.course.level, input, dt);
         if let Some(k) = crate::model::bell_rung(&self.course.level, y_before, &self.player.body) {
-            let item = self.course.level.objects[k].item;
+            let item = self.course.level[k].item;
             self.exhibits.toggle(vcx, item);
             self.screen.rang = Some((vcx.core.content().item_ref(item), now));
         }
@@ -185,15 +185,18 @@ impl Plat {
             self.use_aimed(vcx, item, cx);
         }
         let part = self.course.part;
-        match ev.edge {
-            Some(Facing::Right) if part + 1 < super::parts(&vcx.read()) => self.show_part(vcx, part + 1, false, cx),
-            Some(Facing::Left) if part > 0 => self.show_part(vcx, part - 1, true, cx),
-            _ => {}
+        let beside = match ev.edge {
+            Some(Facing::Right) => part.next(vcx.core.shown().view().len()).map(|next| (next, false)),
+            Some(Facing::Left) => part.prev().map(|prev| (prev, true)),
+            None => None,
+        };
+        if let Some((part, at_end)) = beside {
+            self.show_part(vcx, part, at_end, cx);
         }
         // The fanned stack gathers again once the character is a slot away from its files.
-        if let Some((x0, x1)) = self.course.fanned_range() {
+        if let Some(fanned) = self.course.fanned_range() {
             let x = self.player.body.x();
-            if x < x0 - FILE_W * tp::GATHER_SLOTS || x > x1 + FILE_W * tp::GATHER_SLOTS {
+            if x < fanned.x0 - FILE_W * tp::GATHER_SLOTS || x > fanned.x1 + FILE_W * tp::GATHER_SLOTS {
                 self.exhibits.fanned = None;
                 self.rebuild(vcx, cx);
             }
@@ -274,16 +277,15 @@ impl Plat {
         }
         let part = self.course.part;
         if (b.x() - WAY_UP_X).abs() < WAY_REACH {
-            if part > 0 {
-                self.show_part(vcx, part - 1, true, cx);
-            } else {
-                self.act(vcx, Act::Parent, cx);
+            match part.prev() {
+                Some(prev) => self.show_part(vcx, prev, true, cx),
+                None => self.act(vcx, Act::Parent, cx),
             }
             return true;
         }
         if (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH {
-            if part + 1 < super::parts(&vcx.read()) {
-                self.show_part(vcx, part + 1, false, cx);
+            if let Some(next) = part.next(vcx.core.shown().view().len()) {
+                self.show_part(vcx, next, false, cx);
             } else if let Some(next) = self.watch.next_folder() {
                 self.go(vcx, Then::Enter(next), cx);
             } else {
@@ -297,11 +299,10 @@ impl Plat {
     /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
     pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, cx: &mut App) {
-        if self.exhibits.is_stack(&vcx.read(), item) {
+        if let Some(n) = self.exhibits.gathered(&vcx.read(), item).map(|stack| stack.len()) {
             // The stack fans out (the one fanned before gathers again).
             self.exhibits.fanned = Some(vcx.core.content().item_ref(item));
             self.rebuild(vcx, cx);
-            let n = self.exhibits.stacks_now(&vcx.read()).and_then(|s| s.stacks.get(&item)).map_or(0, Vec::len);
             return self.screen.toast(vcx, tn!("plat.fanned_out", n, n));
         }
         let (file, place) = (vcx.item_location(item), vcx.item_place(item));

@@ -11,8 +11,9 @@
 
 use super::house::{HOUSE_W, House};
 use super::sign::Sign;
-use super::terrain::{FloorKind, SizeClass, Terrain};
-use filemar_fs::listing::ItemIx;
+use super::terrain::{FloorKind, SizeClass, Span, Terrain};
+use filemar_fs::listing::{ItemIx, Row, Rows};
+use std::ops::Index;
 
 /// Pixels per tile.
 pub(crate) const TILE_PX: usize = 16;
@@ -28,26 +29,96 @@ pub(crate) const WAY_UP_X: f32 = 3.0;
 pub(crate) const FILE_W: f32 = 3.0;
 pub(crate) const GAP_W: f32 = 2.0;
 /// The most items in one part of a level.
-pub(crate) const PART_ITEMS: usize = 200;
+const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
 pub(crate) const WAY_REACH: f32 = 1.6;
+
+/// A part of a folder's level: a folder with more items than one level holds is cut into parts of
+/// [`PART_ITEMS`] items in the list's order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct PartIx(usize);
+
+impl PartIx {
+    /// The part that shows list row `row`.
+    pub(crate) fn of(row: Row) -> PartIx {
+        PartIx(row.as_usize() / PART_ITEMS)
+    }
+
+    /// How many parts the level of a list of `shown` items has (at least one).
+    pub(crate) fn count(shown: usize) -> usize {
+        shown.div_ceil(PART_ITEMS).max(1)
+    }
+
+    /// The parts of the level of a list of `shown` items, in order.
+    pub(crate) fn all(shown: usize) -> impl Iterator<Item = PartIx> {
+        (0..Self::count(shown)).map(PartIx)
+    }
+
+    /// The last part of the level of a list of `shown` items.
+    pub(crate) fn last(shown: usize) -> PartIx {
+        PartIx(Self::count(shown) - 1)
+    }
+
+    /// The part's number as the user counts: the first is 1.
+    pub(crate) fn number(self) -> usize {
+        self.0 + 1
+    }
+
+    /// The part before this one.
+    pub(crate) fn prev(self) -> Option<PartIx> {
+        self.0.checked_sub(1).map(PartIx)
+    }
+
+    /// The part after this one in the level of a list of `shown` items.
+    pub(crate) fn next(self, shown: usize) -> Option<PartIx> {
+        (self.0 + 1 < Self::count(shown)).then_some(PartIx(self.0 + 1))
+    }
+
+    /// The list row of the part's first item.
+    pub(crate) fn first_row(self) -> Row {
+        Row::new(self.0 * PART_ITEMS)
+    }
+
+    /// The list rows the part shows of a list of `shown` items.
+    pub(crate) fn rows(self, shown: usize) -> Rows {
+        let start = (self.0 * PART_ITEMS).min(shown);
+        Rows::new(Row::new(start), Row::new((start + PART_ITEMS).min(shown)))
+    }
+}
+
+/// The place of a file object in a level's objects, from the left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct ObjectIx(usize);
+
+/// The place of a house in a level's back row, from the left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct HouseIx(usize);
+
+/// What an entry is placed as.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum EntryKind {
+    /// A folder (or a link to one): a house in the back row.
+    House,
+    /// A file, or a stack of related files, on a pedestal.
+    File {
+        /// Bytes (of a stack: of all its files).
+        size: u64,
+        /// The files it stands for: 1, or more for a stack.
+        count: u32,
+        /// One of the files of a stack that is fanned out.
+        fanned: bool,
+    },
+}
 
 /// An item to place.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Entry {
     pub item: ItemIx,
-    /// Its position in the list's order (over all parts; a stack: of its first file).
-    pub pos: usize,
-    /// A folder (or a link to one): a house in the back row.
-    pub folder: bool,
+    /// Its row in the list's order (over all parts; a stack: of its first file).
+    pub pos: Row,
     pub hidden: bool,
     pub sign: Sign,
-    /// Bytes (of a stack: of all its files).
-    pub size: u64,
-    /// The files it stands for: 1, or more for a stack of related files.
-    pub count: u32,
-    /// One of the files of a stack that is fanned out.
-    pub fanned: bool,
+    pub kind: EntryKind,
 }
 
 /// A placed file or stack on its pedestal.
@@ -61,8 +132,8 @@ pub(crate) struct Object {
     /// Its slot.
     pub x0: f32,
     pub x1: f32,
-    /// Its position in the list's order (over all parts).
-    pub pos: usize,
+    /// Its row in the list's order (over all parts).
+    pub pos: Row,
     /// Its size class (the pedestal's height).
     pub class: SizeClass,
     pub count: u32,
@@ -74,8 +145,8 @@ pub(crate) struct Object {
 pub(crate) struct Post {
     pub x: f32,
     pub sign: Sign,
-    /// The list position of the group's first item.
-    pub pos: usize,
+    /// The list row of the group's first item.
+    pub pos: Row,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -87,8 +158,8 @@ pub(crate) struct Level {
     pub posts: Vec<Post>,
     /// Where each zone (sort group) starts, from the left; the first starts at 0.
     pub zones: Vec<f32>,
-    /// The x ranges of the secret areas (runs of hidden files).
-    pub secrets: Vec<(f32, f32)>,
+    /// The secret areas (runs of hidden files).
+    pub secrets: Vec<Span>,
 }
 
 impl Level {
@@ -103,14 +174,17 @@ impl Level {
         for e in entries {
             let pos = e.pos;
             let x = t.end();
-            if e.folder {
-                let x0 = x.max(houses_end);
-                houses_end = x0 + HOUSE_W;
-                let x1 = houses_end;
-                l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: f32::midpoint(x0, x1), pos });
-                continue;
-            }
-            let class = SizeClass::of(e.size);
+            let (size, count, fanned) = match e.kind {
+                EntryKind::House => {
+                    let x0 = x.max(houses_end);
+                    houses_end = x0 + HOUSE_W;
+                    let x1 = houses_end;
+                    l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: f32::midpoint(x0, x1), pos });
+                    continue;
+                }
+                EntryKind::File { size, count, fanned } => (size, count, fanned),
+            };
+            let class = SizeClass::of(size);
             let y = GROUND - class.pedestal_height();
             if e.sign != Sign::None && last != Some(e.sign) {
                 let gap_y = t.floors().last().map_or(GROUND, |f| f.y).max(y);
@@ -124,8 +198,8 @@ impl Level {
             let f = t.floors()[t.floors().len() - 1];
             if e.hidden {
                 match l.secrets.last_mut() {
-                    Some(prev) if (prev.1 - f.x0).abs() < 0.01 => prev.1 = f.x1,
-                    _ => l.secrets.push((f.x0, f.x1)),
+                    Some(prev) if (prev.x1 - f.x0).abs() < 0.01 => prev.x1 = f.x1,
+                    _ => l.secrets.push(Span { x0: f.x0, x1: f.x1 }),
                 }
             }
             l.objects.push(Object {
@@ -137,8 +211,8 @@ impl Level {
                 x1: f.x1,
                 pos,
                 class,
-                count: e.count,
-                fanned: e.fanned,
+                count,
+                fanned,
             });
         }
         let to_end = (houses_end - t.end()).max(0.0) + END;
@@ -163,20 +237,49 @@ impl Level {
     }
 
     /// The object the character stands at: its slot holds `x` and it stands on the floor the feet are on.
-    pub(crate) fn object_at(&self, x: f32, feet: f32) -> Option<usize> {
+    pub(crate) fn object_at(&self, x: f32, feet: f32) -> Option<ObjectIx> {
         let k = self.objects.partition_point(|o| o.x1 <= x);
         let o = self.objects.get(k)?;
-        (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(k)
+        (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(ObjectIx(k))
     }
 
     /// The house the character at `x` stands in front of.
-    pub(crate) fn house_at(&self, x: f32) -> Option<usize> {
+    pub(crate) fn house_at(&self, x: f32) -> Option<HouseIx> {
         let k = self.houses.partition_point(|h| h.x1 <= x);
-        self.houses.get(k).filter(|h| h.x0 <= x).map(|_| k)
+        self.houses.get(k).filter(|h| h.x0 <= x).map(|_| HouseIx(k))
+    }
+
+    /// Object `ix`; `None` when the level was built anew with fewer objects since `ix` was found.
+    pub(crate) fn object(&self, ix: ObjectIx) -> Option<&Object> {
+        self.objects.get(ix.0)
+    }
+
+    /// House `ix`; `None` when the level was built anew with fewer houses since `ix` was found.
+    pub(crate) fn house(&self, ix: HouseIx) -> Option<&House> {
+        self.houses.get(ix.0)
+    }
+
+    /// The objects from the left, each with its place.
+    pub(crate) fn objects_by_ix(&self) -> impl DoubleEndedIterator<Item = (ObjectIx, &Object)> {
+        self.objects.iter().enumerate().map(|(k, o)| (ObjectIx(k), o))
+    }
+
+    /// The houses from the left, each with its place.
+    pub(crate) fn houses_by_ix(&self) -> impl DoubleEndedIterator<Item = (HouseIx, &House)> {
+        self.houses.iter().enumerate().map(|(k, h)| (HouseIx(k), h))
     }
 
     /// The zone (sort group, counted from the left) at `x`.
     pub(crate) fn zone_at(&self, x: f32) -> usize {
         self.zones.partition_point(|&z| z <= x).saturating_sub(1)
+    }
+}
+
+/// An object of the level it was found in.
+impl Index<ObjectIx> for Level {
+    type Output = Object;
+
+    fn index(&self, ix: ObjectIx) -> &Object {
+        &self.objects[ix.0]
     }
 }

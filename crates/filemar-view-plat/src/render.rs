@@ -6,7 +6,7 @@
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
-use crate::model::{Exhibit, Facing, FileProblem, GROUND, Level, TILE_PX, WAY_UP_X};
+use crate::model::{Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use filemar_view::file_age::FileAge;
@@ -96,8 +96,8 @@ pub(super) struct Scene<'a> {
     pub(crate) seed: u32,
     pub(crate) objects: &'a [ObjDraw],
     pub(crate) houses: &'a [super::houses::HouseDraw],
-    /// The slots of the fanned-out stack's files (tiles).
-    pub(crate) fanned: Option<(f32, f32)>,
+    /// The slots of the fanned-out stack's files.
+    pub(crate) fanned: Option<Span>,
     /// The paintings' pictures by item (`thumbs`).
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
@@ -141,7 +141,7 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
     }
     let ground = GROUND * T - cy;
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
-    for &(x0, x1) in &s.level.secrets {
+    for &Span { x0, x1 } in &s.level.secrets {
         let (a, b) = (x0 * T - cx, x1 * T - cx);
         let top = (s.level.top(x0, x1) - SECRET_H) * T - cy;
         fill(c, a as i32, top as i32, b as i32, ground as i32, |x, y| {

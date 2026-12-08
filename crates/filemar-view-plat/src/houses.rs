@@ -51,7 +51,9 @@ impl Stage<'_> {
     pub(crate) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();
         let now = Timestamp::now();
-        for (k, h) in self.course.level.houses.iter().enumerate() {
+        for (n, (k, h)) in self.course.level.houses_by_ix().enumerate() {
+            // Every second house has the other plain wall color.
+            let alternate = n % 2 == 1;
             let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
                 continue;
@@ -59,7 +61,7 @@ impl Stage<'_> {
             let newest = self.watch.newest(vcx, h.item);
             let wall = match vcx.folder_color(h.item) {
                 Some(c) => c.to_pixel(),
-                None if k % 2 == 1 => WALL_ALT,
+                None if alternate => WALL_ALT,
                 None => WALL,
             };
             out.push(HouseDraw {

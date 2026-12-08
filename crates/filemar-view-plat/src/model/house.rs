@@ -2,7 +2,7 @@
 //! one entry is a small cottage, one of a thousand the tallest house), and its windows are lit when something in
 //! it changed within the last week.
 
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
 use std::time::Duration;
 
@@ -25,8 +25,8 @@ pub(crate) struct House {
     pub x0: f32,
     pub x1: f32,
     pub x: f32,
-    /// Its position in the list's order (over all parts).
-    pub pos: usize,
+    /// Its row in the list's order (over all parts).
+    pub pos: Row,
 }
 
 /// The height (tiles) of the house of a folder with `entries` entries (`None`: not counted yet).

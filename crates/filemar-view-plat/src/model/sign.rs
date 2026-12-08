@@ -4,7 +4,7 @@
 
 use chrono::TimeZone;
 use filemar_fs::listing::SortKey;
-use filemar_fs::listing::{ExtId, ItemIx, Listing, SizeGroup};
+use filemar_fs::listing::{DateKind, ExtId, ItemIx, Listing, SizeGroup};
 use filemar_fs::time::Timestamp;
 
 /// A sort group, as a signpost names it.
@@ -33,55 +33,89 @@ pub(crate) enum Sign {
 const FIRST_YEAR: i32 = 1970;
 const LAST_YEAR: i32 = 2200;
 
+/// Which of a file's dates the years are of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SignDate {
+    Kind(DateKind),
+    /// When the file's attributes changed last.
+    Changed,
+}
+
+/// How a sort key groups the files.
+enum Rule {
+    /// By the first letter of the name.
+    Names,
+    /// By the local year of a date: `starts` holds the start of each year from [`FIRST_YEAR`] on, in Unix seconds
+    /// (the search key of [`Timestamp::unix`]).
+    Years {
+        date: SignDate,
+        starts: Vec<i64>,
+    },
+    Types,
+    Sizes,
+    /// No groups.
+    Ungrouped,
+}
+
 /// Names the groups of one sort key; the start of every local year is worked out once, so a large folder costs a
 /// binary search per item instead of a time zone conversion.
 pub(crate) struct Signer {
-    key: SortKey,
-    /// The start of each year from [`FIRST_YEAR`] on, in Unix seconds (the search key of [`Timestamp::unix`]).
-    years: Vec<i64>,
+    rule: Rule,
 }
 
 impl Signer {
     pub(crate) fn new(key: SortKey) -> Self {
-        let dated = matches!(key, SortKey::Modified | SortKey::Created | SortKey::Accessed | SortKey::Changed);
-        let years = if dated {
-            (FIRST_YEAR..=LAST_YEAR)
-                .map(|y| {
-                    chrono::Local.with_ymd_and_hms(y, 1, 1, 0, 0, 0).earliest().map_or(i64::MIN, |d| d.timestamp())
-                })
-                .collect()
-        } else {
-            Vec::new()
+        let rule = match key {
+            SortKey::Name => Rule::Names,
+            SortKey::Modified => years(SignDate::Kind(DateKind::Modified)),
+            SortKey::Created => years(SignDate::Kind(DateKind::Created)),
+            SortKey::Accessed => years(SignDate::Kind(DateKind::Accessed)),
+            SortKey::Changed => years(SignDate::Changed),
+            SortKey::Type => Rule::Types,
+            SortKey::Size => Rule::Sizes,
+            SortKey::Compare | SortKey::Tags => Rule::Ungrouped,
         };
-        Signer { key, years }
-    }
-
-    fn year(&self, t: Option<Timestamp>) -> Sign {
-        let Some(t) = t else { return Sign::NoDate };
-        match self.years.partition_point(|&s| s <= t.unix()) {
-            0 => Sign::NoDate,
-            k => Sign::Year(FIRST_YEAR + k as i32 - 1),
-        }
+        Signer { rule }
     }
 
     /// The group of item `i` of `l`.
     pub(crate) fn sign(&self, l: &Listing, i: ItemIx) -> Sign {
         let it = &l[i];
-        match self.key {
-            SortKey::Name if it.is_dir() => Sign::Folders,
-            SortKey::Name => match l.name(i).chars().next() {
+        match &self.rule {
+            Rule::Names if it.is_dir() => Sign::Folders,
+            Rule::Names => match l.name(i).chars().next() {
                 Some(c) if c.is_alphabetic() => Sign::Letter(c.to_uppercase().next().unwrap_or(c)),
                 Some(c) if c.is_ascii_digit() => Sign::Digits,
                 _ => Sign::Symbols,
             },
-            SortKey::Modified => self.year(it.modified),
-            SortKey::Created => self.year(it.created),
-            SortKey::Accessed => self.year(l.accessed(i)),
-            SortKey::Changed => self.year(l.changed(i)),
-            SortKey::Type | SortKey::Size if it.is_dir() => Sign::Folders,
-            SortKey::Type => Sign::Ext(it.ext_id),
-            SortKey::Size => Sign::Size(SizeGroup::of(it.size)),
-            SortKey::Compare | SortKey::Tags => Sign::None,
+            Rule::Years { date, starts } => {
+                let t = match date {
+                    SignDate::Kind(DateKind::Modified) => it.modified,
+                    SignDate::Kind(DateKind::Created) => it.created,
+                    SignDate::Kind(DateKind::Accessed) => l.accessed(i),
+                    SignDate::Changed => l.changed(i),
+                };
+                year(starts, t)
+            }
+            Rule::Types | Rule::Sizes if it.is_dir() => Sign::Folders,
+            Rule::Types => Sign::Ext(it.ext_id),
+            Rule::Sizes => Sign::Size(SizeGroup::of(it.size)),
+            Rule::Ungrouped => Sign::None,
         }
+    }
+}
+
+/// The rule that groups by the year of `date`.
+fn years(date: SignDate) -> Rule {
+    let start = |y| chrono::Local.with_ymd_and_hms(y, 1, 1, 0, 0, 0).earliest().map_or(i64::MIN, |d| d.timestamp());
+    Rule::Years { date, starts: (FIRST_YEAR..=LAST_YEAR).map(start).collect() }
+}
+
+/// The year `t` lies in, by the years' `starts`.
+fn year(starts: &[i64], t: Option<Timestamp>) -> Sign {
+    let Some(t) = t else { return Sign::NoDate };
+    match starts.partition_point(|&s| s <= t.unix()) {
+        0 => Sign::NoDate,
+        k => Sign::Year(FIRST_YEAR + k as i32 - 1),
     }
 }

@@ -12,7 +12,7 @@ use super::labels::{label_colors, sign_text};
 use super::{Overlay, Stage};
 use crate::model::{Exhibit, MarkShape};
 use crate::theme as tp;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
@@ -43,6 +43,13 @@ fn mark_color(class: FileClass) -> Rgba {
         FileClass::Binary => 0xF0E442,
         FileClass::Other => 0x999999,
     })
+}
+
+/// An item of the overview: its row in the list's order.
+struct Mark {
+    pos: Row,
+    item: ItemIx,
+    hidden: bool,
 }
 
 /// A folder on the world map.
@@ -179,13 +186,14 @@ impl PlatHud {
     pub(super) fn paint_overview(&mut self, stage: &Stage<'_>, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let a = stage.paint.area;
         let l = &stage.course.level;
-        let mut marks: Vec<(usize, ItemIx, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
-        marks.extend(l.houses.iter().map(|h| (h.pos, h.item, h.hidden)));
-        marks.sort_unstable_by_key(|m| m.0);
+        let files = l.objects.iter().map(|o| Mark { pos: o.pos, item: o.item, hidden: o.hidden });
+        let mut marks: Vec<Mark> = files.collect();
+        marks.extend(l.houses.iter().map(|h| Mark { pos: h.pos, item: h.item, hidden: h.hidden }));
+        marks.sort_unstable_by_key(|m| m.pos);
         let n = marks.len();
         let parts = super::parts(vcx);
         let title = if parts > 1 {
-            tf!("plat.overview_part", stage.course.part + 1, parts, tn!("common.items", n, n))
+            tf!("plat.overview_part", stage.course.part.number(), parts, tn!("common.items", n, n))
         } else {
             tf!("plat.overview", tn!("common.items", n, n))
         };
@@ -200,7 +208,7 @@ impl PlatHud {
         let mut rows = Vec::new();
         let mut posts = l.posts.iter().peekable();
         let focus = stage.course.focus_item(vcx);
-        for &(pos, item, hidden) in &marks {
+        for &Mark { pos, item, hidden } in &marks {
             while let Some(p) = posts.next_if(|p| p.pos <= pos) {
                 let label = sign_text(vcx, p.sign);
                 let w = f32::from(pt.shape(&label, Size::Small, text).width());

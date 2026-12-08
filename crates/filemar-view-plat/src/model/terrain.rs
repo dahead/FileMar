@@ -58,6 +58,20 @@ impl SizeClass {
         self as u8 as f32
     }
 }
+/// A stretch of the level along `x`, from `x0` up to `x1` (tiles).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Span {
+    pub x0: f32,
+    pub x1: f32,
+}
+
+impl Span {
+    /// Whether `x` lies in the stretch.
+    pub(crate) fn contains(self, x: f32) -> bool {
+        x >= self.x0 && x < self.x1
+    }
+}
+
 /// The most a floor differs from its neighbor (tiles), and the width of a step between two floors.
 pub(crate) const MAX_RISE: f32 = 1.0;
 pub(crate) const STEP_W: f32 = 0.75;

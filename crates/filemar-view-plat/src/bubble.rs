@@ -52,11 +52,10 @@ impl Stage<'_> {
         let k = |a| key_label(vcx.host().settings(pt.cx), a);
         let b = self.player.body;
         let on_ground = b.grounded() && b.y() >= GROUND - 0.01;
-        let house = self.course.house.and_then(|h| self.course.level.houses.get(h)).copied();
+        let house = self.course.house.and_then(|h| self.course.level.house(h)).copied();
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
-        let (title, detail, hint, top) = if let Some(o) = self.course.at.and_then(|k| self.course.level.objects.get(k))
-        {
+        let (title, detail, hint, top) = if let Some(o) = self.course.at.and_then(|k| self.course.level.object(k)) {
             let archive = matches!(vcx.item_place(o.item), Some(filemar_fs::path::Place::Archive(_)));
             let exhibit = self.exhibit(vcx, o.item);
             let hint = match exhibit {
@@ -97,10 +96,9 @@ impl Stage<'_> {
             let name = vcx.display_name(h.item).to_owned();
             (name, self.detail(vcx, h.item), hint, self.screen_at(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x() - WAY_UP_X).abs() < WAY_REACH {
-            let title = if self.course.part > 0 {
-                tf!("plat.back_to_part", self.course.part)
-            } else {
-                tf!("plat.up_to", parent_name(vcx))
+            let title = match self.course.part.prev() {
+                Some(prev) => tf!("plat.back_to_part", prev.number()),
+                None => tf!("plat.up_to", parent_name(vcx)),
             };
             let at = self.screen_at(WAY_UP_X * T, GROUND * T - super::art::DOOR_H as f32 - 30.0);
             (title, String::new(), tf!("plat.way_hint", k(Action::Interact)), at)

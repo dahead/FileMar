@@ -9,7 +9,7 @@ use super::render::{ObjDraw, ObjLook};
 use crate::model::{Exhibit, FileProblem, HouseKind, Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row, Rows};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::NodeFlag;
@@ -56,14 +56,29 @@ pub(super) struct Scan {
     loops: HashSet<OsString>,
 }
 
-/// The folder's changes and its subfolder scan, and the sort groups of the whole folder (list position, group) for
-/// the progress strip with what they are for.
+/// Where a sort group of the whole folder starts: the list row of its first file.
+#[derive(Clone, Copy)]
+pub(crate) struct SignGroup {
+    pub(crate) pos: Row,
+    pub(crate) sign: Sign,
+}
+
+/// What the sort groups were worked out for: the load, the shown items' version and the content's.
+#[derive(Clone, Copy, PartialEq)]
+struct GroupsFor {
+    load: u64,
+    shown: u64,
+    content: u64,
+}
+
+/// The folder's changes and its subfolder scan, and the sort groups of the whole folder for the progress strip
+/// with what they are for.
 #[derive(Default)]
 pub(crate) struct FolderWatch {
     pub(crate) live: Live,
     scan: Scan,
-    pub(crate) groups: Vec<(usize, Sign)>,
-    groups_for: Option<(u64, u64, u64)>,
+    pub(crate) groups: Vec<SignGroup>,
+    groups_for: Option<GroupsFor>,
 }
 
 impl Stage<'_> {
@@ -94,7 +109,7 @@ impl Stage<'_> {
         if it.is_dir() {
             return Exhibit::House(self.house_kind(vcx, item));
         }
-        if self.course.built.is_some_and(|b| b.3) {
+        if self.course.cleanup() {
             let name = vcx.core.listing().os_name(item);
             if it.is_link() && self.watch.scan.broken.contains(name) {
                 return Exhibit::Problem(FileProblem::BrokenLink);
@@ -137,7 +152,11 @@ impl FolderWatch {
 
     /// The sort groups of the whole folder, for the progress strip (worked out again only when the view changed).
     pub(crate) fn groups(&mut self, vcx: &ViewRead<'_>) {
-        let key = (vcx.core.content().load_generation(), vcx.core.shown().version(), vcx.core.content().version());
+        let key = GroupsFor {
+            load: vcx.core.content().load_generation(),
+            shown: vcx.core.shown().version(),
+            content: vcx.core.content().version(),
+        };
         if self.groups_for == Some(key) {
             return;
         }
@@ -145,15 +164,17 @@ impl FolderWatch {
         self.groups.clear();
         let signer = Signer::new(vcx.core.shown().sort().key);
         let mut last = None;
-        for (pos, &i) in vcx.core.shown().view().iter().enumerate() {
+        let view = vcx.core.shown().view();
+        for pos in Rows::all(view.len()) {
+            let i = view[pos];
             if vcx.core.listing().item(i).is_dir() {
                 continue;
             }
-            let s = signer.sign(vcx.core.listing(), i);
-            if s != Sign::None && last != Some(s) {
-                self.groups.push((pos, s));
+            let sign = signer.sign(vcx.core.listing(), i);
+            if sign != Sign::None && last != Some(sign) {
+                self.groups.push(SignGroup { pos, sign });
             }
-            last = Some(s);
+            last = Some(sign);
         }
     }
 
