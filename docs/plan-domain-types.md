@@ -428,7 +428,7 @@ Two sub-steps at different places in the order:
 - Small fixes: K1 for the tray tooltip, K4 (`Stream::finish` instead of waiting in `Drop`).
 - Findings: P5, P8, P15, P16, P19, RN1, SV13, A62, SV14, UP2, DL3, PF11, A31, A50, A70.
 
-#### D22 Translation runtime and tool
+#### D22 Translation runtime and tool **done**
 
 - `LanguageChoice` (D12), `NumberMarks`, the plural rule emitted by the build script, `HeaderField` enum, `Texts::{Single,
   Plural}` entries, `LanguageCode`, `SourcePos`, `MessageId`, `CallKind`, `Progress`.

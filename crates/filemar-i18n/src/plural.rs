@@ -1,7 +1,8 @@
 //! gettext plural rules: the `Plural-Forms` header (`nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 ? 1 : 2);`)
-//! parsed once into a small expression tree and evaluated per count. The expression is C: `?:`, `||`, `&&`,
+//! parsed once into the steps of its expression and evaluated per count. The expression is C: `?:`, `||`, `&&`,
 //! comparisons, `+ - * / %`, `!`, parentheses, `n` and integer literals; a comparison is 1 or 0.
 
+use std::borrow::Cow;
 use std::fmt;
 
 /// Why a `Plural-Forms` header does not parse.
@@ -37,24 +38,30 @@ impl fmt::Display for PluralRuleError {
 
 impl std::error::Error for PluralRuleError {}
 
-/// The plural rule of a language.
+/// The plural rule of a language: the number of forms and the expression that picks one, as steps in postfix order
+/// (operands first, then what joins them), so a rule can be a constant built into the binary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PluralRule {
     count: usize,
-    expr: Expr,
+    steps: Cow<'static, [Step]>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Expr {
+/// One step of a rule's expression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    /// The count the form is picked for.
     N,
     Num(u64),
-    Not(Box<Expr>),
-    Binary(Op, Box<Expr>, Box<Expr>),
-    Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// Negates the value before it.
+    Not,
+    /// Joins the two values before it.
+    Binary(Op),
+    /// `c ? a : b` of the three values before it.
+    Choice,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Op {
+pub(crate) enum Op {
     Or,
     And,
     Eq,
@@ -70,6 +77,27 @@ enum Op {
     Rem,
 }
 
+impl Op {
+    /// `a op b` as C counts it: a comparison is 1 or 0, a division by zero 0.
+    fn apply(self, a: u64, b: u64) -> u64 {
+        match self {
+            Op::Or => u64::from(a != 0 || b != 0),
+            Op::And => u64::from(a != 0 && b != 0),
+            Op::Eq => u64::from(a == b),
+            Op::Ne => u64::from(a != b),
+            Op::Lt => u64::from(a < b),
+            Op::Le => u64::from(a <= b),
+            Op::Gt => u64::from(a > b),
+            Op::Ge => u64::from(a >= b),
+            Op::Add => a.wrapping_add(b),
+            Op::Sub => a.wrapping_sub(b),
+            Op::Mul => a.wrapping_mul(b),
+            Op::Div => a.checked_div(b).unwrap_or(0),
+            Op::Rem => a.checked_rem(b).unwrap_or(0),
+        }
+    }
+}
+
 /// Binary operators by precedence, loosest first.
 const LEVELS: &[&[(&str, Op)]] = &[
     &[("||", Op::Or)],
@@ -81,33 +109,49 @@ const LEVELS: &[&[(&str, Op)]] = &[
 ];
 
 impl PluralRule {
-    /// English and every language with one singular form: `n != 1`.
-    pub fn english() -> PluralRule {
-        PluralRule { count: 2, expr: Expr::Binary(Op::Ne, Box::new(Expr::N), Box::new(Expr::Num(1))) }
+    /// A rule from its parts, for the tables the build script writes (it checked them by parsing the header).
+    pub(crate) const fn built(count: usize, steps: &'static [Step]) -> PluralRule {
+        PluralRule { count, steps: Cow::Borrowed(steps) }
+    }
+
+    /// The rule as the Rust expression that builds it with [`PluralRule::built`].
+    #[allow(dead_code, reason = "only the build script, which includes this module by path, writes rules as source")]
+    pub(crate) fn source(&self) -> String {
+        let steps: Vec<String> = self
+            .steps
+            .iter()
+            .map(|step| match step {
+                Step::Binary(op) => format!("crate::plural::Step::Binary(crate::plural::Op::{op:?})"),
+                Step::N | Step::Num(_) | Step::Not | Step::Choice => format!("crate::plural::Step::{step:?}"),
+            })
+            .collect();
+        format!("PluralRule::built({}, &[{}])", self.count, steps.join(", "))
     }
 
     /// Parses a `Plural-Forms` header value.
     pub fn parse(header: &str) -> Result<PluralRule, PluralRuleError> {
         let mut count = None;
-        let mut expr = None;
+        let mut steps = None;
         for part in header.split(';') {
             let Some((key, value)) = part.split_once('=') else { continue };
             match key.trim() {
                 "nplurals" => count = Some(value.trim().parse::<usize>().map_err(|_| PluralRuleError::BadCount)?),
                 "plural" => {
-                    let mut p = ExprParser { s: value.as_bytes(), at: 0 };
-                    let e = p.choice()?;
+                    let mut p = ExprParser { s: value.as_bytes(), at: 0, out: Vec::new() };
+                    p.choice()?;
                     p.skip_space();
                     if p.at != p.s.len() {
                         return Err(PluralRuleError::TrailingText(value[p.at..].to_owned()));
                     }
-                    expr = Some(e);
+                    steps = Some(p.out);
                 }
                 _ => {}
             }
         }
-        match (count, expr) {
-            (Some(count), Some(expr)) if (1..=6).contains(&count) => Ok(PluralRule { count, expr }),
+        match (count, steps) {
+            (Some(count), Some(steps)) if (1..=6).contains(&count) => {
+                Ok(PluralRule { count, steps: Cow::Owned(steps) })
+            }
             (Some(count), Some(_)) => Err(PluralRuleError::CountOutOfRange(count)),
             _ => Err(PluralRuleError::Incomplete),
         }
@@ -120,52 +164,39 @@ impl PluralRule {
 
     /// The plural form for count `n` (always below [`PluralRule::count`]).
     pub fn index(&self, n: u64) -> usize {
-        usize::try_from(eval(&self.expr, n)).unwrap_or(0).min(self.count - 1)
+        usize::try_from(eval(&self.steps, n).0).unwrap_or(0).min(self.count - 1)
     }
 }
 
-fn eval(e: &Expr, n: u64) -> u64 {
-    match e {
-        Expr::N => n,
-        Expr::Num(v) => *v,
-        Expr::Not(a) => u64::from(eval(a, n) == 0),
-        Expr::Choice(c, a, b) => {
-            if eval(c, n) != 0 {
-                eval(a, n)
-            } else {
-                eval(b, n)
-            }
+/// The value of the expression `steps` ends with, for count `n`, and the steps before that expression.
+fn eval(steps: &[Step], n: u64) -> (u64, &[Step]) {
+    let Some((last, rest)) = steps.split_last() else { return (0, steps) };
+    match *last {
+        Step::N => (n, rest),
+        Step::Num(v) => (v, rest),
+        Step::Not => {
+            let (a, rest) = eval(rest, n);
+            (u64::from(a == 0), rest)
         }
-        Expr::Binary(op, a, b) => {
-            let a = eval(a, n);
-            // `||` and `&&` need both sides only when the first does not decide.
-            match op {
-                Op::Or => return u64::from(a != 0 || eval(b, n) != 0),
-                Op::And => return u64::from(a != 0 && eval(b, n) != 0),
-                _ => {}
-            }
-            let b = eval(b, n);
-            match op {
-                Op::Eq => u64::from(a == b),
-                Op::Ne => u64::from(a != b),
-                Op::Lt => u64::from(a < b),
-                Op::Le => u64::from(a <= b),
-                Op::Gt => u64::from(a > b),
-                Op::Ge => u64::from(a >= b),
-                Op::Add => a.wrapping_add(b),
-                Op::Sub => a.wrapping_sub(b),
-                Op::Mul => a.wrapping_mul(b),
-                Op::Div => a.checked_div(b).unwrap_or(0),
-                Op::Rem => a.checked_rem(b).unwrap_or(0),
-                Op::Or | Op::And => unreachable!("handled above"),
-            }
+        Step::Binary(op) => {
+            let (b, rest) = eval(rest, n);
+            let (a, rest) = eval(rest, n);
+            (op.apply(a, b), rest)
+        }
+        Step::Choice => {
+            let (no, rest) = eval(rest, n);
+            let (yes, rest) = eval(rest, n);
+            let (cond, rest) = eval(rest, n);
+            (if cond != 0 { yes } else { no }, rest)
         }
     }
 }
 
+/// Reads the expression and writes its steps to `out`.
 struct ExprParser<'a> {
     s: &'a [u8],
     at: usize,
+    out: Vec<Step>,
 }
 
 impl ExprParser<'_> {
@@ -186,48 +217,50 @@ impl ExprParser<'_> {
         found && !split
     }
 
-    fn choice(&mut self) -> Result<Expr, PluralRuleError> {
-        let cond = self.binary(0)?;
+    fn choice(&mut self) -> Result<(), PluralRuleError> {
+        self.binary(0)?;
         if !self.eat("?") {
-            return Ok(cond);
+            return Ok(());
         }
-        let yes = self.choice()?;
+        self.choice()?;
         if !self.eat(":") {
             return Err(PluralRuleError::MissingColon);
         }
-        let no = self.choice()?;
-        Ok(Expr::Choice(Box::new(cond), Box::new(yes), Box::new(no)))
+        self.choice()?;
+        self.out.push(Step::Choice);
+        Ok(())
     }
 
-    fn binary(&mut self, level: usize) -> Result<Expr, PluralRuleError> {
+    fn binary(&mut self, level: usize) -> Result<(), PluralRuleError> {
         let Some(ops) = LEVELS.get(level) else { return self.unary() };
-        let mut left = self.binary(level + 1)?;
+        self.binary(level + 1)?;
         while let Some(&(_, op)) = ops.iter().find(|(token, _)| self.eat(token)) {
-            let right = self.binary(level + 1)?;
-            left = Expr::Binary(op, Box::new(left), Box::new(right));
+            self.binary(level + 1)?;
+            self.out.push(Step::Binary(op));
         }
-        Ok(left)
+        Ok(())
     }
 
-    fn unary(&mut self) -> Result<Expr, PluralRuleError> {
+    fn unary(&mut self) -> Result<(), PluralRuleError> {
         if self.eat("!") {
-            return Ok(Expr::Not(Box::new(self.unary()?)));
+            self.unary()?;
+            self.out.push(Step::Not);
+            return Ok(());
         }
         if self.eat("(") {
-            let e = self.choice()?;
-            return if self.eat(")") { Ok(e) } else { Err(PluralRuleError::MissingParenthesis) };
+            self.choice()?;
+            return if self.eat(")") { Ok(()) } else { Err(PluralRuleError::MissingParenthesis) };
         }
         if self.eat("n") {
-            return Ok(Expr::N);
+            self.out.push(Step::N);
+            return Ok(());
         }
         let start = self.at;
         while self.s.get(self.at).is_some_and(u8::is_ascii_digit) {
             self.at += 1;
         }
-        std::str::from_utf8(&self.s[start..self.at])
-            .ok()
-            .and_then(|digits| digits.parse().ok())
-            .map(Expr::Num)
-            .ok_or(PluralRuleError::UnexpectedAt(start))
+        let number = std::str::from_utf8(&self.s[start..self.at]).ok().and_then(|digits| digits.parse().ok());
+        self.out.push(Step::Num(number.ok_or(PluralRuleError::UnexpectedAt(start))?));
+        Ok(())
     }
 }

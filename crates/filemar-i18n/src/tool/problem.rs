@@ -1,36 +1,41 @@
 //! What the tool finds wrong, one variant per kind, worded by `Display` where it is printed: problems that fail
 //! `check`, warnings that only tell, and the errors that stop a command.
 
-use super::extract::UnterminatedString;
-use super::workspace::GERMAN;
-use crate::gettext::{CatalogError, CatalogProblem, ENGLISH};
+use super::extract::ExtractErrorKind;
+use super::workspace::{GERMAN, SourcePos};
+use crate::gettext::{CatalogError, CatalogProblem, LanguageCode, MessageId};
 use filemar_i18n::PluralRuleError;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
+/// Name of the English catalog's file.
+fn english() -> String {
+    LanguageCode::ENGLISH.file_name()
+}
+
 /// What shows a raw id or a wrong text at run time: `check` fails on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Problem {
     /// A call at `at` uses `id`, which is not in the English catalog.
-    MissingId { at: String, id: String },
+    MissingId { at: SourcePos, id: MessageId },
     /// A call at `at` uses `id`, whose English text is empty or fuzzy.
-    UntranslatedEnglish { at: String, id: String },
+    UntranslatedEnglish { at: SourcePos, id: MessageId },
     /// A `tf!` / `tn!` at `at` fills `args` values into the text of `id`, which has `wanted` placeholders.
-    CallArguments { at: String, id: String, args: usize, wanted: usize },
+    CallArguments { at: SourcePos, id: MessageId, args: usize, wanted: usize },
     /// What is wrong with the catalog of language `code`.
-    Catalog { code: String, problem: CatalogProblem },
+    Catalog { code: LanguageCode, problem: CatalogProblem },
 }
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Problem::MissingId { at, id } => write!(f, "{at}: \"{id}\" is not in {ENGLISH}.po"),
-            Problem::UntranslatedEnglish { at, id } => write!(f, "{at}: \"{id}\" has no English text in {ENGLISH}.po"),
+            Problem::MissingId { at, id } => write!(f, "{at}: \"{id}\" is not in {}", english()),
+            Problem::UntranslatedEnglish { at, id } => write!(f, "{at}: \"{id}\" has no English text in {}", english()),
             Problem::CallArguments { at, id, args, wanted } => {
                 write!(f, "{at}: \"{id}\" gets {args} value(s), its English text has {wanted} {{}}")
             }
-            Problem::Catalog { code, problem } => write!(f, "{code}.po: {problem}"),
+            Problem::Catalog { code, problem } => write!(f, "{}: {problem}", code.file_name()),
         }
     }
 }
@@ -39,9 +44,9 @@ impl fmt::Display for Problem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Warning {
     /// An id of the English catalog that no code uses.
-    UnusedId(String),
+    UnusedId(MessageId),
     /// An id without a text in the German catalog, which the project keeps complete.
-    NoGermanText(String),
+    NoGermanText(MessageId),
     /// A catalog file (relative to the repository) that `update` would rewrite.
     OutOfDate(PathBuf),
 }
@@ -49,8 +54,8 @@ pub(crate) enum Warning {
 impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Warning::UnusedId(id) => write!(f, "\"{id}\" is in {ENGLISH}.po but no code uses it"),
-            Warning::NoGermanText(id) => write!(f, "\"{id}\" has no German text in {GERMAN}.po"),
+            Warning::UnusedId(id) => write!(f, "\"{id}\" is in {} but no code uses it", english()),
+            Warning::NoGermanText(id) => write!(f, "\"{id}\" has no German text in {}", GERMAN.file_name()),
             Warning::OutOfDate(path) => write!(f, "{} is out of date", path.display()),
         }
     }
@@ -66,21 +71,16 @@ pub(crate) enum ToolError {
         file: PathBuf,
         error: io::Error,
     },
-    /// A source file (relative to the repository) that the extractor cannot read on.
+    /// The place where the extractor cannot read the source on.
     Extract {
-        file: PathBuf,
-        error: UnterminatedString,
-    },
-    /// A call at `at` names `id`, which is no message id.
-    NotAnId {
-        at: String,
-        id: String,
+        at: SourcePos,
+        kind: ExtractErrorKind,
     },
     /// `id` is used with plural forms at one place and without at the other.
     PluralMismatch {
-        id: String,
-        first: String,
-        at: String,
+        id: MessageId,
+        first: SourcePos,
+        at: SourcePos,
     },
     Write {
         path: PathBuf,
@@ -107,10 +107,7 @@ impl fmt::Display for ToolError {
             }
             ToolError::Catalog(e) => e.fmt(f),
             ToolError::Source { file, error } => write!(f, "{}: {error}", file.display()),
-            ToolError::Extract { file, error } => write!(f, "{}: {error}", file.display()),
-            ToolError::NotAnId { at, id } => {
-                write!(f, "{at}: \"{id}\" is not a message id (lowercase words with dots: area.name)")
-            }
+            ToolError::Extract { at, kind } => write!(f, "{at}: {kind}"),
             ToolError::PluralMismatch { id, first, at } => {
                 write!(f, "\"{id}\" is used with and without plural forms ({first} and {at})")
             }

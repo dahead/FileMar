@@ -9,9 +9,11 @@
 //! source and keeps the catalogs in step; its catalog model and extractor are not part of this library.
 
 mod choice;
+mod number;
 mod plural;
 mod runtime;
 
 pub use choice::Choice;
+pub use number::NumberMarks;
 pub use plural::{PluralRule, PluralRuleError};
 pub use runtime::{Language, LanguageChoice, fill, language, set_language, t, tn};

@@ -32,21 +32,9 @@ pub fn date_format() -> Arc<DateFormat> {
     DATE_FORMAT.read().ok().and_then(|c| c.clone()).unwrap_or_default()
 }
 
-/// Thousands separator and decimal mark of the UI language ("1,234.5" / "1.234,5").
-fn separators() -> (&'static str, char) {
-    language().number_marks()
-}
-
 /// `{v:.decimals$}` with the decimal mark of the UI language ("0.8" / "0,8").
 pub fn decimal(v: f64, decimals: usize, out: &mut String) {
-    let start = out.len();
-    let _ = write!(out, "{v:.decimals$}");
-    let mark = separators().1;
-    if mark != '.'
-        && let Some(i) = out[start..].find('.')
-    {
-        out.replace_range(start + i..start + i + 1, mark.encode_utf8(&mut [0; 4]));
-    }
+    language().number_marks().fixed(v, decimals, out);
 }
 
 /// Explorer's size column: kilobytes rounded up, with thousands separators ("1,234 KB").
@@ -81,7 +69,7 @@ pub fn size_human(bytes: u64, out: &mut String) {
     decimal(v, decimals, out);
     if decimals > 0 {
         // "1.50" -> "1.5", "2.00" -> "2"
-        let mark = separators().1;
+        let mark = language().number_marks().decimal();
         let trimmed = out.trim_end_matches('0').trim_end_matches(mark).len();
         out.truncate(trimmed);
     }
@@ -111,24 +99,7 @@ pub fn attributes(item: &FileItem, out: &mut String) {
 
 /// "1,234,567" ("1.234.567" in German)
 pub fn thousands(n: u64, out: &mut String) {
-    let sep = separators().0;
-    let mut digits = [0u8; 20];
-    let mut len = 0;
-    let mut v = n;
-    loop {
-        digits[len] = b'0' + (v % 10) as u8;
-        len += 1;
-        v /= 10;
-        if v == 0 {
-            break;
-        }
-    }
-    for i in (0..len).rev() {
-        out.push(digits[i] as char);
-        if i > 0 && i % 3 == 0 {
-            out.push_str(sep);
-        }
-    }
+    language().number_marks().group(n, out);
 }
 
 /// Shortens `name` to `max_width` with an ellipsis in the middle that keeps the extension and the last characters

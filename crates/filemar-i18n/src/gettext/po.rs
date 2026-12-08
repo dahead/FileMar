@@ -3,18 +3,90 @@
 //! the next lines, and the escapes `\\ \" \n \t \r`. Source references (`#:`), previous ids (`#|`) and obsolete
 //! entries (`#~`) are skipped. Fuzzy entries are kept but count as untranslated.
 
+use super::header::Header;
+use super::id::MessageId;
 use std::fmt::Write;
 
+/// The translations of an entry. An empty string is a missing text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Texts {
+    Single(String),
+    /// One text per plural form of the language; `id_plural` is the entry's `msgid_plural` (filemar repeats the id
+    /// there).
+    Plural {
+        id_plural: String,
+        forms: Vec<String>,
+    },
+}
+
+impl Texts {
+    /// The untranslated texts of a plural entry of `id` with `forms` plural forms.
+    pub(crate) fn plural_of(id: &MessageId, forms: usize) -> Texts {
+        Texts::Plural { id_plural: id.as_str().to_owned(), forms: vec![String::new(); forms] }
+    }
+
+    pub(crate) fn is_plural(&self) -> bool {
+        matches!(self, Texts::Plural { .. })
+    }
+
+    /// The texts: one, or one per plural form.
+    pub(crate) fn strings(&self) -> &[String] {
+        match self {
+            Texts::Single(text) => std::slice::from_ref(text),
+            Texts::Plural { forms, .. } => forms,
+        }
+    }
+
+    fn strings_mut(&mut self) -> &mut [String] {
+        match self {
+            Texts::Single(text) => std::slice::from_mut(text),
+            Texts::Plural { forms, .. } => forms,
+        }
+    }
+
+    /// The first text, when it is there.
+    pub(crate) fn first(&self) -> Option<&str> {
+        self.strings().first().filter(|s| !s.is_empty()).map(String::as_str)
+    }
+
+    /// Whether no text is missing.
+    fn complete(&self) -> bool {
+        let strings = self.strings();
+        !strings.is_empty() && strings.iter().all(|s| !s.is_empty())
+    }
+
+    /// The same kind of texts, untranslated, for a language with `forms` plural forms.
+    pub(crate) fn blank(&self, forms: usize) -> Texts {
+        match self {
+            Texts::Single(_) => Texts::Single(String::new()),
+            Texts::Plural { id_plural, .. } => {
+                Texts::Plural { id_plural: id_plural.clone(), forms: vec![String::new(); forms] }
+            }
+        }
+    }
+
+    /// Takes the texts of `old`, form by form, as far as both have them.
+    pub(crate) fn fill_from(&mut self, old: &Texts) {
+        for (to, from) in self.strings_mut().iter_mut().zip(old.strings()) {
+            to.clone_from(from);
+        }
+    }
+
+    /// Gives plural texts `forms` plural forms: forms beyond that are dropped, missing ones repeat the last.
+    pub(crate) fn set_forms(&mut self, forms: usize) {
+        if let Texts::Plural { forms: texts, .. } = self {
+            let last = texts.last().cloned().unwrap_or_default();
+            texts.resize(forms, last);
+        }
+    }
+}
+
 /// One text of a catalog.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub(crate) context: Option<String>,
-    /// The message id (the key, e.g. `cmd.copy_path`).
-    pub(crate) id: String,
-    /// `Some` makes this a plural entry with one string per plural form (filemar repeats the id here).
-    pub(crate) plural: Option<String>,
-    /// The translations: one for a plain entry, one per plural form for a plural entry. Empty strings are missing.
-    pub(crate) strings: Vec<String>,
+    pub(crate) id: MessageId,
+    pub(crate) texts: Texts,
     /// Comments of the translators (`# `), kept as they are.
     pub(crate) notes: Vec<String>,
     /// Comments from the source (`#.`, "TRANSLATORS:" comments next to the text).
@@ -23,19 +95,18 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
-    /// Whether every string of the entry is translated (and the entry is not fuzzy).
+    /// Whether every text of the entry is translated (and the entry is not fuzzy).
     pub(crate) fn translated(&self) -> bool {
-        !self.fuzzy && !self.strings.is_empty() && self.strings.iter().all(|s| !s.is_empty())
+        !self.fuzzy && self.texts.complete()
     }
 }
 
-/// A whole catalog: the header fields and the entries in file order.
+/// A whole catalog: the header and the entries in file order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Catalog {
     /// Translator comments above the header.
     pub(crate) notes: Vec<String>,
-    /// Header fields (`Language`, `Plural-Forms`, …) in file order.
-    pub(crate) header: Vec<(String, String)>,
+    pub(crate) header: Header,
     pub(crate) entries: Vec<Entry>,
 }
 
@@ -60,6 +131,8 @@ pub(crate) enum Syntax {
     NoMsgstr(String),
     /// The entry of this id has `msgstr[N]` but no `msgid_plural`.
     PluralStringsWithoutPlural(String),
+    /// A `msgid` that is not spelled like a message id.
+    BadId(String),
     SecondHeader,
     /// The file ends inside an entry.
     UnfinishedEntry,
@@ -78,6 +151,7 @@ impl std::fmt::Display for SyntaxError {
             Syntax::PluralFormsOutOfOrder => f.write_str("plural forms out of order"),
             Syntax::NoMsgstr(id) => write!(f, "no msgstr for \"{id}\""),
             Syntax::PluralStringsWithoutPlural(id) => write!(f, "msgstr[N] without msgid_plural for \"{id}\""),
+            Syntax::BadId(id) => write!(f, "\"{id}\" is not a message id (lowercase words with dots: area.name)"),
             Syntax::SecondHeader => f.write_str("a second header"),
             Syntax::UnfinishedEntry => f.write_str("entry without msgstr at the end"),
         }
@@ -87,19 +161,6 @@ impl std::fmt::Display for SyntaxError {
 impl std::error::Error for SyntaxError {}
 
 impl Catalog {
-    /// The value of header field `name` (case-insensitive name).
-    pub(crate) fn field(&self, name: &str) -> Option<&str> {
-        self.header.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
-    }
-
-    /// Sets header field `name`, adding it at the end when it is missing.
-    pub(crate) fn set_field(&mut self, name: &str, value: &str) {
-        match self.header.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(name)) {
-            Some((_, v)) => *v = value.to_owned(),
-            None => self.header.push((name.to_owned(), value.to_owned())),
-        }
-    }
-
     /// Parses the text of a `.po` / `.pot` file.
     pub(crate) fn parse(text: &str) -> Result<Catalog, SyntaxError> {
         let mut parser = Parser::default();
@@ -117,7 +178,7 @@ impl Catalog {
             push_comment(&mut out, "#", note);
         }
         out.push_str("msgid \"\"\nmsgstr \"\"\n");
-        for (k, v) in &self.header {
+        for (k, v) in self.header.lines() {
             out.push('"');
             escape(&format!("{k}: {v}\n"), &mut out);
             out.push_str("\"\n");
@@ -136,15 +197,15 @@ impl Catalog {
             if let Some(context) = &e.context {
                 keyword(&mut out, "msgctxt", context);
             }
-            keyword(&mut out, "msgid", &e.id);
-            match &e.plural {
-                Some(plural) => {
-                    keyword(&mut out, "msgid_plural", plural);
-                    for (i, s) in e.strings.iter().enumerate() {
+            keyword(&mut out, "msgid", e.id.as_str());
+            match &e.texts {
+                Texts::Single(text) => keyword(&mut out, "msgstr", text),
+                Texts::Plural { id_plural, forms } => {
+                    keyword(&mut out, "msgid_plural", id_plural);
+                    for (i, s) in forms.iter().enumerate() {
                         keyword(&mut out, &format!("msgstr[{i}]"), s);
                     }
                 }
-                None => keyword(&mut out, "msgstr", e.strings.first().map_or("", String::as_str)),
             }
         }
         out
@@ -188,10 +249,23 @@ enum Field {
     Str(usize),
 }
 
+/// An entry while its lines are read: the strings as the file has them, before they are known to be one text or
+/// one per plural form (or the header).
+#[derive(Default)]
+struct Draft {
+    context: Option<String>,
+    id: String,
+    plural: Option<String>,
+    strings: Vec<String>,
+    notes: Vec<String>,
+    comments: Vec<String>,
+    fuzzy: bool,
+}
+
 #[derive(Default)]
 struct Parser {
     catalog: Catalog,
-    entry: Entry,
+    entry: Draft,
     /// Whether the current entry has any keyword yet.
     started: bool,
     field: Option<Field>,
@@ -285,23 +359,25 @@ impl Parser {
         if entry.strings.is_empty() {
             return Err(SyntaxError { line: n, kind: Syntax::NoMsgstr(entry.id) });
         }
-        if entry.plural.is_none() && entry.strings.len() != 1 {
-            return Err(SyntaxError { line: n, kind: Syntax::PluralStringsWithoutPlural(entry.id) });
-        }
-        if entry.id.is_empty() && entry.context.is_none() {
+        let Draft { context, id, plural, mut strings, notes, comments, fuzzy } = entry;
+        let texts = match (plural, strings.len()) {
+            (Some(id_plural), _) => Texts::Plural { id_plural, forms: strings },
+            (None, 1) => Texts::Single(strings.remove(0)),
+            (None, _) => return Err(SyntaxError { line: n, kind: Syntax::PluralStringsWithoutPlural(id) }),
+        };
+        if id.is_empty() && context.is_none() {
             if self.has_header || !self.catalog.entries.is_empty() {
                 return Err(SyntaxError { line: n, kind: Syntax::SecondHeader });
             }
             self.has_header = true;
-            self.catalog.notes = entry.notes;
-            for field in entry.strings[0].lines() {
-                if let Some((k, v)) = field.split_once(':') {
-                    self.catalog.header.push((k.trim().to_owned(), v.trim().to_owned()));
-                }
-            }
+            self.catalog.notes = notes;
+            self.catalog.header = Header::parse(texts.strings().first().map_or("", String::as_str));
             return Ok(());
         }
-        self.catalog.entries.push(entry);
+        let Some(id) = MessageId::parse(&id) else {
+            return Err(SyntaxError { line: n, kind: Syntax::BadId(id) });
+        };
+        self.catalog.entries.push(Entry { context, id, texts, notes, comments, fuzzy });
         Ok(())
     }
 

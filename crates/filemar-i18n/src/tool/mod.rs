@@ -7,6 +7,6 @@ mod workspace;
 
 pub(crate) use problem::{Problem, ToolError, Warning};
 pub(crate) use workspace::{
-    CATALOGS, GERMAN, call_problems, english, languages, missing_ids, progress, repo_root, untranslated, unused_ids,
+    CATALOGS, GERMAN, Progress, call_problems, catalog, languages, missing_ids, repo_root, untranslated, unused_ids,
     uses, wanted,
 };

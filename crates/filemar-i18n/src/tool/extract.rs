@@ -6,28 +6,74 @@
 //! The texts themselves are in the catalogs, English too. A comment containing `TRANSLATORS:` on the line of the
 //! call or the lines just above it goes along to the translators.
 
+use crate::gettext::MessageId;
+
+/// Which translation call names an id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CallKind {
+    /// `t(id)`: the text.
+    Text,
+    /// `tf!(id, …)`: the text with this many values filling its `{}` placeholders.
+    Filled(usize),
+    /// The function `tn(id, n)`: the form of a plural text for a count, not filled.
+    PluralText,
+    /// `tn!(id, n, …)`: the form of a plural text for a count, with this many values filling its placeholders.
+    Plural(usize),
+    /// `tr_mark!(id)`: a text translated later through a variable.
+    Mark,
+}
+
+impl CallKind {
+    /// Whether the text has one form per plural form.
+    pub(crate) fn is_plural(self) -> bool {
+        match self {
+            CallKind::PluralText | CallKind::Plural(_) => true,
+            CallKind::Text | CallKind::Filled(_) | CallKind::Mark => false,
+        }
+    }
+
+    /// How many values the call fills into the text's placeholders, when it fills them.
+    pub(crate) fn filled(self) -> Option<usize> {
+        match self {
+            CallKind::Filled(values) | CallKind::Plural(values) => Some(values),
+            CallKind::Text | CallKind::PluralText | CallKind::Mark => None,
+        }
+    }
+}
+
 /// One message id found in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Found {
-    pub(crate) id: String,
-    /// A text with one form per plural form (`tn!`).
-    pub(crate) plural: bool,
-    /// For `tf!` and `tn!`: how many values fill the text's `{}` placeholders.
-    pub(crate) args: Option<usize>,
+    pub(crate) id: MessageId,
+    pub(crate) kind: CallKind,
     pub(crate) comment: Option<String>,
     /// 1-based line of the id.
     pub(crate) line: usize,
 }
 
-/// A string literal that does not end, at its 1-based line: the source cannot be read further.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct UnterminatedString {
+/// Why the source cannot be read, at its 1-based line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ExtractError {
     pub(crate) line: usize,
+    pub(crate) kind: ExtractErrorKind,
 }
 
-impl std::fmt::Display for UnterminatedString {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ExtractErrorKind {
+    /// A string literal that does not end.
+    UnterminatedString,
+    /// A translation call names this text, which is not spelled like a message id.
+    NotAnId(String),
+}
+
+impl std::fmt::Display for ExtractErrorKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "line {}: unterminated string", self.line)
+        match self {
+            ExtractErrorKind::UnterminatedString => f.write_str("unterminated string"),
+            ExtractErrorKind::NotAnId(id) => {
+                write!(f, "\"{id}\" is not a message id (lowercase words with dots: area.name)")
+            }
+        }
     }
 }
 
@@ -41,42 +87,42 @@ enum Token {
 }
 
 /// The texts of `source`, in source order.
-pub(crate) fn extract(source: &str) -> Result<Vec<Found>, UnterminatedString> {
+pub(crate) fn extract(source: &str) -> Result<Vec<Found>, ExtractError> {
     let (tokens, comments) = lex(source)?;
     let mut out = Vec::new();
     for i in 0..tokens.len() {
         if let (Token::Ident(name), _) = &tokens[i]
             && let Some(found) = call(name, &tokens[i + 1..], &comments)
         {
-            out.push(found);
+            out.push(found?);
         }
     }
     Ok(out)
 }
 
-/// The id of a translation call at the start of `rest` (the tokens after the function name).
-fn call(name: &str, rest: &[(Token, usize)], comments: &[(usize, String)]) -> Option<Found> {
+/// The id of a translation call at the start of `rest` (the tokens after the function name `name`); `None` when
+/// it is no such call.
+fn call(name: &str, rest: &[(Token, usize)], comments: &[(usize, String)]) -> Option<Result<Found, ExtractError>> {
     let bang = rest.first().is_some_and(|(t, _)| *t == Token::Punct('!'));
-    let is_macro = match name {
-        "t" => false,
-        "tf" | "tr_mark" => true,
-        "tn" => bang,
-        _ => return None,
-    };
-    let rest = match (is_macro, bang) {
-        (true, true) => &rest[1..],
-        (true, false) => return None,
-        (false, _) => rest,
-    };
+    let rest = if bang { &rest[1..] } else { rest };
     let (Token::Punct('('), _) = rest.first()? else { return None };
     let (Token::Str(id), line) = rest.get(1)? else { return None };
-    let args = match (name, is_macro) {
-        ("tf", _) => Some(arguments(&rest[2..])),
+    let kind = match (name, bang) {
+        ("t", false) => CallKind::Text,
+        ("tf", true) => CallKind::Filled(arguments(&rest[2..])),
+        ("tn", false) => CallKind::PluralText,
         // `tn!(id, n)` fills in `n`, `tn!(id, n, a, b)` fills in `a` and `b`.
-        ("tn", true) => Some(arguments(&rest[2..])).map(|n| if n > 1 { n - 1 } else { n }),
-        _ => None,
+        ("tn", true) => CallKind::Plural(match arguments(&rest[2..]) {
+            n @ (0 | 1) => n,
+            n => n - 1,
+        }),
+        ("tr_mark", true) => CallKind::Mark,
+        _ => return None,
     };
-    Some(Found { id: id.clone(), plural: name == "tn", args, comment: comment_for(*line, comments), line: *line })
+    let Some(id) = MessageId::parse(id) else {
+        return Some(Err(ExtractError { line: *line, kind: ExtractErrorKind::NotAnId(id.clone()) }));
+    };
+    Some(Ok(Found { id, kind, comment: comment_for(*line, comments), line: *line }))
 }
 
 /// The number of comma-separated arguments in `rest` (the tokens after the id), up to the call's closing parenthesis.
@@ -112,7 +158,7 @@ fn comment_for(line: usize, comments: &[(usize, String)]) -> Option<String> {
 type Lexed = (Vec<(Token, usize)>, Vec<(usize, String)>);
 
 /// The tokens with their lines, and the comments with the line they end on.
-fn lex(source: &str) -> Result<Lexed, UnterminatedString> {
+fn lex(source: &str) -> Result<Lexed, ExtractError> {
     let chars: Vec<char> = source.chars().collect();
     let mut tokens = Vec::new();
     let mut comments = Vec::new();
@@ -151,7 +197,8 @@ fn lex(source: &str) -> Result<Lexed, UnterminatedString> {
             line += count_lines(start, i);
             comments.push((line, chars[start + 2..i.saturating_sub(2).max(start + 2)].iter().collect()));
         } else if c == '"' {
-            let (text, end) = string(&chars, i + 1).ok_or(UnterminatedString { line })?;
+            let (text, end) =
+                string(&chars, i + 1).ok_or(ExtractError { line, kind: ExtractErrorKind::UnterminatedString })?;
             tokens.push((Token::Str(text), line));
             line += count_lines(start, end);
             i = end;

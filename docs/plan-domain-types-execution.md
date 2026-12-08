@@ -189,7 +189,7 @@ Review item 6 is closed after D9e.
 | D19c **done** | terminal layout, peers, screen geometry | TM3, RN3 (rest), RN4, SV15, SV16 |
 | D21a **done** | platform leftovers at the ports; K1 (tray tooltip), K4 (`Stream::finish`) | P5, P8, P15, P16, P19 |
 | D21b **done** | the app's side of them | RN1, SV13, A62, SV14, UP2, DL3, PF11, A31, A50, A70 |
-| D22 | translation runtime and tool | I2, I3, I4, I5, I7, I8, I9, I10, I11 |
+| D22 **done** | translation runtime and tool | I2, I3, I4, I5, I7, I8, I9, I10, I11 |
 | D23a | terminal emulator | T1, T2, T3, T4, T5, T6, T7, T8, T10, T11 |
 | D23b | terminal UI | TM4, TM6, TM7, TM8 |
 
