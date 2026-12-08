@@ -3,6 +3,7 @@
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
+use crate::LocationName;
 use crate::types::{CloudEntry, CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_fs::path::{DriveLetter, LocalPath, PathCase, PathKey, UncPath};
 use std::collections::{BTreeMap, HashSet};
@@ -60,38 +61,41 @@ fn localized_name(id: &GUID) -> Option<String> {
 }
 
 pub(crate) fn user_folders() -> Vec<Location> {
-    let folders: [(&GUID, &str, LocationKind); 7] = [
-        (&FOLDERID_Desktop, "Desktop", LocationKind::Desktop),
-        (&FOLDERID_Downloads, "Downloads", LocationKind::Downloads),
-        (&FOLDERID_Documents, "Documents", LocationKind::Documents),
-        (&FOLDERID_Pictures, "Pictures", LocationKind::Pictures),
-        (&FOLDERID_Music, "Music", LocationKind::Music),
-        (&FOLDERID_Videos, "Videos", LocationKind::Videos),
-        (&FOLDERID_Profile, "", LocationKind::Home),
+    let folders: [(&GUID, LocationKind); 7] = [
+        (&FOLDERID_Desktop, LocationKind::Desktop),
+        (&FOLDERID_Downloads, LocationKind::Downloads),
+        (&FOLDERID_Documents, LocationKind::Documents),
+        (&FOLDERID_Pictures, LocationKind::Pictures),
+        (&FOLDERID_Music, LocationKind::Music),
+        (&FOLDERID_Videos, LocationKind::Videos),
+        (&FOLDERID_Profile, LocationKind::Home),
     ];
     folders
         .into_iter()
-        .filter_map(|(id, fallback, kind)| {
+        .filter_map(|(id, kind)| {
             let path = known_folder(id)?;
             // A folder redirected to a server is listed without a look at it (an unreachable server held up the
             // whole first read of the locations); opening it tells whether it is there.
             let name = if on_network(&path) {
-                localized_name(id).unwrap_or_else(|| file_name(&path, fallback))
+                localized_name(id)
             } else if path.is_dir() {
-                display_name(&path).unwrap_or_else(|| file_name(&path, fallback))
+                display_name(&path)
             } else {
                 return None;
+            };
+            // Without the system's name: the profile by its folder's name, the others by their kind.
+            let name = match (name, kind) {
+                (Some(name), _) => LocationName::Given(name),
+                (None, LocationKind::Home) => LocationName::Given(file_name(&path)),
+                (None, _) => LocationName::OfKind,
             };
             Some(Location::new(name, LocalPath::from_system(path), LocationGroup::User, kind))
         })
         .collect()
 }
 
-fn file_name(path: &Path, fallback: &str) -> String {
-    match path.file_name() {
-        Some(n) if fallback.is_empty() => n.to_string_lossy().into_owned(),
-        _ => fallback.to_owned(),
-    }
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// The id of OneDrive account `account`.
@@ -100,7 +104,7 @@ fn onedrive(account: &str) -> CloudId {
 }
 
 /// A OneDrive folder: the Cloud Files API keeps its sync state (Status column).
-fn cloud(name: String, path: &Path, indent: u8, id: &CloudId) -> Location {
+fn cloud(name: LocationName, path: &Path, indent: u8, id: &CloudId) -> Location {
     let kind = LocationKind::Cloud(CloudProvider::OneDrive);
     Location {
         indent,
@@ -125,9 +129,9 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
                 && seen.insert(case.path_key(folder))
             {
                 let name = if account_name.eq_ignore_ascii_case("Personal") {
-                    "OneDrive - Personal".to_owned()
+                    LocationName::OneDrivePersonal
                 } else {
-                    file_name(folder, "")
+                    LocationName::Given(file_name(folder))
                 };
                 result.push(cloud(name, folder, 0, &id));
             }
@@ -151,7 +155,7 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
             && seen.insert(case.path_key(&path))
         {
             let id = onedrive(var);
-            result.push(cloud(file_name(&path, "OneDrive"), &path, 0, &id));
+            result.push(cloud(LocationName::from("OneDrive"), &path, 0, &id));
         }
     }
     result
@@ -171,7 +175,7 @@ fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<PathKey>
         let parent_is_container = !libs.iter().any(|l| case.path_key(l) == parent_key);
         let id = id_of(libs[0]).unwrap_or_else(|| onedrive(""));
         if parent_is_container && seen.insert(parent_key) {
-            result.push(cloud(file_name(&parent, ""), &parent, 0, &id));
+            result.push(cloud(LocationName::Given(file_name(&parent)), &parent, 0, &id));
             let mut all: BTreeMap<PathKey, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();
             if let Ok(entries) = std::fs::read_dir(&parent) {
                 for entry in entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
@@ -180,13 +184,13 @@ fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<PathKey>
             }
             for (key, lib) in all {
                 if seen.insert(key) {
-                    result.push(cloud(file_name(&lib, ""), &lib, 1, &id));
+                    result.push(cloud(LocationName::Given(file_name(&lib)), &lib, 1, &id));
                 }
             }
         } else {
             for lib in libs {
                 if seen.insert(case.path_key(lib)) {
-                    result.push(cloud(file_name(lib, ""), lib, 0, &id));
+                    result.push(cloud(LocationName::Given(file_name(lib)), lib, 0, &id));
                 }
             }
         }

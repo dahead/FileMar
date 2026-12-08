@@ -3,7 +3,9 @@
 //! places the system does not handle itself, and moving / resizing from filemar's own frame (the toolkit's
 //! `start_window_move` / `start_window_resize` do nothing on Windows).
 
+use crate::types::Handled;
 use crate::window::{NativeWindow, WindowDrag};
+use filemar_core::folder_colors::Rgb;
 use raw_window_handle::RawWindowHandle;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DwmSetWindowAttribute};
@@ -16,11 +18,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 
 /// The color of the thin border Windows 11 draws around `window`; `None` = the system's default.
-pub(super) fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>) {
+pub(super) fn set_window_border_color(window: NativeWindow, color: Option<Rgb>) {
     let RawWindowHandle::Win32(handle) = window.window else { return };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     // COLORREF 0x00BBGGRR. Windows 10 ignores the attribute.
-    let color: u32 = rgb.map_or(DWMWA_COLOR_DEFAULT, |[r, g, b]| r as u32 | (g as u32) << 8 | (b as u32) << 16);
+    let color: u32 = color.map_or(DWMWA_COLOR_DEFAULT, |Rgb(r, g, b)| r as u32 | (g as u32) << 8 | (b as u32) << 16);
     // SAFETY: `hwnd` is a live window of this process; the value is a 4-byte COLORREF.
     let _ = unsafe {
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&color as *const u32).cast(), size_of::<u32>() as u32)
@@ -28,22 +30,22 @@ pub(super) fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>
 }
 
 /// Maximizes `window`, or restores it when it is maximized (the toolkit's own call only ever maximizes here).
-pub(super) fn toggle_maximized(window: NativeWindow) -> bool {
-    let RawWindowHandle::Win32(handle) = window.window else { return false };
+pub(super) fn toggle_maximized(window: NativeWindow) -> Handled {
+    let RawWindowHandle::Win32(handle) = window.window else { return Handled::LeftToToolkit };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     // SAFETY: `hwnd` is a live window of this process.
     unsafe {
         let show = if IsZoomed(hwnd).as_bool() { SW_RESTORE } else { SW_MAXIMIZE };
         let _ = ShowWindowAsync(hwnd, show);
     }
-    true
+    Handled::Done
 }
 
 /// Starts the system's move / size loop for `window` with the pressed left button, as a drag on the system's own
 /// frame does. `WM_SYSCOMMAND` instead of `WM_NCLBUTTONDOWN`: the toolkit hands the latter to the app as a mouse
 /// down again. The low four bits of `SC_SIZE` name the edge (the `WMSZ_*` values), `SC_MOVE | 2` moves by mouse.
-pub(super) fn begin_window_drag(window: NativeWindow, drag: WindowDrag) -> bool {
-    let RawWindowHandle::Win32(handle) = window.window else { return false };
+pub(super) fn begin_window_drag(window: NativeWindow, drag: WindowDrag) -> Handled {
+    let RawWindowHandle::Win32(handle) = window.window else { return Handled::LeftToToolkit };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     let command = match drag {
         WindowDrag::Move => SC_MOVE | 2,
@@ -64,6 +66,7 @@ pub(super) fn begin_window_drag(window: NativeWindow, drag: WindowDrag) -> bool 
         let _ = GetCursorPos(&mut at);
         let _ = ReleaseCapture();
         let pos = (at.x as u16 as u32 | (at.y as u16 as u32) << 16) as isize;
-        PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(command as usize), LPARAM(pos)).is_ok()
+        let posted = PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(command as usize), LPARAM(pos)).is_ok();
+        if posted { Handled::Done } else { Handled::LeftToToolkit }
     }
 }

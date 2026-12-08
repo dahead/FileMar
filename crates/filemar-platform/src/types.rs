@@ -149,22 +149,70 @@ pub struct AppInfo {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardFiles {
     pub paths: Vec<PathBuf>,
-    /// Cut rather than copied: pasting moves the files.
-    pub cut: bool,
+    pub intent: ClipboardIntent,
+}
+
+/// What files put on the clipboard are for: a copy, or a move (cut) when they are pasted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardIntent {
+    Copy,
+    Cut,
 }
 
 /// What "Connect to server" connects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectRequest {
     pub address: filemar_fs::server::ServerAddress,
-    /// A user given apart from the address (it wins over the address's own). No user and an empty password:
-    /// anonymously (Linux) or with the signed-in user's credentials (Windows).
-    pub user: Option<filemar_fs::server::UserName>,
-    pub password: String,
+    pub credentials: Credentials,
     /// Windows: the drive letter the share gets (`None`: none, the UNC path is shown).
-    pub drive: Option<DriveLetter>,
-    /// Windows with a drive letter: a persistent connection, restored at sign-in.
-    pub remember: bool,
+    pub drive: Option<DriveMapping>,
+}
+
+/// Who logs in to a share.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Credentials {
+    /// Nothing given: anonymously (Linux) or with the signed-in user's credentials (Windows).
+    Default,
+    /// A user (given apart from the address, or the address's own) and its password, if one was given.
+    User { name: filemar_fs::server::UserName, password: Option<filemar_fs::server::Secret> },
+    /// Only a password: for the signed-in user (Windows) or the user the server asks for.
+    Password(filemar_fs::server::Secret),
+}
+
+impl Credentials {
+    /// The credentials of a user (`None`: none given) and a password (`None`: none given).
+    pub fn of(user: Option<filemar_fs::server::UserName>, password: Option<filemar_fs::server::Secret>) -> Credentials {
+        match (user, password) {
+            (Some(name), password) => Credentials::User { name, password },
+            (None, Some(password)) => Credentials::Password(password),
+            (None, None) => Credentials::Default,
+        }
+    }
+
+    /// The user given, if any.
+    pub fn user(&self) -> Option<&filemar_fs::server::UserName> {
+        match self {
+            Credentials::User { name, .. } => Some(name),
+            Credentials::Default | Credentials::Password(_) => None,
+        }
+    }
+
+    /// The password given, if any.
+    pub fn password(&self) -> Option<&filemar_fs::server::Secret> {
+        match self {
+            Credentials::User { password, .. } => password.as_ref(),
+            Credentials::Password(password) => Some(password),
+            Credentials::Default => None,
+        }
+    }
+}
+
+/// A share connected to a drive letter (Windows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DriveMapping {
+    pub letter: DriveLetter,
+    /// A persistent connection, restored at sign-in.
+    pub persistent: bool,
 }
 
 /// Sidebar group a location belongs to.
@@ -284,8 +332,7 @@ pub struct ThisPcDrive {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Location {
-    /// Display name (already in the user's language where the system provides it).
-    pub name: String,
+    pub name: crate::LocationName,
     pub path: LocalPath,
     pub group: LocationGroup,
     pub kind: LocationKind,
@@ -302,7 +349,12 @@ pub struct Location {
 }
 
 impl Location {
-    pub fn new(name: impl Into<String>, path: LocalPath, group: LocationGroup, kind: LocationKind) -> Self {
+    pub fn new(
+        name: impl Into<crate::LocationName>,
+        path: LocalPath,
+        group: LocationGroup,
+        kind: LocationKind,
+    ) -> Self {
         Self {
             name: name.into(),
             path,
@@ -385,16 +437,30 @@ impl std::iter::Sum for DiskSpace {
 pub struct TraySpec {
     pub tooltip: String,
     pub icon: Image,
-    /// Context menu entries: (id, label). An empty label adds a separator.
-    pub menu: Vec<(u32, String)>,
+    pub menu: Vec<TrayItem>,
 }
+
+/// An entry of the tray icon's context menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrayItem {
+    /// A command: [`TrayEvent::Menu`] names `id` when it is chosen.
+    Entry {
+        id: TrayEntryId,
+        label: String,
+    },
+    Separator,
+}
+
+/// The app's name for an entry of the tray menu, given back when the entry is chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TrayEntryId(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
     /// The icon was clicked (left click / primary activation).
     Activate,
     /// A menu entry was chosen.
-    Menu(u32),
+    Menu(TrayEntryId),
 }
 
 pub(crate) type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
@@ -404,11 +470,41 @@ pub trait TrayHandle: Send {
     fn set_tooltip(&self, tooltip: &str);
 }
 
-/// The user's accent color in the shades the system uses on light and on dark backgrounds (RGB).
+/// The user's accent color in the shades the system uses on light and on dark backgrounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AccentColors {
-    pub light: [u8; 3],
-    pub dark: [u8; 3],
+    pub light: filemar_core::folder_colors::Rgb,
+    pub dark: filemar_core::folder_colors::Rgb,
+}
+
+/// The system's name of a language and region, as it gives it ("de-DE", "en_US.UTF-8").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Locale(String);
+
+impl Locale {
+    /// The locale named `text`; `None` for nothing named.
+    pub fn new(text: impl Into<String>) -> Option<Locale> {
+        let text = text.into();
+        (!text.trim().is_empty()).then_some(Locale(text))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A point on the screen in physical pixels (the system's own coordinates).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhysicalPoint {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Who did what a window call asked: the platform, or nobody yet, so the UI toolkit's own call must do it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handled {
+    Done,
+    LeftToToolkit,
 }
 
 /// How this copy of filemar is installed: the program file an update replaces and the package that can do it.

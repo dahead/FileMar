@@ -2972,6 +2972,42 @@ msgstr "Befehl eingeben, z. B. design dunkel"
 msgid "palette.words_compare_files"
 msgstr "duplikate doppelt doppelte identisch gleich unterschied"
 
+msgid "places.desktop"
+msgstr "Desktop"
+
+msgid "places.documents"
+msgstr "Dokumente"
+
+msgid "places.downloads"
+msgstr "Downloads"
+
+msgid "places.drive_letter"
+msgstr "{} ({})"
+
+msgid "places.dvd_drive"
+msgstr "DVD-Laufwerk"
+
+msgid "places.file_system"
+msgstr "Dateisystem"
+
+msgid "places.local_disk"
+msgstr "Lokaler Datenträger"
+
+msgid "places.music"
+msgstr "Musik"
+
+msgid "places.onedrive_personal"
+msgstr "OneDrive - Persönlich"
+
+msgid "places.pictures"
+msgstr "Bilder"
+
+msgid "places.usb_drive"
+msgstr "USB-Laufwerk"
+
+msgid "places.videos"
+msgstr "Videos"
+
 msgid "plat.archive_hint"
 msgstr "{} hineinschauen · {} markieren · {} aufheben"
 
@@ -3336,6 +3372,9 @@ msgstr "Dateibeschreibung"
 msgid "platform.file_does_not_exist"
 msgstr "die Datei gibt es nicht"
 
+msgid "platform.file_explorer"
+msgstr "Explorer"
+
 msgid "platform.file_version"
 msgstr "Dateiversion"
 
@@ -3348,8 +3387,14 @@ msgstr "{}-GB-Datenträger"
 msgid "platform.http_status"
 msgstr "Der Server antwortete mit HTTP {}"
 
+msgid "platform.item_does_not_exist"
+msgstr "{} existiert nicht."
+
 msgid "platform.mb_volume"
 msgstr "{}-MB-Datenträger"
+
+msgid "platform.message_too_large"
+msgstr "Die Nachricht des anderen filemar-Prozesses ist zu groß."
 
 msgid "platform.modify"
 msgstr "Ändern"
@@ -3387,6 +3432,9 @@ msgstr "Das ist kein Laufwerk, das ausgeworfen werden kann."
 msgid "platform.not_found_trash"
 msgstr "Nicht im Papierkorb gefunden"
 
+msgid "platform.not_socket_name"
+msgstr "Kein Name für einen lokalen Socket."
+
 msgid "platform.nothing_to_drag"
 msgstr "Nichts zum Ziehen"
 
@@ -3398,6 +3446,9 @@ msgstr "Der ursprüngliche Ort ist belegt"
 
 msgid "platform.pasted_files_cannot_written"
 msgstr "Die eingefügten Dateien können nicht geschrieben werden: {}"
+
+msgid "platform.peer_of_other_user"
+msgstr "Der andere filemar-Prozess gehört einem anderen Benutzer."
 
 msgid "platform.product"
 msgstr "Produkt"
@@ -3413,6 +3464,12 @@ msgstr "Der Server antwortet nicht"
 
 msgid "platform.share_has_no_local"
 msgstr "Die Freigabe hat keinen lokalen Ordner"
+
+msgid "platform.socket_folder_not_private"
+msgstr "{} ist kein Ordner allein dieses Benutzers."
+
+msgid "platform.socket_path_too_long"
+msgstr "Der Pfad des lokalen Sockets ist zu lang."
 
 msgid "platform.special"
 msgstr "Speziell"
@@ -4943,6 +5000,9 @@ msgstr "Shells neben der Liste zeigen (Rechtsklick: Position wählen)"
 
 msgid "terminal.cannot_start_another_user"
 msgstr "{} kann nicht als anderer Benutzer gestartet werden: {}"
+
+msgid "terminal.command_prompt"
+msgstr "Eingabeaufforderung"
 
 msgid "terminal.console_unusable"
 msgstr "Die Konsole ist nicht mehr nutzbar"

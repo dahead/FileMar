@@ -64,16 +64,11 @@ enum Cmd {
 
 /// State shared with the preview thread: the request generation in the high bits, the [`HostState`] in the low byte.
 fn pack(generation: u64, state: HostState) -> u64 {
-    generation << 8 | state as u64
+    generation << 8 | u64::from(state as u8)
 }
 
 fn unpack_state(value: u64) -> HostState {
-    match value & 0xff {
-        1 => HostState::Loading,
-        2 => HostState::Shown,
-        3 => HostState::Failed,
-        _ => HostState::Hidden,
-    }
+    HostState::try_from(value as u8).unwrap_or_default()
 }
 
 /// The preview thread, once started: its channel and thread id, and the host window (the UI thread's).

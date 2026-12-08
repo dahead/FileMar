@@ -18,7 +18,7 @@ const OPEN_FAILURE_TIME: Duration = Duration::from_secs(10);
 /// Opens the file or folder `path` with its default application.
 pub(super) fn open(path: &Path) -> io::Result<()> {
     if path.symlink_metadata().is_err() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} does not exist", path.display())));
+        return Err(crate::PlatformError::NoSuchItem(path.to_path_buf()).into());
     }
     // The path's own bytes, so a name that is no UTF-8 still opens.
     let dir = path.parent().filter(|d| d.is_dir());

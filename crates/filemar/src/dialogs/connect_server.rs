@@ -12,12 +12,13 @@ use crate::widgets::dropdown::{DropdownSlot, dropdown, value_entries};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::keys::Key;
 use filemar_fs::path::{DriveLetter, Place};
+use filemar_fs::server::Secret;
 use filemar_fs::server::{AddressError, ConnectError, ConnectProblem, Connector, HostKeyFingerprint};
 use filemar_fs::server::{Scheme, ServerAddress, UserName};
 use filemar_fs::transfer::IoFailure;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use filemar_platform::ConnectRequest;
+use filemar_platform::{ConnectRequest, Credentials, DriveMapping};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
@@ -175,10 +176,8 @@ impl ConnectServer {
         let remembered = address.clone();
         let request = ConnectRequest {
             address,
-            user: self.typed_user(cx),
-            password: self.password.read(cx).text().to_owned(),
-            drive: self.drive,
-            remember: self.remember,
+            credentials: Credentials::of(self.typed_user(cx), Secret::typed(self.password.read(cx).text())),
+            drive: self.drive.map(|letter| DriveMapping { letter, persistent: self.remember }),
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
         let remember = (self.remember && self.drive.is_none()).then(|| (remembered, self.typed_user(cx)));
@@ -200,9 +199,8 @@ impl ConnectServer {
     /// SFTP / FTP: logs in with filemar's own connection and shows the address's folder (or where the login
     /// starts).
     fn connect_remote(&mut self, remote: filemar_fs::server::RemotePath, cx: &mut Context<Self>) {
-        let password = self.password.read(cx).text().to_owned();
         let login = filemar_remote::Login {
-            password: (!password.is_empty()).then(|| filemar_remote::Secret::new(password)),
+            password: Secret::typed(self.password.read(cx).text()),
             accept_host_key: self.host_key.take(),
         };
         let remember = self.remember.then(|| self.parsed(cx).ok().map(|a| (a, self.typed_user(cx)))).flatten();

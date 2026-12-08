@@ -1,7 +1,7 @@
 //! Why a call into the system failed where the system itself gives no error of its own: one variant per reason,
 //! carried inside the `io::Error` the platform's calls return (its kind chosen per reason) and worded where shown.
 
-use filemar_i18n::t;
+use filemar_i18n::{t, tf};
 use std::fmt;
 use std::io;
 
@@ -54,6 +54,17 @@ pub enum PlatformError {
     DroppedFileUnreadable,
     /// The thread writing dropped files crashed.
     DroppedFilesWriteCrashed,
+    /// The local socket or pipe of another filemar belongs to another user.
+    PeerOfOtherUser,
+    /// The name is no name for a local socket.
+    NotSocketName,
+    SocketPathTooLong,
+    /// The folder of the local sockets is not this user's alone.
+    SocketFolderNotPrivate(std::path::PathBuf),
+    /// A message between filemar processes is larger than any they send.
+    MessageTooLarge,
+    /// The item to open is not there.
+    NoSuchItem(std::path::PathBuf),
 }
 
 impl PlatformError {
@@ -65,12 +76,19 @@ impl PlatformError {
             | E::NoFileManagerHandOff
             | E::SystemReconnects
             | E::NoUnixPermissions => io::ErrorKind::Unsupported,
-            E::NotRegularFile | E::NotDriveLetter | E::NotADrive | E::NoItems | E::NothingToDrag => {
-                io::ErrorKind::InvalidInput
-            }
-            E::NoTerminalEmulator | E::DeviceNotFound | E::NoSshAgent => io::ErrorKind::NotFound,
+            E::NotRegularFile
+            | E::NotDriveLetter
+            | E::NotADrive
+            | E::NoItems
+            | E::NothingToDrag
+            | E::NotSocketName
+            | E::SocketPathTooLong => io::ErrorKind::InvalidInput,
+            E::NoTerminalEmulator | E::DeviceNotFound | E::NoSshAgent | E::NoSuchItem(_) => io::ErrorKind::NotFound,
             E::ServerNoAnswer | E::ClipboardNoAnswer => io::ErrorKind::TimedOut,
-            E::WrongLogin | E::SymlinkPrivilege => io::ErrorKind::PermissionDenied,
+            E::WrongLogin | E::SymlinkPrivilege | E::PeerOfOtherUser | E::SocketFolderNotPrivate(_) => {
+                io::ErrorKind::PermissionDenied
+            }
+            E::MessageTooLarge => io::ErrorKind::InvalidData,
             E::DragRunning => io::ErrorKind::ResourceBusy,
             E::DesktopEntryNoCommand
             | E::DriveInUse
@@ -98,6 +116,14 @@ impl fmt::Display for PlatformError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use PlatformError as E;
         let text = match self {
+            E::SocketFolderNotPrivate(folder) => {
+                return f.write_str(&tf!("platform.socket_folder_not_private", folder.display()));
+            }
+            E::NoSuchItem(path) => return f.write_str(&tf!("platform.item_does_not_exist", path.display())),
+            E::PeerOfOtherUser => t("platform.peer_of_other_user"),
+            E::NotSocketName => t("platform.not_socket_name"),
+            E::SocketPathTooLong => t("platform.socket_path_too_long"),
+            E::MessageTooLarge => t("platform.message_too_large"),
             E::NotSupported => t("common.not_supported_system"),
             E::NoOpenWithDialog => t("platform.no_open_with_dialog"),
             E::NoFileManagerHandOff => t("platform.no_file_manager_hand_off"),

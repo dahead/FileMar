@@ -37,8 +37,8 @@ impl Navigator {
     /// Paste and go: one copied folder is shown, copied items are selected in their folder, else the clipboard's text
     /// is used as an address. The clipboard is read on a worker.
     pub(super) fn paste_and_go(&mut self, wcx: &mut WinCx<'_, '_>) {
-        if let Some((paths, _)) = super::remote_clip::current(wcx.cx) {
-            return self.clip_arrived(select_in_folder(&paths), wcx);
+        if let Some(files) = super::remote_clip::current(wcx.cx) {
+            return self.clip_arrived(select_in_folder(&files.paths), wcx);
         }
         let platform = filemar_platform::current();
         let work = move || match platform.clipboard().clipboard_files() {

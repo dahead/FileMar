@@ -31,7 +31,7 @@ const BUFFER: u32 = 64 * 1024;
 /// How long [`Stream::connect`] waits while every instance of the pipe is busy.
 const BUSY_WAIT: Duration = Duration::from_secs(2);
 
-/// How long a server end waits on drop for the client to read the last answer and hang up.
+/// How long [`Stream::finish`] waits for the client to read the last answer and hang up.
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The Windows session of this process, as part of a name: a name of one session (single instance) is not met by
@@ -116,7 +116,7 @@ impl Stream {
             }
         };
         if !pipe_security::owned_by_this_user(handle.0.0)? {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the pipe belongs to another user"));
+            return Err(crate::PlatformError::PeerOfOtherUser.into());
         }
         Ok(Stream::new(handle, false))
     }
@@ -126,6 +126,17 @@ impl Stream {
         let ms = timeout.map_or(0, |t| t.as_millis().clamp(1, u128::from(INFINITE - 1)) as u32);
         self.timeout_ms.store(ms, Ordering::Relaxed);
         Ok(())
+    }
+
+    /// Ends a served connection after its answer: closing the server's end may lose an answer the client has not
+    /// read yet, so this waits (at most `DRAIN_TIMEOUT`) for the client to hang up. Every client reads its answer
+    /// and then closes.
+    pub fn finish(&self) {
+        if self.server {
+            self.timeout_ms.store(DRAIN_TIMEOUT.as_millis() as u32, Ordering::Relaxed);
+            let mut rest = [0u8; 256];
+            while matches!((&*self).read(&mut rest), Ok(n) if n > 0) {}
+        }
     }
 
     fn timeout(&self) -> Option<Duration> {
@@ -161,18 +172,6 @@ impl Write for &Stream {
     /// Writes are complete when they return: nothing to flush.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
-    }
-}
-
-impl Drop for Stream {
-    fn drop(&mut self) {
-        // Closing the server's end may lose an answer the client has not read yet: wait for it to hang up (every
-        // client reads its answer and then closes).
-        if self.server {
-            self.timeout_ms.store(DRAIN_TIMEOUT.as_millis() as u32, Ordering::Relaxed);
-            let mut rest = [0u8; 256];
-            while matches!((&*self).read(&mut rest), Ok(n) if n > 0) {}
-        }
     }
 }
 

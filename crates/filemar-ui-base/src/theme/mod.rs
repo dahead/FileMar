@@ -8,7 +8,6 @@ mod source;
 mod tone;
 
 use crate::color::RgbExt as _;
-use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Theme;
 use gpui::{Rgba, Window, WindowAppearance};
 pub use palettes::Palette;
@@ -39,8 +38,7 @@ pub fn load_system_accent(cx: &mut gpui::App) {
         move || platform.system().accent_colors(),
         |accent, cx| {
             let Some(accent) = accent.flatten() else { return };
-            let rgba = |[r, g, b]: [u8; 3]| Rgb(r, g, b).to_rgba();
-            if palettes::set_system_accent(rgba(accent.light), rgba(accent.dark), cx) {
+            if palettes::set_system_accent(accent.light.to_rgba(), accent.dark.to_rgba(), cx) {
                 cx.refresh_windows();
             }
         },

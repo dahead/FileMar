@@ -2,30 +2,33 @@
 //! addresses as text and filemar remembers the items; a paste in filemar while that text is still on the clipboard
 //! copies (or, after a cut, moves) them. Anything else copied meanwhile replaces the text and so ends it.
 
+use filemar_platform::{ClipboardFiles, ClipboardIntent};
 use gpui::{App, ClipboardItem, Global};
 use std::path::PathBuf;
 
 #[derive(Default)]
 struct RemoteClip {
     text: String,
-    paths: Vec<PathBuf>,
-    cut: bool,
+    /// The items and what they are for; `None` once forgotten.
+    files: Option<ClipboardFiles>,
 }
 
 impl Global for RemoteClip {}
 
 /// Puts `paths` (on a server) on the clipboard.
-pub(super) fn put(paths: Vec<PathBuf>, cut: bool, cx: &mut App) {
+pub(super) fn put(paths: Vec<PathBuf>, intent: ClipboardIntent, cx: &mut App) {
     let text = paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n");
     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-    cx.set_global(RemoteClip { text, paths, cut });
+    let files = (!paths.is_empty()).then_some(ClipboardFiles { paths, intent });
+    cx.set_global(RemoteClip { text, files });
 }
 
-/// The server items on the clipboard and whether they were cut, while their text is still there.
-pub(super) fn current(cx: &App) -> Option<(Vec<PathBuf>, bool)> {
-    let clip = cx.try_global::<RemoteClip>().filter(|c| !c.paths.is_empty())?;
+/// The server items on the clipboard and what they are for, while their text is still there.
+pub(super) fn current(cx: &App) -> Option<ClipboardFiles> {
+    let clip = cx.try_global::<RemoteClip>()?;
+    let files = clip.files.as_ref()?;
     let text = cx.read_from_clipboard()?.text()?;
-    (text == clip.text).then(|| (clip.paths.clone(), clip.cut))
+    (text == clip.text).then(|| files.clone())
 }
 
 /// Forgets the items (pasted after a cut).

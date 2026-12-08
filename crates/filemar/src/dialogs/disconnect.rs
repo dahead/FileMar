@@ -68,7 +68,7 @@ impl Disconnect {
             .iter()
             .filter(|l| l.group == LocationGroup::Network && matches!(l.kind, LocationKind::NetworkDrive { .. }))
             .map(|l| Entry {
-                name: l.name.clone(),
+                name: l.label().into_owned(),
                 detail: l.network.as_ref().map_or_else(|| l.path.to_string_lossy().into_owned(), ToString::to_string),
                 action: DisconnectEvent::Disconnect(DisconnectTarget::NetworkDrive(l.path.clone())),
             })

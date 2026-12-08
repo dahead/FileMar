@@ -19,17 +19,11 @@ use filemar_fs::path::Place;
 use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::tf;
+use filemar_platform::ClipboardIntent;
 use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
 use std::path::PathBuf;
-
-/// What items put on the clipboard are for: a copy, or a move (cut) when they are pasted.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ClipboardIntent {
-    Copy,
-    Cut,
-}
 
 impl Transfers {
     /// Ctrl+C / Ctrl+X: the selected items (or the pane's row) go to the clipboard (Ctrl+X: marked for moving;
@@ -53,11 +47,9 @@ impl Transfers {
             (ClipboardIntent::Copy, None) => tf!("clipboard.copied", what),
         };
         self.show_message(Notice::info(message), wcx.cx);
-        // The clipboard ports keep the intent as the bool "cut".
-        let cut = intent == ClipboardIntent::Cut;
         let items = crate::archive::item_locations(&targets.items);
         if items.iter().any(ItemLocation::is_remote) {
-            super::remote_clip::put(paths, cut, wcx.cx);
+            super::remote_clip::put(paths, intent, wcx.cx);
             return;
         }
         let platform = filemar_platform::current();
@@ -66,7 +58,7 @@ impl Transfers {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => return Err(Action::Extract.failed(Cause::from(e))),
             };
-            platform.clipboard().set_clipboard_files(&paths, cut).map_err(|e| Action::UseClipboard.failed(e.into()))
+            platform.clipboard().set_clipboard_files(&paths, intent).map_err(|e| Action::UseClipboard.failed(e.into()))
         };
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, result, _, cx| {
             if let Some(Err(error)) = result {

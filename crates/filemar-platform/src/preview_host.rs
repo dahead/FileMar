@@ -14,18 +14,30 @@ pub struct PixelRect {
     pub height: i32,
 }
 
-/// What the host shows.
+/// What the host shows. Its byte form lets a thread hand it over in an atomic.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
 pub enum HostState {
     /// Nothing (hidden).
     #[default]
-    Hidden,
+    Hidden = 0,
     /// The preview handler is starting or reading the file.
-    Loading,
+    Loading = 1,
     /// The preview is on screen.
-    Shown,
+    Shown = 2,
     /// The file has no preview handler or the handler failed.
-    Failed,
+    Failed = 3,
+}
+
+impl TryFrom<u8> for HostState {
+    type Error = u8;
+
+    fn try_from(byte: u8) -> Result<HostState, u8> {
+        [HostState::Hidden, HostState::Loading, HostState::Shown, HostState::Failed]
+            .into_iter()
+            .find(|state| *state as u8 == byte)
+            .ok_or(byte)
+    }
 }
 
 /// The native preview of one window. Dropping it removes the preview.

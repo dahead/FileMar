@@ -223,7 +223,7 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
             }
         }
         Some(current) => {
-            let options: Vec<(ShellId, &str)> = shells.iter().map(|sh| (sh.id.clone(), sh.name.as_str())).collect();
+            let options: Vec<(ShellId, &str)> = shells.iter().map(|sh| (sh.id.clone(), sh.name.text())).collect();
             let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
                 Some(keys) => tf!("prefs.opened_by_key_and_button", keys),
                 None => t("prefs.opened_button_shell_strip").to_owned(),

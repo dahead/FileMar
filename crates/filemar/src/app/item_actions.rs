@@ -23,7 +23,7 @@ use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
 use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
-use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
+use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, PhysicalPoint, RunAs};
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Window};
 use std::collections::HashMap;
@@ -387,7 +387,7 @@ fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
 fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionError> {
     let scale = window.scale_factor();
     let at = window.bounds().origin + window.mouse_position();
-    let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
+    let at = PhysicalPoint { x: (f32::from(at.x) * scale).round() as i32, y: (f32::from(at.y) * scale).round() as i32 };
     let parent = match super::frame::native_window(window).map(|native| native.window) {
         Some(raw_window_handle::RawWindowHandle::Win32(handle)) => Some(ParentWindow(handle.hwnd)),
         _ => None,

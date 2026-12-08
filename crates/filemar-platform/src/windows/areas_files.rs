@@ -63,8 +63,8 @@ impl Icons for WindowsPlatform {
 }
 
 impl Clipboard for WindowsPlatform {
-    fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
-        clipboard::set_files(paths, cut)
+    fn set_clipboard_files(&self, paths: &[PathBuf], intent: crate::types::ClipboardIntent) -> io::Result<()> {
+        clipboard::set_files(paths, intent)
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {

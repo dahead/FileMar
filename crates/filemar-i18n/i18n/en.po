@@ -2972,6 +2972,42 @@ msgstr "Type a command, e.g. theme dark"
 msgid "palette.words_compare_files"
 msgstr "duplicates duplicate identical same equal difference"
 
+msgid "places.desktop"
+msgstr "Desktop"
+
+msgid "places.documents"
+msgstr "Documents"
+
+msgid "places.downloads"
+msgstr "Downloads"
+
+msgid "places.drive_letter"
+msgstr "{} ({})"
+
+msgid "places.dvd_drive"
+msgstr "DVD Drive"
+
+msgid "places.file_system"
+msgstr "File System"
+
+msgid "places.local_disk"
+msgstr "Local Disk"
+
+msgid "places.music"
+msgstr "Music"
+
+msgid "places.onedrive_personal"
+msgstr "OneDrive - Personal"
+
+msgid "places.pictures"
+msgstr "Pictures"
+
+msgid "places.usb_drive"
+msgstr "USB Drive"
+
+msgid "places.videos"
+msgstr "Videos"
+
 msgid "plat.archive_hint"
 msgstr "{} look inside · {} tag · {} pick up"
 
@@ -3336,6 +3372,9 @@ msgstr "File description"
 msgid "platform.file_does_not_exist"
 msgstr "the file does not exist"
 
+msgid "platform.file_explorer"
+msgstr "File Explorer"
+
 msgid "platform.file_version"
 msgstr "File version"
 
@@ -3348,8 +3387,14 @@ msgstr "{} GB volume"
 msgid "platform.http_status"
 msgstr "The server answered with HTTP {}"
 
+msgid "platform.item_does_not_exist"
+msgstr "{} does not exist."
+
 msgid "platform.mb_volume"
 msgstr "{} MB volume"
+
+msgid "platform.message_too_large"
+msgstr "The message from the other filemar process is too large."
 
 msgid "platform.modify"
 msgstr "Modify"
@@ -3387,6 +3432,9 @@ msgstr "This is not a drive that can be ejected."
 msgid "platform.not_found_trash"
 msgstr "Not found in the trash"
 
+msgid "platform.not_socket_name"
+msgstr "Not a name for a local socket."
+
 msgid "platform.nothing_to_drag"
 msgstr "Nothing to drag"
 
@@ -3398,6 +3446,9 @@ msgstr "The original location is taken"
 
 msgid "platform.pasted_files_cannot_written"
 msgstr "The pasted files cannot be written: {}"
+
+msgid "platform.peer_of_other_user"
+msgstr "The other filemar process belongs to another user."
 
 msgid "platform.product"
 msgstr "Product"
@@ -3413,6 +3464,12 @@ msgstr "The server does not answer"
 
 msgid "platform.share_has_no_local"
 msgstr "The share has no local folder"
+
+msgid "platform.socket_folder_not_private"
+msgstr "{} is not a folder of this user alone."
+
+msgid "platform.socket_path_too_long"
+msgstr "The path of the local socket is too long."
 
 msgid "platform.special"
 msgstr "Special"
@@ -4943,6 +5000,9 @@ msgstr "Show shells beside the list (right click: choose the place)"
 
 msgid "terminal.cannot_start_another_user"
 msgstr "Cannot start {} as another user: {}"
+
+msgid "terminal.command_prompt"
+msgstr "Command Prompt"
 
 msgid "terminal.console_unusable"
 msgstr "The console can no longer be used"

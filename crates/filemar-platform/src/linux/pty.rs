@@ -2,7 +2,7 @@
 //! terminal, filemar keeps the master side. Shells are found in `/etc/shells`, the user's `$SHELL` first.
 
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
-use filemar_core::launch::{ShellFamily, ShellId, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellId, ShellInfo, ShellName};
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::process::{Pid, Signal};
 use rustix::pty::OpenptFlags;
@@ -33,7 +33,7 @@ pub(super) fn shells() -> Vec<ShellInfo> {
             continue;
         }
         let family = ShellFamily::of_program(&path);
-        shells.push(ShellInfo { id, name, program: path, args: Vec::new(), family });
+        shells.push(ShellInfo { id, name: ShellName::Own(name), program: path, args: Vec::new(), family });
     }
     shells
 }

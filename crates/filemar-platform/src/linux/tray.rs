@@ -2,7 +2,7 @@
 //! AppIndicator extension.
 
 use crate::types::TrayCallback;
-use crate::types::{Image, TrayEvent, TrayHandle, TraySpec};
+use crate::types::{Image, TrayEvent, TrayHandle, TrayItem, TraySpec};
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{MenuItem, StandardItem};
 use std::io;
@@ -10,7 +10,7 @@ use std::io;
 struct SniTray {
     tooltip: String,
     icon: Image,
-    menu: Vec<(u32, String)>,
+    menu: Vec<TrayItem>,
     on_event: TrayCallback,
 }
 
@@ -44,17 +44,17 @@ impl ksni::Tray for SniTray {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         self.menu
             .iter()
-            .map(|(id, label)| {
-                if label.is_empty() {
-                    return MenuItem::Separator;
+            .map(|item| match item {
+                TrayItem::Separator => MenuItem::Separator,
+                TrayItem::Entry { id, label } => {
+                    let id = *id;
+                    StandardItem {
+                        label: label.replace('_', "__"),
+                        activate: Box::new(move |tray: &mut SniTray| (tray.on_event)(TrayEvent::Menu(id))),
+                        ..Default::default()
+                    }
+                    .into()
                 }
-                let id = *id;
-                StandardItem {
-                    label: label.replace('_', "__"),
-                    activate: Box::new(move |tray: &mut SniTray| (tray.on_event)(TrayEvent::Menu(id))),
-                    ..Default::default()
-                }
-                .into()
             })
             .collect()
     }

@@ -116,7 +116,7 @@ impl Shell {
 
     pub(crate) fn name(&self) -> &str {
         match (&self.info, &self.id) {
-            (Some(info), _) => &info.name,
+            (Some(info), _) => info.name.text(),
             (None, Some(ShellId::Detected(name) | ShellId::Custom(name))) => name,
             (None, None) => "",
         }

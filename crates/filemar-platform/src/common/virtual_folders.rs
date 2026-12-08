@@ -18,7 +18,7 @@ pub(crate) fn list_drives(locations: &[Location]) -> Vec<ThisPcDrive> {
 /// on Linux; on Windows the name already holds the letter ("System (C:)").
 pub(crate) fn drive_label(loc: &Location) -> String {
     match &loc.device {
-        Some(device) => format!("{} ({device})", loc.name),
-        None => loc.name.clone(),
+        Some(device) => format!("{} ({device})", loc.label()),
+        None => loc.label().into_owned(),
     }
 }

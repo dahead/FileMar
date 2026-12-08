@@ -263,7 +263,7 @@ fn location_rows(
         let unreachable = state.is_some_and(|s| !s.reachable);
         Row {
             section,
-            name: l.name.clone().into(),
+            name: l.label().into_owned().into(),
             target: RowTarget::Place(Place::Folder(l.path.clone())),
             indent: l.indent,
             state: RowState {

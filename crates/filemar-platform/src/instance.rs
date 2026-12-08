@@ -93,7 +93,7 @@ fn receive(conn: &mut &Stream) -> io::Result<Vec<String>> {
     conn.read_exact(&mut len)?;
     let len = u32::from_le_bytes(len);
     if len > MAX_MESSAGE {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "message too large"));
+        return Err(crate::PlatformError::MessageTooLarge.into());
     }
     let mut payload = vec![0u8; len as usize];
     conn.read_exact(&mut payload)?;

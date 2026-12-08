@@ -2,6 +2,7 @@
 //! Nothing here contacts a network server, so building the list never hangs.
 
 use super::util::{from_wide_string, wide};
+use crate::LocationName;
 use crate::types::{DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
 use filemar_fs::path::{DriveLetter, UncPath};
 use std::path::Path;
@@ -60,15 +61,14 @@ fn volume_label(root: &[u16]) -> Option<String> {
 }
 
 fn local_drive(letter: DriveLetter, kind: u32, root: &[u16]) -> Location {
-    let (default_name, kind) = match kind {
-        DRIVE_REMOVABLE => ("USB Drive", LocationKind::RemovableDrive),
-        DRIVE_CDROM => ("DVD Drive", LocationKind::OpticalDrive),
-        _ => ("Local Disk", LocationKind::FixedDrive),
+    let kind = match kind {
+        DRIVE_REMOVABLE => LocationKind::RemovableDrive,
+        DRIVE_CDROM => LocationKind::OpticalDrive,
+        _ => LocationKind::FixedDrive,
     };
-    // Optical drives may spin up for the label: keep the default name.
+    // Optical drives may spin up for the label: named by their kind.
     let label = if kind == LocationKind::OpticalDrive { None } else { volume_label(root) };
-    let name = format!("{} ({letter})", label.as_deref().unwrap_or(default_name));
-    Location::new(name, letter.root(), LocationGroup::Drives, kind)
+    Location::new(LocationName::Drive { label, letter }, letter.root(), LocationGroup::Drives, kind)
 }
 
 fn network_drive(letter: DriveLetter, Mapping { share, connected }: Mapping) -> Location {

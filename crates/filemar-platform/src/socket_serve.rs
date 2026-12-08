@@ -39,6 +39,7 @@ where
                 // Counted down also when `handle` panics, or the slot would stay taken for good.
                 let _slot = Slot(counter);
                 handle(&conn);
+                conn.finish();
             });
             if spawned.is_err() {
                 active.fetch_sub(1, Ordering::AcqRel);

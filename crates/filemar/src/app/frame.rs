@@ -16,11 +16,12 @@ use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
 use crate::window_list;
 use crate::windows::GapAt;
+use filemar_core::folder_colors::Rgb;
 use filemar_core::machine::FontFamily;
 use filemar_core::session::GroupId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_core::step::Step;
-use filemar_platform::WindowDrag;
+use filemar_platform::{Handled, WindowDrag};
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -59,7 +60,7 @@ pub(super) struct Frame {
     /// The window under a detached tab drag, which shows a gap for the tabs.
     hover_target: Option<WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
-    border_sent: Option<Option<[u8; 3]>>,
+    border_sent: Option<Option<Rgb>>,
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
 }
@@ -190,7 +191,7 @@ impl Frame {
         crate::windows::move_gap(self.hover_target.take(), None, cx);
     }
     /// Gives the system the border color `wanted` (where it draws the border) when it changed.
-    pub(super) fn send_border(&mut self, wanted: Option<[u8; 3]>, window: &Window) {
+    pub(super) fn send_border(&mut self, wanted: Option<Rgb>, window: &Window) {
         if self.border_sent != Some(wanted)
             && let Some(native) = native_window(window)
         {
@@ -270,7 +271,7 @@ impl Frame {
             settings.list.folder_colors.inherited(&wcx.read.tabs().strip().active_tab().place().to_path())
         };
         if filemar_platform::current().capabilities().system_border {
-            let wanted = if wcx.window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };
+            let wanted = if wcx.window.is_fullscreen() { None } else { color };
             self.send_border(wanted, wcx.window);
             return None;
         }
@@ -347,7 +348,8 @@ fn resize(window: &mut Window, edge: ResizeEdge) {
 /// nothing (Windows), else with `toolkit`.
 fn drag(window: &mut Window, to: WindowDrag, toolkit: impl FnOnce(&mut Window)) {
     let native = native_window(window);
-    if !native.is_some_and(|native| filemar_platform::ui_thread().begin_window_drag(native, to)) {
+    let handled = native.map(|native| filemar_platform::ui_thread().begin_window_drag(native, to));
+    if handled != Some(Handled::Done) {
         toolkit(window);
     }
 }
@@ -365,8 +367,8 @@ pub(super) fn system_caption() -> bool {
 /// status bar; title bar and caption button where `system_caption` is off): GPUI's `zoom_window` toggles on X11
 /// and Wayland but only ever maximizes on Windows, so the platform gets the first say.
 pub(super) fn toggle_maximized(window: &mut Window) {
-    let done = native_window(window).is_some_and(|native| filemar_platform::ui_thread().toggle_maximized(native));
-    if !done {
+    let handled = native_window(window).map(|native| filemar_platform::ui_thread().toggle_maximized(native));
+    if handled != Some(Handled::Done) {
         window.zoom_window();
     }
 }

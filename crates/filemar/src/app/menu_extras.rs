@@ -37,7 +37,7 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
     });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
         let (entity, id) = (entity.clone(), shell.id.clone());
-        MenuEntry::item(shell.name.clone(), move |window, cx| {
+        MenuEntry::item(shell.name.to_string(), move |window, cx| {
             entity.update(cx, |root, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(Some(&id), target, wcx))
             });
@@ -65,7 +65,7 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
         .iter()
         .map(|shell| {
             let id = shell.id.clone();
-            MenuEntry::item(shell.name.clone(), move |_, cx| {
+            MenuEntry::item(shell.name.to_string(), move |_, cx| {
                 SettingsStore::change(cx, |s| {
                     s.terminal.default_shell = Some(id.clone());
                 });

@@ -1,7 +1,8 @@
 use crate::common::unsupported;
 use crate::dnd;
-use crate::types::ParentWindow;
+use crate::types::{Handled, ParentWindow, PhysicalPoint};
 use crate::window::{NativeWindow, WindowDrag};
+use filemar_core::folder_colors::Rgb;
 use std::io;
 use std::path::PathBuf;
 
@@ -23,16 +24,16 @@ pub trait WindowChrome {
     fn native_menu(&self) -> Option<&dyn NativeMenu>;
     /// Color of the thin border the system draws around `window` (Windows 11; the active tab's folder color);
     /// `None` = the system's default. Nothing where the system draws no such border.
-    fn set_window_border_color(&self, _window: NativeWindow, _rgb: Option<[u8; 3]>) {}
-    /// Maximizes `window`, or restores it when it is maximized. Returns `false` where the UI toolkit's own call
-    /// already toggles (X11, Wayland), so the caller uses that.
-    fn toggle_maximized(&self, _window: NativeWindow) -> bool {
-        false
+    fn set_window_border_color(&self, _window: NativeWindow, _color: Option<Rgb>) {}
+    /// Maximizes `window`, or restores it when it is maximized. Left to the toolkit where its own call already
+    /// toggles (X11, Wayland).
+    fn toggle_maximized(&self, _window: NativeWindow) -> Handled {
+        Handled::LeftToToolkit
     }
     /// Starts moving or resizing `window` with the pressed left button, from a mouse-down handler on the UI
-    /// thread. Returns `false` where the UI toolkit's own call does it (X11, Wayland), so the caller uses that.
-    fn begin_window_drag(&self, _window: NativeWindow, _drag: WindowDrag) -> bool {
-        false
+    /// thread. Left to the toolkit where its own call does it (X11, Wayland).
+    fn begin_window_drag(&self, _window: NativeWindow, _drag: WindowDrag) -> Handled {
+        Handled::LeftToToolkit
     }
     /// Lets a UI toolkit's own drop target take virtual files (Outlook attachments, remote desktop files) as if
     /// they were files: they are written to a temporary folder on the drop (Windows). Call once per window on its
@@ -46,8 +47,7 @@ pub trait WindowChrome {
 
 /// The system's own file context menu ([`WindowChrome::native_menu`]).
 pub trait NativeMenu {
-    /// Shows the system's context menu for `paths` (all in one folder) at screen position `at` (physical pixels)
-    /// and runs the chosen entry; `parent` owns what a chosen entry shows. Returns at once; the menu runs on its own
-    /// thread.
-    fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()>;
+    /// Shows the system's context menu for `paths` (all in one folder) at screen position `at` and runs the chosen
+    /// entry; `parent` owns what a chosen entry shows. Returns at once; the menu runs on its own thread.
+    fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: PhysicalPoint) -> io::Result<()>;
 }

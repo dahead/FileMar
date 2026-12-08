@@ -15,7 +15,7 @@ use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::transfer::{LinkName, NewLink, TransferMode};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use filemar_platform::ClipboardFiles;
+use filemar_platform::{ClipboardFiles, ClipboardIntent};
 use filemar_ui_base::notice::Notice;
 use gpui::{App, Entity};
 use std::path::PathBuf;
@@ -32,11 +32,11 @@ impl Transfers {
         }
         let paste_into = into.is_some();
         let Some(target) = into.or_else(|| Some(list.read(wcx.cx).folder().to_path_buf())) else { return };
-        if let Some((paths, cut)) = super::remote_clip::current(wcx.cx) {
-            if cut {
+        if let Some(files) = super::remote_clip::current(wcx.cx) {
+            if files.intent == ClipboardIntent::Cut {
                 super::remote_clip::clear(wcx.cx);
             }
-            paste_files(ClipboardFiles { paths, cut }, target, wcx);
+            paste_files(files, target, wcx);
             return;
         }
         self.set_clip_reading(true);
@@ -98,18 +98,21 @@ fn paste_content(wcx: &mut WinCx<'_, '_>) -> bool {
 }
 
 fn paste_files(files: ClipboardFiles, target: PathBuf, wcx: &mut WinCx<'_, '_>) {
-    let mode = if files.cut { TransferMode::Move } else { TransferMode::Copy };
+    let mode = match files.intent {
+        ClipboardIntent::Cut => TransferMode::Move,
+        ClipboardIntent::Copy => TransferMode::Copy,
+    };
     let id = *wcx.read.id();
     let Some(mut items) = ops::items_or_refuse(&[target], &id, wcx.cx) else { return };
     let Some(target) = items.pop() else { return };
     let Some(sources) = ops::items_or_refuse(&files.paths, &id, wcx.cx) else { return };
     ops::transfer(mode, sources, target, &id, wcx.cx);
-    if files.cut {
+    if files.intent == ClipboardIntent::Cut {
         // Cut items can be pasted once (Explorer empties the clipboard after moving them).
         CutMark::set(None, wcx.cx);
         let platform = filemar_platform::current();
         filemar_ui_base::worker::spawn("clipboard", move || {
-            let _ = platform.clipboard().set_clipboard_files(&[], false);
+            let _ = platform.clipboard().set_clipboard_files(&[], ClipboardIntent::Copy);
         });
     }
 }

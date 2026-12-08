@@ -472,7 +472,7 @@ impl<'a> Shells<'a> {
                     .into_iter()
                     .map(|shell| {
                         let entity = entity.clone();
-                        MenuEntry::item(shell.name.clone(), move |window, cx| {
+                        MenuEntry::item(shell.name.to_string(), move |window, cx| {
                             entity.update(cx, |root, cx| {
                                 root.with_part(workspace::at, window, cx, |w, wcx| {
                                     w.shells().area_action(AreaAction::New(Some(shell.id.clone())), wcx);

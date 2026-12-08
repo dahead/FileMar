@@ -31,6 +31,6 @@ pub(super) fn ui_language() -> String {
 pub(super) fn accent_colors() -> Option<crate::types::AccentColors> {
     let palette =
         super::registry::user_binary(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent", "AccentPalette")?;
-    let shade = |i: usize| palette.get(i * 4..i * 4 + 3).map(|c| [c[0], c[1], c[2]]);
+    let shade = |i: usize| palette.get(i * 4..i * 4 + 3).map(|c| filemar_core::folder_colors::Rgb(c[0], c[1], c[2]));
     Some(crate::types::AccentColors { light: shade(4)?, dark: shade(1)? })
 }

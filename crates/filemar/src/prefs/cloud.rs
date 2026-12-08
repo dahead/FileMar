@@ -79,7 +79,8 @@ fn found(cx: &Context<SettingsDialog>) -> Vec<(CloudProvider, Vec<Account>)> {
             match accounts.iter_mut().find(|a| a.id == *id) {
                 Some(account) => account.folders.push(folder),
                 None => {
-                    let label = entry.account.clone().filter(|_| l.indent == 0).unwrap_or_else(|| l.name.clone());
+                    let label =
+                        entry.account.clone().filter(|_| l.indent == 0).unwrap_or_else(|| l.label().into_owned());
                     accounts.push(Account { id: id.clone(), label, folders: vec![folder] });
                 }
             }

@@ -2,7 +2,7 @@
 //! formats Explorer reads and writes.
 
 use super::hdrop::{global_from, hdrop_bytes, paths_from_hdrop, read_u32};
-use crate::types::ClipboardFiles;
+use crate::types::{ClipboardFiles, ClipboardIntent};
 use crate::windows::util::{WinIo, win32_error};
 use std::io;
 use std::path::PathBuf;
@@ -96,12 +96,15 @@ fn set_data(format: u32, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
+pub(crate) fn set_files(paths: &[PathBuf], intent: ClipboardIntent) -> io::Result<()> {
     let owner = OwnerWindow::new()?;
     let _open = OpenClipboardGuard::open(Some(owner.0))?;
     unsafe { EmptyClipboard() }.io()?;
     set_data(CF_HDROP.0 as u32, &hdrop_bytes(paths))?;
-    let effect = if cut { DROPEFFECT_MOVE } else { DROPEFFECT_COPY | DROPEFFECT_LINK };
+    let effect = match intent {
+        ClipboardIntent::Cut => DROPEFFECT_MOVE,
+        ClipboardIntent::Copy => DROPEFFECT_COPY | DROPEFFECT_LINK,
+    };
     set_data(drop_effect_format(), &effect.to_le_bytes())
 }
 
@@ -112,7 +115,8 @@ pub(super) fn files() -> io::Result<Option<ClipboardFiles>> {
     let _open = OpenClipboardGuard::open(None)?;
     let Ok(handle) = (unsafe { GetClipboardData(CF_HDROP.0 as u32) }) else { return Ok(None) };
     let paths = paths_from_hdrop(HDROP(handle.0));
-    Ok(Some(ClipboardFiles { paths, cut: read_drop_effect().is_some_and(|e| e & DROPEFFECT_MOVE != 0) }))
+    let moved = read_drop_effect().is_some_and(|e| e & DROPEFFECT_MOVE != 0);
+    Ok(Some(ClipboardFiles { paths, intent: if moved { ClipboardIntent::Cut } else { ClipboardIntent::Copy } }))
 }
 
 /// Virtual files on the clipboard (an Outlook attachment copied with Ctrl+C): written to a temporary folder and
@@ -141,7 +145,7 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
             unwritten,
         });
     }
-    Ok(Some(ClipboardFiles { paths, cut: false }))
+    Ok(Some(ClipboardFiles { paths, intent: ClipboardIntent::Copy }))
 }
 
 fn read_drop_effect() -> Option<u32> {

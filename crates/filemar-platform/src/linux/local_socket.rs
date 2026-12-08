@@ -64,6 +64,10 @@ impl Stream {
     pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
         self.0.set_read_timeout(timeout)
     }
+
+    /// Ends a served connection after its answer. Nothing to wait for here: a socket closed by the server keeps
+    /// what it wrote readable for the client.
+    pub fn finish(&self) {}
 }
 
 impl Read for &Stream {
@@ -102,18 +106,18 @@ fn bind_in(dir: &Path, name: &str) -> io::Result<Listener> {
 fn connect_in(dir: &Path, name: &str) -> io::Result<Stream> {
     let stream = UnixStream::connect(socket_path(dir, name)?)?;
     if !same_user(&stream) {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the socket belongs to another user"));
+        return Err(crate::PlatformError::PeerOfOtherUser.into());
     }
     Ok(Stream(stream))
 }
 
 fn socket_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
     if name.is_empty() || name.starts_with('.') || name.contains('/') {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a socket name"));
+        return Err(crate::PlatformError::NotSocketName.into());
     }
     let path = dir.join(name);
     if path.as_os_str().len() > MAX_PATH {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "the socket path is too long"));
+        return Err(crate::PlatformError::SocketPathTooLong.into());
     }
     Ok(path)
 }
@@ -144,8 +148,7 @@ fn ensure_private(dir: &Path, uid: u32) -> io::Result<()> {
     let meta = std::fs::symlink_metadata(dir)?;
     let open_to_others = Mode::from_raw_mode(meta.mode()).intersects(Mode::RWXG | Mode::RWXO);
     if !meta.is_dir() || meta.uid() != uid || open_to_others {
-        let text = format!("{} is not a folder of this user alone", dir.display());
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, text));
+        return Err(crate::PlatformError::SocketFolderNotPrivate(dir.to_path_buf()).into());
     }
     Ok(())
 }

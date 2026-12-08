@@ -5,7 +5,7 @@ mod formats;
 mod wayland;
 mod x11;
 
-use crate::types::ClipboardFiles;
+use crate::types::{ClipboardFiles, ClipboardIntent};
 use std::io;
 use std::path::PathBuf;
 
@@ -13,8 +13,8 @@ fn on_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
 
-pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
-    let formats = formats::encode(paths, cut);
+pub(crate) fn set_files(paths: &[PathBuf], intent: ClipboardIntent) -> io::Result<()> {
+    let formats = formats::encode(paths, intent);
     if on_wayland() && wayland::set(&formats).is_ok() {
         return Ok(());
     }

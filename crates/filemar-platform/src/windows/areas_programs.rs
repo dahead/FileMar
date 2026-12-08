@@ -157,8 +157,8 @@ impl System for WindowsPlatform {
         explorer_args::hand_off(raw)
     }
 
-    fn ui_language(&self) -> String {
-        fonts::ui_language()
+    fn ui_language(&self) -> Option<crate::types::Locale> {
+        crate::types::Locale::new(fonts::ui_language())
     }
 
     fn accent_colors(&self) -> Option<crate::types::AccentColors> {

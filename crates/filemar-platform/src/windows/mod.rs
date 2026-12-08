@@ -147,7 +147,12 @@ impl crate::areas::Previews for WindowsPlatform {
 }
 
 impl crate::areas::NativeMenu for WindowsPlatform {
-    fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()> {
+    fn show_native_menu(
+        &self,
+        paths: &[PathBuf],
+        parent: Option<ParentWindow>,
+        at: crate::types::PhysicalPoint,
+    ) -> io::Result<()> {
         context_menu::show(paths, parent, at)
     }
 }
@@ -175,15 +180,15 @@ impl crate::areas::WindowChrome for WindowsPlatform {
         Some(self)
     }
 
-    fn set_window_border_color(&self, window: NativeWindow, rgb: Option<[u8; 3]>) {
-        border::set_window_border_color(window, rgb);
+    fn set_window_border_color(&self, window: NativeWindow, color: Option<filemar_core::folder_colors::Rgb>) {
+        border::set_window_border_color(window, color);
     }
 
-    fn toggle_maximized(&self, window: NativeWindow) -> bool {
+    fn toggle_maximized(&self, window: NativeWindow) -> crate::types::Handled {
         border::toggle_maximized(window)
     }
 
-    fn begin_window_drag(&self, window: NativeWindow, drag: crate::window::WindowDrag) -> bool {
+    fn begin_window_drag(&self, window: NativeWindow, drag: crate::window::WindowDrag) -> crate::types::Handled {
         border::begin_window_drag(window, drag)
     }
 

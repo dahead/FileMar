@@ -66,8 +66,8 @@ impl Icons for LinuxPlatform {
 }
 
 impl Clipboard for LinuxPlatform {
-    fn set_clipboard_files(&self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
-        clipboard::set_files(paths, cut)
+    fn set_clipboard_files(&self, paths: &[PathBuf], intent: crate::types::ClipboardIntent) -> io::Result<()> {
+        clipboard::set_files(paths, intent)
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
@@ -164,8 +164,9 @@ impl Network for LinuxPlatform {
 
     fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
         // A user typed into the address (`sftp://alice@host`) counts when the user field is empty.
-        let user = request.user.as_ref().or(request.address.server.user.as_ref()).map_or("", |u| u.as_str());
-        connect::connect(&request.address.uri(), user, &request.password).map(LocalPath::from_system)
+        let user = request.credentials.user().or(request.address.server.user.as_ref());
+        let password = request.credentials.password();
+        connect::connect(&request.address.uri(), user, password).map(LocalPath::from_system)
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {

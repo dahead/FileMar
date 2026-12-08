@@ -9,6 +9,7 @@ mod connect;
 mod items;
 mod network_source;
 mod port;
+mod secret;
 mod ssh_config;
 mod vfs;
 
@@ -18,5 +19,6 @@ pub use connect::{ConnectError, ConnectProblem, HostKeyFingerprint, PasswordAtte
 pub use items::{NewItem, create, rename};
 pub use network_source::NetworkSource;
 pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address};
+pub use secret::Secret;
 pub use ssh_config::{HostConfig, for_host as ssh_config_for_host};
 pub use vfs::RemoteVfs;

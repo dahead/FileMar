@@ -49,7 +49,8 @@ impl Discovery {
         filemar_ui_base::worker::detach("shells", move || {
             let _ = cell.set(platform.shells().shells());
         });
-        let system_language = Language::from_code(&platform.system().ui_language());
+        let system_language =
+            platform.system().ui_language().map(|locale| Language::from_code(locale.as_str())).unwrap_or_default();
         Self { locations, shells, system_language, config_dir, places: RefCell::default() }
     }
 

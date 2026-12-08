@@ -118,8 +118,8 @@ impl System for LinuxPlatform {
         Err(crate::PlatformError::NoFileManagerHandOff.into())
     }
 
-    fn ui_language(&self) -> String {
-        xdg::message_locale()
+    fn ui_language(&self) -> Option<crate::types::Locale> {
+        crate::types::Locale::new(xdg::message_locale())
     }
 
     fn accent_colors(&self) -> Option<crate::types::AccentColors> {

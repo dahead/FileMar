@@ -3,6 +3,7 @@
 
 use super::user_dirs::{self, XdgUserDir};
 use super::xdg;
+use crate::LocationName;
 use crate::types::{DevicePath, DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
 use filemar_fs::path::{HostName, LocalPath};
 use std::path::{Path, PathBuf};
@@ -149,7 +150,7 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
             continue;
         }
         let path = LocalPath::from_system(&mount_point);
-        let name = if mount_point == "/" { "File System".to_owned() } else { folder_name(&path) };
+        let name = if mount_point == "/" { LocationName::FileSystem } else { LocationName::Given(folder_name(&path)) };
         let mut loc = if network {
             Location::new(name, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true })
         } else if removable && (OPTICAL_FS.contains(&fs) || source.starts_with("/dev/sr")) {
@@ -189,7 +190,7 @@ fn name_by_label(locations: &mut [Location]) {
     for loc in locations {
         let Some(device) = loc.device.as_ref().and_then(|d| std::fs::canonicalize(d.as_path()).ok()) else { continue };
         if let Some((_, label)) = labels.iter().find(|(d, _)| *d == device) {
-            loc.name.clone_from(label);
+            loc.name = LocationName::Given(label.clone());
         }
     }
 }

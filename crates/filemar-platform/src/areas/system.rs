@@ -1,5 +1,5 @@
 use crate::types::TrayCallback;
-use crate::types::{AccentColors, Installation, TrayHandle, TraySpec};
+use crate::types::{AccentColors, Installation, Locale, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use std::io;
 use std::path::Path;
@@ -31,8 +31,8 @@ pub trait System: Send + Sync {
     /// The UI font: Iosevka (falling back to the desktop's sans-serif font) on Linux, Segoe UI Variable on
     /// Windows. May take ~10 ms (font lookup): cache the result.
     fn ui_font(&self) -> Option<FontFace>;
-    /// The user's UI language as a locale name ("de-DE", "en_US.UTF-8"; "" if unknown). Cheap.
-    fn ui_language(&self) -> String;
+    /// The user's UI language; `None` if unknown. Cheap.
+    fn ui_language(&self) -> Option<Locale>;
     /// The user's accent color, if the system has one. May block (D-Bus on Linux): call it from a worker.
     fn accent_colors(&self) -> Option<AccentColors>;
     /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).

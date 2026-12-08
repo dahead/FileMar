@@ -25,22 +25,22 @@ fn check(rc: WIN32_ERROR) -> io::Result<()> {
 pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
     let unc = request.address.unc().ok_or_else(crate::common::unsupported)?;
     let mut remote = wide(unc.to_string());
-    let mut local = request.drive.map(|d| wide(d.device()));
+    let mut local = request.drive.map(|d| wide(d.letter.device()));
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
         lpLocalName: local.as_mut().map_or(PWSTR::null(), |l| PWSTR(l.as_mut_ptr())),
         lpRemoteName: PWSTR(remote.as_mut_ptr()),
         ..Default::default()
     };
-    let user = request.user.as_ref().map(|u| wide(u.as_str()));
-    let password = wide(&request.password);
+    let user = request.credentials.user().map(|u| wide(u.as_str()));
+    let password = request.credentials.password().map(|p| wide(p.expose()));
     let user = user.as_ref().map_or(PCWSTR::null(), |u| PCWSTR(u.as_ptr()));
-    let password = if request.password.is_empty() { PCWSTR::null() } else { PCWSTR(password.as_ptr()) };
-    let flags = if request.remember && request.drive.is_some() { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
+    let password = password.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr()));
+    let flags = if request.drive.is_some_and(|d| d.persistent) { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
     // SAFETY: the strings outlive the call.
     check(unsafe { WNetAddConnection2W(&resource, password, user, flags) })?;
     Ok(match request.drive {
-        Some(d) => d.root(),
+        Some(d) => d.letter.root(),
         None => unc.local_path(),
     })
 }

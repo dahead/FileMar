@@ -4,23 +4,36 @@
 use filemar_core::copy_path::PathStyle;
 use filemar_core::folder_apps::FolderApp;
 use filemar_core::program::{ArgTemplate, Program};
+use filemar_i18n::{t, tr_mark};
 use std::path::{Path, PathBuf};
 
+/// What a known program is called: its product name, or a message id where Windows names it in the user's language.
+#[derive(Clone, Copy)]
+enum Name {
+    Product(&'static str),
+    Worded(&'static str),
+}
+
 /// Name, program file, arguments (`{path}` is the folder; a shell starts in it by itself).
-const KNOWN: [(&str, &str, &str); 6] = [
-    ("File Explorer", "explorer.exe", "{path}"),
-    ("Windows Terminal", "wt.exe", "-d {path}"),
-    ("PowerShell", "pwsh.exe", "-NoExit"),
-    ("Windows PowerShell", "powershell.exe", "-NoExit"),
-    ("Command Prompt", "cmd.exe", ""),
-    ("Visual Studio Code", "code.cmd", "{path}"),
+const KNOWN: [(Name, &str, &str); 6] = [
+    (Name::Worded(tr_mark!("platform.file_explorer")), "explorer.exe", "{path}"),
+    (Name::Product("Windows Terminal"), "wt.exe", "-d {path}"),
+    (Name::Product("PowerShell"), "pwsh.exe", "-NoExit"),
+    (Name::Product("Windows PowerShell"), "powershell.exe", "-NoExit"),
+    (Name::Worded(tr_mark!("terminal.command_prompt")), "cmd.exe", ""),
+    (Name::Product("Visual Studio Code"), "code.cmd", "{path}"),
 ];
 
+/// The programs found, named in the current language (called by the settings page, after the language is set).
 pub(super) fn find() -> Vec<FolderApp> {
     KNOWN
         .iter()
         .filter_map(|&(name, file, arguments)| {
             let program = Program::new(&locate(file)?.to_string_lossy())?;
+            let name = match name {
+                Name::Product(name) => name,
+                Name::Worded(id) => t(id),
+            };
             Some(FolderApp::new(name.to_owned(), Some(program), ArgTemplate::parse(arguments, PathStyle::Windows)))
         })
         .collect()

@@ -4,6 +4,7 @@
 //! second password question means the login failed; a question with numbered answers (an unknown host key) is
 //! not answered but reported. Afterwards `gio info` names the folder the share appears in.
 
+use filemar_fs::server::{Secret, UserName};
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -41,13 +42,14 @@ fn question(output: &str) -> Option<Question> {
     }
 }
 
-/// Mounts `address` (user and password may be empty: an anonymous login) and returns its local folder.
-pub(super) fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf> {
+/// Mounts `address` and returns its local folder; neither a user nor a password: an anonymous login.
+pub(super) fn connect(address: &str, user: Option<&UserName>, password: Option<&Secret>) -> io::Result<PathBuf> {
     let mut command = Command::new("gio");
     command.arg("mount");
-    if user.is_empty() && password.is_empty() {
+    if user.is_none() && password.is_none() {
         command.arg("--anonymous");
     }
+    let (user, password) = (user.map_or("", UserName::as_str), password.map_or("", Secret::expose));
     let mut child = command
         .arg(address)
         .env("LC_ALL", "C")

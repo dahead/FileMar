@@ -8,7 +8,7 @@
 
 use super::pidl::FolderItems;
 use super::util::{Ole, wide_shell};
-use crate::types::ParentWindow;
+use crate::types::{ParentWindow, PhysicalPoint};
 use crate::windows::util::{WinIo, win32_error};
 use std::cell::RefCell;
 use std::io;
@@ -61,7 +61,7 @@ struct Keys {
     ctrl: bool,
 }
 
-pub(super) fn show(paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32)) -> io::Result<()> {
+pub(super) fn show(paths: &[PathBuf], parent: Option<ParentWindow>, at: PhysicalPoint) -> io::Result<()> {
     if paths.is_empty() {
         return Ok(());
     }
@@ -97,7 +97,7 @@ fn register_class() -> bool {
 struct Owner(HWND);
 
 impl Owner {
-    fn new(at: (i32, i32)) -> io::Result<Self> {
+    fn new(at: PhysicalPoint) -> io::Result<Self> {
         if !register_class() {
             return Err(crate::PlatformError::ContextMenuUnavailable.into());
         }
@@ -105,7 +105,7 @@ impl Owner {
         // menu does not close when the user clicks elsewhere. A tool window gets no taskbar button.
         // SAFETY: the class is registered; all strings are static.
         let hwnd = unsafe {
-            CreateWindowExW(WS_EX_TOOLWINDOW, CLASS_NAME, w!(""), WS_POPUP, at.0, at.1, 0, 0, None, None, None, None)
+            CreateWindowExW(WS_EX_TOOLWINDOW, CLASS_NAME, w!(""), WS_POPUP, at.x, at.y, 0, 0, None, None, None, None)
         }
         .io()?;
         Ok(Self(hwnd))
@@ -133,7 +133,7 @@ impl Drop for Popup {
     }
 }
 
-fn run(paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32), keys: Keys) -> io::Result<()> {
+fn run(paths: &[PathBuf], parent: Option<ParentWindow>, at: PhysicalPoint, keys: Keys) -> io::Result<()> {
     // OLE, not just COM: verbs like "Copy" and "Cut" put the items on the OLE clipboard.
     let _ole = Ole::init()?;
     let items = FolderItems::new(paths)?;
@@ -153,7 +153,7 @@ fn run(paths: &[PathBuf], parent: Option<ParentWindow>, at: (i32, i32), keys: Ke
     // the user clicks elsewhere; the WM_NULL afterwards is the documented companion of that workaround.
     let chosen = unsafe {
         let _ = SetForegroundWindow(owner.0);
-        let chosen = TrackPopupMenuEx(popup.0, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.0, at.1, owner.0, None);
+        let chosen = TrackPopupMenuEx(popup.0, (TPM_RETURNCMD | TPM_RIGHTBUTTON).0, at.x, at.y, owner.0, None);
         let _ = PostMessageW(Some(owner.0), WM_NULL, WPARAM(0), LPARAM(0));
         chosen.0 as u32
     };
@@ -234,7 +234,7 @@ fn invoke(
     offset: u32,
     paths: &[PathBuf],
     parent: Option<ParentWindow>,
-    at: (i32, i32),
+    at: PhysicalPoint,
     keys: Keys,
 ) -> io::Result<()> {
     let directory = paths[0].parent().map(wide_shell);
@@ -254,7 +254,7 @@ fn invoke(
         lpVerbW: PCWSTR(offset as usize as *const u16),
         lpDirectoryW: directory.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
         nShow: SW_SHOWNORMAL.0,
-        ptInvoke: POINT { x: at.0, y: at.1 },
+        ptInvoke: POINT { x: at.x, y: at.y },
         ..Default::default()
     };
     // SAFETY: `info` is a valid CMINVOKECOMMANDINFOEX (its prefix is a CMINVOKECOMMANDINFO, `cbSize` tells the

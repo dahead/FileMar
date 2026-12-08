@@ -89,11 +89,35 @@ impl ShellFamily {
 pub struct ShellInfo {
     /// Saved in settings and session.
     pub id: ShellId,
-    /// Display name (`bash`, `PowerShell 7`, `Command Prompt`).
-    pub name: String,
+    pub name: ShellName,
     pub program: PathBuf,
     pub args: Vec<String>,
     pub family: ShellFamily,
+}
+
+/// What a shell is called: its own name (`bash`, `PowerShell 7`), or one the UI words in the user's language when
+/// it is shown (shells are found before the app has set its language).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShellName {
+    Own(String),
+    /// Windows' `cmd.exe`.
+    CommandPrompt,
+}
+
+impl ShellName {
+    /// The name to show.
+    pub fn text(&self) -> &str {
+        match self {
+            ShellName::Own(name) => name,
+            ShellName::CommandPrompt => filemar_i18n::t("terminal.command_prompt"),
+        }
+    }
+}
+
+impl fmt::Display for ShellName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.text())
+    }
 }
 
 filemar_fs::serial_type!(
@@ -131,7 +155,7 @@ impl CustomShell {
         };
         Some(ShellInfo {
             id: ShellId::Custom(name.to_owned()),
-            name: name.to_owned(),
+            name: ShellName::Own(name.to_owned()),
             program: PathBuf::from(program),
             args: self.call.args.written(),
             family: ShellFamily::of_program(program),

@@ -13,6 +13,7 @@ mod areas;
 mod common;
 pub mod dnd;
 pub mod instance;
+mod location_name;
 pub mod peers;
 pub mod preview_host;
 pub mod pty;
@@ -47,6 +48,7 @@ pub use areas::*;
 pub use common::{DiagnosticSink, decode_image, decodes_image, image_thumbnail, log_to, on_failure, unsupported};
 pub use common::{ExecArg, ExecCode, ExecLine, ExecPiece, FieldCode};
 pub use common::{Offered, OpenFailure, PlatformError, PlatformFailure, Unwritten};
+pub use location_name::LocationName;
 pub use types::*;
 pub use window::{NativeWindow, Repaint, WindowDrag};
 

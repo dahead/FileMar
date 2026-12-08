@@ -4,11 +4,11 @@
 use super::gdi::create_icon;
 use super::util::wide;
 use crate::types::TrayCallback;
-use crate::types::{TrayEvent, TrayHandle, TraySpec};
+use crate::types::{TrayEvent, TrayHandle, TrayItem, TraySpec};
 use crate::windows::util::win32_error;
 use std::io;
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -30,7 +30,7 @@ const WM_SET_TOOLTIP: u32 = WM_APP + 2;
 const CLASS_NAME: PCWSTR = w!("filemar-tray");
 
 struct State {
-    menu: Vec<(u32, String)>,
+    menu: Vec<TrayItem>,
     icon: HICON,
     tooltip: Arc<Mutex<String>>,
     on_event: TrayCallback,
@@ -45,7 +45,7 @@ pub(crate) struct WindowsTray {
 
 impl TrayHandle for WindowsTray {
     fn set_tooltip(&self, tooltip: &str) {
-        *self.tooltip.lock().unwrap() = tooltip.to_owned();
+        *self.tooltip.lock().unwrap_or_else(PoisonError::into_inner) = tooltip.to_owned();
         unsafe {
             let _ = PostMessageW(Some(HWND(self.hwnd as *mut _)), WM_SET_TOOLTIP, WPARAM(0), LPARAM(0));
         }
@@ -143,7 +143,7 @@ fn notify(hwnd: HWND, state: &State, message: NOTIFY_ICON_MESSAGE) {
         hIcon: state.icon,
         ..Default::default()
     };
-    let tip = wide(state.tooltip.lock().unwrap().as_str());
+    let tip = wide(state.tooltip.lock().unwrap_or_else(PoisonError::into_inner).as_str());
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);
     unsafe {
@@ -153,14 +153,15 @@ fn notify(hwnd: HWND, state: &State, message: NOTIFY_ICON_MESSAGE) {
 
 fn show_menu(hwnd: HWND, state: &State) {
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else { return };
-    let labels: Vec<Vec<u16>> = state.menu.iter().map(|(_, label)| wide(label)).collect();
-    for (index, label) in labels.iter().enumerate() {
-        let result = if state.menu[index].1.is_empty() {
-            unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) }
-        } else {
-            unsafe { AppendMenuW(menu, MF_STRING, index + 1, PCWSTR(label.as_ptr())) }
+    for (index, item) in state.menu.iter().enumerate() {
+        let _ = match item {
+            TrayItem::Separator => unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) },
+            TrayItem::Entry { label, .. } => {
+                let label = wide(label);
+                // SAFETY: the menu copies the text.
+                unsafe { AppendMenuW(menu, MF_STRING, index + 1, PCWSTR(label.as_ptr())) }
+            }
         };
-        let _ = result;
     }
     let mut pos = POINT::default();
     unsafe {
@@ -174,7 +175,7 @@ fn show_menu(hwnd: HWND, state: &State) {
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
     }
-    if let Some((id, _)) = chosen.checked_sub(1).and_then(|i| state.menu.get(i)) {
+    if let Some(TrayItem::Entry { id, .. }) = chosen.checked_sub(1).and_then(|i| state.menu.get(i)) {
         (state.on_event)(TrayEvent::Menu(*id));
     }
 }

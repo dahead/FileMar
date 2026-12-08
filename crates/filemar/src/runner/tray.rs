@@ -6,14 +6,14 @@ use super::state::{Inbound, Runner};
 use crate::app_state::settings_store::SettingsStore;
 use crate::window_list::{OpenWindow, Windows};
 use crate::windows;
-use filemar_platform::TraySpec;
+use filemar_platform::{TrayEntryId, TrayItem, TraySpec};
 use gpui::App;
 use std::sync::Arc;
 
 /// The menu's "New window".
-pub(super) const NEW_WINDOW: u32 = 1;
+pub(super) const NEW_WINDOW: TrayEntryId = TrayEntryId(1);
 /// The menu's "Exit".
-pub(super) const EXIT: u32 = 2;
+pub(super) const EXIT: TrayEntryId = TrayEntryId(2);
 
 pub(super) fn create(cx: &mut App) {
     let Some(icon) = filemar_platform::decode_image(include_bytes!("../../../../assets/linux/filemar.png"), 64) else {
@@ -23,9 +23,9 @@ pub(super) fn create(cx: &mut App) {
         tooltip: filemar_core::APP_NAME.to_owned(),
         icon,
         menu: vec![
-            (NEW_WINDOW, filemar_i18n::t("common.new_window").into()),
-            (0, String::new()),
-            (EXIT, filemar_i18n::t("common.exit").into()),
+            TrayItem::Entry { id: NEW_WINDOW, label: filemar_i18n::t("common.new_window").into() },
+            TrayItem::Separator,
+            TrayItem::Entry { id: EXIT, label: filemar_i18n::t("common.exit").into() },
         ],
     };
     let inbox = cx.global::<Runner>().inbox().clone();

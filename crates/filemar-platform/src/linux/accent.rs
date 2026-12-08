@@ -3,6 +3,7 @@
 
 use super::xdg;
 use crate::types::AccentColors;
+use filemar_core::folder_colors::Rgb;
 use zbus::zvariant::{OwnedValue, Value};
 
 pub(super) fn accent_colors() -> Option<AccentColors> {
@@ -61,5 +62,6 @@ fn shades(rgb: [u8; 3]) -> AccentColors {
     let mix = |to: f32, t: f32| rgb.map(|c| (c as f32 + (to - c as f32) * t).round() as u8);
     let light = if luminance > 0.45 { mix(0.0, 0.35) } else { rgb };
     let dark = if luminance < 0.45 { mix(255.0, 0.3) } else { rgb };
-    AccentColors { light, dark }
+    let color = |[r, g, b]: [u8; 3]| Rgb(r, g, b);
+    AccentColors { light: color(light), dark: color(dark) }
 }

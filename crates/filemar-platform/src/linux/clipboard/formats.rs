@@ -2,7 +2,7 @@
 //! `x-special/gnome-copied-files` (copy/cut), `application/x-kde-cutselection` and plain text.
 
 use crate::linux::xdg::{file_uri, uri_to_path};
-use crate::types::ClipboardFiles;
+use crate::types::{ClipboardFiles, ClipboardIntent};
 use std::path::PathBuf;
 
 pub(crate) const URI_LIST: &str = "text/uri-list";
@@ -14,14 +14,18 @@ pub(crate) const KDE_CUT: &str = "application/x-kde-cutselection";
 pub(crate) const TEXT: &str = "text/plain;charset=utf-8";
 
 /// The clipboard contents for a file list: (MIME type, data).
-pub(crate) fn encode(paths: &[PathBuf], cut: bool) -> Vec<(&'static str, Vec<u8>)> {
+pub(crate) fn encode(paths: &[PathBuf], intent: ClipboardIntent) -> Vec<(&'static str, Vec<u8>)> {
     let uris: Vec<String> = paths.iter().map(|p| file_uri(p)).collect();
+    let word = match intent {
+        ClipboardIntent::Copy => "copy",
+        ClipboardIntent::Cut => "cut",
+    };
     let mut formats = vec![
-        (GNOME_FILES, format!("{}\n{}", if cut { "cut" } else { "copy" }, uris.join("\n")).into_bytes()),
+        (GNOME_FILES, format!("{word}\n{}", uris.join("\n")).into_bytes()),
         (URI_LIST, uris.iter().map(|u| format!("{u}\r\n")).collect::<String>().into_bytes()),
         (TEXT, paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n").into_bytes()),
     ];
-    if cut {
+    if intent == ClipboardIntent::Cut {
         formats.push((KDE_CUT, b"1".to_vec()));
     }
     formats
@@ -39,10 +43,10 @@ pub(super) fn decode(offered: &[String], read: &mut dyn FnMut(&str) -> Option<Ve
     {
         let text = String::from_utf8_lossy(&data);
         let mut lines = text.lines();
-        let cut = lines.next().map(str::trim) == Some("cut");
+        let intent = intent_if(lines.next().map(str::trim) == Some("cut"));
         let paths = parse_uris(lines);
         if !paths.is_empty() {
-            return Some(ClipboardFiles { paths, cut });
+            return Some(ClipboardFiles { paths, intent });
         }
     }
     if !has(URI_LIST) {
@@ -50,6 +54,10 @@ pub(super) fn decode(offered: &[String], read: &mut dyn FnMut(&str) -> Option<Ve
     }
     let data = read(URI_LIST)?;
     let paths = parse_uris(String::from_utf8_lossy(&data).lines());
-    let cut = has(KDE_CUT) && read(KDE_CUT).is_some_and(|d| d.first() == Some(&b'1'));
-    (!paths.is_empty()).then_some(ClipboardFiles { paths, cut })
+    let intent = intent_if(has(KDE_CUT) && read(KDE_CUT).is_some_and(|d| d.first() == Some(&b'1')));
+    (!paths.is_empty()).then_some(ClipboardFiles { paths, intent })
+}
+
+fn intent_if(cut: bool) -> ClipboardIntent {
+    if cut { ClipboardIntent::Cut } else { ClipboardIntent::Copy }
 }

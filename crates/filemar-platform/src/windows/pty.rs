@@ -7,7 +7,7 @@
 use super::util::wide;
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
 use crate::windows::util::WinIo;
-use filemar_core::launch::{ShellFamily, ShellId, ShellInfo};
+use filemar_core::launch::{ShellFamily, ShellId, ShellInfo, ShellName};
 use std::fs::File;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
@@ -36,26 +36,33 @@ fn on_path(name: &str) -> Option<PathBuf> {
 pub(super) fn shells() -> Vec<ShellInfo> {
     let system = env_path("SystemRoot", r"C:\Windows").join("System32");
     let programs = env_path("ProgramFiles", r"C:\Program Files");
-    let shell = |id: &str, name: &str, program: PathBuf, args: &[&str], family| ShellInfo {
+    let own = |name: &str| ShellName::Own(name.to_owned());
+    let shell = |id: &str, name: ShellName, program: PathBuf, args: &[&str], family| ShellInfo {
         id: ShellId::Detected(id.into()),
-        name: name.into(),
+        name,
         program,
         args: args.iter().map(|a| (*a).to_owned()).collect(),
         family,
     };
     let pwsh = Some(programs.join(r"PowerShell\7\pwsh.exe")).filter(|p| p.is_file()).or_else(|| on_path("pwsh.exe"));
     let candidates = [
-        pwsh.map(|p| shell("pwsh", "PowerShell 7", p, &["-NoLogo"], ShellFamily::PowerShell)),
+        pwsh.map(|p| shell("pwsh", own("PowerShell 7"), p, &["-NoLogo"], ShellFamily::PowerShell)),
         Some(shell(
             "powershell",
-            "Windows PowerShell",
+            own("Windows PowerShell"),
             system.join(r"WindowsPowerShell\v1.0\powershell.exe"),
             &["-NoLogo"],
             ShellFamily::PowerShell,
         )),
-        Some(shell("cmd", "Command Prompt", system.join("cmd.exe"), &[], ShellFamily::Cmd)),
-        Some(shell("git-bash", "Git Bash", programs.join(r"Git\bin\bash.exe"), &["--login", "-i"], ShellFamily::Posix)),
-        Some(shell("wsl", "WSL", system.join("wsl.exe"), &[], ShellFamily::Other)),
+        Some(shell("cmd", ShellName::CommandPrompt, system.join("cmd.exe"), &[], ShellFamily::Cmd)),
+        Some(shell(
+            "git-bash",
+            own("Git Bash"),
+            programs.join(r"Git\bin\bash.exe"),
+            &["--login", "-i"],
+            ShellFamily::Posix,
+        )),
+        Some(shell("wsl", own("WSL"), system.join("wsl.exe"), &[], ShellFamily::Other)),
     ];
     candidates.into_iter().flatten().filter(|s| s.program.is_file()).collect()
 }
