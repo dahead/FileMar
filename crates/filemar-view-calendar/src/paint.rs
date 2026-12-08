@@ -5,11 +5,11 @@
 
 use super::Calendar;
 use super::Spot;
+use super::Tip;
 use super::grid::month_short;
-use crate::model::{self, Day};
+use crate::model::{Day, WEEKDAYS};
 use crate::theme::{self as ts, CalendarColors};
 use chrono::Datelike;
-use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::format::thousands;
@@ -21,8 +21,17 @@ use gpui::{Bounds, Hitbox, Pixels, Window};
 use std::fmt::Write as _;
 
 /// The weekday rows that are labeled (Monday on top).
-const WEEKDAYS: [(u32, &str); 3] =
-    [(0, tr_mark!("calendar.monday")), (2, tr_mark!("calendar.wednesday")), (4, tr_mark!("calendar.friday"))];
+const LABELED: [WeekdayLabel; 3] = [
+    WeekdayLabel { row: 0, text: tr_mark!("calendar.monday") },
+    WeekdayLabel { row: 2, text: tr_mark!("calendar.wednesday") },
+    WeekdayLabel { row: 4, text: tr_mark!("calendar.friday") },
+];
+
+/// A weekday's label left of its row: the row, and the label's message id.
+struct WeekdayLabel {
+    row: u32,
+    text: &'static str,
+}
 
 impl Calendar {
     pub(crate) fn paint_frame(
@@ -43,14 +52,14 @@ impl Calendar {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer_mut().pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
+        let old_tip = self.tip_at(&vcx.read()).map(|t| t.tip);
         let chart = self.rows.place(self.area, self.days.files().len());
         let mut pt = Painter::new(window, cx);
         let years = self.slot.model().map(|t| t.counts(self.kind).years());
         self.years.layout(chart, years, &mut pt, vcx.core.palette().text_secondary);
         let free = over && self.press.is_none();
         let hovered = if free { self.spot(pointer) } else { None };
-        let tip = hovered.and_then(|s| Some((self.spot_rect(s)?, s)));
+        let tip = hovered.and_then(Tip::of).and_then(|tip| Some((self.tip_rect(tip)?, tip)));
         self.hover.set(hovered, tip);
         pt.rect(whole, 0.0, colors.ground);
         let empty = self.slot.model().map(|t| t.counts(self.kind).is_empty());
@@ -65,7 +74,7 @@ impl Calendar {
             Some(false) => pt.clipped(chart, |pt| self.paint_calendar_years(&vcx.read(), pt, &colors)),
         }
         self.paint_calendar_list(&vcx.read(), &mut pt, &colors);
-        if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {
+        if self.tip_at(&vcx.read()).map(|t| t.tip) != old_tip {
             vcx.notify(); // the tooltip target moved (render places it)
         }
     }
@@ -73,46 +82,46 @@ impl Calendar {
     fn paint_calendar_years(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &CalendarColors) {
         let Some(table) = self.slot.model() else { return };
         let counts = table.counts(self.kind);
-        let today = model::day_of_time(Timestamp::now()).unwrap_or(Day::MAX);
+        let today = Day::today();
         let hovered = self.hover.hovered().and_then(Self::spot_days);
         let (years, left, chart) = (&self.years, self.years.left(), self.years.chart());
-        let inside = |range: Option<(Day, Day)>, day: Day| range.is_some_and(|(a, z)| (a..=z).contains(&day));
         let (mut buf, mut num) = (String::new(), String::new());
         for b in years.blocks() {
-            let (first, last) = model::year_span(b.year);
             let y = b.top + ts::YEAR_HEAD * 0.45;
             buf.clear();
-            let _ = write!(buf, "{}", b.year);
+            let _ = write!(buf, "{}", b.year.number());
             let w = pt.text(v2(left, y), Align::Left, &buf, Size::Map, colors.text);
-            let files = counts.sum(first, last).0;
+            let files = counts.sum(b.year.days()).files;
             num.clear();
             thousands(files, &mut num);
             let label = filemar_i18n::tn!("space.files", files as usize, num);
             pt.text(v2(left + w + ts::TEXT_PAD, y), Align::Left, &label, Size::Small, colors.text_dim);
-            for (row, id) in WEEKDAYS {
-                let square = years.square(b.top, 0, row);
-                pt.text(v2(chart.left(), square.center().y), Align::Left, t(id), Size::Small, colors.text_dim);
+            for label in LABELED {
+                let at = v2(chart.left(), years.square(b.top, 0, label.row).center().y);
+                pt.text(at, Align::Left, t(label.text), Size::Small, colors.text_dim);
             }
-            for (r, first) in years.months().iter().filter(|(_, f)| model::day_year(*f) == b.year) {
-                let m0 = model::day_date(*first).map_or(0, |d| d.month0());
+            for month in years.months().iter().filter(|m| m.first.year() == b.year) {
+                let m0 = month.first.date().map_or(0, |d| d.month0());
                 month_short(m0, &mut buf);
-                let on = self.hover.is_hovered(Spot::Month(*first));
+                let on = self.hover.is_hovered(Spot::Month(month.first));
                 let color = if on { colors.text } else { colors.text_dim };
-                pt.text(v2(r.left(), r.center().y), Align::Left, &buf, Size::Small, color);
+                pt.text(v2(month.rect.left(), month.rect.center().y), Align::Left, &buf, Size::Small, color);
             }
-            for col in 0..model::weeks_of_year(b.year) {
-                for row in 0..7 {
-                    let Some(day) = model::day_at(b.year, col, row) else { continue };
+            for col in 0..b.year.weeks() {
+                for row in 0..WEEKDAYS {
+                    let Some(day) = b.year.day_at(col, row) else { continue };
                     let r = years.square(b.top, col, row);
                     if r.bottom() < chart.top() || r.top() > chart.bottom() {
                         continue;
                     }
-                    let n = counts.get(day).files;
-                    let fill = if n == 0 && day > today { colors.future } else { colors.level(counts.level(n)) };
+                    let fill = match counts.level(counts.get(day)) {
+                        None if today.is_some_and(|today| day > today) => colors.future,
+                        level => colors.level(level),
+                    };
                     pt.rect(r, ts::RADIUS, fill);
-                    if inside(self.days.range(), day) {
+                    if self.days.range().is_some_and(|days| days.contains(day)) {
                         pt.stroke(r, ts::RADIUS, ts::OUTLINE, colors.selected);
-                    } else if inside(hovered, day) {
+                    } else if hovered.is_some_and(|days| days.contains(day)) {
                         pt.stroke(r, ts::RADIUS, 1.0, colors.hover);
                     }
                     if vcx.core.viewport().keyboard_focus() && self.day_picks.is_cursor(day) {

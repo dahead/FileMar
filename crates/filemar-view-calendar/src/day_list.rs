@@ -5,7 +5,6 @@
 
 use super::Calendar;
 use super::Spot;
-use crate::model;
 use crate::theme::{self as ts, CalendarColors};
 use filemar_fs::listing::Ext;
 use filemar_fs::time::Timestamp;
@@ -94,7 +93,7 @@ impl Calendar {
         let (k, lower) = self.rows.row_at(p)?;
         let file = *self.days.files().get(k)?;
         let table = self.list_table()?;
-        Some(if lower && table.files()[file as usize].folder() != 0 { Spot::Folder(k) } else { Spot::Row(k) })
+        Some(if lower && !table.file(file).folder().is_root() { Spot::Folder(k) } else { Spot::Row(k) })
     }
 
     pub(super) fn paint_calendar_list(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &CalendarColors) {
@@ -133,7 +132,7 @@ impl Calendar {
                     ..ItemState::default()
                 };
                 background(pt, row.shrink2(v2(2.0, 1.0)), st, vcx.core.palette());
-                let f = &table.files()[file as usize];
+                let f = table.file(file);
                 let (top, bottom) = (row.top() + ts::LIST_ROW * 0.32, row.top() + ts::LIST_ROW * 0.7);
                 let left = row.left() + ts::TEXT_PAD;
                 let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, top), v2(ts::SWATCH, ts::SWATCH));
@@ -150,7 +149,7 @@ impl Calendar {
                     pt.line(&line, left, top, Size::Body);
                 }
                 table.folder_below_root(f.folder(), &mut folder);
-                let (name, link) = if f.folder() == 0 { (&*root_name, false) } else { (folder.as_str(), true) };
+                let (name, link) = if f.folder().is_root() { (&*root_name, false) } else { (folder.as_str(), true) };
                 let on = link && self.hover.is_hovered(Spot::Folder(k));
                 let room = right - left - size_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {
@@ -164,13 +163,13 @@ impl Calendar {
 
     /// The head: the selected days and how many files changed on them, with their size.
     fn paint_calendar_head(&self, pt: &mut Painter, colors: &CalendarColors) {
-        let (Some((from, to)), Some(table)) = (self.days.range(), self.slot.model()) else { return };
+        let (Some(days), Some(table)) = (self.days.range(), self.slot.model()) else { return };
         let list = self.rows.area();
         let format = filemar_ui_base::format::date_format();
         let (mut text, mut other) = (String::new(), String::new());
-        format.write_date(model::day_start(from), &mut text);
-        if to != from {
-            format.write_date(model::day_start(to), &mut other);
+        format.write_date(days.first().start(), &mut text);
+        if days.last() != days.first() {
+            format.write_date(days.last().start(), &mut other);
             text.push_str(" – ");
             text.push_str(&other);
         }
@@ -178,11 +177,11 @@ impl Calendar {
         let room = list.width() - 2.0 * ts::TEXT_PAD;
         let (line, _) = pt.name_line_in(&text, Size::Map, colors.text, room);
         pt.line(&line, left, list.top() + ts::LIST_HEAD * 0.32, Size::Map);
-        let (files, bytes) = table.counts(self.kind).sum(from, to);
+        let sum = table.counts(self.kind).sum(days);
         other.clear();
-        thousands(files, &mut other);
-        text = filemar_i18n::tn!("space.files", files as usize, other);
-        size_human(bytes, &mut other);
+        thousands(sum.files, &mut other);
+        text = filemar_i18n::tn!("space.files", sum.files as usize, other);
+        size_human(sum.bytes, &mut other);
         text.push_str("  ·  ");
         text.push_str(&other);
         pt.text(v2(left, list.top() + ts::LIST_HEAD * 0.74), Align::Left, &text, Size::Small, colors.text_dim);

@@ -1,72 +1,89 @@
-//! The table of one calendar scan: every file below the folder (folder, name, size, dates) and the day counts.
+//! The table of one calendar scan: every file below the folder ([`FileId`]: folder, name, size, dates), the folders
+//! they lie in ([`FolderId`]) and the day counts.
 
-use super::days::{Day, DayCache, DayCounts, DaySpan};
-use filemar_fs::listing::ItemMeta;
+use super::counts::{DayCounts, DayTotals};
+use super::day::{Day, DayCache, DaySpan};
+use filemar_fs::listing::{DateKind, ItemMeta, PerDate};
 use filemar_fs::time::Timestamp;
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{MAIN_SEPARATOR, PathBuf};
 
-/// Which date of the files the calendar counts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub(crate) enum DateKind {
-    #[default]
-    Modified,
-    Created,
-    Accessed,
-}
-
-impl DateKind {
-    pub(crate) const ALL: [DateKind; 3] = [DateKind::Modified, DateKind::Created, DateKind::Accessed];
-
-    pub(super) fn index(self) -> usize {
-        self as usize
-    }
-}
-
 /// The dates of a file, one per [`DateKind`]; a date the file system does not record is the date modified.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Dates {
-    modified: Option<Timestamp>,
-    created: Option<Timestamp>,
-    accessed: Option<Timestamp>,
-}
+pub(crate) struct Dates(PerDate<Option<Timestamp>>);
 
 impl Dates {
-    pub(crate) fn new(modified: Option<Timestamp>, created: Option<Timestamp>, accessed: Option<Timestamp>) -> Dates {
-        Dates { modified, created: created.or(modified), accessed: accessed.or(modified) }
+    /// The dates `recorded` gives for each kind.
+    pub(crate) fn of(recorded: impl Fn(DateKind) -> Option<Timestamp>) -> Dates {
+        let modified = recorded(DateKind::Modified);
+        Dates(PerDate::from_fn(|kind| recorded(kind).or(modified)))
     }
 
     /// The dates of an entry read by a `DirReader`.
     pub(crate) fn of_meta(meta: &ItemMeta) -> Dates {
-        Dates::new(meta.modified, meta.created, meta.accessed)
+        Dates::of(|kind| meta.date(kind))
     }
 
     /// The date of `kind`; `None` when not even the date modified is known.
     pub(crate) fn get(self, kind: DateKind) -> Option<Timestamp> {
-        match kind {
-            DateKind::Modified => self.modified,
-            DateKind::Created => self.created,
-            DateKind::Accessed => self.accessed,
-        }
+        *self.0.get(kind)
+    }
+}
+
+/// A file of a [`Table`]: its place among the table's files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FileId(u32);
+
+impl FileId {
+    /// The file's place among the table's files, in the order they were added.
+    pub(crate) fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A folder of a [`Table`]: its place among the table's folders, a folder always after the one it lies in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FolderId(u32);
+
+impl FolderId {
+    /// The folder the table was read below.
+    pub(crate) const ROOT: FolderId = FolderId(0);
+
+    pub(crate) fn is_root(self) -> bool {
+        self == FolderId::ROOT
+    }
+
+    pub(super) fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A name in the table's arena.
+#[derive(Clone, Copy, Debug)]
+struct NameSpan {
+    at: u32,
+    len: u32,
+}
+
+impl NameSpan {
+    fn of(self, names: &str) -> &str {
+        &names[self.at as usize..(self.at + self.len) as usize]
     }
 }
 
 /// A file of the table.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FileRow {
-    /// The folder it lies in (0: the root).
-    folder: u32,
-    name: u32,
-    name_len: u32,
+    folder: FolderId,
+    name: NameSpan,
     size: u64,
     dates: Dates,
 }
 
 impl FileRow {
-    /// The folder it lies in (0: the root).
-    pub(crate) fn folder(&self) -> u32 {
+    /// The folder it lies in.
+    pub(crate) fn folder(&self) -> FolderId {
         self.folder
     }
 
@@ -83,25 +100,32 @@ impl FileRow {
     }
 }
 
+/// A folder of the table; the root lies in itself and has no name.
 #[derive(Clone, Copy, Debug)]
 struct Folder {
-    parent: u32,
-    name: u32,
-    name_len: u32,
+    parent: FolderId,
+    name: NameSpan,
+}
+
+/// A file as a table of one folder's items takes it.
+pub(crate) struct FlatFile<'a> {
+    pub(crate) name: &'a OsStr,
+    pub(crate) size: u64,
+    pub(crate) dates: Dates,
 }
 
 /// The files below a folder and their counts per day.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Table {
     root: PathBuf,
-    /// Folder 0 is the root.
+    /// The first folder is the root.
     folders: Vec<Folder>,
     files: Vec<FileRow>,
     names: String,
     /// The names on disk that are not valid Unicode (`names` holds them with replacement characters): files, folders.
-    raw_files: HashMap<u32, Box<OsStr>>,
-    raw_folders: HashMap<u32, Box<OsStr>>,
-    counts: [DayCounts; 3],
+    raw_files: HashMap<FileId, Box<OsStr>>,
+    raw_folders: HashMap<FolderId, Box<OsStr>>,
+    counts: PerDate<DayCounts>,
     /// Every file counted, and their bytes.
     total_files: u64,
     total_bytes: u64,
@@ -114,18 +138,28 @@ impl Table {
         &self.root
     }
 
-    pub(crate) fn files(&self) -> &[FileRow] {
-        &self.files
+    pub(crate) fn file(&self, file: FileId) -> &FileRow {
+        &self.files[file.index()]
     }
 
-    /// Folders in the table (folder 0 is the root).
+    /// The kept files, in the order they were added.
+    pub(crate) fn files(&self) -> impl Iterator<Item = (FileId, &FileRow)> {
+        self.files.iter().enumerate().map(|(i, f)| (FileId(i as u32), f))
+    }
+
+    /// Folders in the table, the root among them.
     pub(super) fn folder_count(&self) -> usize {
         self.folders.len()
     }
 
+    /// The folders below the root, a folder always after the one it lies in.
+    pub(super) fn subfolders(&self) -> impl Iterator<Item = FolderId> + use<> {
+        (1..self.folders.len() as u32).map(FolderId)
+    }
+
     /// The folder `folder` lies in.
-    pub(super) fn folder_parent(&self, folder: u32) -> u32 {
-        self.folders[folder as usize].parent
+    pub(super) fn folder_parent(&self, folder: FolderId) -> FolderId {
+        self.folders[folder.index()].parent
     }
 
     /// Every file counted.
@@ -143,68 +177,62 @@ impl Table {
         self.complete
     }
 
-    /// A table of the items of one folder, all in the root (a server folder, search results): name, size, dates.
-    pub(crate) fn flat<'a>(root: PathBuf, items: impl Iterator<Item = (&'a OsStr, u64, Dates)>) -> Table {
+    /// A table of the items of one folder, all in the root (a server folder, search results).
+    pub(crate) fn flat<'a>(root: PathBuf, items: impl Iterator<Item = FlatFile<'a>>) -> Table {
         let mut b = Builder::new(root, usize::MAX);
-        for (name, size, dates) in items {
-            b.file(0, name, size, dates);
+        for item in items {
+            b.file(FolderId::ROOT, item.name, item.size, item.dates);
         }
         b.finish()
     }
 
     /// The counts per day of `kind`.
     pub(crate) fn counts(&self, kind: DateKind) -> &DayCounts {
-        &self.counts[kind.index()]
+        self.counts.get(kind)
     }
 
-    pub(crate) fn name(&self, file: u32) -> &str {
-        let f = &self.files[file as usize];
-        &self.names[f.name as usize..(f.name + f.name_len) as usize]
+    pub(crate) fn name(&self, file: FileId) -> &str {
+        self.file(file).name.of(&self.names)
     }
 
-    pub(crate) fn os_name(&self, file: u32) -> &OsStr {
+    pub(crate) fn os_name(&self, file: FileId) -> &OsStr {
         self.raw_files.get(&file).map_or_else(|| OsStr::new(self.name(file)), |raw| raw)
     }
 
-    fn folder_name(&self, folder: u32) -> &str {
-        let f = &self.folders[folder as usize];
-        &self.names[f.name as usize..(f.name + f.name_len) as usize]
+    fn folder_name(&self, folder: FolderId) -> &str {
+        self.folders[folder.index()].name.of(&self.names)
     }
 
     /// The name of `folder` on disk.
-    pub(super) fn folder_os_name(&self, folder: u32) -> &OsStr {
+    pub(super) fn folder_os_name(&self, folder: FolderId) -> &OsStr {
         self.raw_folders.get(&folder).map_or_else(|| OsStr::new(self.folder_name(folder)), |raw| raw)
     }
 
+    /// `folder` and the folders it lies in, up to the one directly in the root.
+    fn up_to_root(&self, folder: FolderId) -> impl Iterator<Item = FolderId> {
+        let below_root = |f: FolderId| (!f.is_root()).then_some(f);
+        std::iter::successors(below_root(folder), move |&f| below_root(self.folder_parent(f)))
+    }
+
     /// The path of `folder`.
-    pub(crate) fn folder_path(&self, folder: u32) -> PathBuf {
-        let mut parts = Vec::new();
-        let mut i = folder;
-        while i != 0 {
-            parts.push(self.folder_os_name(i));
-            i = self.folders[i as usize].parent;
-        }
+    pub(crate) fn folder_path(&self, folder: FolderId) -> PathBuf {
+        let parts: Vec<&OsStr> = self.up_to_root(folder).map(|f| self.folder_os_name(f)).collect();
         let mut path = self.root.clone();
         path.extend(parts.iter().rev());
         path
     }
 
     /// The path of `file`.
-    pub(crate) fn path(&self, file: u32) -> PathBuf {
-        let mut path = self.folder_path(self.files[file as usize].folder);
+    pub(crate) fn path(&self, file: FileId) -> PathBuf {
+        let mut path = self.folder_path(self.file(file).folder);
         path.push(self.os_name(file));
         path
     }
 
     /// Writes `folder`'s path below the root into `out` ("photos/2026"; empty for the root).
-    pub(crate) fn folder_below_root(&self, folder: u32, out: &mut String) {
+    pub(crate) fn folder_below_root(&self, folder: FolderId, out: &mut String) {
         out.clear();
-        let mut parts = Vec::new();
-        let mut i = folder;
-        while i != 0 {
-            parts.push(self.folder_name(i));
-            i = self.folders[i as usize].parent;
-        }
+        let parts: Vec<&str> = self.up_to_root(folder).map(|f| self.folder_name(f)).collect();
         for (k, part) in parts.iter().rev().enumerate() {
             if k > 0 {
                 out.push(MAIN_SEPARATOR);
@@ -214,18 +242,23 @@ impl Table {
     }
 
     /// The files whose date of `kind` lies in `span`, newest first.
-    pub(crate) fn files_in(&self, kind: DateKind, span: DaySpan, out: &mut Vec<u32>) {
+    pub(crate) fn files_in(&self, kind: DateKind, span: DaySpan, out: &mut Vec<FileId>) {
         out.clear();
-        let within = |(_, f): &(usize, &FileRow)| span.contains(f.date(kind));
-        out.extend(self.files.iter().enumerate().filter(within).map(|(i, _)| i as u32));
-        out.sort_unstable_by(|&a, &b| self.files[b as usize].date(kind).cmp(&self.files[a as usize].date(kind)));
+        out.extend(self.files().filter(|(_, f)| span.contains(f.date(kind))).map(|(id, _)| id));
+        out.sort_unstable_by_key(|&file| std::cmp::Reverse(self.file(file).date(kind)));
     }
+}
+
+/// A name put into the arena: where, and the name on disk where it is not valid Unicode.
+struct Interned {
+    span: NameSpan,
+    raw: Option<Box<OsStr>>,
 }
 
 /// Builds a [`Table`]: folders and files are added as a walk finds them.
 pub(crate) struct Builder {
     table: Table,
-    days: [HashMap<Day, (u32, u64)>; 3],
+    days: PerDate<HashMap<Day, DayTotals>>,
     cache: DayCache,
     /// Files kept at most.
     keep: usize,
@@ -234,12 +267,11 @@ pub(crate) struct Builder {
 impl Builder {
     pub(crate) fn new(root: PathBuf, keep: usize) -> Builder {
         let mut table = Table { root, complete: true, ..Table::default() };
-        table.folders.push(Folder { parent: 0, name: 0, name_len: 0 });
-        Builder { table, days: Default::default(), cache: DayCache::default(), keep }
+        table.folders.push(Folder { parent: FolderId::ROOT, name: NameSpan { at: 0, len: 0 } });
+        Builder { table, days: PerDate::default(), cache: DayCache::default(), keep }
     }
 
-    /// Puts `name` into the arena; returns where, and the name on disk where it is not valid Unicode.
-    fn intern(&mut self, name: &OsStr) -> (u32, u32, Option<Box<OsStr>>) {
+    fn intern(&mut self, name: &OsStr) -> Interned {
         let at = self.table.names.len() as u32;
         let raw = match name.to_str() {
             Some(s) => {
@@ -251,22 +283,22 @@ impl Builder {
                 Some(name.into())
             }
         };
-        (at, self.table.names.len() as u32 - at, raw)
+        Interned { span: NameSpan { at, len: self.table.names.len() as u32 - at }, raw }
     }
 
-    /// Adds the folder `name` inside `parent`; returns its index.
-    pub(crate) fn folder(&mut self, parent: u32, name: &OsStr) -> u32 {
-        let (at, len, raw) = self.intern(name);
-        let index = self.table.folders.len() as u32;
-        self.table.folders.push(Folder { parent, name: at, name_len: len });
+    /// Adds the folder `name` inside `parent`.
+    pub(crate) fn folder(&mut self, parent: FolderId, name: &OsStr) -> FolderId {
+        let Interned { span, raw } = self.intern(name);
+        let id = FolderId(self.table.folders.len() as u32);
+        self.table.folders.push(Folder { parent, name: span });
         if let Some(raw) = raw {
-            self.table.raw_folders.insert(index, raw);
+            self.table.raw_folders.insert(id, raw);
         }
-        index
+        id
     }
 
     /// Counts a file in `folder` and keeps it while the table has room.
-    pub(crate) fn file(&mut self, folder: u32, name: &OsStr, size: u64, dates: Dates) {
+    pub(crate) fn file(&mut self, folder: FolderId, name: &OsStr, size: u64, dates: Dates) {
         self.count(size, dates);
         if self.table.files.len() >= self.keep {
             self.table.complete = false;
@@ -276,33 +308,30 @@ impl Builder {
     }
 
     /// Counts a file without keeping it.
-    pub(crate) fn count(&mut self, size: u64, dates: Dates) {
+    fn count(&mut self, size: u64, dates: Dates) {
         self.table.total_files += 1;
         self.table.total_bytes += size;
-        for (kind, days) in DateKind::ALL.into_iter().zip(&mut self.days) {
+        for kind in DateKind::ALL {
             if let Some(date) = dates.get(kind)
                 && let Some(day) = self.cache.day(date)
             {
-                let entry = days.entry(day).or_default();
-                entry.0 = entry.0.saturating_add(1);
-                entry.1 += size;
+                self.days.get_mut(kind).entry(day).or_default().add_file(size);
             }
         }
     }
 
     /// Keeps a file without counting it.
-    pub(crate) fn keep_file(&mut self, folder: u32, name: &OsStr, size: u64, dates: Dates) {
-        let (at, len, raw) = self.intern(name);
-        let index = self.table.files.len() as u32;
-        self.table.files.push(FileRow { folder, name: at, name_len: len, size, dates });
+    pub(crate) fn keep_file(&mut self, folder: FolderId, name: &OsStr, size: u64, dates: Dates) {
+        let Interned { span, raw } = self.intern(name);
+        let id = FileId(self.table.files.len() as u32);
+        self.table.files.push(FileRow { folder, name: span, size, dates });
         if let Some(raw) = raw {
-            self.table.raw_files.insert(index, raw);
+            self.table.raw_files.insert(id, raw);
         }
     }
 
     pub(crate) fn finish(mut self) -> Table {
-        let [m, c, a] = std::mem::take(&mut self.days);
-        self.table.counts = [DayCounts::new(m), DayCounts::new(c), DayCounts::new(a)];
+        self.table.counts = std::mem::take(&mut self.days).map(DayCounts::new);
         self.table
     }
 }

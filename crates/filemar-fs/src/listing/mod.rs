@@ -3,6 +3,7 @@
 
 mod attrs;
 mod changes;
+mod date_kind;
 mod ext_list;
 mod extensions;
 mod file_type;
@@ -25,6 +26,7 @@ mod unix;
 
 pub use attrs::{Attr, Attrs, CloudState, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
+pub use date_kind::{DateKind, PerDate};
 pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
 pub use group::{DuplicateGroup, GroupBy, GroupHead, GroupLabel, GroupMarks, group_tagged};
 pub use group_ranges::{DateGroup, SizeGroup};

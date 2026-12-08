@@ -6,11 +6,10 @@
 //! not scanned (a server folder, search results, a virtual folder) gets a table of the list's items once it is read.
 
 use super::Calendar;
-use super::RangeKey;
-use crate::model::{self, Dates, Table};
+use crate::days::{FlatKey, RangeKey};
+use crate::model::{self, Dates, FlatFile, RootItem, Table};
 use filemar_fs::control::Control;
-use filemar_fs::listing::ItemIx;
-use filemar_fs::listing::{Attr, Attrs};
+use filemar_fs::listing::{Attr, Attrs, ItemIx};
 use filemar_fs::path::Place;
 use filemar_fs::usage::ScanProgress;
 use filemar_view::scan_job::{Feed, OfRun, ScanJob, Source};
@@ -28,18 +27,24 @@ pub(crate) enum CalendarMsg {
     Unpatched,
 }
 
+/// A reading of the selected days' files: what for, and its stop switch.
+struct RangeRead {
+    key: RangeKey,
+    control: Control,
+}
+
 /// The scan of the table and the reading of the selected days' files for a table that could not keep them.
 #[derive(Default)]
 pub(super) struct ScanState {
     pub(super) job: ScanJob<Source>,
-    /// The running or last scan of the selected days' files.
-    range: Option<(RangeKey, Control)>,
+    /// The running or last reading of the selected days' files.
+    range: Option<RangeRead>,
 }
 
 impl ScanState {
     /// The selected days' files being read or read for `key`.
     pub(super) fn range_for(&self, key: RangeKey) -> bool {
-        self.range.as_ref().is_some_and(|r| r.0 == key)
+        self.range.as_ref().is_some_and(|r| r.key == key)
     }
 
     /// Whether the selected days' files are being read.
@@ -48,8 +53,8 @@ impl ScanState {
     }
 
     fn cancel_range(&mut self) {
-        if let Some((_, old)) = self.range.take() {
-            old.cancel();
+        if let Some(old) = self.range.take() {
+            old.control.cancel();
         }
     }
 
@@ -89,20 +94,21 @@ impl Calendar {
             let listing = vcx.core.listing();
             let files: Vec<ItemIx> =
                 vcx.core.shown().view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
-            let items = files.iter().map(|&i| {
-                let it = &listing[i];
-                (listing.os_name(i), it.size, Dates::new(it.modified, it.created, listing.accessed(i)))
+            let items = files.iter().map(|&i| FlatFile {
+                name: listing.os_name(i),
+                size: listing[i].size,
+                dates: Dates::of(|kind| listing.date(i, kind)),
             });
             let table = Table::flat(root, items);
             self.swap_table(vcx, Arc::new(table));
             // A flat table keeps every file in the order given: its rows are these items, even with equal names.
-            self.days.set_flat((self.slot.arrivals(), stamp.index), files);
+            self.days.set_flat(FlatKey { table: self.slot.arrivals(), items: stamp.index }, files);
             return;
         }
         let Some(root) = vcx.place_at(&root).and_then(Place::into_local_folder) else { return };
         sc.job.set_source(Some(Source::Disk { refreshes }));
         let (id, control) = sc.job.start();
-        let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
+        let (send, reader) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-scan", move || {
             let mut progress = |p| send.send(OfRun { run: id, msg: CalendarMsg::Progress(p) });
             if let Ok(table) = model::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -124,11 +130,11 @@ impl Calendar {
         let Some(root) = vcx.place_at(table.root()).and_then(Place::into_local_folder) else { return };
         let (id, control) = self.slot.job_mut().job.start_patch();
         let (send, listing, reader) =
-            (vcx.core.view_sender(super::ID), vcx.core.content().shared(), filemar_platform::current().dir_reader());
+            (vcx.core.view_sender(super::ID), vcx.core.content().shared(), vcx.host().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-patch", move || {
             let volumes = reader.volumes(&root);
-            let items =
-                listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
+            let shown = listing.ixs().filter(|&i| !listing[i].is_removed());
+            let items = shown.map(|i| RootItem { name: listing.os_name(i), meta: listing.meta(i) });
             let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
                 let path = root.join(name);
                 let enters = (!attrs.has(Attr::Reparse) && volumes.mount_points.is_empty())
@@ -156,14 +162,13 @@ impl Calendar {
         let sc = self.slot.job_mut();
         sc.cancel_range();
         let control = Control::new();
-        sc.range = Some((key, control.clone()));
-        let (id, send, reader) =
-            (sc.job.run(), vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
+        sc.range = Some(RangeRead { key, control: control.clone() });
+        let id = sc.job.run();
+        let (send, reader) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader());
         let local = vcx.place_at(&root).and_then(Place::into_local_folder);
         let started = local.is_some_and(|local| {
             filemar_ui_base::worker::spawn("calendar-days", move || {
-                let (_, kind, days) = key;
-                if let Ok(table) = model::scan_range(&local, reader.as_ref(), &control, kind, days) {
+                if let Ok(table) = model::scan_range(&local, reader.as_ref(), &control, key.kind, key.days) {
                     send.send(OfRun { run: id, msg: CalendarMsg::Range(key, Arc::new(table)) });
                 }
             })

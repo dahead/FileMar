@@ -5,9 +5,8 @@
 
 use super::Calendar;
 use super::Spot;
-use crate::model::{self, Day};
+use crate::model::{Day, DayRange, WEEKDAYS, Year};
 use crate::theme as ts;
-use chrono::NaiveDate;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
 use gpui::Rgba;
@@ -22,12 +21,19 @@ pub(super) fn month_short(m0: u32, out: &mut String) {
 /// A year's grid in the last frame: the year and where its title row starts (window coordinates).
 #[derive(Clone, Copy)]
 pub(super) struct Block {
-    pub(super) year: i32,
+    pub(super) year: Year,
     pub(super) top: f32,
 }
 
+/// A month's label in the last frame: where it is, and the month's first day.
+#[derive(Clone, Copy)]
+pub(super) struct MonthLabel {
+    pub(super) rect: Rect,
+    pub(super) first: Day,
+}
+
 /// The years' part of the view: the squares' pitch, a year's height, the squares' left edge, the scroll offset, and
-/// the years in view with the month labels drawn in the last frame (rectangle, first day of the month).
+/// the years in view with the month labels drawn in the last frame.
 #[derive(Default)]
 pub(super) struct Years {
     chart: Rect,
@@ -36,17 +42,17 @@ pub(super) struct Years {
     left: f32,
     scroll: f32,
     blocks: Vec<Block>,
-    months: Vec<(Rect, Day)>,
+    months: Vec<MonthLabel>,
 }
 
 impl Years {
     /// Lays out `years` (newest first) in `chart`: the squares' pitch from the width, the years in view and their
     /// month labels (measured with `pt` in `color`).
-    pub(super) fn layout(&mut self, chart: Rect, years: Option<&[i32]>, pt: &mut Painter, color: Rgba) {
+    pub(super) fn layout(&mut self, chart: Rect, years: Option<&[Year]>, pt: &mut Painter, color: Rgba) {
         self.chart = chart;
         self.pitch = ((chart.width() - ts::LABEL_W) / ts::COLUMNS).clamp(ts::PITCH_MIN, ts::PITCH_MAX).floor();
         self.left = chart.left() + ts::LABEL_W;
-        self.block_h = ts::YEAR_HEAD + ts::MONTH_HEAD + 7.0 * self.pitch + ts::YEAR_GAP;
+        self.block_h = ts::YEAR_HEAD + ts::MONTH_HEAD + WEEKDAYS as f32 * self.pitch + ts::YEAR_GAP;
         self.blocks.clear();
         self.months.clear();
         let Some(years) = years else { return };
@@ -60,11 +66,12 @@ impl Years {
             }
             self.blocks.push(Block { year, top });
             for m0 in 0..12 {
-                let Some(first) = NaiveDate::from_ymd_opt(year, m0 + 1, 1).map(model::day_of_date) else { continue };
+                let Some(first) = year.month_start(m0) else { continue };
                 month_short(m0, &mut name);
                 let w = f32::from(pt.shape(&name, Size::Small, color).width());
-                let x = self.left + model::day_cell(first).1 as f32 * self.pitch;
-                self.months.push((Rect::from_min_size(v2(x, top + ts::YEAR_HEAD), v2(w, ts::MONTH_HEAD)), first));
+                let x = self.left + first.cell().column as f32 * self.pitch;
+                let rect = Rect::from_min_size(v2(x, top + ts::YEAR_HEAD), v2(w, ts::MONTH_HEAD));
+                self.months.push(MonthLabel { rect, first });
             }
         }
     }
@@ -82,7 +89,7 @@ impl Years {
         &self.blocks
     }
 
-    pub(super) fn months(&self) -> &[(Rect, Day)] {
+    pub(super) fn months(&self) -> &[MonthLabel] {
         &self.months
     }
 
@@ -101,9 +108,9 @@ impl Years {
 
     /// The square of `day` in the last frame, if its year is in view.
     pub(super) fn day_rect(&self, day: Day) -> Option<Rect> {
-        let (year, col, row) = model::day_cell(day);
-        let b = self.blocks.iter().find(|b| b.year == year)?;
-        Some(self.square(b.top, col, row))
+        let cell = day.cell();
+        let b = self.blocks.iter().find(|b| b.year == cell.year)?;
+        Some(self.square(b.top, cell.column, cell.row))
     }
 
     /// The square at `col` and `row` of the year starting at `top`.
@@ -121,27 +128,27 @@ impl Years {
         let b = self.blocks.iter().find(|b| (b.top..b.top + self.block_h).contains(&p.y))?;
         let y = p.y - b.top;
         let col = ((p.x - self.left) / self.pitch).floor();
-        if y < ts::YEAR_HEAD || col < 0.0 || col >= model::weeks_of_year(b.year) as f32 {
+        if y < ts::YEAR_HEAD || col < 0.0 || col >= b.year.weeks() as f32 {
             return None;
         }
         if y < ts::YEAR_HEAD + ts::MONTH_HEAD {
-            if let Some((_, first)) = self.months.iter().find(|(r, _)| r.contains(p)) {
-                return Some(Spot::Month(*first));
+            if let Some(month) = self.months.iter().find(|m| m.rect.contains(p)) {
+                return Some(Spot::Month(month.first));
             }
-            return Some(Spot::Week(b.year, col as u32));
+            return Some(Spot::Week { year: b.year, column: col as u32 });
         }
         let row = ((y - ts::YEAR_HEAD - ts::MONTH_HEAD) / self.pitch).floor();
-        if row >= 7.0 {
+        if row >= WEEKDAYS as f32 {
             return None;
         }
-        model::day_at(b.year, col as u32, row as u32).map(Spot::Day)
+        b.year.day_at(col as u32, row as u32).map(Spot::Day)
     }
 
     /// Scrolls so that `day`'s square is in view (`years`: the years shown, newest first).
-    pub(super) fn reveal(&mut self, years: &[i32], day: Day) {
-        let year = model::day_year(day);
-        let Some(k) = years.iter().position(|&y| y == year) else { return };
-        let row = model::day_cell(day).2 as f32;
+    pub(super) fn reveal(&mut self, years: &[Year], day: Day) {
+        let cell = day.cell();
+        let Some(k) = years.iter().position(|&y| y == cell.year) else { return };
+        let row = cell.row as f32;
         let block = k as f32 * self.block_h;
         let square = block + ts::YEAR_HEAD + ts::MONTH_HEAD + row * self.pitch;
         let view = self.chart.height();
@@ -166,16 +173,12 @@ impl Calendar {
         self.years.spot(p)
     }
 
-    /// The days a spot stands for (`from..=to`): a day, the days of a week's column in its year, a month.
-    pub(super) fn spot_days(spot: Spot) -> Option<(Day, Day)> {
+    /// The days a spot stands for: a day, the days of a week's column in its year, a month.
+    pub(super) fn spot_days(spot: Spot) -> Option<DayRange> {
         match spot {
-            Spot::Day(d) => Some((d, d)),
-            Spot::Week(year, col) => {
-                let first = (0..7).find_map(|row| model::day_at(year, col, row))?;
-                let last = (0..7).rev().find_map(|row| model::day_at(year, col, row))?;
-                Some((first, last))
-            }
-            Spot::Month(first) => Some(model::month_span(first)),
+            Spot::Day(d) => Some(DayRange::single(d)),
+            Spot::Week { year, column } => year.week(column),
+            Spot::Month(first) => Some(first.month()),
             Spot::Row(_) | Spot::Folder(_) => None,
         }
     }

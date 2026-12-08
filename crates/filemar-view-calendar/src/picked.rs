@@ -1,25 +1,25 @@
-//! The day list's picked files that are not the list's own items (indices into the day list's table), the row a
+//! The day list's picked files that are not the list's own items (files of the day list's table), the row a
 //! Shift click extends from, and the paths of the picked files while a new table's files are found (they are picked
 //! again there).
 
-use crate::model::Table;
+use crate::model::{FileId, Table};
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
 #[derive(Default)]
 pub(super) struct PickedFiles {
-    picked: Vec<u32>,
+    picked: Vec<FileId>,
     row_anchor: Option<usize>,
     repick: Vec<PathBuf>,
 }
 
 impl PickedFiles {
-    pub(super) fn files(&self) -> &[u32] {
+    pub(super) fn files(&self) -> &[FileId] {
         &self.picked
     }
 
-    pub(super) fn contains(&self, file: u32) -> bool {
+    pub(super) fn contains(&self, file: FileId) -> bool {
         self.picked.contains(&file)
     }
 
@@ -66,7 +66,7 @@ impl PickedFiles {
     }
 
     /// Picks `file` or lets it go.
-    pub(super) fn set(&mut self, file: u32, on: bool) {
+    pub(super) fn set(&mut self, file: FileId, on: bool) {
         self.picked.retain(|&f| f != file);
         if on {
             self.picked.push(file);
@@ -80,7 +80,7 @@ impl PickedFiles {
     }
 
     /// Picks the files of `files` whose paths were kept (which go): only files with one of their names get a path.
-    pub(super) fn repick(&mut self, table: &Table, files: &[u32]) {
+    pub(super) fn repick(&mut self, table: &Table, files: &[FileId]) {
         if self.repick.is_empty() {
             return;
         }

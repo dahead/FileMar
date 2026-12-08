@@ -5,8 +5,7 @@
 //! keyboard, the rename field over a row, and opening a row or its folder.
 
 use super::Calendar;
-use super::Spot;
-use crate::model;
+use super::Tip;
 use crate::theme as ts;
 use filemar_fs::listing::{ItemIx, ItemKind};
 use filemar_fs::path::Item;
@@ -108,7 +107,7 @@ impl Calendar {
     fn row_folder(&self, k: usize) -> Option<PathBuf> {
         let table = self.list_table()?;
         let &f = self.days.files().get(k)?;
-        Some(table.folder_path(table.files()[f as usize].folder()))
+        Some(table.folder_path(table.file(f).folder()))
     }
 
     /// A double click on row `k`'s name: the file opens (one of the list's items as the list opens it, a deeper one
@@ -156,26 +155,25 @@ impl Calendar {
         Some(Rect::from_min_size(v2(left, top), v2(w, h)))
     }
 
-    /// The rectangle a tooltip of `spot` goes over: a day's square, a row.
-    pub(super) fn spot_rect(&self, spot: Spot) -> Option<Rect> {
-        match spot {
-            Spot::Day(d) => self.years.day_rect(d),
-            Spot::Row(k) | Spot::Folder(k) => Some(self.rows.row_rect(k).intersect(self.rows.area())),
-            Spot::Week(..) | Spot::Month(_) => None,
+    /// The rectangle `tip` goes over: a day's square, a row.
+    pub(super) fn tip_rect(&self, tip: Tip) -> Option<Rect> {
+        match tip {
+            Tip::Day(d) => self.years.day_rect(d),
+            Tip::Row(k) => Some(self.rows.row_rect(k).intersect(self.rows.area())),
         }
     }
 
     /// The tooltip of the hovered square or row: a day's date, its files and their size; a row's path.
     pub(crate) fn tip_text(&self, vcx: &ViewRead<'_>) -> String {
         use filemar_ui_base::format::{size_human, thousands};
-        let Some((_, spot)) = self.hover.tip() else { return String::new() };
-        match spot {
-            Spot::Day(day) => {
+        let Some((_, tip)) = self.hover.tip() else { return String::new() };
+        match tip {
+            Tip::Day(day) => {
                 let Some(table) = self.slot.model() else { return String::new() };
                 let count = table.counts(self.kind).get(day);
                 let (mut text, mut buf) = (String::new(), String::new());
-                vcx.date_format().write_date(model::day_start(day), &mut text);
-                thousands(u64::from(count.files), &mut buf);
+                vcx.date_format().write_date(day.start(), &mut text);
+                thousands(count.files, &mut buf);
                 text.push_str("  ·  ");
                 text.push_str(&filemar_i18n::tn!("space.files", count.files as usize, buf));
                 if count.files > 0 {
@@ -185,7 +183,7 @@ impl Calendar {
                 }
                 text
             }
-            Spot::Row(k) | Spot::Folder(k) => {
+            Tip::Row(k) => {
                 let Some(items) = self.row_items(vcx) else { return String::new() };
                 if let Some(&Some(item)) = items.get(k) {
                     return vcx.item_location(item).map(|f| f.to_string()).unwrap_or_default();
@@ -194,7 +192,6 @@ impl Calendar {
                 let path = table.zip(self.days.files().get(k)).map(|(t, &f)| t.path(f));
                 path.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
             }
-            Spot::Week(..) | Spot::Month(_) => String::new(),
         }
     }
 }

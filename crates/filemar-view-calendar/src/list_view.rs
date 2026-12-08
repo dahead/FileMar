@@ -1,8 +1,7 @@
 //! The calendar behind [`ListView`].
 
 use super::Calendar;
-use crate::model::DateKind;
-use filemar_fs::listing::Row;
+use filemar_fs::listing::{DateKind, Row};
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
@@ -123,8 +122,9 @@ impl ViewQueries for Calendar {
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
-        let (rect, key) = self.tip_spot(vcx)?;
-        Some(ViewTip { rect, id: TipId::new(super::ID, key), text: SharedString::from(self.tip_text(vcx)) })
+        let at = self.tip_at(vcx)?;
+        let id = TipId::new(super::ID, at.tip.piece());
+        Some(ViewTip { rect: at.rect, id, text: SharedString::from(self.tip_text(vcx)) })
     }
 
     fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {

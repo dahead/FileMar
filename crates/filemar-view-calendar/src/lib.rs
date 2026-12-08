@@ -20,10 +20,11 @@ mod picked;
 mod scan;
 mod theme;
 
-use crate::model::Day;
-use crate::model::{DateKind, DaySpan, Table};
+use crate::days::RangeKey;
+use crate::model::{Day, DayRange, Table, Year};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
+use filemar_fs::listing::DateKind;
 use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, Source};
@@ -68,20 +69,54 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: None,
 };
 
-/// What the selected days' files were found for: the table (counted by arrival), the date and the days.
-pub(crate) type RangeKey = (u64, DateKind, (Day, Day));
-
 /// What lies under the pointer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Spot {
     Day(Day),
-    /// The head of a week's column: the year and the column.
-    Week(i32, u32),
+    /// The head of a week's column.
+    Week {
+        year: Year,
+        column: u32,
+    },
     /// A month's label: the month's first day.
     Month(Day),
     /// A row of the day list (an index into `files`): its name line, or its folder line.
     Row(usize),
     Folder(usize),
+}
+
+/// What a tooltip tells of: a day, or a row of the day list.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Tip {
+    Day(Day),
+    Row(usize),
+}
+
+impl Tip {
+    /// The tooltip of what lies under the pointer, where it has one.
+    fn of(spot: Spot) -> Option<Tip> {
+        match spot {
+            Spot::Day(day) => Some(Tip::Day(day)),
+            Spot::Row(k) | Spot::Folder(k) => Some(Tip::Row(k)),
+            Spot::Week { .. } | Spot::Month(_) => None,
+        }
+    }
+
+    /// A number of its own for every tip, which the window tells the view's tooltips apart by: even for a day, odd
+    /// for a row.
+    pub(crate) fn piece(self) -> u64 {
+        match self {
+            Tip::Day(day) => u64::from(day.number().cast_unsigned()) << 1,
+            Tip::Row(k) => ((k as u64) << 1) | 1,
+        }
+    }
+}
+
+/// A tooltip to show: the square or row on screen and what it tells of.
+#[derive(Clone, Copy)]
+pub(crate) struct TipAt {
+    pub(crate) rect: Rect,
+    pub(crate) tip: Tip,
 }
 
 #[derive(Default)]
@@ -93,7 +128,7 @@ pub(crate) struct Calendar {
     /// The keyboard's day and the day a Shift click extends from.
     day_picks: Picks<Day>,
     picked: picked::PickedFiles,
-    hover: Hover<Spot>,
+    hover: Hover<Spot, Tip>,
     /// The view's area, its years' part and its day list's part.
     area: Rect,
     years: grid::Years,
@@ -102,15 +137,10 @@ pub(crate) struct Calendar {
 }
 
 impl Calendar {
-    /// The tooltip to show: the hovered square or row on screen and a key of what it shows.
-    pub(crate) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
-        let (rect, spot) = self.hover.tip().filter(|_| vcx.core.mode() == crate::MODE)?;
-        let key = match spot {
-            Spot::Day(d) => d as u64,
-            Spot::Row(k) | Spot::Folder(k) => (1 << 40) | k as u64,
-            Spot::Week(..) | Spot::Month(_) => return None,
-        };
-        Some((rect, key))
+    /// The tooltip to show: of the hovered square or row.
+    pub(crate) fn tip_at(&self, vcx: &ViewRead<'_>) -> Option<TipAt> {
+        let (rect, tip) = self.hover.tip().filter(|_| vcx.core.mode() == crate::MODE)?;
+        Some(TipAt { rect, tip })
     }
 
     /// The watcher changed the shown folder: the calendar patches it in once its scan is done.
@@ -162,11 +192,11 @@ impl Calendar {
     /// every file reads them with a scan of their own. For the same days in a new table the list keeps its scroll
     /// and the picked files are picked again.
     fn sync_files(&mut self, vcx: &mut ViewMut<'_>) {
-        let (Some(range), Some(table)) = (self.days.range(), self.slot.model().cloned()) else {
+        let (Some(days), Some(table)) = (self.days.range(), self.slot.model().cloned()) else {
             self.days.clear_files();
             return;
         };
-        let key = (self.slot.arrivals(), self.kind, range);
+        let key = RangeKey { table: self.slot.arrivals(), kind: self.kind, days };
         if self.days.key() == Some(key) {
             return;
         }
@@ -179,7 +209,7 @@ impl Calendar {
         let files = self.days.begin(key);
         match source {
             Some(t) => {
-                t.files_in(self.kind, DaySpan::new(range.0, range.1), files);
+                t.files_in(self.kind, days.times(), files);
                 self.picked.repick(&t, self.days.files());
             }
             None if !self.slot.job().range_for(key) => self.scan_range(vcx, key),
@@ -187,9 +217,9 @@ impl Calendar {
         }
     }
 
-    /// Selects the days `from..=to` (in any order) and lists their files.
-    fn set_range(&mut self, vcx: &mut ViewMut<'_>, from: Day, to: Day) {
-        self.days.set_range(from, to);
+    /// Selects `days` and lists their files.
+    fn set_range(&mut self, vcx: &mut ViewMut<'_>, days: DayRange) {
+        self.days.set_range(days);
         self.sync_files(vcx);
     }
 

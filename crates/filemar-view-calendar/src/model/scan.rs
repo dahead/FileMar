@@ -2,12 +2,10 @@
 //! [`KEEP`] files. Folders of other file systems are not entered (as in Disk usage); unreadable folders count as
 //! empty. Running totals arrive about five times a second.
 
-use super::days::Day;
-use super::days::DaySpan;
-use super::table::{Builder, DateKind, Dates, Table};
+use super::day::{DayRange, DaySpan};
+use super::table::{Builder, Dates, FolderId, Table};
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::Attr;
-use filemar_fs::listing::DirReader;
+use filemar_fs::listing::{Attr, DateKind, DirReader};
 use filemar_fs::path::LocalPath;
 use filemar_fs::usage::ScanProgress;
 use std::ffi::OsString;
@@ -21,8 +19,14 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 enum Mode {
     /// Counts every file, keeps up to [`KEEP`].
     All,
-    /// Keeps only the files whose date of this kind lies in the span, counts nothing.
-    Range(DateKind, DaySpan),
+    /// Keeps only the files whose date of `kind` lies in `span`, counts nothing.
+    Range { kind: DateKind, span: DaySpan },
+}
+
+/// A folder the walk has found and not read yet.
+struct Pending {
+    folder: FolderId,
+    path: LocalPath,
 }
 
 /// Reads every file below `root`; `progress` gets running totals about five times a second.
@@ -35,16 +39,16 @@ pub(crate) fn scan(
     walk(root, reader, control, Mode::All, progress)
 }
 
-/// Reads only the files below `root` whose date of `kind` lies on the days `from..=to` (for a table that could not
-/// keep every file).
+/// Reads only the files below `root` whose date of `kind` lies on `days` (for a table that could not keep every
+/// file).
 pub(crate) fn scan_range(
     root: &LocalPath,
     reader: &dyn DirReader,
     control: &Control,
     kind: DateKind,
-    (from, to): (Day, Day),
+    days: DayRange,
 ) -> Result<Table, Cancelled> {
-    let range = Mode::Range(kind, DaySpan::new(from, to));
+    let range = Mode::Range { kind, span: days.times() };
     walk(root, reader, control, range, &mut |_| {})
 }
 
@@ -58,11 +62,11 @@ fn walk(
     let keep = if matches!(mode, Mode::All) { KEEP } else { usize::MAX };
     let mut b = Builder::new(root.to_path_buf(), keep);
     let volumes = reader.volumes(root);
-    let mut stack: Vec<(u32, LocalPath)> = vec![(0, root.clone())];
+    let mut stack = vec![Pending { folder: FolderId::ROOT, path: root.clone() }];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
     let mut folders: Vec<OsString> = Vec::new();
-    while let Some((index, dir)) = stack.pop() {
+    while let Some(Pending { folder: index, path: dir }) = stack.pop() {
         control.checkpoint()?;
         folders.clear();
         let _ = reader.read_dir(&dir, &mut |name, meta| {
@@ -81,7 +85,7 @@ fn walk(
             let dates = Dates::of_meta(&meta);
             match mode {
                 Mode::All => b.file(index, name, size, dates),
-                Mode::Range(kind, span) => {
+                Mode::Range { kind, span } => {
                     if span.contains(dates.get(kind)) {
                         b.keep_file(index, name, size, dates);
                     }
@@ -89,9 +93,7 @@ fn walk(
             }
         });
         for name in folders.drain(..) {
-            let path = dir.join(&name);
-            let child = b.folder(index, &name);
-            stack.push((child, path));
+            stack.push(Pending { folder: b.folder(index, &name), path: dir.join(&name) });
         }
         if last.elapsed() >= PROGRESS_INTERVAL {
             progress(totals);

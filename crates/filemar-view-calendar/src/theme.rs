@@ -2,6 +2,7 @@
 //! by the number of files changed that day, the empty ground's color where nothing changed, a day list beside the
 //! years.
 
+use crate::model::HeatLevel;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
 
@@ -45,10 +46,10 @@ pub(crate) const RENAME_MIN: f32 = 200.0;
 
 pub(crate) struct CalendarColors {
     pub(crate) ground: Rgba,
-    /// A day without files, one after today, and the five steps.
+    /// A day without files, one after today, and the color steps of the days with files.
     pub(crate) empty: Rgba,
     pub(crate) future: Rgba,
-    pub(crate) steps: [Rgba; 5],
+    pub(crate) steps: [Rgba; HeatLevel::COUNT],
     pub(crate) selected: Rgba,
     pub(crate) cursor: Rgba,
     pub(crate) hover: Rgba,
@@ -75,11 +76,8 @@ impl CalendarColors {
         }
     }
 
-    /// The square of a day at color `level` (0: no files).
-    pub(crate) fn level(&self, level: u8) -> Rgba {
-        match level {
-            0 => self.empty,
-            l => self.steps[usize::from(l.min(5)) - 1],
-        }
+    /// The square of a day at color step `level` (`None`: no files).
+    pub(crate) fn level(&self, level: Option<HeatLevel>) -> Rgba {
+        level.map_or(self.empty, |l| self.steps[l.index()])
     }
 }

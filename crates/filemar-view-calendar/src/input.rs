@@ -9,7 +9,7 @@
 
 use super::Calendar;
 use super::Spot;
-use crate::model::{self, Day};
+use crate::model::{Day, DayRange, WEEKDAYS, Year};
 use crate::theme as ts;
 use filemar_core::keys::Key;
 use filemar_ui_base::geom::V2;
@@ -31,17 +31,17 @@ pub(super) struct Press {
 }
 
 impl Calendar {
-    /// Selects the days `from..=to` (`extend`: together with the days from the last clicked one) and puts the
-    /// keyboard's day on the first.
-    fn pick_days(&mut self, vcx: &mut ViewMut<'_>, from: Day, to: Day, extend: bool) {
+    /// Selects `days` (`extend`: together with the days from the last clicked one) and puts the keyboard's day on
+    /// the first.
+    fn pick_days(&mut self, vcx: &mut ViewMut<'_>, days: DayRange, extend: bool) {
         match self.day_picks.anchor().copied().filter(|_| extend) {
-            Some(anchor) => self.set_range(vcx, anchor.min(from), anchor.max(to)),
+            Some(anchor) => self.set_range(vcx, days.with(anchor)),
             None => {
-                self.day_picks.set_anchor(Some(from));
-                self.set_range(vcx, from, to);
+                self.day_picks.set_anchor(Some(days.first()));
+                self.set_range(vcx, days);
             }
         }
-        self.day_picks.set_cursor(Some(from));
+        self.day_picks.set_cursor(Some(days.first()));
     }
 
     /// Keys of the calendar; returns whether the key was used.
@@ -52,17 +52,17 @@ impl Calendar {
             return false;
         }
         let counts = table.counts(self.kind);
-        let Some((first, last)) = counts.bounds() else { return false };
-        let cur = self.day_picks.cursor().or(self.days.range().map(|r| r.1)).unwrap_or(last);
+        let Some(bounds) = counts.bounds() else { return false };
+        let cur = self.day_picks.cursor().or(self.days.range().map(DayRange::last)).unwrap_or(bounds.last());
         let next = match Key::of(ks) {
-            Some(Key::ArrowUp) => cur - 1,
-            Some(Key::ArrowDown) => cur + 1,
-            Some(Key::ArrowLeft) => cur - 7,
-            Some(Key::ArrowRight) => cur + 7,
-            Some(Key::PageUp) => model::add_months(cur, -1),
-            Some(Key::PageDown) => model::add_months(cur, 1),
-            Some(Key::Home) => first,
-            Some(Key::End) => last,
+            Some(Key::ArrowUp) => cur.plus(-1),
+            Some(Key::ArrowDown) => cur.plus(1),
+            Some(Key::ArrowLeft) => cur.plus(-(WEEKDAYS as i32)),
+            Some(Key::ArrowRight) => cur.plus(WEEKDAYS as i32),
+            Some(Key::PageUp) => cur.plus_months(-1),
+            Some(Key::PageDown) => cur.plus_months(1),
+            Some(Key::Home) => bounds.first(),
+            Some(Key::End) => bounds.last(),
             Some(Key::Escape) => {
                 if self.drop_picks() {
                     vcx.notify();
@@ -74,10 +74,10 @@ impl Calendar {
         let years = counts.years();
         let next = shown_day(years, cur, next);
         match self.day_picks.anchor().copied().filter(|_| mods.shift) {
-            Some(anchor) => self.set_range(vcx, anchor, next),
+            Some(anchor) => self.set_range(vcx, DayRange::new(anchor, next)),
             None => {
                 self.day_picks.set_anchor(Some(next));
-                self.set_range(vcx, next, next);
+                self.set_range(vcx, DayRange::single(next));
             }
         }
         self.day_picks.set_cursor(Some(next));
@@ -112,8 +112,8 @@ impl ViewMouse for Calendar {
                 self.press = Some(Press { clears: false });
             }
             (MouseButton::Left, Some(s)) => {
-                if let Some((from, to)) = Self::spot_days(s) {
-                    self.pick_days(vcx, from, to, mods.shift);
+                if let Some(days) = Self::spot_days(s) {
+                    self.pick_days(vcx, days, mods.shift);
                 }
             }
             (MouseButton::Left, None) => self.press = Some(Press { clears: !command }),
@@ -177,15 +177,15 @@ impl ViewMouse for Calendar {
 
 /// `to` where its year is shown (holds days with files), else the nearest shown year's day in the direction moved:
 /// the last day of an earlier year, the first day of a later one; `from` where there is none.
-fn shown_day(years: &[i32], from: Day, to: Day) -> Day {
-    let year = model::day_year(to);
+fn shown_day(years: &[Year], from: Day, to: Day) -> Day {
+    let year = to.year();
     if years.contains(&year) {
         return to;
     }
     let near = if to < from {
-        years.iter().copied().filter(|&y| y < year).max().map(|y| model::year_span(y).1)
+        years.iter().copied().filter(|&y| y < year).max().map(|y| y.days().last())
     } else {
-        years.iter().copied().filter(|&y| y > year).min().map(|y| model::year_span(y).0)
+        years.iter().copied().filter(|&y| y > year).min().map(|y| y.days().first())
     };
     near.unwrap_or(from)
 }
