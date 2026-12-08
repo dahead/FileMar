@@ -5,9 +5,11 @@
 use super::art;
 use super::paint::PlatCanvas;
 use crate::model::{self, Content, Family, ThemeId};
+use filemar_fs::listing::FolderMarker;
+use filemar_fs::path::PathCase;
 use filemar_fs::tree::FileClass;
-use filemar_platform::{Location, LocationKind};
 use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_host::{Location, LocationKind};
 use gpui::App;
 use std::path::Path;
 
@@ -44,12 +46,14 @@ fn content(vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
     let mut content = Content::default();
     for i in l.ixs() {
         let it = &l[i];
+        match FolderMarker::of_name(l.name(i)) {
+            Some(FolderMarker::Repository) => content.repository = true,
+            None => {}
+        }
         if it.is_dir() {
-            content.repository |= l.name(i) == ".git";
             continue;
         }
         content.files += 1;
-        content.repository |= l.name(i) == ".git";
         by_ext[it.ext_id] += 1;
     }
     for (id, &n) in by_ext.iter().filter(|(_, n)| **n > 0) {
@@ -64,12 +68,11 @@ fn content(vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
             | FileClass::Other => {}
         }
     }
-    content.downloads = is_downloads(vcx.host().locations(cx), vcx.core.folder());
+    content.downloads = is_downloads(vcx.host().locations(cx), vcx.core.folder(), vcx.host().path_case());
     content
 }
 
-fn is_downloads(locations: &[Location], folder: &Path) -> bool {
-    let case = filemar_platform::current().path_case();
+fn is_downloads(locations: &[Location], folder: &Path, case: PathCase) -> bool {
     let key = case.path_key(folder);
     locations.iter().any(|l| l.kind == LocationKind::Downloads && case.path_key(&l.path) == key)
 }

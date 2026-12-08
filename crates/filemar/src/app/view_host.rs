@@ -1,6 +1,6 @@
 //! The app's side of the views' port ([`ViewHost`]): the settings, the session and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
-//! rules, the platform's folder reader and path comparison, and the icon cache, which is the views' [`ItemIcons`].
+//! rules, the platform's folder reader, path comparison and trash, and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
@@ -15,6 +15,7 @@ use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
 use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::transfer::TrashRoom;
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
@@ -70,6 +71,10 @@ impl ViewHost for AppViewHost {
 
     fn path_case(&self) -> PathCase {
         filemar_platform::current().path_case()
+    }
+
+    fn trash_room(&self, path: &LocalPath) -> TrashRoom {
+        filemar_platform::current().trash_bin().trash_room(path)
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {

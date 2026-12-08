@@ -9,6 +9,7 @@ use super::render::{ObjDraw, ObjLook};
 use crate::model::{Exhibit, FileProblem, HouseKind, Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
+use filemar_fs::listing::{Hidden, LinkLeads, LinkTargets, next_folder_beside};
 use filemar_fs::listing::{ItemIx, Row, Rows};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
@@ -18,7 +19,7 @@ use filemar_view::core::ListCore;
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::ffi::OsString;
 
 /// A removed file fading out where it stood, and what its item index means.
@@ -58,8 +59,8 @@ pub(super) struct Live {
 #[derive(Default)]
 pub(crate) struct Found {
     counted: Option<Counted>,
-    broken: Vec<OsString>,
-    loops: Vec<OsString>,
+    /// Where each link of the folder leads, by its name.
+    links: HashMap<OsString, LinkLeads>,
     next: Option<LocalPath>,
 }
 
@@ -70,8 +71,13 @@ pub(super) struct Scan {
     job: ScanJob<u64>,
     found: Found,
     counts: SubfolderCounts,
-    broken: HashSet<OsString>,
-    loops: HashSet<OsString>,
+}
+
+impl Scan {
+    /// Where the link `item` leads, once the worker found out.
+    fn link(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<LinkLeads> {
+        self.found.links.get(vcx.core.listing().os_name(item)).copied()
+    }
 }
 
 /// Where a sort group of the whole folder starts: the list row of its first file.
@@ -128,8 +134,7 @@ impl Stage<'_> {
             return Exhibit::House(self.house_kind(vcx, item));
         }
         if self.course.cleanup() {
-            let name = vcx.core.listing().os_name(item);
-            if it.is_link() && self.watch.scan.broken.contains(name) {
+            if it.is_link() && self.watch.scan.link(vcx, item) == Some(LinkLeads::Nowhere) {
                 return Exhibit::Problem(FileProblem::BrokenLink);
             }
             if it.size == 0 && !it.is_link() {
@@ -145,9 +150,11 @@ impl Stage<'_> {
     /// The door of the house of folder `item`.
     pub(crate) fn house_kind(&self, vcx: &ViewRead<'_>, item: ItemIx) -> HouseKind {
         let it = vcx.core.listing().item(item);
-        let loops = || self.watch.scan.loops.contains(vcx.core.listing().os_name(item));
         if it.is_link() {
-            if loops() { HouseKind::Loop } else { HouseKind::Portal }
+            match self.watch.scan.link(vcx, item) {
+                Some(LinkLeads::Up) => HouseKind::Loop,
+                Some(LinkLeads::Nowhere | LinkLeads::Elsewhere) | None => HouseKind::Portal,
+            }
         } else if self.watch.denied(vcx, item) {
             HouseKind::Gate
         } else {
@@ -281,26 +288,23 @@ impl FolderWatch {
         let Some(root) = vcx.core.local_folder().cloned() else { return };
         let request = CountRequest::of(&vcx.read(), tops);
         let (_, control) = self.scan.job.start();
-        let (send, reader, hidden) =
-            (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.core.shown().show_hidden());
+        let (send, reader) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader());
+        let hidden = Hidden::from_show_hidden(vcx.core.shown().show_hidden());
         let started = filemar_ui_base::worker::spawn("plat-scan", move || {
             let mut found = Found::default();
             if let Some(request) = request {
                 let Some(counted) = request.read(&control) else { return };
                 found.counted = Some(counted);
             }
-            let here = std::fs::canonicalize(&root).ok();
+            let targets = LinkTargets::of(&root);
             for name in links {
                 if control.is_cancelled() {
                     return;
                 }
-                match std::fs::canonicalize(root.join(&name)) {
-                    Err(_) => found.broken.push(name),
-                    Ok(target) if here.as_ref().is_some_and(|h| h.starts_with(&target)) => found.loops.push(name),
-                    Ok(_) => {}
-                }
+                let leads = targets.leads(&name);
+                found.links.insert(name, leads);
             }
-            found.next = next_beside(&root, reader.as_ref(), hidden);
+            found.next = next_folder_beside(&root, reader.as_ref(), hidden);
             if !control.is_cancelled() {
                 send.send(super::PlatMsg::Found { load: generation, found: Box::new(found) });
             }
@@ -318,24 +322,6 @@ impl FolderWatch {
         let s = &mut self.scan;
         s.job.finish();
         s.counts = found.counted.take().map(SubfolderCounts::from).unwrap_or_default();
-        s.broken = found.broken.iter().cloned().collect();
-        s.loops = found.loops.iter().cloned().collect();
         s.found = found;
     }
-}
-
-/// The folder after `folder` among its parent's folders, by name (hidden ones only when shown).
-fn next_beside(folder: &LocalPath, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<LocalPath> {
-    let (parent, own) = (folder.folder()?, folder.file_name()?.to_string_lossy().into_owned());
-    let mut names = Vec::new();
-    let _ = reader.read_dir(&parent, &mut |name, meta| {
-        let is_hidden = meta.attrs.has(filemar_fs::listing::Attr::Hidden);
-        if meta.kind.is_folder() && (hidden || !is_hidden) {
-            names.push(name.to_string_lossy().into_owned());
-        }
-    });
-    names.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
-    let lower = own.to_lowercase();
-    let next = names.iter().find(|n| filemar_fs::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
-    Some(parent.join(next))
 }

@@ -536,7 +536,7 @@ Two sub-steps at different places in the order:
   `ActionSet`, `SpriteLook`, `Pose`/`Facing`/`CellPos`, `RoomTheme`, `Task`.
 - Findings: FP1, FP2, FP3, FP4, FP5, FP6, FP7, FP9, FP10, FP11, FP12, FP14.
 
-#### D37 Platformer view
+#### D37 Platformer view **done**
 
 - `Exhibit`, `ObjLook`, `CharacterFrame`, `SizeClass`, `ThemeId`, `PartIx`/`ObjectIx`/`HouseIx`, typed drop and discard
   outcomes, link and sibling checks behind the host port, one `Stack` record.

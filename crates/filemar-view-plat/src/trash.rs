@@ -1,6 +1,6 @@
 //! Throwing files away in the platformer view, from anywhere in the level: the backpack's files (else the selection,
 //! else what the character stands at) go to the system trash as an undoable job, never deleted for good; the window's
-//! Delete command does the same here. A worker first asks the platform whether the trash takes them and counts them
+//! Delete command does the same here. A worker first asks the host whether the trash takes them and counts them
 //! (`filemar_fs::transfer::measure_discard`); many files or much data are asked about first, and where the trash cannot
 //! take them (a server, an archive, a drive without a trash, more than the trash holds) nothing happens and a message
 //! points to the classic view.
@@ -93,9 +93,9 @@ impl Backpack {
             old.cancel();
         }
         let control = self.discarding.clone().unwrap_or_default();
-        let (send, platform) = (vcx.core.view_sender(super::ID), filemar_platform::current());
+        let (send, host) = (vcx.core.view_sender(super::ID), vcx.host());
         let started = filemar_ui_base::worker::spawn("plat-trash", move || {
-            let room = transfer::discard_room(&paths, |p| platform.trash_bin().trash_room(p));
+            let room = transfer::discard_room(&paths, |p| host.trash_room(p));
             let measured = match room {
                 TrashRoom::NoTrash => Measured::default(),
                 room => transfer::measure_discard(&paths, room, &control),

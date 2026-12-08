@@ -36,10 +36,12 @@ pub use sort::{
 };
 pub use unix::{Owner, Right, UnixMode, Who};
 
+mod around;
 mod datetime;
 mod dir_reader;
 mod stack;
 
+pub use around::{FolderMarker, LinkLeads, LinkTargets, next_folder_beside};
 pub use datetime::{
     DateFormat, DatePattern, DateSettings, DateStyle, DateStyleKind, PATTERN_EXAMPLE as DATE_PATTERN_EXAMPLE,
     day_start, local_day_start,

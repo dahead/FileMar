@@ -1,6 +1,6 @@
 //! The views' ports to the app (dependency inversion): what a view needs of the app – the settings and the session,
-//! shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders and
-//! compares paths – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
+//! shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
+//! compares paths and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
 use filemar_core::folder_colors::Rgb;
@@ -10,13 +10,15 @@ use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
 use filemar_fs::path::{LocalPath, PathCase};
-use filemar_platform::{Location, PlaceIcon};
+use filemar_fs::transfer::TrashRoom;
+use filemar_platform::PlaceIcon;
 use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
 pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
+pub use filemar_platform::{Location, LocationKind};
 
 /// What a view needs from the app. One value for the whole process (`&'static`, shared with the views' worker
 /// threads, which ask the tag index).
@@ -49,6 +51,9 @@ pub trait ViewHost: Sync {
 
     /// How this system compares paths (whether case counts).
     fn path_case(&self) -> PathCase;
+
+    /// How much room the trash has for `path`. Blocking: worker threads only.
+    fn trash_room(&self, path: &LocalPath) -> TrashRoom;
 
     /// Calls `f` with the icon cache (made on first use).
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App));
