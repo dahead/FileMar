@@ -187,11 +187,12 @@ impl ViewLife for Scape {
         }
     }
 
-    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
-        match msg.downcast::<super::scan::ScapeMsg>().map(|m| *m) {
-            Ok(super::scan::ScapeMsg::Tree(tree, tags)) => self.set_tree(vcx, run, tree, tags),
-            Ok(super::scan::ScapeMsg::Behind(behind)) => self.survey.set_behind(vcx, run, behind),
-            Err(_) => {}
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
+        let Ok(scanned) = msg.downcast::<super::scan::Scanned>() else { return };
+        let super::scan::Scanned { load, msg } = *scanned;
+        match msg {
+            super::scan::ScapeMsg::Tree(tree, tags) => self.set_tree(vcx, load, tree, tags),
+            super::scan::ScapeMsg::Behind(behind) => self.survey.set_behind(vcx, load, behind),
         }
     }
 }

@@ -169,9 +169,9 @@ impl ViewLife for Plat {
         self.player.release_keys();
     }
 
-    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, cx: &mut App) {
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, cx: &mut App) {
         match msg.downcast::<super::PlatMsg>().map(|m| *m) {
-            Ok(super::PlatMsg::Found(found)) => self.watch.set_found(vcx, run, *found),
+            Ok(super::PlatMsg::Found { load, found }) => self.watch.set_found(vcx, load, *found),
             Ok(super::PlatMsg::Trash(checked)) => {
                 match self.pack.trash_checked(vcx, *checked) {
                     Err(refusal) => self.screen.toast(vcx, refusal.to_string()),

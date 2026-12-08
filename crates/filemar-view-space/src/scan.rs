@@ -12,7 +12,7 @@ use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::path::Place;
 use filemar_fs::usage::{self, ScanProgress, UsageId, UsageTree};
 use filemar_view::core::IndexStamp;
-use filemar_view::scan_job::{Feed, Source};
+use filemar_view::scan_job::{Feed, OfRun, Source};
 use filemar_view::view_cx::ViewMut;
 use std::path::Path;
 use std::sync::Arc;
@@ -54,9 +54,9 @@ impl Space {
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("space-scan", move || {
-            let mut progress = |p| send.send(id, SpaceMsg::Progress(p));
+            let mut progress = |p| send.send(OfRun { run: id, msg: SpaceMsg::Progress(p) });
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
-                send.send(id, SpaceMsg::Done(Arc::new(tree)));
+                send.send(OfRun { run: id, msg: SpaceMsg::Done(Arc::new(tree)) });
             }
         });
         if !started {
@@ -92,7 +92,7 @@ impl Space {
             };
             crate::model::patch_level(&mut tree, folder, items, &mut scan_new);
             if !control.is_cancelled() {
-                send.send(id, SpaceMsg::Done(Arc::new(tree)));
+                send.send(OfRun { run: id, msg: SpaceMsg::Done(Arc::new(tree)) });
             }
         });
         if !started {
@@ -108,7 +108,7 @@ impl Space {
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
-    pub(super) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: SpaceMsg) {
+    pub(super) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, OfRun { run: id, msg }: OfRun<SpaceMsg>) {
         if id != self.slot.job().run() {
             return;
         }

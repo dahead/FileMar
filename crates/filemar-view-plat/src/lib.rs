@@ -69,8 +69,8 @@ mod trash;
 
 /// The platformer's worker messages.
 pub(crate) enum PlatMsg {
-    /// What the worker found out about the folder (the run is the load generation).
-    Found(Box<live::Found>),
+    /// What the worker found out about the folder, and the list's load generation it looked at.
+    Found { load: u64, found: Box<live::Found> },
     /// Files checked to throw away (whether the trash takes them, how many and how large).
     Trash(Box<trash::Checked>),
 }

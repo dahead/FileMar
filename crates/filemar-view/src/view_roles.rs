@@ -178,9 +178,8 @@ pub trait ViewCommands {
 
 /// What happens to a view besides input: switched to and from, the list changed, its worker's messages.
 pub trait ViewLife {
-    /// A message of the view's own worker for run `run`, sent with the view's [`ViewId`]; the view downcasts it to its
-    /// own type.
-    fn receive(&mut self, _vcx: &mut ViewMut<'_>, _run: u64, _msg: ViewMsg, _cx: &mut App) {}
+    /// A message of the view's own worker, sent with the view's [`ViewId`]; the view downcasts it to its own type.
+    fn receive(&mut self, _vcx: &mut ViewMut<'_>, _msg: ViewMsg, _cx: &mut App) {}
 
     /// Something happened to the list ([`ListChange`]); called for every view that was made, shown or not.
     fn on_change(&mut self, _vcx: &mut ViewMut<'_>, _change: &ListChange<'_>, _cx: &mut App) {}

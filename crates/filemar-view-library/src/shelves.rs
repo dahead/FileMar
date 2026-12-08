@@ -18,9 +18,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// What a reading sends back: the shelf of subfolder `name` and the sort order it was read with, or why it could
-/// not be read.
+/// not be read; `generation` is the shelves' generation it was started in.
 pub(crate) enum LibraryMsg {
-    Shelf { name: OsString, sort: SortOrder, result: Result<Arc<ShelfListing>, ShelfError> },
+    Shelf { generation: u64, name: OsString, sort: SortOrder, result: Result<Arc<ShelfListing>, ShelfError> },
 }
 
 /// Why a shelf stays empty; worded where the view names the shelf.
@@ -270,7 +270,7 @@ impl Shelves {
         // Only a folder on this computer has shelves of its subfolders.
         let Some(path) = vcx.core.local_folder().map(|folder| folder.join(&name)) else { return };
         let control = Control::new();
-        let (id, send, sort) = (self.generation, vcx.core.view_sender(super::ID), vcx.core.shown().sort());
+        let (generation, send, sort) = (self.generation, vcx.core.view_sender(super::ID), vcx.core.shown().sort());
         let reader = vcx.host().dir_reader();
         let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
@@ -288,20 +288,21 @@ impl Shelves {
                 return;
             }
             let result = result.map(Arc::new).map_err(ShelfError::Unreadable);
-            send.send(id, LibraryMsg::Shelf { name, sort, result });
+            send.send(LibraryMsg::Shelf { generation, name, sort, result });
         });
         // The shelf shows why it stays empty instead of reading for ever.
         if !started {
-            failed.send(id, LibraryMsg::Shelf { name: unread, sort, result: Err(ShelfError::NotStarted) });
+            let result = Err(ShelfError::NotStarted);
+            failed.send(LibraryMsg::Shelf { generation, name: unread, sort, result });
         }
     }
 
-    /// A message of reading `id` arrived; one of an older reading is dropped.
-    pub(crate) fn receive(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: LibraryMsg) {
-        if id != self.generation {
+    /// A reading's message arrived; one of an older generation of the shelves is dropped.
+    pub(crate) fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: LibraryMsg) {
+        let LibraryMsg::Shelf { generation, name, sort, result } = msg;
+        if generation != self.generation {
             return;
         }
-        let LibraryMsg::Shelf { name, sort, result } = msg;
         // A reading cancelled after it was done was already taken off the count.
         if self.states.get(&name).is_some_and(ShelfState::reading) {
             self.running = self.running.saturating_sub(1);

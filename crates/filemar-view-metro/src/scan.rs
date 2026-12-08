@@ -12,15 +12,17 @@ use filemar_fs::path::Place;
 use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::core::BuiltStamp;
 use filemar_view::node_tags::NodeTags;
-use filemar_view::scan_job::{Feed, ScanJob};
+use filemar_view::scan_job::{Feed, RunId, ScanJob};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::ViewHost;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A folder scan of the metro map's worker: the top folder it is for, the tree, the tags of its folders.
+/// A folder scan of the metro map's worker: its run, the top folder it is for, the tree, the tags of its folders.
 pub(super) struct Scanned {
+    /// The scan's run.
+    pub(super) run: RunId,
     pub(super) anchor: PathBuf,
     pub(super) tree: Arc<Tree>,
     pub(super) tags: NodeTags,
@@ -68,7 +70,7 @@ pub(super) fn start(
     vcx: &mut ViewMut<'_>,
     feed: Feed,
     hidden: Hidden,
-) -> Option<(u64, PathBuf, Arc<Tree>)> {
+) -> Option<(RunId, PathBuf, Arc<Tree>)> {
     slot.job_mut().restart();
     let anchor = slot.root().map(Path::to_path_buf)?;
     if feed == Feed::List {
@@ -105,7 +107,7 @@ pub(super) fn start(
     let started = filemar_ui_base::worker::spawn("metro-scan", move || {
         if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
             let tags = node_tags(host, &tree, &local);
-            send.send(run, Scanned { anchor, tree: Arc::new(tree), tags });
+            send.send(Scanned { run, anchor, tree: Arc::new(tree), tags });
         }
     });
     if !started {
@@ -117,7 +119,7 @@ pub(super) fn start(
 impl Metro {
     /// A tree of scan `run` arrived with the tags of its folders; one of an older scan or for another anchor is
     /// dropped. It replaces the anchor's tree read before, if any, under the same map.
-    pub(super) fn receive_tree(&mut self, run: u64, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
+    pub(super) fn receive_tree(&mut self, run: RunId, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
         if run != self.slot.job().run() || self.slot.root() != Some(anchor.as_path()) {
             return;
         }

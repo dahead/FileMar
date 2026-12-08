@@ -1,6 +1,7 @@
 //! The views' own worker messages, apart from the list's results: a view's worker sends any message type of the
 //! view's own ([`ViewSender::send`]) addressed by the view's [`ViewId`]; the pump hands it to that view's `receive`,
-//! which downcasts it. No type outside a view names its messages.
+//! which downcasts it. No type outside a view names its messages; what a message is for (a scan's run, a load of the
+//! list) is part of the message, so the view can drop one that comes too late.
 
 use filemar_core::settings::ViewId;
 use std::any::Any;
@@ -13,10 +14,9 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 /// A message of a view's own worker; the view downcasts it to its own type.
 pub type ViewMsg = Box<dyn Any + Send>;
 
-/// A view's worker message on its way: the view, the run it is for (a scan or load generation), the message.
+/// A view's worker message on its way: the view and the message.
 pub struct ViewEnvelope {
     pub view: ViewId,
-    pub run: u64,
     pub msg: ViewMsg,
 }
 
@@ -46,9 +46,9 @@ pub struct ViewSender {
 }
 
 impl ViewSender {
-    /// Sends `msg` for run `run` and wakes the task that hands it to the view.
-    pub fn send<M: Any + Send>(&self, run: u64, msg: M) {
-        let envelope = ViewEnvelope { view: self.view, run, msg: Box::new(msg) };
+    /// Sends `msg` and wakes the task that hands it to the view.
+    pub fn send<M: Any + Send>(&self, msg: M) {
+        let envelope = ViewEnvelope { view: self.view, msg: Box::new(msg) };
         if self.link.tx.send(envelope).is_ok() {
             (self.link.wake)();
         }

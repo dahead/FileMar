@@ -94,7 +94,7 @@ impl Backpack {
             };
             if !control.is_cancelled() {
                 let checked = Box::new(Checked { paths, room, measured, from_backpack });
-                send.send(0, super::PlatMsg::Trash(checked));
+                send.send(super::PlatMsg::Trash(checked));
             }
         });
         if !started {

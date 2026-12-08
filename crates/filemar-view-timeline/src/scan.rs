@@ -9,8 +9,10 @@ use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
-/// A folder scan of the timeline's worker (the run is the load generation).
+/// A folder scan of the timeline's worker.
 pub(super) struct Scanned {
+    /// The list's load generation it was for.
+    pub(super) load: u64,
     /// The refresh it was for.
     pub(super) refresh: u64,
     pub(super) counted: Counted,
@@ -51,7 +53,7 @@ impl Timeline {
         let send = vcx.core.view_sender(super::ID);
         let started = filemar_ui_base::worker::spawn("timeline-scan", move || {
             if let Some(counted) = request.read(&control) {
-                send.send(key.0, Scanned { refresh: key.1, counted });
+                send.send(Scanned { load: key.0, refresh: key.1, counted });
             }
         });
         if !started {

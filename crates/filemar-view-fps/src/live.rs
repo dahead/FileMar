@@ -38,6 +38,12 @@ pub(crate) struct Live {
     ghosts: Vec<Ghost>,
 }
 
+/// What the counting worker sends back: the counts, and the list's load generation they were read for.
+pub(crate) struct CountedFor {
+    load: u64,
+    counted: Counted,
+}
+
 /// The entry counts of the shown folder's subfolders: the scan for a load generation and what it read.
 #[derive(Default)]
 pub(crate) struct Counts {
@@ -160,7 +166,7 @@ impl Counts {
         let send = vcx.core.view_sender(super::ID);
         let started = filemar_ui_base::worker::spawn("fps-count", move || {
             if let Some(counted) = request.read(&control) {
-                send.send(generation, counted);
+                send.send(CountedFor { load: generation, counted });
             }
         });
         if !started {
@@ -169,8 +175,8 @@ impl Counts {
     }
 
     /// Counts arrived from the worker (dropped when they are for another load).
-    pub(crate) fn set(&mut self, vcx: &mut ViewMut<'_>, generation: u64, counted: Counted) {
-        if generation != vcx.core.content().load_generation() {
+    pub(crate) fn set(&mut self, vcx: &mut ViewMut<'_>, CountedFor { load, counted }: CountedFor) {
+        if load != vcx.core.content().load_generation() {
             return;
         }
         self.job.finish();

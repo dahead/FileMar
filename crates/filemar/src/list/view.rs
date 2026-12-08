@@ -45,9 +45,9 @@ impl FileList {
 
     /// Hands a view's worker message to the view it is addressed to (made if it was not).
     pub(super) fn view_receive(&mut self, views: &mut ViewStates, envelope: ViewEnvelope, cx: &mut Context<Self>) {
-        let ViewEnvelope { view, run, msg } = envelope;
+        let ViewEnvelope { view, msg } = envelope;
         let Some(ix) = registry().index_of_id(view) else { return };
-        self.with_views(views, cx, |views, vcx, cx| views.view_mut(ix).receive(vcx, run, msg, cx));
+        self.with_views(views, cx, |views, vcx, cx| views.view_mut(ix).receive(vcx, msg, cx));
     }
 
     /// Runs `cmd` if it is a command of the shown view; returns whether it was.

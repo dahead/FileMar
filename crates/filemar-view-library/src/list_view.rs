@@ -60,9 +60,9 @@ impl ViewLife for Library {
         }
     }
 
-    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
         if let Ok(msg) = msg.downcast::<super::LibraryMsg>() {
-            self.take_msg(vcx, run, *msg);
+            self.take_msg(vcx, *msg);
         }
     }
 }

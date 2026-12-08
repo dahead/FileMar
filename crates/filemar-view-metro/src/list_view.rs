@@ -162,9 +162,9 @@ impl ViewLife for Metro {
         self.board.focus = false;
     }
 
-    fn receive(&mut self, _: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
+    fn receive(&mut self, _: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
         if let Ok(scan) = msg.downcast::<super::scan::Scanned>() {
-            let super::scan::Scanned { anchor, tree, tags } = *scan;
+            let super::scan::Scanned { run, anchor, tree, tags } = *scan;
             self.receive_tree(run, anchor, tree, tags);
         }
     }

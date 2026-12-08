@@ -263,7 +263,7 @@ impl FolderWatch {
             }
             found.next = next_beside(&root, reader.as_ref(), hidden);
             if !control.is_cancelled() {
-                send.send(generation, super::PlatMsg::Found(Box::new(found)));
+                send.send(super::PlatMsg::Found { load: generation, found: Box::new(found) });
             }
         });
         if !started {
@@ -272,8 +272,8 @@ impl FolderWatch {
     }
 
     /// The worker's findings arrived (dropped when they are for another load).
-    pub(crate) fn set_found(&mut self, vcx: &mut ViewMut<'_>, generation: u64, mut found: Found) {
-        if generation != vcx.core.content().load_generation() {
+    pub(crate) fn set_found(&mut self, vcx: &mut ViewMut<'_>, load: u64, mut found: Found) {
+        if load != vcx.core.content().load_generation() {
             return;
         }
         let s = &mut self.scan;

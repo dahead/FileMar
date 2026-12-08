@@ -5,6 +5,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
+use filemar_view::scan_job::OfRun;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts;
@@ -72,9 +73,9 @@ impl ViewLife for Space {
         self.stop_walk();
     }
 
-    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
-        if let Ok(msg) = msg.downcast::<super::SpaceMsg>() {
-            self.take_msg(vcx, run, *msg);
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
+        if let Ok(msg) = msg.downcast::<OfRun<super::SpaceMsg>>() {
+            self.take_msg(vcx, *msg);
         }
     }
 }

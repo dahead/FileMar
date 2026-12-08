@@ -15,7 +15,13 @@ use filemar_view::view_cx::{KeptFolders, ListRequest, ViewMut};
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// The landscape's worker messages (the run is the load generation).
+/// What the landscape's worker sends back, and the list's load generation it scanned for.
+pub(super) struct Scanned {
+    pub(super) load: u64,
+    pub(super) msg: ScapeMsg,
+}
+
+/// The landscape's worker messages.
 pub(super) enum ScapeMsg {
     /// The subfolder scan, with the FSN view's tags of its nodes.
     Tree(Arc<Tree>, NodeTags),
@@ -77,13 +83,13 @@ impl Survey {
         let started = filemar_ui_base::worker::spawn("scape-scan", move || {
             if parent && let Ok(Some(h)) = model::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {
-                send.send(generation, ScapeMsg::Behind(Arc::new(h)));
+                send.send(Scanned { load: generation, msg: ScapeMsg::Behind(Arc::new(h)) });
             }
             if !tops.is_empty()
                 && let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control)
             {
                 let tags = if fsn { node_tags(host, &tree, &root) } else { Vec::new() };
-                send.send(generation, ScapeMsg::Tree(Arc::new(tree), tags));
+                send.send(Scanned { load: generation, msg: ScapeMsg::Tree(Arc::new(tree), tags) });
             }
         });
         if !started {

@@ -13,7 +13,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::path::Place;
 use filemar_fs::usage::ScanProgress;
-use filemar_view::scan_job::{Feed, ScanJob, Source};
+use filemar_view::scan_job::{Feed, OfRun, ScanJob, Source};
 use filemar_view::view_cx::ViewMut;
 use std::path::Path;
 use std::sync::Arc;
@@ -104,9 +104,9 @@ impl Calendar {
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-scan", move || {
-            let mut progress = |p| send.send(id, CalendarMsg::Progress(p));
+            let mut progress = |p| send.send(OfRun { run: id, msg: CalendarMsg::Progress(p) });
             if let Ok(table) = model::scan(&root, reader.as_ref(), &control, &mut progress) {
-                send.send(id, CalendarMsg::Done(Arc::new(table)));
+                send.send(OfRun { run: id, msg: CalendarMsg::Done(Arc::new(table)) });
             }
         });
         if !started {
@@ -143,7 +143,7 @@ impl Calendar {
                 Some(table) => CalendarMsg::Done(Arc::new(table)),
                 None => CalendarMsg::Unpatched,
             };
-            send.send(id, msg);
+            send.send(OfRun { run: id, msg });
         });
         if !started {
             self.slot.job_mut().job.finish_patch();
@@ -164,7 +164,7 @@ impl Calendar {
             filemar_ui_base::worker::spawn("calendar-days", move || {
                 let (_, kind, days) = key;
                 if let Ok(table) = model::scan_range(&local, reader.as_ref(), &control, kind, days) {
-                    send.send(id, CalendarMsg::Range(key, Arc::new(table)));
+                    send.send(OfRun { run: id, msg: CalendarMsg::Range(key, Arc::new(table)) });
                 }
             })
         });
@@ -187,7 +187,7 @@ impl Calendar {
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
-    pub(super) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: CalendarMsg) {
+    pub(super) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, OfRun { run: id, msg }: OfRun<CalendarMsg>) {
         let sc = self.slot.job_mut();
         if id != sc.job.run() {
             return;

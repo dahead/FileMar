@@ -23,8 +23,8 @@ impl Library {
         self.shelves.read_in_view(vcx, in_view);
     }
 
-    /// A message of reading `id` arrived; one of an older reading is dropped.
-    pub(crate) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: LibraryMsg) {
-        self.shelves.receive(vcx, id, msg);
+    /// A reading's message arrived.
+    pub(crate) fn take_msg(&mut self, vcx: &mut ViewMut<'_>, msg: LibraryMsg) {
+        self.shelves.receive(vcx, msg);
     }
 }

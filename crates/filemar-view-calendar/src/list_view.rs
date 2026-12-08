@@ -5,6 +5,7 @@ use crate::model::DateKind;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
+use filemar_view::scan_job::OfRun;
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -100,9 +101,9 @@ impl ViewLife for Calendar {
         self.stop_walk();
     }
 
-    fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
-        if let Ok(msg) = msg.downcast::<super::CalendarMsg>() {
-            self.take_msg(vcx, run, *msg);
+    fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
+        if let Ok(msg) = msg.downcast::<OfRun<super::CalendarMsg>>() {
+            self.take_msg(vcx, *msg);
         }
     }
 }
