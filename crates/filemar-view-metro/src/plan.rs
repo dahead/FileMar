@@ -3,12 +3,26 @@
 //! for a new one), the width of every node's label as drawn, the station of the tab's folder ("YOU"), and the
 //! folders (tree nodes) that show all their subfolders with a count of their changes.
 
-use crate::model::Map;
+use crate::model::{Map, StationId};
 use filemar_fs::tree::NodeId;
 use filemar_ui_base::axis::Orientation;
 
-/// What a layout was made for: the tree's arrival, the orientation, the node of "YOU" and the count of folds.
-pub(super) type PlanKey = (u64, Orientation, Option<NodeId>, u64);
+/// What a layout was made for: the tree (counted by arrival), the orientation, the node of "YOU" and the count of
+/// folds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct PlanKey {
+    pub(super) tree: u64,
+    pub(super) orientation: Orientation,
+    pub(super) here: Option<NodeId>,
+    folds: u64,
+}
+
+impl PlanKey {
+    /// Whether the labels measured for `self` fit a layout for `other`: the same tree in the same orientation.
+    pub(super) fn same_labels(self, other: PlanKey) -> bool {
+        self.tree == other.tree && self.orientation == other.orientation
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Plan {
@@ -16,7 +30,7 @@ pub(super) struct Plan {
     map: Map,
     layouts: u64,
     labels: Vec<f32>,
-    here: Option<u32>,
+    here: Option<StationId>,
     unfolded: Vec<NodeId>,
     folds: u64,
 }
@@ -32,23 +46,23 @@ impl Plan {
 
     /// The key of a layout of tree arrival `trees` in `orientation` with "YOU" at `node`.
     pub(super) fn key(&self, trees: u64, orientation: Orientation, node: Option<NodeId>) -> PlanKey {
-        (trees, orientation, node, self.folds)
+        PlanKey { tree: trees, orientation, here: node, folds: self.folds }
     }
 
     pub(super) fn orientation(&self) -> Orientation {
-        self.built.map_or(Orientation::Horizontal, |b| b.1)
+        self.built.map_or(Orientation::Horizontal, |b| b.orientation)
     }
 
     pub(super) fn layouts(&self) -> u64 {
         self.layouts
     }
 
-    pub(super) fn here(&self) -> Option<u32> {
+    pub(super) fn here(&self) -> Option<StationId> {
         self.here
     }
 
     /// The station of tree node `node` on the map (the keyboard focus's station, if on the map).
-    pub(super) fn station(&self, node: Option<NodeId>) -> Option<u32> {
+    pub(super) fn station(&self, node: Option<NodeId>) -> Option<StationId> {
         node.and_then(|n| self.map.station_of(n))
     }
 
@@ -70,7 +84,7 @@ impl Plan {
         let old = std::mem::replace(&mut self.map, map);
         self.built = Some(key);
         self.layouts += 1;
-        self.here = key.2.and_then(|n| self.map.station_of(n));
+        self.here = key.here.and_then(|n| self.map.station_of(n));
         old
     }
 
@@ -88,7 +102,7 @@ impl Plan {
         }
         self.unfolded = self.unfolded.iter().filter_map(|&n| node(n)).collect();
         if let Some(built) = &mut self.built {
-            built.2 = built.2.and_then(&node);
+            built.here = built.here.and_then(&node);
         }
     }
 

@@ -20,7 +20,7 @@ pub(super) struct Camera {
     pub(super) pan: V2,
     pub(super) zoom: f32,
     pub(super) placed: bool,
-    pub(super) shown_here: Option<u32>,
+    pub(super) shown_here: Option<crate::model::StationId>,
 }
 
 impl Default for Camera {

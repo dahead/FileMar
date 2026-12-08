@@ -8,9 +8,10 @@
 use super::geo::Geo;
 use super::input::Press;
 use super::pick::StationItems;
-use super::states::{self, Search, States};
+use super::states::{self, MapTree, Search, SearchKey, States};
+use super::travel::YouMove;
 use super::{Metro, Slot, node_of};
-use crate::model::layout;
+use crate::model::{StationId, layout};
 use crate::theme::{self as tm, MetroColors};
 use filemar_fs::tree::{NodeFlag, NodeId};
 use filemar_ui_base::axis::Orientation;
@@ -32,7 +33,9 @@ pub(crate) struct MapFrame {
     pub(crate) colors: MetroColors,
     /// The map glides into a new layout: more frames follow.
     pub(crate) moving: bool,
-    /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
+    /// The station whose tooltip shows now.
+    pub(crate) tip: Option<NodeId>,
+    /// The station whose tooltip showed, and the list's tooltip (a shortened name on the board), before this frame.
     pub(crate) old_tip: Option<NodeId>,
     pub(crate) old_list_tip: Option<ItemRef>,
 }
@@ -45,23 +48,22 @@ pub(super) struct Scene<'a> {
     pub(super) states: &'a States,
     pub(super) search: &'a Search,
     pub(super) stations: &'a StationItems,
-    pub(super) hover: &'a Hover<u32, NodeId>,
-    pub(super) drops: &'a DropState<u32, Press>,
+    pub(super) hover: &'a Hover<StationId, NodeId>,
+    pub(super) drops: &'a DropState<StationId, Press>,
     /// The station with the keyboard focus, while the keyboard is on the map.
-    pub(super) focus: Option<u32>,
+    pub(super) focus: Option<StationId>,
 }
 
 impl Metro {
-    /// Paints the map into `area` (the view `whole` without the board) and keeps it fitting the tab's folder.
+    /// Paints the map into `area` (the view without the board) and keeps it fitting the tab's folder.
     pub(super) fn paint_map(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        (whole, area): (Rect, Rect),
+        area: Rect,
         hitbox: &Hitbox,
         window: &mut Window,
         cx: &mut App,
     ) -> MapFrame {
-        self.board.set_whole(whole);
         let orientation = super::PREFS.get(&vcx.host().settings(cx).views).orientation;
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
@@ -89,8 +91,8 @@ impl Metro {
             moving = self.travel.advance(now);
             self.stations.sync(&self.plan, self.slot.get(), vcx.core);
             if let (Some(anchor), Some(tree)) = (self.slot.root(), self.slot.get()) {
-                self.states.sync(vcx, pt.cx, (anchor, tree, self.slot.arrivals()));
-                let key = (self.slot.arrivals(), self.plan.layouts());
+                self.states.sync(vcx, pt.cx, MapTree { anchor, tree, arrival: self.slot.arrivals() });
+                let key = SearchKey { tree: self.slot.arrivals(), layout: self.plan.layouts() };
                 self.search.sync(vcx.find_query(), tree, self.plan.map(), key);
             }
             if !self.plan.map().stations.is_empty() {
@@ -114,7 +116,7 @@ impl Metro {
             let tip = hovered.filter(|_| !moving).and_then(|s| {
                 let r = geo.station_radius(s);
                 let shape = Rect::from_center_size(geo.station_screen(s), v2(2.0 * r, 2.0 * r));
-                Some((shape, self.plan.map().stations[s as usize].node?))
+                Some((shape, self.plan.map()[s].node?))
             });
             self.hover.set(hovered, tip);
             let mut counts = self.counts.take_hits();
@@ -141,7 +143,7 @@ impl Metro {
             });
             self.counts.put_hits(counts);
         });
-        MapFrame { colors, moving, old_tip, old_list_tip }
+        MapFrame { colors, moving, tip: self.hover.tip().map(|t| t.1), old_tip, old_list_tip }
     }
 
     /// Lays the map out when a new tree arrived, the orientation changed, "YOU" moved or a station unfolded or
@@ -157,9 +159,9 @@ impl Metro {
             return;
         }
         let carried = self.travel.take_carried();
-        let fresh = built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
-        let was_here = built.and_then(|b| b.2);
-        if built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
+        let fresh = built.is_none_or(|b| b.orientation != key.orientation || (b.tree != key.tree && !carried));
+        let was_here = built.and_then(|b| b.here);
+        if !built.is_some_and(|b| b.same_labels(key)) {
             let max = tm::label_max(orientation);
             let labels = self.plan.labels_mut();
             labels.clear();
@@ -173,7 +175,14 @@ impl Metro {
         self.travel.set_glide(if fresh {
             None
         } else {
-            super::travel::Glide::between(&old, self.plan.map(), &tree, (was_here, node), now, travel)
+            super::travel::Glide::between(
+                &old,
+                self.plan.map(),
+                &tree,
+                YouMove { from: was_here, to: node },
+                now,
+                travel,
+            )
         });
         if !fresh && was_here != node {
             self.stations.clear_picked();
@@ -227,8 +236,9 @@ impl Scene<'_> {
         let z = geo.camera.zoom;
         let width = (tm::LINE * z).max(1.5);
         let view = geo.area.shrink2(v2(-CULL, -CULL));
-        for (s, st) in geo.plan.map().stations.iter().enumerate().skip(1) {
-            let (a, b) = (geo.station_screen(st.parent), geo.station_screen(s as u32));
+        for (s, st) in geo.plan.map().iter() {
+            let Some(parent) = st.parent else { continue };
+            let (a, b) = (geo.station_screen(parent), geo.station_screen(s));
             let Some(node) = st.node.filter(|_| view.intersects(Rect::from_two_pos(a, b))) else {
                 continue;
             };
@@ -242,7 +252,7 @@ impl Scene<'_> {
             }
         }
         for (g, from, share) in geo.ghosts() {
-            let p = geo.at(g.d, g.b);
+            let p = geo.at(g.at);
             if view.intersects(Rect::from_two_pos(from, p)) {
                 pt.polyline(&[from, p], width * share, faded(c.line(g.line), share));
             }

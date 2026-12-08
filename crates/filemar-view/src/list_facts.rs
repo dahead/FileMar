@@ -103,13 +103,53 @@ pub trait ListFacts: RowFacts {
     /// What type-ahead collected while it is being typed.
     fn type_ahead(&self) -> Option<&str>;
 
-    /// The text the views' search marks look for and whether it is a prefix: what type-ahead collects while it is
-    /// typed, else the filter's text.
-    fn find_query(&self) -> Option<(&str, bool)>;
+    /// What the views' search marks look for: what type-ahead collects while it is typed, else the filter's text.
+    fn find_query(&self) -> Option<FindQuery<&str>>;
 
     /// The views' sections of the list's look (`ViewLook`): a view reads its own with its `Section`.
     fn look_sections(&self) -> &ViewSections;
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
     fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect);
+}
+
+/// What the views' search marks look for, as lowercase text (`T`: borrowed from the list, or kept by a view to tell
+/// what its marks were found for).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FindQuery<T> {
+    /// What type-ahead collects while it is typed: names starting with it match.
+    TypeAhead(T),
+    /// The filter's text: names containing it, or matching its wildcards, match.
+    Filter(T),
+}
+
+impl<'a> FindQuery<&'a str> {
+    /// Whether a lowercase name matches, as a test to run over many names.
+    pub fn matcher(self) -> impl Fn(&str) -> bool + 'a {
+        let filter = match self {
+            FindQuery::TypeAhead(_) => None,
+            FindQuery::Filter(text) => filemar_fs::listing::TextFilter::new(text),
+        };
+        move |lower: &str| match self {
+            FindQuery::TypeAhead(text) => lower.starts_with(text),
+            FindQuery::Filter(_) => filter.as_ref().is_some_and(|f| f.matches(lower)),
+        }
+    }
+
+    /// A copy a view keeps.
+    pub fn to_owned(self) -> FindQuery<String> {
+        match self {
+            FindQuery::TypeAhead(text) => FindQuery::TypeAhead(text.to_owned()),
+            FindQuery::Filter(text) => FindQuery::Filter(text.to_owned()),
+        }
+    }
+}
+
+impl FindQuery<String> {
+    pub fn as_ref(&self) -> FindQuery<&str> {
+        match self {
+            FindQuery::TypeAhead(text) => FindQuery::TypeAhead(text),
+            FindQuery::Filter(text) => FindQuery::Filter(text),
+        }
+    }
 }

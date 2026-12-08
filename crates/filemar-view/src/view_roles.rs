@@ -33,6 +33,9 @@ pub struct DragOver {
     pub changed: bool,
 }
 
+/// What stands between the parts of a tooltip's line (a name, a size, a count).
+pub const TIP_SEPARATOR: &str = "  ·  ";
+
 /// A view's own tooltip: where it points (window coordinates), what it is for, and its text.
 pub struct ViewTip {
     pub rect: Rect,

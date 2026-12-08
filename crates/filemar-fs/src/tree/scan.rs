@@ -539,6 +539,20 @@ fn read_batch(
     }
 }
 
+/// Reads `folder` itself as the tree's one top node, up to `limits`. A drive's root, which has no name in a folder
+/// above it, is read under an empty name.
+pub fn scan_one(
+    folder: &LocalPath,
+    reader: &dyn DirReader,
+    limits: Limits,
+    control: &Control,
+) -> Result<Tree, Cancelled> {
+    match (folder.folder(), folder.file_name()) {
+        (Some(parent), Some(name)) => scan(&parent, &[name], reader, limits, control),
+        _ => scan(folder, &[OsStr::new("")], reader, limits, control),
+    }
+}
+
 /// Reads the subfolders `tops` of `root` (names of folders in `root`, as on disk) up to `limits`.
 pub fn scan(
     root: &LocalPath,

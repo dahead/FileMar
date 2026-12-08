@@ -4,12 +4,12 @@
 //! "YOU" (the tab's folder) branches off it. Going down a line (deeper levels) reads a path, sideways are siblings.
 //! [`layout`] picks the stations, places them on levels and packs them side by side.
 //!
-//! Coordinates are `(d, b)`: `d` the depth (grows with the folder level), `b` the breadth across it. The view maps them
+//! Coordinates are a [`MapPoint`]: `d` the depth (grows with the folder level), `b` the breadth across it. The view maps them
 //! to the screen per its `Orientation`: horizontal (depth to the right, the default: siblings stack like rows) or
 //! vertical (depth downwards, like a metro map hanging from its top station).
 
 mod layout;
 mod metrics;
 
-pub(crate) use layout::{Map, NO_LINE, NO_STATION, Side, StationKind, TOP_NODE, layout};
+pub(crate) use layout::{LineId, Map, MapPoint, Side, StationId, StationKind, TOP_NODE, layout};
 pub(crate) use metrics::Metrics;

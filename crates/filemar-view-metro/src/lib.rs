@@ -34,7 +34,6 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Hidden;
 use filemar_fs::tree::{Contents, NodeId, Tree};
-use filemar_ui_base::geom::Rect;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::ViewMut;
@@ -52,8 +51,23 @@ struct MetroPrefs {
     /// How the map lies: running from left to right, or hanging from top to bottom; stored as the bool `vertical`.
     #[serde(rename = "vertical", with = "filemar_ui_base::axis::vertical_flag")]
     orientation: filemar_ui_base::axis::Orientation,
-    /// Width of the departures board (0 = default).
-    board_width: f32,
+    /// Width of the departures board (`None`: the default); stored as a number, 0 for the default.
+    #[serde(with = "stored_width")]
+    board_width: Option<f32>,
+}
+
+/// The stored form of the board's width: a number, 0 for the default.
+mod stored_width {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(width: &Option<f32>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_f32(width.unwrap_or(0.0))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
+        let width = f32::deserialize(d)?;
+        Ok((width > 0.0).then_some(width))
+    }
 }
 
 /// The view's mode.
@@ -92,11 +106,11 @@ pub(crate) struct Metro {
     /// The keyboard focus's folder (a tree node).
     picks: Picks<NodeId>,
     /// The station under the pointer, and the node of the one whose tooltip shows with its circle on screen.
-    hover: Hover<u32, NodeId>,
-    /// The map's area and the "+n" counts on screen (the last frame's), with their stations.
-    counts: HitMap<(Rect, u32)>,
+    hover: Hover<model::StationId, NodeId>,
+    /// The map's area and the "+n" counts on screen (the last frame's).
+    counts: HitMap<geo::CountHit>,
     /// The station a drag is over (a drop goes into its folder), and the left button held on the map.
-    drops: DropState<u32, input::Press>,
+    drops: DropState<model::StationId, input::Press>,
     board: board::Board,
     states: states::States,
     search: states::Search,
@@ -159,8 +173,9 @@ fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<NodeId> {
     Some(node)
 }
 
-/// The top station's name: the anchor's folder name, a drive's root as its path.
-fn top_name(slot: &Slot) -> &str {
-    let Some(anchor) = slot.root() else { return "" };
-    anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
+/// The top station's name: the anchor's folder name, a drive's root as its path (`None` without an anchor, or
+/// where the name is not text).
+fn top_name(slot: &Slot) -> Option<&str> {
+    let anchor = slot.root()?;
+    anchor.file_name().unwrap_or(anchor.as_os_str()).to_str()
 }

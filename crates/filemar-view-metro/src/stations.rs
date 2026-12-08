@@ -6,6 +6,7 @@
 //! station, a hidden one and one the search leaves out fade (the latter without its name), tags are dots after the
 //! name. A new station grows, a gone one shrinks away.
 
+use super::geo::CountHit;
 use super::paint::{CULL, Scene};
 use super::top_name;
 use crate::model::{Side, StationKind};
@@ -28,6 +29,56 @@ const DROP_ALPHA: f32 = 0.4;
 const ARC_POINTS: usize = 5;
 const DASHES_MIN: usize = 6;
 
+/// Where a station's name stands.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LabelPlace {
+    /// Centered above the station (above the "YOU" tag when the tab is there).
+    Above,
+    /// Left of the station, ending at it.
+    Before,
+    /// Below the station, starting at its left edge.
+    Below,
+    /// Right of the station.
+    After,
+}
+
+impl LabelPlace {
+    /// Where the name of a station of `kind` stands on a map lying `orientation`, a stop's on its `side`.
+    fn of(kind: StationKind, orientation: Orientation, side: Side) -> LabelPlace {
+        match (kind, orientation, side) {
+            (StationKind::Top, Orientation::Vertical, _) => LabelPlace::Above,
+            (StationKind::Top, Orientation::Horizontal, _) => LabelPlace::Before,
+            (StationKind::Stop, Orientation::Horizontal, _) => LabelPlace::Below,
+            (StationKind::Stop, Orientation::Vertical, Side::Before) => LabelPlace::Before,
+            (StationKind::Stop, Orientation::Vertical, Side::After) => LabelPlace::After,
+        }
+    }
+}
+
+/// The text size of the name of a station of `kind`.
+fn label_size(kind: StationKind) -> Size {
+    match kind {
+        StationKind::Top => Size::MapTitle,
+        StationKind::Stop => Size::Map,
+    }
+}
+
+/// The ring of a station's circle: its color and its width on screen.
+#[derive(Clone, Copy)]
+struct Ring {
+    color: gpui::Rgba,
+    width: f32,
+}
+
+/// How a station's circle is drawn: the circle on screen, its ring, whether it is selected, and its opacity.
+#[derive(Clone, Copy)]
+struct StationLook {
+    shape: Rect,
+    ring: Ring,
+    selected: bool,
+    alpha: f32,
+}
+
 impl Scene<'_> {
     /// The stations with their names and "+n" counts (whose rectangles go into `counts`), then "YOU".
     pub(super) fn paint_stations(
@@ -35,7 +86,7 @@ impl Scene<'_> {
         vcx: &ViewRead<'_>,
         pt: &mut Painter,
         c: &MetroColors,
-        counts: &mut Vec<(Rect, u32)>,
+        counts: &mut Vec<CountHit>,
     ) {
         let geo = &self.geo;
         let z = geo.camera.zoom;
@@ -47,40 +98,44 @@ impl Scene<'_> {
         let travelling = geo.travel.travelling();
         let focus = self.focus;
         for (g, _, share) in geo.ghosts() {
-            let p = geo.at(g.d, g.b);
+            let p = geo.at(g.at);
             let r = tm::STOP_RADIUS * z * share;
             if view.contains(p) && r > 0.0 {
                 let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
                 pt.outlined(shape, r, faded(c.station, share), tm::STOP_RING * z * share, faded(c.line(g.line), share));
             }
         }
-        for (s, st) in geo.plan.map().stations.iter().enumerate() {
+        for (s, st) in geo.plan.map().iter() {
             // The map is laid out again before it is painted, so no station's folder is gone here.
             let Some(node) = st.node else { continue };
-            let s = s as u32;
             let p = geo.station_screen(s);
             if !view.contains(p) {
                 continue;
             }
-            let top = st.kind == StationKind::Top;
             // While "YOU" travels, its station waits as a plain one.
             let here = geo.plan.here() == Some(s) && !travelling;
             let grown = geo.travel.growth(s);
             let r = geo.station_radius(s) * grown;
-            let alpha = (if top { 1.0 } else { self.alpha(node) }) * grown;
             let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
-            let ring = if top { c.ink } else { c.line_in(st.line, self.states.color(node)) };
+            // The top neither fades nor takes a line's color.
+            let (alpha, color, left_out) = match st.kind {
+                StationKind::Top => (1.0, c.ink, false),
+                StationKind::Stop => {
+                    (self.alpha(node), c.line_in(st.line, self.states.color(node)), self.search.faded(node))
+                }
+            };
+            let alpha = alpha * grown;
             if self.drops.is_drop(s) {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(c.selected, DROP_ALPHA));
             } else if self.hover.is_hovered(s) && !here {
-                pt.circle_filled(p, r * tm::HOVER_HALO, faded(ring, tm::HOVER_ALPHA));
+                pt.circle_filled(p, r * tm::HOVER_HALO, faded(color, tm::HOVER_ALPHA));
             }
             let selected = self.stations.selected(geo.plan, vcx.core, s);
             if here {
                 self.paint_you(pt, c, p, r, selected);
             } else {
-                let width = (if top { tm::TOP_RING } else { tm::STOP_RING }) * z * grown;
-                self.paint_station(pt, c, node, shape, (ring, width), selected, alpha);
+                let ring = Ring { color, width: tm::ring(st.kind) * z * grown };
+                self.paint_station(pt, c, node, StationLook { shape, ring, selected, alpha });
             }
             if self.search.matches(node) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::MATCH_RING * z, c.matched);
@@ -88,27 +143,35 @@ impl Scene<'_> {
             if focus == Some(s) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::FOCUS_WIDTH, c.ink);
             }
-            if !names || (!top && self.search.faded(node)) {
+            if !names || left_out {
                 continue;
             }
-            let size = if top { Size::MapTitle } else { Size::Map };
-            let name = if top { top_name(self.slot) } else { tree.map_or("", |t| t.name(node)) };
+            let size = label_size(st.kind);
+            let name = match st.kind {
+                StationKind::Top => top_name(self.slot).unwrap_or_default(),
+                StationKind::Stop => tree.map_or("", |t| t.name(node)),
+            };
             let (shaped, _) = pt.name_line_in(name, size, faded(c.label, alpha), max);
             let w = f32::from(shaped.width());
             let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
-            // Above the top stands its name, above the "YOU" tag when the tab is there.
-            let above = if here { self.tag_top(pt, p, r) } else { shape.top() };
-            let (x, y) = match (top, orientation, st.side) {
-                (true, Orientation::Vertical, _) => (p.x - w / 2.0, above - gap - h / 2.0),
-                (true, Orientation::Horizontal, _) => (shape.left() - gap - w, p.y),
-                (false, Orientation::Horizontal, _) => (p.x - r, shape.bottom() + gap + h / 2.0),
-                (false, Orientation::Vertical, Side::Before) => (shape.left() - gap - w, p.y),
-                (false, Orientation::Vertical, Side::After) => (shape.right() + gap, p.y),
+            let place = LabelPlace::of(st.kind, orientation, st.side);
+            let (x, y) = match place {
+                LabelPlace::Above => {
+                    let above = if here { self.tag_top(pt, p, r) } else { shape.top() };
+                    (p.x - w / 2.0, above - gap - h / 2.0)
+                }
+                LabelPlace::Before => (shape.left() - gap - w, p.y),
+                LabelPlace::Below => (p.x - r, shape.bottom() + gap + h / 2.0),
+                LabelPlace::After => (shape.right() + gap, p.y),
             };
             pt.line(&shaped, x, y, size);
-            let before = orientation == Orientation::Vertical && !top && st.side == Side::Before;
+            // After the name (before it, for a stop's name standing left of its station): the tags, then the count.
+            let before = match (st.kind, place) {
+                (StationKind::Stop, LabelPlace::Before) => true,
+                (StationKind::Stop, LabelPlace::Above | LabelPlace::Below | LabelPlace::After) => false,
+                (StationKind::Top, _) => false,
+            };
             let tags = self.states.tags(node);
-            // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };
             if !tags.is_empty() {
                 let dots = marks::dots_width(tags);
@@ -116,14 +179,20 @@ impl Scene<'_> {
                 marks::paint_dots(pt, left, y, tags, vcx.tag_colors(), c.ground);
                 end = if before { left } else { left + dots };
             }
-            if (top || here) && st.hidden > 0 {
+            // The top and "YOU" say how many subfolders they leave out.
+            let counted = here
+                || match st.kind {
+                    StationKind::Top => true,
+                    StationKind::Stop => false,
+                };
+            if counted && st.hidden > 0 {
                 let count = filemar_i18n::tn!("metro.more", st.hidden as usize, st.hidden);
                 let counted = pt.shape(&count, Size::Small, c.count);
                 let cw = f32::from(counted.width());
                 let cx = if before { end - tm::COUNT_GAP - cw } else { end + tm::COUNT_GAP };
                 pt.line(&counted, cx, y, Size::Small);
                 let ch = pt.line_height(Size::Small);
-                counts.push((Rect::from_min_size(v2(cx, y - ch / 2.0), v2(cw, ch)), s));
+                counts.push(CountHit { rect: Rect::from_min_size(v2(cx, y - ch / 2.0), v2(cw, ch)), station: s });
             }
         }
         if travelling && let Some(p) = geo.you_screen() {
@@ -133,33 +202,20 @@ impl Scene<'_> {
         self.paint_tag(pt, c);
     }
 
-    /// A station's circle `shape` in its states: ringed in `ring` (color, width on screen), filled white or (selected)
-    /// in the accent color, hollow for a link, gray with a red rim and crossed out without access, with a dashed ring
-    /// when cut; at opacity `alpha`.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
-    )]
-    fn paint_station(
-        &self,
-        pt: &mut Painter,
-        c: &MetroColors,
-        node: NodeId,
-        shape: Rect,
-        ring: (gpui::Rgba, f32),
-        selected: bool,
-        alpha: f32,
-    ) {
+    /// A station's circle in its states: ringed, filled white or (selected) in the accent color, hollow for a link,
+    /// gray with a red rim and crossed out without access, with a dashed ring when cut.
+    fn paint_station(&self, pt: &mut Painter, c: &MetroColors, node: NodeId, look: StationLook) {
+        let StationLook { shape, ring, selected, alpha } = look;
         let z = self.geo.camera.zoom;
         let (p, r) = (shape.center(), shape.width() / 2.0);
         let denied = self.flag(node, NodeFlag::Denied);
         let (fill, rim) = match () {
-            _ if selected => (c.selected, ring.0),
+            _ if selected => (c.selected, ring.color),
             _ if denied => (c.denied_fill, c.denied),
-            _ if self.flag(node, NodeFlag::Link) => (c.ground, ring.0),
-            _ => (c.station, ring.0),
+            _ if self.flag(node, NodeFlag::Link) => (c.ground, ring.color),
+            _ => (c.station, ring.color),
         };
-        let width = ring.1;
+        let width = ring.width;
         if self.states.cut(node) {
             pt.circle_filled(p, r, faded(fill, alpha));
             dashed_ring(pt, p, r - width / 2.0, width, faded(rim, alpha), z);

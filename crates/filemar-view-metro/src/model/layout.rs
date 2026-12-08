@@ -14,14 +14,121 @@
 use super::metrics::Metrics;
 use filemar_fs::tree::{Contents, NodeId, Tree};
 use filemar_ui_base::axis::Orientation;
-use std::ops::Range;
 
-/// No line color: the top station, and the "+n" station of the top.
-pub(crate) const NO_LINE: u32 = u32::MAX;
-/// No station: the top's parent, the main child of a station without children.
-pub(crate) const NO_STATION: u32 = u32::MAX;
 /// The tree node of the map's top folder.
 pub(crate) const TOP_NODE: NodeId = NodeId::new(0);
+
+/// A station of a [`Map`]: its position in [`Map::stations`]. It means nothing for another map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct StationId(u32);
+
+impl StationId {
+    /// The map's top station.
+    pub(crate) const TOP: StationId = StationId(0);
+
+    fn from_usize(i: usize) -> StationId {
+        StationId(i as u32)
+    }
+
+    /// The position in [`Map::stations`], also used for side tables kept by station.
+    pub(crate) fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// Consecutive stations of a map (the children of one station).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StationRange {
+    start: u32,
+    end: u32,
+}
+
+impl StationRange {
+    pub(crate) fn is_empty(self) -> bool {
+        self.start >= self.end
+    }
+
+    pub(crate) fn contains(self, s: StationId) -> bool {
+        (self.start..self.end).contains(&s.0)
+    }
+
+    /// The station before `s` among them.
+    pub(crate) fn before(self, s: StationId) -> Option<StationId> {
+        (self.contains(s) && s.0 > self.start).then(|| StationId(s.0 - 1))
+    }
+
+    /// The station after `s` among them.
+    pub(crate) fn after(self, s: StationId) -> Option<StationId> {
+        (self.contains(s) && s.0 + 1 < self.end).then(|| StationId(s.0 + 1))
+    }
+
+    /// Those before `s`, and those after it.
+    fn split_at(self, s: StationId) -> (StationRange, StationRange) {
+        (StationRange { start: self.start, end: s.0 }, StationRange { start: s.0 + 1, end: self.end })
+    }
+}
+
+impl Iterator for StationRange {
+    type Item = StationId;
+
+    fn next(&mut self) -> Option<StationId> {
+        (self.start < self.end).then(|| {
+            self.start += 1;
+            StationId(self.start - 1)
+        })
+    }
+}
+
+impl DoubleEndedIterator for StationRange {
+    fn next_back(&mut self) -> Option<StationId> {
+        (self.start < self.end).then(|| {
+            self.end -= 1;
+            StationId(self.end)
+        })
+    }
+}
+
+/// A line of the map: its place among the top's lines, which the view takes its color by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LineId(u32);
+
+impl LineId {
+    pub(crate) fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A point of the layout: `d` the depth (grows with the folder level), `b` the breadth across it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct MapPoint {
+    pub d: f32,
+    pub b: f32,
+}
+
+impl MapPoint {
+    /// The point between this one and `to`, `t` of the way (0 to 1).
+    pub(crate) fn toward(self, to: MapPoint, t: f32) -> MapPoint {
+        MapPoint { d: self.d + (to.d - self.d) * t, b: self.b + (to.b - self.b) * t }
+    }
+}
+
+/// A stretch of the breadth.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Span {
+    pub lo: f32,
+    pub hi: f32,
+}
+
+impl Span {
+    fn shifted(self, by: f32) -> Span {
+        Span { lo: self.lo + by, hi: self.hi + by }
+    }
+
+    /// The stretch covering both.
+    fn with(self, other: Span) -> Span {
+        Span { lo: self.lo.min(other.lo), hi: self.hi.max(other.hi) }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StationKind {
@@ -29,6 +136,16 @@ pub(crate) enum StationKind {
     Top,
     /// A folder on a line.
     Stop,
+}
+
+impl StationKind {
+    /// The radius of the station's circle.
+    fn radius(self, m: &Metrics) -> f32 {
+        match self {
+            StationKind::Top => m.top_radius,
+            StationKind::Stop => m.stop_radius,
+        }
+    }
 }
 
 /// The side of a station its label stands on: before it (left, in left to right above) or after it.
@@ -42,35 +159,19 @@ pub(crate) enum Side {
 pub(crate) struct Station {
     /// The folder's node in the tree (`None`: its folder is gone from a new tree, until the map is laid out again).
     pub node: Option<NodeId>,
-    /// The parent station ([`NO_STATION`]: the top).
-    pub parent: u32,
+    /// The parent station (`None`: the top).
+    pub parent: Option<StationId>,
     pub level: u8,
-    pub d: f32,
-    pub b: f32,
-    /// The line color (index into the view's line palette, [`NO_LINE`]: none).
-    pub line: u32,
+    pub at: MapPoint,
+    /// The line it stands on (`None`: the top, which has none).
+    pub line: Option<LineId>,
     pub kind: StationKind,
     pub side: Side,
-    /// The child stations, consecutive; the main child among them ([`NO_STATION`]: no children).
-    pub first: u32,
-    pub count: u32,
-    pub main: u32,
+    /// The child stations, and the main child among them (`None`: no children).
+    pub children: StationRange,
+    pub main: Option<StationId>,
     /// Subfolders the map leaves out.
     pub hidden: u32,
-}
-
-impl Station {
-    pub(crate) fn children(&self) -> Range<u32> {
-        self.first..self.first + self.count
-    }
-
-    /// The radius of the station's circle.
-    pub(crate) fn radius(&self, m: &Metrics) -> f32 {
-        match self.kind {
-            StationKind::Top => m.top_radius,
-            StationKind::Stop => m.stop_radius,
-        }
-    }
 }
 
 /// The laid out map: stations in breadth-first order (children after their parent, consecutive), the depth of
@@ -79,7 +180,7 @@ impl Station {
 pub(crate) struct Map {
     pub stations: Vec<Station>,
     pub levels: Vec<f32>,
-    pub breadth: (f32, f32),
+    pub breadth: Span,
 }
 
 impl Map {
@@ -87,9 +188,36 @@ impl Map {
         self.levels.last().copied().unwrap_or(0.0)
     }
 
+    /// Every station, the top first.
+    pub(crate) fn ids(&self) -> StationRange {
+        StationRange { start: 0, end: self.stations.len() as u32 }
+    }
+
+    /// Every station with its id, the top first.
+    pub(crate) fn iter(&self) -> impl DoubleEndedIterator<Item = (StationId, &Station)> {
+        self.stations.iter().enumerate().map(|(s, st)| (StationId::from_usize(s), st))
+    }
+
+    pub(crate) fn get(&self, s: StationId) -> Option<&Station> {
+        self.stations.get(s.index())
+    }
+
     /// The station of tree node `node`, if shown.
-    pub(crate) fn station_of(&self, node: NodeId) -> Option<u32> {
-        self.stations.iter().position(|s| s.node == Some(node)).map(|s| s as u32)
+    pub(crate) fn station_of(&self, node: NodeId) -> Option<StationId> {
+        self.stations.iter().position(|s| s.node == Some(node)).map(StationId::from_usize)
+    }
+
+    /// The station after `s` in the map's order, the top after the last one.
+    pub(crate) fn next_around(&self, s: StationId) -> StationId {
+        StationId::from_usize((s.index() + 1) % self.stations.len().max(1))
+    }
+}
+
+impl std::ops::Index<StationId> for Map {
+    type Output = Station;
+
+    fn index(&self, s: StationId) -> &Station {
+        &self.stations[s.index()]
     }
 }
 
@@ -135,9 +263,9 @@ pub(crate) fn layout(
     map.levels = (0..levels).map(|l| if l == 0 { 0.0 } else { m.top_gap + (l - 1) as f32 * m.level_gap }).collect();
     for (s, &off) in offsets.iter().enumerate() {
         let st = map.stations[s];
-        let b = if st.parent == NO_STATION { 0.0 } else { map.stations[st.parent as usize].b + off };
-        let st = &mut map.stations[s];
-        (st.d, st.b) = (map.levels[st.level as usize], b);
+        // Parents come before their children, so the parent is placed already.
+        let b = st.parent.map_or(0.0, |parent| map[parent].at.b + off);
+        map.stations[s].at = MapPoint { d: map.levels[st.level as usize], b };
     }
     map
 }
@@ -163,20 +291,18 @@ impl Pick<'_> {
     /// Builds the stations breadth first: of each folder the subfolders the map shows and its main child.
     fn stations(&self, map: &mut Map) {
         let station = |node, parent, level, line, side, kind| Station {
-            node,
+            node: Some(node),
             parent,
             level,
-            d: 0.0,
-            b: 0.0,
+            at: MapPoint::default(),
             line,
             kind,
             side,
-            first: 0,
-            count: 0,
-            main: NO_STATION,
+            children: StationRange::default(),
+            main: None,
             hidden: 0,
         };
-        map.stations.push(station(Some(TOP_NODE), NO_STATION, 0, NO_LINE, Side::After, StationKind::Top));
+        map.stations.push(station(TOP_NODE, None, 0, None, Side::After, StationKind::Top));
         let mut dirs: Vec<NodeId> = Vec::new();
         let mut shown: Vec<NodeId> = Vec::new();
         let mut i = 0;
@@ -213,96 +339,88 @@ impl Pick<'_> {
             } else {
                 (0..shown.len()).min_by_key(|&k| self.bigger(shown[k])).unwrap_or(0)
             };
+            let parent = StationId::from_usize(i - 1);
             let first = map.stations.len() as u32;
             for (k, &c) in shown.iter().enumerate() {
-                let line = if st.level == 0 { k as u32 } else { st.line };
+                // Each subfolder of the top starts a line; below, a station stands on its parent's.
+                let line = if st.level == 0 { Some(LineId(k as u32)) } else { st.line };
                 let side = match self.orientation {
                     Orientation::Horizontal => Side::After,
                     Orientation::Vertical if st.level == 0 && k < main_pos => Side::Before,
                     Orientation::Vertical if st.level == 0 => Side::After,
                     Orientation::Vertical => st.side,
                 };
-                map.stations.push(station(Some(c), i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
+                map.stations.push(station(c, Some(parent), st.level + 1, line, side, StationKind::Stop));
             }
-            let count = map.stations.len() as u32 - first;
             let p = &mut map.stations[i - 1];
-            (p.first, p.count, p.main, p.hidden) = (first, count, first + main_pos as u32, hidden);
+            p.children = StationRange { start: first, end: first + shown.len() as u32 };
+            (p.main, p.hidden) = (Some(StationId(first + main_pos as u32)), hidden);
         }
     }
 }
 
 /// The breadth station `st` takes on its level: its circle and its label.
-fn extent(st: &Station, labels: &[f32], orientation: Orientation, m: &Metrics) -> (f32, f32) {
-    let r = st.radius(m);
-    let (mut lo, mut hi) = (-r, r);
+fn extent(st: &Station, labels: &[f32], orientation: Orientation, m: &Metrics) -> Span {
+    let r = st.kind.radius(m);
+    let mut span = Span { lo: -r, hi: r };
     let w = st.node.and_then(|n| labels.get(n.index())).copied().unwrap_or(0.0);
-    match (orientation, st.kind) {
-        (_, StationKind::Top) => {}
-        (Orientation::Vertical, _) if st.side == Side::Before => lo -= m.label_gap + w,
-        (Orientation::Vertical, _) => hi += m.label_gap + w,
-        (Orientation::Horizontal, _) => hi += m.label_gap + m.label_height,
+    match (st.kind, orientation, st.side) {
+        (StationKind::Top, _, _) => {}
+        (StationKind::Stop, Orientation::Vertical, Side::Before) => span.lo -= m.label_gap + w,
+        (StationKind::Stop, Orientation::Vertical, Side::After) => span.hi += m.label_gap + w,
+        (StationKind::Stop, Orientation::Horizontal, _) => span.hi += m.label_gap + m.label_height,
     }
-    (lo, hi)
+    span
 }
 
 /// Adds contour `c` (shifted by `off`) to the contour `acc`, level by level.
-fn merge(acc: &mut Vec<(f32, f32)>, c: &[(f32, f32)], off: f32) {
-    for (i, &(lo, hi)) in c.iter().enumerate() {
+fn merge(acc: &mut Vec<Span>, c: &[Span], off: f32) {
+    for (i, span) in c.iter().enumerate() {
         match acc.get_mut(i) {
-            Some(a) => *a = (a.0.min(lo + off), a.1.max(hi + off)),
-            None => acc.push((lo + off, hi + off)),
+            Some(a) => *a = a.with(span.shifted(off)),
+            None => acc.push(span.shifted(off)),
         }
     }
 }
 
 /// Packs the subtrees from the deepest stations up; returns each station's breadth relative to its parent and the
 /// whole map's breadth.
-fn pack(map: &Map, labels: &[f32], orientation: Orientation, m: &Metrics) -> (Vec<f32>, (f32, f32)) {
+fn pack(map: &Map, labels: &[f32], orientation: Orientation, m: &Metrics) -> (Vec<f32>, Span) {
     let n = map.stations.len();
     let mut offsets = vec![0.0f32; n];
-    // Every subtree's contour (its extent per level, relative to its station) in one arena.
-    let mut arena: Vec<(f32, f32)> = Vec::new();
-    let mut ranges = vec![(0u32, 0u32); n];
-    let mut acc: Vec<(f32, f32)> = Vec::new();
-    for s in (0..n).rev() {
-        let st = &map.stations[s];
+    // Every subtree's contour (its extent per level, relative to its station) in one arena, and where each
+    // station's lies in it.
+    let mut arena: Vec<Span> = Vec::new();
+    let mut contours: Vec<std::ops::Range<usize>> = vec![0..0; n];
+    let mut acc: Vec<Span> = Vec::new();
+    for (s, st) in map.iter().rev() {
         let e = extent(st, labels, orientation, m);
-        let start = arena.len() as u32;
-        if st.count == 0 {
+        let start = arena.len();
+        let Some(main) = st.main else {
             arena.push(e);
-            ranges[s] = (start, start + 1);
+            contours[s.index()] = start..start + 1;
             continue;
-        }
-        let contour = |c: u32| {
-            let (a, b) = ranges[c as usize];
-            a as usize..b as usize
         };
+        let (before, after) = st.children.split_at(main);
         acc.clear();
-        acc.extend_from_slice(&arena[contour(st.main)]);
-        for c in st.main + 1..st.first + st.count {
-            let off = arena[contour(c)]
-                .iter()
-                .zip(&acc)
-                .map(|(&(lo, _), &(_, hi))| hi - lo + m.sibling_gap)
-                .fold(f32::MIN, f32::max);
-            offsets[c as usize] = off;
-            merge(&mut acc, &arena[contour(c)], off);
+        acc.extend_from_slice(&arena[contours[main.index()].clone()]);
+        for c in after {
+            let contour = &arena[contours[c.index()].clone()];
+            let off = contour.iter().zip(&acc).map(|(c, a)| a.hi - c.lo + m.sibling_gap).fold(f32::MIN, f32::max);
+            offsets[c.index()] = off;
+            merge(&mut acc, contour, off);
         }
-        for c in (st.first..st.main).rev() {
-            let off = arena[contour(c)]
-                .iter()
-                .zip(&acc)
-                .map(|(&(_, hi), &(lo, _))| lo - hi - m.sibling_gap)
-                .fold(f32::MAX, f32::min);
-            offsets[c as usize] = off;
-            merge(&mut acc, &arena[contour(c)], off);
+        for c in before.rev() {
+            let contour = &arena[contours[c.index()].clone()];
+            let off = contour.iter().zip(&acc).map(|(c, a)| a.lo - c.hi - m.sibling_gap).fold(f32::MAX, f32::min);
+            offsets[c.index()] = off;
+            merge(&mut acc, contour, off);
         }
         arena.push(e);
         arena.extend_from_slice(&acc);
-        ranges[s] = (start, arena.len() as u32);
+        contours[s.index()] = start..arena.len();
     }
     // The whole map's breadth: the top's contour.
-    let (a, b) = ranges[0];
-    let breadth = arena[a as usize..b as usize].iter().fold((0.0f32, 0.0f32), |r, e| (r.0.min(e.0), r.1.max(e.1)));
+    let breadth = arena[contours[0].clone()].iter().fold(Span::default(), |all, e| all.with(*e));
     (offsets, breadth)
 }

@@ -1,4 +1,4 @@
-//! The metro map's folder scan on a worker (`filemar_fs::tree::scan`): the anchor's subfolders a few levels deep,
+//! The metro map's folder scan on a worker (`filemar_fs::tree::scan_one`): the anchor's subfolders a few levels deep,
 //! breadth first, links and other file systems not entered, no files kept, with the tags the tag index knows below the
 //! anchor. Started when the anchor changes, hidden items are shown or hidden or the list is refreshed, cancelled when
 //! another starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its
@@ -9,7 +9,7 @@ use crate::theme as tm;
 use filemar_fs::listing::Hidden;
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::Place;
-use filemar_fs::tree::{Limits, Tree, scan};
+use filemar_fs::tree::{Limits, Tree, scan_one};
 use filemar_view::core::BuiltStamp;
 use filemar_view::node_tags::NodeTags;
 use filemar_view::scan_job::{Feed, RunId, ScanJob};
@@ -98,14 +98,10 @@ pub(super) fn start(
         show_hidden: hidden == Hidden::Show,
         mounted_tops: true,
     };
-    // The anchor is the one top node of a scan of its parent (a drive's root: of itself, by an empty name).
-    let (root, top): (LocalPath, std::ffi::OsString) = match (local.folder(), local.file_name()) {
-        (Some(parent), Some(name)) => (parent, name.to_owned()),
-        _ => (local.clone(), Default::default()),
-    };
-    let (send, reader, host) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.host());
+    let (send, reader, host) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader(), vcx.host());
     let started = filemar_ui_base::worker::spawn("metro-scan", move || {
-        if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
+        // The anchor is the tree's one top node.
+        if let Ok(tree) = scan_one(&local, reader.as_ref(), limits, &control) {
             let tags = node_tags(host, &tree, &local);
             send.send(Scanned { run, anchor, tree: Arc::new(tree), tags });
         }

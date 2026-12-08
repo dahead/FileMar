@@ -1,7 +1,9 @@
 //! The metro map behind [`ListView`]; when it is left, its tree scan keeps running and its map stays. The view paints
 //! the map; the departures board beside it is the list's own rows, which the list paints after it.
 
+use super::pick::DropTarget;
 use super::{Metro, node_path};
+use crate::model::StationId;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::Row;
@@ -32,10 +34,10 @@ impl ViewPaint for Metro {
         cx: &mut App,
     ) {
         let whole = Rect::from_bounds(b);
+        self.board.set_whole(whole);
         let area = self.board.split(whole, super::PREFS.get(&vcx.host().settings(cx).views).board_width);
-        let frame = self.paint_map(vcx, (whole, area), &h, w, cx);
-        let tip = self.hover.tip().map(|t| t.1);
-        self.board.paint(vcx, (frame, tip), &h, w, cx);
+        let frame = self.paint_map(vcx, area, &h, w, cx);
+        self.board.paint(vcx, frame, &h, w, cx);
     }
 }
 
@@ -62,7 +64,11 @@ impl ViewDrop for Metro {
         let target = match self.board.holds(p) {
             true => vcx
                 .grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len())),
-            false => self.drop_target(vcx, p, dragged),
+            false => {
+                let target = self.drop_target(vcx, p, dragged);
+                self.drops.set_drop(target.as_ref().and_then(DropTarget::station));
+                target.map(DropTarget::into_place)
+            }
         };
         DragOver { target, changed: self.drops.drop() != before }
     }
@@ -95,16 +101,15 @@ impl ViewCommands for Metro {
             }
             SharedCmd::Unprune => {
                 for s in self.stations.unfold_targets(&self.plan, vcx.core) {
-                    if let Some(node) = self.plan.map().stations[s as usize].node {
+                    if let Some(node) = self.plan.map()[s].node {
                         self.plan.unfold(node);
                     }
                 }
             }
             SharedCmd::Match(step) => {
                 // After the focused station (else "YOU", else the top): it is selected and scrolled into view.
-                let current = self.plan.station(self.picks.cursor()).or(self.plan.here()).unwrap_or(0);
-                let stations = self.plan.map().stations.len();
-                if let Some(s) = self.search.next_match(stations, current, step) {
+                let current = self.plan.station(self.picks.cursor()).or(self.plan.here()).unwrap_or(StationId::TOP);
+                if let Some(s) = self.search.next_match(self.plan.map(), current, step) {
                     self.board.focus = false;
                     self.key_go(vcx, s, Modifiers::none());
                 }

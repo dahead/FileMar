@@ -18,6 +18,7 @@ use crate::theme::{self as sm, ScapeColors};
 use filemar_core::step::Step;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::tree::Tree;
+use filemar_view::list_facts::FindQuery;
 use filemar_view::view_cx::{FolderKeep, ViewMut, ViewRead};
 use gpui::Window;
 use std::collections::HashSet;
@@ -31,9 +32,8 @@ pub(super) struct Beams {
     /// The FSN view's search: which blocks stay bright (empty: no search) and the lit wires' lines.
     found: Found,
     pub(crate) wires: Vec<(Vec3, Vec3)>,
-    /// What they were found for: the text, whether it is a prefix (type-ahead), the scene.
-    query: String,
-    prefix: bool,
+    /// What they were found for: the search and the scene.
+    sought: Option<FindQuery<String>>,
     scene: Option<SceneKey>,
     /// Buffer for a lowercase name.
     lower: String,
@@ -46,19 +46,19 @@ impl Beams {
         let found = self.found(&vcx.read());
         let key = Some(key);
         let query = vcx.find_query();
+        let sought = self.sought.as_ref().map(FindQuery::as_ref);
         let same = match query {
-            Some((text, prefix)) => self.scene == key && self.prefix == prefix && self.query == text,
-            None => self.query.is_empty(),
+            Some(query) => self.scene == key && sought == Some(query),
+            None => sought.is_none(),
         };
         if !same {
             self.blocks.clear();
-            self.query.clear();
             self.found.clear();
             self.wires.clear();
-            if let Some((text, prefix)) = query {
-                (self.prefix, self.scene) = (prefix, key);
-                self.query.push_str(text);
-                self.find_beams(&vcx.read(), sight, text, prefix);
+            self.sought = query.map(FindQuery::to_owned);
+            if let Some(query) = query {
+                self.scene = key;
+                self.find_beams(&vcx.read(), sight, query);
                 if vcx.core.mode() == crate::FSN {
                     self.find_ways(&sight.stage.scene);
                 }
@@ -71,14 +71,15 @@ impl Beams {
 
     /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
     pub(crate) fn found(&self, vcx: &ViewRead<'_>) -> Option<usize> {
-        (vcx.core.mode() == crate::FSN && !self.prefix && !self.query.is_empty()).then_some(self.blocks.len())
+        let filtering = match self.sought {
+            Some(FindQuery::Filter(_)) => true,
+            Some(FindQuery::TypeAhead(_)) | None => false,
+        };
+        (vcx.core.mode() == crate::FSN && filtering).then_some(self.blocks.len())
     }
 
-    fn find_beams(&mut self, vcx: &ViewRead<'_>, sight: Sight<'_>, text: &str, prefix: bool) {
-        let filter = if prefix { None } else { TextFilter::new(text) };
-        let matches = |lower: &str| {
-            if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
-        };
+    fn find_beams(&mut self, vcx: &ViewRead<'_>, sight: Sight<'_>, query: FindQuery<&str>) {
+        let matches = query.matcher();
         let tree = sight.survey.tree.as_deref();
         for (b, block) in sight.stage.scene.blocks().iter().enumerate() {
             let hit = match block.owner {

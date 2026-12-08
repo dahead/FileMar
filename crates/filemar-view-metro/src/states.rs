@@ -8,58 +8,103 @@
 //! order (down each line before the next one).
 
 use super::node_of;
-use crate::model::Map;
+use crate::model::{Map, StationId};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::step::Step;
-use filemar_fs::listing::TextFilter;
 use filemar_fs::tags::TagSet;
 use filemar_fs::tree::{NodeFlag, NodeId, Tree};
+use filemar_view::list_facts::FindQuery;
 use filemar_view::node_tags::NodeTags;
 use filemar_view::view_cx::ViewMut;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// A node matches the search, or one below it does.
-const MATCHES: u8 = 2;
-const LEADS: u8 = 1;
+/// The tree under the map: its top folder, the tree, and its count by arrival.
+#[derive(Clone, Copy)]
+pub(super) struct MapTree<'a> {
+    pub(super) anchor: &'a Path,
+    pub(super) tree: &'a Tree,
+    pub(super) arrival: u64,
+}
+
+/// What the cut folders were found for: the version of the cut mark (`None`: nothing is cut) and the tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct CutKey {
+    cut: Option<u64>,
+    tree: u64,
+}
+
+/// What the folder colors follow: their version and the tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ColorsKey {
+    colors: u64,
+    tree: u64,
+}
+
+/// What the tag sets follow: the settings' version and the count of changes of the nodes' tags.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SetsKey {
+    settings: u64,
+    values: u64,
+}
 
 #[derive(Default)]
 pub(super) struct States {
-    /// Cut folders (nodes), and the (cut version, trees) they were found for.
+    /// Cut folders (nodes).
     cut: HashSet<NodeId>,
-    cut_key: Option<(u64, u64)>,
-    /// Each node's folder color (empty without colors), and the (colors version, trees) they follow.
+    cut_key: Option<CutKey>,
+    /// Each node's folder color (empty without colors).
     colors: Vec<Option<Rgb>>,
-    colors_key: Option<(u64, u64)>,
-    /// The tags of nodes and a counter of their changes; their tag sets (only of tagged nodes) and the (settings
-    /// version, values version) those follow.
+    colors_key: Option<ColorsKey>,
+    /// The tags of nodes and a counter of their changes; their tag sets (only of tagged nodes).
     tag_values: NodeTags,
     values_version: u64,
     sets: HashMap<NodeId, TagSet>,
-    sets_key: Option<(u64, u64)>,
+    sets_key: Option<SetsKey>,
 }
 
-#[derive(Default)]
-pub(super) struct Search {
-    /// What the marks were found for: the text, whether it is a prefix, the trees and the layouts.
-    text: String,
-    prefix: bool,
-    key: Option<(u64, u64)>,
-    /// Per node: [`MATCHES`] and [`LEADS`] bits (empty: no search).
-    marks: Vec<u8>,
-    /// The matching stations in the map's order, and each station's place in that order.
-    stations: Vec<u32>,
+/// What the search says of a node, from the least to the most.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Mark {
+    /// It neither matches nor leads to a match.
+    Out,
+    /// A node below it matches.
+    Leads,
+    Matches,
+}
+
+/// What the search's marks were found for: the tree (counted by arrival) and the count of layouts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct SearchKey {
+    pub(super) tree: u64,
+    pub(super) layout: u64,
+}
+
+/// A search's findings: what it looked for and where, the mark of every node, the matching stations in the map's
+/// order, and each station's place in that order.
+struct Found {
+    query: FindQuery<String>,
+    key: SearchKey,
+    marks: Vec<Mark>,
+    stations: Vec<StationId>,
     rank: Vec<u32>,
 }
 
+/// The search on the map (`None`: none).
+#[derive(Default)]
+pub(super) struct Search {
+    found: Option<Found>,
+}
+
 impl States {
-    /// Brings the cut folders, the folder colors and the tag sets of `tree` (below `anchor`, counted `trees` by
-    /// arrival) up to date (only what changed).
-    pub(super) fn sync(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App, (anchor, tree, trees): (&Path, &Tree, u64)) {
+    /// Brings the cut folders, the folder colors and the tag sets of the tree `under` the map up to date (only
+    /// what changed).
+    pub(super) fn sync(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App, under: MapTree<'_>) {
+        let MapTree { anchor, tree, arrival } = under;
         let settings = vcx.host().settings(cx);
         let s = self;
         let cut = vcx.host().cut_marks(cx);
-        let key = (cut.map_or(0, |c| c.version), trees);
+        let key = CutKey { cut: cut.map(|c| c.version), tree: arrival };
         if s.cut_key != Some(key) {
             s.cut_key = Some(key);
             s.cut.clear();
@@ -70,7 +115,7 @@ impl States {
             }
         }
         let colors = &settings.list.folder_colors;
-        let key = (colors.version(), trees);
+        let key = ColorsKey { colors: colors.version(), tree: arrival };
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
             s.colors.clear();
@@ -87,7 +132,7 @@ impl States {
                 }
             }
         }
-        let key = (vcx.host().settings_version(cx), s.values_version);
+        let key = SetsKey { settings: vcx.host().settings_version(cx), values: s.values_version };
         if s.sets_key != Some(key) {
             s.sets_key = Some(key);
             let list = settings.list.tags.clone().unwrap_or_default();
@@ -125,92 +170,91 @@ impl States {
     }
 }
 
-impl Search {
-    /// Finds the matches of `query` (the text and whether it is a prefix) in `tree` again when the text, the tree
-    /// or the layout (`key`: the tree's arrival and the count of layouts) changed; `map` is the layout.
-    pub(super) fn sync(&mut self, query: Option<(&str, bool)>, tree: &Tree, map: &Map, key: (u64, u64)) {
-        let key = Some(key);
-        let same = match query {
-            Some((text, prefix)) => self.key == key && self.prefix == prefix && self.text == text,
-            None => self.text.is_empty(),
-        };
-        if same {
-            return;
-        }
-        let sr = self;
-        (sr.key, sr.prefix) = (key, query.is_some_and(|q| q.1));
-        sr.text.clear();
-        sr.marks.clear();
-        sr.stations.clear();
-        if let Some((text, prefix)) = query {
-            sr.text.push_str(text);
-            let filter = if prefix { None } else { TextFilter::new(text) };
-            let matches = |lower: &str| {
-                if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
-            };
-            sr.marks.resize(tree.nodes().len(), 0);
-            // Children come after their parents: one pass from the end carries "leads to a match" up.
-            for id in tree.ids().skip(1).rev() {
-                let i = id.index();
-                if matches(tree.lower(id)) {
-                    sr.marks[i] |= MATCHES | LEADS;
-                }
-                if sr.marks[i] != 0
-                    && let Some(parent) = tree[id].parent
-                {
-                    sr.marks[parent.index()] |= LEADS;
-                }
+impl Found {
+    /// The matches of `query` in `tree`, and the matching stations of `map`.
+    fn new(query: FindQuery<&str>, tree: &Tree, map: &Map, key: SearchKey) -> Found {
+        let matches = query.matcher();
+        let mut marks = vec![Mark::Out; tree.nodes().len()];
+        // Children come after their parents: one pass from the end carries "leads to a match" up.
+        for id in tree.ids().skip(1).rev() {
+            let i = id.index();
+            if matches(tree.lower(id)) {
+                marks[i] = Mark::Matches;
             }
-            sr.rank_matches(map);
+            if marks[i] != Mark::Out
+                && let Some(parent) = tree[id].parent
+            {
+                marks[parent.index()] = marks[parent.index()].max(Mark::Leads);
+            }
         }
+        let mut found =
+            Found { query: query.to_owned(), key, marks, stations: Vec::new(), rank: vec![0; map.stations.len()] };
+        found.rank_matches(map);
+        found
     }
 
     /// The matching stations in the map's order: depth first from the top, children in their order.
     fn rank_matches(&mut self, map: &Map) {
-        let stations = &map.stations;
-        self.rank.clear();
-        self.rank.resize(stations.len(), 0);
-        let mut stack = vec![0u32];
+        let mut stack = vec![StationId::TOP];
         let mut next = 0;
         while let Some(s) = stack.pop() {
-            let Some(st) = stations.get(s as usize) else { continue };
-            self.rank[s as usize] = next;
+            let Some(st) = map.get(s) else { continue };
+            self.rank[s.index()] = next;
             next += 1;
-            if st.node.and_then(|n| self.marks.get(n.index())).is_some_and(|&m| m & MATCHES != 0) {
+            if st.node.is_some_and(|n| self.mark(n) == Some(Mark::Matches)) {
                 self.stations.push(s);
             }
-            stack.extend(st.children().rev());
+            stack.extend(st.children.rev());
         }
+    }
+
+    fn mark(&self, node: NodeId) -> Option<Mark> {
+        self.marks.get(node.index()).copied()
+    }
+}
+
+impl Search {
+    /// Finds the matches of `query` in `tree` again when the query, the tree or the layout (`key`) changed; `map`
+    /// is the layout.
+    pub(super) fn sync(&mut self, query: Option<FindQuery<&str>>, tree: &Tree, map: &Map, key: SearchKey) {
+        let same = match (&self.found, query) {
+            (Some(found), Some(query)) => found.key == key && found.query.as_ref() == query,
+            (None, None) => true,
+            (Some(_), None) | (None, Some(_)) => false,
+        };
+        if !same {
+            self.found = query.map(|query| Found::new(query, tree, map, key));
+        }
+    }
+
+    fn mark(&self, node: NodeId) -> Option<Mark> {
+        self.found.as_ref()?.mark(node)
     }
 
     /// The search leaves node `node` out: it neither matches nor leads to a match.
     pub(super) fn faded(&self, node: NodeId) -> bool {
-        self.marks.get(node.index()).is_some_and(|&m| m == 0)
+        self.mark(node) == Some(Mark::Out)
     }
 
     /// Node `node` matches the search.
     pub(super) fn matches(&self, node: NodeId) -> bool {
-        self.marks.get(node.index()).is_some_and(|&m| m & MATCHES != 0)
+        self.mark(node) == Some(Mark::Matches)
     }
 
     /// Whether the search has a station to go to.
     pub(super) fn has_matches(&self) -> bool {
-        !self.stations.is_empty()
+        self.found.as_ref().is_some_and(|found| !found.stations.is_empty())
     }
 
-    /// The matching station one `step` from station `current` in the map's order (of a map of `stations`
-    /// stations), wrapping around.
-    pub(super) fn next_match(&self, stations: usize, current: u32, step: Step) -> Option<u32> {
-        if self.stations.is_empty() || self.rank.len() != stations {
-            return None;
-        }
-        let at = self.rank[current as usize];
+    /// The matching station one `step` from station `current` of `map` in the map's order, wrapping around.
+    pub(super) fn next_match(&self, map: &Map, current: StationId, step: Step) -> Option<StationId> {
+        let found = self.found.as_ref().filter(|found| found.rank.len() == map.stations.len())?;
+        let rank = |s: &StationId| found.rank[s.index()];
+        let at = rank(&current);
         // The matching stations are in the map's order already.
         let target = match step {
-            Step::Next => self.stations.iter().find(|&&s| self.rank[s as usize] > at).or(self.stations.first()),
-            Step::Previous => {
-                self.stations.iter().rev().find(|&&s| self.rank[s as usize] < at).or(self.stations.last())
-            }
+            Step::Next => found.stations.iter().find(|s| rank(s) > at).or(found.stations.first()),
+            Step::Previous => found.stations.iter().rev().find(|s| rank(s) < at).or(found.stations.last()),
         };
         target.copied()
     }

@@ -6,31 +6,42 @@
 //! Nothing moves while idle.
 
 use super::geo::Geo;
-use crate::model::{Map, NO_STATION};
+use crate::model::{LineId, Map, MapPoint, StationId};
 use filemar_fs::tree::{NodeId, Tree};
 use filemar_ui_base::geom::V2;
 
-/// A point of the way "YOU" travels: a station of the new map, or the place (layout coordinates) of a folder the
-/// new map leaves out.
+/// A point of the way "YOU" travels: a station of the new map, or the place of a folder the new map leaves out.
 #[derive(Clone, Copy)]
 enum Waypoint {
-    Station(u32),
-    Gone(f32, f32),
+    Station(StationId),
+    Gone(MapPoint),
 }
 
 /// A station of the old map the new one leaves out, shrinking away where it stood: its place, line and the station
 /// its line comes from.
 pub(super) struct Ghost {
-    pub(crate) d: f32,
-    pub(crate) b: f32,
-    pub(crate) line: u32,
+    pub(crate) at: MapPoint,
+    pub(crate) line: Option<LineId>,
     from: Waypoint,
 }
 
+/// Where a station of the new map starts, and whether it is new (it grows).
+#[derive(Clone, Copy)]
+struct StationStart {
+    from: MapPoint,
+    grows: bool,
+}
+
+/// Where "YOU" stood on the old map and where it stands on the new one (tree nodes).
+#[derive(Clone, Copy)]
+pub(super) struct YouMove {
+    pub(super) from: Option<NodeId>,
+    pub(super) to: Option<NodeId>,
+}
+
 pub(super) struct Glide {
-    /// Where each station of the new map starts (layout coordinates), and whether it is new (it grows).
-    from: Vec<(f32, f32)>,
-    grows: Vec<bool>,
+    /// Where each station of the new map starts.
+    starts: Vec<StationStart>,
     pub(crate) ghosts: Vec<Ghost>,
     /// The way of "YOU" from its old station to the new one (empty: it did not move).
     way: Vec<Waypoint>,
@@ -39,29 +50,23 @@ pub(super) struct Glide {
 }
 
 impl Glide {
-    /// The change from `old` to `new` (both laid out for `tree`), "YOU" moving from node `was_here` to `here`;
-    /// `None` without anything to show (no old map, or no time for it).
-    pub(super) fn between(
-        old: &Map,
-        new: &Map,
-        tree: &Tree,
-        here: (Option<NodeId>, Option<NodeId>),
-        start: f64,
-        duration: f32,
-    ) -> Option<Glide> {
+    /// The change from `old` to `new` (both laid out for `tree`) with "YOU" moving as `you` says; `None` without
+    /// anything to show (no old map, or no time for it).
+    pub(super) fn between(old: &Map, new: &Map, tree: &Tree, you: YouMove, start: f64, duration: f32) -> Option<Glide> {
         if duration <= 0.0 || old.stations.is_empty() {
             return None;
         }
         let n = tree.nodes().len();
-        let mut was: Vec<Option<(f32, f32)>> = vec![None; n];
+        let mut was: Vec<Option<MapPoint>> = vec![None; n];
         let known = |node: Option<NodeId>| node.filter(|id| id.index() < n);
         for st in &old.stations {
             if let Some(node) = known(st.node) {
-                was[node.index()] = Some((st.d, st.b));
+                was[node.index()] = Some(st.at);
             }
         }
+        // Where the nearest folder at or above `node` stood on the old map.
         let place = |mut node: Option<NodeId>| {
-            while let Some(id) = node.filter(|id| id.index() < n) {
+            while let Some(id) = known(node) {
                 if let Some(p) = was[id.index()] {
                     return Some(p);
                 }
@@ -69,35 +74,33 @@ impl Glide {
             }
             None
         };
-        let from = new.stations.iter().map(|st| place(st.node).unwrap_or((st.d, st.b))).collect();
-        let grows = new
+        let stood = |node: Option<NodeId>| known(node).is_some_and(|id| was[id.index()].is_some());
+        let starts = new
             .stations
             .iter()
-            .map(|st| st.node.and_then(|id| was.get(id.index())).is_none_or(Option::is_none))
+            .map(|st| StationStart { from: place(st.node).unwrap_or(st.at), grows: !stood(st.node) })
             .collect();
         // The station of each node on the new map.
-        let mut now: Vec<Option<u32>> = vec![None; n];
-        for (s, st) in new.stations.iter().enumerate() {
+        let mut now: Vec<Option<StationId>> = vec![None; n];
+        for (s, st) in new.iter() {
             if let Some(node) = known(st.node) {
-                now[node.index()] = Some(s as u32);
+                now[node.index()] = Some(s);
             }
         }
         let on_new = |node: Option<NodeId>| node.and_then(|id| now.get(id.index()).copied().flatten());
         let ghosts = old
             .stations
             .iter()
-            .filter(|st| st.parent != NO_STATION && on_new(st.node).is_none())
-            .map(|st| {
-                let p = old.stations[st.parent as usize];
-                let from = on_new(p.node).map_or(Waypoint::Gone(p.d, p.b), Waypoint::Station);
-                Ghost { d: st.d, b: st.b, line: st.line, from }
+            .filter(|st| on_new(st.node).is_none())
+            .filter_map(|st| {
+                let p = old[st.parent?];
+                let from = on_new(p.node).map_or(Waypoint::Gone(p.at), Waypoint::Station);
+                Some(Ghost { at: st.at, line: st.line, from })
             })
             .collect();
         let mut way = Vec::new();
-        if let (Some(a), Some(b)) = here
+        if let (Some(a), Some(b)) = (known(you.from), known(you.to))
             && a != b
-            && a.index() < n
-            && b.index() < n
         {
             let chain = |node: NodeId| tree.ancestry(node).collect::<Vec<_>>();
             let (up, down) = (chain(a), chain(b));
@@ -108,13 +111,13 @@ impl Glide {
                 for &node in up[..=i].iter().chain(down[..k].iter().rev()) {
                     match (on_new(Some(node)), was[node.index()]) {
                         (Some(s), _) => way.push(Waypoint::Station(s)),
-                        (None, Some((d, b))) => way.push(Waypoint::Gone(d, b)),
+                        (None, Some(p)) => way.push(Waypoint::Gone(p)),
                         (None, None) => {}
                     }
                 }
             }
         }
-        Some(Glide { from, grows, ghosts, way, start, duration })
+        Some(Glide { starts, ghosts, way, start, duration })
     }
 
     /// The eased progress at `now` (1: done).
@@ -178,24 +181,20 @@ impl Travel {
         self.glide.as_ref().is_some_and(|g| g.way.len() >= 2) && self.t < 1.0
     }
 
+    /// Where station `s` starts in the glide that runs in this frame.
+    fn start_of(&self, s: StationId) -> Option<StationStart> {
+        self.glide.as_ref().filter(|_| self.t < 1.0)?.starts.get(s.index()).copied()
+    }
+
     /// Layout point of station `s` of `map` in this frame.
-    pub(super) fn spot(&self, map: &Map, s: u32) -> (f32, f32) {
-        let st = map.stations[s as usize];
-        match &self.glide {
-            Some(g) if self.t < 1.0 => {
-                let (d, b) = g.from[s as usize];
-                (d + (st.d - d) * self.t, b + (st.b - b) * self.t)
-            }
-            _ => (st.d, st.b),
-        }
+    pub(super) fn spot(&self, map: &Map, s: StationId) -> MapPoint {
+        let to = map[s].at;
+        self.start_of(s).map_or(to, |start| start.from.toward(to, self.t))
     }
 
     /// The size of station `s` in this frame as a share of its full size (a new one grows).
-    pub(super) fn growth(&self, s: u32) -> f32 {
-        match &self.glide {
-            Some(g) if self.t < 1.0 && g.grows.get(s as usize).copied().unwrap_or(false) => self.t,
-            _ => 1.0,
-        }
+    pub(super) fn growth(&self, s: StationId) -> f32 {
+        if self.start_of(s).is_some_and(|start| start.grows) { self.t } else { 1.0 }
     }
 }
 
@@ -213,7 +212,7 @@ impl Geo<'_> {
     fn waypoint(&self, w: &Waypoint) -> V2 {
         match *w {
             Waypoint::Station(s) => self.station_screen(s),
-            Waypoint::Gone(d, b) => self.at(d, b),
+            Waypoint::Gone(p) => self.at(p),
         }
     }
 

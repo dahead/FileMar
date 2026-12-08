@@ -357,8 +357,8 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.type_ahead()
     }
 
-    /// The text the search marks look for and whether it is a prefix (type-ahead), else the filter's text.
-    pub fn find_query(&self) -> Option<(&str, bool)> {
+    /// What the search marks look for: what type-ahead collects while it is typed, else the filter's text.
+    pub fn find_query(&self) -> Option<crate::list_facts::FindQuery<&str>> {
         self.facts.find_query()
     }
 

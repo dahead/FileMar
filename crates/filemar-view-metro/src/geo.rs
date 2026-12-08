@@ -5,10 +5,17 @@
 use super::camera::Camera;
 use super::plan::Plan;
 use super::travel::Travel;
-use crate::model::StationKind;
+use crate::model::{MapPoint, StationId};
 use crate::theme as tm;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
+
+/// A "+n" count on screen: its rectangle and the station it counts the left out subfolders of.
+#[derive(Clone, Copy)]
+pub(super) struct CountHit {
+    pub(super) rect: Rect,
+    pub(super) station: StationId,
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Geo<'a> {
@@ -24,35 +31,32 @@ impl Geo<'_> {
         self.plan.orientation()
     }
 
-    /// World point of layout point `(d, b)`.
-    pub(super) fn world(&self, d: f32, b: f32) -> V2 {
+    /// World point of layout point `p`.
+    pub(super) fn world(&self, p: MapPoint) -> V2 {
         match self.orientation() {
-            Orientation::Vertical => v2(b, d),
-            Orientation::Horizontal => v2(d, b),
+            Orientation::Vertical => v2(p.b, p.d),
+            Orientation::Horizontal => v2(p.d, p.b),
         }
     }
 
-    /// Screen point of layout point `(d, b)`.
-    pub(super) fn at(&self, d: f32, b: f32) -> V2 {
-        self.camera.screen(self.area, self.world(d, b))
+    /// Screen point of layout point `p`.
+    pub(super) fn at(&self, p: MapPoint) -> V2 {
+        self.camera.screen(self.area, self.world(p))
     }
 
     /// World point of station `s` at its place in the layout (not gliding).
-    pub(super) fn place(&self, s: u32) -> V2 {
-        let st = self.plan.map().stations[s as usize];
-        self.world(st.d, st.b)
+    pub(super) fn place(&self, s: StationId) -> V2 {
+        self.world(self.plan.map()[s].at)
     }
 
     /// Screen point of station `s` in this frame (gliding to its place).
-    pub(super) fn station_screen(&self, s: u32) -> V2 {
-        let (d, b) = self.travel.spot(self.plan.map(), s);
-        self.at(d, b)
+    pub(super) fn station_screen(&self, s: StationId) -> V2 {
+        self.at(self.travel.spot(self.plan.map(), s))
     }
 
     /// The radius of station `s` on screen.
-    pub(super) fn station_radius(&self, s: u32) -> f32 {
-        let top = self.plan.map().stations[s as usize].kind == StationKind::Top;
-        (if top { tm::TOP_RADIUS } else { tm::STOP_RADIUS }) * self.camera.zoom
+    pub(super) fn station_radius(&self, s: StationId) -> f32 {
+        tm::radius(self.plan.map()[s].kind) * self.camera.zoom
     }
 
     /// The map's extent in world coordinates (names and the "YOU" halo included).
@@ -64,32 +68,32 @@ impl Geo<'_> {
             Orientation::Horizontal => (tm::TOP_RADIUS + tm::LABEL_GAP + tm::LABEL_MAX, tm::LABEL_MAX_HORIZONTAL),
             Orientation::Vertical => (tm::TOP_ROOM, tm::STOP_RADIUS * tm::YOU_HALO),
         };
-        let (b0, b1) = m.breadth;
         let pad = tm::STOP_RADIUS * tm::YOU_HALO;
-        let (a, b) = (self.world(-before, b0 - pad), self.world(m.depth() + after, b1 + pad));
+        let a = self.world(MapPoint { d: -before, b: m.breadth.lo - pad });
+        let b = self.world(MapPoint { d: m.depth() + after, b: m.breadth.hi + pad });
         Rect::from_two_pos(a, b)
     }
 
     /// The station under screen point `p`.
-    pub(super) fn station_at(&self, p: V2) -> Option<u32> {
-        let stations = &self.plan.map().stations;
+    pub(super) fn station_at(&self, p: V2) -> Option<StationId> {
         // A station whose folder is gone stays drawn until the next paint builds the map again: no target.
-        (0..stations.len() as u32).filter(|&s| stations[s as usize].node.is_some()).find(|&s| {
+        let standing = self.plan.map().iter().filter(|(_, st)| st.node.is_some());
+        standing.map(|(s, _)| s).find(|&s| {
             let r = self.station_radius(s) + tm::HIT_SLACK;
             let d = self.station_screen(s) - p;
             d.x * d.x + d.y * d.y <= r * r
         })
     }
 
-    /// The station whose "+n" count is under screen point `p` (`counts`: the counts on screen with their stations).
-    pub(super) fn count_at(&self, counts: &[(Rect, u32)], p: V2) -> Option<u32> {
+    /// The station whose "+n" count is under screen point `p` (`counts`: the counts on screen).
+    pub(super) fn count_at(&self, counts: &[CountHit], p: V2) -> Option<StationId> {
         let slack = v2(-tm::COUNT_SLACK, -tm::COUNT_SLACK);
-        let here = |s: u32| self.plan.map().stations.get(s as usize).is_some_and(|st| st.node.is_some());
-        counts.iter().find(|(r, s)| here(*s) && r.shrink2(slack).contains(p)).map(|&(_, s)| s)
+        let here = |s: StationId| self.plan.map().get(s).is_some_and(|st| st.node.is_some());
+        counts.iter().find(|c| here(c.station) && c.rect.shrink2(slack).contains(p)).map(|c| c.station)
     }
 
     /// Where the context menu opens below station `s`, if that is on the map.
-    pub(super) fn below(&self, s: u32) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(super) fn below(&self, s: StationId) -> Option<gpui::Point<gpui::Pixels>> {
         let p = self.station_screen(s);
         let at = v2(p.x, p.y + self.station_radius(s));
         self.area.contains(at).then(|| at.to_point())

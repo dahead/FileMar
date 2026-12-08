@@ -8,6 +8,7 @@
 //! between map and board.
 
 use super::paint::MapFrame;
+use crate::model::StationId;
 use crate::theme::{self as tm, MetroColors};
 use filemar_core::settings::Column;
 use filemar_fs::listing::ItemIx;
@@ -33,15 +34,28 @@ use gpui::{CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, Scr
 /// Opacity of the title's first line ("Departures").
 const KICKER: f32 = 0.7;
 
+/// The divider being dragged: the pointer's x and the board's width at the press.
+#[derive(Clone, Copy)]
+struct Resize {
+    x: f32,
+    width: f32,
+}
+
+/// Where the pointer is, and whether it is over the view.
+#[derive(Clone, Copy)]
+struct Pointer {
+    at: V2,
+    over: bool,
+}
+
 #[derive(Default)]
 pub(super) struct Board {
     /// The whole board (title band included) and its rows' area in window coordinates, in the last paint (`None`:
     /// not shown).
     pub(crate) rect: Option<Rect>,
     pub(crate) body: Rect,
-    /// The divider is dragged: the pointer's x and the board's width at the press, and the width it has now (it
-    /// reaches the settings on release).
-    resize: Option<(f32, f32)>,
+    /// The divider is dragged, and the width the board has now (it reaches the settings on release).
+    resize: Option<Resize>,
     live: Option<f32>,
     /// The left button went down on the board: its moves and release go to the list's own handling.
     pub(crate) pressed: bool,
@@ -72,14 +86,14 @@ impl Board {
         self.focus && self.rect.is_some()
     }
 
-    /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
-    /// returns the map's area.
-    pub(super) fn split(&mut self, whole: Rect, setting: f32) -> Rect {
+    /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, `None`: the
+    /// default); returns the map's area.
+    pub(super) fn split(&mut self, whole: Rect, setting: Option<f32>) -> Rect {
         if whole.width() < tm::BOARD_VIEW_MIN {
             self.rect = None;
             return whole;
         }
-        let want = self.live.unwrap_or(if setting > 0.0 { setting } else { tm::BOARD_WIDTH });
+        let want = self.live.or(setting).unwrap_or(tm::BOARD_WIDTH);
         let width = want.clamp(tm::BOARD_MIN, (whole.width() * tm::BOARD_SHARE_MAX).max(tm::BOARD_MIN));
         let board = Rect::from_min_max(v2(whole.right() - width, whole.top()), whole.max);
         self.rect = Some(board);
@@ -107,12 +121,11 @@ impl Board {
 }
 
 impl Board {
-    /// The rest of a metro frame after the map was painted (`frame`: what it left): the board beside it; `tip`: the
-    /// station whose tooltip shows now.
+    /// The rest of a metro frame after the map was painted (`frame`: what it left): the board beside it.
     pub(super) fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        (frame, tip): (MapFrame, Option<NodeId>),
+        frame: MapFrame,
         hitbox: &Hitbox,
         window: &mut Window,
         cx: &mut App,
@@ -124,12 +137,12 @@ impl Board {
         with_icons(vcx.host(), cx, |icons, cx| {
             let mut pt = Painter::new(window, cx);
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
-            self.paint_rows(vcx, &mut pt, &mut ic, &frame.colors, (pointer, over), stripes);
+            self.paint_rows(vcx, &mut pt, &mut ic, &frame.colors, Pointer { at: pointer, over }, stripes);
             if ic.icons.take_missed() {
                 ic.icons.wait(list);
             }
         });
-        if tip != frame.old_tip || vcx.core.pointer().tip.map(|t| t.1) != frame.old_list_tip {
+        if frame.tip != frame.old_tip || vcx.core.pointer().tip.map(|t| t.1) != frame.old_list_tip {
             vcx.notify(); // the tooltip target moved (render places it)
         }
         if self.on_divider(pointer) {
@@ -141,14 +154,14 @@ impl Board {
     }
 
     /// Paints the board: the list's rows in the details view's look, in a name and a size column of its own header,
-    /// below the title band; `(pointer, over)`: where the pointer is and whether it is over the view.
+    /// below the title band.
     fn paint_rows(
         &mut self,
         vcx: &mut ViewMut<'_>,
         pt: &mut Painter,
         ic: &mut IconCtx,
         c: &MetroColors,
-        (pointer, over): (V2, bool),
+        Pointer { at: pointer, over }: Pointer,
         stripes: bool,
     ) {
         let Some(board) = self.rect else {
@@ -255,7 +268,7 @@ impl Board {
         let p = V2::from_point(e.position);
         let board = self.rect?;
         if e.button == MouseButton::Left && self.on_divider(p) {
-            self.resize = Some((p.x, board.width()));
+            self.resize = Some(Resize { x: p.x, width: board.width() });
             vcx.notify();
             return Some(PressTo::Taken);
         }
@@ -275,15 +288,15 @@ impl Board {
         vcx: &mut ViewMut<'_>,
         e: &MouseMoveEvent,
         over: bool,
-        hover: &mut Hover<u32, NodeId>,
+        hover: &mut Hover<StationId, NodeId>,
         cx: &mut App,
     ) -> BoardMove {
         let p = V2::from_point(e.position);
         let left = e.pressed_button == Some(MouseButton::Left);
         let on_divider = self.on_divider(p);
-        if let Some((x0, w0)) = self.resize {
+        if let Some(Resize { x, width }) = self.resize {
             if left {
-                self.live = Some(w0 - (p.x - x0));
+                self.live = Some(width - (p.x - x));
                 vcx.notify();
             } else {
                 self.resized(vcx, cx);
@@ -322,8 +335,8 @@ impl Board {
         self.resize = None;
         let Some(width) = self.live.take().and(self.rect.map(|r| r.width())) else { return };
         vcx.host().change_views(cx, &mut |views| {
-            let changed = (crate::PREFS.get(views).board_width - width).abs() > 0.5;
-            changed && crate::PREFS.change(views, |p| p.board_width = width)
+            let changed = crate::PREFS.get(views).board_width.is_none_or(|w| (w - width).abs() > 0.5);
+            changed && crate::PREFS.change(views, |p| p.board_width = Some(width))
         });
         vcx.notify();
     }

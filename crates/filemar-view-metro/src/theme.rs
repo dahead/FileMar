@@ -4,7 +4,7 @@
 //! folder filled orange with a soft halo under an orange "YOU" tag. The departures board beside the map lists the
 //! tab's items under a dark title band with warm yellow letters, like a station's board.
 
-use crate::model::Metrics;
+use crate::model::{LineId, Metrics, StationKind};
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
@@ -99,6 +99,22 @@ pub(crate) const BOARD_GRIP: f32 = 4.0;
 /// The share of the view the board takes at the most.
 pub(crate) const BOARD_SHARE_MAX: f32 = 0.6;
 
+/// The radius of a station's circle at zoom 1.
+pub(crate) fn radius(kind: StationKind) -> f32 {
+    match kind {
+        StationKind::Top => TOP_RADIUS,
+        StationKind::Stop => STOP_RADIUS,
+    }
+}
+
+/// The width of a station's ring at zoom 1.
+pub(crate) fn ring(kind: StationKind) -> f32 {
+    match kind {
+        StationKind::Top => TOP_RING,
+        StationKind::Stop => STOP_RING,
+    }
+}
+
 /// The longest station name of a map lying `orientation`; left to right, names stand below their station.
 pub(crate) fn label_max(orientation: Orientation) -> f32 {
     match orientation {
@@ -125,11 +141,25 @@ pub(crate) fn metrics(orientation: Orientation, label_height: f32) -> Metrics {
     }
 }
 
-/// The line palette: orange, teal and ink first, then further flat hues (ink turns light on a dark ground).
-const LINES: [u32; 8] = [0xFF7A2F, 0x1F9E9A, 0x1F2A48, 0xE2413B, 0x3D7BD9, 0x8E4FC8, 0xE0A800, 0x2E9E5B];
+/// A color of the line palette: a flat hue, or the ink, which turns light on a dark ground.
+#[derive(Clone, Copy)]
+enum LineColor {
+    Flat(u32),
+    Ink,
+}
+
+/// The line palette: orange, teal and ink first, then further flat hues.
+const LINES: [LineColor; 8] = [
+    LineColor::Flat(0xFF7A2F),
+    LineColor::Flat(0x1F9E9A),
+    LineColor::Ink,
+    LineColor::Flat(0xE2413B),
+    LineColor::Flat(0x3D7BD9),
+    LineColor::Flat(0x8E4FC8),
+    LineColor::Flat(0xE0A800),
+    LineColor::Flat(0x2E9E5B),
+];
 const INK: u32 = 0x1F2A48;
-/// The line drawn in the ink, which turns light on a dark ground.
-const INK_LINE: usize = 2;
 const INK_LIGHT: u32 = 0xD5DCEB;
 const YOU: u32 = 0xFF7A2F;
 /// The departures board's title band and letters, the rim of a folder without access, the dashes of another file
@@ -192,18 +222,15 @@ impl MetroColors {
     }
 
     /// The color of line `line` (repeating after the palette's end; the ink without a line).
-    pub(crate) fn line(&self, line: u32) -> Rgba {
-        if line == crate::model::NO_LINE {
-            return self.ink;
-        }
-        match line as usize % LINES.len() {
-            INK_LINE => self.ink,
-            k => filemar_ui_base::color::hex(LINES[k]),
+    pub(crate) fn line(&self, line: Option<LineId>) -> Rgba {
+        match line.map(|line| LINES[line.index() % LINES.len()]) {
+            Some(LineColor::Flat(hue)) => filemar_ui_base::color::hex(hue),
+            Some(LineColor::Ink) | None => self.ink,
         }
     }
 
     /// The color of a line in the folder color `color` (the user's choice) or else in its own.
-    pub(crate) fn line_in(&self, line: u32, color: Option<filemar_core::folder_colors::Rgb>) -> Rgba {
+    pub(crate) fn line_in(&self, line: Option<LineId>, color: Option<filemar_core::folder_colors::Rgb>) -> Rgba {
         match color {
             Some(c) => filemar_ui_base::color::RgbExt::to_rgba(c),
             None => self.line(line),

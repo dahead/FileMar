@@ -8,7 +8,7 @@
 
 use super::plan::Plan;
 use super::{Metro, top_name};
-use crate::model::{NO_STATION, TOP_NODE};
+use crate::model::{StationId, StationKind};
 use filemar_core::keys::Key;
 use filemar_fs::listing::SelectGesture;
 use filemar_ui_base::axis::Orientation;
@@ -83,8 +83,8 @@ impl Metro {
     }
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
-    pub(super) fn key_go(&mut self, vcx: &mut ViewMut<'_>, s: u32, m: Modifiers) {
-        let Some(node) = self.plan.map().stations[s as usize].node else {
+    pub(super) fn key_go(&mut self, vcx: &mut ViewMut<'_>, s: StationId, m: Modifiers) {
+        let Some(node) = self.plan.map()[s].node else {
             return; // its folder is gone, the next paint builds the map without it
         };
         if m.control || m.platform {
@@ -106,16 +106,18 @@ impl Metro {
         let Some(tree) = self.slot.model().cloned() else { return };
         self.stations.sync(&self.plan, self.slot.get(), vcx.core);
         let map = self.plan.map();
-        let n = map.stations.len() as u32;
-        if n == 0 {
-            return;
-        }
-        let start = self.plan.station(self.picks.cursor()).map_or(0, |s| s + skip_current as u32);
-        let found = (0..n).map(|k| (start + k) % n).find(|&s| match map.stations[s as usize].node {
-            None => false,
-            Some(TOP_NODE) => top_name(&self.slot).to_lowercase().starts_with(prefix),
-            Some(node) => tree.lower(node).starts_with(prefix),
+        let start = match self.plan.station(self.picks.cursor()) {
+            Some(s) if skip_current => map.next_around(s),
+            Some(s) => s,
+            None => StationId::TOP,
+        };
+        let around = std::iter::successors(Some(start), |&s| Some(map.next_around(s))).take(map.stations.len());
+        let found = around.filter_map(|s| Some((s, map.get(s)?))).find(|(_, st)| match (st.node, st.kind) {
+            (None, _) => false,
+            (Some(_), StationKind::Top) => top_name(&self.slot).is_some_and(|n| n.to_lowercase().starts_with(prefix)),
+            (Some(node), StationKind::Stop) => tree.lower(node).starts_with(prefix),
         });
+        let found = found.map(|(s, _)| s);
         if let Some(s) = found {
             self.key_go(vcx, s, Modifiers::none());
         }
@@ -124,28 +126,21 @@ impl Metro {
 
 /// The station a key moves the focus to from station `cursor` (without a focused station on the map: "YOU", else
 /// the top).
-fn step_from(plan: &Plan, cursor: Option<u32>, step: Step) -> Option<u32> {
+fn step_from(plan: &Plan, cursor: Option<StationId>, step: Step) -> Option<StationId> {
     let map = plan.map();
     if map.stations.is_empty() {
         return None;
     }
-    let Some(cur) = cursor else { return Some(plan.here().unwrap_or(0)) };
-    let st = map.stations[cur as usize];
-    let siblings = map.stations.get(st.parent as usize).map_or(0..0, |p| p.children());
+    let Some(cur) = cursor else { return Some(plan.here().unwrap_or(StationId::TOP)) };
+    let st = map[cur];
+    let siblings = st.parent.map(|p| map[p].children).unwrap_or_default();
     let found = match step {
         Step::Deeper => st.main,
         Step::Up => st.parent,
-        Step::Previous if cur > siblings.start => cur - 1,
-        Step::Next if cur + 1 < siblings.end => cur + 1,
-        Step::Previous | Step::Next => NO_STATION,
-        Step::Terminus => {
-            let mut s = cur;
-            while map.stations[s as usize].main != NO_STATION {
-                s = map.stations[s as usize].main;
-            }
-            s
-        }
-        Step::Top => 0,
+        Step::Previous => siblings.before(cur),
+        Step::Next => siblings.after(cur),
+        Step::Terminus => std::iter::successors(Some(cur), |&s| map[s].main).last(),
+        Step::Top => Some(StationId::TOP),
     };
-    (found != NO_STATION && found != cur).then_some(found)
+    found.filter(|&s| s != cur)
 }

@@ -495,7 +495,7 @@ Two sub-steps at different places in the order:
   the doc comment of `registry::empty_of`).
 - Findings: V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest).
 
-#### D30 Parts shared by the views
+#### D30 Parts shared by the views **done**
 
 - In `filemar-view` (decision 4): `SubfolderCounts` (the one-level scan the timeline, the first-person view and the
   platformer each wrote), `ItemFingerprint` for rename detection (timeline, scape), `FileAge::{Recent, Normal, Old}`,
@@ -504,11 +504,11 @@ Two sub-steps at different places in the order:
   `Plate`, `PanelHit`, `PixelCanvas`. Closes review item 13.
 - Findings: FP13, PL1, TI12 (fingerprint), SC6 (fingerprint).
 
-#### D31 Library view
+#### D31 Library view **done**
 
 - Findings: LB1, LB4, LB5.
 
-#### D32 Calendar view
+#### D32 Calendar view **done**
 
 - `DateKind` moves from this crate (`pub(crate)` today) to `filemar-fs` `listing`, next to `SortKey`: the timeline
   (TI5) and the platformer (PL6) use it, and views may not depend on each other. Runs before D35 and D37.
@@ -518,7 +518,7 @@ Two sub-steps at different places in the order:
 
 - Findings: SP1, SP2, SP3, SP4.
 
-#### D34 Metro view
+#### D34 Metro view **done**
 
 - Findings: MT1, MT2, MT3, MT7, MT8.
 

@@ -27,7 +27,7 @@ use filemar_ui_base::theme::metrics as m;
 use filemar_view::core::BuiltStamp;
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
-use filemar_view::list_facts::ListFacts;
+use filemar_view::list_facts::{FindQuery, ListFacts};
 use gpui::Rgba;
 use std::path::PathBuf;
 
@@ -387,13 +387,12 @@ impl<'a> ListInfo<'a> {
         self.type_ahead.active()
     }
 
-    /// The text the views' search marks look for and whether it is a prefix: what type-ahead collects while it is
-    /// typed, else the filter's text.
-    pub(super) fn find_query(&self) -> Option<(&'a str, bool)> {
+    /// What the views' search marks look for: what type-ahead collects while it is typed, else the filter's text.
+    pub(super) fn find_query(&self) -> Option<FindQuery<&'a str>> {
         if let Some(text) = self.type_ahead() {
-            return Some((text, true));
+            return Some(FindQuery::TypeAhead(text));
         }
-        self.filter_text().filter(|t| !t.trim().is_empty()).map(|t| (t, false))
+        self.filter_text().filter(|t| !t.trim().is_empty()).map(FindQuery::Filter)
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
@@ -541,7 +540,7 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::type_ahead(self)
     }
 
-    fn find_query(&self) -> Option<(&str, bool)> {
+    fn find_query(&self) -> Option<FindQuery<&str>> {
         ListInfo::find_query(self)
     }
 

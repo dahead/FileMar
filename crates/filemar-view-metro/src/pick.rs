@@ -7,7 +7,7 @@
 
 use super::plan::Plan;
 use super::{Metro, Slot, node_path};
-use crate::model::TOP_NODE;
+use crate::model::{StationId, TOP_NODE};
 use filemar_fs::listing::{ItemIx, SelectGesture};
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
@@ -18,15 +18,53 @@ use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::ListCore;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::Picks;
+use filemar_view::view_roles::TIP_SEPARATOR;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 
+/// What the stations' list items are found for: the layout (counted) and the list's items.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ItemsKey {
+    layout: u64,
+    list: ViewStamp,
+}
+
+impl ItemsKey {
+    fn now(plan: &Plan, core: &ListCore) -> ItemsKey {
+        ItemsKey { layout: plan.layouts(), list: core.view_stamp() }
+    }
+}
+
+/// What a drop on the map goes into.
+pub(crate) enum DropTarget {
+    /// The folder of a station.
+    Station { station: StationId, place: Place },
+    /// The tab's folder: the free ground, or the board's title.
+    TabFolder(Place),
+}
+
+impl DropTarget {
+    /// The station that lights up for it.
+    pub(crate) fn station(&self) -> Option<StationId> {
+        match self {
+            DropTarget::Station { station, .. } => Some(*station),
+            DropTarget::TabFolder(_) => None,
+        }
+    }
+
+    pub(crate) fn into_place(self) -> Place {
+        match self {
+            DropTarget::Station { place, .. } | DropTarget::TabFolder(place) => place,
+        }
+    }
+}
+
 /// The picked stations' folders (tree nodes), and the list item of every station (`None`: not one of the list's
-/// items) for the layout (counted) and the list's items.
+/// items).
 #[derive(Default)]
 pub(super) struct StationItems {
     picked: Vec<NodeId>,
-    items: Built<(u64, ViewStamp), Vec<Option<ItemIx>>>,
+    items: Built<ItemsKey, Vec<Option<ItemIx>>>,
 }
 
 impl StationItems {
@@ -54,23 +92,22 @@ impl StationItems {
     /// Finds the list item of every station of `plan` again after a new layout or a change of the list (only the
     /// stations below "YOU" can be one: the subfolders of the tab's folder; `tree`: the map's tree).
     pub(super) fn sync(&mut self, plan: &Plan, tree: Option<&Tree>, core: &ListCore) {
-        let Some(items) = self.items.rebuild((plan.layouts(), core.view_stamp())) else { return };
+        let Some(items) = self.items.rebuild(ItemsKey::now(plan, core)) else { return };
         items.clear();
         items.resize(plan.map().stations.len(), None);
         let (Some(here), Some(tree)) = (plan.here(), tree) else { return };
-        let stations = &plan.map().stations;
-        let below = stations[here as usize].children();
+        let map = plan.map();
+        let below = map[here].children;
         if below.is_empty() {
             return;
         }
         // A station whose folder the watcher removed has no node until the map is built again.
-        let names: HashMap<&OsStr, u32> =
-            below.filter_map(|c| Some((tree.os_name(stations[c as usize].node?), c))).collect();
+        let names: HashMap<&OsStr, StationId> = below.filter_map(|c| Some((tree.os_name(map[c].node?), c))).collect();
         for &i in core.shown().view() {
             if core.listing().item(i).is_dir()
                 && let Some(&c) = names.get(core.listing().os_name(i))
             {
-                items[c as usize] = Some(i);
+                items[c.index()] = Some(i);
             }
         }
     }
@@ -78,16 +115,14 @@ impl StationItems {
     /// The list item of every station (`None`: none), while they were found for the layout and the list as they are
     /// now; `None` between a change and the next paint.
     fn items_now(&self, plan: &Plan, core: &ListCore) -> Option<&[Option<ItemIx>]> {
-        self.items.get((plan.layouts(), core.view_stamp())).map(Vec::as_slice)
+        self.items.get(ItemsKey::now(plan, core)).map(Vec::as_slice)
     }
 
     /// Whether station `s` is selected (its list item, or picked).
-    pub(super) fn selected(&self, plan: &Plan, core: &ListCore, s: u32) -> bool {
-        match self.items_now(plan, core).and_then(|items| items.get(s as usize).copied().flatten()) {
+    pub(super) fn selected(&self, plan: &Plan, core: &ListCore, s: StationId) -> bool {
+        match self.items_now(plan, core).and_then(|items| items.get(s.index()).copied().flatten()) {
             Some(item) => core.sel().is_selected(item),
-            None => {
-                !core.has_selection() && plan.map().stations[s as usize].node.is_some_and(|n| self.picked.contains(&n))
-            }
+            None => !core.has_selection() && plan.map()[s].node.is_some_and(|n| self.picked.contains(&n)),
         }
     }
 
@@ -97,12 +132,12 @@ impl StationItems {
         plan: &Plan,
         picks: &mut Picks<NodeId>,
         vcx: &mut ViewMut<'_>,
-        s: u32,
+        s: StationId,
         gesture: SelectGesture,
     ) {
         let Some(items) = self.items_now(plan, vcx.core) else { return };
-        let item = items.get(s as usize).copied().flatten();
-        let Some(node) = plan.map().stations[s as usize].node else { return };
+        let item = items.get(s.index()).copied().flatten();
+        let Some(node) = plan.map()[s].node else { return };
         picks.set_cursor(Some(node));
         if let Some(item) = item {
             self.picked.clear();
@@ -136,19 +171,18 @@ impl StationItems {
         &'a self,
         plan: &'a Plan,
         core: &'a ListCore,
-    ) -> impl Iterator<Item = u32> + 'a {
-        (0..plan.map().stations.len() as u32).filter(move |&s| self.selected(plan, core, s))
+    ) -> impl Iterator<Item = StationId> + 'a {
+        plan.map().ids().filter(move |&s| self.selected(plan, core, s))
     }
 
     /// The stations "Show pruned subfolders" unfolds: the selected ones leaving out subfolders, else the top and
     /// "YOU".
-    pub(super) fn unfold_targets(&self, plan: &Plan, core: &ListCore) -> Vec<u32> {
-        let stations = &plan.map().stations;
-        let hiding = |&s: &u32| stations[s as usize].hidden > 0;
-        let mut targets: Vec<u32> = self.selected_stations(plan, core).filter(hiding).collect();
+    pub(super) fn unfold_targets(&self, plan: &Plan, core: &ListCore) -> Vec<StationId> {
+        let map = plan.map();
+        let hiding = |&s: &StationId| map.get(s).is_some_and(|st| st.hidden > 0);
+        let mut targets: Vec<StationId> = self.selected_stations(plan, core).filter(hiding).collect();
         if targets.is_empty() && self.selected_stations(plan, core).next().is_none() {
-            targets.extend([Some(0), plan.here()].into_iter().flatten().filter(|s| (*s as usize) < stations.len()));
-            targets.retain(hiding);
+            targets.extend([Some(StationId::TOP), plan.here()].into_iter().flatten().filter(hiding));
         }
         targets
     }
@@ -156,12 +190,9 @@ impl StationItems {
     /// The folders "Prune subfolders" folds again: the selected unfolded ones, else all.
     pub(super) fn fold_targets(&self, plan: &Plan, core: &ListCore) -> Vec<NodeId> {
         let unfolded = plan.unfolded();
-        let stations = &plan.map().stations;
-        let mut nodes: Vec<NodeId> = self
-            .selected_stations(plan, core)
-            .filter_map(|s| stations[s as usize].node)
-            .filter(|n| unfolded.contains(n))
-            .collect();
+        let map = plan.map();
+        let mut nodes: Vec<NodeId> =
+            self.selected_stations(plan, core).filter_map(|s| map[s].node).filter(|n| unfolded.contains(n)).collect();
         if nodes.is_empty() {
             nodes = unfolded.to_vec();
         }
@@ -175,7 +206,8 @@ pub(super) fn tip_text(slot: &Slot, node: NodeId) -> String {
     let Some(tree) = slot.get().filter(|t| node.index() < t.nodes().len()) else {
         return String::new();
     };
-    let mut text = if node == TOP_NODE { super::top_name(slot).to_owned() } else { tree.name(node).to_owned() };
+    let name = if node == TOP_NODE { super::top_name(slot).unwrap_or_default() } else { tree.name(node) };
+    let mut text = name.to_owned();
     let n = &tree[node];
     let states = [
         (NodeFlag::Link, filemar_i18n::tr_mark!("metro.link")),
@@ -184,7 +216,7 @@ pub(super) fn tip_text(slot: &Slot, node: NodeId) -> String {
     ];
     for (flag, id) in states {
         if n.flags.has(flag) {
-            text.push_str("  ·  ");
+            text.push_str(TIP_SEPARATOR);
             text.push_str(filemar_i18n::t(id));
         }
     }
@@ -194,7 +226,7 @@ pub(super) fn tip_text(slot: &Slot, node: NodeId) -> String {
     let mut buf = String::new();
     let mut add = |part: &str| {
         if !part.is_empty() {
-            text.push_str("  ·  ");
+            text.push_str(TIP_SEPARATOR);
             text.push_str(part);
         }
     };
@@ -210,17 +242,18 @@ pub(super) fn tip_text(slot: &Slot, node: NodeId) -> String {
 }
 
 impl Metro {
-    /// A drag is over window point `p` outside the board's rows: a station's folder takes a drop (not a dragged one
-    /// itself, nor one without access), the ground and the board's title the tab's folder.
-    pub(crate) fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
+    /// What a drag over window point `p` outside the board's rows would drop into: a station's folder (not a dragged
+    /// one itself, nor one without access), on the ground and the board's title the tab's folder.
+    pub(crate) fn drop_target(&self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<DropTarget> {
+        let tab_folder = |vcx: &ViewMut<'_>| vcx.core.place().cloned().map(DropTarget::TabFolder);
         if self.board.rect.is_some_and(|r| r.contains(p)) {
-            return vcx.core.place().cloned();
+            return tab_folder(vcx);
         }
         if !self.counts.area().contains(p) {
             return None;
         }
-        let Some(s) = self.geo().station_at(p) else { return vcx.core.place().cloned() };
-        let node = self.plan.map().stations[s as usize].node?;
+        let Some(station) = self.geo().station_at(p) else { return tab_folder(vcx) };
+        let node = self.plan.map()[station].node?;
         if super::states::flag(self.slot.get(), node, NodeFlag::Denied) {
             return None;
         }
@@ -228,7 +261,6 @@ impl Metro {
         if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             return None;
         }
-        self.drops.set_drop(Some(s));
-        Some(place)
+        Some(DropTarget::Station { station, place })
     }
 }
