@@ -10,7 +10,7 @@ pub trait Items: Send + Sync {
     fn file_details(&self, path: &LocalPath) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).
     fn set_permissions(&self, path: &LocalPath, mode: UnixMode) -> io::Result<()>;
-    /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`crate::Capabilities::shell_links`], else a
+    /// Creates `link` pointing to `target`: what [`crate::Capabilities::shortcut`] names, a shell link (`.lnk`) or a
     /// symbolic link. Blocking: call it from a worker.
     fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()>;
     /// Creates the symbolic link `link` to `target` ("Paste as link", link drops). Windows allows them only in

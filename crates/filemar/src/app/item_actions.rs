@@ -21,7 +21,6 @@ use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
-use filemar_fs::path::{NameShape, unique_name};
 use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, PhysicalPoint, RunAs};
 use filemar_ui_base::notice::Notice;
@@ -159,21 +158,16 @@ impl ItemActions {
         }
         let dir = list.folder().to_path_buf();
         let platform = filemar_platform::current();
-        let lnk = platform.capabilities().shell_links;
+        let kind = platform.capabilities().shortcut;
         let work = move || {
             let mut created = Vec::new();
             let mut error = None;
             for target in targets {
-                let name = target.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let link = if lnk {
-                    unique_name(&dir, tf!("common.shortcut_lnk", name), NameShape::File, None)
-                } else {
-                    unique_name(&dir, tf!("common.link_to", name), target.name_shape(), None)
-                };
+                let link = kind.free_path(&dir, &target);
                 match require_local(&link).and_then(|local| platform.items().create_link(&target.path, &local)) {
                     Ok(()) => created.push(link),
                     Err(e) => {
-                        error = Some(Action::CreateShortcut(name).failed(e));
+                        error = Some(Action::CreateShortcut(target.name().into_owned()).failed(e));
                         break;
                     }
                 }

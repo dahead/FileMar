@@ -70,11 +70,6 @@ impl ShownList<'_> {
     ask!(view_checked(cmd: ViewCmd) -> Option<bool>);
     ask!(view_command_state(cmd: ViewCmd) -> Option<bool>);
     ask!(view_filter_matches() -> Option<usize>);
-
-    /// Opens the system's terminal in the selected folder, or in the shown one.
-    pub(crate) fn open_terminal(&self) {
-        self.list.open_terminal(self.views);
-    }
 }
 
 impl ListPane {
@@ -117,11 +112,6 @@ impl ListPane {
     forward!(clear_find());
     forward!(search_here(scope: Scope, query: &str));
     forward!(toggle_column(c: Column));
-
-    /// A shortcut to each target in the shown folder (`FileList::create_shortcuts`).
-    pub(crate) fn create_shortcuts(&mut self, cx: &mut Context<Self>) {
-        self.with_list(cx, |l, views, _| l.create_shortcuts(views));
-    }
 
     /// Entries of the column menu (right click on the header) of `pane`'s list: every column with a check mark, the
     /// file's own columns first, then media, then the cloud sync state, separated by kind; Name stays.

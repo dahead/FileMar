@@ -91,6 +91,31 @@ impl TrashName {
     }
 }
 
+/// What "Create shortcut" makes of an item.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LinkKind {
+    /// A symbolic link "Link to name".
+    #[default]
+    Symlink,
+    /// A shell link "name - Shortcut.lnk" (Windows).
+    ShellLink,
+}
+
+impl LinkKind {
+    /// The first free path in `dir` for a shortcut to `target`: named after the target in the UI language, counted
+    /// up when that name is taken. A shell link is a file whatever the target is.
+    pub fn free_path(self, dir: &std::path::Path, target: &filemar_fs::path::Item) -> PathBuf {
+        use filemar_fs::path::{NameShape, unique_name};
+        let name = target.name();
+        match self {
+            LinkKind::ShellLink => {
+                unique_name(dir, filemar_i18n::tf!("common.shortcut_lnk", name), NameShape::File, None)
+            }
+            LinkKind::Symlink => unique_name(dir, filemar_i18n::tf!("common.link_to", name), target.name_shape(), None),
+        }
+    }
+}
+
 /// The system filemar runs on, for what differs by it without being a function of its own: the examples shown for
 /// paths, the usual update package, where to get a missing program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -126,8 +151,8 @@ pub struct Capabilities {
     pub open_with_dialog: bool,
     /// What the user knows the trash as.
     pub trash_name: TrashName,
-    /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
-    pub shell_links: bool,
+    /// What "Create shortcut" makes.
+    pub shortcut: LinkKind,
     /// The system draws a thin border around the window whose color can be set (Windows 11,
     /// [`crate::WindowChrome::set_window_border_color`]); otherwise the app paints its own.
     pub system_border: bool,

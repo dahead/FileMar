@@ -378,8 +378,6 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
         Cmd::Open => p.open_selected(cx),
         Cmd::OpenInNewTab => p.open_selected_in_new_tabs(cx),
         Cmd::OpenFileLocation => p.open_file_location(cx),
-        Cmd::OpenInTerminal => p.shown(cx).open_terminal(),
-        Cmd::CreateShortcut => p.create_shortcuts(cx),
         Cmd::View(mode) => p.set_mode(mode, cx),
         Cmd::Zoom(step) => p.zoom(step, cx),
         _ if let Some(vc) = cmd.view_cmd() => {

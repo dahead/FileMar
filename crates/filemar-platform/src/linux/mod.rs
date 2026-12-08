@@ -59,7 +59,7 @@ impl Platform for LinuxPlatform {
             os: crate::types::Os::Linux,
             open_with_dialog: false,
             trash_name: crate::types::TrashName::Trash,
-            shell_links: false,
+            shortcut: crate::types::LinkKind::Symlink,
             system_border: false,
             system_caption: false,
             slash_share_lists: false,

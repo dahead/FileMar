@@ -69,7 +69,7 @@ impl Platform for WindowsPlatform {
             os: crate::types::Os::Windows,
             open_with_dialog: true,
             trash_name: crate::types::TrashName::RecycleBin,
-            shell_links: true,
+            shortcut: crate::types::LinkKind::ShellLink,
             system_border: true,
             system_caption: true,
             slash_share_lists: true,

@@ -1,12 +1,11 @@
-//! "Open file location" (search results), "Open link target", "Create shortcut" and "Open in terminal" of the
-//! list.
+//! "Open file location" (search results) and "Open link target" of the list, and the selected folders' paths.
 
 use super::FileList;
 use super::receive::Async;
 use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
 
-use filemar_fs::path::{Item, LocalPath, NameShape, Place, unique_name};
+use filemar_fs::path::{Item, LocalPath, Place};
 use gpui::Context;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -77,29 +76,6 @@ impl FileList {
         });
     }
 
-    /// Creates a shortcut to each target in the shown folder (Windows: "name - Shortcut.lnk"; elsewhere a
-    /// symbolic link "Link to name") on a worker; the watcher shows them.
-    pub(in crate::list) fn create_shortcuts(&mut self, views: &mut ViewStates) {
-        let targets = self.targets(views).items;
-        let Some(dir) = self.core.local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
-        let (platform, send) = (filemar_platform::current(), self.sender());
-        let lnk = platform.capabilities().shell_links;
-        filemar_ui_base::worker::spawn("create-link", move || {
-            for target in targets {
-                let name = target.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let free: PathBuf = if lnk {
-                    unique_name(&dir, filemar_i18n::tf!("common.shortcut_lnk", name), NameShape::File, None)
-                } else {
-                    unique_name(&dir, filemar_i18n::tf!("common.link_to", name), target.name_shape(), None)
-                };
-                let link = dir.join(free.file_name().unwrap_or_default());
-                if let Err(e) = platform.items().create_link(&target.path, &link) {
-                    return send(Async::failed(Action::CreateShortcut(name).failed(e)));
-                }
-            }
-        });
-    }
-
     /// Full paths of the selected folders in view order (in the landscape, else of the picked scanned folders).
     pub(in crate::list) fn selected_folder_paths(&self, views: &ViewStates) -> Vec<PathBuf> {
         if self.has_view_targets(views) {
@@ -108,21 +84,6 @@ impl FileList {
         let own = self.core.sel().in_order(self.core.shown().view()).filter(|&i| self.core.listing().item(i).is_dir());
         let deep = self.core.deep().items().into_iter().filter(Item::is_folder).map(|i| i.path);
         own.map(|i| self.item_path(i)).chain(deep).collect()
-    }
-
-    /// Opens the system's terminal in the selected folder, or in the shown one.
-    pub(in crate::list) fn open_terminal(&self, views: &ViewStates) {
-        let dir = match self.selected_folder_paths(views).as_slice() {
-            [one] => one.clone(),
-            _ => self.core.folder().to_path_buf(),
-        };
-        let (platform, send) = (filemar_platform::current(), self.sender());
-        filemar_ui_base::worker::spawn("open-terminal", move || {
-            let opened = crate::archive::require_local(&dir).and_then(|dir| platform.launcher().open_terminal(&dir));
-            if let Err(e) = opened {
-                send(Async::failed(Action::OpenTerminal.failed(e)));
-            }
-        });
     }
 }
 
