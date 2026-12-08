@@ -13,6 +13,7 @@ use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::core::ItemRef;
+use filemar_view::file_age::FileAge;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use gpui::{Bounds, Corners, Pixels, RenderImage, Window, px, size};
@@ -219,10 +220,10 @@ impl Stage<'_> {
             if o.hidden {
                 look |= HIDDEN;
             }
-            match it.modified.and_then(|m| today.since(m)) {
-                Some(age) if age < tp::RECENT => look |= RECENT,
-                Some(age) if age > tp::OLD => look |= OLD,
-                _ => {}
+            match FileAge::of(it.modified, today) {
+                FileAge::Recent => look |= RECENT,
+                FileAge::Old => look |= OLD,
+                FileAge::Normal => {}
             }
             let pic = self.pic(vcx, o.item);
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.watch.drop_in(vcx, o.item, now) };

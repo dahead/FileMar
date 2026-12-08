@@ -14,6 +14,7 @@ use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
+use filemar_view::file_age::FileAge;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_roles::{FrameInfo, ViewPaint};
 use gpui::App;
@@ -219,10 +220,10 @@ impl FpsCanvas {
             if it.is_hidden() {
                 look |= render::HIDDEN;
             }
-            match it.modified.and_then(|m| today.since(m)) {
-                Some(age) if age < tf::RECENT => look |= render::RECENT,
-                Some(age) if age > tf::OLD => look |= render::OLD,
-                _ => {}
+            match FileAge::of(it.modified, today) {
+                FileAge::Recent => look |= render::RECENT,
+                FileAge::Old => look |= render::OLD,
+                FileAge::Normal => {}
             }
             let grow = if reduce { 1.0 } else { watch.live.spawn_scale(&vcx.read(), s.item, now) };
             animating |= grow < 1.0;

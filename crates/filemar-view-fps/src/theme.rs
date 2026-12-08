@@ -42,9 +42,6 @@ pub(crate) const SHADE_MIN: f32 = 0.3;
 pub(crate) const SHADE_LEVELS: f32 = 16.0;
 /// Walls facing north or south are a little darker, so corners read.
 pub(crate) const SIDE_SHADE: f32 = 0.8;
-/// Files changed within this time glow; files untouched for longer than the second look worn.
-pub(crate) const RECENT: Duration = days(1);
-pub(crate) const OLD: Duration = days(2 * 365);
 
 const fn days(n: u64) -> Duration {
     Duration::from_secs(n * 24 * 3600)

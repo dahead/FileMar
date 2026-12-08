@@ -215,7 +215,7 @@ Review item 6 is closed after D9e.
 | Commit | What | Findings |
 |---|---|---|
 | D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest), MT5 (tip id) |
-| D30a | `SubfolderCounts`, `ItemFingerprint`, `FileAge` in `filemar-view` | FP13, TI12 (fingerprint), SC6 (fingerprint) |
+| D30a **done** | `SubfolderCounts` with `CountRequest` and `Counted` (also the platformer's copy of the scan), `ItemFingerprint` with `Arrivals` (the removed and added items without the renamed ones), `FileAge` with one pair of limits (a day, two years; a time after now counts as recent in every view) | FP13, TI12 (fingerprint), SC6 (fingerprint) |
 | D30b | the `explore` module | PL1 |
 | D31 | library | LB1, LB4, LB5 |
 | D32 | calendar; `DateKind` moves to fs | CA1, CA2, CA6, CA7 |

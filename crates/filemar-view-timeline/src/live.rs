@@ -11,10 +11,10 @@ use crate::model::{AxisTime, Skyline};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_view::core::ItemRef;
+use filemar_view::item_fingerprint::{Arrivals, ItemFingerprint};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::Rgba;
 
@@ -106,14 +106,9 @@ impl Timeline {
             return;
         }
         let now = filemar_ui_base::anim::now();
-        let key = |i: ItemIx| {
-            let it = vcx.core.listing().item(i);
-            (self.item_time(&vcx.read(), i), it.size, it.is_dir())
-        };
-        type Key = (Option<Timestamp>, u64, bool);
-        let gone: Vec<(ItemIx, Key)> = applied.removed.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let came: Vec<(ItemIx, Key)> = applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let renamed = |k: &Key, other: &[(ItemIx, Key)]| other.iter().any(|o| o.1 == *k);
+        let arrivals = Arrivals::of(applied, tm::LIVE_MAX, |i| {
+            ItemFingerprint::with_time(vcx.core.listing().item(i), self.item_time(&vcx.read(), i))
+        });
         let is_folder = |i: ItemIx| vcx.core.listing().item(i).is_dir();
         let hint = self
             .scenery
@@ -131,11 +126,11 @@ impl Timeline {
         let (u0, u1) = self.frame.lane_range();
         let mut falls = Vec::new();
         let mut flights = Vec::new();
-        for (item, k) in &gone {
-            if renamed(k, &came) || target == Some(*item) {
+        for item in arrivals.removed() {
+            if target == Some(item) {
                 continue;
             }
-            let Some(pos) = self.pos_of(&vcx.read(), *item) else { continue };
+            let Some(pos) = self.pos_of(&vcx.read(), item) else { continue };
             let Some(i) = self.sky.tower_of(pos) else { continue };
             let tower = self.sky.towers()[i];
             if tower.u + self.bar() < u0 || tower.u > u1 {
@@ -144,7 +139,7 @@ impl Timeline {
             let (v0, v1) = self.span(pos, self.stand(i, 1.0));
             let class = self.sky.classes()[pos];
             let color = if class == tm::FOLDER_RANK {
-                self.folder_color(&vcx.read(), *item, &colors)
+                self.folder_color(&vcx.read(), item, &colors)
             } else {
                 colors.segment(class)
             };
@@ -156,8 +151,7 @@ impl Timeline {
                 None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: item.as_u32() }),
             }
         }
-        let grows =
-            came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| (vcx.core.content().item_ref(*item), now));
+        let grows = arrivals.added().map(|item| (vcx.core.content().item_ref(item), now));
         let live = &mut self.scenery.live;
         live.falls.extend(falls);
         live.flights.extend(flights);

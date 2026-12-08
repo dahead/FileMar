@@ -45,18 +45,15 @@ use crate::theme as tm;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::SortKey;
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_fs::tree::Tree;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::ListCore;
 use filemar_view::core::NamedRef;
+use filemar_view::subfolder_counts::SubfolderCounts;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::Hover;
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 /// The view's id, the address of its worker messages.
 pub(crate) const ID: ViewId = ViewId::new("timeline");
@@ -202,14 +199,13 @@ struct Scenery {
 }
 
 /// The folders' weights: their scan, the scans that arrived (the weights are set for one of them), and the folders'
-/// entry counts with each folder's node in them, by name (a reload numbers the items anew).
+/// entry counts.
 #[derive(Default)]
 struct Weights {
     scan: scan::ScanState,
     scans: u64,
     weighed: Option<u64>,
-    folders: Option<Arc<Tree>>,
-    folder_nodes: HashMap<OsString, u32>,
+    counts: SubfolderCounts,
 }
 
 #[derive(Default)]

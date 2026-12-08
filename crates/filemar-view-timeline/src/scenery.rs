@@ -10,6 +10,7 @@ use filemar_fs::time::Timestamp;
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
+use filemar_view::file_age::FileAge;
 use filemar_view::view_cx::ViewMut;
 use gpui::Rgba;
 
@@ -59,8 +60,7 @@ impl Timeline {
 }
 
 impl Timeline {
-    /// Finds the lit windows (files changed within [`tm::RECENT`]) when the towers were built anew or a minute
-    /// passed.
+    /// Finds the lit windows (recently changed files) when the towers were built anew or a minute passed.
     pub(super) fn recent(&mut self, vcx: &mut ViewMut<'_>) {
         // Without the time zone's work: only the distance to the files' times counts.
         let now = Timestamp::now();
@@ -74,7 +74,7 @@ impl Timeline {
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         r.by_pos.extend(by_pos.iter().map(|&i| {
             let it = vcx.core.listing().item(i);
-            !it.is_dir() && it.modified.is_some_and(|m| m.age(now) <= tm::RECENT)
+            !it.is_dir() && FileAge::of(it.modified, now) == FileAge::Recent
         }));
         r.towers.clear();
         r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));

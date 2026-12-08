@@ -84,8 +84,8 @@ impl ViewLife for Timeline {
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
         if let Ok(scan) = msg.downcast::<super::scan::Scanned>() {
-            let super::scan::Scanned { refresh, tree, names } = *scan;
-            self.set_folders(vcx, (run, refresh), tree, names);
+            let super::scan::Scanned { refresh, counted } = *scan;
+            self.set_folders(vcx, (run, refresh), counted);
         }
     }
 }

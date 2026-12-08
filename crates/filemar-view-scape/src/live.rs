@@ -16,16 +16,13 @@ use crate::theme as sm;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::LocalPath;
-use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{NodeId, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
+use filemar_view::item_fingerprint::{Arrivals, ItemFingerprint};
 use filemar_view::view_cx::ViewRead;
 use std::ffi::OsString;
 use std::path::PathBuf;
-
-/// What tells a removed item and an added one apart as a rename: time, size and folder or not.
-type LiveKey = (Option<Timestamp>, u64, bool);
 
 /// Painting entries from here on are live blocks: sinking ones first, then gliding ones.
 pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
@@ -125,13 +122,7 @@ impl Live {
             return;
         }
         let now = filemar_ui_base::anim::now();
-        let key_of = |i: ItemIx| {
-            let it = &vcx.core.listing()[i];
-            (it.modified, it.size, it.is_dir())
-        };
-        let gone: Vec<(ItemIx, LiveKey)> = applied.removed.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
-        let came: Vec<(ItemIx, LiveKey)> = applied.added.iter().take(sm::LIVE_MAX).map(|&i| (i, key_of(i))).collect();
-        let renamed = |k: &LiveKey, other: &[(ItemIx, LiveKey)]| other.iter().any(|o| o.1 == *k);
+        let arrivals = Arrivals::of(applied, sm::LIVE_MAX, |i| ItemFingerprint::of(&vcx.core.listing()[i]));
         let is_folder = |i: ItemIx| vcx.core.listing()[i].is_dir();
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
@@ -143,11 +134,8 @@ impl Live {
         let target = hint.or(single).and_then(|t| sight.hint_block(vcx, key, t)).filter(|&t| in_view(t));
         let mut sinks = Vec::new();
         let mut glides = Vec::new();
-        for (item, k) in &gone {
-            if renamed(k, &came) {
-                continue;
-            }
-            let Some(b) = stage.block_of_item(key, *item) else { continue };
+        for item in arrivals.removed() {
+            let Some(b) = stage.block_of_item(key, item) else { continue };
             let block = stage.scene.blocks()[b as usize];
             let moving = |path| Moving { start: now, aabb: block.aabb, look: block.look, patina: block.patina, path };
             match target.filter(|_| !block.is_platform() && in_view(b)).and_then(|t| glide_path(&stage.scene, b, t)) {
@@ -155,7 +143,7 @@ impl Live {
                 None => sinks.push(moving(Vec::new())),
             }
         }
-        let grown = came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| vcx.core.content().item_ref(*item));
+        let grown = arrivals.added().map(|item| vcx.core.content().item_ref(item));
         self.sinks.extend(sinks);
         self.glides.extend(glides);
         self.grown.extend(grown.map(|r| (Grown::Item(r), now)));

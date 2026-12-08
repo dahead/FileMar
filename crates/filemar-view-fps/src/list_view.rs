@@ -120,9 +120,8 @@ impl ViewLife for Fps {
     }
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {
-        if let Ok(counted) = msg.downcast::<super::live::Counted>() {
-            let super::live::Counted { tree, names } = *counted;
-            self.watch.counts.set(vcx, run, tree, names);
+        if let Ok(counted) = msg.downcast::<filemar_view::subfolder_counts::Counted>() {
+            self.watch.counts.set(vcx, run, *counted);
         }
     }
 }

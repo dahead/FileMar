@@ -6,9 +6,10 @@
 //!   ([`view_cx`]), and the ports the app implements ([`view_host`]: settings, icons, tags; [`list_facts`]: what the
 //!   list knows beside the core).
 //! - What views share: the rows component ([`rows`]), item painting ([`paint`], [`marks`], [`icon`]), view parts
-//!   ([`view_parts`]), scans ([`scan_job`], [`node_tags`]), tables built from the items ([`built`]), what a command
-//!   acts on ([`item_targets`]), the file classes' colors ([`class_color`]), the views' own commands ([`view_cmd`]), settings rows ([`settings_rows`]) and worker messages ([`view_link`]) and the
-//!   drawn worlds' pixel art ([`art`]).
+//!   ([`view_parts`]), scans ([`scan_job`], [`node_tags`], [`subfolder_counts`]), tables built from the items ([`built`]), what a
+//!   command acts on ([`item_targets`]), the file classes' colors ([`class_color`]), a file's age ([`file_age`]),
+//!   renames in a watcher's changes ([`item_fingerprint`]), the views' own commands ([`view_cmd`]), settings rows
+//!   ([`settings_rows`]), worker messages ([`view_link`]) and the drawn worlds' pixel art ([`art`]).
 //! - The registered views ([`registry`]): each view's spec, and a list's states of them.
 
 pub mod art;
@@ -16,7 +17,9 @@ pub mod built;
 pub mod class_color;
 pub mod core;
 pub mod deep;
+pub mod file_age;
 pub mod icon;
+pub mod item_fingerprint;
 pub mod item_targets;
 pub mod layout;
 pub mod list_facts;
@@ -29,6 +32,7 @@ pub mod rows;
 pub mod scan_job;
 pub mod scroll;
 pub mod settings_rows;
+pub mod subfolder_counts;
 pub mod view_cmd;
 pub mod view_cx;
 pub mod view_host;

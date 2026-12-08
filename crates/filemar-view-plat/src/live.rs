@@ -12,14 +12,14 @@ use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::{Limits, NodeFlag, Tree, scan};
+use filemar_fs::tree::NodeFlag;
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
 use filemar_view::scan_job::{Feed, ScanJob};
+use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::ffi::OsString;
-use std::sync::Arc;
 
 /// Colors of the critters of the cleanup mode: an empty file, a broken link, a duplicate of a comparison.
 const EMPTY_FILE: u32 = 0xFFD8DCE8;
@@ -44,20 +44,19 @@ pub(super) struct Live {
 /// What the worker found out about the shown folder.
 #[derive(Default)]
 pub(crate) struct Found {
-    tree: Option<Arc<Tree>>,
-    names: Vec<OsString>,
+    counted: Option<Counted>,
     broken: Vec<OsString>,
     loops: Vec<OsString>,
     next: Option<LocalPath>,
 }
 
-/// The worker's findings for the shown folder: the worker for a load generation, the findings and the tree's node by
-/// folder name.
+/// The worker's findings for the shown folder: the worker for a load generation, the findings and the subfolders'
+/// entry counts.
 #[derive(Default)]
 pub(super) struct Scan {
     job: ScanJob<u64>,
     found: Found,
-    nodes: HashMap<OsString, u32>,
+    counts: SubfolderCounts,
     broken: HashSet<OsString>,
     loops: HashSet<OsString>,
 }
@@ -189,8 +188,7 @@ impl FolderWatch {
     }
 
     fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_fs::tree::Node> {
-        let node = *self.scan.nodes.get(vcx.core.listing().os_name(item))?;
-        self.scan.found.tree.as_deref()?.nodes().get(node as usize)
+        self.scan.counts.node(vcx, item)
     }
 
     /// Whether folder `item` denied reading it.
@@ -235,32 +233,23 @@ impl FolderWatch {
         let (mut tops, mut links) = (Vec::new(), Vec::new());
         for &i in vcx.core.shown().view() {
             let it = vcx.core.listing().item(i);
-            let name = vcx.core.listing().os_name(i).to_owned();
             if it.is_link() {
-                links.push(name);
+                links.push(vcx.core.listing().os_name(i).to_owned());
             } else if it.is_dir() && tops.len() < tp::SCAN_FOLDERS {
-                tops.push(name);
+                tops.push(i);
             }
         }
         let Some(root) = vcx.core.local_folder().cloned() else { return };
+        let request = CountRequest::of(&vcx.read(), tops);
         let (_, control) = self.scan.job.start();
-        let limits = Limits {
-            levels: 1,
-            files_per_dir: 0,
-            dirs_per_dir: 0,
-            max_nodes: tops.len() as u32 + 1,
-            show_hidden: vcx.core.shown().show_hidden(),
-            mounted_tops: true,
-        };
         let (send, reader, hidden) =
             (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader(), vcx.core.shown().show_hidden());
         let started = filemar_ui_base::worker::spawn("plat-scan", move || {
             let mut found = Found::default();
-            if !tops.is_empty() {
-                let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) else { return };
-                found.tree = Some(Arc::new(tree));
+            if let Some(request) = request {
+                let Some(counted) = request.read(&control) else { return };
+                found.counted = Some(counted);
             }
-            found.names = tops;
             let here = std::fs::canonicalize(&root).ok();
             for name in links {
                 if control.is_cancelled() {
@@ -283,13 +272,13 @@ impl FolderWatch {
     }
 
     /// The worker's findings arrived (dropped when they are for another load).
-    pub(crate) fn set_found(&mut self, vcx: &mut ViewMut<'_>, generation: u64, found: Found) {
+    pub(crate) fn set_found(&mut self, vcx: &mut ViewMut<'_>, generation: u64, mut found: Found) {
         if generation != vcx.core.content().load_generation() {
             return;
         }
         let s = &mut self.scan;
         s.job.finish();
-        s.nodes = found.names.iter().enumerate().map(|(node, name)| (name.clone(), node as u32)).collect();
+        s.counts = found.counted.take().map(SubfolderCounts::from).unwrap_or_default();
         s.broken = found.broken.iter().cloned().collect();
         s.loops = found.loops.iter().cloned().collect();
         s.found = found;

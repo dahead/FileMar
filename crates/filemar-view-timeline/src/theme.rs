@@ -110,9 +110,8 @@ pub(crate) const SPOT_LIGHT: f32 = 0.45;
 pub(crate) const SPOT_DIM: f32 = 0.62;
 pub(crate) const SPOT_FADE: Duration = Duration::from_millis(200);
 
-/// Lit windows: a file changed within this time gets a warm window in its segment, as wide as this share of the
-/// tower (between the least and the most width), and in a dark theme a faint halo of this width around it.
-pub(crate) const RECENT: Duration = Duration::from_secs(86_400);
+/// Lit windows: a recently changed file gets a warm window in its segment, as wide as this share of the tower
+/// (between the least and the most width), and in a dark theme a faint halo of this width around it.
 pub(crate) const WINDOW_SHARE: f32 = 0.34;
 pub(crate) const WINDOW_MIN: f32 = 1.5;
 pub(crate) const WINDOW_MAX: f32 = 7.0;

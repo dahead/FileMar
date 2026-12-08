@@ -8,20 +8,10 @@ use super::render::SpriteDraw;
 use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::tree::{Limits, Tree, scan};
 use filemar_view::scan_job::{Feed, ScanJob};
+use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
-
-/// The entry counts of the folder's subfolders from the first-person view's worker (the run is the load
-/// generation): the tree and the folders' names.
-pub(crate) struct Counted {
-    pub(crate) tree: Arc<Tree>,
-    pub(crate) names: Vec<std::ffi::OsString>,
-}
 
 /// A removed file fading out where it stood.
 #[derive(Clone, Copy)]
@@ -48,13 +38,11 @@ pub(crate) struct Live {
     ghosts: Vec<Ghost>,
 }
 
-/// The entry counts of the shown folder's subfolders: the scan for a load generation, the tree and its node by
-/// folder name.
+/// The entry counts of the shown folder's subfolders: the scan for a load generation and what it read.
 #[derive(Default)]
 pub(crate) struct Counts {
     job: ScanJob<u64>,
-    tree: Option<Arc<Tree>>,
-    nodes: HashMap<OsString, u32>,
+    read: SubfolderCounts,
 }
 
 fn hash_name(name: &std::ffi::OsStr) -> u64 {
@@ -132,10 +120,7 @@ impl Live {
 impl Counts {
     /// The entry count of folder `item`, once read.
     pub(crate) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
-        let c = self;
-        let node = *c.nodes.get(vcx.core.listing().os_name(item))?;
-        let n = &c.tree.as_deref()?.nodes()[node as usize];
-        n.contents().map(|c| c.entries)
+        self.read.count(vcx, item)
     }
 
     /// Whether the counts of the shown folder are still being read.
@@ -167,32 +152,15 @@ impl Counts {
         if vcx.feed() == Feed::List {
             return;
         }
-        let tops: Vec<OsString> = vcx
-            .core
-            .shown()
-            .view()
-            .iter()
-            .filter(|&&i| vcx.core.listing().item(i).is_dir())
-            .take(tf::SCAN_FOLDERS)
-            .map(|&i| vcx.core.listing().os_name(i).to_owned())
-            .collect();
-        if tops.is_empty() {
+        let read = vcx.read();
+        let Some(request) = CountRequest::of(&read, CountRequest::shown_folders(&read, tf::SCAN_FOLDERS)) else {
             return;
-        }
-        let Some(root) = vcx.core.local_folder().cloned() else { return };
-        let (_, control) = self.job.start();
-        let limits = Limits {
-            levels: 1,
-            files_per_dir: 0,
-            dirs_per_dir: 0,
-            max_nodes: tops.len() as u32 + 1,
-            show_hidden: vcx.core.shown().show_hidden(),
-            mounted_tops: true,
         };
-        let (send, reader) = (vcx.core.view_sender(super::ID), filemar_platform::current().dir_reader());
+        let (_, control) = self.job.start();
+        let send = vcx.core.view_sender(super::ID);
         let started = filemar_ui_base::worker::spawn("fps-count", move || {
-            if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
-                send.send(generation, Counted { tree: Arc::new(tree), names: tops });
+            if let Some(counted) = request.read(&control) {
+                send.send(generation, counted);
             }
         });
         if !started {
@@ -201,13 +169,11 @@ impl Counts {
     }
 
     /// Counts arrived from the worker (dropped when they are for another load).
-    pub(crate) fn set(&mut self, vcx: &mut ViewMut<'_>, generation: u64, tree: Arc<Tree>, names: Vec<OsString>) {
+    pub(crate) fn set(&mut self, vcx: &mut ViewMut<'_>, generation: u64, counted: Counted) {
         if generation != vcx.core.content().load_generation() {
             return;
         }
-        let c = self;
-        c.job.finish();
-        c.nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
-        c.tree = Some(tree);
+        self.job.finish();
+        self.read = SubfolderCounts::from(counted);
     }
 }
