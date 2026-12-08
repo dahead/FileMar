@@ -4,7 +4,7 @@
 
 use super::art;
 use super::paint::PlatCanvas;
-use crate::model::{self, Content, Family};
+use crate::model::{self, Content, Family, ThemeId};
 use filemar_fs::tree::FileClass;
 use filemar_platform::{Location, LocationKind};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -68,6 +68,6 @@ fn is_downloads(locations: &[Location], folder: &Path) -> bool {
 }
 
 /// The theme of a folder whose content is not read: the default family, its variant by the path.
-pub(super) fn theme_of(path: &Path) -> usize {
+pub(super) fn theme_of(path: &Path) -> ThemeId {
     art::theme_for(Family::Outdoor, super::hash_of(path) as u32)
 }

@@ -75,7 +75,7 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
-use crate::model::Body;
+use crate::model::{Body, Ground};
 use crate::model::{GROUND, PART_ITEMS, WAY_UP_X};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
@@ -179,9 +179,8 @@ impl Plat {
             self.exhibits.fanned = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
             self.paint.theme_for = None;
-            self.course.cave =
-                vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len())
-                    > crate::theme::UNDERGROUND;
+            let depth = vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len());
+            self.course.ground = if depth > crate::theme::UNDERGROUND { Ground::Cave } else { Ground::Surface };
         }
         self.course.part = self.course.part.min(parts(&vcx.read()) - 1);
         let arrival = self.course.arrival(vcx);

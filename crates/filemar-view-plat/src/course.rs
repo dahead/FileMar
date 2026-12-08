@@ -3,7 +3,7 @@
 //! which item the character's place means; building it is in [`super::stacks`].
 
 use super::stacks::Stacks;
-use crate::model::Level;
+use crate::model::{Ground, Level};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_view::built::ViewStamp;
@@ -16,7 +16,7 @@ pub(crate) type BuiltFor = (ViewStamp, u64, usize, bool);
 /// The level and what it was built for: the level, the part shown, what it was built for, the folder it shows
 /// (another one starts the character at the left end), the folder just left upwards (the character arrives at its
 /// door once it is in the level), the item the character starts at when the view is switched on (the list's cursor),
-/// the seed and whether it is a cave, and the object the character stands at and the house it stands in front of.
+/// the seed and whether it lies on the surface or in a cave, and the object the character stands at and the house it stands in front of.
 #[derive(Default)]
 pub(crate) struct Course {
     pub(crate) level: Level,
@@ -26,7 +26,7 @@ pub(crate) struct Course {
     pub(crate) came_from: Option<Place>,
     pub(crate) start_at: Option<ItemRef>,
     pub(crate) seed: u32,
-    pub(crate) cave: bool,
+    pub(crate) ground: Ground,
     pub(crate) at: Option<usize>,
     pub(crate) house: Option<usize>,
 }

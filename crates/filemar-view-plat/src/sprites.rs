@@ -4,6 +4,7 @@
 //! code a terminal with a keyboard, anything else a crate. Drawn by small procedures, outlined dark so they read on
 //! any ground. Built once per process.
 
+use filemar_fs::tree::FileClass;
 use filemar_view::art::{Tex, mix, noise, scale};
 use std::sync::OnceLock;
 
@@ -14,22 +15,43 @@ pub(super) const CANVAS: (usize, usize, usize, usize) = (7, 6, 18, 14);
 
 const OUTLINE: u32 = 0xFF1B1E24;
 
-/// The sprites by the file classes' art index (`filemar_view::art::class_index`): document, code, image, audio, video,
-/// archive, binary, other.
-pub(super) fn sprites() -> &'static [Tex; 8] {
+/// The file objects, one per shape.
+pub(super) struct Sprites {
+    scroll: Tex,
+    terminal: Tex,
+    painting: Tex,
+    speaker: Tex,
+    television: Tex,
+    chest: Tex,
+    crate_box: Tex,
+}
+
+impl Sprites {
+    /// The object of files of `class`.
+    pub(crate) fn of(&self, class: FileClass) -> &Tex {
+        match class {
+            FileClass::Document => &self.scroll,
+            FileClass::Code => &self.terminal,
+            FileClass::Image => &self.painting,
+            FileClass::Audio => &self.speaker,
+            FileClass::Video => &self.television,
+            FileClass::Archive => &self.chest,
+            FileClass::Binary | FileClass::Other => &self.crate_box,
+        }
+    }
+}
+
+pub(super) fn sprites() -> &'static Sprites {
     // Made on first use; process-wide because the sprites are the same for every tab.
-    static SPRITES: OnceLock<[Tex; 8]> = OnceLock::new();
-    SPRITES.get_or_init(|| {
-        [
-            outlined(scroll()),
-            outlined(terminal()),
-            outlined(painting()),
-            outlined(speaker()),
-            outlined(television()),
-            outlined(chest()),
-            outlined(crate_box()),
-            outlined(crate_box()),
-        ]
+    static SPRITES: OnceLock<Sprites> = OnceLock::new();
+    SPRITES.get_or_init(|| Sprites {
+        scroll: outlined(scroll()),
+        terminal: outlined(terminal()),
+        painting: outlined(painting()),
+        speaker: outlined(speaker()),
+        television: outlined(television()),
+        chest: outlined(chest()),
+        crate_box: outlined(crate_box()),
     })
 }
 

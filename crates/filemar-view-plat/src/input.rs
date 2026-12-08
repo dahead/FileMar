@@ -39,7 +39,7 @@ impl Stage<'_> {
         let slack = 3.0;
         self.course.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
-            let h = super::render::pic_height(self.pic(vcx, o.item));
+            let h = self.exhibit(vcx, o.item).height();
             let half = h / 2.0;
             Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack)).contains(q)
         })

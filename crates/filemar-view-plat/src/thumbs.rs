@@ -4,17 +4,19 @@
 //! thumbnails are shrunk per frame (the rest in the next ones), so a folder full of photos streams in without a
 //! slow frame.
 
-use super::render::{ObjDraw, Pic};
+use super::render::ObjDraw;
 use super::sprites::CANVAS;
 use super::stacks::Exhibits;
+use crate::model::Exhibit;
 use crate::theme as tp;
+use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::{pixel, pixel_channels};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, LocalItem, ThumbStamp, with_icons};
 use gpui::App;
 
-/// The image class's art index (`filemar_view::art::class_index`).
-const IMAGE: u8 = 2;
+/// What a painting shows: an image file.
+const PAINTING: Exhibit = Exhibit::File(FileClass::Image);
 
 impl Exhibits {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
@@ -25,7 +27,7 @@ impl Exhibits {
             self.thumbs.clear();
             self.thumbs_for = Some(stamp);
         }
-        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
+        let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
         let local = vcx.core.local_folder().is_some();
         if !wanted || !vcx.host().settings(cx).list.show_thumbnails || !local || vcx.in_search() {
             return false;
@@ -36,7 +38,7 @@ impl Exhibits {
             let generation = vcx.core.content_mut().icon_generation(icons);
             let Some(folder) = vcx.core.local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
-            for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
+            for d in draws.iter().filter(|d| d.exhibit == PAINTING) {
                 if self.thumbs.contains_key(&d.item) {
                     continue;
                 }

@@ -9,11 +9,12 @@ use super::act::Act;
 use super::hud::OwnHit;
 use super::hud::PlatHud;
 use super::labels::{label_colors, sign_text};
-use super::render::Pic;
 use super::{Overlay, Stage};
+use crate::model::{Exhibit, MarkShape};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
+use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -30,20 +31,18 @@ const PATH: Rgba = Rgba { r: 0.85, g: 0.72, b: 0.45, a: 0.8 };
 const UNVISITED: Rgba = Rgba { r: 0.55, g: 0.57, b: 0.6, a: 1.0 };
 const UNDERGROUND: Rgba = Rgba { r: 0.1, g: 0.08, b: 0.06, a: 0.55 };
 
-/// A kind's color (Okabe–Ito, readable with color blindness) by the file classes' art index, and its shape:
-/// 0 square, 1 circle, 2 diamond.
-fn kind_look(art: u8) -> (Rgba, u8) {
-    let c = |rgb: u32| gpui::rgb(rgb);
-    match art {
-        0 => (c(0x56B4E9), 0),
-        1 => (c(0x0072B2), 0),
-        2 => (c(0x009E73), 1),
-        3 => (c(0xCC79A7), 1),
-        4 => (c(0xD55E00), 1),
-        5 => (c(0xE69F00), 2),
-        6 => (c(0xF0E442), 2),
-        _ => (c(0x999999), 0),
-    }
+/// The color of a file class's mark (Okabe–Ito, readable with color blindness).
+fn mark_color(class: FileClass) -> Rgba {
+    gpui::rgb(match class {
+        FileClass::Document => 0x56B4E9,
+        FileClass::Code => 0x0072B2,
+        FileClass::Image => 0x009E73,
+        FileClass::Audio => 0xCC79A7,
+        FileClass::Video => 0xD55E00,
+        FileClass::Archive => 0xE69F00,
+        FileClass::Binary => 0xF0E442,
+        FileClass::Other => 0x999999,
+    })
 }
 
 /// A folder on the world map.
@@ -146,7 +145,7 @@ impl PlatHud {
             let current = Some(&p.place) == vcx.core.place();
             let visited = self.visited.contains(&p.place);
             if visited {
-                let fill = super::art::THEMES[super::kind::theme_of(&p.place.to_path())].top;
+                let fill = super::art::Theme::of(super::kind::theme_of(&p.place.to_path())).top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
             } else {
                 pt.circle_filled(c, tp::MAP_NODE, tp::PLATE_SOLID);
@@ -225,12 +224,12 @@ impl PlatHud {
                 pt.circle_stroke(c, cell * 0.62, 2.0, accent);
             }
             let alpha = if hidden { 0.5 } else { 1.0 };
-            match stage.pic(vcx, item) {
-                Pic::File(art) => mark(pt, c, cell * 0.36, kind_look(art), alpha),
-                Pic::Critter(color) => {
-                    pt.circle_filled(c, cell * 0.3, Rgba { a: alpha, ..gpui::rgb(color & 0xFF_FFFF) })
+            match stage.exhibit(vcx, item) {
+                Exhibit::File(class) => mark(pt, c, cell * 0.36, class, alpha),
+                Exhibit::Problem(problem) => {
+                    pt.circle_filled(c, cell * 0.3, Rgba { a: alpha, ..gpui::rgb(problem.color() & 0xFF_FFFF) })
                 }
-                _ => {
+                Exhibit::House(_) => {
                     let house = Rect::from_center_size(c, v2(cell * 0.7, cell * 0.95));
                     pt.rect(house, 1.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
                 }
@@ -259,15 +258,15 @@ impl PlatHud {
     }
 }
 
-/// A kind's mark: its shape in its color.
-fn mark(pt: &mut Painter, c: V2, r: f32, (color, shape): (Rgba, u8), alpha: f32) {
-    let color = Rgba { a: alpha, ..color };
-    match shape {
-        1 => pt.circle_filled(c, r, color),
-        2 => pt.polygon(
+/// The mark of a file of `class`: its shape in its color.
+fn mark(pt: &mut Painter, c: V2, r: f32, class: FileClass, alpha: f32) {
+    let color = Rgba { a: alpha, ..mark_color(class) };
+    match MarkShape::of(class) {
+        MarkShape::Circle => pt.circle_filled(c, r, color),
+        MarkShape::Diamond => pt.polygon(
             &[c + v2(0.0, -r * 1.2), c + v2(r * 1.2, 0.0), c + v2(0.0, r * 1.2), c + v2(-r * 1.2, 0.0)],
             color,
         ),
-        _ => pt.rect(Rect::from_center_size(c, v2(2.0 * r, 2.0 * r)), 2.0, color),
+        MarkShape::Square => pt.rect(Rect::from_center_size(c, v2(2.0 * r, 2.0 * r)), 2.0, color),
     }
 }

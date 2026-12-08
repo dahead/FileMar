@@ -1,7 +1,6 @@
 //! The pixel art shared by the drawn worlds (the first-person view and the platformer): textures as `0xAARRGGBB`
-//! pixels ([`Tex`], alpha 0: see-through), the color math the procedures draw with, and the file classes' art index.
+//! pixels ([`Tex`], alpha 0: see-through), and the color math the procedures draw with.
 
-use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::{opaque, pixel, pixel_channels};
 
 /// The color the tagger's stripe and the marker get from the theme's accent (replaced when drawing).
@@ -20,20 +19,6 @@ impl Tex {
         let x = ((u * self.w as f32) as usize).min(self.w - 1);
         let y = ((v * self.h as f32) as usize).min(self.h - 1);
         self.px[y * self.w + x]
-    }
-}
-
-/// The art index of a file class (its sprite, its picture in the platformer).
-pub fn class_index(c: FileClass) -> usize {
-    match c {
-        FileClass::Document => 0,
-        FileClass::Code => 1,
-        FileClass::Image => 2,
-        FileClass::Audio => 3,
-        FileClass::Video => 4,
-        FileClass::Archive => 5,
-        FileClass::Binary => 6,
-        FileClass::Other => 7,
     }
 }
 

@@ -6,8 +6,7 @@
 use super::Stage;
 use super::hud::key_label;
 use super::labels::{label_colors, parent_name};
-use super::render::Pic;
-use crate::model::Action;
+use crate::model::{Action, Exhibit, FileProblem, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
@@ -59,16 +58,23 @@ impl Stage<'_> {
         let (title, detail, hint, top) = if let Some(o) = self.course.at.and_then(|k| self.course.level.objects.get(k))
         {
             let archive = matches!(vcx.item_place(o.item), Some(filemar_fs::path::Place::Archive(_)));
-            let hint = match self.pic(vcx, o.item) {
+            let exhibit = self.exhibit(vcx, o.item);
+            let hint = match exhibit {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
-                Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),
-                _ if archive => tf!("plat.archive_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
-                _ => tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
+                Exhibit::Problem(FileProblem::EmptyFile | FileProblem::BrokenLink | FileProblem::Duplicate) => {
+                    tf!("plat.critter_hint", k(Action::Tag))
+                }
+                Exhibit::File(_) | Exhibit::House(_) if archive => {
+                    tf!("plat.archive_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp))
+                }
+                Exhibit::File(_) | Exhibit::House(_) => {
+                    tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp))
+                }
             };
             if let Some(h) = house {
                 behind = tf!("plat.house_behind", UP, vcx.display_name(h.item));
             }
-            let top = super::render::pic_height(self.pic(vcx, o.item));
+            let top = exhibit.height();
             let name = vcx.display_name(o.item).to_owned();
             let mut detail = self.detail(vcx, o.item);
             if o.count > 1 {
@@ -78,12 +84,14 @@ impl Stage<'_> {
             }
             (name, detail, hint, self.screen_at(o.x * T, o.y * T - top - 4.0))
         } else if let Some(h) = house {
-            let hint = match self.pic(vcx, h.item) {
-                Pic::Gate => t("plat.gate_hint").to_owned(),
-                _ if carrying => {
+            let hint = match self.house_kind(vcx, h.item) {
+                HouseKind::Gate => t("plat.gate_hint").to_owned(),
+                HouseKind::Door | HouseKind::Portal | HouseKind::Loop if carrying => {
                     tf!("plat.house_hint_drop", UP, k(Action::Drop), k(Action::Tag))
                 }
-                _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
+                HouseKind::Door | HouseKind::Portal | HouseKind::Loop => {
+                    tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp))
+                }
             };
             let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
             let name = vcx.display_name(h.item).to_owned();

@@ -38,10 +38,9 @@ pub(super) fn paint(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32)) {
         blend(c, x, py, POST);
     }
     // A swing: the bell's mouth leans to the side, less and less.
-    let swing = if (0.0..tp::RING).contains(&o.ring) {
-        (o.ring * tp::RING_SPEED).sin() * tp::RING_LEAN * (1.0 - o.ring / tp::RING)
-    } else {
-        0.0
+    let swing = match o.rung.filter(|t| (0.0..tp::RING).contains(t)) {
+        Some(t) => (t * tp::RING_SPEED).sin() * tp::RING_LEAN * (1.0 - t / tp::RING),
+        None => 0.0,
     };
     for r in 0..h {
         let k = r as f32 / (h - 1).max(1) as f32;

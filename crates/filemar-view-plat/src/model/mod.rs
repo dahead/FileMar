@@ -6,10 +6,12 @@
 //! lays a level out on the [`terrain`] (pedestals and steps), [`house`] sizes the houses, [`body`] moves the character
 //! (forgiving jumps: coyote time, jump buffering, variable height), [`bell`] rings the bell over a file that toggles
 //! its selection, [`reach`] checks that a level can be walked without ringing one, [`kind`] picks a folder's theme
-//! family, [`sign`] names the sort groups, [`settings`] holds the view's preferences and keys.
+//! family, [`exhibit`] says what an item is shown as, [`sign`] names the sort groups, [`settings`] holds the view's
+//! preferences and keys.
 
 mod bell;
 mod body;
+mod exhibit;
 mod house;
 mod kind;
 mod level;
@@ -19,8 +21,9 @@ mod sign;
 mod terrain;
 pub(crate) use bell::{RISE as BELL_RISE, SIZE as BELL_SIZE, rung as bell_rung};
 pub(crate) use body::{Body, Facing, HALF_W, Input};
+pub(crate) use exhibit::{Exhibit, FileProblem, HouseKind, MarkShape};
 pub(crate) use house::{HOUSE_W, height as house_height, lit as house_lit};
-pub(crate) use kind::{Content, Family, classify};
+pub(crate) use kind::{Content, Family, Ground, ThemeId, classify};
 pub(crate) use level::{Entry, FILE_W, GROUND, Level, PART_ITEMS, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 pub(crate) use reach::check as check_reach;
 pub(crate) use settings::{Action, PlatPixels, PlatSettings};

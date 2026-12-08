@@ -19,6 +19,38 @@ pub(crate) enum Family {
     Factory,
 }
 
+/// One theme: a family and which of its variants. Made by [`ThemeId::pick`] only, so the variant always exists.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct ThemeId {
+    family: Family,
+    variant: usize,
+}
+
+impl ThemeId {
+    /// The theme of a folder of `family` whose path hashes to `seed`, among the family's `variants` themes: the
+    /// hash picks the variant, so two folders of one kind still look apart.
+    pub(crate) fn pick(family: Family, seed: u32, variants: usize) -> ThemeId {
+        ThemeId { family, variant: seed as usize % variants.max(1) }
+    }
+
+    pub(crate) fn family(self) -> Family {
+        self.family
+    }
+
+    /// Which of the family's themes, counted from the first.
+    pub(crate) fn variant(self) -> usize {
+        self.variant
+    }
+}
+
+/// Where a level lies: folders deep below their drive are caves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Ground {
+    #[default]
+    Surface,
+    Cave,
+}
+
 /// What a folder holds, as far as its kind goes.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Content {

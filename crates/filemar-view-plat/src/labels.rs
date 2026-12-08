@@ -109,7 +109,7 @@ impl Stage<'_> {
             if !visible(o.x * T) || course.at == Some(k) {
                 continue;
             }
-            let top = super::render::pic_height(self.pic(vcx, o.item));
+            let top = self.exhibit(vcx, o.item).height();
             let at = self.screen_at(o.x * T, o.y * T - top - 3.0);
             let color = if o.hidden { dim } else { text };
             let r = paint_plate(

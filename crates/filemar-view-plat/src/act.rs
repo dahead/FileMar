@@ -6,10 +6,9 @@
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
 
-use super::backpack::HouseKind;
-use super::render::Pic;
+use super::player::PoseKind;
 use super::{Overlay, Plat, Then};
-use crate::model::{Action, Facing};
+use crate::model::{Action, Exhibit, Facing, HouseKind};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
@@ -71,7 +70,7 @@ impl Plat {
                 match self.course.focus_item(&vcx.read()) {
                     Some(item) => {
                         self.exhibits.toggle(vcx, item);
-                        self.player.pose(true);
+                        self.player.pose(PoseKind::Tag);
                     }
                     None => self.screen.toast(vcx, t("plat.nothing_to_tag").to_owned()),
                 }
@@ -231,7 +230,7 @@ impl Plat {
         if self.camera.transition.is_some() {
             return;
         }
-        self.player.pose(false);
+        self.player.pose(PoseKind::Interact);
         if self.take_way(vcx, cx) {
             return vcx.notify();
         }
@@ -256,7 +255,7 @@ impl Plat {
         if self.camera.transition.is_some() {
             return;
         }
-        self.player.pose(false);
+        self.player.pose(PoseKind::Interact);
         if self.take_way(vcx, cx) {
             return vcx.notify();
         }
@@ -307,18 +306,22 @@ impl Plat {
         }
         let (file, place) = (vcx.item_location(item), vcx.item_place(item));
         let name = vcx.display_name(item).to_owned();
-        let pic = stage!(self).pic(&vcx.read(), item);
-        match (pic, place) {
-            (Pic::Gate, _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
-            (Pic::Loop, Some(place)) => {
+        let exhibit = stage!(self).exhibit(&vcx.read(), item);
+        match (exhibit, place) {
+            (Exhibit::House(HouseKind::Gate), _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
+            (Exhibit::House(HouseKind::Loop), Some(place)) => {
                 self.screen.toast(vcx, tf!("plat.loop_portal", name));
                 self.go(vcx, Then::Enter(place), cx);
             }
-            (Pic::Door | Pic::Portal, Some(place)) => self.go(vcx, Then::Enter(place), cx),
-            (Pic::Loop | Pic::Door | Pic::Portal, None) => {}
+            (Exhibit::House(HouseKind::Door | HouseKind::Portal), Some(place)) => {
+                self.go(vcx, Then::Enter(place), cx);
+            }
+            (Exhibit::House(HouseKind::Loop | HouseKind::Door | HouseKind::Portal), None) => {}
             // An archive is looked into like a folder (a file on a server is no place).
-            (Pic::File(_) | Pic::Critter(_), Some(place @ Place::Archive(_))) => self.go(vcx, Then::Enter(place), cx),
-            (Pic::File(_) | Pic::Critter(_), _) => {
+            (Exhibit::File(_) | Exhibit::Problem(_), Some(place @ Place::Archive(_))) => {
+                self.go(vcx, Then::Enter(place), cx);
+            }
+            (Exhibit::File(_) | Exhibit::Problem(_), _) => {
                 let Some(file) = file else { return };
                 if vcx.core.place_is(Place::items_local)
                     && let Some(path) = file.item_path()
@@ -345,7 +348,7 @@ impl Plat {
     /// Puts `items` into the backpack.
     fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<ItemIx>) {
         let taken = self.pack.take(vcx, items);
-        self.player.pose(false);
+        self.player.pose(PoseKind::Interact);
         self.screen.toast(vcx, tn!("plat.picked_up", taken, taken));
     }
 
@@ -354,12 +357,11 @@ impl Plat {
     fn drop(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut App) {
         let house = {
             let r = vcx.read();
-            let kind = |h| if stage!(self).pic(&r, h) == Pic::Gate { HouseKind::Locked } else { HouseKind::Open };
-            self.course.house_item(&r).map(|h| (h, kind(h)))
+            self.course.house_item(&r).map(|h| (h, stage!(self).house_kind(&r, h)))
         };
         match self.pack.drop(vcx, house, moving) {
             Ok(dropped) => {
-                self.player.pose(false);
+                self.player.pose(PoseKind::Interact);
                 self.screen.toast_undoable(vcx, &dropped, cx);
             }
             Err(refusal) => self.screen.toast(vcx, refusal.to_string()),

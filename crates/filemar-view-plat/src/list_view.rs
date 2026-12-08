@@ -181,7 +181,7 @@ impl ViewLife for Plat {
                         if !thrown.asked {
                             self.screen.toast_undoable(vcx, &thrown, cx);
                         }
-                        self.player.pose(false);
+                        self.player.pose(super::player::PoseKind::Interact);
                     }
                 }
                 vcx.notify();

@@ -5,10 +5,11 @@
 //! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
 
-use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
-use crate::model::{Facing, GROUND, Level, TILE_PX, WAY_UP_X};
+use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
+use crate::model::{Exhibit, Facing, FileProblem, GROUND, Level, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
+use filemar_view::file_age::FileAge;
 
 const T: f32 = TILE_PX as f32;
 /// How high a secret alcove rises over the pedestals of its hidden files (tiles).
@@ -17,51 +18,62 @@ const SECRET_H: f32 = 3.5;
 /// The image the level is drawn into.
 pub(super) type Canvas = filemar_view::explore::pixel_canvas::PixelCanvas;
 
-/// How tall an object with picture `pic` is drawn (level pixels).
-pub(super) fn pic_height(pic: Pic) -> f32 {
-    match pic {
-        Pic::Critter(_) => 16.0 * crate::theme::CRITTER_SCALE,
-        _ => super::sprites::SIZE as f32,
+impl Exhibit {
+    /// How tall an object showing this is drawn (level pixels).
+    pub(super) fn height(self) -> f32 {
+        match self {
+            Exhibit::Problem(_) => 16.0 * crate::theme::CRITTER_SCALE,
+            Exhibit::File(_) | Exhibit::House(_) => super::sprites::SIZE as f32,
+        }
     }
 }
 
-/// What an item shows: a file object, or a house's door.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Pic {
-    /// A file: the class sprite of this art index.
-    File(u8),
-    /// A problem file in the cleanup mode, in this color.
-    Critter(u32),
-    Door,
-    Gate,
-    Portal,
-    /// A link that leads back to a folder above.
-    Loop,
+impl FileProblem {
+    /// The color of the critter standing for a file with this problem.
+    pub(super) fn color(self) -> u32 {
+        match self {
+            FileProblem::EmptyFile => 0xFFD8DCE8,
+            FileProblem::BrokenLink => 0xFFA070E0,
+            FileProblem::Duplicate => 0xFFF09040,
+        }
+    }
 }
 
-/// Looks of an object.
-pub(super) const TAGGED: u8 = 1;
-pub(super) const AT: u8 = 2;
-pub(super) const HIDDEN: u8 = 4;
-pub(super) const RECENT: u8 = 8;
-pub(super) const OLD: u8 = 16;
-/// A stack of related files: copies of the front file's look show behind it.
-pub(super) const STACK: u8 = 32;
+/// How an object looks besides what it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ObjLook {
+    /// Selected: a flag beside it.
+    pub(crate) tagged: bool,
+    /// The character stands at it: an outline.
+    pub(crate) at: bool,
+    /// A hidden file: see-through.
+    pub(crate) hidden: bool,
+    /// A stack of related files: copies of the front file's look show behind it.
+    pub(crate) stack: bool,
+    /// Recently changed files sparkle, old ones are weathered.
+    pub(crate) age: FileAge,
+}
+
+impl ObjLook {
+    /// A file with nothing to show about it.
+    pub(crate) const PLAIN: ObjLook =
+        ObjLook { tagged: false, at: false, hidden: false, stack: false, age: FileAge::Normal };
+}
 
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
 #[derive(Clone, Copy)]
 pub(super) struct ObjDraw {
     pub(crate) item: ItemIx,
-    pub(crate) pic: Pic,
+    pub(crate) exhibit: Exhibit,
     /// The middle and the floor.
     pub(crate) x: f32,
     pub(crate) y: f32,
-    pub(crate) look: u8,
+    pub(crate) look: ObjLook,
     pub(crate) alpha: f32,
     /// A number that stays with the item (where its sparkles are).
     pub(crate) seed: u32,
-    /// Seconds since its bell was rung (negative: it hangs still).
-    pub(crate) ring: f32,
+    /// Seconds since its bell was rung (`None`: it hangs still).
+    pub(crate) rung: Option<f32>,
 }
 
 /// What the right end holds.
@@ -90,7 +102,7 @@ pub(super) struct Scene<'a> {
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
     pub(crate) player: (f32, f32),
-    pub(crate) frame: usize,
+    pub(crate) frame: CharacterFrame,
     pub(crate) facing: Facing,
     pub(crate) carrying: bool,
     pub(crate) way_on: WayOn,
@@ -233,10 +245,10 @@ fn post(c: &mut Canvas, x: f32, ground: f32) {
 
 fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     let a = art::art();
-    let (tex, scale_by) = match o.pic {
-        Pic::File(i) => (&super::sprites::sprites()[i as usize], 1.0),
-        Pic::Critter(_) => (&a.critter, crate::theme::CRITTER_SCALE),
-        Pic::Door | Pic::Gate | Pic::Portal | Pic::Loop => return,
+    let (tex, scale_by) = match o.exhibit {
+        Exhibit::File(class) => (super::sprites::sprites().of(class), 1.0),
+        Exhibit::Problem(_) => (&a.critter, crate::theme::CRITTER_SCALE),
+        Exhibit::House(_) => return,
     };
     let (w, h) = (tex.w as f32 * scale_by, tex.h as f32 * scale_by);
     let (x, y) = (o.x - cx - w / 2.0, o.y - cy - h);
@@ -245,18 +257,18 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     }
     super::bells::paint(c, o, (cx, cy));
     let mut ink = Ink::new(s.accent);
-    ink.alpha = o.alpha * if o.look & HIDDEN != 0 { 0.6 } else { 1.0 };
-    if let Pic::Critter(color) = o.pic {
-        ink.critter = color;
+    ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 };
+    if let Exhibit::Problem(problem) = o.exhibit {
+        ink.critter = problem.color();
     }
-    if o.look & AT != 0 {
+    if o.look.at {
         let outline = Ink { solid: Some(s.accent), ..ink };
         for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
             blit(c, tex, x + dx, y + dy, scale_by, outline);
         }
     }
-    ink.weathered = o.look & OLD != 0;
-    if o.look & STACK != 0 {
+    ink.weathered = o.look.age == FileAge::Old;
+    if o.look.stack {
         let back = Ink { alpha: ink.alpha * 0.75, ..ink };
         for k in [2.0, 1.0] {
             let off = k * crate::theme::STACK_OFFSET;
@@ -264,11 +276,11 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
         }
     }
     blit(c, tex, x, y, scale_by, ink);
-    if let Some(thumb) = s.thumbs.get(&o.item).filter(|_| matches!(o.pic, Pic::File(_))) {
+    if let Some(thumb) = s.thumbs.get(&o.item).filter(|_| matches!(o.exhibit, Exhibit::File(_))) {
         let (l, t, w, _) = super::sprites::CANVAS;
         paste(c, thumb, w, ((x + l as f32).round() as i32, (y + t as f32).round() as i32), ink.alpha);
     }
-    if o.look & RECENT != 0 {
+    if o.look.age == FileAge::Recent {
         for k in 0..3u32 {
             let seed = o.seed.wrapping_add(k * 7919);
             let sx = x + noise(seed as usize, 1, 61) * w;
@@ -277,7 +289,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
             sparkle(c, sx, sy, phase);
         }
     }
-    if o.look & TAGGED != 0 {
+    if o.look.tagged {
         flag(c, x + w + 1.0, o.y - cy, h.max(16.0), s.accent, s.time);
     }
 }
@@ -315,7 +327,7 @@ fn flag(c: &mut Canvas, x: f32, floor: f32, height: f32, accent: u32, time: f32)
 
 fn player(c: &mut Canvas, s: &Scene, (cx, cy): (f32, f32)) {
     let a = art::art();
-    let tex = &a.frames[s.frame.min(a.frames.len() - 1)];
+    let tex = a.frame(s.frame);
     let (x, y) = ((s.player.0 - cx - 8.0).round(), (s.player.1 - cy - 16.0).round());
     let mut ink = Ink::new(s.accent);
     // The art faces right.

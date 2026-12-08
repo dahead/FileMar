@@ -12,10 +12,26 @@ use filemar_view::explore::keys::{ActionSet, ExploreAction};
 use filemar_view::view_cx::ViewRead;
 use gpui::Keystroke;
 
+/// What the character does in a pose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PoseKind {
+    Interact,
+    /// Tagging: the character blinks.
+    Tag,
+}
+
+/// A pose the character strikes for a moment.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pose {
+    pub(crate) kind: PoseKind,
+    /// When it was struck.
+    pub(crate) since: f64,
+}
+
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
 /// last step (jump, drop), whether it runs, when the last frame moved something (`None`: standing still), the
-/// click-to-move goal and the item it reached that is to be opened or entered now, the interact or tag pose (start
-/// time, blinking), and type-ahead (the letters typed and when the last came).
+/// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last, and
+/// type-ahead (the letters typed and when the last came).
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,
@@ -25,7 +41,7 @@ pub(crate) struct PlayerControl {
     pub(crate) last: Option<f64>,
     pub(crate) auto: Option<auto::Goal>,
     pub(crate) pending_use: Option<ItemIx>,
-    pub(crate) pose: Option<(f64, bool)>,
+    pub(crate) pose: Option<Pose>,
     typed: (String, f64),
 }
 
@@ -76,9 +92,9 @@ impl PlayerControl {
         !self.held.is_empty()
     }
 
-    /// Strikes the interact pose (`tag`: the tag pose, blinking).
-    pub(crate) fn pose(&mut self, tag: bool) {
-        self.pose = Some((filemar_ui_base::anim::now(), tag));
+    /// Strikes a pose.
+    pub(crate) fn pose(&mut self, kind: PoseKind) {
+        self.pose = Some(Pose { kind, since: filemar_ui_base::anim::now() });
     }
 
     /// Runs to `x` (tiles), to item `item` (`then_use`: opens or enters it there).

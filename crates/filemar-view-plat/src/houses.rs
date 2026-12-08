@@ -5,8 +5,8 @@
 //! back up, barred when access is denied) and an outline in the accent color when it is the highlighted target.
 
 use super::Stage;
-use super::render::{Canvas, Pic};
-use crate::model::{self, HOUSE_W};
+use super::render::Canvas;
+use crate::model::{self, HOUSE_W, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbExt as _;
@@ -38,7 +38,7 @@ pub(super) struct HouseDraw {
     /// The left edge of the house and its height without the roof.
     pub(crate) x: f32,
     pub(crate) h: f32,
-    pub(crate) pic: Pic,
+    pub(crate) kind: HouseKind,
     pub(crate) lit: bool,
     pub(crate) focused: bool,
     pub(crate) alpha: f32,
@@ -65,7 +65,7 @@ impl Stage<'_> {
             out.push(HouseDraw {
                 x,
                 h: model::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
-                pic: self.pic(vcx, h.item),
+                kind: self.house_kind(vcx, h.item),
                 lit: model::house_lit(newest, now),
                 focused: self.course.house == Some(k) && self.course.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
@@ -128,7 +128,7 @@ fn pixel(d: &HouseDraw, dx: i32, dy: i32, body: i32) -> Option<u32> {
     let door_x = WIDE / 2 - DOOR.0 / 2;
     let door_y = body - DOOR.1;
     if (door_x..door_x + DOOR.0).contains(&wx) && wy >= door_y {
-        return Some(door(d.pic, wx - door_x, wy - door_y));
+        return Some(door(d.kind, wx - door_x, wy - door_y));
     }
     if let Some(p) = window(d.lit, wx, wy, body) {
         return Some(p);
@@ -165,22 +165,25 @@ fn window(lit: bool, wx: i32, wy: i32, body: i32) -> Option<u32> {
 }
 
 /// The door's pixel at `(x, y)` from its top left: an arch of wood, a portal's swirl, or barred.
-fn door(pic: Pic, x: i32, y: i32) -> u32 {
+fn door(kind: HouseKind, x: i32, y: i32) -> u32 {
     let (w, _) = DOOR;
     let arch = y < 3 && ((x - w / 2) * (x - w / 2) + (3 - y) * (3 - y) * 4) > (w / 2) * (w / 2);
     if arch {
         return EDGE;
     }
-    match pic {
-        Pic::Portal | Pic::Loop => {
-            let (dark, light) = if pic == Pic::Loop { (0xFF40200A, 0xFFFFB050) } else { (0xFF2A1440, 0xFFC890FF) };
-            let (dx, dy) = (x as f32 - 4.5, y as f32 - 8.0);
-            let s = ((dx * dx + dy * dy).sqrt() * 0.9 + dy.atan2(dx) * 2.0).sin() * 0.5 + 0.5;
-            mix(dark, light, s)
+    let swirl = |dark: u32, light: u32| {
+        let (dx, dy) = (x as f32 - 4.5, y as f32 - 8.0);
+        let s = ((dx * dx + dy * dy).sqrt() * 0.9 + dy.atan2(dx) * 2.0).sin() * 0.5 + 0.5;
+        mix(dark, light, s)
+    };
+    match kind {
+        HouseKind::Portal => swirl(0xFF2A1440, 0xFFC890FF),
+        HouseKind::Loop => swirl(0xFF40200A, 0xFFFFB050),
+        HouseKind::Gate if x % 3 == 1 || y == 6 => BARS,
+        HouseKind::Gate => 0xFF121418,
+        HouseKind::Door if x == w - 3 && y == 9 => 0xFFD8C060,
+        HouseKind::Door => {
+            scale(WOOD, if x % 3 == 0 { 0.7 } else { 0.9 + noise(x as usize, y as usize / 3, 75) * 0.15 })
         }
-        Pic::Gate if x % 3 == 1 || y == 6 => BARS,
-        Pic::Gate => 0xFF121418,
-        _ if x == w - 3 && y == 9 => 0xFFD8C060,
-        _ => scale(WOOD, if x % 3 == 0 { 0.7 } else { 0.9 + noise(x as usize, y as usize / 3, 75) * 0.15 }),
     }
 }

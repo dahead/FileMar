@@ -3,10 +3,11 @@
 //! whole multiple with crisp nearest-neighbor pixels, and the text (names, signposts, the info bubble, the bars,
 //! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
-use super::art::{self, IN_AIR, INTERACTING, RUNNING, STANDING};
-use super::render::{self, AT, HIDDEN, OLD, ObjDraw, RECENT, STACK, Scene, TAGGED, WayOn};
+use super::art::{self, CharacterFrame, Theme};
+use super::player::PoseKind;
+use super::render::{self, ObjDraw, ObjLook, Scene, WayOn};
 use super::{Overlay, Plat, Stage};
-use crate::model::TILE_PX;
+use crate::model::{TILE_PX, ThemeId};
 use crate::theme as tp;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
@@ -32,7 +33,7 @@ pub(crate) struct PlatCanvas {
     pub(crate) px: f32,
     pub(crate) draws: Vec<render::ObjDraw>,
     pub(crate) house_draws: Vec<super::houses::HouseDraw>,
-    pub(crate) theme: usize,
+    pub(crate) theme: ThemeId,
     pub(crate) theme_for: Option<(u64, u64)>,
 }
 
@@ -89,23 +90,18 @@ impl Plat {
         moving |= self.watch.ghosts(now, vcx.core, &mut draws);
         let (iris, closing) = self.camera.iris(vcx.is_loading(), now, reduce);
         moving |= closing;
-        let pose = self.player.pose.filter(|p| now - p.0 < tp::POSE as f64);
+        let pose = self.player.pose.filter(|p| now - p.since < tp::POSE as f64);
         moving |= pose.is_some();
         let b = self.player.body;
-        let frame = match pose {
-            Some((_, true)) => art::BLINKING,
-            Some(_) => INTERACTING,
-            None if !b.grounded() => IN_AIR,
-            None if b.vx().abs() > 0.5 => RUNNING + ((b.walked() * 1.4) as usize % 4),
-            None => STANDING,
+        let frame = match pose.map(|p| p.kind) {
+            Some(PoseKind::Tag) => CharacterFrame::Blinking,
+            Some(PoseKind::Interact) => CharacterFrame::Interacting,
+            None if !b.grounded() => CharacterFrame::InAir,
+            None if b.vx().abs() > 0.5 => CharacterFrame::running(b.walked()),
+            None => CharacterFrame::Standing,
         };
-        let theme = art::THEMES[self.paint.theme];
-        let a = art::art();
-        let (theme, tiles) = if self.course.cave {
-            (theme.cave(), &a.caves[self.paint.theme])
-        } else {
-            (theme, &a.tiles[self.paint.theme])
-        };
+        let theme = Theme::on(self.paint.theme, self.course.ground);
+        let tiles = art::art().tiles(self.paint.theme, self.course.ground);
         let way_on = if self.course.part + 1 < super::parts(&vcx.read()) || self.watch.next_folder().is_some() {
             WayOn::Open
         } else {
@@ -199,35 +195,22 @@ impl Stage<'_> {
                 continue;
             }
             let it = vcx.core.listing().item(o.item);
-            let mut look = 0;
-            if self.exhibits.all_selected(vcx, o.item) {
-                look |= TAGGED;
-            }
-            if o.count > 1 {
-                look |= STACK;
-            }
-            if self.course.at == Some(k) {
-                look |= AT;
-            }
-            if o.hidden {
-                look |= HIDDEN;
-            }
-            match FileAge::of(it.modified, today) {
-                FileAge::Recent => look |= RECENT,
-                FileAge::Old => look |= OLD,
-                FileAge::Normal => {}
-            }
-            let pic = self.pic(vcx, o.item);
+            let look = ObjLook {
+                tagged: self.exhibits.all_selected(vcx, o.item),
+                at: self.course.at == Some(k),
+                hidden: o.hidden,
+                stack: o.count > 1,
+                age: FileAge::of(it.modified, today),
+            };
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.watch.drop_in(vcx, o.item, now) };
             animating |= alpha < 1.0;
-            let ring = match rang {
-                Some((r, t)) if vcx.core.content().resolve(r) == Some(o.item) && !reduce => (now - t) as f32,
-                _ => -1.0,
-            };
+            let rung = rang
+                .filter(|&(r, _)| !reduce && vcx.core.content().resolve(r) == Some(o.item))
+                .map(|(_, t)| (now - t) as f32);
             draws.push(ObjDraw {
-                ring,
+                rung,
                 item: o.item,
-                pic,
+                exhibit: self.exhibit(vcx, o.item),
                 x,
                 y: y - drop * T,
                 look,

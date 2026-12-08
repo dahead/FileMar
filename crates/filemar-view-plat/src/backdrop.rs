@@ -6,7 +6,7 @@
 
 use super::art::Theme;
 use super::render::{Canvas, Scene};
-use crate::model::Family;
+use crate::model::{Family, Ground};
 use crate::model::{GROUND, TILE_PX};
 use crate::theme as tp;
 use filemar_view::art::{mix, noise, scale};
@@ -32,13 +32,13 @@ pub(super) fn paint(c: &mut Canvas, s: &Scene) {
         let col = Column { fx: x as f32 + far_x, nx: x as f32 + near_x, ground, seed };
         for y in 0..c.h {
             let yf = y as f32;
-            c.px[y * c.w + x] = match t.family {
-                _ if t.cave => cave(t, col, yf, c.h as f32),
-                Family::Outdoor => outdoor(t, col, yf),
-                Family::Gallery => gallery(t, col, yf),
-                Family::Stage => stage(t, col, yf),
-                Family::Warehouse => warehouse(t, col, yf),
-                Family::Factory => board(t, col, yf),
+            c.px[y * c.w + x] = match (t.ground, t.family) {
+                (Ground::Cave, _) => cave(t, col, yf, c.h as f32),
+                (Ground::Surface, Family::Outdoor) => outdoor(t, col, yf),
+                (Ground::Surface, Family::Gallery) => gallery(t, col, yf),
+                (Ground::Surface, Family::Stage) => stage(t, col, yf),
+                (Ground::Surface, Family::Warehouse) => warehouse(t, col, yf),
+                (Ground::Surface, Family::Factory) => board(t, col, yf),
             };
         }
     }

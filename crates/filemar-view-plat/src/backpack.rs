@@ -3,18 +3,12 @@
 //! character stands in front of without entering it, or into the shown folder when no house is there. Throwing the
 //! carried files away is in [`super::trash`].
 
+use crate::model::HouseKind;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_view::explore::carried::Carried;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-
-/// Whether the house in front takes files: a locked gate does not.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum HouseKind {
-    Open,
-    Locked,
-}
 
 /// What emptying the backpack did: how many files went, into which house (its name; `None`: the shown folder), as
 /// a copy or a move. Worded by the HUD.
@@ -66,8 +60,10 @@ impl Backpack {
             return Err(DropRefusal::NotHere);
         }
         let (target, into): (Option<Place>, Option<String>) = match house {
-            Some((item, HouseKind::Locked)) => return Err(DropRefusal::Locked(vcx.display_name(item).to_owned())),
-            Some((item, HouseKind::Open)) => (vcx.item_place(item), Some(vcx.display_name(item).to_owned())),
+            Some((item, kind)) if !kind.takes_files() => {
+                return Err(DropRefusal::Locked(vcx.display_name(item).to_owned()));
+            }
+            Some((item, _)) => (vcx.item_place(item), Some(vcx.display_name(item).to_owned())),
             None => (vcx.core.place().cloned(), None),
         };
         let Some(target) = target else { return Err(DropRefusal::NotHere) };

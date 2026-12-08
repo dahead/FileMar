@@ -5,8 +5,8 @@
 //! folders, archives and virtual folders are not looked into.
 
 use super::Stage;
-use super::render::{ObjDraw, Pic};
-use crate::model::{Sign, Signer, TILE_PX};
+use super::render::{ObjDraw, ObjLook};
+use crate::model::{Exhibit, FileProblem, HouseKind, Sign, Signer, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
@@ -20,11 +20,6 @@ use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashSet;
 use std::ffi::OsString;
-
-/// Colors of the critters of the cleanup mode: an empty file, a broken link, a duplicate of a comparison.
-const EMPTY_FILE: u32 = 0xFFD8DCE8;
-const BROKEN_LINK: u32 = 0xFFA070E0;
-const DUPLICATE: u32 = 0xFFF09040;
 
 /// A removed file fading out where it stood, and what its item index means.
 #[derive(Clone, Copy)]
@@ -79,47 +74,52 @@ impl Stage<'_> {
             let level = self.course.level_items(vcx);
             let Some(o) = level.and_then(|l| l.objects.iter().find(|o| o.item == i)).copied() else { continue };
             let t = TILE_PX as f32;
-            let pic = self.pic(vcx, i);
             draws.push(ObjDraw {
                 item: i,
-                pic,
+                exhibit: self.exhibit(vcx, i),
                 x: o.x * t,
                 y: o.y * t,
-                look: 0,
+                look: ObjLook::PLAIN,
                 alpha: 1.0,
                 seed: i.as_u32(),
-                ring: -1.0,
+                rung: None,
             });
         }
         draws
     }
 
     /// What item `item` shows in the level.
-    pub(crate) fn pic(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Pic {
+    pub(crate) fn exhibit(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Exhibit {
         let it = vcx.core.listing().item(item);
-        let name = vcx.core.listing().os_name(item);
-        let s = &self.watch.scan;
         if it.is_dir() {
-            return match (it.is_link(), s.loops.contains(name)) {
-                (true, true) => Pic::Loop,
-                (true, false) => Pic::Portal,
-                _ if self.watch.denied(vcx, item) => Pic::Gate,
-                _ => Pic::Door,
-            };
+            return Exhibit::House(self.house_kind(vcx, item));
         }
         if self.course.built.is_some_and(|b| b.3) {
-            if it.is_link() && s.broken.contains(name) {
-                return Pic::Critter(BROKEN_LINK);
+            let name = vcx.core.listing().os_name(item);
+            if it.is_link() && self.watch.scan.broken.contains(name) {
+                return Exhibit::Problem(FileProblem::BrokenLink);
             }
             if it.size == 0 && !it.is_link() {
-                return Pic::Critter(EMPTY_FILE);
+                return Exhibit::Problem(FileProblem::EmptyFile);
             }
             if self.exhibits.stacks_now(vcx).is_some_and(|st| st.dupes.contains(&item)) {
-                return Pic::Critter(DUPLICATE);
+                return Exhibit::Problem(FileProblem::Duplicate);
             }
         }
-        let class = filemar_fs::tree::FileClass::of(vcx.core.listing().ext(item));
-        Pic::File(filemar_view::art::class_index(class) as u8)
+        Exhibit::File(filemar_fs::tree::FileClass::of(vcx.core.listing().ext(item)))
+    }
+
+    /// The door of the house of folder `item`.
+    pub(crate) fn house_kind(&self, vcx: &ViewRead<'_>, item: ItemIx) -> HouseKind {
+        let it = vcx.core.listing().item(item);
+        let loops = || self.watch.scan.loops.contains(vcx.core.listing().os_name(item));
+        if it.is_link() {
+            if loops() { HouseKind::Loop } else { HouseKind::Portal }
+        } else if self.watch.denied(vcx, item) {
+            HouseKind::Gate
+        } else {
+            HouseKind::Door
+        }
     }
 }
 
