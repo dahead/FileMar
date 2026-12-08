@@ -2,6 +2,7 @@
 //! far end at the top, fitted into a panel of a few hundred pixels. [`MapFrame`] turns ground points into map
 //! pixels and back, [`platform_at`] finds the platform under a map point.
 
+use super::ids::BlockId;
 use super::math::{Vec3, vec3};
 use super::scene::Scene;
 
@@ -53,16 +54,16 @@ impl MapFrame {
 
 /// The platform whose footprint holds ground point `p` or lies within `slack` world units of it, the nearest one
 /// (the smallest footprint among several holding it).
-pub(crate) fn platform_at(scene: &Scene, p: Vec3, slack: f32) -> Option<u32> {
+pub(crate) fn platform_at(scene: &Scene, p: Vec3, slack: f32) -> Option<BlockId> {
     let mut best = (f32::INFINITY, f32::INFINITY, None);
     for g in scene.groups() {
-        let a = &scene.blocks()[g.first as usize].aabb;
+        let a = &scene[g.platform].aabb;
         let dx = (a.min.x - p.x).max(p.x - a.max.x).max(0.0);
         let dz = (a.min.z - p.z).max(p.z - a.max.z).max(0.0);
         let dist = dx.max(dz);
         let area = (a.max.x - a.min.x) * (a.max.z - a.min.z);
         if dist <= slack && (dist, area) < (best.0, best.1) {
-            best = (dist, area, Some(g.first));
+            best = (dist, area, Some(g.platform));
         }
     }
     best.2

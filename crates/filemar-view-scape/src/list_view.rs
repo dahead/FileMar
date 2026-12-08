@@ -58,13 +58,13 @@ impl ViewDrop for Scape {
         // A scene older than the view would name another item.
         let current = self.paint.area.contains(p) && self.stage.is_current(self.key(&vcx.read()));
         let b = self.pick(p).filter(|_| current);
-        let (target, platform) = drop_target(vcx, Sight { stage: &self.stage, survey: &self.survey }, b, dragged);
-        if let Some(platform) = platform {
+        let target = drop_target(vcx, Sight { stage: &self.stage, survey: &self.survey }, b, dragged);
+        if let Some(platform) = target.platform {
             self.drops.set_drop(Some(platform));
             let hint = Sight { stage: &self.stage, survey: &self.survey }.drop_hint(&vcx.read(), platform);
             self.fx.live.note_drop(hint);
         }
-        DragOver { target, changed: self.drops.drop() != before }
+        DragOver { target: target.place, changed: self.drops.drop() != before }
     }
 
     /// The drag left: no platform rises; returns whether one did.
@@ -203,7 +203,7 @@ impl ViewQueries for Scape {
         if !self.paint.area.contains(p) || !self.stage.is_current(self.key(vcx)) {
             return None;
         }
-        self.stage.row_of(vcx, self.pick(p)?).map(Row::new)
+        self.stage.row_of(vcx, self.pick(p)?)
     }
 
     fn filter_matches(&self, vcx: &ViewRead<'_>) -> Option<usize> {

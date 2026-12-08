@@ -1,13 +1,13 @@
 //! Bringing the 3D view's scene up to date before a frame: rebuilt when the shown items or the scan changed, its
 //! blocks indexed by item and by scan node ([`Stage`]), the camera placed for a new folder and sent to the cursor item.
 
-use super::{NO_BLOCK, Placed, PlacedFor, Scape, ScapeMode, SceneKey, Sight, Stage, picked::Picked};
+use super::{Placed, PlacedFor, Scape, ScapeMode, SceneKey, Sight, Stage, picked::Picked};
 use crate::model;
 use crate::model::Projector;
 use crate::model::Vec3;
-use crate::model::{EntryKind, Owner, RootEntries, RootEntry};
+use crate::model::{BlockId, EntryKind, Owner, RootEntries, RootEntry};
 use crate::theme as sm;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{NodeFlags, NodeId};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -26,11 +26,11 @@ impl RootEntries for Shown<'_, '_> {
         self.list.core.shown().view().len()
     }
 
-    fn is_folder(&self, row: usize) -> bool {
+    fn is_folder(&self, row: Row) -> bool {
         self.list.core.listing().item(self.list.core.shown().view()[row]).is_dir()
     }
 
-    fn entry(&self, row: usize) -> RootEntry<'_> {
+    fn entry(&self, row: Row) -> RootEntry<'_> {
         let i = self.list.core.shown().view()[row];
         let it = self.list.core.listing().item(i);
         // A folder's size is its total only once it was calculated.
@@ -51,42 +51,42 @@ impl Stage {
     }
 
     /// The block of scan node `node`.
-    pub(super) fn block_of_node(&self, node: NodeId) -> Option<u32> {
-        self.node_blocks.get(node.index()).copied().filter(|&b| b != NO_BLOCK)
+    pub(super) fn block_of_node(&self, node: NodeId) -> Option<BlockId> {
+        self.node_blocks.get(node.index()).copied().flatten()
     }
 
     /// The block of the shown item `item`, while the scene is the one of the list as it is now (`key`).
-    pub(super) fn block_of_item(&self, key: SceneKey, item: ItemIx) -> Option<u32> {
+    pub(super) fn block_of_item(&self, key: SceneKey, item: ItemIx) -> Option<BlockId> {
         self.item_blocks.get(key)?.get(&item).copied()
     }
 
     /// The block under the window point `p`, seen through `pr` from `eye`.
-    pub(super) fn pick(&self, pr: &Projector, eye: Vec3, p: V2) -> Option<u32> {
+    pub(super) fn pick(&self, pr: &Projector, eye: Vec3, p: V2) -> Option<BlockId> {
         self.scene.pick(eye, pr.ray([p.x, p.y]))
     }
 
     /// The row of the shown item block `b` stands for.
-    pub(super) fn row_of(&self, vcx: &ViewRead<'_>, b: u32) -> Option<usize> {
-        match self.scene.blocks()[b as usize].owner {
-            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.shown().view().len()),
-            _ => None,
+    pub(super) fn row_of(&self, vcx: &ViewRead<'_>, b: BlockId) -> Option<Row> {
+        match self.scene[b].owner {
+            Owner::Row(row) => Some(row).filter(|r| r.as_usize() < vcx.core.shown().view().len()),
+            Owner::Root | Owner::Node(_) | Owner::Behind(_) => None,
         }
     }
 
     /// The block the arrow keys start from and that carries the strong light cone: the cursor item's while
     /// something is selected, else the last picked item's, else the shown folder's platform.
-    pub(super) fn current(&self, vcx: &ViewRead<'_>, key: SceneKey, picked: &Picked) -> u32 {
+    pub(super) fn current(&self, vcx: &ViewRead<'_>, key: SceneKey, picked: &Picked) -> BlockId {
         if vcx.core.has_selection()
             && let Some(b) = vcx.core.sel().cursor().and_then(|i| self.block_of_item(key, i))
         {
             return b;
         }
-        picked.last().and_then(|n| self.block_of_node(n)).unwrap_or(0)
+        picked.last().and_then(|n| self.block_of_node(n)).unwrap_or(BlockId::ROOT)
     }
 
     /// Whether block `b` is well inside the view's `area` and not far away from the camera at `eye`.
-    pub(super) fn shows(&self, b: u32, pr: &Projector, eye: Vec3, area: Rect) -> bool {
-        let center = self.scene.blocks()[b as usize].aabb.center();
+    pub(super) fn shows(&self, b: BlockId, pr: &Projector, eye: Vec3, area: Rect) -> bool {
+        let center = self.scene[b].aabb.center();
         if center.distance(eye) > 60.0 {
             return false;
         }
@@ -95,15 +95,15 @@ impl Stage {
     }
 
     /// Whether the middle of block `b` is on the screen (the view's `area`).
-    pub(super) fn in_view(&self, b: u32, pr: &Projector, area: Rect) -> bool {
-        let center = self.scene.blocks()[b as usize].aabb.center();
+    pub(super) fn in_view(&self, b: BlockId, pr: &Projector, area: Rect) -> bool {
+        let center = self.scene[b].aabb.center();
         pr.point(center).is_some_and(|p| area.contains(v2(p[0], p[1])))
     }
 
     /// Where the rename field goes in the landscape: over the label of the renamed item.
     pub(super) fn field_rect(&self, key: SceneKey, item: ItemIx, pr: &Projector, area: Rect, h: f32) -> Option<Rect> {
         let b = self.block_of_item(key, item)?;
-        let anchor = self.scene.blocks()[b as usize].label_anchor();
+        let anchor = self.scene[b].label_anchor();
         let p = pr.point(anchor)?;
         let r = Rect::from_center_size(v2(p[0], p[1] - h / 2.0), v2(sm::RENAME_WIDTH, h));
         area.contains(r.center()).then_some(r)
@@ -118,22 +118,20 @@ impl Stage {
         }
         self.node_blocks.clear();
         let mut files = 0usize;
-        for (b, block) in self.scene.blocks().iter().enumerate() {
+        for (b, block) in self.scene.blocks_by_id() {
             match block.owner {
                 Owner::Row(row) => {
                     files += usize::from(!block.is_platform());
-                    if let (Some(&item), Some(blocks)) = (view.get(row as usize), item_blocks.as_mut()) {
-                        blocks.entry(item).or_insert(b as u32);
+                    if let (Some(item), Some(blocks)) = (row.item(view), item_blocks.as_mut()) {
+                        blocks.entry(item).or_insert(b);
                     }
                 }
                 Owner::Node(n) => {
                     let n = n.index();
                     if self.node_blocks.len() <= n {
-                        self.node_blocks.resize(n + 1, NO_BLOCK);
+                        self.node_blocks.resize(n + 1, None);
                     }
-                    if self.node_blocks[n] == NO_BLOCK {
-                        self.node_blocks[n] = b as u32;
-                    }
+                    self.node_blocks[n].get_or_insert(b);
                 }
                 Owner::Root | Owner::Behind(_) => {}
             }

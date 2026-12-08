@@ -5,9 +5,13 @@
 //! its subfolders form a road, which the user can pick to see the subfolders' names along it. Every block has a
 //! patina from its age (a folder: its newest change), so one look shows where work happened lately.
 
+use super::behind::Behind;
+use super::ids::{BlockId, MemberIx, RoadId, Span};
 use super::math::{Aabb, Vec3, vec3};
+use filemar_fs::listing::{Row, Rows};
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::{FileClass, NodeFlags, NodeId};
+use std::ops::Index;
 
 /// A typical platform's thickness (the camera poses look a little above it).
 pub(crate) const PLATFORM_HEIGHT: f32 = 0.4;
@@ -36,11 +40,11 @@ pub(crate) enum Owner {
     /// The shown folder's own platform.
     Root,
     /// The item in this row of the shown items (a file block or a subfolder platform).
-    Row(u32),
+    Row(Row),
     /// A node of the subfolder scan.
     Node(NodeId),
-    /// An entry of the hinterland behind the shown folder (`behind::Hinterland`): 0 is the parent folder.
-    Behind(u32),
+    /// Something of the hinterland behind the shown folder.
+    Behind(Behind),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,17 +85,40 @@ impl Block {
     }
 }
 
-/// One platform (its first block) with the blocks on it.
+/// One platform with the blocks on it, which follow it in the scene.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Group {
     pub bounds: Aabb,
-    pub first: u32,
-    pub end: u32,
+    pub platform: BlockId,
+    /// The block after its last one.
+    pub end: BlockId,
     /// Entries of the folder not shown (limits, hidden items).
     pub more: u32,
     /// Bytes in the folder and below as far as read (a lower bound where levels, limits or hidden items left
     /// something out).
     pub size: KnownSize,
+}
+
+impl Group {
+    /// The platform and the blocks on it.
+    pub(crate) fn blocks(&self) -> impl DoubleEndedIterator<Item = BlockId> + ExactSizeIterator {
+        self.platform.until(self.end)
+    }
+
+    /// The blocks standing on the platform.
+    pub(crate) fn boxes(&self) -> impl DoubleEndedIterator<Item = BlockId> + ExactSizeIterator {
+        self.platform.plus(1).until(self.end)
+    }
+
+    /// The `i`-th block standing on the platform.
+    pub(crate) fn box_at(&self, i: u32) -> BlockId {
+        self.platform.plus(1 + i)
+    }
+
+    /// Which of the blocks standing on the platform `block` is (`None`: the platform itself).
+    pub(crate) fn box_of(&self, block: BlockId) -> Option<u32> {
+        block.since(self.platform).checked_sub(1)
+    }
 }
 
 /// What is known of the bytes in a folder and below.
@@ -163,19 +190,24 @@ impl EntryKind {
 pub(crate) trait RootEntries {
     /// Number of shown items.
     fn count(&self) -> usize;
-    fn is_folder(&self, row: usize) -> bool;
-    fn entry(&self, row: usize) -> RootEntry<'_>;
+    fn is_folder(&self, row: Row) -> bool;
+    fn entry(&self, row: Row) -> RootEntry<'_>;
+
+    /// The rows of the shown items.
+    fn rows(&self) -> Rows {
+        Rows::all(self.count())
+    }
 }
 
 impl RootEntries for [RootEntry<'_>] {
     fn count(&self) -> usize {
         self.len()
     }
-    fn is_folder(&self, row: usize) -> bool {
-        matches!(self[row].kind, EntryKind::Folder(_))
+    fn is_folder(&self, row: Row) -> bool {
+        matches!(self[row.as_usize()].kind, EntryKind::Folder(_))
     }
-    fn entry(&self, row: usize) -> RootEntry<'_> {
-        self[row]
+    fn entry(&self, row: Row) -> RootEntry<'_> {
+        self[row.as_usize()]
     }
 }
 
@@ -184,28 +216,28 @@ impl RootEntries for [RootEntry<'_>] {
 pub(crate) struct Link {
     pub a: Vec3,
     pub b: Vec3,
-    pub road: u32,
+    pub road: RoadId,
     pub dashed: bool,
 }
 
 /// The lines from a folder's platform to its subfolders' platforms: a stub back to the first row's lane, one lane
 /// per row of subfolders, a stub from the lane to each of them and, with several rows, a spine left of the rows
-/// joining their lanes. Its links and members are consecutive in [`Scene::links`] and [`Scene::members`].
+/// joining their lanes. Its links and members are consecutive in the scene's.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Road {
-    /// The folder's platform block.
-    pub parent: u32,
-    pub links: (u32, u32),
-    pub members: (u32, u32),
+    /// The folder's platform.
+    pub parent: BlockId,
+    links: Span,
+    members: Span,
 }
 
-/// A subfolder along a road: its platform block, where its name stands on the road (on its stub) and its way from
-/// the folder's platform (points on the ground in [`Scene::ways`], the last at the front of its platform).
+/// A subfolder along a road: its platform, where its name stands on the road (on its stub) and its way from the
+/// folder's platform (points on the ground among the scene's, the last at the front of its platform).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Member {
-    pub block: u32,
+    pub block: BlockId,
     pub sign: Vec3,
-    pub way: (u32, u32),
+    pub way: Span,
 }
 
 #[derive(Default, Debug)]
@@ -224,26 +256,60 @@ pub(crate) struct Scene {
 /// A short wire cut off at the back of a pruned folder's platform `platform`, from `a` to `b` on the ground.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Stub {
-    pub platform: u32,
+    pub platform: BlockId,
     pub a: Vec3,
     pub b: Vec3,
 }
 
+impl Index<BlockId> for Scene {
+    type Output = Block;
+
+    fn index(&self, block: BlockId) -> &Block {
+        &self.blocks[block.index()]
+    }
+}
+
+impl Index<RoadId> for Scene {
+    type Output = Road;
+
+    fn index(&self, road: RoadId) -> &Road {
+        &self.roads[road.index()]
+    }
+}
+
+impl Index<MemberIx> for Scene {
+    type Output = Member;
+
+    fn index(&self, member: MemberIx) -> &Member {
+        &self.members[member.index()]
+    }
+}
+
 impl Scene {
     /// The block standing for `owner`.
-    pub(crate) fn block_of(&self, owner: Owner) -> Option<u32> {
-        self.blocks.iter().position(|b| b.owner == owner).map(|i| i as u32)
+    pub(crate) fn block_of(&self, owner: Owner) -> Option<BlockId> {
+        self.blocks.iter().position(|b| b.owner == owner).map(BlockId::new)
+    }
+
+    /// The shown folder's platform (`None`: an empty scene).
+    pub(crate) fn root(&self) -> Option<&Block> {
+        self.blocks.first()
+    }
+
+    /// Block `block`, if the scene has it.
+    pub(crate) fn block(&self, block: BlockId) -> Option<&Block> {
+        self.blocks.get(block.index())
     }
 
     /// The nearest block hit by the ray from `origin` along `dir` (normalized).
-    pub(crate) fn pick(&self, origin: Vec3, dir: Vec3) -> Option<u32> {
+    pub(crate) fn pick(&self, origin: Vec3, dir: Vec3) -> Option<BlockId> {
         let mut best = (f32::INFINITY, None);
         for g in &self.groups {
             if !g.bounds.hit(origin, dir).is_some_and(|t| t < best.0) {
                 continue;
             }
-            for b in g.first..g.end {
-                if let Some(t) = self.blocks[b as usize].aabb.hit(origin, dir)
+            for b in g.blocks() {
+                if let Some(t) = self[b].aabb.hit(origin, dir)
                     && t < best.0
                 {
                     best = (t, Some(b));
@@ -253,47 +319,76 @@ impl Scene {
         best.1
     }
 
-    /// The road from the folder whose platform is block `parent`.
-    pub(crate) fn road_of(&self, parent: u32) -> Option<u32> {
-        self.roads.iter().position(|r| r.parent == parent).map(|i| i as u32)
+    /// The road from the folder whose platform is `parent`.
+    pub(crate) fn road_of(&self, parent: BlockId) -> Option<RoadId> {
+        self.roads.iter().position(|r| r.parent == parent).map(RoadId::new)
     }
 
-    pub(crate) fn road_links(&self, road: u32) -> &[Link] {
-        let (a, b) = self.roads[road as usize].links;
-        &self.links[a as usize..b as usize]
+    /// The road `platform` is a subfolder along, and which of its members it is.
+    pub(crate) fn member_of(&self, platform: BlockId) -> Option<(RoadId, MemberIx)> {
+        self.road_ids().find_map(|r| {
+            let span = self[r].members;
+            let at = self.members[span.range()].binary_search_by_key(&platform, |m| m.block).ok()?;
+            Some((r, MemberIx::new(span.range().start + at)))
+        })
+    }
+
+    /// The road member `member` stands along.
+    pub(crate) fn road_with(&self, member: MemberIx) -> Option<RoadId> {
+        self.road_ids().find(|&r| self[r].members.range().contains(&member.index()))
+    }
+
+    pub(crate) fn road_ids(&self) -> impl Iterator<Item = RoadId> + use<> {
+        (0..self.roads.len()).map(RoadId::new)
+    }
+
+    pub(crate) fn road_links(&self, road: RoadId) -> &[Link] {
+        &self.links[self[road].links.range()]
     }
 
     /// The subfolders along `road`, by block (ascending).
-    pub(crate) fn road_members(&self, road: u32) -> &[Member] {
-        let (a, b) = self.roads[road as usize].members;
-        &self.members[a as usize..b as usize]
+    pub(crate) fn road_members(&self, road: RoadId) -> &[Member] {
+        &self.members[self[road].members.range()]
+    }
+
+    /// The subfolders along `road` with their ids, by block (ascending).
+    pub(crate) fn road_member_ids(&self, road: RoadId) -> impl Iterator<Item = MemberIx> + use<> {
+        self[road].members.range().map(MemberIx::new)
     }
 
     /// The box around `road`: its lines, the folder's platform and its subfolders' platforms.
-    pub(crate) fn road_bounds(&self, road: u32) -> Aabb {
-        let platform = |b: u32| self.blocks[b as usize].aabb;
-        let r = &self.roads[road as usize];
-        let mut bounds = platform(r.parent);
+    pub(crate) fn road_bounds(&self, road: RoadId) -> Aabb {
+        let mut bounds = self[self[road].parent].aabb;
         for l in self.road_links(road) {
             bounds = bounds.with(l.a).with(l.b);
         }
-        self.road_members(road).iter().fold(bounds, |acc, m| acc.union(&platform(m.block)))
+        self.road_members(road).iter().fold(bounds, |acc, m| acc.union(&self[m.block].aabb))
     }
 
     /// The way of road member `m` from its folder's platform to the front of its own (points on the ground).
     pub(crate) fn way(&self, m: &Member) -> &[Vec3] {
-        &self.ways[m.way.0 as usize..m.way.1 as usize]
+        &self.ways[m.way.range()]
     }
 
-    /// Stores a member's way, returning its range in [`Scene::ways`].
-    pub(super) fn add_way(&mut self, points: &[Vec3]) -> (u32, u32) {
-        let start = self.ways.len() as u32;
+    /// Stores a member's way, returning where it lies among the scene's.
+    pub(super) fn add_way(&mut self, points: &[Vec3]) -> Span {
+        let span = Span::new(self.ways.len(), points.len());
         self.ways.extend_from_slice(points);
-        (start, self.ways.len() as u32)
+        span
     }
 
     pub(crate) fn blocks(&self) -> &[Block] {
         &self.blocks
+    }
+
+    /// The blocks with their ids.
+    pub(crate) fn blocks_by_id(&self) -> impl Iterator<Item = (BlockId, &Block)> {
+        self.blocks.iter().enumerate().map(|(i, b)| (BlockId::new(i), b))
+    }
+
+    /// The id the next block added gets.
+    pub(super) fn next_block(&self) -> BlockId {
+        BlockId::new(self.blocks.len())
     }
 
     pub(crate) fn groups(&self) -> &[Group] {
@@ -304,12 +399,13 @@ impl Scene {
         &self.links
     }
 
-    pub(crate) fn roads(&self) -> &[Road] {
-        &self.roads
+    pub(crate) fn member_count(&self) -> usize {
+        self.members.len()
     }
 
-    pub(crate) fn members(&self) -> &[Member] {
-        &self.members
+    /// Every road's members with their ids and the platform their road starts at.
+    pub(crate) fn members_by_id(&self) -> impl Iterator<Item = (MemberIx, &Member, BlockId)> {
+        self.roads.iter().flat_map(|r| r.members.range().map(|i| (MemberIx::new(i), &self.members[i], r.parent)))
     }
 
     /// The cut wire stubs at the back of pruned folders (FSN view).
@@ -322,10 +418,10 @@ impl Scene {
         (&mut self.blocks, &mut self.groups, &mut self.links, &mut self.stubs)
     }
 
-    /// Adds `block`; returns its index.
-    pub(super) fn add_block(&mut self, block: Block) -> u32 {
+    /// Adds `block`; returns its id.
+    pub(super) fn add_block(&mut self, block: Block) -> BlockId {
         self.blocks.push(block);
-        self.blocks.len() as u32 - 1
+        BlockId::new(self.blocks.len() - 1)
     }
 
     pub(super) fn add_group(&mut self, group: Group) {
@@ -339,22 +435,31 @@ impl Scene {
     /// Adds the road from platform `parent` to its `members`, drawn as `lines` (each with: dashed).
     pub(super) fn add_road(
         &mut self,
-        parent: u32,
+        parent: BlockId,
         lines: impl ExactSizeIterator<Item = ([Vec3; 2], bool)>,
         members: Vec<Member>,
     ) {
-        let road = self.roads.len() as u32;
-        let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
+        let road = RoadId::new(self.roads.len());
+        let links = Span::new(self.links.len(), lines.len());
         self.links.extend(lines.map(|([a, b], dashed)| Link { a, b, road, dashed }));
-        let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
+        let member_span = Span::new(self.members.len(), members.len());
         self.members.extend(members);
-        self.roads.push(Road { parent, links, members: member_range });
+        self.roads.push(Road { parent, links, members: member_span });
     }
 
-    /// The group whose platform is block `block`'s platform.
-    pub(crate) fn group_of(&self, block: u32) -> Option<&Group> {
-        let i = self.groups.partition_point(|g| g.end <= block);
-        self.groups.get(i).filter(|g| g.first <= block)
+    /// The group of the platform `block` is or stands on.
+    pub(crate) fn group_of(&self, block: BlockId) -> Option<&Group> {
+        self.groups.get(self.group_index(block)).filter(|g| g.platform <= block)
+    }
+
+    /// Where the group of `block` lies among the scene's groups (past their end: none holds it).
+    pub(super) fn group_index(&self, block: BlockId) -> usize {
+        self.groups.partition_point(|g| g.end <= block)
+    }
+
+    /// The group whose platform is `block` (`None`: `block` is not a platform).
+    pub(crate) fn group_at(&self, block: BlockId) -> Option<&Group> {
+        self.group_of(block).filter(|g| g.platform == block)
     }
 }
 

@@ -11,17 +11,60 @@ use super::scene::{EntryKind, KnownSize};
 use filemar_fs::listing::Ext;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
-use filemar_fs::tree::{NodeFlags, NodeId, NodeKind, Tree};
+use filemar_fs::tree::{Node, NodeFlags, NodeId, NodeKind, Tree};
 use std::collections::HashMap;
 
 /// Space between a folder's rows of subfolders and the spine left of them that joins the rows' lanes.
 const SPINE_GAP: f32 = 1.5;
 
-/// A folder to place: the block owner of its platform and the scan node with its contents.
+/// A folder to place: the block owner of its platform and where its contents come from.
 #[derive(Clone, Copy)]
-pub(super) struct Dir {
+pub(super) struct Dir<'a> {
     pub(super) owner: Owner,
-    pub(super) node: Option<NodeId>,
+    pub(super) source: DirSource<'a>,
+}
+
+/// Where a folder's contents come from.
+#[derive(Clone, Copy)]
+pub(super) enum DirSource<'a> {
+    /// The shown items: the shown folder itself.
+    Shown,
+    /// A node of the subfolder scan.
+    Scanned { tree: &'a Tree, node: NodeId },
+    /// The scan has not reached it: an empty platform.
+    Unscanned,
+}
+
+impl<'a> DirSource<'a> {
+    /// The scan's node of a subfolder, where the scan `tree` is ready and has it.
+    fn of_node(tree: Option<&'a Tree>, node: Option<NodeId>) -> DirSource<'a> {
+        match tree.zip(node) {
+            Some((tree, node)) => DirSource::Scanned { tree, node },
+            None => DirSource::Unscanned,
+        }
+    }
+
+    /// The scan's node.
+    fn node(self) -> Option<&'a Node> {
+        match self {
+            DirSource::Scanned { tree, node } => Some(&tree[node]),
+            DirSource::Shown | DirSource::Unscanned => None,
+        }
+    }
+
+    /// The scan's node, if the scan read the folder.
+    fn read_node(self) -> Option<&'a Node> {
+        self.node().filter(|n| n.is_read())
+    }
+
+    /// Whether the folder's contents are known: the shown folder's are, a scanned one's once it was read.
+    pub(super) fn is_read(self) -> bool {
+        match self {
+            DirSource::Shown => true,
+            DirSource::Scanned { tree, node } => tree[node].is_read(),
+            DirSource::Unscanned => false,
+        }
+    }
 }
 
 /// What a folder's platform shows: its size as far as read and its newest change.
@@ -31,7 +74,7 @@ pub(super) struct Facts {
     pub(super) modified: Option<Timestamp>,
 }
 
-struct Measure {
+struct Measure<'a> {
     facts: Facts,
     /// The platform's thickness.
     h: f32,
@@ -41,7 +84,7 @@ struct Measure {
     sub_w: f32,
     /// Width of the widest row of children (their subtrees).
     rows_w: f32,
-    children: Vec<(Dir, Measure)>,
+    children: Vec<(Dir<'a>, Measure<'a>)>,
     /// Children per row behind the platform.
     per_row: usize,
 }
@@ -61,7 +104,7 @@ pub(super) struct Ctx<'a, E: ?Sized> {
 /// `now`.
 pub(crate) fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: Timestamp) -> Scene {
     let ctx = Ctx::new(entries, tree, now);
-    let root = Dir { owner: Owner::Root, node: None };
+    let root = Dir { owner: Owner::Root, source: DirSource::Shown };
     let m = ctx.measure(root);
     let mut scene = Scene::default();
     place(&mut scene, &ctx, root, &m, 0.0, 0.0);
@@ -71,12 +114,10 @@ pub(crate) fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, n
 fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: &Measure, cx: f32, near: f32) {
     let min = vec3(cx - m.w / 2.0, 0.0, near - m.d);
     let max = vec3(cx + m.w / 2.0, m.h, near);
-    let read = dir.owner == Owner::Root || dir.node.is_some_and(|n| ctx.tree.is_some_and(|t| t[n].is_read()));
-    let first = scene.blocks().len() as u32;
     let platform = Aabb { min, max };
     let aged = patina(m.facts.modified, ctx.now);
-    let (look, flags) = (Look::Platform { read }, ctx.flags(dir));
-    scene.add_block(Block { aabb: platform, owner: dir.owner, look, patina: aged, flags });
+    let (look, flags) = (Look::Platform { read: dir.source.is_read() }, ctx.flags(dir));
+    let first = scene.add_block(Block { aabb: platform, owner: dir.owner, look, patina: aged, flags });
     let mut bounds = platform;
     let mut i = 0;
     ctx.files(dir, |owner, size, modified, class, flags| {
@@ -94,7 +135,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
         i += 1;
     });
     let more = ctx.more(dir);
-    scene.add_group(Group { bounds, first, end: scene.blocks().len() as u32, more, size: m.facts.size });
+    scene.add_group(Group { bounds, platform: first, end: scene.next_block(), more, size: m.facts.size });
 
     if m.children.is_empty() {
         return;
@@ -133,7 +174,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             }
             way.extend([vec3(child_cx, LINK_Y, lane), vec3(child_cx, LINK_Y, row_near)]);
             let way = scene.add_way(&way);
-            members.push(Member { block: scene.blocks().len() as u32, sign, way });
+            members.push(Member { block: scene.next_block(), sign, way });
             (lo, hi) = (lo.min(child_cx), hi.max(child_cx));
             let before = scene.blocks().len();
             place(scene, ctx, *child, cm, child_cx, row_near);
@@ -156,11 +197,6 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
         self.entries
     }
 
-    /// The subfolder scan, where it is ready.
-    pub(super) fn tree(&self) -> Option<&'a Tree> {
-        self.tree
-    }
-
     /// Now (for the patina).
     pub(super) fn now(&self) -> Timestamp {
         self.now
@@ -168,30 +204,30 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
 
     pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: Timestamp) -> Self {
         let tops = tree.map_or_else(HashMap::new, |t| t.tops().map(|n| (t.name(n), n)).collect());
-        let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
+        let root_files = entries.rows().filter(|&row| !entries.is_folder(row)).count();
         Ctx { entries, root_files, tree, tops, now }
     }
 
     /// Calls `f` with each file of `dir` placed on its platform: owner, size, last write time, class, flags.
     pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, Option<Timestamp>, FileClass, NodeFlags)) {
-        match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => {
-                let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
+        match dir.source {
+            DirSource::Shown => {
+                let rows = self.entries.rows().filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
                 for row in rows {
                     let e = self.entries.entry(row);
                     let EntryKind::File(size) = e.kind else { continue };
-                    f(Owner::Row(row as u32), size, e.modified, FileClass::of(Ext::of_name(e.name).as_ref()), e.flags);
+                    f(Owner::Row(row), size, e.modified, FileClass::of(Ext::of_name(e.name).as_ref()), e.flags);
                 }
             }
-            (_, Some(node), Some(t)) => {
-                for c in t[node].contents().map(|n| n.files()).unwrap_or_default() {
-                    let child = &t[c];
+            DirSource::Scanned { tree, node } => {
+                for c in tree[node].contents().map(|n| n.files()).unwrap_or_default() {
+                    let child = &tree[c];
                     if let NodeKind::File(class) = child.kind {
                         f(Owner::Node(c), child.size, child.modified, class, child.flags);
                     }
                 }
             }
-            _ => {}
+            DirSource::Unscanned => {}
         }
     }
 
@@ -199,27 +235,28 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
     /// file system).
     pub(super) fn flags(&self, dir: Dir) -> NodeFlags {
         let item = match dir.owner {
-            Owner::Row(row) => self.entries.entry(row as usize).flags,
-            _ => NodeFlags::NONE,
+            Owner::Row(row) => self.entries.entry(row).flags,
+            Owner::Root | Owner::Node(_) | Owner::Behind(_) => NodeFlags::NONE,
         };
-        item.union(dir.node.zip(self.tree).map_or(NodeFlags::NONE, |(n, t)| t[n].flags))
+        item.union(dir.source.node().map_or(NodeFlags::NONE, |n| n.flags))
     }
 
     /// The size and newest change of `dir` as far as known: the root sums its items (a folder by its calculated
     /// total, else by the scan), a subfolder takes its calculated total or the scan's sum.
     pub(super) fn facts(&self, dir: Dir) -> Facts {
-        let scanned = |n: NodeId| self.tree.map(|t| &t[n]).filter(|n| n.is_read());
+        let scanned_size = |n: &Node| KnownSize::scanned(n.size, n.is_complete());
         match dir.owner {
             Owner::Root => {
                 let mut facts = Facts { size: KnownSize::Exact(0), modified: None };
-                for row in 0..self.entries.count() {
+                for row in self.entries.rows() {
                     let e = self.entries.entry(row);
                     facts.modified = facts.modified.max(e.modified);
-                    let size = match (e.kind.bytes(), self.tops.get(e.name).and_then(|&n| scanned(n))) {
+                    let node = self.top(e.name).read_node();
+                    let size = match (e.kind.bytes(), node) {
                         (Some(bytes), _) => KnownSize::Exact(bytes),
                         (None, Some(n)) => {
                             facts.modified = facts.modified.max(n.modified);
-                            KnownSize::scanned(n.size, n.is_complete())
+                            scanned_size(n)
                         }
                         (None, None) => KnownSize::Unknown,
                     };
@@ -228,71 +265,77 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 facts
             }
             Owner::Row(row) => {
-                let e = self.entries.entry(row as usize);
-                let node = dir.node.and_then(scanned);
+                let e = self.entries.entry(row);
+                let node = dir.source.read_node();
                 let modified = e.modified.max(node.and_then(|n| n.modified));
                 let size = match (e.kind.bytes(), node) {
                     (Some(bytes), _) => KnownSize::Exact(bytes),
-                    (None, Some(n)) => KnownSize::scanned(n.size, n.is_complete()),
+                    (None, Some(n)) => scanned_size(n),
                     (None, None) => KnownSize::Unknown,
                 };
                 Facts { size, modified }
             }
-            Owner::Node(n) => {
-                let modified = self.tree.and_then(|t| t[n].modified);
-                let size =
-                    scanned(n).map_or(KnownSize::Unknown, |node| KnownSize::scanned(node.size, node.is_complete()));
+            Owner::Node(_) => {
+                let modified = dir.source.node().and_then(|n| n.modified);
+                let size = dir.source.read_node().map_or(KnownSize::Unknown, scanned_size);
                 Facts { size, modified }
             }
             Owner::Behind(_) => Facts::default(),
         }
     }
 
+    /// Where the contents of the shown folder's subfolder named `name` come from.
+    fn top(&self, name: &str) -> DirSource<'a> {
+        DirSource::of_node(self.tree, self.tops.get(name).copied())
+    }
+
     pub(super) fn file_count(&self, dir: Dir) -> usize {
-        match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => self.root_files.min(MAX_ROOT_FILES),
-            (_, Some(node), Some(t)) => t[node].contents().map_or(0, |c| c.files as usize),
-            _ => 0,
+        match dir.source {
+            DirSource::Shown => self.root_files.min(MAX_ROOT_FILES),
+            DirSource::Scanned { tree, node } => tree[node].contents().map_or(0, |c| c.files as usize),
+            DirSource::Unscanned => 0,
         }
     }
 
     pub(super) fn more(&self, dir: Dir) -> u32 {
-        match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => {
+        match dir.source {
+            DirSource::Shown => {
                 let files = self.root_files;
                 let dirs = self.entries.count() - files;
                 (files.saturating_sub(MAX_ROOT_FILES) + dirs.saturating_sub(MAX_ROOT_DIRS)) as u32
             }
-            (_, Some(node), Some(t)) => t[node].contents().map_or(0, |c| c.entries.saturating_sub(c.files + c.dirs)),
-            _ => 0,
+            DirSource::Scanned { tree, node } => {
+                tree[node].contents().map_or(0, |c| c.entries.saturating_sub(c.files + c.dirs))
+            }
+            DirSource::Unscanned => 0,
         }
     }
 
-    pub(super) fn subdirs(&self, dir: Dir) -> Vec<Dir> {
-        match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => (0..self.entries.count())
+    pub(super) fn subdirs(&self, dir: Dir<'a>) -> Vec<Dir<'a>> {
+        match dir.source {
+            DirSource::Shown => self
+                .entries
+                .rows()
                 .filter(|&row| self.entries.is_folder(row))
                 .take(MAX_ROOT_DIRS)
-                .map(|row| {
-                    let node = self.tops.get(self.entries.entry(row).name).copied();
-                    Dir { owner: Owner::Row(row as u32), node }
-                })
+                .map(|row| Dir { owner: Owner::Row(row), source: self.top(self.entries.entry(row).name) })
                 .collect(),
-            (_, Some(node), Some(t)) => {
-                let folders = t[node].contents().map(|c| c.folders()).unwrap_or_default();
-                folders.map(|c| Dir { owner: Owner::Node(c), node: Some(c) }).collect()
+            DirSource::Scanned { tree, node } => {
+                let folders = tree[node].contents().map(|c| c.folders()).unwrap_or_default();
+                folders.map(|c| Dir { owner: Owner::Node(c), source: DirSource::Scanned { tree, node: c } }).collect()
             }
-            _ => Vec::new(),
+            DirSource::Unscanned => Vec::new(),
         }
     }
 
-    fn measure(&self, dir: Dir) -> Measure {
+    fn measure(&self, dir: Dir<'a>) -> Measure<'a> {
         let n = self.file_count(dir);
         let cols = (n as f32).sqrt().ceil().max(1.0) as usize;
         let rows = n.div_ceil(cols).max(1);
         let w = (cols as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM);
         let d = (rows as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM);
-        let children: Vec<(Dir, Measure)> = self.subdirs(dir).into_iter().map(|c| (c, self.measure(c))).collect();
+        let children: Vec<(Dir<'a>, Measure<'a>)> =
+            self.subdirs(dir).into_iter().map(|c| (c, self.measure(c))).collect();
         // Few children stand in one row (the classic look); many wrap into rows so the landscape stays compact.
         let per_row = ((children.len() * 2) as f32).sqrt().ceil().max(6.0) as usize;
         let rows_w = children

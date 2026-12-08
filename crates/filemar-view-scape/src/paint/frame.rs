@@ -4,7 +4,7 @@
 
 use crate::input::Press;
 use crate::looks::{Body, State};
-use crate::model::{Block, Look, Owner};
+use crate::model::{Block, BlockId, Look, Owner};
 use crate::picked::Picked;
 use crate::theme::{self as sm, ScapeColors};
 use crate::{Effects, FsnState, Rig, ScapeCanvas, ScapeMode, SceneKey, Stage, Survey};
@@ -22,8 +22,8 @@ pub(crate) struct Frame<'a> {
     pub(crate) paint: &'a ScapeCanvas,
     pub(crate) fx: &'a Effects,
     pub(crate) fsn: &'a FsnState,
-    pub(crate) hover: &'a Hover<u32>,
-    pub(crate) drops: &'a DropState<u32, Press>,
+    pub(crate) hover: &'a Hover<BlockId>,
+    pub(crate) drops: &'a DropState<BlockId, Press>,
     pub(crate) picked: &'a Picked,
     /// What the scene of the list as it is now is built from.
     pub(crate) key: SceneKey,
@@ -33,7 +33,7 @@ pub(crate) struct Frame<'a> {
 
 impl Frame<'_> {
     /// The block that carries the strong light cone (see `Stage::current`).
-    pub(crate) fn current(&self, vcx: &ViewRead<'_>) -> u32 {
+    pub(crate) fn current(&self, vcx: &ViewRead<'_>) -> BlockId {
         self.stage.current(vcx, self.key, self.picked)
     }
 
@@ -48,17 +48,17 @@ impl Frame<'_> {
     }
 
     /// Whether block `b` fades in the FSN view's search.
-    pub(crate) fn search_faded(&self, b: u32) -> bool {
+    pub(crate) fn search_faded(&self, b: BlockId) -> bool {
         self.fx.beams.faded(b)
     }
 
     /// Whether block `b` is the platform of a subfolder along the chosen road.
-    pub(crate) fn on_road(&self, b: u32) -> bool {
+    pub(crate) fn on_road(&self, b: BlockId) -> bool {
         self.fx.roads.on_road(&self.stage.scene, b)
     }
 
     /// Whether block `b` is the platform of the folder the chosen road starts at.
-    pub(crate) fn road_parent(&self, b: u32) -> bool {
+    pub(crate) fn road_parent(&self, b: BlockId) -> bool {
         self.fx.roads.starts_at(&self.stage.scene, b)
     }
 

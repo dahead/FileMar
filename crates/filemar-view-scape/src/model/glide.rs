@@ -3,6 +3,7 @@
 //! the old scene did not have grows out of the ground in its place. Each frame writes the positions into the scene
 //! itself, so culling, picking, labels and painting need to know nothing of it; the end restores the exact layout.
 
+use super::ids::BlockId;
 use super::math::{Aabb, Vec3};
 use super::scene::{Link, Owner, Scene, Stub};
 use std::collections::HashMap;
@@ -15,10 +16,29 @@ pub(crate) struct Glide {
     bounds: Vec<Aabb>,
     links: Vec<Link>,
     stubs: Vec<Stub>,
-    /// Per group: where it stood before relative to its new place, and whether it is new (it grows).
-    offsets: Vec<(Vec3, bool)>,
+    /// Per group: where it comes from.
+    origins: Vec<Origin>,
     /// Per link: the offsets of its two ends.
-    link_offsets: Vec<(Vec3, Vec3)>,
+    link_offsets: Vec<[Vec3; 2]>,
+}
+
+/// Where a group of the new layout comes from.
+#[derive(Clone, Copy, PartialEq)]
+enum Origin {
+    /// It stood this far from its new place in the old scene.
+    Moved(Vec3),
+    /// The old scene did not have it: it grows out of the ground.
+    New,
+}
+
+impl Origin {
+    /// How far from its new place it starts.
+    fn offset(self) -> Vec3 {
+        match self {
+            Origin::Moved(offset) => offset,
+            Origin::New => Vec3::ZERO,
+        }
+    }
 }
 
 impl Glide {
@@ -29,30 +49,27 @@ impl Glide {
             return None;
         }
         let was: HashMap<Owner, Vec3> =
-            old.groups().iter().map(|g| old.blocks()[g.first as usize]).map(|b| (b.owner, b.aabb.min)).collect();
-        let offsets: Vec<(Vec3, bool)> = new
+            old.groups().iter().map(|g| &old[g.platform]).map(|b| (b.owner, b.aabb.min)).collect();
+        let origins: Vec<Origin> = new
             .groups()
             .iter()
             .map(|g| {
-                let b = &new.blocks()[g.first as usize];
-                was.get(&b.owner).map_or((Vec3::ZERO, true), |&at| (at - b.aabb.min, false))
+                let b = &new[g.platform];
+                was.get(&b.owner).map_or(Origin::New, |&at| Origin::Moved(at - b.aabb.min))
             })
             .collect();
-        let group_offset = |block: u32| {
-            let i = new.groups().partition_point(|g| g.end <= block);
-            offsets.get(i).map_or(Vec3::ZERO, |o| o.0)
-        };
+        let group_offset = |block: BlockId| origins.get(new.group_index(block)).map_or(Vec3::ZERO, |o| o.offset());
         let mut link_offsets = Vec::with_capacity(new.links().len());
-        for (r, road) in new.roads().iter().enumerate() {
-            let parent = group_offset(road.parent);
-            let members = new.road_members(r as u32);
-            for l in new.road_links(r as u32) {
+        for r in new.road_ids() {
+            let parent = group_offset(new[r].parent);
+            let members = new.road_members(r);
+            for l in new.road_links(r) {
                 // A wire ending at a subfolder's front moves with that subfolder at that end.
                 let child = members.iter().find(|m| new.way(m).last() == Some(&l.b)).map(|m| group_offset(m.block));
-                link_offsets.push((parent, child.unwrap_or(parent)));
+                link_offsets.push([parent, child.unwrap_or(parent)]);
             }
         }
-        if offsets.iter().all(|o| o.0 == Vec3::ZERO && !o.1) || link_offsets.len() != new.links().len() {
+        if origins.iter().all(|&o| o == Origin::Moved(Vec3::ZERO)) || link_offsets.len() != new.links().len() {
             return None;
         }
         Some(Glide {
@@ -62,7 +79,7 @@ impl Glide {
             bounds: new.groups().iter().map(|g| g.bounds).collect(),
             links: new.links().to_vec(),
             stubs: new.stubs().to_vec(),
-            offsets,
+            origins,
             link_offsets,
         })
     }
@@ -80,23 +97,23 @@ impl Glide {
         let shift = |a: &Aabb, d: Vec3| Aabb { min: a.min + d, max: a.max + d };
         let (blocks, groups, links, stubs) = scene.positions_mut();
         for (gi, g) in groups.iter_mut().enumerate() {
-            let (offset, grows) = self.offsets[gi];
-            let d = offset * left;
+            let origin = self.origins[gi];
+            let d = origin.offset() * left;
             g.bounds = shift(&self.bounds[gi], d);
-            for b in g.first..g.end {
-                let mut aabb = shift(&self.blocks[b as usize], d);
-                if grows {
+            for b in g.blocks() {
+                let mut aabb = shift(&self.blocks[b.index()], d);
+                if origin == Origin::New {
                     aabb.max.y = aabb.min.y + (aabb.max.y - aabb.min.y) * k.max(0.02);
                 }
-                blocks[b as usize].aabb = aabb;
+                blocks[b.index()].aabb = aabb;
             }
         }
-        for ((l, base), (da, db)) in links.iter_mut().zip(&self.links).zip(&self.link_offsets) {
+        for ((l, base), [da, db]) in links.iter_mut().zip(&self.links).zip(&self.link_offsets) {
             (l.a, l.b) = (base.a + *da * left, base.b + *db * left);
         }
         for (s, base) in stubs.iter_mut().zip(&self.stubs) {
             let i = groups.partition_point(|g| g.end <= base.platform);
-            let d = self.offsets.get(i).map_or(Vec3::ZERO, |o| o.0) * left;
+            let d = self.origins.get(i).map_or(Vec3::ZERO, |o| o.offset()) * left;
             (s.a, s.b) = (base.a + d, base.b + d);
         }
         t < 1.0

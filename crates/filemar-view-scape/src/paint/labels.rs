@@ -2,9 +2,8 @@
 //! focused item, and the controls' hint.
 
 use super::Frame;
-use crate::live::LIVE_BASE;
 use crate::model::Projector;
-use crate::model::{KnownSize, Look, Owner};
+use crate::model::{Behind, BlockId, KnownSize, Look, Owner, Seen};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_i18n::t;
 use filemar_ui_base::format;
@@ -26,22 +25,19 @@ impl Frame<'_> {
         vcx: &ViewRead<'_>,
         pt: &mut Painter,
         pr: &Projector,
-        visible: &[(u32, f32)],
-        labels: &mut Vec<(u32, f32)>,
+        visible: &[Seen<BlockId>],
+        labels: &mut Vec<Seen<BlockId>>,
         c: &ScapeColors,
     ) {
         labels.clear();
         let mut files = 0;
-        for &(b, dist) in visible.iter().rev() {
-            if b >= LIVE_BASE {
-                continue;
-            }
-            let block = &self.stage.scene.blocks()[b as usize];
+        for &Seen { what: b, dist } in visible.iter().rev() {
+            let block = &self.stage.scene[b];
             if block.is_platform() && self.on_road(b) {
                 continue;
             }
             let marked = self.hover.is_hovered(b)
-                || matches!(block.owner, Owner::Root | Owner::Behind(0))
+                || matches!(block.owner, Owner::Root | Owner::Behind(Behind::Parent))
                 || self.road_parent(b)
                 || self.is_selected(vcx, block.owner);
             let near = if block.is_platform() {
@@ -52,12 +48,12 @@ impl Frame<'_> {
             // The FSN view's search leaves the faded objects unnamed.
             if (near && !self.search_faded(b)) || marked {
                 files += usize::from(!block.is_platform());
-                labels.push((b, dist));
+                labels.push(Seen { what: b, dist });
             }
         }
-        labels.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
-        for &(b, dist) in labels.iter() {
-            let block = &self.stage.scene.blocks()[b as usize];
+        labels.sort_unstable_by(|a, b| b.dist.total_cmp(&a.dist));
+        for &Seen { what: b, dist } in labels.iter() {
+            let block = &self.stage.scene[b];
             let Some(anchor) = pr.point(block.label_anchor()) else { continue };
             let marked = self.hover.is_hovered(b) || self.is_selected(vcx, block.owner);
             let text = if marked { c.accent } else { c.label_text };
@@ -95,7 +91,7 @@ impl Frame<'_> {
             .or_else(|| vcx.core.sel().cursor().and_then(|i| self.stage.block_of_item(self.key, i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(vcx, b, &mut lines);
-        let (title, _) = pt.name_line(self.name(vcx, self.stage.scene.blocks()[b as usize].owner), c.label_text, 420.0);
+        let (title, _) = pt.name_line(self.name(vcx, self.stage.scene[b].owner), c.label_text, 420.0);
         let rows = lines.each_ref().map(|l| (!l.is_empty()).then(|| pt.shape(l, Size::Small, c.label_text)));
         let shown = rows.iter().flatten();
         let width = shown.clone().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
@@ -117,9 +113,9 @@ impl Frame<'_> {
 
     /// What the information panel says about block `b`: kind and size, a folder's total size, what is not shown,
     /// where it is.
-    fn describe(&self, vcx: &ViewRead<'_>, b: u32, out: &mut [String; 4]) {
-        let block = &self.stage.scene.blocks()[b as usize];
-        let platform = self.stage.scene.group_of(b).filter(|g| g.first == b);
+    fn describe(&self, vcx: &ViewRead<'_>, b: BlockId, out: &mut [String; 4]) {
+        let block = &self.stage.scene[b];
+        let platform = self.stage.scene.group_at(b);
         let more = platform.map_or(0, |g| g.more);
         let mut text = String::new();
         match platform.map_or(KnownSize::Unknown, |g| g.size) {
@@ -138,7 +134,7 @@ impl Frame<'_> {
                 out[0] = filemar_i18n::tn!("common.items", vcx.core.shown().view().len(), vcx.core.shown().view().len())
             }
             Owner::Row(row) => {
-                let it = vcx.core.listing().item(vcx.core.shown().view()[row as usize]);
+                let it = vcx.core.listing().item(vcx.core.shown().view()[row]);
                 if it.is_dir() {
                     out[0] = t("list.folder").to_owned();
                 } else {

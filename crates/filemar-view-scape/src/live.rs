@@ -4,12 +4,13 @@
 //! and new with the same time, size and kind) does neither. An operation that changed a folder below the shown one
 //! scans the subfolders again, so a drop into a scanned subfolder shows up there, growing too. None of it runs
 //! with reduced motion, and nothing is drawn once it is over. Sinking and gliding blocks join the frame's painting
-//! order as entries numbered from [`LIVE_BASE`], so nearer blocks still cover them.
+//! order as entries of their own ([`PaintEntry`]), so nearer blocks still cover them.
 
 use super::sight::{Sight, names};
 use super::{SceneKey, Stage, is_landscape};
 use crate::model;
 use crate::model::{Aabb, Vec3, along, vec3};
+use crate::model::{Behind, Block, BlockId, Seen};
 use crate::model::{Look, Owner};
 use crate::model::{Projector, Scene};
 use crate::theme as sm;
@@ -24,43 +25,100 @@ use filemar_view::view_cx::ViewRead;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-/// Painting entries from here on are live blocks: sinking ones first, then gliding ones.
-pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
+/// What a frame paints in its order from far to near: a block of the scene, or one on its way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PaintEntry {
+    Block(BlockId),
+    Moving(MovingIx),
+}
+
+/// A block on its way, among the sinking or the gliding ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MovingIx {
+    Sink(usize),
+    Glide(usize),
+}
+
+/// Something and the time (animation clock) it started at.
+#[derive(Clone, Copy)]
+struct Since<T> {
+    what: T,
+    start: f64,
+}
+
+impl<T> Since<T> {
+    fn now(what: T) -> Since<T> {
+        Since { what, start: filemar_ui_base::anim::now() }
+    }
+
+    /// Seconds since it started, as of `now`.
+    fn age(&self, now: f64) -> f32 {
+        (now - self.start) as f32
+    }
+
+    /// How far it is through `duration` seconds as of `now` (0…1).
+    fn progress(&self, now: f64, duration: f32) -> f32 {
+        (self.age(now) / duration).clamp(0.0, 1.0)
+    }
+}
 
 /// Something that grows: a list item, or a scan node of one scan version.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Grown {
     Item(ItemRef),
-    Node(NodeId, u64),
+    Node { node: NodeId, tree: u64 },
 }
 
-/// A block on its way: sinking into its platform, or gliding along `path` into a folder.
-pub(super) struct Moving {
-    start: f64,
+/// A block that left the scene, as it stood there.
+#[derive(Clone, Copy)]
+struct Gone {
     aabb: Aabb,
     look: Look,
     patina: f32,
+}
+
+impl Gone {
+    fn of(block: &Block) -> Gone {
+        Gone { aabb: block.aabb, look: block.look, patina: block.patina }
+    }
+}
+
+/// A block gliding along `path` into a folder.
+struct Gliding {
+    block: Gone,
     path: Vec<Vec3>,
+}
+
+/// A moving block as a frame paints it: its box now, and how far it has faded (0…1).
+pub(super) struct LiveBlock {
+    pub(super) aabb: Aabb,
+    pub(super) look: Look,
+    pub(super) patina: f32,
+    pub(super) fade: f32,
 }
 
 /// The folder a drop went to.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropHint {
     Item(ItemRef),
-    Node(NodeId, u64),
-    Behind(u32),
+    /// A scan node of one scan version.
+    Node {
+        node: NodeId,
+        tree: u64,
+    },
+    Behind(Behind),
 }
 
 #[derive(Default)]
 pub(super) struct Live {
     /// Whether changes are shown (not with reduced motion), as of the last frame.
     pub(crate) on: bool,
-    grown: Vec<(Grown, f64)>,
+    grown: Vec<Since<Grown>>,
     /// The growing blocks of the current scene, by block.
-    grows: Vec<(u32, f64)>,
-    sinks: Vec<Moving>,
-    glides: Vec<Moving>,
-    drop_hint: Option<(DropHint, f64)>,
+    grows: Vec<Since<BlockId>>,
+    sinks: Vec<Since<Gone>>,
+    glides: Vec<Since<Gliding>>,
+    drop_hint: Option<Since<DropHint>>,
     /// Folders below the shown one an operation changed, waiting for the new scan.
     changed: Vec<PathBuf>,
 }
@@ -78,24 +136,20 @@ pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<NodeId> {
 impl Live {
     /// Whether something still moves (another frame is needed); what is over is dropped.
     pub(crate) fn moving(&mut self, now: f64) -> bool {
-        let age = |start: f64| (now - start) as f32;
-        self.grown.retain(|g| age(g.1) < sm::LIVE_GROW);
-        self.grows.retain(|g| age(g.1) < sm::LIVE_GROW);
-        self.sinks.retain(|s| age(s.start) < sm::LIVE_SINK);
-        self.glides.retain(|g| age(g.start) < sm::LIVE_GLIDE);
+        self.grown.retain(|g| g.age(now) < sm::LIVE_GROW);
+        self.grows.retain(|g| g.age(now) < sm::LIVE_GROW);
+        self.sinks.retain(|s| s.age(now) < sm::LIVE_SINK);
+        self.glides.retain(|g| g.age(now) < sm::LIVE_GLIDE);
         !(self.grown.is_empty() && self.sinks.is_empty() && self.glides.is_empty())
     }
 
     /// How far block `b` has grown (1: it is not growing).
-    pub(crate) fn grown(&self, b: u32, now: f64) -> f32 {
+    pub(crate) fn grown(&self, b: BlockId, now: f64) -> f32 {
         if self.grows.is_empty() {
             return 1.0;
         }
-        match self.grows.binary_search_by_key(&b, |g| g.0) {
-            Ok(i) => {
-                let k = (((now - self.grows[i].1) as f32) / sm::LIVE_GROW).clamp(0.0, 1.0);
-                1.0 - (1.0 - k).powi(3)
-            }
+        match self.grows.binary_search_by_key(&b, |g| g.what) {
+            Ok(i) => 1.0 - (1.0 - self.grows[i].progress(now, sm::LIVE_GROW)).powi(3),
             Err(_) => 1.0,
         }
     }
@@ -129,24 +183,24 @@ impl Live {
             (Some(one), None) => Some(DropHint::Item(vcx.core.content().item_ref(one))),
             _ => None,
         };
-        let hint = self.drop_hint.filter(|h| now - h.1 < sm::LIVE_DROP_HINT).map(|h| h.0);
-        let in_view = |b: u32| stage.in_view(b, pr, area);
+        let hint = self.drop_hint.filter(|h| f64::from(h.age(now)) < sm::LIVE_DROP_HINT).map(|h| h.what);
+        let in_view = |b: BlockId| stage.in_view(b, pr, area);
         let target = hint.or(single).and_then(|t| sight.hint_block(vcx, key, t)).filter(|&t| in_view(t));
         let mut sinks = Vec::new();
         let mut glides = Vec::new();
         for item in arrivals.removed() {
             let Some(b) = stage.block_of_item(key, item) else { continue };
-            let block = stage.scene.blocks()[b as usize];
-            let moving = |path| Moving { start: now, aabb: block.aabb, look: block.look, patina: block.patina, path };
+            let block = &stage.scene[b];
+            let gone = Gone::of(block);
             match target.filter(|_| !block.is_platform() && in_view(b)).and_then(|t| glide_path(&stage.scene, b, t)) {
-                Some(path) => glides.push(moving(path)),
-                None => sinks.push(moving(Vec::new())),
+                Some(path) => glides.push(Since { what: Gliding { block: gone, path }, start: now }),
+                None => sinks.push(Since { what: gone, start: now }),
             }
         }
         let grown = arrivals.added().map(|item| vcx.core.content().item_ref(item));
         self.sinks.extend(sinks);
         self.glides.extend(glides);
-        self.grown.extend(grown.map(|r| (Grown::Item(r), now)));
+        self.grown.extend(grown.map(|r| Since { what: Grown::Item(r), start: now }));
         self.trim();
     }
 
@@ -183,7 +237,7 @@ impl Live {
             let (Some(was), Some(is)) = (find_node(&old, &down), find_node(new, &down)) else { continue };
             for c in new.children(is) {
                 if !old.children(was).any(|o| old.os_name(o) == new.os_name(c)) {
-                    self.grown.push((Grown::Node(c, version), now));
+                    self.grown.push(Since { what: Grown::Node { node: c, tree: version }, start: now });
                 }
             }
             for o in old.children(was) {
@@ -191,9 +245,7 @@ impl Live {
                     continue;
                 }
                 if let Some(b) = sight.stage.block_of_node(o) {
-                    let block = sight.stage.scene.blocks()[b as usize];
-                    let (aabb, look, patina) = (block.aabb, block.look, block.patina);
-                    self.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
+                    self.sinks.push(Since { what: Gone::of(&sight.stage.scene[b]), start: now });
                 }
             }
         }
@@ -204,83 +256,82 @@ impl Live {
     pub(super) fn rebuilt(&mut self, vcx: &ViewRead<'_>, stage: &Stage, key: SceneKey, tree_version: u64) {
         let mut grows = std::mem::take(&mut self.grows);
         grows.clear();
-        for &(g, start) in &self.grown {
-            let b = match g {
+        for g in &self.grown {
+            let b = match g.what {
                 Grown::Item(r) => vcx.core.content().resolve(r).and_then(|item| stage.block_of_item(key, item)),
-                Grown::Node(n, version) if version == tree_version => stage.block_of_node(n),
-                Grown::Node(..) => None,
+                Grown::Node { node, tree } => stage.block_of_node(node).filter(|_| tree == tree_version),
             };
-            grows.extend(b.map(|b| (b, start)));
+            grows.extend(b.map(|b| Since { what: b, start: g.start }));
         }
-        grows.sort_unstable_by_key(|g| g.0);
-        grows.dedup_by_key(|g| g.0);
+        grows.sort_unstable_by_key(|g| g.what);
+        grows.dedup_by_key(|g| g.what);
         self.grows = grows;
     }
 
-    /// Adds the live blocks to the frame's painting order (files part from `files`, back to front).
-    pub(super) fn entries(&self, visible: &mut Vec<(u32, f32)>, files: usize, eye: Vec3, now: f64) {
-        let moving = self.sinks.iter().chain(&self.glides).enumerate();
-        for (k, m) in moving {
-            let dist = live_aabb(m, now, k >= self.sinks.len()).center().distance(eye);
+    /// Adds the moving blocks to the frame's painting order `order` (files part from `files`, back to front).
+    pub(super) fn entries(&self, order: &mut Vec<Seen<PaintEntry>>, files: usize, eye: Vec3, now: f64) {
+        let sinks = (0..self.sinks.len()).map(MovingIx::Sink);
+        let glides = (0..self.glides.len()).map(MovingIx::Glide);
+        for ix in sinks.chain(glides) {
+            let Some(block) = self.block(ix, now) else { continue };
+            let dist = block.aabb.center().distance(eye);
             if dist > sm::DRAW_DISTANCE {
                 continue;
             }
-            let at = files + visible[files..].partition_point(|v| v.1 > dist);
-            visible.insert(at, (LIVE_BASE + k as u32, dist));
+            let at = files + order[files..].partition_point(|v| v.dist > dist);
+            order.insert(at, Seen { what: PaintEntry::Moving(ix), dist });
         }
     }
 
-    /// Live painting entry `k`: its box now, look, patina and how far it has faded (0…1).
-    pub(super) fn block(&self, k: u32, now: f64) -> Option<(Aabb, Look, f32, f32)> {
-        let k = k as usize;
-        let (m, glides) = match self.sinks.get(k) {
-            Some(m) => (m, false),
-            None => (self.glides.get(k - self.sinks.len())?, true),
-        };
-        let fade = if glides { 0.0 } else { (((now - m.start) as f32) / sm::LIVE_SINK).clamp(0.0, 1.0) };
-        Some((live_aabb(m, now, glides), m.look, m.patina, fade))
+    /// The moving block `ix` as it is now.
+    pub(super) fn block(&self, ix: MovingIx, now: f64) -> Option<LiveBlock> {
+        match ix {
+            MovingIx::Sink(k) => {
+                let sink = self.sinks.get(k)?;
+                let (a, k) = (sink.what.aabb, sink.progress(now, sm::LIVE_SINK));
+                // A sinking block gets lower and fades as it goes.
+                let top = a.max.y + (a.min.y - a.max.y) * k * k;
+                let aabb = Aabb { min: a.min, max: vec3(a.max.x, top.max(a.min.y + 0.01), a.max.z) };
+                Some(LiveBlock { aabb, look: sink.what.look, patina: sink.what.patina, fade: k })
+            }
+            MovingIx::Glide(k) => {
+                let glide = self.glides.get(k)?;
+                // A gliding block moves along its way, smaller.
+                let k = glide.progress(now, sm::LIVE_GLIDE);
+                let at = along(&glide.what.path, k * k * (3.0 - 2.0 * k));
+                let h = sm::GLIDE_SIZE * 0.5;
+                let aabb = Aabb { min: vec3(at.x - h, at.y, at.z - h), max: vec3(at.x + h, at.y + 2.0 * h, at.z + h) };
+                let block = &glide.what.block;
+                Some(LiveBlock { aabb, look: block.look, patina: block.patina, fade: 0.0 })
+            }
+        }
     }
 
     /// Notes where a drag over the landscape would drop (`hint`).
     pub(super) fn note_drop(&mut self, hint: Option<DropHint>) {
-        self.drop_hint = hint.map(|h| (h, filemar_ui_base::anim::now()));
+        self.drop_hint = hint.map(Since::now);
     }
-}
-
-/// Where live block `m` is now: a sinking one lower, a gliding one along its way and smaller.
-fn live_aabb(m: &Moving, now: f64, glides: bool) -> Aabb {
-    let a = m.aabb;
-    if !glides {
-        let k = (((now - m.start) as f32) / sm::LIVE_SINK).clamp(0.0, 1.0);
-        let top = a.max.y + (a.min.y - a.max.y) * k * k;
-        return Aabb { min: a.min, max: vec3(a.max.x, top.max(a.min.y + 0.01), a.max.z) };
-    }
-    let k = (((now - m.start) as f32) / sm::LIVE_GLIDE).clamp(0.0, 1.0);
-    let at = along(&m.path, k * k * (3.0 - 2.0 * k));
-    let h = sm::GLIDE_SIZE * 0.5;
-    Aabb { min: vec3(at.x - h, at.y, at.z - h), max: vec3(at.x + h, at.y + 2.0 * h, at.z + h) }
 }
 
 /// The way a block glides from block `from` on the shown folder's platform into the platform `to`: up off its
 /// platform, along the roads (out of the front towards the hinterland), onto the middle of `to`.
-fn glide_path(scene: &Scene, from: u32, to: u32) -> Option<Vec<Vec3>> {
+fn glide_path(scene: &Scene, from: BlockId, to: BlockId) -> Option<Vec<Vec3>> {
     let lift = |p: Vec3| vec3(p.x, p.y + sm::GLIDE_LIFT, p.z);
-    let road = match scene.blocks()[to as usize].owner {
-        Owner::Behind(i) => {
-            // Out of the shown folder's front along the hinterland's road: back to its lane, then on.
-            let (_, root_leg) = model::leg(scene, 0)?;
-            let mut way: Vec<Vec3> = root_leg.iter().rev().copied().collect();
-            if i != 0 {
-                let (_, leg) = model::leg(scene, to)?;
-                way.truncate(2);
-                way.extend_from_slice(&leg[leg.len().saturating_sub(2)..]);
-            }
+    // Out of the shown folder's front along the hinterland's road: back to its lane.
+    let out = || Some(model::leg(scene, BlockId::ROOT)?.way.into_iter().rev().collect::<Vec<Vec3>>());
+    let road = match scene[to].owner {
+        Owner::Behind(Behind::Parent) => out()?,
+        Owner::Behind(Behind::Sibling(_) | Behind::File(_)) => {
+            // Along the lane, then on to the platform.
+            let (mut way, leg) = (out()?, model::leg(scene, to)?.way);
+            way.truncate(2);
+            way.extend_from_slice(&leg[leg.len().saturating_sub(2)..]);
             way
         }
-        _ => model::route(scene, to)?,
+        Owner::Root | Owner::Row(_) | Owner::Node(_) => model::route(scene, to)?,
     };
-    let block = scene.blocks()[from as usize].aabb;
-    let target = scene.blocks()[to as usize].aabb;
+    let block = scene[from].aabb;
+    let target = scene[to].aabb;
     let top = |b: Aabb| vec3((b.min.x + b.max.x) * 0.5, b.max.y, (b.min.z + b.max.z) * 0.5);
     let mut path = vec![top(block), lift(top(block))];
     path.extend(road.into_iter().map(lift));

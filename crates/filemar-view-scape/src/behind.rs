@@ -5,7 +5,7 @@
 //! them, and names every block's item.
 
 use super::Survey;
-use crate::model::{BehindKind, Owner};
+use crate::model::{Behind, Owner};
 use filemar_fs::path::Place;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
@@ -21,37 +21,33 @@ impl Survey {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or_else(|| vcx.core.folder().to_str().unwrap_or("")),
-            Owner::Row(row) => vcx.display_name(vcx.core.shown().view()[row as usize]),
+            Owner::Row(row) => vcx.display_name(vcx.core.shown().view()[row]),
             Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.behind_name(i),
         }
     }
 
-    /// The path of hinterland entry `i`.
-    fn behind_path(&self, i: u32) -> Option<PathBuf> {
-        self.behind.as_deref().map(|h| h.path(i))
+    /// The path of hinterland entry `entry`.
+    fn behind_path(&self, entry: Behind) -> Option<PathBuf> {
+        self.behind.as_deref().map(|h| h.path(entry))
     }
 
-    /// The name shown for hinterland entry `i`.
-    pub(super) fn behind_name(&self, i: u32) -> &str {
-        self.behind.as_deref().map_or("", |h| h.name(i))
+    /// The name shown for hinterland entry `entry`.
+    pub(super) fn behind_name(&self, entry: Behind) -> &str {
+        self.behind.as_deref().map_or("", |h| h.name(entry))
     }
 
-    fn behind_kind(&self, i: u32) -> Option<BehindKind> {
-        self.behind.as_deref().map(|h| h.kind(i))
-    }
-
-    /// A double click on hinterland entry `i`: up to the parent, into a sibling, or the parent's file opened.
-    pub(super) fn open_behind(&self, vcx: &mut ViewMut<'_>, i: u32) {
-        let (Some(kind), Some(path)) = (self.behind_kind(i), self.behind_path(i)) else { return };
-        match kind {
-            BehindKind::Parent => vcx.request(ListRequest::GoUp),
-            BehindKind::Folder => {
+    /// A double click on hinterland entry `entry`: up to the parent, into a sibling, or the parent's file opened.
+    pub(super) fn open_behind(&self, vcx: &mut ViewMut<'_>, entry: Behind) {
+        let Some(path) = self.behind_path(entry) else { return };
+        match entry {
+            Behind::Parent => vcx.request(ListRequest::GoUp),
+            Behind::Sibling(_) => {
                 if let Some(place) = vcx.place_at(&path) {
                     vcx.request(ListRequest::Navigate { place, reselect: None });
                 }
             }
-            BehindKind::File(_) => {
+            Behind::File(_) => {
                 let Some(file) = vcx.place_at(&path).and_then(Place::into_item_location) else { return };
                 if let Some(path) = file.item_path() {
                     vcx.emit(ViewEvent::Opened(vec![path]));
@@ -61,36 +57,34 @@ impl Survey {
         }
     }
 
-    /// A middle click on hinterland entry `i`: a folder opens in a new tab.
-    pub(super) fn behind_new_tab(&self, vcx: &mut ViewMut<'_>, i: u32) {
-        if matches!(self.behind_kind(i), Some(BehindKind::Parent | BehindKind::Folder))
-            && let Some(place) = self.behind_path(i).and_then(|path| vcx.place_at(&path))
-        {
-            vcx.emit(ViewEvent::OpenInNewTab(place));
-        }
-    }
-
-    /// The folder a drop onto hinterland entry `i` goes to: the parent's for its files.
-    pub(super) fn behind_drop(&self, i: u32) -> Option<PathBuf> {
-        match self.behind_kind(i)? {
-            BehindKind::File(_) => self.behind_path(0),
-            _ => self.behind_path(i),
-        }
-    }
-
-    /// What the information panel says about hinterland entry `i` (first line) and its path (last line).
-    pub(super) fn describe_behind(&self, i: u32, out: &mut [String; 4]) {
-        let Some(kind) = self.behind_kind(i) else { return };
-        match kind {
-            BehindKind::Parent => out[0] = filemar_i18n::t("scape.parent_folder").to_owned(),
-            BehindKind::Folder => out[0] = filemar_i18n::t("list.folder").to_owned(),
-            BehindKind::File(_) => {
-                let size = self.behind.as_deref().map_or(0, |h| h.size(i));
-                filemar_ui_base::format::size_human(size, &mut out[0]);
+    /// A middle click on hinterland entry `entry`: a folder opens in a new tab.
+    pub(super) fn behind_new_tab(&self, vcx: &mut ViewMut<'_>, entry: Behind) {
+        match entry {
+            Behind::Parent | Behind::Sibling(_) => {
+                if let Some(place) = self.behind_path(entry).and_then(|path| vcx.place_at(&path)) {
+                    vcx.emit(ViewEvent::OpenInNewTab(place));
+                }
             }
+            Behind::File(_) => {}
         }
-        if let Some(path) = self.behind_path(i) {
-            out[3] = path.to_string_lossy().into_owned();
+    }
+
+    /// The folder a drop onto hinterland entry `entry` goes to: the parent's for its files.
+    pub(super) fn behind_drop(&self, entry: Behind) -> Option<PathBuf> {
+        match entry {
+            Behind::File(_) => self.behind_path(Behind::Parent),
+            Behind::Parent | Behind::Sibling(_) => self.behind_path(entry),
         }
+    }
+
+    /// What the information panel says about hinterland entry `entry` (first line) and its path (last line).
+    pub(super) fn describe_behind(&self, entry: Behind, out: &mut [String; 4]) {
+        let Some(h) = self.behind.as_deref() else { return };
+        match entry {
+            Behind::Parent => out[0] = filemar_i18n::t("scape.parent_folder").to_owned(),
+            Behind::Sibling(_) => out[0] = filemar_i18n::t("list.folder").to_owned(),
+            Behind::File(file) => filemar_ui_base::format::size_human(h.file_size(file), &mut out[0]),
+        }
+        out[3] = h.path(entry).to_string_lossy().into_owned();
     }
 }

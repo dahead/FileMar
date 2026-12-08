@@ -9,14 +9,14 @@
 
 use super::fsn::step_of;
 use super::map::MapUp;
-use super::road::{pick_road, pick_way};
+use super::picked::Pick;
+use super::road::{LineUnder, pick_road, pick_way};
 use super::{Scape, ScapeMode};
 use crate::model;
 use crate::model::{Camera, Owner, Projector, Scene};
 use crate::model::{Vec3, vec3};
 use crate::theme as sm;
 use filemar_core::keys::Key;
-use filemar_fs::listing::Row;
 use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
@@ -89,17 +89,11 @@ pub(super) struct Press {
 
 /// The road (landscape) or the wire (FSN view) of `scene` under the window point `p` when `free` (a line lies on
 /// the ground: any block under the pointer stands in front of it).
-pub(super) fn hover_lines(
-    scene: &Scene,
-    pr: &Projector,
-    mode: ScapeMode,
-    p: V2,
-    free: bool,
-) -> (Option<u32>, Option<(u32, usize)>) {
+pub(super) fn hover_lines(scene: &Scene, pr: &Projector, mode: ScapeMode, p: V2, free: bool) -> Option<LineUnder> {
     match (free, mode) {
-        (false, _) => (None, None),
-        (true, ScapeMode::Fsn) => (None, pick_way(scene, pr, p)),
-        (true, ScapeMode::Landscape) => (pick_road(scene, pr, p), None),
+        (false, _) => None,
+        (true, ScapeMode::Fsn) => pick_way(scene, pr, p).map(LineUnder::Wire),
+        (true, ScapeMode::Landscape) => pick_road(scene, pr, p).map(LineUnder::Road),
     }
 }
 
@@ -168,7 +162,7 @@ impl ViewMouse for Scape {
         // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
         let scene = self.key(&vcx.read());
         let current = self.stage.is_current(scene);
-        let owner = self.pick(p).filter(|_| current).map(|b| self.stage.scene.blocks()[b as usize].owner);
+        let owner = self.pick(p).filter(|_| current).map(|b| self.stage.scene[b].owner);
         let (shift, pending_single) = (mods.shift, None);
         let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
         match e.button {
@@ -176,31 +170,32 @@ impl ViewMouse for Scape {
                 self.drops.set_press(None);
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = vcx.core.shown().view()[row as usize];
+                        let item = vcx.core.shown().view()[row];
                         vcx.core.sel_mut().select_only(item);
                         vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Node(node)) => {
-                        self.picked.pick_node(vcx, node, false);
+                        self.picked.pick_node(vcx, node, Pick::Alone);
                         vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Behind(i)) => self.survey.open_behind(vcx, i),
-                    _ => {}
+                    Some(Owner::Root) | None => {}
                 }
                 return vcx.notify();
             }
             MouseButton::Left => {
                 if let Some(Owner::Node(node)) = owner {
-                    self.picked.pick_node(vcx, node, command || mods.shift);
+                    let pick = if command || mods.shift { Pick::Toggle } else { Pick::Alone };
+                    self.picked.pick_node(vcx, node, pick);
                 } else if let Some(Owner::Row(row)) = owner {
                     self.picked.clear();
-                    let item = vcx.core.shown().view()[row as usize];
+                    let item = vcx.core.shown().view()[row];
                     vcx.core.pointer_mut().drag_armed = true;
                     if mods.shift {
                         let p = vcx.core.parts();
                         let (view, sel) = (p.shown.view(), p.sel);
                         let mode = if command { SelectMode::Add } else { SelectMode::Replace };
-                        sel.select_range(view, Row::new(row as usize), mode);
+                        sel.select_range(view, row, mode);
                     } else if command {
                         vcx.core.sel_mut().toggle(item);
                     } else if vcx.core.sel().is_selected(item) {
@@ -217,7 +212,7 @@ impl ViewMouse for Scape {
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = vcx.core.shown().view()[row as usize];
+                        let item = vcx.core.shown().view()[row];
                         if vcx.core.listing()[item].is_dir()
                             && let Some(place) = vcx.item_place(item)
                         {
@@ -225,7 +220,7 @@ impl ViewMouse for Scape {
                         }
                     }
                     Some(Owner::Behind(i)) => self.survey.behind_new_tab(vcx, i),
-                    _ => {}
+                    Some(Owner::Root | Owner::Node(_)) | None => {}
                 }
                 return;
             }
@@ -269,11 +264,10 @@ impl ViewMouse for Scape {
         let hovered = if over { self.pick(p) } else { None };
         let pr = self.paint.projector(&self.rig.camera);
         let mode = ScapeMode::ruling(vcx.core.mode());
-        let (road, way) = hover_lines(&self.stage.scene, &pr, mode, p, over && hovered.is_none());
-        let roads = &self.fx.roads;
-        if (hovered, road, way) != (self.hover.hovered(), roads.hovered, roads.way) {
+        let line = hover_lines(&self.stage.scene, &pr, mode, p, over && hovered.is_none());
+        if (hovered, line) != (self.hover.hovered(), self.fx.roads.under) {
             self.hover.set_hovered(hovered);
-            (self.fx.roads.hovered, self.fx.roads.way) = (road, way);
+            self.fx.roads.under = line;
             vcx.notify();
         }
         None
@@ -346,12 +340,12 @@ impl ViewMouse for Scape {
                     match press.owner {
                         Some(Owner::Node(node)) => {
                             if !self.picked.contains(&node) {
-                                self.picked.pick_node(vcx, node, false);
+                                self.picked.pick_node(vcx, node, Pick::Alone);
                             }
                         }
                         Some(Owner::Row(row)) => {
                             self.picked.clear();
-                            let item = vcx.core.shown().view()[row as usize];
+                            let item = vcx.core.shown().view()[row];
                             if vcx.core.sel().is_selected(item) {
                                 vcx.core.sel_mut().set_cursor(Some(item));
                             } else {

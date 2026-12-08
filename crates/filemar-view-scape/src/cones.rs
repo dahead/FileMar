@@ -3,9 +3,8 @@
 //! (the one the arrow keys go from) gets a stronger one. Only the nearest visible ones are drawn, far ones first, each
 //! as two convex paths (the cone's outline and the spot).
 
-use super::live::LIVE_BASE;
 use super::paint::Frame;
-use crate::model::{Aabb, vec3};
+use crate::model::{Aabb, BlockId, Seen, vec3};
 use crate::model::{P2, Projector};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_view::view_cx::ViewRead;
@@ -22,8 +21,8 @@ impl Frame<'_> {
         vcx: &ViewRead<'_>,
         window: &mut Window,
         pr: &Projector,
-        visible: &[(u32, f32)],
-        cones: &mut Vec<(u32, f32)>,
+        visible: &[Seen<BlockId>],
+        cones: &mut Vec<Seen<BlockId>>,
         c: &ScapeColors,
     ) {
         if !self.mode.shows_states() || (!vcx.core.has_selection() && self.picked.is_empty()) {
@@ -32,16 +31,11 @@ impl Frame<'_> {
         let current = self.current(vcx);
         cones.clear();
         let scene = &self.stage.scene;
-        cones.extend(visible.iter().copied().filter(|&(b, _)| {
-            b < LIVE_BASE && (b == current || self.is_selected(vcx, scene.blocks()[b as usize].owner))
-        }));
-        if cones.len() > sm::MAX_CONES {
-            cones.select_nth_unstable_by(sm::MAX_CONES, |a, b| a.1.total_cmp(&b.1));
-            cones.truncate(sm::MAX_CONES);
-        }
-        cones.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
-        for &(b, _) in cones.iter() {
-            let block = &scene.blocks()[b as usize];
+        let lit = |s: &Seen<BlockId>| s.what == current || self.is_selected(vcx, scene[s.what].owner);
+        cones.extend(visible.iter().copied().filter(lit));
+        Seen::nearest(cones, sm::MAX_CONES);
+        for b in cones.iter().map(|s| s.what) {
+            let block = &scene[b];
             let (cone, spot) = if b == current { (c.cone_strong, c.spot_strong) } else { (c.cone, c.spot) };
             paint_cone(window, pr, &block.aabb, block.is_platform(), (cone, spot));
         }

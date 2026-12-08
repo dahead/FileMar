@@ -54,6 +54,7 @@ use crate::model::Glide;
 use crate::model::Hinterland;
 use crate::model::Projector;
 use crate::model::Scene;
+use crate::model::{BlockId, MemberIx, Seen};
 use crate::model::{Camera, Flight, Travel};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::ItemIx;
@@ -120,14 +121,14 @@ pub const SPEC: ViewSpec = ViewSpec {
 };
 
 /// The scene and what it was built for ([`key_of`]): the block of each shown item (by listing item, for the scene
-/// it was found in) and of each scan node ([`NO_BLOCK`]: none), and the columns of the shown folder's file field, as
+/// it was found in) and of each scan node (`None`: it has none), and the columns of the shown folder's file field, as
 /// of the scene's build (looked up every frame, so not searched for).
 #[derive(Default)]
 struct Stage {
     scene: Scene,
     built: Option<SceneKey>,
-    item_blocks: Built<SceneKey, HashMap<ItemIx, u32>>,
-    node_blocks: Vec<u32>,
+    item_blocks: Built<SceneKey, HashMap<ItemIx, BlockId>>,
+    node_blocks: Vec<Option<BlockId>>,
     root_cols: usize,
 }
 
@@ -172,15 +173,17 @@ struct Survey {
     behind: Option<Arc<Hinterland>>,
 }
 
-/// What a frame is drawn with: the view's area in the last paint (window coordinates), the painting buffers of the
-/// blocks, labels and light cones (kept across frames), and the light of the hour the sky was last lit for (minute
-/// since the Unix epoch).
+/// What a frame is drawn with: the view's area in the last paint (window coordinates), the painting buffers (kept
+/// across frames) of the visible blocks, of the painting order with the moving blocks among them, of the labels,
+/// the chosen road's names and the light cones, and the light of the hour the sky was last lit for.
 #[derive(Default)]
 struct ScapeCanvas {
     area: Rect,
-    visible: Vec<(u32, f32)>,
-    labels: Vec<(u32, f32)>,
-    cones: Vec<(u32, f32)>,
+    visible: Vec<Seen<BlockId>>,
+    order: Vec<Seen<live::PaintEntry>>,
+    labels: Vec<Seen<BlockId>>,
+    signs: Vec<Seen<MemberIx>>,
+    cones: Vec<Seen<BlockId>>,
     daylight: Option<Lit>,
 }
 
@@ -219,18 +222,15 @@ pub(crate) struct Scape {
     placed: Placed,
     survey: Survey,
     /// The block under the pointer.
-    hover: Hover<u32>,
+    hover: Hover<BlockId>,
     /// The platform a drag hovers over and the button held down.
-    drops: DropState<u32, input::Press>,
+    drops: DropState<BlockId, input::Press>,
     /// Picked items of the subfolder scan (scan nodes).
     picked: picked::Picked,
     paint: ScapeCanvas,
     fx: Effects,
     fsn: FsnState,
 }
-
-/// No block (in [`Stage`]'s node index).
-const NO_BLOCK: u32 = u32::MAX;
 
 /// What a scene is built from.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -301,7 +301,7 @@ impl Scape {
     }
 
     /// The block under the window point `p` (the overview map covers what lies behind it).
-    fn pick(&self, p: V2) -> Option<u32> {
+    fn pick(&self, p: V2) -> Option<BlockId> {
         if self.fsn.map.contains(p) {
             return None;
         }

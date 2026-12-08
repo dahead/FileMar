@@ -49,19 +49,18 @@ impl Scape {
         let camera = self.rig.camera;
         let (sight, scene) = (Sight { stage: &self.stage, survey: &self.survey }, &self.stage.scene);
         let vcx = &vcx.read();
-        let sibling =
-            sight.block_of_path(vcx, to).filter(|&b| matches!(scene.blocks()[b as usize].owner, Owner::Behind(_)));
+        let sibling = sight.block_of_path(vcx, to).filter(|&b| matches!(scene[b].owner, Owner::Behind(_)));
         let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder().parent()) {
-            let front = scene.blocks()[b as usize].front();
+            let front = scene[b].front();
             Some(Arrival::Into(shifted(camera, -front)))
         } else if let Ok(rel) = to.strip_prefix(vcx.core.folder()) {
             sight.platform_of(vcx, &names(rel)).map(|(b, _)| {
-                let front = scene.blocks()[b as usize].front();
+                let front = scene[b].front();
                 Arrival::Into(shifted(camera, -front))
             })
         } else if let Ok(rel) = vcx.core.folder().strip_prefix(to) {
             let down = names(rel);
-            let root = scene.blocks().first().filter(|_| !down.is_empty());
+            let root = scene.root().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
         } else {
             None
@@ -76,12 +75,12 @@ impl Scape {
         let Some(pending) = self.rig.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
         let (sight, scene) = (Sight { stage: &self.stage, survey: &self.survey }, &self.stage.scene);
         let start = match &pending.arrival {
-            Arrival::Into(camera) => match scene.blocks().first() {
+            Arrival::Into(camera) => match scene.root() {
                 Some(root) => shifted(*camera, root.front()),
                 None => return,
             },
             Arrival::Out { camera, down } => match sight.platform_of(&vcx.read(), down) {
-                Some((b, _)) => shifted(*camera, scene.blocks()[b as usize].front()),
+                Some((b, _)) => shifted(*camera, scene[b].front()),
                 None => {
                     if vcx.is_loading() {
                         self.rig.arrival = Some(pending);

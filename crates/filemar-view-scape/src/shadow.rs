@@ -4,7 +4,7 @@
 //! per platform, painted right after the platform so nearer platforms still cover it.
 
 use super::paint::Frame;
-use crate::model::vec3;
+use crate::model::{BlockId, vec3};
 use crate::model::{P2, Poly, Projector};
 use crate::theme::{self as sm, ScapeColors};
 use gpui::{Path, Pixels, Window, point, px};
@@ -18,20 +18,27 @@ fn pp(p: P2) -> gpui::Point<Pixels> {
 
 impl Frame<'_> {
     /// The shadows of the near blocks standing on platform `platform`, whose top is at height `top`.
-    pub(super) fn paint_shadows(&self, window: &mut Window, pr: &Projector, platform: u32, top: f32, c: &ScapeColors) {
+    pub(super) fn paint_shadows(
+        &self,
+        window: &mut Window,
+        pr: &Projector,
+        platform: BlockId,
+        top: f32,
+        c: &ScapeColors,
+    ) {
         let scene = &self.stage.scene;
-        let Some(g) = scene.group_of(platform).filter(|g| g.first == platform) else { return };
+        let Some(g) = scene.group_at(platform) else { return };
         let eye = pr.eye();
         let near = (g.bounds.center().distance(eye) - g.bounds.radius()).max(0.0);
-        if g.end - g.first < 2 || pr.pixels(MAX_BLOCK_SIZE, near) < sm::DETAIL_PIXELS {
+        if g.boxes().len() == 0 || pr.pixels(MAX_BLOCK_SIZE, near) < sm::DETAIL_PIXELS {
             return;
         }
         let (s, f) = (sm::SHADOW_SPREAD, sm::SHADOW_FALL);
         let y = top + 0.01;
         let mut path: Option<Path<Pixels>> = None;
         let mut poly = Poly::default();
-        for b in g.first + 1..g.end {
-            let aabb = &scene.blocks()[b as usize].aabb;
+        for b in g.boxes() {
+            let aabb = &scene[b].aabb;
             let dist = aabb.center().distance(eye);
             if pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS || !pr.may_see(aabb) {
                 continue;

@@ -7,7 +7,7 @@
 //! subfolders and has a cut wire stub at its back instead. The result is an ordinary [`Scene`], so picking, flights,
 //! roads and painting work as in the landscape.
 
-use super::layout::{Ctx, Dir};
+use super::layout::{Ctx, Dir, DirSource};
 use super::math::{Aabb, vec3};
 use super::scene::KnownSize;
 use super::scene::{
@@ -46,7 +46,7 @@ const MAX_HEIGHT: f32 = 4.0;
 /// Length of a pruned folder's cut wire stub.
 const STUB: f32 = 1.6;
 
-struct Measure {
+struct Measure<'a> {
     w: f32,
     d: f32,
     h: f32,
@@ -56,7 +56,7 @@ struct Measure {
     /// Width and depth of the subtree.
     sub_w: f32,
     sub_d: f32,
-    children: Vec<(Dir, Measure)>,
+    children: Vec<(Dir<'a>, Measure<'a>)>,
     /// The rows of children: end index into `children` of each row, and each row's width.
     rows: Vec<(usize, f32)>,
     /// Pruned: it has subfolders, none of them placed.
@@ -72,7 +72,7 @@ pub(crate) fn build<E: RootEntries + ?Sized>(
     pruned: &HashSet<Owner>,
 ) -> Scene {
     let ctx = Ctx::new(entries, tree, now);
-    let root = Dir { owner: Owner::Root, node: None };
+    let root = Dir { owner: Owner::Root, source: DirSource::Shown };
     let m = measure(&ctx, root, pruned);
     let mut scene = Scene::default();
     place(&mut scene, &ctx, root, &m, 0.0, 0.0);
@@ -82,11 +82,10 @@ pub(crate) fn build<E: RootEntries + ?Sized>(
 fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: &Measure, cx: f32, near: f32) {
     let back = near - m.d;
     let pedestal = Aabb { min: vec3(cx - m.w / 2.0, 0.0, back), max: vec3(cx + m.w / 2.0, m.h, near) };
-    let first = scene.blocks().len() as u32;
     let aged = patina(ctx.facts(dir).modified, ctx.now());
     let (read, flags) = (m.own.is_some(), ctx.flags(dir));
     let look = Look::Platform { read };
-    scene.add_block(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
+    let first = scene.add_block(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
     let mut bounds = pedestal;
     let mut i = 0;
     // Rows from the back left, read like a page from the camera (the arrow keys move through them so).
@@ -106,8 +105,8 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
     let more = ctx.more(dir);
     scene.add_group(Group {
         bounds,
-        first,
-        end: scene.blocks().len() as u32,
+        platform: first,
+        end: scene.next_block(),
         more,
         size: m.own.map_or(KnownSize::Unknown, KnownSize::Exact),
     });
@@ -143,7 +142,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             way.push(front);
             let way = scene.add_way(&way);
             let sign = fan.lerp(front, 0.75);
-            members.push(Member { block: scene.blocks().len() as u32, sign, way });
+            members.push(Member { block: scene.next_block(), sign, way });
             let before = scene.blocks().len();
             place(scene, ctx, *child, cm, child_cx, row_near);
             row_far = scene.blocks()[before..].iter().fold(row_far, |z, b| z.min(b.aabb.min.z));
@@ -159,8 +158,8 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
     scene.add_road(first, lines.into_iter(), members);
 }
 
-fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir, pruned: &HashSet<Owner>) -> Measure {
-    let root = dir.owner == Owner::Root;
+fn measure<'a, E: RootEntries + ?Sized>(ctx: &Ctx<'a, E>, dir: Dir<'a>, pruned: &HashSet<Owner>) -> Measure<'a> {
+    let root = matches!(dir.source, DirSource::Shown);
     let n = ctx.file_count(dir);
     // The shown folder's field is square (the arrow keys know its columns); the others are deeper than wide, so
     // their subtrees stay narrow.
@@ -177,7 +176,7 @@ fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir, pruned: &HashSet<Own
     if subdirs.is_empty() || cut {
         return m;
     }
-    let children: Vec<(Dir, Measure)> = subdirs.into_iter().map(|c| (c, measure(ctx, c, pruned))).collect();
+    let children: Vec<(Dir<'a>, Measure<'a>)> = subdirs.into_iter().map(|c| (c, measure(ctx, c, pruned))).collect();
     // Every number of rows is tried; the one whose subtree comes closest to the aspect wins (fewer rows on a tie).
     let total = children.iter().map(|(_, c)| c.sub_w).sum::<f32>() + GAP * (children.len() - 1) as f32;
     let (mut rows, mut best) = (Vec::new(), f32::INFINITY);
@@ -199,7 +198,7 @@ fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir, pruned: &HashSet<Own
 
 /// Fills `rows` with `children` in rows of about `target` width (at least one child each): the end index and
 /// width of each row; returns the widest row's width and the depth of all rows behind the pedestal.
-fn arrange(children: &[(Dir, Measure)], target: f32, rows: &mut Vec<(usize, f32)>) -> (f32, f32) {
+fn arrange(children: &[(Dir<'_>, Measure<'_>)], target: f32, rows: &mut Vec<(usize, f32)>) -> (f32, f32) {
     rows.clear();
     let (mut width, mut row_d, mut depth) = (0.0f32, 0.0f32, 0.0f32);
     for (i, (_, c)) in children.iter().enumerate() {
@@ -219,9 +218,12 @@ fn arrange(children: &[(Dir, Measure)], target: f32, rows: &mut Vec<(usize, f32)
 
 /// Bytes of the own files of `dir` (`None`: not read).
 fn own_size<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Option<u64> {
-    if dir.owner == Owner::Root {
-        let e = ctx.entries();
-        return Some((0..e.count()).filter(|&r| !e.is_folder(r)).filter_map(|r| e.entry(r).kind.bytes()).sum());
+    match dir.source {
+        DirSource::Shown => {
+            let e = ctx.entries();
+            Some(e.rows().filter(|&r| !e.is_folder(r)).filter_map(|r| e.entry(r).kind.bytes()).sum())
+        }
+        DirSource::Scanned { tree, node } => tree[node].contents().map(|c| c.own),
+        DirSource::Unscanned => None,
     }
-    ctx.tree()?[dir.node?].contents().map(|c| c.own)
 }

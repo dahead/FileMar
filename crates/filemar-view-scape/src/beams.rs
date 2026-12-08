@@ -10,9 +10,9 @@ use super::ground::{self, line_quad};
 use super::paint::Frame;
 use super::{ScapeMode, SceneKey, Sight};
 use crate::model::Found;
-use crate::model::Owner;
 use crate::model::Projector;
 use crate::model::Scene;
+use crate::model::{Behind, BlockId, Owner};
 use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_core::step::Step;
@@ -28,7 +28,7 @@ use std::sync::Arc;
 #[derive(Default)]
 pub(super) struct Beams {
     /// The blocks with a match (ascending).
-    pub(crate) blocks: Vec<u32>,
+    pub(crate) blocks: Vec<BlockId>,
     /// The FSN view's search: which blocks stay bright (empty: no search) and the lit wires' lines.
     found: Found,
     pub(crate) wires: Vec<(Vec3, Vec3)>,
@@ -81,22 +81,21 @@ impl Beams {
     fn find_beams(&mut self, vcx: &ViewRead<'_>, sight: Sight<'_>, query: FindQuery<&str>) {
         let matches = query.matcher();
         let tree = sight.survey.tree.as_deref();
-        for (b, block) in sight.stage.scene.blocks().iter().enumerate() {
+        for (b, block) in sight.stage.scene.blocks_by_id() {
             let hit = match block.owner {
-                Owner::Root => false,
+                Owner::Root | Owner::Behind(Behind::Parent) => false,
                 Owner::Row(row) => {
-                    vcx.core.shown().view().get(row as usize).is_some_and(|&i| matches(vcx.core.listing().lower(i)))
+                    row.item(vcx.core.shown().view()).is_some_and(|i| matches(vcx.core.listing().lower(i)))
                 }
                 Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
-                Owner::Behind(0) => false,
-                Owner::Behind(i) => {
+                Owner::Behind(i @ (Behind::Sibling(_) | Behind::File(_))) => {
                     self.lower.clear();
                     self.lower.extend(sight.survey.behind_name(i).chars().flat_map(char::to_lowercase));
                     matches(&self.lower)
                 }
             };
             if hit {
-                self.blocks.push(b as u32);
+                self.blocks.push(b);
             }
         }
     }
@@ -105,13 +104,13 @@ impl Beams {
     fn find_ways(&mut self, scene: &Scene) {
         self.found.find(scene, &self.blocks);
         for &m in self.found.wires() {
-            let way = scene.way(&scene.members()[m as usize]);
+            let way = scene.way(&scene[m]);
             self.wires.extend(way.windows(2).map(|w| (w[0], w[1])));
         }
     }
 
     /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
-    pub(super) fn faded(&self, b: u32) -> bool {
+    pub(super) fn faded(&self, b: BlockId) -> bool {
         self.found.faded(b)
     }
 
@@ -121,7 +120,7 @@ impl Beams {
     }
 
     /// The match one `step` from block `current` in the scene's order (the tree, depth first), wrapping around.
-    pub(super) fn next_match(&self, current: u32, step: Step) -> Option<u32> {
+    pub(super) fn next_match(&self, current: BlockId, step: Step) -> Option<BlockId> {
         let hits = &self.blocks;
         let target = match step {
             Step::Next => hits.get(hits.partition_point(|&b| b <= current)).or(hits.first()),
@@ -167,7 +166,7 @@ impl Frame<'_> {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
         for &b in self.fx.beams.blocks.iter().take(sm::MAX_BEAMS) {
-            let aabb = &self.stage.scene.blocks()[b as usize].aabb;
+            let aabb = &self.stage.scene[b].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
                 (vec3(x, y, z), vec3(x, y + sm::BEAM_HEIGHT * 0.25, z), vec3(x, y + sm::BEAM_HEIGHT, z));

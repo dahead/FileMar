@@ -2,6 +2,7 @@
 //! its layout stored for it), and from the shown folder down to any platform (its legs one after another). The lit
 //! trail draws legs, items moving into a folder glide along routes.
 
+use super::ids::{BlockId, RoadId};
 use super::math::Vec3;
 use super::scene::Scene;
 
@@ -10,25 +11,28 @@ const MAX_LEGS: usize = 16;
 
 /// The road platform `block` is a subfolder along, and the way to it from its folder's platform (on the ground,
 /// first point at the folder's platform, last at the front edge of `block`).
-pub(crate) fn leg(scene: &Scene, block: u32) -> Option<(u32, Vec<Vec3>)> {
-    let (road, member) = (0..scene.roads().len() as u32).find_map(|r| {
-        let members = scene.road_members(r);
-        members.binary_search_by_key(&block, |m| m.block).ok().map(|i| (r, members[i]))
-    })?;
-    Some((road, scene.way(&member).to_vec()))
+pub(crate) fn leg(scene: &Scene, block: BlockId) -> Option<Leg> {
+    let (road, member) = scene.member_of(block)?;
+    Some(Leg { road, way: scene.way(&scene[member]).to_vec() })
+}
+
+/// One step along a road, from a folder's platform to a subfolder's.
+pub(crate) struct Leg {
+    pub road: RoadId,
+    pub way: Vec<Vec3>,
 }
 
 /// The way from the shown folder's platform to platform `block` below it, leg by leg (`None`: not below it).
-pub(crate) fn route(scene: &Scene, block: u32) -> Option<Vec<Vec3>> {
+pub(crate) fn route(scene: &Scene, block: BlockId) -> Option<Vec<Vec3>> {
     let mut legs = Vec::new();
     let mut b = block;
-    while b != 0 {
+    while b != BlockId::ROOT {
         if legs.len() == MAX_LEGS {
             return None;
         }
-        let (road, points) = leg(scene, b)?;
-        legs.push(points);
-        b = scene.roads()[road as usize].parent;
+        let leg = leg(scene, b)?;
+        legs.push(leg.way);
+        b = scene[leg.road].parent;
     }
     Some(legs.into_iter().rev().flatten().collect())
 }

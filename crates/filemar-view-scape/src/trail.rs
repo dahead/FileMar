@@ -66,9 +66,9 @@ impl Trail {
                 continue;
             };
             let scene = &sight.stage.scene;
-            let Some((road, points)) = model::leg(scene, child) else { continue };
-            if scene.roads()[road as usize].parent == parent {
-                self.lines.extend(points.windows(2).map(|w| (w[0], w[1])));
+            let Some(leg) = model::leg(scene, child) else { continue };
+            if scene[leg.road].parent == parent {
+                self.lines.extend(leg.way.windows(2).map(|w| (w[0], w[1])));
             }
         }
     }

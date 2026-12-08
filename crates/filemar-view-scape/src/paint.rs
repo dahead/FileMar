@@ -14,12 +14,12 @@ pub(super) use labels::label;
 
 use super::ground::{self, line_quad};
 use super::input::hover_lines;
-use super::live::LIVE_BASE;
+use super::live::{MovingIx, PaintEntry};
 use super::looks::{self, Body, State};
 use super::{PREFS, Scape, ScapeMode};
 use crate::model;
-use crate::model::Owner;
 use crate::model::vec3;
+use crate::model::{Owner, Seen};
 use crate::model::{P2, Poly, Projector, Side, faces};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, v2};
@@ -57,22 +57,26 @@ impl Scape {
         let over = hitbox.is_hovered(window) && !self.fsn.map.contains(pointer);
         if !over {
             self.hover.set_hovered(None);
-            (self.fx.roads.hovered, self.fx.roads.way) = (None, None);
+            self.fx.roads.under = None;
         } else if moving {
             // The landscape moves under a resting pointer.
             self.hover.set_hovered(self.pick(pointer));
             let pr = self.paint.projector(&self.rig.camera);
             let free = self.hover.hovered().is_none();
-            (self.fx.roads.hovered, self.fx.roads.way) = hover_lines(&self.stage.scene, &pr, mode, pointer, free);
+            self.fx.roads.under = hover_lines(&self.stage.scene, &pr, mode, pointer, free);
         }
         let colors = ScapeColors::new(vcx.core.palette(), self.paint.daylight());
         let pr = self.paint.projector(&self.rig.camera);
         let budget =
             if filemar_ui_base::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
         let mut visible = std::mem::take(&mut self.paint.visible);
+        let mut order = std::mem::take(&mut self.paint.order);
         let mut labels = std::mem::take(&mut self.paint.labels);
+        let mut signs = std::mem::take(&mut self.paint.signs);
         let mut cones = std::mem::take(&mut self.paint.cones);
         model::visible_blocks(&self.stage.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
+        order.clear();
+        order.extend(visible.iter().map(|s| Seen { what: PaintEntry::Block(s.what), dist: s.dist }));
         let camera = self.rig.camera;
         let key = self.key(&vcx.read());
         let f = Frame {
@@ -95,31 +99,37 @@ impl Scape {
             // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
-            let platforms = visible.partition_point(|v| f.stage.scene.blocks()[v.0 as usize].is_platform());
+            let platforms = visible.partition_point(|v| f.stage.scene[v.what].is_platform());
             if changing {
-                f.fx.live.entries(&mut visible, platforms, camera.pos, now);
+                f.fx.live.entries(&mut order, platforms, camera.pos, now);
             }
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
                 let (roads, scene) = (&f.fx.roads, &f.stage.scene);
-                let (trail, found) = (&f.fx.trail.lines, &f.fx.beams.wires);
-                let way = roads.way.map_or(&[][..], |(r, m)| scene.way(&scene.road_members(r)[m]));
-                ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, found, way), &colors);
-                f.paint_blocks(&read, window, &pr, &visible[..platforms], &colors);
+                let lit = ground::Lit {
+                    hovered: roads.under.and_then(|l| l.road()),
+                    chosen: roads.chosen,
+                    trail: &f.fx.trail.lines,
+                    found: &f.fx.beams.wires,
+                    way: roads.under.and_then(|l| l.wire()).map_or(&[][..], |m| scene.way(&scene[m])),
+                };
+                ground::links(window, &pr, scene, lit, &colors);
+                f.paint_blocks(&read, window, &pr, &order[..platforms], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
-                f.paint_blocks(&read, window, &pr, &visible[platforms..], &colors);
+                f.paint_blocks(&read, window, &pr, &order[platforms..], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
                 f.paint_cones(&read, window, &pr, &visible, &mut cones, &colors);
                 f.paint_beams(window, &pr, &colors);
             });
             f.paint_labels(&read, pt, &pr, &visible, &mut labels, &colors);
-            f.paint_road_labels(&read, pt, &pr, &mut labels, &colors);
+            f.paint_road_labels(&read, pt, &pr, &mut signs, &colors);
             f.paint_map(&read, pt, &colors);
             f.paint_info(&read, pt, area, &colors);
         });
-        (self.paint.visible, self.paint.labels, self.paint.cones) = (visible, labels, cones);
+        (self.paint.visible, self.paint.order, self.paint.labels) = (visible, order, labels);
+        (self.paint.signs, self.paint.cones) = (signs, cones);
         if moving || changing {
             filemar_ui_base::anim::request_frame(window, cx);
         }
@@ -132,7 +142,7 @@ impl Frame<'_> {
         vcx: &ViewRead<'_>,
         window: &mut Window,
         pr: &Projector,
-        visible: &[(u32, f32)],
+        order: &[Seen<PaintEntry>],
         c: &ScapeColors,
     ) {
         let eye = pr.eye();
@@ -140,16 +150,19 @@ impl Frame<'_> {
         let focus = if vcx.core.viewport().keyboard_focus() { vcx.core.sel().cursor() } else { None };
         let now = filemar_ui_base::anim::now();
         let fsn = self.mode.shows_states();
-        for &(b, dist) in visible {
-            if b >= LIVE_BASE {
-                self.paint_live_block(window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
-                continue;
-            }
-            let block = &self.stage.scene.blocks()[b as usize];
+        for &Seen { what, dist } in order {
+            let b = match what {
+                PaintEntry::Block(b) => b,
+                PaintEntry::Moving(ix) => {
+                    self.paint_live_block(window, pr, ix, dist, c, now, &mut poly);
+                    continue;
+                }
+            };
+            let block = &self.stage.scene[b];
             let state = if fsn { self.state(vcx, block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
-                    let item = vcx.core.shown().view()[row as usize];
+                    let item = vcx.core.shown().view()[row];
                     let it = vcx.core.listing().item(item);
                     (vcx.core.sel().is_selected(item), focus == Some(item), vcx.fade(item, it) < 1.0)
                 }
@@ -250,7 +263,7 @@ impl Frame<'_> {
         }
     }
 
-    /// A sinking or gliding block (live entry `k`), fogged like the others; a sinking one fades as it goes.
+    /// The sinking or gliding block `ix`, fogged like the others; a sinking one fades as it goes.
     #[allow(
         clippy::too_many_arguments,
         reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
@@ -259,15 +272,15 @@ impl Frame<'_> {
         &self,
         window: &mut Window,
         pr: &Projector,
-        k: u32,
+        ix: MovingIx,
         dist: f32,
         c: &ScapeColors,
         now: f64,
         poly: &mut Poly,
     ) {
-        let Some((aabb, look, patina, fade)) = self.fx.live.block(k, now) else { return };
-        let base = mix(self.color(look, patina, c), c.horizon, fade * 0.8);
-        faces(&aabb, pr.eye(), |quad, side| {
+        let Some(live) = self.fx.live.block(ix, now) else { return };
+        let base = mix(self.color(live.look, live.patina, c), c.horizon, live.fade * 0.8);
+        faces(&live.aabb, pr.eye(), |quad, side| {
             if pr.polygon(&quad, poly) {
                 fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
             }

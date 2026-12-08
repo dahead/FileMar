@@ -17,20 +17,28 @@ use std::path::Path;
 
 #[derive(Default)]
 pub(super) struct States {
-    /// Cut scan nodes, and the (cut version, scan version) they were found for.
+    /// Cut scan nodes, and the cut mark and the scan they were found for.
     cut: HashSet<NodeId>,
-    cut_key: Option<(u64, u64)>,
-    /// The folder color of each scan node (empty without colors), the shown folder's own, and the (colors version,
-    /// scan version) they follow.
+    cut_key: Option<SyncedFor>,
+    /// The folder color of each scan node (empty without colors), the shown folder's own, and the colors and the
+    /// scan they follow.
     colors: Vec<Option<Rgb>>,
     root_color: Option<Rgb>,
-    colors_key: Option<(u64, u64)>,
+    colors_key: Option<SyncedFor>,
     /// The tags of scan nodes (by node) and a counter of their changes; their tag sets (only of tagged nodes) and
-    /// the (settings version, values version) those follow.
+    /// the settings and the values those follow.
     tag_values: NodeTags,
     values_version: u64,
     sets: HashMap<NodeId, TagSet>,
-    sets_key: Option<(u64, u64)>,
+    sets_key: Option<SyncedFor>,
+}
+
+/// What one of the states was worked out for: the version of its source (the cut mark, the folder colors, the
+/// settings) and of what it is applied to (the scan, the tags' values).
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SyncedFor {
+    source: Option<u64>,
+    target: u64,
 }
 
 impl States {
@@ -40,7 +48,7 @@ impl States {
         let settings = vcx.host().settings(cx);
         let s = self;
         let cut = vcx.host().cut_marks(cx);
-        let key = (cut.map_or(0, |c| c.version), version);
+        let key = SyncedFor { source: cut.map(|c| c.version), target: version };
         if s.cut_key != Some(key) {
             s.cut_key = Some(key);
             s.cut.clear();
@@ -51,7 +59,7 @@ impl States {
             }
         }
         let colors = &settings.list.folder_colors;
-        let key = (colors.version(), version);
+        let key = SyncedFor { source: Some(colors.version()), target: version };
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
             s.root_color = colors.inherited(vcx.core.folder());
@@ -62,7 +70,7 @@ impl States {
                 s.colors = node_colors(tree, vcx.core.folder(), colors, s.root_color);
             }
         }
-        let key = (vcx.host().settings_version(cx), s.values_version);
+        let key = SyncedFor { source: Some(vcx.host().settings_version(cx)), target: s.values_version };
         if s.sets_key != Some(key) {
             s.sets_key = Some(key);
             let list = settings.list.tags.clone().unwrap_or_default();
@@ -83,7 +91,7 @@ impl States {
     /// Whether the item `owner` stands for is cut.
     pub(super) fn cut(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
         match owner {
-            Owner::Row(row) => vcx.is_cut(vcx.core.shown().view()[row as usize]),
+            Owner::Row(row) => vcx.is_cut(vcx.core.shown().view()[row]),
             Owner::Node(n) => !self.cut.is_empty() && self.cut.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -92,7 +100,7 @@ impl States {
     /// The tags of the item `owner` stands for.
     pub(super) fn tags(&self, vcx: &ViewRead<'_>, owner: Owner) -> TagSet {
         match owner {
-            Owner::Row(row) => vcx.tag_set(vcx.core.shown().view()[row as usize]),
+            Owner::Row(row) => vcx.tag_set(vcx.core.shown().view()[row]),
             Owner::Node(n) => self.sets.get(&n).copied().unwrap_or_default(),
             Owner::Root | Owner::Behind(_) => TagSet::EMPTY,
         }
@@ -102,7 +110,7 @@ impl States {
     pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, owner: Owner) -> Option<Rgb> {
         match owner {
             Owner::Root => self.root_color,
-            Owner::Row(row) => vcx.folder_color(vcx.core.shown().view()[row as usize]),
+            Owner::Row(row) => vcx.folder_color(vcx.core.shown().view()[row]),
             Owner::Node(n) => self.colors.get(n.index()).copied().flatten(),
             Owner::Behind(_) => None,
         }

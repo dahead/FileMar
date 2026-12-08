@@ -6,7 +6,7 @@
 
 use super::ground::{self, line_quad};
 use super::paint::{Frame, fill, outline};
-use crate::model::{Aabb, vec3};
+use crate::model::{Aabb, BlockId, vec3};
 use crate::model::{Poly, Projector, faces};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_fs::tags::TagSet;
@@ -94,13 +94,13 @@ impl Frame<'_> {
         &self,
         window: &mut Window,
         pr: &Projector,
-        b: u32,
+        b: BlockId,
         aabb: &Aabb,
         dist: f32,
         c: &ScapeColors,
         poly: &mut Poly,
     ) {
-        let group = self.stage.scene.group_of(b).filter(|g| g.first == b);
+        let group = self.stage.scene.group_at(b);
         let width = aabb.max.x - aabb.min.x;
         if group.is_none_or(|g| g.more == 0) || pr.pixels(width, dist) < sm::RAGGED_MIN_PIXELS {
             return;

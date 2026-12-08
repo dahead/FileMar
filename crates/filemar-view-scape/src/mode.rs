@@ -3,7 +3,7 @@
 //! and the pose that looks at a block, roads or wires under the pointer, colors by age, the states drawn by shape,
 //! the information panel and the controls' hint.
 
-use crate::model::{self, Camera, Scene};
+use crate::model::{self, BlockId, Camera, Scene};
 use crate::{FSN, LANDSCAPE};
 use filemar_core::settings::ModeId;
 use filemar_fs::tree::Limits;
@@ -97,7 +97,7 @@ impl ScapeMode {
     }
 
     /// The camera looking at `block` of `scene`, coming from `from` (the FSN view keeps looking the same way).
-    pub(crate) fn focus(self, scene: &Scene, block: u32, from: &Camera) -> Camera {
+    pub(crate) fn focus(self, scene: &Scene, block: BlockId, from: &Camera) -> Camera {
         match self {
             ScapeMode::Landscape => model::focus_view(scene, block),
             ScapeMode::Fsn => model::fsn_focus(scene, block, from),

@@ -14,9 +14,10 @@ use super::{FsnState, Scape, ScapeMode, Sight, Stage, is_landscape};
 use crate::model::Step;
 use crate::model::Travel;
 use crate::model::length;
-use crate::model::{Owner, Scene};
+use crate::model::{BlockId, MemberIx, Owner, Scene};
 use crate::theme as sm;
 use filemar_core::keys::Key;
+use filemar_fs::listing::Row;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::Tree;
 use filemar_ui_base::geom::V2;
@@ -40,12 +41,12 @@ pub(super) fn step_of(key: Option<Key>) -> Option<Step> {
 }
 
 /// The platforms of the selected folders and of the picked ones.
-fn targets<'a>(stage: &'a Stage, picked: &'a Picked, vcx: &'a ViewRead<'_>) -> impl Iterator<Item = u32> + 'a {
+fn targets<'a>(stage: &'a Stage, picked: &'a Picked, vcx: &'a ViewRead<'_>) -> impl Iterator<Item = BlockId> + 'a {
     let scene = &stage.scene;
     // In the landscape, picks count only without a selection (as the commands see them).
     let picks = is_landscape(vcx) && !picked.is_empty() && !vcx.core.has_selection();
-    scene.groups().iter().map(|g| g.first).filter(move |&b| match scene.blocks()[b as usize].owner {
-        Owner::Row(row) => vcx.core.shown().view().get(row as usize).is_some_and(|&i| vcx.core.sel().is_selected(i)),
+    scene.groups().iter().map(|g| g.platform).filter(move |&b| match scene[b].owner {
+        Owner::Row(row) => row.item(vcx.core.shown().view()).is_some_and(|i| vcx.core.sel().is_selected(i)),
         Owner::Node(n) => picks && picked.contains(&n),
         Owner::Root | Owner::Behind(_) => false,
     })
@@ -109,7 +110,7 @@ impl FsnState {
                     .view()
                     .iter()
                     .position(|&i| vcx.core.listing().item(i).is_dir() && vcx.core.listing().os_name(i) == name)
-                    .map(|row| Owner::Row(row as u32)),
+                    .map(|row| Owner::Row(Row::new(row))),
                 _ => tree.and_then(|t| find_node(t, &down)).map(Owner::Node),
             };
             owners.extend(owner);
@@ -127,7 +128,7 @@ impl FsnState {
 impl Scape {
     /// Selects the object of block `b` alone (the shown folder's platform: nothing) and flies it to the middle of the
     /// view, looking the same way.
-    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: u32, cx: &mut App) {
+    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: BlockId, cx: &mut App) {
         self.picked.select_block(vcx, &self.stage.scene, b);
         // The camera does not chase what it already flies to.
         self.placed.follows_cursor(vcx.core);
@@ -142,7 +143,7 @@ impl Scape {
         &mut self,
         vcx: &mut ViewMut<'_>,
         cx: &mut App,
-        target: impl FnOnce(&Scene, &Beams, u32) -> Option<u32>,
+        target: impl FnOnce(&Scene, &Beams, BlockId) -> Option<BlockId>,
     ) {
         let key = self.key(&vcx.read());
         if !self.stage.is_current(key) {
@@ -155,15 +156,15 @@ impl Scape {
         }
     }
 
-    /// A click on the wire of member `member` of road `road`: rides along it to the subfolder at its end, or back to
-    /// the folder when the subfolder is where the user is; the wire joins the lit trail.
-    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, road: u32, member: usize, cx: &mut App) {
+    /// A click on the wire of road member `member`: rides along it to the subfolder at its end, or back to the folder
+    /// when the subfolder is where the user is; the wire joins the lit trail.
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, member: MemberIx, cx: &mut App) {
         let scene = &self.stage.scene;
-        let Some(&m) = scene.road_members(road).get(member) else { return };
-        let parent = scene.roads()[road as usize].parent;
+        let Some(road) = scene.road_with(member) else { return };
+        let (m, parent) = (scene[member], scene[road].parent);
         let key = self.key(&vcx.read());
         let current = self.stage.current(&vcx.read(), key, &self.picked);
-        let back = scene.group_of(current).is_some_and(|g| g.first == m.block);
+        let back = scene.group_of(current).is_some_and(|g| g.platform == m.block);
         let mut way = scene.way(&m).to_vec();
         let target = if back {
             way.reverse();
@@ -204,7 +205,7 @@ impl Scape {
         match owner.and_then(|o| self.stage.scene.block_of(o)) {
             Some(b) => self.go_to(vcx, b, cx),
             None => match pick_way(&self.stage.scene, &self.paint.projector(&self.rig.camera), p) {
-                Some((road, member)) => self.travel(vcx, road, member, cx),
+                Some(member) => self.travel(vcx, member, cx),
                 None => {
                     vcx.core.sel_mut().clear();
                     self.picked.clear();

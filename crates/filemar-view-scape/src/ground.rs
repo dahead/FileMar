@@ -5,7 +5,7 @@
 
 use crate::model;
 use crate::model::Camera;
-use crate::model::{Link, Scene};
+use crate::model::{Link, RoadId, Scene};
 use crate::model::{P2, Projector};
 use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
@@ -112,16 +112,9 @@ pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &Sca
 /// The lines between the platforms (dashed to a link or another file system) and the pruned folders' cut stubs,
 /// fogged like the blocks and left out beyond the draw distance; the lit `trail` over them with a soft glow, the FSN view's wires to its search's matches
 /// (`found`) in the beams' light, the road `hovered` (or the FSN view's wire `way` under the pointer) lit and wider,
-/// the road `chosen` whole, widest and in front (`roads`: hovered, chosen; `lit`: trail, found, way).
-pub(super) fn links(
-    window: &mut Window,
-    pr: &Projector,
-    scene: &Scene,
-    roads: (Option<u32>, Option<u32>),
-    lit: (Lines, Lines, &[Vec3]),
-    c: &ScapeColors,
-) {
-    let ((hovered, chosen), (trail, found, way)) = (roads, lit);
+/// the road `chosen` whole, widest and in front.
+pub(super) fn links(window: &mut Window, pr: &Projector, scene: &Scene, lit: Lit<'_>, c: &ScapeColors) {
+    let Lit { hovered, chosen, trail, found, way } = lit;
     let eye = pr.eye();
     let mut bands = Bands::default();
     let (mut hover, mut road) = (None, None);
@@ -192,6 +185,18 @@ pub(super) fn links(
 
 /// Straight lines on the ground.
 type Lines<'a> = &'a [(Vec3, Vec3)];
+
+/// What is lit on the ground.
+pub(super) struct Lit<'a> {
+    /// The road under the pointer and the chosen one.
+    pub(super) hovered: Option<RoadId>,
+    pub(super) chosen: Option<RoadId>,
+    /// The lit trail and the FSN view's wires to its search's matches.
+    pub(super) trail: Lines<'a>,
+    pub(super) found: Lines<'a>,
+    /// The way of the FSN view's wire under the pointer.
+    pub(super) way: &'a [Vec3],
+}
 
 /// The pieces of `l` to draw: its dashes when it is dashed, else all of it.
 fn dashes(l: &Link) -> impl Iterator<Item = (Vec3, Vec3)> {

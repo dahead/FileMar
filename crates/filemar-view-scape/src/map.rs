@@ -9,8 +9,8 @@ use super::ground::{self, line_quad};
 use super::paint::Frame;
 use crate::model::FOV_Y;
 use crate::model::P2;
+use crate::model::{BlockId, Scene, Vec3};
 use crate::model::{MapFrame, platform_at};
-use crate::model::{Scene, Vec3};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
@@ -32,7 +32,7 @@ pub(super) enum MapUp {
     /// The map took it, nothing more happens.
     Taken,
     /// A click on platform block `b`: it is selected and flown to.
-    Platform(u32),
+    Platform(BlockId),
     /// A click on empty ground: the camera looks at that spot.
     Look(Vec3),
 }
@@ -123,21 +123,21 @@ impl Frame<'_> {
             ground::paint(window, wires, c.map_link);
             let (mut bright, mut faded) = (None, None);
             for g in scene.groups() {
-                let a = &scene.blocks()[g.first as usize].aabb;
-                let path = if self.fx.beams.faded(g.first) { &mut faded } else { &mut bright };
+                let a = &scene[g.platform].aabb;
+                let path = if self.fx.beams.faded(g.platform) { &mut faded } else { &mut bright };
                 square(path, at(a.min), at(a.max), sm::MAP_PLATFORM_MIN);
             }
             ground::paint(window, faded, c.map_faded);
             ground::paint(window, bright, c.map_platform);
             let mut matches = None;
             for &b in &self.fx.beams.blocks {
-                let center = at(scene.blocks()[b as usize].aabb.center());
+                let center = at(scene[b].aabb.center());
                 square(&mut matches, center, center, sm::MAP_MATCH);
             }
             ground::paint(window, matches, c.beam);
             self.paint_map_camera(window, at, c);
         });
-        if let Some(block) = scene.blocks().get(self.current(vcx) as usize) {
+        if let Some(block) = scene.block(self.current(vcx)) {
             let (lo, hi) = (at(block.aabb.min), at(block.aabb.max));
             let r = Rect::from_two_pos(v2(lo[0], lo[1]), v2(hi[0], hi[1]));
             let size = v2(r.width().max(sm::MAP_CURRENT), r.height().max(sm::MAP_CURRENT));
