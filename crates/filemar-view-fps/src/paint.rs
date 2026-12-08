@@ -72,7 +72,7 @@ impl ViewPaint for Fps {
         self.watch.counts.scan(vcx);
         let focused = vcx.core.focus().is_focused(window);
         if !focused {
-            self.steer.held = 0;
+            self.steer.held.clear();
         }
         self.steer.run = window.modifiers().shift;
         let panel = !matches!(self.screen.overlay, Overlay::None);
@@ -88,7 +88,7 @@ impl ViewPaint for Fps {
         let lines = (lines as f32).min(area.height() * window.scale_factor()).max(60.0);
         let w = (lines * area.width() / area.height().max(1.0)).round().max(80.0) as usize;
         self.paint.canvas.resize(w, lines as usize);
-        let walking = self.steer.held != 0 || self.steer.glide.is_some();
+        let walking = !self.steer.held.is_empty() || self.steer.glide.is_some();
         let p = self.steer.player;
         let bob = if bob_on && walking {
             (p.walked() * tf::BOB_RATE * std::f32::consts::PI).sin().abs() * tf::BOB_HEIGHT
@@ -125,7 +125,7 @@ impl ViewPaint for Fps {
             render::Aim::Door(d) => Some(Target::Door(d)),
         });
         self.paint.sprites = sprites;
-        let image = self.paint.upload();
+        let image = self.paint.canvas.image.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
@@ -152,14 +152,6 @@ impl ViewPaint for Fps {
 }
 
 impl FpsCanvas {
-    /// The world image as a GPUI image.
-    fn upload(&self) -> Arc<RenderImage> {
-        let c = &self.canvas;
-        let buffer = image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.bgra())
-            .unwrap_or_else(|| image::RgbaImage::new(c.w as u32, c.h as u32));
-        Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]))
-    }
-
     /// The last image leaves the atlas (the view is not shown).
     pub(crate) fn drop_image(&mut self, window: &mut Window) {
         if let Some(old) = self.image.take() {

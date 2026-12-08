@@ -135,7 +135,7 @@ impl Fps {
         let Some(synced) = self.level.sync(vcx) else { return };
         if synced.folder == level::FolderVisit::New {
             if let Some(place) = vcx.core.place() {
-                self.screen.visit(place);
+                self.screen.visited.visit(place);
             }
             self.watch.live = Default::default();
             self.steer.glide = None;

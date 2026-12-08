@@ -3,18 +3,15 @@
 
 use super::hud::FpsHud;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::Place;
-use filemar_fs::path::{ItemAccess, ItemLocation};
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tn};
-use filemar_view::view_cx::{ViewEvent, ViewMut};
+use filemar_view::explore::carried::Carried;
+use filemar_view::view_cx::ViewMut;
 
-/// The carried files, and whether some come from a folder they cannot be moved out of (an archive): those are only
-/// copied.
+/// The carried files.
 #[derive(Default)]
 pub(crate) struct Pack {
-    pub(crate) inventory: Vec<ItemLocation>,
-    from_read_only: bool,
+    pub(crate) inventory: Carried,
 }
 
 impl Pack {
@@ -49,16 +46,7 @@ impl Pack {
     }
 
     fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<ItemIx>, hud: &mut FpsHud) {
-        let mut taken = 0;
-        for file in items.into_iter().filter_map(|item| vcx.item_location(item)) {
-            if !self.inventory.contains(&file) {
-                self.inventory.push(file);
-                taken += 1;
-            }
-        }
-        if !vcx.core.place_is(Place::items_removable) {
-            self.from_read_only = true;
-        }
+        let taken = self.inventory.take(vcx, items);
         hud.toast(vcx, tn!("fps.picked_up", taken, taken));
     }
 
@@ -71,10 +59,7 @@ impl Pack {
             hud.toast(vcx, t("fps.cannot_drop_here").to_owned());
             return vcx.notify();
         };
-        let sources = std::mem::take(&mut self.inventory);
-        let n = sources.len();
-        let access = ItemAccess::removable_if(!std::mem::take(&mut self.from_read_only));
-        vcx.emit(ViewEvent::Transfer { mode, sources, access, target });
+        let n = self.inventory.drop_into(vcx, mode, target);
         hud.toast(
             vcx,
             match mode {
@@ -88,7 +73,6 @@ impl Pack {
     /// Empties the inventory (nothing happens to the files).
     pub(crate) fn empty(&mut self, vcx: &mut ViewMut<'_>, hud: &mut FpsHud) {
         self.inventory.clear();
-        self.from_read_only = false;
         hud.toast(vcx, t("fps.inventory_emptied").to_owned());
         vcx.notify();
     }

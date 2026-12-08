@@ -9,7 +9,8 @@
 //!   ([`view_parts`]), scans ([`scan_job`], [`node_tags`], [`subfolder_counts`]), tables built from the items ([`built`]), what a
 //!   command acts on ([`item_targets`]), the file classes' colors ([`class_color`]), a file's age ([`file_age`]),
 //!   renames in a watcher's changes ([`item_fingerprint`]), the views' own commands ([`view_cmd`]), settings rows
-//!   ([`settings_rows`]), worker messages ([`view_link`]) and the drawn worlds' pixel art ([`art`]).
+//!   ([`settings_rows`]), worker messages ([`view_link`]), the drawn worlds' pixel art ([`art`]) and the kit of the
+//!   views that walk through a folder ([`explore`]: keys, carried files, plates, breadcrumbs, panels, the canvas).
 //! - The registered views ([`registry`]): each view's spec, and a list's states of them.
 
 pub mod art;
@@ -17,6 +18,7 @@ pub mod built;
 pub mod class_color;
 pub mod core;
 pub mod deep;
+pub mod explore;
 pub mod file_age;
 pub mod icon;
 pub mod item_fingerprint;

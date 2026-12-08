@@ -7,11 +7,12 @@
 
 use super::act::Act;
 use super::backpack::{DropRefusal, Dropped};
-use super::labels::{label_colors, plate, sign_text};
+use super::labels::{label_colors, sign_text};
 use super::trash::{DiscardRefusal, Thrown};
 use super::{Overlay, Stage};
 use crate::model::Action;
 use crate::theme as tp;
+use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
@@ -19,58 +20,48 @@ use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::core::ItemRef;
+use filemar_view::explore::breadcrumbs::Breadcrumbs;
+use filemar_view::explore::panel::PanelHits;
+use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
+use filemar_view::explore::toast::Toast;
+use filemar_view::explore::visited::Visited;
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
-use filemar_view::view_parts;
 use gpui::App;
 use std::fmt;
+
+/// What only this view's panels hold: an item of the overview, the button that throws the carried files away.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum OwnHit {
+    Item(ItemIx),
+    ThrowAway,
+}
 
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(super) struct Hits {
-    pub(crate) crumbs: Vec<(Rect, Place)>,
+    pub(crate) crumbs: Breadcrumbs,
     /// The progress strip and the list length it stands for.
     pub(crate) strip: Rect,
-    /// Rows and buttons of an open panel: their rectangle and what they stand for.
-    pub(crate) rows: Vec<(Rect, usize)>,
-    /// The open panel's frame (a click inside it keeps it open).
-    pub(crate) panel: Rect,
+    /// The open panel's frame, rows and buttons, and the overview's items.
+    pub(crate) panel: PanelHits<OwnHit>,
     /// The world map's folders.
     pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The places from the top down to `place`.
-pub(super) fn chain(place: &Place) -> Vec<Place> {
-    let mut out = vec![place.clone()];
-    while out.len() < 64 {
-        let Some(parent) = out.last().and_then(|p| p.parent(true)) else { break };
-        out.push(parent);
-    }
-    out.reverse();
-    out
-}
-
 /// The key bound to `a`, as shown to the user.
-pub(super) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> String {
-    let prefs = super::PREFS.get(&settings.views);
-    let k = prefs.keys.get(a);
-    match k {
-        "/" | "," | "." | ";" | "-" | "=" | "[" | "]" => k.to_owned(),
-        _ => {
-            let mut c = k.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
-        }
-    }
+pub(super) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> &'static str {
+    super::PREFS.get(&settings.views).keys.get(a).label()
 }
 /// What lies over the level: the HUD's hit areas, the toast, the overlay, the folders walked through (for the world
 /// map), the bell rung last (its item) and when, and whether the character moved once (the controls hint is gone).
 #[derive(Default)]
 pub(crate) struct PlatHud {
     pub(crate) hits: Hits,
-    toast: Option<(String, f64)>,
+    toast: Toast,
     pub(crate) overlay: Overlay,
-    pub(crate) visited: Vec<Place>,
+    pub(crate) visited: Visited,
     pub(crate) rang: Option<(ItemRef, f64)>,
     pub(crate) moved_once: bool,
 }
@@ -78,8 +69,7 @@ pub(crate) struct PlatHud {
 impl PlatHud {
     /// Shows a short message over the progress strip; one frame after its time takes it away again.
     pub(crate) fn toast(&mut self, vcx: &mut ViewMut<'_>, text: String) {
-        self.toast = Some((text, filemar_ui_base::anim::now()));
-        vcx.repaint_after(std::time::Duration::from_secs_f64(tp::TOAST));
+        self.toast.show(vcx, text);
     }
 
     /// Shows `done` as a short message, with the shortcut that undoes it.
@@ -89,17 +79,6 @@ impl PlatHud {
             None => done.to_string(),
         };
         self.toast(vcx, text);
-    }
-
-    /// Remembers `folder` as walked through (for the world map).
-    pub(crate) fn visit(&mut self, folder: &Place) {
-        let v = &mut self.visited;
-        if !v.iter().any(|p| p == folder) {
-            v.push(folder.clone());
-            if v.len() > tp::VISITED_MAX {
-                v.remove(0);
-            }
-        }
     }
 
     /// Opens a panel over the level; the same panel again closes it.
@@ -154,51 +133,16 @@ impl PlatHud {
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tp::HUD_GAP;
         }
-        self.paint_crumbs(vcx, pt, bar, right);
+        self.hits.crumbs.paint(vcx, pt, bar, right, tp::HUD_PAD, tp::PLATE_LOOK);
         self.paint_strip(stage, vcx, pt);
         paint_legend(a, vcx.host(), pt);
-        if let Some((msg, at)) = &self.toast
-            && filemar_ui_base::anim::now() - at < tp::TOAST
-        {
-            let (fill, color, _) = label_colors(vcx.host().settings(pt.cx));
+        if let Some(msg) = self.toast.text() {
+            let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
             let anchor = v2(a.center().x, a.bottom() - tp::STRIP_HEIGHT - 10.0);
-            plate(pt, anchor, &[(msg.as_str(), Size::Body, color)], fill, true, tp::LIST_W);
+            paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
         }
         if !self.moved_once && matches!(self.overlay, Overlay::None) {
             paint_hint(a, vcx.host(), pt);
-        }
-    }
-
-    /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
-    fn paint_crumbs(&mut self, vcx: &ViewRead<'_>, pt: &mut Painter, bar: Rect, right: f32) {
-        let y = bar.center().y;
-        let chain = vcx.core.place().map(chain).unwrap_or_default();
-        let names: Vec<String> =
-            chain.iter().map(|p| view_parts::place_name(p, vcx.host(), pt.cx).into_owned()).collect();
-        let sep = " › ";
-        let sep_w = f32::from(pt.shape(sep, Size::Body, tp::PLATE_DIM).width());
-        let widths: Vec<f32> =
-            names.iter().map(|n| f32::from(pt.shape(n, Size::Body, tp::PLATE_TEXT).width())).collect();
-        let room = right - bar.left() - 2.0 * tp::HUD_PAD;
-        let mut first = 0;
-        while first + 1 < names.len()
-            && widths[first..].iter().sum::<f32>() + sep_w * (names.len() - first) as f32 > room
-        {
-            first += 1;
-        }
-        self.hits.crumbs.clear();
-        let mut x = bar.left() + tp::HUD_PAD;
-        if first > 0 {
-            x += pt.text(v2(x, y), Align::Left, "…", Size::Body, tp::PLATE_DIM);
-        }
-        for (k, name) in names.iter().enumerate().skip(first) {
-            if k > first || first > 0 {
-                x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tp::PLATE_DIM);
-            }
-            let w = pt.text(v2(x, y), Align::Left, name, Size::Body, tp::PLATE_TEXT);
-            let hit = Rect::from_min_max(v2(x, bar.top()), v2(x + w, bar.bottom()));
-            self.hits.crumbs.push((hit, chain[k].clone()));
-            x += w;
         }
     }
 
@@ -246,7 +190,7 @@ impl PlatHud {
 
     /// A click on the bars of a view over `area` (`None`: not on them): a breadcrumb goes there, the strip warps to that position.
     pub(crate) fn hud_click(&mut self, vcx: &ViewRead<'_>, p: V2, area: Rect) -> Option<Act> {
-        if let Some((_, place)) = self.hits.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
+        if let Some(place) = self.hits.crumbs.hit(p).cloned() {
             return Some(if Some(&place) != vcx.core.place() { Act::Navigate(place) } else { Act::None });
         }
         let strip = self.hits.strip;
@@ -267,7 +211,7 @@ impl PlatHud {
 /// pedestal with the sizes it stands for.
 fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
     use crate::model::SizeClass;
-    let (fill, text, dim) = label_colors(host.settings(pt.cx));
+    let Plate { fill, text, dim } = label_colors(host.settings(pt.cx));
     let mut size = String::new();
     let mut label = |class: SizeClass| match class.upper_bound() {
         Some(end) => {
@@ -311,13 +255,15 @@ fn paint_hint(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
         tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave)),
         t("plat.hint_click").to_owned(),
     ];
-    let (fill, color, dim) = label_colors(host.settings(pt.cx));
-    let refs: Vec<(&str, Size, gpui::Rgba)> = lines
+    let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
+    let refs: Vec<PlateLine<'_>> = lines
         .iter()
         .enumerate()
-        .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
+        .map(|(i, l)| {
+            PlateLine::new(l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim })
+        })
         .collect();
-    plate(pt, v2(a.center().x, a.top() + tp::HUD_HEIGHT + 16.0), &refs, fill, false, tp::LIST_W);
+    paint_plate(pt, v2(a.center().x, a.top() + tp::HUD_HEIGHT + 16.0), &refs, fill, PlateSide::Below, tp::LIST_W);
 }
 
 impl fmt::Display for Dropped {

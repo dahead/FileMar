@@ -9,34 +9,22 @@ use crate::model::Player;
 use crate::model::Room;
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
+use filemar_view::explore::pixel_canvas::PixelCanvas;
 
 /// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]
 pub(super) struct Canvas {
-    pub(crate) w: usize,
-    pub(crate) h: usize,
-    pub(crate) px: Vec<u32>,
+    pub(crate) image: PixelCanvas,
     pub(crate) z: Vec<f32>,
     pub(crate) zb: Vec<f32>,
 }
 
 impl Canvas {
     pub(crate) fn resize(&mut self, w: usize, h: usize) {
-        if (self.w, self.h) != (w, h) {
-            (self.w, self.h) = (w, h);
-            self.px = vec![0; w * h];
+        if self.image.resize(w, h) {
             self.z = vec![0.0; w];
             self.zb = vec![0.0; w * h];
         }
-    }
-
-    /// The image as BGRA bytes (little-endian `0xAARRGGBB`).
-    pub(crate) fn bgra(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.px.len() * 4);
-        for &p in &self.px {
-            out.extend_from_slice(&p.to_le_bytes());
-        }
-        out
     }
 }
 
@@ -156,7 +144,7 @@ impl Camera {
 /// Draws `scene` into `c` with `sprites` (sorted here, far to near); returns what the crosshair is on.
 pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> Option<Aim> {
     let a = art::art();
-    let mut cam = Camera::new(&s.player, s.fov, c.w, c.h, s.bob);
+    let mut cam = Camera::new(&s.player, s.fov, c.image.w, c.image.h, s.bob);
     cam.range = s.light;
     let mut aim = super::world::world(c, s, &cam, a);
     for sp in sprites.iter_mut() {
@@ -181,7 +169,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     }
     let Some((sx, depth)) = cam.project(&s.player, sp.x, sp.y) else { return false };
     let size = cam.focal / depth * sp.scale;
-    let (w, h) = (c.w as i32, c.h as i32);
+    let (w, h) = (c.image.w as i32, c.image.h as i32);
     let bottom = cam.y_at(sp.z, depth);
     let (left, top) = (sx - size / 2.0, bottom - size);
     let tex = &a.sprites[sp.art as usize];
@@ -202,7 +190,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
             if t >> 24 == 0 {
                 continue;
             }
-            c.px[(y * w + x) as usize] = sprite_color(t, sp.look, f, s.accent, x, y);
+            c.image.px[(y * w + x) as usize] = sprite_color(t, sp.look, f, s.accent, x, y);
         }
     }
     if sp.look & TAGGED != 0 {
@@ -210,9 +198,12 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
         draw_flat(c, &a.marker, sx - m / 2.0, top - m * 1.3, m, depth, s.accent);
     }
     // Aiming is horizontal only, like the games' vertical auto-aim: small files stand below the crosshair.
-    let cx = c.w as f32 / 2.0;
+    let cx = c.image.w as f32 / 2.0;
     let slack = tf::AIM_SLACK;
-    sp.item.is_some() && depth <= s.reach && depth < c.z[c.w / 2] && (left - slack..=left + size + slack).contains(&cx)
+    sp.item.is_some()
+        && depth <= s.reach
+        && depth < c.z[c.image.w / 2]
+        && (left - slack..=left + size + slack).contains(&cx)
 }
 
 fn sprite_color(t: u32, look: u8, f: f32, accent: u32, x: i32, y: i32) -> u32 {
@@ -240,7 +231,7 @@ fn sprite_color(t: u32, look: u8, f: f32, accent: u32, x: i32, y: i32) -> u32 {
 
 /// An upright flat image (the marker) at `depth`, drawn where no wall is nearer.
 fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f32, accent: u32) {
-    let (w, h) = (c.w as i32, c.h as i32);
+    let (w, h) = (c.image.w as i32, c.image.h as i32);
     let (x0, x1) = ((left.floor() as i32).max(0), ((left + size).ceil() as i32).min(w));
     let (y0, y1) = ((top.floor() as i32).max(0), ((top + size).ceil() as i32).min(h));
     for x in x0..x1 {
@@ -248,7 +239,7 @@ fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f
         for y in y0..y1 {
             let t = tex.at(u, ((y as f32 + 0.5 - top) / size).clamp(0.0, 0.999));
             if t >> 24 != 0 && depth < c.zb[(y * w + x) as usize] {
-                c.px[(y * w + x) as usize] = if t == ACCENT_KEY { accent } else { t };
+                c.image.px[(y * w + x) as usize] = if t == ACCENT_KEY { accent } else { t };
             }
         }
     }
@@ -257,11 +248,11 @@ fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f
 /// The held weapon at the bottom middle, swaying with the walk, with its flash when it fired and the beam.
 fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
     let t = &a.weapons[weapon];
-    let px = (c.h / 64).max(2);
+    let px = (c.image.h / 64).max(2);
     let (tw, th) = (t.w * px, t.h * px);
     let sway = (s.player.walked() * tf::BOB_RATE * std::f32::consts::PI).sin() * s.bob.abs().min(0.02) * 400.0;
-    let left = (c.w as i32 - tw as i32) / 2 + sway as i32;
-    let top = c.h as i32 - th as i32 + (s.bob.abs() * c.h as f32 * 2.0) as i32;
+    let left = (c.image.w as i32 - tw as i32) / 2 + sway as i32;
+    let top = c.image.h as i32 - th as i32 + (s.bob.abs() * c.image.h as f32 * 2.0) as i32;
     for ty in 0..th {
         for tx in 0..tw {
             let v = t.px[(ty / px) * t.w + tx / px];
@@ -269,8 +260,8 @@ fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
                 continue;
             }
             let (x, y) = (left + tx as i32, top + ty as i32);
-            if x >= 0 && y >= 0 && (x as usize) < c.w && (y as usize) < c.h {
-                c.px[y as usize * c.w + x as usize] = if v == ACCENT_KEY { s.accent } else { v };
+            if x >= 0 && y >= 0 && (x as usize) < c.image.w && (y as usize) < c.image.h {
+                c.image.px[y as usize * c.image.w + x as usize] = if v == ACCENT_KEY { s.accent } else { v };
             }
         }
     }
@@ -280,12 +271,12 @@ fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
     if s.flash > 0.0 {
         let (cx, cy) = (left + tw as i32 / 2, top - px as i32);
         let r = (s.flash * px as f32 * 5.0) as i32;
-        for y in (cy - r).max(0)..(cy + r + 1).min(c.h as i32) {
-            for x in (cx - r).max(0)..(cx + r + 1).min(c.w as i32) {
+        for y in (cy - r).max(0)..(cy + r + 1).min(c.image.h as i32) {
+            for x in (cx - r).max(0)..(cx + r + 1).min(c.image.w as i32) {
                 let d = (x - cx).abs() + (y - cy).abs();
                 if d <= r && ((x - cx) == 0 || (y - cy) == 0 || d <= r / 2) {
-                    let i = y as usize * c.w + x as usize;
-                    c.px[i] = art::mix(c.px[i], 0xFFE8FFFF, s.flash);
+                    let i = y as usize * c.image.w + x as usize;
+                    c.image.px[i] = art::mix(c.image.px[i], 0xFFE8FFFF, s.flash);
                 }
             }
         }
@@ -297,27 +288,27 @@ fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
 fn draw_beam(c: &mut Canvas, x0: i32, y0: i32, k: f32) {
     const CORE: u32 = 0xFFE8FFFF;
     const GLOW: u32 = 0xFF47D7E8;
-    let (x1, y1) = ((c.w / 2) as i32, (c.h / 2) as i32);
-    let half = (k * (c.h as f32 / 60.0)).max(1.0);
-    for y in y1.max(0)..y0.min(c.h as i32) {
+    let (x1, y1) = ((c.image.w / 2) as i32, (c.image.h / 2) as i32);
+    let half = (k * (c.image.h as f32 / 60.0)).max(1.0);
+    for y in y1.max(0)..y0.min(c.image.h as i32) {
         let t = (y - y1) as f32 / (y0 - y1).max(1) as f32;
         let mid = x1 as f32 + (x0 - x1) as f32 * t;
         let r = half * (0.4 + 0.6 * t);
-        for x in ((mid - r - 1.0) as i32).max(0)..((mid + r + 2.0) as i32).min(c.w as i32) {
+        for x in ((mid - r - 1.0) as i32).max(0)..((mid + r + 2.0) as i32).min(c.image.w as i32) {
             let d = (x as f32 + 0.5 - mid).abs();
             if d > r + 1.0 || bayer(x, y) >= k {
                 continue;
             }
-            let i = y as usize * c.w + x as usize;
-            c.px[i] = if d <= r * 0.45 { CORE } else { art::mix(c.px[i], GLOW, 0.75) };
+            let i = y as usize * c.image.w + x as usize;
+            c.image.px[i] = if d <= r * 0.45 { CORE } else { art::mix(c.image.px[i], GLOW, 0.75) };
         }
     }
-    let ring = ((1.0 - k) * c.h as f32 / 8.0 + 2.0) as i32;
+    let ring = ((1.0 - k) * c.image.h as f32 / 8.0 + 2.0) as i32;
     for a in 0..64 {
         let ang = a as f32 / 64.0 * std::f32::consts::TAU;
         let (x, y) = (x1 + (ang.cos() * ring as f32) as i32, y1 + (ang.sin() * ring as f32 * 0.6) as i32);
-        if x >= 0 && y >= 0 && (x as usize) < c.w && (y as usize) < c.h {
-            c.px[y as usize * c.w + x as usize] = GLOW;
+        if x >= 0 && y >= 0 && (x as usize) < c.image.w && (y as usize) < c.image.h {
+            c.image.px[y as usize * c.image.w + x as usize] = GLOW;
         }
     }
 }

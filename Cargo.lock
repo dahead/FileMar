@@ -2237,6 +2237,9 @@ dependencies = [
  "filemar-platform",
  "filemar-ui-base",
  "gpui",
+ "image",
+ "serde",
+ "smallvec",
 ]
 
 [[package]]
@@ -2265,9 +2268,7 @@ dependencies = [
  "filemar-ui-base",
  "filemar-view",
  "gpui",
- "image",
  "serde",
- "smallvec",
 ]
 
 [[package]]
@@ -2309,9 +2310,7 @@ dependencies = [
  "filemar-ui-base",
  "filemar-view",
  "gpui",
- "image",
  "serde",
- "smallvec",
 ]
 
 [[package]]

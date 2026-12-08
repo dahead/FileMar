@@ -38,14 +38,13 @@ pub(crate) const AUTO_MAX: f32 = 8.0;
 pub(crate) const TYPE_AHEAD: f64 = 1.0;
 
 /// Durations (seconds): the circle closing before a door's level and opening after it, a new file dropping in, a
-/// removed one fading, the interact pose, a message staying.
+/// removed one fading, the interact pose.
 pub(crate) const IRIS: f32 = 0.14;
 /// How far the circle stays open while the next folder is still being read.
 pub(crate) const IRIS_WAITING: f32 = 0.12;
 pub(crate) const DROP_IN: f32 = 0.35;
 pub(crate) const FADE: f32 = 0.4;
 pub(crate) const POSE: f32 = 0.18;
-pub(crate) const TOAST: f64 = 3.0;
 /// A rung bell: how long it swings (seconds), how fast (radians per second) and how far its mouth leans at first
 /// (pixels).
 pub(crate) const RING: f32 = 0.6;
@@ -65,21 +64,19 @@ pub(crate) const STRIP_GAP: f32 = 6.0;
 pub(crate) const LEGEND_BAR: f32 = 4.0;
 pub(crate) const LEGEND_GAP: f32 = 10.0;
 /// Label plates: padding, corner radius, widest name; the info bubble's width.
-pub(crate) const PLATE_PAD: f32 = 5.0;
-pub(crate) const PLATE_RADIUS: f32 = 4.0;
+pub(crate) const PLATE_PAD: f32 = filemar_view::explore::plate::PAD;
+pub(crate) const PLATE_RADIUS: f32 = filemar_view::explore::plate::RADIUS;
 pub(crate) const LABEL_MAX: f32 = 220.0;
 pub(crate) const BUBBLE_W: f32 = 420.0;
 /// The overlay lists (warp to, fast travel, backpack): width, row height, rows shown, the most matches kept.
-pub(crate) const LIST_W: f32 = 520.0;
-pub(crate) const LIST_ROW: f32 = 26.0;
-pub(crate) const LIST_ROWS: usize = 12;
-pub(crate) const FIND_MAX: usize = 500;
+pub(crate) const LIST_W: f32 = filemar_view::explore::panel::WIDTH;
+pub(crate) const LIST_ROW: f32 = filemar_view::explore::panel::ROW;
+pub(crate) const LIST_ROWS: usize = filemar_view::explore::panel::ROWS;
 /// The world map: margin, node radius, row height per level of depth, the most folders remembered and children
 /// shown; the overview: cell size and gap.
 pub(crate) const MAP_MARGIN: f32 = 28.0;
 pub(crate) const MAP_NODE: f32 = 7.0;
 pub(crate) const MAP_ROW: f32 = 64.0;
-pub(crate) const VISITED_MAX: usize = 400;
 pub(crate) const MAP_CHILDREN: usize = 40;
 pub(crate) const OVERVIEW_CELL: f32 = 14.0;
 pub(crate) const OVERVIEW_GAP: f32 = 3.0;
@@ -91,6 +88,9 @@ pub(crate) const SCAN_FOLDERS: usize = 2000;
 pub(crate) const PLATE: Rgba = hex_alpha(0x101218, 0.78);
 pub(crate) const PLATE_TEXT: Rgba = hex_alpha(0xF4F4F4, 1.0);
 pub(crate) const PLATE_DIM: Rgba = hex_alpha(0xB8BCC4, 1.0);
+/// The colors of text on plates, unless the labels are set to high contrast.
+pub(crate) const PLATE_LOOK: filemar_view::explore::plate::Plate =
+    filemar_view::explore::plate::Plate { fill: PLATE, text: PLATE_TEXT, dim: PLATE_DIM };
 pub(crate) const PLATE_SOLID: Rgba = hex_alpha(0x000000, 1.0);
 pub(crate) const BAR_BG: Rgba = hex_alpha(0x16181D, 0.92);
 pub(crate) const OUTLINE: Rgba = hex_alpha(0x000000, 0.7);

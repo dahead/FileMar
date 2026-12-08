@@ -5,9 +5,8 @@
 
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_fs::path::{ItemAccess, ItemLocation};
 use filemar_fs::transfer::TransferMode;
-use filemar_view::view_cx::ViewEvent;
+use filemar_view::explore::carried::Carried;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
 /// Whether the house in front takes files: a locked gate does not.
@@ -34,12 +33,10 @@ pub(crate) enum DropRefusal {
     Locked(String),
 }
 
-/// The carried files (references, not copies), whether some come from a folder they cannot be moved out of (an
-/// archive: they are only copied), and the worker checking files to throw away.
+/// The carried files and the worker checking files to throw away.
 #[derive(Default)]
 pub(crate) struct Backpack {
-    pub(crate) carried: Vec<ItemLocation>,
-    pub(crate) from_read_only: bool,
+    pub(crate) carried: Carried,
     pub(crate) discarding: Option<filemar_fs::control::Control>,
 }
 
@@ -51,17 +48,7 @@ impl Backpack {
 
     /// Puts `items` into the backpack; returns how many were not in it yet.
     pub(crate) fn take(&mut self, vcx: &ViewMut<'_>, items: Vec<ItemIx>) -> usize {
-        let mut taken = 0;
-        for file in items.into_iter().filter_map(|item| vcx.item_location(item)) {
-            if !self.carried.contains(&file) {
-                self.carried.push(file);
-                taken += 1;
-            }
-        }
-        if !vcx.core.place_is(Place::items_removable) {
-            self.from_read_only = true;
-        }
-        taken
+        self.carried.take(vcx, items)
     }
 
     /// Empties the backpack into `house` (the folder item in front and its kind), else into the shown folder:
@@ -84,17 +71,13 @@ impl Backpack {
             None => (vcx.core.place().cloned(), None),
         };
         let Some(target) = target else { return Err(DropRefusal::NotHere) };
-        let sources = std::mem::take(&mut self.carried);
-        let count = sources.len();
         let mode = if moving { TransferMode::Move } else { TransferMode::Copy };
-        let access = ItemAccess::removable_if(!std::mem::take(&mut self.from_read_only));
-        vcx.emit(ViewEvent::Transfer { mode, sources, access, target });
+        let count = self.carried.drop_into(vcx, mode, target);
         Ok(Dropped { count, into, mode })
     }
 
     /// Empties the backpack (nothing happens to the files).
     pub(crate) fn empty(&mut self) {
         self.carried.clear();
-        self.from_read_only = false;
     }
 }

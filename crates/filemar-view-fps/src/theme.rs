@@ -62,13 +62,11 @@ pub(crate) const BOB_RATE: f32 = 2.2;
 /// Durations: walking into a door, walking out to the parent folder.
 pub(crate) const ENTER: Duration = Duration::from_millis(220);
 pub(crate) const LEAVE: Duration = Duration::from_millis(320);
-/// Durations (seconds): a new file appearing, a removed file fading, the weapon's flash, the beam on its way, a
-/// message staying.
+/// Durations (seconds): a new file appearing, a removed file fading, the weapon's flash, the beam on its way.
 pub(crate) const SPAWN: f32 = 0.3;
 pub(crate) const FADE: f32 = 0.4;
 pub(crate) const FLASH: f32 = 0.12;
 pub(crate) const BEAM: f32 = 0.28;
-pub(crate) const TOAST: f64 = 3.0;
 
 /// The status bar along the bottom: height, padding, gap between its fields, the free-space gauge's width.
 pub(crate) const HUD_HEIGHT: f32 = 30.0;
@@ -84,21 +82,19 @@ pub(crate) const CROSSHAIR: [f32; 3] = [5.0, 8.0, 12.0];
 pub(crate) const CROSSHAIR_GAP: f32 = 3.0;
 pub(crate) const CROSSHAIR_W: f32 = 2.0;
 /// Label plates: padding, corner radius, widest name; the aimed item's panel: width and distance from the top.
-pub(crate) const PLATE_PAD: f32 = 5.0;
-pub(crate) const PLATE_RADIUS: f32 = 4.0;
+pub(crate) const PLATE_PAD: f32 = filemar_view::explore::plate::PAD;
+pub(crate) const PLATE_RADIUS: f32 = filemar_view::explore::plate::RADIUS;
 pub(crate) const LABEL_MAX: f32 = 180.0;
 pub(crate) const PANEL_W: f32 = 440.0;
 pub(crate) const PANEL_TOP: f32 = 14.0;
 /// The overlay lists (find, teleport, inventory): width, row height, rows shown, the most matches kept.
-pub(crate) const LIST_W: f32 = 520.0;
-pub(crate) const LIST_ROW: f32 = 26.0;
-pub(crate) const LIST_ROWS: usize = 12;
-pub(crate) const FIND_MAX: usize = 500;
+pub(crate) const LIST_W: f32 = filemar_view::explore::panel::WIDTH;
+pub(crate) const LIST_ROW: f32 = filemar_view::explore::panel::ROW;
+pub(crate) const LIST_ROWS: usize = filemar_view::explore::panel::ROWS;
 /// The automap: margin around it, the visited folders' column width and row height, the most folders remembered.
 pub(crate) const MAP_MARGIN: f32 = 24.0;
 pub(crate) const MAP_TREE_W: f32 = 300.0;
 pub(crate) const MAP_ROW: f32 = 22.0;
-pub(crate) const VISITED_MAX: usize = 400;
 /// The automap shows the folders' and zones' names when a cell is at least this large (pixels).
 pub(crate) const MAP_NAMES_CELL: f32 = 14.0;
 /// The subfolders whose entry counts are read for their doors at most.
@@ -109,6 +105,9 @@ pub(crate) const SCAN_FOLDERS: usize = 2000;
 pub(crate) const PLATE: Rgba = hex_alpha(0x0E1014, 0.72);
 pub(crate) const PLATE_TEXT: Rgba = hex_alpha(0xF2F2F2, 1.0);
 pub(crate) const PLATE_DIM: Rgba = hex_alpha(0xB8BCC4, 1.0);
+/// The colors of text on plates, unless the labels are set to high contrast.
+pub(crate) const PLATE_LOOK: filemar_view::explore::plate::Plate =
+    filemar_view::explore::plate::Plate { fill: PLATE, text: PLATE_TEXT, dim: PLATE_DIM };
 pub(crate) const PLATE_SOLID: Rgba = hex_alpha(0x000000, 1.0);
 pub(crate) const HUD_BG: Rgba = hex_alpha(0x16181D, 0.92);
 pub(crate) const OUTLINE: Rgba = hex_alpha(0x000000, 0.7);

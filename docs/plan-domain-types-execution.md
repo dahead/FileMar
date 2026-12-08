@@ -216,7 +216,7 @@ Review item 6 is closed after D9e.
 |---|---|---|
 | D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest), MT5 (tip id) |
 | D30a **done** | `SubfolderCounts` with `CountRequest` and `Counted` (also the platformer's copy of the scan), `ItemFingerprint` with `Arrivals` (the removed and added items without the renamed ones), `FileAge` with one pair of limits (a day, two years; a time after now counts as recent in every view) | FP13, TI12 (fingerprint), SC6 (fingerprint) |
-| D30b | the `explore` module | PL1 |
+| D30b **done** | the `explore` module, used by the first-person view and the platformer in place of their copies: `ExploreAction`, `KeyBindings<A>` (stored as before, one key name per action; shown with `Key::label()`), `ActionSet<A>`, `Carried` (with `ItemAccess`), `Plate`/`PlateLine`/`PlateSide`, `Toast`, `Breadcrumbs` (64 folders in both views), `Visited`, `PanelHit<X>`/`PanelHits<X>` with the panel frame, the list style and the carried-files panel, `PixelCanvas`. With it the string key tables, the `u32` held masks and the `usize::MAX` button sentinels of both views are gone (FP4, FP5, FP6, PL4, PL5 in large part). Found done at entry: `rgb`, the `Leave` fallback | PL1 |
 | D31 | library | LB1, LB4, LB5 |
 | D32 | calendar; `DateKind` moves to fs | CA1, CA2, CA6, CA7 |
 | D33 | space | SP1, SP2, SP3, SP4 |

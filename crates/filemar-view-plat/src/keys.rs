@@ -8,7 +8,10 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use crate::model::Action;
+use filemar_core::keys::Key;
 use filemar_i18n::tf;
+use filemar_ui_base::keys::Pressed;
+use filemar_view::explore::keys::ExploreAction;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use gpui::App;
@@ -32,7 +35,7 @@ impl Plat {
         }
         let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
         let typing = self.player.typing(filemar_ui_base::anim::now());
-        let action = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(&ks.key);
+        let action = Key::of(ks).and_then(|key| super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key));
         let typed = match (typing, text, action) {
             (true, Some(text), _) => Some(text),
             (false, _, None) => match text.filter(|t| t.chars().all(|c| c.is_alphanumeric())) {

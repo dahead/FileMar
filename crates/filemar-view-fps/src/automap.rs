@@ -6,6 +6,7 @@
 use super::Overlay;
 use super::art::DoorKind;
 use super::hud::FpsHud;
+use super::hud::OwnHit;
 use super::labels::label_colors;
 use super::level::Level;
 use crate::model::{Cell, Opening, Player, Room};
@@ -14,6 +15,8 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_view::explore::panel::PanelHit;
+use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_parts;
 use gpui::Rgba;
@@ -85,7 +88,7 @@ impl FpsHud {
                     Cell::Wall => pt.rect(sq, 0.0, WALL),
                     Cell::Door(d) => {
                         pt.rect(sq, 0.0, door_color(level.door_kind(&vcx.read(), d as usize)));
-                        rows.push((sq, d as usize));
+                        rows.push((sq, PanelHit::Own(OwnHit::Door(d))));
                     }
                 }
             }
@@ -113,7 +116,7 @@ impl FpsHud {
             c + v2(-dx * k * 0.6 + dy * k * 0.5, -dy * k * 0.6 - dx * k * 0.5),
         ];
         pt.polygon(&arrow, vcx.core.palette().accent);
-        self.hud.rows = rows;
+        self.hud.panel.set(rows);
         self.paint_visited(vcx, pt, area);
     }
 
@@ -121,7 +124,7 @@ impl FpsHud {
     fn paint_visited(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect) {
         let a = area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let col = Rect::from_min_max(v2(a.right() - tf::MAP_TREE_W, a.top()), a.max);
-        let (_, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
         pt.text(v2(col.left(), col.top() + tf::MAP_ROW / 2.0), Align::Left, t("fps.visited"), Size::Map, text);
         // In the order of their text forms, indented by how deep that lies.
         let mut visited: Vec<(std::path::PathBuf, &Place)> = self.visited.iter().map(|p| (p.to_path(), p)).collect();
@@ -164,7 +167,10 @@ impl FpsHud {
             }
             return None;
         }
-        self.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, d)| d as u16)
+        match self.hud.panel.hit(p) {
+            Some(PanelHit::Own(OwnHit::Door(d))) => Some(d),
+            _ => None,
+        }
     }
 }
 
@@ -173,7 +179,7 @@ fn paint_map_names(vcx: &ViewRead<'_>, pt: &mut Painter, level: &Level, plan: Re
     if cell < tf::MAP_NAMES_CELL {
         return;
     }
-    let (_, text, _) = label_colors(vcx.host().settings(pt.cx));
+    let Plate { text, .. } = label_colors(vcx.host().settings(pt.cx));
     let r = &level.room;
     let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
     for (k, d) in r.doors().iter().enumerate() {

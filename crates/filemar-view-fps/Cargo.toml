@@ -16,8 +16,6 @@ filemar-ui-base.workspace = true
 filemar-view.workspace = true
 gpui.workspace = true
 serde = { version = "1", features = ["derive"] }
-smallvec = "1"
-image = { version = "0.25.10", default-features = false }
 
 [lints]
 workspace = true

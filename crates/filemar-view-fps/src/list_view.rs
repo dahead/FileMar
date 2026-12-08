@@ -109,14 +109,14 @@ impl ViewLife for Fps {
         self.level.built = None;
         self.level.folder = None;
         self.screen.overlay = Overlay::None;
-        self.steer.held = 0;
+        self.steer.held.clear();
     }
 
     /// Lets the pointer go and drops the frame image; the counts scan keeps running.
     fn leave(&mut self, _: &mut ViewMut<'_>, window: &mut Window) {
         self.steer.look.unlock(window);
         self.paint.drop_image(window);
-        self.steer.held = 0;
+        self.steer.held.clear();
     }
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, run: u64, msg: ViewMsg, _: &mut App) {

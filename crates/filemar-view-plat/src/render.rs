@@ -14,30 +14,8 @@ const T: f32 = TILE_PX as f32;
 /// How high a secret alcove rises over the pedestals of its hidden files (tiles).
 const SECRET_H: f32 = 3.5;
 
-#[derive(Default)]
-pub(super) struct Canvas {
-    pub(crate) w: usize,
-    pub(crate) h: usize,
-    pub(crate) px: Vec<u32>,
-}
-
-impl Canvas {
-    pub(crate) fn resize(&mut self, w: usize, h: usize) {
-        if (self.w, self.h) != (w, h) {
-            (self.w, self.h) = (w, h);
-            self.px = vec![0; w * h];
-        }
-    }
-
-    /// The image as BGRA bytes (little-endian `0xAARRGGBB`).
-    pub(crate) fn bgra(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.px.len() * 4);
-        for &p in &self.px {
-            out.extend_from_slice(&p.to_le_bytes());
-        }
-        out
-    }
-}
+/// The image the level is drawn into.
+pub(super) type Canvas = filemar_view::explore::pixel_canvas::PixelCanvas;
 
 /// How tall an object with picture `pic` is drawn (level pixels).
 pub(super) fn pic_height(pic: Pic) -> f32 {

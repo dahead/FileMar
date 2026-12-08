@@ -17,8 +17,6 @@ filemar-view.workspace = true
 gpui.workspace = true
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 serde = { version = "1", features = ["derive"] }
-smallvec = "1"
-image = { version = "0.25.10", default-features = false }
 
 [lints]
 workspace = true

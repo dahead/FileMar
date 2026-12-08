@@ -171,7 +171,7 @@ impl Plat {
         if new_folder {
             self.course.folder = vcx.core.place().cloned();
             if let Some(place) = vcx.core.place() {
-                self.screen.visit(place);
+                self.screen.visited.visit(place);
             }
             self.course.part = 0;
             self.watch.live = Default::default();
@@ -179,7 +179,9 @@ impl Plat {
             self.exhibits.fanned = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
             self.paint.theme_for = None;
-            self.course.cave = vcx.core.place().map_or(0, |p| hud::chain(p).len()) > crate::theme::UNDERGROUND;
+            self.course.cave =
+                vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len())
+                    > crate::theme::UNDERGROUND;
         }
         self.course.part = self.course.part.min(parts(&vcx.read()) - 1);
         let arrival = self.course.arrival(vcx);

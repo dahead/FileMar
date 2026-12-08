@@ -3,7 +3,6 @@
 
 use super::PREFS;
 use crate::model::{Action, CrosshairColor, CrosshairSize, FOVS, PixelSize};
-use filemar_core::keys::{BINDABLE, Key};
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{Choice, t, tf, tr_mark};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_among, choice_of};
@@ -69,16 +68,7 @@ fn keys(r: &mut dyn SettingsRows, views: &ViewSections) {
     let f = PREFS.get(views);
     r.section(t("fps.keys"));
     r.help(t("fps.keys_help"));
-    let keys: Vec<(Option<Key>, &str)> = BINDABLE.iter().map(|&k| (Some(k), k.label())).collect();
-    for a in Action::ALL {
-        // The stored key name becomes a key here, at the settings boundary.
-        let current = Key::from_name(f.keys.get(a)).filter(|k| BINDABLE.contains(k));
-        choice_among(r, action_label(a), "", current, &keys, move |s, v| {
-            if let Some(key) = v {
-                _ = PREFS.change(s, |p| p.keys.set(a, key.name()));
-            }
-        });
-    }
+    f.keys.rows(r, action_label, |s, a, key| _ = PREFS.change(s, |p| p.keys.set(a, key)));
 }
 
 impl Choice for CrosshairSize {

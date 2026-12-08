@@ -4,10 +4,12 @@
 //! keys go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here
 //! as in every view. An open panel takes the keys first.
 
-use super::steer::keys_bit;
 use super::{Fps, Overlay};
 use crate::model::Action;
 use crate::model::{Task, Weapon};
+use filemar_core::keys::Key;
+use filemar_ui_base::keys::Pressed;
+use filemar_view::explore::keys::ExploreAction;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{Finder, Source};
 use filemar_view::view_roles::{KeyUse, ViewKeys};
@@ -26,14 +28,15 @@ impl ViewKeys for Fps {
         if m.control || m.platform || m.alt {
             return KeyUse::Unused;
         }
-        let Some(action) = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(&ks.key) else {
+        let Some(key) = Key::of(ks) else { return KeyUse::Unused };
+        let Some(action) = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key) else {
             // The number keys pick a weapon unless an action is bound to them.
-            let Some(w) = Weapon::of_key(&ks.key) else { return KeyUse::Unused };
+            let Some(w) = Weapon::of_key(key) else { return KeyUse::Unused };
             self.arms.take(vcx, w, &mut self.screen);
             return KeyUse::Used;
         };
         if action.held() {
-            self.steer.held |= keys_bit(action);
+            self.steer.held.insert(action);
             vcx.notify();
             return KeyUse::Used;
         }

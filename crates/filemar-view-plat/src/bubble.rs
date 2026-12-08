@@ -5,7 +5,7 @@
 
 use super::Stage;
 use super::hud::key_label;
-use super::labels::{label_colors, parent_name, plate};
+use super::labels::{label_colors, parent_name};
 use super::render::Pic;
 use crate::model::Action;
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
@@ -15,6 +15,7 @@ use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::text::{Painter, Size};
+use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::ViewRead;
 
 const T: f32 = TILE_PX as f32;
@@ -48,7 +49,7 @@ impl Stage<'_> {
 
     /// The bubble over the highlighted target (`carrying`: the backpack holds files).
     pub(super) fn paint_bubble(&self, vcx: &ViewRead<'_>, pt: &mut Painter, carrying: bool) {
-        let (fill, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let k = |a| key_label(vcx.host().settings(pt.cx), a);
         let b = self.player.body;
         let on_ground = b.grounded() && b.y() >= GROUND - 0.01;
@@ -108,15 +109,22 @@ impl Stage<'_> {
         let half = tp::BUBBLE_W.min(a.width() - 16.0) / 2.0;
         let x = top.x.clamp(a.left() + half + 8.0, (a.right() - half - 8.0).max(a.left() + half + 8.0));
         let y = top.y.max(a.top() + tp::HUD_HEIGHT + 110.0);
-        let mut lines = vec![(title.as_str(), Size::Map, text)];
+        let mut lines = vec![PlateLine::new(title.as_str(), Size::Map, text)];
         if !detail.is_empty() {
-            lines.push((detail.as_str(), Size::Body, dim));
+            lines.push(PlateLine::new(detail.as_str(), Size::Body, dim));
         }
-        lines.push((hint.as_str(), Size::Small, dim));
+        lines.push(PlateLine::new(hint.as_str(), Size::Small, dim));
         if !behind.is_empty() {
-            lines.push((behind.as_str(), Size::Body, text));
+            lines.push(PlateLine::new(behind.as_str(), Size::Body, text));
         }
-        plate(pt, filemar_ui_base::geom::v2(x, y), &lines, fill, true, 2.0 * half - 2.0 * tp::PLATE_PAD);
+        paint_plate(
+            pt,
+            filemar_ui_base::geom::v2(x, y),
+            &lines,
+            fill,
+            PlateSide::Above,
+            2.0 * half - 2.0 * tp::PLATE_PAD,
+        );
     }
 }
 

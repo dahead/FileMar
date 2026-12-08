@@ -7,7 +7,10 @@ use super::input::Look;
 use super::level::Placement;
 use crate::model::{Action, Glide, Opening, Player, Room};
 use crate::theme as tf;
+use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::keys::Pressed;
+use filemar_view::explore::keys::{ActionSet, ExploreAction};
 use filemar_view::view_cx::ViewMut;
 use gpui::{App, Keystroke};
 
@@ -17,15 +20,10 @@ use gpui::{App, Keystroke};
 pub(crate) struct Steering {
     pub(crate) player: Player,
     pub(crate) glide: Option<(Glide, Then)>,
-    pub(crate) held: u32,
+    pub(crate) held: ActionSet<Action>,
     pub(crate) run: bool,
     last: Option<f64>,
     pub(crate) look: Look,
-}
-
-/// The bit of a held action.
-pub(crate) fn keys_bit(a: Action) -> u32 {
-    1 << (Action::ALL.iter().position(|&x| x == a).unwrap_or(31) as u32)
 }
 
 impl Steering {
@@ -47,7 +45,7 @@ impl Steering {
             duration: d,
         };
         self.glide = Some((glide, then));
-        self.held = 0;
+        self.held.clear();
         vcx.notify();
     }
 
@@ -63,10 +61,10 @@ impl Steering {
 
     /// A key went up: a held walking or turning action ends.
     pub(crate) fn release_key(&mut self, ks: &Keystroke, settings: &filemar_core::settings::Settings) {
-        if let Some(action) = super::PREFS.get(&settings.views).keys.action(&ks.key)
+        if let Some(action) = Key::of(ks).and_then(|key| super::PREFS.get(&settings.views).keys.action(key))
             && action.held()
         {
-            self.held &= !keys_bit(action);
+            self.held.remove(action);
         }
     }
 
@@ -87,7 +85,7 @@ impl Steering {
             self.glide_to(now, room);
             return true;
         }
-        let held = |a: Action| if self.held & keys_bit(a) != 0 { 1.0 } else { 0.0 };
+        let held = |a: Action| if self.held.contains(a) { 1.0 } else { 0.0 };
         let forward = held(Action::Forward) - held(Action::Back);
         let right = held(Action::StrafeRight) - held(Action::StrafeLeft);
         let turn = held(Action::TurnRight) - held(Action::TurnLeft);

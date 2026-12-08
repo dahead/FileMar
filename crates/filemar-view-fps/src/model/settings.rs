@@ -2,6 +2,8 @@
 //! the key of every action (GPUI key names: `"w"`, `"tab"`, `"/"`, `"backspace"`). The arrow keys always walk and
 //! turn as well, whatever the bindings say.
 
+use filemar_core::keys::Key;
+use filemar_view::explore::keys::{ExploreAction, KeyBindings};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -19,7 +21,7 @@ pub(crate) struct FpsSettings {
     /// Labels and the HUD in black and white with solid plates.
     pub high_contrast: bool,
     pub pixels: PixelSize,
-    pub keys: FpsKeys,
+    pub keys: KeyBindings<Action>,
 }
 
 impl Default for FpsSettings {
@@ -33,7 +35,7 @@ impl Default for FpsSettings {
             crosshair_color: CrosshairColor::Accent,
             high_contrast: false,
             pixels: PixelSize::Coarse,
-            keys: FpsKeys::default(),
+            keys: KeyBindings::default(),
         }
     }
 }
@@ -105,8 +107,8 @@ pub(crate) enum Action {
     Leave,
 }
 
-impl Action {
-    pub(crate) const ALL: [Action; 15] = [
+impl ExploreAction for Action {
+    const ALL: &'static [Action] = &[
         Action::Forward,
         Action::Back,
         Action::StrafeLeft,
@@ -124,8 +126,47 @@ impl Action {
         Action::Leave,
     ];
 
-    /// Whether the action lasts while its key is held (walking, turning) instead of happening once.
-    pub(crate) fn held(self) -> bool {
+    fn stored_name(self) -> &'static str {
+        match self {
+            Action::Forward => "forward",
+            Action::Back => "back",
+            Action::StrafeLeft => "strafe_left",
+            Action::StrafeRight => "strafe_right",
+            Action::TurnLeft => "turn_left",
+            Action::TurnRight => "turn_right",
+            Action::Use => "use",
+            Action::Fire => "fire",
+            Action::PickUp => "pick_up",
+            Action::Automap => "automap",
+            Action::Inventory => "inventory",
+            Action::Find => "find",
+            Action::Teleport => "teleport",
+            Action::Parent => "parent",
+            Action::Leave => "leave",
+        }
+    }
+
+    fn default_key(self) -> Key {
+        match self {
+            Action::Forward => Key::W,
+            Action::Back => Key::S,
+            Action::StrafeLeft => Key::A,
+            Action::StrafeRight => Key::D,
+            Action::TurnLeft => Key::J,
+            Action::TurnRight => Key::L,
+            Action::Use => Key::E,
+            Action::Fire => Key::F,
+            Action::PickUp => Key::Q,
+            Action::Automap => Key::Tab,
+            Action::Inventory => Key::I,
+            Action::Find => Key::Slash,
+            Action::Teleport => Key::T,
+            Action::Parent => Key::Backspace,
+            Action::Leave => Key::Escape,
+        }
+    }
+
+    fn held(self) -> bool {
         matches!(
             self,
             Action::Forward
@@ -136,103 +177,15 @@ impl Action {
                 | Action::TurnRight
         )
     }
-}
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub(crate) struct FpsKeys {
-    pub forward: String,
-    pub back: String,
-    pub strafe_left: String,
-    pub strafe_right: String,
-    pub turn_left: String,
-    pub turn_right: String,
-    #[serde(rename = "use")]
-    pub use_item: String,
-    pub fire: String,
-    pub pick_up: String,
-    pub automap: String,
-    pub inventory: String,
-    pub find: String,
-    pub teleport: String,
-    pub parent: String,
-    pub leave: String,
-}
-
-impl Default for FpsKeys {
-    fn default() -> Self {
-        let k = |s: &str| s.to_owned();
-        FpsKeys {
-            forward: k("w"),
-            back: k("s"),
-            strafe_left: k("a"),
-            strafe_right: k("d"),
-            turn_left: k("j"),
-            turn_right: k("l"),
-            use_item: k("e"),
-            fire: k("f"),
-            pick_up: k("q"),
-            automap: k("tab"),
-            inventory: k("i"),
-            find: k("/"),
-            teleport: k("t"),
-            parent: k("backspace"),
-            leave: k("escape"),
-        }
-    }
-}
-
-impl FpsKeys {
-    pub(crate) fn get(&self, a: Action) -> &str {
-        match a {
-            Action::Forward => &self.forward,
-            Action::Back => &self.back,
-            Action::StrafeLeft => &self.strafe_left,
-            Action::StrafeRight => &self.strafe_right,
-            Action::TurnLeft => &self.turn_left,
-            Action::TurnRight => &self.turn_right,
-            Action::Use => &self.use_item,
-            Action::Fire => &self.fire,
-            Action::PickUp => &self.pick_up,
-            Action::Automap => &self.automap,
-            Action::Inventory => &self.inventory,
-            Action::Find => &self.find,
-            Action::Teleport => &self.teleport,
-            Action::Parent => &self.parent,
-            Action::Leave => &self.leave,
-        }
-    }
-
-    pub(crate) fn set(&mut self, a: Action, key: &str) {
-        let slot = match a {
-            Action::Forward => &mut self.forward,
-            Action::Back => &mut self.back,
-            Action::StrafeLeft => &mut self.strafe_left,
-            Action::StrafeRight => &mut self.strafe_right,
-            Action::TurnLeft => &mut self.turn_left,
-            Action::TurnRight => &mut self.turn_right,
-            Action::Use => &mut self.use_item,
-            Action::Fire => &mut self.fire,
-            Action::PickUp => &mut self.pick_up,
-            Action::Automap => &mut self.automap,
-            Action::Inventory => &mut self.inventory,
-            Action::Find => &mut self.find,
-            Action::Teleport => &mut self.teleport,
-            Action::Parent => &mut self.parent,
-            Action::Leave => &mut self.leave,
-        };
-        key.clone_into(slot);
-    }
-
-    /// The action bound to `key`; the arrow keys walk and turn in any case.
-    pub(crate) fn action(&self, key: &str) -> Option<Action> {
+    /// The arrow keys walk and turn.
+    fn of_arrow(key: Key) -> Option<Action> {
         match key {
-            "up" => return Some(Action::Forward),
-            "down" => return Some(Action::Back),
-            "left" => return Some(Action::TurnLeft),
-            "right" => return Some(Action::TurnRight),
-            _ => {}
+            Key::ArrowUp => Some(Action::Forward),
+            Key::ArrowDown => Some(Action::Back),
+            Key::ArrowLeft => Some(Action::TurnLeft),
+            Key::ArrowRight => Some(Action::TurnRight),
+            _ => None,
         }
-        Action::ALL.into_iter().find(|&a| self.get(a).eq_ignore_ascii_case(key))
     }
 }

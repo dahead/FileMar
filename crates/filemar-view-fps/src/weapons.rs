@@ -15,6 +15,7 @@ use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
@@ -100,7 +101,7 @@ impl Fps {
         };
         let now = filemar_ui_base::anim::now();
         self.arms.fired = Some(now);
-        self.steer.held = 0;
+        self.steer.held.clear();
         if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
             return self.then(vcx, then);
         }
@@ -142,7 +143,7 @@ impl Arms {
 
     /// The weapons as numbered slots above the status bar's right end (in `area`), the held one lit.
     pub(crate) fn paint_arms(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, bar_top: f32) {
-        let (fill, color, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text: color, dim } = label_colors(vcx.host().settings(pt.cx));
         let y = bar_top - tf::SLOT_GAP - tf::SLOT / 2.0;
         let mut right = area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {

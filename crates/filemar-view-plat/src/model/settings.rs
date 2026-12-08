@@ -2,6 +2,8 @@
 //! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front)
 //! and Shift always runs, whatever the bindings say.
 
+use filemar_core::keys::Key;
+use filemar_view::explore::keys::{ExploreAction, KeyBindings};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -12,12 +14,12 @@ pub(crate) struct PlatSettings {
     pub high_contrast: bool,
     /// Problem files (empty files, broken links, duplicates of a comparison) show as harmless critters.
     pub cleanup: bool,
-    pub keys: PlatKeys,
+    pub keys: KeyBindings<Action>,
 }
 
 impl Default for PlatSettings {
     fn default() -> Self {
-        PlatSettings { pixels: PlatPixels::Medium, high_contrast: false, cleanup: false, keys: PlatKeys::default() }
+        PlatSettings { pixels: PlatPixels::Medium, high_contrast: false, cleanup: false, keys: KeyBindings::default() }
     }
 }
 
@@ -75,8 +77,8 @@ pub(crate) enum Action {
     Leave,
 }
 
-impl Action {
-    pub(crate) const ALL: [Action; 16] = [
+impl ExploreAction for Action {
+    const ALL: &'static [Action] = &[
         Action::Left,
         Action::Right,
         Action::Jump,
@@ -95,109 +97,59 @@ impl Action {
         Action::Leave,
     ];
 
-    /// Whether the action lasts while its key is held instead of happening once.
-    pub(crate) fn held(self) -> bool {
+    fn stored_name(self) -> &'static str {
+        match self {
+            Action::Left => "left",
+            Action::Right => "right",
+            Action::Jump => "jump",
+            Action::Interact => "interact",
+            Action::Enter => "enter",
+            Action::Tag => "tag",
+            Action::PickUp => "pick_up",
+            Action::Drop => "drop",
+            Action::Discard => "discard",
+            Action::Map => "map",
+            Action::Find => "find",
+            Action::Travel => "travel",
+            Action::Backpack => "backpack",
+            Action::Overview => "overview",
+            Action::Parent => "parent",
+            Action::Leave => "leave",
+        }
+    }
+
+    fn default_key(self) -> Key {
+        match self {
+            Action::Left => Key::A,
+            Action::Right => Key::D,
+            Action::Jump => Key::Space,
+            Action::Interact => Key::E,
+            Action::Enter => Key::W,
+            Action::Tag => Key::F,
+            Action::PickUp => Key::Q,
+            Action::Drop => Key::G,
+            Action::Discard => Key::X,
+            Action::Map => Key::Tab,
+            Action::Find => Key::Slash,
+            Action::Travel => Key::T,
+            Action::Backpack => Key::B,
+            Action::Overview => Key::O,
+            Action::Parent => Key::Backspace,
+            Action::Leave => Key::Escape,
+        }
+    }
+
+    fn held(self) -> bool {
         matches!(self, Action::Left | Action::Right | Action::Jump)
     }
-}
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub(crate) struct PlatKeys {
-    pub left: String,
-    pub right: String,
-    pub jump: String,
-    pub interact: String,
-    pub enter: String,
-    pub tag: String,
-    pub pick_up: String,
-    pub drop: String,
-    pub discard: String,
-    pub map: String,
-    pub find: String,
-    pub travel: String,
-    pub backpack: String,
-    pub overview: String,
-    pub parent: String,
-    pub leave: String,
-}
-
-impl Default for PlatKeys {
-    fn default() -> Self {
-        let k = |s: &str| s.to_owned();
-        PlatKeys {
-            left: k("a"),
-            right: k("d"),
-            jump: k("space"),
-            interact: k("e"),
-            enter: k("w"),
-            tag: k("f"),
-            pick_up: k("q"),
-            drop: k("g"),
-            discard: k("x"),
-            map: k("tab"),
-            find: k("/"),
-            travel: k("t"),
-            backpack: k("b"),
-            overview: k("o"),
-            parent: k("backspace"),
-            leave: k("escape"),
-        }
-    }
-}
-
-impl PlatKeys {
-    pub(crate) fn get(&self, a: Action) -> &str {
-        match a {
-            Action::Left => &self.left,
-            Action::Right => &self.right,
-            Action::Jump => &self.jump,
-            Action::Interact => &self.interact,
-            Action::Enter => &self.enter,
-            Action::Tag => &self.tag,
-            Action::PickUp => &self.pick_up,
-            Action::Drop => &self.drop,
-            Action::Discard => &self.discard,
-            Action::Map => &self.map,
-            Action::Find => &self.find,
-            Action::Travel => &self.travel,
-            Action::Backpack => &self.backpack,
-            Action::Overview => &self.overview,
-            Action::Parent => &self.parent,
-            Action::Leave => &self.leave,
-        }
-    }
-
-    pub(crate) fn set(&mut self, a: Action, key: &str) {
-        let slot = match a {
-            Action::Left => &mut self.left,
-            Action::Right => &mut self.right,
-            Action::Jump => &mut self.jump,
-            Action::Interact => &mut self.interact,
-            Action::Enter => &mut self.enter,
-            Action::Tag => &mut self.tag,
-            Action::PickUp => &mut self.pick_up,
-            Action::Drop => &mut self.drop,
-            Action::Discard => &mut self.discard,
-            Action::Map => &mut self.map,
-            Action::Find => &mut self.find,
-            Action::Travel => &mut self.travel,
-            Action::Backpack => &mut self.backpack,
-            Action::Overview => &mut self.overview,
-            Action::Parent => &mut self.parent,
-            Action::Leave => &mut self.leave,
-        };
-        key.clone_into(slot);
-    }
-
-    /// The action bound to `key`; the arrow keys move in any case.
-    pub(crate) fn action(&self, key: &str) -> Option<Action> {
+    /// The arrow keys move, Up enters the house in front.
+    fn of_arrow(key: Key) -> Option<Action> {
         match key {
-            "left" => return Some(Action::Left),
-            "right" => return Some(Action::Right),
-            "up" => return Some(Action::Enter),
-            _ => {}
+            Key::ArrowLeft => Some(Action::Left),
+            Key::ArrowRight => Some(Action::Right),
+            Key::ArrowUp => Some(Action::Enter),
+            _ => None,
         }
-        Action::ALL.into_iter().find(|&a| self.get(a).eq_ignore_ascii_case(key))
     }
 }

@@ -4,7 +4,7 @@
 //! weapons and the last message; at the top left the controls until the mouse was captured once.
 
 use super::Overlay;
-use super::labels::{label_colors, plate};
+use super::labels::label_colors;
 use super::level::Level;
 use super::pack::Pack;
 use super::weapons::Arms;
@@ -16,73 +16,50 @@ use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_view::explore::breadcrumbs::{self, Breadcrumbs};
+use filemar_view::explore::panel::PanelHits;
+use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
+use filemar_view::explore::toast::Toast;
+use filemar_view::explore::visited::Visited;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
-use filemar_view::view_parts;
 
 /// What lies over the world: the overlay, the folders walked through (for the automap), the toast, the overlays'
 /// hit areas, and whether the mouse was captured once (the controls hint is gone).
 #[derive(Default)]
 pub(crate) struct FpsHud {
     pub(crate) overlay: Overlay,
-    pub(crate) visited: Vec<Place>,
-    toast: Option<(String, f64)>,
+    pub(crate) visited: Visited,
+    toast: Toast,
     pub(crate) hud: Hits,
     pub(crate) captured_once: bool,
+}
+
+/// What only this view's panels hold: a door of the automap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum OwnHit {
+    Door(u16),
 }
 
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(crate) struct Hits {
-    pub(crate) crumbs: Vec<(Rect, Place)>,
-    /// Rows and buttons of an open panel: their rectangle and what they stand for.
-    pub(crate) rows: Vec<(Rect, usize)>,
-    /// The open panel's frame (a click inside it keeps it open).
-    pub(crate) panel: Rect,
+    pub(crate) crumbs: Breadcrumbs,
+    /// The open panel's frame, rows and buttons, and the automap's doors.
+    pub(crate) panel: PanelHits<OwnHit>,
     /// The automap's visited folders.
     pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The places from the top down to `place`.
-fn chain(place: &Place) -> Vec<Place> {
-    let mut out = vec![place.clone()];
-    while out.len() < 32 {
-        let Some(parent) = out.last().and_then(|p| p.parent(true)) else { break };
-        out.push(parent);
-    }
-    out.reverse();
-    out
-}
-
 /// The key bound to `a`, as shown to the user.
-pub(crate) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> String {
-    let prefs = super::PREFS.get(&settings.views);
-    let k = prefs.keys.get(a);
-    match k {
-        "/" | "," | "." | ";" | "-" | "=" | "[" | "]" => k.to_owned(),
-        _ => {
-            let mut c = k.chars();
-            c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
-        }
-    }
+pub(crate) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> &'static str {
+    super::PREFS.get(&settings.views).keys.get(a).label()
 }
 
 impl FpsHud {
     /// Shows a short message above the status bar; one frame after its time takes it away again.
     pub(crate) fn toast(&mut self, vcx: &mut ViewMut<'_>, text: String) {
-        self.toast = Some((text, filemar_ui_base::anim::now()));
-        vcx.repaint_after(std::time::Duration::from_secs_f64(tf::TOAST));
-    }
-
-    /// Remembers `folder` as walked through (for the automap).
-    pub(crate) fn visit(&mut self, folder: &Place) {
-        let v = &mut self.visited;
-        if !v.iter().any(|p| p == folder) {
-            v.push(folder.clone());
-            if v.len() > tf::VISITED_MAX {
-                v.remove(0);
-            }
-        }
+        self.toast.show(vcx, text);
     }
 
     /// The status bar along the bottom of `area` with what stands above it.
@@ -125,7 +102,7 @@ impl FpsHud {
         let mut size = String::new();
         filemar_ui_base::format::size_human(bytes, &mut size);
         let n = vcx.core.shown().view().len();
-        let depth = vcx.core.place().map_or(0, |p| chain(p).len().saturating_sub(1));
+        let depth = vcx.core.place().map_or(0, Breadcrumbs::depth);
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
@@ -136,53 +113,18 @@ impl FpsHud {
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tf::HUD_GAP;
         }
-        self.paint_crumbs(vcx, pt, bar, right, level);
-        paint_note(&vcx.read(), pt, a);
-        paint_carried(vcx.host(), pt, bar, &pack.inventory);
-        arms.paint_arms(&vcx.read(), pt, a, bar.top());
-        if let Some((msg, at)) = &self.toast
-            && filemar_ui_base::anim::now() - at < tf::TOAST
-        {
-            let (fill, color, _) = label_colors(vcx.host().settings(pt.cx));
-            let anchor = v2(a.center().x, bar.top() - tf::SLOT - 2.0 * tf::SLOT_GAP);
-            plate(pt, anchor, &[(msg.as_str(), Size::Body, color)], fill, true, tf::LIST_W);
-        }
-    }
-
-    /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
-    fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32, level: &Level) {
-        let y = bar.center().y;
-        let chain = vcx.core.place().map(chain).unwrap_or_default();
-        let names: Vec<String> =
-            chain.iter().map(|p| view_parts::place_name(p, vcx.host(), pt.cx).into_owned()).collect();
-        let sep = " › ";
-        let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
-        let widths: Vec<f32> =
-            names.iter().map(|n| f32::from(pt.shape(n, Size::Body, tf::PLATE_TEXT).width())).collect();
-        let room = right - bar.left() - 2.0 * tf::HUD_PAD;
-        let mut first = 0;
-        while first + 1 < names.len()
-            && widths[first..].iter().sum::<f32>() + sep_w * (names.len() - first) as f32 > room
-        {
-            first += 1;
-        }
-        self.hud.crumbs.clear();
-        let mut x = bar.left() + tf::HUD_PAD;
-        if first > 0 {
-            x += pt.text(v2(x, y), Align::Left, "…", Size::Body, tf::PLATE_DIM);
-        }
-        for (k, name) in names.iter().enumerate().skip(first) {
-            if k > first || first > 0 {
-                x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tf::PLATE_DIM);
-            }
-            let w = pt.text(v2(x, y), Align::Left, name, Size::Body, tf::PLATE_TEXT);
-            let hit = Rect::from_min_max(v2(x, bar.top()), v2(x + w, bar.bottom()));
-            self.hud.crumbs.push((hit, chain[k].clone()));
-            x += w;
-        }
+        let mut x = self.hud.crumbs.paint(&vcx.read(), pt, bar, right, tf::HUD_PAD, tf::PLATE_LOOK);
         if level.plan.wings.len() > 1 && level.wing > 0 {
-            x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tf::PLATE_DIM);
+            x += pt.text(v2(x, y), Align::Left, breadcrumbs::SEPARATOR, Size::Body, tf::PLATE_DIM);
             pt.text(v2(x, y), Align::Left, &level.wing_range(&vcx.read(), level.wing), Size::Body, tf::WING_SIGN);
+        }
+        paint_note(&vcx.read(), pt, a);
+        paint_carried(vcx.host(), pt, bar, pack.inventory.files());
+        arms.paint_arms(&vcx.read(), pt, a, bar.top());
+        if let Some(msg) = self.toast.text() {
+            let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
+            let anchor = v2(a.center().x, bar.top() - tf::SLOT - 2.0 * tf::SLOT_GAP);
+            paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tf::LIST_W);
         }
     }
 
@@ -200,21 +142,25 @@ impl FpsHud {
             t("fps.hint_weapons").to_owned(),
             tf!("fps.hint_more", k(Action::Automap), k(Action::Find), k(Action::Teleport), k(Action::Leave)),
         ];
-        let (fill, color, dim) = label_colors(host.settings(pt.cx));
-        let refs: Vec<(&str, Size, gpui::Rgba)> = lines
+        let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
+        let refs: Vec<PlateLine<'_>> = lines
             .iter()
             .enumerate()
-            .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
+            .map(|(i, l)| {
+                PlateLine::new(
+                    l.as_str(),
+                    if i == 0 { Size::Body } else { Size::Small },
+                    if i == 0 { color } else { dim },
+                )
+            })
             .collect();
         let at = v2(area.center().x, area.center().y + 60.0);
-        plate(pt, at, &refs, fill, false, tf::LIST_W);
+        paint_plate(pt, at, &refs, fill, PlateSide::Below, tf::LIST_W);
     }
 
     /// A click on the status bar's breadcrumbs; returns whether it hit one.
     pub(crate) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> bool {
-        let Some((_, place)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
-            return false;
-        };
+        let Some(place) = self.hud.crumbs.hit(p).cloned() else { return false };
         if Some(&place) != vcx.core.place() {
             vcx.request(ListRequest::Navigate { place, reselect: None });
         }
@@ -234,9 +180,9 @@ fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
     } else {
         return;
     };
-    let (fill, color, _) = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
     let at = v2(area.center().x, area.center().y - 3.0 * tf::LIST_ROW);
-    plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tf::LIST_W);
+    paint_plate(pt, at, &[PlateLine::new(note.as_str(), Size::Body, color)], fill, PlateSide::Above, tf::LIST_W);
 }
 
 /// The carried files as chips above the status bar.
@@ -244,7 +190,7 @@ fn paint_carried(host: &dyn ViewHost, pt: &mut Painter, bar: Rect, inventory: &[
     if inventory.is_empty() {
         return;
     }
-    let (fill, color, dim) = label_colors(host.settings(pt.cx));
+    let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
     let y = bar.top() - tf::SLOT_GAP - tf::SLOT / 2.0;
     let mut x = bar.left() + tf::HUD_PAD;
     let label = t("fps.inventory");

@@ -5,6 +5,7 @@
 //! in `map`.
 
 use super::act::Act;
+use super::hud::OwnHit;
 use super::hud::{PlatHud, key_label};
 use super::labels::label_colors;
 use super::{Overlay, Stage};
@@ -12,37 +13,24 @@ use crate::model::Action;
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::path::ItemLocation;
+use filemar_fs::transfer::TransferMode;
 use filemar_i18n::t;
 use filemar_i18n::tn;
-use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_ui_base::theme::mix;
+use filemar_ui_base::text::Painter;
+use filemar_view::explore::panel::{LIST_STYLE, PanelHit, PanelHits};
+use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
-use filemar_view::view_parts::{FinderKey, FinderStyle, Found, Source};
+use filemar_view::view_parts::{FinderKey, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
-
-/// The look of the list panel's rows.
-const STYLE: FinderStyle = FinderStyle {
-    row: tp::LIST_ROW,
-    rows: tp::LIST_ROWS,
-    max: tp::FIND_MAX,
-    radius: tp::PLATE_RADIUS,
-    solid: tp::PLATE_SOLID,
-};
-
-/// Backpack buttons in the hit list: empty here as a copy, as a move, let go.
-const THROW_AWAY: usize = usize::MAX - 3;
-const DROP_COPY: usize = usize::MAX - 2;
-const DROP_MOVE: usize = usize::MAX - 1;
-const LET_GO: usize = usize::MAX;
 
 impl PlatHud {
     /// Fills the open list for its query.
     pub(crate) fn refresh_list(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App) {
         if let Overlay::List(f) = &mut self.overlay {
-            f.fill(&vcx.read(), &STYLE, cx);
+            f.fill(&vcx.read(), &LIST_STYLE, cx);
         }
     }
 
@@ -52,8 +40,8 @@ impl PlatHud {
         if m.control || m.platform || m.alt {
             return None;
         }
-        let action = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(&ks.key);
         let key = Key::of(ks);
+        let action = key.and_then(|key| super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key));
         let close = key == Some(Key::Escape);
         let act = match &mut self.overlay {
             Overlay::None => return None,
@@ -87,7 +75,7 @@ impl PlatHud {
                 _ if key == Some(Key::Delete) => Act::LetGo,
                 _ => Act::None,
             },
-            Overlay::List(f) => match f.key(ks, vcx, &STYLE, cx) {
+            Overlay::List(f) => match f.key(ks, vcx, &LIST_STYLE, cx) {
                 FinderKey::Close => {
                     self.overlay = Overlay::None;
                     Act::None
@@ -121,21 +109,19 @@ impl PlatHud {
             Overlay::Overview => return self.overview_click(p, current),
             _ => {}
         }
-        let hit = self.hits.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
-        match (hit, &self.overlay) {
-            (None, _) if self.hits.panel.contains(p) => Act::None,
+        match (self.hits.panel.hit(p), &self.overlay) {
+            (None, _) if self.hits.panel.in_frame(p) => Act::None,
             (None, _) => {
                 self.overlay = Overlay::None;
                 Act::None
             }
-            (Some(DROP_COPY), _) => Act::Drop { moving: false },
-            (Some(DROP_MOVE), _) => Act::Drop { moving: true },
-            (Some(LET_GO), _) => Act::LetGo,
-            (Some(THROW_AWAY), _) => {
+            (Some(PanelHit::Drop(mode)), _) => Act::Drop { moving: mode == TransferMode::Move },
+            (Some(PanelHit::LetGo), _) => Act::LetGo,
+            (Some(PanelHit::Own(OwnHit::ThrowAway)), _) => {
                 self.overlay = Overlay::None;
                 Act::Discard
             }
-            (Some(row), Overlay::List(_)) if button == MouseButton::Left => self.choose(vcx, Some(row)),
+            (Some(PanelHit::Row(row)), Overlay::List(_)) if button == MouseButton::Left => self.choose(vcx, Some(row)),
             _ => Act::None,
         }
     }
@@ -143,7 +129,7 @@ impl PlatHud {
     /// The wheel over an open list scrolls it; returns whether one is open.
     pub(crate) fn panel_scroll(&mut self, lines: f32) -> bool {
         let Overlay::List(f) = &mut self.overlay else { return false };
-        f.scroll(lines, &STYLE);
+        f.scroll(lines, &LIST_STYLE);
         true
     }
 
@@ -174,15 +160,9 @@ impl PlatHud {
         (rows, title): (usize, &str),
         width: f32,
     ) -> Rect {
-        pt.rect(a, 0.0, tp::SHADE);
-        let h = ((rows as f32 + 2.0) * tp::LIST_ROW + 2.0 * tp::PLATE_PAD).min(a.height() - 16.0);
-        let w = width.min(a.width() - 32.0);
-        let r = Rect::from_center_size(a.center(), v2(w, h));
-        let (fill, text, _) = label_colors(host.settings(pt.cx));
-        pt.rect(r, tp::PLATE_RADIUS * 2.0, gpui::Rgba { a: fill.a.max(0.94), ..fill });
-        self.hits.panel = r;
-        pt.text(v2(r.left() + 12.0, r.top() + tp::LIST_ROW * 0.6), Align::Left, title, Size::Map, text);
-        r
+        let look = label_colors(host.settings(pt.cx));
+        let look = Plate { fill: gpui::Rgba { a: look.fill.a.max(0.94), ..look.fill }, ..look };
+        self.hits.panel.paint_frame(pt, a, (rows, width), title, (look, tp::SHADE))
     }
 
     fn paint_list(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter) {
@@ -196,50 +176,26 @@ impl PlatHud {
         };
         let r = self.panel_frame(a, vcx.host(), pt, (tp::LIST_ROWS + 1, title), tp::LIST_W);
         let Overlay::List(f) = &self.overlay else { return };
-        let (_, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
         let labels = (t("plat.type_to_filter"), t("plat.no_matches"));
-        let rows = f.paint(vcx, pt, r, (text, dim), &STYLE, labels);
-        self.hits.rows = rows;
+        let rows = f.paint(vcx, pt, r, (text, dim), &LIST_STYLE, labels);
+        self.hits.panel.set_rows(rows);
     }
 
     fn paint_backpack(&mut self, a: Rect, carried: &[ItemLocation], vcx: &ViewRead<'_>, pt: &mut Painter) {
         let n = carried.len();
-        let shown = n.clamp(1, tp::LIST_ROWS - 2);
-        let r = self.panel_frame(a, vcx.host(), pt, (shown + 2, &tn!("plat.backpack_title", n, n)), tp::LIST_W);
-        let (_, text, dim) = label_colors(vcx.host().settings(pt.cx));
-        let mut y = r.top() + tp::LIST_ROW * 1.6;
-        if n == 0 {
-            pt.text(v2(r.center().x, y), Align::Center, t("plat.backpack_empty"), Size::Body, dim);
-        }
-        for file in carried.iter().take(shown) {
-            let (line, _) = pt.name_line_in(&file.to_string(), Size::Body, text, r.width() - 24.0);
-            pt.line(&line, r.left() + 12.0, y, Size::Body);
-            y += tp::LIST_ROW;
-        }
-        if n > shown {
-            pt.text(v2(r.left() + 12.0, y), Align::Left, &format!("+{}", n - shown), Size::Small, dim);
-        }
-        let mut rows = Vec::new();
-        if n > 0 {
-            let key = key_label(vcx.host().settings(pt.cx), Action::Drop);
-            let buttons = [
-                (format!("{}  {key}", t("plat.drop_copy")), DROP_COPY),
-                (format!("{}  Shift+{key}", t("plat.drop_move")), DROP_MOVE),
-                (
-                    format!("{}  {}", t("plat.throw_away"), key_label(vcx.host().settings(pt.cx), Action::Discard)),
-                    THROW_AWAY,
-                ),
-                (format!("{}  Del", t("plat.let_go")), LET_GO),
-            ];
-            let by = r.bottom() - tp::LIST_ROW;
-            let bw = (r.width() - 24.0 - 3.0 * 8.0) / buttons.len() as f32;
-            for (k, (label, id)) in buttons.iter().enumerate() {
-                let b = Rect::from_min_size(v2(r.left() + 12.0 + k as f32 * (bw + 8.0), by - 12.0), v2(bw, 24.0));
-                pt.rect(b, tp::PLATE_RADIUS, mix(vcx.core.palette().accent, tp::PLATE_SOLID, 0.35));
-                pt.text(b.center(), Align::Center, label, Size::Small, tp::WHITE);
-                rows.push((b, *id));
-            }
-        }
-        self.hits.rows = rows;
+        let rows = PanelHits::<OwnHit>::carried_rows(n) + 2;
+        let r = self.panel_frame(a, vcx.host(), pt, (rows, &tn!("plat.backpack_title", n, n)), tp::LIST_W);
+        let look = label_colors(vcx.host().settings(pt.cx));
+        let key = |a| key_label(vcx.host().settings(pt.cx), a);
+        let drop = key(Action::Drop);
+        let buttons = [
+            (format!("{}  {drop}", t("plat.drop_copy")), PanelHit::Drop(TransferMode::Copy)),
+            (format!("{}  Shift+{drop}", t("plat.drop_move")), PanelHit::Drop(TransferMode::Move)),
+            (format!("{}  {}", t("plat.throw_away"), key(Action::Discard)), PanelHit::Own(OwnHit::ThrowAway)),
+            (format!("{}  {}", t("plat.let_go"), Key::Delete.label()), PanelHit::LetGo),
+        ];
+        let files = (carried, t("plat.backpack_empty"));
+        self.hits.panel.paint_carried(pt, r, files, (look, vcx.core.palette().accent), &buttons);
     }
 }

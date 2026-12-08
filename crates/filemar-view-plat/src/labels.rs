@@ -9,47 +9,18 @@ use crate::model::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use crate::theme as tp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
+use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::ViewRead;
-use gpui::Rgba;
 use std::borrow::Cow;
 
 const T: f32 = TILE_PX as f32;
 
-/// Text on a plate centered on `at` across, its bottom (`above`) or top edge on it, lines at most `max` wide;
-/// returns the plate.
-pub(super) fn plate(pt: &mut Painter, at: V2, lines: &[(&str, Size, Rgba)], fill: Rgba, above: bool, max: f32) -> Rect {
-    let mut shaped = Vec::with_capacity(lines.len());
-    let (mut w, mut h) = (0.0f32, 0.0f32);
-    for &(text, size, color) in lines {
-        let (line, _) = pt.name_line_in(text, size, color, max);
-        w = w.max(f32::from(line.width()));
-        let lh = pt.line_height(size);
-        h += lh;
-        shaped.push((line, size, lh));
-    }
-    let size = v2(w + 2.0 * tp::PLATE_PAD, h + tp::PLATE_PAD);
-    let top = if above { at.y - size.y } else { at.y };
-    let r = Rect::from_min_size(v2(at.x - size.x / 2.0, top), size);
-    pt.rect(r, tp::PLATE_RADIUS, fill);
-    let mut y = r.top() + tp::PLATE_PAD / 2.0;
-    for (line, size, lh) in shaped {
-        let x = r.center().x - f32::from(line.width()) / 2.0;
-        pt.line(&line, x, y + lh / 2.0, size);
-        y += lh;
-    }
-    r
-}
-
-/// The plate color and the text colors (bright, dim) of labels.
-pub(super) fn label_colors(settings: &filemar_core::settings::Settings) -> (Rgba, Rgba, Rgba) {
-    if super::PREFS.get(&settings.views).high_contrast {
-        (tp::PLATE_SOLID, tp::WHITE, tp::WHITE)
-    } else {
-        (tp::PLATE, tp::PLATE_TEXT, tp::PLATE_DIM)
-    }
+/// The colors of labels on plates.
+pub(super) fn label_colors(settings: &filemar_core::settings::Settings) -> Plate {
+    if super::PREFS.get(&settings.views).high_contrast { Plate::HIGH_CONTRAST } else { tp::PLATE_LOOK }
 }
 
 /// What a signpost of group `sign` says.
@@ -89,7 +60,7 @@ impl Stage<'_> {
 
     /// The names over the files and houses, the signposts' groups, the ways' signs and the level's note.
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let (fill, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let a = self.paint.area;
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
@@ -105,11 +76,25 @@ impl Stage<'_> {
         };
         let at = self.screen_at(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
         let arrow = if course.part > 0 { "←" } else { "↑" };
-        plate(pt, at, &[(&format!("{arrow} {up}"), Size::Body, tp::WAY_UP)], fill, true, tp::LABEL_MAX);
+        paint_plate(
+            pt,
+            at,
+            &[PlateLine::new(&format!("{arrow} {up}"), Size::Body, tp::WAY_UP)],
+            fill,
+            PlateSide::Above,
+            tp::LABEL_MAX,
+        );
         if let Some(on) = self.way_on_text(vcx) {
             let x = course.level.way_on_x() * T;
             let at = self.screen_at(x, ground - super::art::DOOR_H as f32 - 3.0);
-            plate(pt, at, &[(&format!("{on} →"), Size::Body, tp::WAY_ON)], fill, true, tp::LABEL_MAX);
+            paint_plate(
+                pt,
+                at,
+                &[PlateLine::new(&format!("{on} →"), Size::Body, tp::WAY_ON)],
+                fill,
+                PlateSide::Above,
+                tp::LABEL_MAX,
+            );
         }
         for p in &course.level.posts {
             if !visible(p.x * T) {
@@ -127,7 +112,14 @@ impl Stage<'_> {
             let top = super::render::pic_height(self.pic(vcx, o.item));
             let at = self.screen_at(o.x * T, o.y * T - top - 3.0);
             let color = if o.hidden { dim } else { text };
-            let r = plate(pt, at, &[(vcx.display_name(o.item), Size::Small, color)], fill, true, slot);
+            let r = paint_plate(
+                pt,
+                at,
+                &[PlateLine::new(vcx.display_name(o.item), Size::Small, color)],
+                fill,
+                PlateSide::Above,
+                slot,
+            );
             if o.count > 1 {
                 paint_badge(vcx, pt, r, o.count);
             }
@@ -139,7 +131,7 @@ impl Stage<'_> {
     /// The houses' names over their roofs, cut to the house's width; the house in front shows its whole name in the
     /// info bubble instead.
     fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let (fill, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.0), self.paint.canvas.w as f32);
         let room = HOUSE_W * T * self.paint.px - 2.0;
         for (k, h) in self.course.level.houses.iter().enumerate() {
@@ -149,7 +141,14 @@ impl Stage<'_> {
             let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
             let at = self.screen_at(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
-            plate(pt, at, &[(vcx.display_name(h.item), Size::Small, color)], fill, true, room);
+            paint_plate(
+                pt,
+                at,
+                &[PlateLine::new(vcx.display_name(h.item), Size::Small, color)],
+                fill,
+                PlateSide::Above,
+                room,
+            );
         }
     }
 }
@@ -176,7 +175,7 @@ fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect) {
     } else {
         return;
     };
-    let (fill, color, _) = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
     let at = v2(a.center().x, a.top() + a.height() * 0.3);
-    plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tp::LIST_W);
+    paint_plate(pt, at, &[PlateLine::new(note.as_str(), Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
 }

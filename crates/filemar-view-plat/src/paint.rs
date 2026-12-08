@@ -137,7 +137,7 @@ impl Plat {
         };
         render::render(&mut self.paint.canvas, &scene);
         (self.paint.draws, self.paint.house_draws, self.exhibits.thumbs) = (draws, houses, thumbs);
-        let image = self.paint.upload();
+        let image = self.paint.canvas.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
@@ -154,7 +154,7 @@ impl Plat {
                 stage.paint_bubble(&r, pt, !self.pack.carried.is_empty());
             }
             self.screen.paint_hud(&stage, &r, pt, self.pack.carried.len());
-            self.screen.paint_overlay(&stage, &r, pt, &self.pack.carried);
+            self.screen.paint_overlay(&stage, &r, pt, self.pack.carried.files());
         });
         if moving {
             filemar_ui_base::anim::request_frame(window, cx);
@@ -163,14 +163,6 @@ impl Plat {
 }
 
 impl PlatCanvas {
-    /// The level image as a GPUI image.
-    fn upload(&self) -> Arc<RenderImage> {
-        let c = &self.canvas;
-        let buffer = image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.bgra())
-            .unwrap_or_else(|| image::RgbaImage::new(c.w as u32, c.h as u32));
-        Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]))
-    }
-
     /// The view is not shown: the last image leaves the atlas.
     pub(crate) fn release(&mut self, window: &mut Window) {
         if let Some(old) = self.image.take() {

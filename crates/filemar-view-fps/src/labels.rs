@@ -16,6 +16,7 @@ use filemar_i18n::{tf, tn, tr_mark};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
+use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::Rgba;
 use std::borrow::Cow;
@@ -34,51 +35,22 @@ pub(super) fn zone_name(zone: u8) -> &'static str {
     }
 }
 
-/// Text on a plate centered on `at` across, its bottom (`above`) or top edge on it, lines at most `max` wide;
-/// returns the plate.
-pub(super) fn plate(pt: &mut Painter, at: V2, lines: &[(&str, Size, Rgba)], fill: Rgba, above: bool, max: f32) -> Rect {
-    let mut shaped = Vec::with_capacity(lines.len());
-    let (mut w, mut h) = (0.0f32, 0.0f32);
-    for &(text, size, color) in lines {
-        let (line, _) = pt.name_line_in(text, size, color, max);
-        w = w.max(f32::from(line.width()));
-        let lh = pt.line_height(size);
-        h += lh;
-        shaped.push((line, size, lh));
-    }
-    let size = v2(w + 2.0 * tf::PLATE_PAD, h + tf::PLATE_PAD);
-    let top = if above { at.y - size.y } else { at.y };
-    let r = Rect::from_min_size(v2(at.x - size.x / 2.0, top), size);
-    pt.rect(r, tf::PLATE_RADIUS, fill);
-    let mut y = r.top() + tf::PLATE_PAD / 2.0;
-    for (line, size, lh) in shaped {
-        let x = r.center().x - f32::from(line.width()) / 2.0;
-        pt.line(&line, x, y + lh / 2.0, size);
-        y += lh;
-    }
-    r
-}
-
-/// The plate color and the text colors (bright, dim) of labels.
-pub(crate) fn label_colors(settings: &filemar_core::settings::Settings) -> (Rgba, Rgba, Rgba) {
-    if super::PREFS.get(&settings.views).high_contrast {
-        (tf::PLATE_SOLID, tf::WHITE, tf::WHITE)
-    } else {
-        (tf::PLATE, tf::PLATE_TEXT, tf::PLATE_DIM)
-    }
+/// The colors of labels on plates.
+pub(crate) fn label_colors(settings: &filemar_core::settings::Settings) -> Plate {
+    if super::PREFS.get(&settings.views).high_contrast { Plate::HIGH_CONTRAST } else { tf::PLATE_LOOK }
 }
 
 impl FpsCanvas {
     /// Window position of world image point `(x, y)`.
     fn to_window(&self, x: f32, y: f32) -> V2 {
         let (a, c) = (self.area, &self.canvas);
-        v2(a.left() + x * a.width() / c.w.max(1) as f32, a.top() + y * a.height() / c.h.max(1) as f32)
+        v2(a.left() + x * a.width() / c.image.w.max(1) as f32, a.top() + y * a.height() / c.image.h.max(1) as f32)
     }
 
     /// Whether world image column `x` shows something at least as far as `depth`.
     fn column_clear(&self, x: f32, depth: f32) -> bool {
         let c = &self.canvas;
-        x >= 0.0 && (x as usize) < c.w && c.z[x as usize] >= depth - 0.3
+        x >= 0.0 && (x as usize) < c.image.w && c.z[x as usize] >= depth - 0.3
     }
 
     /// The labels of `level`'s doors, signs and nearby files, seen by `p` through `cam`.
@@ -91,7 +63,7 @@ impl FpsCanvas {
         counts: &Counts,
         p: Player,
     ) {
-        let (fill, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
         let mut buf = String::new();
         for (d, door) in level.room.doors().iter().enumerate() {
             let (fx, fy) = (door.x as f32 + 0.5 + door.nx as f32 * 0.5, door.y as f32 + 0.5 + door.ny as f32 * 0.5);
@@ -101,8 +73,8 @@ impl FpsCanvas {
             }
             // Far doors show their name only near the crosshair, so a look along the gallery reads it like a sign.
             let far = depth > tf::DOOR_LABEL_RANGE;
-            let cone = self.canvas.w as f32 * tf::FAR_LABEL_CONE;
-            if far && (sx - self.canvas.w as f32 / 2.0).abs() > cone {
+            let cone = self.canvas.image.w as f32 * tf::FAR_LABEL_CONE;
+            if far && (sx - self.canvas.image.w as f32 / 2.0).abs() > cone {
                 continue;
             }
             let height = self.doors.get(d).map_or(tf::DOOR_MAX, |l| l.height);
@@ -139,11 +111,11 @@ impl FpsCanvas {
                 }
             };
             let color = if size == Size::Small && color == text { dim } else { color };
-            let mut lines = vec![(title.as_ref(), size, color)];
+            let mut lines = vec![PlateLine::new(title.as_ref(), size, color)];
             if !buf.is_empty() && size != Size::Small {
-                lines.push((buf.as_str(), Size::Small, dim));
+                lines.push(PlateLine::new(buf.as_str(), Size::Small, dim));
             }
-            plate(pt, at, &lines, fill, true, tf::LABEL_MAX);
+            paint_plate(pt, at, &lines, fill, PlateSide::Above, tf::LABEL_MAX);
         }
         for sign in level.room.signs() {
             let Some((sx, depth)) = cam.project(&p, sign.x, sign.y) else { continue };
@@ -153,7 +125,14 @@ impl FpsCanvas {
             let label = tf!("fps.zone_sign", t(zone_name(sign.zone)), sign.count);
             let at = self.to_window(sx, cam.y_at(sign.z, depth));
             let size = if depth < 4.0 { Size::Body } else { Size::Small };
-            plate(pt, at, &[(label.as_str(), size, tf::ZONE_SIGN)], fill, true, tf::LABEL_MAX);
+            paint_plate(
+                pt,
+                at,
+                &[PlateLine::new(label.as_str(), size, tf::ZONE_SIGN)],
+                fill,
+                PlateSide::Above,
+                tf::LABEL_MAX,
+            );
         }
         for s in &self.sprites {
             let Some(item) = s.item.filter(|_| s.depth > 0.0 && s.depth <= tf::FILE_LABEL_RANGE) else { continue };
@@ -164,7 +143,7 @@ impl FpsCanvas {
             let lift = if s.look & super::render::TAGGED != 0 { 0.32 } else { 0.06 };
             let at = self.to_window(sx, cam.y_at(s.z + s.scale + lift, depth));
             let name = vcx.display_name(item);
-            plate(pt, at, &[(name, Size::Small, text)], fill, true, tf::LABEL_MAX);
+            paint_plate(pt, at, &[PlateLine::new(name, Size::Small, text)], fill, PlateSide::Above, tf::LABEL_MAX);
         }
     }
 }
@@ -209,7 +188,7 @@ pub(crate) fn paint_aimed(
     counts: &Counts,
 ) {
     let Some(target) = aim else { return };
-    let (fill, text, dim) = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
     let at = v2(area.center().x, area.top() + tf::PANEL_TOP);
     let (title, detail, path) = match (target, level.target_item(target)) {
         (_, Some(item)) => {
@@ -250,12 +229,12 @@ pub(crate) fn paint_aimed(
         },
         (Target::File(_), None) => return,
     };
-    let mut lines = vec![(title.as_str(), Size::Map, text)];
+    let mut lines = vec![PlateLine::new(title.as_str(), Size::Map, text)];
     if !detail.is_empty() {
-        lines.push((detail.as_str(), Size::Body, dim));
+        lines.push(PlateLine::new(detail.as_str(), Size::Body, dim));
     }
     if !path.is_empty() {
-        lines.push((path.as_str(), Size::Small, dim));
+        lines.push(PlateLine::new(path.as_str(), Size::Small, dim));
     }
-    plate(pt, at, &lines, fill, false, tf::PANEL_W - 2.0 * tf::PLATE_PAD);
+    paint_plate(pt, at, &lines, fill, PlateSide::Below, tf::PANEL_W - 2.0 * tf::PLATE_PAD);
 }

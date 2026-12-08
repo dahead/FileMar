@@ -1,6 +1,6 @@
 [package]
 name = "filemar-view"
-description = "filemar's view framework: the list core the views read and change, the view interface, the views' context and ports, and the parts views share (the rows component, scans, finders, art)"
+description = "filemar's view framework: the list core the views read and change, the view interface, the views' context and ports, and the parts views share (the rows component, scans, finders, art, the kit of the views that walk through a folder)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,9 @@ filemar-i18n.workspace = true
 filemar-platform.workspace = true
 filemar-ui-base.workspace = true
 gpui.workspace = true
+serde = "1"
+smallvec = "1"
+image = { version = "0.25.10", default-features = false }
 
 [lints]
 workspace = true

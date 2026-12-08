@@ -6,7 +6,8 @@
 //! ones ringed, the signposts' groups in between, the character's place marked; a click warps there.
 
 use super::act::Act;
-use super::hud::{PlatHud, chain};
+use super::hud::OwnHit;
+use super::hud::PlatHud;
 use super::labels::{label_colors, sign_text};
 use super::render::Pic;
 use super::{Overlay, Stage};
@@ -17,6 +18,9 @@ use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_view::explore::breadcrumbs::Breadcrumbs;
+use filemar_view::explore::panel::PanelHit;
+use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_parts;
 use gpui::Rgba;
@@ -58,7 +62,7 @@ impl PlatHud {
         let mut index: HashMap<Place, usize> = HashMap::new();
         let mut add = |place: &Place, places: &mut Vec<MapNode>| {
             let mut parent = None;
-            for (depth, p) in chain(place).into_iter().enumerate() {
+            for (depth, p) in Breadcrumbs::chain(place).into_iter().enumerate() {
                 let k = match index.get(&p) {
                     Some(&k) => k,
                     None => {
@@ -77,7 +81,7 @@ impl PlatHud {
         if let Some(place) = vcx.core.place() {
             add(place, &mut places);
         }
-        for p in &self.visited {
+        for p in self.visited.iter() {
             add(p, &mut places);
         }
         let dirs =
@@ -110,7 +114,7 @@ impl PlatHud {
     pub(super) fn paint_map(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter) {
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
         let places = self.places(vcx);
-        let (_, text, dim) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
         pt.text(
             v2(a.left() + tp::MAP_MARGIN, a.top() + tp::MAP_MARGIN),
             Align::Left,
@@ -188,7 +192,7 @@ impl PlatHud {
         };
         let width = (a.width() - 32.0).max(200.0);
         let r = self.panel_frame(a, vcx.host(), pt, (tp::LIST_ROWS + 2, &title), width);
-        let (_, text, _) = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, .. } = label_colors(vcx.host().settings(pt.cx));
         let cell = tp::OVERVIEW_CELL;
         let (left, right) = (r.left() + 12.0, r.right() - 12.0);
         let (mut x, mut y) = (left, r.top() + tp::LIST_ROW * 1.8);
@@ -231,22 +235,24 @@ impl PlatHud {
                     pt.rect(house, 1.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
                 }
             }
-            rows.push((Rect::from_center_size(c, v2(cell, cell)), item.as_usize()));
+            rows.push((Rect::from_center_size(c, v2(cell, cell)), PanelHit::Own(OwnHit::Item(item))));
             x += cell + tp::OVERVIEW_GAP;
         }
-        self.hits.rows = rows;
+        self.hits.panel.set(rows);
     }
 
     /// A click on the overview: an item warps the character there; anywhere else closes it.
     /// (`current`: the level is built for the items shown now.)
     pub(super) fn overview_click(&mut self, p: V2, current: bool) -> Act {
         // The rows hold the items of the last paint's level: none while the list changed since.
-        let hit =
-            self.hits.rows.iter().find(|(r, _)| current && r.contains(p)).map(|&(_, item)| ItemIx::from_usize(item));
+        let hit = match self.hits.panel.hit(p) {
+            Some(PanelHit::Own(OwnHit::Item(item))) if current => Some(item),
+            _ => None,
+        };
         if hit.is_some() {
             self.moved_once = true;
         }
-        if hit.is_some() || !self.hits.panel.contains(p) {
+        if hit.is_some() || !self.hits.panel.in_frame(p) {
             self.overlay = Overlay::None;
         }
         hit.map_or(Act::None, Act::WarpTo)

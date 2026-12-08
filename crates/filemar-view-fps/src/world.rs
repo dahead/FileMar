@@ -41,7 +41,7 @@ fn wall_v(z: f32) -> f32 {
 /// Draws the world into `c`; returns the door under the crosshair.
 pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<Aim> {
     let (p, (dx, dy), (qx, qy)) = (&s.player, cam.dir, cam.plane);
-    let (w, h) = (c.w, c.h);
+    let (w, h) = (c.image.w, c.image.h);
     let (floor_tex, ceiling_tex, wall) = (&a.floors[s.theme], &a.ceilings[s.theme], &a.walls[s.theme]);
     let room = s.room;
     let eye = cam.eye;
@@ -111,7 +111,7 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
                     for y in rows(top, bottom, h) {
                         let z = eye - (y as f32 + 0.5 - cam.horizon) * d / cam.focal;
                         let idx = y * w + x;
-                        c.px[idx] = door_texel(a, wall, look, at.u, z - base, f, s.accent);
+                        c.image.px[idx] = door_texel(a, wall, look, at.u, z - base, f, s.accent);
                         c.zb[idx] = d;
                     }
                     if x == w / 2 && d <= s.reach {
@@ -151,7 +151,7 @@ impl Column {
             let t = (k / (y as f32 + 0.5 - cam.horizon)).abs().max(1e-3);
             let f = (cam.light(t) * 256.0) as u32;
             let i = y * self.w + self.x;
-            c.px[i] = art::shade(flat_texel(tex, self.px + self.rx * t, self.py + self.ry * t), f);
+            c.image.px[i] = art::shade(flat_texel(tex, self.px + self.rx * t, self.py + self.ry * t), f);
             c.zb[i] = t;
         }
     }
@@ -165,7 +165,7 @@ impl Column {
         for y in rows(a, b, self.h) {
             let z = cam.eye - (y as f32 + 0.5 - cam.horizon) * d / cam.focal;
             let i = y * self.w + self.x;
-            c.px[i] = art::shade(tex.px[(wall_v(z) * art::TEX as f32) as usize * art::TEX + tx], fi);
+            c.image.px[i] = art::shade(tex.px[(wall_v(z) * art::TEX as f32) as usize * art::TEX + tx], fi);
             c.zb[i] = d;
         }
     }

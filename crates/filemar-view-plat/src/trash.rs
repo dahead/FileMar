@@ -46,8 +46,8 @@ impl Backpack {
     /// stood at). Returns why nothing happens, if nothing does.
     pub(crate) fn discard(&mut self, vcx: &mut ViewMut<'_>, focus: Vec<ItemIx>) -> Option<DiscardRefusal> {
         if !self.carried.is_empty() {
-            let paths = self.carried.clone();
-            let from_archive = self.from_read_only;
+            let paths = self.carried.files().to_vec();
+            let from_archive = self.carried.access() == filemar_fs::path::ItemAccess::ReadOnly;
             return self.throw_away(vcx, paths, true, from_archive);
         }
         let mut items: Vec<ItemIx> = vcx.core.sel().in_order(vcx.core.shown().view()).collect();
@@ -113,10 +113,7 @@ impl Backpack {
             return Err(DiscardRefusal::TooLarge);
         }
         if c.from_backpack {
-            self.carried.retain(|f| f.local().is_none_or(|p| !c.paths.contains(p)));
-            if self.carried.is_empty() {
-                self.from_read_only = false;
-            }
+            self.carried.let_go_of(|f| f.local().is_some_and(|p| c.paths.contains(p)));
         }
         let count = c.paths.len();
         let ask = c.measured.ask().then_some(c.measured);

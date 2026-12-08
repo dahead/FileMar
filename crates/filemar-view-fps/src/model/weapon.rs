@@ -2,6 +2,7 @@
 //! held down with Shift, Ctrl or Alt it does its second one. The mouse wheel goes through them in this order, the
 //! keys 1 to 4 pick one directly.
 
+use filemar_core::keys::Key;
 use filemar_fs::transfer::TransferMode;
 
 /// Which of its two tasks a weapon does: its first, or its second (Shift, Ctrl or Alt held).
@@ -49,8 +50,8 @@ impl Weapon {
     }
 
     /// The weapon of number key `key` (`"1"` to `"4"`).
-    pub(crate) fn of_key(key: &str) -> Option<Weapon> {
-        let n: usize = key.parse().ok()?;
+    pub(crate) fn of_key(key: Key) -> Option<Weapon> {
+        let n = usize::from(key.digit()?);
         Weapon::ALL.get(n.checked_sub(1)?).copied()
     }
 }
