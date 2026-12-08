@@ -10,7 +10,7 @@ use super::file_ops::Transfers;
 use super::item_actions;
 use super::part::WinCx;
 use crate::action_error::Action;
-use crate::drop::{Drag, DropHost, FileDrag};
+use crate::drop::{Drag, DropHost, FileDrag, Prepared};
 use filemar_core::tags::TagChange;
 use filemar_fs::path::{ItemPath, LocalPath};
 use filemar_fs::tags::TagId;
@@ -57,7 +57,7 @@ impl DropHost for WindowDrops {
     fn transfer(&self, mode: TransferMode, drag: &Drag, folder: ItemPath, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let origin = root.read(cx).id;
-        let Some(prepared) = drag.prepared().cloned() else {
+        let Some(prepared) = drag.extraction().cloned() else {
             crate::ops::transfer(mode, drag.sources().to_vec(), folder, &origin, cx);
             return;
         };
@@ -86,7 +86,7 @@ impl Transfers {
     pub(super) fn drag_moved(&mut self, drag: Arc<Drag>, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
         let inside = Bounds::new(Point::default(), window.viewport_size()).contains(&at);
-        let key = Arc::as_ptr(&drag) as usize;
+        let key = drag.id();
         if inside || self.drag_out_tried(key) {
             return;
         }
@@ -96,21 +96,19 @@ impl Transfers {
             return;
         }
         // ZIP items leave as their extracted copies, once these are ready (copy only).
-        let (paths, allowed) = match drag.prepared().map(|p| p.get()) {
-            None => (drag.paths().to_vec(), DropEffects::COPY_MOVE),
-            Some(Some(Ok(paths))) => {
-                if let Some(p) = drag.prepared() {
-                    p.keep();
-                }
+        let (paths, allowed) = match drag.prepared() {
+            Prepared::NotNeeded => (drag.paths().to_vec(), DropEffects::COPY_MOVE),
+            Prepared::Ready(paths) => {
+                drag.keep_copies();
                 let paths = paths.iter().map(|p| p.to_path_buf()).collect();
                 (paths, DropEffects { copy: true, move_: false, link: false })
             }
-            Some(Some(Err(_))) => {
+            Prepared::Failed => {
                 self.set_drag_out_tried(key);
                 return;
             }
             // Not extracted yet: the next pointer move tries again.
-            Some(None) => return,
+            Prepared::Pending => return,
         };
         self.set_drag_out_tried(key);
         let (tx, rx) = futures::channel::oneshot::channel();
@@ -156,7 +154,7 @@ pub(super) fn file_drag_moved(
     cx: &mut Context<Root>,
 ) {
     let Some(drag) = e.drag(cx).current() else { return };
-    let takes = !drag.is_from_shelf() && drag.prepared().is_none() && !drag.paths().is_empty();
+    let takes = !drag.is_from_shelf() && !drag.is_from_archive() && !drag.paths().is_empty();
     root.with_part(super::shelf::at, window, cx, |s, wcx| s.drag_moved(super::shelf::DragOver::of(takes), wcx.cx));
     let at = e.event.position;
     root.with_part(file_ops::at, window, cx, |t, wcx| t.drag_moved(drag, at, wcx));

@@ -43,26 +43,20 @@ impl Transfers {
         let platform = filemar_platform::current();
         let work = move || platform.clipboard().clipboard_files();
         filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, move |root, files, window, cx| {
-            root.with_part(file_ops::at, window, cx, |t, wcx| t.clipboard_read(files, target, paste_into, wcx));
+            let read = ClipRead::of(files);
+            root.with_part(file_ops::at, window, cx, |t, wcx| t.clipboard_read(read, target, paste_into, wcx));
         });
     }
 
     /// The clipboard was read for a paste into `target` (`paste_into`: into a selected folder or the pane's).
-    fn clipboard_read(
-        &mut self,
-        files: Option<std::io::Result<Option<ClipboardFiles>>>,
-        target: PathBuf,
-        paste_into: bool,
-        wcx: &mut WinCx<'_, '_>,
-    ) {
+    fn clipboard_read(&mut self, read: ClipRead, target: PathBuf, paste_into: bool, wcx: &mut WinCx<'_, '_>) {
         self.set_clip_reading(false);
-        match files {
-            Some(Ok(Some(files))) if !files.paths.is_empty() => paste_files(files, target, wcx),
-            Some(Ok(_)) if !paste_into && paste_content(wcx) => {}
-            Some(Ok(_)) => self.show_message(Notice::error(t("clipboard.there_no_files_clipboard")), wcx.cx),
-            Some(Err(e)) => self.show_message(Notice::failure(Action::ReadClipboard.failed(e)), wcx.cx),
-            // The worker ended without an answer.
-            None => self.show_message(Notice::error(t("clipboard.read_failed")), wcx.cx),
+        match read {
+            ClipRead::Files(files) => paste_files(files, target, wcx),
+            ClipRead::Empty if !paste_into && paste_content(wcx) => {}
+            ClipRead::Empty => self.show_message(Notice::error(t("clipboard.there_no_files_clipboard")), wcx.cx),
+            ClipRead::Failed(e) => self.show_message(Notice::failure(Action::ReadClipboard.failed(e)), wcx.cx),
+            ClipRead::Gone => self.show_message(Notice::error(t("clipboard.read_failed")), wcx.cx),
         }
     }
 
@@ -75,6 +69,28 @@ impl Transfers {
         }
         if let Some(folder) = row.or_else(|| selected_single_folder(wcx.read.active_pane(), wcx.cx)) {
             self.paste(Some(folder), wcx);
+        }
+    }
+}
+
+/// What reading the clipboard's files on a worker gave.
+enum ClipRead {
+    Files(ClipboardFiles),
+    /// No files on the clipboard.
+    Empty,
+    Failed(std::io::Error),
+    /// The worker ended without an answer.
+    Gone,
+}
+
+impl ClipRead {
+    /// The outcome of the worker's `answer` (`None`: it ended without one).
+    fn of(answer: Option<std::io::Result<Option<ClipboardFiles>>>) -> ClipRead {
+        match answer {
+            Some(Ok(Some(files))) if !files.paths.is_empty() => ClipRead::Files(files),
+            Some(Ok(_)) => ClipRead::Empty,
+            Some(Err(e)) => ClipRead::Failed(e),
+            None => ClipRead::Gone,
         }
     }
 }

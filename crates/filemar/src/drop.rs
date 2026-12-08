@@ -14,9 +14,8 @@
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame); both live in the GPUI global `DropHover`.
 use crate::app_state::settings_store::SettingsStore;
-use crate::remote_files::MaterializeError;
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{Item, ItemLocation, ItemPath, LocalPath, MountPoints, Place};
+use filemar_fs::path::{Item, ItemPath, LocalPath, MountPoints, Place};
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
 use filemar_platform::dnd::{DragKeys, DropEffect};
@@ -25,10 +24,14 @@ use gpui::{
     App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _, Pixels,
     Point, Render, Rgba, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+mod extraction;
+pub(crate) use extraction::{Extraction, Prepared};
+
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The window's side of drag and drop: what a drop does in the window it lands in. The window layer implements it
 /// and installs it once at the start ([`set_host`]); before that, drops do nothing.
@@ -59,84 +62,6 @@ pub(crate) fn set_host(host: &'static dyn DropHost, cx: &mut App) {
 
 fn host(cx: &App) -> Option<&'static dyn DropHost> {
     cx.try_global::<Host>().map(|h| h.0)
-}
-
-/// Real files for items that only exist inside an archive (extracted to a temporary folder), or the error.
-pub(crate) type Prepared = Arc<Extraction>;
-
-/// The extracted copies of a drag out of an archive, made by a worker started with the drag. Every drag start
-/// makes one: a drag that ends without using them (released on the list it came from, Esc) stops the worker and
-/// removes its folder, instead of leaving a full copy in the temporary folder until exit.
-#[derive(Default)]
-pub(crate) struct Extraction {
-    copies: Arc<Copies>,
-    control: filemar_fs::control::Control,
-    used: std::sync::atomic::AtomicBool,
-}
-
-/// What the worker fills in.
-#[derive(Default)]
-struct Copies {
-    result: OnceLock<Result<Vec<LocalPath>, MaterializeError>>,
-    temp: std::sync::Mutex<Option<PathBuf>>,
-}
-
-impl Copies {
-    fn remove_temp(&self) {
-        if let Some(temp) = self.temp.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = std::fs::remove_dir_all(temp);
-        }
-    }
-}
-
-impl Extraction {
-    /// Starts the worker that extracts `items`.
-    fn start(items: Vec<ItemLocation>) -> Arc<Extraction> {
-        let extraction = Arc::new(Extraction::default());
-        let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
-        let spawned = filemar_ui_base::worker::start("zip-drag", move || {
-            let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
-            let _ = copies.result.set(crate::remote_files::materialize_with(&items, &control, &mut made));
-            // The drag ended unused while this ran (see `Drop`): the copies go.
-            if control.is_cancelled() {
-                copies.remove_temp();
-            }
-        });
-        if let Err(e) = spawned {
-            let _ = extraction.copies.result.set(Err(e.into()));
-        }
-        extraction
-    }
-
-    /// The copies once they are ready.
-    pub(crate) fn get(&self) -> Option<&Result<Vec<LocalPath>, MaterializeError>> {
-        self.copies.result.get()
-    }
-
-    /// Waits for the copies (blocking; from a worker) and keeps them: a copy job reads them.
-    pub(crate) fn take(&self) -> Result<Vec<LocalPath>, MaterializeError> {
-        self.keep();
-        self.copies.result.wait().clone()
-    }
-
-    /// The copies are handed on (a drop, a drag out of the window): they stay until filemar exits.
-    pub(crate) fn keep(&self) {
-        self.used.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-}
-
-impl Drop for Extraction {
-    fn drop(&mut self) {
-        if self.used.load(std::sync::atomic::Ordering::SeqCst) {
-            return;
-        }
-        // A worker still running sees the cancel and removes its folder itself; one that is done is cleaned here.
-        self.control.cancel();
-        if self.copies.result.get().is_some() {
-            let copies = self.copies.clone();
-            filemar_ui_base::worker::detach("zip-drag-clean", move || copies.remove_temp());
-        }
-    }
 }
 
 /// What a list puts on its rows with `.on_drag(list.file_drag().clone(), drop::start_drag)`: one per list,
@@ -205,8 +130,20 @@ impl FileDrag {
     }
 }
 
+/// Names one file drag of the process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DragId(u64);
+
+impl DragId {
+    fn next() -> DragId {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        DragId(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
+
 /// A file drag: the items, where they come from and what is needed for the move-or-copy rule.
 pub(crate) struct Drag {
+    id: DragId,
     paths: Arc<[PathBuf]>,
     /// The kinds of `paths` (filled for drags started in filemar).
     kinds: Vec<ItemKind>,
@@ -214,7 +151,7 @@ pub(crate) struct Drag {
     /// archive.
     sources: Vec<ItemPath>,
     /// Items from a ZIP file: their extracted copies, filled by a worker started with the drag.
-    prepared: Option<Prepared>,
+    prepared: Option<Arc<Extraction>>,
     /// Dragged out of the shelf: a drop takes them off it.
     from_shelf: bool,
     /// The volumes known when the drag started.
@@ -263,6 +200,7 @@ impl Drag {
     pub(crate) fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
         let sources = paths.iter().filter_map(|p| crate::archive::item_path(p)).collect();
         Drag {
+            id: DragId::next(),
             paths,
             kinds: Vec::new(),
             sources,
@@ -283,9 +221,30 @@ impl Drag {
         &self.sources
     }
 
-    /// Items from a ZIP file: their extracted copies.
-    pub(crate) fn prepared(&self) -> Option<&Prepared> {
+    pub(crate) fn id(&self) -> DragId {
+        self.id
+    }
+
+    /// The real files the drag hands on, and how far they are.
+    pub(crate) fn prepared(&self) -> Prepared<'_> {
+        self.prepared.as_ref().map_or(Prepared::NotNeeded, |e| e.state())
+    }
+
+    /// Items from an archive: the extraction of their copies.
+    pub(crate) fn extraction(&self) -> Option<&Arc<Extraction>> {
         self.prepared.as_ref()
+    }
+
+    /// The dragged items lie inside an archive: they are only copied out of it.
+    pub(crate) fn is_from_archive(&self) -> bool {
+        self.prepared.is_some()
+    }
+
+    /// The extracted copies are handed on (a drop, a drag out of the window): they stay until filemar exits.
+    pub(crate) fn keep_copies(&self) {
+        if let Some(extraction) = &self.prepared {
+            extraction.keep();
+        }
     }
 
     /// Dragged out of the shelf: a drop takes them off it.
@@ -531,16 +490,17 @@ pub(crate) fn drop_into(drag: &Drag, folder: &Place, window: &mut Window, cx: &m
 /// system when the drag leaves the window (Wayland). ZIP items go as their extracted copies once ready.
 pub(crate) fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<gpui::ExternalDragPayload> {
     let drag = drag.current()?;
-    let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
-        None => drag.items().into_iter().map(|i| (i.path, i.kind.is_folder())).collect(),
-        Some(Some(Ok(paths))) => {
-            if let Some(p) = &drag.prepared {
-                p.keep();
-            }
-            paths.iter().map(|p| (p.to_path_buf(), p.is_dir())).collect()
+    let files: Vec<Item> = match drag.prepared() {
+        Prepared::NotNeeded => drag.items(),
+        Prepared::Ready(paths) => {
+            drag.keep_copies();
+            let kind = |p: &LocalPath| if p.is_dir() { ItemKind::Folder } else { ItemKind::File };
+            paths.iter().map(|p| Item::new(p.to_path_buf(), kind(p))).collect()
         }
-        Some(_) => return None,
+        Prepared::Pending | Prepared::Failed => return None,
     };
+    // The system's drag takes each path with whether it is a folder.
+    let entries: Vec<(PathBuf, bool)> = files.into_iter().map(|i| (i.path, i.kind.is_folder())).collect();
     Some(gpui::ExternalDragPayload::Files(gpui::FileDragPaths::new(entries)))
 }
 

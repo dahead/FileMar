@@ -12,6 +12,7 @@ use super::transfer_to::OpsDialogs;
 use super::undo::UndoSteps;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::drop::DragId;
 use crate::list::FileList;
 use crate::ops::{self, FinishSeq, Operations};
 use crate::tag_index::TagIndexService;
@@ -43,8 +44,8 @@ pub(super) struct Transfers {
     finished_seen: FinishSeq,
     /// A paste is reading the clipboard (a second Ctrl+V meanwhile does nothing).
     clip_reading: bool,
-    /// The file drag (its address) that was already handed to the system or refused there.
-    drag_out_tried: usize,
+    /// The file drag that was already handed to the system or refused there.
+    drag_out_tried: Option<DragId>,
 }
 
 /// The status bar message and its number (a newer one replaces it).
@@ -63,7 +64,7 @@ impl Transfers {
             message: StatusMessage::default(),
             finished_seen: FinishSeq::default(),
             clip_reading: false,
-            drag_out_tried: 0,
+            drag_out_tried: None,
         }
     }
 
@@ -88,12 +89,12 @@ impl Transfers {
     }
 
     /// Whether the file drag `key` was handed to the system or refused there already.
-    pub(super) fn drag_out_tried(&self, key: usize) -> bool {
-        self.drag_out_tried == key
+    pub(super) fn drag_out_tried(&self, key: DragId) -> bool {
+        self.drag_out_tried == Some(key)
     }
 
-    pub(super) fn set_drag_out_tried(&mut self, key: usize) {
-        self.drag_out_tried = key;
+    pub(super) fn set_drag_out_tried(&mut self, key: DragId) {
+        self.drag_out_tried = Some(key);
     }
 
     /// Notes `Operations::finished` as seen; returns the value seen before when it changed.
