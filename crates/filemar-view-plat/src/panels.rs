@@ -23,7 +23,7 @@ use filemar_view::explore::panel::{LIST_STYLE, PanelHit, PanelHits};
 use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::ViewHost;
-use filemar_view::view_parts::{FinderKey, Found, Source};
+use filemar_view::view_parts::{FinderHit, FinderInk, FinderKey, FinderTexts, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
 
 impl PlatHud {
@@ -90,14 +90,17 @@ impl PlatHud {
     /// Chooses the list's row `row` (`None`: the cursor's).
     fn choose(&mut self, vcx: &ViewRead<'_>, row: Option<usize>) -> Act {
         let Overlay::List(f) = &mut self.overlay else { return Act::None };
-        let Some(hit) = f.hit(vcx.core, row) else { return Act::None };
+        let hit = f.hit(vcx.core, row);
+        if matches!(hit, FinderHit::NoRow) {
+            return Act::None;
+        }
         self.overlay = Overlay::None;
         self.moved_once = true;
         match hit {
+            FinderHit::Found(Found::Item(i)) => Act::WarpTo(i),
+            FinderHit::Found(Found::Place(p)) if Some(&p) != vcx.core.place() => Act::Navigate(p),
             // A hit removed meanwhile takes the player nowhere.
-            Some(Found::Item(i)) => Act::WarpTo(i),
-            Some(Found::Place(p)) if Some(&p) != vcx.core.place() => Act::Navigate(p),
-            Some(Found::Place(_)) | None => Act::None,
+            FinderHit::Found(Found::Place(_)) | FinderHit::Gone | FinderHit::NoRow => Act::None,
         }
     }
 
@@ -177,8 +180,8 @@ impl PlatHud {
         let r = self.panel_frame(a, vcx.host(), pt, (tp::LIST_ROWS + 1, title), tp::LIST_W);
         let Overlay::List(f) = &self.overlay else { return };
         let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
-        let labels = (t("plat.type_to_filter"), t("plat.no_matches"));
-        let rows = f.paint(vcx, pt, r, (text, dim), &LIST_STYLE, labels);
+        let texts = FinderTexts { type_to_filter: t("plat.type_to_filter"), no_matches: t("plat.no_matches") };
+        let rows = f.paint(vcx, pt, r, FinderInk { text, dim }, &LIST_STYLE, texts);
         self.hits.panel.set_rows(rows);
     }
 

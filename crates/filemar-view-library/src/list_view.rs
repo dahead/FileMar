@@ -7,7 +7,7 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts;
 use filemar_view::view_parts::DropView as _;
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt, TipId, ViewTip};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
@@ -76,23 +76,23 @@ impl ViewQueries for Library {
         self.menu_anchor(vcx)
     }
 
-    fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
+    fn origin(&self, vcx: &ViewRead<'_>) -> V2 {
         view_parts::body_origin(vcx)
     }
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
         let tip = self.tip_spot(vcx)?;
-        Some(ViewTip { rect: tip.rect, id: tip.spot.id().of_tip(), text: SharedString::from(self.tip_text(vcx)) })
+        Some(ViewTip {
+            rect: tip.rect,
+            id: TipId::new(super::ID, tip.spot.id().number()),
+            text: SharedString::from(self.tip_text(vcx)),
+        })
     }
 }
 
 impl ViewRename for Library {
-    fn rename_rect(
-        &self,
-        vcx: &ViewRead<'_>,
-        item: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
-        Some(self.field_rect(vcx, item))
+    fn rename_at(&self, vcx: &ViewRead<'_>, item: filemar_fs::listing::ItemIx) -> RenameAt {
+        RenameAt::in_view(self.field_rect(vcx, item))
     }
 }
 

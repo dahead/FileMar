@@ -23,7 +23,7 @@ use filemar_view::explore::panel::{LIST_STYLE, PanelHit, PanelHits};
 use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_host::ViewHost;
-use filemar_view::view_parts::{FinderKey, Found, Source};
+use filemar_view::view_parts::{FinderHit, FinderInk, FinderKey, FinderTexts, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
 
 impl Fps {
@@ -116,17 +116,20 @@ impl FpsHud {
     /// for the player to be put in front of it.
     fn choose(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>) -> Option<ItemIx> {
         let Overlay::List(f) = &mut self.overlay else { return None };
-        let hit = f.hit(vcx.core, row)?;
+        let hit = f.hit(vcx.core, row);
+        if matches!(hit, FinderHit::NoRow) {
+            return None;
+        }
         self.overlay = Overlay::None;
         vcx.notify();
         match hit {
-            // A hit removed meanwhile takes the player nowhere.
-            Some(Found::Item(i)) => Some(i),
-            Some(Found::Place(place)) if Some(&place) != vcx.core.place() => {
+            FinderHit::Found(Found::Item(i)) => Some(i),
+            FinderHit::Found(Found::Place(place)) if Some(&place) != vcx.core.place() => {
                 vcx.request(ListRequest::Navigate { place, reselect: None });
                 None
             }
-            Some(Found::Place(_)) | None => None,
+            // A hit removed meanwhile takes the player nowhere.
+            FinderHit::Found(Found::Place(_)) | FinderHit::Gone | FinderHit::NoRow => None,
         }
     }
 
@@ -157,8 +160,8 @@ impl FpsHud {
         let r = self.panel_frame(vcx.host(), pt, area, tf::LIST_ROWS + 1, title);
         let Overlay::List(f) = &self.overlay else { return };
         let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
-        let labels = (t("fps.type_to_filter"), t("fps.no_matches"));
-        let rows = f.paint(&vcx.read(), pt, r, (text, dim), &LIST_STYLE, labels);
+        let texts = FinderTexts { type_to_filter: t("fps.type_to_filter"), no_matches: t("fps.no_matches") };
+        let rows = f.paint(&vcx.read(), pt, r, FinderInk { text, dim }, &LIST_STYLE, texts);
         self.hud.panel.set_rows(rows);
     }
 

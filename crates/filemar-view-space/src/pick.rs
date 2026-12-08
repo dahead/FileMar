@@ -339,7 +339,7 @@ impl DropView for Space {
             None => self.framing.focus(),
         };
         let place = self.place(&vcx.read(), node).or_else(|| vcx.core.place().cloned())?;
-        if filemar_view::view_parts::into_itself(&place, dragged) {
+        if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             return None;
         }
         self.drops.set_drop(Some(node));

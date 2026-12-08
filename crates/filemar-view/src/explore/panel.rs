@@ -2,7 +2,7 @@
 //! its list, and what a click in it hits ([`PanelHit`]).
 
 use super::plate::{self, Plate};
-use crate::view_parts::FinderStyle;
+use crate::view_parts::{FinderRow, FinderStyle};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -119,8 +119,8 @@ impl<X: Copy> PanelHits<X> {
     }
 
     /// The rows of a finder list as the clickable parts of this frame.
-    pub fn set_rows(&mut self, rows: Vec<(Rect, usize)>) {
-        self.hits = rows.into_iter().map(|(r, row)| (r, PanelHit::Row(row))).collect();
+    pub fn set_rows(&mut self, rows: Vec<FinderRow>) {
+        self.hits = rows.into_iter().map(|FinderRow { rect, row }| (rect, PanelHit::Row(row))).collect();
     }
 
     /// What lies at `p`.

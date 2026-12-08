@@ -11,7 +11,7 @@ use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{SharedCmd, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt, TipId, ViewTip};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
@@ -183,8 +183,8 @@ impl ViewQueries for Metro {
     }
 
     /// The top left corner of the map and the board together.
-    fn origin(&self, _: &ViewRead<'_>) -> (f32, f32) {
-        (self.board.whole().left(), self.board.whole().top())
+    fn origin(&self, _: &ViewRead<'_>) -> V2 {
+        self.board.whole().min
     }
 
     /// The station under the pointer: its circle on screen and its node.
@@ -192,19 +192,15 @@ impl ViewQueries for Metro {
         let (rect, node) = self.hover.tip()?;
         Some(ViewTip {
             rect,
-            id: ("metro_tip", node.index()),
+            id: TipId::new(super::ID, node.index() as u64),
             text: SharedString::from(super::pick::tip_text(&self.slot, node)),
         })
     }
 }
 
 impl ViewRename for Metro {
-    fn rename_rect(
-        &self,
-        vcx: &ViewRead<'_>,
-        item: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
-        Some(self.board.rename_rect(vcx, item))
+    fn rename_at(&self, vcx: &ViewRead<'_>, item: filemar_fs::listing::ItemIx) -> RenameAt {
+        RenameAt::in_view(self.board.rename_rect(vcx, item))
     }
 }
 

@@ -214,7 +214,10 @@ Review item 6 is closed after D9e.
 
 | Commit | What | Findings |
 |---|---|---|
-| D29 | the view framework; K2 (`ViewSlots::left`, `registry::empty_of` comment) | V5, V6, V7, V9 (rest), V10, V12 (rest), V13 (rest), V14 (rest), MT5 (tip id) |
+| D29a **done** | K2 (`ViewSlots::left` with one flag per registry position, the `registry::empty_of` comment); `RenameAt::{Rows, At, Hidden}` (`ViewRename::rename_at`), `FinderHit::{NoRow, Gone, Found}`, the finder's `FinderInk`, `FinderTexts` and `FinderRow`, `TipId` (the view's id and a piece number), the views' origin as a `V2`; `into_itself` takes the host's `PathCase` and `CountRequest` the host's reader, so `filemar-view` no longer asks the platform. Found done at entry: the scroll bars per `Axis` (V9), the icon generation, the running search's stamp and the thumbnail stamp (V12), `DeleteMode`, `ZoomStep`, `Feed`, `Brightness`, a transfer's `TransferMode` (V13), the cloud state and the folder color (V14). Not made here: `art::class_index` goes with its last use (D36, D37); `art::ACCENT_KEY` stays, a color key of the textures' pixel format | V9 (rest), V10, V12 (rest), V14 (rest, without `class_index`), MT5 (tip id) |
+| D29b | `RunId` for a scan job's runs and the views' worker messages | V13 (rest) |
+| D29c | `ListKind`, the column header's `HeaderGesture`, `ShownColumn` and `ColumnWidth` | V6, V7 |
+| D29d | `Row` | V5 |
 | D30a **done** | `SubfolderCounts` with `CountRequest` and `Counted` (also the platformer's copy of the scan), `ItemFingerprint` with `Arrivals` (the removed and added items without the renamed ones), `FileAge` with one pair of limits (a day, two years; a time after now counts as recent in every view) | FP13, TI12 (fingerprint), SC6 (fingerprint) |
 | D30b **done** | the `explore` module, used by the first-person view and the platformer in place of their copies: `ExploreAction`, `KeyBindings<A>` (stored as before, one key name per action; shown with `Key::label()`), `ActionSet<A>`, `Carried` (with `ItemAccess`), `Plate`/`PlateLine`/`PlateSide`, `Toast`, `Breadcrumbs` (64 folders in both views), `Visited`, `PanelHit<X>`/`PanelHits<X>` with the panel frame, the list style and the carried-files panel, `PixelCanvas`. With it the string key tables, the `u32` held masks and the `usize::MAX` button sentinels of both views are gone (FP4, FP5, FP6, PL4, PL5 in large part). Found done at entry: `rgb`, the `Leave` fallback | PL1 |
 | D31 **done** | library: `Shelf::{Own, Sub(SubShelf)}` (the read contents are a `ShelfListing`), `Board::{Own { row }, Sub}`, an end piece only on a subfolder's shelf, `Spot::OWN_PLATE` and `selectable()`; `ShelvedKey`, `RowsKey`, `BoardInView`, `Shown` (the Shift anchor and the press), `SinglePress`, `Cover`, `SubBook`, `TipAt`, `SpotId` (only for the tooltip id; a drag compares the `Spot`); `ViewHost::dir_reader` and `path_case`, the crate no longer depends on the platform. Found done at entry: `path()` returns an `Item`. Run before D29, which it does not need | LB1, LB4, LB5 |
@@ -222,8 +225,8 @@ Review item 6 is closed after D9e.
 | D33 | space | SP1, SP2, SP3, SP4 |
 | D34 | metro | MT1, MT2, MT3, MT7, MT8 |
 | D35 | timeline | TI1, TI2, TI3, TI4, TI5, TI7, TI9, TI10, TI11, TI12, TI13 |
-| D36 | first-person view | FP1, FP2, FP3, FP4, FP5, FP6, FP7, FP9, FP10, FP11, FP12, FP14 |
-| D37 | platformer | PL2, PL3, PL4, PL5, PL6, PL7, PL8, PL9, PL10, PL11, PL12 |
+| D36 | first-person view; its uses of `art::class_index` go with FP1 (V14) | FP1, FP2, FP3, FP4, FP5, FP6, FP7, FP9, FP10, FP11, FP12, FP14 |
+| D37 | platformer; its uses of `art::class_index` go (V14), and the function with its last use | PL2, PL3, PL4, PL5, PL6, PL7, PL8, PL9, PL10, PL11, PL12 |
 | D38 | landscape and FSN; K9 (one `pp`) | SC1, SC2, SC3, SC4, SC5, SC6, SC7, SC8, SC9 |
 
 D31–D38 run in any order after D29 and D30, except D32 before D35 and D37. Review item 13 is closed after D30b.

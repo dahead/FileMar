@@ -225,7 +225,7 @@ impl Metro {
             return None;
         }
         let place = node_path(&self.slot, node).and_then(|path| vcx.place_at(&path))?;
-        if filemar_view::view_parts::into_itself(&place, dragged) {
+        if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             return None;
         }
         self.drops.set_drop(Some(s));

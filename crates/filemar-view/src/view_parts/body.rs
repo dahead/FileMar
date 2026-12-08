@@ -5,9 +5,8 @@ use crate::view_roles::DragOver;
 use filemar_ui_base::geom::V2;
 
 /// [`ListView::origin`](crate::view_roles::ListView::origin) of such a view: the body's top left corner.
-pub fn body_origin(vcx: &ViewRead<'_>) -> (f32, f32) {
-    let body = vcx.core.viewport().body();
-    (body.left(), body.top())
+pub fn body_origin(vcx: &ViewRead<'_>) -> V2 {
+    vcx.core.viewport().body().min
 }
 
 /// [`ListView::drag_over`](crate::view_roles::ListView::drag_over) of a view without its own drop targets: a drop

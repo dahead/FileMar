@@ -14,7 +14,7 @@ use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ContextSlot, SharedCmd, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
@@ -211,14 +211,10 @@ impl ViewQueries for Scape {
 }
 
 impl ViewRename for Scape {
-    fn rename_rect(
-        &self,
-        vcx: &ViewRead<'_>,
-        item: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
+    fn rename_at(&self, vcx: &ViewRead<'_>, item: filemar_fs::listing::ItemIx) -> RenameAt {
         let (key, pr) = (self.key(vcx), self.paint.projector(&self.rig.camera));
         let height = filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT - 4.0;
-        Some(self.stage.field_rect(key, item, &pr, self.paint.area, height))
+        RenameAt::in_view(self.stage.field_rect(key, item, &pr, self.paint.area, height))
     }
 }
 

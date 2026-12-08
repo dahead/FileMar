@@ -19,7 +19,7 @@ use super::show::{Overlays, Tip};
 use super::view_states::ViewStates;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, Tooltip};
-use filemar_ui_base::geom::Rect;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::{self, metrics as m};
 use filemar_view::view_link::ViewEnvelope;
 use gpui::{
@@ -109,8 +109,8 @@ impl Render for ListPane {
             if let Some(problem) = problem {
                 let tip = div()
                     .absolute()
-                    .left(px(rect.left() - origin.0))
-                    .top(px(rect.bottom() - origin.1 + 2.0))
+                    .left(px(rect.left() - origin.x))
+                    .top(px(rect.bottom() - origin.y + 2.0))
                     .px(px(6.0))
                     .py(px(3.0))
                     .rounded(px(m::RADIUS_CONTROL as f32))
@@ -128,11 +128,11 @@ impl Render for ListPane {
 }
 
 /// An absolutely placed box over `rect` (window coordinates) inside the list at `origin`.
-fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
+fn overlay(rect: Rect, origin: V2) -> gpui::Div {
     div()
         .absolute()
-        .left(px(rect.left() - origin.0))
-        .top(px(rect.top() - origin.1))
+        .left(px(rect.left() - origin.x))
+        .top(px(rect.top() - origin.y))
         .w(px(rect.width()))
         .h(px(rect.height()))
 }

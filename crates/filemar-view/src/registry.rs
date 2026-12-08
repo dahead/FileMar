@@ -145,7 +145,9 @@ pub fn make_of<T: ListView + Default + 'static>() -> Box<dyn ListView> {
 }
 
 /// The shared empty state of view type `T`, read while a tab never used the view (the list lives on the UI thread;
-/// the states have no interior mutability, so reading it is reading a new state). Made once per type and thread.
+/// the states have no interior mutability, so reading it is reading a new state). Made once per type and thread and
+/// leaked on purpose: a reference handed out of a `thread_local!` cannot outlive its access otherwise, and the views
+/// live on the UI thread, so at most one state per registered view is ever leaked.
 pub fn empty_of<T: ListView + Default + 'static>() -> &'static dyn ListView {
     thread_local!(static EMPTIES: RefCell<HashMap<TypeId, &'static dyn ListView>> = RefCell::default());
     EMPTIES.with(|e| *e.borrow_mut().entry(TypeId::of::<T>()).or_insert_with(|| Box::leak(Box::<T>::default())))
@@ -157,13 +159,14 @@ pub struct ViewSlots {
     /// The views the slots are for, by position.
     registry: &'static ViewRegistry,
     slots: Vec<Option<Box<dyn ListView>>>,
-    /// The views left since the last paint, one bit per registry position.
-    left: u64,
+    /// Whether each view was left since the last paint, by registry position.
+    left: Vec<bool>,
 }
 
 impl ViewSlots {
     pub fn new(registry: &'static ViewRegistry) -> Self {
-        Self { registry, slots: registry.specs().iter().map(|_| None).collect(), left: 0 }
+        let count = registry.specs().len();
+        Self { registry, slots: (0..count).map(|_| None).collect(), left: vec![false; count] }
     }
 
     /// The state of view `ix`, made if it was not.
@@ -186,12 +189,14 @@ impl ViewSlots {
 
     /// View `old` was left for `new`: `old` is left at the next paint, `new` (entered again before it) is not.
     pub fn mark_left(&mut self, old: usize, new: usize) {
-        self.left = (self.left | 1 << old) & !(1 << new);
+        self.left[old] = true;
+        self.left[new] = false;
     }
 
     /// The views left since the last paint (registry positions); forgotten here.
     pub fn take_left(&mut self) -> impl Iterator<Item = usize> + use<> {
-        let left = std::mem::take(&mut self.left);
-        (0..64).filter(move |ix| left & 1 << ix != 0)
+        let left: Vec<usize> =
+            self.left.iter_mut().enumerate().filter_map(|(ix, left)| std::mem::take(left).then_some(ix)).collect();
+        left.into_iter()
     }
 }

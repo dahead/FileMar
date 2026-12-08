@@ -3,7 +3,7 @@
 
 use crate::view_cx::ViewMut;
 use crate::view_roles::DragOver;
-use filemar_fs::path::{ItemPath, Place};
+use filemar_fs::path::{ItemPath, PathCase, Place};
 use filemar_ui_base::geom::V2;
 
 pub struct DropState<S, P> {
@@ -70,9 +70,9 @@ pub trait DropView {
     fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place>;
 }
 
-/// Whether a drop into `target` would put a dragged folder into itself or into a folder below it.
-pub fn into_itself(target: &Place, dragged: &[ItemPath]) -> bool {
-    let case = filemar_platform::current().path_case();
+/// Whether a drop into `target` would put a dragged folder into itself or into a folder below it, with paths
+/// compared as this system does (`case`, the view host's `path_case`).
+pub fn into_itself(target: &Place, dragged: &[ItemPath], case: PathCase) -> bool {
     target.item_path().is_some_and(|target| dragged.iter().any(|d| target.is_under(d, case)))
 }
 

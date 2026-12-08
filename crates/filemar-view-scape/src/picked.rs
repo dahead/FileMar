@@ -117,7 +117,8 @@ pub(super) fn drop_target(
             vcx.place_at(&path)
         }
     };
-    if place.as_ref().is_none_or(|place| filemar_view::view_parts::into_itself(place, dragged)) {
+    if place.as_ref().is_none_or(|place| filemar_view::view_parts::into_itself(place, dragged, vcx.host().path_case()))
+    {
         vcx.core.viewport_mut().set_drop_row(None);
         return (None, None);
     }

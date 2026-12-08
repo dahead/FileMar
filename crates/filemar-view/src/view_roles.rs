@@ -7,12 +7,12 @@ use super::view_cmd::ViewCmd;
 use super::view_cx::{ViewMut, ViewRead};
 use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
-use filemar_core::settings::ModeId;
+use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{Applied, ItemIx};
 use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
-use gpui::{App, Bounds, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
+use gpui::{App, Bounds, ElementId, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
 
 /// What a view did with a key.
@@ -33,11 +33,32 @@ pub struct DragOver {
     pub changed: bool,
 }
 
-/// A view's own tooltip: where it points (window coordinates), an id that tells tips apart, and its text.
+/// A view's own tooltip: where it points (window coordinates), what it is for, and its text.
 pub struct ViewTip {
     pub rect: Rect,
-    pub id: (&'static str, usize),
+    pub id: TipId,
     pub text: SharedString,
+}
+
+/// What a view's tooltip is for: the view and the piece of it under the pointer (a number the view gives its
+/// pieces), so the tip of another piece is another tip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TipId {
+    view: ViewId,
+    piece: u64,
+}
+
+impl TipId {
+    pub fn new(view: ViewId, piece: u64) -> Self {
+        Self { view, piece }
+    }
+}
+
+/// The tooltip's element in the window.
+impl From<TipId> for ElementId {
+    fn from(id: TipId) -> Self {
+        ElementId::NamedInteger(SharedString::from(format!("{}_tip", id.view.as_str())), id.piece)
+    }
 }
 
 /// What [`ListView::advance`] leaves for the [`ListView::paint`] of the same frame.
@@ -189,7 +210,7 @@ pub trait ViewQueries {
     }
 
     /// Window position of the view's top left corner in the last paint.
-    fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
+    fn origin(&self, vcx: &ViewRead<'_>) -> V2 {
         vcx.core.viewport().grid_origin(vcx.core.mode())
     }
 
@@ -240,12 +261,29 @@ pub trait ItemTargets {
     }
 }
 
+/// Where the inline rename field over an item goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RenameAt {
+    /// Over the item's name in the list's rows (the classic views).
+    Rows,
+    /// Here, in window coordinates.
+    At(Rect),
+    /// Nowhere: the view does not show the item, so the rename ends.
+    Hidden,
+}
+
+impl RenameAt {
+    /// The field's place in a view that draws its items itself: `rect` if it shows the item.
+    pub fn in_view(rect: Option<Rect>) -> Self {
+        rect.map_or(RenameAt::Hidden, RenameAt::At)
+    }
+}
+
 /// Where the inline rename field goes in the view.
 pub trait ViewRename {
-    /// Where the rename field over `item` (one of the shown items) goes, in window coordinates: `None` leaves it to
-    /// the list's rows (the classic views), `Some(None)`: the item is not shown (the rename ends).
-    fn rename_rect(&self, _vcx: &ViewRead<'_>, _item: ItemIx) -> Option<Option<Rect>> {
-        None
+    /// Where the rename field over `item` (one of the shown items) goes.
+    fn rename_at(&self, _vcx: &ViewRead<'_>, _item: ItemIx) -> RenameAt {
+        RenameAt::Rows
     }
 }
 

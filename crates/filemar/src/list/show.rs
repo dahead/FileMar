@@ -6,7 +6,7 @@ use crate::list::view_states::ViewStates;
 use crate::widgets::TextInput;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::geom::Rect;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::notice::Shown;
 use filemar_ui_base::theme::Palette;
 use filemar_view::view_roles::ViewTip;
@@ -37,7 +37,7 @@ pub(super) enum Tip {
 /// What the pane draws over the list's canvas, in window coordinates.
 pub(super) struct Overlays {
     /// Where the list's element starts.
-    pub(super) origin: (f32, f32),
+    pub(super) origin: V2,
     /// The list's focus, tracked by the pane's element.
     pub(super) focus: FocusHandle,
     pub(super) tip: Option<Tip>,

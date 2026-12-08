@@ -10,7 +10,7 @@ use filemar_ui_base::geom::V2;
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, ViewTip};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt, TipId, ViewTip};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
@@ -97,7 +97,7 @@ impl ViewQueries for Timeline {
 
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
         let (rect, key) = self.mark_tip(vcx)?;
-        Some(ViewTip { rect, id: ("timeline_tip", key as usize), text: SharedString::from(self.mark_tip_text()) })
+        Some(ViewTip { rect, id: TipId::new(super::ID, key), text: SharedString::from(self.mark_tip_text()) })
     }
 
     fn item_tip(&self, vcx: &ViewRead<'_>, item: ItemIx) -> SharedString {
@@ -115,12 +115,8 @@ impl ViewQueries for Timeline {
 }
 
 impl ViewRename for Timeline {
-    fn rename_rect(
-        &self,
-        vcx: &ViewRead<'_>,
-        item: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
-        Some(self.field_rect(vcx, item, filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT - 4.0))
+    fn rename_at(&self, vcx: &ViewRead<'_>, item: filemar_fs::listing::ItemIx) -> RenameAt {
+        RenameAt::in_view(self.field_rect(vcx, item, filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT - 4.0))
     }
 }
 

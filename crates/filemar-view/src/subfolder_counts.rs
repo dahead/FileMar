@@ -29,7 +29,7 @@ impl CountRequest {
         if folders.is_empty() {
             return None;
         }
-        let reader = filemar_platform::current().dir_reader();
+        let reader = vcx.host().dir_reader();
         Some(Self { root, folders, reader, show_hidden: vcx.core.shown().show_hidden() })
     }
 

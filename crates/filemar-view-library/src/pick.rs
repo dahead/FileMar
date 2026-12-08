@@ -342,7 +342,7 @@ impl DropView for Library {
             None => Spot::Plate(self.board_at(p).map_or(Shelf::Own, |b| self.board(b).shelf())),
         };
         let place = self.place(&vcx.read(), target).or_else(|| vcx.core.place().cloned())?;
-        if filemar_view::view_parts::into_itself(&place, dragged) {
+        if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             self.drops.set_drop(None);
             return None;
         }

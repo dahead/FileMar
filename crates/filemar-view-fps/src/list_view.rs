@@ -10,7 +10,7 @@ use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts::{self, Finder, Source};
-use filemar_view::view_roles::{DragOver, ListChange};
+use filemar_view::view_roles::{DragOver, ListChange, RenameAt};
 use filemar_view::view_roles::{ItemTargets, ViewCommands, ViewDrop, ViewLife, ViewQueries, ViewRename};
 use gpui::App;
 use gpui::{Pixels, Point, Window};
@@ -137,12 +137,8 @@ impl ViewQueries for Fps {
 }
 
 impl ViewRename for Fps {
-    fn rename_rect(
-        &self,
-        _: &ViewRead<'_>,
-        _: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
-        Some(Some(self.paint.field_rect(filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT)))
+    fn rename_at(&self, _: &ViewRead<'_>, _: filemar_fs::listing::ItemIx) -> RenameAt {
+        RenameAt::At(self.paint.field_rect(filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT))
     }
 }
 

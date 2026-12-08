@@ -13,6 +13,7 @@ use filemar_fs::listing::row_of;
 use filemar_fs::path::{FileName, NameShape};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
+use filemar_view::view_roles::RenameAt;
 use gpui::{AppContext as _, Context, Focusable as _, Window};
 use std::ffi::OsString;
 
@@ -151,8 +152,10 @@ impl FileList {
     pub(super) fn rename_rect(&self, views: &ViewStates) -> Option<Rect> {
         let item = self.rename.item()?;
         let row = row_of(self.core.shown().view(), item)?;
-        if let Some(rect) = self.read_view(views, |v, vcx| v.rename_rect(vcx, item)) {
-            return rect;
+        match self.read_view(views, |v, vcx| v.rename_at(vcx, item)) {
+            RenameAt::Rows => {}
+            RenameAt::At(rect) => return Some(rect),
+            RenameAt::Hidden => return None,
         }
         let item = self.core.viewport().layout().item_rect(row).translate(self.core.viewport().origin());
         let icon = self.icon_size();

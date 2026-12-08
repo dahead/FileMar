@@ -15,7 +15,9 @@ mod scan_slot;
 
 pub use body::{body_origin, drop_into_shown};
 pub use drop_state::{DropState, DropView, into_itself, track};
-pub use finder::{Finder, FinderKey, FinderStyle, Found, Source, place_name};
+pub use finder::{
+    Finder, FinderHit, FinderInk, FinderKey, FinderRow, FinderStyle, FinderTexts, Found, Source, place_name,
+};
 pub use hit_map::HitMap;
 pub use hover::Hover;
 pub use picks::Picks;

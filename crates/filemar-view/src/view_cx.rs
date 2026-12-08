@@ -178,7 +178,7 @@ impl<'a> ViewMut<'a> {
             if self.core.listing().item(item).is_dir()
                 && let Some(place) = self.item_place(item)
             {
-                if crate::view_parts::into_itself(&place, dragged) {
+                if crate::view_parts::into_itself(&place, dragged, self.host.path_case()) {
                     return None;
                 }
                 self.core.viewport_mut().set_drop_row(Some(row));

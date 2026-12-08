@@ -32,6 +32,39 @@ pub enum Found {
     Place(Place),
 }
 
+/// What choosing a row of the panel finds ([`Finder::hit`]).
+pub enum FinderHit {
+    /// The panel has no such row.
+    NoRow,
+    /// The row's item was removed meanwhile.
+    Gone,
+    Found(Found),
+}
+
+/// The colors the panel's texts are painted in.
+#[derive(Clone, Copy)]
+pub struct FinderInk {
+    pub text: Rgba,
+    /// The hint in the empty query, a hit's detail and "no matches".
+    pub dim: Rgba,
+}
+
+/// The panel's own texts (the view's).
+#[derive(Clone, Copy)]
+pub struct FinderTexts<'a> {
+    /// Shown in place of the query while it is empty.
+    pub type_to_filter: &'a str,
+    /// Shown without hits.
+    pub no_matches: &'a str,
+}
+
+/// A row painted by the panel: where it is on screen and its number among the hits.
+#[derive(Clone, Copy)]
+pub struct FinderRow {
+    pub rect: Rect,
+    pub row: usize,
+}
+
 /// The look of the panel's rows (the view's theme).
 pub struct FinderStyle {
     /// Height of a row.
@@ -163,27 +196,29 @@ impl Finder {
         self.top = (self.top as isize + step).clamp(0, max as isize) as usize;
     }
 
-    /// The hit of row `row` (`None`: the cursor's), an item as it is now: `None` without such a row, `Some(None)`
-    /// for an item removed meanwhile.
-    pub fn hit(&mut self, core: &ListCore, row: Option<usize>) -> Option<Option<Found>> {
+    /// The hit of row `row` (`None`: the cursor's), an item as it is now.
+    pub fn hit(&mut self, core: &ListCore, row: Option<usize>) -> FinderHit {
         self.drop_stale(core);
-        Some(match self.hits.get(row.unwrap_or(self.cursor))? {
-            Found::Item(i) => core.content().resolve(self.stamp.at(*i)).map(Found::Item),
-            Found::Place(p) => Some(Found::Place(p.clone())),
-        })
+        match self.hits.get(row.unwrap_or(self.cursor)) {
+            None => FinderHit::NoRow,
+            Some(Found::Item(i)) => match core.content().resolve(self.stamp.at(*i)) {
+                Some(i) => FinderHit::Found(Found::Item(i)),
+                None => FinderHit::Gone,
+            },
+            Some(Found::Place(p)) => FinderHit::Found(Found::Place(p.clone())),
+        }
     }
 
-    /// Paints the query and the rows shown into the panel `r` (colors `text`, `dim`), `no_matches` without hits;
-    /// returns each row's rectangle and number.
+    /// Paints the query and the rows shown into the panel `r`; returns the rows painted.
     pub fn paint(
         &self,
         vcx: &ViewRead<'_>,
         pt: &mut Painter,
         r: Rect,
-        (text, dim): (Rgba, Rgba),
+        FinderInk { text, dim }: FinderInk,
         style: &FinderStyle,
-        (type_to_filter, no_matches): (&str, &str),
-    ) -> Vec<(Rect, usize)> {
+        FinderTexts { type_to_filter, no_matches }: FinderTexts<'_>,
+    ) -> Vec<FinderRow> {
         let mut y = r.top() + style.row * 1.6;
         let query = if self.query.is_empty() { type_to_filter.to_owned() } else { format!("{}▏", self.query) };
         let color = if self.query.is_empty() { dim } else { text };
@@ -209,7 +244,7 @@ impl Finder {
                 let (line, _) = pt.name_line_in(&detail, Size::Small, dim, row.width() * 0.5);
                 pt.line(&line, row.right() - 6.0 - f32::from(line.width()), y, Size::Small);
             }
-            rows.push((row, k));
+            rows.push(FinderRow { rect: row, row: k });
             y += style.row;
         }
         if self.hits.is_empty() {

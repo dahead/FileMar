@@ -12,7 +12,7 @@ use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts::{Finder, Source};
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
@@ -201,12 +201,8 @@ impl ViewQueries for Plat {
 }
 
 impl ViewRename for Plat {
-    fn rename_rect(
-        &self,
-        _: &ViewRead<'_>,
-        _: filemar_fs::listing::ItemIx,
-    ) -> Option<Option<filemar_ui_base::geom::Rect>> {
-        Some(Some(self.paint.field_rect(filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT)))
+    fn rename_at(&self, _: &ViewRead<'_>, _: filemar_fs::listing::ItemIx) -> RenameAt {
+        RenameAt::At(self.paint.field_rect(filemar_ui_base::theme::metrics::LIST_ROW_HEIGHT))
     }
 }
 

@@ -52,9 +52,9 @@ impl Spot {
 pub(crate) struct SpotId(u64);
 
 impl SpotId {
-    /// The id of the tooltip of this spot, as the list tells tooltips apart.
-    pub(crate) fn of_tip(self) -> (&'static str, usize) {
-        ("library_tip", self.0 as usize)
+    /// The spot's number.
+    pub(crate) fn number(self) -> u64 {
+        self.0
     }
 }
 
