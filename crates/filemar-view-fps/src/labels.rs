@@ -19,6 +19,7 @@ use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_roles::TIP_SEPARATOR;
 use gpui::Rgba;
 use std::borrow::Cow;
 
@@ -194,19 +195,19 @@ pub(crate) fn paint_aimed(
             filemar_view::rows::type_fallback(&vcx.core.listing().file_type(item), &mut detail);
             if it.is_dir() {
                 if let Some(n) = counts.count(vcx, item) {
-                    detail.push_str("  ·  ");
+                    detail.push_str(TIP_SEPARATOR);
                     detail.push_str(&tn!("common.items", n as usize, n));
                 }
             } else {
                 let mut size = String::new();
                 filemar_ui_base::format::size_human(it.size, &mut size);
-                detail.push_str("  ·  ");
+                detail.push_str(TIP_SEPARATOR);
                 detail.push_str(&size);
             }
             let mut date = String::new();
             filemar_ui_base::format::date(it.modified, &mut date);
             if !date.is_empty() {
-                detail.push_str("  ·  ");
+                detail.push_str(TIP_SEPARATOR);
                 detail.push_str(&date);
             }
             let path = vcx.item_location(item).map(|f| f.to_string()).unwrap_or_default();

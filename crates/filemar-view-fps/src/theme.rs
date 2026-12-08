@@ -9,7 +9,7 @@ use std::time::Duration;
 pub(crate) const WALK_SPEED: f32 = 4.5;
 pub(crate) const RUN_FACTOR: f32 = 1.8;
 pub(crate) const TURN_SPEED: f32 = 2.6;
-/// Mouse look: radians per pixel of motion at speed 5 (of 1 to 10).
+/// Mouse look: radians per pixel of motion at the middle speed.
 pub(crate) const MOUSE_TURN: f32 = 0.0022;
 /// The longest step one frame simulates (seconds), so a stall does not throw the player through a room.
 pub(crate) const STEP_MAX: f32 = 0.05;
@@ -35,9 +35,17 @@ pub(crate) const AREA_RADIUS: f32 = 2.5;
 /// Light: full brightness near the player, falling off to `SHADE_MIN` at `LIGHT_RANGE` cells, in `SHADE_LEVELS`
 /// steps like a limited palette.
 pub(crate) const LIGHT_RANGE: f32 = 16.0;
-/// The light's reach in a room times the factor of its newest item's age: changed within the first age, within the
-/// second, or older.
-pub(crate) const LIGHT_AGE: [(Duration, f32); 3] = [(days(7), 1.3), (days(365), 1.0), (Duration::ZERO, 0.7)];
+/// A room whose newest item changed within `within` is lit `factor` times as far.
+pub(crate) struct LightBand {
+    pub(crate) within: Duration,
+    pub(crate) factor: f32,
+}
+
+/// The light's reach by the age of a room's newest item, the youngest band first; a room where everything is older
+/// is lit `LIGHT_OLD` times as far.
+pub(crate) const LIGHT_BANDS: [LightBand; 2] =
+    [LightBand { within: days(7), factor: 1.3 }, LightBand { within: days(365), factor: 1.0 }];
+pub(crate) const LIGHT_OLD: f32 = 0.7;
 pub(crate) const SHADE_MIN: f32 = 0.3;
 pub(crate) const SHADE_LEVELS: f32 = 16.0;
 /// Walls facing north or south are a little darker, so corners read.

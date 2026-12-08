@@ -37,17 +37,17 @@ impl ViewPaint for Fps {
     fn advance(&mut self, vcx: &mut ViewMut<'_>, _: Bounds<Pixels>, _: &mut Window, _: &mut App) -> FrameInfo {
         let now = filemar_ui_base::anim::now();
         let mut arrived = false;
-        if self.steer.glide.as_ref().is_some_and(|(glide, _)| glide.done(now)) {
+        if self.steer.walk.as_ref().is_some_and(|walk| walk.glide.done(now)) {
             self.steer.glide_to(now, &self.level.room);
-            if let Some((_, then)) = self.steer.glide.take() {
-                self.then(vcx, then);
+            if let Some(walk) = self.steer.walk.take() {
+                self.then(vcx, walk.then);
             }
             arrived = true;
         }
-        if self.arms.beam.as_ref().is_some_and(|(start, _)| (now - start) as f32 / tf::BEAM >= 1.0)
-            && let Some((_, then)) = self.arms.beam.take()
+        if self.arms.beam.as_ref().is_some_and(|beam| beam.arrived(now))
+            && let Some(beam) = self.arms.beam.take()
         {
-            self.then(vcx, then);
+            self.then(vcx, beam.then);
         }
         FrameInfo { now, more: arrived }
     }
@@ -83,11 +83,11 @@ impl ViewPaint for Fps {
         let s = &vcx.host().settings(cx);
         let reduce = filemar_ui_base::anim::transitions_off(s);
         let prefs = super::PREFS.get(&s.views);
-        let (fov, bob_on, lines) = (prefs.fov as f32, prefs.head_bob && !reduce, prefs.pixels.lines());
+        let (fov, bob_on, lines) = (prefs.fov.radians(), prefs.head_bob && !reduce, prefs.pixels.lines());
         let lines = (lines as f32).min(area.height() * window.scale_factor()).max(60.0);
         let w = (lines * area.width() / area.height().max(1.0)).round().max(80.0) as usize;
         self.paint.canvas.resize(w, lines as usize);
-        let walking = !self.steer.held.is_empty() || self.steer.glide.is_some();
+        let walking = !self.steer.held.is_empty() || self.steer.walk.is_some();
         let p = self.steer.player;
         let bob = if bob_on && walking {
             (p.walked() * tf::BOB_RATE * std::f32::consts::PI).sin().abs() * tf::BOB_HEIGHT
@@ -107,7 +107,7 @@ impl ViewPaint for Fps {
         let scene = render::Scene {
             room: &self.level.room,
             player: p,
-            fov: fov.to_radians(),
+            fov,
             theme: self.level.theme,
             light: self.level.light,
             doors: &self.paint.doors,
@@ -126,7 +126,7 @@ impl ViewPaint for Fps {
             let _ = window.drop_image(old);
         }
         let _ = window.paint_image_pixelated(bounds, Corners::default(), image, 0);
-        let cam = render::Camera::new(&p, fov.to_radians(), w, lines as usize, bob);
+        let cam = render::Camera::new(&p, fov, w, lines as usize, bob);
         let mut pt = Painter::new(window, cx);
         pt.clipped(area, |pt| {
             self.paint.paint_labels(vcx, pt, &cam, &self.level, &self.watch.counts, p);

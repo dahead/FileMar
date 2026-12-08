@@ -20,25 +20,48 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 
-/// The held weapon, the wheel's turn not yet used for a switch, the beam on its way (when it was fired), what the
-/// crosshair is on, and when the weapon last fired.
+/// The beam gun's beam on its way: when it was fired and what happens when it arrives.
+pub(crate) struct Beam {
+    fired: f64,
+    pub(crate) then: Then,
+}
+
+impl Beam {
+    /// How much of its way the beam has gone at `now` (0 to 1).
+    fn progress(&self, now: f64) -> f32 {
+        ((now - self.fired) as f32 / tf::BEAM).clamp(0.0, 1.0)
+    }
+
+    pub(crate) fn arrived(&self, now: f64) -> bool {
+        self.progress(now) >= 1.0
+    }
+}
+
+/// The held weapon, the wheel's turn not yet used for a switch, the beam on its way, what the crosshair is on, and
+/// when the weapon last fired.
 #[derive(Default)]
 pub(crate) struct Arms {
     pub(crate) weapon: Weapon,
     wheel: f32,
-    pub(crate) beam: Option<(f64, Then)>,
+    pub(crate) beam: Option<Beam>,
     pub(crate) aim: Option<Target>,
     pub(crate) fired: Option<f64>,
 }
 
 /// A weapon's name and what it does, as message ids.
-fn texts(w: Weapon) -> (&'static str, &'static str) {
-    match w {
+struct WeaponTexts {
+    name: &'static str,
+    help: &'static str,
+}
+
+fn texts(w: Weapon) -> WeaponTexts {
+    let (name, help) = match w {
         Weapon::Hand => (tr_mark!("fps.weapon_hand"), tr_mark!("fps.weapon_hand_help")),
         Weapon::Selector => (tr_mark!("fps.weapon_selector"), tr_mark!("fps.weapon_selector_help")),
         Weapon::Beam => (tr_mark!("fps.weapon_beam"), tr_mark!("fps.weapon_beam_help")),
         Weapon::Grabber => (tr_mark!("fps.weapon_grabber"), tr_mark!("fps.weapon_grabber_help")),
-    }
+    };
+    WeaponTexts { name, help }
 }
 
 /// The aimed folder (`aimed`) in a new tab.
@@ -108,8 +131,8 @@ impl Fps {
         if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
             return self.then(vcx, then);
         }
-        self.steer.glide = None;
-        self.arms.beam = Some((now, then));
+        self.steer.walk = None;
+        self.arms.beam = Some(Beam { fired: now, then });
         vcx.notify();
     }
 }
@@ -121,7 +144,7 @@ impl Arms {
             return;
         }
         self.weapon = w;
-        let (name, help) = texts(w);
+        let WeaponTexts { name, help } = texts(w);
         hud.toast(vcx, filemar_i18n::tf!("fps.weapon_taken", t(name), t(help)));
         vcx.notify();
     }
@@ -140,8 +163,7 @@ impl Arms {
 
     /// The beam's strength this frame (1 just fired, 0 none); an arrived one was taken by `advance`.
     pub(crate) fn beam_strength(&self, now: f64) -> f32 {
-        let Some((start, _)) = &self.beam else { return 0.0 };
-        1.0 - ((now - start) as f32 / tf::BEAM).clamp(0.0, 1.0)
+        self.beam.as_ref().map_or(0.0, |beam| 1.0 - beam.progress(now))
     }
 
     /// The weapons as numbered slots above the status bar's right end (in `area`), the held one lit.
@@ -151,7 +173,7 @@ impl Arms {
         let mut right = area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {
             let held = w == self.weapon;
-            let label = format!("{}  {}", w.number(), t(texts(w).0));
+            let label = format!("{}  {}", w.number(), t(texts(w).name));
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;
             let r = Rect::from_min_size(v2(right - width, y - tf::SLOT / 2.0), v2(width, tf::SLOT));

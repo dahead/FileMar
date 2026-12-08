@@ -11,7 +11,6 @@ publish = false
 filemar-core.workspace = true
 filemar-fs.workspace = true
 filemar-i18n.workspace = true
-filemar-platform.workspace = true
 filemar-ui-base.workspace = true
 filemar-view.workspace = true
 gpui.workspace = true

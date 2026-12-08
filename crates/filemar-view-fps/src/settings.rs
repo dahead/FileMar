@@ -2,7 +2,7 @@
 //! crosshair, labels, pixel size) and its keys on the Keyboard shortcuts page.
 
 use super::PREFS;
-use crate::model::{Action, CrosshairColor, CrosshairSize, FOVS, PixelSize};
+use crate::model::{Action, CrosshairColor, CrosshairSize, Fov, MouseSpeed, PixelSize};
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{Choice, t, tf, tr_mark};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_among, choice_of};
@@ -35,11 +35,11 @@ fn action_label(a: Action) -> &'static str {
 fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     r.section(t(super::SPEC.modes[0].label));
     let f = PREFS.get(views);
-    let fovs: Vec<(u16, String)> = FOVS.iter().map(|&d| (d, tf!("fps.degrees", d))).collect();
-    let fovs: Vec<(u16, &str)> = fovs.iter().map(|(d, l)| (*d, l.as_str())).collect();
+    let fovs = Fov::ALL.map(|fov| (fov, tf!("fps.degrees", fov.degrees())));
+    let fovs: Vec<(Fov, &str)> = fovs.iter().map(|(fov, l)| (*fov, l.as_str())).collect();
     choice_among(r, t("fps.field_of_view"), "", f.fov, &fovs, |s, v| _ = PREFS.change(s, |p| p.fov = v));
-    let speeds: Vec<(u8, String)> = (1..=10).map(|n| (n, n.to_string())).collect();
-    let speeds: Vec<(u8, &str)> = speeds.iter().map(|(n, l)| (*n, l.as_str())).collect();
+    let speeds: Vec<(MouseSpeed, String)> = MouseSpeed::all().map(|s| (s, s.number().to_string())).collect();
+    let speeds: Vec<(MouseSpeed, &str)> = speeds.iter().map(|(s, l)| (*s, l.as_str())).collect();
     choice_among(r, t("fps.mouse_speed"), t("fps.mouse_speed_help"), f.mouse_speed, &speeds, |s, v| {
         _ = PREFS.change(s, |p| p.mouse_speed = v)
     });

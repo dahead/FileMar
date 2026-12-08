@@ -138,7 +138,7 @@ impl Fps {
                 self.screen.visited.visit(place);
             }
             self.watch.live = Default::default();
-            self.steer.glide = None;
+            self.steer.walk = None;
             self.arms.beam = None;
         }
         self.steer.place(&self.level.room, synced.place);
@@ -149,7 +149,7 @@ impl Fps {
         let Some(pos) = vcx.core.shown().view().iter().position(|&i| i == item) else { return };
         self.sync(vcx);
         self.level.show_wing_of(vcx, pos);
-        self.steer.glide = None;
+        self.steer.walk = None;
         self.steer.face(&self.level.room, item);
         vcx.core.sel_mut().set_cursor(Some(item));
     }

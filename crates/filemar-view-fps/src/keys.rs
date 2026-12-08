@@ -60,7 +60,13 @@ impl ViewKeys for Fps {
             }
             Action::Parent => self.parent(vcx, cx),
             Action::Leave => self.leave_view(vcx, window),
-            _ => {}
+            // The actions that last while held were taken above.
+            Action::Forward
+            | Action::Back
+            | Action::StrafeLeft
+            | Action::StrafeRight
+            | Action::TurnLeft
+            | Action::TurnRight => {}
         }
         KeyUse::Used
     }

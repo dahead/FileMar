@@ -14,12 +14,18 @@ use filemar_view::explore::keys::{ActionSet, ExploreAction};
 use filemar_view::view_cx::ViewMut;
 use gpui::{App, Keystroke};
 
-/// The player and how it moves: a glide on its way and what follows it, the bits of the held walking and turning
-/// actions, whether Shift runs, when the last frame moved the player (`None`: standing still), the mouse look.
+/// A walk the view makes by itself: the glide and what happens when it ends.
+pub(crate) struct Walk {
+    pub(crate) glide: Glide,
+    pub(crate) then: Then,
+}
+
+/// The player and how it moves: a walk on its way, the held walking and turning actions, whether Shift runs, when
+/// the last frame moved the player (`None`: standing still), the mouse look.
 #[derive(Default)]
 pub(crate) struct Steering {
     pub(crate) player: Player,
-    pub(crate) glide: Option<(Glide, Then)>,
+    pub(crate) walk: Option<Walk>,
     pub(crate) held: ActionSet<Action>,
     pub(crate) run: bool,
     last: Option<f64>,
@@ -38,7 +44,7 @@ impl Steering {
     ) {
         let d = filemar_ui_base::anim::duration(duration, vcx.host().settings(cx));
         let glide = Glide { from: self.player.pose(), to, start: filemar_ui_base::anim::now(), duration: d };
-        self.glide = Some((glide, then));
+        self.walk = Some(Walk { glide, then });
         self.held.clear();
         vcx.notify();
     }
@@ -46,7 +52,7 @@ impl Steering {
     /// Turns and tilts the view by a pointer movement of `(dx, dy)` pixels.
     pub(crate) fn turn_by(&mut self, vcx: &mut ViewMut<'_>, dx: f32, dy: f32, cx: &mut App) {
         let s = super::PREFS.get(&vcx.host().settings(cx).views);
-        let k = tf::MOUSE_TURN * s.mouse_speed.clamp(1, 10) as f32 / 5.0;
+        let k = tf::MOUSE_TURN * s.mouse_speed.factor();
         let dy = if s.invert_y { -dy } else { dy };
         self.player.turn(dx * k);
         self.player.look(-dy * k * 1.2);
@@ -65,8 +71,8 @@ impl Steering {
     /// Moves the player along the running glide to where it is at `now`.
     pub(crate) fn glide_to(&mut self, now: f64, room: &Room) {
         let dt = self.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
-        let Some((glide, _)) = &self.glide else { return };
-        self.player.glide_to(glide.pose_at(now));
+        let Some(walk) = &self.walk else { return };
+        self.player.glide_to(walk.glide.pose_at(now));
         self.player.settle(room, dt);
         self.last = Some(now);
     }
@@ -74,7 +80,7 @@ impl Steering {
     /// Moves the player for the time since the last frame; returns whether the next frame moves on.
     pub(crate) fn step(&mut self, now: f64, room: &Room) -> bool {
         let dt = self.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
-        if self.glide.is_some() {
+        if self.walk.is_some() {
             self.glide_to(now, room);
             return true;
         }

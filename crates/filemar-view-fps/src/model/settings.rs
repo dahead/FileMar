@@ -9,10 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct FpsSettings {
-    /// Horizontal field of view in degrees.
-    pub fov: u16,
-    /// Mouse look speed, 1 (slow) to 10 (fast).
-    pub mouse_speed: u8,
+    pub fov: Fov,
+    pub mouse_speed: MouseSpeed,
     pub invert_y: bool,
     /// The view sways a little while walking (never with reduced motion).
     pub head_bob: bool,
@@ -27,8 +25,8 @@ pub(crate) struct FpsSettings {
 impl Default for FpsSettings {
     fn default() -> Self {
         FpsSettings {
-            fov: 75,
-            mouse_speed: 5,
+            fov: Fov::default(),
+            mouse_speed: MouseSpeed::default(),
             invert_y: false,
             head_bob: false,
             crosshair: CrosshairSize::Medium,
@@ -40,8 +38,91 @@ impl Default for FpsSettings {
     }
 }
 
-/// The fields of view the settings offer.
-pub(crate) const FOVS: [u16; 4] = [60, 75, 90, 105];
+/// The horizontal field of view, stored as its degrees.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u16", into = "u16")]
+pub(crate) enum Fov {
+    Deg60,
+    #[default]
+    Deg75,
+    Deg90,
+    Deg105,
+}
+
+impl Fov {
+    pub(crate) const ALL: [Fov; 4] = [Fov::Deg60, Fov::Deg75, Fov::Deg90, Fov::Deg105];
+
+    pub(crate) fn degrees(self) -> u16 {
+        match self {
+            Fov::Deg60 => 60,
+            Fov::Deg75 => 75,
+            Fov::Deg90 => 90,
+            Fov::Deg105 => 105,
+        }
+    }
+
+    pub(crate) fn radians(self) -> f32 {
+        f32::from(self.degrees()).to_radians()
+    }
+}
+
+/// Stored degrees that are none of the offered ones (a hand-written settings file) give the nearest one.
+impl From<u16> for Fov {
+    fn from(degrees: u16) -> Fov {
+        Fov::ALL.into_iter().min_by_key(|f| f.degrees().abs_diff(degrees)).unwrap_or_default()
+    }
+}
+
+impl From<Fov> for u16 {
+    fn from(fov: Fov) -> u16 {
+        fov.degrees()
+    }
+}
+
+/// The mouse look speed, 1 (slow) to 10 (fast), stored as that number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u8", into = "u8")]
+pub(crate) struct MouseSpeed(u8);
+
+impl MouseSpeed {
+    const SLOWEST: u8 = 1;
+    const FASTEST: u8 = 10;
+    const MIDDLE: u8 = 5;
+
+    /// Every speed, the slowest first.
+    pub(crate) fn all() -> impl Iterator<Item = MouseSpeed> {
+        (Self::SLOWEST..=Self::FASTEST).map(MouseSpeed)
+    }
+
+    /// The speed's number as the settings show it.
+    pub(crate) fn number(self) -> u8 {
+        self.0
+    }
+
+    /// How much faster than the middle speed the view turns.
+    pub(crate) fn factor(self) -> f32 {
+        f32::from(self.0) / f32::from(Self::MIDDLE)
+    }
+}
+
+impl Default for MouseSpeed {
+    fn default() -> Self {
+        MouseSpeed(Self::MIDDLE)
+    }
+}
+
+/// A stored number outside the range gives the nearest speed.
+impl From<u8> for MouseSpeed {
+    fn from(n: u8) -> MouseSpeed {
+        MouseSpeed(n.clamp(Self::SLOWEST, Self::FASTEST))
+    }
+}
+
+impl From<MouseSpeed> for u8 {
+    fn from(speed: MouseSpeed) -> u8 {
+        speed.0
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum CrosshairSize {

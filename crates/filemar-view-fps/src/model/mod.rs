@@ -17,6 +17,6 @@ pub(crate) use layout::Style;
 pub(crate) use plan::{Plan, Wing, WingId, guide_word, plan};
 pub(crate) use ray::{March, Side};
 pub(crate) use room::{Cell, DoorIx, Facing, Opening, Pose, Room};
-pub(crate) use settings::{Action, CrosshairColor, CrosshairSize, FOVS, FpsSettings, PixelSize};
+pub(crate) use settings::{Action, CrosshairColor, CrosshairSize, Fov, FpsSettings, MouseSpeed, PixelSize};
 pub(crate) use walk::{Glide, Player};
 pub(crate) use weapon::{Task, Weapon};

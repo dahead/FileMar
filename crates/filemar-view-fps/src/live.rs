@@ -13,7 +13,6 @@ use filemar_view::file_age::FileAge;
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use std::hash::{Hash, Hasher};
 
 /// A removed file fading out where it stood.
 #[derive(Clone, Copy)]
@@ -35,8 +34,7 @@ pub(crate) struct Watch {
 
 #[derive(Default)]
 pub(crate) struct Live {
-    /// New files by a hash of their name, with the time they came.
-    spawned: Vec<(u64, f64)>,
+    spawned: Vec<Spawned>,
     ghosts: Vec<Ghost>,
 }
 
@@ -53,10 +51,11 @@ pub(crate) struct Counts {
     read: SubfolderCounts,
 }
 
-fn hash_name(name: &std::ffi::OsStr) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    name.hash(&mut h);
-    h.finish()
+/// A new file growing out of the floor: the listing's key of its name (its item index may change while it grows)
+/// and when it came.
+struct Spawned {
+    name: u64,
+    since: f64,
 }
 
 impl Live {
@@ -75,7 +74,7 @@ impl Live {
         }
         let now = filemar_ui_base::anim::now();
         // The spots of a room built for other item indices stand for other files.
-        let room_fits = level.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
+        let room_fits = level.built.is_some_and(|b| vcx.core.content().accepts(b.view.index));
         for &i in applied.removed.iter().filter(|_| room_fits) {
             let Some(s) = level.room.spot_of(i) else { continue };
             let class = class(&vcx.read(), i);
@@ -84,7 +83,7 @@ impl Live {
             self.ghosts.push(Ghost { x: s.x, y: s.y, z, class, scale, start: now });
         }
         for &i in &applied.added {
-            self.spawned.push((hash_name(vcx.core.listing().os_name(i)), now));
+            self.spawned.push(Spawned { name: vcx.core.content().name_key(i), since: now });
         }
     }
 
@@ -93,10 +92,10 @@ impl Live {
         if self.spawned.is_empty() {
             return 1.0;
         }
-        let h = hash_name(vcx.core.listing().os_name(item));
-        match self.spawned.iter().rev().find(|s| s.0 == h) {
-            Some(&(_, t)) => {
-                let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
+        let name = vcx.core.content().name_key(item);
+        match self.spawned.iter().rev().find(|s| s.name == name) {
+            Some(s) => {
+                let k = ((now - s.since) as f32 / tf::SPAWN).clamp(0.0, 1.0);
                 1.0 - (1.0 - k) * (1.0 - k)
             }
             None => 1.0,
@@ -106,7 +105,7 @@ impl Live {
     /// Adds the fading removed files to `sprites`; returns whether any still fades or grows.
     pub(crate) fn ghosts(&mut self, now: f64, sprites: &mut Vec<SpriteDraw>) -> bool {
         self.ghosts.retain(|g| ((now - g.start) as f32) < tf::FADE);
-        self.spawned.retain(|s| ((now - s.1) as f32) < tf::SPAWN);
+        self.spawned.retain(|s| ((now - s.since) as f32) < tf::SPAWN);
         for g in &self.ghosts {
             let k = ((now - g.start) as f32 / tf::FADE).clamp(0.0, 1.0);
             sprites.push(SpriteDraw {

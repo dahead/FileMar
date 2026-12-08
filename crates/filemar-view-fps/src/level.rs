@@ -5,6 +5,7 @@
 use super::art::{DoorKind, RoomTheme};
 use super::{Target, Then};
 use crate::model::{self, DoorIx, Opening, Plan, Room, Style, WingId};
+use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::time::Timestamp;
@@ -24,11 +25,25 @@ pub(crate) struct Level {
     pub(crate) wing: WingId,
     pub(crate) room: Room,
     spot_names: Vec<u64>,
-    pub(crate) built: Option<(ViewStamp, u64, WingId)>,
+    pub(crate) built: Option<BuiltFor>,
     pub(crate) folder: Option<Place>,
     pub(crate) came_from: Option<Place>,
     pub(crate) theme: RoomTheme,
     pub(crate) light: f32,
+}
+
+/// What a room was built for: the shown items, the content's version and the wing.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct BuiltFor {
+    pub(crate) view: ViewStamp,
+    content: u64,
+    wing: WingId,
+}
+
+/// Where a player who walked out of a subfolder arrives: the wing that holds that folder, and its item.
+struct Arrival {
+    wing: WingId,
+    folder: ItemIx,
 }
 
 /// Where the player stands after the room changed.
@@ -64,16 +79,15 @@ impl Level {
     /// Keeps the room fitting the list: another folder spawns the player anew, a change of the same folder rebuilds
     /// the room around them. `None`: the room was already built for the list.
     pub(crate) fn sync(&mut self, vcx: &mut ViewMut<'_>) -> Option<Synced> {
-        let key = (vcx.core.view_stamp(), vcx.core.content().version());
-        if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
+        if self.built == Some(self.built_for(&vcx.read())) {
             return None;
         }
         let folder = if self.folder.as_ref() != vcx.core.place() { FolderVisit::New } else { FolderVisit::Same };
         // Spots go to the same files again: by their item indices while those still mean the same files, by their
         // names after a refresh that renumbered the items.
-        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.content().same_load(b.0.index))
+        let same_wing = self.built.is_some_and(|b| b.wing == self.wing && vcx.core.content().same_load(b.view.index))
             && folder == FolderVisit::Same;
-        let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
+        let renumbered = self.built.map(|b| b.view.index).filter(|&s| same_wing && !vcx.core.content().accepts(s));
         self.plan = model::plan(vcx.core.shown().view().len());
         if folder == FolderVisit::New {
             self.folder = vcx.core.place().cloned();
@@ -82,16 +96,16 @@ impl Level {
             self.wing = WingId::HALL;
         }
         let arrival = self.arrival(vcx);
-        if let Some((wing, _)) = arrival {
-            self.wing = wing;
+        if let Some(arrival) = &arrival {
+            self.wing = arrival.wing;
         }
         let mut keep = same_wing.then(|| std::mem::take(&mut self.room));
         if let (Some(room), Some(stamp)) = (keep.as_mut(), renumbered) {
             self.renumber_spots(vcx, room, stamp);
         }
         self.build_room(vcx, keep.as_ref());
-        self.built = Some((key.0, key.1, self.wing));
-        let door = arrival.and_then(|(_, folder)| self.room.door_of(Opening::Folder(folder)));
+        self.built = Some(self.built_for(&vcx.read()));
+        let door = arrival.and_then(|a| self.room.door_of(Opening::Folder(a.folder)));
         let place = match door {
             Some(door) => Placement::Arrive(door),
             None if folder == FolderVisit::New || !same_wing => Placement::Spawn,
@@ -121,12 +135,17 @@ impl Level {
     fn show_wing(&mut self, vcx: &mut ViewMut<'_>, w: WingId) {
         self.wing = w;
         self.build_room(vcx, None);
-        self.built = Some((vcx.core.view_stamp(), vcx.core.content().version(), w));
+        self.built = Some(self.built_for(&vcx.read()));
+    }
+
+    /// What a room built now is built for.
+    fn built_for(&self, vcx: &ViewRead<'_>) -> BuiltFor {
+        BuiltFor { view: vcx.core.view_stamp(), content: vcx.core.content().version(), wing: self.wing }
     }
 
     /// The wing the player arrives in after walking out of a subfolder and that folder's item (the player arrives
     /// at its door), once the folder is listed.
-    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<(WingId, ItemIx)> {
+    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<Arrival> {
         self.came_from.as_ref()?;
         if vcx.is_loading() {
             return None;
@@ -135,7 +154,7 @@ impl Level {
         let name = from.name()?;
         let pos = vcx.core.shown().view().iter().position(|&i| vcx.core.listing().os_name(i) == name)?;
         let item = vcx.core.shown().view()[pos];
-        Some((self.plan.leaf_of(pos), item))
+        Some(Arrival { wing: self.plan.leaf_of(pos), folder: item })
     }
 
     fn build_room(&mut self, vcx: &mut ViewMut<'_>, keep: Option<&Room>) {
@@ -205,7 +224,7 @@ impl Level {
     /// What the crosshair was on in the last paint (`aim`), while the room was built for the items shown now;
     /// `None` between a change of the list and the next paint.
     pub(crate) fn aimed(&self, vcx: &ViewRead<'_>, aim: Option<Target>) -> Option<Target> {
-        let current = self.built.is_some_and(|b| b.0 == vcx.core.view_stamp() && b.2 == self.wing);
+        let current = self.built.is_some_and(|b| b.view == vcx.core.view_stamp() && b.wing == self.wing);
         aim.filter(|_| current)
     }
 
@@ -242,7 +261,7 @@ impl Level {
         let name = |pos: usize| vcx.display_name(vcx.core.shown().view()[pos]);
         let before = (r.start > 0).then(|| name(r.start - 1));
         let after = (r.end < vcx.core.shown().view().len()).then(|| name(r.end));
-        let first = model::guide_word(name(r.start), before, crate::theme::GUIDE_MAX);
+        let first = model::guide_word(name(r.start), before, tf::GUIDE_MAX);
         let last = model::guide_word(name(r.end - 1), after, crate::theme::GUIDE_MAX);
         filemar_i18n::tf!("fps.wing_range", first, last)
     }
@@ -263,12 +282,9 @@ fn light(vcx: &ViewRead<'_>, w: &model::Wing) -> f32 {
     let newest =
         vcx.core.shown().view()[w.range.clone()].iter().filter_map(|&i| vcx.core.listing().item(i).modified).max();
     let now = Timestamp::now();
-    let ages = crate::theme::LIGHT_AGE;
-    let factor = match newest.map(|m| m.age(now)) {
-        Some(age) if age < ages[0].0 => ages[0].1,
-        Some(age) if age < ages[1].0 => ages[1].1,
-        Some(_) => ages[2].1,
-        None => 1.0,
-    };
-    crate::theme::LIGHT_RANGE * factor
+    let factor = newest.map_or(1.0, |m| {
+        let age = m.age(now);
+        tf::LIGHT_BANDS.iter().find(|band| age < band.within).map_or(tf::LIGHT_OLD, |band| band.factor)
+    });
+    tf::LIGHT_RANGE * factor
 }

@@ -530,7 +530,7 @@ Two sub-steps at different places in the order:
   `de.po`); the stand-in that puts them at the epoch (`AxisTime::of_item`, made in D1c) is removed.
 - Findings: TI1, TI2, TI3, TI4, TI5, TI7, TI9, TI10, TI11, TI12, TI13.
 
-#### D36 First-person view
+#### D36 First-person view **done**
 
 - `FileClass` as the zone, `Vec<Cell>`, `DoorIx`/`WingId`/`SpotIx`/`SpriteIx`, `PanelHit` (D30), `KeyBindings` (D30),
   `ActionSet`, `SpriteLook`, `Pose`/`Facing`/`CellPos`, `RoomTheme`, `Task`.

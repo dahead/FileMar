@@ -24,8 +24,15 @@ const CLICK_SLOP: f32 = 4.0;
 pub(crate) struct Look {
     /// The pointer is captured for looking around.
     pub(crate) locked: bool,
-    /// Without pointer lock: where the left button went down and how far it moved since.
-    drag: Option<(V2, f32)>,
+    /// Without pointer lock: the left button is down.
+    drag: Option<Drag>,
+}
+
+/// A look around with the left button held: where the pointer was last and how far it moved since the press.
+#[derive(Clone, Copy)]
+struct Drag {
+    last: V2,
+    moved: f32,
 }
 
 impl Look {
@@ -82,7 +89,7 @@ impl ViewMouse for Fps {
                 if window.lock_pointer() {
                     self.steer.look.locked = true;
                 } else {
-                    self.steer.look.drag = Some((p, 0.0));
+                    self.steer.look.drag = Some(Drag { last: p, moved: 0.0 });
                 }
                 vcx.notify();
             }
@@ -101,13 +108,13 @@ impl ViewMouse for Fps {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, _: bool, cx: &mut App) -> Option<RowsMove> {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
-        if let Some((last, moved)) = self.steer.look.drag {
+        if let Some(Drag { last, moved }) = self.steer.look.drag {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.steer.look.drag = None;
                 return None;
             }
             let d = p - last;
-            self.steer.look.drag = Some((p, moved + d.x.abs() + d.y.abs()));
+            self.steer.look.drag = Some(Drag { last: p, moved: moved + d.x.abs() + d.y.abs() });
             self.steer.turn_by(vcx, d.x, d.y, cx);
         }
         None
@@ -122,8 +129,8 @@ impl ViewMouse for Fps {
 
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
         if e.button == MouseButton::Left
-            && let Some((_, moved)) = self.steer.look.drag.take()
-            && moved < CLICK_SLOP
+            && let Some(drag) = self.steer.look.drag.take()
+            && drag.moved < CLICK_SLOP
         {
             self.fire_weapon(vcx, task_of(e.modifiers), cx);
         }

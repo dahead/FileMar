@@ -8,7 +8,7 @@ use super::hud::{FpsHud, key_label};
 use super::labels::label_colors;
 use super::pack::Pack;
 use super::{Fps, Overlay, Target};
-use crate::model::Action;
+use crate::model::{Action, Task};
 use crate::theme as tf;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
@@ -43,17 +43,17 @@ impl Fps {
                     self.screen.overlay = Overlay::None;
                 }
             }
-            Overlay::Inventory => match action {
-                _ if close => self.screen.overlay = Overlay::None,
-                Some(Action::Inventory) => self.screen.overlay = Overlay::None,
-                Some(Action::PickUp) => {
+            Overlay::Inventory => {
+                if close || action == Some(Action::Inventory) {
                     self.screen.overlay = Overlay::None;
-                    let mode = if m.shift { TransferMode::Move } else { TransferMode::Copy };
-                    self.pack.drop(vcx, mode, &mut self.screen);
+                } else if action == Some(Action::PickUp) {
+                    self.screen.overlay = Overlay::None;
+                    let task = if m.shift { Task::Second } else { Task::Primary };
+                    self.pack.drop(vcx, task.drop_mode(), &mut self.screen);
+                } else if key == Some(Key::Delete) {
+                    self.pack.empty(vcx, &mut self.screen);
                 }
-                _ if key == Some(Key::Delete) => self.pack.empty(vcx, &mut self.screen),
-                _ => {}
-            },
+            }
             Overlay::List(f) => match f.key(ks, &vcx.read(), &LIST_STYLE, cx) {
                 FinderKey::Close => self.screen.overlay = Overlay::None,
                 FinderKey::Choose => {
@@ -78,17 +78,20 @@ impl Fps {
             }
             return vcx.notify();
         }
-        match (self.screen.hud.panel.hit(p), &self.screen.overlay) {
-            (None, _) if self.screen.hud.panel.in_frame(p) => {}
-            (None, _) => self.screen.overlay = Overlay::None,
-            (Some(PanelHit::Drop(mode)), _) => self.pack.drop(vcx, mode, &mut self.screen),
-            (Some(PanelHit::LetGo), _) => self.pack.empty(vcx, &mut self.screen),
-            (Some(PanelHit::Row(row)), Overlay::List(_)) if button == MouseButton::Left => {
-                if let Some(item) = self.screen.choose(vcx, Some(row)) {
+        match self.screen.hud.panel.hit(p) {
+            None if self.screen.hud.panel.in_frame(p) => {}
+            None => self.screen.overlay = Overlay::None,
+            Some(PanelHit::Drop(mode)) => self.pack.drop(vcx, mode, &mut self.screen),
+            Some(PanelHit::LetGo) => self.pack.empty(vcx, &mut self.screen),
+            Some(PanelHit::Row(row)) => {
+                if button == MouseButton::Left
+                    && let Some(item) = self.screen.choose(vcx, Some(row))
+                {
                     self.teleport_to(vcx, item);
                 }
             }
-            _ => {}
+            // Doors are the automap's, which takes its clicks above.
+            Some(PanelHit::Own(OwnHit::Door(_))) => {}
         }
         vcx.notify();
     }
@@ -152,10 +155,10 @@ impl FpsHud {
         if let Overlay::List(f) = &mut self.overlay {
             f.drop_stale(vcx.core);
         }
-        let title = match &self.overlay {
-            Overlay::List(f) if f.source() == Source::Items => t("fps.teleport_to_item"),
-            Overlay::List(_) => t("fps.teleporters"),
-            _ => return,
+        let Overlay::List(f) = &self.overlay else { return };
+        let title = match f.source() {
+            Source::Items => t("fps.teleport_to_item"),
+            Source::Places => t("fps.teleporters"),
         };
         let r = self.panel_frame(vcx.host(), pt, area, tf::LIST_ROWS + 1, title);
         let Overlay::List(f) = &self.overlay else { return };
