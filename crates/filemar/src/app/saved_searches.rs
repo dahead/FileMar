@@ -235,7 +235,7 @@ pub(super) fn row_menu(row: &Row, id: SavedSearchId, moves: Vec<MenuEntry>, cx: 
         let entity = entity.clone();
         move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| f(root, id, window, cx))
     };
-    let Some(place) = row.place().cloned() else { return Vec::new() };
+    let Some(place) = row.place() else { return Vec::new() };
     let (here, tab) = (place.clone(), place);
     let (go, new_tab, rename) = (entity.clone(), entity.clone(), entity.clone());
     let renamed = row.clone();

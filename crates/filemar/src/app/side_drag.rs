@@ -45,7 +45,7 @@ fn landing(style: StyleRefinement, fits: bool, from: usize, to: usize, p: &Palet
 /// Where `row` stands in the list behind its section, when the user orders that list (its own rows, not the
 /// subfolders of the folder tree).
 pub(super) fn reorder_index(row: &Row, cx: &App) -> Option<usize> {
-    if row.sub {
+    if row.is_sub() {
         return None;
     }
     let settings = SettingsStore::read(cx);

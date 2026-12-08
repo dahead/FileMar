@@ -2,8 +2,7 @@
 //! keyboard focus, the folder tree and the width being dragged.
 
 use super::cloud;
-use super::row::{CloudTag, Entry, NetLink, Row, RowAction, RowNetwork, RowState, RowTarget, Sources};
-use super::row::{action_row, plain_row};
+use super::row::{CloudAccount, Entry, NetLink, Row, RowKind, RowNetwork, RowState, Sources};
 use super::servers;
 use super::tree::Tree;
 use filemar_core::navigation::FavoriteTarget;
@@ -16,28 +15,61 @@ use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-/// The platform's location group listed in `section` (`None` for the favorites).
-fn location_group(section: Section) -> Option<LocationGroup> {
-    Some(match section {
-        Section::Favorites | Section::Tags | Section::SavedSearches => return None,
-        Section::QuickAccess => LocationGroup::User,
-        Section::Cloud => LocationGroup::Cloud,
-        Section::Drives => LocationGroup::Drives,
-        Section::Network => LocationGroup::Network,
-    })
+/// Where a section's rows come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SectionSource {
+    /// A list the user fills (favorites, tags, saved searches): it stays in the pane while empty, with a line that
+    /// says how to fill it.
+    UserList(UserList),
+    /// The platform's locations of a group, which a section without any leaves out of the pane.
+    Locations(LocationGroup),
 }
 
-/// See [`Sidebar::built`].
-type BuiltFrom = (u64, bool, u64, u64, u64, u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UserList {
+    Favorites,
+    Tags,
+    SavedSearches,
+}
+
+impl SectionSource {
+    fn of(section: Section) -> SectionSource {
+        match section {
+            Section::Favorites => SectionSource::UserList(UserList::Favorites),
+            Section::Tags => SectionSource::UserList(UserList::Tags),
+            Section::SavedSearches => SectionSource::UserList(UserList::SavedSearches),
+            Section::QuickAccess => SectionSource::Locations(LocationGroup::User),
+            Section::Cloud => SectionSource::Locations(LocationGroup::Cloud),
+            Section::Drives => SectionSource::Locations(LocationGroup::Drives),
+            Section::Network => SectionSource::Locations(LocationGroup::Network),
+        }
+    }
+}
+
+/// What the entries were built from: they are rebuilt when any of it changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PaneInputs {
+    /// The settings' version.
+    settings: u64,
+    /// Whether the locations were known.
+    locations_known: bool,
+    /// The network snapshot's version.
+    network: u64,
+    /// The folder tree's version.
+    tree: u64,
+    /// The rsync pairs' state (`Sources::sync_version`).
+    sync: u64,
+    /// The server connections' version.
+    servers: u64,
+}
 
 #[derive(Default)]
 pub(crate) struct Sidebar {
     collapsed: HashSet<Section>,
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     focus: Option<usize>,
-    /// What the entries were built from: settings version, whether the locations were known, the network
-    /// snapshot's version, the tree's version and the rsync pairs' state (`Sources::sync_version`).
-    built: Option<BuiltFrom>,
+    /// What the entries were built from (`None`: not built yet).
+    built: Option<PaneInputs>,
     entries: Vec<Entry>,
     /// The pane's width is being dragged.
     resizing: bool,
@@ -113,12 +145,18 @@ impl Sidebar {
     /// Rebuilds the entries when the settings, the locations or the network changed.
     pub(crate) fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, case, .. } = *sources;
-        let servers = filemar_remote::hub().version();
-        let key = (version, locations.is_some(), net.version, self.tree.version(), sources.sync_version, servers);
-        if self.built == Some(key) {
+        let inputs = PaneInputs {
+            settings: version,
+            locations_known: locations.is_some(),
+            network: net.version,
+            tree: self.tree.version(),
+            sync: sources.sync_version,
+            servers: filemar_remote::hub().version(),
+        };
+        if self.built == Some(inputs) {
             return;
         }
-        self.built = Some(key);
+        self.built = Some(inputs);
         self.entries.clear();
         let layout = &settings.navigation.sidebar_sections;
         let home = std::env::home_dir();
@@ -126,32 +164,34 @@ impl Sidebar {
             if layout.is_hidden(section) {
                 continue;
             }
-            let rows = match (section, locations, location_group(section)) {
-                (Section::Favorites, ..) => favorite_rows(settings, case),
-                (Section::Tags, ..) => tag_rows(settings),
-                (Section::SavedSearches, ..) => saved_search_rows(settings),
-                (Section::Cloud, Some(locations), Some(group)) => {
+            let source = SectionSource::of(section);
+            let rows = match (source, locations) {
+                (SectionSource::UserList(UserList::Favorites), _) => favorite_rows(settings, case),
+                (SectionSource::UserList(UserList::Tags), _) => tag_rows(settings),
+                (SectionSource::UserList(UserList::SavedSearches), _) => saved_search_rows(settings),
+                (SectionSource::Locations(_), None) => Vec::new(),
+                (SectionSource::Locations(group), Some(locations)) => {
                     let mut rows = location_rows(section, group, locations, net);
-                    rows.extend(cloud::pair_rows(settings, sources));
-                    cloud::arrange(rows, settings, home.as_deref())
-                }
-                (Section::Network, Some(locations), Some(group)) => {
-                    let mut rows = location_rows(section, group, locations, net);
-                    rows.extend(servers::rows(settings, net));
+                    match group {
+                        LocationGroup::Cloud => {
+                            rows.extend(cloud::pair_rows(settings, sources));
+                            rows = cloud::arrange(rows, settings, home.as_deref());
+                        }
+                        LocationGroup::Network => rows.extend(servers::rows(settings, net)),
+                        _ => {}
+                    }
                     rows
                 }
-                (_, Some(locations), Some(group)) => location_rows(section, group, locations, net),
-                _ => Vec::new(),
             };
-            self.push_section(section, rows);
+            self.push_section(section, source, rows);
         }
     }
 
-    fn push_section(&mut self, section: Section, rows: Vec<Row>) {
+    fn push_section(&mut self, section: Section, source: SectionSource, rows: Vec<Row>) {
         if rows.is_empty() {
-            // The lists the user fills stay in the pane while empty, with a line that says how to fill them.
-            if matches!(section, Section::Favorites | Section::Tags | Section::SavedSearches) {
-                self.entries.extend([Entry::Header(section), Entry::Empty(section)]);
+            match source {
+                SectionSource::UserList(_) => self.entries.extend([Entry::Header(section), Entry::Empty(section)]),
+                SectionSource::Locations(_) => {}
             }
             return;
         }
@@ -201,8 +241,7 @@ impl Sidebar {
 /// One row per tag, in tag list order.
 fn tag_rows(settings: &Settings) -> Vec<Row> {
     let row = |d: &filemar_core::tags::TagDef| {
-        let place = RowTarget::Place(Place::Tag(d.id()));
-        Row { tag_color: Some(d.color), ..plain_row(Section::Tags, d.name.to_string().into(), place) }
+        Row::new(Section::Tags, d.name.to_string().into(), RowKind::Tag { id: d.id(), color: d.color })
     };
     settings.list.tags.iter().flatten().map(row).collect()
 }
@@ -210,8 +249,7 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
 /// One row per saved search, in their order.
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     let row = |s: &filemar_fs::search::SavedSearch| {
-        let place = RowTarget::Place(Place::SavedSearch(s.id));
-        plain_row(Section::SavedSearches, s.name.clone().into(), place)
+        Row::new(Section::SavedSearches, s.name.clone().into(), RowKind::SavedSearch(s.id))
     };
     settings.search.saved_searches.iter().map(row).collect()
 }
@@ -221,11 +259,12 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
     let row = |f: &filemar_core::navigation::Favorite| match f.target() {
         FavoriteTarget::Folder(place) => {
             let name = filemar_ui_base::place_label::PlaceLabel::label(place, &settings.search.saved_searches);
-            plain_row(Section::Favorites, name.into_owned().into(), RowTarget::Place(place.clone()))
+            let kind = RowKind::Place { place: place.clone(), icon: None };
+            Row::new(Section::Favorites, name.into_owned().into(), kind)
         }
         FavoriteTarget::File(path) => {
             let name = path.name().map_or_else(|| path.to_string(), |n| n.into_owned());
-            plain_row(Section::Favorites, name.into(), RowTarget::File(path.clone()))
+            Row::new(Section::Favorites, name.into(), RowKind::File(path.clone()))
         }
     };
     settings.navigation.favorites.shown(case).map(row).collect()
@@ -240,14 +279,14 @@ fn location_rows(
 ) -> Vec<Row> {
     let drives = group == LocationGroup::Drives;
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
-    let this_pc = drives.then(|| Row {
-        icon: Some(PlaceIcon::ThisPc),
-        ..plain_row(section, t("common.this_pc").into(), RowTarget::Place(Place::ThisPc))
+    let this_pc = drives.then(|| {
+        let kind = RowKind::Place { place: Place::ThisPc, icon: Some(PlaceIcon::ThisPc) };
+        Row::new(section, t("common.this_pc").into(), kind)
     });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name.label()).into();
-        Row { icon: Some(PlaceIcon::Trash), ..plain_row(section, name, RowTarget::Place(Place::Trash)) }
+        Row::new(section, name, RowKind::Place { place: Place::Trash, icon: Some(PlaceIcon::Trash) })
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
     // included).
@@ -265,7 +304,6 @@ fn location_rows(
         Row {
             section,
             name: l.label().into_owned().into(),
-            target: RowTarget::Place(Place::Folder(l.path.clone())),
             indent: l.indent,
             state: RowState {
                 dim: !connected || unreachable,
@@ -273,31 +311,29 @@ fn location_rows(
                 network: (group == LocationGroup::Network)
                     .then(|| RowNetwork { link: NetLink::of(connected), source: l.network.clone().map(Box::new) }),
             },
-            sub: false,
-            tag_color: None,
-            // A remembered drive the monitor found connected shows as connected.
-            icon: PlaceIcon::of(match l.kind {
-                LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
-                kind => kind,
-            }),
-            cloud: match (l.kind, &l.cloud) {
-                (LocationKind::Cloud(provider), Some(entry)) => Some(Box::new(CloudTag {
-                    provider,
-                    id: entry.id.clone(),
-                    account: entry.account.clone(),
-                    pair: None,
-                })),
-                _ => None,
+            kind: match (l.kind, &l.cloud) {
+                (LocationKind::Cloud(provider), Some(entry)) => RowKind::Cloud {
+                    folder: l.path.clone(),
+                    account: Box::new(CloudAccount { provider, id: entry.id.clone(), account: entry.account.clone() }),
+                },
+                (kind, _) => RowKind::Place {
+                    place: Place::Folder(l.path.clone()),
+                    // A remembered drive the monitor found connected shows as connected.
+                    icon: PlaceIcon::of(match kind {
+                        LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
+                        kind => kind,
+                    }),
+                },
             },
         }
     }));
     let mut rows: Vec<Row> = rows.collect();
     // Volumes that are not mounted follow the drives, grayed; a click mounts them.
     if drives {
-        rows.extend(net.volumes.iter().map(|v| {
-            let row = action_row(section, v.name.clone().into(), RowAction::Mount(v.device.clone()));
-            Row { icon: Some(PlaceIcon::FixedDrive), ..row }
-        }));
+        let unmounted = |v: &filemar_platform::Volume| {
+            Row::new(section, v.name.clone().into(), RowKind::Mount(v.device.clone())).dimmed()
+        };
+        rows.extend(net.volumes.iter().map(unmounted));
     }
     rows
 }

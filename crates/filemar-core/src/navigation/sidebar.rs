@@ -47,6 +47,23 @@ impl SidebarSection {
     }
 }
 
+/// Whether a section is in the pane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Visibility {
+    Shown,
+    Hidden,
+}
+
+impl Visibility {
+    /// The other one.
+    pub fn toggled(self) -> Visibility {
+        match self {
+            Visibility::Shown => Visibility::Hidden,
+            Visibility::Hidden => Visibility::Shown,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SectionLayout {
@@ -98,9 +115,13 @@ impl SectionLayout {
         self.hidden.contains(&section)
     }
 
-    pub fn set_hidden(&mut self, section: SidebarSection, hidden: bool) {
+    pub fn visibility(&self, section: SidebarSection) -> Visibility {
+        if self.is_hidden(section) { Visibility::Hidden } else { Visibility::Shown }
+    }
+
+    pub fn set_visibility(&mut self, section: SidebarSection, visibility: Visibility) {
         self.hidden.retain(|&s| s != section);
-        if hidden {
+        if visibility == Visibility::Hidden {
             self.hidden.push(section);
         }
     }

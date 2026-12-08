@@ -11,7 +11,7 @@ use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::ops::rename::RenameKind;
-use crate::sidebar::{Row, RowTarget, Section};
+use crate::sidebar::{Row, RowKind, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags::TagNameProblem;
 use filemar_core::undo::UndoEntry;
@@ -62,9 +62,9 @@ impl RenameProblem {
 
 /// A row being renamed in place.
 pub(super) struct SideRename {
-    /// The row: its section and what it leads to.
+    /// The row: its section and what it stands for.
     section: Section,
-    row: RowTarget,
+    row: RowKind,
     target: Target,
     original: String,
     input: Entity<TextInput>,
@@ -83,13 +83,13 @@ pub(super) fn side_item_movable(row: &Row) -> bool {
     }
     let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
     // A root (`/`, a drive, a share, a server's root) is never moved.
-    let root = match &row.target {
-        RowTarget::Place(Place::Folder(path)) => path.parent().is_none(),
-        RowTarget::Place(Place::Remote(at)) => at.is_root(),
-        RowTarget::Place(_) | RowTarget::Action(_) => false,
-        RowTarget::File(_) => return true,
+    let root = match (&row.kind, row.place()) {
+        (RowKind::File(_), _) => return true,
+        (_, Some(Place::Folder(path))) => path.parent().is_none(),
+        (_, Some(Place::Remote(at))) => at.is_root(),
+        (_, Some(_) | None) => false,
     };
-    !root && (row.sub || (row.state.network.is_none() && !fixed))
+    !root && (row.is_sub() || (row.state.network.is_none() && !fixed))
 }
 
 /// What renaming `row` would change and its current name; `None` for rows that cannot be renamed.
@@ -102,9 +102,10 @@ fn rename_target(row: &Row, cx: &App) -> Option<(Target, String)> {
         return Some((Target::Tag(tag.clone()), tag.to_string()));
     }
     // Only a folder or file on this computer is renamed from here.
-    let path = match &row.target {
-        RowTarget::Place(Place::Folder(path)) | RowTarget::File(ItemPath::Local(path)) => path,
-        RowTarget::Place(_) | RowTarget::File(ItemPath::Remote(_)) | RowTarget::Action(_) => return None,
+    let path = match &row.kind {
+        RowKind::File(ItemPath::Local(path)) => path,
+        RowKind::File(ItemPath::Remote(_)) => return None,
+        _ => row.local_folder()?,
     };
     let name = path.file_name()?.to_string_lossy().into_owned();
     side_item_movable(row).then(|| (Target::Item(path.clone()), name))
@@ -130,7 +131,7 @@ impl NavPane {
 
     /// `row` is being renamed.
     pub(super) fn renaming(&self, row: &Row) -> bool {
-        self.side_rename.as_ref().is_some_and(|r| r.section == row.section && r.row == row.target)
+        self.side_rename.as_ref().is_some_and(|r| r.section == row.section && r.row == row.kind)
     }
 
     /// Rename on `row`: the next part of the name while it is renamed, else its name turns into a text field.
@@ -180,7 +181,7 @@ impl NavPane {
         });
         self.side_rename = Some(SideRename {
             section: row.section,
-            row: row.target.clone(),
+            row: row.kind.clone(),
             target,
             original,
             input,

@@ -14,7 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
-use crate::sidebar::{Entry, NetLink, Row, RowTarget, Section, SideAction};
+use crate::sidebar::{Entry, NetLink, Row, RowKind, Section, SideAction};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::Move;
 use filemar_core::keys::Key;
@@ -207,7 +207,9 @@ impl NavPane {
         changed: &crate::watch::Changed,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        if self.sidebar.tree_mut().folder_changed(folder, changed) {
+        // Only folders on this computer are in the tree.
+        let Some(folder) = crate::archive::local_path(folder) else { return };
+        if self.sidebar.tree_mut().folder_changed(&folder, changed) {
             wcx.request(WindowRequest::Notify);
         }
     }
@@ -278,16 +280,20 @@ fn side_row(
     let color = folder.and_then(|folder| colors.inherited(folder));
     // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
     // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.
-    let by_place = row.sub || row.section == crate::sidebar::Section::Favorites;
-    let place = row.icon.or_else(|| {
+    let by_place = row.is_sub() || row.section == crate::sidebar::Section::Favorites;
+    let at = row.place();
+    let place = row.icon().or_else(|| {
         let places = || Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).0;
-        row.place().filter(|_| by_place).and_then(|place| places().of(place))
+        at.as_ref().filter(|_| by_place).and_then(|place| places().of(place))
     });
     let place = place.filter(|place| !(place.is_folder() && color.is_some()));
-    let cached = match (&row.target, place) {
-        (RowTarget::File(file), _) => cached_file_icon(&file.to_path_buf(), icon_size, window, cx),
-        (RowTarget::Place(at), Some(place)) => cached_place_icon(place, &at.to_path(), icon_size, window, cx),
-        (_, Some(place)) => cached_place_icon(place, std::path::Path::new(""), icon_size, window, cx),
+    let cached = match (&row.kind, place) {
+        (RowKind::File(file), _) => cached_file_icon(&file.to_path_buf(), icon_size, window, cx),
+        (_, Some(place)) => {
+            // A row that stands for an action has no place: its icon is the kind's alone.
+            let path = at.as_ref().map(Place::to_path).unwrap_or_default();
+            cached_place_icon(place, &path, icon_size, window, cx)
+        }
         (_, None) => cached_folder_icon(color, icon_size, window, cx),
     };
     let folder = color.map(RgbExt::to_rgba);
@@ -298,12 +304,12 @@ fn side_row(
     let opacity = if row.state.dim { 0.45 } else { 1.0 };
     let icon = match cached {
         // A tag: its color as a dot, like the dots in the lists and menus.
-        _ if row.tag_color.is_some() => div()
+        _ if let RowKind::Tag { color, .. } = &row.kind => div()
             .size_full()
             .flex()
             .items_center()
             .justify_center()
-            .child(div().size(px(10.0 * zoom)).rounded_full().when_some(row.tag_color, |d, c| d.bg(c.to_rgba())))
+            .child(div().size(px(10.0 * zoom)).rounded_full().bg(color.to_rgba()))
             .into_any_element(),
         _ if row.saved_search().is_some() => {
             crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element()
@@ -325,18 +331,16 @@ fn side_row(
         .children(super::side_marks::pair_mark(row, p));
     let expander = expander(pane, row, index, zoom, p, cx);
     // Virtual folders have no path worth showing: their name says it.
-    let mut tip = match &row.target {
-        RowTarget::Place(place) if !place.is_virtual() => place.address(&[]).into_owned(),
-        RowTarget::File(file) => file.to_string(),
-        RowTarget::Place(_) | RowTarget::Action(_) => row.name.to_string(),
+    let mut tip = match (&row.kind, &at) {
+        (RowKind::File(file), _) => file.to_string(),
+        (_, Some(place)) if !place.is_virtual() => place.address(&[]).into_owned(),
+        (_, Some(_) | None) => row.name.to_string(),
     };
     if let Some(source) = row.state.network.as_ref().and_then(|network| network.source.as_ref()) {
         tip.push('\n');
         tip.push_str(&source.to_string());
     }
-    if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
-        super::side_marks::cloud_tip(&mut tip, tag, row.state.dim);
-    }
+    super::side_marks::cloud_tip(&mut tip, row);
     if row.state.unreachable {
         tip.push('\n');
         tip.push_str(t("sidebar.not_reachable"));
@@ -346,13 +350,13 @@ fn side_row(
     }
     let (open, menu_row) = (row.open_action(), row.clone());
     // A middle click opens the folder in a new tab; on a row that stands for an action it runs the action.
-    let middle = match row.place() {
+    let middle = match &at {
         Some(place) => SideAction::GoNewTab(place.clone()),
         None => row.open_action(),
     };
     let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
     // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
-    let drop_folder = row.place().filter(|place| !row.state.unreachable && !place.is_virtual()).cloned();
+    let drop_folder = at.filter(|place| !row.state.unreachable && !place.is_virtual());
     let file = row.is_file();
     let renaming = pane.renaming(row);
     let label = pane.row_label(row, zoom, p, window, cx);
@@ -413,7 +417,7 @@ fn expander(pane: &NavPane, row: &Row, index: usize, zoom: f32, p: &Palette, cx:
         div().id(("side_expand", index)).flex().flex_none().items_center().justify_center().size(px(12.0 * zoom));
     let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) else { return slot.into_any_element() };
     let open = pane.sidebar.tree().is_expanded(row.section, folder);
-    let (section, path) = (row.section, folder.to_path_buf());
+    let (section, path) = (row.section, folder.clone());
     slot.rounded(px(3.0))
         .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
         .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))

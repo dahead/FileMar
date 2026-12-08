@@ -1,8 +1,8 @@
 //! Small marks on navigation pane icons and the cloud rows' tooltips: an unreachable network location (red cross),
 //! an rsync pair that runs (sync arrows in the accent color) or whose last run failed (amber "!").
 
-use crate::sidebar::{CloudTag, Row};
-use filemar_core::cloud::{CloudProvider, SyncOutcome};
+use crate::sidebar::{CloudAccount, PairState, Row, RowKind};
+use filemar_core::cloud::SyncOutcome;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Palette;
@@ -23,7 +23,7 @@ pub(super) fn unreachable() -> impl IntoElement {
 
 /// An rsync pair's mark: running, or its last run failed.
 pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
-    let state = row.cloud.as_ref()?.pair.as_ref()?;
+    let state = row.pair()?;
     let dot = |color| div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(color);
     if state.busy {
         let mark = crate::widgets::pen::icon(9.0, gpui::white(), |p| {
@@ -45,43 +45,53 @@ pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
     None
 }
 
-/// The tooltip lines of a cloud row: the provider and account; an rsync pair's two sides, its last run and result.
-pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
-    tip.push('\n');
-    match &tag.pair {
-        Some(state) => {
-            tip.push_str(&state.route.to_string());
-            if dim {
-                tip.push('\n');
-                tip.push_str(t("cloud.local_folder_missing"));
-            }
+/// The tooltip lines of a cloud row: a sync client's provider and account; an rsync pair's two sides, its last run
+/// and result. Nothing for any other row.
+pub(super) fn cloud_tip(tip: &mut String, row: &Row) {
+    match &row.kind {
+        RowKind::Cloud { account, .. } => {
             tip.push('\n');
-            if state.busy {
-                tip.push_str(t("cloud.sync_running"));
-            } else {
-                match &state.last {
-                    None => tip.push_str(t("cloud.never_synced")),
-                    Some(run) => {
-                        let mut when = String::new();
-                        filemar_ui_base::format::date_format().write(run.at, Timestamp::now(), &mut when);
-                        let line = match &run.outcome {
-                            SyncOutcome::Done => filemar_i18n::tf!("cloud.last_sync_ok", when),
-                            SyncOutcome::Cancelled => {
-                                filemar_i18n::tf!("cloud.last_sync_failed", when, t("cloud.sync_cancelled"))
-                            }
-                            SyncOutcome::Failed(failure) => filemar_i18n::tf!("cloud.last_sync_failed", when, failure),
-                        };
-                        tip.push_str(&line);
-                    }
-                }
-            }
+            account_tip(tip, account);
         }
-        None => {
-            tip.push_str(t(tag.provider.title()));
-            if let Some(account) = tag.account.as_ref().filter(|_| tag.provider != CloudProvider::Rsync) {
-                tip.push_str(" – ");
-                tip.push_str(account);
-            }
+        RowKind::Pair { state, .. } => {
+            tip.push('\n');
+            pair_tip(tip, state, row.state.dim);
+        }
+        _ => {}
+    }
+}
+
+fn account_tip(tip: &mut String, account: &CloudAccount) {
+    tip.push_str(t(account.provider.title()));
+    if let Some(name) = &account.account {
+        tip.push_str(" – ");
+        tip.push_str(name);
+    }
+}
+
+/// `missing`: the pair's folder on this computer is not there.
+fn pair_tip(tip: &mut String, state: &PairState, missing: bool) {
+    tip.push_str(&state.route.to_string());
+    if missing {
+        tip.push('\n');
+        tip.push_str(t("cloud.local_folder_missing"));
+    }
+    tip.push('\n');
+    if state.busy {
+        tip.push_str(t("cloud.sync_running"));
+        return;
+    }
+    match &state.last {
+        None => tip.push_str(t("cloud.never_synced")),
+        Some(run) => {
+            let mut when = String::new();
+            filemar_ui_base::format::date_format().write(run.at, Timestamp::now(), &mut when);
+            let line = match &run.outcome {
+                SyncOutcome::Done => filemar_i18n::tf!("cloud.last_sync_ok", when),
+                SyncOutcome::Cancelled => filemar_i18n::tf!("cloud.last_sync_failed", when, t("cloud.sync_cancelled")),
+                SyncOutcome::Failed(failure) => filemar_i18n::tf!("cloud.last_sync_failed", when, failure),
+            };
+            tip.push_str(&line);
         }
     }
 }

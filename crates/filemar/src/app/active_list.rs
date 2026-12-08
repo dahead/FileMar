@@ -59,7 +59,7 @@ impl ActiveList {
     fn item_properties(wcx: &mut WinCx<'_, '_>) {
         if let Some(row) = wcx.read.pane_row() {
             let root = row.local_folder().is_some_and(|folder| folder.parent().is_none());
-            let volume = !row.sub
+            let volume = !row.is_sub()
                 && row.place().is_some_and(|place| !place.is_remote())
                 && (row.section == crate::sidebar::Section::Drives || row.state.network.is_some() || root);
             let of = match row.local_folder().filter(|_| volume) {

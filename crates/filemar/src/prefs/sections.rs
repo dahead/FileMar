@@ -5,6 +5,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::Tooltip;
 use crate::widgets::controls::{help_text, small_button, switch};
 use filemar_core::navigation::SidebarSection as Section;
+use filemar_core::navigation::Visibility;
 use filemar_core::settings::Settings;
 use filemar_core::step::Step;
 use filemar_i18n::t;
@@ -27,7 +28,8 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
     r.add(help_text(help, p));
     r.end_row();
     for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {
-        let shown = !layout.is_hidden(section);
+        let visibility = layout.visibility(section);
+        let shown = visibility == Visibility::Shown;
         let (can_up, can_down) = (layout.can_move(section, Step::Previous), layout.can_move(section, Step::Next));
         let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("common.move_up")));
         let up = if shown && can_up {
@@ -47,7 +49,7 @@ pub(super) fn sections(r: &mut Rows, s: &Settings) {
             down
         };
         let toggle = switch(("section", i), shown, true, p).on_click(move |_, _, cx| {
-            SettingsStore::update(cx, |s| s.navigation.sidebar_sections.set_hidden(section, shown))
+            SettingsStore::update(cx, |s| s.navigation.sidebar_sections.set_visibility(section, visibility.toggled()))
         });
         let controls = div()
             .flex()

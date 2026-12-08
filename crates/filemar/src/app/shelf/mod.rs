@@ -349,11 +349,7 @@ impl CommandTarget for ShelfPart {
         Some(match cmd {
             Cmd::AddToShelf => read.active_list().is_some_and(|l| {
                 let l = l.read(cx);
-                let from = l.place().is_some_and(|p| {
-                    !matches!(p, filemar_fs::path::Place::Trash | filemar_fs::path::Place::ThisPc)
-                        && !matches!(p, filemar_fs::path::Place::Archive(_))
-                });
-                l.has_selection() && from
+                l.has_selection() && l.place().is_some_and(filemar_fs::path::Place::items_shelvable)
             }),
             Cmd::ShelfCopyHere | Cmd::ShelfMoveHere => !shelf.is_empty() && Self::target(read, cx).is_some(),
             Cmd::ClearShelf => !shelf.is_empty(),

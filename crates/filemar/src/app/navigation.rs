@@ -48,8 +48,8 @@ impl NavPane {
                     s.navigation.sidebar_sections.move_among(section, step, &|x| present.contains(&x));
                 });
             }
-            SideAction::HideSection(section, hidden) => settings(wcx.cx, &|s| {
-                s.navigation.sidebar_sections.set_hidden(section, hidden);
+            SideAction::ShowSection(section, visibility) => settings(wcx.cx, &|s| {
+                s.navigation.sidebar_sections.set_visibility(section, visibility);
             }),
             SideAction::Manage(section) => {
                 if let Some(at) = crate::prefs::SettingsSection::managing(section) {

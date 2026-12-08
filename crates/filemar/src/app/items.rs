@@ -8,7 +8,7 @@ use super::part::WinRead;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
-use crate::sidebar::{Row, RowTarget};
+use crate::sidebar::{Row, RowKind};
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{Item, Place};
 use filemar_view::item_targets::{TargetSource, Targets};
@@ -74,14 +74,7 @@ impl Source<'_> {
     fn local(&self) -> bool {
         match self {
             Source::List(l) => l.place_is(Place::items_local),
-            Source::Row(r) => {
-                !r.state.dim
-                    && match &r.target {
-                        RowTarget::Place(place) => place.items_local(),
-                        RowTarget::File(path) => path.is_local(),
-                        RowTarget::Action(_) => false,
-                    }
-            }
+            Source::Row(r) => !r.state.dim && r.items_local(),
         }
     }
 
@@ -89,14 +82,7 @@ impl Source<'_> {
     fn writable(&self) -> bool {
         match self {
             Source::List(l) => l.place_is(Place::takes_items),
-            Source::Row(r) => {
-                !r.state.dim
-                    && match &r.target {
-                        RowTarget::Place(place) => place.takes_items(),
-                        RowTarget::File(_) => true,
-                        RowTarget::Action(_) => false,
-                    }
-            }
+            Source::Row(r) => !r.state.dim && r.takes_items(),
         }
     }
 
@@ -181,10 +167,9 @@ pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &Ap
     if let Some(row) = row {
         // The targets name their items by path: the row's place or file is written as one here.
         let path = row.command_path().unwrap_or_default();
-        let (folder, kind) = match &row.target {
-            RowTarget::File(file) => (file.parent().map(Place::from), ItemKind::File),
-            RowTarget::Place(place) => (Some(place.clone()), ItemKind::Folder),
-            RowTarget::Action(_) => (None, ItemKind::Folder),
+        let (folder, kind) = match &row.kind {
+            RowKind::File(file) => (file.parent().map(Place::from), ItemKind::File),
+            _ => (row.place(), ItemKind::Folder),
         };
         let items = if Source::real(row) { vec![Item::new(path, kind)] } else { Vec::new() };
         return Some(Targets { items, folder, source: TargetSource::Row });
@@ -196,7 +181,7 @@ pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &Ap
 /// folders.
 pub(super) fn target_folders(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Vec<Place> {
     match row {
-        Some(row) => row.place().cloned().into_iter().collect(),
+        Some(row) => row.place().into_iter().collect(),
         None => {
             // The list hands out its selected folders as paths: their places are read here, once.
             let paths = list.map(|p| p.read(cx).shown(cx).selected_folder_paths()).unwrap_or_default();

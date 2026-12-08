@@ -132,6 +132,12 @@ impl Place {
         matches!(self, Place::Folder(_) | Place::Remote(_))
     }
 
+    /// The items can be put on the shelf: real files and folders that stay where they are (not the trash's, not the
+    /// drives of This PC, not an archive's entries).
+    pub fn items_shelvable(&self) -> bool {
+        !matches!(self, Place::Trash | Place::ThisPc | Place::Archive(_))
+    }
+
     /// The items can be renamed (and deleted, cut): those of a folder that takes items, and a saved search's
     /// results (real files).
     pub fn items_renamable(&self) -> bool {

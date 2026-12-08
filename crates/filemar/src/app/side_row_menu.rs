@@ -16,7 +16,7 @@ use super::volumes;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::sidebar::{NetLink, Row, RowAction, RowNetwork, RowTarget, SideAction};
+use crate::sidebar::{NetLink, Row, RowKind, RowNetwork, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_fs::path::{ItemPath, Place};
@@ -124,7 +124,7 @@ impl Entries {
         self.push(0, tabs);
         if let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) {
             let open = pane.sidebar.tree().is_expanded(row.section, folder);
-            let (section, tree_path) = (row.section, folder.to_path_buf());
+            let (section, tree_path) = (row.section, folder.clone());
             self.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, window, cx| {
                 root.with_part(nav_pane::at, window, cx, |pane, wcx| {
                     pane.sidebar.tree_mut().toggle(section, &tree_path);
@@ -193,21 +193,21 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
         return super::saved_searches::row_menu(row, id, moves, cx);
     }
     let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
-    match &row.target {
-        RowTarget::Action(RowAction::Mount(device)) => return volumes::mount_entries(device, &cx.weak_entity()),
-        RowTarget::Action(RowAction::Connect(address)) => return server_menu(address, cx),
+    match (&row.kind, row.place()) {
+        (RowKind::Mount(device), _) => return volumes::mount_entries(device, &cx.weak_entity()),
+        (RowKind::Connect(address), _) => return server_menu(address, cx),
+        (RowKind::File(file), _) => m.file_entries(file, moves, cx),
+        (_, Some(place)) => m.folder_entries(pane, (row, &place), moves, read, cx),
         // A sync pair whose folder is not entered yet has only the pair's entries.
-        RowTarget::Action(RowAction::EditPair(_)) => {}
-        RowTarget::File(file) => m.file_entries(file, moves, cx),
-        RowTarget::Place(place) => m.folder_entries(pane, (row, place), moves, read, cx),
+        (_, None) => {}
     }
     // Network locations: reconnect a remembered drive, or disconnect.
     match (&row.state.network, row.place()) {
         (Some(RowNetwork { link: NetLink::Disconnected, source: Some(source) }), Some(Place::Folder(path))) => {
-            m.action(6, t("common.reconnect"), SideAction::Reconnect(path.clone(), (**source).clone()))
+            m.action(6, t("common.reconnect"), SideAction::Reconnect(path, (**source).clone()))
         }
         (Some(RowNetwork { link: NetLink::Connected, .. }), Some(place)) => {
-            m.action(6, t("common.disconnect"), SideAction::Disconnect(place.clone()))
+            m.action(6, t("common.disconnect"), SideAction::Disconnect(place))
         }
         _ => {}
     }
@@ -217,8 +217,8 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
     }
     // Cloud folders: leave the account out of the pane (per provider in the settings); rsync pairs: run, edit,
     // remove.
-    if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
-        if let Some(state) = &tag.pair {
+    if let Some((_, id)) = row.cloud_id() {
+        if let Some(state) = row.pair() {
             let sync = Command::get(Cmd::SyncNow).text();
             let can = !state.busy && super::sync::rsync_found(cx);
             let action = SideAction::SyncPair(state.id);
@@ -235,7 +235,7 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
             m.action(6, t("cloud.edit_pair"), SideAction::EditPair(state.id));
             m.action(6, t("cloud.remove_pair"), SideAction::RemovePair(state.id));
         }
-        m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(tag.id.clone()));
+        m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(id));
     }
     m.cmd(7, Cmd::ShowMoreOptions, cx);
     m.cmd(7, Cmd::Properties, cx);

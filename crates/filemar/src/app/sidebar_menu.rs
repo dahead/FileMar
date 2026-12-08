@@ -7,6 +7,7 @@ use super::nav_pane;
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Section, SideAction, Sidebar};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
 use filemar_i18n::t;
 use gpui::Context;
@@ -30,7 +31,10 @@ pub(super) fn section_menu(sidebar: &Sidebar, section: Section, cx: &mut Context
         MenuEntry::item(t("common.move_down"), run(SideAction::MoveSection(section, Step::Next)))
             .enabled(layout.can_move_among(section, Step::Next, &shown)),
         MenuEntry::Separator,
-        MenuEntry::item(filemar_i18n::tf!("sidebar.hide", title), run(SideAction::HideSection(section, true))),
+        MenuEntry::item(
+            filemar_i18n::tf!("sidebar.hide", title),
+            run(SideAction::ShowSection(section, Visibility::Hidden)),
+        ),
     ];
     entries.push(MenuEntry::Separator);
     entries.push(sections_submenu(cx));
@@ -72,14 +76,16 @@ fn sections_submenu(cx: &mut Context<Root>) -> MenuEntry {
         .ordered()
         .into_iter()
         .map(|s| {
-            let hidden = layout.is_hidden(s);
+            let visibility = layout.visibility(s);
             let weak = weak.clone();
             MenuEntry::item(t(s.title()), move |window, cx| {
                 let _ = weak.update(cx, |root, cx| {
-                    root.with_part(nav_pane::at, window, cx, |p, wcx| p.act(SideAction::HideSection(s, !hidden), wcx))
+                    root.with_part(nav_pane::at, window, cx, |p, wcx| {
+                        p.act(SideAction::ShowSection(s, visibility.toggled()), wcx)
+                    })
                 });
             })
-            .checked(!hidden)
+            .checked(visibility == Visibility::Shown)
         })
         .collect();
     MenuEntry::submenu(t("sidebar.sections"), sections)

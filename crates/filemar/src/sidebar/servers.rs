@@ -2,7 +2,7 @@
 //! opens "Connect to server"), and the SFTP / FTP servers filemar connects itself – remembered ones dimmed until
 //! connected (a click connects them), connected ones as folders with "Disconnect".
 
-use super::row::{NetLink, Row, RowAction, RowNetwork, RowState, RowTarget, action_row, plain_row};
+use super::row::{NetLink, Row, RowKind, RowNetwork, RowState};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::Place;
@@ -39,8 +39,7 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
 }
 
 fn dimmed(title: String, address: &ServerAddress) -> Row {
-    let row = action_row(Section::Network, title.into(), RowAction::Connect(address.clone()));
-    Row { icon: Some(PlaceIcon::NetworkDriveOff), ..row }
+    Row::new(Section::Network, title.into(), RowKind::Connect(address.clone())).dimmed()
 }
 
 /// A connected server: its address's folder, or the folder the login starts in.
@@ -50,10 +49,9 @@ fn connected(title: String, mut remote: RemotePath) -> Row {
     {
         remote.path = home;
     }
-    let row = plain_row(Section::Network, title.into(), RowTarget::Place(Place::Remote(remote)));
+    let kind = RowKind::Place { place: Place::Remote(remote), icon: Some(PlaceIcon::NetworkDrive) };
     Row {
         state: RowState { network: Some(RowNetwork { link: NetLink::Connected, source: None }), ..RowState::default() },
-        icon: Some(PlaceIcon::NetworkDrive),
-        ..row
+        ..Row::new(Section::Network, title.into(), kind)
     }
 }

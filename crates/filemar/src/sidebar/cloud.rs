@@ -4,36 +4,25 @@
 //! folders gets a row of its own when its folders share a parent folder (that row opens it), else its folders stand
 //! side by side. The account is in each row's tooltip.
 
-use super::row::{CloudTag, PairState, Row, RowAction, RowTarget, Sources, plain_row};
-use filemar_core::cloud::{CloudId, CloudProvider};
+use super::row::{CloudAccount, PairState, Row, RowKind, Sources};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
-use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::path::LocalPath;
 use std::path::Path;
 
 /// One row per rsync pair (local folder missing: dimmed; not entered yet: a click edits the pair).
 pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
-        let target = match &pair.local {
-            Some(local) => RowTarget::Place(Place::Folder(local.clone())),
-            None => RowTarget::Action(RowAction::EditPair(pair.id)),
-        };
         let state = PairState {
             id: pair.id,
             busy: sources.running.contains(&pair.id),
             last: sources.runs.get(&pair.id).cloned(),
             route: pair.route(),
         };
-        let mut row = plain_row(Section::Cloud, pair.title().into(), target);
+        let kind = RowKind::Pair { folder: pair.local.clone(), state: Box::new(state) };
+        let mut row = Row::new(Section::Cloud, pair.title().into(), kind);
         row.state.dim = pair.local.as_ref().is_some_and(|local| missing.iter().any(|m| m == local.as_path()));
-        row.icon = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
-        row.cloud = Some(Box::new(CloudTag {
-            provider: CloudProvider::Rsync,
-            id: CloudId::Rsync(pair.id),
-            account: pair.remote.as_ref().map(ToString::to_string),
-            pair: Some(state),
-        }));
         row
     };
     settings.tools.cloud.rsync.pairs.iter().map(row).collect()
@@ -41,7 +30,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
 
 /// The shown cloud rows, grouped and sorted.
 pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
-    let shown = |r: &Row| r.cloud.as_ref().is_none_or(|c| settings.tools.cloud.is_shown(c.provider, Some(&c.id)));
+    let shown = |r: &Row| r.cloud_id().is_none_or(|(provider, id)| settings.tools.cloud.is_shown(provider, Some(&id)));
     // Blocks: a top row and the rows indented below it (OneDrive's organization and its libraries).
     let mut blocks: Vec<Vec<Row>> = Vec::new();
     for row in rows.into_iter().filter(shown) {
@@ -53,7 +42,7 @@ pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) 
     let blocks = group_accounts(blocks, home);
     let mut blocks = blocks;
     blocks.sort_by_cached_key(|b| {
-        let last = b[0].cloud.as_ref().is_some_and(|c| c.provider.sorts_last());
+        let last = b[0].cloud_id().is_some_and(|(provider, _)| provider.sorts_last());
         (last, b[0].name.to_lowercase())
     });
     blocks.into_iter().flatten().collect()
@@ -69,14 +58,13 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
             continue;
         }
         taken[i] = true;
-        let Some(account) = account_of(&blocks[i]) else {
+        let Some((account, name)) = account_of(&blocks[i]) else {
             out.push(blocks[i].clone());
             continue;
         };
-        let id = blocks[i][0].cloud.as_ref().map(|c| c.id.clone());
         let mut members: Vec<usize> = vec![i];
         for (j, block) in blocks.iter().enumerate().skip(i + 1) {
-            if !taken[j] && account_of(block).is_some() && block[0].cloud.as_ref().map(|c| &c.id) == id.as_ref() {
+            if !taken[j] && account_of(block).is_some_and(|(other, _)| other.id == account.id) {
                 members.push(j);
             }
         }
@@ -88,8 +76,8 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
             continue;
         };
         let first = &blocks[i][0];
-        let target = RowTarget::Place(Place::Folder(parent));
-        let head = Row { name: account.clone().into(), target, indent: 0, ..first.clone() };
+        let kind = RowKind::Cloud { folder: parent, account: Box::new(account.clone()) };
+        let head = Row { name: name.to_owned().into(), kind, indent: 0, ..first.clone() };
         let mut block = vec![head];
         let mut children: Vec<Row> = members
             .iter()
@@ -105,10 +93,12 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
     out
 }
 
-/// The account of a block that may be grouped: a single row of a provider that groups accounts.
-fn account_of(block: &[Row]) -> Option<&String> {
+/// The account of a block that may be grouped, and its name: a single row of a provider that groups accounts.
+fn account_of(block: &[Row]) -> Option<(&CloudAccount, &str)> {
     match block {
-        [row] => row.cloud.as_ref().filter(|c| c.provider.groups_accounts()).and_then(|c| c.account.as_ref()),
+        [Row { kind: RowKind::Cloud { account, .. }, .. }] if account.provider.groups_accounts() => {
+            account.account.as_deref().map(|name| (&**account, name))
+        }
         _ => None,
     }
 }
