@@ -11,6 +11,7 @@ use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
 use filemar_view::rows::Band;
+use filemar_view::view_cx::ViewEvent;
 use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, Window};
 use std::time::Instant;
 
@@ -107,7 +108,7 @@ impl FileList {
                     None if !command => self.core.sel_mut().clear(),
                     None => {}
                 }
-                cx.emit(ListEvent::ContextMenu(p.to_point()));
+                cx.emit(ListEvent::View(ViewEvent::ContextMenu(p.to_point())));
             }
             MouseButton::Middle => {
                 if let Some(row) = self.row_at(views, p) {
@@ -115,7 +116,7 @@ impl FileList {
                     if self.core.listing().item(item).is_dir()
                         && let Some(place) = self.info().item_place(&self.core, item)
                     {
-                        cx.emit(ListEvent::OpenInNewTab(place));
+                        cx.emit(ListEvent::View(ViewEvent::OpenInNewTab(place)));
                     }
                 }
             }

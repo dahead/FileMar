@@ -146,13 +146,32 @@ pub(crate) struct FileDrag(Rc<RefCell<Option<Arc<Drag>>>>);
 
 /// Where the selection of a drag comes from: the list fills it when [`start_drag`] asks.
 pub(crate) trait DragSource {
-    /// The selected items and whether they lie inside a ZIP file.
-    fn drag_items(&self, cx: &App) -> (Vec<Item>, bool);
+    /// What a drag starting now carries.
+    fn dragged(&self, cx: &App) -> Dragged;
+}
 
-    /// The items come from the shelf: wherever they are dropped, they leave it.
-    fn is_shelf(&self) -> bool {
-        false
+/// What a drag started in filemar carries.
+pub(crate) struct Dragged {
+    pub(crate) items: Vec<Item>,
+    pub(crate) origin: DragOrigin,
+}
+
+impl Dragged {
+    /// A drag of nothing: every drop target ignores it.
+    pub(crate) fn nothing() -> Dragged {
+        Dragged { items: Vec::new(), origin: DragOrigin::Places }
     }
+}
+
+/// Where the items of a drag started in filemar come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DragOrigin {
+    /// A folder on this computer or on a server.
+    Places,
+    /// Inside an archive: they are extracted for the drop and can only be copied.
+    Archive,
+    /// The shelf: wherever they are dropped, they leave it.
+    Shelf,
 }
 
 impl FileDrag {
@@ -166,7 +185,9 @@ impl FileDrag {
     }
 
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
-    pub(crate) fn fill(&self, items: Vec<Item>, in_archive: bool, from_shelf: bool, cx: &App) -> Arc<Drag> {
+    pub(crate) fn fill(&self, dragged: Dragged, cx: &App) -> Arc<Drag> {
+        let Dragged { items, origin } = dragged;
+        let (in_archive, from_shelf) = (origin == DragOrigin::Archive, origin == DragOrigin::Shelf);
         let (paths, kinds): (Vec<PathBuf>, Vec<ItemKind>) = items.into_iter().map(|i| (i.path, i.kind)).unzip();
         let extraction = in_archive
             .then(|| Extraction::start(paths.iter().filter_map(|p| crate::archive::item_location(p)).collect()));
@@ -338,8 +359,7 @@ pub(crate) fn start_drag<S: DragSource + 'static>(
 ) -> impl Fn(&FileDrag, Point<Pixels>, &mut Window, &mut App) -> Entity<DragBadge> {
     move |drag, offset, window, cx| {
         let source = source.read(cx);
-        let (items, in_archive) = source.drag_items(cx);
-        let filled = drag.fill(items, in_archive, source.is_shelf(), cx);
+        let filled = drag.fill(source.dragged(cx), cx);
         *cx.default_global::<DropHover>() = DropHover::default();
         let font = host(cx).and_then(|h| h.ui_font(window, cx));
         cx.new(|_| DragBadge { drag: Some(filled), offset, font })

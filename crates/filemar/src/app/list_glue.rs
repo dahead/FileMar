@@ -18,13 +18,14 @@ use crate::commands::Cmd;
 use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::list::{ListEvent, ListPane};
 use crate::tabs::TabId;
+use filemar_view::view_cx::ViewEvent;
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {
     /// Routes an event of tab `tab_id`'s list: the tab keeps its history, path and look; the rest goes to the part
     /// that handles it (menus, new tabs, recent files, file operations, dialogs).
     pub(super) fn list_event(&mut self, tab_id: TabId, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(event, ListEvent::AltUsed) {
+        if matches!(event, ListEvent::View(ViewEvent::AltUsed)) {
             return self.with_part(menus::at, window, cx, |m, _| m.bar_mut().alt_used());
         }
         // Only a tab with a list sends its events.
@@ -33,7 +34,7 @@ impl Root {
             ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::LookChanged => {
                 self.with_part(workspace::at, window, cx, |w, wcx| w.list_event(tab_id, event, wcx));
             }
-            ListEvent::ContextMenu(at) => {
+            ListEvent::View(ViewEvent::ContextMenu(at)) => {
                 // Shift+right click on items opens the system's menu where there is one.
                 let kind = if window.modifiers().shift { ItemMenu::System } else { ItemMenu::Own };
                 let request = WindowRequest::Menu(MenuRequest::List(*at, kind));
@@ -53,11 +54,11 @@ impl Root {
                 // Typing goes on in the search box, now for the new tab.
                 self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx));
             }
-            ListEvent::OpenInNewTab(place) => {
+            ListEvent::View(ViewEvent::OpenInNewTab(place)) => {
                 let (place, look) = (place.clone(), list.read(cx).own_look());
                 self.with_part(workspace::at, window, cx, |w, _| w.open_behind(place, look));
             }
-            ListEvent::Opened(files) => {
+            ListEvent::View(ViewEvent::Opened(files)) => {
                 SessionStore::change(cx, |s| {
                     let case = filemar_platform::current().path_case();
                     for file in files {
@@ -68,13 +69,13 @@ impl Root {
             ListEvent::Undo(entry) => {
                 self.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry.clone(), wcx))
             }
-            ListEvent::Transfer { mode, sources, read_only, target } => {
+            ListEvent::View(ViewEvent::Transfer { mode, sources, read_only, target }) => {
                 let (mode, sources, read_only, target) = (*mode, sources.clone(), *read_only, target.clone());
                 self.with_part(file_ops::at, window, cx, |t, wcx| {
                     t.transfer_items_to(mode, sources, read_only, target, wcx)
                 });
             }
-            ListEvent::Trash { paths, ask } => {
+            ListEvent::View(ViewEvent::Trash { paths, ask }) => {
                 let (paths, ask) = (paths.clone(), *ask);
                 self.with_part(file_ops::at, window, cx, |_, wcx| super::delete::trash_thrown(paths, ask, wcx));
             }
@@ -103,7 +104,7 @@ impl Root {
                 self.with_part(file_ops::at, window, cx, |_, wcx| super::remote_edit::ask(copy, wcx));
             }
             // Taken above.
-            ListEvent::AltUsed => {}
+            ListEvent::View(ViewEvent::AltUsed) => {}
         }
         cx.notify();
     }

@@ -3,10 +3,8 @@
 use super::FileList;
 use super::Scope;
 use filemar_core::undo::UndoEntry;
-use filemar_fs::path::ItemLocation;
-use filemar_fs::path::ItemPath;
-use filemar_fs::path::LocalPath;
 use filemar_fs::path::Place;
+use filemar_view::view_cx::ViewEvent;
 use gpui::{EventEmitter, Pixels, Point};
 
 /// What the list tells its tab or window.
@@ -17,14 +15,12 @@ pub(crate) enum ListEvent {
     Shown(Place),
     /// The list's look changed (view, zoom, sort order, grouping, columns): its tab keeps it.
     LookChanged,
-    /// Right click (or the Menu key) at this window position: the window shows the item context menu.
-    ContextMenu(Point<Pixels>),
     /// Right click on the column header at this window position: show [`FileList::column_menu_entries`].
     ColumnMenu(Point<Pixels>),
-    /// Open this place in a new tab (middle click, Ctrl+Enter).
-    OpenInNewTab(Place),
-    /// These files were opened (recent files).
-    Opened(Vec<ItemPath>),
+    /// What a view tells the window, or the list in the same words: the item context menu (right click, the Menu
+    /// key), a place to open in a new tab (middle click, Ctrl+Enter), opened files, a transfer or a throw into the
+    /// trash a view asks for, Alt used for something in the list.
+    View(ViewEvent),
     /// Something the user can undo happened (rename, new folder).
     Undo(UndoEntry),
     /// Opening this many files at once waits for confirmation: ask, then call
@@ -36,15 +32,6 @@ pub(crate) enum ListEvent {
     RemoteEdited(crate::remote_files::RemoteCopy),
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
     SearchInNewTab { scope: Scope, query: String },
-    /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
-    /// from a folder they cannot be moved out of (an archive).
-    Transfer { mode: filemar_fs::transfer::TransferMode, sources: Vec<ItemLocation>, read_only: bool, target: Place },
-    /// Move these files to the trash (the platformer view threw them away); `ask`: first ask, telling how many files
-    /// and bytes they are.
-    Trash { paths: Vec<LocalPath>, ask: Option<filemar_fs::transfer::Measured> },
-    /// Alt was held for something in the list (the timeline's spotlight): released, it is no Alt alone that gives
-    /// the menu bar the keyboard.
-    AltUsed,
 }
 
 impl EventEmitter<ListEvent> for FileList {}

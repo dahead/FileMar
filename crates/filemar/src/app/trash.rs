@@ -26,17 +26,16 @@ pub(super) fn run(cmd: Cmd, wcx: &mut WinCx<'_, '_>) -> bool {
             }
         }
         Cmd::RestoreFromTrash if in_trash => {
-            let ids = list.map(|l| l.read(cx).selected_trash_ids()).unwrap_or_default();
+            let selected = list.map(|l| l.read(cx).selected_trash()).unwrap_or_default();
+            let ids = selected.into_iter().map(|s| s.id).collect();
             let policy = filemar_fs::transfer::ConflictPolicy::Ask;
             crate::ops::start_job(crate::ops::JobSpec::Restore { ids }, policy, wcx.read.id(), cx);
         }
         // Not while Delete acts on a row of the navigation pane.
         Cmd::Delete | Cmd::DeletePermanently if in_trash && wcx.read.pane_row().is_none() => {
-            let selected = list.map(|l| {
-                let l = l.read(cx);
-                (l.selected_trash_ids(), l.selected_trash_originals())
-            });
-            if let Some((ids, names)) = selected.filter(|(ids, _)| !ids.is_empty()) {
+            let selected = list.map(|l| l.read(cx).selected_trash()).unwrap_or_default();
+            if !selected.is_empty() {
+                let (ids, names) = selected.into_iter().map(|s| (s.id, s.original)).unzip();
                 confirm_purge(PurgeScope::Items(ids), names, wcx);
             }
         }

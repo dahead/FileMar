@@ -1,6 +1,6 @@
 //! What the commands do with the list: open, go up, select, change the view and zoom, folder colors, copy paths.
 
-use super::receive::Async;
+use super::receive::{Async, Destination};
 use super::{FileList, ListEvent};
 use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
@@ -10,6 +10,7 @@ use filemar_fs::rename::RenameSource;
 use filemar_fs::server::NewItem;
 use filemar_i18n::{Choice, tr_mark};
 use filemar_ui_base::notice::Notice;
+use filemar_view::view_cx::ViewEvent;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -93,7 +94,7 @@ impl FileList {
         }
         if self.core.place().is_some_and(Place::items_local) {
             // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
-            cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
+            cx.emit(ListEvent::View(ViewEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect())));
         }
         self.open_files(files);
     }
@@ -115,7 +116,7 @@ impl FileList {
         if files.len() > MAX_OPEN_AT_ONCE && !confirmed {
             return cx.emit(ListEvent::ConfirmOpen(files.len()));
         }
-        cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
+        cx.emit(ListEvent::View(ViewEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect())));
         self.open_files(files);
     }
 
@@ -138,7 +139,8 @@ impl FileList {
             for path in files {
                 // A shortcut to a folder opens the folder here, not in the system's file manager.
                 if let Some(target) = platform.items().shortcut_target(&path).filter(|t| t.is_dir()) {
-                    send(Async::OpenFolder(LocalPath::from_system(target), !single));
+                    let destination = if single { Destination::Here } else { Destination::NewTab };
+                    send(Async::OpenFolder(LocalPath::from_system(target), destination));
                     continue;
                 }
                 if let Err(e) = platform.launcher().open(&path, None) {
@@ -236,10 +238,10 @@ impl FileList {
         });
     }
 
-    /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
+    /// Ctrl+Enter: the selected folders open in new tabs ([`ViewEvent::OpenInNewTab`] each).
     pub(in crate::list) fn open_selected_in_new_tabs(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         for place in self.selected_folder_paths(views).iter().filter_map(|p| crate::archive::place_of(p)) {
-            cx.emit(ListEvent::OpenInNewTab(place));
+            cx.emit(ListEvent::View(ViewEvent::OpenInNewTab(place)));
         }
     }
 

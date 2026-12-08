@@ -11,6 +11,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::Rename;
 use filemar_ui_base::notice::Notice;
+use filemar_view::view_cx::ViewEvent;
 use gpui::Context;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
@@ -23,8 +24,8 @@ pub(super) enum Async {
     Annotations(super::annotations::AnnotationMsg),
     /// Show `folder` with the item `name` selected (a link's target).
     ShowItem(LocalPath, OsString),
-    /// An opened shortcut points to this folder: show it (`true`: in a new tab, several files were opened).
-    OpenFolder(LocalPath, bool),
+    /// An opened shortcut points to this folder: show it.
+    OpenFolder(LocalPath, Destination),
     Renamed {
         folder: PathBuf,
         old: OsString,
@@ -44,6 +45,15 @@ pub(super) enum Async {
     Tags(super::annotations::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
     RemoteEdited(crate::remote_files::RemoteCopy),
+}
+
+/// Where a folder opened from the list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Destination {
+    /// In this list.
+    Here,
+    /// In a new tab (several files were opened at once).
+    NewTab,
 }
 
 impl Async {
@@ -82,10 +92,11 @@ impl FileList {
         match msg {
             Async::Browsing(m) => self.browsing.receive(m, self.core.local_folder()),
             Async::Annotations(m) => self.annotations.receive(m, self.core.content()),
-            Async::OpenFolder(folder, true) => {
-                cx.emit(ListEvent::OpenInNewTab(crate::archive::settle(Place::Folder(folder))));
+            Async::OpenFolder(folder, Destination::NewTab) => {
+                let place = crate::archive::settle(Place::Folder(folder));
+                cx.emit(ListEvent::View(ViewEvent::OpenInNewTab(place)));
             }
-            Async::OpenFolder(folder, false) => {
+            Async::OpenFolder(folder, Destination::Here) => {
                 self.navigate(views, crate::archive::settle(Place::Folder(folder)), cx);
             }
             Async::ShowItem(folder, name) => {

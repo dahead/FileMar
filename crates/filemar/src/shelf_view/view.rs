@@ -9,7 +9,7 @@ use super::motion::{Group, RowIx, Rows};
 use super::window::{Mode, ShelfWindow};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::drop::{DragSource, FileDrag};
+use crate::drop::{DragOrigin, DragSource, Dragged, FileDrag};
 use crate::toolbar::{self, Glyph};
 use crate::widgets::Tooltip;
 use filemar_core::shelf::ShelfItem;
@@ -35,12 +35,8 @@ pub(crate) struct ShelfView {
 }
 
 impl DragSource for ShelfView {
-    fn drag_items(&self, _: &App) -> (Vec<Item>, bool) {
-        (self.drag_items.clone(), false)
-    }
-
-    fn is_shelf(&self) -> bool {
-        true
+    fn dragged(&self, _: &App) -> Dragged {
+        Dragged { items: self.drag_items.clone(), origin: DragOrigin::Shelf }
     }
 }
 

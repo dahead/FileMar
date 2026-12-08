@@ -2,8 +2,7 @@
 //! asks the shown view; the list keeps what it knows of the drag.
 
 use super::ListPane;
-use crate::drop::{Drag, DragSource, FileDrag};
-use filemar_fs::path::Item;
+use crate::drop::{Drag, DragSource, Dragged, FileDrag};
 use gpui::{
     App, Context, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, Stateful, StatefulInteractiveElement as _,
 };
@@ -44,7 +43,7 @@ impl ListPane {
 }
 
 impl DragSource for ListPane {
-    fn drag_items(&self, cx: &App) -> (Vec<Item>, bool) {
-        self.list.read(cx).drag_items(&self.views)
+    fn dragged(&self, cx: &App) -> Dragged {
+        self.list.read(cx).dragged(&self.views)
     }
 }

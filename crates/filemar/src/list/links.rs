@@ -1,7 +1,7 @@
 //! "Open file location" (search results) and "Open link target" of the list, and the selected folders' paths.
 
 use super::FileList;
-use super::receive::Async;
+use super::receive::{Async, Destination};
 use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
 
@@ -67,7 +67,7 @@ impl FileList {
             };
             let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
                 // A link to a root: show the root itself.
-                return send(Async::OpenFolder(LocalPath::from_system(target), false));
+                return send(Async::OpenFolder(LocalPath::from_system(target), Destination::Here));
             };
             if std::fs::symlink_metadata(&target).is_err() {
                 return send(Async::failed(TargetMissing(target)));

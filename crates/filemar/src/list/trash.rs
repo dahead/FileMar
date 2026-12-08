@@ -22,23 +22,20 @@ impl FileList {
         }
     }
 
-    /// The ids of the selected trash items.
-    pub(crate) fn selected_trash_ids(&self) -> Vec<TrashId> {
+    /// The selected trash items.
+    pub(crate) fn selected_trash(&self) -> Vec<SelectedTrash> {
         self.core
             .sel()
             .in_order(self.core.shown().view())
             .filter_map(|i| self.trash_entry(i))
-            .map(|e| e.id.clone())
+            .map(|e| SelectedTrash { id: e.id.clone(), original: e.original.clone() })
             .collect()
     }
+}
 
-    /// The original paths of the selected trash items (what the card of deleting them names).
-    pub(crate) fn selected_trash_originals(&self) -> Vec<PathBuf> {
-        self.core
-            .sel()
-            .in_order(self.core.shown().view())
-            .filter_map(|i| self.trash_entry(i))
-            .map(|e| e.original.clone())
-            .collect()
-    }
+/// A selected item of the trash.
+pub(crate) struct SelectedTrash {
+    pub(crate) id: TrashId,
+    /// Where it was before it was deleted (what the card of deleting it for good names).
+    pub(crate) original: PathBuf,
 }

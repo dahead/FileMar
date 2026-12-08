@@ -39,6 +39,14 @@ pub(in crate::list) fn preset() -> Look {
     look
 }
 
+/// What "Compare files" compares.
+#[derive(Default)]
+pub(crate) struct CompareSelection {
+    pub(crate) files: Vec<PathBuf>,
+    /// Folders whose files are compared too.
+    pub(crate) folders: Vec<PathBuf>,
+}
+
 impl FileList {
     /// The list shows the result of a comparison.
     pub(crate) fn in_compare_view(&self) -> bool {
@@ -53,16 +61,17 @@ impl FileList {
     }
 
     /// What "Compare files" compares: the selected files and folders, or the shown folder while nothing is selected.
-    pub(crate) fn compare_selection(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    pub(crate) fn compare_selection(&self) -> CompareSelection {
+        let mut chosen = CompareSelection::default();
         if !self.has_selection() {
-            return (Vec::new(), self.plain_folder().map(PathBuf::from).into_iter().collect());
+            chosen.folders.extend(self.plain_folder().map(PathBuf::from));
+            return chosen;
         }
-        let (mut files, mut folders) = (Vec::new(), Vec::new());
         for i in self.core.sel().in_order(self.core.shown().view()) {
             let path = self.item_path(i);
-            if self.core.listing().item(i).is_dir() { folders.push(path) } else { files.push(path) }
+            if self.core.listing().item(i).is_dir() { chosen.folders.push(path) } else { chosen.files.push(path) }
         }
-        (files, folders)
+        chosen
     }
 
     /// The shown comparison's result as it stands now.

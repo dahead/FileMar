@@ -5,6 +5,7 @@ use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::path::ItemLocation;
 use filemar_view::item_targets::{TargetSource, Targets};
+use filemar_view::view_cx::ViewEvent;
 use gpui::Context;
 
 impl FileList {
@@ -35,7 +36,7 @@ impl FileList {
         if files.len() > super::actions::MAX_OPEN_AT_ONCE && !confirmed {
             return cx.emit(ListEvent::ConfirmOpen(files.len()));
         }
-        cx.emit(ListEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect()));
+        cx.emit(ListEvent::View(ViewEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect())));
         self.open_files(files);
     }
 

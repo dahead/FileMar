@@ -6,24 +6,9 @@ use super::FileList;
 use super::events::ListEvent;
 use super::list_info::list_info;
 use super::view_states::ViewStates;
-use filemar_view::view_cx::{ListRequest, ViewCx, ViewEvent, ViewMut, ViewRead};
+use filemar_view::view_cx::{ListRequest, ViewCx, ViewMut, ViewRead};
 use gpui::Context;
 use std::time::Duration;
-
-impl From<ViewEvent> for ListEvent {
-    fn from(event: ViewEvent) -> Self {
-        match event {
-            ViewEvent::ContextMenu(p) => Self::ContextMenu(p),
-            ViewEvent::OpenInNewTab(place) => Self::OpenInNewTab(place),
-            ViewEvent::Opened(paths) => Self::Opened(paths),
-            ViewEvent::Transfer { mode, sources, read_only, target } => {
-                Self::Transfer { mode, sources, read_only, target }
-            }
-            ViewEvent::Trash { paths, ask } => Self::Trash { paths, ask },
-            ViewEvent::AltUsed => Self::AltUsed,
-        }
-    }
-}
 
 impl FileList {
     /// Makes a call into the views: `f` gets the view states, the view context and `cx`; the requests it made run
@@ -40,7 +25,7 @@ impl FileList {
         let (requests, effects) = vcx.finish();
         // The events first: before the view's call returned they were emitted during it.
         for event in effects.events {
-            cx.emit(ListEvent::from(event));
+            cx.emit(ListEvent::View(event));
         }
         self.run_requests(views, requests, cx);
         Self::repaint(effects.notify, effects.repaint_after, cx);

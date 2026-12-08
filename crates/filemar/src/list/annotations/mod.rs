@@ -33,6 +33,7 @@ mod tags;
 mod unreachable;
 
 pub(crate) use compare_marks::{CompareShow, filter_mark_label};
+pub(crate) use compare_view::CompareSelection;
 pub(in crate::list) use compare_view::preset;
 pub(crate) use filemar_view::marks::mark_color;
 pub(in crate::list) use folder_sizes::FolderSize;

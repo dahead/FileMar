@@ -3,7 +3,7 @@
 //! are the pane's).
 
 use super::FileList;
-use crate::drop::{Drag, FileDrag};
+use crate::drop::{Drag, DragOrigin, Dragged, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
@@ -94,17 +94,21 @@ impl FileList {
         folder
     }
 
-    /// The items a drag of the list carries and whether they lie inside a ZIP file. Only a press on an item drags (a
-    /// press on the background draws the rubber band): otherwise the drag is empty and every drop target ignores it.
-    pub(in crate::list) fn drag_items(&self, views: &ViewStates) -> (Vec<Item>, bool) {
+    /// What a drag of the list carries. Only a press on an item drags (a press on the background draws the rubber
+    /// band): otherwise the drag carries nothing.
+    pub(in crate::list) fn dragged(&self, views: &ViewStates) -> Dragged {
         if !self.core.pointer().drag_armed {
-            return (Vec::new(), false);
+            return Dragged::nothing();
         }
         // Picked items of a drawn view (deeper than the shown folder) drag themselves.
         if self.has_view_targets(views) {
-            return (self.targets(views).items, false);
+            return Dragged { items: self.targets(views).items, origin: DragOrigin::Places };
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
-        (self.selected_items(), matches!(self.core.place(), Some(Place::Archive(_))))
+        let origin = match self.core.place() {
+            Some(Place::Archive(_)) => DragOrigin::Archive,
+            _ => DragOrigin::Places,
+        };
+        Dragged { items: self.selected_items(), origin }
     }
 }

@@ -59,7 +59,8 @@ impl Workspace {
         if let Some(list) = self.active_list() {
             list.update(wcx.cx, |l, cx| {
                 if l.place_is(Place::takes_items) {
-                    cx.emit(crate::list::ListEvent::Opened(paths.iter().filter_map(ItemLocation::item_path).collect()));
+                    let files = paths.iter().filter_map(ItemLocation::item_path).collect();
+                    cx.emit(crate::list::ListEvent::View(filemar_view::view_cx::ViewEvent::Opened(files)));
                 }
                 l.open_files(paths);
             });

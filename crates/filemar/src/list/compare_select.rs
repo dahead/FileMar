@@ -10,6 +10,16 @@ use filemar_fs::path::Place;
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 
+/// What "Replace with hard links" does.
+#[derive(Default)]
+pub(crate) struct HardLinkPlan {
+    /// Each selected file with its group's first unselected shown file, the one it becomes a name of, both as they
+    /// were compared.
+    pub(crate) pairs: Vec<LinkPair>,
+    /// How many selected files have no such file (their whole group is selected).
+    pub(crate) alone: usize,
+}
+
 impl FileList {
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
@@ -52,11 +62,9 @@ impl FileList {
         self.show_message(Notice::info(filemar_i18n::tn!("compare.n_duplicates_selected", selected.len())), cx);
     }
 
-    /// "Replace with hard links": each selected file the list shows, with its group's first unselected shown file
-    /// as the one it becomes a name of, and both as they were compared; and how many selected files have no such
-    /// file (their whole group is selected).
-    pub(crate) fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
-        let Some(compared) = self.info().compared(&self.core) else { return (Vec::new(), 0) };
+    /// What "Replace with hard links" does with the selected files the list shows.
+    pub(crate) fn hard_link_plan(&self) -> HardLinkPlan {
+        let Some(compared) = self.info().compared(&self.core) else { return HardLinkPlan::default() };
         let result = compared.result();
         let rank = self.ranks();
         let (mut pairs, mut alone) = (Vec::new(), 0);
@@ -85,7 +93,7 @@ impl FileList {
                 }
             }));
         }
-        (pairs, alone)
+        HardLinkPlan { pairs, alone }
     }
 
     /// The list's position of each item; items the filter hides have none and take no part.

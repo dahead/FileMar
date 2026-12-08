@@ -10,6 +10,7 @@ use super::compare::CompareSession;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::list::{CompareSelection, HardLinkPlan};
 use crate::ops::{self, JobSpec};
 use filemar_core::session::WindowId;
 use filemar_fs::listing::Hidden;
@@ -36,7 +37,7 @@ impl CompareSession {
         if !list.can_compare_files() {
             return;
         }
-        let (files, folders) = list.compare_selection();
+        let CompareSelection { files, folders } = list.compare_selection();
         if files.len() > 1 || !folders.is_empty() {
             return start_compare(files, folders, &id, wcx.cx);
         }
@@ -61,7 +62,7 @@ impl CompareSession {
     /// are left as they are, and the status bar says so.
     pub(super) fn replace_with_hard_links(&mut self, wcx: &mut WinCx<'_, '_>) {
         let Some(list) = wcx.read.active_list() else { return };
-        let (pairs, alone) = list.read(wcx.cx).hard_link_pairs();
+        let HardLinkPlan { pairs, alone } = list.read(wcx.cx).hard_link_plan();
         if alone > 0 {
             let text = filemar_i18n::tn!("compare.n_whole_group_selected", alone);
             // Nothing at all to replace is an error; some files left out is worth knowing.
