@@ -6,7 +6,7 @@
 use super::FileList;
 use crate::list::view_states::ViewStates;
 use filemar_core::keys::Key;
-use filemar_fs::listing::{SelectMode, row_of};
+use filemar_fs::listing::{Row, SelectMode, row_of};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::Nav;
@@ -122,7 +122,7 @@ impl FileList {
         self.interaction.type_ahead_mut().reset();
         let page = self.core.viewport().layout().page(self.core.viewport().scroll().viewport());
         let target = match self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c)) {
-            None => 0,
+            None => Row::FIRST,
             Some(row) => match self.core.viewport().layout().step(row, nav, page, n) {
                 Some(t) => t,
                 None => return,
@@ -131,7 +131,7 @@ impl FileList {
         self.move_to(target, mods, cx);
     }
 
-    fn move_to(&mut self, row: usize, mods: Modifiers, cx: &mut Context<Self>) {
+    fn move_to(&mut self, row: Row, mods: Modifiers, cx: &mut Context<Self>) {
         let item = self.core.shown().view()[row];
         let command = mods.control || mods.platform;
         if mods.shift {
@@ -162,10 +162,10 @@ impl FileList {
             return true;
         }
         self.type_ahead_typed(cx);
-        let start = self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c)).unwrap_or(0)
-            + skip_current as usize;
+        let cursor = self.core.sel().cursor().and_then(|c| row_of(self.core.shown().view(), c));
+        let start = cursor.map_or(0, Row::as_usize) + skip_current as usize;
         let found = (0..n)
-            .map(|k| (start + k) % n)
+            .map(|k| Row::new((start + k) % n))
             .find(|&row| self.core.listing().lower(self.core.shown().view()[row]).starts_with(&prefix));
         if let Some(row) = found {
             self.move_to(row, Modifiers::none(), cx);

@@ -2,6 +2,7 @@
 
 use super::Calendar;
 use crate::model::DateKind;
+use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
@@ -109,7 +110,7 @@ impl ViewLife for Calendar {
 }
 
 impl ViewQueries for Calendar {
-    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<usize> {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<Row> {
         None
     }
 

@@ -4,7 +4,7 @@
 
 use super::group_ranges::{DateGroup, DateGroups, SizeGroup};
 use super::sort::FolderPlacement;
-use super::{ExtId, ExtTable, ItemIx, ItemVec, Listing};
+use super::{ExtId, ExtTable, ItemIx, ItemVec, Listing, Row};
 use crate::tags::{TagBit, TagSet};
 use chrono::NaiveDate;
 use filemar_i18n::{Choice, tr_mark};
@@ -61,10 +61,10 @@ impl Choice for GroupBy {
     }
 }
 
-/// One group of the view: its first row and what its header says.
+/// One group of the view: its first row, how many rows it has and what its header says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupHead {
-    pub first_row: u32,
+    pub first_row: Row,
     pub rows: u32,
     pub label: GroupLabel,
 }
@@ -191,7 +191,7 @@ pub fn group_tagged(
         let (rank, label) = key(i);
         if current != Some(rank) {
             current = Some(rank);
-            heads.push(GroupHead { first_row: row as u32, rows: 0, label });
+            heads.push(GroupHead { first_row: Row::new(row), rows: 0, label });
         }
         if let Some(head) = heads.last_mut() {
             head.rows += 1;

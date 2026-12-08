@@ -4,12 +4,12 @@ use super::{Frame, RowsCx, details};
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
 use filemar_core::settings::ClassicMode;
+use filemar_fs::listing::Rows;
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{Rgba, px};
-use std::ops::Range;
 
 /// Paints the visible cells; returns their rows.
 pub(super) fn paint(
@@ -18,13 +18,13 @@ pub(super) fn paint(
     frame: &Frame,
     ic: &mut IconCtx,
     icon_size: f32,
-) -> Range<usize> {
+) -> Rows {
     let list = &mut *rcx.vcx;
     let p = ic.palette;
     // The list paints this for the classic views only; a mode no view shows is the details view's.
     let mode = list.core.mode().classic().unwrap_or_default();
     let rows = frame.layout.visible(frame.viewport, list.core.shown().view().len());
-    for row in rows.clone() {
+    for row in rows {
         let item = list.core.shown().view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         if !rect.intersects(frame.clip) {

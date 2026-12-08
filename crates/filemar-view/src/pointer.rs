@@ -3,7 +3,7 @@
 
 use super::core::{ItemRef, NamedRef};
 use super::rows::Band;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use std::time::Instant;
 
@@ -15,9 +15,9 @@ pub struct PointerState {
     /// Pointer position in window coordinates (last event).
     pub pos: V2,
     /// Row under the pointer.
-    pub hovered: Option<usize>,
+    pub hovered: Option<Row>,
     /// Row the primary button went down on (pressed look until release).
-    pub pressed: Option<usize>,
+    pub pressed: Option<Row>,
     /// The primary button went down on an item and is still down: a GPUI drag now drags the selection.
     pub drag_armed: bool,
     /// Where the primary button went down on an item (drag threshold).

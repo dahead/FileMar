@@ -5,8 +5,8 @@ use super::core::ListCore;
 use super::view_cx::ViewRead;
 use crate::icon::{Icon, ThumbStamp};
 use crate::view_host::ItemIcons;
-use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{CloudState, FileItem};
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -31,7 +31,7 @@ pub struct ItemState {
 
 impl ItemState {
     /// The state of `item`, shown in `row` of a grid of rows.
-    pub fn of(core: &ListCore, item: ItemIx, row: usize) -> Self {
+    pub fn of(core: &ListCore, item: ItemIx, row: Row) -> Self {
         ItemState {
             selected: core.sel().is_selected(item),
             hovered: core.pointer().hovered == Some(row) && core.pointer().band.is_none(),

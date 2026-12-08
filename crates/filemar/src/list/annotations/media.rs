@@ -5,21 +5,21 @@
 use super::facts::{MediaFile, MediaJob};
 use crate::list::FileList;
 use filemar_core::settings::Column;
+use filemar_fs::listing::Rows;
 use filemar_fs::path::Place;
 use filemar_fs::usage::MediaFormat;
-use std::ops::Range;
 
 impl FileList {
     /// Asks the worker for the media facts of the painted `rows` that have none yet, while the details view shows
     /// a column of them ([`shows_media`]).
-    pub(in crate::list) fn request_media(&mut self, rows: Range<usize>) {
+    pub(in crate::list) fn request_media(&mut self, rows: Rows) {
         if !self.core.place().is_some_and(Place::items_local) {
             return;
         }
         let key = self.core.content().index_stamp();
         self.annotations.facts_mut().ask_media(key);
         let mut batch = Vec::new();
-        for &item in &self.core.shown().view()[rows] {
+        for &item in rows.items(self.core.shown().view()) {
             let it = self.core.listing().item(item);
             let Some(format) = self.core.listing().ext(item).and_then(MediaFormat::of) else { continue };
             if it.is_dir() || it.is_cloud_only() || !self.annotations.facts_mut().wants_media(item) {

@@ -1,6 +1,7 @@
 //! The library behind [`ListView`]; shelves being read when it is left keep reading and the read ones stay.
 
 use super::Library;
+use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -68,7 +69,7 @@ impl ViewLife for Library {
 }
 
 impl ViewQueries for Library {
-    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<usize> {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<Row> {
         None
     }
 

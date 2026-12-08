@@ -11,6 +11,7 @@ use super::paint::MapFrame;
 use crate::theme::{self as tm, MetroColors};
 use filemar_core::settings::Column;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::Row;
 use filemar_fs::listing::row_of;
 use filemar_fs::tree::NodeId;
 use filemar_i18n::t;
@@ -97,7 +98,7 @@ impl Board {
     }
 
     /// The row of the board under window point `p`.
-    pub(super) fn row_at(&self, core: &ListCore, p: V2) -> Option<usize> {
+    pub(super) fn row_at(&self, core: &ListCore, p: V2) -> Option<Row> {
         if !self.holds(p) || core.viewport().scroll().on_bar(p) {
             return None;
         }

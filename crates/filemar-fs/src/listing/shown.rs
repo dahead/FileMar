@@ -2,7 +2,7 @@
 //! ([`shown_order`]), and which of them are selected ([`Selection`]). Both work on item indices, so they survive
 //! sorting and filtering, and allocate nothing per item.
 
-use super::{Filter, ItemIx, ItemVec, Listing};
+use super::{Filter, ItemIx, ItemVec, Listing, Row, Rows};
 
 /// Whether a list shows hidden items.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -223,14 +223,14 @@ impl Selection {
 
     /// Shift(+Ctrl)+click: the rows from the anchor to `row`; with [`SelectMode::Replace`] everything else is
     /// deselected.
-    pub fn select_range(&mut self, view: &[ItemIx], row: usize, mode: SelectMode) {
+    pub fn select_range(&mut self, view: &[ItemIx], row: Row, mode: SelectMode) {
         let anchor_row = self.anchor.and_then(|a| row_of(view, a)).unwrap_or(row);
         match mode {
             SelectMode::Replace => self.clear(),
             SelectMode::Add => {}
         }
         let (a, b) = if anchor_row <= row { (anchor_row, row) } else { (row, anchor_row) };
-        for &item in &view[a..=b] {
+        for &item in Rows::new(a, b.forward(1)).items(view) {
             self.set(item, true);
         }
         self.cursor = Some(view[row]);
@@ -290,6 +290,6 @@ impl Selection {
 }
 
 /// Row of `item` in `view` (linear; used for single lookups on key presses, not per frame for every row).
-pub fn row_of(view: &[ItemIx], item: ItemIx) -> Option<usize> {
-    view.iter().position(|&i| i == item)
+pub fn row_of(view: &[ItemIx], item: ItemIx) -> Option<Row> {
+    view.iter().position(|&i| i == item).map(Row::new)
 }

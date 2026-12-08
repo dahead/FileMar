@@ -26,11 +26,10 @@ pub use widths::arrange;
 use super::layout::Layout;
 use super::paint::IconCtx;
 use super::view_cx::ViewMut;
-use filemar_fs::listing::GroupHead;
+use filemar_fs::listing::{GroupHead, Row, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
-use std::ops::Range;
 
 /// Where the content is on screen in this paint.
 #[derive(Clone)]
@@ -71,15 +70,15 @@ pub struct RowsCx<'v, 'a> {
 #[derive(Clone, Copy)]
 pub struct Groups<'a> {
     pub heads: &'a [GroupHead],
-    pub starts: &'a [u32],
+    pub starts: &'a [Row],
 }
 
 impl Groups<'_> {
-    /// The first row of `row`'s group (0 when not grouped).
-    pub fn group_start(&self, row: usize) -> usize {
-        match self.starts.partition_point(|&first| first as usize <= row) {
-            0 => 0,
-            g => self.starts[g - 1] as usize,
+    /// The first row of `row`'s group (the first row when not grouped).
+    pub fn group_start(&self, row: Row) -> Row {
+        match self.starts.partition_point(|&first| first <= row) {
+            0 => Row::FIRST,
+            g => self.starts[g - 1],
         }
     }
 }
@@ -119,13 +118,7 @@ impl<'v, 'a> RowsCx<'v, 'a> {
 
     /// Paints the visible items of the details view (rows with the header's columns, then the group heads) or of a
     /// grid view; returns the visible rows (their media facts are asked for).
-    pub fn paint_items(
-        &mut self,
-        painter: &mut Painter,
-        frame: &Frame,
-        ic: &mut IconCtx,
-        style: RowsStyle,
-    ) -> Range<usize> {
+    pub fn paint_items(&mut self, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, style: RowsStyle) -> Rows {
         if matches!(frame.layout, Layout::Details { .. }) {
             let rows = details::paint(self, painter, frame, ic, style);
             groups::paint_heads(self, painter, frame, ic);

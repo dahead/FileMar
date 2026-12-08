@@ -17,6 +17,7 @@ use crate::model::{Camera, Owner, Projector, Scene};
 use crate::model::{Vec3, vec3};
 use crate::theme as sm;
 use filemar_core::keys::Key;
+use filemar_fs::listing::Row;
 use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
@@ -199,11 +200,8 @@ impl ViewMouse for Scape {
                     if mods.shift {
                         let p = vcx.core.parts();
                         let (view, sel) = (p.shown.view(), p.sel);
-                        sel.select_range(
-                            view,
-                            row as usize,
-                            if command { SelectMode::Add } else { SelectMode::Replace },
-                        );
+                        let mode = if command { SelectMode::Add } else { SelectMode::Replace };
+                        sel.select_range(view, Row::new(row as usize), mode);
                     } else if command {
                         vcx.core.sel_mut().toggle(item);
                     } else if vcx.core.sel().is_selected(item) {

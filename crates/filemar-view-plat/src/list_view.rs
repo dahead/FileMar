@@ -3,6 +3,7 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
+use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
@@ -191,7 +192,7 @@ impl ViewLife for Plat {
 }
 
 impl ViewQueries for Plat {
-    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<usize> {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<Row> {
         None
     }
 

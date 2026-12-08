@@ -484,7 +484,7 @@ Two sub-steps at different places in the order:
 
 ## Part B – the views
 
-#### D29 The view framework (`filemar-view`)
+#### D29 The view framework (`filemar-view`) **done**
 
 - Rows as a `Row` newtype, separate from `ItemIx`; the list's kind as `ListKind::{Folder, Search { full_text }, Trash,
   Tagged, Compare { checksums }}` with the columns following by `match`; the column header's gesture as an enum;

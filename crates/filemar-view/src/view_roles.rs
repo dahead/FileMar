@@ -9,7 +9,7 @@ use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::{Applied, ItemIx};
+use filemar_fs::listing::{Applied, ItemIx, Row};
 use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, ElementId, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
@@ -199,7 +199,7 @@ pub trait ViewQueries {
     }
 
     /// The row under window point `p`.
-    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<Row> {
         vcx.core.viewport().grid_row_at(p, vcx.core.shown().view().len())
     }
 

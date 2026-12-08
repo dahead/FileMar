@@ -10,6 +10,7 @@ use super::Hit;
 use super::Timeline;
 use crate::theme as tm;
 use filemar_core::keys::Key;
+use filemar_fs::listing::Row;
 use filemar_fs::listing::SelectMode;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::keys::Pressed;
@@ -197,7 +198,7 @@ impl Timeline {
         if m.shift {
             vcx.core.sel_mut().select_range(
                 &order.by_pos,
-                target,
+                Row::new(target),
                 if command { SelectMode::Add } else { SelectMode::Replace },
             );
         } else if command {
@@ -273,7 +274,7 @@ impl ViewMouse for Timeline {
                     {
                         vcx.core.sel_mut().select_range(
                             &order.by_pos,
-                            pos,
+                            Row::new(pos),
                             if command { SelectMode::Add } else { SelectMode::Replace },
                         );
                     } else if command {

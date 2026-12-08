@@ -6,13 +6,12 @@ use crate::paint::{self, IconCtx, ItemState};
 use crate::view_cx::ViewMut;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
-use filemar_fs::listing::{FileType, ItemIx};
+use filemar_fs::listing::{FileType, ItemIx, Row, Rows};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 use std::fmt::Write as _;
-use std::ops::Range;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
 pub const THUMBNAIL_MIN: f32 = 32.0;
@@ -24,18 +23,18 @@ pub(super) fn paint(
     frame: &Frame,
     ic: &mut IconCtx,
     style: RowsStyle,
-) -> Range<usize> {
+) -> Rows {
     let RowsCx { vcx, facts, header, groups } = rcx;
     let (p, icon_size) = (ic.palette, style.icon);
     let stripe = paint::stripe(p);
     let rows = frame.layout.visible(frame.viewport, vcx.core.shown().view().len());
-    for row in rows.clone() {
+    for row in rows {
         let item = vcx.core.shown().view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st = ItemState::of(&*vcx.core, item, row);
         // Counted from the row's group, so every group starts with a plain row.
-        let start = groups.map_or(0, |g| g.group_start(row));
-        let striped = style.stripes && (row - start) % 2 == 1;
+        let start = groups.map_or(Row::FIRST, |g| g.group_start(row));
+        let striped = style.stripes && row.since(start) % 2 == 1;
         if striped {
             painter.rect(rect, 0.0, stripe);
         }

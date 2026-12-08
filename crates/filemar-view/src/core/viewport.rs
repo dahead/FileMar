@@ -5,6 +5,7 @@
 use crate::layout::Layout;
 use crate::scroll::ScrollState;
 use filemar_core::settings::ModeId;
+use filemar_fs::listing::Row;
 use filemar_ui_base::geom::{self, Rect, V2};
 use filemar_ui_base::theme::metrics as m;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ pub struct Viewport {
     body: Rect,
     scroll: ScrollState,
     /// Row of the folder item a drag is over (drawn as the drop target).
-    drop_row: Option<usize>,
+    drop_row: Option<Row>,
     /// Time of the last edge-scroll step of a drag over the list.
     drag_tick: Option<Instant>,
     /// The other half of the shown split view: its selection is drawn in the inactive (gray) color.
@@ -82,16 +83,16 @@ impl Viewport {
         &mut self.scroll
     }
 
-    pub fn drop_row(&self) -> Option<usize> {
+    pub fn drop_row(&self) -> Option<Row> {
         self.drop_row
     }
 
-    pub fn set_drop_row(&mut self, row: Option<usize>) {
+    pub fn set_drop_row(&mut self, row: Option<Row>) {
         self.drop_row = row;
     }
 
     /// The drop row, leaving none.
-    pub fn take_drop_row(&mut self) -> Option<usize> {
+    pub fn take_drop_row(&mut self) -> Option<Row> {
         self.drop_row.take()
     }
 
@@ -116,7 +117,7 @@ impl Viewport {
     }
 
     /// The row of the list's grid (of `len` rows) under window point `p`, not on the scroll bar.
-    pub fn grid_row_at(&self, p: V2, len: usize) -> Option<usize> {
+    pub fn grid_row_at(&self, p: V2, len: usize) -> Option<Row> {
         if !self.body.contains(p) || self.scroll.on_bar(p) {
             return None;
         }
@@ -124,7 +125,7 @@ impl Viewport {
     }
 
     /// The row of the list's grid (of `len` rows) at window point `p`.
-    pub fn grid_hit(&self, p: V2, len: usize) -> Option<usize> {
+    pub fn grid_hit(&self, p: V2, len: usize) -> Option<Row> {
         self.layout.hit(self.to_content(p), len)
     }
 
@@ -136,7 +137,7 @@ impl Viewport {
     }
 
     /// Below the start of row `row` in the list's grid, if it is in view.
-    pub fn row_anchor(&self, row: usize) -> Option<V2> {
+    pub fn row_anchor(&self, row: Row) -> Option<V2> {
         let rect = self.layout.item_rect(row).translate(self.origin);
         let at = geom::v2(rect.left() + 24.0, rect.bottom());
         self.body.contains(at).then_some(at)

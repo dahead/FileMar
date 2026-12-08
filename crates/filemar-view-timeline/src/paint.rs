@@ -292,7 +292,7 @@ impl Timeline {
             ring(pt, pos, c.accent);
         }
         if let Some(row) = vcx.core.viewport().drop_row()
-            && let Some(&pos) = self.sky.position().get(row)
+            && let Some(&pos) = self.sky.position().get(row.as_usize())
             && tower.positions().contains(&(pos as usize))
         {
             ring(pt, pos as usize, c.selected);

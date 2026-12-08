@@ -14,7 +14,7 @@ use filemar_core::settings::ModeId;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::compare::CompareMark;
 use filemar_fs::listing::FileItem;
-use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec};
+use filemar_fs::listing::{DuplicateGroup, ItemIx, ItemVec, Row};
 use filemar_fs::path::{ItemAccess, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::tags::TagSet;
 use filemar_fs::transfer::Measured;
@@ -167,7 +167,7 @@ impl<'a> ViewMut<'a> {
         &mut self,
         p: V2,
         dragged: &[ItemPath],
-        row_at: impl FnOnce(&ViewRead<'_>, V2) -> Option<usize>,
+        row_at: impl FnOnce(&ViewRead<'_>, V2) -> Option<Row>,
     ) -> Option<Place> {
         if !self.core.viewport().body().contains(p) {
             return None;

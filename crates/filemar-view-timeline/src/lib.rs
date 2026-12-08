@@ -35,6 +35,7 @@ mod tips;
 mod zoom;
 
 use filemar_core::settings::ViewId;
+use filemar_fs::listing::Row;
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
@@ -252,12 +253,12 @@ impl Timeline {
     }
 
     /// The row of the item under window point `p` (drop targets).
-    pub(crate) fn row_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    pub(crate) fn row_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<Row> {
         if !self.current(vcx) {
             return None;
         }
         let pos = self.hit(p)?.segment()?;
-        self.sky.order().get(pos).map(|&row| row as usize)
+        self.sky.order().get(pos).map(|&row| Row::new(row as usize))
     }
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).

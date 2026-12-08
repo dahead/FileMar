@@ -8,6 +8,7 @@
 use super::Sight;
 use crate::model::{Owner, Scene};
 use filemar_fs::listing::ItemKind;
+use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
@@ -105,7 +106,7 @@ pub(super) fn drop_target(
         Owner::Root => return (vcx.core.place().cloned(), None),
         Owner::Row(row) => {
             let Some(&item) = vcx.core.shown().view().get(row as usize) else { return (None, None) };
-            vcx.core.viewport_mut().set_drop_row(Some(row as usize));
+            vcx.core.viewport_mut().set_drop_row(Some(Row::new(row as usize)));
             vcx.item_place(item)
         }
         Owner::Node(n) => {

@@ -4,6 +4,7 @@ use super::Timeline;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::V2;
@@ -91,7 +92,7 @@ impl ViewLife for Timeline {
 }
 
 impl ViewQueries for Timeline {
-    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<Row> {
         self.row_under(vcx, p)
     }
 

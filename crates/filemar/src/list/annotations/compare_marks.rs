@@ -6,7 +6,7 @@ use crate::list::Effects;
 use crate::list::shaping::CompareStage;
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark, FilterMark, FilterMarks, Progress};
-use filemar_fs::listing::{ItemIx, ItemVec, SortKey, row_of};
+use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SortKey, row_of};
 use filemar_view::core::{IndexStamp, ListingStamp};
 
 /// The compare marks of a list and the listing they were computed from.
@@ -76,11 +76,12 @@ impl CompareMarks {
         step: Step,
     ) -> Option<ItemIx> {
         let marks = self.valid(now)?;
-        let differs = |r: &usize| marks.get(view[*r]).is_some_and(|&k| k != CompareMark::Same);
+        let differs = |r: &Row| marks.get(view[*r]).is_some_and(|&k| k != CompareMark::Same);
         let at = cursor.and_then(|item| row_of(view, item));
+        let end = Row::new(view.len());
         let row = match step {
-            Step::Next => (at.map_or(0, |r| r + 1)..view.len()).find(differs),
-            Step::Previous => (0..at.unwrap_or(view.len())).rev().find(differs),
+            Step::Next => Rows::new(at.map_or(Row::FIRST, |r| r.forward(1)), end).find(differs),
+            Step::Previous => Rows::new(Row::FIRST, at.unwrap_or(end)).rev().find(differs),
         };
         row.map(|r| view[r])
     }

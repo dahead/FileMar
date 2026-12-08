@@ -11,6 +11,7 @@ use crate::model::{AxisTime, Skyline};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::Row;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_view::core::ItemRef;
@@ -89,10 +90,10 @@ fn hash(i: u32, k: u32) -> f32 {
 
 impl Timeline {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
-    pub(crate) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>) {
+    pub(crate) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<Row>) {
         let hint = row
-            .and_then(|r| vcx.core.shown().view().get(r))
-            .map(|&item| (vcx.core.content().item_ref(item), filemar_ui_base::anim::now()));
+            .and_then(|r| r.item(vcx.core.shown().view()))
+            .map(|item| (vcx.core.content().item_ref(item), filemar_ui_base::anim::now()));
         self.scenery.live.drop_hint = hint;
     }
 

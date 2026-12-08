@@ -82,7 +82,7 @@ impl RoadState {
                 .content_mut()
                 .resolve_named(r)
                 .and_then(|item| filemar_fs::listing::row_of(vcx.core.shown().view(), item))
-                .map(|row| Owner::Row(row as u32)),
+                .map(|row| Owner::Row(row.as_usize() as u32)),
             Some(RoadStart::Node { node, tree }) if *tree == tree_version => Some(Owner::Node(*node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),
             _ => None,

@@ -6,7 +6,7 @@ use crate::list::Effects;
 use chrono::NaiveDate;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{
-    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, GroupMarks, ItemIx, Listing,
+    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, GroupMarks, ItemIx, Listing, Row,
 };
 use filemar_view::core::IndexStamp;
 use std::sync::Arc;
@@ -17,7 +17,7 @@ pub(in crate::list) struct Grouping {
     /// The groups of the shown order (empty: not grouped).
     heads: Vec<GroupHead>,
     /// The first row of each group, for the layout (empty: not grouped).
-    rows: Arc<[u32]>,
+    rows: Arc<[Row]>,
     /// Grouped by type: the group of each extension id and what it was made from.
     types: TypeGroups,
     /// The shown order was grouped when it was built (follows view changes).
@@ -108,7 +108,7 @@ impl Grouping {
     }
 
     /// The first rows of the groups, for the layout (empty: not grouped).
-    pub(in crate::list) fn rows(&self) -> Arc<[u32]> {
+    pub(in crate::list) fn rows(&self) -> Arc<[Row]> {
         self.rows.clone()
     }
 

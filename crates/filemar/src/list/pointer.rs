@@ -7,7 +7,7 @@
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::SelectMode;
+use filemar_fs::listing::{Row, SelectMode};
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
 use filemar_view::rows::{Band, Click};
@@ -16,7 +16,7 @@ use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, Window};
 use std::time::Instant;
 
 impl FileList {
-    fn row_at(&self, views: &ViewStates, p: V2) -> Option<usize> {
+    fn row_at(&self, views: &ViewStates, p: V2) -> Option<Row> {
         self.read_view(views, |v, vcx| v.row_at(vcx, p))
     }
 

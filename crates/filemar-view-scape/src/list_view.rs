@@ -8,6 +8,7 @@ use super::{FSN, Scape, Sight, is_landscape};
 use filemar_core::keys::{Key, KeyboardShortcut as Ks, Modifiers};
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
+use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
@@ -198,12 +199,12 @@ impl ViewLife for Scape {
 }
 
 impl ViewQueries for Scape {
-    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<Row> {
         // A scene older than the view would name another item.
         if !self.paint.area.contains(p) || !self.stage.is_current(self.key(vcx)) {
             return None;
         }
-        self.stage.row_of(vcx, self.pick(p)?)
+        self.stage.row_of(vcx, self.pick(p)?).map(Row::new)
     }
 
     fn filter_matches(&self, vcx: &ViewRead<'_>) -> Option<usize> {

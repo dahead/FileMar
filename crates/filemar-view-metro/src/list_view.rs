@@ -4,6 +4,7 @@
 use super::{Metro, node_path};
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::ZoomStep;
+use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
@@ -171,7 +172,7 @@ impl ViewLife for Metro {
 }
 
 impl ViewQueries for Metro {
-    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<Row> {
         self.board.row_at(vcx.core, p)
     }
 
