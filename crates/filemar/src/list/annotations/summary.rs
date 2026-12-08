@@ -2,6 +2,7 @@
 //! change (selection, shown items, marks) instead of on every question (the part `Summaries` keeps them): with
 //! everything selected in a 100,000 item folder each count walked the whole view.
 
+use super::summaries::{CompareTotalsKey, SelectionKey};
 use crate::list::FileList;
 use filemar_fs::archive::ArchiveFormat;
 use filemar_fs::compare::{self, CompareCounts};
@@ -29,12 +30,12 @@ impl SelectionSummary {
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
     pub(crate) fn selection_summary(&self) -> SelectionSummary {
-        let key = (
-            self.core.content().load_generation(),
-            self.core.shown().version(),
-            self.core.sel().version(),
-            self.core.deep().version,
-        );
+        let key = SelectionKey {
+            load: self.core.content().load_generation(),
+            shown: self.core.shown().version(),
+            selection: self.core.sel().version(),
+            deep: self.core.deep().version,
+        };
         self.annotations.summaries.selection(key, || {
             let mut s = crate::list::deep::summary(self.core.deep());
             for i in self.core.sel().in_order(self.core.shown().view()) {
@@ -59,12 +60,11 @@ impl FileList {
         if let Some(c) = self.annotations.compare().filtered() {
             return Some(c);
         }
-        let key = (
-            self.core.content().index_stamp().load,
-            self.core.content().index_stamp().epoch,
-            self.core.shown().version(),
-            self.annotations.compare().version(),
-        );
+        let key = CompareTotalsKey {
+            stamp: self.core.content().index_stamp(),
+            shown: self.core.shown().version(),
+            marks: self.annotations.compare().version(),
+        };
         Some(self.annotations.summaries.compare(key, || compare::counts(marks, self.core.shown().view())))
     }
 }

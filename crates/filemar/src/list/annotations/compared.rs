@@ -29,7 +29,7 @@ pub(in crate::list) struct ComparedView {
 
 /// A checksum computation on its worker; it stops when this goes (the view left, the tab closed, a new run).
 struct Running {
-    run: u64,
+    run: RunId,
     control: Control,
     /// Done so far (counted by the worker, for the progress).
     done: Arc<AtomicUsize>,
@@ -45,9 +45,19 @@ impl Drop for Running {
     }
 }
 
-/// A checksum computation to start on a worker: its number, its control, its counter of values done, and (file index
-/// of the job's result, path) of each file.
-pub(super) type ChecksumRun = (u64, Control, Arc<AtomicUsize>, Vec<(FileIx, PathBuf)>);
+/// The number of a checksum computation; values of another one are not taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::list) struct RunId(u64);
+
+/// A checksum computation to start on a worker.
+pub(super) struct ChecksumRun {
+    pub(super) run: RunId,
+    pub(super) control: Control,
+    /// Counts the values done, for the progress.
+    pub(super) done: Arc<AtomicUsize>,
+    /// The files, each with its file index in the job's result.
+    pub(super) files: Vec<(FileIx, PathBuf)>,
+}
 
 impl ComparedView {
     /// The loader read the result; checksums computed for its files stay unless it is another result.
@@ -101,14 +111,14 @@ impl ComparedView {
         self.checksums = vec![None; all];
         self.algorithm = Some(algorithm);
         let (control, done) = (Control::new(), Arc::new(AtomicUsize::new(0)));
-        let run = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
+        let run = RunId(RUNS.fetch_add(1, Ordering::Relaxed) + 1);
         let (left, total) = (paths.len(), paths.len());
         self.running = Some(Running { run, control: control.clone(), done: done.clone(), left, total });
-        Some((run, control, done, paths))
+        Some(ChecksumRun { run, control, done, files: paths })
     }
 
     /// A checksum of computation `run` arrived from the worker.
-    pub(in crate::list) fn set_checksum(&mut self, run: u64, i: FileIx, value: Checksum) {
+    pub(in crate::list) fn set_checksum(&mut self, run: RunId, i: FileIx, value: Checksum) {
         let Some(running) = self.running.as_mut().filter(|r| r.run == run) else { return };
         let Some(slot) = self.checksums.get_mut(i.as_usize()) else { return };
         if slot.replace(value).is_none() {

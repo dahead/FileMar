@@ -283,7 +283,7 @@ fn side_row(
     let by_place = row.is_sub() || row.section == crate::sidebar::Section::Favorites;
     let at = row.place();
     let place = row.icon().or_else(|| {
-        let places = || Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).0;
+        let places = || Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot()).places;
         at.as_ref().filter(|_| by_place).and_then(|place| places().of(place))
     });
     let place = place.filter(|place| !(place.is_folder() && color.is_some()));
@@ -498,7 +498,7 @@ pub(super) fn place_icon(
 ) -> Option<filemar_platform::PlaceIcon> {
     Discovery::get(cx)
         .places_for(&NetworkMonitor::get(cx).snapshot())
-        .0
+        .places
         .of(place)
         .filter(|p| !(p.is_folder() && color.is_some()))
 }

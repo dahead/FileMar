@@ -58,7 +58,7 @@ impl FileList {
             network: &network,
             settings: SettingsStore::read(cx),
             settings_version: SettingsStore::version(cx),
-            places: (&places.0, places.1),
+            places: &places,
             tag_order: self.uses_tag_order(),
         };
         // A folder was colored or the tag list changed (here, in the navigation pane, another window): followed here.

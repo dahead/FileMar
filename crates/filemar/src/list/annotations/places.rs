@@ -20,8 +20,15 @@ pub(in crate::list) struct PlaceItems {
     locations: Arc<OnceLock<Vec<Location>>>,
     /// The network monitor's last check.
     net: NetHandle,
-    /// Whether the folder shows the Status column, and the cloud folders it was decided with.
-    cloud: Option<(bool, CloudSeen)>,
+    /// Whether the folder lies in a cloud folder (`None`: not decided for this folder yet).
+    cloud: Option<CloudDecision>,
+}
+
+/// Whether the folder shows the Status column, and the cloud folders that was decided with.
+#[derive(Clone, Copy)]
+struct CloudDecision {
+    in_cloud: bool,
+    seen: CloudSeen,
 }
 
 /// Which cloud folders a decision was made with.
@@ -55,19 +62,19 @@ impl PlaceItems {
         // at start.
         let net = self.net.snapshot();
         let seen = if net.ready { CloudSeen::Checked(net.cloud_version) } else { CloudSeen::AtStart };
-        if self.cloud.is_some_and(|(_, s)| s == seen) {
+        if self.cloud.is_some_and(|d| d.seen == seen) {
             return;
         }
         let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return };
         let case = filemar_platform::current().path_case();
-        let cloud = folder.is_some_and(|f| locations.iter().any(|l| l.sync_state && case.is_under(f, &l.path)));
-        self.cloud = Some((cloud, seen));
+        let in_cloud = folder.is_some_and(|f| locations.iter().any(|l| l.sync_state && case.is_under(f, &l.path)));
+        self.cloud = Some(CloudDecision { in_cloud, seen });
     }
 
     /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
     /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
     pub(in crate::list) fn is_cloud(&self) -> bool {
-        self.cloud.is_some_and(|(cloud, _)| cloud)
+        self.cloud.is_some_and(|d| d.in_cloud)
     }
 
     /// The list goes to another folder: whether it is in a cloud folder is decided again.

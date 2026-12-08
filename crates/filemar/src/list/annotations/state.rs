@@ -13,7 +13,7 @@ use super::tag_sets::TagSets;
 use crate::list::shaping::TagStage;
 use crate::list::{Cleared, Lifecycle};
 use crate::network::NetHandle;
-use crate::places::Places;
+use crate::places::SharedPlaces;
 use filemar_core::folder_colors::FolderColors as ColorSettings;
 use filemar_fs::listing::Listing;
 use filemar_fs::tags::TagId;
@@ -151,13 +151,13 @@ impl Annotations {
     }
 
     /// Takes the folder colors and place icons of the core's subfolders again (none among search hits:
-    /// `in_search`), from the settings' `colors` and the shared `places` with their version.
+    /// `in_search`), from the settings' `colors` and the shared `places`.
     pub(in crate::list) fn take_colors(
         &mut self,
         core: &ListCore,
         in_search: bool,
         colors: &ColorSettings,
-        places: (&Places, u64),
+        places: &SharedPlaces,
     ) {
         self.colors.take(core, &self.source, in_search, colors, places);
     }

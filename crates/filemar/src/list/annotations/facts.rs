@@ -12,9 +12,20 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
-/// A batch for the media worker: what its item indices mean and (item, path, extension). A refresh that
-/// renumbers the items changes the stamp, so facts read for the old numbers are dropped.
-type MediaJob = (IndexStamp, Vec<(ItemIx, PathBuf, MediaFormat)>);
+/// A batch for the media worker. A refresh that renumbers the items changes the stamp, so facts read for the old
+/// numbers are dropped.
+pub(super) struct MediaJob {
+    /// What the files' item indices mean.
+    pub(super) stamp: IndexStamp,
+    pub(super) files: Vec<MediaFile>,
+}
+
+/// A file whose header the media worker reads.
+pub(super) struct MediaFile {
+    pub(super) item: ItemIx,
+    pub(super) path: PathBuf,
+    pub(super) format: MediaFormat,
+}
 
 /// Calculated folder sizes and media facts of one list's items.
 #[derive(Default)]
@@ -135,9 +146,9 @@ impl ItemFacts {
 fn start_media_worker(send: impl Fn(Async) + Send + 'static) -> Option<Sender<MediaJob>> {
     let (tx, rx) = channel::<MediaJob>();
     filemar_ui_base::worker::service("media-info", move || {
-        for (key, items) in rx {
-            let read = items.into_iter().map(|(item, path, format)| (item, usage::read_media(&path, format))).collect();
-            send(Async::Annotations(super::AnnotationMsg::Media(key, read)));
+        for job in rx {
+            let read = job.files.into_iter().map(|f| (f.item, usage::read_media(&f.path, f.format))).collect();
+            send(Async::Annotations(super::AnnotationMsg::Media(job.stamp, read)));
         }
     })
     .ok()?;

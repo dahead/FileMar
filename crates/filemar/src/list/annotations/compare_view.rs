@@ -7,6 +7,7 @@
 //! stored. Checksums for checking published values are computed on demand (the algorithm of "Copy hash") and
 //! shown in a Checksum column. Nothing can be created or pasted in the view.
 
+use super::compared::ChecksumRun;
 use crate::compared::Checksum;
 use crate::list::FileList;
 use crate::list::receive::Async;
@@ -94,10 +95,12 @@ impl FileList {
 
     /// Computes the checksums of every shown file with `algorithm` on a worker; they appear as they come.
     pub(crate) fn compute_checksums(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
-        let Some((run, control, done, paths)) = self.annotations.compared_mut().start(algorithm) else { return };
+        let Some(ChecksumRun { run, control, done, files }) = self.annotations.compared_mut().start(algorithm) else {
+            return;
+        };
         let send = self.sender();
         let spawned = filemar_ui_base::worker::start("checksums", move || {
-            for (i, path) in paths {
+            for (i, path) in files {
                 let value = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |_| {});
                 if control.is_cancelled() {
                     return;

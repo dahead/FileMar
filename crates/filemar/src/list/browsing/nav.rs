@@ -5,7 +5,7 @@
 use super::state::{CoreStash, Snapshot};
 use crate::app_state::lanes::{StatSend, StatTask, WorkerLanes, log_failed};
 use crate::app_state::settings_store::SettingsStore;
-use crate::list::loader::Loader;
+use crate::list::loader::{Loader, Sorting};
 use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
@@ -283,7 +283,7 @@ impl FileList {
                 place,
                 reader,
                 self.link.wake(),
-                keep.then_some((self.core.shown().sort(), self.core.shown().folders())),
+                keep.then(|| Sorting { order: self.core.shown().sort(), folders: self.core.shown().folders() }),
                 learned,
                 move |job| lanes.submit(lane, job),
             )

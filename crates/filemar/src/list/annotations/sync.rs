@@ -7,7 +7,7 @@ use crate::list::Effects;
 use crate::list::finding::Results;
 use crate::network::NetSnapshot;
 use crate::ops::clip::CutMark;
-use crate::places::Places;
+use crate::places::SharedPlaces;
 use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::core::ListCore;
@@ -24,8 +24,8 @@ pub(in crate::list) struct SyncInputs<'a> {
     /// The settings (folder colors, the tag list) and their version.
     pub(in crate::list) settings: &'a Settings,
     pub(in crate::list) settings_version: u64,
-    /// The shared places and their version.
-    pub(in crate::list) places: (&'a Places, u64),
+    /// The shared places.
+    pub(in crate::list) places: &'a SharedPlaces,
     /// The list sorts or groups by tags: a changed tag list sorts it again.
     pub(in crate::list) tag_order: bool,
 }
@@ -37,7 +37,7 @@ impl Annotations {
         self.places.sync_unreachable(inputs.core, &self.source, inputs.network);
         self.places.sync_cloud(inputs.core.local_folder());
         let colors = &inputs.settings.list.folder_colors;
-        if self.colors().outdated(colors.version(), inputs.places.1) {
+        if self.colors().outdated(colors.version(), inputs.places.version) {
             self.take_colors(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
         let list = inputs.settings.list.tags.clone().unwrap_or_default();

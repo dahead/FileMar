@@ -2,7 +2,7 @@
 //! the places or the items.
 
 use super::item_source::{ItemSource, SourceItem};
-use crate::places::Places;
+use crate::places::{PlacesVersion, SharedPlaces};
 use filemar_core::folder_colors::{FolderColors as ColorSettings, Rgb};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
@@ -20,7 +20,7 @@ pub(in crate::list) struct FolderColors {
     version: u64,
     places: HashMap<ItemIx, PlaceIcon>,
     /// The version of the shared places the places were taken from.
-    places_version: u64,
+    places_version: PlacesVersion,
     /// The items the colors and places are by (a reload renumbers them before the colors are taken again).
     stamp: IndexStamp,
 }
@@ -38,7 +38,7 @@ impl FolderColors {
     }
 
     /// Whether the colors' or the places' version changed since the colors were taken.
-    pub(in crate::list) fn outdated(&self, colors_version: u64, places_version: u64) -> bool {
+    pub(in crate::list) fn outdated(&self, colors_version: u64, places_version: PlacesVersion) -> bool {
         colors_version != self.version || places_version != self.places_version
     }
 
@@ -55,8 +55,9 @@ impl FolderColors {
         source: &ItemSource,
         in_search: bool,
         colors: &ColorSettings,
-        (places, places_version): (&Places, u64),
+        shared: &SharedPlaces,
     ) {
+        let (places, places_version) = (&shared.places, shared.version);
         let stamp = core.content().index_stamp();
         *self = FolderColors { version: colors.version(), places_version, stamp, ..FolderColors::default() };
         if in_search {

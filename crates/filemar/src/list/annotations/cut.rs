@@ -5,10 +5,19 @@
 use super::sync::SyncInputs;
 use crate::ops::clip::CutVersion;
 use filemar_fs::listing::ItemIx;
+use filemar_view::core::IndexStamp;
 use std::collections::HashSet;
 
-/// (cut version, load generation, index epoch, item count) a set of cut items is built for.
-type CutKey = (CutVersion, u64, u64, usize);
+/// What a set of cut items is built for.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct CutKey {
+    /// The clipboard's cut mark.
+    cut: CutVersion,
+    /// What an item index means.
+    stamp: IndexStamp,
+    /// How many items the folder has.
+    items: usize,
+}
 
 /// The cut items of the shown folder, by item index.
 #[derive(Default)]
@@ -40,7 +49,7 @@ impl CutMarks {
         let (core, cut) = (inputs.core, inputs.cut);
         let stamp = core.content().index_stamp();
         let version = cut.map_or_else(CutVersion::default, |c| c.version);
-        if !self.start((version, stamp.load, stamp.epoch, core.listing().len())) {
+        if !self.start(CutKey { cut: version, stamp, items: core.listing().len() }) {
             return;
         }
         let Some(cut) = cut.and_then(|c| c.items.as_ref()).filter(|c| !c.names.is_empty()) else { return };

@@ -4,7 +4,7 @@
 //! the read).
 
 use super::state::Browsing;
-use crate::list::loader::{Loader, Msg};
+use crate::list::loader::{Loader, Msg, Sorting};
 use crate::list::{FileList, ListEvent};
 use filemar_fs::listing;
 use gpui::Context;
@@ -29,7 +29,7 @@ impl FileList {
                     p.sel.resize(p.content.listing().len());
                     changed = true;
                 }
-                Msg::Complete { listing, order, sort, folders } => {
+                Msg::Complete { listing, order, sorting } => {
                     let _span = filemar_ui_base::trace::span_n("listing replaced", listing.len());
                     let old = self.set_listing(std::sync::Arc::new(listing));
                     for note in self.browsing.loader_mut().map(Loader::take_held).unwrap_or_default() {
@@ -42,11 +42,10 @@ impl FileList {
                     *self.core.shown_mut().order_mut() = order;
                     let len = self.core.listing().len();
                     self.core.sel_mut().reset(len);
-                    let (sort_now, folders_now) = (self.core.shown().sort(), self.core.shown().folders());
-                    let resort = sort != sort_now || folders != folders_now;
-                    if resort || (sizes && self.core.shown().sort().key == listing::SortKey::Size) {
+                    let now = Sorting { order: self.core.shown().sort(), folders: self.core.shown().folders() };
+                    if sorting != now || (sizes && now.order.key == listing::SortKey::Size) {
                         let p = self.core.parts();
-                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), sort_now, folders_now);
+                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), now.order, now.folders);
                     }
                     self.rebuild_view();
                     changed = true;

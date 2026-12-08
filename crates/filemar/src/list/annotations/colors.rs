@@ -11,9 +11,9 @@ impl FileList {
     /// Takes the folder colors and places again.
     pub(in crate::list) fn update_colors(&mut self, cx: &Context<Self>) {
         let settings = SettingsStore::read(cx);
-        let (places, version) = Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot());
+        let places = Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot());
         let in_search = self.finding.in_search();
         let colors = &settings.list.folder_colors;
-        self.annotations.take_colors(&self.core, in_search, colors, (&places, version));
+        self.annotations.take_colors(&self.core, in_search, colors, &places);
     }
 }

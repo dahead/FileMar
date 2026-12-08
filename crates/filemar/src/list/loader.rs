@@ -26,17 +26,20 @@ pub(super) use filemar_view::view_link::Wake;
 const FIRST_BATCH: usize = 512;
 const BATCH: usize = 16 * 1024;
 
-/// The order a re-read sorts its items in on the worker: sort order and folder placement.
-pub(super) type Sorting = (SortOrder, FolderPlacement);
+/// The order a re-read sorts its items in on the worker.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Sorting {
+    pub(crate) order: SortOrder,
+    pub(crate) folders: FolderPlacement,
+}
 
 pub(crate) enum Msg {
     Batch(Listing),
-    /// A reload finished: the whole listing with its order (sorted by the given order and folder placement).
+    /// A reload finished: the whole listing with its order, sorted by `sorting`.
     Complete {
         listing: Listing,
         order: Vec<ItemIx>,
-        sort: SortOrder,
-        folders: FolderPlacement,
+        sorting: Sorting,
     },
     /// The place read is another kind than it was shown as: a folder named like an archive (`backup.zip`) is a real
     /// folder, or an archive file after all (sent before the listing).
@@ -376,10 +379,10 @@ fn read_remote(
 /// empty).
 fn send_listing(listing: Listing, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     match sorted {
-        Some((order_by, folders)) => {
+        Some(sorting) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
-            listing::sort_indices(&listing, &mut order, order_by, folders);
-            let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
+            listing::sort_indices(&listing, &mut order, sorting.order, sorting.folders);
+            let _ = tx.send(Msg::Complete { listing, order, sorting });
         }
         None if !listing.is_empty() => {
             let _ = tx.send(Msg::Batch(listing));

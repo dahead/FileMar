@@ -2,7 +2,7 @@
 //! shells, the OS UI language, the config folder, and the places built from the locations and the network.
 
 use crate::network::{NetSnapshot, NetworkMonitor};
-use crate::places::Places;
+use crate::places::{Places, SharedPlaces};
 use filemar_core::launch::CustomShell;
 use filemar_core::launch::ShellInfo;
 use filemar_fs::path::MountPoints;
@@ -29,9 +29,17 @@ pub(crate) struct Discovery {
 /// [`Places`] and what they were built from: whether the locations were read, the network snapshot.
 #[derive(Default)]
 struct PlacesCache {
-    built: Option<(bool, u64)>,
-    places: Arc<Places>,
-    version: u64,
+    built: Option<PlacesSource>,
+    shared: SharedPlaces,
+}
+
+/// What the places were built from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PlacesSource {
+    /// The locations were read.
+    locations_read: bool,
+    /// The network monitor's check.
+    network: u64,
 }
 
 impl Global for Discovery {}
@@ -83,20 +91,19 @@ impl Discovery {
     /// Which paths are places with their own icon for the network monitor's check `net`, and a version that changes
     /// only when they do (views compare it to mark their items again). Built again when the locations were read or
     /// the network monitor looked again.
-    pub(crate) fn places_for(&self, net: &NetSnapshot) -> (Arc<Places>, u64) {
+    pub(crate) fn places_for(&self, net: &NetSnapshot) -> SharedPlaces {
         let locations = self.locations.get();
-        let key = (locations.is_some(), net.version);
+        let key = PlacesSource { locations_read: locations.is_some(), network: net.version };
         let mut cache = self.places.borrow_mut();
         if cache.built != Some(key) {
             cache.built = Some(key);
             let case = filemar_platform::current().path_case();
             let places = Places::build(locations.map_or(&[][..], Vec::as_slice), net, case);
-            if places != *cache.places {
-                cache.places = Arc::new(places);
-                cache.version += 1;
+            if places != *cache.shared.places {
+                cache.shared = SharedPlaces { places: Arc::new(places), version: cache.shared.version.next() };
             }
         }
-        (cache.places.clone(), cache.version)
+        cache.shared.clone()
     }
 }
 

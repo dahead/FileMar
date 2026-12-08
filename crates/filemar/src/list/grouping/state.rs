@@ -28,9 +28,26 @@ pub(in crate::list) struct Grouping {
 #[derive(Default)]
 struct TypeGroups {
     ranks: ExtTable<u32>,
-    /// What an item index means (extension ids are numbered in reading order), the number of extensions and
-    /// `Icons::names_received` the ranks were made from.
-    stamp: (IndexStamp, usize, u64),
+    /// What the ranks were made from (`None`: nothing yet).
+    key: Option<TypesKey>,
+}
+
+/// What the type groups of a folder's extensions are made from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct TypesKey {
+    /// What an item index means (extension ids are numbered in reading order).
+    stamp: IndexStamp,
+    /// How many extensions the folder has.
+    extensions: usize,
+    /// How many type names the icon cache had received.
+    names_received: u64,
+}
+
+impl TypeGroups {
+    /// Whether the ranks were made for the items of `stamp`.
+    fn made_for(&self, stamp: IndexStamp) -> bool {
+        self.key.is_some_and(|k| k.stamp == stamp)
+    }
 }
 
 impl Grouping {
@@ -85,7 +102,7 @@ impl Grouping {
         stamp: IndexStamp,
     ) {
         // Groups by type of another folder do not fit: each extension stays a group until the next paint.
-        let types = (self.types.stamp.0 == stamp).then_some(&self.types.ranks);
+        let types = self.types.made_for(stamp).then_some(&self.types.ranks);
         self.heads = listing::group_tagged(listing, view, self.by, folders, today, marks, types);
         self.rows = self.heads.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -103,7 +120,9 @@ impl Grouping {
     /// Grouped by type, and the extensions (`stamp`, their count) or the type names known (`names_received`) changed
     /// since the last [`Self::sync_types`].
     pub(in crate::list) fn types_stale(&self, stamp: IndexStamp, extensions: usize, names_received: u64) -> bool {
-        self.grouped && self.by == GroupBy::Type && self.types.stamp != (stamp, extensions, names_received)
+        self.grouped
+            && self.by == GroupBy::Type
+            && self.types.key != Some(TypesKey { stamp, extensions, names_received })
     }
 
     /// Groups the extensions of `listing` by their type name (the details view's Type column: the system's name,
@@ -134,8 +153,8 @@ impl Grouping {
         }
         // The shown order of a newly shown or read folder was grouped without them (see `group`): its extension ids
         // are numbered in reading order.
-        let new_folder = self.types.stamp.0 != stamp;
-        self.types.stamp = (stamp, exts.len(), icons.names_received());
+        let new_folder = !self.types.made_for(stamp);
+        self.types.key = Some(TypesKey { stamp, extensions: exts.len(), names_received: icons.names_received() });
         if new_folder || ranks != self.types.ranks {
             self.types.ranks = ranks;
             return Effects::REBUILD;

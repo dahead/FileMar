@@ -4,33 +4,53 @@
 use super::summary::SelectionSummary;
 use filemar_fs::compare::CompareCounts;
 use filemar_view::built::Built;
+use filemar_view::core::IndexStamp;
 use std::cell::Cell;
 
-/// The versions a total was counted for: listing, shown items, selection (and the selection below the folder) or
-/// marks.
-pub(super) type SummaryKey = (u64, u64, u64, u64);
+/// What the selection's totals were counted for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct SelectionKey {
+    /// The folder load.
+    pub(super) load: u64,
+    /// The shown items' version.
+    pub(super) shown: u64,
+    /// The selection's version.
+    pub(super) selection: u64,
+    /// The version of the selection below the folder.
+    pub(super) deep: u64,
+}
+
+/// What the compare marks' totals were counted for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct CompareTotalsKey {
+    /// What an item index means.
+    pub(super) stamp: IndexStamp,
+    /// The shown items' version.
+    pub(super) shown: u64,
+    /// The marks' version.
+    pub(super) marks: u64,
+}
 
 /// The last totals and what they were counted for; counted on a read (`&self`), hence the `Cell`s.
 #[derive(Default)]
 pub(in crate::list) struct Summaries {
-    selection: Cell<Built<SummaryKey, SelectionSummary>>,
-    /// Key: folder load, index epoch, shown items, marks.
-    compare: Cell<Built<SummaryKey, CompareCounts>>,
+    selection: Cell<Built<SelectionKey, SelectionSummary>>,
+    compare: Cell<Built<CompareTotalsKey, CompareCounts>>,
 }
 
 impl Summaries {
     /// The selection's totals for `key`: the kept ones, or `count`'s, kept from now on.
-    pub(super) fn selection(&self, key: SummaryKey, count: impl FnOnce() -> SelectionSummary) -> SelectionSummary {
+    pub(super) fn selection(&self, key: SelectionKey, count: impl FnOnce() -> SelectionSummary) -> SelectionSummary {
         cached(&self.selection, key, count)
     }
 
     /// The compare marks' totals for `key`: the kept ones, or `count`'s, kept from now on.
-    pub(super) fn compare(&self, key: SummaryKey, count: impl FnOnce() -> CompareCounts) -> CompareCounts {
+    pub(super) fn compare(&self, key: CompareTotalsKey, count: impl FnOnce() -> CompareCounts) -> CompareCounts {
         cached(&self.compare, key, count)
     }
 }
 
-fn cached<T: Copy>(cell: &Cell<Built<SummaryKey, T>>, key: SummaryKey, count: impl FnOnce() -> T) -> T {
+fn cached<K: Copy + PartialEq, T: Copy>(cell: &Cell<Built<K, T>>, key: K, count: impl FnOnce() -> T) -> T {
     let mut built = cell.get();
     if let Some(&v) = built.get(key) {
         return v;

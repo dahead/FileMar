@@ -2,6 +2,7 @@
 //! rows that are painted (a 100,000 item folder costs nothing until it is scrolled), once per item and folder
 //! read. The worker lives as long as the list and takes batches in order.
 
+use super::facts::{MediaFile, MediaJob};
 use crate::list::FileList;
 use filemar_core::settings::Column;
 use filemar_fs::path::Place;
@@ -24,13 +25,13 @@ impl FileList {
             if it.is_dir() || it.is_cloud_only() || !self.annotations.facts_mut().wants_media(item) {
                 continue;
             }
-            batch.push((item, self.item_path(item), format));
+            batch.push(MediaFile { item, path: self.item_path(item), format });
         }
         if batch.is_empty() {
             return;
         }
         let link = &self.link;
-        self.annotations.facts_mut().send_media((key, batch), || link.sender());
+        self.annotations.facts_mut().send_media(MediaJob { stamp: key, files: batch }, || link.sender());
     }
 }
 

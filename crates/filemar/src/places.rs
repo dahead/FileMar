@@ -7,6 +7,25 @@ use crate::network::NetSnapshot;
 use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_platform::{Location, LocationGroup, PlaceIcon};
 use std::ffi::OsStr;
+use std::sync::Arc;
+
+/// The places as they are now, shared by every window, with a version that changes only when they do (lists
+/// compare it to mark their items again).
+#[derive(Clone, Default)]
+pub(crate) struct SharedPlaces {
+    pub(crate) places: Arc<Places>,
+    pub(crate) version: PlacesVersion,
+}
+
+/// Counted up whenever the shared places change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PlacesVersion(u64);
+
+impl PlacesVersion {
+    pub(crate) fn next(self) -> PlacesVersion {
+        PlacesVersion(self.0 + 1)
+    }
+}
 
 #[derive(Default, PartialEq)]
 pub(crate) struct Places {

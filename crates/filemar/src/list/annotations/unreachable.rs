@@ -4,14 +4,24 @@
 use super::item_source::ItemSource;
 use crate::network::NetSnapshot;
 use filemar_fs::listing::ItemIx;
-use filemar_view::core::ListCore;
+use filemar_view::core::{IndexStamp, ListCore};
 
 /// The unreachable items of This PC, by item index.
 #[derive(Default)]
 pub(super) struct Unreachable {
-    /// (network snapshot version, load generation, index epoch, item count) the list was built for.
-    key: (u64, u64, u64, usize),
+    key: UnreachableKey,
     items: Vec<ItemIx>,
+}
+
+/// What the unreachable items were looked up for.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct UnreachableKey {
+    /// The network monitor's check.
+    network: u64,
+    /// What an item index means.
+    stamp: IndexStamp,
+    /// How many items the folder has.
+    items: usize,
 }
 
 impl Unreachable {
@@ -26,12 +36,11 @@ impl Unreachable {
             self.items.clear();
             return;
         };
-        let key = (
-            snapshot.version,
-            core.content().index_stamp().load,
-            core.content().index_stamp().epoch,
-            core.listing().len(),
-        );
+        let key = UnreachableKey {
+            network: snapshot.version,
+            stamp: core.content().index_stamp(),
+            items: core.listing().len(),
+        };
         if self.key == key {
             return;
         }
