@@ -198,7 +198,7 @@ Review item 6 is closed after D9e.
 | Commit | What | Findings |
 |---|---|---|
 | D25a **done** | sidebar rows as `RowKind` (SB3 was already typed) | SB1, SB2, SB3, SB5, SB6, SB8, A58 |
-| D25b | shelf items, `ShelfIx` | SH1, SH3, C51 |
+| D25b **done** | shelf items (SH1 was already typed), `ShelfIx` | SH1, SH3, C51 |
 | D26 | file list and tabs | L10, L12, L14, L17, L18, A35, A36, A46, A64 |
 | D27a | window parts and menus | A25, A30, A32, A38, A52, A60, A66, TL3, NV5 |
 | D27b | dialogs and drag source | A57, DL6 (dialog part), DL7, DL8, DR1, DR2, PV3 |

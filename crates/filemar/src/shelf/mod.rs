@@ -18,14 +18,35 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub(crate) struct Status {
     missing: HashSet<LocalPath>,
-    /// A check runs; `again`: one more follows it (the shelf or the disk changed meanwhile).
-    running: bool,
-    again: bool,
+    check: Check,
     /// `Operations::finished` when the last check started (`None`: never checked).
     seen_finished: Option<FinishSeq>,
 }
 
 impl Global for Status {}
+
+/// The check for items that no longer exist.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Check {
+    #[default]
+    Idle,
+    /// A worker reads the disk; `again`: one more check follows it (the shelf or the disk changed meanwhile).
+    Running { again: bool },
+}
+
+impl Check {
+    /// A check is wanted: whether one has to start now. While one runs it is noted to follow.
+    fn request(&mut self) -> bool {
+        let start = *self == Check::Idle;
+        *self = Check::Running { again: !start };
+        start
+    }
+
+    /// The running check ended: whether one more has to follow.
+    fn finish(&mut self) -> bool {
+        matches!(std::mem::take(self), Check::Running { again: true })
+    }
+}
 
 pub(crate) fn get(cx: &App) -> &Shelf {
     &SessionStore::read(cx).shelf
@@ -162,14 +183,11 @@ pub(crate) fn check(cx: &mut App) {
         cx.set_global(Status::default());
     }
     let finished = cx.try_global::<crate::ops::Operations>().map_or(FinishSeq::default(), |o| o.handover().finished());
-    let busy = cx.update_global::<Status, _>(|s, _| {
+    let start = cx.update_global::<Status, _>(|s, _| {
         s.seen_finished = Some(finished);
-        if s.running {
-            s.again = true;
-        }
-        std::mem::replace(&mut s.running, true)
+        s.check.request()
     });
-    if busy {
+    if !start {
         return;
     }
     let paths: Vec<LocalPath> = get(cx).items().iter().filter_map(|i| i.path.local().cloned()).collect();
@@ -177,14 +195,14 @@ pub(crate) fn check(cx: &mut App) {
         move || paths.into_iter().filter(|p| std::fs::symlink_metadata(p).is_err()).collect::<HashSet<LocalPath>>();
     filemar_ui_base::worker::run_app(cx, "shelf-check", work, |missing, cx| {
         let (again, changed) = cx.update_global::<Status, _>(|s, _| {
-            s.running = false;
+            let again = s.check.finish();
             // `None` (no thread): the missing items stay as they were.
             let changed = missing.is_some_and(|missing| {
                 let changed = s.missing != missing;
                 s.missing = missing;
                 changed
             });
-            (std::mem::take(&mut s.again), changed)
+            (again, changed)
         });
         if changed {
             cx.refresh_windows();

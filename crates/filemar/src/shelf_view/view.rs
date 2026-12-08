@@ -5,7 +5,7 @@
 //! are dimmed and struck through. Rows grow in and shrink away ([`super::motion`]).
 
 use super::footer::{FOOTER_GAP, FOOTER_LINE, folder_name, footer};
-use super::motion::{Group, Rows};
+use super::motion::{Group, RowIx, Rows};
 use super::window::{Mode, ShelfWindow};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
@@ -177,14 +177,14 @@ impl ShelfView {
 
     fn row(
         &self,
-        index: usize,
+        ix: RowIx,
         now: f64,
         duration: f32,
         p: &Palette,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let row = self.rows.row(index);
+        let row = self.rows.row(ix);
         let size = row.size.get(now, duration);
         let item = row.item.clone();
         let missing = crate::shelf::is_missing(&item.path, cx);

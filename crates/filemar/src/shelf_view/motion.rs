@@ -22,11 +22,15 @@ pub(super) struct Rows {
     synced: bool,
 }
 
-/// The rows of one folder: the folder and indexes into [`Rows::shown`].
+/// A row's place in the shown order. It holds until the rows follow the shelf again.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct RowIx(usize);
+
+/// The rows of one folder.
 pub(super) struct Group {
     /// `None` for the roots (`/`, a drive) on the shelf.
     pub(crate) folder: Option<ItemPath>,
-    pub(crate) rows: Vec<usize>,
+    pub(crate) rows: Vec<RowIx>,
 }
 
 impl Rows {
@@ -59,9 +63,9 @@ impl Rows {
         }
     }
 
-    /// Row `index` of the shown order.
-    pub(super) fn row(&self, index: usize) -> &Row {
-        &self.shown[index]
+    /// The row at `ix`, a place [`Rows::groups`] named since the last sync.
+    pub(super) fn row(&self, ix: RowIx) -> &Row {
+        &self.shown[ix.0]
     }
 
     /// No row is shown (none left shrinking either).
@@ -77,15 +81,11 @@ impl Rows {
     /// The rows by folder, the folders in the order their first row stands.
     pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
         let mut groups: Vec<Group> = Vec::new();
-        let same = |a: Option<&ItemPath>, b: Option<&ItemPath>| match (a, b) {
-            (Some(a), Some(b)) => a.same(b, case),
-            (a, b) => a.is_none() && b.is_none(),
-        };
         for (index, row) in self.shown.iter().enumerate() {
-            let folder = row.item.folder();
-            match groups.iter_mut().find(|g| same(g.folder.as_ref(), folder.as_ref())) {
-                Some(group) => group.rows.push(index),
-                None => groups.push(Group { folder, rows: vec![index] }),
+            let ix = RowIx(index);
+            match groups.iter_mut().find(|g| row.item.lies_in(g.folder.as_ref(), case)) {
+                Some(group) => group.rows.push(ix),
+                None => groups.push(Group { folder: row.item.folder(), rows: vec![ix] }),
             }
         }
         groups

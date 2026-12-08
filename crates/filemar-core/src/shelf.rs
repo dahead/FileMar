@@ -29,6 +29,15 @@ impl ShelfItem {
         self.kind.is_folder()
     }
 
+    /// Whether the item lies in `folder` (`None`: is a root).
+    pub fn lies_in(&self, folder: Option<&ItemPath>, case: PathCase) -> bool {
+        match (self.folder(), folder) {
+            (Some(own), Some(folder)) => own.same(folder, case),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
     /// The item as a selection, a drag or a program start hands it on.
     pub fn item(&self) -> Item {
         Item::new(self.path.to_path_buf(), self.kind)
@@ -41,6 +50,10 @@ pub struct Shelf {
     /// In the order they were added.
     items: Vec<ShelfItem>,
 }
+
+/// An item's place on the shelf, in the order the items were added. It holds until the shelf changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ShelfIx(usize);
 
 /// What [`Shelf::add`] did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,8 +69,8 @@ pub struct Added {
 pub struct Group {
     /// `None` for the roots (`/`, a drive) on the shelf.
     pub folder: Option<ItemPath>,
-    /// Indexes into [`Shelf::items`], in the order they were added.
-    pub items: Vec<usize>,
+    /// Its items, in the order they were added.
+    pub items: Vec<ShelfIx>,
 }
 
 /// What a copy or move of the shelf into one folder takes.
@@ -71,18 +84,14 @@ pub struct Plan {
     pub refused: Vec<ItemPath>,
 }
 
-/// Whether `a` and `b` are both no folder (roots) or the same folder.
-fn same_folder(a: Option<&ItemPath>, b: Option<&ItemPath>, case: PathCase) -> bool {
-    match (a, b) {
-        (Some(a), Some(b)) => a.same(b, case),
-        (None, None) => true,
-        _ => false,
-    }
-}
-
 impl Shelf {
     pub fn items(&self) -> &[ShelfItem] {
         &self.items
+    }
+
+    /// The item at `ix`, a place [`Shelf::groups`] named for this state of the shelf.
+    pub fn item(&self, ix: ShelfIx) -> &ShelfItem {
+        &self.items[ix.0]
     }
 
     pub fn len(&self) -> usize {
@@ -132,10 +141,10 @@ impl Shelf {
     pub fn groups(&self, case: PathCase) -> Vec<Group> {
         let mut groups: Vec<Group> = Vec::new();
         for (index, item) in self.items.iter().enumerate() {
-            let folder = item.folder();
-            match groups.iter_mut().find(|g| same_folder(g.folder.as_ref(), folder.as_ref(), case)) {
-                Some(group) => group.items.push(index),
-                None => groups.push(Group { folder, items: vec![index] }),
+            let ix = ShelfIx(index);
+            match groups.iter_mut().find(|g| item.lies_in(g.folder.as_ref(), case)) {
+                Some(group) => group.items.push(ix),
+                None => groups.push(Group { folder: item.folder(), items: vec![ix] }),
             }
         }
         groups
@@ -146,7 +155,7 @@ impl Shelf {
     pub fn plan(&self, target: &ItemPath, case: PathCase, usable: impl Fn(&ShelfItem) -> bool) -> Plan {
         let mut plan = Plan::default();
         for item in self.items.iter().filter(|i| usable(i)) {
-            if same_folder(item.folder().as_ref(), Some(target), case) {
+            if item.lies_in(Some(target), case) {
                 plan.already_there += 1;
             } else if target.is_under(&item.path, case) {
                 plan.refused.push(item.path.clone());

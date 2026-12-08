@@ -450,7 +450,7 @@ Two sub-steps at different places in the order:
 
 ### Phase A7: the app's window parts
 
-#### D25 Sidebar and shelf
+#### D25 Sidebar and shelf **done**
 
 - Sidebar rows as a `RowKind` enum (not a bag of flags), typed actions, remembered servers parsed once, sections
   decided in one place, the cache key as a struct, folder tree bookkeeping with named types; shelf items as `Item`s
