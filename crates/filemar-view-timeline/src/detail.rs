@@ -4,9 +4,9 @@
 //! few fixed sizes.
 
 use super::Timeline;
+use crate::model::StackClass;
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
@@ -21,23 +21,28 @@ impl Timeline {
     }
 }
 
-/// The content of the segment of `item` (class rank `class`) in screen rect `r`, painted in `under`.
+/// A segment on screen: its item, the class it is stacked by, and its rectangle.
+pub(super) struct Segment {
+    pub(super) item: ItemIx,
+    pub(super) class: StackClass,
+    pub(super) rect: Rect,
+}
+
+/// The content of `segment`, which is painted in `under`.
 pub(super) fn paint_segment_detail(
     vcx: &ViewRead<'_>,
     pt: &mut Painter,
     ic: &mut IconCtx,
-    r: Rect,
-    (item, class): (ItemIx, u8),
+    segment: Segment,
     under: Rgba,
 ) {
-    let inner = r.shrink2(v2(tm::DETAIL_PAD, tm::DETAIL_PAD));
+    let Segment { item, class, rect } = segment;
+    let inner = rect.shrink2(v2(tm::DETAIL_PAD, tm::DETAIL_PAD));
     let (w, h) = (inner.width(), inner.height());
     if w.min(h) < tm::DETAIL_ICON {
         return;
     }
-    let file_class = class.checked_sub(1).and_then(|k| FileClass::ALL.get(k as usize));
-    let picture = matches!(file_class, Some(FileClass::Image | FileClass::Video));
-    if ic.thumbnails && picture && w.min(h) >= tm::DETAIL_THUMB_MIN {
+    if ic.thumbnails && class.is_picture() && w.min(h) >= tm::DETAIL_THUMB_MIN {
         // The smallest size that covers the segment; the icon is fitted into it.
         let side = w.min(h);
         let sizes = tm::DETAIL_THUMB_SIZES;

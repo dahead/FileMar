@@ -79,7 +79,7 @@ impl Timeline {
                 (Some(old), Some(new)) => target * old / new,
                 _ => tm::PITCH,
             };
-            self.scale.pending_anchor = self.time_at(at).map(|t| (t, at));
+            self.scale.pending_anchor = self.when_at(at).map(|when| crate::Anchor { when, at });
             self.scale.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
             return self.set_unit_at(vcx, unit);
         }

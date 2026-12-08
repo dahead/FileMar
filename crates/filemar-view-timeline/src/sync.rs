@@ -6,10 +6,10 @@
 use super::Frame;
 use super::Timeline;
 use super::fx::Travel;
-use crate::model::{self, AxisTime};
+use crate::model::{self, StackClass, When};
 use crate::theme as tm;
+use crate::{Anchor, ItemsKey};
 use filemar_fs::listing::ItemIx;
-use filemar_fs::listing::SortKey;
 use filemar_fs::time::Timestamp;
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::geom::v2;
@@ -21,28 +21,21 @@ impl Timeline {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
     /// file system records no creation time).
     pub(super) fn item_time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Timestamp> {
-        let it = vcx.core.listing().item(item);
-        let t = match self.source(vcx) {
-            SortKey::Created => it.created,
-            SortKey::Accessed => vcx.core.listing().accessed(item),
-            SortKey::Changed => vcx.core.listing().changed(item),
-            _ => it.modified,
-        };
-        t.or(it.modified)
+        let listing = vcx.core.listing();
+        self.source(vcx).of(listing, item).or(listing.item(item).modified)
     }
 
-    /// Where `item` stands on the time axis.
-    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> AxisTime {
-        AxisTime::of_item(self.item_time(vcx, item))
+    /// Where `item` stands on the time axis: at its time, or with the items without a date.
+    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> When {
+        When::of(self.item_time(vcx, item))
     }
 
-    /// The class rank of `item`: folders at the bottom, then the file classes.
-    fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> u8 {
+    /// The class `item` is stacked by: folders at the bottom, then the file classes.
+    fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> StackClass {
         if vcx.core.listing().item(item).is_dir() {
-            return tm::FOLDER_RANK;
+            return StackClass::Folder;
         }
-        let class = FileClass::of(vcx.core.listing().ext(item));
-        FileClass::ALL.iter().position(|&c| c == class).map_or(FileClass::ALL.len() as u8, |i| i as u8 + 1)
+        StackClass::File(FileClass::of(vcx.core.listing().ext(item)))
     }
 
     /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
@@ -70,7 +63,11 @@ impl Timeline {
         }
         self.scan(vcx);
         let shown = self.unit(&vcx.read());
-        let key = (vcx.core.view_stamp(), vcx.core.content().version(), self.source(&vcx.read()));
+        let key = ItemsKey {
+            view: vcx.core.view_stamp(),
+            content: vcx.core.content().version(),
+            date: self.source(&vcx.read()),
+        };
         if self.towers.items_built != Some(key) {
             self.towers.items_built = Some(key);
             let mut times = std::mem::take(&mut self.towers.times);
@@ -80,10 +77,11 @@ impl Timeline {
             classes.clear();
             classes.extend(vcx.core.shown().view().iter().map(|&i| self.class(&vcx.read(), i)));
             self.towers.sorted.clear();
-            self.towers.sorted.extend_from_slice(&times);
+            self.towers.sorted.extend(times.iter().filter_map(|t| t.time()));
             self.towers.sorted.sort_unstable();
+            let undated = self.towers.sorted.len() < times.len();
             self.scale.fitting = model::fitting(&self.towers.sorted);
-            let shapes = self.scale.fitting.iter().map(|&u| (u, model::shape(&self.towers.sorted, u)));
+            let shapes = self.scale.fitting.iter().map(|&u| (u, model::shape(&self.towers.sorted, undated, u)));
             self.scale.shapes = shapes.collect();
             self.scale.automatic = self.pick_automatic();
             (self.towers.times, self.towers.classes) = (times, classes);
@@ -124,9 +122,9 @@ impl Timeline {
         }
         self.sky.place(self.scale.pitch, self.scale.pitch * tm::JUMP_SHARE);
         frame.unit = (frame.sky / self.sky.reference().max(1.0)).min(tm::UNIT_MAX);
-        let landing = self.scale.pending_anchor.map(|(_, at)| at);
-        if let Some((t, at)) = self.scale.pending_anchor.take()
-            && let Some(i) = self.sky.tower_near_time(t)
+        let landing = self.scale.pending_anchor.map(|anchor| anchor.at);
+        if let Some(Anchor { when, at }) = self.scale.pending_anchor.take()
+            && let Some(i) = self.sky.tower_near_time(when)
         {
             // The new unit lands with the anchor's tower where the anchor was.
             let u = self.sky.towers()[i].u + self.bar() / 2.0;

@@ -1,7 +1,7 @@
 //! Which of a file's dates is meant ([`DateKind`]: modified, created, accessed), one value for each of them
 //! ([`PerDate`]), and that date of an entry's metadata and of a listing's item.
 
-use super::{ItemIx, ItemMeta, Listing};
+use super::{ItemIx, ItemMeta, Listing, SortKey};
 use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,16 @@ pub enum DateKind {
 
 impl DateKind {
     pub const ALL: [DateKind; 3] = [DateKind::Modified, DateKind::Created, DateKind::Accessed];
+
+    /// The date a list sorted by `key` is sorted by, if it is one of these.
+    pub fn of_sort(key: SortKey) -> Option<DateKind> {
+        match key {
+            SortKey::Modified => Some(DateKind::Modified),
+            SortKey::Created => Some(DateKind::Created),
+            SortKey::Accessed => Some(DateKind::Accessed),
+            SortKey::Name | SortKey::Type | SortKey::Size | SortKey::Changed | SortKey::Compare | SortKey::Tags => None,
+        }
+    }
 }
 
 /// One value for each [`DateKind`].

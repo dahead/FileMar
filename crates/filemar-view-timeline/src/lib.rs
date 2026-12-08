@@ -41,11 +41,12 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use crate::model::Skyline;
-use crate::model::{AxisTime, Shape, TimeSpan, TimeUnit};
+use crate::model::{AxisTime, Shape, StackClass, Stretch, TimeUnit, When};
 use crate::theme as tm;
+use filemar_core::settings::Column;
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::SortKey;
-use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{DateKind, ItemIx, ItemVec, Listing, SortKey};
+use filemar_fs::time::Timestamp;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::built::{Built, ViewStamp};
@@ -102,9 +103,63 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: None,
 };
 
+/// The date the timeline shows: one of a file's dates, or the time its metadata last changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AxisDate {
+    Kind(DateKind),
+    Changed,
+}
+
+impl AxisDate {
+    /// The date shown for a list sorted by `key`: the sorted date column's, else the modified date.
+    fn of_sort(key: SortKey) -> AxisDate {
+        match key {
+            SortKey::Changed => AxisDate::Changed,
+            key => AxisDate::Kind(DateKind::of_sort(key).unwrap_or_default()),
+        }
+    }
+
+    /// The column that shows this date.
+    fn column(self) -> Column {
+        match self {
+            AxisDate::Kind(DateKind::Modified) => Column::Modified,
+            AxisDate::Kind(DateKind::Created) => Column::Created,
+            AxisDate::Kind(DateKind::Accessed) => Column::Accessed,
+            AxisDate::Changed => Column::Changed,
+        }
+    }
+
+    /// This date of `item`, where the file system records it.
+    fn of(self, listing: &Listing, item: ItemIx) -> Option<Timestamp> {
+        match self {
+            AxisDate::Kind(kind) => listing.date(item, kind),
+            AxisDate::Changed => listing.changed(item),
+        }
+    }
+}
+
 /// What the items' times and classes come from: the shown items, what they hold (content version) and the date
 /// shown.
-type ItemsKey = (ViewStamp, u64, SortKey);
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ItemsKey {
+    view: ViewStamp,
+    content: u64,
+    date: AxisDate,
+}
+
+/// Where a new unit lands: the tower standing at `when` comes to the screen position `at` along the axis.
+#[derive(Clone, Copy)]
+struct Anchor {
+    when: When,
+    at: f32,
+}
+
+/// A label of the axis on screen, and what it names.
+#[derive(Clone, Copy)]
+struct AxisLabel {
+    rect: Rect,
+    stretch: Stretch,
+}
 
 /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
 #[derive(Default)]
@@ -131,10 +186,10 @@ struct Towers {
     built_unit: Option<TimeUnit>,
     /// Counts the builds of the towers (a press on a segment is void once they were built anew).
     placed: u64,
-    /// Scratch: the time and the class rank of each row.
-    times: Vec<AxisTime>,
-    classes: Vec<u8>,
-    /// Scratch: the items' times ascending.
+    /// Scratch: where each row stands on the axis and in its tower.
+    times: Vec<When>,
+    classes: Vec<StackClass>,
+    /// Scratch: the items' known times ascending.
     sorted: Vec<AxisTime>,
 }
 
@@ -148,8 +203,8 @@ struct Scale {
     automatic: TimeUnit,
     /// The folder and the unit the view was set up for.
     scaled_for: Option<(PathBuf, TimeUnit)>,
-    /// A new unit lands with this time at this screen position along the axis.
-    pending_anchor: Option<(AxisTime, f32)>,
+    /// Where a new unit lands.
+    pending_anchor: Option<Anchor>,
     pitch: f32,
     /// The pitch spreads the towers over the view (until the user zooms).
     fitted: bool,
@@ -187,7 +242,7 @@ struct Motion {
 /// The axis labels of the last paint, and their scratch buffer.
 #[derive(Default)]
 struct AxisLabels {
-    labels: Vec<(Rect, TimeSpan)>,
+    labels: Vec<AxisLabel>,
     buf: String,
 }
 
@@ -281,11 +336,8 @@ impl Timeline {
     }
 
     /// The date the timeline shows: the sorted date column's, else the modified date.
-    fn source(&self, vcx: &ViewRead<'_>) -> SortKey {
-        match vcx.core.shown().sort().key {
-            k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
-            _ => SortKey::Modified,
-        }
+    fn source(&self, vcx: &ViewRead<'_>) -> AxisDate {
+        AxisDate::of_sort(vcx.core.shown().sort().key)
     }
 
     /// The unit the timeline's towers stand in, once there are towers.
@@ -296,16 +348,7 @@ impl Timeline {
     /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
     /// created · months"), since the view itself shows neither.
     pub(crate) fn status_line(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        use filemar_core::settings::Column;
-        let date = filemar_i18n::t(
-            match self.source(vcx) {
-                SortKey::Created => Column::Created,
-                SortKey::Accessed => Column::Accessed,
-                SortKey::Changed => Column::Changed,
-                _ => Column::Modified,
-            }
-            .label(),
-        );
+        let date = filemar_i18n::t(self.source(vcx).column().label());
         Some(match self.unit(vcx)? {
             TimeUnit::Years => filemar_i18n::tf!("timeline.status_years", date),
             TimeUnit::Months => filemar_i18n::tf!("timeline.status_months", date),

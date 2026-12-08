@@ -10,6 +10,7 @@
 use super::Timeline;
 use super::spot::Light;
 use super::{Frame, Hit, Stand, fx, scenery};
+use crate::model::StackClass;
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::axis::Orientation;
@@ -156,28 +157,20 @@ impl Timeline {
                     let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
                     let item = order.by_pos[pos];
                     let class = self.sky.classes()[pos];
-                    let folder = class == tm::FOLDER_RANK;
-                    let color = match () {
+                    let color = match class {
                         _ if vcx.core.sel().is_selected(item) => selected,
-                        _ if folder => self.folder_color(vcx, item, c),
-                        _ => c.segment(class),
+                        StackClass::Folder => self.folder_color(vcx, item, c),
+                        StackClass::File(_) => c.segment(class),
                     };
                     let color = light.tint(color, self.lit(pos), c, sky);
-                    if folder {
-                        paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
-                    } else {
-                        pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
+                    match class {
+                        StackClass::Folder => paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color)),
+                        StackClass::File(_) => pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color)),
                     }
                     let shown = content && grow >= 1.0 && v1 <= st.hidden_from();
                     if shown {
-                        super::detail::paint_segment_detail(
-                            vcx,
-                            pt,
-                            ic,
-                            f.rect(a, b, v0, v1 - gap),
-                            (item, class),
-                            lit(color),
-                        );
+                        let segment = super::detail::Segment { item, class, rect: f.rect(a, b, v0, v1 - gap) };
+                        super::detail::paint_segment_detail(vcx, pt, ic, segment, lit(color));
                     }
                     if windows && self.window_at(pos) {
                         let color = lit(window(self.lit(pos), sky));
@@ -272,7 +265,7 @@ impl Timeline {
     pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: ItemIx, c: &SkyColors) -> Rgba {
         match vcx.folder_color(item) {
             Some(rgb) => mix(rgb.to_rgba(), c.label_major, 0.12),
-            None => c.segment(tm::FOLDER_RANK),
+            None => c.segment(StackClass::Folder),
         }
     }
 

@@ -7,7 +7,7 @@
 
 use super::Frame;
 use super::Timeline;
-use crate::model::{AxisTime, Skyline};
+use crate::model::{Skyline, StackClass, When};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
@@ -23,7 +23,7 @@ use gpui::Rgba;
 #[derive(Clone, Copy)]
 struct Fall {
     start: f64,
-    time: AxisTime,
+    time: When,
     v: (f32, f32),
     color: Rgba,
     seed: u32,
@@ -33,7 +33,7 @@ struct Fall {
 #[derive(Clone, Copy)]
 struct Flight {
     start: f64,
-    time: AxisTime,
+    time: When,
     v: f32,
     color: Rgba,
     folder: ItemRef,
@@ -68,12 +68,12 @@ impl Live {
     }
 }
 
-/// The lane position of the tower of time `time`: its own, or between its neighbors where it is gone.
-fn lane_u(sky: &Skyline, time: AxisTime) -> Option<f32> {
-    let i = sky.towers().partition_point(|t| t.start < time);
+/// The lane position of the tower standing at `time`: its own, or between its neighbors where it is gone.
+fn lane_u(sky: &Skyline, time: When) -> Option<f32> {
+    let i = sky.towers().partition_point(|t| t.when < time);
     let pitch = sky.pitch();
     Some(match (i.checked_sub(1).map(|k| sky.towers()[k]), sky.towers().get(i)) {
-        (_, Some(t)) if t.start == time => t.u,
+        (_, Some(t)) if t.when == time => t.u,
         (Some(a), Some(b)) => (a.u + b.u) / 2.0,
         (Some(a), None) => a.u + pitch,
         (None, Some(b)) => b.u - pitch,
@@ -138,18 +138,16 @@ impl Timeline {
                 continue;
             }
             let (v0, v1) = self.span(pos, self.stand(i, 1.0));
-            let class = self.sky.classes()[pos];
-            let color = if class == tm::FOLDER_RANK {
-                self.folder_color(&vcx.read(), item, &colors)
-            } else {
-                colors.segment(class)
+            let color = match self.sky.classes()[pos] {
+                StackClass::Folder => self.folder_color(&vcx.read(), item, &colors),
+                class @ StackClass::File(_) => colors.segment(class),
             };
             match target {
                 Some(folder) => {
                     let folder = vcx.core.content().item_ref(folder);
-                    flights.push(Flight { start: now, time: tower.start, v: (v0 + v1) / 2.0, color, folder })
+                    flights.push(Flight { start: now, time: tower.when, v: (v0 + v1) / 2.0, color, folder })
                 }
-                None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: item.as_u32() }),
+                None => falls.push(Fall { start: now, time: tower.when, v: (v0, v1), color, seed: item.as_u32() }),
             }
         }
         let grows = arrivals.added().map(|item| (vcx.core.content().item_ref(item), now));

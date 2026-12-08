@@ -5,7 +5,8 @@
 
 use super::Hit;
 use super::Timeline;
-use crate::model::{self, AxisTime};
+use crate::AxisLabel;
+use crate::model::{self, AxisTime, LabelRow, Stretch, UnitSpan, When};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -25,7 +26,7 @@ impl Timeline {
         let w = self.bar();
         let unit = self.scale.unit;
         let visible = self.sky.visible(u0 - w, u1 + w);
-        let hovered = |from: AxisTime| matches!(self.hover.hovered(), Some(Hit::Label(s)) if s.start == from);
+        let hovered = |stretch: Stretch| self.hover.hovered() == Some(Hit::Label(stretch));
         // The unit's labels, each centered on its tower where it does not touch the one before.
         let mut last_end = f32::MIN;
         for i in visible.clone() {
@@ -37,8 +38,15 @@ impl Timeline {
                     pt.circle_filled(f.point(gap_mid + d - f.zero, 0.0), 1.0, faded(c.axis, 0.7));
                 }
             }
-            model::unit_label(tower.start, unit, false, &format, buf);
-            let color = if hovered(tower.start) { c.accent } else { c.label };
+            let stretch = tower.stretch(unit);
+            match tower.when {
+                When::NoDate => {
+                    buf.clear();
+                    buf.push_str(filemar_i18n::t("timeline.no_date"));
+                }
+                When::At(start) => model::unit_label(start, unit, LabelRow::Minor, &format, buf),
+            }
+            let color = if hovered(stretch) { c.accent } else { c.label };
             let line = pt.shape(buf, Size::Small, color);
             let lw = f32::from(line.width());
             let (lo, hi, hot) = if f.vertical {
@@ -62,14 +70,16 @@ impl Timeline {
             } else {
                 pt.line(&line, along - lw / 2.0, hot.center().y, Size::Small);
             }
-            labels.push((hot, model::unit_span(tower.start, unit)));
+            labels.push(AxisLabel { rect: hot, stretch });
         }
         // The coarser unit: one label per group of towers, kept at the view's edge while its group is in view.
         if let Some(coarse) = unit.coarser() {
             let mut groups: Vec<(AxisTime, f32, f32)> = Vec::new();
             for i in visible {
                 let tower = self.sky.towers()[i];
-                let g = model::floor_to_unit(tower.start, coarse);
+                // The tower of the items without a date stands in no group.
+                let Some(start) = tower.when.time() else { continue };
+                let g = model::floor_to_unit(start, coarse);
                 let (a, b) = (f.zero + tower.u, f.zero + tower.u + w);
                 match groups.last_mut() {
                     Some(last) if last.0 == g => last.2 = b,
@@ -77,8 +87,9 @@ impl Timeline {
                 }
             }
             for (k, &(g, a, b)) in groups.iter().enumerate() {
-                model::unit_label(g, coarse, true, &format, buf);
-                let color = if hovered(g) { c.accent } else { c.label_major };
+                let stretch = Stretch::Unit(UnitSpan { start: g, unit: coarse });
+                model::unit_label(g, coarse, LabelRow::Major, &format, buf);
+                let color = if hovered(stretch) { c.accent } else { c.label_major };
                 let line = pt.shape(buf, Size::Body, color);
                 let lw = f32::from(line.width());
                 let next = groups.get(k + 1).map_or(f32::MAX, |n| n.1);
@@ -98,7 +109,7 @@ impl Timeline {
                     pt.line(&line, x, y, Size::Body);
                     Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
                 };
-                labels.push((hot, model::unit_span(g, coarse)));
+                labels.push(AxisLabel { rect: hot, stretch });
             }
         }
         self.axis.labels = labels;

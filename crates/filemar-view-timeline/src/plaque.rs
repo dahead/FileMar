@@ -4,32 +4,38 @@
 
 use super::Hit;
 use super::Timeline;
-use crate::model::{self, TimeSpan, TimeUnit};
+use crate::model::{self, LabelRow, Stretch, TimeUnit, UnitSpan};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::view_cx::ViewMut;
+use filemar_view::view_roles::TIP_SEPARATOR;
 
-/// The summary last made: the range and the build of the towers it is for, its date and the rest (count, size).
+/// What a summary is for: what it sums up, and the build of the towers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PlaqueKey {
+    stretch: Stretch,
+    towers: u64,
+}
+
+/// The summary last made: what it is for, its date and the rest (count, size).
 #[derive(Default)]
 pub(super) struct PlaqueCache {
-    key: Option<(TimeSpan, u64)>,
+    key: Option<PlaqueKey>,
     date: String,
     rest: String,
 }
 
 impl Timeline {
-    /// Makes the summary of the items in `span` (a tower's unit, or the coarser unit's for a group label).
-    fn summary(&mut self, vcx: &mut ViewMut<'_>, span: TimeSpan) {
-        let key = (span, self.towers.placed);
+    /// Makes the summary of the items of `stretch` (a tower's unit, the coarser unit's for a group label, or the
+    /// items without a date).
+    fn summary(&mut self, vcx: &mut ViewMut<'_>, stretch: Stretch) {
+        let key = PlaqueKey { stretch, towers: self.towers.placed };
         if self.plaque.key == Some(key) {
             return;
         }
-        let unit = self.scale.unit;
-        let from = span.start;
-        let shown = if model::unit_span(from, unit) == span { unit } else { unit.coarser().unwrap_or(unit) };
-        let range = self.sky.between(span);
+        let range = self.sky.positions_in(stretch);
         let count = range.len();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         let bytes: u64 =
@@ -37,23 +43,30 @@ impl Timeline {
         let format = vcx.date_format();
         let mut date = std::mem::take(&mut self.plaque.date);
         let mut buf = String::new();
-        if shown == TimeUnit::Hours {
-            // An hour alone does not say which day.
-            model::unit_label(from, TimeUnit::Days, true, &format, &mut date);
-            model::unit_label(from, TimeUnit::Hours, false, &format, &mut buf);
-            date.push(' ');
-            date.push_str(&buf);
-        } else {
-            model::unit_label(from, shown, true, &format, &mut date);
+        match stretch {
+            Stretch::NoDate => {
+                date.clear();
+                date.push_str(filemar_i18n::t("timeline.no_date"));
+            }
+            Stretch::Unit(UnitSpan { start, unit: TimeUnit::Hours }) => {
+                // An hour alone does not say which day.
+                model::unit_label(start, TimeUnit::Days, LabelRow::Major, &format, &mut date);
+                model::unit_label(start, TimeUnit::Hours, LabelRow::Minor, &format, &mut buf);
+                date.push(' ');
+                date.push_str(&buf);
+            }
+            Stretch::Unit(UnitSpan { start, unit }) => {
+                model::unit_label(start, unit, LabelRow::Major, &format, &mut date);
+            }
         }
         buf.clear();
         format::thousands(count as u64, &mut buf);
-        let mut rest = String::from("  ·  ");
+        let mut rest = String::from(TIP_SEPARATOR);
         rest.push_str(&filemar_i18n::tn!("common.items", count, buf));
         if bytes > 0 {
             buf.clear();
             format::size_human(bytes, &mut buf);
-            rest.push_str("  ·  ");
+            rest.push_str(TIP_SEPARATOR);
             rest.push_str(&buf);
         }
         self.plaque = PlaqueCache { key: Some(key), date, rest };
@@ -66,8 +79,9 @@ impl Timeline {
         }
         let f = self.frame;
         let small = pt.line_height(Size::Small);
-        // The range, and where the plaque stands: the hovered label's place, or the tower's label row.
-        let (span, hot) = match self.hover.hovered() {
+        // What it sums up, and where the plaque stands: the hovered label's place, or the tower's label row; and
+        // whether that label stands in the coarser unit's row.
+        let (stretch, hot) = match self.hover.hovered() {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
                 let tower = self.sky.towers()[i];
@@ -79,15 +93,19 @@ impl Timeline {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (model::unit_span(tower.start, self.scale.unit), (hot, false))
+                (tower.stretch(self.scale.unit), (hot, false))
             }
-            Some(Hit::Label(span)) => {
-                let Some(&(hot, _)) = self.axis.labels.iter().find(|l| l.1 == span) else { return };
-                (span, (hot, model::unit_span(span.start, self.scale.unit) != span))
+            Some(Hit::Label(stretch)) => {
+                let Some(label) = self.axis.labels.iter().find(|l| l.stretch == stretch) else { return };
+                let coarse = match stretch {
+                    Stretch::NoDate => false,
+                    Stretch::Unit(span) => span.unit != self.scale.unit,
+                };
+                (stretch, (label.rect, coarse))
             }
             Some(Hit::Gap(_)) | None => return,
         };
-        self.summary(vcx, span);
+        self.summary(vcx, stretch);
         let (hot, coarse) = hot;
         let plaque = &self.plaque;
         let date = pt.shape(&plaque.date, Size::Small, c.label_major);

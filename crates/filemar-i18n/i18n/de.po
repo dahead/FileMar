@@ -5083,6 +5083,9 @@ msgid_plural "timeline.empty_years"
 msgstr[0] "{} Jahr leer"
 msgstr[1] "{} Jahre leer"
 
+msgid "timeline.no_date"
+msgstr "Ohne Datum"
+
 msgid "timeline.status_days"
 msgstr "Zeitleiste: {} · Tage"
 

@@ -5,15 +5,20 @@
 
 mod axis_time;
 mod calendar;
+mod class;
 mod skyline;
 mod unit;
-pub(crate) use axis_time::{AxisTime, TimeSpan};
+pub(crate) use axis_time::{AxisTime, LabelRow, Stretch, UnitSpan, When};
+pub(crate) use class::StackClass;
 pub(crate) use unit::TimeUnit;
 
 /// A unit fits a time span when the span covers at least two and at most this many of its units.
 pub(crate) const MAX_UNITS: usize = 1000;
 
-/// The units that fit the times `sorted` (ascending), coarsest first: those covering 2 to [`MAX_UNITS`] units from
+/// For [`count_units`]: every unit is counted.
+pub(crate) const NO_CAP: usize = usize::MAX;
+
+/// The units that fit the known times `sorted` (ascending), coarsest first: those covering 2 to [`MAX_UNITS`] units from
 /// the first time to the last. A span within one hour (or no times) still gets hours, so the switch is never empty.
 pub(crate) fn fitting(sorted: &[AxisTime]) -> Vec<TimeUnit> {
     let fits = |u| match (sorted.first(), sorted.last()) {
@@ -32,9 +37,10 @@ pub(crate) struct Shape {
     pub jumps: usize,
 }
 
-/// The shape of `unit` for `sorted` (times ascending): one pass, calendar math only where a unit ends.
-pub(crate) fn shape(sorted: &[AxisTime], unit: TimeUnit) -> Shape {
-    let mut shape = Shape::default();
+/// The shape of `unit` for the known times `sorted` (ascending), with a tower more for items without a date
+/// (`undated`): one pass, calendar math only where a unit ends.
+pub(crate) fn shape(sorted: &[AxisTime], undated: bool, unit: TimeUnit) -> Shape {
+    let mut shape = Shape { towers: usize::from(undated), jumps: 0 };
     // The end of the last tower's unit.
     let mut end: Option<AxisTime> = None;
     for &t in sorted {
@@ -69,7 +75,5 @@ pub(crate) fn automatic(shapes: &[(TimeUnit, Shape)], items: usize, fits: impl F
         .or_else(|| shapes.first().map(|s| s.0))
         .unwrap_or(TimeUnit::Hours)
 }
-pub(crate) use calendar::{
-    count as count_units, floor as floor_to_unit, label as unit_label, next as next_unit, span as unit_span,
-};
+pub(crate) use calendar::{count as count_units, floor as floor_to_unit, label as unit_label, next as next_unit};
 pub(crate) use skyline::Skyline;

@@ -1,19 +1,21 @@
 //! The skyline of the timeline: one tower per unit of time that holds items (empty units take no room, so the skyline
-//! has no gaps; a jump over empty units only leaves a narrow space), each tower a stack of segments, one per item,
+//! has no gaps; a jump over empty units only leaves a narrow space), before them one tower for the items without a
+//! date where there are some, each tower a stack of segments, one per item,
 //! sorted by class (folders at the bottom) and then by time; the towers of one unit of the next coarser unit (a year's
 //! months) form a group. A segment's height is its weight in units, which the
 //! caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
 //! items or the unit change, one pass when the weights change, binary searches per frame.
 
-use super::axis_time::{AxisTime, TimeSpan};
+use super::axis_time::{Stretch, UnitSpan, When};
+use super::class::StackClass;
 use super::{calendar, unit::TimeUnit};
 use std::ops::Range;
 
-/// One tower: the items of one unit of time.
+/// One tower: the items of one unit of time, or those without a date.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Tower {
-    /// Start of its unit.
-    pub start: AxisTime,
+    /// The start of its unit (or that it holds the items without a date).
+    pub when: When,
     /// Its first item as a position in [`Skyline::order`]; the items are `first..first + count`.
     pub first: u32,
     pub count: u32,
@@ -30,6 +32,14 @@ pub(crate) struct Tower {
 }
 
 impl Tower {
+    /// What it stands for, with its units being `unit`s.
+    pub(crate) fn stretch(&self, unit: TimeUnit) -> Stretch {
+        match self.when {
+            When::NoDate => Stretch::NoDate,
+            When::At(start) => Stretch::Unit(UnitSpan { start, unit }),
+        }
+    }
+
     pub(crate) fn positions(&self) -> Range<usize> {
         self.first as usize..(self.first + self.count) as usize
     }
@@ -56,7 +66,7 @@ impl Group {
 /// Consecutive segments of one class in a tower.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Run {
-    pub class: u8,
+    pub class: StackClass,
     /// Units below it in its tower, and its height in units.
     pub base: f32,
     pub units: f32,
@@ -67,8 +77,8 @@ pub(crate) struct Skyline {
     /// The rows of the shown items by tower, class and time.
     order: Vec<u32>,
     /// The time and the class of each position in `order`.
-    times: Vec<AxisTime>,
-    classes: Vec<u8>,
+    times: Vec<When>,
+    classes: Vec<StackClass>,
     /// The position in `order` of each row.
     position: Vec<u32>,
     /// Weight of each position (units) and the units below it in its tower.
@@ -83,7 +93,7 @@ pub(crate) struct Skyline {
     reference: f32,
     pitch: f32,
     /// Scratch for sorting.
-    keys: Vec<(u32, u8)>,
+    keys: Vec<(u32, StackClass)>,
 }
 
 /// The groups of the next coarser unit and the height of the tallest, in units.
@@ -100,7 +110,7 @@ impl Skyline {
     }
 
     /// The class of each position in [`Skyline::order`].
-    pub(crate) fn classes(&self) -> &[u8] {
+    pub(crate) fn classes(&self) -> &[StackClass] {
         &self.classes
     }
 
@@ -143,29 +153,41 @@ impl Skyline {
         self.reference
     }
 
-    /// Builds the towers for `unit`: `times[row]` and `classes[row]` are the time and the class rank of row `row`
-    /// (rank 0 stands at the bottom). The weights are set by the next [`Skyline::weigh`] and the places by the
-    /// next [`Skyline::place`].
-    pub(crate) fn build(&mut self, times: &[AxisTime], classes: &[u8], unit: TimeUnit) {
+    /// Builds the towers for `unit`: `times[row]` and `classes[row]` say where row `row` stands on the axis and in
+    /// its tower. The weights are set by the next [`Skyline::weigh`] and the places by the next
+    /// [`Skyline::place`].
+    pub(crate) fn build(&mut self, times: &[When], classes: &[StackClass], unit: TimeUnit) {
         let n = times.len();
         self.order.clear();
         self.order.extend(0..n as u32);
         self.order.sort_by_key(|&row| times[row as usize]);
         // The unit of each row, walking in time order: calendar math only where a unit ends.
         self.keys.clear();
-        self.keys.resize(n, (0, 0));
+        self.keys.resize(n, (0, StackClass::Folder));
         self.towers.clear();
-        // The end of the last tower's unit.
-        let mut end: Option<AxisTime> = None;
+        let tower = |when, after_jump, rest| Tower {
+            when,
+            first: 0,
+            count: 0,
+            runs: (0, 0),
+            after_jump,
+            rest,
+            u: 0.0,
+            units: 0.0,
+        };
+        // The end of the last dated tower's unit. The items without a date come first, into a tower of their own.
+        let mut end = None;
         for &row in &self.order {
-            let t = times[row as usize];
-            if end.is_none_or(|e| t >= e) {
-                let start = calendar::floor(t, unit);
-                let after_jump = end.is_some_and(|e| start != e);
-                end = Some(calendar::next(t, unit));
-                let rest = calendar::is_rest(start, unit);
-                let tower = Tower { start, first: 0, count: 0, runs: (0, 0), after_jump, rest, u: 0.0, units: 0.0 };
-                self.towers.push(tower);
+            match times[row as usize] {
+                When::NoDate if self.towers.is_empty() => self.towers.push(tower(When::NoDate, false, false)),
+                When::NoDate => {}
+                When::At(t) if end.is_none_or(|e| t >= e) => {
+                    let start = calendar::floor(t, unit);
+                    let after_jump = end.is_some_and(|e| start != e);
+                    end = Some(calendar::next(t, unit));
+                    self.towers.push(tower(When::At(start), after_jump, calendar::is_rest(start, unit)));
+                }
+                When::At(_) => {}
             }
             self.keys[row as usize] = (self.towers.len() as u32 - 1, classes[row as usize]);
         }
@@ -193,7 +215,9 @@ impl Skyline {
         if let Some(coarse) = unit.coarser() {
             let mut last = None;
             for (i, tower) in self.towers.iter().enumerate() {
-                let g = calendar::floor(tower.start, coarse);
+                // The tower of the items without a date stands in no group.
+                let Some(start) = tower.when.time() else { continue };
+                let g = calendar::floor(start, coarse);
                 match self.groups.list.last_mut() {
                     Some(group) if last == Some(g) => group.towers.1 = i as u32 + 1,
                     _ => self.groups.list.push(Group { towers: (i as u32, i as u32 + 1), units: 0.0 }),
@@ -288,9 +312,9 @@ impl Skyline {
         (u < self.towers[i].u + self.pitch).then_some(i)
     }
 
-    /// The tower of the unit holding time `t`, else the nearest one after it (else the last).
-    pub(crate) fn tower_near_time(&self, t: AxisTime) -> Option<usize> {
-        let i = self.towers.partition_point(|tw| tw.start <= t);
+    /// The tower standing at `t` (the one whose unit holds that time), else the nearest one after it.
+    pub(crate) fn tower_near_time(&self, t: When) -> Option<usize> {
+        let i = self.towers.partition_point(|tw| tw.when <= t);
         match i.checked_sub(1) {
             Some(prev) => Some(prev),
             None => (!self.towers.is_empty()).then_some(0),
@@ -313,10 +337,18 @@ impl Skyline {
         Some(range.start + k.max(1) - 1)
     }
 
-    /// The positions of the towers whose unit starts in `span`.
-    pub(crate) fn between(&self, span: TimeSpan) -> Range<usize> {
-        let a = self.towers.partition_point(|t| t.start < span.start);
-        let b = self.towers.partition_point(|t| t.start < span.end);
+    /// The positions `stretch` holds: those of the towers whose unit starts in its unit, or of the tower of the
+    /// items without a date.
+    pub(crate) fn positions_in(&self, stretch: Stretch) -> Range<usize> {
+        let span = match stretch {
+            // That tower comes first, where there is one.
+            Stretch::NoDate => {
+                return self.towers.first().filter(|t| t.when == When::NoDate).map_or(0..0, Tower::positions);
+            }
+            Stretch::Unit(unit) => unit.span(),
+        };
+        let a = self.towers.partition_point(|t| t.when < When::At(span.start));
+        let b = self.towers.partition_point(|t| t.when < When::At(span.end));
         match (self.towers.get(a), b.checked_sub(1).and_then(|l| self.towers.get(l))) {
             (Some(first), Some(last)) if a < b => first.first as usize..(last.first + last.count) as usize,
             _ => 0..0,

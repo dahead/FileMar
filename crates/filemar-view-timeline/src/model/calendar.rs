@@ -3,7 +3,7 @@
 //! at local midnight (or the first valid time after it where the clocks jump at midnight); an hour skipped by a
 //! clock change is no boundary.
 
-use super::axis_time::{AxisTime, TimeSpan};
+use super::axis_time::{AxisTime, LabelRow, TimeSpan};
 use super::unit::TimeUnit;
 use chrono::{Datelike, Local, NaiveDate, NaiveTime, Timelike, Weekday};
 use filemar_fs::listing::{DateFormat, day_start};
@@ -88,19 +88,18 @@ pub(crate) fn count(first: AxisTime, last: AxisTime, unit: TimeUnit, cap: usize)
     n
 }
 
-/// Writes the label of the unit starting at `start` into `out`: "2026", "March", "14", "15:00". A `major` label
-/// stands in the context row above a finer unit and names the whole unit: "March 2026", or a day in the user's
-/// date format.
-pub(crate) fn label(start: AxisTime, unit: TimeUnit, major: bool, format: &DateFormat, out: &mut String) {
+/// Writes the label of the unit starting at `start` into `out`: "2026", "March", "14", "15:00". A label of the
+/// major row names the whole unit: "March 2026", or a day in the user's date format.
+pub(crate) fn label(start: AxisTime, unit: TimeUnit, row: LabelRow, format: &DateFormat, out: &mut String) {
     out.clear();
     let Some(at) = start.local() else { return };
     let month = format.month_name(at.month0() as usize);
-    let _ = match (unit, major) {
+    let _ = match (unit, row) {
         (TimeUnit::Years, _) => write!(out, "{}", at.year()),
-        (TimeUnit::Months, false) => write!(out, "{month}"),
-        (TimeUnit::Months, true) => write!(out, "{month} {}", at.year()),
-        (TimeUnit::Days, false) => write!(out, "{}", at.day()),
-        (TimeUnit::Days, true) => {
+        (TimeUnit::Months, LabelRow::Minor) => write!(out, "{month}"),
+        (TimeUnit::Months, LabelRow::Major) => write!(out, "{month} {}", at.year()),
+        (TimeUnit::Days, LabelRow::Minor) => write!(out, "{}", at.day()),
+        (TimeUnit::Days, LabelRow::Major) => {
             format.write_date(start.timestamp(), out);
             Ok(())
         }

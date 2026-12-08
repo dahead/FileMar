@@ -3,6 +3,8 @@
 //! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints, while folders have
 //! Explorer's folder yellow.
 
+use crate::model::StackClass;
+use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::Brightness;
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
@@ -137,10 +139,6 @@ pub(crate) const STAR_DAWN_FADE: f32 = 0.6;
 pub(crate) const BACKDROP_SHARE: f32 = 0.85;
 pub(crate) const BACKDROP_SIDE: f32 = 0.25;
 
-/// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
-pub(crate) const FOLDER_RANK: u8 = 0;
-/// Class ranks with their own segment color: the folders and the eight file classes.
-const SEGMENT_RANKS: usize = 9;
 /// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the
 /// tower's, and the least tower width that shows it.
 pub(crate) const FOLDER_TAB: f32 = 4.0;
@@ -171,8 +169,8 @@ pub(crate) struct SkyColors {
     pub(crate) night: Rgba,
     /// The coarser unit's silhouettes behind the towers.
     pub(crate) backdrop: Rgba,
-    /// Segments by class rank: [`FOLDER_RANK`], then each `FileClass` plus one.
-    pub(crate) segments: [Rgba; SEGMENT_RANKS],
+    /// The ground the segments' colors are made for.
+    brightness: Brightness,
     /// Lit windows get a faint glow around them (on a night sky).
     pub(crate) halo: bool,
     /// How bright the stars are as a whole, the color of a time travel's light streaks, and the peak of the flash
@@ -219,7 +217,7 @@ impl SkyColors {
                 .dark_or(Rgba { r: 0.98, g: 0.6, b: 0.4, a: 0.24 }, Rgba { r: 1.0, g: 0.78, b: 0.5, a: 0.2 }),
             night: p.brightness.dark_or(Rgba { a: 0.35, ..night }, Rgba { a: 0.06, ..mix(p.accent, night, 0.5) }),
             backdrop: Rgba { a: p.brightness.dark_or(0.055, 0.05), ..p.text },
-            segments: std::array::from_fn(|rank| segment(rank, p.brightness)),
+            brightness: p.brightness,
             halo: p.brightness == Brightness::Dark,
             stars: p.brightness.dark_or(1.0, 0.3),
             streak: p.brightness.dark_or(white, axis),
@@ -227,9 +225,9 @@ impl SkyColors {
         }
     }
 
-    /// The color of a segment of class rank `rank` ([`FOLDER_RANK`], else a `FileClass` plus one).
-    pub(crate) fn segment(&self, rank: u8) -> Rgba {
-        self.segments[usize::from(rank).min(SEGMENT_RANKS - 1)]
+    /// The color of a segment of `class`.
+    pub(crate) fn segment(&self, class: StackClass) -> Rgba {
+        segment(class, self.brightness)
     }
 
     /// The plaque on the ground: its fill and its outline.
@@ -238,23 +236,23 @@ impl SkyColors {
     }
 }
 
-/// The color of a segment of class rank `rank` on a dark ground (`dark`) or a light one.
-fn segment(rank: usize, brightness: Brightness) -> Rgba {
-    // (hue, saturation): soft tints, like the colors of stars.
-    if rank == usize::from(FOLDER_RANK) {
+/// The color of a segment of `class` on a ground of `brightness`.
+fn segment(class: StackClass, brightness: Brightness) -> Rgba {
+    let file = match class {
         // Explorer's folder yellow, which no file class comes near.
-        let light = brightness.dark_or(0.62, 0.5);
-        return Rgba::from(hsla(0.115, 0.78, light, 1.0));
-    }
-    let (hue, sat): (f32, f32) = match rank {
-        1 => (0.57, 0.5),  // code: ice blue
-        2 => (0.14, 0.14), // documents: paper white
-        3 => (0.46, 0.38), // images: pale teal
-        4 => (0.95, 0.38), // audio: pale rose
-        5 => (0.74, 0.36), // video: lavender
-        6 => (0.03, 0.42), // archives: copper
-        7 => (0.64, 0.12), // binaries: steel
-        _ => (0.0, 0.0),   // others: silver
+        StackClass::Folder => return Rgba::from(hsla(0.115, 0.78, brightness.dark_or(0.62, 0.5), 1.0)),
+        StackClass::File(file) => file,
+    };
+    // (hue, saturation): soft tints, like the colors of stars.
+    let (hue, sat): (f32, f32) = match file {
+        FileClass::Code => (0.57, 0.5),      // ice blue
+        FileClass::Document => (0.14, 0.14), // paper white
+        FileClass::Image => (0.46, 0.38),    // pale teal
+        FileClass::Audio => (0.95, 0.38),    // pale rose
+        FileClass::Video => (0.74, 0.36),    // lavender
+        FileClass::Archive => (0.03, 0.42),  // copper
+        FileClass::Binary => (0.64, 0.12),   // steel
+        FileClass::Other => (0.0, 0.0),      // silver
     };
     let light = brightness.dark_or(0.78, 0.42);
     let sat = brightness.dark_or(sat, (sat + 0.1).min(1.0));

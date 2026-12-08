@@ -12,6 +12,7 @@ use filemar_i18n::{tf, tn};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::ViewRead;
+use filemar_view::view_roles::TIP_SEPARATOR;
 
 impl Timeline {
     /// The dots of the jump before tower `i` on screen: the room between the two towers, a little to either side
@@ -49,7 +50,7 @@ impl Timeline {
         let mut buf = String::new();
         vcx.date_format().write(self.item_time(vcx, i), Timestamp::now(), &mut buf);
         if !buf.is_empty() {
-            text.push_str("  ·  ");
+            text.push_str(TIP_SEPARATOR);
             text.push_str(&buf);
         }
         buf.clear();
@@ -62,7 +63,7 @@ impl Timeline {
             format::size_human(vcx.core.listing().item(i).size, &mut buf);
         }
         if !buf.is_empty() {
-            text.push_str("  ·  ");
+            text.push_str(TIP_SEPARATOR);
             text.push_str(&buf);
         }
         text
@@ -92,12 +93,10 @@ impl Timeline {
                 else {
                     return String::new();
                 };
-                let n = model::count_units(
-                    model::next_unit(prev.start, self.scale.unit),
-                    t.start.add_secs(-1),
-                    self.scale.unit,
-                    usize::MAX,
-                );
+                // A jump lies between two units of time.
+                let (Some(before), Some(after)) = (prev.when.time(), t.when.time()) else { return String::new() };
+                let first_empty = model::next_unit(before, self.scale.unit);
+                let n = model::count_units(first_empty, after.add_secs(-1), self.scale.unit, model::NO_CAP);
                 format::thousands(n as u64, &mut buf);
                 match self.scale.unit {
                     TimeUnit::Years => tn!("timeline.empty_years", n, buf),
@@ -114,7 +113,7 @@ impl Timeline {
                 if hidden > 0 {
                     buf.clear();
                     format::thousands(hidden as u64, &mut buf);
-                    text.push_str("  ·  ");
+                    text.push_str(TIP_SEPARATOR);
                     text.push_str(&tn!("timeline.cut_hidden", hidden, buf));
                 }
                 text
