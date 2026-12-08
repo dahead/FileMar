@@ -16,6 +16,7 @@
 
 use super::room::{Door, FLOOR, Opening, Room, Sign, Spot, WALL};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::FileClass;
 
 /// One step of the stairs, the hall's and the gallery's floor below the landing.
 const STEP: f32 = 0.25;
@@ -56,7 +57,13 @@ impl Style {
     /// Lays out a room in this style with the way out `out`, the other doors `doors` and the files `files` (item and zone, in the
     /// view's order) `keep` places the files of an earlier room of the same size on their old
     /// spots where they are still in their zone (live changes), the others on the zone's free spots.
-    pub(crate) fn lay_out(self, out: Opening, doors: &[Opening], files: &[(ItemIx, u8)], keep: Option<&Room>) -> Room {
+    pub(crate) fn lay_out(
+        self,
+        out: Opening,
+        doors: &[Opening],
+        files: &[(ItemIx, FileClass)],
+        keep: Option<&Room>,
+    ) -> Room {
         let style = self;
         let order = zone_order(files);
         let n = files.len() as i32;
@@ -124,7 +131,7 @@ impl Default for Style {
 
 /// Puts the files (in zone order) on the slots, each zone on its own stretch of them, and a sign where a zone
 /// begins on each side of the aisle.
-fn place_files(room: &mut Room, order: &[(ItemIx, u8)], slots: &[(i32, i32)], keep: Option<&Room>) {
+fn place_files(room: &mut Room, order: &[(ItemIx, FileClass)], slots: &[(i32, i32)], keep: Option<&Room>) {
     let mut start = 0;
     while start < order.len() {
         let zone = order[start].1;
@@ -164,15 +171,29 @@ fn place_files(room: &mut Room, order: &[(ItemIx, u8)], slots: &[(i32, i32)], ke
     }
 }
 
-/// The files in zone order: the zone with the most files first (ties: the lower zone key), the view's order within.
-fn zone_order(files: &[(ItemIx, u8)]) -> Vec<(ItemIx, u8)> {
-    let mut counts = [0u32; 256];
-    for &(_, z) in files {
-        counts[z as usize] += 1;
+/// The zones in the order they follow each other when they hold equally many files.
+const ZONES: [FileClass; 8] = [
+    FileClass::Document,
+    FileClass::Code,
+    FileClass::Image,
+    FileClass::Audio,
+    FileClass::Video,
+    FileClass::Archive,
+    FileClass::Binary,
+    FileClass::Other,
+];
+
+/// The files in zone order: the zone with the most files first (ties: in the order of [`ZONES`]), the view's order
+/// within.
+fn zone_order(files: &[(ItemIx, FileClass)]) -> Vec<(ItemIx, FileClass)> {
+    let mut zones: Vec<(FileClass, Vec<(ItemIx, FileClass)>)> = ZONES.map(|zone| (zone, Vec::new())).into();
+    for &file in files {
+        if let Some((_, held)) = zones.iter_mut().find(|(zone, _)| *zone == file.1) {
+            held.push(file);
+        }
     }
-    let mut order = files.to_vec();
-    order.sort_by_key(|&(_, z)| (std::cmp::Reverse(counts[z as usize]), z));
-    order
+    zones.sort_by_key(|(_, held)| std::cmp::Reverse(held.len()));
+    zones.into_iter().flat_map(|(_, held)| held).collect()
 }
 
 /// The file spots: left of the aisle row by row from the south (each row from the aisle outwards), then right of

@@ -9,8 +9,9 @@ use super::live::Counts;
 use super::paint::FpsCanvas;
 use super::render::Camera;
 use crate::model::Opening;
-use crate::model::{CrosshairColor, CrosshairSize, Player};
+use crate::model::{CrosshairColor, Player};
 use crate::theme as tf;
+use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn, tr_mark};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -21,17 +22,17 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::Rgba;
 use std::borrow::Cow;
 
-/// The message id of a zone's name (zones are the file classes' art indices).
-pub(super) fn zone_name(zone: u8) -> &'static str {
+/// The message id of a zone's name: the zone of the files of class `zone`.
+pub(super) fn zone_name(zone: FileClass) -> &'static str {
     match zone {
-        0 => tr_mark!("fps.zone_documents"),
-        1 => tr_mark!("fps.zone_code"),
-        2 => tr_mark!("fps.zone_images"),
-        3 => tr_mark!("fps.zone_audio"),
-        4 => tr_mark!("fps.zone_videos"),
-        5 => tr_mark!("fps.zone_archives"),
-        6 => tr_mark!("fps.zone_programs"),
-        _ => tr_mark!("fps.zone_other"),
+        FileClass::Document => tr_mark!("fps.zone_documents"),
+        FileClass::Code => tr_mark!("fps.zone_code"),
+        FileClass::Image => tr_mark!("fps.zone_images"),
+        FileClass::Audio => tr_mark!("fps.zone_audio"),
+        FileClass::Video => tr_mark!("fps.zone_videos"),
+        FileClass::Archive => tr_mark!("fps.zone_archives"),
+        FileClass::Binary => tr_mark!("fps.zone_programs"),
+        FileClass::Other => tr_mark!("fps.zone_other"),
     }
 }
 
@@ -140,7 +141,7 @@ impl FpsCanvas {
             if !self.column_clear(sx, depth) {
                 continue;
             }
-            let lift = if s.look & super::render::TAGGED != 0 { 0.32 } else { 0.06 };
+            let lift = if s.look.tagged { 0.32 } else { 0.06 };
             let at = self.to_window(sx, cam.y_at(s.z + s.scale + lift, depth));
             let name = vcx.display_name(item);
             paint_plate(pt, at, &[PlateLine::new(name, Size::Small, text)], fill, PlateSide::Above, tf::LABEL_MAX);
@@ -151,11 +152,7 @@ impl FpsCanvas {
 /// The crosshair in the middle of `area`.
 pub(crate) fn paint_crosshair(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
     let s = super::PREFS.get(&vcx.host().settings(pt.cx).views);
-    let arm = tf::CROSSHAIR[match s.crosshair {
-        CrosshairSize::Small => 0,
-        CrosshairSize::Medium => 1,
-        CrosshairSize::Large => 2,
-    }];
+    let arm = s.crosshair.arm();
     let color = match s.crosshair_color {
         CrosshairColor::Accent => vcx.core.palette().accent,
         CrosshairColor::White => tf::WHITE,

@@ -42,7 +42,7 @@ fn wall_v(z: f32) -> f32 {
 pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<Aim> {
     let (p, (dx, dy), (qx, qy)) = (&s.player, cam.dir, cam.plane);
     let (w, h) = (c.image.w, c.image.h);
-    let (floor_tex, ceiling_tex, wall) = (&a.floors[s.theme], &a.ceilings[s.theme], &a.walls[s.theme]);
+    let art::Surfaces { wall, floor: floor_tex, ceiling: ceiling_tex } = a.surfaces(s.theme);
     let room = s.room;
     let eye = cam.eye;
     let mut aim = None;

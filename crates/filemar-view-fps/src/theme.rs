@@ -77,8 +77,18 @@ pub(crate) const GAUGE_H: f32 = 8.0;
 /// The inventory bar above it: slot size and gap.
 pub(crate) const SLOT: f32 = 26.0;
 pub(crate) const SLOT_GAP: f32 = 4.0;
-/// Crosshair arms (small, medium, large), their gap from the center and their width.
-pub(crate) const CROSSHAIR: [f32; 3] = [5.0, 8.0, 12.0];
+impl crate::model::CrosshairSize {
+    /// How long the crosshair's arms are.
+    pub(crate) fn arm(self) -> f32 {
+        match self {
+            Self::Small => 5.0,
+            Self::Medium => 8.0,
+            Self::Large => 12.0,
+        }
+    }
+}
+
+/// The crosshair arms' gap from the center and their width.
 pub(crate) const CROSSHAIR_GAP: f32 = 3.0;
 pub(crate) const CROSSHAIR_W: f32 = 2.0;
 /// Label plates: padding, corner radius, widest name; the aimed item's panel: width and distance from the top.

@@ -228,7 +228,9 @@ Review item 6 is closed after D9e.
 | D35b1 **done** | timeline: `Frame::orientation` with `lane()` (the screen `Axis` the time axis runs along), `along_by`, `sky_depth`, `sky_angle` and `age_angle` instead of a bool branched on; `TowerMove::{Along, Across, First, Last}` made by the orientation. Home and End without a keyboard item now go to the oldest and the newest tower (they were swapped) | TI4, TI9 |
 | D35b2 **done** | timeline: `Row`, `SkyPos` and `TowerIx` with a `Copy` span type for `Tower::positions` and `Group::towers`, `Skyline` read by position and tower (`class(pos)`, `weight(pos)`, `base(pos)`, `pos_of_row`, `Index<TowerIx>`), `ItemVec<Option<SkyPos>>` in `Order` | TI2, TI3 |
 | D35c **done** | timeline: `PressOn`, `SpotKind`, the tooltip ids and key structs, the rest of TI13 | TI10, TI11, TI12, TI13 (rest) |
-| D36 | first-person view; its uses of `art::class_index` go with FP1 (V14) | FP1, FP2, FP3, FP4, FP5, FP6, FP7, FP9, FP10, FP11, FP12, FP14 |
+| D36a **done** | first-person view, zones and looks: `FileClass` is the zone (`Spot::zone`, `Sign::zone`, the zones' order on ties as a table of classes in the layout), `zone_name` and `zone_color` by exhaustive `match`, the sprites as one named constant per class with `Art::sprite(class)`; its uses of `art::class_index` are gone. `SpriteLook { tagged, aimed, hidden, age: FileAge }`; `RoomTheme` with `RoomTheme::of` and `Art::surfaces(theme)`, the held weapon as `Weapon` with `Art::held(weapon)` and `Weapon::number` instead of its index, `CrosshairSize::arm` | FP1, FP7, FP10 |
+| D36b | first-person view: room cells, door and wing ids, poses and facings | FP2, FP3, FP9 |
+| D36c | first-person view: the records of FP14, the rest of FP11 and FP12; FP4, FP5, FP6 checked | FP4, FP5, FP6, FP11, FP12, FP14 |
 | D37 | platformer; its uses of `art::class_index` go (V14), and the function with its last use | PL2, PL3, PL4, PL5, PL6, PL7, PL8, PL9, PL10, PL11, PL12 |
 | D38 | landscape and FSN; K9 (one `pp`) | SC1, SC2, SC3, SC4, SC5, SC6, SC7, SC8, SC9 |
 

@@ -4,9 +4,10 @@
 //! file classes, the weapons the player holds and the tag marker. Built once per process; pixels are `0xAARRGGBB`
 //! (alpha 0: see-through).
 
-use super::pixels::{BEAM, GRABBER, HAND, MARKER, SPRITES, TAGGER};
+use super::pixels;
+use crate::model::Weapon;
 use filemar_fs::tree::FileClass;
-pub(crate) use filemar_view::art::{ACCENT_KEY, Tex, class_index, mix, noise, scale, shade};
+pub(crate) use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale, shade};
 use std::sync::OnceLock;
 
 /// Texture side (pixels).
@@ -14,13 +15,31 @@ pub(crate) const TEX: usize = 32;
 /// Sprite side (pixels).
 pub(crate) const SPRITE: usize = 16;
 
-/// The world themes (a room's dominant kind of file picks one).
-pub(crate) const THEMES: usize = 5;
-pub(crate) const STONE: usize = 0;
-pub(crate) const BRICK: usize = 1;
-pub(crate) const TECH: usize = 2;
-pub(crate) const WOOD: usize = 3;
-pub(crate) const STEEL: usize = 4;
+/// The world's themes: what a room's walls, floor and ceiling are made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RoomTheme {
+    #[default]
+    Stone,
+    Brick,
+    /// Tech panels.
+    Tech,
+    Wood,
+    /// Warehouse steel.
+    Steel,
+}
+
+impl RoomTheme {
+    /// The theme of a room whose files are mostly of class `c` (`None`: no files).
+    pub(crate) fn of(c: Option<FileClass>) -> RoomTheme {
+        match c {
+            Some(FileClass::Document) => RoomTheme::Brick,
+            Some(FileClass::Code | FileClass::Binary) => RoomTheme::Tech,
+            Some(FileClass::Image | FileClass::Audio | FileClass::Video) => RoomTheme::Wood,
+            Some(FileClass::Archive) => RoomTheme::Steel,
+            Some(FileClass::Other) | None => RoomTheme::Stone,
+        }
+    }
+}
 
 /// The kinds of doors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,37 +56,95 @@ pub(crate) enum DoorKind {
     Back,
 }
 
+/// A theme's textures.
+pub(crate) struct Surfaces {
+    pub(crate) wall: Tex,
+    pub(crate) floor: Tex,
+    pub(crate) ceiling: Tex,
+}
+
+/// The textures of every theme.
+struct Themes {
+    stone: Surfaces,
+    brick: Surfaces,
+    tech: Surfaces,
+    wood: Surfaces,
+    steel: Surfaces,
+}
+
+/// The file classes' sprites.
+struct Sprites {
+    document: Tex,
+    code: Tex,
+    image: Tex,
+    audio: Tex,
+    video: Tex,
+    archive: Tex,
+    binary: Tex,
+    other: Tex,
+}
+
+/// What the player holds, per weapon.
+struct Held {
+    hand: Tex,
+    selector: Tex,
+    beam: Tex,
+    grabber: Tex,
+}
+
 pub(crate) struct Art {
-    pub(crate) walls: [Tex; THEMES],
-    pub(crate) floors: [Tex; THEMES],
-    pub(crate) ceilings: [Tex; THEMES],
+    themes: Themes,
     pub(crate) door: Tex,
     pub(crate) exit: Tex,
     pub(crate) arch: Tex,
     pub(crate) portal: Tex,
     pub(crate) elevator: Tex,
-    /// By [`class_index`].
-    pub(crate) sprites: [Tex; 8],
-    /// What the player holds, by `Weapon::index`.
-    pub(crate) weapons: [Tex; 4],
+    sprites: Sprites,
+    held: Held,
     pub(crate) marker: Tex,
+}
+
+impl Art {
+    /// The textures of `theme`.
+    pub(crate) fn surfaces(&self, theme: RoomTheme) -> &Surfaces {
+        match theme {
+            RoomTheme::Stone => &self.themes.stone,
+            RoomTheme::Brick => &self.themes.brick,
+            RoomTheme::Tech => &self.themes.tech,
+            RoomTheme::Wood => &self.themes.wood,
+            RoomTheme::Steel => &self.themes.steel,
+        }
+    }
+
+    /// The sprite of a file of `class`.
+    pub(crate) fn sprite(&self, class: FileClass) -> &Tex {
+        match class {
+            FileClass::Document => &self.sprites.document,
+            FileClass::Code => &self.sprites.code,
+            FileClass::Image => &self.sprites.image,
+            FileClass::Audio => &self.sprites.audio,
+            FileClass::Video => &self.sprites.video,
+            FileClass::Archive => &self.sprites.archive,
+            FileClass::Binary => &self.sprites.binary,
+            FileClass::Other => &self.sprites.other,
+        }
+    }
+
+    /// `weapon` as the player holds it.
+    pub(crate) fn held(&self, weapon: Weapon) -> &Tex {
+        match weapon {
+            Weapon::Hand => &self.held.hand,
+            Weapon::Selector => &self.held.selector,
+            Weapon::Beam => &self.held.beam,
+            Weapon::Grabber => &self.held.grabber,
+        }
+    }
 }
 
 pub(crate) fn art() -> &'static Art {
     // Made on first use; process-wide because the art is the same for every tab.
     static ART: OnceLock<Art> = OnceLock::new();
     ART.get_or_init(build)
-}
-
-/// The theme of a room whose files are mostly of class `c` (`None`: no files).
-pub(crate) fn theme_of(c: Option<FileClass>) -> usize {
-    match c {
-        Some(FileClass::Document) => BRICK,
-        Some(FileClass::Code | FileClass::Binary) => TECH,
-        Some(FileClass::Image | FileClass::Audio | FileClass::Video) => WOOD,
-        Some(FileClass::Archive) => STEEL,
-        Some(FileClass::Other) | None => STONE,
-    }
 }
 
 fn tex(f: impl Fn(usize, usize) -> u32) -> Tex {
@@ -145,13 +222,39 @@ fn ceiling(base: u32, lamp: u32) -> Tex {
     })
 }
 
-fn build() -> Art {
-    let walls = [
-        blocks(0xFF7A7D80, 0xFF4A4C50, 16, 8, 0.25, 1),
-        blocks(0xFF8E4A36, 0xFF5E5A52, 8, 4, 0.2, 2),
-        panels(0xFF4A6278, 16, 3),
-        boards(0xFF8A5E36, 8, 4),
-        tex(|x, y| {
+/// The themes' textures.
+fn themes() -> Themes {
+    let stone = Surfaces {
+        wall: blocks(0xFF7A7D80, 0xFF4A4C50, 16, 8, 0.25, 1),
+        floor: blocks(0xFF5C5E60, 0xFF3A3B3D, 16, 16, 0.2, 11),
+        ceiling: ceiling(0xFF3C3D40, 0xFFF0E6C0),
+    };
+    let brick = Surfaces {
+        wall: blocks(0xFF8E4A36, 0xFF5E5A52, 8, 4, 0.2, 2),
+        floor: tex(|x, y| scale(0xFF6E3A34, 0.85 + noise(x / 2, y / 2, 12) * 0.25)),
+        ceiling: ceiling(0xFF4A3C34, 0xFFF2D8A0),
+    };
+    let tech = Surfaces {
+        wall: panels(0xFF4A6278, 16, 3),
+        floor: tex(
+            |x, y| if x % 4 == 0 || y % 4 == 0 { 0xFF2A2E33 } else { scale(0xFF5A626B, 0.9 + noise(x, y, 13) * 0.2) },
+        ),
+        ceiling: ceiling(0xFF2C3440, 0xFFBFE6FF),
+    };
+    let wood = Surfaces {
+        wall: boards(0xFF8A5E36, 8, 4),
+        floor: tex(|x, y| {
+            let plank = (y / 6, x / 16 + (y / 6) % 2);
+            if y % 6 == 0 || (x + (y / 6 % 2) * 8) % 16 == 0 {
+                0xFF3E2814
+            } else {
+                scale(0xFF7A5230, 0.85 + noise(plank.0, plank.1, 14) * 0.25 + noise(x, y, 14) * 0.08)
+            }
+        }),
+        ceiling: ceiling(0xFF4A3828, 0xFFF2D8A0),
+    };
+    let steel = Surfaces {
+        wall: tex(|x, y| {
             let ridge = if x % 4 == 0 {
                 1.25
             } else if x % 4 == 3 {
@@ -162,28 +265,13 @@ fn build() -> Art {
             let rust = if noise(x / 3, y / 3, 5) > 0.92 { 0.7 } else { 1.0 };
             scale(0xFF6B7468, ridge * rust * (0.95 + noise(x, y, 5) * 0.1))
         }),
-    ];
-    let floors = [
-        blocks(0xFF5C5E60, 0xFF3A3B3D, 16, 16, 0.2, 11),
-        tex(|x, y| scale(0xFF6E3A34, 0.85 + noise(x / 2, y / 2, 12) * 0.25)),
-        tex(|x, y| if x % 4 == 0 || y % 4 == 0 { 0xFF2A2E33 } else { scale(0xFF5A626B, 0.9 + noise(x, y, 13) * 0.2) }),
-        tex(|x, y| {
-            let plank = (y / 6, x / 16 + (y / 6) % 2);
-            if y % 6 == 0 || (x + (y / 6 % 2) * 8) % 16 == 0 {
-                0xFF3E2814
-            } else {
-                scale(0xFF7A5230, 0.85 + noise(plank.0, plank.1, 14) * 0.25 + noise(x, y, 14) * 0.08)
-            }
-        }),
-        tex(|x, y| scale(0xFF606258, 0.85 + noise(x, y, 15) * 0.2 + noise(x / 8, y / 8, 16) * 0.1)),
-    ];
-    let ceilings = [
-        ceiling(0xFF3C3D40, 0xFFF0E6C0),
-        ceiling(0xFF4A3C34, 0xFFF2D8A0),
-        ceiling(0xFF2C3440, 0xFFBFE6FF),
-        ceiling(0xFF4A3828, 0xFFF2D8A0),
-        ceiling(0xFF34383A, 0xFFE8F0D0),
-    ];
+        floor: tex(|x, y| scale(0xFF606258, 0.85 + noise(x, y, 15) * 0.2 + noise(x / 8, y / 8, 16) * 0.1)),
+        ceiling: ceiling(0xFF34383A, 0xFFE8F0D0),
+    };
+    Themes { stone, brick, tech, wood, steel }
+}
+
+fn build() -> Art {
     let door = tex(|x, y| {
         if !(2..=29).contains(&x) || y < 2 {
             return 0xFF2E2A26; // frame
@@ -227,19 +315,23 @@ fn build() -> Art {
         }
         scale(0xFF9AA2AC, 0.85 + noise(x, y / 4, 24) * 0.2)
     });
-    Art {
-        walls,
-        floors,
-        ceilings,
-        door,
-        exit,
-        arch,
-        portal,
-        elevator,
-        sprites: SPRITES.map(sprite),
-        weapons: [&HAND, &TAGGER, &BEAM, &GRABBER].map(|rows| pixel_art(rows, 24)),
-        marker: pixel_art(&MARKER, 8),
-    }
+    let sprites = Sprites {
+        document: sprite(pixels::DOCUMENT),
+        code: sprite(pixels::CODE),
+        image: sprite(pixels::IMAGE),
+        audio: sprite(pixels::AUDIO),
+        video: sprite(pixels::VIDEO),
+        archive: sprite(pixels::ARCHIVE),
+        binary: sprite(pixels::BINARY),
+        other: sprite(pixels::OTHER),
+    };
+    let held = Held {
+        hand: pixel_art(&pixels::HAND, 24),
+        selector: pixel_art(&pixels::TAGGER, 24),
+        beam: pixel_art(&pixels::BEAM, 24),
+        grabber: pixel_art(&pixels::GRABBER, 24),
+    };
+    Art { themes: themes(), door, exit, arch, portal, elevator, sprites, held, marker: pixel_art(&pixels::MARKER, 8) }
 }
 
 /// The color of a pixel art letter (`.`: see-through).

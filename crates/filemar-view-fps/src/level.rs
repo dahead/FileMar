@@ -2,7 +2,7 @@
 //! (the doors' kinds and where they lead, the aimed item, the wings' guide words) and tells the player where to stand
 //! after it changed ([`Placement`]).
 
-use super::art::{self, DoorKind};
+use super::art::{DoorKind, RoomTheme};
 use super::{Target, Then};
 use crate::model::{self, Opening, Plan, Room, Style};
 use filemar_fs::listing::ItemIx;
@@ -27,7 +27,7 @@ pub(crate) struct Level {
     pub(crate) built: Option<(ViewStamp, u64, u16)>,
     pub(crate) folder: Option<Place>,
     pub(crate) came_from: Option<Place>,
-    pub(crate) theme: usize,
+    pub(crate) theme: RoomTheme,
     pub(crate) light: f32,
 }
 
@@ -144,10 +144,10 @@ impl Level {
         let w = self.plan.wings[self.wing as usize].clone();
         let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = door_openings(&vcx.read(), &w);
-        let files: Vec<(ItemIx, u8)> = if w.children.is_empty() {
+        let files: Vec<(ItemIx, FileClass)> = if w.children.is_empty() {
             let range = vcx.core.shown().view()[w.range.clone()].iter().copied();
             let files = range.filter(|&i| !vcx.core.listing().item(i).is_dir());
-            files.map(|i| (i, art::class_index(class(&vcx.read(), i)) as u8)).collect()
+            files.map(|i| (i, class(&vcx.read(), i))).collect()
         } else {
             Vec::new()
         };
@@ -156,13 +156,9 @@ impl Level {
         self.spot_names.clear();
         self.spot_names.extend(self.room.spots().iter().map(|s| vcx.core.content().name_key(s.item)));
         self.light = light(&vcx.read(), &w);
-        let mut counts = [0usize; 8];
-        for &(_, zone) in &files {
-            counts[zone as usize] += 1;
-        }
-        let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
+        let top = FileClass::ALL.into_iter().max_by_key(|&c| files.iter().filter(|f| f.1 == c).count());
         let this_pc = matches!(vcx.core.place(), Some(Place::ThisPc));
-        self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
+        self.theme = if this_pc { RoomTheme::Tech } else { RoomTheme::of(top.filter(|_| !files.is_empty())) };
     }
 
     /// Gives the spots of `room` (built for the items of `stamp`) the files' indices after a refresh renumbered

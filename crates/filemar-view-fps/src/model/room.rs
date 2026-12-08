@@ -5,6 +5,7 @@
 //! through them.
 
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::FileClass;
 
 /// What a door leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,19 +43,19 @@ impl Door {
     }
 }
 
-/// A file standing on the floor, with the zone (kind of file) it stands in.
+/// A file standing on the floor, with the zone it stands in: the zone of its class of files.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Spot {
     pub item: ItemIx,
     pub x: f32,
     pub y: f32,
-    pub zone: u8,
+    pub zone: FileClass,
 }
 
 /// The sign at the aisle where a zone's files begin (on each side of the aisle it fills).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Sign {
-    pub zone: u8,
+    pub zone: FileClass,
     /// The zone's files in the whole room.
     pub count: u32,
     pub x: f32,

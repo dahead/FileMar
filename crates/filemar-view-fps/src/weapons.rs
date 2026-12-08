@@ -148,7 +148,7 @@ impl Arms {
         let mut right = area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {
             let held = w == self.weapon;
-            let label = format!("{}  {}", w.index() + 1, t(texts(w).0));
+            let label = format!("{}  {}", w.number(), t(texts(w).0));
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;
             let r = Rect::from_min_size(v2(right - width, y - tf::SLOT / 2.0), v2(width, tf::SLOT));

@@ -4,12 +4,13 @@
 //! distance in a few steps. What the crosshair is on comes out of the same pass. Nothing here allocates once the
 //! buffers have their size.
 
-use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
-use crate::model::Player;
-use crate::model::Room;
+use super::art::{self, ACCENT_KEY, Art, DoorKind, RoomTheme, Tex};
+use crate::model::{Player, Room, Weapon};
 use crate::theme as tf;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::FileClass;
 use filemar_view::explore::pixel_canvas::PixelCanvas;
+use filemar_view::file_age::FileAge;
 
 /// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]
@@ -38,12 +39,18 @@ pub(super) struct DoorLook {
     pub(crate) aimed: bool,
 }
 
-/// Looks of a file sprite.
-pub(super) const TAGGED: u8 = 1;
-pub(super) const AIMED: u8 = 2;
-pub(super) const HIDDEN: u8 = 4;
-pub(super) const RECENT: u8 = 8;
-pub(super) const OLD: u8 = 16;
+/// How a file sprite looks besides its class.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct SpriteLook {
+    /// Selected: tinted with the accent, a marker over it.
+    pub(crate) tagged: bool,
+    /// Under the crosshair: brighter.
+    pub(crate) aimed: bool,
+    /// A hidden file: every second pixel see-through.
+    pub(crate) hidden: bool,
+    /// Recently changed files glow, old ones are grey and dusty.
+    pub(crate) age: FileAge,
+}
 
 /// A file standing in the room (or fading out of it), as drawn this frame.
 #[derive(Clone, Copy)]
@@ -52,10 +59,10 @@ pub(super) struct SpriteDraw {
     pub(crate) y: f32,
     /// The floor it stands on.
     pub(crate) z: f32,
-    pub(crate) art: u8,
+    pub(crate) class: FileClass,
     /// Height (fraction of a wall).
     pub(crate) scale: f32,
-    pub(crate) look: u8,
+    pub(crate) look: SpriteLook,
     /// 1: solid; less: fading in or out.
     pub(crate) alpha: f32,
     /// The list item (`None`: a removed file fading).
@@ -68,7 +75,7 @@ pub(super) struct Scene<'a> {
     pub(crate) player: Player,
     /// Horizontal field of view (radians).
     pub(crate) fov: f32,
-    pub(crate) theme: usize,
+    pub(crate) theme: RoomTheme,
     /// How far the light reaches (cells).
     pub(crate) light: f32,
     pub(crate) doors: &'a [DoorLook],
@@ -77,7 +84,7 @@ pub(super) struct Scene<'a> {
     /// The weapon's flash (1 just fired, 0 none), the held weapon (`None`: not drawn), the beam gun's beam (1 just
     /// fired, 0 none) and how far the crosshair picks things (cells).
     pub(crate) flash: f32,
-    pub(crate) weapon: Option<usize>,
+    pub(crate) weapon: Option<Weapon>,
     pub(crate) beam: f32,
     pub(crate) reach: f32,
     pub(crate) accent: u32,
@@ -172,14 +179,14 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     let (w, h) = (c.image.w as i32, c.image.h as i32);
     let bottom = cam.y_at(sp.z, depth);
     let (left, top) = (sx - size / 2.0, bottom - size);
-    let tex = &a.sprites[sp.art as usize];
-    let f = if sp.look & RECENT != 0 { 1.0 } else { cam.light(depth) };
+    let tex = a.sprite(sp.class);
+    let f = if sp.look.age == FileAge::Recent { 1.0 } else { cam.light(depth) };
     let (x0, x1) = ((left.floor() as i32).max(0), ((left + size).ceil() as i32).min(w));
     let (y0, y1) = ((top.floor() as i32).max(0), (bottom.ceil() as i32).min(h));
     for x in x0..x1 {
         let u = ((x as f32 + 0.5 - left) / size).clamp(0.0, 0.999);
         for y in y0..y1 {
-            if depth >= c.zb[(y * w + x) as usize] || (sp.look & HIDDEN != 0 && (x + y) % 2 == 0) {
+            if depth >= c.zb[(y * w + x) as usize] || (sp.look.hidden && (x + y) % 2 == 0) {
                 continue;
             }
             if sp.alpha < 1.0 && bayer(x, y) >= sp.alpha {
@@ -193,7 +200,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
             c.image.px[(y * w + x) as usize] = sprite_color(t, sp.look, f, s.accent, x, y);
         }
     }
-    if sp.look & TAGGED != 0 {
+    if sp.look.tagged {
         let m = (size * 0.22).max(4.0);
         draw_flat(c, &a.marker, sx - m / 2.0, top - m * 1.3, m, depth, s.accent);
     }
@@ -206,24 +213,24 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
         && (left - slack..=left + size + slack).contains(&cx)
 }
 
-fn sprite_color(t: u32, look: u8, f: f32, accent: u32, x: i32, y: i32) -> u32 {
+fn sprite_color(t: u32, look: SpriteLook, f: f32, accent: u32, x: i32, y: i32) -> u32 {
     let mut col = t;
-    if look & OLD != 0 {
+    if look.age == FileAge::Old {
         let grey = ((t >> 16 & 0xFF) + (t >> 8 & 0xFF) + (t & 0xFF)) / 3;
         col = art::mix(col, 0xFF000000 | (grey * 0x010101), 0.6);
         if (x * 7 + y * 13) % 11 == 0 {
             col = art::mix(col, 0xFFB0A890, 0.5); // dust
         }
     }
-    if look & TAGGED != 0 {
+    if look.tagged {
         col = art::mix(col, accent, 0.35);
     }
     let mut f = f;
-    if look & RECENT != 0 {
+    if look.age == FileAge::Recent {
         col = art::mix(col, 0xFFFFF0C0, 0.15);
         f *= 1.1;
     }
-    if look & AIMED != 0 {
+    if look.aimed {
         f *= 1.3;
     }
     art::scale(col, f)
@@ -246,8 +253,8 @@ fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f
 }
 
 /// The held weapon at the bottom middle, swaying with the walk, with its flash when it fired and the beam.
-fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
-    let t = &a.weapons[weapon];
+fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: Weapon) {
+    let t = a.held(weapon);
     let px = (c.image.h / 64).max(2);
     let (tw, th) = (t.w * px, t.h * px);
     let sway = (s.player.walked() * tf::BOB_RATE * std::f32::consts::PI).sin() * s.bob.abs().min(0.02) * 400.0;

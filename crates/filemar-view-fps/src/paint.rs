@@ -3,9 +3,9 @@
 //! crosshair, aimed item, status bar, messages, open panels) are drawn on top at the screen's own resolution.
 //! Frames are asked for only while something moves.
 
-use super::level::{Level, class};
+use super::level::Level;
 use super::live::Watch;
-use super::render::{self, DoorLook, SpriteDraw};
+use super::render::{self, DoorLook, SpriteDraw, SpriteLook};
 use super::{Fps, Overlay, Target, labels};
 use crate::model::Opening;
 use crate::model::Weapon;
@@ -114,7 +114,7 @@ impl ViewPaint for Fps {
             doors: &self.paint.doors,
             bob,
             flash,
-            weapon: (!matches!(self.screen.overlay, Overlay::Automap)).then(|| self.arms.weapon.index()),
+            weapon: (!matches!(self.screen.overlay, Overlay::Automap)).then_some(self.arms.weapon),
             beam,
             reach: if self.arms.weapon == Weapon::Beam { tf::BEAM_RANGE } else { tf::AIM_RANGE },
             accent,
@@ -202,28 +202,19 @@ impl FpsCanvas {
         let mut animating = false;
         for s in level.room.spots() {
             let it = vcx.core.listing().item(s.item);
-            let mut look = 0;
-            if vcx.core.sel().is_selected(s.item) {
-                look |= render::TAGGED;
-            }
-            if aimed == Some(Target::File(s.item)) {
-                look |= render::AIMED;
-            }
-            if it.is_hidden() {
-                look |= render::HIDDEN;
-            }
-            match FileAge::of(it.modified, today) {
-                FileAge::Recent => look |= render::RECENT,
-                FileAge::Old => look |= render::OLD,
-                FileAge::Normal => {}
-            }
+            let look = SpriteLook {
+                tagged: vcx.core.sel().is_selected(s.item),
+                aimed: aimed == Some(Target::File(s.item)),
+                hidden: it.is_hidden(),
+                age: FileAge::of(it.modified, today),
+            };
             let grow = if reduce { 1.0 } else { watch.live.spawn_scale(&vcx.read(), s.item, now) };
             animating |= grow < 1.0;
             sprites.push(SpriteDraw {
                 x: s.x,
                 y: s.y,
                 z: level.room.ground(s.x, s.y),
-                art: super::art::class_index(class(&vcx.read(), s.item)) as u8,
+                class: s.zone,
                 scale: sprite_scale(it.size) * grow,
                 look,
                 alpha: 1.0,

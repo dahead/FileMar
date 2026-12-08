@@ -4,10 +4,12 @@
 //! their doors show no count and a middle height.
 
 use super::level::{Level, class};
-use super::render::SpriteDraw;
+use super::render::{SpriteDraw, SpriteLook};
 use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::tree::FileClass;
+use filemar_view::file_age::FileAge;
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -19,7 +21,7 @@ struct Ghost {
     x: f32,
     y: f32,
     z: f32,
-    art: u8,
+    class: FileClass,
     scale: f32,
     start: f64,
 }
@@ -76,10 +78,10 @@ impl Live {
         let room_fits = level.built.is_some_and(|b| vcx.core.content().accepts(b.0.index));
         for &i in applied.removed.iter().filter(|_| room_fits) {
             let Some(s) = level.room.spot_of(i).map(|s| level.room.spots()[s]) else { continue };
-            let art = super::art::class_index(class(&vcx.read(), i)) as u8;
+            let class = class(&vcx.read(), i);
             let scale = sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);
             let z = level.room.ground(s.x, s.y);
-            self.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
+            self.ghosts.push(Ghost { x: s.x, y: s.y, z, class, scale, start: now });
         }
         for &i in &applied.added {
             self.spawned.push((hash_name(vcx.core.listing().os_name(i)), now));
@@ -111,9 +113,9 @@ impl Live {
                 x: g.x,
                 y: g.y,
                 z: g.z,
-                art: g.art,
+                class: g.class,
                 scale: g.scale,
-                look: super::render::OLD,
+                look: SpriteLook { age: FileAge::Old, ..SpriteLook::default() },
                 alpha: 1.0 - k,
                 item: None,
                 depth: 0.0,

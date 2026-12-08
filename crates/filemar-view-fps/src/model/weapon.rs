@@ -39,19 +39,26 @@ pub(crate) enum Weapon {
 impl Weapon {
     pub(crate) const ALL: [Weapon; 4] = [Weapon::Hand, Weapon::Selector, Weapon::Beam, Weapon::Grabber];
 
-    pub(crate) fn index(self) -> usize {
-        Weapon::ALL.iter().position(|&w| w == self).unwrap_or(0)
+    /// The number key that picks the weapon, and the number its slot shows.
+    pub(crate) fn number(self) -> u8 {
+        match self {
+            Weapon::Hand => 1,
+            Weapon::Selector => 2,
+            Weapon::Beam => 3,
+            Weapon::Grabber => 4,
+        }
     }
 
     /// The weapon `steps` places further in the wheel's order (negative: back), wrapping around.
     pub(crate) fn cycled(self, steps: i32) -> Weapon {
         let n = Weapon::ALL.len() as i32;
-        Weapon::ALL[(self.index() as i32 + steps).rem_euclid(n) as usize]
+        let at = Weapon::ALL.iter().position(|&w| w == self).unwrap_or_default() as i32;
+        Weapon::ALL[(at + steps).rem_euclid(n) as usize]
     }
 
     /// The weapon of number key `key` (`"1"` to `"4"`).
     pub(crate) fn of_key(key: Key) -> Option<Weapon> {
-        let n = usize::from(key.digit()?);
-        Weapon::ALL.get(n.checked_sub(1)?).copied()
+        let n = key.digit()?;
+        Weapon::ALL.into_iter().find(|w| w.number() == n)
     }
 }

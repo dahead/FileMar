@@ -12,6 +12,7 @@ use super::level::Level;
 use crate::model::{Cell, Opening, Player, Room};
 use crate::theme as tf;
 use filemar_fs::path::Place;
+use filemar_fs::tree::FileClass;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
@@ -26,18 +27,18 @@ const WALL: Rgba = Rgba { r: 0.55, g: 0.57, b: 0.6, a: 1.0 };
 const FLOOR_LOW: Rgba = Rgba { r: 0.08, g: 0.09, b: 0.1, a: 1.0 };
 const FLOOR_HIGH: Rgba = Rgba { r: 0.24, g: 0.25, b: 0.28, a: 1.0 };
 
-/// The dot color of a file of zone `zone` (the file classes' art indices).
-fn zone_color(zone: u8) -> Rgba {
+/// The dot color of a file standing in the zone of class `zone`.
+fn zone_color(zone: FileClass) -> Rgba {
     let c = |r: f32, g: f32, b: f32| Rgba { r, g, b, a: 1.0 };
     match zone {
-        0 => c(0.9, 0.9, 0.86),
-        1 => c(0.4, 0.75, 1.0),
-        2 => c(0.45, 0.85, 0.45),
-        3 => c(0.75, 0.55, 0.95),
-        4 => c(0.3, 0.85, 0.9),
-        5 => c(0.9, 0.6, 0.3),
-        6 => c(0.95, 0.45, 0.4),
-        _ => c(0.6, 0.62, 0.66),
+        FileClass::Document => c(0.9, 0.9, 0.86),
+        FileClass::Code => c(0.4, 0.75, 1.0),
+        FileClass::Image => c(0.45, 0.85, 0.45),
+        FileClass::Audio => c(0.75, 0.55, 0.95),
+        FileClass::Video => c(0.3, 0.85, 0.9),
+        FileClass::Archive => c(0.9, 0.6, 0.3),
+        FileClass::Binary => c(0.95, 0.45, 0.4),
+        FileClass::Other => c(0.6, 0.62, 0.66),
     }
 }
 
