@@ -4,7 +4,8 @@
 //! kept in the settings' `saved_views`. A saved look is whole: it does not follow later changes of the defaults.
 //! Hidden items and thumbnails are no part of it: they decide what filemar shows at all.
 
-use crate::kinds::{ClassicMode, Column, ColumnWidths, ModeId, ViewId};
+use crate::columns::{ColumnWidths, Columns};
+use crate::kinds::{ClassicMode, ModeId, ViewId};
 use crate::settings::IconSizes;
 use crate::view_sections::{Section, ViewSections};
 use filemar_fs::listing::GroupBy;
@@ -37,7 +38,7 @@ pub struct ClassicLook {
     /// Icon size of the look's view in points.
     pub zoom: u32,
     /// Visible columns of the details view in display order (Name among them).
-    pub columns: Vec<Column>,
+    pub columns: Columns,
     /// Column widths the user gave; others have their auto width.
     pub widths: ColumnWidths,
 }
@@ -47,7 +48,7 @@ impl Default for ClassicLook {
     fn default() -> Self {
         ClassicLook {
             zoom: IconSizes::default().get(ClassicMode::Details),
-            columns: Column::DEFAULT.to_vec(),
+            columns: Columns::default(),
             widths: ColumnWidths::default(),
         }
     }

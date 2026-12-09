@@ -33,7 +33,7 @@ pub(in crate::list) fn preset() -> Look {
     };
     filemar_core::folder_view::CLASSIC.change(&mut look.views, |c| {
         c.zoom = filemar_ui_base::theme::metrics::ICON_SMALL as u32;
-        c.columns = vec![Column::Name, Column::Size, Column::Modified, Column::Hash];
+        c.columns = vec![Column::Name, Column::Size, Column::Modified, Column::Hash].into();
         c.widths.clear();
     });
     look

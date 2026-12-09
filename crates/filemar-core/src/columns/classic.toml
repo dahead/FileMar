@@ -1,0 +1,11 @@
+zoom = 16
+columns = [
+    "Name",
+    "Duration",
+    "Size",
+    "Checksum",
+]
+
+[widths]
+duration = 70.0
+name = 300.0

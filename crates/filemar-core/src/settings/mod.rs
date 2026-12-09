@@ -6,6 +6,7 @@ mod ranges;
 mod record;
 mod store;
 
+pub use crate::columns::*;
 pub use crate::kinds::*;
 pub use groups::*;
 pub use ranges::*;

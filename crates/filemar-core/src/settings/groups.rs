@@ -2,6 +2,7 @@
 //! file keeps one flat list of keys; a section only groups the fields in code.
 
 use super::ranges::*;
+use crate::columns::{ColumnWidths, Columns};
 use crate::folder_colors::FolderColors;
 use crate::folder_view::{CLASSIC, Look, SavedView};
 use crate::kinds::*;
@@ -126,7 +127,7 @@ impl ListPrefs {
             if let Some(zoom) = self.icon_size(self.default_view) {
                 c.zoom = zoom;
             }
-            c.columns = self.columns.to_vec();
+            c.columns.clone_from(&self.columns);
             c.widths.clone_from(&self.column_widths);
         });
         look

@@ -376,9 +376,9 @@ impl FileList {
         if c == Column::Name {
             return;
         }
-        self.edit_classic_look(views, cx, |l| match l.columns.iter().position(|&x| x == c) {
-            Some(i) => _ = l.columns.remove(i),
-            None => l.columns.push(c),
+        self.edit_classic_look(views, cx, |l| {
+            let shown = l.columns.contains(&c);
+            l.columns.set_shown(c, !shown);
         });
     }
 

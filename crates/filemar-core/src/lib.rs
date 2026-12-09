@@ -4,6 +4,7 @@
 
 pub mod address;
 pub mod cloud;
+mod columns;
 pub mod command_line;
 pub mod copy_path;
 pub mod custom_commands;

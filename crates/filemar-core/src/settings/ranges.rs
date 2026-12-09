@@ -1,7 +1,7 @@
 //! Settings values with a range: each type keeps its value inside the range when it is read from a file and on every
 //! change, so no code can store a value outside it. The file holds the plain number or list.
 
-use crate::kinds::{ClassicMode, Column};
+use crate::kinds::ClassicMode;
 use serde::{Deserialize, Serialize};
 
 /// Rows scrolled per mouse wheel notch (1–10).
@@ -162,65 +162,6 @@ pub(super) mod pane_size {
 
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PaneSize>, D::Error> {
         Ok(PaneSize::new(f32::deserialize(d)?))
-    }
-}
-
-/// Visible columns of the details view in display order: each at most once, and Name always among them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Vec<Column>", into = "Vec<Column>")]
-pub struct Columns(Vec<Column>);
-
-impl Columns {
-    pub fn new(mut columns: Vec<Column>) -> Self {
-        // Keeps the first of each column, wherever the duplicates are (the list is a handful long).
-        let mut seen: Vec<Column> = Vec::with_capacity(columns.len());
-        columns.retain(|c| {
-            !seen.contains(c) && {
-                seen.push(*c);
-                true
-            }
-        });
-        if !columns.contains(&Column::Name) {
-            columns.insert(0, Column::Name);
-        }
-        Columns(columns)
-    }
-
-    /// Shows `column` at the end, or hides it; Name stays.
-    pub fn set_shown(&mut self, column: Column, shown: bool) {
-        if shown {
-            if !self.0.contains(&column) {
-                self.0.push(column);
-            }
-        } else if column != Column::Name {
-            self.0.retain(|&c| c != column);
-        }
-    }
-}
-
-impl Default for Columns {
-    fn default() -> Self {
-        Columns(Column::DEFAULT.to_vec())
-    }
-}
-
-impl std::ops::Deref for Columns {
-    type Target = [Column];
-
-    fn deref(&self) -> &[Column] {
-        &self.0
-    }
-}
-
-impl From<Vec<Column>> for Columns {
-    fn from(columns: Vec<Column>) -> Self {
-        Self::new(columns)
-    }
-}
-
-impl From<Columns> for Vec<Column> {
-    fn from(columns: Columns) -> Self {
-        columns.0
     }
 }
 

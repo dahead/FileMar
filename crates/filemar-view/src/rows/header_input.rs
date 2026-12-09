@@ -5,7 +5,7 @@
 
 use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn, sort_key};
 use super::widths;
-use filemar_core::settings::Column;
+use filemar_core::settings::{Column, Columns};
 use filemar_fs::listing::SortKey;
 use filemar_ui_base::geom::V2;
 
@@ -121,13 +121,9 @@ impl Header {
 
 /// Moves `column` in `columns` (the folder's look) before the column at `slot` of `shown` (the header's columns when
 /// it was dropped), or to the end.
-pub fn reorder(columns: &mut Vec<Column>, shown: &[ShownColumn], column: Column, slot: usize) {
+pub fn reorder(columns: &mut Columns, shown: &[ShownColumn], column: Column, slot: usize) {
     let from = shown.iter().position(|e| e.column == column).unwrap_or(0);
     let target = if slot > from { slot - 1 } else { slot };
     let before = shown.iter().map(|e| e.column).filter(|&x| x != column).nth(target);
-    columns.retain(|&x| x != column);
-    match before.and_then(|b| columns.iter().position(|&x| x == b)) {
-        Some(pos) => columns.insert(pos, column),
-        None => columns.push(column),
-    }
+    columns.place(column, before);
 }
