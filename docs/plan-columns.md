@@ -174,8 +174,9 @@ Genau dieses Verfahren wird der einzige Weg:
 1. **Die Spalte liefert den Wert.** `ColumnCell::sort_value` gibt einen `SortValue` zurück:
    - `Number(u64)` für Größen, Zeiten (`Timestamp::order_key`), Ränge, Dauern, Pixelzahlen,
    - `Text(&str)` für Texte (Folder, Match, Hash, Checksum, Origin, Attributes),
-   - `Missing` für Elemente ohne Wert (keine Medien-Infos, kein Löschdatum): Die stehen immer am Ende, in beiden
-     Richtungen.
+   - `Missing` für Elemente ohne Wert (keine Medien-Infos, kein Löschdatum): Sie bekommen den größten Rang und
+     drehen sich mit der Sortierrichtung, stehen also aufsteigend am Ende und absteigend am Anfang (wie heute schon
+     Compare und Tags über `outer_ranks`).
 
    Die Name-Spalte liefert `Number(0)`, damit nur der Gleichstand-Brecher entscheidet.
 2. **Daraus wird ein Rang.** Ein Helfer in `filemar-fs` (`listing::sort::ranks`) macht aus den Werten aller Elemente
@@ -194,8 +195,11 @@ Genau dieses Verfahren wird der einzige Weg:
 
 `SortKey` und `DateKind::of_sort` entfallen. Aus der Registry entstehen:
 - **Header-Klick:** jede Spalte ist anklickbar, und jede zeigt Platz für den Sortierpfeil (Auto-Breite).
-- **Menü „Sortieren nach“ und Toolbar:** erzeugt aus den Spalten des aktuellen Looks plus den Listen-Spalten der
-  aktuellen Liste, gruppiert wie das Spaltenmenü. Die festen Einträge in `commands::table` und `app::toolbar`
+- **Menü „Sortieren nach“ und Toolbar:** zeigen nur die Spalten, die die aktuelle Liste sichtbar hat: die des Looks
+  (ohne die, deren `when` für diese Liste nicht gilt, z. B. Status außerhalb von Cloud-Ordnern) plus ihre
+  Listen-Spalten, in der Reihenfolge des Headers. In Liste, Kacheln und Symbolen, die keinen Header zeigen, gilt
+  dieselbe Auswahl, als wäre die Detailansicht aktiv. Ist die Liste nach einer Spalte sortiert, die gerade nicht
+  sichtbar ist, steht sie zusätzlich mit Haken im Menü. Die festen Einträge in `commands::table` und `app::toolbar`
   entfallen.
 - **Befehle:** `Cmd::SortBy(ColumnId)`. Der gespeicherte Befehlsname ist die Spalten-Id, wie heute schon
   (`SortBy` + `"Name"`), Tastenkürzel bleiben gültig.
@@ -252,8 +256,11 @@ Header, Menü und Tastenkürzel (auch nach Dimensions und Duration, während die
 (Folder, Match), Vergleich (Compare, Hash, Checksum), Papierkorb (Origin, Modified, Deleted), Timeline, Metro und
 Plattformer.
 
-## 5. Offene Entscheidungen
+## 5. Entscheidungen
 
-1. **„Sortieren nach“-Menü und Toolbar:** alle registrierten Spalten (lang, ändert sich aber nie) oder nur die
-   gerade sichtbaren Spalten plus die Listen-Spalten (Empfehlung: kurz, und es passt zu dem, was man sieht).
-2. **Elemente ohne Wert** (`Missing`): immer am Ende (Empfehlung, wie heute bei Tags) oder mit der Richtung gedreht.
+- **Registrierung:** eine Liste in der App wie bei den Views, kein `inventory` (2026-12-09).
+- **Papierkorb:** Deleted als eigene Spalte; Origin als zusätzliche Spalte statt der umbenannten Folder-Spalte
+  (2026-12-09).
+- **Sortieren:** jede Spalte, auf einem Weg über Ränge (2026-12-09).
+- **„Sortieren nach“ und Toolbar:** nur die sichtbaren Spalten der aktuellen Liste (2026-12-09).
+- **Elemente ohne Wert:** drehen sich mit der Sortierrichtung (2026-12-09).
