@@ -4,9 +4,10 @@
 
 use crate::list::Effects;
 use crate::list::shaping::CompareStage;
+use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark, FilterMark, FilterMarks, Progress};
-use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SortKey, row_of};
+use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, row_of};
 use filemar_view::core::{IndexStamp, ListingStamp};
 
 /// The compare marks of a list and the listing they were computed from.
@@ -101,14 +102,18 @@ impl CompareMarks {
     /// were filtering before.
     /// Sets (or with `None` removes) the marks; the list sorts again when it is sorted by them (`sort`), else
     /// builds its items again while the chips filter.
-    pub(super) fn set(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, sort: SortKey) -> Effects {
+    pub(super) fn set(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, sort: ColumnId) -> Effects {
         let filtering = self.show.is_active();
         if marks.is_none() {
             self.show = CompareShow::default();
         }
         self.marks = marks;
         self.version += 1;
-        if sort == SortKey::Compare { Effects::RESORT } else { Effects::when(filtering, Effects::REBUILD) }
+        if sort == filemar_view::columns::COMPARE.id {
+            Effects::RESORT
+        } else {
+            Effects::when(filtering, Effects::REBUILD)
+        }
     }
 
     pub(in crate::list) fn show(&self) -> CompareShow {
@@ -154,11 +159,6 @@ impl CompareMarks {
     /// The totals before the chips hid items (they show the counts of what they hide too).
     pub(in crate::list) fn filtered(&self) -> Option<CompareCounts> {
         self.filtered
-    }
-
-    /// Sort ranks of the marks by item index (empty without valid marks: sorting by them is by name).
-    pub(in crate::list) fn ranks(&self, now: IndexStamp) -> ItemVec<u64> {
-        self.valid(now).map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
     }
 
     /// Changes with the marks, the chips and the progress.

@@ -6,9 +6,10 @@
 use crate::list::annotations::ReadNote;
 use crate::list::read_error::ReadError;
 use filemar_core::settings::LearnedFolders;
+use filemar_core::settings::SortOrder;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
-use filemar_fs::listing::{self, FolderPlacement, SortOrder};
+use filemar_fs::listing::FolderPlacement;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{ItemKind, Listing};
 use filemar_fs::path::{LocalPath, Place};
@@ -16,6 +17,7 @@ use filemar_fs::server::ConnectError;
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::JobId;
 use filemar_ui_base::worker::LaneJob;
+use filemar_view::columns::{SortCx, order};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -381,7 +383,8 @@ fn send_listing(listing: Listing, sorted: Option<Sorting>, tx: &std::sync::mpsc:
     match sorted {
         Some(sorting) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
-            listing::sort_indices(&listing, &mut order, sorting.order, sorting.folders);
+            let cx = SortCx { listing: &listing, list: None };
+            order::sort(crate::app::columns::registry(), &cx, &mut order, sorting.order, sorting.folders);
             let _ = tx.send(Msg::Complete { listing, order, sorting });
         }
         None if !listing.is_empty() => {

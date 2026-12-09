@@ -9,8 +9,9 @@
 use crate::model::{ShelfListing, read_shelf};
 use crate::theme as ts;
 use filemar_core::folder_colors::{FolderColors, Rgb};
+use filemar_core::settings::SortOrder;
 use filemar_fs::control::Control;
-use filemar_fs::listing::{ItemIx, SortOrder};
+use filemar_fs::listing::ItemIx;
 use filemar_view::view_cx::ViewMut;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -271,7 +272,7 @@ impl Shelves {
         let Some(path) = vcx.core.local_folder().map(|folder| folder.join(&name)) else { return };
         let control = Control::new();
         let (generation, send, sort) = (self.generation, vcx.core.view_sender(super::ID), vcx.core.shown().sort());
-        let reader = vcx.host().dir_reader();
+        let (reader, columns) = (vcx.host().dir_reader(), vcx.host().columns());
         let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.states.get_mut(&name) {
@@ -283,7 +284,7 @@ impl Shelves {
         self.running += 1;
         let (failed, unread) = (send.clone(), name.clone());
         let started = filemar_ui_base::worker::spawn("library-shelf", move || {
-            let result = read_shelf(&path, reader.as_ref(), &control, sort);
+            let result = read_shelf(&path, reader.as_ref(), &control, sort, columns);
             if control.is_cancelled() {
                 return;
             }

@@ -79,7 +79,7 @@ impl FileList {
         self.listing_mut().set_meta(item, meta);
         self.annotations.facts_mut().sized(generation, item);
         self.reshape(Effects::when(
-            self.core.shown().sort().key == filemar_fs::listing::SortKey::Size,
+            self.core.shown().sort().key == filemar_core::settings::ColumnId::SIZE,
             Effects::RESORT,
         ));
     }

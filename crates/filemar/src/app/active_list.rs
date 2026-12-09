@@ -21,7 +21,8 @@ use crate::dialogs::{DialogEvent, Properties};
 use crate::list::{FileList, FolderViewState, ListPane, NewEntry};
 use filemar_core::copy_path::{PathFormat, format_paths};
 use filemar_core::navigation::{Favorite, FavoriteTarget};
-use filemar_fs::listing::{GroupBy, SortOrder};
+use filemar_core::settings::SortOrder;
+use filemar_fs::listing::GroupBy;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::{RenameOptions, RenameResult};
 use filemar_ui_base::notice::Notice;
@@ -269,7 +270,7 @@ impl CommandTarget for ActiveList {
             Cmd::ForView(vc) if registry().command(vc).is_some_and(|c| matches!(c.kind, CmdKind::Check)) => {
                 read.active_pane().map(|p| p.read(cx).shown(cx).view_checked(vc).unwrap_or(false))
             }
-            Cmd::SortBy(key) => Some(sort_of(list.as_ref(), cx).key == key),
+            Cmd::SortBy(key) => Some(sort_of(list.as_ref(), cx).key == crate::commands::sort_column(key)),
             Cmd::SortDirection(direction) => Some(sort_of(list.as_ref(), cx).direction == direction),
             Cmd::GroupBy(by) => Some(group_by_of(list.as_ref(), cx) == by),
             Cmd::View(mode) => list.map(|l| l.read(cx).mode() == mode),
@@ -303,8 +304,8 @@ fn run_list_command(cmd: Cmd, pane: Option<Entity<ListPane>>, cx: &mut App) {
         Cmd::SortBy(_) | Cmd::SortDirection(_) => {
             let mut sort = sort_of(pane.as_ref().map(|p| p.read(cx).list()), cx);
             match cmd {
-                Cmd::SortBy(key) if sort.key != key => {
-                    sort.key = key;
+                Cmd::SortBy(key) if sort.key != crate::commands::sort_column(key) => {
+                    sort.key = crate::commands::sort_column(key);
                     sort.direction = key.start_direction();
                 }
                 Cmd::SortDirection(direction) => sort.direction = direction,

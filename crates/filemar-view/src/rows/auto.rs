@@ -5,7 +5,7 @@
 //! format or the language changed, and while type names are still on their way.
 
 use super::RowsCx;
-use super::header::{ColumnWidth, header_label, sort_key};
+use super::header::{ColumnWidth, header_label, sortable};
 use super::list_kind::ListKind;
 use crate::columns::{AutoWidth, MeasureCx};
 use crate::view_host::ItemIcons;
@@ -99,7 +99,7 @@ impl RowsCx<'_, '_> {
                 }
             };
             // Sortable columns keep room for the sort chevron at the right edge, whichever column is sorted.
-            let arrow = if sort_key(spec.id).is_some() { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
+            let arrow = if sortable(spec.id) { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
             let header = measure(header_label(spec, kind)) + arrow;
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
             widths.push(ColumnWidth { column: spec.id, width });

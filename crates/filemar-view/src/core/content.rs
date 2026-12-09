@@ -3,7 +3,7 @@
 //! that reads the listing on a worker.
 
 use crate::icon::IconGeneration;
-use filemar_fs::listing::{self, Applied, Change, FolderPlacement, ItemIx, Listing, NameIndex, SortOrder};
+use filemar_fs::listing::{self, Applied, Change, FolderPlacement, ItemIx, ItemVec, Listing, NameIndex, SortDirection};
 use std::ffi::OsStr;
 use std::sync::Arc;
 
@@ -58,17 +58,19 @@ impl Content {
         std::mem::replace(&mut self.listing, listing)
     }
 
-    /// Merges watcher changes into the items and their name index (and the sorted `order` of all items).
+    /// Merges watcher changes into the items and their name index (and the `order` of all items, sorted by the
+    /// ranks `ranks` gives for the changed items in `direction`).
     pub fn apply_changes(
         &mut self,
         order: &mut Vec<ItemIx>,
-        sort: SortOrder,
+        ranks: &dyn Fn(&Listing) -> ItemVec<u64>,
+        direction: SortDirection,
         folders: FolderPlacement,
         changes: &[Change],
     ) -> Applied {
         self.version += 1;
-        let applied =
-            listing::apply_changes(Arc::make_mut(&mut self.listing), order, sort, folders, &mut self.names, changes);
+        let listing = Arc::make_mut(&mut self.listing);
+        let applied = listing::apply_changes(listing, order, ranks, direction, folders, &mut self.names, changes);
         self.removed += applied.removed.len();
         applied
     }

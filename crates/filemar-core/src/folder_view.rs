@@ -7,9 +7,9 @@
 use crate::columns::{ColumnWidths, Columns};
 use crate::kinds::{ClassicMode, ModeId, ViewId};
 use crate::settings::IconSizes;
+use crate::sort_order::SortOrder;
 use crate::view_sections::{Section, ViewSections};
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::SortOrder;
 use serde::{Deserialize, Serialize};
 
 /// Folders whose look is saved at most by default (setting `max_folder_views`, Expert page).

@@ -2,8 +2,8 @@
 //! place, new ones appended to the arena, deleted ones marked removed; the sorted order is fixed with one pass
 //! (remove) and one merge (insert) – O(n + k log k) for k changes in a folder of n items, no full re-sort.
 
-use super::sort::{self, FolderPlacement, SortOrder};
-use super::{ItemIx, ItemMeta, Listing};
+use super::sort::{self, FolderPlacement, SortDirection};
+use super::{ItemIx, ItemMeta, ItemVec, Listing};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -81,12 +81,14 @@ impl NameIndex {
     }
 }
 
-/// Applies `changes` to `l` and its sorted index vector `order` (sorted by `sort`, the folders placed by `folders`).
-/// `index` must belong to `l`: reset it (`NameIndex::default()`) whenever the listing is replaced.
+/// Applies `changes` to `l` and its sorted index vector `order` (sorted by the ranks `ranks` gives for the changed
+/// listing, in `direction`, the folders placed by `folders`). `index` must belong to `l`: reset it
+/// (`NameIndex::default()`) whenever the listing is replaced.
 pub fn apply(
     l: &mut Listing,
     order: &mut Vec<ItemIx>,
-    sort: SortOrder,
+    ranks: &dyn Fn(&Listing) -> ItemVec<u64>,
+    direction: SortDirection,
     folders: FolderPlacement,
     index: &mut NameIndex,
     changes: &[Change],
@@ -128,8 +130,9 @@ pub fn apply(
         order.retain(|i| out.binary_search(i).is_err());
     }
     let mut add: Vec<ItemIx> = applied.added.iter().chain(&applied.updated).copied().collect();
-    sort::sort_indices(l, &mut add, sort, folders);
-    sort::merge_sorted(l, order, &add, sort, folders);
+    let ranks = ranks(l);
+    sort::sort_indices(l, &mut add, &ranks, direction, folders);
+    sort::merge_sorted(l, order, &add, &ranks, direction, folders);
     applied
 }
 

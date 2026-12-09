@@ -126,7 +126,9 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     r.toggle(AppSetting::AlternatingRows, label, help, s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
-    r.choice(AppSetting::SortKey, t("common.sort_by"), "", s.list.sort.key, |s, v: SortKey| s.list.sort.key = v, cx);
+    let key = crate::commands::sort_key_of(s.list.sort.key);
+    let set = |s: &mut Settings, v: SortKey| s.list.sort.key = crate::commands::sort_column(v);
+    r.choice(AppSetting::SortKey, t("common.sort_by"), "", key, set, cx);
     let label = t("prefs.sort_direction");
     r.choice(
         AppSetting::SortDirection,

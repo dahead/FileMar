@@ -6,7 +6,7 @@ use crate::columns::{ColumnWidths, Columns};
 use crate::folder_colors::FolderColors;
 use crate::folder_view::{CLASSIC, Look, SavedView};
 use crate::kinds::*;
-use filemar_fs::listing::SortOrder;
+use crate::sort_order::SortOrder;
 use filemar_fs::path::{PathCase, PathKey};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

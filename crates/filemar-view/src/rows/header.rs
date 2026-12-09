@@ -7,7 +7,7 @@ use super::list_kind::ListKind;
 use crate::columns::ColumnSpec;
 use crate::core::ListCore;
 use filemar_core::settings::ColumnId;
-use filemar_fs::listing::{SortDirection, SortKey};
+use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
@@ -153,21 +153,21 @@ pub(super) fn header_label(spec: &ColumnSpec, kind: ListKind) -> &'static str {
     }
 }
 
-/// The sort keys of the columns that have one, by column.
-const SORT_KEYS: [(ColumnId, SortKey); 9] = [
-    (ColumnId::NAME, SortKey::Name),
-    (ColumnId::MODIFIED, SortKey::Modified),
-    (ColumnId::new("Type"), SortKey::Type),
-    (ColumnId::SIZE, SortKey::Size),
-    (ColumnId::CREATED, SortKey::Created),
-    (ColumnId::ACCESSED, SortKey::Accessed),
-    (ColumnId::CHANGED, SortKey::Changed),
-    (ColumnId::new("Compare"), SortKey::Compare),
-    (ColumnId::new("Tags"), SortKey::Tags),
+/// The columns a click on the header sorts by.
+const SORTABLE: [ColumnId; 9] = [
+    ColumnId::NAME,
+    ColumnId::MODIFIED,
+    ColumnId::new("Type"),
+    ColumnId::SIZE,
+    ColumnId::CREATED,
+    ColumnId::ACCESSED,
+    ColumnId::CHANGED,
+    ColumnId::new("Compare"),
+    ColumnId::new("Tags"),
 ];
 
-pub(super) fn sort_key(c: ColumnId) -> Option<SortKey> {
-    SORT_KEYS.iter().find(|(id, _)| *id == c).map(|(_, key)| *key)
+pub(super) fn sortable(c: ColumnId) -> bool {
+    SORTABLE.contains(&c)
 }
 
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
@@ -199,7 +199,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             }
             // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.
             let arrow_x = rect.right() - m::CELL_PAD - m::SORT_ARROW_HALF;
-            let sorted = sort_key(c) == Some(sort);
+            let sorted = c == sort;
             let mut text_clip = rect.shrink2(v2(2.0, 0.0));
             if sorted {
                 let end = arrow_x - m::SORT_ARROW_HALF - m::SORT_ARROW_GAP;

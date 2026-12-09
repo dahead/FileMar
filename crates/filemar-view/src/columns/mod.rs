@@ -9,6 +9,7 @@ mod cx;
 mod dates;
 mod kind;
 mod name;
+pub mod order;
 mod registry;
 mod size;
 mod status;

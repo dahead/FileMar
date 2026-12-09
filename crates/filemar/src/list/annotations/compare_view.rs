@@ -12,11 +12,12 @@ use crate::compared::Checksum;
 use crate::list::FileList;
 use crate::list::receive::Async;
 use filemar_core::folder_view::Look;
+use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ClassicMode, ColumnId};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
+use filemar_fs::listing::SortDirection;
 use filemar_fs::listing::{DuplicateGroup, ItemVec};
-use filemar_fs::listing::{SortDirection, SortKey, SortOrder};
 use filemar_fs::path::Place;
 use filemar_fs::usage::HashAlgorithm;
 use gpui::Context;
@@ -27,7 +28,7 @@ use std::sync::atomic::Ordering;
 pub(in crate::list) fn preset() -> Look {
     let mut look = Look {
         view: ClassicMode::Details.id(),
-        sort: SortOrder { key: SortKey::Name, direction: SortDirection::Ascending },
+        sort: SortOrder { key: ColumnId::NAME, direction: SortDirection::Ascending },
         group_by: GroupBy::Duplicates,
         ..Look::default()
     };

@@ -3,9 +3,10 @@
 //! to 16 KB, Small up to 1 MB, …); folders form a group of their own wherever the sort puts them together.
 
 use chrono::TimeZone;
-use filemar_fs::listing::SortKey;
+use filemar_core::settings::ColumnId;
 use filemar_fs::listing::{DateKind, ExtId, ItemIx, Listing, SizeGroup};
 use filemar_fs::time::Timestamp;
+use filemar_view::columns;
 
 /// A sort group, as a signpost names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -41,6 +42,20 @@ enum SignDate {
     Changed,
 }
 
+impl SignDate {
+    /// The date column `key` shows, if it is one.
+    fn of_column(key: ColumnId) -> Option<SignDate> {
+        [
+            (ColumnId::MODIFIED, SignDate::Kind(DateKind::Modified)),
+            (ColumnId::CREATED, SignDate::Kind(DateKind::Created)),
+            (ColumnId::ACCESSED, SignDate::Kind(DateKind::Accessed)),
+            (ColumnId::CHANGED, SignDate::Changed),
+        ]
+        .into_iter()
+        .find_map(|(column, date)| (column == key).then_some(date))
+    }
+}
+
 /// How a sort key groups the files.
 enum Rule {
     /// By the first letter of the name.
@@ -64,16 +79,18 @@ pub(crate) struct Signer {
 }
 
 impl Signer {
-    pub(crate) fn new(key: SortKey) -> Self {
-        let rule = match key {
-            SortKey::Name => Rule::Names,
-            SortKey::Modified => years(SignDate::Kind(DateKind::Modified)),
-            SortKey::Created => years(SignDate::Kind(DateKind::Created)),
-            SortKey::Accessed => years(SignDate::Kind(DateKind::Accessed)),
-            SortKey::Changed => years(SignDate::Changed),
-            SortKey::Type => Rule::Types,
-            SortKey::Size => Rule::Sizes,
-            SortKey::Compare | SortKey::Tags => Rule::Ungrouped,
+    /// The signs of a list sorted by column `key`; a column without groups of its own leaves the list ungrouped.
+    pub(crate) fn new(key: ColumnId) -> Self {
+        let rule = if key == ColumnId::NAME {
+            Rule::Names
+        } else if key == ColumnId::SIZE {
+            Rule::Sizes
+        } else if key == columns::TYPE.id {
+            Rule::Types
+        } else if let Some(date) = SignDate::of_column(key) {
+            years(date)
+        } else {
+            Rule::Ungrouped
         };
         Signer { rule }
     }

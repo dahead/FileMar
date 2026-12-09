@@ -14,7 +14,7 @@ use gpui::App;
 pub(super) fn next(what: Cycle, step: Step, states: &CommandStates<'_>, cx: &App) -> Option<Cmd> {
     let list = states.read().active_list();
     let current = match what {
-        Cycle::Sort => Cmd::SortBy(super::active_list::sort_of(list.as_ref(), cx).key),
+        Cycle::Sort => Cmd::SortBy(crate::commands::sort_key_of(super::active_list::sort_of(list.as_ref(), cx).key)),
         Cycle::Group => Cmd::GroupBy(super::active_list::group_by_of(list.as_ref(), cx)),
         Cycle::View => Cmd::View(list?.read(cx).mode()),
     };

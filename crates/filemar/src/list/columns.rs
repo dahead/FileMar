@@ -7,6 +7,7 @@ use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
+use filemar_view::columns::order;
 use filemar_view::rows::{self, Click, ColumnWidth, Header, HeaderUse, ListColumns, ListKind};
 use gpui::Context;
 
@@ -74,7 +75,10 @@ impl FileList {
                     l.widths.set(column, width);
                 }
             }),
-            HeaderUse::Sort(key) => self.sort_by_user(views, self.core.shown().sort().clicked(key), cx),
+            HeaderUse::Sort(key) => {
+                let start = order::column(crate::app::columns::registry(), key).sort_start;
+                self.sort_by_user(views, self.core.shown().sort().clicked(key, start), cx);
+            }
             HeaderUse::Move { column, slot } => {
                 let shown = views.classic.header.cols.clone();
                 self.edit_classic_look(views, cx, |l| rows::reorder(&mut l.columns, &shown, column, slot));

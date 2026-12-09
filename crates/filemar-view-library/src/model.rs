@@ -5,12 +5,14 @@
 //! [`rows`] breaks a long row of volumes into shelves. A [`Shelf`] names one shelf of the bookcase, a
 //! [`ShelfListing`] is what a subfolder's shelf holds.
 
+use filemar_core::settings::SortOrder;
 use filemar_fs::control::Control;
 use filemar_fs::listing::DirReader;
+use filemar_fs::listing::FolderPlacement;
 use filemar_fs::listing::{Ext, FileType, ItemIx, ItemVec, Listing};
-use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
+use filemar_view::columns::{ColumnRegistry, SortCx, order};
 use std::io;
 
 /// A shelf of the bookcase: the shown folder's own items, or one of its subfolders. In the bookcase's order: the
@@ -123,14 +125,14 @@ pub(crate) struct ShelfListing {
 }
 
 impl ShelfListing {
-    /// The shelf of the items in `listing`, sorted by `sort`.
-    pub(crate) fn new(listing: Listing, sort: SortOrder) -> ShelfListing {
-        let mut order: Vec<ItemIx> = listing.ixs().collect();
-        sort_indices(&listing, &mut order, sort, FolderPlacement::Last);
+    /// The shelf of the items in `listing`, sorted by `sort` with the columns of `columns`.
+    pub(crate) fn new(listing: Listing, sort: SortOrder, columns: &ColumnRegistry) -> ShelfListing {
+        let mut shelf: Vec<ItemIx> = listing.ixs().collect();
+        order::sort(columns, &SortCx { listing: &listing, list: None }, &mut shelf, sort, FolderPlacement::Last);
         let volumes: ItemVec<Volume> = listing.ixs().map(|i| Volume::of(&listing.file_type(i))).collect();
         // Stable: each part keeps the sort order.
-        order.sort_by_key(|&i| volumes[i].rank());
-        ShelfListing { listing, order, volumes }
+        shelf.sort_by_key(|&i| volumes[i].rank());
+        ShelfListing { listing, order: shelf, volumes }
     }
 }
 
@@ -142,6 +144,7 @@ pub(crate) fn read_shelf(
     reader: &dyn DirReader,
     control: &Control,
     sort: SortOrder,
+    columns: &ColumnRegistry,
 ) -> io::Result<ShelfListing> {
     let mut listing = Listing::default();
     reader.read_dir_until(
@@ -151,7 +154,7 @@ pub(crate) fn read_shelf(
         },
         control,
     )?;
-    Ok(ShelfListing::new(listing, sort))
+    Ok(ShelfListing::new(listing, sort, columns))
 }
 
 /// How many of the volumes with the widths `widths` (in shelf order, each followed by `gap`) stand on a shelf

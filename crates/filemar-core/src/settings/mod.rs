@@ -8,6 +8,7 @@ mod store;
 
 pub use crate::columns::*;
 pub use crate::kinds::*;
+pub use crate::sort_order::SortOrder;
 pub use groups::*;
 pub use ranges::*;
 pub use record::Settings;

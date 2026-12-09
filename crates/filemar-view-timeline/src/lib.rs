@@ -45,7 +45,7 @@ use crate::model::{AxisTime, PosVec, Shape, SkyPos, StackClass, Stretch, TimeUni
 use crate::theme as tm;
 use filemar_core::settings::ColumnId;
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::{DateKind, ItemIx, ItemVec, Listing, SortKey};
+use filemar_fs::listing::{DateKind, ItemIx, ItemVec, Listing};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -111,12 +111,12 @@ enum AxisDate {
 }
 
 impl AxisDate {
-    /// The date shown for a list sorted by `key`: the sorted date column's, else the modified date.
-    fn of_sort(key: SortKey) -> AxisDate {
-        match key {
-            SortKey::Changed => AxisDate::Changed,
-            key => AxisDate::Kind(DateKind::of_sort(key).unwrap_or_default()),
-        }
+    /// The date shown for a list sorted by column `key`: the sorted date column's, else the modified date.
+    fn of_sort(key: ColumnId) -> AxisDate {
+        [AxisDate::Kind(DateKind::Created), AxisDate::Kind(DateKind::Accessed), AxisDate::Changed]
+            .into_iter()
+            .find(|date| date.column() == key)
+            .unwrap_or(AxisDate::Kind(DateKind::Modified))
     }
 
     /// The column that shows this date.

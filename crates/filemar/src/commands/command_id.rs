@@ -5,6 +5,7 @@
 use super::cmd::Cmd;
 use crate::tabs::Half;
 use filemar_core::folder_colors::PaletteColor;
+use filemar_core::settings::ColumnId;
 use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
@@ -204,6 +205,27 @@ fn compare_mode_name(mode: CompareMode) -> &'static str {
         CompareMode::Content => "Content",
         CompareMode::Size => "Size",
     }
+}
+
+/// The column a sort key sorts by: its id is the key's name.
+pub(crate) fn sort_column(key: SortKey) -> ColumnId {
+    ColumnId::intern(sort_key_name(key)).unwrap_or(ColumnId::NAME)
+}
+
+/// The sort key of column `column` (Name for a column without one).
+pub(crate) fn sort_key_of(column: ColumnId) -> SortKey {
+    const KEYS: [SortKey; 9] = [
+        SortKey::Name,
+        SortKey::Modified,
+        SortKey::Type,
+        SortKey::Size,
+        SortKey::Created,
+        SortKey::Accessed,
+        SortKey::Changed,
+        SortKey::Compare,
+        SortKey::Tags,
+    ];
+    KEYS.into_iter().find(|&key| sort_key_name(key) == column.as_str()).unwrap_or(SortKey::Name)
 }
 
 fn sort_key_name(key: SortKey) -> &'static str {

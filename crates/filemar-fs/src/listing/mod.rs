@@ -32,9 +32,7 @@ pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter
 pub use group::{DuplicateGroup, GroupBy, GroupHead, GroupLabel, GroupMarks, group_tagged};
 pub use group_ranges::{DateGroup, SizeGroup};
 pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
-pub use sort::{
-    FolderPlacement, SortDirection, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked,
-};
+pub use sort::{FolderPlacement, SortDirection, SortKey, merge_sorted, natural_cmp, ranks, sort_indices};
 pub use sort_value::SortValue;
 pub use unix::{Owner, Right, UnixMode, Who};
 

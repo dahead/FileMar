@@ -68,8 +68,9 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::SortOrder;
+use filemar_core::settings::SortOrder;
 use filemar_fs::listing::{Hidden, ItemIx, ItemVec};
+use filemar_view::columns::{SortCx, order};
 use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -216,17 +217,20 @@ impl FileList {
 
     pub(super) fn resort(&mut self) {
         let _span = filemar_ui_base::trace::span("sort");
-        let ranks = match self.core.shown().sort().key {
-            filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
-            filemar_fs::listing::SortKey::Compare => {
-                self.annotations.compare().ranks(self.core.content().index_stamp())
-            }
-            _ => ItemVec::new(),
-        };
+        let ranks = self.sort_ranks();
         let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
         let p = self.core.parts();
-        filemar_fs::listing::sort_indices_ranked(p.content.listing(), p.shown.order_mut(), sort, folders, &ranks);
+        filemar_fs::listing::sort_indices(p.content.listing(), p.shown.order_mut(), &ranks, sort.direction, folders);
         self.rebuild_view();
+    }
+
+    /// Every item's rank in the order of the column the list is sorted by, read with the list's facts.
+    pub(super) fn sort_ranks(&self) -> ItemVec<u64> {
+        let key = self.core.shown().sort().key;
+        self.view_read(|view| {
+            let cx = SortCx { listing: view.core.listing(), list: Some((view, view.row_facts())) };
+            order::ranks(crate::app::columns::registry(), key, &cx)
+        })
     }
 
     pub(super) fn rebuild_view(&mut self) {

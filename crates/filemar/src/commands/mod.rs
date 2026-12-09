@@ -17,6 +17,7 @@ mod view_cmds;
 
 pub(crate) use cmd::{Cmd, Menu};
 pub(crate) use command::{Command, Kind, set_platform};
+pub(crate) use command_id::{sort_column, sort_key_of};
 pub(crate) use fixed_key::FixedKey;
 pub(crate) use owner::{Owner, owner};
 pub(crate) use slots::TagSlot;

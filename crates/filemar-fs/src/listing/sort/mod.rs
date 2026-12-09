@@ -1,14 +1,14 @@
 //! Sorting on index vectors – items are never moved.
 //!
 //! Rules (as in Explorer): folders come before files (or after them, [`FolderPlacement::Last`]), also when sorting
-//! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
-//! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
+//! descending; within a group the item's rank in the sorted column decides ([`ranks`], from the values the column
+//! gives), ties are broken by the natural name order; descending reverses rank and tie-breaker.
 
-use super::{ExtTable, ItemIx, ItemKind, ItemVec, Listing};
-use crate::time::Timestamp;
+use super::{ItemIx, ItemKind, ItemVec, Listing, SortValue};
 use filemar_i18n::{Choice, tr_mark};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 pub use super::natural::natural_cmp;
@@ -157,74 +157,60 @@ impl Choice for FolderPlacement {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct SortOrder {
-    pub key: SortKey,
-    /// Stored as the bool `descending`.
-    #[serde(rename = "descending", with = "descending_flag")]
-    pub direction: SortDirection,
-}
-
-/// [`SortDirection`] in its stored form, the bool `descending`.
-mod descending_flag {
-    use super::SortDirection;
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub(super) fn serialize<S: Serializer>(direction: &SortDirection, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_bool(*direction == SortDirection::Descending)
+/// Every item's rank (by item index) from the values a column gives for them: numbers as they are, texts by their
+/// place in natural order (case ignored; equal texts share a rank), missing values after every other. A column gives
+/// one kind of value: numbers, or texts.
+pub fn ranks<'a>(values: Vec<SortValue<'a>>) -> ItemVec<u64> {
+    let mut texts: Vec<(usize, Cow<'a, str>)> = Vec::new();
+    let mut ranks: Vec<u64> = Vec::with_capacity(values.len());
+    for (ix, value) in values.into_iter().enumerate() {
+        ranks.push(match value {
+            SortValue::Number(n) => n,
+            SortValue::Missing => u64::MAX,
+            SortValue::Text(text) => {
+                texts.push((ix, lowercase(text)));
+                0
+            }
+        });
     }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<SortDirection, D::Error> {
-        Ok(if bool::deserialize(d)? { SortDirection::Descending } else { SortDirection::Ascending })
+    if texts.len() >= PARALLEL_THRESHOLD {
+        texts.par_sort_unstable_by(|a, b| natural_cmp(&a.1, &b.1));
+    } else {
+        texts.sort_unstable_by(|a, b| natural_cmp(&a.1, &b.1));
     }
-}
-
-impl SortOrder {
-    /// The order after clicking the header of `key`: same key toggles, a new key starts in its default direction.
-    pub fn clicked(self, key: SortKey) -> SortOrder {
-        if key == self.key {
-            SortOrder { key, direction: self.direction.reversed() }
-        } else {
-            SortOrder { key, direction: key.start_direction() }
+    let mut rank = 0;
+    for k in 0..texts.len() {
+        if k > 0 && texts[k - 1].1 != texts[k].1 {
+            rank += 1;
         }
+        ranks[texts[k].0] = rank;
     }
+    ItemVec::from_vec(ranks)
 }
 
-/// Sorts an existing index vector (e.g. a filtered subset) in place.
+/// `text` in lowercase, borrowed when it is already.
+fn lowercase(text: Cow<'_, str>) -> Cow<'_, str> {
+    if text.chars().any(char::is_uppercase) { Cow::Owned(text.to_lowercase()) } else { text }
+}
+
+/// Sorts an existing index vector (e.g. a filtered subset) in place by `ranks` (by item index, smaller first; an
+/// item past its end ranks last), then by natural name order; `direction` turns both.
 ///
-/// The sort runs on compact entries (primary key, 8-byte name key, index) so most comparisons touch only
-/// these 32 bytes; equal name keys fall back to the full natural comparison.
-pub fn sort_indices(l: &Listing, idx: &mut [ItemIx], order: SortOrder, folders: FolderPlacement) {
-    sort_indices_ranked(l, idx, order, folders, &ItemVec::new());
-}
-
-/// [`sort_indices`] where [`SortKey::Compare`] and [`SortKey::Tags`] sort by `outer_ranks` (by item index, smaller
-/// first; items past its end rank with the largest rank there is): the compare marks' ranks or the
-/// [`crate::tags::TagSet::rank`]s.
-pub fn sort_indices_ranked(
+/// The sort runs on compact entries (rank, 8-byte name key, index) so most comparisons touch only these 32 bytes;
+/// equal name keys fall back to the full natural comparison.
+pub fn sort_indices(
     l: &Listing,
     idx: &mut [ItemIx],
-    order: SortOrder,
+    ranks: &ItemVec<u64>,
+    direction: SortDirection,
     folders: FolderPlacement,
-    outer_ranks: &ItemVec<u64>,
 ) {
-    let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { ExtTable::default() };
     let mut entries: Vec<SortEntry> = idx
         .iter()
         .map(|&i| {
             let item = &l[i];
-            let primary = match order.key {
-                SortKey::Name => 0,
-                SortKey::Modified => Timestamp::order_key(item.modified),
-                SortKey::Created => Timestamp::order_key(item.created),
-                SortKey::Accessed => Timestamp::order_key(l.accessed(i)),
-                SortKey::Changed => Timestamp::order_key(l.changed(i)),
-                SortKey::Size => item.size,
-                SortKey::Type => u64::from(ranks[item.ext_id]),
-                SortKey::Compare | SortKey::Tags => outer_ranks.get(i).copied().unwrap_or(u64::MAX),
-            };
-            let group = folders.group(item.kind());
-            SortEntry { group, primary, name_key: item.name_key, index: i }
+            let primary = ranks.get(i).copied().unwrap_or(u64::MAX);
+            SortEntry { group: folders.group(item.kind()), primary, name_key: item.name_key, index: i }
         })
         .collect();
     let cmp = |a: &SortEntry, b: &SortEntry| {
@@ -235,7 +221,7 @@ pub fn sort_indices_ranked(
                 .then_with(|| a.name_key.cmp(&b.name_key))
                 .then_with(|| natural_cmp(l.lower(a.index), l.lower(b.index)))
                 .then_with(|| a.index.cmp(&b.index));
-            order.direction.apply(ord)
+            direction.apply(ord)
         })
     };
     if entries.len() >= PARALLEL_THRESHOLD {
@@ -255,17 +241,33 @@ struct SortEntry {
     index: ItemIx,
 }
 
-/// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort).
-pub fn merge_sorted(l: &Listing, idx: &mut Vec<ItemIx>, add: &[ItemIx], order: SortOrder, folders: FolderPlacement) {
+/// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort), both
+/// sorted by `ranks` as [`sort_indices`] sorts.
+pub fn merge_sorted(
+    l: &Listing,
+    idx: &mut Vec<ItemIx>,
+    add: &[ItemIx],
+    ranks: &ItemVec<u64>,
+    direction: SortDirection,
+    folders: FolderPlacement,
+) {
     if add.is_empty() {
         return;
     }
-    let cmp = Comparer::new(l, order, folders);
+    let rank = |i: ItemIx| ranks.get(i).copied().unwrap_or(u64::MAX);
+    let cmp = |x: ItemIx, y: ItemIx| {
+        let by_kind = folders.group(l[x].kind()).cmp(&folders.group(l[y].kind()));
+        if by_kind != Ordering::Equal {
+            return by_kind;
+        }
+        let ord = rank(x).cmp(&rank(y)).then_with(|| natural_cmp(l.lower(x), l.lower(y))).then_with(|| x.cmp(&y));
+        direction.apply(ord)
+    };
     let old = std::mem::take(idx);
     idx.reserve(old.len() + add.len());
     let (mut a, mut b) = (0, 0);
     while a < old.len() && b < add.len() {
-        if cmp.cmp(add[b], old[a]) == Ordering::Less {
+        if cmp(add[b], old[a]) == Ordering::Less {
             idx.push(add[b]);
             b += 1;
         } else {
@@ -277,40 +279,5 @@ pub fn merge_sorted(l: &Listing, idx: &mut Vec<ItemIx>, add: &[ItemIx], order: S
     idx.extend_from_slice(&add[b..]);
 }
 
-/// Comparison of two items with the same rules as [`sort_indices`] (for single lookups).
-struct Comparer<'a> {
-    listing: &'a Listing,
-    order: SortOrder,
-    folders: FolderPlacement,
-    /// Extension ranks, only for sorting by type.
-    ranks: ExtTable<u32>,
-}
-
-impl<'a> Comparer<'a> {
-    fn new(listing: &'a Listing, order: SortOrder, folders: FolderPlacement) -> Self {
-        let ranks = if order.key == SortKey::Type { listing.extensions().ranks() } else { ExtTable::default() };
-        Self { listing, order, folders, ranks }
-    }
-
-    fn cmp(&self, x: ItemIx, y: ItemIx) -> Ordering {
-        let (ex, ey) = (&self.listing[x], &self.listing[y]);
-        let by_kind = self.folders.group(ex.kind()).cmp(&self.folders.group(ey.kind()));
-        if by_kind != Ordering::Equal {
-            return by_kind;
-        }
-        let by_key = match self.order.key {
-            SortKey::Name => Ordering::Equal,
-            SortKey::Modified => ex.modified.cmp(&ey.modified),
-            SortKey::Created => ex.created.cmp(&ey.created),
-            SortKey::Accessed => self.listing.accessed(x).cmp(&self.listing.accessed(y)),
-            SortKey::Changed => self.listing.changed(x).cmp(&self.listing.changed(y)),
-            SortKey::Size => ex.size.cmp(&ey.size),
-            SortKey::Type => self.ranks[ex.ext_id].cmp(&self.ranks[ey.ext_id]),
-            // Items added while sorted by compare marks or tags go by name until the list is sorted again.
-            SortKey::Compare | SortKey::Tags => Ordering::Equal,
-        };
-        let ord =
-            by_key.then_with(|| natural_cmp(self.listing.lower(x), self.listing.lower(y))).then_with(|| x.cmp(&y));
-        self.order.direction.apply(ord)
-    }
-}
+#[cfg(test)]
+mod tests;

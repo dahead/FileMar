@@ -3,10 +3,9 @@
 //! header reorders (the others show the insertion point). The header changes only itself; what the list has to do
 //! (save widths or the order in the folder's look, sort) it answers as a [`HeaderUse`].
 
-use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn, sort_key};
+use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn, sortable};
 use super::widths;
 use filemar_core::settings::{ColumnId, Columns};
-use filemar_fs::listing::SortKey;
 use filemar_ui_base::geom::V2;
 
 /// Pointer movement before a pressed header starts moving.
@@ -39,8 +38,8 @@ pub enum HeaderUse {
     ResetWidth(ColumnId),
     /// Save these widths the user gave (the name's never: it fills the rest).
     SaveWidths(Vec<ColumnWidth>),
-    /// The column of this key was clicked: sort by it.
-    Sort(SortKey),
+    /// This column's header was clicked: sort by it.
+    Sort(ColumnId),
     /// `column` was dropped before the shown column at `slot` ([`reorder`]); repaint.
     Move { column: ColumnId, slot: usize },
 }
@@ -113,7 +112,13 @@ impl Header {
                 let changed = live.iter().filter(|w| w.column != ColumnId::NAME && moved(w)).copied().collect();
                 HeaderUse::SaveWidths(changed)
             }
-            HeaderGesture::Pressed { column, .. } => sort_key(column).map_or(HeaderUse::Taken, HeaderUse::Sort),
+            HeaderGesture::Pressed { column, .. } => {
+                if sortable(column) {
+                    HeaderUse::Sort(column)
+                } else {
+                    HeaderUse::Taken
+                }
+            }
             HeaderGesture::Moving { column, .. } => HeaderUse::Move { column, slot: self.slot_at(p.x) },
         }
     }

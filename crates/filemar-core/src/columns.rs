@@ -68,6 +68,14 @@ impl Serialize for ColumnId {
     }
 }
 
+/// An id beyond the interning bound reads as Name (a sort order's column).
+impl<'de> Deserialize<'de> for ColumnId {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = Cow::<'de, str>::deserialize(d)?;
+        Ok(ColumnId::intern(&id).unwrap_or(ColumnId::NAME))
+    }
+}
+
 /// A list of column ids as it is stored: an id beyond the interning bound is left out, any other kept.
 fn read_ids<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ColumnId>, D::Error> {
     let names = Vec::<Cow<'de, str>>::deserialize(d)?;

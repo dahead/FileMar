@@ -6,7 +6,7 @@
 use super::state::Browsing;
 use crate::list::loader::{Loader, Msg, Sorting};
 use crate::list::{FileList, ListEvent};
-use filemar_fs::listing;
+use filemar_core::settings::ColumnId;
 use filemar_fs::path::Place;
 use gpui::Context;
 
@@ -44,11 +44,11 @@ impl FileList {
                     let len = self.core.listing().len();
                     self.core.sel_mut().reset(len);
                     let now = Sorting { order: self.core.shown().sort(), folders: self.core.shown().folders() };
-                    if sorting != now || (sizes && now.order.key == listing::SortKey::Size) {
-                        let p = self.core.parts();
-                        listing::sort_indices(p.content.listing(), p.shown.order_mut(), now.order, now.folders);
+                    if sorting != now || (sizes && now.order.key == ColumnId::SIZE) {
+                        self.resort();
+                    } else {
+                        self.rebuild_view();
                     }
-                    self.rebuild_view();
                     changed = true;
                 }
                 Msg::Settled(place) => {

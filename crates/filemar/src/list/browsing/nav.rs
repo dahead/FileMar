@@ -11,9 +11,11 @@ use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Change;
+use filemar_fs::listing::Listing;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::worker::LaneJob;
+use filemar_view::columns::{Needs, SortCx, order};
 use filemar_view::view_roles::ListChange;
 use gpui::{App, Context};
 use std::ffi::OsString;
@@ -211,7 +213,13 @@ impl FileList {
         }
         let p = self.core.parts();
         let (sort, folders) = (p.shown.sort(), p.shown.folders());
-        let applied = p.content.apply_changes(p.shown.order_mut(), sort, folders, changes);
+        // Ranks from the listing alone: a column that needs the list's facts is sorted again with them below.
+        let registry = crate::app::columns::registry();
+        let ranks = |l: &Listing| order::ranks(registry, sort.key, &SortCx { listing: l, list: None });
+        let applied = p.content.apply_changes(p.shown.order_mut(), &ranks, sort.direction, folders, changes);
+        if order::column(registry, sort.key).needs.any(Needs::FACTS) {
+            self.resort();
+        }
         let len = self.core.listing().len();
         self.core.sel_mut().resize(len);
         let learned = SettingsStore::read(cx).list.max_learned_folders;

@@ -126,7 +126,7 @@ impl FileList {
 
     /// The list sorts or groups by tags.
     pub(in crate::list) fn uses_tag_order(&self) -> bool {
-        self.core.shown().sort().key == filemar_fs::listing::SortKey::Tags
+        self.core.shown().sort().key == filemar_view::columns::TAGS.id
             || self.grouping.by() == filemar_fs::listing::GroupBy::Tags
     }
 
@@ -172,10 +172,5 @@ impl FileList {
     /// Per item index: the tag sets (grouping by tags); empty when no item has tags.
     pub(in crate::list) fn tag_sets(&self) -> ItemVec<TagSet> {
         self.annotations.tags().sets(self.core.content())
-    }
-
-    /// Per item index: the sort ranks by tags ([`TagSet::rank`]).
-    pub(in crate::list) fn tag_ranks(&self) -> ItemVec<u64> {
-        self.tag_sets().into_iter().map(TagSet::rank).collect()
     }
 }
