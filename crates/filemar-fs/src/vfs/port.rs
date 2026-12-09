@@ -127,11 +127,9 @@ pub trait Vfs: Send + Sync {
     /// Renames `from` to the missing `to`; `ErrorKind::CrossesDevices`: copy and delete instead.
     fn rename(&self, from: &Self::Path, to: &Self::Path) -> io::Result<()>;
 
-    /// Puts the file `from` in the place of the existing file or link `to`.
-    fn replace(&self, from: &Self::Path, to: &Self::Path) -> io::Result<()> {
-        self.remove(to, EntryKind::File)?;
-        self.rename(from, to)
-    }
+    /// Puts the file `from` in the place of the existing file or link `to`. Never removes `to` before `from` has
+    /// its name: when it fails, the old file is still there.
+    fn replace(&self, from: &Self::Path, to: &Self::Path) -> io::Result<()>;
 
     /// Removes a file, a link (as a link) or an empty folder.
     fn remove(&self, path: &Self::Path, kind: EntryKind) -> io::Result<()>;

@@ -117,6 +117,13 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Damit gilt die Default-Version „erst Ziel löschen, dann umbenennen“ (`filemar-fs/src/vfs/local.rs:66`). Scheitert das Umbenennen, ist die alte Datei weg.
 - Abhilfe: die SFTP-Erweiterung `posix-rename@openssh.com` nutzen.
 
+**Stand:** erledigt.
+
+- `RemoteVfs::replace` geht an `RemoteFs::replace`. `Vfs::replace` hat keine Default-Version mehr, „erst löschen, dann umbenennen“ gibt es nirgends mehr.
+- SFTP ersetzt mit `posix-rename@openssh.com` in einem atomaren Schritt. Weil `SftpSession` aus russh-sftp die Extensions des Servers weder nennt noch sendet, öffnet `SftpFs` dafür beim ersten Ersetzen einen zweiten SFTP-Kanal als `RawSftpSession`.
+- Server ohne die Erweiterung (und FTP) ersetzen mit `replace_by_renames`: Das alte Ziel wird erst zur Seite umbenannt (versteckter Temp-Name) und erst gelöscht, wenn die neue Datei ihren Namen hat. Scheitert das, bekommt das alte Ziel seinen Namen zurück. Nicht atomar, aber die alte Datei geht nie verloren.
+- Tests: `server::port::tests` prüft `replace_by_renames` gegen einen Server im Speicher (Erfolg, abgelehnte Umbenennungen, fehlende Quelle). Beide Wege wurden außerdem gegen einen lokalen OpenSSH-sftp-server geprüft (dessen Log zeigt `posix-rename` bzw. die drei Umbenennungen und das Zurückbenennen).
+
 ### 9. Blockierendes I/O in `AsyncWrite::poll_write`
 
 `filemar-remote/src/agent.rs:69-77`

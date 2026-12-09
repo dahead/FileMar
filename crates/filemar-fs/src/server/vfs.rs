@@ -99,6 +99,10 @@ impl Vfs for RemoteVfs {
         self.fs.rename(from, to)
     }
 
+    fn replace(&self, from: &ServerPath, to: &ServerPath) -> io::Result<()> {
+        self.fs.replace(from, to)
+    }
+
     fn remove(&self, path: &ServerPath, kind: EntryKind) -> io::Result<()> {
         match kind {
             EntryKind::Dir => self.fs.remove_dir(path),

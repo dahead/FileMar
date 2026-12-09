@@ -5,6 +5,7 @@ use super::connect::ConnectError;
 use crate::listing::{ItemMeta, Owner, UnixMode};
 use crate::path::{FileName, Server, ServerPath};
 use crate::time::Timestamp;
+use crate::vfs::temp_name;
 use std::io::{self, Read, Write};
 use std::sync::Arc;
 
@@ -69,6 +70,12 @@ pub trait RemoteFs: Send + Sync {
     /// Renames within the server; fails when `to` exists (servers differ there, callers check first).
     fn rename(&self, from: &ServerPath, to: &ServerPath) -> io::Result<()>;
 
+    /// Puts the file `from` in the place of the existing file or link `to`. A server that can do it in one step
+    /// overrides this; the default is [`replace_by_renames`].
+    fn replace(&self, from: &ServerPath, to: &ServerPath) -> io::Result<()> {
+        replace_by_renames(self, from, to)
+    }
+
     fn remove_file(&self, path: &ServerPath) -> io::Result<()>;
 
     /// Removes the empty folder `path`.
@@ -86,7 +93,28 @@ pub trait RemoteFs: Send + Sync {
     }
 }
 
+/// Replaces `to` with `from` in three renames on a server that cannot do it in one step: `to` moves aside first and
+/// only goes once `from` has its name; when that rename fails, `to` gets its name back, so the old file is never lost.
+pub fn replace_by_renames<F: RemoteFs + ?Sized>(fs: &F, from: &ServerPath, to: &ServerPath) -> io::Result<()> {
+    let aside = to
+        .parent()
+        .zip(FileName::new(&temp_name()))
+        .map(|(folder, name)| folder.join(&name))
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    fs.rename(to, &aside)?;
+    if let Err(e) = fs.rename(from, to) {
+        let _ = fs.rename(&aside, to);
+        return Err(e);
+    }
+    // The new file is in place; an old one left under its hidden temporary name is only clutter.
+    let _ = fs.remove_file(&aside);
+    Ok(())
+}
+
 /// Hands out the connection of a server (connected on first use, shared by every tab and job).
 pub trait RemoteHub: Send + Sync {
     fn connect(&self, server: &Server) -> Result<Arc<dyn RemoteFs>, ConnectError>;
 }
+
+#[cfg(test)]
+mod tests;
