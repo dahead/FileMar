@@ -14,16 +14,20 @@ use gpui::App;
 pub(super) fn next(what: Cycle, step: Step, states: &CommandStates<'_>, cx: &App) -> Option<Cmd> {
     let list = states.read().active_list();
     let current = match what {
-        Cycle::Sort => Cmd::SortBy(crate::commands::sort_key_of(super::active_list::sort_of(list.as_ref(), cx).key)),
+        Cycle::Sort => Cmd::SortBy(super::active_list::sort_of(list.as_ref(), cx).key),
         Cycle::Group => Cmd::GroupBy(super::active_list::group_by_of(list.as_ref(), cx)),
         Cycle::View => Cmd::View(list?.read(cx).mode()),
     };
+    let sort_slots;
     let menu = match what {
-        Cycle::Sort => super::toolbar::SORT_MENU,
+        Cycle::Sort => {
+            sort_slots = super::sort_menu::button_slots(&super::sort_menu::columns(states.read(), cx));
+            &sort_slots
+        }
         Cycle::Group => super::toolbar::GROUP_MENU,
-        Cycle::View => &super::toolbar::VIEW_MENU,
+        Cycle::View => &super::toolbar::VIEW_MENU[..],
     };
-    // Disabled choices ("Compare" while not comparing) are stepped over: the cycle would stop at them.
+    // Disabled choices are stepped over: the cycle would stop at them.
     let enabled: Vec<Cmd> = menu
         .iter()
         .filter_map(MenuSlot::command)

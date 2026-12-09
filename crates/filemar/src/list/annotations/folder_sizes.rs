@@ -13,6 +13,7 @@ use filemar_fs::path::LocalPath;
 use filemar_fs::path::Place;
 use filemar_fs::usage;
 use filemar_ui_base::worker::LaneJob;
+use filemar_view::columns::Needs;
 use filemar_view::core::ListingStamp;
 use std::ffi::OsString;
 
@@ -78,10 +79,7 @@ impl FileList {
         let meta = ItemMeta { size: size.bytes, ..self.core.listing().meta(item) };
         self.listing_mut().set_meta(item, meta);
         self.annotations.facts_mut().sized(generation, item);
-        self.reshape(Effects::when(
-            self.core.shown().sort().key == filemar_core::settings::ColumnId::SIZE,
-            Effects::RESORT,
-        ));
+        self.reshape(Effects::when(self.sorted_by_needing(Needs::FOLDER_SIZES), Effects::RESORT));
     }
 }
 

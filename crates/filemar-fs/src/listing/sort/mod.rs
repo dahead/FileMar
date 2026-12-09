@@ -16,49 +16,6 @@ pub use super::natural::natural_cmp;
 /// Above this many items sorting runs in parallel.
 const PARALLEL_THRESHOLD: usize = 20_000;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SortKey {
-    #[default]
-    Name,
-    Modified,
-    Type,
-    Size,
-    Created,
-    Accessed,
-    Changed,
-    /// The marks of "Compare the two lists" (differences first); like `Name` while not comparing.
-    Compare,
-    /// The items' tags in tag list order (items without tags last), see [`crate::tags::TagSet::rank`].
-    Tags,
-}
-
-impl SortKey {
-    /// The key's name (message id), in the settings and the Sort by menu.
-    pub const fn label(self) -> &'static str {
-        match self {
-            SortKey::Name => tr_mark!("common.name"),
-            SortKey::Modified => tr_mark!("common.date_modified"),
-            SortKey::Type => tr_mark!("common.type"),
-            SortKey::Size => tr_mark!("common.size"),
-            SortKey::Created => tr_mark!("common.date_created"),
-            SortKey::Accessed => tr_mark!("common.date_accessed"),
-            SortKey::Changed => tr_mark!("common.date_changed"),
-            SortKey::Compare => tr_mark!("list.compare_column"),
-            SortKey::Tags => tr_mark!("common.tags"),
-        }
-    }
-
-    /// Direction used when the user switches to this key: newest and largest first.
-    pub fn start_direction(self) -> SortDirection {
-        match self {
-            SortKey::Name | SortKey::Type | SortKey::Compare | SortKey::Tags => SortDirection::Ascending,
-            SortKey::Modified | SortKey::Size | SortKey::Created | SortKey::Accessed | SortKey::Changed => {
-                SortDirection::Descending
-            }
-        }
-    }
-}
-
 /// Which way a list is sorted: smallest, oldest or first in name order first, or the other way round.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SortDirection {
@@ -120,24 +77,6 @@ impl FolderPlacement {
             FolderPlacement::Last => 1,
         };
         if kind.is_folder() { folder_rank } else { 1 - folder_rank }
-    }
-}
-
-/// Sorting by the compare marks is chosen by the compare column, not offered with the other keys.
-impl Choice for SortKey {
-    const ALL: &'static [SortKey] = &[
-        SortKey::Name,
-        SortKey::Modified,
-        SortKey::Type,
-        SortKey::Size,
-        SortKey::Created,
-        SortKey::Accessed,
-        SortKey::Changed,
-        SortKey::Tags,
-    ];
-
-    fn label(self) -> &'static str {
-        SortKey::label(self)
     }
 }
 

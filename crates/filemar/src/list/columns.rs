@@ -5,9 +5,10 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
+use filemar_core::settings::ColumnId;
 use filemar_fs::path::Place;
 use filemar_ui_base::geom::V2;
-use filemar_view::columns::order;
+use filemar_view::columns::{Needs, order};
 use filemar_view::rows::{self, Click, ColumnWidth, Header, HeaderUse, ListColumns, ListKind};
 use gpui::Context;
 
@@ -23,6 +24,30 @@ impl FileList {
             (None, _) => ListKind::Folder,
         };
         ListColumns { kind, cloud: self.annotations.places().is_cloud(), comparing: self.is_comparing() }
+    }
+
+    /// The columns "Sort by" offers, in header order: the ones the details view shows for this list (also while
+    /// another view is shown), and the column the list is sorted by when it is not among them.
+    pub(crate) fn sort_columns(&self) -> Vec<ColumnId> {
+        let registry = crate::app::columns::registry();
+        let classic = self.classic_look();
+        let mut columns: Vec<ColumnId> =
+            registry.shown(&classic.columns, self.list_columns()).iter().map(|spec| spec.id).collect();
+        let key = self.sort().key;
+        if !columns.contains(&key) && registry.get(key).is_some() {
+            columns.push(key);
+        }
+        columns
+    }
+
+    /// Whether the list can sort by column `c`: one this version describes, placed so that this list may show it.
+    pub(crate) fn can_sort_by(&self, c: ColumnId) -> bool {
+        crate::app::columns::registry().get(c).is_some_and(|spec| spec.placement.applies(self.list_columns()))
+    }
+
+    /// Whether the list is sorted by a column that needs any of `needs` (it sorts again when they arrive).
+    pub(in crate::list) fn sorted_by_needing(&self, needs: Needs) -> bool {
+        order::column(crate::app::columns::registry(), self.sort().key).needs.any(needs)
     }
 
     /// Primary press on the header at window position `p`; returns whether the header took it.

@@ -5,7 +5,7 @@
 
 use super::header::{ColumnWidth, Header, ShownColumn};
 use super::list_kind::ListColumns;
-use crate::columns::{ColumnRegistry, ColumnSpec, Placement};
+use crate::columns::{ColumnRegistry, ColumnSpec};
 use filemar_core::settings::{ColumnId, ColumnWidths};
 use filemar_ui_base::theme::metrics as m;
 
@@ -30,15 +30,8 @@ pub fn arrange(
         let width = h.live_width(c).or_else(saved).or_else(|| h.auto.width(c)).unwrap_or(spec.widths.default);
         h.cols.push(ShownColumn { column: c, spec, x: 0.0, width });
     };
-    for &c in columns {
-        let Some(spec) = registry.get(c) else { continue };
-        if !matches!(spec.placement, Placement::Look { when } if when(list)) {
-            continue;
-        }
+    for spec in registry.shown(columns, list) {
         push(spec, h);
-        for follower in registry.followers(c, list) {
-            push(follower, h);
-        }
     }
     fit(h);
 }

@@ -86,6 +86,12 @@ impl MenuBuilder<'_> {
 
     /// The table's `submenu`, with every shown command in it.
     fn submenu(&mut self, group: u8, submenu: Submenu) {
+        if submenu == Submenu::SortBy {
+            let cmds: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.submenu == Some(submenu)).collect();
+            let cmds = super::sort_menu::with_columns(&cmds, &super::sort_menu::columns(self.states.read(), self.cx));
+            let entry = fold::submenu(submenu.text(), &cmds, |c| self.command_entry(c));
+            return self.push(group, entry);
+        }
         self.submenu_of(group, submenu.text(), |c| c.submenu == Some(submenu));
     }
 

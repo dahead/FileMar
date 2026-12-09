@@ -91,7 +91,13 @@ impl FileList {
     fn receive_async(&mut self, views: &mut ViewStates, msg: Async, cx: &mut Context<Self>) {
         match msg {
             Async::Browsing(m) => self.browsing.receive(m, self.core.local_folder()),
-            Async::Annotations(m) => self.annotations.receive(m, self.core.content()),
+            Async::Annotations(m) => {
+                // A list sorted by what arrived sorts again (media facts, checksums).
+                let arrived = self.annotations.receive(m, self.core.content());
+                if self.sorted_by_needing(arrived) {
+                    self.resort();
+                }
+            }
             Async::OpenFolder(folder, Destination::NewTab) => {
                 let place = crate::archive::settle(Place::Folder(folder));
                 cx.emit(ListEvent::View(ViewEvent::OpenInNewTab(place)));

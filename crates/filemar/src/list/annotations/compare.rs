@@ -18,7 +18,8 @@ impl FileList {
         marks: Option<(ListingStamp, ItemVec<CompareMark>)>,
         cx: &mut gpui::Context<Self>,
     ) {
-        let fx = self.annotations.compare_mut().set(marks, self.core.shown().sort().key);
+        let sorted = self.sorted_by_needing(filemar_view::columns::Needs::COMPARE_MARKS);
+        let fx = self.annotations.compare_mut().set(marks, sorted);
         self.apply(fx | Effects::NOTIFY, cx);
     }
 

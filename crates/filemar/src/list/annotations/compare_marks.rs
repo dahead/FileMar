@@ -4,7 +4,6 @@
 
 use crate::list::Effects;
 use crate::list::shaping::CompareStage;
-use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareCounts, CompareMark, FilterMark, FilterMarks, Progress};
 use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, row_of};
@@ -98,22 +97,16 @@ impl CompareMarks {
         view.iter().copied().filter(move |&i| marks.and_then(|m| m.get(i)).is_some_and(|k| k.differs()))
     }
 
-    /// Sets (or with `None` removes, which also shows every marked item again) the marks. Returns whether the chips
-    /// were filtering before.
-    /// Sets (or with `None` removes) the marks; the list sorts again when it is sorted by them (`sort`), else
-    /// builds its items again while the chips filter.
-    pub(super) fn set(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, sort: ColumnId) -> Effects {
+    /// Sets (or with `None` removes, which also shows every marked item again) the marks; the list sorts again when
+    /// it is sorted by them (`sorted`), else builds its items again while the chips filter.
+    pub(super) fn set(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, sorted: bool) -> Effects {
         let filtering = self.show.is_active();
         if marks.is_none() {
             self.show = CompareShow::default();
         }
         self.marks = marks;
         self.version += 1;
-        if sort == filemar_view::columns::COMPARE.id {
-            Effects::RESORT
-        } else {
-            Effects::when(filtering, Effects::REBUILD)
-        }
+        if sorted { Effects::RESORT } else { Effects::when(filtering, Effects::REBUILD) }
     }
 
     pub(in crate::list) fn show(&self) -> CompareShow {

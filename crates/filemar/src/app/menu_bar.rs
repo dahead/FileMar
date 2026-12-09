@@ -295,7 +295,13 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
                 i = end;
                 continue;
             }
-            let entry = fold::submenu(submenu.text(), &items[i..end], |c| states.entry(c.id, cx));
+            let entry = if submenu == Submenu::SortBy {
+                let columns = super::sort_menu::columns(states.read(), cx);
+                let cmds = super::sort_menu::with_columns(&items[i..end], &columns);
+                fold::submenu(submenu.text(), &cmds, |c| states.entry(c.id, cx))
+            } else {
+                fold::submenu(submenu.text(), &items[i..end], |c| states.entry(c.id, cx))
+            };
             out.push(entry);
             i = end;
             continue;

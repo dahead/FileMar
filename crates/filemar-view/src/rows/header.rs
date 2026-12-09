@@ -153,23 +153,6 @@ pub(super) fn header_label(spec: &ColumnSpec, kind: ListKind) -> &'static str {
     }
 }
 
-/// The columns a click on the header sorts by.
-const SORTABLE: [ColumnId; 9] = [
-    ColumnId::NAME,
-    ColumnId::MODIFIED,
-    ColumnId::new("Type"),
-    ColumnId::SIZE,
-    ColumnId::CREATED,
-    ColumnId::ACCESSED,
-    ColumnId::CHANGED,
-    ColumnId::new("Compare"),
-    ColumnId::new("Tags"),
-];
-
-pub(super) fn sortable(c: ColumnId) -> bool {
-    SORTABLE.contains(&c)
-}
-
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
 pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar: Rect, left: f32, pointer: V2) {
     let p: &Palette = core.palette();

@@ -11,12 +11,13 @@ use super::submenu::Submenu;
 use crate::tabs::Half;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection};
 use filemar_i18n::tr_mark;
 use filemar_view::view_cmd::{CmdKind, ViewCmdSpec};
 use filemar_view::view_submenu::SubmenuPart::{Second, Third};
@@ -58,7 +59,8 @@ const fn sub_key(
 use Menu::*;
 
 /// The commands in menu order: the table's runs with the entries made per argument value (folder colors, tags,
-/// tabs) between them, and the modes and commands of the registered views (`filemar_view::registry`).
+/// tabs) between them, the modes and commands of the registered views (`filemar_view::registry`) and a sort command
+/// per registered column.
 pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     let registry = crate::app::views::registry();
     let modes = registry.modes().map(|m| {
@@ -76,6 +78,7 @@ pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend(modes);
     all.extend_from_slice(AFTER_VIEWS);
     all.extend(registry.commands().map(view_command));
+    all.extend(crate::app::columns::registry().specs().iter().map(|spec| sort_by(spec.id, spec.label)));
     all.extend_from_slice(VIEW_TO_TABS);
     all.extend(tabs);
     all.extend_from_slice(SHELL_TO_HELP);
@@ -91,6 +94,11 @@ fn view_command(spec: &ViewCmdSpec) -> Command {
         draft = draft.toggles(Toggle { get: t.get, flip: t.flip });
     }
     draft.by(Owner::List).on(if spec.on_items { Items } else { Folder })
+}
+
+/// View → Sort by → the column `column`, one entry per registered column (the menus offer those the list shows).
+fn sort_by(column: ColumnId, label: &'static str) -> Command {
+    sub(Cmd::SortBy(column), View, 4, Submenu::SortBy, label, true).by(Owner::List).on(Folder)
 }
 
 /// Edit → Folder color → `color` (`None`: no color).
@@ -219,15 +227,6 @@ static AFTER_VIEWS: &[Command] = &[
 /// The table after the views' own commands, up to the tabs' places.
 #[rustfmt::skip]
 static VIEW_TO_TABS: &[Command] = &[
-    sub(Cmd::SortBy(SortKey::Name), View, 4, Submenu::SortBy, SortKey::Name.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Modified), View, 4, Submenu::SortBy, SortKey::Modified.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Type), View, 4, Submenu::SortBy, SortKey::Type.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Size), View, 4, Submenu::SortBy, SortKey::Size.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Created), View, 4, Submenu::SortBy, SortKey::Created.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Accessed), View, 4, Submenu::SortBy, SortKey::Accessed.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Changed), View, 4, Submenu::SortBy, SortKey::Changed.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Tags), View, 4, Submenu::SortBy, SortKey::Tags.label(), true).by(Owner::List).on(Folder),
-    sub(Cmd::SortBy(SortKey::Compare), View, 4, Submenu::SortBy, SortKey::Compare.label(), true).by(Owner::List).on(Folder),
     sub(Cmd::SortDirection(SortDirection::Ascending), View, 4, Submenu::SortBy, SortDirection::Ascending.label(), true).by(Owner::List).on(Folder),
     sub(Cmd::SortDirection(SortDirection::Descending), View, 4, Submenu::SortBy, SortDirection::Descending.label(), true).by(Owner::List).on(Folder),
     sub(Cmd::FolderPlacement(FolderPlacement::First), View, 4, Submenu::SortBy, FolderPlacement::First.label(), true).by(Owner::List).on(Folder),

@@ -3,7 +3,7 @@
 //! header reorders (the others show the insertion point). The header changes only itself; what the list has to do
 //! (save widths or the order in the folder's look, sort) it answers as a [`HeaderUse`].
 
-use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn, sortable};
+use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn};
 use super::widths;
 use filemar_core::settings::{ColumnId, Columns};
 use filemar_ui_base::geom::V2;
@@ -112,13 +112,7 @@ impl Header {
                 let changed = live.iter().filter(|w| w.column != ColumnId::NAME && moved(w)).copied().collect();
                 HeaderUse::SaveWidths(changed)
             }
-            HeaderGesture::Pressed { column, .. } => {
-                if sortable(column) {
-                    HeaderUse::Sort(column)
-                } else {
-                    HeaderUse::Taken
-                }
-            }
+            HeaderGesture::Pressed { column, .. } => HeaderUse::Sort(column),
             HeaderGesture::Moving { column, .. } => HeaderUse::Move { column, slot: self.slot_at(p.x) },
         }
     }

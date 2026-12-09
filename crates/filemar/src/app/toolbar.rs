@@ -20,7 +20,6 @@ use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::step::Step;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -41,25 +40,6 @@ pub(super) enum Cycle {
 
 const NEW_MENU: &[MenuSlot<Cmd>] =
     &[Run(Cmd::NewFolder), Run(Cmd::NewTextDocument), Separator, Run(Cmd::NewTab), Run(Cmd::NewWindow)];
-pub(super) const SORT_MENU: &[MenuSlot<Cmd>] = &[
-    Run(Cmd::SortDirection(SortDirection::Ascending)),
-    Run(Cmd::SortDirection(SortDirection::Descending)),
-    Separator,
-    Run(Cmd::FolderPlacement(FolderPlacement::First)),
-    Run(Cmd::FolderPlacement(FolderPlacement::Last)),
-    Separator,
-    Run(Cmd::SortBy(SortKey::Name)),
-    Run(Cmd::SortBy(SortKey::Modified)),
-    Run(Cmd::SortBy(SortKey::Type)),
-    Run(Cmd::SortBy(SortKey::Size)),
-    Run(Cmd::SortBy(SortKey::Created)),
-    Run(Cmd::SortBy(SortKey::Accessed)),
-    Run(Cmd::SortBy(SortKey::Changed)),
-    Run(Cmd::SortBy(SortKey::Tags)),
-    Run(Cmd::SortBy(SortKey::Compare)),
-    Separator,
-    Run(Cmd::CalculateFolderSizes),
-];
 /// The Group by button: the groupings of the menu bar's View → Group by.
 pub(super) const GROUP_MENU: &[MenuSlot<Cmd>] = &[
     Run(Cmd::GroupBy(GroupBy::None)),
@@ -163,7 +143,7 @@ impl ToolButton {
     pub(super) fn menu(self) -> DropDown {
         match self {
             ToolButton::New => DropDown::Commands(NEW_MENU),
-            ToolButton::Sort => DropDown::Flat(SORT_MENU),
+            ToolButton::Sort => DropDown::Sort,
             ToolButton::Group => DropDown::Flat(GROUP_MENU),
             ToolButton::View => DropDown::Commands(&VIEW_MENU),
             ToolButton::ShellMenu => DropDown::Menu(Menu::Shell),
@@ -235,6 +215,8 @@ pub(super) enum DropDown {
     Commands(&'static [MenuSlot<Cmd>]),
     /// Commands as they are, without submenus (the button already names what they choose).
     Flat(&'static [MenuSlot<Cmd>]),
+    /// The Sort button's menu, flat: its columns are the active list's.
+    Sort,
     Menu(Menu),
 }
 
@@ -476,9 +458,14 @@ pub(super) fn run_button(item: Item, cmd: Cmd, p: &Palette, cx: &mut Context<Roo
 
 /// The entries of a button's drop-down.
 pub(super) fn drop_down_entries(menu: DropDown, states: &CommandStates<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let cmds = match menu {
+    let sort_slots;
+    let cmds: &[MenuSlot<Cmd>] = match menu {
         DropDown::Menu(menu) => return super::menu_bar::menu_entries(menu, states, cx),
         DropDown::Commands(cmds) | DropDown::Flat(cmds) => cmds,
+        DropDown::Sort => {
+            sort_slots = super::sort_menu::button_slots(&super::sort_menu::columns(states.read(), cx));
+            &sort_slots
+        }
     };
     // Commands of one submenu in a row become that submenu, as in the menu bar (not for `Flat`).
     let slots: Vec<MenuSlot<&Command>> = cmds

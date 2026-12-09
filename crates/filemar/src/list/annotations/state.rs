@@ -18,6 +18,7 @@ use filemar_core::folder_colors::FolderColors as ColorSettings;
 use filemar_fs::listing::Listing;
 use filemar_fs::tags::TagId;
 use filemar_platform::Location;
+use filemar_view::columns::Needs;
 use filemar_view::core::{Content, IndexStamp, ListCore};
 use std::sync::{Arc, OnceLock};
 
@@ -118,13 +119,17 @@ impl Annotations {
         }
     }
 
-    /// Takes a worker's result for the items of `content`.
-    pub(in crate::list) fn receive(&mut self, msg: AnnotationMsg, content: &Content) {
+    /// Takes a worker's result for the items of `content`; returns the kind of facts that arrived.
+    pub(in crate::list) fn receive(&mut self, msg: AnnotationMsg, content: &Content) -> Needs {
         match msg {
             AnnotationMsg::Media(key, read) => {
                 self.facts.set_media(key, content.index_stamp(), content.listing(), read);
+                Needs::MEDIA
             }
-            AnnotationMsg::Checksum(run, i, value) => self.compared.set_checksum(run, i, value),
+            AnnotationMsg::Checksum(run, i, value) => {
+                self.compared.set_checksum(run, i, value);
+                Needs::CHECKSUMS
+            }
         }
     }
 

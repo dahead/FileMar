@@ -13,6 +13,7 @@ use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::view_sections::ViewSections;
 use filemar_core::zoom::ZoomStep;
+use filemar_view::columns::{Needs, order};
 use filemar_view::registry::DeepUse;
 use gpui::Context;
 use std::sync::Arc;
@@ -318,7 +319,7 @@ impl FileList {
     /// The sort order the user chose (header click, sort command); sorting by compare marks belongs to this
     /// comparison.
     pub(in crate::list) fn sort_by_user(&mut self, views: &mut ViewStates, sort: SortOrder, cx: &mut Context<Self>) {
-        if sort.key == filemar_view::columns::COMPARE.id {
+        if order::column(crate::app::columns::registry(), sort.key).needs.any(Needs::COMPARE_MARKS) {
             return self.set_sort(sort, cx);
         }
         self.edit_look(views, cx, |l| l.sort = sort);

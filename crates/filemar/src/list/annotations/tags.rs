@@ -126,7 +126,7 @@ impl FileList {
 
     /// The list sorts or groups by tags.
     pub(in crate::list) fn uses_tag_order(&self) -> bool {
-        self.core.shown().sort().key == filemar_view::columns::TAGS.id
+        self.sorted_by_needing(filemar_view::columns::Needs::TAGS)
             || self.grouping.by() == filemar_fs::listing::GroupBy::Tags
     }
 

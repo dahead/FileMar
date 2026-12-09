@@ -6,8 +6,8 @@
 use super::state::Browsing;
 use crate::list::loader::{Loader, Msg, Sorting};
 use crate::list::{FileList, ListEvent};
-use filemar_core::settings::ColumnId;
 use filemar_fs::path::Place;
+use filemar_view::columns::Needs;
 use gpui::Context;
 
 /// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
@@ -44,7 +44,9 @@ impl FileList {
                     let len = self.core.listing().len();
                     self.core.sel_mut().reset(len);
                     let now = Sorting { order: self.core.shown().sort(), folders: self.core.shown().folders() };
-                    if sorting != now || (sizes && now.order.key == ColumnId::SIZE) {
+                    // The worker sorted without the list's facts (search hits, media facts, tags, marks) too.
+                    let facts = self.sorted_by_needing(Needs::FACTS);
+                    if sorting != now || facts || (sizes && self.sorted_by_needing(Needs::FOLDER_SIZES)) {
                         self.resort();
                     } else {
                         self.rebuild_view();

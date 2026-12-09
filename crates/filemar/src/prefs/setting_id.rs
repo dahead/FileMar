@@ -32,7 +32,7 @@ pub(crate) enum AppSetting {
     CheckForUpdates,
     SearchResultsIn,
     DefaultView,
-    SortKey,
+    SortColumn,
     SortDirection,
     FolderPlacement,
     GroupBy,

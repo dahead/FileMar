@@ -67,6 +67,7 @@ mod side_rename;
 mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
+mod sort_menu;
 mod split;
 mod split_drop;
 mod status_bar;

@@ -28,6 +28,20 @@ impl ColumnRegistry {
         self.by_id().get(&id).map(|&ix| self.specs[ix])
     }
 
+    /// The columns a list with `list`'s facts shows for the look's `columns`, in header order: each column of the
+    /// look this version describes and whose place allows it in the list, followed by the columns placed after it.
+    pub fn shown(&self, columns: &[ColumnId], list: ListColumns) -> Vec<&'static ColumnSpec> {
+        let mut shown = Vec::with_capacity(columns.len() + 2);
+        for &c in columns {
+            let Some(spec) = self.get(c) else { continue };
+            if matches!(spec.placement, Placement::Look { when } if when(list)) {
+                shown.push(spec);
+                shown.extend(self.followers(c, list));
+            }
+        }
+        shown
+    }
+
     /// The columns shown right after `after` in a list with `list`'s facts, in registry order.
     pub fn followers(&self, after: ColumnId, list: ListColumns) -> impl Iterator<Item = &'static ColumnSpec> {
         self.specs.iter().copied().filter(move |spec| match spec.placement {

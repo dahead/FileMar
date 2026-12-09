@@ -14,7 +14,7 @@ use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::launch::ShellId;
 use filemar_core::settings::{ClassicMode, ColumnId, ResultsIn, ScrollLines, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
-use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::columns::ColumnSpec;
@@ -126,9 +126,10 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     r.toggle(AppSetting::AlternatingRows, label, help, s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
-    let key = crate::commands::sort_key_of(s.list.sort.key);
-    let set = |s: &mut Settings, v: SortKey| s.list.sort.key = crate::commands::sort_column(v);
-    r.choice(AppSetting::SortKey, t("common.sort_by"), "", key, set, cx);
+    let offered = crate::app::columns::registry().specs().iter().filter(|spec| spec.offered(ListColumns::default()));
+    let options: Vec<(ColumnId, &str)> = offered.map(|spec| (spec.id, t(spec.label))).collect();
+    let set = |s: &mut Settings, v: ColumnId| s.list.sort.key = v;
+    r.choice_among(AppSetting::SortColumn, t("common.sort_by"), "", &s.list.sort.key, &options, set, cx);
     let label = t("prefs.sort_direction");
     r.choice(
         AppSetting::SortDirection,

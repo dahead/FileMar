@@ -4,10 +4,11 @@ use super::slots::{TabSlot, TagSlot};
 use crate::tabs::Half;
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::settings::ColumnId;
 use filemar_core::settings::ModeId;
 use filemar_core::step::Step;
 use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
+use filemar_fs::listing::{FolderPlacement, SortDirection};
 use filemar_i18n::tr_mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -134,8 +135,8 @@ pub(crate) enum Cmd {
     FullScreen,
     /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.
     FullScreenCycle,
-    /// Sort the lists by this key.
-    SortBy(SortKey),
+    /// Sort the lists by this column.
+    SortBy(ColumnId),
     /// Sort the lists in this direction.
     SortDirection(SortDirection),
     /// Folders before or after the files, in every list and view (a setting).
