@@ -142,7 +142,7 @@ impl Finder {
                     FavoriteTarget::Folder(place) => Some(place),
                     FavoriteTarget::File(_) => None,
                 });
-                let recent = host.session(cx).recent_folders.iter();
+                let recent = host.recent_folders(cx).iter();
                 for place in favorites.chain(recent) {
                     let known = self.hits.iter().any(|h| matches!(h, Found::Place(x) if x == place));
                     if !known && (q.is_empty() || place.to_string().to_lowercase().contains(&q)) {
