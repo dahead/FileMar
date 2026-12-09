@@ -11,11 +11,13 @@
 //!   renames in a watcher's changes ([`item_fingerprint`]), the views' own commands ([`view_cmd`]), settings rows
 //!   ([`settings_rows`]), worker messages ([`view_link`]), the drawn worlds' pixel art ([`art`]) and the kit of the
 //!   views that walk through a folder ([`explore`]: keys, carried files, plates, breadcrumbs, panels, the canvas).
-//! - The registered views ([`registry`]): each view's spec, and a list's states of them.
+//! - The registered views ([`registry`]): each view's spec, and a list's states of them; the details view's columns
+//!   by description ([`columns`]).
 
 pub mod art;
 pub mod built;
 pub mod class_color;
+pub mod columns;
 pub mod core;
 pub mod deep;
 pub mod explore;

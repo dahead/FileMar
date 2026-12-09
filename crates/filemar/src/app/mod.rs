@@ -11,6 +11,7 @@ mod bars;
 mod chips;
 mod chrome;
 mod clipboard;
+pub(crate) mod columns;
 mod command_state;
 mod commands;
 mod compare;

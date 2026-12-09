@@ -15,6 +15,7 @@ mod natural;
 mod row;
 mod shown;
 mod sort;
+mod sort_value;
 pub use ext_list::ExtList;
 pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
@@ -34,6 +35,7 @@ pub use items::{FileItem, HardLinkId, ItemMeta, Listing};
 pub use sort::{
     FolderPlacement, SortDirection, SortKey, SortOrder, merge_sorted, natural_cmp, sort_indices, sort_indices_ranked,
 };
+pub use sort_value::SortValue;
 pub use unix::{Owner, Right, UnixMode, Who};
 
 mod around;
