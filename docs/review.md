@@ -125,6 +125,12 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Das blockiert Keepalives und andere SSH-Sessions.
 - Abhilfe: `spawn_blocking` oder ein asynchroner Socket.
 
+**Stand:** erledigt.
+
+- Jeder Austausch mit dem Agent (Anfrage schreiben, Antwort lesen) läuft per `spawn_blocking` im Blocking-Pool der Runtime. `AgentPipe` pollt nur noch dessen Ende: `poll_write` gibt die vollständige Anfrage ab, `poll_flush` und `poll_read` warten auf die Antwort. Kein Thread der Runtime wartet auf den Agent, egal wo der Login gepollt wird.
+- Zuvor lief der Login über `runtime::block_on` auf dem aufrufenden Thread, sodass das Blockieren dort lag und nicht auf den zwei Workern. Das war aber nur ein Zufall des Aufrufers.
+- Ein Test (`agent::tests`) lässt `AgentClient` gegen einen langsamen Fake-Agent auf einer Runtime mit einem Thread laufen; eine zweite Aufgabe läuft währenddessen weiter (mit dem alten Code stand sie still).
+
 ### 10. `unsafe` uneinheitlich dokumentiert (Windows)
 
 - Etwa 323 `unsafe`-Stellen, aber nur rund 209 `SAFETY`-Kommentare.
