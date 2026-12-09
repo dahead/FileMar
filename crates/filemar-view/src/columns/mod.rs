@@ -3,12 +3,28 @@
 //! an item's cell and the item's place in the column's order). The app lists the specs once in a
 //! [`ColumnRegistry`]; header, widths, menus, settings and sorting read everything from there.
 
+mod attributes;
+mod compare;
 mod cx;
+mod dates;
+mod kind;
+mod name;
 mod registry;
+mod size;
+mod status;
+mod tags;
 
+pub use attributes::ATTRIBUTES;
+pub use compare::COMPARE;
 pub use cx::{CellCx, MeasureCx, PaintCx, SortCx};
+pub use dates::{ACCESSED, CHANGED, CREATED, MODIFIED};
 pub use filemar_fs::listing::SortValue;
+pub use kind::{TYPE, type_fallback};
+pub use name::NAME;
 pub use registry::ColumnRegistry;
+pub use size::SIZE;
+pub use status::STATUS;
+pub use tags::TAGS;
 
 use crate::paint::IconCtx;
 use crate::rows::ListColumns;
@@ -32,8 +48,8 @@ pub struct ColumnSpec {
     pub placement: Placement,
     /// Direction used when the user switches to sorting by it (dates and sizes: newest and largest first).
     pub sort_start: SortDirection,
-    /// Facts the column needs beside the listing: the list reads them, sorts by the column only on the UI thread,
-    /// and sorts again when more of them arrive while it is sorted by the column.
+    /// Facts the column needs beside the listing: the list reads them and sorts again when more of them arrive while
+    /// it is sorted by the column; with [`Needs::FACTS`] it sorts by the column only on the UI thread.
     pub needs: Needs,
     pub cell: &'static dyn ColumnCell,
 }
@@ -104,7 +120,7 @@ pub struct Needs(u8);
 impl Needs {
     /// Only the listing: the column sorts in the reader thread too.
     pub const NONE: Needs = Needs(0);
-    /// The list's facts (search hits, compare hashes): sorted on the UI thread.
+    /// Its order reads the list beside the listing ([`SortCx::list`]): sorted on the UI thread only.
     pub const FACTS: Needs = Needs(1);
     /// What the files' headers say (dimensions, duration): the list reads them.
     pub const MEDIA: Needs = Needs(1 << 1);
@@ -144,4 +160,10 @@ pub trait ColumnCell: Sync {
 
     /// The item's place in this column's order.
     fn sort_value<'s>(&self, cx: &SortCx<'s>, item: ItemIx) -> SortValue<'s>;
+
+    /// The places of `items` in this column's order into `out`, one per item in their order. A column that first
+    /// works something out for all items (Type: the order of the folder's extensions) does it here once.
+    fn sort_values<'s>(&self, cx: &SortCx<'s>, items: &[ItemIx], out: &mut Vec<SortValue<'s>>) {
+        out.extend(items.iter().map(|&item| self.sort_value(cx, item)));
+    }
 }

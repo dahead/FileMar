@@ -15,8 +15,9 @@ mod header_input;
 mod list_kind;
 mod widths;
 
+pub use crate::columns::type_fallback;
 pub use band::Band;
-pub use details::{THUMBNAIL_MIN, type_fallback};
+pub use details::THUMBNAIL_MIN;
 pub use facts::RowFacts;
 pub use header::{ColumnWidth, Header, ShownColumn};
 pub use header_input::{Click, HeaderUse, reorder};

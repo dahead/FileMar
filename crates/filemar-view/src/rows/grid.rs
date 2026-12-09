@@ -1,6 +1,6 @@
 //! Items of the list, tiles and icon views (one cell per item, see [`super::layout::Layout`]).
 
-use super::{Frame, RowsCx, details};
+use super::{Frame, RowsCx};
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
 use filemar_core::settings::ClassicMode;
@@ -90,7 +90,7 @@ pub(super) fn paint(
                 let ty = list.core.listing().file_type(item);
                 match ic.icons.type_name(&ty) {
                     Some(t) => buf.push_str(t),
-                    None => details::type_fallback(&ty, &mut buf),
+                    None => crate::columns::type_fallback(&ty, &mut buf),
                 }
                 let secondary = faded(p.text_secondary, fade);
                 let clip = rect.intersect(frame.clip);

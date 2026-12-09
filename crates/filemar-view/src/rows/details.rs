@@ -1,12 +1,13 @@
 //! Rows of the details view: icon and name, then one cell per shown column.
 
 use super::{Frame, RowFacts, RowsCx, RowsStyle, ShownColumn};
+use crate::columns::type_fallback;
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
 use crate::view_cx::ViewMut;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
-use filemar_fs::listing::{FileType, ItemIx, Row, Rows};
+use filemar_fs::listing::{ItemIx, Row, Rows};
 use filemar_ui_base::format;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -177,16 +178,4 @@ fn cell_text(
         Column::Name | Column::Status | Column::Tags => buf.clear(),
     }
     false
-}
-
-/// Type text until (or if) the system names it: "Folder", "TXT File", "File".
-pub fn type_fallback(ty: &FileType, out: &mut String) {
-    match ty {
-        FileType::Folder => out.push_str(filemar_i18n::t("list.folder")),
-        FileType::File(None) => out.push_str(filemar_i18n::t("common.file")),
-        FileType::File(Some(ext)) => {
-            out.extend(ext.as_str().chars().flat_map(char::to_uppercase));
-            out.push_str(filemar_i18n::t("list.file_suffix"));
-        }
-    }
 }

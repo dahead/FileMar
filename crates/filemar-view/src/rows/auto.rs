@@ -5,7 +5,6 @@
 //! types, the date format or the language changed, and while type names are still on their way.
 
 use super::RowsCx;
-use super::details;
 use super::header::{ColumnWidth, header_label, sort_key};
 use super::list_kind::ListKind;
 use crate::view_host::ItemIcons;
@@ -165,7 +164,7 @@ impl RowsCx<'_, '_> {
                 Some(n) => text.push_str(n),
                 None => {
                     missing = true;
-                    details::type_fallback(&ty, text);
+                    crate::columns::type_fallback(&ty, text);
                 }
             }
             widest = widest.max(measure(text));
