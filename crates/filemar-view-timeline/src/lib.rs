@@ -43,7 +43,7 @@ use zoom::Zoom;
 use crate::model::Skyline;
 use crate::model::{AxisTime, PosVec, Shape, SkyPos, StackClass, Stretch, TimeUnit, When};
 use crate::theme as tm;
-use filemar_core::settings::Column;
+use filemar_core::settings::ColumnId;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{DateKind, ItemIx, ItemVec, Listing, SortKey};
 use filemar_fs::time::Timestamp;
@@ -120,12 +120,12 @@ impl AxisDate {
     }
 
     /// The column that shows this date.
-    fn column(self) -> Column {
+    fn column(self) -> ColumnId {
         match self {
-            AxisDate::Kind(DateKind::Modified) => Column::Modified,
-            AxisDate::Kind(DateKind::Created) => Column::Created,
-            AxisDate::Kind(DateKind::Accessed) => Column::Accessed,
-            AxisDate::Changed => Column::Changed,
+            AxisDate::Kind(DateKind::Modified) => ColumnId::MODIFIED,
+            AxisDate::Kind(DateKind::Created) => ColumnId::CREATED,
+            AxisDate::Kind(DateKind::Accessed) => ColumnId::ACCESSED,
+            AxisDate::Changed => ColumnId::CHANGED,
         }
     }
 
@@ -367,7 +367,8 @@ impl Timeline {
     /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
     /// created · months"), since the view itself shows neither.
     pub(crate) fn status_line(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        let date = filemar_i18n::t(self.source(vcx).column().label());
+        let column = vcx.host().columns().get(self.source(vcx).column());
+        let date = filemar_i18n::t(column.map_or("", |spec| spec.label));
         Some(match self.unit(vcx)? {
             TimeUnit::Years => filemar_i18n::tf!("timeline.status_years", date),
             TimeUnit::Months => filemar_i18n::tf!("timeline.status_months", date),

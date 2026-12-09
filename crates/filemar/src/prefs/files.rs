@@ -12,11 +12,13 @@ use crate::widgets::bounded::Bounded as _;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::launch::ShellId;
-use filemar_core::settings::{ClassicMode, Column, ResultsIn, ScrollLines, Settings, TerminalPlacement};
+use filemar_core::settings::{ClassicMode, ColumnId, ResultsIn, ScrollLines, Settings, TerminalPlacement};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection, SortKey};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::metrics as m;
+use filemar_view::columns::ColumnSpec;
+use filemar_view::rows::ListColumns;
 use gpui::{
     AppContext as _, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px, relative,
 };
@@ -154,13 +156,18 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     columns(r, s);
 }
 
-/// The details view's columns: a check box each, one block per kind (the file's own, dates, media, cloud). Name is
-/// always shown: checked and dimmed.
+/// The details view's columns that a folder offers: a check box each, one block per kind (the file's own, dates,
+/// media, cloud). Name is always shown: checked and dimmed.
 fn columns(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.columns_details_view"));
-    let labels: Vec<&str> = Column::ALL.iter().map(|&c| t(c.label())).collect();
+    let offered: Vec<&ColumnSpec> = crate::app::columns::registry()
+        .specs()
+        .iter()
+        .copied()
+        .filter(|spec| spec.offered(ListColumns::default()))
+        .collect();
     let status = t("prefs.status_shown_only_cloud");
-    let mut texts = labels.clone();
+    let mut texts: Vec<&str> = offered.iter().map(|spec| t(spec.label)).collect();
     texts.push(status);
     if !r.visible(&texts) {
         return;
@@ -169,15 +176,17 @@ fn columns(r: &mut Rows, s: &Settings) {
     let new_grid = || div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
     let mut groups = div().flex().flex_col().gap_y(px(m::SETTINGS_SPACE_S));
     let mut grid = new_grid();
-    let mut group = Column::ALL[0].group();
-    for (&column, label) in Column::ALL.iter().zip(labels) {
-        if column.group() != group {
-            group = column.group();
+    let mut group = offered.first().map(|spec| spec.group);
+    for (ix, spec) in offered.iter().enumerate() {
+        if group != Some(spec.group) {
+            group = Some(spec.group);
             groups = groups.child(std::mem::replace(&mut grid, new_grid()));
         }
+        let column = spec.id;
+        let name = column == ColumnId::NAME;
         let on = s.list.columns.contains(&column);
-        let check = checkbox(("column", column as usize), on || column == Column::Name, label, p);
-        let check = if column == Column::Name {
+        let check = checkbox(("column", ix), on || name, t(spec.label), p);
+        let check = if name {
             check.passive().opacity(0.5).tooltip(Tooltip::text(t("prefs.name_always_shown")))
         } else {
             check.on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.list.columns.set_shown(column, !on)))

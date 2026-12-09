@@ -1,7 +1,7 @@
-//! The stored forms of the columns: a settings file and a folder's look written by the version before `ColumnId`
-//! read and write back to the same bytes, and ids of columns a newer version knows survive both.
+//! The stored forms of the columns: a settings file and a folder's look written by the version with the `Column`
+//! enum read and write back to the same bytes, and ids of columns only a newer version describes survive both.
 
-use super::{Column, ColumnId};
+use super::ColumnId;
 use crate::folder_view::ClassicLook;
 use crate::settings::Settings;
 use crate::store::{Format, parse};
@@ -23,13 +23,15 @@ fn round_trip_settings(text: &str) -> (Settings, String) {
 fn settings_write_back_the_same_bytes() {
     let (settings, written) = round_trip_settings(REFERENCE);
     assert_eq!(written, REFERENCE);
-    assert_eq!(settings.list.column_widths.get(Column::Size), Some(80.5));
+    assert_eq!(settings.list.column_widths.get(ColumnId::SIZE), Some(80.5));
 }
 
 #[test]
 fn classic_look_writes_back_the_same_bytes() {
     let look: ClassicLook = toml::from_str(CLASSIC).expect("look reads");
-    assert_eq!(&*look.columns, &[Column::Name, Column::Duration, Column::Size, Column::Checksum]);
+    let ids = ["Name", "Duration", "Size", "Checksum"].map(|id| ColumnId::intern(id).expect("interned"));
+    assert_eq!(&*look.columns, &ids);
+    assert_eq!(look.widths.get(ids[1]), Some(70.0));
     assert_eq!(toml::to_string_pretty(&look).expect("look serializes"), CLASSIC);
 }
 
@@ -43,8 +45,8 @@ fn unknown_columns_survive_settings() {
     assert_ne!(text, REFERENCE);
     let (settings, written) = round_trip_settings(&text);
     assert_eq!(written, text);
-    assert!(settings.list.columns.iter().all(|c| c.id() != ColumnId::new("Future")));
-    assert_eq!(settings.list.columns.len(), 7);
+    assert_eq!(settings.list.columns.len(), 8);
+    assert_eq!(settings.list.column_widths.get(ColumnId::new("Future")), Some(50.0));
 }
 
 #[test]
@@ -56,17 +58,21 @@ fn unknown_columns_survive_a_look() {
     );
     let mut look: ClassicLook = toml::from_str(&text).expect("look reads");
     assert_eq!(toml::to_string_pretty(&look).expect("look serializes"), text);
-    look.columns.set_shown(Column::Tags, true);
-    look.columns.place(Column::Tags, Some(Column::Name));
+    let tags = ColumnId::new("Tags");
+    look.columns.set_shown(tags, true);
+    look.columns.place(tags, Some(ColumnId::NAME));
     let written = toml::to_string_pretty(&look).expect("look serializes");
     assert!(written.contains("\"Tags\",\n    \"Name\",\n    \"Duration\",\n    \"Size\",\n    \"Later\",\n"));
 }
 
 #[test]
-fn every_column_id_is_its_stored_name() {
-    for column in Column::EVERY {
-        let stored = toml::Value::try_from(column).expect("column serializes");
-        assert_eq!(stored.as_str(), Some(column.id().as_str()));
-        assert_eq!(ColumnId::intern(column.id().as_str()), Some(column.id()));
-    }
+fn widths_find_ids_by_their_lowercase_name() {
+    let (settings, _) = round_trip_settings(REFERENCE);
+    let mut widths = settings.list.column_widths;
+    assert_eq!(widths.get(ColumnId::NAME), Some(240.0));
+    widths.set(ColumnId::new("Tags"), 99.0);
+    assert_eq!(widths.get(ColumnId::new("Tags")), Some(99.0));
+    widths.remove(ColumnId::NAME);
+    assert_eq!(widths.get(ColumnId::NAME), None);
+    assert_eq!(ColumnId::intern("Name"), Some(ColumnId::NAME));
 }

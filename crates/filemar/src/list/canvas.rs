@@ -13,7 +13,7 @@ use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
-use filemar_core::settings::{ClassicMode, Column};
+use filemar_core::settings::ClassicMode;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
@@ -111,7 +111,8 @@ impl FileList {
                     });
                 }
                 let classic = filemar_core::folder_view::CLASSIC.get(&self.look.views);
-                rows::arrange(&mut views.classic.header, &classic.columns, &classic.widths, list, avail);
+                let registry = crate::app::columns::registry();
+                rows::arrange(&mut views.classic.header, registry, &classic.columns, &classic.widths, list, avail);
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
             }
             ClassicMode::List => Layout::list(area.size(), icon),
@@ -187,9 +188,7 @@ impl FileList {
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.
-        let columns = crate::app::columns::registry();
-        let needs_media = |c: Column| columns.get(c.id()).is_some_and(|spec| spec.needs.any(Needs::MEDIA));
-        if header && views.classic.header.cols.iter().any(|c| needs_media(c.column)) {
+        if header && views.classic.header.cols.iter().any(|c| c.spec.needs.any(Needs::MEDIA)) {
             self.request_media(shown_rows);
         }
         if self.core.pointer().tip.map(|t| t.1) != old_tip {

@@ -5,55 +5,39 @@
 
 use super::header::{ColumnWidth, Header, ShownColumn};
 use super::list_kind::ListColumns;
-use filemar_core::settings::{Column, ColumnWidths};
+use crate::columns::{ColumnRegistry, ColumnSpec, Placement};
+use filemar_core::settings::{ColumnId, ColumnWidths};
 use filemar_ui_base::theme::metrics as m;
 
-/// Lays out the visible columns into `avail` points: the columns of the folder's look (the status column only in a
-/// cloud folder) and, where they belong, the columns that follow from what the list is (`list`). While a border is
-/// dragged the list shows the dragged widths.
-pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, list: ListColumns, avail: f32) {
+/// Lays out the visible columns into `avail` points: the columns of the folder's look that `registry` describes and
+/// whose place allows them in this list (the status column only in a cloud folder), each followed by the columns
+/// its description places after it for what the list is (`list`). While a border is dragged the list shows the
+/// dragged widths.
+pub fn arrange(
+    h: &mut Header,
+    registry: &ColumnRegistry,
+    columns: &[ColumnId],
+    widths: &ColumnWidths,
+    list: ListColumns,
+    avail: f32,
+) {
     h.cols.clear();
     h.kind = list.kind;
     h.avail = avail;
-    let push = |c: Column, h: &mut Header| {
+    let push = |spec: &'static ColumnSpec, h: &mut Header| {
+        let c = spec.id;
         let saved = || widths.get(c);
-        let width = h.live_width(c).or_else(saved).or_else(|| h.auto.width(c)).unwrap_or_else(|| default_width(c));
-        h.cols.push(ShownColumn { column: c, x: 0.0, width });
+        let width = h.live_width(c).or_else(saved).or_else(|| h.auto.width(c)).unwrap_or(spec.widths.default);
+        h.cols.push(ShownColumn { column: c, spec, x: 0.0, width });
     };
     for &c in columns {
-        let own = match c {
-            // Shown for what the list is, not for the folder's look.
-            Column::Folder | Column::Match | Column::Compare | Column::Checksum => false,
-            Column::Status => list.cloud,
-            Column::Name
-            | Column::Modified
-            | Column::Type
-            | Column::Size
-            | Column::Created
-            | Column::Accessed
-            | Column::Changed
-            | Column::Attributes
-            | Column::Dimensions
-            | Column::Duration
-            | Column::Tags
-            | Column::Hash => true,
-        };
-        if !own {
+        let Some(spec) = registry.get(c) else { continue };
+        if !matches!(spec.placement, Placement::Look { when } if when(list)) {
             continue;
         }
-        push(c, h);
-        if c == Column::Name {
-            if list.comparing {
-                push(Column::Compare, h);
-            }
-            for &extra in list.kind.after_name() {
-                push(extra, h);
-            }
-        }
-        if c == Column::Hash
-            && let Some(extra) = list.kind.after_hash()
-        {
-            push(extra, h);
+        push(spec, h);
+        for follower in registry.followers(c, list) {
+            push(follower, h);
         }
     }
     fit(h);
@@ -65,7 +49,7 @@ pub fn arrange(h: &mut Header, columns: &[Column], widths: &ColumnWidths, list: 
 /// their smallest width; moved left, `c` shrinks down to its smallest width and its neighbor gets the room. The
 /// last column's border (the list's right edge, only a grip while the columns are wider than the list) changes that
 /// column alone. The name's width follows from the others when the list is laid out.
-pub(super) fn resize(start: &[ColumnWidth], c: Column, delta: f32, out: &mut Vec<ColumnWidth>) {
+pub(super) fn resize(start: &[ColumnWidth], c: ColumnId, delta: f32, out: &mut Vec<ColumnWidth>) {
     out.clear();
     out.extend_from_slice(start);
     let Some(i) = out.iter().position(|e| e.column == c) else {
@@ -96,21 +80,6 @@ pub(super) fn resize(start: &[ColumnWidth], c: Column, delta: f32, out: &mut Vec
     out[i].width = w0 + gained;
 }
 
-/// Width the fitting first shrinks a column to (names stay readable longest).
-fn comfortable_width(c: Column) -> f32 {
-    match c {
-        Column::Name => 160.0,
-        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 110.0,
-        Column::Folder | Column::Match => 120.0,
-        Column::Type | Column::Dimensions => 80.0,
-        Column::Size | Column::Attributes | Column::Duration => 60.0,
-        Column::Status => 44.0,
-        Column::Compare => 90.0,
-        Column::Tags | Column::Hash => 90.0,
-        Column::Checksum => 120.0,
-    }
-}
-
 /// The name takes the width the other columns leave. When they leave less than its comfortable width, they shrink
 /// towards their comfortable width, then towards the smallest one, and the name goes down to its smallest width
 /// last (only a list narrower than that scrolls). The column being resized keeps the pointer's width. The saved
@@ -118,19 +87,17 @@ fn comfortable_width(c: Column) -> f32 {
 /// only shrink to fit.
 fn fit(h: &mut Header) {
     let fixed = h.resizing();
-    let name = h.cols.iter().position(|e| e.column == Column::Name);
-    let others = |h: &Header| -> f32 { h.cols.iter().filter(|e| e.column != Column::Name).map(|e| e.width).sum() };
-    let floor = if name.is_some() { comfortable_width(Column::Name) } else { 0.0 };
+    let name = h.cols.iter().position(|e| e.column == ColumnId::NAME);
+    let others = |h: &Header| -> f32 { h.cols.iter().filter(|e| e.column != ColumnId::NAME).map(|e| e.width).sum() };
+    let floor = name.map_or(0.0, |i| h.cols[i].spec.widths.comfortable);
     let mut over = others(h) + floor - h.avail;
-    let stages: [fn(Column) -> f32; 2] = [comfortable_width, |_| m::COLUMN_MIN_WIDTH];
+    let stages: [fn(&ColumnSpec) -> f32; 2] = [|spec| spec.widths.comfortable, |_| m::COLUMN_MIN_WIDTH];
     for floor in stages {
         if over <= 0.0 {
             break;
         }
-        let spare = |e: &ShownColumn| match e.column {
-            Column::Name => 0.0,
-            c if Some(c) == fixed => 0.0,
-            c => (e.width - floor(c)).max(0.0),
+        let spare = |e: &ShownColumn| {
+            if e.column == ColumnId::NAME || Some(e.column) == fixed { 0.0 } else { (e.width - floor(e.spec)).max(0.0) }
         };
         let room: f32 = h.cols.iter().map(spare).sum();
         if room <= 0.0 {
@@ -149,24 +116,5 @@ fn fit(h: &mut Header) {
     for e in &mut h.cols {
         e.x = x;
         x += e.width;
-    }
-}
-
-fn default_width(c: Column) -> f32 {
-    match c {
-        Column::Name => 320.0,
-        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 150.0,
-        Column::Type => 160.0,
-        Column::Size => 100.0,
-        Column::Attributes => 90.0,
-        Column::Status => 64.0,
-        Column::Folder => 260.0,
-        Column::Match => 360.0,
-        Column::Dimensions => 110.0,
-        Column::Duration => 80.0,
-        Column::Compare => 120.0,
-        Column::Tags => 140.0,
-        Column::Hash => 150.0,
-        Column::Checksum => 300.0,
     }
 }

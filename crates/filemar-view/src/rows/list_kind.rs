@@ -1,8 +1,6 @@
 //! What a list of rows shows ([`ListKind`]: a folder, search results, the trash, a tag view, a compare result) and
 //! the other facts its columns follow from ([`ListColumns`]). The columns that belong to a kind are not part of the
-//! folder's look: they stand right after the column they explain.
-
-use filemar_core::settings::Column;
+//! folder's look: their descriptions place them right after the column they explain.
 
 /// What the items of a list are, as far as its columns and their headers depend on it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,31 +16,6 @@ pub enum ListKind {
     Tagged,
     /// A compare result, its items lying in many folders; `checksums`: checksums were computed for it.
     Compare { checksums: bool },
-}
-
-impl ListKind {
-    /// The columns shown right after the name for what the list is.
-    pub(super) fn after_name(self) -> &'static [Column] {
-        match self {
-            ListKind::Folder => &[],
-            ListKind::Search { full_text: true } => &[Column::Match, Column::Folder],
-            ListKind::Search { full_text: false } | ListKind::Trash | ListKind::Tagged | ListKind::Compare { .. } => {
-                &[Column::Folder]
-            }
-        }
-    }
-
-    /// The column shown right after the hash for what the list is.
-    pub(super) fn after_hash(self) -> Option<Column> {
-        match self {
-            ListKind::Compare { checksums: true } => Some(Column::Checksum),
-            ListKind::Compare { checksums: false }
-            | ListKind::Folder
-            | ListKind::Search { .. }
-            | ListKind::Trash
-            | ListKind::Tagged => None,
-        }
-    }
 }
 
 /// What decides which columns a list shows besides the folder's look.

@@ -10,7 +10,7 @@
 use super::paint::MapFrame;
 use crate::model::StationId;
 use crate::theme::{self as tm, MetroColors};
-use filemar_core::settings::Column;
+use filemar_core::settings::ColumnId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::Row;
 use filemar_fs::listing::row_of;
@@ -19,6 +19,7 @@ use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
+use filemar_view::columns;
 use filemar_view::core::ListCore;
 use filemar_view::layout::Layout;
 use filemar_view::paint::IconCtx;
@@ -176,8 +177,8 @@ impl Board {
         let cols = &mut self.header.cols;
         cols.clear();
         cols.extend([
-            ShownColumn { column: Column::Name, x: 0.0, width: width - size },
-            ShownColumn { column: Column::Size, x: width - size, width: size },
+            ShownColumn { column: ColumnId::NAME, spec: &columns::NAME, x: 0.0, width: width - size },
+            ShownColumn { column: ColumnId::SIZE, spec: &columns::SIZE, x: width - size, width: size },
         ]);
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
         let core = &mut *vcx.core;
@@ -352,7 +353,7 @@ impl Board {
         self.rect?;
         let row = row_of(vcx.core.shown().view(), item)?;
         let item = vcx.core.viewport().layout().item_rect(row).translate(vcx.core.viewport().origin());
-        let ShownColumn { x, width: w, .. } = self.header.column(Column::Name)?;
+        let ShownColumn { x, width: w, .. } = self.header.column(ColumnId::NAME)?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
         Some(Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0)))

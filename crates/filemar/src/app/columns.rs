@@ -10,6 +10,7 @@ static COLUMNS: ColumnRegistry = ColumnRegistry::new(&[
     &fs::SIZE,
     &fs::ATTRIBUTES,
     &fs::TAGS,
+    &app::HASH,
     &fs::MODIFIED,
     &fs::CREATED,
     &fs::ACCESSED,
@@ -20,7 +21,6 @@ static COLUMNS: ColumnRegistry = ColumnRegistry::new(&[
     &fs::COMPARE,
     &app::MATCH,
     &app::FOLDER,
-    &app::HASH,
     &app::CHECKSUM,
 ]);
 

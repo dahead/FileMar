@@ -4,18 +4,20 @@
 
 use super::auto;
 use super::list_kind::ListKind;
+use crate::columns::ColumnSpec;
 use crate::core::ListCore;
-use filemar_core::settings::Column;
+use filemar_core::settings::ColumnId;
 use filemar_fs::listing::{SortDirection, SortKey};
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 
-/// A shown column: its offset from the left content edge and its width.
+/// A shown column: its description, its offset from the left content edge and its width.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShownColumn {
-    pub column: Column,
+    pub column: ColumnId,
+    pub spec: &'static ColumnSpec,
     pub x: f32,
     pub width: f32,
 }
@@ -30,13 +32,13 @@ impl ShownColumn {
 /// The width of a column: one the user gave it, its auto width, or the one shown while a border is dragged.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ColumnWidth {
-    pub column: Column,
+    pub column: ColumnId,
     pub width: f32,
 }
 
 impl ColumnWidth {
     /// The width of `column` among `widths`.
-    pub(super) fn of(widths: &[ColumnWidth], column: Column) -> Option<f32> {
+    pub(super) fn of(widths: &[ColumnWidth], column: ColumnId) -> Option<f32> {
         widths.iter().find(|w| w.column == column).map(|w| w.width)
     }
 }
@@ -48,12 +50,12 @@ pub(super) enum HeaderGesture {
     Idle,
     /// The column is pressed, until released (a click) or dragged: the pointer's x at the press and its offset inside
     /// the column.
-    Pressed { column: Column, x: f32, grab: f32 },
+    Pressed { column: ColumnId, x: f32, grab: f32 },
     /// The column is dragged to a new position, held at the pointer's offset inside it.
-    Moving { column: Column, grab: f32 },
+    Moving { column: ColumnId, grab: f32 },
     /// The right border of the column is dragged: the pointer's x at the press, the shown widths then, and the
     /// widths shown now (none before the pointer moved); they reach the settings on release.
-    Resizing { column: Column, x: f32, start: Vec<ColumnWidth>, live: Vec<ColumnWidth> },
+    Resizing { column: ColumnId, x: f32, start: Vec<ColumnWidth>, live: Vec<ColumnWidth> },
 }
 
 #[derive(Default)]
@@ -78,7 +80,7 @@ impl Header {
     }
 
     /// The shown column `column`, if it is shown.
-    pub fn column(&self, column: Column) -> Option<ShownColumn> {
+    pub fn column(&self, column: ColumnId) -> Option<ShownColumn> {
         self.cols.iter().copied().find(|c| c.column == column)
     }
 
@@ -92,7 +94,7 @@ impl Header {
 
     /// The column whose right border is at `p`. The last border is the list's right edge while the columns fill
     /// the list: no grip there.
-    pub fn grip_at(&self, p: V2) -> Option<Column> {
+    pub fn grip_at(&self, p: V2) -> Option<ColumnId> {
         let fills = self.total_width() <= self.avail + 0.5;
         let n = self.cols.len().saturating_sub(usize::from(fills));
         self.cols[..n].iter().rev().find_map(|c| {
@@ -111,7 +113,7 @@ impl Header {
     }
 
     /// The column whose border is being dragged.
-    pub(super) fn resizing(&self) -> Option<Column> {
+    pub(super) fn resizing(&self) -> Option<ColumnId> {
         match self.gesture {
             HeaderGesture::Resizing { column, .. } => Some(column),
             HeaderGesture::Idle | HeaderGesture::Pressed { .. } | HeaderGesture::Moving { .. } => None,
@@ -119,7 +121,7 @@ impl Header {
     }
 
     /// The width of `column` while a border is dragged.
-    pub(super) fn live_width(&self, column: Column) -> Option<f32> {
+    pub(super) fn live_width(&self, column: ColumnId) -> Option<f32> {
         match &self.gesture {
             HeaderGesture::Resizing { live, .. } => ColumnWidth::of(live, column),
             HeaderGesture::Idle | HeaderGesture::Pressed { .. } | HeaderGesture::Moving { .. } => None,
@@ -127,7 +129,7 @@ impl Header {
     }
 
     /// The column the pointer holds down or moves (drawn pressed).
-    fn held(&self) -> Option<Column> {
+    fn held(&self) -> Option<ColumnId> {
         match self.gesture {
             HeaderGesture::Pressed { column, .. } | HeaderGesture::Moving { column, .. } => Some(column),
             HeaderGesture::Idle | HeaderGesture::Resizing { .. } => None,
@@ -140,37 +142,32 @@ impl Header {
     }
 }
 
-/// The header of column `c` in a list of `kind`; in the trash the folder and date columns say what they hold there.
-pub(super) fn header_label(c: Column, kind: ListKind) -> &'static str {
+/// The header of `spec` in a list of `kind`; in the trash the folder and date columns say what they hold there.
+pub(super) fn header_label(spec: &ColumnSpec, kind: ListKind) -> &'static str {
     match kind {
-        ListKind::Trash if c == Column::Folder => t("list.original_location"),
-        ListKind::Trash if c == Column::Modified => t("list.date_deleted"),
+        ListKind::Trash if spec.id == ColumnId::new("Folder") => t("list.original_location"),
+        ListKind::Trash if spec.id == ColumnId::MODIFIED => t("list.date_deleted"),
         ListKind::Trash | ListKind::Folder | ListKind::Search { .. } | ListKind::Tagged | ListKind::Compare { .. } => {
-            t(c.label())
+            t(spec.label)
         }
     }
 }
 
-pub(super) fn sort_key(c: Column) -> Option<SortKey> {
-    match c {
-        Column::Name => Some(SortKey::Name),
-        Column::Modified => Some(SortKey::Modified),
-        Column::Type => Some(SortKey::Type),
-        Column::Size => Some(SortKey::Size),
-        Column::Created => Some(SortKey::Created),
-        Column::Accessed => Some(SortKey::Accessed),
-        Column::Changed => Some(SortKey::Changed),
-        Column::Compare => Some(SortKey::Compare),
-        Column::Tags => Some(SortKey::Tags),
-        Column::Attributes
-        | Column::Status
-        | Column::Folder
-        | Column::Match
-        | Column::Dimensions
-        | Column::Duration
-        | Column::Hash
-        | Column::Checksum => None,
-    }
+/// The sort keys of the columns that have one, by column.
+const SORT_KEYS: [(ColumnId, SortKey); 9] = [
+    (ColumnId::NAME, SortKey::Name),
+    (ColumnId::MODIFIED, SortKey::Modified),
+    (ColumnId::new("Type"), SortKey::Type),
+    (ColumnId::SIZE, SortKey::Size),
+    (ColumnId::CREATED, SortKey::Created),
+    (ColumnId::ACCESSED, SortKey::Accessed),
+    (ColumnId::CHANGED, SortKey::Changed),
+    (ColumnId::new("Compare"), SortKey::Compare),
+    (ColumnId::new("Tags"), SortKey::Tags),
+];
+
+pub(super) fn sort_key(c: ColumnId) -> Option<SortKey> {
+    SORT_KEYS.iter().find(|(id, _)| *id == c).map(|(_, key)| *key)
 }
 
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
@@ -188,7 +185,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     let hover = if hovering { h.column_at(pointer).map(|c| c.column) } else { None };
     let held = h.held();
     painter.clipped(bar, |pt| {
-        for &ShownColumn { column: c, x, width: w } in &h.cols {
+        for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
             let fill = if held == Some(c) {
                 Some(mix(p.content, p.text, 0.10))
@@ -213,7 +210,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 pt.text(
                     v2(rect.left() + m::CELL_PAD, rect.center().y),
                     Align::Left,
-                    header_label(c, h.kind),
+                    header_label(spec, h.kind),
                     Size::Body,
                     p.text_secondary,
                 )
@@ -228,14 +225,15 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
         if let HeaderGesture::Moving { column: c, grab } = h.gesture {
             let marker = h.cols.get(h.slot_at(pointer.x)).map_or(left + h.total_width(), |c| left + c.x);
             pt.rect(Rect::from_min_max(v2(marker - 1.0, bar.top()), v2(marker + 1.0, bar.bottom())), 0.0, p.accent);
-            let w = h.column(c).map_or(100.0, |c| c.width);
+            let Some(moved) = h.column(c) else { return };
+            let w = moved.width;
             let ghost = Rect::from_min_size(v2(pointer.x - grab, bar.top() + 2.0), v2(w, m::LIST_HEADER_HEIGHT - 4.0));
             pt.rect(ghost, m::RADIUS_CONTROL as f32, filemar_ui_base::text::faded(p.popup, 0.92));
             pt.stroke(ghost, m::RADIUS_CONTROL as f32, 1.0, p.divider);
             pt.text(
                 v2(ghost.left() + m::CELL_PAD, ghost.center().y),
                 Align::Left,
-                header_label(c, h.kind),
+                header_label(moved.spec, h.kind),
                 Size::Body,
                 p.text,
             );

@@ -59,6 +59,28 @@ impl ColumnSpec {
     pub fn menu_text(&self) -> &'static str {
         self.menu_label.unwrap_or(self.label)
     }
+
+    /// Whether the column menu and the settings offer it for a list with `list`'s facts: a column of the look that
+    /// such a list shows, or that names where it is shown (Status: "cloud folders").
+    pub fn offered(&self, list: ListColumns) -> bool {
+        match self.placement {
+            Placement::Look { when } => when(list) || self.menu_label.is_some(),
+            Placement::Follows { .. } => false,
+        }
+    }
+}
+
+/// A column is its id.
+impl PartialEq for ColumnSpec {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl std::fmt::Debug for ColumnSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ColumnSpec").field(&self.id).finish()
+    }
 }
 
 /// A column's widths in points before the user sized it.

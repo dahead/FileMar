@@ -12,7 +12,7 @@ use crate::compared::Checksum;
 use crate::list::FileList;
 use crate::list::receive::Async;
 use filemar_core::folder_view::Look;
-use filemar_core::settings::{ClassicMode, Column};
+use filemar_core::settings::{ClassicMode, ColumnId};
 use filemar_fs::compare::CompareResult;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{DuplicateGroup, ItemVec};
@@ -33,7 +33,7 @@ pub(in crate::list) fn preset() -> Look {
     };
     filemar_core::folder_view::CLASSIC.change(&mut look.views, |c| {
         c.zoom = filemar_ui_base::theme::metrics::ICON_SMALL as u32;
-        c.columns = vec![Column::Name, Column::Size, Column::Modified, Column::Hash].into();
+        c.columns = vec![ColumnId::NAME, ColumnId::SIZE, ColumnId::MODIFIED, crate::list::app_columns::HASH.id].into();
         c.widths.clear();
     });
     look

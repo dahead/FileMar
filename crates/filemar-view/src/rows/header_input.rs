@@ -5,7 +5,7 @@
 
 use super::header::{ColumnWidth, Header, HeaderGesture, ShownColumn, sort_key};
 use super::widths;
-use filemar_core::settings::{Column, Columns};
+use filemar_core::settings::{ColumnId, Columns};
 use filemar_fs::listing::SortKey;
 use filemar_ui_base::geom::V2;
 
@@ -36,13 +36,13 @@ pub enum HeaderUse {
     /// The header took it and looks different: repaint.
     Repaint,
     /// The column loses the width the user gave it (back to its auto width); repaint.
-    ResetWidth(Column),
+    ResetWidth(ColumnId),
     /// Save these widths the user gave (the name's never: it fills the rest).
     SaveWidths(Vec<ColumnWidth>),
     /// The column of this key was clicked: sort by it.
     Sort(SortKey),
     /// `column` was dropped before the shown column at `slot` ([`reorder`]); repaint.
-    Move { column: Column, slot: usize },
+    Move { column: ColumnId, slot: usize },
 }
 
 impl Header {
@@ -55,7 +55,7 @@ impl Header {
             (Some(c), Click::Double) => {
                 // The column left of the border gets its auto width again; the name fills, so its right neighbor does.
                 let i = self.cols.iter().position(|e| e.column == c).unwrap_or(0);
-                let target = if c == Column::Name { self.cols.get(i + 1).map(|e| e.column) } else { Some(c) };
+                let target = if c == ColumnId::NAME { self.cols.get(i + 1).map(|e| e.column) } else { Some(c) };
                 if let Some(target) = target {
                     return HeaderUse::ResetWidth(target);
                 }
@@ -110,7 +110,7 @@ impl Header {
                 let moved = |w: &ColumnWidth| {
                     ColumnWidth::of(&start, w.column).is_none_or(|before| (before - w.width).abs() > 0.01)
                 };
-                let changed = live.iter().filter(|w| w.column != Column::Name && moved(w)).copied().collect();
+                let changed = live.iter().filter(|w| w.column != ColumnId::NAME && moved(w)).copied().collect();
                 HeaderUse::SaveWidths(changed)
             }
             HeaderGesture::Pressed { column, .. } => sort_key(column).map_or(HeaderUse::Taken, HeaderUse::Sort),
@@ -121,7 +121,7 @@ impl Header {
 
 /// Moves `column` in `columns` (the folder's look) before the column at `slot` of `shown` (the header's columns when
 /// it was dropped), or to the end.
-pub fn reorder(columns: &mut Columns, shown: &[ShownColumn], column: Column, slot: usize) {
+pub fn reorder(columns: &mut Columns, shown: &[ShownColumn], column: ColumnId, slot: usize) {
     let from = shown.iter().position(|e| e.column == column).unwrap_or(0);
     let target = if slot > from { slot - 1 } else { slot };
     let before = shown.iter().map(|e| e.column).filter(|&x| x != column).nth(target);

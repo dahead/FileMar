@@ -11,7 +11,7 @@ use crate::list::{FileList, Scope};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_view::Look;
-use filemar_core::settings::{Column, ModeId};
+use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{GroupBy, SortOrder};
 use filemar_fs::path::Place;
@@ -111,29 +111,29 @@ impl ListPane {
     forward!(submit_find());
     forward!(clear_find());
     forward!(search_here(scope: Scope, query: &str));
-    forward!(toggle_column(c: Column));
+    forward!(toggle_column(c: ColumnId));
 
-    /// Entries of the column menu (right click on the header) of `pane`'s list: every column with a check mark, the
-    /// file's own columns first, then media, then the cloud sync state, separated by kind; Name stays.
+    /// Entries of the column menu (right click on the header) of `pane`'s list: every column of the look it offers
+    /// for this list with a check mark, in registry order, separated by kind; Name stays.
     pub(crate) fn column_menu_entries(pane: &Entity<ListPane>, cx: &App) -> Vec<MenuEntry> {
-        let classic = pane.read(cx).list.read(cx).classic_look();
+        let list = pane.read(cx).list.read(cx);
+        let (classic, facts) = (list.classic_look(), list.list_columns());
         let columns = &classic.columns;
-        let mut entries = Vec::with_capacity(Column::ALL.len() + 2);
-        for (i, &c) in Column::ALL.iter().enumerate() {
-            if i > 0 && Column::ALL[i - 1].group() != c.group() {
+        let offered = crate::app::columns::registry().specs().iter().filter(|spec| spec.offered(facts));
+        let mut entries = Vec::new();
+        let mut group = None;
+        for spec in offered {
+            if group.is_some_and(|g| g != spec.group) {
                 entries.push(MenuEntry::Separator);
             }
-            let text = match c {
-                Column::Status => t("list.status_cloud_folders"),
-                _ => t(c.label()),
-            };
-            let pane = pane.downgrade();
+            group = Some(spec.group);
+            let (c, pane) = (spec.id, pane.downgrade());
             entries.push(
-                MenuEntry::item(text, move |_, cx| {
+                MenuEntry::item(t(spec.menu_text()), move |_, cx| {
                     _ = pane.update(cx, |p, cx| p.toggle_column(c, cx));
                 })
                 .checked(columns.contains(&c))
-                .enabled(c != Column::Name),
+                .enabled(c != ColumnId::NAME),
             );
         }
         entries

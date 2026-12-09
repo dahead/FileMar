@@ -1,15 +1,15 @@
 //! Auto widths of the details view's columns: the smallest width that keeps a column's header and text readable,
 //! used while the user has not sized the column (and again after a double click on its border). Dates are measured
-//! from samples in the user's date format, the size from the largest item, the type from the folder's file types
-//! (their names as the system gives them), the other columns from samples. Measured again only when the folder, its
-//! types, the date format or the language changed, and while type names are still on their way.
+//! from samples in the user's date format, the others as their descriptions say (a sample, or measured from the
+//! items: the largest size, the folder's file types). Measured again only when the folder, its types, the date
+//! format or the language changed, and while type names are still on their way.
 
 use super::RowsCx;
 use super::header::{ColumnWidth, header_label, sort_key};
 use super::list_kind::ListKind;
+use crate::columns::{AutoWidth, MeasureCx};
 use crate::view_host::ItemIcons;
-use filemar_core::settings::Column;
-use filemar_fs::listing::FileType;
+use filemar_core::settings::ColumnId;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::format;
 use filemar_ui_base::text::{Painter, Size};
@@ -17,28 +17,8 @@ use filemar_ui_base::theme::metrics as m;
 use std::hash::{Hash, Hasher};
 use std::time::{Duration, Instant};
 
-/// The columns that get an auto width (the name fills the rest; search columns keep their default).
-const AUTO: [Column; 10] = [
-    Column::Modified,
-    Column::Created,
-    Column::Accessed,
-    Column::Changed,
-    Column::Type,
-    Column::Size,
-    Column::Attributes,
-    Column::Dimensions,
-    Column::Duration,
-    Column::Status,
-];
-
-/// File types measured at most (a folder with more types gets the widest of these).
-const MAX_TYPES: usize = 512;
-
 /// How often the widths are measured again while type names are still missing.
 const PENDING_RETRY: Duration = Duration::from_millis(250);
-
-/// Width of the cloud status icon cell.
-const STATUS_WIDTH: f32 = 44.0;
 
 #[derive(Default)]
 pub struct AutoWidths {
@@ -50,7 +30,7 @@ pub struct AutoWidths {
 
 impl AutoWidths {
     /// The auto width of `c` (`None`: not measured, or a column without one).
-    pub fn width(&self, c: Column) -> Option<f32> {
+    pub fn width(&self, c: ColumnId) -> Option<f32> {
         ColumnWidth::of(&self.widths, c)
     }
 }
@@ -76,8 +56,10 @@ impl RowsCx<'_, '_> {
         let mut sample = String::new();
         format::date(Some(Timestamp::now()), &mut sample);
         sample.hash(&mut h);
-        for c in AUTO {
-            header_label(c, kind).hash(&mut h);
+        for spec in self.vcx.host().columns().specs() {
+            if !matches!(spec.auto, AutoWidth::None) {
+                header_label(spec, kind).hash(&mut h);
+            }
         }
         h.finish()
     }
@@ -89,7 +71,7 @@ impl RowsCx<'_, '_> {
         let mut text = String::new();
         let mut measure = |s: &str| f32::from(painter.shape(s, Size::Body, color).width());
         let mut pending = false;
-        let mut widths = Vec::with_capacity(AUTO.len());
+        let mut widths = Vec::new();
         let dates = {
             let now = Timestamp::now();
             let day = Duration::from_secs(86_400);
@@ -101,74 +83,30 @@ impl RowsCx<'_, '_> {
             }
             widest
         };
-        for c in AUTO {
-            let content = match c {
-                Column::Modified | Column::Created | Column::Accessed | Column::Changed => dates,
-                Column::Size => {
-                    format::size_kb(self.largest_size(), &mut text);
-                    measure(&text)
+        let view = self.vcx.read();
+        for &spec in self.vcx.host().columns().specs() {
+            let content = match spec.auto {
+                AutoWidth::None => continue,
+                AutoWidth::Content(width) => width,
+                AutoWidth::Sample(sample) => measure(sample),
+                AutoWidth::Dates => dates,
+                AutoWidth::Measure(of) => {
+                    let mut mcx =
+                        MeasureCx { view: &view, icons: &mut *icons, measure: &mut measure, text: &mut text, pending };
+                    let width = of(&mut mcx);
+                    pending = mcx.pending;
+                    width
                 }
-                Column::Type => {
-                    let (widest, missing) = self.widest_type(icons, &mut measure, &mut text);
-                    pending |= missing;
-                    widest
-                }
-                Column::Attributes => measure("RHSAL"),
-                Column::Dimensions => measure("8888 × 8888"),
-                Column::Duration => {
-                    filemar_fs::usage::format_duration(std::time::Duration::from_secs(35_999), &mut text);
-                    measure(&text)
-                }
-                _ => STATUS_WIDTH - 2.0 * m::CELL_PAD,
             };
             // Sortable columns keep room for the sort chevron at the right edge, whichever column is sorted.
-            let arrow = if sort_key(c).is_some() { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
-            let header = measure(header_label(c, kind)) + arrow;
+            let arrow = if sort_key(spec.id).is_some() { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
+            let header = measure(header_label(spec, kind)) + arrow;
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
-            widths.push(ColumnWidth { column: c, width });
+            widths.push(ColumnWidth { column: spec.id, width });
         }
         let auto = &mut self.header.auto;
         auto.widths = widths;
         auto.key = key;
         auto.pending = pending.then(Instant::now);
-    }
-
-    /// The largest size the Size column shows: files, and folders whose size was calculated.
-    fn largest_size(&self) -> u64 {
-        let listing = self.vcx.core.listing();
-        listing
-            .ixs()
-            .filter_map(|i| {
-                let it = listing.item(i);
-                (!it.is_dir() || self.vcx.folder_size_known(i)).then_some(it.size)
-            })
-            .max()
-            .unwrap_or(0)
-    }
-
-    /// The widest type name of the folder's file types and folders; the flag says some names are still missing
-    /// (they are asked for, like when the rows show them).
-    fn widest_type(
-        &self,
-        icons: &mut dyn ItemIcons,
-        measure: &mut impl FnMut(&str) -> f32,
-        text: &mut String,
-    ) -> (f32, bool) {
-        let exts = self.vcx.core.listing().extensions();
-        let mut missing = false;
-        let mut widest: f32 = 0.0;
-        let files = std::iter::once(None).chain(exts.iter().map(|(_, ext)| Some(ext.clone())));
-        for ty in std::iter::once(FileType::Folder).chain(files.take(MAX_TYPES).map(FileType::File)) {
-            text.clear();
-            match icons.type_name(&ty) {
-                Some(n) => text.push_str(n),
-                None => {
-                    missing = true;
-                    crate::columns::type_fallback(&ty, text);
-                }
-            }
-            widest = widest.max(measure(text));
-        }
-        (widest, missing)
     }
 }

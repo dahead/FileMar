@@ -9,7 +9,7 @@ use crate::app::views::registry;
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::view_states::ViewStates;
 use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
-use filemar_core::settings::{Column, ModeId};
+use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::view_sections::ViewSections;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{SortKey, SortOrder};
@@ -372,8 +372,8 @@ impl FileList {
     }
 
     /// Shows or hides column `c` of the details view (Name stays).
-    pub(in crate::list) fn toggle_column(&mut self, views: &mut ViewStates, c: Column, cx: &mut Context<Self>) {
-        if c == Column::Name {
+    pub(in crate::list) fn toggle_column(&mut self, views: &mut ViewStates, c: ColumnId, cx: &mut Context<Self>) {
+        if c == ColumnId::NAME {
             return;
         }
         self.edit_classic_look(views, cx, |l| {

@@ -1,7 +1,8 @@
 //! The registered columns ([`ColumnRegistry`]): the app's one list of [`ColumnSpec`]s, in the order of menus and
 //! settings, found by id.
 
-use super::ColumnSpec;
+use super::{ColumnSpec, Placement};
+use crate::rows::ListColumns;
 use filemar_core::settings::ColumnId;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -25,6 +26,14 @@ impl ColumnRegistry {
     /// The column with id `id` (`None`: an id this version does not know).
     pub fn get(&self, id: ColumnId) -> Option<&'static ColumnSpec> {
         self.by_id().get(&id).map(|&ix| self.specs[ix])
+    }
+
+    /// The columns shown right after `after` in a list with `list`'s facts, in registry order.
+    pub fn followers(&self, after: ColumnId, list: ListColumns) -> impl Iterator<Item = &'static ColumnSpec> {
+        self.specs.iter().copied().filter(move |spec| match spec.placement {
+            Placement::Follows { after: a, when } => a == after && when(list),
+            Placement::Look { .. } => false,
+        })
     }
 
     /// The table of positions. Two specs with one id are a mistake in the app's list, caught on first use.
