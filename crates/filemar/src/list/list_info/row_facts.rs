@@ -1,7 +1,7 @@
 //! The list's facts for the rows' cells ([`RowFacts`]): read from the parts [`ListInfo`] borrows, which the app's
 //! columns get back by type ([`ListInfo::of_facts`]).
 
-use super::super::annotations::Annotations;
+use super::super::annotations::{Annotations, SourceItem};
 use super::super::browsing::Browsing;
 use super::super::finding::Finding;
 use super::super::interaction::TypeAhead;
@@ -12,6 +12,7 @@ use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
 use filemar_fs::search::LineMatch;
 use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
+use filemar_platform::TrashEntry;
 use filemar_view::core::{IndexStamp, ListCore};
 use filemar_view::rows::{RowFacts, part_of, type_fallback};
 use filemar_view::view_host::ItemIcons;
@@ -38,6 +39,14 @@ impl<'a> ListInfo<'a> {
     /// What the header of item `i` said, once it is read (dimensions, duration).
     pub(in crate::list) fn media(&self, i: ItemIx) -> Option<&'a MediaInfo> {
         self.annotations.facts().media(self.index, i)
+    }
+
+    /// The trash's entry of item `i` (where and when it was deleted), in the trash.
+    pub(in crate::list) fn trash_entry(&self, i: ItemIx) -> Option<&'a TrashEntry> {
+        match self.annotations.source().item(i) {
+            SourceItem::Trash(entry) => Some(entry),
+            SourceItem::Drive(_) | SourceItem::Real(_) | SourceItem::InPlace => None,
+        }
     }
 
     /// The checksum computed for item `i` of a compare result.

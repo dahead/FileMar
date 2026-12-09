@@ -104,10 +104,10 @@ impl FileList {
             ClassicMode::Details => {
                 let list = self.list_columns();
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - filemar_view::scroll::BAR;
-                if self.with_rows(views, |r| r.auto_widths_stale(list.kind)) {
+                if self.with_rows(views, |r| r.auto_widths_stale()) {
                     cx.update_global::<Icons, _>(|icons, cx| {
                         let mut painter = Painter::new(window, cx);
-                        self.with_rows(views, |r| r.measure_auto_widths(&mut painter, icons, list.kind));
+                        self.with_rows(views, |r| r.measure_auto_widths(&mut painter, icons));
                     });
                 }
                 let classic = filemar_core::folder_view::CLASSIC.get(&self.look.views);

@@ -3,7 +3,6 @@
 //! the pointer is doing with it.
 
 use super::auto;
-use super::list_kind::ListKind;
 use crate::columns::ColumnSpec;
 use crate::core::ListCore;
 use filemar_core::settings::ColumnId;
@@ -66,8 +65,6 @@ pub struct Header {
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
     pub bar: Rect,
     pub left: f32,
-    /// What the list shows: the trash names two of its columns for what they hold there.
-    pub(super) kind: ListKind,
     /// Width the columns fit into (last paint).
     pub avail: f32,
     /// The columns' auto widths (measured from their contents).
@@ -142,17 +139,6 @@ impl Header {
     }
 }
 
-/// The header of `spec` in a list of `kind`; in the trash the folder and date columns say what they hold there.
-pub(super) fn header_label(spec: &ColumnSpec, kind: ListKind) -> &'static str {
-    match kind {
-        ListKind::Trash if spec.id == ColumnId::new("Folder") => t("list.original_location"),
-        ListKind::Trash if spec.id == ColumnId::MODIFIED => t("list.date_deleted"),
-        ListKind::Trash | ListKind::Folder | ListKind::Search { .. } | ListKind::Tagged | ListKind::Compare { .. } => {
-            t(spec.label)
-        }
-    }
-}
-
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
 pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar: Rect, left: f32, pointer: V2) {
     let p: &Palette = core.palette();
@@ -193,7 +179,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 pt.text(
                     v2(rect.left() + m::CELL_PAD, rect.center().y),
                     Align::Left,
-                    header_label(spec, h.kind),
+                    t(spec.label),
                     Size::Body,
                     p.text_secondary,
                 )
@@ -216,7 +202,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             pt.text(
                 v2(ghost.left() + m::CELL_PAD, ghost.center().y),
                 Align::Left,
-                header_label(moved.spec, h.kind),
+                t(moved.spec.label),
                 Size::Body,
                 p.text,
             );

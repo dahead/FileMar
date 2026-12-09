@@ -5,12 +5,12 @@
 //! format or the language changed, and while type names are still on their way.
 
 use super::RowsCx;
-use super::header::{ColumnWidth, header_label};
-use super::list_kind::ListKind;
+use super::header::ColumnWidth;
 use crate::columns::{AutoWidth, MeasureCx};
 use crate::view_host::ItemIcons;
 use filemar_core::settings::ColumnId;
 use filemar_fs::time::Timestamp;
+use filemar_i18n::t;
 use filemar_ui_base::format;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_ui_base::theme::metrics as m;
@@ -36,13 +36,13 @@ impl AutoWidths {
 }
 
 impl RowsCx<'_, '_> {
-    /// Whether the auto widths must be measured again for a list of `kind` (cheap: no walk over the items).
-    pub fn auto_widths_stale(&self, kind: ListKind) -> bool {
+    /// Whether the auto widths must be measured again (cheap: no walk over the items).
+    pub fn auto_widths_stale(&self) -> bool {
         let auto = &self.header.auto;
-        auto.key != self.auto_widths_key(kind) || auto.pending.is_some_and(|at| at.elapsed() >= PENDING_RETRY)
+        auto.key != self.auto_widths_key() || auto.pending.is_some_and(|at| at.elapsed() >= PENDING_RETRY)
     }
 
-    fn auto_widths_key(&self, kind: ListKind) -> u64 {
+    fn auto_widths_key(&self) -> u64 {
         let core = &*self.vcx.core;
         let mut h = std::hash::DefaultHasher::new();
         (
@@ -52,21 +52,21 @@ impl RowsCx<'_, '_> {
             self.vcx.sized_count(),
         )
             .hash(&mut h);
-        // The date format and the language (a sample date and the headers in the current one, as `kind` names them).
+        // The date format and the language (a sample date and the headers in the current one).
         let mut sample = String::new();
         format::date(Some(Timestamp::now()), &mut sample);
         sample.hash(&mut h);
         for spec in self.vcx.host().columns().specs() {
             if !matches!(spec.auto, AutoWidth::None) {
-                header_label(spec, kind).hash(&mut h);
+                t(spec.label).hash(&mut h);
             }
         }
         h.finish()
     }
 
-    /// Measures the auto widths of every column that has one, under the headers of a list of `kind`.
-    pub fn measure_auto_widths(&mut self, painter: &mut Painter, icons: &mut dyn ItemIcons, kind: ListKind) {
-        let key = self.auto_widths_key(kind);
+    /// Measures the auto widths of every column that has one.
+    pub fn measure_auto_widths(&mut self, painter: &mut Painter, icons: &mut dyn ItemIcons) {
+        let key = self.auto_widths_key();
         let color = self.vcx.core.palette().text;
         let mut text = String::new();
         let mut measure = |s: &str| f32::from(painter.shape(s, Size::Body, color).width());
@@ -100,7 +100,7 @@ impl RowsCx<'_, '_> {
             };
             // Every column sorts: each keeps room for the sort chevron at the right edge, whichever is sorted.
             let arrow = 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP;
-            let header = measure(header_label(spec, kind)) + arrow;
+            let header = measure(t(spec.label)) + arrow;
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
             widths.push(ColumnWidth { column: spec.id, width });
         }

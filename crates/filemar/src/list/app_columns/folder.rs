@@ -1,5 +1,5 @@
-//! The Folder column: where an item lies – a search hit's folder below the searched one, the original location in
-//! the trash, the real folder in tag and compare views. Shown right after the name in those lists.
+//! The Folder column: where an item lies – a search hit's folder below the searched one, the real folder in tag and
+//! compare views. Shown right after the name in those lists.
 
 use super::{cell_info, sort_info};
 use filemar_core::settings::{ColumnGroup, ColumnId};
@@ -27,8 +27,8 @@ pub(crate) static FOLDER: ColumnSpec = ColumnSpec {
 /// The list's items lie in many folders.
 fn items_elsewhere(list: ListColumns) -> bool {
     match list.kind {
-        ListKind::Search { .. } | ListKind::Trash | ListKind::Tagged | ListKind::Compare { .. } => true,
-        ListKind::Folder => false,
+        ListKind::Search { .. } | ListKind::Tagged | ListKind::Compare { .. } => true,
+        ListKind::Folder | ListKind::Trash => false,
     }
 }
 

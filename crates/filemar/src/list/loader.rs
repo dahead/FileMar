@@ -258,7 +258,8 @@ fn listed<T>(
     (listing, ItemVec::from_vec(entries))
 }
 
-/// Lists the trash: items named as they were, dated when they were deleted (the "Date deleted" column).
+/// Lists the trash: items named as they were, with the metadata of their content inside the trash (the trash's own
+/// facts, where and when each was deleted, are the entries the list keeps beside them).
 fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_bin().trash_items() {
         Ok(entries) => entries,
@@ -269,7 +270,8 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     };
     let (listing, entries) = listed(entries, |e| {
         let kind = if e.is_dir { ItemKind::Folder } else { ItemKind::File };
-        let meta = filemar_fs::listing::ItemMeta { kind, size: e.size, modified: e.deleted, ..Default::default() };
+        let stated = filemar_fs::listing::stat_std(&e.real);
+        let meta = filemar_fs::listing::ItemMeta { kind, size: e.size, ..stated.unwrap_or_default() };
         (e.name.as_ref(), meta)
     });
     let _ = tx.send(Msg::Note(ReadNote::Trash(entries)));

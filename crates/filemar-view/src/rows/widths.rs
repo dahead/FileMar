@@ -22,7 +22,6 @@ pub fn arrange(
     avail: f32,
 ) {
     h.cols.clear();
-    h.kind = list.kind;
     h.avail = avail;
     let push = |spec: &'static ColumnSpec, h: &mut Header| {
         let c = spec.id;

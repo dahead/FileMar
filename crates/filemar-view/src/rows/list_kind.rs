@@ -10,7 +10,7 @@ pub enum ListKind {
     Folder,
     /// A search's hits below a folder; `full_text`: found by their contents (the Match column).
     Search { full_text: bool },
-    /// The trash: the folder column is the original location, the date the day of deletion.
+    /// The trash: its items show where and when they were deleted.
     Trash,
     /// The items of a tag, lying in many folders.
     Tagged,
