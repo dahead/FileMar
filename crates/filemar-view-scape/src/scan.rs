@@ -144,7 +144,7 @@ impl Scape {
         vcx.request(ListRequest::KeepWhileFiltering(Some(KeptFolders { mode: LANDSCAPE, keep })));
         self.survey.set_tree(tree);
         self.picked.clear();
-        if vcx.is_filtered() {
+        if vcx.status().filtered {
             vcx.request(ListRequest::RebuildView);
         }
     }

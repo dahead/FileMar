@@ -68,7 +68,7 @@ impl Frame<'_> {
         let (gap, step) =
             if pedestal { (sm::PEDESTAL_RING_GAP, sm::PEDESTAL_RING_STEP) } else { (sm::RING_GAP, sm::RING_STEP) };
         let (lo, hi, y) = (aabb.min, aabb.max, aabb.min.y + sm::RING_LIFT);
-        let colors = vcx.tag_colors();
+        let colors = vcx.status().tag_colors;
         for (k, bit) in tags.iter().take(sm::MAX_RINGS).enumerate() {
             let Some(&color) = colors.get(bit.position()) else { continue };
             let o = gap + step * k as f32;

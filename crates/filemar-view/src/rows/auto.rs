@@ -49,7 +49,7 @@ impl RowsCx<'_, '_> {
             core.content().load_generation(),
             core.listing().len(),
             core.listing().extensions().len(),
-            self.vcx.sized_count(),
+            self.vcx.status().sized_folders,
         )
             .hash(&mut h);
         // The date format and the language (a sample date and the headers in the current one).

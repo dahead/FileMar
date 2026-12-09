@@ -40,7 +40,7 @@ impl ColumnCell for TagsCell {
         }
         let (clip, cy, under) = (cx.clip, cx.cell.center().y, cx.under);
         let left = cx.cell.left() + m::CELL_PAD;
-        let colors = cx.vcx.tag_colors();
+        let colors = cx.vcx.status().tag_colors;
         let w = painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, tags, colors, under));
         let mut text = cx.vcx.core.viewport_mut().take_scratch();
         cx.facts.tag_names_into(tags, &mut text);

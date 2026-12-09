@@ -1,11 +1,12 @@
-//! What a view works with during a call: the core to read and change, the rest of the list to read through named
-//! methods ([`ListFacts`]), and requests for what only the whole list can do (navigate, open, switch the view), run
-//! right after the view returns, as do its effects (a repaint, an event for the window, a repaint after a wait).
-//! The app's list makes every such call ([`ViewCx::new`]) and runs what it asked afterwards ([`ViewCx::finish`]).
+//! What a view works with during a call: the core to read and change, the rest of the list to read – per item through
+//! named methods that hand the core to [`ListFacts`], the rest as one value ([`ListStatus`]) – and requests for what
+//! only the whole list can do (navigate, open, switch the view), run right after the view returns, as do its effects (a
+//! repaint, an event for the window, a repaint after a wait). The app's list makes every such call ([`ViewCx::new`])
+//! and runs what it asked afterwards ([`ViewCx::finish`]).
 
 use super::core::BuiltStamp;
 use super::core::ListCore;
-use super::list_facts::ListFacts;
+use super::list_facts::{ListFacts, ListStatus};
 use super::rows::RowFacts;
 use super::scan_job::Feed;
 use super::view_host::{ItemAt, LocalItem, ViewHost};
@@ -19,10 +20,9 @@ use filemar_fs::path::{ItemAccess, ItemLocation, ItemPath, LocalPath, Place};
 use filemar_fs::tags::TagSet;
 use filemar_fs::transfer::Measured;
 use filemar_fs::transfer::TransferMode;
-use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::text::Painter;
-use gpui::{Pixels, Point, Rgba};
+use gpui::{Pixels, Point};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::ops::Deref;
@@ -237,15 +237,15 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.item_place(&self.core, i)
     }
 
-    /// Where item `i` lies, without building its path (for the icon cache).
-    pub fn item_at(&self, i: ItemIx) -> ItemAt<'_> {
-        self.facts.item_at(&self.core, i)
-    }
-
     /// Item `i` as a file on this computer, for its own icon or thumbnail; `None` on a server, inside an archive and
     /// in This PC.
     pub fn local_item(&self, i: ItemIx) -> Option<LocalItem<'_>> {
         self.facts.local_item(&self.core, i)
+    }
+
+    /// Where item `i` lies, without building its path (for the icon cache).
+    pub fn item_at(&self, i: ItemIx) -> ItemAt<'_> {
+        self.facts.item_at(&self.core, i)
     }
 
     /// The place an item is (drive, user folder), which picks its icon.
@@ -281,50 +281,20 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.tag_set(item)
     }
 
-    /// The colors of the tags with a bit, by bit.
-    pub fn tag_colors(&self) -> &[Rgba] {
-        self.facts.tag_colors()
-    }
-
     /// Per item: its duplicate group (`None`: a unique file).
     pub fn duplicate_marks(&self) -> ItemVec<Option<DuplicateGroup>> {
         self.facts.duplicate_marks(&self.core)
     }
 
-    /// Whether the size of folder `item` was calculated.
-    pub fn folder_size_known(&self, item: ItemIx) -> bool {
-        self.facts.folder_size_known(item)
-    }
-
-    /// Number of folders whose size is known.
-    pub fn sized_count(&self) -> usize {
-        self.facts.sized_count()
-    }
-
-    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
-    pub fn is_filtered(&self) -> bool {
-        self.facts.is_filtered()
-    }
-
-    /// The search box's text while it filters the folder (it may be blank).
-    pub fn filter_text(&self) -> Option<&str> {
-        self.facts.filter_text()
-    }
-
-    /// A quick filter chip is on.
-    pub fn has_quick_filter(&self) -> bool {
-        self.facts.has_quick_filter()
-    }
-
-    /// Search results are shown instead of the folder's items.
-    pub fn in_search(&self) -> bool {
-        self.facts.in_search()
-    }
-
     /// Where a drawn view gets the tree below the shown folder: from disk for a local folder's own items, else
     /// from the list.
     pub fn feed(&self) -> Feed {
-        if !self.in_search() && self.core.place_is(Place::items_local) { Feed::Disk } else { Feed::List }
+        if !self.status().in_search && self.core.place_is(Place::items_local) { Feed::Disk } else { Feed::List }
+    }
+
+    /// Whether the size of folder `item` was calculated.
+    pub fn folder_size_known(&self, item: ItemIx) -> bool {
+        self.facts.folder_size_known(item)
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.
@@ -337,34 +307,10 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.built_stamp(&self.core)
     }
 
-    /// The folder could not be read.
-    pub fn has_error(&self) -> bool {
-        self.facts.has_error()
-    }
-
-    /// The status bar's message, if it is an error.
-    pub fn error_message(&self) -> Option<&str> {
-        self.facts.error_message()
-    }
-
-    /// Space on the shown folder's drive, if known.
-    pub fn disk(&self) -> Option<DiskSpace> {
-        self.facts.disk()
-    }
-
-    /// What type-ahead collected while it is being typed.
-    pub fn type_ahead(&self) -> Option<&str> {
-        self.facts.type_ahead()
-    }
-
-    /// What the search marks look for: what type-ahead collects while it is typed, else the filter's text.
-    pub fn find_query(&self) -> Option<crate::list_facts::FindQuery<&str>> {
-        self.facts.find_query()
-    }
-
-    /// The views' sections of the list's look.
-    pub fn look_sections(&self) -> &ViewSections {
-        self.facts.look_sections()
+    /// What the list is busy with and shows besides its items: the search, the filter, the read's error, the free
+    /// space, type-ahead, the look ([`ListStatus`]); not a borrow of the context.
+    pub fn status(&self) -> ListStatus<'a> {
+        self.facts.status()
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.

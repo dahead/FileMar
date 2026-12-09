@@ -1,6 +1,6 @@
-//! The shown folder's items and what an index into them means: every change of the items goes through
-//! [`Content`] (and to it only through the core's operations, `core::items`), so its version (what the items are) and index epoch (what an item index means) stay right for the work
-//! that reads the listing on a worker.
+//! The shown folder's items and what an index into them means: every change of the items goes through [`Content`] (and
+//! to it only through the core's operations, `core::items`), so its version (what the items are) and index epoch (what
+//! an item index means) stay right for the work that reads the listing on a worker.
 
 use crate::icon::IconGeneration;
 use filemar_fs::listing::{self, Applied, Change, FolderPlacement, ItemIx, ItemVec, Listing, NameIndex, SortDirection};

@@ -3,10 +3,10 @@
 //! ([`Viewport`]), the pointer – and the channel of the views' workers. The rest of the app's `FileList` (loading,
 //! caching, grouping, marks, search) stays out of the views' reach.
 //!
-//! The items, their order and the selection depend on one another, so they are read-only here and change only
-//! through the core's operations (`core::items`, and [`ListCore::select`] for the user's gestures). The viewport, the pointer and the selection below the folder
-//! depend on nothing else in the core (the last paint's geometry, a gesture in progress, the library's books), so
-//! the views change them directly (`viewport_mut`, `pointer_mut`, `deep_mut`).
+//! The items, their order and the selection depend on one another, so they are read-only here and change only through
+//! the core's operations (`core::items`, and [`ListCore::select`] for the user's gestures). The viewport, the pointer
+//! and the selection below the folder depend on nothing else in the core (the last paint's geometry, a gesture in
+//! progress, the library's books), so the views change them directly (`viewport_mut`, `pointer_mut`, `deep_mut`).
 
 use super::content::Content;
 use super::shown::Shown;

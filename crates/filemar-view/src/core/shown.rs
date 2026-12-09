@@ -1,7 +1,7 @@
 //! Which items are shown and in which order: all items sorted (`order`), and of them the shown ones (hidden and
 //! filtered items removed; grouped in details with "Group by"), with the sort, the folders' placement and the hidden
-//! switch they were made with. The version tells whatever was built from the shown items (a view's table) to build again.
-//! Read-only outside the core: it changes through the core's operations (`core::items`).
+//! switch they were made with. The version tells whatever was built from the shown items (a view's table) to build
+//! again. Read-only outside the core: it changes through the core's operations (`core::items`).
 
 use filemar_core::settings::SortOrder;
 use filemar_fs::listing::{FolderPlacement, ItemIx};

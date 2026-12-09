@@ -63,7 +63,7 @@ impl Timeline {
             Some(pos) if alt => self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()),
             _ => None,
         };
-        let key = match (hovered, vcx.type_ahead()) {
+        let key = match (hovered, vcx.status().type_ahead) {
             (Some(item), _) => Some(SpotKey::Kind { ty: vcx.core.listing().file_type(item), placed }),
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
             (None, None) => None,

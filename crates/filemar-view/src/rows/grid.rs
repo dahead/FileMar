@@ -57,7 +57,7 @@ pub(super) fn paint(
                 painter.line(&line, x0, cy, Size::Body);
                 if !tags.is_empty() {
                     let left = x0 + f32::from(line.width()) + m::TAG_GAP;
-                    marks::paint_dots(painter, left, cy, tags, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, cy, tags, list.status().tag_colors, under);
                 }
             }
             ClassicMode::Tiles => {
@@ -82,7 +82,7 @@ pub(super) fn paint(
                 painter.line(&line, x0, y, Size::Body);
                 if !tags.is_empty() {
                     let left = x0 + f32::from(line.width()) + m::TAG_GAP;
-                    marks::paint_dots(painter, left, y, tags, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, y, tags, list.status().tag_colors, under);
                 }
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 let mut buf = list.core.viewport_mut().take_scratch();
@@ -114,7 +114,7 @@ pub(super) fn paint(
                     let w = marks::dots_width(tags);
                     let left = (icon.right() - w + m::TAG_DOT / 2.0).min(rect.right() - w - 2.0);
                     let top = icon.top() + m::TAG_DOT / 2.0;
-                    marks::paint_dots(painter, left, top, tags, list.tag_colors(), under);
+                    marks::paint_dots(painter, left, top, tags, list.status().tag_colors, under);
                 }
                 let name = list.display_name(item);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);

@@ -29,7 +29,7 @@ impl Exhibits {
         }
         let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
         let local = vcx.core.local_folder().is_some();
-        if !wanted || !vcx.host().settings(cx).list.show_thumbnails || !local || vcx.in_search() {
+        if !wanted || !vcx.host().settings(cx).list.show_thumbnails || !local || vcx.status().in_search {
             return false;
         }
         let list = vcx.core.list_id();

@@ -54,7 +54,7 @@ impl ColumnCell for NameCell {
         painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
         if !tags.is_empty() {
             let left = x0 + f32::from(line.width()) + m::TAG_GAP;
-            let colors = vcx.tag_colors();
+            let colors = vcx.status().tag_colors;
             painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, tags, colors, under));
         }
         true

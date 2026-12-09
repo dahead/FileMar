@@ -93,7 +93,7 @@ impl Metro {
             if let (Some(anchor), Some(tree)) = (self.slot.root(), self.slot.get()) {
                 self.states.sync(vcx, pt.cx, MapTree { anchor, tree, arrival: self.slot.arrivals() });
                 let key = SearchKey { tree: self.slot.arrivals(), layout: self.plan.layouts() };
-                self.search.sync(vcx.find_query(), tree, self.plan.map(), key);
+                self.search.sync(vcx.status().find_query, tree, self.plan.map(), key);
             }
             if !self.plan.map().stations.is_empty() {
                 let bounds = self.geo().bounds();
@@ -137,7 +137,7 @@ impl Metro {
                 scene.paint_grid(pt, &colors);
                 scene.paint_lines(pt, &colors);
                 scene.paint_stations(&vcx.read(), pt, &colors, &mut counts);
-                if vcx.has_error() {
+                if vcx.status().read_failed {
                     vcx.empty_message(pt, area);
                 }
             });

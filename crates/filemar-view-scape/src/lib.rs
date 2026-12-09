@@ -272,7 +272,7 @@ fn key_of(vcx: &ViewRead<'_>, survey: &Survey, fsn: &FsnState) -> SceneKey {
         view: vcx.core.shown().version(),
         index: vcx.core.content().index_stamp(),
         tree: survey.tree_version,
-        sized: vcx.sized_count(),
+        sized: vcx.status().sized_folders,
         mode: ScapeMode::ruling(vcx.core.mode()),
         prune: fsn.prune_version,
     }

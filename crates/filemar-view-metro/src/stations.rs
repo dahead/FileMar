@@ -176,7 +176,7 @@ impl Scene<'_> {
             if !tags.is_empty() {
                 let dots = marks::dots_width(tags);
                 let left = if before { end - m::TAG_GAP - dots } else { end + m::TAG_GAP };
-                marks::paint_dots(pt, left, y, tags, vcx.tag_colors(), c.ground);
+                marks::paint_dots(pt, left, y, tags, vcx.status().tag_colors, c.ground);
                 end = if before { left } else { left + dots };
             }
             // The top and "YOU" say how many subfolders they leave out.

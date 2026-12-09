@@ -41,7 +41,8 @@ impl Scape {
         let key = self.key(&vcx.read());
         let current = self.stage.is_current(key) && self.placed.is_for(vcx.core.folder(), key.mode);
         // Search results come from many folders: their platforms are no subfolders of the shown one.
-        if !is_landscape(&vcx.read()) || !current || vcx.in_search() || vcx.core.folder().as_os_str().is_empty() {
+        if !is_landscape(&vcx.read()) || !current || vcx.status().in_search || vcx.core.folder().as_os_str().is_empty()
+        {
             return;
         }
         self.fx.trail.note_trail(vcx.core.folder(), to);

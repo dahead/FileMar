@@ -27,7 +27,7 @@ use filemar_ui_base::theme::metrics as m;
 use filemar_view::core::BuiltStamp;
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
-use filemar_view::list_facts::{FindQuery, ListFacts};
+use filemar_view::list_facts::{FindQuery, ListFacts, ListStatus};
 use gpui::Rgba;
 use std::path::PathBuf;
 
@@ -330,11 +330,6 @@ impl<'a> ListInfo<'a> {
         (find.scope() == Scope::Folder).then_some(find.text())
     }
 
-    /// A quick filter chip is on.
-    pub(super) fn has_quick_filter(&self) -> bool {
-        !self.finding.find().quick().is_empty()
-    }
-
     /// Search results are shown instead of the folder's items.
     pub(super) fn in_search(&self) -> bool {
         self.finding.in_search()
@@ -425,10 +420,6 @@ impl<'a> ListInfo<'a> {
 
 /// The list's facts for the views: the same reads, through the port.
 impl ListFacts for ListInfo<'_> {
-    fn look_sections(&self) -> &ViewSections {
-        self.look
-    }
-
     fn display_name<'c>(&'c self, core: &'c ListCore, item: ItemIx) -> &'c str {
         ListInfo::display_name(self, core, item)
     }
@@ -484,36 +475,12 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::tag_set(self, item)
     }
 
-    fn tag_colors(&self) -> &[Rgba] {
-        ListInfo::tag_colors(self)
-    }
-
     fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>> {
         ListInfo::duplicate_marks(self, core)
     }
 
     fn folder_size_known(&self, item: ItemIx) -> bool {
         ListInfo::folder_size_known(self, item)
-    }
-
-    fn sized_count(&self) -> usize {
-        ListInfo::sized_count(self)
-    }
-
-    fn is_filtered(&self) -> bool {
-        ListInfo::is_filtered(self)
-    }
-
-    fn filter_text(&self) -> Option<&str> {
-        ListInfo::filter_text(self)
-    }
-
-    fn has_quick_filter(&self) -> bool {
-        ListInfo::has_quick_filter(self)
-    }
-
-    fn in_search(&self) -> bool {
-        ListInfo::in_search(self)
     }
 
     fn is_loading(&self, core: &ListCore) -> bool {
@@ -524,24 +491,19 @@ impl ListFacts for ListInfo<'_> {
         ListInfo::built_stamp(self, core)
     }
 
-    fn has_error(&self) -> bool {
-        ListInfo::has_error(self)
-    }
-
-    fn error_message(&self) -> Option<&str> {
-        ListInfo::error_message(self)
-    }
-
-    fn disk(&self) -> Option<DiskSpace> {
-        ListInfo::disk(self)
-    }
-
-    fn type_ahead(&self) -> Option<&str> {
-        ListInfo::type_ahead(self)
-    }
-
-    fn find_query(&self) -> Option<FindQuery<&str>> {
-        ListInfo::find_query(self)
+    fn status(&self) -> ListStatus<'_> {
+        ListStatus {
+            in_search: self.in_search(),
+            filtered: self.is_filtered(),
+            read_failed: self.has_error(),
+            error_message: self.error_message(),
+            disk: self.disk(),
+            type_ahead: self.type_ahead(),
+            find_query: self.find_query(),
+            sized_folders: self.sized_count(),
+            look: self.look,
+            tag_colors: self.tag_colors(),
+        }
     }
 
     fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {

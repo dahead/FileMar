@@ -1,6 +1,6 @@
 //! What a view may read of the list beyond its core ([`ListFacts`], a port): where items lie, their names and marks,
-//! the search box's filter, the read's state and messages. The list implements it (`ListInfo`
-//! borrows the parts it reads for one call); a view reads it through its [`super::view_cx::ViewCx`] only.
+//! and, as one value ([`ListStatus`]), the search box's filter, the read's state and messages. The list implements it
+//! (`ListInfo` borrows the parts it reads for one call); a view reads it through its [`super::view_cx::ViewCx`] only.
 
 use super::core::{BuiltStamp, ListCore};
 use super::rows::RowFacts;
@@ -35,12 +35,12 @@ pub trait ListFacts: RowFacts {
     /// real folder named like one by what the folder readers learned); `None` in a place without subfolders.
     fn item_place(&self, core: &ListCore, i: ItemIx) -> Option<Place>;
 
-    /// Where item `i` lies, without building its path (for the icon cache).
-    fn item_at<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>;
-
     /// Item `i` as a file on this computer, for its own icon or thumbnail; `None` on a server, inside an archive and
     /// in This PC.
     fn local_item<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> Option<LocalItem<'c>>;
+
+    /// Where item `i` lies, without building its path (for the icon cache).
+    fn item_at<'c>(&'c self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>;
 
     /// The place an item is (drive, user folder), which picks its icon.
     fn place(&self, core: &ListCore, item: ItemIx) -> Option<PlaceIcon>;
@@ -61,29 +61,11 @@ pub trait ListFacts: RowFacts {
     /// The tags of `item` read so far.
     fn tag_set(&self, item: ItemIx) -> TagSet;
 
-    /// The colors of the tags with a bit, by bit.
-    fn tag_colors(&self) -> &[Rgba];
-
     /// Per item: its duplicate group (`None`: a unique file).
     fn duplicate_marks(&self, core: &ListCore) -> ItemVec<Option<DuplicateGroup>>;
 
     /// Whether the size of folder `item` was calculated.
     fn folder_size_known(&self, item: ItemIx) -> bool;
-
-    /// Number of folders whose size is known.
-    fn sized_count(&self) -> usize;
-
-    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
-    fn is_filtered(&self) -> bool;
-
-    /// The search box's text while it filters the folder (it may be blank).
-    fn filter_text(&self) -> Option<&str>;
-
-    /// A quick filter chip is on.
-    fn has_quick_filter(&self) -> bool;
-
-    /// Search results are shown instead of the folder's items.
-    fn in_search(&self) -> bool;
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.
     fn is_loading(&self, core: &ListCore) -> bool;
@@ -91,26 +73,36 @@ pub trait ListFacts: RowFacts {
     /// What a view built once from the items stands for (the index stamp and a running search's growth).
     fn built_stamp(&self, core: &ListCore) -> BuiltStamp;
 
-    /// The folder could not be read.
-    fn has_error(&self) -> bool;
-
-    /// The status bar's message, if it is an error.
-    fn error_message(&self) -> Option<&str>;
-
-    /// Space on the shown folder's drive, if known.
-    fn disk(&self) -> Option<DiskSpace>;
-
-    /// What type-ahead collected while it is being typed.
-    fn type_ahead(&self) -> Option<&str>;
-
-    /// What the views' search marks look for: what type-ahead collects while it is typed, else the filter's text.
-    fn find_query(&self) -> Option<FindQuery<&str>>;
-
-    /// The views' sections of the list's look (`ViewLook`): a view reads its own with its `Section`.
-    fn look_sections(&self) -> &ViewSections;
+    /// What the list is busy with and shows besides its items ([`ListStatus`]).
+    fn status(&self) -> ListStatus<'_>;
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
     fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect);
+}
+
+/// What the list is busy with and shows besides its items, read at once: values that need nothing of the core.
+#[derive(Clone, Copy)]
+pub struct ListStatus<'a> {
+    /// Search results are shown instead of the folder's items.
+    pub in_search: bool,
+    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
+    pub filtered: bool,
+    /// The folder could not be read.
+    pub read_failed: bool,
+    /// The status bar's message, if it is an error (the first-person and platformer views show it in their HUD).
+    pub error_message: Option<&'a str>,
+    /// Space on the shown folder's drive, if known.
+    pub disk: Option<DiskSpace>,
+    /// What type-ahead collected while it is being typed.
+    pub type_ahead: Option<&'a str>,
+    /// What the views' search marks look for: what type-ahead collects while it is typed, else the filter's text.
+    pub find_query: Option<FindQuery<&'a str>>,
+    /// Number of folders whose size is known.
+    pub sized_folders: usize,
+    /// The views' sections of the list's look (`ViewLook`): a view reads its own with its `Section`.
+    pub look: &'a ViewSections,
+    /// The colors of the tags with a bit, by bit.
+    pub tag_colors: &'a [Rgba],
 }
 
 /// What the views' search marks look for, as lowercase text (`T`: borrowed from the list, or kept by a view to tell

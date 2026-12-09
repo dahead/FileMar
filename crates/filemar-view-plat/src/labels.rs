@@ -176,7 +176,7 @@ fn paint_badge(vcx: &ViewRead<'_>, pt: &mut Painter, r: Rect, count: u32) {
 fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect) {
     let note = if vcx.is_loading() {
         t("plat.loading").to_owned()
-    } else if let Some(msg) = vcx.error_message() {
+    } else if let Some(msg) = vcx.status().error_message {
         tf!("plat.locked_level", msg)
     } else if vcx.core.shown().view().is_empty() {
         t("plat.empty_level").to_owned()

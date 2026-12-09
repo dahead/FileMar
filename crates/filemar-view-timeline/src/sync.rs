@@ -88,7 +88,7 @@ impl Timeline {
             self.towers.built_unit = None;
         }
         // The folder's own unit where it fits the items (no calendar math per frame).
-        let saved = super::LOOK.get(vcx.look_sections()).unit;
+        let saved = super::LOOK.get(vcx.status().look).unit;
         let unit = saved.filter(|u| self.scale.fitting.contains(u)).unwrap_or(self.scale.automatic);
         self.scale.unit = unit;
         if self.towers.built_unit != Some(unit) {

@@ -45,7 +45,7 @@ impl Beams {
     pub(super) fn update(&mut self, vcx: &mut ViewMut<'_>, sight: Sight<'_>, key: SceneKey) {
         let found = self.found(&vcx.read());
         let key = Some(key);
-        let query = vcx.find_query();
+        let query = vcx.status().find_query;
         let sought = self.sought.as_ref().map(FindQuery::as_ref);
         let same = match query {
             Some(query) => self.scene == key && sought == Some(query),

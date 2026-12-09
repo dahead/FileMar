@@ -233,7 +233,7 @@ impl Library {
             let it = vcx.core.listing().item(i);
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(RgbExt::to_rgba)).flatten();
-            let cover = (volume == Volume::Ebook && !vcx.in_search())
+            let cover = (volume == Volume::Ebook && !vcx.status().in_search)
                 .then(|| self.local_shelf(vcx, shelf))
                 .flatten()
                 .map(|folder| Cover { folder, name: vcx.core.listing().os_name(i), stamp: ThumbStamp::of(it) });

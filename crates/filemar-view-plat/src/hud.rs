@@ -104,7 +104,7 @@ impl PlatHud {
         let y = bar.center().y;
         let (text, dim) = (tp::PLATE_TEXT, tp::PLATE_DIM);
         let mut right = bar.right() - tp::HUD_PAD;
-        if let Some(disk) = vcx.disk().filter(|d| d.total > 0) {
+        if let Some(disk) = vcx.status().disk.filter(|d| d.total > 0) {
             let share = disk.free as f32 / disk.total as f32;
             let mut free = String::new();
             filemar_ui_base::format::size_human(disk.free, &mut free);

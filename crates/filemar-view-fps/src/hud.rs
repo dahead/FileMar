@@ -78,7 +78,7 @@ impl FpsHud {
         let (text, dim) = (tf::PLATE_TEXT, tf::PLATE_DIM);
         // Right side first: the breadcrumbs get what is left.
         let mut right = bar.right() - tf::HUD_PAD;
-        if let Some(disk) = vcx.disk().filter(|d| d.total > 0) {
+        if let Some(disk) = vcx.status().disk.filter(|d| d.total > 0) {
             let share = disk.free as f32 / disk.total as f32;
             let mut free = String::new();
             filemar_ui_base::format::size_human(disk.free, &mut free);
@@ -173,7 +173,7 @@ impl FpsHud {
 fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
     let note = if vcx.is_loading() {
         t("fps.loading").to_owned()
-    } else if let Some(msg) = vcx.error_message() {
+    } else if let Some(msg) = vcx.status().error_message {
         tf!("fps.locked", msg)
     } else if vcx.core.shown().view().is_empty() {
         t("fps.empty_room").to_owned()
