@@ -6,7 +6,7 @@ use crate::list::receive::Async;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{ItemIx, ItemMeta, Listing};
 use filemar_fs::usage::{self, MediaFormat, MediaInfo};
-use filemar_view::core::{Content, IndexStamp};
+use filemar_view::core::{IndexStamp, ListCore};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::PathBuf;
@@ -86,12 +86,12 @@ impl ItemFacts {
 
     /// A reload replaced `old` by the content's listing: the calculated sizes go over to the folders of the same
     /// names. Returns whether there were any.
-    pub(super) fn carry(&mut self, old: &Listing, content: &mut Content) -> bool {
-        if self.sizes.generation != content.load_generation() || self.sizes.items.is_empty() {
+    pub(super) fn carry(&mut self, old: &Listing, core: &mut ListCore) -> bool {
+        if self.sizes.generation != core.content().load_generation() || self.sizes.items.is_empty() {
             return false;
         }
         let sized = std::mem::take(&mut self.sizes.items);
-        self.sizes.items = carry_sizes(old, &sized, content.listing_mut());
+        self.sizes.items = core.edit_items(|listing| carry_sizes(old, &sized, listing));
         true
     }
 

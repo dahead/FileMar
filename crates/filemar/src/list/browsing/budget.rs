@@ -120,11 +120,7 @@ impl FileList {
         // Marks the list stale too: it reads its folder when shown.
         self.browsing.unload(self.core.viewport().scroll().offset, selected);
         self.lifecycle(Lifecycle::Unloaded);
-        self.take_listing();
-        *self.core.shown_mut().order_mut() = Vec::new();
-        *self.core.shown_mut().view_mut() = Vec::new();
-        self.core.sel_mut().reset(0);
-        self.core.content_mut().reset_names();
+        self.drop_items();
         true
     }
 

@@ -142,10 +142,10 @@ impl StationItems {
         if let Some(item) = item {
             self.picked.clear();
             vcx.core.viewport_mut().scroll_mut().to_item = Some(item);
-            vcx.core.sel_mut().pick(item, gesture);
+            vcx.core.select().pick(item, gesture);
             return;
         }
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         let picked = &mut self.picked;
         match (gesture, picked.iter().position(|&n| n == node)) {
             (SelectGesture::Toggle, Some(pos)) => {
@@ -162,7 +162,7 @@ impl StationItems {
 
     /// Lets the list's selection and the picked stations go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         self.picked.clear();
     }
 

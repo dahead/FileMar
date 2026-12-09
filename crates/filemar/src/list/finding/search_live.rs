@@ -24,20 +24,11 @@ impl FileList {
         });
         let Some(i) = found else { return true };
         let meta = self.core.listing().meta(i);
-        let listing = self.listing_mut();
-        listing.mark_removed(i);
-        let new_i = listing.push_os(new, meta);
+        let new_i = self.core.replace_item(i, new, meta);
         if let Some(r) = self.finding.results_mut() {
             r.copy_hit(i);
         }
-        self.core.shown_mut().order_mut().retain(|&x| x != i);
-        self.core.shown_mut().order_mut().push(new_i);
-        let len = self.core.listing().len();
-        self.core.sel_mut().resize(len);
-        self.core.sel_mut().clear();
-        self.core.sel_mut().set(new_i, true);
-        self.core.sel_mut().set_cursor(Some(new_i));
-        self.core.sel_mut().set_anchor(Some(new_i));
+        self.core.select().only(new_i);
         self.resort();
         true
     }
@@ -77,20 +68,7 @@ impl FileList {
         if !self.core.content().accepts(stamp) || !self.finding.in_search() {
             return;
         }
-        for &i in gone {
-            if !self.core.listing().contains(i) {
-                continue;
-            }
-            self.listing_mut().mark_removed(i);
-            self.core.sel_mut().set(i, false);
-        }
-        // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).
-        let p = self.core.parts();
-        let listing = p.content.listing();
-        if p.sel.cursor().is_some_and(|c| listing.item(c).is_removed()) {
-            p.sel.set_cursor(None);
-        }
-        p.shown.order_mut().retain(|&i| !listing.item(i).is_removed());
+        self.core.remove_items(gone);
         self.rebuild_view();
     }
 }

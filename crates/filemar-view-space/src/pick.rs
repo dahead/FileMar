@@ -206,11 +206,11 @@ impl Space {
         self.picks.set_cursor(Some(node));
         if let Some(item) = item {
             self.nodes.picked.clear();
-            vcx.core.sel_mut().pick(item, gesture);
+            vcx.core.select().pick(item, gesture);
             self.picks.mark_seen(vcx.core.sel().cursor());
             return;
         }
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         let picked = &mut self.nodes.picked;
         match (gesture, picked.iter().position(|&n| n == node)) {
             (SelectGesture::Toggle, Some(pos)) => {
@@ -227,7 +227,7 @@ impl Space {
 
     /// Lets the list's selection and the picked nodes go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         self.nodes.picked.clear();
     }
 

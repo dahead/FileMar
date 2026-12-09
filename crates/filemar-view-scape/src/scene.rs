@@ -163,7 +163,7 @@ impl Placed {
     /// Whether the cursor item moved since the camera last followed it (a refresh that renumbers the items finds
     /// the followed one again by its name); notes it as followed when it did.
     fn cursor_moved(&mut self, vcx: &mut ViewMut<'_>) -> bool {
-        let moved = match self.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
+        let moved = match self.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
             // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);

@@ -116,7 +116,7 @@ pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target
                 .collect();
             let on = !near.iter().all(|&i| vcx.core.sel().is_selected(i));
             for &i in &near {
-                vcx.core.sel_mut().set(i, on);
+                vcx.core.select().set(i, on);
             }
             hud.toast(
                 vcx,
@@ -128,10 +128,10 @@ pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target
             );
         }
     } else if let Some(item) = item {
-        vcx.core.sel_mut().toggle(item);
+        vcx.core.select().toggle(item);
     }
     if let Some(item) = item {
-        vcx.core.sel_mut().set_cursor(Some(item));
+        vcx.core.select().set_cursor(Some(item));
     }
     vcx.notify();
 }
@@ -139,9 +139,9 @@ pub(crate) fn select(vcx: &mut ViewMut<'_>, level: &Level, target: Option<Target
 /// The context menu at the crosshair (`at`): of the aimed item (selected first), or of the folder.
 pub(crate) fn context_menu(vcx: &mut ViewMut<'_>, aimed: Option<ItemIx>, at: gpui::Point<gpui::Pixels>) {
     match aimed {
-        Some(item) if vcx.core.sel().is_selected(item) => vcx.core.sel_mut().set_cursor(Some(item)),
-        Some(item) => vcx.core.sel_mut().select_only(item),
-        None => vcx.core.sel_mut().clear(),
+        Some(item) if vcx.core.sel().is_selected(item) => vcx.core.select().set_cursor(Some(item)),
+        Some(item) => vcx.core.select().only(item),
+        None => vcx.core.select().clear(),
     }
     vcx.emit(ViewEvent::ContextMenu(at));
     vcx.notify();

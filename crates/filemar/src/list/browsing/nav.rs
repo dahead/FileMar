@@ -63,7 +63,7 @@ impl FileList {
         }
         // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
         // entered with the next folder's look must not read it.
-        *self.core.sel_mut() = Default::default();
+        self.core.forget_selection();
         // After the stash, which keeps the compare result and the tag paths of a complete listing. A read of the folder
         // shown so far (a first load the stash skipped, or a reload) belongs to that folder: it stops here, so none of
         // its batches reach the next folder's items.
@@ -71,10 +71,7 @@ impl FileList {
         if let Some(Snapshot { core, annotations, .. }) = self.browsing.take_cached(&place, case) {
             self.core.set_place(Some(core.place));
             self.load_look(views, cx);
-            self.set_listing(core.listing);
-            self.core.content_mut().reset_names();
-            *self.core.shown_mut().order_mut() = core.order;
-            *self.core.sel_mut() = core.sel;
+            self.core.restore_items(core.items);
             // Before the view is built: it groups by tag and needs the real paths.
             self.annotations.restore(annotations);
             self.core.viewport_mut().scroll_mut().reset_to = Some(core.scroll);
@@ -84,7 +81,7 @@ impl FileList {
                 self.rebuild_view();
             }
             self.update_colors(cx);
-            self.core.content_mut().new_load();
+            self.core.new_load();
             self.refresh(cx);
         } else {
             let saved_search = matches!(place, Place::SavedSearch(_));
@@ -124,17 +121,13 @@ impl FileList {
         }
         let Some(place) = self.core.take_place() else { return };
         let core = CoreStash {
-            listing: self.take_listing(),
+            items: self.take_items(),
             place,
-            order: std::mem::take(self.core.shown_mut().order_mut()),
             sort: self.core.shown().sort(),
             folders: self.core.shown().folders(),
-            sel: std::mem::take(self.core.sel_mut()),
             scroll: self.core.viewport().scroll().offset,
         };
         self.browsing.keep(core, self.annotations.stash());
-        self.core.shown_mut().view_mut().clear();
-        self.core.content_mut().reset_names();
     }
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
@@ -163,7 +156,7 @@ impl FileList {
         self.start_loading(true, cx);
         filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::Refresh);
         // The views compare it with the one their scans were made for.
-        self.core.content_mut().new_refresh();
+        self.core.new_refresh();
         self.browsing.reselect(names);
         cx.notify();
     }
@@ -211,30 +204,19 @@ impl FileList {
             self.browsing.mark_stale();
             return;
         }
-        let p = self.core.parts();
-        let (sort, folders) = (p.shown.sort(), p.shown.folders());
+        let key = self.core.shown().sort().key;
         // Ranks from the listing alone: a column that needs the list's facts is sorted again with them below.
         let registry = crate::app::columns::registry();
-        let ranks = |l: &Listing| order::ranks(registry, sort.key, &SortCx { listing: l, list: None });
-        let applied = p.content.apply_changes(p.shown.order_mut(), &ranks, sort.direction, folders, changes);
-        if order::column(registry, sort.key).needs.any(Needs::FACTS) {
+        let ranks = |l: &Listing| order::ranks(registry, key, &SortCx { listing: l, list: None });
+        // Removed items leave the selection there too.
+        let applied = self.core.apply_changes(&ranks, changes);
+        if order::column(registry, key).needs.any(Needs::FACTS) {
             self.resort();
         }
-        let len = self.core.listing().len();
-        self.core.sel_mut().resize(len);
         let learned = SettingsStore::read(cx).list.max_learned_folders;
         if let Some(folder) = self.core.local_folder() {
             for &i in applied.added.iter().filter(|&&i| self.core.listing().item(i).is_dir()) {
                 crate::archive::note_folder(folder, self.core.listing().os_name(i), learned);
-            }
-        }
-        for &i in &applied.removed {
-            self.core.sel_mut().set(i, false);
-            if self.core.sel().cursor() == Some(i) {
-                self.core.sel_mut().set_cursor(None);
-            }
-            if self.core.sel().anchor() == Some(i) {
-                self.core.sel_mut().set_anchor(None);
             }
         }
         // Before the view changes: the views still know where the gone items stood.
@@ -269,7 +251,7 @@ impl FileList {
             // A reload keeps a rename (followed by name when it is done), a press (found again by name) and a rubber
             // band in progress; a read from scratch does not.
             self.clear_items(Cleared::Read);
-            self.core.content_mut().new_load();
+            self.core.new_load();
             *self.core.pointer_mut() = Default::default();
         }
         let ahead = match keep {

@@ -85,7 +85,7 @@ impl ViewMouse for Plat {
                     Some(item) => {
                         // Runs to the file (or stack) or house of the item (a double click opens or enters it there).
                         let Some(x) = self.course.item_x(&vcx.read(), item) else { return vcx.notify() };
-                        vcx.core.sel_mut().set_cursor(Some(item));
+                        vcx.core.select().set_cursor(Some(item));
                         let arrival = if e.click_count >= 2 { Arrival::Use } else { Arrival::Select };
                         self.player.run_to(x, Some(vcx.core.content().named_ref(item)), arrival);
                     }

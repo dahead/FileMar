@@ -161,7 +161,7 @@ impl FileList {
         for path in paths {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };
             if case.path_key(parent) == folder
-                && let Some(i) = self.core.content_mut().lookup(name)
+                && let Some(i) = self.core.lookup(name)
             {
                 items.push(i);
             }

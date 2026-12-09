@@ -191,11 +191,11 @@ impl FileList {
         let s = SettingsStore::read(cx);
         let mut fx = Effects::NONE;
         if self.core.shown().show_hidden() != s.list.show_hidden {
-            self.core.shown_mut().set_show_hidden(s.list.show_hidden);
+            self.core.set_show_hidden(s.list.show_hidden);
             fx |= Effects::REBUILD;
         }
         if self.core.shown().folders() != s.list.folder_placement {
-            self.core.shown_mut().set_folders(s.list.folder_placement);
+            self.core.set_folders(s.list.folder_placement);
             fx |= Effects::RESORT;
         }
         self.reshape(fx);
@@ -210,7 +210,7 @@ impl FileList {
     /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
     pub(crate) fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if self.core.shown().sort() != sort {
-            self.core.shown_mut().set_sort(sort);
+            self.core.set_sort(sort);
             self.apply(Effects::RESORT | Effects::NOTIFY, cx);
         }
     }
@@ -219,8 +219,9 @@ impl FileList {
         let _span = filemar_ui_base::trace::span("sort");
         let ranks = self.sort_ranks();
         let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
-        let p = self.core.parts();
-        filemar_fs::listing::sort_indices(p.content.listing(), p.shown.order_mut(), &ranks, sort.direction, folders);
+        self.core.change_order(|listing, order| {
+            filemar_fs::listing::sort_indices(listing, order, &ranks, sort.direction, folders);
+        });
         self.rebuild_view();
     }
 
@@ -234,7 +235,7 @@ impl FileList {
     }
 
     pub(super) fn rebuild_view(&mut self) {
-        let mut view = std::mem::take(self.core.shown_mut().view_mut());
+        let mut view = self.core.take_shown();
         let filter = self.compiled_filter();
         let now = self.core.content().index_stamp();
         let inputs = shaping::ShapeInputs {
@@ -246,12 +247,11 @@ impl FileList {
             tag: self.annotations.tag_stage(self.finding.find().quick().tag.as_ref(), now),
         };
         let counts = shaping::shape(self.core.listing(), self.core.shown().order(), &inputs, &mut view);
-        *self.core.shown_mut().view_mut() = view;
         self.annotations.compare_mut().set_filtered(counts);
         // Groups after the chips: `Grouping` writes its rows for exactly the items that stay.
-        self.apply_groups();
-        let p = self.core.parts();
-        p.sel.keep_only(p.shown.view());
+        self.apply_groups(&mut view);
+        // What is not shown leaves the selection.
+        self.core.set_shown(view);
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).
@@ -267,19 +267,14 @@ impl FileList {
         if names.is_empty() {
             return;
         }
-        let p = self.core.parts();
-        p.sel.clear();
-        let listing = p.content.listing();
-        let by_name: HashMap<&OsStr, ItemIx> = p.shown.view().iter().map(|&i| (listing.os_name(i), i)).collect();
-        let mut first = None;
-        for name in &names {
-            if let Some(&item) = by_name.get(name.as_os_str()) {
-                p.sel.set(item, true);
-                first.get_or_insert(item);
-            }
-        }
-        self.core.sel_mut().set_cursor(first);
-        self.core.sel_mut().set_anchor(first);
+        let listing = self.core.listing();
+        let by_name: HashMap<&OsStr, ItemIx> =
+            self.core.shown().view().iter().map(|&i| (listing.os_name(i), i)).collect();
+        let items: Vec<ItemIx> = names.iter().filter_map(|name| by_name.get(name.as_os_str()).copied()).collect();
+        let first = items.first().copied();
+        self.core.select().exactly(items);
+        self.core.select().set_cursor(first);
+        self.core.select().set_anchor(first);
         self.core.viewport_mut().scroll_mut().to_item = first;
         if rename && first.is_some() {
             self.begin_rename(cx);

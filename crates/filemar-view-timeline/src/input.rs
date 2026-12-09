@@ -174,13 +174,13 @@ impl Timeline {
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
         let items = towers.flat_map(|i| order.by_pos.of(self.sky[i].positions()).iter().copied());
-        vcx.core.sel_mut().apply_band(items);
+        vcx.core.select().apply_band(items);
     }
 
     fn end_press(&mut self, vcx: &mut ViewMut<'_>) {
         self.input.press = None;
         if self.input.range.take().is_some() {
-            vcx.core.sel_mut().end_band();
+            vcx.core.select().end_band();
         }
         vcx.core.viewport_mut().scroll_mut().release();
     }
@@ -190,22 +190,22 @@ impl Timeline {
         match press.on {
             PressOn::Hit(Hit::Segment(_) | Hit::Cut { .. }) => {
                 if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
-                    vcx.core.sel_mut().select_only(item);
+                    vcx.core.select().only(item);
                 }
             }
             PressOn::Hit(Hit::Label(stretch)) => {
                 if !press.command {
-                    vcx.core.sel_mut().clear();
+                    vcx.core.select().clear();
                 }
                 let Some(order) = self.order(&vcx.read()) else { return };
                 let range = self.sky.positions_in(stretch);
                 for pos in range {
-                    vcx.core.sel_mut().set(order.by_pos[pos], true);
+                    vcx.core.select().set(order.by_pos[pos], true);
                 }
                 if let Some(last) = range.last() {
                     let (first, last) = (order.by_pos[range.start()], order.by_pos[last]);
-                    vcx.core.sel_mut().set_anchor(Some(first));
-                    vcx.core.sel_mut().set_cursor(Some(last));
+                    vcx.core.select().set_anchor(Some(first));
+                    vcx.core.select().set_cursor(Some(last));
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
                     if let Some(i) = self.sky.tower_of(range.start()) {
@@ -213,7 +213,7 @@ impl Timeline {
                     }
                 }
             }
-            PressOn::Sky | PressOn::Hit(Hit::Gap(_)) if !press.command => vcx.core.sel_mut().clear(),
+            PressOn::Sky | PressOn::Hit(Hit::Gap(_)) if !press.command => vcx.core.select().clear(),
             PressOn::Sky | PressOn::Hit(Hit::Gap(_)) | PressOn::ScrollBar => {}
         }
     }
@@ -255,15 +255,15 @@ impl Timeline {
         let item = order.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
-            vcx.core.sel_mut().select_range(
+            vcx.core.select().range_in(
                 order.by_pos.as_slice(),
                 Row::new(target.as_usize()),
                 if command { SelectMode::Add } else { SelectMode::Replace },
             );
         } else if command {
-            vcx.core.sel_mut().set_cursor(Some(item));
+            vcx.core.select().set_cursor(Some(item));
         } else {
-            vcx.core.sel_mut().select_only(item);
+            vcx.core.select().only(item);
         }
         vcx.core.viewport_mut().set_keyboard_focus(true);
         vcx.notify();
@@ -323,7 +323,7 @@ impl ViewMouse for Timeline {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
                 if let Some((_, item)) = segment {
                     self.input.press = None;
-                    vcx.core.sel_mut().select_only(item);
+                    vcx.core.select().only(item);
                     vcx.request(ListRequest::OpenSelected);
                     return vcx.notify();
                 }
@@ -334,25 +334,25 @@ impl ViewMouse for Timeline {
                     if mods.shift
                         && let Some(order) = order
                     {
-                        vcx.core.sel_mut().select_range(
+                        vcx.core.select().range_in(
                             order.by_pos.as_slice(),
                             Row::new(pos.as_usize()),
                             if command { SelectMode::Add } else { SelectMode::Replace },
                         );
                     } else if command {
-                        vcx.core.sel_mut().toggle(item);
+                        vcx.core.select().toggle(item);
                     } else if vcx.core.sel().is_selected(item) {
                         press.pending_single = Some(vcx.core.content().item_ref(item));
-                        vcx.core.sel_mut().set_cursor(Some(item));
-                        vcx.core.sel_mut().set_anchor(Some(item));
+                        vcx.core.select().set_cursor(Some(item));
+                        vcx.core.select().set_anchor(Some(item));
                     } else {
-                        vcx.core.sel_mut().select_only(item);
+                        vcx.core.select().only(item);
                     }
                     // The view does not chase an item the user just clicked.
                     self.follows_cursor(vcx.core);
                 }
                 None if on == PressOn::Sky => {
-                    vcx.core.sel_mut().begin_band(if command { SelectMode::Add } else { SelectMode::Replace })
+                    vcx.core.select().begin_band(if command { SelectMode::Add } else { SelectMode::Replace })
                 }
                 None => {}
             },
@@ -435,12 +435,12 @@ impl ViewMouse for Timeline {
                             }
                         };
                         if vcx.core.sel().is_selected(item) {
-                            vcx.core.sel_mut().set_cursor(Some(item));
+                            vcx.core.select().set_cursor(Some(item));
                         } else {
-                            vcx.core.sel_mut().select_only(item);
+                            vcx.core.select().only(item);
                         }
                     }
-                    _ if !press.command => vcx.core.sel_mut().clear(),
+                    _ if !press.command => vcx.core.select().clear(),
                     _ => {}
                 }
                 self.follows_cursor(vcx.core);

@@ -1,30 +1,30 @@
-//! The list's own changes of its items (through `core::Content`): taking them out with what names an item by
-//! its bare number, and handing them to workers with their stamp.
+//! The list's own changes of its items (through the core's operations): taking them out with what names an item
+//! by its bare number, and handing them to workers with their stamp.
 
 use super::FileList;
 use filemar_fs::listing::Listing;
-use filemar_view::core::ListingStamp;
+use filemar_view::core::{Items, ListingStamp};
 use std::sync::Arc;
 
 impl FileList {
-    /// The items for a change in place (watcher changes, new batches, sizes): indices keep their meaning. Copies the
-    /// listing only while a worker still reads the old one.
-    pub(super) fn listing_mut(&mut self) -> &mut Listing {
-        self.core.content_mut().listing_mut()
+    /// Takes the items out with their order and selection (into the folder cache), leaving none.
+    pub(super) fn take_items(&mut self) -> Items {
+        self.forget_item_numbers();
+        self.core.take_items()
     }
 
-    /// Replaces the items and returns the old ones.
-    pub(super) fn set_listing(&mut self, listing: Arc<Listing>) -> Arc<Listing> {
-        self.core.content_mut().set_listing(listing)
+    /// Empties the items, their order and the selection, giving their memory back.
+    pub(super) fn drop_items(&mut self) {
+        self.forget_item_numbers();
+        self.core.clear_items();
     }
 
-    /// Takes the items out (into the folder cache), leaving an empty listing. What names an item by its bare number
-    /// goes with them: the rename in progress and the item to scroll to in the next paint (a search, a read from
-    /// scratch or a saved search that is gone would leave them naming other items or none).
-    pub(super) fn take_listing(&mut self) -> Arc<Listing> {
+    /// What names an item by its bare number goes when the items do: the rename in progress and the item to scroll
+    /// to in the next paint (a search, a read from scratch or a saved search that is gone would leave them naming
+    /// other items or none).
+    fn forget_item_numbers(&mut self) {
         self.rename.end();
         self.core.viewport_mut().scroll_mut().to_item = None;
-        self.set_listing(Arc::default())
     }
 
     /// Shared handle of the items for a worker, with what they are: (folder load, index epoch, content version).

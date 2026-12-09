@@ -76,7 +76,7 @@ impl Library {
         let scale = window.scale_factor();
         let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {
-            vcx.core.content_mut().icon_generation(icons);
+            vcx.core.icon_generation(icons);
             let mut pt = Painter::new(window, cx);
             pt.clipped(whole, |pt| {
                 self.paint_library_case(&vcx.read(), pt, &colors);

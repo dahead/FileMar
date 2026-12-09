@@ -200,14 +200,14 @@ impl Scape {
         cx: &mut App,
     ) {
         if let Some(item) = pending_single.and_then(|r| vcx.core.content().resolve(r)) {
-            vcx.core.sel_mut().select_only(item);
+            vcx.core.select().only(item);
         }
         match owner.and_then(|o| self.stage.scene.block_of(o)) {
             Some(b) => self.go_to(vcx, b, cx),
             None => match pick_way(&self.stage.scene, &self.paint.projector(&self.rig.camera), p) {
                 Some(member) => self.travel(vcx, member, cx),
                 None => {
-                    vcx.core.sel_mut().clear();
+                    vcx.core.select().clear();
                     self.picked.clear();
                 }
             },

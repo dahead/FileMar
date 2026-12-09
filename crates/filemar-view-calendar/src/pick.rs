@@ -66,14 +66,14 @@ impl Calendar {
         match item {
             Some(item) => {
                 self.picked.clear();
-                vcx.core.sel_mut().set(item, on);
+                vcx.core.select().set(item, on);
                 if on {
-                    vcx.core.sel_mut().set_cursor(Some(item));
+                    vcx.core.select().set_cursor(Some(item));
                 }
             }
             None => {
                 let Some(&file) = self.days.files().get(r) else { return };
-                vcx.core.sel_mut().clear();
+                vcx.core.select().clear();
                 self.picked.set(file, on);
             }
         }
@@ -81,7 +81,7 @@ impl Calendar {
 
     /// Lets the list's selection and the picked files go.
     pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         self.picked.clear();
     }
 

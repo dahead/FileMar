@@ -168,7 +168,7 @@ impl FileList {
         if self.core.sel().cursor().is_none()
             && let Some(&first) = self.core.shown().view().first()
         {
-            self.core.sel_mut().select_only(first);
+            self.core.select().only(first);
             self.core.viewport_mut().scroll_mut().to_item = Some(first);
         }
         self.core.viewport_mut().set_keyboard_focus(true);

@@ -159,7 +159,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         let style = RowsStyle { icon, stripes };
         let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
-            self.core.content_mut().icon_generation(icons);
+            self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             // In the rows of small icons only a large enough zoom shows thumbnails.

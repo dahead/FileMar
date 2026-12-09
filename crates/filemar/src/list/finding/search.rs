@@ -146,7 +146,7 @@ impl FileList {
     ) {
         // The read stops; the error, the message and the folder colors go.
         self.clear_items(Cleared::Search);
-        self.core.content_mut().new_load();
+        self.core.new_load();
         self.core.viewport_mut().scroll_mut().reset_to = Some(filemar_ui_base::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
@@ -176,24 +176,19 @@ impl FileList {
 
     /// Takes the hits found since the last call; returns whether anything changed.
     pub(in crate::list) fn receive_search(&mut self) -> bool {
-        let first_new = self.core.listing().len();
         let Some(r) = self.finding.results_mut() else { return false };
         let core = &mut self.core;
-        let changed = r.receive(|hits| {
-            core.content_mut().listing_mut().append(hits);
-            let len = core.listing().len();
-            core.sel_mut().resize(len);
-        });
-        if first_new < self.core.listing().len() {
+        let mut new: Vec<ItemIx> = Vec::new();
+        let changed = r.receive(|hits| new.extend(core.append_items(hits)));
+        if !new.is_empty() {
             // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
             // long search quadratic on the UI thread.
-            let mut new: Vec<ItemIx> = self.core.listing().ixs().skip(first_new).collect();
             let (sort, folders) = (self.core.shown().sort(), self.core.shown().folders());
             let ranks = self.sort_ranks();
-            let p = self.core.parts();
-            let listing = p.content.listing();
-            filemar_fs::listing::sort_indices(listing, &mut new, &ranks, sort.direction, folders);
-            filemar_fs::listing::merge_sorted(listing, p.shown.order_mut(), &new, &ranks, sort.direction, folders);
+            self.core.change_order(|listing, order| {
+                filemar_fs::listing::sort_indices(listing, &mut new, &ranks, sort.direction, folders);
+                filemar_fs::listing::merge_sorted(listing, order, &new, &ranks, sort.direction, folders);
+            });
             self.rebuild_view();
         }
         changed

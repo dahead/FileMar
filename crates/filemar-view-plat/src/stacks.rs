@@ -201,10 +201,10 @@ impl Exhibits {
         let all = members.iter().all(|&m| vcx.core.sel().is_selected(m));
         for m in members {
             if all == vcx.core.sel().is_selected(m) {
-                vcx.core.sel_mut().toggle(m);
+                vcx.core.select().toggle(m);
             }
         }
-        vcx.core.sel_mut().set_cursor(Some(item));
+        vcx.core.select().set_cursor(Some(item));
     }
 
     /// Whether every file of item `item` is selected (a stack's flag shows then).

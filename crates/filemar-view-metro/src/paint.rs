@@ -84,7 +84,7 @@ impl Metro {
         // The station's tooltip, or (on the board) that of a shortened name.
         let old_list_tip = vcx.core.pointer_mut().tip.take().map(|t| t.1);
         with_icons(vcx.host(), cx, |icons, cx| {
-            vcx.core.content_mut().icon_generation(icons);
+            vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             self.build(vcx, &mut pt, orientation, now, travel);

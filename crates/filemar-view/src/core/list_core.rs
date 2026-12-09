@@ -2,6 +2,11 @@
 //! ([`Content`]), which of them are shown in which order ([`Shown`]), the selection, the geometry of the last paint
 //! ([`Viewport`]), the pointer – and the channel of the views' workers. The rest of the app's `FileList` (loading,
 //! caching, grouping, marks, search) stays out of the views' reach.
+//!
+//! The items, their order and the selection depend on one another, so they are read-only here and change only
+//! through the core's operations (`core::items`, and [`ListCore::select`] for the user's gestures). The viewport, the pointer and the selection below the folder
+//! depend on nothing else in the core (the last paint's geometry, a gesture in progress, the library's books), so
+//! the views change them directly (`viewport_mut`, `pointer_mut`, `deep_mut`).
 
 use super::content::Content;
 use super::shown::Shown;
@@ -28,9 +33,9 @@ pub struct ListCore {
     folder: PathBuf,
     /// Changed only by the app's `FileList::switch_mode`, through [`Self::replace_mode`].
     mode: ModeId,
-    content: Content,
-    shown: Shown,
-    sel: Selection,
+    pub(super) content: Content,
+    pub(super) shown: Shown,
+    pub(super) sel: Selection,
     /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
     deep: DeepSelection,
     viewport: Viewport,
@@ -42,13 +47,6 @@ pub struct ListCore {
     list: EntityId,
     /// The palette of the last render.
     palette: &'static Palette,
-}
-
-/// The items, the shown order and the selection at once, for a call that reads one while it changes another.
-pub struct Parts<'a> {
-    pub content: &'a mut Content,
-    pub shown: &'a mut Shown,
-    pub sel: &'a mut Selection,
 }
 
 impl ListCore {
@@ -87,10 +85,6 @@ impl ListCore {
         &self.content
     }
 
-    pub fn content_mut(&mut self) -> &mut Content {
-        &mut self.content
-    }
-
     /// The shown folder's items.
     pub fn listing(&self) -> &Listing {
         self.content.listing()
@@ -100,16 +94,8 @@ impl ListCore {
         &self.shown
     }
 
-    pub fn shown_mut(&mut self) -> &mut Shown {
-        &mut self.shown
-    }
-
     pub fn sel(&self) -> &Selection {
         &self.sel
-    }
-
-    pub fn sel_mut(&mut self) -> &mut Selection {
-        &mut self.sel
     }
 
     pub fn deep(&self) -> &DeepSelection {
@@ -134,11 +120,6 @@ impl ListCore {
 
     pub fn pointer_mut(&mut self) -> &mut PointerState {
         &mut self.pointer
-    }
-
-    /// The items, the shown order and the selection at once (one changed while another is read).
-    pub fn parts(&mut self) -> Parts<'_> {
-        Parts { content: &mut self.content, shown: &mut self.shown, sel: &mut self.sel }
     }
 
     /// The sending end for the worker messages of view `view`.

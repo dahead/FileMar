@@ -56,7 +56,7 @@ impl Picked {
 
     /// Picks the scanned item `node` as `pick` says; the list's selection goes.
     pub(super) fn pick_node(&mut self, vcx: &mut ViewMut<'_>, node: NodeId, pick: Pick) {
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         let picked = &mut self.nodes;
         match (pick, picked.iter().position(|&n| n == node)) {
             (Pick::Toggle, Some(pos)) => {
@@ -77,12 +77,12 @@ impl Picked {
             Owner::Row(row) => {
                 self.clear();
                 if let Some(item) = row.item(vcx.core.shown().view()) {
-                    vcx.core.sel_mut().select_only(item);
+                    vcx.core.select().only(item);
                 }
             }
             Owner::Node(n) => self.pick_node(vcx, n, Pick::Alone),
             Owner::Root | Owner::Behind(_) => {
-                vcx.core.sel_mut().clear();
+                vcx.core.select().clear();
                 self.clear();
             }
         }

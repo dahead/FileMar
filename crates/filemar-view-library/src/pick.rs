@@ -104,9 +104,9 @@ impl Library {
     /// Selects (`on`) or deselects `spot`.
     fn set(&mut self, vcx: &mut ViewMut<'_>, spot: Spot, on: bool) {
         if let Some(item) = self.item(&vcx.read(), spot) {
-            vcx.core.sel_mut().set(item, on);
+            vcx.core.select().set(item, on);
             if on {
-                vcx.core.sel_mut().set_cursor(Some(item));
+                vcx.core.select().set_cursor(Some(item));
                 self.picks.mark_seen(vcx.core.sel().cursor());
             }
             return;
@@ -178,7 +178,7 @@ impl Library {
 
     /// Lets the list's selection and the books selected below the folder go.
     pub(crate) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
-        vcx.core.sel_mut().clear();
+        vcx.core.select().clear();
         vcx.core.deep_mut().clear();
     }
 

@@ -36,7 +36,7 @@ impl PlayerControl {
         // The target file was removed: the walk stops. A refresh that renumbers the items finds it again by its name,
         // and the walk goes on to where it stands in the level built since.
         let before = g.item;
-        let target = g.item.as_mut().map(|r| vcx.core.content_mut().resolve_named(r));
+        let target = g.item.as_mut().map(|r| vcx.core.resolve_named(r));
         if target == Some(None) {
             self.auto = None;
             return None;
@@ -57,7 +57,7 @@ impl PlayerControl {
             self.auto = None;
             self.body.halt();
             if let Some(item) = target.flatten() {
-                vcx.core.sel_mut().set_cursor(Some(item));
+                vcx.core.select().set_cursor(Some(item));
                 match g.arrival {
                     Arrival::Select => {}
                     Arrival::Use => self.pending_use = Some(item),

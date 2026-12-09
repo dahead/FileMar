@@ -22,27 +22,19 @@ impl FileList {
         while let Some(msg) = self.browsing.poll() {
             match msg {
                 Msg::Batch(batch) => {
-                    let start = self.core.listing().len();
-                    self.listing_mut().append(batch);
-                    self.core.content_mut().reset_names();
-                    let p = self.core.parts();
-                    p.shown.order_mut().extend(p.content.listing().ixs().skip(start));
-                    p.sel.resize(p.content.listing().len());
+                    let new = self.core.append_items(batch);
+                    self.core.change_order(|_, order| order.extend(new));
                     changed = true;
                 }
                 Msg::Complete { listing, order, sorting } => {
                     let _span = filemar_ui_base::trace::span_n("listing replaced", listing.len());
-                    let old = self.set_listing(std::sync::Arc::new(listing));
+                    let old = self.core.replace_items(std::sync::Arc::new(listing), order);
                     for note in self.browsing.loader_mut().map(Loader::take_held).unwrap_or_default() {
                         self.annotations.take_note(note);
                     }
                     // The worker sorted without the calculated folder sizes.
-                    let sizes = self.annotations.replaced(&old, self.core.content_mut());
+                    let sizes = self.annotations.replaced(&old, &mut self.core);
                     self.rename.follow(self.core.listing());
-                    self.core.content_mut().reset_names();
-                    *self.core.shown_mut().order_mut() = order;
-                    let len = self.core.listing().len();
-                    self.core.sel_mut().reset(len);
                     let now = Sorting { order: self.core.shown().sort(), folders: self.core.shown().folders() };
                     // The worker sorted without the list's facts (search hits, media facts, tags, marks) too.
                     let facts = self.sorted_by_needing(Needs::FACTS);

@@ -59,7 +59,7 @@ impl FileList {
             Some(Key::End) => Nav::End,
             Some(Key::Space) if command && !mods.alt => {
                 if let Some(item) = self.core.sel().cursor() {
-                    self.core.sel_mut().toggle(item);
+                    self.core.select().toggle(item);
                     self.core.viewport_mut().set_keyboard_focus(true);
                     cx.notify();
                 }
@@ -135,13 +135,11 @@ impl FileList {
         let item = self.core.shown().view()[row];
         let command = mods.control || mods.platform;
         if mods.shift {
-            let p = self.core.parts();
-            let (view, sel) = (p.shown.view(), p.sel);
-            sel.select_range(view, row, if command { SelectMode::Add } else { SelectMode::Replace });
+            self.core.select().range(row, if command { SelectMode::Add } else { SelectMode::Replace });
         } else if command {
-            self.core.sel_mut().set_cursor(Some(item));
+            self.core.select().set_cursor(Some(item));
         } else {
-            self.core.sel_mut().select_only(item);
+            self.core.select().only(item);
         }
         self.core.viewport_mut().scroll_mut().to_item = Some(item);
         self.core.viewport_mut().set_keyboard_focus(true);

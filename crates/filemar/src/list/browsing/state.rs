@@ -8,15 +8,15 @@ use crate::list::loader::{Loader, Msg};
 use crate::list::read_error::ReadError;
 use crate::list::{Cleared, Lifecycle};
 use filemar_core::settings::SortOrder;
-use filemar_fs::listing::{FolderPlacement, ItemIx, Listing, Selection};
+use filemar_fs::listing::FolderPlacement;
 use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_platform::DiskSpace;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::notice::{Notice, Shown};
+use filemar_view::core::Items;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
 use std::time::Instant;
 
 /// Results of the workers for [`Browsing`] alone.
@@ -33,11 +33,10 @@ const CACHED_FOLDERS: usize = 8;
 /// What the list itself puts into the cache and sets again: the place, its items and how they were shown.
 pub(super) struct CoreStash {
     pub(super) place: Place,
-    pub(super) listing: Arc<Listing>,
-    pub(super) order: Vec<ItemIx>,
+    /// The items with their order and selection.
+    pub(super) items: Items,
     pub(super) sort: SortOrder,
     pub(super) folders: FolderPlacement,
-    pub(super) sel: Selection,
     pub(super) scroll: V2,
 }
 
@@ -55,8 +54,7 @@ pub(super) struct Snapshot {
 impl Snapshot {
     /// Heap bytes it keeps.
     fn heap_bytes(&self) -> usize {
-        let core = self.core.listing.heap_bytes() + self.core.order.capacity() * size_of::<u32>();
-        core + self.annotations.heap_bytes()
+        self.core.items.heap_bytes() + self.annotations.heap_bytes()
     }
 }
 

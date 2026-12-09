@@ -43,11 +43,7 @@ impl FileList {
 
     /// Empties the items, their shown order and the selection, and tells the parts ([`Lifecycle::ItemsCleared`]).
     pub(in crate::list) fn clear_items(&mut self, why: Cleared) {
-        self.take_listing();
-        self.core.content_mut().reset_names();
-        self.core.shown_mut().order_mut().clear();
-        self.core.shown_mut().view_mut().clear();
-        self.core.sel_mut().reset(0);
+        self.drop_items();
         self.lifecycle(Lifecycle::ItemsCleared(why));
     }
 }

@@ -128,7 +128,7 @@ impl FileList {
     /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
     /// builds the view.
     fn take_look(&mut self, look: Look) -> ModeId {
-        self.core.shown_mut().set_sort(look.sort);
+        self.core.set_sort(look.sort);
         self.grouping.set_by(look.group_by);
         self.look.views = look.views;
         look.view

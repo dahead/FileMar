@@ -269,7 +269,7 @@ impl Plat {
             self.player.body.place_on(&self.course.level, x);
             self.camera.cam = None;
         }
-        vcx.core.sel_mut().set_cursor(Some(item));
+        vcx.core.select().set_cursor(Some(item));
     }
 }
 

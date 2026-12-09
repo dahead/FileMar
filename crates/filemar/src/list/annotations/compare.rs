@@ -74,7 +74,7 @@ impl FileList {
         let found = self.annotations.compare().next_difference(now, core.shown().view(), core.sel().cursor(), step);
         match found {
             Some(item) => {
-                self.core.sel_mut().select_only(item);
+                self.core.select().only(item);
                 self.core.viewport_mut().scroll_mut().to_item = Some(item);
                 self.core.viewport_mut().set_keyboard_focus(true);
                 cx.notify();
@@ -109,7 +109,7 @@ impl FileList {
         }
         let now = self.core.content().index_stamp();
         let items: Vec<ItemIx> = self.annotations.compare().differences(now, self.core.shown().view()).collect();
-        self.core.sel_mut().select_exactly(items);
+        self.core.select().exactly(items);
         cx.notify();
     }
 

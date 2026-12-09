@@ -102,7 +102,6 @@ impl RoadState {
             Some(RoadStart::Root) => Some(Owner::Root),
             Some(RoadStart::Item(r)) => vcx
                 .core
-                .content_mut()
                 .resolve_named(r)
                 .and_then(|item| filemar_fs::listing::row_of(vcx.core.shown().view(), item))
                 .map(Owner::Row),

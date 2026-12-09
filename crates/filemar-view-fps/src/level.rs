@@ -183,8 +183,7 @@ impl Level {
     fn renumber_spots(&self, vcx: &mut ViewMut<'_>, room: &mut Room, stamp: IndexStamp) {
         let mut names = self.spot_names.iter();
         room.keep_spots(|s| {
-            let found =
-                names.next().and_then(|&name| vcx.core.content_mut().resolve_named(&mut stamp.named(s.item, name)));
+            let found = names.next().and_then(|&name| vcx.core.resolve_named(&mut stamp.named(s.item, name)));
             if let Some(item) = found {
                 s.item = item;
             }

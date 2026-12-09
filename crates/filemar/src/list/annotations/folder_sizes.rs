@@ -73,11 +73,11 @@ impl FileList {
         let item = if self.core.content().accepts(size.stamp.index) {
             Some(size.item).filter(|&i| self.core.listing().contains(i))
         } else {
-            self.core.content_mut().lookup(&size.name)
+            self.core.lookup(&size.name)
         };
         let Some(item) = item.filter(|&i| self.core.listing()[i].is_dir()) else { return };
         let meta = ItemMeta { size: size.bytes, ..self.core.listing().meta(item) };
-        self.listing_mut().set_meta(item, meta);
+        self.core.edit_items(|listing| listing.set_meta(item, meta));
         self.annotations.facts_mut().sized(generation, item);
         self.reshape(Effects::when(self.sorted_by_needing(Needs::FOLDER_SIZES), Effects::RESORT));
     }

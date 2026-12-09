@@ -169,8 +169,8 @@ impl Annotations {
 
     /// A read replaced the items `old` by the content's: the calculated folder sizes go over to the same names.
     /// Returns whether there were any.
-    pub(in crate::list) fn replaced(&mut self, old: &Listing, content: &mut Content) -> bool {
-        self.facts.carry(old, content)
+    pub(in crate::list) fn replaced(&mut self, old: &Listing, core: &mut ListCore) -> bool {
+        self.facts.carry(old, core)
     }
 
     /// The folder goes into the cache: what is worth keeping goes with it.

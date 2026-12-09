@@ -151,6 +151,6 @@ impl Fps {
         self.level.show_wing_of(vcx, pos);
         self.steer.walk = None;
         self.steer.face(&self.level.room, item);
-        vcx.core.sel_mut().set_cursor(Some(item));
+        vcx.core.select().set_cursor(Some(item));
     }
 }

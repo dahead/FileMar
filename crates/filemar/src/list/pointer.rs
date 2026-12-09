@@ -61,7 +61,7 @@ impl FileList {
                 if clicks == 2 && !mods.shift && !command && !mods.alt {
                     if let Some(row) = hovered {
                         let item = self.core.shown().view()[row];
-                        self.core.sel_mut().select_only(item);
+                        self.core.select().only(item);
                         *self.core.pointer_mut() = Default::default();
                         self.open_selected(views, cx);
                     }
@@ -74,21 +74,19 @@ impl FileList {
                         self.core.pointer_mut().drag_armed = true;
                         self.core.pointer_mut().press_pos = Some(p);
                         if mods.shift {
-                            let p = self.core.parts();
-                            let (view, sel) = (p.shown.view(), p.sel);
-                            sel.select_range(view, row, mode);
+                            self.core.select().range(row, mode);
                         } else if command {
-                            self.core.sel_mut().toggle(item);
+                            self.core.select().toggle(item);
                         } else if self.core.sel().is_selected(item) {
                             self.core.pointer_mut().pending_single = Some(self.core.content().named_ref(item));
-                            self.core.sel_mut().set_cursor(Some(item));
-                            self.core.sel_mut().set_anchor(Some(item));
+                            self.core.select().set_cursor(Some(item));
+                            self.core.select().set_anchor(Some(item));
                         } else {
-                            self.core.sel_mut().select_only(item);
+                            self.core.select().only(item);
                         }
                     }
                     None => {
-                        self.core.sel_mut().begin_band(mode);
+                        self.core.select().begin_band(mode);
                         let start = self.core.viewport().to_content(p);
                         self.core.pointer_mut().band = Some(Band::new(start));
                         self.core.pointer_mut().band_tick = Some(Instant::now());
@@ -103,9 +101,9 @@ impl FileList {
                     return;
                 }
                 match self.row_at(views, p).map(|row| self.core.shown().view()[row]) {
-                    Some(item) if !self.core.sel().is_selected(item) => self.core.sel_mut().select_only(item),
-                    Some(item) => self.core.sel_mut().set_cursor(Some(item)),
-                    None if !command => self.core.sel_mut().clear(),
+                    Some(item) if !self.core.sel().is_selected(item) => self.core.select().only(item),
+                    Some(item) => self.core.select().set_cursor(Some(item)),
+                    None if !command => self.core.select().clear(),
                     None => {}
                 }
                 cx.emit(ListEvent::View(ViewEvent::ContextMenu(p.to_point())));
@@ -176,14 +174,14 @@ impl FileList {
             return;
         }
         if let Some(mut pending) = self.core.pointer_mut().pending_single.take()
-            && let Some(item) = self.core.content_mut().resolve_named(&mut pending)
+            && let Some(item) = self.core.resolve_named(&mut pending)
         {
-            self.core.sel_mut().select_only(item);
+            self.core.select().only(item);
         }
         self.core.pointer_mut().pressed = None;
         self.core.pointer_mut().press_pos = None;
         if self.core.pointer_mut().band.take().is_some() {
-            self.core.sel_mut().end_band();
+            self.core.select().end_band();
         }
         cx.notify();
     }

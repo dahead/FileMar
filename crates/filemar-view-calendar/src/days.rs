@@ -175,7 +175,7 @@ impl Days {
             if !table.file(f).folder().is_root() {
                 continue;
             }
-            let item = vcx.core.content_mut().lookup(table.os_name(f));
+            let item = vcx.core.lookup(table.os_name(f));
             // A hidden item the list does not show is picked instead.
             if let Some(i) = item.filter(|&i| vcx.core.shown().show_hidden() || !vcx.core.listing().item(i).is_hidden())
             {

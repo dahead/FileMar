@@ -142,12 +142,12 @@ impl Plat {
             Act::Navigate(place) => vcx.request(ListRequest::Navigate { place, reselect: None }),
             Act::Context(item, at) => {
                 match item {
-                    Some(item) if vcx.core.sel().is_selected(item) => vcx.core.sel_mut().set_cursor(Some(item)),
+                    Some(item) if vcx.core.sel().is_selected(item) => vcx.core.select().set_cursor(Some(item)),
                     Some(item) => {
-                        vcx.core.sel_mut().clear();
+                        vcx.core.select().clear();
                         self.exhibits.toggle(vcx, item);
                     }
-                    None => vcx.core.sel_mut().clear(),
+                    None => vcx.core.select().clear(),
                 }
                 vcx.emit(ViewEvent::ContextMenu(at.to_point()));
                 vcx.notify();
@@ -206,7 +206,7 @@ impl Plat {
         if (at, house) != (self.course.at, self.course.house) {
             (self.course.at, self.course.house) = (at, house);
             if let Some(item) = self.course.focus_item(&vcx.read()) {
-                vcx.core.sel_mut().set_cursor(Some(item));
+                vcx.core.select().set_cursor(Some(item));
             }
         }
         let ringing = self.screen.rang.is_some_and(|r| ((now - r.at) as f32) < tp::RING);

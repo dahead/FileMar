@@ -34,31 +34,38 @@ Status: **in Arbeit**, begonnen 2026-12-09.
 
 ## 3. Schritte
 
-### E1 `ViewHost` ohne `Session`
-- `ViewHost::session` → `ViewHost::recent_folders(cx) -> &[…]`; der Finder liest nur das.
+### E1 `ViewHost` ohne `Session` – erledigt
+- `ViewHost::session` → `ViewHost::recent_folders(cx) -> &RecentPlaces`; der Finder liest nur das.
 
-### E2 `Content` nur lesbar
+E2 bis E4 hängen zusammen (die Items, ihre Reihenfolge und die Auswahl ändern sich gemeinsam) und wurden in einem
+Schritt umgesetzt.
+
+### E2 `Content` nur lesbar – erledigt
 - Die Caches, die Views beim Lesen füllen, werden Operationen von `ListCore`: `lookup(name)`,
   `resolve_named(&mut NamedRef)`, `icon_generation(icons)`.
 - Was die Items ändert, wird eine Operation von `ListCore`, die Namens-Cache, Reihenfolge und Auswahl mitnimmt:
   - `append_items(batch) -> Range` (Batches eines Lesens, Suchtreffer): Namen neu, Auswahl wächst mit.
-  - `replace_items(listing, order) -> Arc<Listing>` (Ende eines Lesens, Ordner aus dem Cache) und
-    `take_items() -> (Arc<Listing>, order, sel)` (Stash, Entladen, Leeren).
+  - `replace_items(listing, order) -> Arc<Listing>` (Ende eines Lesens), `take_items() -> Items` und
+    `restore_items(Items)` (Ordner-Cache; `CoreStash` hält `Items`), `clear_items()` (Entladen, Leeren) und
+    `forget_selection()` (beim Verlassen eines Ordners, der nicht in den Cache geht).
   - `apply_changes(…)` (Watcher): entfernte Items verlassen Auswahl und Cursor.
   - `replace_item(i, name, meta)` (Umbenennen in Suchergebnissen).
-  - `edit_items(f)` für Änderungen, die die Indizes behalten (Größen, Metadaten).
-- `content_mut` entfällt.
+  - `remove_items(gone)` (Suchtreffer, die es nicht mehr gibt).
+  - `edit_items(f)` für Änderungen, die die Indizes und die Zahl der Items behalten (Größen, Metadaten).
+- `content_mut` entfällt; die ändernden Methoden von `Content` sind nur noch im Modul `core` erreichbar.
 
-### E3 `Shown` nur lesbar
+### E3 `Shown` nur lesbar – erledigt
 - `set_sort`, `set_show_hidden`, `set_folders` als Operationen von `ListCore`.
-- `sort_items(f)` (ändert die Reihenfolge aller Items) und `rebuild_shown(f)` (baut die angezeigte Reihenfolge,
-  danach `keep_only`); das Gruppieren läuft über `rebuild_shown`.
+- `change_order(f)` ändert die Reihenfolge aller Items. Die angezeigten Items nimmt `take_shown()` zum Neubau
+  heraus (ihr Speicher bleibt), `set_shown(view)` zeigt sie und nimmt Nicht-Angezeigtes aus der Auswahl. Das
+  Gruppieren arbeitet auf der herausgenommenen Reihenfolge.
 - `shown_mut` und `parts()` entfallen.
 
-### E4 Auswahl über `Selecting`
+### E4 Auswahl über `Selecting` – erledigt
 - `ListCore::select() -> Selecting<'_>` hält die Auswahl und die angezeigte Reihenfolge: `clear`, `set`,
-  `select_only`, `toggle`, `pick`, `set_cursor`, `set_anchor`, `range(row, mode)`, `all()`, `invert()`, das Band.
-  `resize`, `reset` und `keep_only` sind dort nicht erreichbar.
+  `exactly`, `only`, `toggle`, `pick`, `set_cursor`, `set_anchor`, `range(row, mode)`, `range_in(order, …)` (die
+  Timeline in ihrer eigenen Reihenfolge), `all()`, `invert()`, das Band. `resize`, `reset` und `keep_only` sind dort
+  nicht erreichbar.
 - `sel_mut` entfällt.
 
 ### E5 `ViewCx` ohne Middle Man

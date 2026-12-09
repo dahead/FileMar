@@ -2,11 +2,11 @@
 //! the compare view's duplicate marks). The heads' texts are the rows component's.
 
 use crate::list::FileList;
-use filemar_fs::listing::{GroupBy, GroupMarks};
+use filemar_fs::listing::{GroupBy, GroupMarks, ItemIx};
 
 impl FileList {
-    /// Groups the freshly built shown order (details only).
-    pub(in crate::list) fn apply_groups(&mut self) {
+    /// Groups `view`, the freshly built shown order (details only), before it is shown.
+    pub(in crate::list) fn apply_groups(&mut self, view: &mut [ItemIx]) {
         if !self.grouping.start(self.core.mode()) {
             return;
         }
@@ -24,7 +24,6 @@ impl FileList {
             _ => GroupMarks::None,
         };
         let (folders, stamp) = (self.core.shown().folders(), self.core.content().index_stamp());
-        let p = self.core.parts();
-        self.grouping.group(p.content.listing(), p.shown.view_mut(), folders, today, marks, stamp);
+        self.grouping.group(self.core.listing(), view, folders, today, marks, stamp);
     }
 }

@@ -205,7 +205,7 @@ impl ViewMouse for Scape {
                 match owner {
                     Some(Owner::Row(row)) => {
                         let item = vcx.core.shown().view()[row];
-                        vcx.core.sel_mut().select_only(item);
+                        vcx.core.select().only(item);
                         vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Node(node)) => {
@@ -226,18 +226,16 @@ impl ViewMouse for Scape {
                     let item = vcx.core.shown().view()[row];
                     vcx.core.pointer_mut().drag_armed = true;
                     if mods.shift {
-                        let p = vcx.core.parts();
-                        let (view, sel) = (p.shown.view(), p.sel);
                         let mode = if command { SelectMode::Add } else { SelectMode::Replace };
-                        sel.select_range(view, row, mode);
+                        vcx.core.select().range(row, mode);
                     } else if command {
-                        vcx.core.sel_mut().toggle(item);
+                        vcx.core.select().toggle(item);
                     } else if vcx.core.sel().is_selected(item) {
                         press.pending_single = Some(vcx.core.content().item_ref(item));
-                        vcx.core.sel_mut().set_cursor(Some(item));
-                        vcx.core.sel_mut().set_anchor(Some(item));
+                        vcx.core.select().set_cursor(Some(item));
+                        vcx.core.select().set_anchor(Some(item));
                     } else {
-                        vcx.core.sel_mut().select_only(item);
+                        vcx.core.select().only(item);
                     }
                     // The camera does not chase an item the user just clicked.
                     self.placed.follows_cursor(vcx.core);
@@ -347,7 +345,7 @@ impl ViewMouse for Scape {
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
                     if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
-                        vcx.core.sel_mut().select_only(item);
+                        vcx.core.select().only(item);
                     }
                 }
                 None if !press.command => {
@@ -357,7 +355,7 @@ impl ViewMouse for Scape {
                         ScapeMode::Landscape => pick_road(&self.stage.scene, &pr, p),
                     };
                     if road.is_none() {
-                        vcx.core.sel_mut().clear();
+                        vcx.core.select().clear();
                         self.picked.clear();
                     }
                     if road.is_some() || self.fx.roads.chosen.is_some() {
@@ -365,7 +363,7 @@ impl ViewMouse for Scape {
                     }
                 }
                 Some(Owner::Root | Owner::Behind(_)) if !press.command => {
-                    vcx.core.sel_mut().clear();
+                    vcx.core.select().clear();
                     self.picked.clear();
                 }
                 _ => {}
@@ -383,14 +381,14 @@ impl ViewMouse for Scape {
                             self.picked.clear();
                             let item = vcx.core.shown().view()[row];
                             if vcx.core.sel().is_selected(item) {
-                                vcx.core.sel_mut().set_cursor(Some(item));
+                                vcx.core.select().set_cursor(Some(item));
                             } else {
-                                vcx.core.sel_mut().select_only(item);
+                                vcx.core.select().only(item);
                             }
                             self.placed.follows_cursor(vcx.core);
                         }
                         _ if !press.command => {
-                            vcx.core.sel_mut().clear();
+                            vcx.core.select().clear();
                             self.picked.clear();
                         }
                         _ => {}

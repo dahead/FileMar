@@ -203,7 +203,7 @@ impl Timeline {
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn follow(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) -> bool {
         // A refresh that renumbers the items finds the followed file again by its name.
-        match self.motion.followed.as_mut().map(|r| vcx.core.content_mut().resolve_named(r)) {
+        match self.motion.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
             // Removed: not a move of the cursor.
             Some(None) => {
                 self.follows_cursor(vcx.core);

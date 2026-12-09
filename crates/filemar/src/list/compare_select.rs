@@ -58,9 +58,9 @@ impl FileList {
                 selected.extend(members.iter().enumerate().filter(|&(k, _)| k != keep).map(|(_, &(i, _))| i));
             }
         }
-        self.core.sel_mut().select_exactly(selected.iter().copied());
+        self.core.select().exactly(selected.iter().copied());
         if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i]) {
-            self.core.sel_mut().set_cursor(Some(first));
+            self.core.select().set_cursor(Some(first));
             self.core.viewport_mut().scroll_mut().to_item = Some(first);
         }
         // Feedback where the user looks: how many were selected.

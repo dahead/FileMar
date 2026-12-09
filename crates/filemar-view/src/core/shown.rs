@@ -1,19 +1,20 @@
 //! Which items are shown and in which order: all items sorted (`order`), and of them the shown ones (hidden and
 //! filtered items removed; grouped in details with "Group by"), with the sort, the folders' placement and the hidden
 //! switch they were made with. The version tells whatever was built from the shown items (a view's table) to build again.
+//! Read-only outside the core: it changes through the core's operations (`core::items`).
 
 use filemar_core::settings::SortOrder;
 use filemar_fs::listing::{FolderPlacement, ItemIx};
 
 pub struct Shown {
-    /// The shown items in order: changed only through [`Self::view_mut`], which bumps the version.
-    view: Vec<ItemIx>,
+    /// The shown items in order: changed only through [`Self::set_view`] and its siblings, which bump the version.
+    pub(super) view: Vec<ItemIx>,
     /// All items, sorted (the shown items are made from it).
-    order: Vec<ItemIx>,
-    sort: SortOrder,
+    pub(super) order: Vec<ItemIx>,
+    pub(super) sort: SortOrder,
     /// Folders before or after the files (the setting, the same for every list).
-    folders: FolderPlacement,
-    show_hidden: bool,
+    pub(super) folders: FolderPlacement,
+    pub(super) show_hidden: bool,
     /// Bumped whenever the shown items change (sorting, filtering, new items).
     version: u64,
 }
@@ -28,10 +29,22 @@ impl Shown {
         &self.view
     }
 
-    /// The shown items for a change: bumps the version, so what was built from them is built again.
-    pub fn view_mut(&mut self) -> &mut Vec<ItemIx> {
+    /// Shows `view`: bumps the version, so what was built from the shown items is built again.
+    pub(super) fn set_view(&mut self, view: Vec<ItemIx>) {
         self.version += 1;
-        &mut self.view
+        self.view = view;
+    }
+
+    /// Takes the shown items out (their storage to build them again in), showing none.
+    pub(super) fn take_view(&mut self) -> Vec<ItemIx> {
+        self.version += 1;
+        std::mem::take(&mut self.view)
+    }
+
+    /// Shows nothing, keeping the storage.
+    pub(super) fn clear_view(&mut self) {
+        self.version += 1;
+        self.view.clear();
     }
 
     /// Bumped whenever the shown items change.
@@ -44,11 +57,6 @@ impl Shown {
         &self.order
     }
 
-    /// All items' order for a change (sorting, new or gone items); the shown items are made from it afterwards.
-    pub fn order_mut(&mut self) -> &mut Vec<ItemIx> {
-        &mut self.order
-    }
-
     /// How many indices both orders hold room for (the memory budget).
     pub fn capacity(&self) -> usize {
         self.view.capacity() + self.order.capacity()
@@ -58,24 +66,11 @@ impl Shown {
         self.sort
     }
 
-    pub fn set_sort(&mut self, sort: SortOrder) {
-        self.sort = sort;
-    }
-
     pub fn folders(&self) -> FolderPlacement {
         self.folders
     }
 
-    /// Sets the folders' placement; the items are sorted again by the caller.
-    pub fn set_folders(&mut self, folders: FolderPlacement) {
-        self.folders = folders;
-    }
-
     pub fn show_hidden(&self) -> bool {
         self.show_hidden
-    }
-
-    pub fn set_show_hidden(&mut self, on: bool) {
-        self.show_hidden = on;
     }
 }

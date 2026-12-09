@@ -35,7 +35,7 @@ impl Exhibits {
         let list = vcx.core.list_id();
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
-            let generation = vcx.core.content_mut().icon_generation(icons);
+            let generation = vcx.core.icon_generation(icons);
             let Some(folder) = vcx.core.local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.exhibit == PAINTING) {

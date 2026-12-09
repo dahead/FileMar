@@ -1,5 +1,5 @@
 //! The shown folder's items and what an index into them means: every change of the items goes through
-//! [`Content`], so its version (what the items are) and index epoch (what an item index means) stay right for the work
+//! [`Content`] (and to it only through the core's operations, `core::items`), so its version (what the items are) and index epoch (what an item index means) stay right for the work
 //! that reads the listing on a worker.
 
 use crate::icon::IconGeneration;
@@ -44,13 +44,13 @@ impl Content {
 
     /// The items for a change in place: indices keep their meaning. Copies the listing only while a worker still
     /// reads the old one.
-    pub fn listing_mut(&mut self) -> &mut Listing {
+    pub(super) fn listing_mut(&mut self) -> &mut Listing {
         self.version += 1;
         Arc::make_mut(&mut self.listing)
     }
 
     /// Replaces the items and returns the old ones; the indices mean other items unless the names are the same.
-    pub fn set_listing(&mut self, listing: Arc<Listing>) -> Arc<Listing> {
+    pub(super) fn set_listing(&mut self, listing: Arc<Listing>) -> Arc<Listing> {
         self.version += 1;
         if !self.listing.same_names(&listing) {
             self.index_epoch += 1;
@@ -60,7 +60,7 @@ impl Content {
 
     /// Merges watcher changes into the items and their name index (and the `order` of all items, sorted by the
     /// ranks `ranks` gives for the changed items in `direction`).
-    pub fn apply_changes(
+    pub(super) fn apply_changes(
         &mut self,
         order: &mut Vec<ItemIx>,
         ranks: &dyn Fn(&Listing) -> ItemVec<u64>,
@@ -81,12 +81,12 @@ impl Content {
     }
 
     /// The live item named `name`, through the name index.
-    pub fn lookup(&mut self, name: &OsStr) -> Option<ItemIx> {
+    pub(super) fn lookup(&mut self, name: &OsStr) -> Option<ItemIx> {
         self.names.lookup(&self.listing, name)
     }
 
     /// The name index goes with the items it was built for (and so does the count of removed items).
-    pub fn reset_names(&mut self) {
+    pub(super) fn reset_names(&mut self) {
         self.names = NameIndex::default();
         self.removed = 0;
     }
@@ -102,7 +102,7 @@ impl Content {
     }
 
     /// Other items are shown from now on.
-    pub fn new_load(&mut self) {
+    pub(super) fn new_load(&mut self) {
         self.load_generation += 1;
     }
 
@@ -112,7 +112,7 @@ impl Content {
     }
 
     /// The folder is read again: what the views scanned of it is scanned again.
-    pub fn new_refresh(&mut self) {
+    pub(super) fn new_refresh(&mut self) {
         self.refresh_generation += 1;
     }
 
@@ -159,7 +159,7 @@ impl Content {
     /// The item `r` stands for: its index while that still resolves ([`Self::resolve`]), else, after a refresh, the
     /// live item of its name in the listing now (looked up in the name index, like a folder size after a reload),
     /// to which `r` is re-stamped; `None` once no item has that name.
-    pub fn resolve_named(&mut self, r: &mut NamedRef) -> Option<ItemIx> {
+    pub(super) fn resolve_named(&mut self, r: &mut NamedRef) -> Option<ItemIx> {
         if let Some(ix) = self.resolve(r.item) {
             return Some(ix);
         }
@@ -172,7 +172,7 @@ impl Content {
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
-    pub fn icon_generation(&mut self, icons: &mut dyn crate::view_host::ItemIcons) -> IconGeneration {
+    pub(super) fn icon_generation(&mut self, icons: &mut dyn crate::view_host::ItemIcons) -> IconGeneration {
         match self.icon_requests {
             Some(requests) if requests.load == self.load_generation => requests.generation,
             old => {

@@ -269,22 +269,18 @@ impl FileList {
     }
 
     pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
-        let p = self.core.parts();
-        let (view, sel) = (p.shown.view(), p.sel);
-        sel.select_all(view);
+        self.core.select().all();
         cx.notify();
     }
 
     pub(crate) fn select_none(&mut self, cx: &mut Context<Self>) {
-        self.core.sel_mut().clear();
+        self.core.select().clear();
         self.deep_clear();
         cx.notify();
     }
 
     pub(crate) fn invert_selection(&mut self, cx: &mut Context<Self>) {
-        let p = self.core.parts();
-        let (view, sel) = (p.shown.view(), p.sel);
-        sel.invert(view);
+        self.core.select().invert();
         cx.notify();
     }
 
@@ -302,19 +298,16 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let select = action == PatternAction::Select;
-        let mut first = None;
-        let listing = self.core.content().shared();
-        let p = self.core.parts();
-        let (view, sel) = (p.shown.view(), p.sel);
-        for &item in view {
-            if patterns.matches(listing.lower(item)) {
-                sel.set(item, select);
-                first.get_or_insert(item);
-            }
+        let listing = self.core.listing();
+        let matched: Vec<ItemIx> =
+            self.core.shown().view().iter().copied().filter(|&i| patterns.matches(listing.lower(i))).collect();
+        let mut selecting = self.core.select();
+        for &item in &matched {
+            selecting.set(item, select);
         }
-        if let (Some(item), true) = (first, select) {
-            self.core.sel_mut().set_cursor(Some(item));
-            self.core.sel_mut().set_anchor(Some(item));
+        if let (Some(&item), true) = (matched.first(), select) {
+            self.core.select().set_cursor(Some(item));
+            self.core.select().set_anchor(Some(item));
             self.core.viewport_mut().scroll_mut().to_item = Some(item);
         }
         cx.notify();

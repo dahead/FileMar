@@ -58,7 +58,7 @@ impl ListCore {
         let mut rows = std::mem::take(&mut self.pointer_mut().rows);
         rows.clear();
         self.viewport().layout().rows_in(rect, self.shown().view().len(), |row| rows.push(self.shown().view()[row]));
-        self.sel_mut().apply_band(rows.iter().copied());
+        self.select().apply_band(rows.iter().copied());
         self.pointer_mut().rows = rows;
     }
 
