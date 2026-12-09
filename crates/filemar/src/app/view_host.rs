@@ -17,6 +17,7 @@ use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::transfer::TrashRoom;
 use filemar_platform::{Location, PlaceIcon};
+use filemar_view::columns::ColumnRegistry;
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
@@ -79,6 +80,10 @@ impl ViewHost for AppViewHost {
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {
         cx.update_global::<Icons, _>(|icons, cx| f(icons, cx));
+    }
+
+    fn columns(&self) -> &'static ColumnRegistry {
+        super::columns::registry()
     }
 }
 

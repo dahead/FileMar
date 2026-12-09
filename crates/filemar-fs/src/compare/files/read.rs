@@ -22,6 +22,11 @@ impl ContentHash {
     pub fn short_hex(&self, bytes: usize) -> String {
         crate::usage::to_hex(&self.0[..bytes.min(self.0.len())])
     }
+
+    /// The first eight bytes as a number: hashes in the order of their hex texts, as far as those bytes go.
+    pub fn order_key(&self) -> u64 {
+        self.0.iter().take(8).fold(0, |n, &b| n << 8 | u64::from(b))
+    }
 }
 
 impl From<blake3::Hash> for ContentHash {

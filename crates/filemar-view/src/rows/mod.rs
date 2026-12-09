@@ -18,7 +18,7 @@ mod widths;
 pub use crate::columns::type_fallback;
 pub use band::Band;
 pub use details::THUMBNAIL_MIN;
-pub use facts::RowFacts;
+pub use facts::{RowFacts, part_of};
 pub use header::{ColumnWidth, Header, ShownColumn};
 pub use header_input::{Click, HeaderUse, reorder};
 pub use list_kind::{ListColumns, ListKind};

@@ -158,8 +158,10 @@ Spalten wie Folder, Match, Hash, Checksum, Dimensions, Duration, Deleted und Ori
 Heute bekommt `RowFacts` dafür je Spalte eine Methode. Künftig:
 
 - Diese Spalten werden in der App beschrieben (`filemar::list::columns`), neben den Daten, die sie lesen.
-- `RowFacts` bekommt einmalig `fn as_any(&self) -> &dyn Any`. Die App-Spalten holen sich über einen einzigen Helfer
-  `app_facts(cx) -> &ListInfo` ihre Daten.
+- `RowFacts` bekommt einmalig `fn part(&self, of: TypeId) -> Option<&dyn Any>`: die Teile der Liste, die
+  `ListInfo` ausleiht, nach ihrem Typ. Die App-Spalten setzen daraus über einen einzigen Helfer
+  (`ListInfo::of_facts`) ihre `ListInfo` wieder zusammen. (`as_any` auf `ListInfo` selbst geht nicht: Sie leiht
+  Teile aus und ist darum nicht `'static`, wie `Any` es verlangt.)
 - Die fünf spaltenspezifischen `RowFacts`-Methoden entfallen. Es bleiben `tag_names_into` (Name- und Tags-Spalte in
   `filemar-view`) und `group_label`.
 
@@ -173,7 +175,7 @@ Genau dieses Verfahren wird der einzige Weg:
 
 1. **Die Spalte liefert den Wert.** `ColumnCell::sort_value` gibt einen `SortValue` zurück:
    - `Number(u64)` für Größen, Zeiten (`Timestamp::order_key`), Ränge, Dauern, Pixelzahlen,
-   - `Text(&str)` für Texte (Folder, Match, Hash, Checksum, Origin, Attributes),
+   - `Text(Cow<str>)` für Texte (Folder, Match, Checksum, Origin), geliehen oder von der Spalte zusammengesetzt,
    - `Missing` für Elemente ohne Wert (keine Medien-Infos, kein Löschdatum): Sie bekommen den größten Rang und
      drehen sich mit der Sortierrichtung, stehen also aufsteigend am Ende und absteigend am Anfang (wie heute schon
      Compare und Tags über `outer_ranks`).
@@ -232,7 +234,7 @@ Jeder Schritt baut, ist Clippy- und fmt-sauber und wird einzeln committet.
 | **C1** | `ColumnId` in core neben den Enums: `Column::id()`, `ColumnId` mit Intern, tolerantes Lesen von `Columns` und `ColumnWidths` (unbekannte Namen bleiben erhalten). Speicherformat geprüft: gleiche Bytes beim Zurückschreiben einer Referenz-`settings.toml`. |
 | **C2** | `filemar-view::columns`: `ColumnSpec`, `ColumnCell`, `CellCx`, `SortCx`, `SortValue`, `Placement`, `AutoWidth`, `ColumnRegistry` mit Doppel-Prüfung; die Liste `COLUMNS` in der App, zunächst leer. Noch ohne Nutzer. |
 | **C3** | Die Dateisystem-Spalten als Beschreibungen in `filemar-view`: Name, Type, Size, Attributes, Tags, Modified, Created, Accessed, Changed, Status, Compare (mit `text`, `paint`, `sort_value`). |
-| **C4** | Die App-Spalten als Beschreibungen in `filemar`: Folder, Match, Dimensions, Duration, Hash, Checksum. `RowFacts::as_any`, die fünf Spaltenmethoden entfallen; `needs` ersetzt `shows_media`. |
+| **C4** | Die App-Spalten als Beschreibungen in `filemar`: Folder, Match, Dimensions, Duration, Hash, Checksum. `RowFacts::part`, die fünf Spaltenmethoden entfallen; `needs` ersetzt `shows_media`. |
 | **C5** | Anzeige auf `ColumnId` + Registry umstellen: `widths`, `auto`, `header`, `header_input`, `details`, `list_kind`, Spaltenmenü (`door`), Einstellungen (`prefs::files`), `look`, `rename`, `compare_view`, Metro. Danach wird das Enum `Column` gelöscht. |
 | **C6** | Sortieren über Ränge in `filemar-fs`: `SortValue`, `ranks`, `sort_indices` und `merge_sorted` mit `ranks` statt `SortKey`; `SortOrder` mit `ColumnId` nach core. Die Sortierung einer Referenzliste je bisherigem Schlüssel ergibt vorher und nachher dieselbe Reihenfolge. |
 | **C7** | Sortieren für alle Spalten freischalten: Header-Klick, „Sortieren nach“ und Toolbar aus der Registry, `Cmd::SortBy(ColumnId)`, Neusortieren über `needs`, Timeline und Plattformer über die Datumskonstanten. Danach werden `SortKey` und `DateKind::of_sort` gelöscht. |

@@ -8,6 +8,7 @@
 
 mod actions;
 mod annotations;
+pub(crate) mod app_columns;
 mod browsing;
 pub(crate) use browsing::budget;
 mod canvas;

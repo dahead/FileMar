@@ -1,18 +1,14 @@
 //! Rows of the details view: icon and name, then one cell per shown column.
 
-use super::{Frame, RowFacts, RowsCx, RowsStyle, ShownColumn};
-use crate::columns::type_fallback;
+use super::{Frame, RowsCx, RowsStyle, ShownColumn};
+use crate::columns::CellCx;
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
-use crate::view_cx::ViewMut;
-use crate::view_host::ItemIcons;
 use filemar_core::settings::Column;
-use filemar_fs::listing::{ItemIx, Row, Rows};
-use filemar_ui_base::format;
+use filemar_fs::listing::{Row, Rows};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use std::fmt::Write as _;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
 pub const THUMBNAIL_MIN: f32 = 32.0;
@@ -93,89 +89,28 @@ pub(super) fn paint(
                 }
                 Column::Status => painter.clipped(clip, |pt| paint::cloud_status(pt, cell.center(), &it, p)),
                 _ => {
+                    let Some(spec) = vcx.host().columns().get(c.id()) else { continue };
                     let mut text = vcx.core.viewport_mut().take_scratch();
-                    let right = cell_text(vcx, *facts, &mut *ic.icons, c, item, &it, &mut text);
+                    {
+                        let view = vcx.read();
+                        let mut ccx = CellCx { view: &view, facts: *facts, icons: &mut *ic.icons, item, it: &it };
+                        spec.cell.text(&mut ccx, &mut text);
+                    }
                     if text.is_empty() {
                         vcx.core.viewport_mut().put_scratch(text);
                         continue;
                     }
                     let color = faded(p.text_secondary, fade);
-                    let (pos, align) = if right {
-                        (v2(cell.right() - m::CELL_PAD, cy), Align::Right)
-                    } else {
-                        (v2(cell.left() + m::CELL_PAD, cy), Align::Left)
+                    let x = match spec.align {
+                        Align::Left => cell.left() + m::CELL_PAD,
+                        Align::Center => cell.center().x,
+                        Align::Right => cell.right() - m::CELL_PAD,
                     };
-                    painter.clipped(clip, |pt| pt.text(pos, align, &text, Size::Body, color));
+                    painter.clipped(clip, |pt| pt.text(v2(x, cy), spec.align, &text, Size::Body, color));
                     vcx.core.viewport_mut().put_scratch(text);
                 }
             }
         }
     }
     rows
-}
-
-/// Formats the text of column `c` into `buf`; returns true for right-aligned columns.
-fn cell_text(
-    vcx: &ViewMut<'_>,
-    facts: &dyn RowFacts,
-    icons: &mut dyn ItemIcons,
-    c: Column,
-    item: ItemIx,
-    it: &filemar_fs::listing::FileItem,
-    buf: &mut String,
-) -> bool {
-    let core = &*vcx.core;
-    match c {
-        Column::Modified => format::date(it.modified, buf),
-        Column::Created => format::date(it.created, buf),
-        Column::Accessed => format::date(core.listing().accessed(item), buf),
-        Column::Changed => format::date(core.listing().changed(item), buf),
-        Column::Size => {
-            if it.is_dir() && !vcx.folder_size_known(item) {
-                buf.clear();
-            } else {
-                format::size_kb(it.size, buf);
-            }
-            return true;
-        }
-        Column::Type => {
-            let ty = core.listing().file_type(item);
-            buf.clear();
-            match icons.type_name(&ty) {
-                Some(name) => buf.push_str(name),
-                None => type_fallback(&ty, buf),
-            }
-        }
-        Column::Attributes => format::attributes(it, buf),
-        Column::Folder => facts.result_folder(core, item, buf),
-        Column::Match => {
-            buf.clear();
-            if let Some(found) = facts.result_match(item) {
-                let _ = write!(buf, "{found}");
-            }
-        }
-        Column::Dimensions => {
-            buf.clear();
-            if let Some(size) = facts.media(item).and_then(|m| m.dimensions) {
-                use std::fmt::Write as _;
-                let _ = write!(buf, "{} × {}", size.width, size.height);
-            }
-        }
-        Column::Duration => {
-            buf.clear();
-            if let Some(duration) = facts.media(item).and_then(|m| m.duration) {
-                filemar_fs::usage::format_duration(duration, buf);
-            }
-            return true;
-        }
-        Column::Compare => {
-            let text = vcx.compare_marks().and_then(|m| m.get(item).copied()).map(marks::mark_text);
-            buf.clear();
-            buf.extend(text);
-        }
-        Column::Hash => facts.compared_hash(core, item, buf),
-        Column::Checksum => facts.compared_checksum(item, buf),
-        Column::Name | Column::Status | Column::Tags => buf.clear(),
-    }
-    false
 }

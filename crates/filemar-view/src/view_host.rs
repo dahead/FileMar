@@ -3,6 +3,7 @@
 //! compares paths and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
+use crate::columns::ColumnRegistry;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
@@ -57,6 +58,9 @@ pub trait ViewHost: Sync {
 
     /// Calls `f` with the icon cache (made on first use).
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App));
+
+    /// The registered columns of the details view.
+    fn columns(&self) -> &'static ColumnRegistry;
 }
 
 /// The items cut to the clipboard: names in one folder, and a version that changes with every cut.

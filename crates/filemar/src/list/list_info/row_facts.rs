@@ -1,41 +1,56 @@
-//! The list's facts for the rows' cells ([`RowFacts`]): read from the parts [`ListInfo`] borrows.
+//! The list's facts for the rows' cells ([`RowFacts`]): read from the parts [`ListInfo`] borrows, which the app's
+//! columns get back by type ([`ListInfo::of_facts`]).
 
+use super::super::annotations::Annotations;
+use super::super::browsing::Browsing;
+use super::super::finding::Finding;
+use super::super::interaction::TypeAhead;
 use super::ListInfo;
+use crate::compared::Checksum;
+use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
 use filemar_fs::search::LineMatch;
 use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
-use filemar_view::core::ListCore;
-use filemar_view::rows::{RowFacts, type_fallback};
+use filemar_view::core::{IndexStamp, ListCore};
+use filemar_view::rows::{RowFacts, part_of, type_fallback};
 use filemar_view::view_host::ItemIcons;
-use std::fmt::Write as _;
+use std::any::{Any, TypeId};
 
-impl RowFacts for ListInfo<'_> {
-    fn result_folder(&self, _core: &ListCore, i: ItemIx, out: &mut String) {
-        self.folder_label(i, out);
+impl<'a> ListInfo<'a> {
+    /// The list's parts behind `facts`, as the list handed them to the rows (`None`: facts of another kind).
+    pub(in crate::list) fn of_facts(facts: &'a dyn RowFacts) -> Option<ListInfo<'a>> {
+        Some(ListInfo::new(
+            part_of::<Finding>(facts)?,
+            part_of::<Annotations>(facts)?,
+            part_of::<Browsing>(facts)?,
+            part_of::<TypeAhead>(facts)?,
+            part_of::<ViewSections>(facts)?,
+            *part_of::<IndexStamp>(facts)?,
+        ))
     }
 
-    fn result_match(&self, i: ItemIx) -> Option<&LineMatch> {
+    /// The first matching line of search hit `i` (a search by contents).
+    pub(in crate::list) fn search_match(&self, i: ItemIx) -> Option<&'a LineMatch> {
         self.finding.results()?.match_of(i)
     }
 
-    fn media(&self, i: ItemIx) -> Option<&MediaInfo> {
+    /// What the header of item `i` said, once it is read (dimensions, duration).
+    pub(in crate::list) fn media(&self, i: ItemIx) -> Option<&'a MediaInfo> {
         self.annotations.facts().media(self.index, i)
     }
 
-    fn compared_hash(&self, core: &ListCore, i: ItemIx, out: &mut String) {
-        out.clear();
-        if let Some(hash) = self.compare_result(core).and_then(|r| r.files.get(i.as_usize())).and_then(|f| f.hash) {
-            out.push_str(&hash.short_hex(8));
-            out.push('…');
-        }
+    /// The checksum computed for item `i` of a compare result.
+    pub(in crate::list) fn checksum(&self, i: ItemIx) -> Option<&'a Checksum> {
+        self.annotations.compared().checksum_of(i)
     }
+}
 
-    fn compared_checksum(&self, i: ItemIx, out: &mut String) {
-        out.clear();
-        if let Some(value) = self.annotations.compared().checksum_of(i) {
-            let _ = write!(out, "{value}");
-        }
+impl RowFacts for ListInfo<'_> {
+    fn part(&self, of: TypeId) -> Option<&dyn Any> {
+        let parts: [&dyn Any; 6] =
+            [self.finding, self.annotations, self.browsing, self.type_ahead, self.look, &self.index];
+        parts.into_iter().find(|part| (*part).type_id() == of)
     }
 
     fn tag_names_into(&self, set: TagSet, out: &mut String) {

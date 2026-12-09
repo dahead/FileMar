@@ -5,7 +5,6 @@
 //! like a small one.
 
 use super::annotations::SyncInputs;
-use super::annotations::media::shows_media;
 use super::list_info::list_info;
 use super::{Effects, FileList};
 use crate::app_state::discovery::Discovery;
@@ -14,10 +13,11 @@ use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
-use filemar_core::settings::ClassicMode;
+use filemar_core::settings::{ClassicMode, Column};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
+use filemar_view::columns::Needs;
 use filemar_view::layout::Layout;
 use filemar_view::paint::IconCtx;
 use filemar_view::rows::{self, Frame, RowsCx, RowsStyle};
@@ -187,7 +187,9 @@ impl FileList {
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.
-        if header && shows_media(views.classic.header.cols.iter().map(|c| c.column)) {
+        let columns = crate::app::columns::registry();
+        let needs_media = |c: Column| columns.get(c.id()).is_some_and(|spec| spec.needs.any(Needs::MEDIA));
+        if header && views.classic.header.cols.iter().any(|c| needs_media(c.column)) {
             self.request_media(shown_rows);
         }
         if self.core.pointer().tip.map(|t| t.1) != old_tip {
