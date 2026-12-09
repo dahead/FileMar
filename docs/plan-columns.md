@@ -1,6 +1,6 @@
 # Plan: Spalten als Beschreibungen in einer Registry, jede Spalte sortierbar
 
-Status: **Entwurf**, 2026-12-09. Ersetzt D26g aus `docs/plan-domain-types-execution.md`: Die Spalte „Gelöscht am“
+Status: **umgesetzt** (C1–C8), 2026-12-09. Ersetzt D26g aus `docs/plan-domain-types-execution.md`: Die Spalte „Gelöscht am“
 im Papierkorb wird die erste Spalte, die nach diesem Plan entsteht (Schritt C8).
 
 ---
@@ -266,3 +266,22 @@ Plattformer.
 - **Sortieren:** jede Spalte, auf einem Weg über Ränge (2026-12-09).
 - **„Sortieren nach“ und Toolbar:** nur die sichtbaren Spalten der aktuellen Liste (2026-12-09).
 - **Elemente ohne Wert:** drehen sich mit der Sortierrichtung (2026-12-09).
+
+## 6. Umsetzung: Abweichungen vom Entwurf
+
+- **App-Daten (3.4):** `RowFacts::part(TypeId)` statt `as_any`, da `ListInfo` Teile ausleiht und darum nicht
+  `'static` ist; `ListInfo::of_facts` setzt sie aus den Teilen wieder zusammen.
+- **`ColumnWidths`:** behalten die Breiten unter dem kleingeschriebenen Namen und finden eine Id ohne Beachtung der
+  Groß-/Kleinschreibung, da core die Ids der Spalten nicht mehr kennt. Speicherformat unverändert (Test mit einer
+  Referenz-`settings.toml` und einem Ordner-Look).
+- **`SortValue::Text`** hält ein `Cow<str>`: Folder, Origin und Checksum setzen ihren Text erst zusammen. Hash
+  sortiert als Zahl (die ersten acht Bytes), damit die natürliche Ordnung keine Hex-Ziffern als Zahlen liest.
+- **Type** sortiert wie bisher nach dem Rang der Endung; `ColumnCell::sort_values` rechnet die Ränge einmal für alle
+  Elemente.
+- **Watcher (3.5, Punkt 5):** Die Ränge werden nach jeder Änderung für alle Elemente neu berechnet, dann wird
+  eingefügt; Texte behalten dabei ihre Reihenfolge untereinander, ein volles Sortieren ist nicht nötig. Spalten mit
+  Listen-Fakten sortieren danach mit den Fakten neu, ebenso nach dem Lesen eines Ordners.
+- **Menü und Einstellungen:** `ColumnSpec::offered` entscheidet, welche Spalten des Looks das Spaltenmenü und die
+  Einstellungen anbieten (Hash im Vergleich, Status immer mit „(Cloud-Ordner)“).
+- **Papierkorb:** Die Folder-Spalte erscheint dort nicht mehr; die Header-Texte hängen von keiner Listenart mehr ab.
+- `DateKind::of_sort` entfiel schon mit C6, da Timeline und Plattformer ab da nach `ColumnId` fragen.
