@@ -85,6 +85,25 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `ViewHost` (`filemar-view/src/view_host.rs:19-31`) gibt jeder View die ganze `Settings` und `Session` zum Ändern. Das ist wieder ein Service Locator, obwohl `ViewSections` genau dafür gedacht wäre.
 - `ViewCx` besteht aus etwa 28 Methoden, die nur an `ListFacts` weiterleiten (Middle Man).
 
+**Stand:** erledigt.
+
+- `ListCore` ändert die Items, ihre Reihenfolge und die Auswahl nur über benannte Operationen, die sie zusammen
+  halten (`core::items`): `append_items`, `replace_items`, `take_items`/`restore_items` (der Ordner-Cache hält
+  `Items`), `clear_items`, `apply_changes`, `remove_items`, `replace_item`, `edit_items`, `change_order`,
+  `take_shown`/`set_shown`. Die Auswahl ist immer so lang wie die Items, entfernte Items sind weder ausgewählt noch
+  Cursor oder Anker, und ausgewählt ist nur Angezeigtes. `content_mut`, `shown_mut`, `sel_mut` und `parts()` gibt
+  es nicht mehr; `Content` und `Shown` sind außerhalb des Cores nur lesbar.
+- Die Gesten des Nutzers laufen über `ListCore::select()` (`Selecting`): Bereich, alles, umkehren, Band. `resize`,
+  `reset` und `keep_only` sind dort nicht erreichbar.
+- Mit `_mut` bleiben `viewport`, `pointer` und `deep`: Sie hängen von nichts anderem im Core ab (Geometrie des
+  letzten Malens, laufende Geste, die Bücher der Bibliothek).
+- `ViewHost` gibt statt der `Session` nur noch `recent_folders`. `settings()` ist nur lesend, geändert wird über
+  `change_views`. Bewusst offen: Die Views lesen über 80-mal verstreute Felder der `Settings`; eine eigene
+  Schmalstelle wäre nur eine Kopie.
+- `ViewCx` leitet nur noch weiter, was den Core dazugibt (Namen, Orte, Marken pro Item). Was die Liste ohne Core weiß
+  (Suche, Filter, Lesefehler, Speicherplatz, Type-Ahead, Suchmarken, Look, Tag-Farben), ist ein Wert:
+  `ListStatus` über `vcx.status()`.
+
 ### 6. Uneinheitliche Fehlerbehandlung
 
 - `OpError { message: String }` (`filemar-fs/src/transfer/file_ops/op.rs:59`) macht aus einem `io::Error` sofort einen String. Die UI kann danach nicht mehr nach `ErrorKind` unterscheiden.
