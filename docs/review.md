@@ -91,20 +91,25 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Daneben gibt es sauber typisierte Fehler (`RenameError`, `UpdateError`, `ImportError`).
 - `compile() -> Result<_, ()>` in `rename/mod.rs` verwirft die Fehlerursache ganz.
 
+**Stand:** erledigt.
+
+- `OpError` trägt eine `OpCause` statt eines Strings (`Io(IoFailure)`, `NotFound`, `AlreadyExists`, `Collision`, …). Nur was ein anderes Programm in eigenen Worten meldet (System-Papierkorb, Sync-Programm), bleibt Text (`OpCause::Reported`).
+- `compile` gibt `Result<Option<Regex>, RegexError>` zurück. Im Code steht kein `Result<_, ()>` mehr und kein `Result<_, String>` außer `windows::pipe_security`.
+- Weitere typisierte Fehler: `ConnectError`, `RemoteError`, `PlatformError`, `DownloadError`, Hinweise als `Notice { kind, severity }`.
+
 ### 7. Strings statt Typen
 
 - Virtuelle Orte reisen als magische Pfade (`"::ThisPC"`, `"::Tag:Red"`, `"::Compare:12"` in `path/place/text.rs`), Remote-URLs als `PathBuf`.
 - Fenster-, Gruppen- und Tab-IDs sind `String`, ebenso Laufwerks-Schlüssel und `TabState.path`.
 - `Place`, `PlaceKind` und `LocalPath` sind gut gemacht, greifen aber nur dort, wo sie auch verwendet werden.
 
-**Stand:** teilweise erledigt, der Kern ist offen.
+**Stand:** erledigt.
 
-- Fenster- und Gruppen-IDs sind jetzt `WindowId` und `GroupId` in `filemar-core::session`. Ein Fenster eines anderen Prozesses ist ein `WindowRef`. `session.json` und das Format zwischen den Prozessen sind unverändert. Tab-IDs waren schon `u64`.
-- Sidebar-Zeilen, die ein Laufwerk einhängen oder einen Server verbinden, haben keinen erfundenen Pfad mehr (`::Mount:`, `::Server:`).
-- Laufwerks-Schlüssel der Job-Queue sind `DriveKey`.
-- Offen: Virtuelle Orte und Server-URLs reisen noch als Text in `PathBuf` (`::ThisPC`, `::Tag:Red`, `::Compare:12`, `\\server`), `TabState.path` ist `String`. Das ist nicht hinnehmbar: Ein Schreibfehler in so einem Text kompiliert und lässt die Anwendung erst zur Laufzeit falsch laufen.
-- Grundsatz für ganz filemar: Programminterne Bedeutung (Orte, IDs, Schlüssel, Arten, Zustände) wird nie als String getragen, sondern als Typ bzw. Enum, damit der Compiler sie prüft. Strings sind für übersetzte Texte und für Daten des Nutzers (Datei- und Ordnernamen, Eingaben) da.
-- Ziel: ein durchgehender Typ für Orte (echter Pfad, virtueller Ort, Server) über Navigation, Tabs, Verlauf, Befehle und Session. Text entsteht nur beim Speichern und wird beim Laden sofort wieder in den Typ gelesen. Ob die gespeicherte Form in `session.json` dabei gleich bleibt, wird vor dem Umbau entschieden (keine Migration ohne Absprache).
+- Fenster- und Gruppen-IDs sind `WindowId` und `GroupId` in `filemar-core::session`, ein Fenster eines anderen Prozesses ist ein `WindowRef`, Tab-IDs sind ein eigener Typ. Laufwerks-Schlüssel der Job-Queue sind `DriveKey`.
+- Orte sind durchgehend das Enum `Place` in `filemar-fs` (`Folder`, `Archive`, `Remote`, `ThisPc`, `Trash`, `Jobs`, `Shares`, `Tag`, `SavedSearch`, `Compare`): Navigation, Tabs, Verlauf, Befehle, Views und Session tragen es. `TabState` hält einen `Place`, keinen String.
+- Die Textform (`::ThisPC`, `::Tag:Red`, `\\server`, `sftp://…`) gibt es nur noch an der Grenze, in `path::place::text_form`: beim Speichern, beim Laden und in der Adresszeile. `session.json` ist unverändert, es gab keine Migration.
+- Server-Pfade sind `ServerPath` mit `ServerAddress`, Pfade in Archiven `ArchivePath`; `PlaceKind`, `into_path()` und die Präfix-Prüfungen sind weg.
+- Der Grundsatz gilt für ganz filemar: Programminterne Bedeutung (Orte, IDs, Schlüssel, Arten, Zustände) ist ein Typ bzw. Enum. Strings sind für übersetzte Texte, Daten des Nutzers und die Grenzen nach außen.
 
 ### 8. Ersetzen auf Servern ist nicht atomar
 
@@ -177,6 +182,8 @@ für jeden globalen Zustand.
 - `key_label` und `paint_crumbs` sind fast gleich.
 - In `hud`, `panels` und `theme` stehen jeweils 20 bis 47 identische Zeilen.
 - Vorschlag: ein gemeinsames HUD- und Panel-Kit für beide Spiel-Views.
+
+**Stand:** erledigt. Das Modul `explore` in `filemar-view` (Tastenbelegung, Aktionen, getragene Dateien, Schilder, Toast, Brotkrumen, besuchte Ordner, Treffer in Panels, Pixel-Canvas) ersetzt die Kopien in der First-Person-View und im Platformer; jede der früher kopierten Funktionen gibt es einmal.
 
 ## Was gut gemacht ist
 
