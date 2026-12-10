@@ -7,7 +7,7 @@
 //! `IContextMenu3::HandleMenuMsg2` / `IContextMenu2::HandleMenuMsg`.
 
 use super::pidl::FolderItems;
-use super::util::{Ole, wide_shell};
+use super::util::{Ole, ShellPath};
 use crate::types::{ParentWindow, PhysicalPoint};
 use crate::windows::util::{WinIo, win32_error};
 use std::cell::RefCell;
@@ -237,7 +237,7 @@ fn invoke(
     at: PhysicalPoint,
     keys: Keys,
 ) -> io::Result<()> {
-    let directory = paths[0].parent().map(wide_shell);
+    let directory = paths[0].parent().map(ShellPath::new).transpose()?;
     let mut mask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
     if keys.ctrl {
         mask |= CMIC_MASK_CONTROL_DOWN;
@@ -252,7 +252,7 @@ fn invoke(
         hwnd: super::shell::hwnd(parent),
         lpVerb: PCSTR(offset as usize as *const u8),
         lpVerbW: PCWSTR(offset as usize as *const u16),
-        lpDirectoryW: directory.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
+        lpDirectoryW: directory.as_ref().map_or(PCWSTR::null(), |d| d.as_pcwstr()),
         nShow: SW_SHOWNORMAL.0,
         ptInvoke: POINT { x: at.x, y: at.y },
         ..Default::default()

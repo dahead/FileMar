@@ -1,7 +1,7 @@
 //! Drives for the sidebar: local volumes, mapped network drives (connected and remembered ones) and free space.
 //! Nothing here contacts a network server, so building the list never hangs.
 
-use super::util::{from_wide_string, wide};
+use super::util::{KernelPath, WideString, from_wide_string};
 use crate::LocationName;
 use crate::types::{DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
 use filemar_fs::path::{DriveLetter, UncPath};
@@ -14,7 +14,7 @@ use windows::Win32::NetworkManagement::WNet::{
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
 };
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::PWSTR;
 
 const DRIVE_REMOVABLE: u32 = 2;
 const DRIVE_FIXED: u32 = 3;
@@ -34,15 +34,15 @@ struct Mapping {
 
 /// The share of a mapped drive and whether it is connected right now.
 fn mapping(letter: DriveLetter) -> Option<Mapping> {
-    let device = wide(letter.device());
+    let device = WideString::new(letter.device()).ok()?;
     let mut buf = vec![0u16; 512];
     let mut len = buf.len() as u32;
-    // SAFETY: `device` is NUL-terminated; `len` announces the length of `buf` in characters.
-    let mut rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
+    // SAFETY: `device` is a `WideString`; `len` announces the length of `buf` in characters.
+    let mut rc = unsafe { WNetGetConnectionW(device.as_pcwstr(), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
     if rc == ERROR_MORE_DATA {
         buf.resize(len as usize, 0);
         // SAFETY: as above; `buf` now has the length the first call asked for.
-        rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
+        rc = unsafe { WNetGetConnectionW(device.as_pcwstr(), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
     }
     let share = UncPath::parse(&from_wide_string(&buf));
     (rc == ERROR_SUCCESS || rc == ERROR_CONNECTION_UNAVAIL).then_some(Mapping { share, connected: rc == ERROR_SUCCESS })
@@ -56,14 +56,14 @@ fn network_display_name(share: Option<&UncPath>, letter: DriveLetter) -> String 
     }
 }
 
-fn volume_label(root: &[u16]) -> Option<String> {
+fn volume_label(root: &KernelPath) -> Option<String> {
     let mut label = [0u16; 261];
-    // SAFETY: every caller passes a root from `wide`, which ends with a NUL; the label buffer carries its own length.
-    unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, None) }.ok()?;
+    // SAFETY: a `KernelPath` ends with a NUL; the label buffer carries its own length.
+    unsafe { GetVolumeInformationW(root.as_pcwstr(), Some(&mut label), None, None, None, None) }.ok()?;
     Some(from_wide_string(&label)).filter(|l| !l.is_empty())
 }
 
-fn local_drive(letter: DriveLetter, kind: u32, root: &[u16]) -> Location {
+fn local_drive(letter: DriveLetter, kind: u32, root: &KernelPath) -> Location {
     let kind = match kind {
         DRIVE_REMOVABLE => LocationKind::RemovableDrive,
         DRIVE_CDROM => LocationKind::OpticalDrive,
@@ -88,9 +88,9 @@ pub(super) fn drives() -> Vec<Location> {
     let mask = unsafe { GetLogicalDrives() };
     let mut result = Vec::new();
     for letter in DriveLetter::all().filter(|l| mask & l.bit() != 0) {
-        let root = wide(letter.root());
-        // SAFETY: `root` is NUL-terminated.
-        match unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } {
+        let Ok(root) = KernelPath::new(letter.root().as_path()) else { continue };
+        // SAFETY: a `KernelPath` ends with a NUL.
+        match unsafe { GetDriveTypeW(root.as_pcwstr()) } {
             DRIVE_REMOTE => {
                 let mapping = mapping(letter).unwrap_or(Mapping { share: None, connected: false });
                 result.push(network_drive(letter, mapping));
@@ -151,9 +151,9 @@ fn remembered_mappings() -> Vec<(DriveLetter, Option<UncPath>)> {
 }
 
 pub(super) fn disk_space(path: &Path) -> Option<DiskSpace> {
-    let wide = super::util::wide_path(path);
+    let wide = KernelPath::new(path).ok()?;
     let (mut free, mut total) = (0u64, 0u64);
-    // SAFETY: the path is NUL-terminated; both numbers are valid out values.
-    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), Some(&mut total), None) }.ok()?;
+    // SAFETY: a `KernelPath` ends with a NUL; both numbers are valid out values.
+    unsafe { GetDiskFreeSpaceExW(wide.as_pcwstr(), Some(&mut free), Some(&mut total), None) }.ok()?;
     Some(DiskSpace { total, free })
 }

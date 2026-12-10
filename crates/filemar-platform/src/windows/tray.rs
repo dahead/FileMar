@@ -2,7 +2,7 @@
 //! independently of the UI event loop. Re-added when Explorer restarts ("TaskbarCreated").
 
 use super::gdi::create_icon;
-use super::util::wide;
+use super::util::WideString;
 use crate::types::TrayCallback;
 use crate::types::{TrayEvent, TrayHandle, TrayItem, TraySpec};
 use crate::windows::util::win32_error;
@@ -157,7 +157,7 @@ fn notify(hwnd: HWND, state: &State, message: NOTIFY_ICON_MESSAGE) {
         hIcon: state.icon,
         ..Default::default()
     };
-    let tip = wide(state.tooltip.lock().unwrap_or_else(PoisonError::into_inner).as_str());
+    let tip: Vec<u16> = state.tooltip.lock().unwrap_or_else(PoisonError::into_inner).encode_utf16().collect();
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);
     // SAFETY: the structure has its size set, and the tooltip ends with a NUL inside its fixed buffer.
@@ -174,9 +174,9 @@ fn show_menu(hwnd: HWND, state: &State) {
             // SAFETY: the menu was created above; a separator has no text.
             TrayItem::Separator => unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) },
             TrayItem::Entry { label, .. } => {
-                let label = wide(label);
-                // SAFETY: the menu copies the text.
-                unsafe { AppendMenuW(menu, MF_STRING, index + 1, PCWSTR(label.as_ptr())) }
+                let Ok(label) = WideString::new(label) else { continue };
+                // SAFETY: `label` is a `WideString`; the menu copies the text.
+                unsafe { AppendMenuW(menu, MF_STRING, index + 1, label.as_pcwstr()) }
             }
         };
     }

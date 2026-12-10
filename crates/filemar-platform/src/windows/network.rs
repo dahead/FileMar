@@ -1,7 +1,7 @@
 //! Network drives and shares: "Connect to server" (SMB and WebDAV shares by UNC path, with or without a drive
 //! letter, persistent on request), reconnecting a remembered drive and disconnecting a drive or share.
 
-use super::util::wide;
+use super::util::WideString;
 use crate::types::{Interaction, NetworkSource};
 use filemar_fs::path::{DriveLetter, LocalPath, UncPath};
 use std::io;
@@ -24,20 +24,20 @@ fn check(rc: WIN32_ERROR) -> io::Result<()> {
 /// Connects the share of `request` (SMB or WebDAV) and returns its folder: the drive root or the UNC path.
 pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
     let unc = request.address.unc().ok_or_else(crate::common::unsupported)?;
-    let mut remote = wide(unc.to_string());
-    let mut local = request.drive.map(|d| wide(d.letter.device()));
+    let mut remote = WideString::new(unc.to_string())?;
+    let mut local = request.drive.map(|d| WideString::new(d.letter.device())).transpose()?;
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
-        lpLocalName: local.as_mut().map_or(PWSTR::null(), |l| PWSTR(l.as_mut_ptr())),
-        lpRemoteName: PWSTR(remote.as_mut_ptr()),
+        lpLocalName: local.as_mut().map_or(PWSTR::null(), |l| l.as_pwstr()),
+        lpRemoteName: remote.as_pwstr(),
         ..Default::default()
     };
-    let user = request.credentials.user().map(|u| wide(u.as_str()));
-    let password = request.credentials.password().map(|p| wide(p.expose()));
-    let user = user.as_ref().map_or(PCWSTR::null(), |u| PCWSTR(u.as_ptr()));
-    let password = password.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr()));
+    let user = request.credentials.user().map(|u| WideString::new(u.as_str())).transpose()?;
+    let password = request.credentials.password().map(|p| WideString::new(p.expose())).transpose()?;
+    let user = user.as_ref().map_or(PCWSTR::null(), |u| u.as_pcwstr());
+    let password = password.as_ref().map_or(PCWSTR::null(), |p| p.as_pcwstr());
     let flags = if request.drive.is_some_and(|d| d.persistent) { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
-    // SAFETY: the strings outlive the call.
+    // SAFETY: the strings are `WideString`s and outlive the call.
     check(unsafe { WNetAddConnection2W(&resource, password, user, flags) })?;
     Ok(match request.drive {
         Some(d) => d.letter.root(),
@@ -55,33 +55,33 @@ pub(super) fn free_drive_letters() -> Vec<DriveLetter> {
 /// Connects a remembered drive to its share again.
 pub(super) fn reconnect(source: &NetworkSource, interaction: Interaction) -> io::Result<()> {
     let NetworkSource::Drive { letter, share } = source else { return Err(crate::common::unsupported()) };
-    let mut local = wide(letter.device());
-    let mut remote = wide(share.to_string());
+    let mut local = WideString::new(letter.device())?;
+    let mut remote = WideString::new(share.to_string())?;
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
-        lpLocalName: PWSTR(local.as_mut_ptr()),
-        lpRemoteName: PWSTR(remote.as_mut_ptr()),
+        lpLocalName: local.as_pwstr(),
+        lpRemoteName: remote.as_pwstr(),
         ..Default::default()
     };
     let flags = match interaction {
         Interaction::MayAsk => CONNECT_INTERACTIVE,
         Interaction::Silent => NET_CONNECT_FLAGS(0),
     };
-    // SAFETY: the strings outlive the call.
+    // SAFETY: the strings are `WideString`s and outlive the call.
     check(unsafe { WNetAddConnection2W(&resource, PCWSTR::null(), PCWSTR::null(), flags) })
 }
 
 /// Disconnects the drive `path` (`S:\`) or the share `\\server\share` and forgets it.
 pub(super) fn disconnect(path: &Path) -> io::Result<()> {
     let local = match (UncPath::of(path), DriveLetter::of(path)) {
-        (Some(share), _) => wide(share.to_string()),
-        (None, Some(letter)) => wide(letter.device()),
+        (Some(share), _) => WideString::new(share.to_string())?,
+        (None, Some(letter)) => WideString::new(letter.device())?,
         (None, None) => {
             return Err(crate::PlatformError::NotDriveLetter.into());
         }
     };
-    // SAFETY: NUL-terminated name.
-    check(unsafe { WNetCancelConnection2W(PCWSTR(local.as_ptr()), CONNECT_UPDATE_PROFILE, false) })
+    // SAFETY: `local` is a `WideString`.
+    check(unsafe { WNetCancelConnection2W(local.as_pcwstr(), CONNECT_UPDATE_PROFILE, false) })
 }
 
 /// The disk shares of `server` (`\\server`), as folders named by the share (hidden `$` shares left out).
@@ -94,13 +94,12 @@ pub(crate) fn list_shares(
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK};
     const MAX_PREFERRED_LENGTH: u32 = u32::MAX;
     const NERR_SUCCESS: u32 = 0;
-    let name = wide(format!(r"\\{server}"));
+    let name = WideString::new(format!(r"\\{server}"))?;
     let mut buffer: *mut u8 = std::ptr::null_mut();
     let (mut read, mut total) = (0u32, 0u32);
-    // SAFETY: the out pointers are valid; on success the buffer holds `read` SHARE_INFO_1 entries and is freed below.
-    let rc = unsafe {
-        NetShareEnum(PCWSTR(name.as_ptr()), 1, &mut buffer, MAX_PREFERRED_LENGTH, &mut read, &mut total, None)
-    };
+    // SAFETY: `name` is a `WideString`, the out pointers are valid; on success the buffer holds `read` SHARE_INFO_1 entries and is freed below.
+    let rc =
+        unsafe { NetShareEnum(name.as_pcwstr(), 1, &mut buffer, MAX_PREFERRED_LENGTH, &mut read, &mut total, None) };
     if rc != NERR_SUCCESS {
         return Err(io::Error::from_raw_os_error(rc as i32));
     }

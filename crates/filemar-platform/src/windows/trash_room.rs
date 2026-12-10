@@ -2,11 +2,10 @@
 //! where the user set the bin of that volume to delete at once, and only up to the bin's size on that volume.
 
 use super::registry::Key;
-use super::util::{from_wide_string, wide_path};
+use super::util::{KernelPath, from_wide_string};
 use filemar_fs::transfer::TrashRoom;
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW};
-use windows::core::PCWSTR;
 
 /// `GetDriveTypeW`: a fixed disk.
 const DRIVE_FIXED: u32 = 3;
@@ -14,14 +13,15 @@ const DRIVE_FIXED: u32 = 3;
 const BIT_BUCKET: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
 
 pub(super) fn room(path: &Path) -> TrashRoom {
-    let full = wide_path(path);
+    let Ok(full) = KernelPath::new(path) else { return TrashRoom::NoTrash };
     let mut root = [0u16; 512];
-    // SAFETY: NUL-terminated input, the output buffer's length is passed along.
-    if unsafe { GetVolumePathNameW(PCWSTR(full.as_ptr()), &mut root) }.is_err() {
+    // SAFETY: `full` is a `KernelPath`, the output buffer's length is passed along.
+    if unsafe { GetVolumePathNameW(full.as_pcwstr(), &mut root) }.is_err() {
         return TrashRoom::NoTrash;
     }
-    // SAFETY: `root` is NUL-terminated (written by the call above).
-    if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
+    let root = KernelPath::from_buffer(&root);
+    // SAFETY: a `KernelPath` ends with a NUL.
+    if unsafe { GetDriveTypeW(root.as_pcwstr()) } != DRIVE_FIXED {
         return TrashRoom::NoTrash;
     }
     let Some(key) = bin_settings(&root) else { return TrashRoom::Unlimited };
@@ -31,11 +31,11 @@ pub(super) fn room(path: &Path) -> TrashRoom {
     key.dword("MaxCapacity").map_or(TrashRoom::Unlimited, |mb| TrashRoom::Limited(u64::from(mb) << 20))
 }
 
-/// The bin's settings for the volume mounted at `root` (NUL-terminated), if the user has any.
-fn bin_settings(root: &[u16]) -> Option<Key> {
+/// The bin's settings for the volume mounted at `root`, if the user has any.
+fn bin_settings(root: &KernelPath) -> Option<Key> {
     let mut name = [0u16; 64];
-    // SAFETY: `root` is NUL-terminated, the output buffer's length is passed along.
-    unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name) }.ok()?;
+    // SAFETY: a `KernelPath` ends with a NUL, the output buffer's length is passed along.
+    unsafe { GetVolumeNameForVolumeMountPointW(root.as_pcwstr(), &mut name) }.ok()?;
     // `\\?\Volume{GUID}\` names the volume's key.
     let volume = from_wide_string(&name);
     let guid = volume.find('{').and_then(|a| volume[a..].find('}').map(|b| &volume[a..=a + b]))?;

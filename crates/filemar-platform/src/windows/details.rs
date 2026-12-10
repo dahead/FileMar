@@ -1,7 +1,7 @@
 //! File details for the properties dialog: owner and access control list, the version resource of programs and
 //! libraries, and the Authenticode signature (checked offline: no revocation lookups, cached URLs only).
 
-use super::util::{wide, wide_path};
+use super::util::{KernelPath, WideString};
 use crate::types::{AccessEntry, AccessRights, Ace, FileDetails, Signature, VersionField};
 use filemar_fs::listing::Owner;
 use std::path::Path;
@@ -41,14 +41,14 @@ pub(super) fn file_details(path: &Path) -> FileDetails {
 // ---- Owner and access control list ---------------------------------------------------------------------------
 
 fn security(path: &Path, details: &mut FileDetails) {
-    let name = wide_path(path);
+    let Ok(name) = KernelPath::new(path) else { return };
     let mut owner = PSID::default();
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: valid out pointers; the descriptor (which owns `owner` and `dacl`) is freed with LocalFree below.
+    // SAFETY: `name` is a `KernelPath`, the out pointers are valid; the descriptor (which owns `owner` and `dacl`) is freed with LocalFree below.
     let error = unsafe {
         GetNamedSecurityInfoW(
-            PCWSTR(name.as_ptr()),
+            name.as_pcwstr(),
             SE_FILE_OBJECT,
             OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
             Some(&mut owner),
@@ -154,15 +154,15 @@ fn account_name(sid: PSID) -> Option<String> {
 // ---- Version resource ----------------------------------------------------------------------------------------
 
 fn version(path: &Path) -> Vec<(VersionField, String)> {
-    let name = wide_path(path);
-    // SAFETY: plain call with a NUL-terminated name.
-    let size = unsafe { GetFileVersionInfoSizeW(PCWSTR(name.as_ptr()), None) };
+    let Ok(name) = KernelPath::new(path) else { return Vec::new() };
+    // SAFETY: plain call with a `KernelPath`.
+    let size = unsafe { GetFileVersionInfoSizeW(name.as_pcwstr(), None) };
     if size == 0 {
         return Vec::new();
     }
     let mut data = vec![0u8; size as usize];
     // SAFETY: `data` has the size the system asked for.
-    if unsafe { GetFileVersionInfoW(PCWSTR(name.as_ptr()), None, size, data.as_mut_ptr().cast()) }.is_err() {
+    if unsafe { GetFileVersionInfoW(name.as_pcwstr(), None, size, data.as_mut_ptr().cast()) }.is_err() {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -199,11 +199,11 @@ fn version(path: &Path) -> Vec<(VersionField, String)> {
 
 /// A value of the version resource as bytes (strings: UTF-16 units including the NUL).
 fn query<'a>(data: &'a [u8], block: &str) -> Option<&'a [u8]> {
-    let sub = wide(block);
+    let sub = WideString::new(block).ok()?;
     let mut ptr: *mut core::ffi::c_void = std::ptr::null_mut();
     let mut len = 0u32;
-    // SAFETY: `data` is a version resource; the result points into it.
-    let ok = unsafe { VerQueryValueW(data.as_ptr().cast(), PCWSTR(sub.as_ptr()), &mut ptr, &mut len) }.as_bool();
+    // SAFETY: `data` is a version resource and `sub` a `WideString`; the result points into `data`.
+    let ok = unsafe { VerQueryValueW(data.as_ptr().cast(), sub.as_pcwstr(), &mut ptr, &mut len) }.as_bool();
     if !ok || ptr.is_null() || len == 0 {
         return None;
     }
@@ -216,10 +216,13 @@ fn query<'a>(data: &'a [u8], block: &str) -> Option<&'a [u8]> {
 // ---- Authenticode ----------------------------------------------------------------------------------------------
 
 fn signature(path: &Path) -> Signature {
-    let name = wide_path(path);
+    let name = match KernelPath::new(path) {
+        Ok(name) => name,
+        Err(e) => return Signature::Invalid(e.to_string()),
+    };
     let mut file = WINTRUST_FILE_INFO {
         cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
-        pcwszFilePath: PCWSTR(name.as_ptr()),
+        pcwszFilePath: name.as_pcwstr(),
         ..Default::default()
     };
     let mut data = WINTRUST_DATA {

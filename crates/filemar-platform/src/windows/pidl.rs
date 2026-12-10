@@ -1,7 +1,7 @@
 //! Shell item ID lists (PIDLs) of the selected files: the way Explorer addresses items for its data objects
 //! (drag source) and context menus.
 
-use super::util::wide_shell;
+use super::util::ShellPath;
 use crate::windows::util::WinIo;
 use std::io;
 use std::mem::ManuallyDrop;
@@ -14,7 +14,7 @@ use windows::Win32::UI::Shell::{
     IShellItemArray, SHBindToParent, SHCreateDefaultContextMenu, SHCreateShellItemArrayFromIDLists, SHGetDesktopFolder,
     SHParseDisplayName,
 };
-use windows::core::{IUnknown, Interface, PCWSTR};
+use windows::core::{IUnknown, Interface};
 
 /// An absolute PIDL allocated by the shell; freed on drop.
 struct Pidl(*mut ITEMIDLIST);
@@ -42,11 +42,11 @@ impl FolderItems {
         }
         let mut pidls = Vec::with_capacity(paths.len());
         for path in paths {
-            let name = wide_shell(path);
+            let name = ShellPath::new(path)?;
             let mut pidl = std::ptr::null_mut();
-            // SAFETY: `name` is NUL-terminated and outlives the call; `pidl` receives a shell allocation that is
+            // SAFETY: `name` is a `ShellPath` and outlives the call; `pidl` receives a shell allocation that is
             // owned by `Pidl` from here on.
-            unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None) }.io()?;
+            unsafe { SHParseDisplayName(name.as_pcwstr(), None, &mut pidl, 0, None) }.io()?;
             pidls.push(Pidl(pidl));
         }
         let one_folder = paths.iter().all(|p| p.parent() == paths[0].parent());

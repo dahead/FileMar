@@ -4,7 +4,7 @@
 //! A pseudo console keeps its output pipe open after the shell exited until it is closed, so a waiter thread
 //! closes it when the process ends; the reader then reaches the end of the output.
 
-use super::util::wide;
+use super::util::WideString;
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
 use crate::windows::util::WinIo;
 use filemar_core::launch::{ShellFamily, ShellId, ShellInfo, ShellName};
@@ -22,7 +22,7 @@ use windows::Win32::System::Threading::{
     PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
     WaitForSingleObject,
 };
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::PCWSTR;
 
 fn env_path(var: &str, default: &str) -> PathBuf {
     std::env::var_os(var).map_or_else(|| PathBuf::from(default), PathBuf::from)
@@ -68,14 +68,14 @@ pub(super) fn shells() -> Vec<ShellInfo> {
 }
 
 /// Command line: the program quoted, then the arguments, each quoted when it needs it (the user's own shells).
-fn command_line(shell: &ShellInfo) -> io::Result<Vec<u16>> {
+fn command_line(shell: &ShellInfo) -> io::Result<WideString> {
     let args = filemar_core::command_line::windows_line(&shell.program, &shell.args)?;
     let mut line = format!("\"{}\"", shell.program.display());
     if !args.is_empty() {
         line.push(' ');
         line.push_str(&args);
     }
-    Ok(wide(line))
+    WideString::new(line)
 }
 
 fn coord(size: PtySize) -> COORD {
@@ -175,19 +175,21 @@ fn start_process(shell: &ShellInfo, dir: &Path, hpc: HPCON) -> io::Result<OwnedH
         info.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
         info.lpAttributeList = list;
         let mut cmd = command_line(shell)?;
-        let dir = dir.is_dir().then(|| wide(dir.as_os_str()));
+        // As it is: the current folder of a process takes no `\\?\` prefix.
+        let dir = dir.is_dir().then(|| WideString::new(dir.as_os_str())).transpose()?;
         let mut pi = PROCESS_INFORMATION::default();
-        // SAFETY: all pointers refer to live buffers; `cmd` is mutable as CreateProcessW requires.
+        // SAFETY: all pointers refer to live buffers, the texts are `WideString`s; `cmd` is mutable as CreateProcessW
+        // requires.
         unsafe {
             CreateProcessW(
                 PCWSTR::null(),
-                Some(PWSTR(cmd.as_mut_ptr())),
+                Some(cmd.as_pwstr()),
                 None,
                 None,
                 false,
                 EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
                 None,
-                dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
+                dir.as_ref().map_or(PCWSTR::null(), |d| d.as_pcwstr()),
                 &info.StartupInfo,
                 &mut pi,
             )

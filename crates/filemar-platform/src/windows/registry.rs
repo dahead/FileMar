@@ -1,6 +1,6 @@
 //! Minimal registry access (current user, classes, the machine read only): read string values, list subkeys and value names, set/delete values.
 
-use super::util::{from_wide_string, wide};
+use super::util::{WideString, from_wide_string};
 use std::io;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
@@ -21,50 +21,50 @@ pub(super) struct Key(HKEY);
 
 impl Key {
     pub(crate) fn open_user(path: &str) -> io::Result<Key> {
-        let path = wide(path);
+        let path = WideString::new(path)?;
         let mut key = HKEY::default();
-        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
-        check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
+        // SAFETY: `path` is a `WideString` and `key` is a valid out value; the key is closed by `Key`.
+        check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, path.as_pcwstr(), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
 
     /// A key below `HKEY_LOCAL_MACHINE`, read only.
     pub(crate) fn open_machine(path: &str) -> io::Result<Key> {
-        let path = wide(path);
+        let path = WideString::new(path)?;
         let mut key = HKEY::default();
-        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
-        check(unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
+        // SAFETY: `path` is a `WideString` and `key` is a valid out value; the key is closed by `Key`.
+        check(unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_pcwstr(), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
 
     /// A key below `HKEY_CLASSES_ROOT` (the user's and the machine's classes merged).
     pub(crate) fn open_classes(path: &str) -> io::Result<Key> {
-        let path = wide(path);
+        let path = WideString::new(path)?;
         let mut key = HKEY::default();
-        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
-        check(unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
+        // SAFETY: `path` is a `WideString` and `key` is a valid out value; the key is closed by `Key`.
+        check(unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, path.as_pcwstr(), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
 
     pub(super) fn open_sub(&self, name: &str) -> io::Result<Key> {
-        let name = wide(name);
+        let name = WideString::new(name)?;
         let mut key = HKEY::default();
-        // SAFETY: `self.0` is an open key, `name` is NUL-terminated and `key` is a valid out value.
-        check(unsafe { RegOpenKeyExW(self.0, PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) })?;
+        // SAFETY: `self.0` is an open key, `name` is a `WideString` and `key` is a valid out value.
+        check(unsafe { RegOpenKeyExW(self.0, name.as_pcwstr(), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
 
     /// A `REG_DWORD` value.
     pub(crate) fn dword(&self, value: &str) -> Option<u32> {
-        let value = wide(value);
+        let value = WideString::new(value).ok()?;
         let mut data = 0u32;
         let mut bytes = 4u32;
         let ptr = (&raw mut data).cast();
         let flags = RRF_RT_REG_DWORD;
-        // SAFETY: `self.0` is an open key, `value` is NUL-terminated, and `data` holds the four bytes `bytes`
+        // SAFETY: `self.0` is an open key, `value` is a `WideString`, and `data` holds the four bytes `bytes`
         // announces.
         check(unsafe {
-            RegGetValueW(self.0, PCWSTR::null(), PCWSTR(value.as_ptr()), flags, None, Some(ptr), Some(&mut bytes))
+            RegGetValueW(self.0, PCWSTR::null(), value.as_pcwstr(), flags, None, Some(ptr), Some(&mut bytes))
         })
         .ok()?;
         Some(data)
@@ -132,12 +132,12 @@ impl Drop for Key {
 /// Reads both string types as stored (`RRF_NOEXPAND`: `RRF_RT_REG_EXPAND_SZ` is only valid with it) and
 /// expands a `REG_EXPAND_SZ` itself, so the result does not depend on how `RegGetValueW` treats the type flags.
 fn get_string(key: HKEY, value: &str) -> Option<String> {
-    let value = wide(value);
+    let value = WideString::new(value).ok()?;
     let mut bytes = 0u32;
     let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
-    let name = PCWSTR(value.as_ptr());
+    let name = value.as_pcwstr();
     let mut kind = REG_VALUE_TYPE::default();
-    // SAFETY: `key` is open and `name` is NUL-terminated; without a buffer the call only reports the size.
+    // SAFETY: `key` is open and `name` comes from a `WideString`; without a buffer the call only reports the size.
     check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
     let mut buf = vec![0u16; bytes as usize / 2 + 1];
     let ptr = buf.as_mut_ptr().cast();
@@ -159,11 +159,11 @@ fn get_string(key: HKEY, value: &str) -> Option<String> {
 /// A `REG_BINARY` value below `HKEY_CURRENT_USER`.
 pub(crate) fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
     let key = Key::open_user(path).ok()?;
-    let value = wide(value);
-    let name = PCWSTR(value.as_ptr());
+    let value = WideString::new(value).ok()?;
+    let name = value.as_pcwstr();
     let mut bytes = 0u32;
     let flags = RRF_RT_REG_BINARY;
-    // SAFETY: the key is open and `name` is NUL-terminated; without a buffer the call only reports the size.
+    // SAFETY: the key is open and `name` comes from a `WideString`; without a buffer the call only reports the size.
     check(unsafe { RegGetValueW(key.0, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
     let mut buf = vec![0u8; bytes as usize];
     let ptr = buf.as_mut_ptr().cast();
@@ -184,16 +184,16 @@ pub(crate) fn classes_string(path: &str, value: &str) -> Option<String> {
 
 /// Sets a `REG_SZ` value below `HKEY_CURRENT_USER` (the key is created if needed).
 pub(crate) fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
-    let (path, value, data) = (wide(path), wide(value), wide(data));
-    let bytes = (data.len() * 2) as u32;
-    // SAFETY: the three strings are NUL-terminated, and `bytes` is the length of `data` with its NUL.
+    let (path, value, data) = (WideString::new(path)?, WideString::new(value)?, WideString::new(data)?);
+    let bytes = data.byte_len();
+    // SAFETY: the three strings are `WideString`s, and `bytes` is the length of `data` with its NUL.
     check(unsafe {
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
-            PCWSTR(path.as_ptr()),
-            PCWSTR(value.as_ptr()),
+            path.as_pcwstr(),
+            value.as_pcwstr(),
             REG_SZ.0,
-            Some(data.as_ptr().cast()),
+            Some(data.as_pcwstr().0.cast()),
             bytes,
         )
     })
@@ -201,9 +201,9 @@ pub(crate) fn set_user_string(path: &str, value: &str, data: &str) -> io::Result
 
 /// Deletes a value below `HKEY_CURRENT_USER`; a missing value is not an error.
 pub(crate) fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
-    let (path, value) = (wide(path), wide(value));
-    // SAFETY: both strings are NUL-terminated.
-    match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr())) } {
+    let (path, value) = (WideString::new(path)?, WideString::new(value)?);
+    // SAFETY: both strings are `WideString`s.
+    match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, path.as_pcwstr(), value.as_pcwstr()) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
         err => check(err),
     }
@@ -211,9 +211,9 @@ pub(crate) fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
 
 /// Deletes a key with all its subkeys below `HKEY_CURRENT_USER`; a missing key is not an error.
 pub(crate) fn delete_user_tree(path: &str) -> io::Result<()> {
-    let path = wide(path);
-    // SAFETY: `path` is NUL-terminated.
-    match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) } {
+    let path = WideString::new(path)?;
+    // SAFETY: `path` is a `WideString`.
+    match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, path.as_pcwstr()) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
         err => check(err),
     }

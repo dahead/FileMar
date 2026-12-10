@@ -2,7 +2,7 @@
 //! owner and a DACL that grants only this user, and a client accepts a pipe only when this user owns it – another
 //! user on the same machine (a terminal server) can neither connect to our pipes nor stand in for them.
 
-use super::util::{OwnedHandle, WinIo, wide};
+use super::util::{OwnedHandle, WideString, WinIo};
 use std::io;
 use std::sync::OnceLock;
 use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
@@ -15,7 +15,7 @@ use windows::Win32::Security::{
     SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenSessionId, TokenUser,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::PWSTR;
 
 /// The user of this process (its SID as bytes and as text) and its logon session.
 struct Identity {
@@ -61,8 +61,8 @@ fn read_identity() -> io::Result<Identity> {
 }
 
 /// `\\.\pipe\<app>-<SID>-<name>`: each user has names of their own, so users never meet in one name by chance.
-pub(crate) fn pipe_name(name: &str) -> io::Result<Vec<u16>> {
-    Ok(wide(format!(r"\\.\pipe\{}-{}-{name}", filemar_core::APP_NAME, identity()?.text)))
+pub(crate) fn pipe_name(name: &str) -> io::Result<WideString> {
+    WideString::new(format!(r"\\.\pipe\{}-{}-{name}", filemar_core::APP_NAME, identity()?.text))
 }
 
 /// The SID of this process's user as text (`S-1-5-21-…`).
@@ -87,12 +87,12 @@ impl PipeSecurity {
     pub(super) fn new() -> io::Result<PipeSecurity> {
         let sid = &identity()?.text;
         // Protected DACL (no inherited entries), full access for this user only.
-        let sddl = wide(format!("O:{sid}D:P(A;;GA;;;{sid})"));
+        let sddl = WideString::new(format!("O:{sid}D:P(A;;GA;;;{sid})"))?;
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
-        // SAFETY: `sddl` is NUL-terminated; the descriptor is LocalAlloc'd and freed in `drop`.
+        // SAFETY: `sddl` is a `WideString`; the descriptor is LocalAlloc'd and freed in `drop`.
         unsafe {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                PCWSTR(sddl.as_ptr()),
+                sddl.as_pcwstr(),
                 SDDL_REVISION_1,
                 &mut descriptor,
                 None,

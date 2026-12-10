@@ -1,12 +1,12 @@
 //! Opening files through the shell: default application, "Open with" dialog, run as administrator.
 
-use super::util::{ensure_com, wide, wide_shell};
+use super::util::{ShellPath, WideString, ensure_com};
 use crate::types::{ParentWindow, Started};
-use crate::windows::util::win32_error;
+use crate::windows::util::WinIo;
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
-use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND};
+use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND, WIN32_ERROR};
 use windows::Win32::UI::Shell::{
     OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
     SHOpenWithDialog, ShellExecuteExW,
@@ -19,7 +19,7 @@ pub(super) fn hwnd(parent: Option<ParentWindow>) -> HWND {
     parent.map_or_else(HWND::default, |p| HWND(p.0.get() as *mut _))
 }
 
-fn execute(path: &Path, verb: Option<&str>, parent: Option<ParentWindow>) -> windows::core::Result<()> {
+fn execute(path: &Path, verb: Option<&str>, parent: Option<ParentWindow>) -> io::Result<()> {
     execute_in(path, verb, None, path.parent(), parent)
 }
 
@@ -29,25 +29,26 @@ fn execute_in(
     args: Option<&str>,
     dir: Option<&Path>,
     parent: Option<ParentWindow>,
-) -> windows::core::Result<()> {
+) -> io::Result<()> {
     ensure_com();
-    let file = wide_shell(path);
-    let verb = verb.map(wide);
-    let params = args.map(wide);
-    let dir = dir.map(wide_shell);
+    let file = ShellPath::new(path)?;
+    let verb = verb.map(WideString::new).transpose()?;
+    let params = args.map(WideString::new).transpose()?;
+    let dir = dir.map(ShellPath::new).transpose()?;
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
         hwnd: hwnd(parent),
-        lpVerb: verb.as_ref().map_or(PCWSTR::null(), |v| PCWSTR(v.as_ptr())),
-        lpFile: PCWSTR(file.as_ptr()),
-        lpParameters: params.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr())),
-        lpDirectory: dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr())),
+        lpVerb: verb.as_ref().map_or(PCWSTR::null(), |v| v.as_pcwstr()),
+        lpFile: file.as_pcwstr(),
+        lpParameters: params.as_ref().map_or(PCWSTR::null(), |p| p.as_pcwstr()),
+        lpDirectory: dir.as_ref().map_or(PCWSTR::null(), |d| d.as_pcwstr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    // SAFETY: `info` has its size set, and every string it points to is NUL-terminated and outlives the call.
-    unsafe { ShellExecuteExW(&mut info) }
+    // SAFETY: `info` has its size set, and every string it points to is a `ShellPath` or `WideString` that
+    // outlives the call.
+    unsafe { ShellExecuteExW(&mut info) }.io()
 }
 
 /// Starts `program` (resolved on the `PATH` with `PATHEXT`, or a document / URL) through the shell in `dir`
@@ -70,7 +71,7 @@ fn start(program: &Path, verb: Option<&str>, args: &[String], dir: Option<&Path>
     match execute_in(program, verb, params, dir, None) {
         Ok(()) => Ok(Started::Running),
         Err(e) if cancelled(&e) => Ok(Started::Declined),
-        Err(e) => Err(win32_error(&e)),
+        Err(e) => Err(e),
     }
 }
 
@@ -110,30 +111,34 @@ pub(crate) fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
     found.is_absolute().then_some(found)
 }
 
-fn cancelled(e: &windows::core::Error) -> bool {
-    e.code() == ERROR_CANCELLED.to_hresult()
+fn failed_with(e: &io::Error, code: WIN32_ERROR) -> bool {
+    e.raw_os_error() == Some(code.0 as i32)
+}
+
+fn cancelled(e: &io::Error) -> bool {
+    failed_with(e, ERROR_CANCELLED)
 }
 
 pub(super) fn open(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     match execute(path, None, parent) {
         Ok(()) => Ok(()),
-        Err(e) if e.code() == ERROR_NO_ASSOCIATION.to_hresult() => open_with_dialog(path, parent),
+        Err(e) if failed_with(&e, ERROR_NO_ASSOCIATION) => open_with_dialog(path, parent),
         Err(e) if cancelled(&e) => Ok(()),
-        Err(e) => Err(win32_error(&e)),
+        Err(e) => Err(e),
     }
 }
 
 /// Opens the web address `url` in the default browser.
 pub(super) fn open_url(url: &filemar_core::update::HttpsUrl) -> io::Result<()> {
     match execute_in(Path::new(url.as_str()), None, None, None, None) {
-        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
+        Err(e) if !cancelled(&e) => Err(e),
         _ => Ok(()),
     }
 }
 
 pub(super) fn run_as_admin(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
-        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
+        Err(e) if !cancelled(&e) => Err(e),
         _ => Ok(()), // started, or the UAC prompt was declined
     }
 }
@@ -167,15 +172,15 @@ pub(super) fn is_elevated() -> bool {
 /// The system "Open with" dialog; it also starts the chosen application.
 pub(super) fn open_with_dialog(path: &Path, parent: Option<ParentWindow>) -> io::Result<()> {
     ensure_com();
-    let file = wide_shell(path);
+    let file = ShellPath::new(path)?;
     let info = OPENASINFO {
-        pcszFile: PCWSTR(file.as_ptr()),
+        pcszFile: file.as_pcwstr(),
         pcszClass: PCWSTR::null(),
         oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC,
     };
-    // SAFETY: `file` is NUL-terminated and outlives the call; COM is initialized on this thread.
-    match unsafe { SHOpenWithDialog(Some(hwnd(parent)), &info) } {
-        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
+    // SAFETY: `file` is a `ShellPath` and outlives the call; COM is initialized on this thread.
+    match unsafe { SHOpenWithDialog(Some(hwnd(parent)), &info) }.io() {
+        Err(e) if !cancelled(&e) => Err(e),
         _ => Ok(()),
     }
 }

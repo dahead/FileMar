@@ -7,7 +7,7 @@
 //! run only out of process (prevhost.exe), so a crashing third-party handler cannot take filemar down.
 
 use super::registry;
-use super::util::{ensure_com, wide_shell};
+use super::util::{ShellPath, ensure_com};
 use crate::preview_host::{HostState, NativePreview, PixelRect};
 use crate::window::{NativeWindow, Repaint};
 use filemar_fs::path::LocalPath;
@@ -325,10 +325,10 @@ fn load(path: &Path, host: HWND, rect: PixelRect) -> Option<Loaded> {
     let clsid = handler_for(path)?;
     // SAFETY: plain COM activation on this STA thread.
     let handler: IPreviewHandler = unsafe { CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER) }.ok()?;
-    let name = wide_shell(path);
-    let file = PCWSTR(name.as_ptr());
+    let name = ShellPath::new(path).ok()?;
+    let file = name.as_pcwstr();
     let mut stream = None;
-    // SAFETY: `name` is NUL-terminated and outlives the calls; the interfaces are valid COM references.
+    // SAFETY: `name` is a `ShellPath` and outlives the calls; the interfaces are valid COM references.
     unsafe {
         if let Ok(init) = handler.cast::<IInitializeWithFile>() {
             init.Initialize(file, STGM_READ).ok()?;

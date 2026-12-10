@@ -2,7 +2,7 @@
 //! OneDrive configuration in the registry). Drives are in the `drives` module.
 
 use super::registry::Key;
-use super::util::{from_wide_string, wide, wide_shell};
+use super::util::{KernelPath, ShellPath, WideString, from_wide_string};
 use crate::LocationName;
 use crate::types::{CloudEntry, CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_fs::path::{DriveLetter, LocalPath, PathCase, PathKey, UncPath};
@@ -15,7 +15,7 @@ use windows::Win32::UI::Shell::{
     FOLDERID_Videos, KF_FLAG_DEFAULT, SHFILEINFOW, SHGFI_DISPLAYNAME, SHGetFileInfoW, SHGetKnownFolderPath,
     SHLoadIndirectString,
 };
-use windows::core::{GUID, PCWSTR};
+use windows::core::GUID;
 
 /// `GetDriveTypeW`: a network drive.
 const DRIVE_REMOTE: u32 = 4;
@@ -32,12 +32,12 @@ fn known_folder(id: &GUID) -> Option<PathBuf> {
 
 /// The name Explorer shows for a local folder (localized for known folders, e.g. "Dokumente").
 fn display_name(path: &Path) -> Option<String> {
-    let wide = wide_shell(path);
+    let wide = ShellPath::new(path).ok()?;
     let mut info = SHFILEINFOW::default();
     let size = size_of::<SHFILEINFOW>() as u32;
-    // SAFETY: `wide` is NUL-terminated, and `info` has the announced size.
+    // SAFETY: `wide` is a `ShellPath`, and `info` has the announced size.
     let ok = unsafe {
-        SHGetFileInfoW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), size, SHGFI_DISPLAYNAME)
+        SHGetFileInfoW(wide.as_pcwstr(), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), size, SHGFI_DISPLAYNAME)
     };
     Some(from_wide_string(&info.szDisplayName)).filter(|n| ok != 0 && !n.is_empty())
 }
@@ -49,18 +49,18 @@ fn on_network(path: &Path) -> bool {
         return true;
     }
     let Some(drive) = DriveLetter::of(path) else { return false };
-    let root = wide(drive.root());
-    // SAFETY: plain call with a NUL-terminated root path.
-    unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) == DRIVE_REMOTE }
+    let Ok(root) = KernelPath::new(drive.root().as_path()) else { return false };
+    // SAFETY: plain call with a `KernelPath`.
+    unsafe { GetDriveTypeW(root.as_pcwstr()) == DRIVE_REMOTE }
 }
 
 /// The localized name of a known folder from its description ("Dokumente"), without touching the folder.
 fn localized_name(id: &GUID) -> Option<String> {
     let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{{{id:?}}}");
-    let source = wide(Key::open_machine(&key).ok()?.string("LocalizedName")?);
+    let source = WideString::new(Key::open_machine(&key).ok()?.string("LocalizedName")?).ok()?;
     let mut buf = [0u16; 260];
-    // SAFETY: `source` is NUL-terminated; the buffer is written within its length.
-    unsafe { SHLoadIndirectString(PCWSTR(source.as_ptr()), &mut buf, None) }.ok()?;
+    // SAFETY: `source` is a `WideString`; the buffer is written within its length.
+    unsafe { SHLoadIndirectString(source.as_pcwstr(), &mut buf, None) }.ok()?;
     Some(from_wide_string(&buf)).filter(|n| !n.is_empty())
 }
 

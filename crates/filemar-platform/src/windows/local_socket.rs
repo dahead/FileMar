@@ -4,7 +4,7 @@
 //! write that waits for a silent or hung other end.
 
 use super::pipe_security::{self, PipeSecurity};
-use super::util::{OwnedHandle, WinIo, win32_error};
+use super::util::{OwnedHandle, WideString, WinIo, win32_error};
 use std::io::{self, Read, Write};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,7 +23,6 @@ use windows::Win32::System::Pipes::{
     PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, WaitNamedPipeW,
 };
 use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForSingleObject};
-use windows::core::PCWSTR;
 
 /// Buffer size of each pipe direction (a hint: larger messages pass in parts).
 const BUFFER: u32 = 64 * 1024;
@@ -42,7 +41,7 @@ pub(crate) fn session_tag() -> String {
 
 /// A listening pipe.
 pub(crate) struct Listener {
-    name: Vec<u16>,
+    name: WideString,
     security: PipeSecurity,
     /// The instance the next client connects to (made ahead, so a client never finds no instance).
     next: Mutex<Option<Pipe>>,
@@ -94,10 +93,10 @@ impl Stream {
         let name = pipe_security::pipe_name(name)?;
         let start = Instant::now();
         let handle = loop {
-            // SAFETY: `name` is NUL-terminated. Identification only: the other end cannot act as this user.
+            // SAFETY: `name` is a `WideString`. Identification only: the other end cannot act as this user.
             let opened = unsafe {
                 CreateFileW(
-                    PCWSTR(name.as_ptr()),
+                    name.as_pcwstr(),
                     (GENERIC_READ | GENERIC_WRITE).0,
                     FILE_SHARE_NONE,
                     None,
@@ -109,8 +108,8 @@ impl Stream {
             match opened {
                 Ok(handle) => break Pipe(OwnedHandle(handle)),
                 Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() && start.elapsed() < BUSY_WAIT => {
-                    // SAFETY: `name` is NUL-terminated.
-                    let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), 100) };
+                    // SAFETY: `name` is a `WideString`.
+                    let _ = unsafe { WaitNamedPipeW(name.as_pcwstr(), 100) };
                 }
                 Err(e) => return Err(win32_error(&e)),
             }
@@ -183,13 +182,13 @@ unsafe impl Send for Pipe {}
 // SAFETY: the kernel serializes what threads do with one handle; `Pipe` has no state of its own.
 unsafe impl Sync for Pipe {}
 
-fn create_instance(name: &[u16], security: &PipeSecurity, first: bool) -> io::Result<Pipe> {
+fn create_instance(name: &WideString, security: &PipeSecurity, first: bool) -> io::Result<Pipe> {
     let attributes = security.attributes();
     let first = if first { FILE_FLAG_FIRST_PIPE_INSTANCE } else { FILE_FLAGS_AND_ATTRIBUTES(0) };
-    // SAFETY: `name` is NUL-terminated, `attributes` and its descriptor live through the call.
+    // SAFETY: a `WideString` ends with a NUL, `attributes` and its descriptor live through the call.
     let handle = unsafe {
         CreateNamedPipeW(
-            PCWSTR(name.as_ptr()),
+            name.as_pcwstr(),
             PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | first,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
             PIPE_UNLIMITED_INSTANCES,

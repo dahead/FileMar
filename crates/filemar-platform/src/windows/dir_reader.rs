@@ -1,7 +1,7 @@
 //! Fast folder enumeration: `GetFileInformationByHandleEx(FileFullDirectoryInfo)` returns name, size, times and
 //! attributes of hundreds of entries per call – no per-file system calls.
 
-use super::util::{OwnedHandle, wide_path};
+use super::util::{KernelPath, OwnedHandle};
 use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
@@ -20,7 +20,6 @@ use windows::Win32::Storage::FileSystem::{
     FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, FileStandardInfo, FindClose, FindExInfoBasic,
     FindExSearchNameMatch, FindFirstFileExW, GetFileInformationByHandleEx, OPEN_EXISTING, WIN32_FIND_DATAW,
 };
-use windows::core::PCWSTR;
 
 /// The kind of an entry with the Windows attribute word `raw`; `link` says whether its reparse point is a link
 /// (asked only for reparse points: Windows marks cloud placeholders as reparse points too).
@@ -72,11 +71,11 @@ fn read_i64(buf: &[u8], at: usize) -> i64 {
 }
 
 fn open(path: &Path, access: u32, flags: u32) -> io::Result<OwnedHandle> {
-    let wide = wide_path(path);
-    // SAFETY: `wide` is NUL-terminated; the handle is closed by `OwnedHandle`.
+    let wide = KernelPath::new(path)?;
+    // SAFETY: `wide` is a `KernelPath`; the handle is closed by `OwnedHandle`.
     let handle = unsafe {
         CreateFileW(
-            PCWSTR(wide.as_ptr()),
+            wide.as_pcwstr(),
             access,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             None,
@@ -208,12 +207,12 @@ impl DirReader for WindowsDirReader {
 
 /// The name of `path`'s item as it is spelled on disk (`None` when it cannot be found).
 fn disk_name(path: &Path) -> Option<OsString> {
-    let wide = wide_path(path);
+    let wide = KernelPath::new(path).ok()?;
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: NUL-terminated path; `data` is a WIN32_FIND_DATAW, as FindExInfoBasic writes; the handle is closed.
+    // SAFETY: `wide` is a `KernelPath`; `data` is a WIN32_FIND_DATAW, as FindExInfoBasic writes; the handle is closed.
     let handle = unsafe {
         FindFirstFileExW(
-            PCWSTR(wide.as_ptr()),
+            wide.as_pcwstr(),
             FindExInfoBasic,
             (&raw mut data).cast(),
             FindExSearchNameMatch,

@@ -182,7 +182,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `clippy::undocumented_unsafe_blocks` und `unsafe_op_in_unsafe_fn` sind Workspace-Lints. Eine neue Stelle ohne Kommentar ist eine Clippy-Warnung.
 - Das Platform-Crate lässt sich unter Linux für Windows linten: `cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu -j4`. Das läuft ohne Warnung.
 - Dabei gefunden und behoben: `drives::remembered_mappings` las den lokalen Namen jeder gemerkten Netzwerkverbindung als String. Bei einer Verbindung ohne Laufwerksbuchstaben ist er ein Null-Zeiger, und das Lesen wäre abgestürzt.
-- Bewusst offen: Einige sichere Funktionen nehmen einen `&[u16]` und verlassen sich darauf, dass er mit NUL endet (`volume_label`, `icons::file_info`, `icons::icon`). Alle Aufrufer geben einen Puffer aus `wide` oder `wide_shell`; ein eigener Typ dafür würde das erzwingen.
+- Text für Windows hat eigene Typen statt `&[u16]`: `WideString` endet mit NUL und hat keine NUL im Inneren (sonst `InvalidInput`), `KernelPath` ist ein Pfad für die Dateifunktionen des Kerns (lange Pfade mit `\\?\`), `ShellPath` ein Pfad für die Shell (ohne dieses Präfix). `volume_label`, `bin_settings`, `icons::file_info`, `icons::icon` und `create_instance` verlangen diese Typen; die Funktionen `wide`, `wide_path` und `wide_shell` gibt es nicht mehr.
 
 ### 11. Ein Thread pro Aufgabe
 

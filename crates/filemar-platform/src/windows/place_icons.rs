@@ -5,7 +5,7 @@
 
 use super::gdi::take_icon;
 use super::icons::{from_image_lists, icon, init_shell_icons};
-use super::util::{ensure_com, wide_shell};
+use super::util::{ShellPath, ensure_com};
 use crate::types::{Image, PlaceIcon};
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
@@ -22,7 +22,8 @@ pub(super) fn place_icon(place: PlaceIcon, path: &Path, size: u32) -> Option<Ima
     ensure_com();
     let stock = stock_id(place);
     if place.per_path()
-        && let Some(own) = icon(&wide_shell(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
+        && let Ok(name) = ShellPath::new(path)
+        && let Some(own) = icon(&name, FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
     {
         return Some(own);
     }

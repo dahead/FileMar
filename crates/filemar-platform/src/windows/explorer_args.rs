@@ -1,13 +1,12 @@
 //! Explorer's command line: the raw command line (Explorer splits at commas, not like the C runtime), shell folders
 //! (`shell:Downloads`, `::{CLSID}`) and handing a command line filemar cannot show to explorer.exe.
 
-use super::util::{ensure_com, wide};
+use super::util::{WideString, ensure_com};
 use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use windows::Win32::System::Environment::GetCommandLineW;
 use windows::Win32::UI::Shell::{GPFIDL_DEFAULT, ILFree, SHGetPathFromIDListEx, SHParseDisplayName};
-use windows::core::PCWSTR;
 
 /// The command line after the program name, unsplit.
 pub(super) fn raw_command_line() -> Option<String> {
@@ -29,10 +28,10 @@ fn after_program(line: &str) -> &str {
 /// The file system path of a shell location, `None` when it is no file system folder (Control Panel, …).
 pub(super) fn shell_folder(name: &str) -> Option<PathBuf> {
     ensure_com();
-    let name = wide(name);
+    let name = WideString::new(name).ok()?;
     let mut pidl = std::ptr::null_mut();
-    // SAFETY: `name` is NUL-terminated and outlives the call; `pidl` receives a shell allocation freed below.
-    unsafe { SHParseDisplayName(PCWSTR(name.as_ptr()), None, &mut pidl, 0, None) }.ok()?;
+    // SAFETY: `name` is a `WideString` and outlives the call; `pidl` receives a shell allocation freed below.
+    unsafe { SHParseDisplayName(name.as_pcwstr(), None, &mut pidl, 0, None) }.ok()?;
     let mut buffer = vec![0u16; 32768];
     // SAFETY: `pidl` is valid (parsed above); the buffer length is passed along with it.
     let found = unsafe { SHGetPathFromIDListEx(pidl, &mut buffer, GPFIDL_DEFAULT) }.as_bool();

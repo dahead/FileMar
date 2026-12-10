@@ -1,7 +1,7 @@
 //! Shell icons, type names and thumbnails.
 
 use super::gdi::{take_bitmap, take_icon};
-use super::util::{ensure_com, from_wide_string, wide, wide_shell};
+use super::util::{ShellPath, ensure_com, from_wide_string};
 use crate::types::Image;
 use filemar_fs::listing::{Attr, Attrs, Ext, FileType, ItemKind};
 use std::path::Path;
@@ -13,7 +13,6 @@ use windows::Win32::UI::Shell::{
     SHGFI_SMALLICON, SHGFI_SYSICONINDEX, SHGFI_TYPENAME, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW, SHGetImageList,
     SHIL_EXTRALARGE, SHIL_JUMBO, SIIGBF_BIGGERSIZEOK, SIIGBF_THUMBNAILONLY,
 };
-use windows::core::PCWSTR;
 
 /// File types whose icon differs per file.
 const PER_FILE_EXTENSIONS: &[&str] =
@@ -27,27 +26,26 @@ pub(super) fn needs_item_icon(ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -
     ext.is_some_and(|e| PER_FILE_EXTENSIONS.contains(&e.as_str()))
 }
 
-/// A file name the shell can look up by type without touching the disk.
-fn type_probe(ty: &FileType) -> (Vec<u16>, FILE_FLAGS_AND_ATTRIBUTES) {
-    match ty {
-        FileType::Folder => (wide("folder"), FILE_ATTRIBUTE_DIRECTORY),
-        FileType::File(None) => (wide("file"), FILE_ATTRIBUTE_NORMAL),
-        FileType::File(Some(ext)) => (wide(format!("file.{ext}")), FILE_ATTRIBUTE_NORMAL),
-    }
+/// A file name the shell can look up by type without touching the disk; `None` when the extension has a NUL.
+fn type_probe(ty: &FileType) -> Option<(ShellPath, FILE_FLAGS_AND_ATTRIBUTES)> {
+    let (name, attrs) = match ty {
+        FileType::Folder => ("folder".to_owned(), FILE_ATTRIBUTE_DIRECTORY),
+        FileType::File(None) => ("file".to_owned(), FILE_ATTRIBUTE_NORMAL),
+        FileType::File(Some(ext)) => (format!("file.{ext}"), FILE_ATTRIBUTE_NORMAL),
+    };
+    Some((ShellPath::new(Path::new(&name)).ok()?, attrs))
 }
 
-fn file_info(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS) -> Option<SHFILEINFOW> {
+fn file_info(name: &ShellPath, attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS) -> Option<SHFILEINFOW> {
     let mut info = SHFILEINFOW::default();
-    // SAFETY: every caller passes a name from `wide` or `wide_shell`, which ends with a NUL; `info` has the announced
-    // size.
-    let ok = unsafe {
-        SHGetFileInfoW(PCWSTR(name.as_ptr()), attrs, Some(&mut info), size_of::<SHFILEINFOW>() as u32, flags)
-    };
+    // SAFETY: a `ShellPath` ends with a NUL; `info` has the announced size.
+    let ok =
+        unsafe { SHGetFileInfoW(name.as_pcwstr(), attrs, Some(&mut info), size_of::<SHFILEINFOW>() as u32, flags) };
     (ok != 0).then_some(info)
 }
 
 pub(super) fn type_name(ty: &FileType) -> Option<String> {
-    let (name, attrs) = type_probe(ty);
+    let (name, attrs) = type_probe(ty)?;
     let info = file_info(&name, attrs, SHGFI_TYPENAME | SHGFI_USEFILEATTRIBUTES)?;
     Some(from_wide_string(&info.szTypeName)).filter(|s| !s.is_empty())
 }
@@ -59,8 +57,9 @@ pub(super) fn init_shell_icons() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         ensure_com();
-        let (name, attrs) = type_probe(&FileType::Folder);
-        if let Some(info) = file_info(&name, attrs, SHGFI_USEFILEATTRIBUTES | SHGFI_ICON | SHGFI_SYSICONINDEX) {
+        if let Some((name, attrs)) = type_probe(&FileType::Folder)
+            && let Some(info) = file_info(&name, attrs, SHGFI_USEFILEATTRIBUTES | SHGFI_ICON | SHGFI_SYSICONINDEX)
+        {
             let _ = take_icon(info.hIcon);
         }
         for list in [SHIL_EXTRALARGE, SHIL_JUMBO] {
@@ -72,13 +71,13 @@ pub(super) fn init_shell_icons() {
 
 pub(super) fn type_icon(ty: &FileType, size: u32) -> Option<Image> {
     ensure_com();
-    let (name, attrs) = type_probe(ty);
+    let (name, attrs) = type_probe(ty)?;
     icon(&name, attrs, SHGFI_USEFILEATTRIBUTES, size)
 }
 
 pub(super) fn item_icon(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
-    icon(&wide_shell(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
+    icon(&ShellPath::new(path).ok()?, FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
 }
 
 /// A custom command's program: the executable's own icon, found through `PATH` (and `PATHEXT`) when it is not an
@@ -107,7 +106,7 @@ fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
 }
 
 /// 16 and 32 px come directly from `SHGetFileInfo`; larger sizes from the system image lists (48 / 256 px).
-pub(super) fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size: u32) -> Option<Image> {
+pub(super) fn icon(name: &ShellPath, attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size: u32) -> Option<Image> {
     init_shell_icons();
     if size <= 32 {
         let small = if size <= 16 { SHGFI_SMALLICON } else { SHGFI_LARGEICON };
@@ -152,11 +151,10 @@ fn covered_width(image: &Image) -> u32 {
 /// Shell thumbnail (images, videos, documents with a preview handler); falls back to the own image decoder.
 pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
-    let name = wide_shell(path);
+    let name = ShellPath::new(path).ok()?;
     let shell = (|| {
-        // SAFETY: `name` is NUL-terminated, and COM is initialized on this thread.
-        let factory: IShellItemImageFactory =
-            unsafe { SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None) }.ok()?;
+        // SAFETY: `name` is a `ShellPath`, and COM is initialized on this thread.
+        let factory: IShellItemImageFactory = unsafe { SHCreateItemFromParsingName(name.as_pcwstr(), None) }.ok()?;
         let side = size as i32;
         let flags = SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK;
         // SAFETY: a COM call on the live interface; the bitmap it returns is deleted by `take_bitmap`.

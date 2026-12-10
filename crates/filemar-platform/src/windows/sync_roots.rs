@@ -6,13 +6,12 @@
 // TODO(phase 27): the registry layout was taken from the documentation; check it on real Windows.
 
 use super::registry::Key;
-use super::util::{from_wide_string, wide};
+use super::util::{KernelPath, WideString, from_wide_string};
 use filemar_core::cloud::{CloudFolder, CloudId, CloudProvider};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
 use windows::Win32::UI::Shell::SHLoadIndirectString;
-use windows::core::PCWSTR;
 
 const SYNC_ROOT_MANAGER: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
 
@@ -50,10 +49,10 @@ fn resolve(name: &str) -> Option<String> {
     if !name.starts_with('@') {
         return Some(name.to_owned()).filter(|n| !n.is_empty());
     }
-    let source = wide(name);
+    let source = WideString::new(name).ok()?;
     let mut buf = [0u16; 260];
-    // SAFETY: `source` is NUL-terminated; the buffer is written within its length.
-    unsafe { SHLoadIndirectString(PCWSTR(source.as_ptr()), &mut buf, None) }.ok()?;
+    // SAFETY: `source` is a `WideString`; the buffer is written within its length.
+    unsafe { SHLoadIndirectString(source.as_pcwstr(), &mut buf, None) }.ok()?;
     Some(from_wide_string(&buf)).filter(|n| !n.is_empty())
 }
 
@@ -68,16 +67,16 @@ pub(crate) fn google_drive() -> Vec<CloudFolder> {
         if mask & (1 << bit) == 0 {
             continue;
         }
-        let root = wide(format!("{letter}:\\"));
+        let Ok(root) = KernelPath::new(Path::new(&format!("{letter}:\\"))) else { continue };
         // Google Drive's streaming drive is a fixed disk. Others are not asked: a mapped drive's label is a round
         // trip to its server (an SMB timeout when it is unreachable), an optical drive may spin up.
-        // SAFETY: NUL-terminated root.
-        if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
+        // SAFETY: `root` is a `KernelPath`.
+        if unsafe { GetDriveTypeW(root.as_pcwstr()) } != DRIVE_FIXED {
             continue;
         }
         let mut label = [0u16; 261];
-        // SAFETY: NUL-terminated root, the buffer is written within its length.
-        let ok = unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, None) };
+        // SAFETY: `root` is a `KernelPath`, the buffer is written within its length.
+        let ok = unsafe { GetVolumeInformationW(root.as_pcwstr(), Some(&mut label), None, None, None, None) };
         if ok.is_ok() && from_wide_string(&label) == "Google Drive" {
             result.push(CloudFolder {
                 provider: CloudProvider::GoogleDrive,

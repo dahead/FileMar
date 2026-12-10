@@ -1,6 +1,6 @@
 //! Updates on Windows: downloads over WinHTTP (system proxy settings, automatic logon on intranet servers).
 
-use super::util::wide;
+use super::util::WideString;
 use filemar_core::update::{DownloadError, HttpsUrl};
 use filemar_fs::control::Control;
 use std::ffi::c_void;
@@ -51,34 +51,33 @@ pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -
         // SAFETY: WinHttpCrackUrl set `ptr`/`len` to a range inside `url_wide`.
         unsafe { std::slice::from_raw_parts(ptr.0, len as usize) }.to_vec()
     };
-    let mut host = slice(parts.lpszHostName, parts.dwHostNameLength);
-    host.push(0);
+    let host = WideString::from_units(slice(parts.lpszHostName, parts.dwHostNameLength))?;
     let mut object = slice(parts.lpszUrlPath, parts.dwUrlPathLength);
     object.extend(slice(parts.lpszExtraInfo, parts.dwExtraInfoLength));
     if object.is_empty() {
         object.push(u16::from(b'/'));
     }
-    object.push(0);
+    let object = WideString::from_units(object)?;
     let secure = parts.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS;
 
-    let agent = wide(format!("filemar/{}", filemar_core::VERSION));
-    // SAFETY: plain WinHTTP calls with NUL-terminated strings that live until the call returns; every handle is
+    let agent = WideString::new(format!("filemar/{}", filemar_core::VERSION))?;
+    let verb = WideString::new("GET")?;
+    // SAFETY: plain WinHTTP calls with `WideString`s that live until the call returns; every handle is
     // owned by a `Handle` and closed in reverse order.
     unsafe {
         let session = Handle::new(WinHttpOpen(
-            PCWSTR(agent.as_ptr()),
+            agent.as_pcwstr(),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
             PCWSTR::null(),
             PCWSTR::null(),
             0,
         ))?;
-        let connect = Handle::new(WinHttpConnect(session.0, PCWSTR(host.as_ptr()), parts.nPort, 0))?;
+        let connect = Handle::new(WinHttpConnect(session.0, host.as_pcwstr(), parts.nPort, 0))?;
         let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
-        let verb = wide("GET");
         let request = Handle::new(WinHttpOpenRequest(
             connect.0,
-            PCWSTR(verb.as_ptr()),
-            PCWSTR(object.as_ptr()),
+            verb.as_pcwstr(),
+            object.as_pcwstr(),
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),

@@ -3,7 +3,7 @@
 //! are copied as links, folders get their attributes and times, a file is recognized by volume serial and 128-bit
 //! file id, and the read-only attribute is taken off before an item is deleted or replaced.
 
-use super::util::{wide_path, win32_error};
+use super::util::{KernelPath, win32_error};
 use filemar_fs::control::Cancelled;
 use filemar_fs::transfer::TransferMode;
 use filemar_fs::vfs::{FileIdentity, Files, Tick};
@@ -20,7 +20,6 @@ use windows::Win32::Storage::FileSystem::{
     FILE_ID_INFO, FILE_WRITE_ATTRIBUTES, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
     LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
 };
-use windows::core::PCWSTR;
 
 /// The attributes `SetFileAttributesW` accepts (read-only, hidden, system, archive, temporary, offline, not
 /// content indexed); the others (directory, reparse point, …) are not passed back.
@@ -45,13 +44,13 @@ impl Files for WindowsFiles {
     ) -> io::Result<()> {
         tick(0)?;
         let mut state = CopyState { tick, reported: 0, len: meta.len(), created: None, cancelled: false };
-        let (from, to) = (wide_path(src), wide_path(dst));
-        // SAFETY: both paths are NUL-terminated and live for the call; `state` outlives the call, which is the
+        let (from, to) = (KernelPath::new(src)?, KernelPath::new(dst)?);
+        // SAFETY: both paths are `KernelPath`s and live for the call; `state` outlives the call, which is the
         // only time the routine runs (on this thread).
         let result = unsafe {
             CopyFileExW(
-                PCWSTR(from.as_ptr()),
-                PCWSTR(to.as_ptr()),
+                from.as_pcwstr(),
+                to.as_pcwstr(),
                 Some(copy_progress),
                 Some((&raw mut state).cast::<c_void>().cast_const()),
                 None,
@@ -208,7 +207,7 @@ fn set_times(path: &Path, times: FileTimes) {
 /// Sets the settable attributes of `path` to exactly `attributes`. Best effort.
 fn set_attributes(path: &Path, attributes: u32) {
     let value = FILE_FLAGS_AND_ATTRIBUTES(if attributes == 0 { FILE_ATTRIBUTE_NORMAL.0 } else { attributes });
-    let wide = wide_path(path);
-    // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call.
-    let _ = unsafe { SetFileAttributesW(PCWSTR(wide.as_ptr()), value) };
+    let Ok(wide) = KernelPath::new(path) else { return };
+    // SAFETY: `wide` is a `KernelPath` that lives for the call.
+    let _ = unsafe { SetFileAttributesW(wide.as_pcwstr(), value) };
 }
