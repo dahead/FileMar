@@ -3,7 +3,7 @@
 //! shown) is the core's own business and not reachable here.
 
 use super::list_core::ListCore;
-use filemar_fs::listing::{ItemIx, Row, SelectGesture, SelectMode, Selection};
+use filemar_fs::listing::{ItemIx, Row, Rows, SelectGesture, SelectMode, Selection};
 
 /// The selection of a list for a change, beside its shown items.
 pub struct Selecting<'a> {
@@ -66,6 +66,20 @@ impl Selecting<'_> {
     /// from the anchor to `row`.
     pub fn range_in(&mut self, order: &[ItemIx], row: Row, mode: SelectMode) {
         self.sel.select_range(order, row, mode);
+    }
+
+    /// Selects the shown items in `rows` (a group): only them, or added to the selection; the first becomes cursor
+    /// and anchor.
+    pub fn rows(&mut self, rows: Rows, mode: SelectMode) {
+        let items = rows.items(self.view);
+        match mode {
+            SelectMode::Replace => self.sel.select_exactly(items.iter().copied()),
+            SelectMode::Add => items.iter().for_each(|&item| self.sel.set(item, true)),
+        }
+        if let Some(&first) = items.first() {
+            self.sel.set_cursor(Some(first));
+            self.sel.set_anchor(Some(first));
+        }
     }
 
     /// Selects every shown item.

@@ -1,0 +1,302 @@
+//! Geometry of the views in content coordinates (origin = top left of the scrollable content): where a [`Row`]
+//! is, which rows are visible, which row is under the pointer, and where the arrow keys lead. Everything is
+//! computed from the row – no per-item layout state – so 100,000 items cost nothing until they are seen.
+//! Grouped ("Group by"), every layout leaves room for a head before each group ([`Layout::group_head`]): above the
+//! group's first row in the details, above a new line of cells in a grid, above the group's block of columns in the
+//! list view. Only the groups' first rows are kept (and the lines before each group where rows wrap), and a row's
+//! position adds the heads above it (a binary search).
+
+mod groups;
+
+pub use groups::{GridGroups, GroupIx, GroupStarts, ListGroups};
+
+use filemar_fs::listing::{Row, Rows};
+use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::theme::metrics as m;
+use groups::Toward;
+
+/// Height of a group's head.
+pub const GROUP_HEAD: f32 = 34.0;
+
+#[derive(Clone, Debug)]
+pub enum Layout {
+    /// One row per item below the column header, a head above each group's first row.
+    Details { row_h: f32, top: f32, width: f32, groups: GroupStarts },
+    /// Columns filled top to bottom, scrolling sideways (Explorer's list view); each group is a block of columns
+    /// below its head.
+    List { row_h: f32, col_w: f32, rows: usize, groups: ListGroups },
+    /// Cells filled left to right, scrolling down (tiles, icons); each group starts a new line below its head.
+    Grid { cell: V2, cols: usize, groups: GridGroups },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    Up,
+    Down,
+    Left,
+    Right,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+}
+
+const M: f32 = m::LIST_MARGIN;
+const GAP: f32 = m::GRID_GAP;
+
+impl Layout {
+    /// Details rows for icons of `icon` points (zoom).
+    pub fn details(width: f32, icon: f32, groups: GroupStarts) -> Layout {
+        let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
+        Layout::Details { row_h, top: m::LIST_HEADER_HEIGHT, width, groups }
+    }
+
+    /// The groups of the shown order the layout was made for.
+    pub fn groups(&self) -> &GroupStarts {
+        match self {
+            Layout::Details { groups, .. } => groups,
+            Layout::List { groups, .. } => groups.0.starts(),
+            Layout::Grid { groups, .. } => groups.0.starts(),
+        }
+    }
+
+    /// The head of group `g` in an order of `n` rows: above the group's first row or line, as wide as the rows
+    /// (details), the line of cells (grid) or the group's columns (list).
+    pub fn group_head(&self, g: GroupIx, n: usize) -> Rect {
+        let at = g.as_usize() as f32;
+        match *self {
+            Layout::Details { row_h, top, width, ref groups } => {
+                let y = top + groups.start(g).as_usize() as f32 * row_h + at * GROUP_HEAD;
+                Rect::from_min_size(v2(M, y), v2(width, GROUP_HEAD))
+            }
+            Layout::List { col_w, rows, ref groups, .. } => {
+                let block = groups.0.block(g, n);
+                let width = block.lines(rows).max(1) as f32 * col_w - GAP;
+                Rect::from_min_size(v2(M + block.before as f32 * col_w, M), v2(width, GROUP_HEAD))
+            }
+            Layout::Grid { cell, cols, ref groups } => {
+                let block = groups.0.block(g, n);
+                let y = M + at * GROUP_HEAD + block.before as f32 * (cell.y + GAP);
+                Rect::from_min_size(v2(M, y), v2(cols as f32 * (cell.x + GAP) - GAP, GROUP_HEAD))
+            }
+        }
+    }
+
+    /// The group whose head is at `p`, in an order of `n` rows.
+    pub fn group_at(&self, p: V2, n: usize) -> Option<GroupIx> {
+        let row = self.visible(Rect::from_min_size(p, V2::ZERO), n).start();
+        let g = self.groups().group_of(row)?;
+        self.group_head(g, n).contains(p).then_some(g)
+    }
+
+    /// The details row at height `y` (the first row of a group for its header), not clamped to the item count.
+    fn details_row(y: f32, row_h: f32, top: f32, groups: &GroupStarts) -> Row {
+        let Some(last) = groups.len().checked_sub(1) else {
+            return Row::new(((y - top) / row_h).floor().max(0.0) as usize);
+        };
+        let head_top = |g: usize| top + groups.start(GroupIx::new(g)).as_usize() as f32 * row_h + g as f32 * GROUP_HEAD;
+        // The last group whose header starts at or above `y` (binary search, no allocation).
+        let (mut lo, mut hi) = (0, last + 1);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if head_top(mid) <= y { lo = mid + 1 } else { hi = mid }
+        }
+        let g = lo.saturating_sub(1);
+        let inside = ((y - head_top(g) - GROUP_HEAD) / row_h).floor().max(0.0) as usize;
+        groups.start(GroupIx::new(g)).forward(inside)
+    }
+
+    /// Headers above (and including the one of) row `row`'s group.
+    fn heads_through(groups: &GroupStarts, row: Row) -> usize {
+        groups.group_of(row).map_or(0, |g| g.as_usize() + 1)
+    }
+
+    /// Room above the rows of the list view for the groups' heads.
+    fn list_head(groups: &ListGroups) -> f32 {
+        if groups.0.starts().is_empty() { 0.0 } else { GROUP_HEAD }
+    }
+
+    /// List columns for icons of `icon` points (zoom), in the groups starting at `starts`.
+    pub fn list(viewport: V2, icon: f32, starts: GroupStarts) -> Layout {
+        let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ITEM_HEIGHT);
+        let col_w = m::LIST_COLUMN_WIDTH + (icon - m::ICON_SMALL).max(0.0) * 4.0;
+        let head = if starts.is_empty() { 0.0 } else { GROUP_HEAD };
+        let rows = (((viewport.y - 2.0 * M - head) / row_h).floor() as usize).max(1);
+        Layout::List { row_h, col_w, rows, groups: ListGroups::new(starts, rows) }
+    }
+
+    /// Tiles for icons of `icon` points (zoom), in the groups starting at `starts`.
+    pub fn tiles(viewport: V2, icon: f32, starts: GroupStarts) -> Layout {
+        let w = m::TILE_WIDTH + (icon - m::TILE_ICON) * 2.0;
+        let h = (icon + 2.0 * m::ZOOM_ROW_PAD).max(m::TILE_HEIGHT);
+        Layout::grid(v2(w, h), viewport, starts)
+    }
+
+    /// Cells of size `cell`, as many in a line as fit, in the groups starting at `starts`.
+    pub fn grid(cell: V2, viewport: V2, starts: GroupStarts) -> Layout {
+        let cols = (((viewport.x - 2.0 * M + GAP) / (cell.x + GAP)).floor() as usize).max(1);
+        Layout::Grid { cell, cols, groups: GridGroups::new(starts, cols) }
+    }
+
+    /// A grid of `cols` cells in a line, not grouped.
+    pub fn plain_grid(cell: V2, cols: usize) -> Layout {
+        Layout::Grid { cell, cols, groups: GridGroups::default() }
+    }
+
+    pub fn content_size(&self, n: usize, viewport: V2) -> V2 {
+        match *self {
+            Layout::Details { row_h, top, width, ref groups } => {
+                v2(width + 2.0 * M, top + n as f32 * row_h + groups.len() as f32 * GROUP_HEAD + M)
+            }
+            Layout::List { col_w, rows, ref groups, .. } => {
+                v2(groups.0.lines(rows, n) as f32 * col_w + 2.0 * M, viewport.y)
+            }
+            Layout::Grid { cell, cols, ref groups } => {
+                let heads = groups.0.starts().len() as f32 * GROUP_HEAD;
+                v2(viewport.x, heads + groups.0.lines(cols, n) as f32 * (cell.y + GAP) + 2.0 * M)
+            }
+        }
+    }
+
+    pub fn item_rect(&self, row: Row) -> Rect {
+        let at = row.as_usize();
+        match *self {
+            Layout::Details { row_h, top, width, ref groups } => {
+                let heads = Self::heads_through(groups, row) as f32 * GROUP_HEAD;
+                Rect::from_min_size(v2(M, top + at as f32 * row_h + heads), v2(width, row_h))
+            }
+            Layout::List { row_h, col_w, rows, ref groups } => {
+                let place = groups.0.place(row, rows);
+                let y = M + Self::list_head(groups) + place.slot as f32 * row_h;
+                Rect::from_min_size(v2(M + place.line as f32 * col_w, y), v2(col_w - GAP, row_h))
+            }
+            Layout::Grid { cell, cols, ref groups } => {
+                let place = groups.0.place(row, cols);
+                let y = M + place.heads as f32 * GROUP_HEAD + place.line as f32 * (cell.y + GAP);
+                Rect::from_min_size(v2(M + place.slot as f32 * (cell.x + GAP), y), cell)
+            }
+        }
+    }
+
+    /// Rows that may overlap `area` (a superset; check [`Self::item_rect`] for exact hits).
+    pub fn visible(&self, area: Rect, n: usize) -> Rows {
+        let end = Row::new(n);
+        // From the line at `a` through the line at `b`, along lines of `per` rows.
+        let lines = |groups: &groups::Wrapped, a: f32, b: f32, head: f32, unit: f32, per: usize| {
+            let ((first, line_a), (last, line_b)) =
+                (groups.line_at(a, head, unit, n), groups.line_at(b, head, unit, n));
+            Rows::new(first.line(line_a, per).start(), last.line(line_b, per).end())
+        };
+        match *self {
+            Layout::Details { row_h, top, ref groups, .. } => {
+                let first = Self::details_row(area.min.y, row_h, top, groups).min(end);
+                let last = Self::details_row(area.max.y, row_h, top, groups).forward(1).min(end);
+                Rows::new(first, last)
+            }
+            Layout::List { col_w, rows, ref groups, .. } => {
+                lines(&groups.0, area.min.x - M, area.max.x - M, 0.0, col_w, rows)
+            }
+            Layout::Grid { cell, cols, ref groups } => {
+                lines(&groups.0, area.min.y - M, area.max.y - M, GROUP_HEAD, cell.y + GAP, cols)
+            }
+        }
+    }
+
+    /// The row under `p`, if any.
+    pub fn hit(&self, p: V2, n: usize) -> Option<Row> {
+        let row = match *self {
+            Layout::Details { row_h, top, width, ref groups } => {
+                if p.y < top || p.x < M || p.x > M + width {
+                    return None;
+                }
+                Self::details_row(p.y, row_h, top, groups)
+            }
+            Layout::List { row_h, col_w, rows, ref groups } => {
+                let top = M + Self::list_head(groups);
+                if p.x < M || p.y < top {
+                    return None;
+                }
+                let slot = ((p.y - top) / row_h) as usize;
+                if slot >= rows {
+                    return None;
+                }
+                let (block, column) = groups.0.line_at(p.x - M, 0.0, col_w, n);
+                block.line(column, rows).start().forward(slot)
+            }
+            Layout::Grid { cell, cols, ref groups } => {
+                if p.x < M || p.y < M {
+                    return None;
+                }
+                let col = ((p.x - M) / (cell.x + GAP)) as usize;
+                if col >= cols {
+                    return None;
+                }
+                let (block, line) = groups.0.line_at(p.y - M, GROUP_HEAD, cell.y + GAP, n);
+                block.line(line, cols).start().forward(col)
+            }
+        };
+        (row < Row::new(n) && self.item_rect(row).contains(p)).then_some(row)
+    }
+
+    /// Calls `f` for every row whose rectangle intersects `area` (rubber band).
+    pub fn rows_in(&self, area: Rect, n: usize, mut f: impl FnMut(Row)) {
+        for row in self.visible(area, n) {
+            if self.item_rect(row).intersects(area) {
+                f(row);
+            }
+        }
+    }
+
+    /// Distance of one mouse wheel notch with `lines` rows per notch (Settings → Scroll speed): rows of the
+    /// details and list views; the icon views move one row of cells per three rows, so the default of 3 moves one
+    /// row of cells like Explorer.
+    pub fn notch(&self, lines: u32) -> f32 {
+        let lines = lines.max(1) as f32;
+        match *self {
+            Layout::Details { row_h, .. } | Layout::List { row_h, .. } => row_h * lines,
+            Layout::Grid { cell, .. } => (cell.y + GAP) * lines / 3.0,
+        }
+    }
+
+    /// Rows per page for Page Up / Page Down.
+    pub fn page(&self, viewport: V2) -> usize {
+        match *self {
+            Layout::Details { row_h, top, .. } => (((viewport.y - top) / row_h).floor() as usize).max(1),
+            Layout::List { rows, .. } => rows,
+            Layout::Grid { cell, cols, .. } => ((viewport.y / (cell.y + GAP)).floor() as usize).max(1) * cols,
+        }
+    }
+
+    /// Where a navigation key leads from `row`; `None` if the key does nothing in this view. Across the lines of a
+    /// grid and the columns of the list view the keys keep their place in the line over the groups' borders.
+    pub fn step(&self, row: Row, nav: Nav, page: usize, n: usize) -> Option<Row> {
+        if n == 0 {
+            return None;
+        }
+        let last = Row::new(n - 1);
+        let back = |d: usize| row.back(d);
+        let forward = |d: usize| row.forward(d).min(last);
+        let target = match (self, nav) {
+            (_, Nav::Home) => Row::FIRST,
+            (_, Nav::End) => last,
+            (_, Nav::PageUp) => back(page),
+            (_, Nav::PageDown) => forward(page),
+            (Layout::Details { .. }, Nav::Left | Nav::Right) => return None,
+            (Layout::Details { .. } | Layout::List { .. }, Nav::Up) => back(1),
+            (Layout::Details { .. } | Layout::List { .. }, Nav::Down) => forward(1),
+            (Layout::List { rows, groups, .. }, Nav::Left) => {
+                groups.0.across(row, *rows, Toward::Back, n).unwrap_or(Row::FIRST)
+            }
+            (Layout::List { rows, groups, .. }, Nav::Right) => {
+                groups.0.across(row, *rows, Toward::Forward, n).unwrap_or(last)
+            }
+            (Layout::Grid { .. }, Nav::Left) => back(1),
+            (Layout::Grid { .. }, Nav::Right) => forward(1),
+            (Layout::Grid { cols, groups, .. }, Nav::Up) => groups.0.across(row, *cols, Toward::Back, n).unwrap_or(row),
+            (Layout::Grid { cols, groups, .. }, Nav::Down) => {
+                groups.0.across(row, *cols, Toward::Forward, n).unwrap_or(row)
+            }
+        };
+        Some(target)
+    }
+}

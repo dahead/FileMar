@@ -246,7 +246,7 @@ impl Scape {
                 self.rig.fly(to, self.prefs.motion);
             }
         }
-        vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: self.stage.root_cols.max(1) });
+        vcx.core.viewport_mut().set_layout(Layout::plain_grid(v2(1.0, 1.0), self.stage.root_cols.max(1)));
         vcx.core.viewport_mut().scroll_mut().to_item = None;
     }
 }

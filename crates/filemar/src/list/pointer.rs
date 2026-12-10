@@ -10,7 +10,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{Row, SelectMode};
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
-use filemar_view::rows::{Band, Click};
+use filemar_view::rows::{Band, Click, GroupAction, GroupHit};
 use filemar_view::view_cx::ViewEvent;
 use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, Window};
 use std::time::Instant;
@@ -55,6 +55,11 @@ impl FileList {
                 // A plain click lets the books selected below the folder (in the library) go.
                 if !command && !mods.shift {
                     self.deep_clear();
+                }
+                if let Some(hit) = self.core.group_hit(p) {
+                    self.group_action(hit, mode);
+                    cx.notify();
+                    return;
                 }
                 let hovered = self.row_at(views, p);
                 self.core.pointer_mut().hovered = hovered;
@@ -154,6 +159,11 @@ impl FileList {
             return;
         }
         let hovered = self.row_at(views, p);
+        let group = self.core.group_hit(p);
+        if group != self.core.pointer().group {
+            self.core.pointer_mut().group = group;
+            cx.notify();
+        }
         if hovered != self.core.pointer().hovered
             || self.header_shown(views).is_some_and(|h| h.menu_at(p))
             || self.core.viewport().scroll().on_bar(p)
@@ -188,8 +198,20 @@ impl FileList {
 
     /// The pointer left the list (hover ends).
     pub(super) fn mouse_exit(&mut self, cx: &mut Context<Self>) {
-        if self.core.pointer_mut().hovered.take().is_some() {
+        let hovered = self.core.pointer_mut().hovered.take().is_some();
+        if self.core.pointer_mut().group.take().is_some() || hovered {
             cx.notify();
+        }
+    }
+
+    /// A click on an action of a group's head; `mode` is the click's (Ctrl adds to the selection).
+    fn group_action(&mut self, hit: GroupHit, mode: SelectMode) {
+        match hit.action {
+            GroupAction::SelectAll => {
+                let n = self.core.shown().view().len();
+                let rows = self.core.viewport().layout().groups().rows(hit.group, n);
+                self.core.select().rows(rows, mode);
+            }
         }
     }
 

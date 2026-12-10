@@ -168,8 +168,7 @@ impl FileList {
         self.core.mode()
     }
 
-    /// Whether the shown view has columns under a header (the details view): only it is grouped and has its columns
-    /// sized to fit.
+    /// Whether the shown view has columns under a header (the details view): only it has its columns sized to fit.
     pub(crate) fn shows_columns(&self) -> bool {
         self.core.mode().classic().is_some_and(|c| c.shows_columns())
     }

@@ -5,7 +5,7 @@ use super::{Frame, RowsCx, RowsStyle, ShownColumn};
 use crate::columns::{CellCx, PaintCx};
 use crate::marks;
 use crate::paint::{self, IconCtx, ItemState};
-use filemar_fs::listing::{Row, Rows};
+use filemar_fs::listing::Rows;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
@@ -21,7 +21,7 @@ pub(super) fn paint(
     ic: &mut IconCtx,
     style: RowsStyle,
 ) -> Rows {
-    let RowsCx { vcx, facts, header, groups } = rcx;
+    let RowsCx { vcx, facts, header, .. } = rcx;
     let (p, icon_size) = (ic.palette, style.icon);
     let stripe = paint::stripe(p);
     let rows = frame.layout.visible(frame.viewport, vcx.core.shown().view().len());
@@ -30,7 +30,7 @@ pub(super) fn paint(
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st = ItemState::of(&*vcx.core, item, row);
         // Counted from the row's group, so every group starts with a plain row.
-        let start = groups.map_or(Row::FIRST, |g| g.group_start(row));
+        let start = frame.layout.groups().start_of(row);
         let striped = style.stripes && row.since(start) % 2 == 1;
         if striped {
             painter.rect(rect, 0.0, stripe);

@@ -67,7 +67,7 @@ impl FileList {
         };
         // A folder was colored or the tag list changed (here, in the navigation pane, another window): followed here.
         let fx = self.annotations.sync(&inputs)
-            // The view changed to or from details: group or ungroup it.
+            // The view changed to or from a classic one: group or ungroup it.
             | self.grouping.follow_mode(self.core.mode())
             | self.sync_group_types(cx);
         self.reshape(fx);
@@ -75,9 +75,9 @@ impl FileList {
         self.rename.drop_if_lost(self.core.shown().view());
     }
 
-    /// Groups by type once the icon names came (only a view with columns is grouped).
+    /// Groups by type once the icon names came (only the classic views are grouped).
     fn sync_group_types(&mut self, cx: &mut Context<Self>) -> Effects {
-        if !self.shows_columns() {
+        if self.core.mode().classic().is_none() {
             return Effects::NONE;
         }
         let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());
@@ -114,11 +114,13 @@ impl FileList {
                 let classic = filemar_core::folder_view::CLASSIC.get(&self.look.views);
                 let registry = crate::app::columns::registry();
                 rows::arrange(&mut views.classic.header, registry, &classic.columns, &classic.widths, list, avail);
-                Layout::details(views.classic.header.total_width(), icon, self.grouping.rows())
+                Layout::details(views.classic.header.total_width(), icon, self.grouping.starts())
             }
-            ClassicMode::List => Layout::list(area.size(), icon),
-            ClassicMode::Tiles => Layout::tiles(area.size(), icon),
-            ClassicMode::MediumIcons | ClassicMode::LargeIcons => Layout::grid(rows::icon_cell(icon), area.size()),
+            ClassicMode::List => Layout::list(area.size(), icon, self.grouping.starts()),
+            ClassicMode::Tiles => Layout::tiles(area.size(), icon, self.grouping.starts()),
+            ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
+                Layout::grid(rows::icon_cell(icon), area.size(), self.grouping.starts())
+            }
         };
         self.core.viewport_mut().set_layout(layout.clone());
         let header = mode.shows_columns();
@@ -147,6 +149,8 @@ impl FileList {
             if self.core.viewport().scroll().on_bar(pointer) || !self.core.viewport().body().contains(pointer) {
                 self.core.pointer_mut().hovered = None;
             }
+            let group = if over { self.core.group_hit(pointer) } else { None };
+            self.core.pointer_mut().group = group;
         }
         let frame = Frame {
             layout,
@@ -220,12 +224,8 @@ impl FileList {
     pub(super) fn with_rows<R>(&mut self, views: &mut ViewStates, f: impl FnOnce(&mut RowsCx<'_, '_>) -> R) -> R {
         let info = list_info!(self);
         let mut vcx = ViewMut::quiet(&mut self.core, &info, self.host);
-        let mut rcx = RowsCx {
-            vcx: &mut vcx,
-            facts: &info,
-            header: &mut views.classic.header,
-            groups: Some(self.grouping.groups()),
-        };
+        let mut rcx =
+            RowsCx { vcx: &mut vcx, facts: &info, header: &mut views.classic.header, groups: self.grouping.heads() };
         let result = f(&mut rcx);
         debug_assert!(vcx.is_quiet(), "the rows component asked the list for something");
         result

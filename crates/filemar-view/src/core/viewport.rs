@@ -2,13 +2,12 @@
 //! the drop row of a drag, the focus ring's and the inactive half's look, and the grid's hits and edge scrolling for
 //! the classic views (and metro's board).
 
-use crate::layout::Layout;
+use crate::layout::{GroupStarts, Layout};
 use crate::scroll::ScrollState;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::Row;
 use filemar_ui_base::geom::{self, Rect, V2};
 use filemar_ui_base::theme::metrics as m;
-use std::sync::Arc;
 use std::time::Instant;
 
 /// Distance from the list edge in which a drag scrolls the list.
@@ -37,7 +36,7 @@ pub struct Viewport {
 impl Default for Viewport {
     fn default() -> Self {
         Self {
-            layout: Layout::details(0.0, m::ICON_SMALL, Arc::from(Vec::new())),
+            layout: Layout::details(0.0, m::ICON_SMALL, GroupStarts::none()),
             origin: V2::ZERO,
             body: Rect::default(),
             scroll: ScrollState::default(),

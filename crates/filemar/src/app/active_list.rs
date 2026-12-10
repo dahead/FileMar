@@ -360,8 +360,8 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::SizeColumnsToFit => l.shows_columns() && l.has_column_widths(),
         Cmd::CalculateFolderSizes => local && l.shows_folders(),
         Cmd::SelectNone => l.has_selection(),
-        // Groups are drawn by the details view only; a zoom step at the end of the range changes nothing.
-        Cmd::GroupBy(_) => l.shows_columns(),
+        // Groups are drawn by the classic views only; a zoom step at the end of the range changes nothing.
+        Cmd::GroupBy(_) => l.mode().classic().is_some(),
         Cmd::Zoom(step) => l.can_zoom(step),
         Cmd::Open => l.has_targets(),
         Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),

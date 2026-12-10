@@ -140,7 +140,7 @@ impl Timeline {
         if let Some(travel) = travel {
             self.travel(vcx, travel, landing);
         }
-        vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: 1 });
+        vcx.core.viewport_mut().set_layout(Layout::plain_grid(v2(1.0, 1.0), 1));
         vcx.core.viewport_mut().scroll_mut().to_item = None;
         if self.unit(&vcx.read()) != shown {
             vcx.notify(); // the status bar names the unit

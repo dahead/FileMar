@@ -1,8 +1,8 @@
 //! Where the pointer is over the list's rows and what it holds: hover, the pressed row, an armed drag of the
-//! selection, the rubber band, the tooltip of a shortened name. The list's mouse handling (the app) changes it.
+//! selection, the rubber band, the tooltip of a shortened name, the action of a group's head under it. The list's mouse handling (the app) changes it.
 
 use super::core::{ItemRef, NamedRef};
-use super::rows::Band;
+use super::rows::{Band, GroupHit};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use std::time::Instant;
@@ -16,6 +16,8 @@ pub struct PointerState {
     pub pos: V2,
     /// Row under the pointer.
     pub hovered: Option<Row>,
+    /// The action of a group's head under the pointer.
+    pub group: Option<GroupHit>,
     /// Row the primary button went down on (pressed look until release).
     pub pressed: Option<Row>,
     /// The primary button went down on an item and is still down: a GPUI drag now drags the selection.

@@ -19,6 +19,7 @@ pub use crate::columns::type_fallback;
 pub use band::Band;
 pub use details::THUMBNAIL_MIN;
 pub use facts::{RowFacts, part_of};
+pub use groups::{GroupAction, GroupHead, GroupHit};
 pub use header::{ColumnWidth, Header, ShownColumn};
 pub use header_input::{Click, HeaderUse, reorder};
 pub use list_kind::{ListColumns, ListKind};
@@ -27,7 +28,7 @@ pub use widths::arrange;
 use super::layout::Layout;
 use super::paint::IconCtx;
 use super::view_cx::ViewMut;
-use filemar_fs::listing::{GroupHead, Row, Rows};
+use filemar_fs::listing::{self, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
@@ -63,25 +64,8 @@ pub struct RowsCx<'v, 'a> {
     pub facts: &'v dyn RowFacts,
     /// The column header the rows are laid out under.
     pub header: &'v mut Header,
-    /// The groups of the shown order (the classic details view; `None`: the rows are not grouped).
-    pub groups: Option<Groups<'v>>,
-}
-
-/// The groups of the shown order: their heads and the first row of each.
-#[derive(Clone, Copy)]
-pub struct Groups<'a> {
-    pub heads: &'a [GroupHead],
-    pub starts: &'a [Row],
-}
-
-impl Groups<'_> {
-    /// The first row of `row`'s group (the first row when not grouped).
-    pub fn group_start(&self, row: Row) -> Row {
-        match self.starts.partition_point(|&first| first <= row) {
-            0 => Row::FIRST,
-            g => self.starts[g - 1],
-        }
-    }
+    /// The groups of the shown order, as the frame's layout places them (none: the rows are not grouped).
+    pub groups: &'v [listing::GroupHead],
 }
 
 /// How the rows look in this paint.
@@ -97,7 +81,7 @@ impl<'v, 'a> RowsCx<'v, 'a> {
     /// The rows of a view, under its own `header`, not grouped.
     pub fn of_view(vcx: &'v mut ViewMut<'a>, header: &'v mut Header) -> Self {
         let facts = vcx.row_facts();
-        RowsCx { vcx, facts, header, groups: None }
+        RowsCx { vcx, facts, header, groups: &[] }
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
@@ -117,15 +101,14 @@ impl<'v, 'a> RowsCx<'v, 'a> {
         core.viewport_mut().scroll_mut().paint(painter, body, pointer, palette);
     }
 
-    /// Paints the visible items of the details view (rows with the header's columns, then the group heads) or of a
-    /// grid view; returns the visible rows (their media facts are asked for).
+    /// Paints the visible items of the details view (rows with the header's columns) or of a grid view, then the
+    /// groups' heads; returns the visible rows (their media facts are asked for).
     pub fn paint_items(&mut self, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, style: RowsStyle) -> Rows {
-        if matches!(frame.layout, Layout::Details { .. }) {
-            let rows = details::paint(self, painter, frame, ic, style);
-            groups::paint_heads(self, painter, frame, ic);
-            rows
-        } else {
-            grid::paint(self, painter, frame, ic, style.icon)
-        }
+        let rows = match frame.layout {
+            Layout::Details { .. } => details::paint(self, painter, frame, ic, style),
+            Layout::List { .. } | Layout::Grid { .. } => grid::paint(self, painter, frame, ic, style.icon),
+        };
+        groups::paint_heads(self, painter, frame, ic);
+        rows
     }
 }

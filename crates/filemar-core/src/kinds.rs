@@ -109,8 +109,8 @@ impl ClassicMode {
         })
     }
 
-    /// Whether items are rows with columns under a header (the details view): only such a view is grouped
-    /// ("Group by") and has its columns sized to fit.
+    /// Whether items are rows with columns under a header (the details view): only such a view has its columns
+    /// sized to fit.
     pub fn shows_columns(self) -> bool {
         match self {
             ClassicMode::Details => true,
