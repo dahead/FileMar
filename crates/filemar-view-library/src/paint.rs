@@ -72,7 +72,7 @@ impl Library {
         let hovered = if free { self.spot(pointer) } else { None };
         let tip = hovered.and_then(|s| Some((self.rect(s)?, s)));
         self.hover.set(hovered, tip);
-        let thumbs = vcx.host().settings(cx).list.show_thumbnails && self.local(&vcx.read());
+        let thumbs = vcx.host().prefs(cx).thumbnails.shown() && self.local(&vcx.read());
         let scale = window.scale_factor();
         let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {

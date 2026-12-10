@@ -35,7 +35,7 @@ impl ViewPaint for Metro {
     ) {
         let whole = Rect::from_bounds(b);
         self.board.set_whole(whole);
-        let area = self.board.split(whole, super::PREFS.get(&vcx.host().settings(cx).views).board_width);
+        let area = self.board.split(whole, self.prefs.board_width);
         let frame = self.paint_map(vcx, area, &h, w, cx);
         self.board.paint(vcx, frame, &h, w, cx);
     }
@@ -150,6 +150,12 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[MetroCmd::Vertical
     .toggles(filemar_view::setting_toggle!(super::PREFS, orientation is Orientation::Vertical))];
 
 impl ViewLife for Metro {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
+        self.states.settings_changed();
+        vcx.notify();
+    }
+
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _cx: &mut App) {
         match change {
             ListChange::Leaving(_) => {}

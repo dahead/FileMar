@@ -138,7 +138,7 @@ impl Finder {
             }
             Source::Places => {
                 let host = vcx.host();
-                let favorites = host.settings(cx).navigation.favorites.iter().filter_map(|x| match x.target() {
+                let favorites = host.prefs(cx).favorites.iter().filter_map(|x| match x.target() {
                     FavoriteTarget::Folder(place) => Some(place),
                     FavoriteTarget::File(_) => None,
                 });
@@ -234,7 +234,7 @@ impl Finder {
             let (name, detail) = match hit {
                 Found::Item(i) => (vcx.display_name(*i).to_owned(), String::new()),
                 Found::Place(p) => {
-                    let saved = &vcx.host().settings(pt.cx).search.saved_searches;
+                    let saved = &vcx.host().prefs(pt.cx).saved_searches;
                     (p.label(saved).into_owned(), p.address(saved).into_owned())
                 }
             };
@@ -256,5 +256,5 @@ impl Finder {
 
 /// A place's name as the panels show it (its caption: a folder's name, "This PC", a saved search's name).
 pub fn place_name<'a>(place: &'a Place, host: &dyn ViewHost, cx: &gpui::App) -> Cow<'a, str> {
-    place.label(&host.settings(cx).search.saved_searches)
+    place.label(&host.prefs(cx).saved_searches)
 }

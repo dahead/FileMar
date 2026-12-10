@@ -46,7 +46,7 @@ impl Calendar {
         vcx.core.viewport_mut().set_body(whole);
         vcx.core.viewport_mut().set_origin(whole.min);
         self.area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
-        self.sync(vcx, cx);
+        self.sync(vcx);
         self.sync_items(vcx);
         let colors = CalendarColors::new(vcx.core.palette());
         let pointer = V2::from_point(window.mouse_position());

@@ -32,7 +32,6 @@ mod travel;
 
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
-use filemar_fs::listing::Hidden;
 use filemar_fs::tree::{Contents, NodeId, Tree};
 use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
@@ -98,6 +97,8 @@ type Slot = ScanSlot<Tree, scan::ScanState>;
 
 #[derive(Default)]
 pub(crate) struct Metro {
+    /// The view's own preferences (its section of the settings), from the last `settings_changed`.
+    prefs: std::sync::Arc<MetroPrefs>,
     slot: Slot,
     plan: plan::Plan,
     camera: camera::Camera,
@@ -127,7 +128,7 @@ impl Metro {
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let feed = vcx.feed();
-        let hidden = Hidden::from_show_hidden(vcx.host().settings(cx).list.show_hidden);
+        let hidden = vcx.host().prefs(cx).hidden;
         let keep = match (self.slot.root(), self.slot.model()) {
             (Some(a), _) if feed == Feed::List => a == vcx.core.folder(),
             (Some(a), None) => vcx.core.folder().starts_with(a),

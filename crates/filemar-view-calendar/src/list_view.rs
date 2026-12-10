@@ -88,6 +88,11 @@ const fn date(kind: DateKind) -> ViewCmdSpec {
 }
 
 impl ViewLife for Calendar {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
+        vcx.notify();
+    }
+
     fn on_change(&mut self, _vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _cx: &mut App) {
         match change {
             ListChange::Leaving(_) => {}

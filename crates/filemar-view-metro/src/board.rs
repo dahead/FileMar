@@ -131,7 +131,7 @@ impl Board {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let stripes = vcx.host().settings(cx).list.alternating_rows;
+        let stripes = vcx.host().prefs(cx).stripes.on();
         let pointer = V2::from_point(window.mouse_position());
         let over = hitbox.is_hovered(window);
         let (scale, list) = (window.scale_factor(), vcx.core.list_id());

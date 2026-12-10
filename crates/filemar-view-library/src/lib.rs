@@ -183,7 +183,7 @@ impl Library {
             self.drops.set_drop(None);
         }
         self.sync_items(vcx);
-        let colors = &vcx.host().settings(cx).list.folder_colors;
+        let colors = &vcx.host().prefs(cx).folder_colors;
         self.shelves.follow_settings(vcx.core.shown().show_hidden(), vcx.core.folder(), colors);
         self.follow_cursor(vcx);
     }

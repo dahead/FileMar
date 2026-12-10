@@ -121,6 +121,8 @@ pub(crate) struct TipAt {
 
 #[derive(Default)]
 pub(crate) struct Calendar {
+    /// The view's own preferences (its section of the settings), from the last `settings_changed`.
+    prefs: std::sync::Arc<CalendarPrefs>,
     /// The scanned folder and its table (`None` while the first scan runs), counted by arrival.
     slot: ScanSlot<Table, scan::ScanState>,
     kind: DateKind,
@@ -161,8 +163,8 @@ impl Calendar {
     /// Keeps the root fitting the tab's folder (each paint): another folder is scanned, as is the same one after a
     /// refresh; a change the watcher saw is patched in (once the running scan is done and the list is read); the
     /// years stay until the new table arrives. Follows the date setting.
-    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let kind = PREFS.get(&vcx.host().settings(cx).views).date;
+    fn sync(&mut self, vcx: &mut ViewMut<'_>) {
+        let kind = self.prefs.date;
         if kind != self.kind {
             self.kind = kind;
             self.picked.forget();

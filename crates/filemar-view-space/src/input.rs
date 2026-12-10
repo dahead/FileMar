@@ -190,7 +190,7 @@ impl ViewMouse for Space {
             Some(SpaceLayout::Icicle) => {}
             Some(SpaceLayout::Sunburst) => {
                 // The user's lines per wheel notch, as rows of the side list.
-                let rows = vcx.host().settings(cx).list.scroll_lines.get() as f32;
+                let rows = vcx.host().prefs(cx).scroll_lines.get() as f32;
                 let dy = match e.delta {
                     ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW,
                     ScrollDelta::Pixels(d) => f32::from(d.y),

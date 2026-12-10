@@ -41,10 +41,9 @@ struct ColorsKey {
     tree: u64,
 }
 
-/// What the tag sets follow: the settings' version and the count of changes of the nodes' tags.
+/// What the tag sets follow: the count of changes of the nodes' tags (a settings change forgets the key).
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct SetsKey {
-    settings: u64,
     values: u64,
 }
 
@@ -101,7 +100,7 @@ impl States {
     /// what changed).
     pub(super) fn sync(&mut self, vcx: &ViewMut<'_>, cx: &gpui::App, under: MapTree<'_>) {
         let MapTree { anchor, tree, arrival } = under;
-        let settings = vcx.host().settings(cx);
+        let prefs = vcx.host().prefs(cx);
         let s = self;
         let cut = vcx.host().cut_marks(cx);
         let key = CutKey { cut: cut.map(|c| c.version), tree: arrival };
@@ -114,7 +113,7 @@ impl States {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
         }
-        let colors = &settings.list.folder_colors;
+        let colors = &prefs.folder_colors;
         let key = ColorsKey { colors: colors.version(), tree: arrival };
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
@@ -132,13 +131,17 @@ impl States {
                 }
             }
         }
-        let key = SetsKey { settings: vcx.host().settings_version(cx), values: s.values_version };
+        let key = SetsKey { values: s.values_version };
         if s.sets_key != Some(key) {
             s.sets_key = Some(key);
-            let list = settings.list.tags.clone().unwrap_or_default();
-            let sets = s.tag_values.iter().map(|(n, tags)| (*n, list.set_of(tags)));
+            let sets = s.tag_values.iter().map(|(n, tags)| (*n, prefs.tags.set_of(tags)));
             s.sets = sets.filter(|(_, set)| !set.is_empty()).collect();
         }
+    }
+
+    /// The settings changed: the tag list may be another, so the tag sets are worked out again.
+    pub(super) fn settings_changed(&mut self) {
+        self.sets_key = None;
     }
 
     /// Whether node `node` is cut.

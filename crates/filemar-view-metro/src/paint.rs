@@ -64,7 +64,7 @@ impl Metro {
         window: &mut Window,
         cx: &mut App,
     ) -> MapFrame {
-        let orientation = super::PREFS.get(&vcx.host().settings(cx).views).orientation;
+        let orientation = self.prefs.orientation;
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
         let resized = self.counts.area().size() != area.size();
@@ -77,7 +77,7 @@ impl Metro {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer_mut().pos = pointer;
         let now = filemar_ui_base::anim::now();
-        let travel = filemar_ui_base::anim::duration(tm::TRAVEL, vcx.host().settings(cx));
+        let travel = vcx.host().prefs(cx).motion.duration(tm::TRAVEL);
         let over = hitbox.is_hovered(window);
         let mut moving = false;
         let old_tip = self.hover.tip().map(|t| t.1);

@@ -321,7 +321,7 @@ impl Space {
             if focus != self.framing.focus() {
                 self.set_focus(focus, now, duration);
             }
-            self.colors.sync(&tree, self.slot.arrivals(), &vcx.host().settings(cx).list.folder_colors);
+            self.colors.sync(&tree, self.slot.arrivals(), &vcx.host().prefs(cx).folder_colors);
         }
     }
 

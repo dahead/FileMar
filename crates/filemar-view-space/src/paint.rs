@@ -31,7 +31,7 @@ impl Space {
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.map.set_area(area);
         let now = filemar_ui_base::anim::now();
-        let duration = filemar_ui_base::anim::duration(ts::GLIDE, vcx.host().settings(cx));
+        let duration = vcx.host().prefs(cx).motion.duration(ts::GLIDE);
         self.sync(vcx, cx, now, duration);
         self.sync_items(vcx);
         self.follow_cursor(vcx);
