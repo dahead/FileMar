@@ -15,7 +15,6 @@ use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
-use gpui::App;
 use gpui::Window;
 
 impl Fps {
@@ -46,16 +45,16 @@ impl Fps {
     }
 
     /// Walks through the aimed door or opens the aimed file (an archive opens like a folder).
-    pub(crate) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+    pub(crate) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(target) = self.level.aimed(&vcx.read(), self.arms.aim) else { return };
         match target {
             Target::Door(d) => {
                 let Some(&door) = self.level.room.door(d) else { return };
                 if door.opening == Opening::Exit {
-                    return self.parent(vcx, cx);
+                    return self.parent(vcx);
                 }
                 let Some(then) = self.level.door_then(&vcx.read(), door.opening) else { return };
-                self.steer.walk_to(vcx, door.seen_from(0.05), tf::ENTER, then, cx);
+                self.steer.walk_to(vcx, door.seen_from(0.05), tf::ENTER, then, self.prefs.motion);
             }
             Target::File(item) => {
                 // An archive opens like a folder (a file on a server is no place).
@@ -75,14 +74,14 @@ impl Fps {
     }
 
     /// Walks out through the exit to the parent folder.
-    pub(crate) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+    pub(crate) fn parent(&mut self, vcx: &mut ViewMut<'_>) {
         if vcx.core.parent(true).is_none() {
             self.screen.toast(vcx, t("fps.top_level").to_owned());
             return vcx.notify();
         }
         let exit = self.level.room.way_out().filter(|_| self.level.wing == WingId::HALL).copied();
         match exit {
-            Some(d) => self.steer.walk_to(vcx, d.seen_from(0.05), tf::LEAVE, Then::Parent, cx),
+            Some(d) => self.steer.walk_to(vcx, d.seen_from(0.05), tf::LEAVE, Then::Parent, self.prefs.motion),
             None => self.then(vcx, Then::Parent),
         }
     }

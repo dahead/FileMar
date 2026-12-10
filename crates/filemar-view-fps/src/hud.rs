@@ -4,9 +4,9 @@
 //! weapons and the last message; at the top left the controls until the mouse was captured once.
 
 use super::Overlay;
-use super::labels::label_colors;
 use super::level::Level;
 use super::pack::Pack;
+use super::prefs::Prefs;
 use super::weapons::Arms;
 use crate::model::{Action, WingId};
 use crate::theme as tf;
@@ -22,7 +22,6 @@ use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::explore::toast::Toast;
 use filemar_view::explore::visited::Visited;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
-use filemar_view::view_host::ViewHost;
 
 /// What lies over the world: the overlay, the folders walked through (for the automap), the toast, the overlays'
 /// hit areas, and whether the mouse was captured once (the controls hint is gone).
@@ -51,9 +50,11 @@ pub(crate) struct Hits {
     pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The key bound to `a`, as shown to the user.
-pub(crate) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> &'static str {
-    super::PREFS.get(&settings.views).keys.get(a).label()
+/// What the player has with them: the files they carry and their weapons.
+#[derive(Clone, Copy)]
+pub(crate) struct Gear<'a> {
+    pub(crate) pack: &'a Pack,
+    pub(crate) arms: &'a Arms,
 }
 
 impl FpsHud {
@@ -69,8 +70,8 @@ impl FpsHud {
         pt: &mut Painter,
         a: Rect,
         level: &Level,
-        pack: &Pack,
-        arms: &Arms,
+        gear: Gear<'_>,
+        prefs: &Prefs,
     ) {
         let bar = Rect::from_min_max(v2(a.left(), a.bottom() - tf::HUD_HEIGHT), a.max);
         pt.rect(bar, 0.0, tf::HUD_BG);
@@ -108,7 +109,7 @@ impl FpsHud {
             tn!("common.items", n, n),
             size,
             tf!("fps.tagged", vcx.core.sel().count()),
-            tf!("fps.carried", pack.inventory.len()),
+            tf!("fps.carried", gear.pack.inventory.len()),
         ];
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tf::HUD_GAP;
@@ -118,22 +119,22 @@ impl FpsHud {
             x += pt.text(v2(x, y), Align::Left, breadcrumbs::SEPARATOR, Size::Body, tf::PLATE_DIM);
             pt.text(v2(x, y), Align::Left, &level.wing_range(&vcx.read(), level.wing), Size::Body, tf::WING_SIGN);
         }
-        paint_note(&vcx.read(), pt, a);
-        paint_carried(vcx.host(), pt, bar, pack.inventory.files());
-        arms.paint_arms(&vcx.read(), pt, a, bar.top());
+        paint_note(&vcx.read(), pt, a, prefs);
+        paint_carried(pt, bar, gear.pack.inventory.files(), prefs);
+        gear.arms.paint_arms(&vcx.read(), pt, a, bar.top(), prefs);
         if let Some(msg) = self.toast.text() {
-            let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
+            let Plate { fill, text: color, .. } = prefs.plate;
             let anchor = v2(a.center().x, bar.top() - tf::SLOT - 2.0 * tf::SLOT_GAP);
             paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tf::LIST_W);
         }
     }
 
     /// The controls in `area`, until the mouse was captured once.
-    pub(crate) fn paint_hint(&self, host: &dyn ViewHost, pt: &mut Painter, area: Rect) {
+    pub(crate) fn paint_hint(&self, prefs: &Prefs, pt: &mut Painter, area: Rect) {
         if self.captured_once || !matches!(self.overlay, Overlay::None) {
             return;
         }
-        let k = |a| key_label(host.settings(pt.cx), a);
+        let k = |a| prefs.key_label(a);
         let walk =
             format!("{} {} {} {}", k(Action::Forward), k(Action::StrafeLeft), k(Action::Back), k(Action::StrafeRight));
         let lines = [
@@ -142,7 +143,7 @@ impl FpsHud {
             t("fps.hint_weapons").to_owned(),
             tf!("fps.hint_more", k(Action::Automap), k(Action::Find), k(Action::Teleport), k(Action::Leave)),
         ];
-        let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
+        let Plate { fill, text: color, dim } = prefs.plate;
         let refs: Vec<PlateLine<'_>> = lines
             .iter()
             .enumerate()
@@ -170,7 +171,7 @@ impl FpsHud {
 
 /// A note in the middle of `area`: still loading, why the folder could not be read (a locked room), or that
 /// it is empty.
-fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
+fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, prefs: &Prefs) {
     let note = if vcx.is_loading() {
         t("fps.loading").to_owned()
     } else if let Some(msg) = vcx.status().error_message {
@@ -180,17 +181,17 @@ fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
     } else {
         return;
     };
-    let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text: color, .. } = prefs.plate;
     let at = v2(area.center().x, area.center().y - 3.0 * tf::LIST_ROW);
     paint_plate(pt, at, &[PlateLine::new(note.as_str(), Size::Body, color)], fill, PlateSide::Above, tf::LIST_W);
 }
 
 /// The carried files as chips above the status bar.
-fn paint_carried(host: &dyn ViewHost, pt: &mut Painter, bar: Rect, inventory: &[ItemLocation]) {
+fn paint_carried(pt: &mut Painter, bar: Rect, inventory: &[ItemLocation], prefs: &Prefs) {
     if inventory.is_empty() {
         return;
     }
-    let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
+    let Plate { fill, text: color, dim } = prefs.plate;
     let y = bar.top() - tf::SLOT_GAP - tf::SLOT / 2.0;
     let mut x = bar.left() + tf::HUD_PAD;
     let label = t("fps.inventory");

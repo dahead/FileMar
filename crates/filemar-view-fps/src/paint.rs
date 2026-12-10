@@ -80,9 +80,8 @@ impl ViewPaint for Fps {
         let beam = self.arms.beam_strength(now);
         moving |= beam > 0.0;
         self.sync(vcx);
-        let s = &vcx.host().settings(cx);
-        let reduce = filemar_ui_base::anim::transitions_off(s);
-        let prefs = super::PREFS.get(&s.views);
+        let reduce = self.prefs.motion.transitions_off();
+        let prefs = &self.prefs.own;
         let (fov, bob_on, lines) = (prefs.fov.radians(), prefs.head_bob && !reduce, prefs.pixels.lines());
         let lines = (lines as f32).min(area.height() * window.scale_factor()).max(60.0);
         let w = (lines * area.width() / area.height().max(1.0)).round().max(80.0) as usize;
@@ -129,15 +128,17 @@ impl ViewPaint for Fps {
         let cam = render::Camera::new(&p, fov, w, lines as usize, bob);
         let mut pt = Painter::new(window, cx);
         pt.clipped(area, |pt| {
-            self.paint.paint_labels(vcx, pt, &cam, &self.level, &self.watch.counts, p);
-            labels::paint_crosshair(&vcx.read(), pt, area);
-            labels::paint_aimed(&vcx.read(), pt, area, &self.level, self.arms.aim, &self.watch.counts);
-            self.screen.paint_hud(vcx, pt, area, &self.level, &self.pack, &self.arms);
-            self.screen.paint_hint(vcx.host(), pt, area);
+            let sight = labels::Sight { cam: &cam, player: p };
+            self.paint.paint_labels(vcx, pt, sight, &self.level, &self.watch.counts, &self.prefs);
+            labels::paint_crosshair(&vcx.read(), pt, area, &self.prefs);
+            labels::paint_aimed(&vcx.read(), pt, area, &self.level, self.arms.aim, &self.watch.counts, &self.prefs);
+            let gear = super::hud::Gear { pack: &self.pack, arms: &self.arms };
+            self.screen.paint_hud(vcx, pt, area, &self.level, gear, &self.prefs);
+            self.screen.paint_hint(&self.prefs, pt, area);
             match &self.screen.overlay {
-                Overlay::Automap => self.screen.paint_automap(vcx, pt, area, &self.level, p),
-                Overlay::Inventory => self.screen.paint_inventory(vcx, pt, area, &self.pack),
-                Overlay::List(_) => self.screen.paint_list(vcx, pt, area),
+                Overlay::Automap => self.screen.paint_automap(vcx, pt, area, &self.level, p, &self.prefs),
+                Overlay::Inventory => self.screen.paint_inventory(vcx, pt, area, &self.pack, &self.prefs),
+                Overlay::List(_) => self.screen.paint_list(vcx, pt, area, &self.prefs),
                 Overlay::None => {}
             }
         });

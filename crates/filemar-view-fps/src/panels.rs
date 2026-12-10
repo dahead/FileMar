@@ -3,10 +3,10 @@
 //! recent folders) and the inventory (the carried files, dropped here as a copy or a move, or let go). Up/Down,
 //! Page Up/Down, Enter and a click choose, Esc closes; typing filters.
 
+use super::hud::FpsHud;
 use super::hud::OwnHit;
-use super::hud::{FpsHud, key_label};
-use super::labels::label_colors;
 use super::pack::Pack;
+use super::prefs::Prefs;
 use super::{Fps, Overlay, Target};
 use crate::model::{Action, Task};
 use crate::theme as tf;
@@ -22,7 +22,6 @@ use filemar_view::explore::keys::ActionSet;
 use filemar_view::explore::panel::{LIST_STYLE, PanelHit, PanelHits};
 use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ListRequest, ViewMut};
-use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts::{FinderHit, FinderInk, FinderKey, FinderTexts, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
 
@@ -34,7 +33,7 @@ impl Fps {
             return false;
         }
         let key = Key::of(ks);
-        let action = key.and_then(|key| super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key));
+        let action = key.and_then(|key| self.prefs.own.keys.action(key));
         let close = key == Some(Key::Escape);
         match &mut self.screen.overlay {
             Overlay::None => return false,
@@ -70,11 +69,11 @@ impl Fps {
     }
 
     /// A click while a panel is open: on a row or button it acts, outside the panel it closes it.
-    pub(crate) fn panel_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, button: MouseButton, cx: &mut App) {
+    pub(crate) fn panel_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, button: MouseButton) {
         if matches!(self.screen.overlay, Overlay::Automap) {
             if let Some(d) = self.screen.automap_click(vcx, p) {
                 self.arms.aim = Some(Target::Door(d));
-                self.use_aimed(vcx, cx);
+                self.use_aimed(vcx);
             }
             return vcx.notify();
         }
@@ -145,13 +144,13 @@ impl FpsHud {
     }
 
     /// The panel's frame in the middle of the view, `rows` rows high below a title.
-    fn panel_frame(&mut self, host: &dyn ViewHost, pt: &mut Painter, a: Rect, rows: usize, title: &str) -> Rect {
-        let look = label_colors(host.settings(pt.cx));
+    fn panel_frame(&mut self, prefs: &Prefs, pt: &mut Painter, a: Rect, rows: usize, title: &str) -> Rect {
+        let look = prefs.plate;
         self.hud.panel.paint_frame(pt, a, (rows, tf::LIST_W), title, (look, tf::SHADE_OVERLAY))
     }
 
     /// The open list over `area`.
-    pub(crate) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect) {
+    pub(crate) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect, prefs: &Prefs) {
         if let Overlay::List(f) = &mut self.overlay {
             f.drop_stale(vcx.core);
         }
@@ -160,21 +159,28 @@ impl FpsHud {
             Source::Items => t("fps.teleport_to_item"),
             Source::Places => t("fps.teleporters"),
         };
-        let r = self.panel_frame(vcx.host(), pt, area, tf::LIST_ROWS + 1, title);
+        let r = self.panel_frame(prefs, pt, area, tf::LIST_ROWS + 1, title);
         let Overlay::List(f) = &self.overlay else { return };
-        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = prefs.plate;
         let texts = FinderTexts { type_to_filter: t("fps.type_to_filter"), no_matches: t("fps.no_matches") };
         let rows = f.paint(&vcx.read(), pt, r, FinderInk { text, dim }, &LIST_STYLE, texts);
         self.hud.panel.set_rows(rows);
     }
 
     /// The inventory panel over `area` with `pack`'s files.
-    pub(crate) fn paint_inventory(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect, pack: &Pack) {
+    pub(crate) fn paint_inventory(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        pt: &mut Painter,
+        area: Rect,
+        pack: &Pack,
+        prefs: &Prefs,
+    ) {
         let n = pack.inventory.len();
         let rows = PanelHits::<OwnHit>::carried_rows(n) + 2;
-        let r = self.panel_frame(vcx.host(), pt, area, rows, &tn!("fps.inventory_title", n, n));
-        let look = label_colors(vcx.host().settings(pt.cx));
-        let key = key_label(vcx.host().settings(pt.cx), Action::PickUp);
+        let r = self.panel_frame(prefs, pt, area, rows, &tn!("fps.inventory_title", n, n));
+        let key = prefs.key_label(Action::PickUp);
+        let look = prefs.plate;
         let buttons = [
             (format!("{}  {key}", t("fps.drop_copy")), PanelHit::Drop(TransferMode::Copy)),
             (format!("{}  Shift+{key}", t("fps.drop_move")), PanelHit::Drop(TransferMode::Move)),

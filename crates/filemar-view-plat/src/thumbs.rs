@@ -13,6 +13,7 @@ use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::{pixel, pixel_channels};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, LocalItem, ThumbStamp, with_icons};
+use filemar_view::view_prefs::Thumbnails;
 use gpui::App;
 
 /// What a painting shows: an image file.
@@ -21,7 +22,13 @@ const PAINTING: Exhibit = Exhibit::File(FileClass::Image);
 impl Exhibits {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
     /// shrunk in a later frame.
-    pub(crate) fn thumbnails(&mut self, vcx: &mut ViewMut<'_>, draws: &[ObjDraw], cx: &mut App) -> bool {
+    pub(crate) fn thumbnails(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        draws: &[ObjDraw],
+        thumbnails: Thumbnails,
+        cx: &mut App,
+    ) -> bool {
         let stamp = vcx.core.content().index_stamp();
         if self.thumbs_for != Some(stamp) {
             self.thumbs.clear();
@@ -29,7 +36,7 @@ impl Exhibits {
         }
         let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
         let local = vcx.core.local_folder().is_some();
-        if !wanted || !vcx.host().settings(cx).list.show_thumbnails || !local || vcx.status().in_search {
+        if !wanted || !thumbnails.shown() || !local || vcx.status().in_search {
             return false;
         }
         let list = vcx.core.list_id();

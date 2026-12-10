@@ -9,6 +9,7 @@ use crate::theme as tf;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::tree::FileClass;
+use filemar_ui_base::anim::Motion;
 use filemar_view::file_age::FileAge;
 use filemar_view::scan_job::{Feed, ScanJob};
 use filemar_view::subfolder_counts::{CountRequest, Counted, SubfolderCounts};
@@ -65,11 +66,11 @@ impl Live {
         &mut self,
         vcx: &mut ViewMut<'_>,
         applied: &Applied,
-        cx: &gpui::App,
         level: &Level,
         sprites: &[SpriteDraw],
+        motion: Motion,
     ) {
-        if vcx.core.mode() != crate::MODE || filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+        if vcx.core.mode() != crate::MODE || motion.transitions_off() {
             return;
         }
         let now = filemar_ui_base::anim::now();

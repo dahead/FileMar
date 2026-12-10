@@ -123,7 +123,7 @@ impl Plat {
                     self.screen.toast(vcx, t("plat.top_level").to_owned());
                     return vcx.notify();
                 }
-                self.go(vcx, Then::Parent, cx);
+                self.go(vcx, Then::Parent);
             }
             Act::Leave => {
                 self.screen.overlay = Overlay::None;
@@ -135,10 +135,10 @@ impl Plat {
             }
             Act::WarpTo(item) => {
                 if let Some(pos) = filemar_fs::listing::row_of(vcx.core.shown().view(), item) {
-                    self.warp_to_pos(vcx, pos, cx);
+                    self.warp_to_pos(vcx, pos);
                 }
             }
-            Act::WarpPos(pos) => self.warp_to_pos(vcx, pos, cx),
+            Act::WarpPos(pos) => self.warp_to_pos(vcx, pos),
             Act::Navigate(place) => vcx.request(ListRequest::Navigate { place, reselect: None }),
             Act::Context(item, at) => {
                 match item {
@@ -157,7 +157,7 @@ impl Plat {
     }
 
     /// Moves the character for the time since the last frame; returns whether the next frame moves on.
-    pub(super) fn step(&mut self, vcx: &mut ViewMut<'_>, now: f64, cx: &mut App) -> bool {
+    pub(super) fn step(&mut self, vcx: &mut ViewMut<'_>, now: f64) -> bool {
         if self.camera.transition.is_some() {
             if let Some(then) = self.camera.closed(now) {
                 self.then(vcx, then);
@@ -181,7 +181,7 @@ impl Plat {
             self.screen.rang = Some(Rang { item: vcx.core.content().item_ref(item), at: now });
         }
         if let Some(item) = self.player.pending_use.take() {
-            self.use_aimed(vcx, item, cx);
+            self.use_aimed(vcx, item);
         }
         let part = self.course.part;
         let beside = match ev.edge {
@@ -190,14 +190,14 @@ impl Plat {
             None => None,
         };
         if let Some((part, at)) = beside {
-            self.show_part(vcx, part, at, cx);
+            self.show_part(vcx, part, at);
         }
         // The fanned stack gathers again once the character is a slot away from its files.
         if let Some(fanned) = self.course.fanned_range() {
             let x = self.player.body.x();
             if x < fanned.x0 - FILE_W * tp::GATHER_SLOTS || x > fanned.x1 + FILE_W * tp::GATHER_SLOTS {
                 self.exhibits.fanned = None;
-                self.rebuild(vcx, cx);
+                self.rebuild(vcx);
             }
         }
         let b = self.player.body;
@@ -241,10 +241,10 @@ impl Plat {
             (self.course.at_item(&r), self.course.house_item(&r))
         };
         match (at, house) {
-            (Some(item), _) => self.use_aimed(vcx, item, cx),
+            (Some(item), _) => self.use_aimed(vcx, item),
             (None, Some(house)) => {
                 let name = vcx.display_name(house).to_owned();
-                let key = super::hud::key_label(vcx.host().settings(cx), Action::Enter);
+                let key = self.prefs.key_label(Action::Enter);
                 self.screen.toast(vcx, tf!("plat.enter_with", key, name));
             }
             (None, None) => self.screen.toast(vcx, t("plat.nothing_here").to_owned()),
@@ -262,7 +262,7 @@ impl Plat {
             return vcx.notify();
         }
         match self.course.house_item(&vcx.read()) {
-            Some(house) => self.use_aimed(vcx, house, cx),
+            Some(house) => self.use_aimed(vcx, house),
             None => self.screen.toast(vcx, t("plat.no_house_here").to_owned()),
         }
         vcx.notify();
@@ -277,16 +277,16 @@ impl Plat {
         let part = self.course.part;
         if (b.x() - WAY_UP_X).abs() < WAY_REACH {
             match part.prev() {
-                Some(prev) => self.show_part(vcx, prev, LevelEnd::End, cx),
+                Some(prev) => self.show_part(vcx, prev, LevelEnd::End),
                 None => self.act(vcx, Act::Parent, cx),
             }
             return true;
         }
         if (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH {
             if let Some(next) = part.next(vcx.core.shown().view().len()) {
-                self.show_part(vcx, next, LevelEnd::Start, cx);
+                self.show_part(vcx, next, LevelEnd::Start);
             } else if let Some(next) = self.watch.next_folder() {
-                self.go(vcx, Then::Enter(next), cx);
+                self.go(vcx, Then::Enter(next));
             } else {
                 self.screen.toast(vcx, t("plat.end_of_level").to_owned());
             }
@@ -297,11 +297,11 @@ impl Plat {
 
     /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
-    pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, cx: &mut App) {
+    pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx) {
         if let Some(n) = self.exhibits.gathered(&vcx.read(), item).map(|stack| stack.len()) {
             // The stack fans out (the one fanned before gathers again).
             self.exhibits.fanned = Some(vcx.core.content().item_ref(item));
-            self.rebuild(vcx, cx);
+            self.rebuild(vcx);
             return self.screen.toast(vcx, tn!("plat.fanned_out", n, n));
         }
         let (file, place) = (vcx.item_location(item), vcx.item_place(item));
@@ -311,15 +311,15 @@ impl Plat {
             (Exhibit::House(HouseKind::Gate), _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
             (Exhibit::House(HouseKind::Loop), Some(place)) => {
                 self.screen.toast(vcx, tf!("plat.loop_portal", name));
-                self.go(vcx, Then::Enter(place), cx);
+                self.go(vcx, Then::Enter(place));
             }
             (Exhibit::House(HouseKind::Door | HouseKind::Portal), Some(place)) => {
-                self.go(vcx, Then::Enter(place), cx);
+                self.go(vcx, Then::Enter(place));
             }
             (Exhibit::House(HouseKind::Loop | HouseKind::Door | HouseKind::Portal), None) => {}
             // An archive is looked into like a folder (a file on a server is no place).
             (Exhibit::File(_) | Exhibit::Problem(_), Some(place @ Place::Archive(_))) => {
-                self.go(vcx, Then::Enter(place), cx);
+                self.go(vcx, Then::Enter(place));
             }
             (Exhibit::File(_) | Exhibit::Problem(_), _) => {
                 let Some(file) = file else { return };
@@ -335,10 +335,10 @@ impl Plat {
     }
 
     /// Starts the door transition towards `then` (at once with reduced motion).
-    pub(super) fn go(&mut self, vcx: &mut ViewMut<'_>, then: Then, cx: &mut App) {
+    pub(super) fn go(&mut self, vcx: &mut ViewMut<'_>, then: Then) {
         self.player.auto = None;
         self.player.release_keys();
-        if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+        if self.prefs.motion.transitions_off() {
             return self.then(vcx, then);
         }
         self.camera.transition = Some(Transition { started: filemar_ui_base::anim::now(), then });

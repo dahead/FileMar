@@ -52,7 +52,7 @@ impl Plat {
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
         self.paint.area = area;
-        self.sync(vcx, cx);
+        self.sync(vcx);
         self.paint.pick_theme(vcx, self.course.seed, cx);
         self.watch.groups(&vcx.read());
         self.watch.scan(vcx);
@@ -60,7 +60,7 @@ impl Plat {
             self.player.release_keys();
         }
         self.player.run = window.modifiers().shift;
-        self.step(vcx, now, cx)
+        self.step(vcx, now)
     }
 
     /// Draws the frame [`Self::advance_frame`] moved on (`moving`: the next frame moves on).
@@ -72,11 +72,11 @@ impl Plat {
         cx: &mut App,
     ) {
         let area = Rect::from_bounds(bounds);
-        let reduce = filemar_ui_base::anim::transitions_off(vcx.host().settings(cx));
-        self.sync(vcx, cx);
+        let reduce = self.prefs.motion.transitions_off();
+        self.sync(vcx);
         // The image: a whole multiple of its pixels fills the view.
         let scale = window.scale_factor();
-        let lines = super::PREFS.get(&vcx.host().settings(cx).views).pixels.lines() as f32;
+        let lines = self.prefs.own.pixels.lines() as f32;
         let k = (area.height() * scale / lines).floor().max(1.0);
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
         self.paint.canvas.resize(w as usize, h as usize);
@@ -104,7 +104,7 @@ impl Plat {
         let tiles = art::art().tiles(self.paint.theme, self.course.ground);
         let more_parts = self.course.part.next(vcx.core.shown().view().len()).is_some();
         let way_on = if more_parts || self.watch.next_folder().is_some() { WayOn::Open } else { WayOn::None };
-        moving |= self.exhibits.thumbnails(vcx, &draws, cx);
+        moving |= self.exhibits.thumbnails(vcx, &draws, self.prefs.thumbnails, cx);
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
         let mut houses = std::mem::take(&mut self.paint.house_draws);
         stage!(self).house_draws(&vcx.read(), self.camera.cam.map_or(0.0, |c| c.x), w, &mut houses);

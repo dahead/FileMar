@@ -7,8 +7,8 @@ use super::Overlay;
 use super::art::DoorKind;
 use super::hud::FpsHud;
 use super::hud::OwnHit;
-use super::labels::label_colors;
 use super::level::Level;
+use super::prefs::Prefs;
 use crate::model::{Cell, DoorIx, Facing, Opening, Player, Room};
 use crate::theme as tf;
 use filemar_fs::path::Place;
@@ -72,6 +72,7 @@ impl FpsHud {
         area: Rect,
         level: &Level,
         p: Player,
+        prefs: &Prefs,
     ) {
         pt.rect(area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
         let r = &level.room;
@@ -103,10 +104,10 @@ impl FpsHud {
             }
             pt.circle_filled(c, dot, zone_color(s.zone));
         }
-        paint_map_names(&vcx.read(), pt, level, plan, cell);
+        paint_map_names(&vcx.read(), pt, level, plan, cell, prefs);
         let (dx, dy) = p.dir();
         let c = at(p.x(), p.y());
-        let half = super::PREFS.get(&vcx.host().settings(pt.cx).views).fov.radians() / 2.0;
+        let half = prefs.own.fov.radians() / 2.0;
         let reach = cell * 6.0;
         let ray = |a: f32| c + v2((p.angle() + a).cos() * reach, (p.angle() + a).sin() * reach);
         let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];
@@ -119,14 +120,14 @@ impl FpsHud {
         ];
         pt.polygon(&arrow, vcx.core.palette().accent);
         self.hud.panel.set(rows);
-        self.paint_visited(vcx, pt, area);
+        self.paint_visited(vcx, pt, area, prefs);
     }
 
     /// The visited folders as an indented tree on the right.
-    fn paint_visited(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect) {
+    fn paint_visited(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, area: Rect, prefs: &Prefs) {
         let a = area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let col = Rect::from_min_max(v2(a.right() - tf::MAP_TREE_W, a.top()), a.max);
-        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = prefs.plate;
         pt.text(v2(col.left(), col.top() + tf::MAP_ROW / 2.0), Align::Left, t("fps.visited"), Size::Map, text);
         // In the order of their text forms, indented by how deep that lies.
         let mut visited: Vec<(std::path::PathBuf, &Place)> = self.visited.iter().map(|p| (p.to_path(), p)).collect();
@@ -177,11 +178,11 @@ impl FpsHud {
 }
 
 /// The folders' names at their doors (inside the room, staggered on the far wall) and the zones' names.
-fn paint_map_names(vcx: &ViewRead<'_>, pt: &mut Painter, level: &Level, plan: Rect, cell: f32) {
+fn paint_map_names(vcx: &ViewRead<'_>, pt: &mut Painter, level: &Level, plan: Rect, cell: f32, prefs: &Prefs) {
     if cell < tf::MAP_NAMES_CELL {
         return;
     }
-    let Plate { text, .. } = label_colors(vcx.host().settings(pt.cx));
+    let Plate { text, .. } = prefs.plate;
     let r = &level.room;
     let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
     for (k, (_, d)) in r.doors().enumerate() {

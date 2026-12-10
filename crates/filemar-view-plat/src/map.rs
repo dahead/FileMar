@@ -8,7 +8,8 @@
 use super::act::Act;
 use super::hud::OwnHit;
 use super::hud::PlatHud;
-use super::labels::{label_colors, sign_text};
+use super::labels::sign_text;
+use super::prefs::Prefs;
 use super::{Overlay, Stage};
 use crate::model::{Exhibit, MarkShape};
 use crate::theme as tp;
@@ -117,10 +118,10 @@ impl PlatHud {
     }
 
     /// The world map over `a`.
-    pub(super) fn paint_map(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter) {
+    pub(super) fn paint_map(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter, prefs: &Prefs) {
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
         let places = self.places(vcx);
-        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = prefs.plate;
         pt.text(
             v2(a.left() + tp::MAP_MARGIN, a.top() + tp::MAP_MARGIN),
             Align::Left,
@@ -184,6 +185,7 @@ impl PlatHud {
 
     /// The overview of `stage`'s part.
     pub(super) fn paint_overview(&mut self, stage: &Stage<'_>, vcx: &ViewRead<'_>, pt: &mut Painter) {
+        let prefs = stage.prefs;
         let a = stage.paint.area;
         let l = &stage.course.level;
         let files = l.objects.iter().map(|o| Mark { pos: o.pos, item: o.item, hidden: o.hidden });
@@ -198,8 +200,8 @@ impl PlatHud {
             tf!("plat.overview", tn!("common.items", n, n))
         };
         let width = (a.width() - 32.0).max(200.0);
-        let r = self.panel_frame(a, vcx.host(), pt, (tp::LIST_ROWS + 2, &title), width);
-        let Plate { text, .. } = label_colors(vcx.host().settings(pt.cx));
+        let r = self.panel_frame(a, stage.prefs, pt, (tp::LIST_ROWS + 2, &title), width);
+        let Plate { text, .. } = prefs.plate;
         let cell = tp::OVERVIEW_CELL;
         let (left, right) = (r.left() + 12.0, r.right() - 12.0);
         let (mut x, mut y) = (left, r.top() + tp::LIST_ROW * 1.8);

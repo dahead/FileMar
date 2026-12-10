@@ -6,7 +6,7 @@
 //! slots at the bottom right.
 
 use super::hud::FpsHud;
-use super::labels::label_colors;
+use super::prefs::Prefs;
 use super::{Fps, Target, Then};
 use crate::model::{Task, Weapon};
 use crate::theme as tf;
@@ -18,7 +18,6 @@ use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
 
 /// The beam gun's beam on its way: when it was fired and what happens when it arrives.
 pub(crate) struct Beam {
@@ -76,21 +75,21 @@ pub(crate) fn open_in_new_tab(vcx: &mut ViewMut<'_>, aimed: Option<ItemIx>) {
 
 impl Fps {
     /// Fires the held weapon's `task`.
-    pub(crate) fn fire_weapon(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
+    pub(crate) fn fire_weapon(&mut self, vcx: &mut ViewMut<'_>, task: Task) {
         let weapon = self.arms.weapon;
         if weapon != Weapon::Beam {
             self.arms.fired = Some(filemar_ui_base::anim::now());
         }
         match weapon {
             Weapon::Hand => match task {
-                Task::Primary => self.use_aimed(vcx, cx),
+                Task::Primary => self.use_aimed(vcx),
                 Task::Second => open_in_new_tab(vcx, self.level.aimed_item(&vcx.read(), self.arms.aim)),
             },
             Weapon::Selector => {
                 let target = self.level.aimed(&vcx.read(), self.arms.aim);
                 super::act::select(vcx, &self.level, target, task, &mut self.screen);
             }
-            Weapon::Beam => self.beam(vcx, task, cx),
+            Weapon::Beam => self.beam(vcx, task),
             Weapon::Grabber => {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
                 self.pack.pick_up(vcx, aimed, task.drop_mode(), &mut self.screen);
@@ -100,7 +99,7 @@ impl Fps {
 
     /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (second task) out to the parent.
     /// The target is reached when the beam arrives (at once with reduced motion).
-    fn beam(&mut self, vcx: &mut ViewMut<'_>, task: Task, cx: &mut App) {
+    fn beam(&mut self, vcx: &mut ViewMut<'_>, task: Task) {
         let then = match task {
             Task::Second => {
                 if vcx.core.parent(true).is_none() {
@@ -128,7 +127,7 @@ impl Fps {
         let now = filemar_ui_base::anim::now();
         self.arms.fired = Some(now);
         self.steer.held.clear();
-        if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+        if self.prefs.motion.transitions_off() {
             return self.then(vcx, then);
         }
         self.steer.walk = None;
@@ -167,8 +166,8 @@ impl Arms {
     }
 
     /// The weapons as numbered slots above the status bar's right end (in `area`), the held one lit.
-    pub(crate) fn paint_arms(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, bar_top: f32) {
-        let Plate { fill, text: color, dim } = label_colors(vcx.host().settings(pt.cx));
+    pub(crate) fn paint_arms(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, bar_top: f32, prefs: &Prefs) {
+        let Plate { fill, text: color, dim } = prefs.plate;
         let y = bar_top - tf::SLOT_GAP - tf::SLOT / 2.0;
         let mut right = area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {

@@ -31,6 +31,7 @@ macro_rules! stage {
             camera: &$p.camera,
             paint: &$p.paint,
             player: &$p.player,
+            prefs: &$p.prefs,
         }
     };
 }
@@ -59,6 +60,7 @@ mod paint;
 mod panels;
 mod pixels;
 mod player;
+mod prefs;
 mod render;
 mod settings;
 mod sprites;
@@ -164,6 +166,8 @@ pub(crate) struct Stage<'a> {
     pub(crate) camera: &'a camera::PlatCamera,
     pub(crate) paint: &'a paint::PlatCanvas,
     pub(crate) player: &'a player::PlayerControl,
+    /// The settings as the view reads them.
+    pub(crate) prefs: &'a prefs::Prefs,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -179,13 +183,15 @@ pub(crate) struct Plat {
     screen: hud::PlatHud,
     paint: paint::PlatCanvas,
     watch: live::FolderWatch,
+    /// The settings as the view reads them, from the last `settings_changed`.
+    prefs: prefs::Prefs,
 }
 
 impl Plat {
     /// Keeps the level fitting the list (each paint): another folder starts the character anew, a change of the
     /// same folder rebuilds the level around them.
-    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        let cleanup = PREFS.get(&vcx.host().settings(cx).views).cleanup;
+    fn sync(&mut self, vcx: &mut ViewMut<'_>) {
+        let cleanup = self.prefs.own.cleanup;
         let key = course::BuiltFor {
             view: vcx.core.view_stamp(),
             content: vcx.core.content().version(),
@@ -238,15 +244,15 @@ impl Plat {
     }
 
     /// Builds the level again for the part and stack now set.
-    fn rebuild(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+    fn rebuild(&mut self, vcx: &mut ViewMut<'_>) {
         self.course.built = None;
-        self.sync(vcx, cx);
+        self.sync(vcx);
     }
 
     /// Shows another part of the level with the character at its end `at`.
-    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at: LevelEnd, cx: &gpui::App) {
+    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at: LevelEnd) {
         self.course.part = part;
-        self.rebuild(vcx, cx);
+        self.rebuild(vcx);
         let x = match at {
             LevelEnd::Start => 1.0,
             LevelEnd::End => self.course.level.width - 1.0,
@@ -256,13 +262,13 @@ impl Plat {
     }
 
     /// Puts the character at the item in list row `pos` (switching to its part) and makes it the cursor.
-    fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: Row, cx: &gpui::App) {
+    fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: Row) {
         let Some(item) = pos.item(vcx.core.shown().view()) else { return };
         if PartIx::of(pos) != self.course.part {
             self.course.part = PartIx::of(pos);
             self.course.built = None;
         }
-        self.sync(vcx, cx);
+        self.sync(vcx);
         self.player.auto = None;
         let r = vcx.read();
         if let Some(x) = self.course.spot(&r, pos, self.exhibits.stacks_now(&r)) {

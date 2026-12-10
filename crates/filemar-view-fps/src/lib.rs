@@ -32,6 +32,7 @@ mod pack;
 mod paint;
 mod panels;
 mod pixels;
+mod prefs;
 mod render;
 mod settings;
 mod steer;
@@ -126,6 +127,8 @@ pub(crate) struct Fps {
     pack: pack::Pack,
     screen: hud::FpsHud,
     watch: live::Watch,
+    /// The settings as the view reads them, from the last `settings_changed`.
+    prefs: prefs::Prefs,
 }
 
 impl Fps {

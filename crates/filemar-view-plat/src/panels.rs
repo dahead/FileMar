@@ -6,8 +6,8 @@
 
 use super::act::Act;
 use super::hud::OwnHit;
-use super::hud::{PlatHud, key_label};
-use super::labels::label_colors;
+use super::hud::PlatHud;
+use super::prefs::Prefs;
 use super::{Overlay, Stage};
 use crate::model::Action;
 use crate::theme as tp;
@@ -22,7 +22,6 @@ use filemar_ui_base::text::Painter;
 use filemar_view::explore::panel::{LIST_STYLE, PanelHit, PanelHits};
 use filemar_view::explore::plate::Plate;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::ViewHost;
 use filemar_view::view_parts::{FinderHit, FinderInk, FinderKey, FinderTexts, Found, Source};
 use gpui::{App, Keystroke, MouseButton};
 
@@ -35,13 +34,13 @@ impl PlatHud {
     }
 
     /// Keys while a panel is open: what they ask for (`None`: left to the window, its Ctrl and Alt keys).
-    pub(crate) fn panel_key(&mut self, vcx: &ViewRead<'_>, ks: &Keystroke, cx: &App) -> Option<Act> {
+    pub(crate) fn panel_key(&mut self, vcx: &ViewRead<'_>, ks: &Keystroke, prefs: &Prefs, cx: &App) -> Option<Act> {
         let m = ks.modifiers;
         if m.control || m.platform || m.alt {
             return None;
         }
         let key = Key::of(ks);
-        let action = key.and_then(|key| super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key));
+        let action = key.and_then(|key| prefs.own.keys.action(key));
         let close = key == Some(Key::Escape);
         let act = match &mut self.overlay {
             Overlay::None => return None,
@@ -146,10 +145,10 @@ impl PlatHud {
     ) {
         let a = stage.paint.area;
         match &self.overlay {
-            Overlay::Map => self.paint_map(a, vcx, pt),
+            Overlay::Map => self.paint_map(a, vcx, pt, stage.prefs),
             Overlay::Overview => self.paint_overview(stage, vcx, pt),
-            Overlay::Backpack => self.paint_backpack(a, carried, vcx, pt),
-            Overlay::List(_) => self.paint_list(a, vcx, pt),
+            Overlay::Backpack => self.paint_backpack(a, carried, vcx, pt, stage.prefs),
+            Overlay::List(_) => self.paint_list(a, vcx, pt, stage.prefs),
             Overlay::None => {}
         }
     }
@@ -158,17 +157,17 @@ impl PlatHud {
     pub(crate) fn panel_frame(
         &mut self,
         a: Rect,
-        host: &dyn ViewHost,
+        prefs: &Prefs,
         pt: &mut Painter,
         (rows, title): (usize, &str),
         width: f32,
     ) -> Rect {
-        let look = label_colors(host.settings(pt.cx));
+        let look = prefs.plate;
         let look = Plate { fill: gpui::Rgba { a: look.fill.a.max(0.94), ..look.fill }, ..look };
         self.hits.panel.paint_frame(pt, a, (rows, width), title, (look, tp::SHADE))
     }
 
-    fn paint_list(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter) {
+    fn paint_list(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter, prefs: &Prefs) {
         if let Overlay::List(f) = &mut self.overlay {
             f.drop_stale(vcx.core);
         }
@@ -177,20 +176,27 @@ impl PlatHud {
             Overlay::List(_) => t("plat.fast_travel"),
             _ => return,
         };
-        let r = self.panel_frame(a, vcx.host(), pt, (tp::LIST_ROWS + 1, title), tp::LIST_W);
+        let r = self.panel_frame(a, prefs, pt, (tp::LIST_ROWS + 1, title), tp::LIST_W);
         let Overlay::List(f) = &self.overlay else { return };
-        let Plate { text, dim, .. } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { text, dim, .. } = prefs.plate;
         let texts = FinderTexts { type_to_filter: t("plat.type_to_filter"), no_matches: t("plat.no_matches") };
         let rows = f.paint(vcx, pt, r, FinderInk { text, dim }, &LIST_STYLE, texts);
         self.hits.panel.set_rows(rows);
     }
 
-    fn paint_backpack(&mut self, a: Rect, carried: &[ItemLocation], vcx: &ViewRead<'_>, pt: &mut Painter) {
+    fn paint_backpack(
+        &mut self,
+        a: Rect,
+        carried: &[ItemLocation],
+        vcx: &ViewRead<'_>,
+        pt: &mut Painter,
+        prefs: &Prefs,
+    ) {
         let n = carried.len();
         let rows = PanelHits::<OwnHit>::carried_rows(n) + 2;
-        let r = self.panel_frame(a, vcx.host(), pt, (rows, &tn!("plat.backpack_title", n, n)), tp::LIST_W);
-        let look = label_colors(vcx.host().settings(pt.cx));
-        let key = |a| key_label(vcx.host().settings(pt.cx), a);
+        let r = self.panel_frame(a, prefs, pt, (rows, &tn!("plat.backpack_title", n, n)), tp::LIST_W);
+        let look = prefs.plate;
+        let key = |a| prefs.key_label(a);
         let drop = key(Action::Drop);
         let buttons = [
             (format!("{}  {drop}", t("plat.drop_copy")), PanelHit::Drop(TransferMode::Copy)),

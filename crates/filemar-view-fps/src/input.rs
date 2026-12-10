@@ -75,15 +75,15 @@ impl ViewMouse for Fps {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
         if !matches!(self.screen.overlay, Overlay::None) {
-            self.panel_click(vcx, p, e.button, cx);
+            self.panel_click(vcx, p, e.button);
             return;
         }
         if !self.steer.look.locked && e.button == MouseButton::Left && self.screen.hud_click(vcx, p) {
             return;
         }
         match e.button {
-            MouseButton::Left if self.steer.look.locked => self.fire_weapon(vcx, task_of(e.modifiers), cx),
-            MouseButton::Left if e.click_count == 2 => self.use_aimed(vcx, cx),
+            MouseButton::Left if self.steer.look.locked => self.fire_weapon(vcx, task_of(e.modifiers)),
+            MouseButton::Left if e.click_count == 2 => self.use_aimed(vcx),
             MouseButton::Left => {
                 self.screen.captured_once = true;
                 if window.lock_pointer() {
@@ -105,7 +105,7 @@ impl ViewMouse for Fps {
         }
     }
 
-    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, _: bool, cx: &mut App) -> Option<RowsMove> {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, _: bool, _: &mut App) -> Option<RowsMove> {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
         if let Some(Drag { last, moved }) = self.steer.look.drag {
@@ -115,24 +115,24 @@ impl ViewMouse for Fps {
             }
             let d = p - last;
             self.steer.look.drag = Some(Drag { last: p, moved: moved + d.x.abs() + d.y.abs() });
-            self.steer.turn_by(vcx, d.x, d.y, cx);
+            self.steer.turn_by(vcx, d.x, d.y, &self.prefs);
         }
         None
     }
 
     /// Looking around with the pointer captured.
-    fn pointer_motion(&mut self, vcx: &mut ViewMut<'_>, e: &PointerMotionEvent, cx: &mut App) {
+    fn pointer_motion(&mut self, vcx: &mut ViewMut<'_>, e: &PointerMotionEvent, _: &mut App) {
         if self.steer.look.locked {
-            self.steer.turn_by(vcx, f32::from(e.delta.x), f32::from(e.delta.y), cx);
+            self.steer.turn_by(vcx, f32::from(e.delta.x), f32::from(e.delta.y), &self.prefs);
         }
     }
 
-    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
         if e.button == MouseButton::Left
             && let Some(drag) = self.steer.look.drag.take()
             && drag.moved < CLICK_SLOP
         {
-            self.fire_weapon(vcx, task_of(e.modifiers), cx);
+            self.fire_weapon(vcx, task_of(e.modifiers));
         }
         false
     }

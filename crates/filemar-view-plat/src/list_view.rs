@@ -46,8 +46,8 @@ impl ViewKeys for Plat {
         if self.key_pressed(vcx, e, cx) { KeyUse::Used } else { KeyUse::Unused }
     }
 
-    fn key_up(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut App) {
-        self.player.key_released(ks, vcx.host().settings(cx));
+    fn key_up(&mut self, _vcx: &mut ViewMut<'_>, ks: &Keystroke, _cx: &mut App) {
+        self.player.key_released(ks, &self.prefs);
     }
 }
 
@@ -142,11 +142,16 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
 ];
 
 impl ViewLife for Plat {
-    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, cx: &mut App) {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.prefs = crate::prefs::Prefs::read(vcx, cx);
+        vcx.notify();
+    }
+
+    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
         match change {
             ListChange::Leaving(_) => {}
             ListChange::Applied(applied) => {
-                if vcx.core.mode() == crate::MODE && !filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+                if vcx.core.mode() == crate::MODE && !self.prefs.motion.transitions_off() {
                     let removed = stage!(self).removed_draws(&vcx.read(), applied);
                     self.watch.changes(&vcx.read(), applied, removed);
                 }

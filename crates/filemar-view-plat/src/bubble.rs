@@ -4,8 +4,7 @@
 //! so the two targets cannot be mistaken; the house's whole name shows here, larger than over its roof.
 
 use super::Stage;
-use super::hud::key_label;
-use super::labels::{ARROW_UP as UP, label_colors, parent_name};
+use super::labels::{ARROW_UP as UP, parent_name};
 use crate::model::{Action, Exhibit, FileProblem, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
@@ -47,8 +46,8 @@ impl Stage<'_> {
 
     /// The bubble over the highlighted target (`carrying`: the backpack holds files).
     pub(super) fn paint_bubble(&self, vcx: &ViewRead<'_>, pt: &mut Painter, carrying: bool) {
-        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
-        let k = |a| key_label(vcx.host().settings(pt.cx), a);
+        let Plate { fill, text, dim } = self.prefs.plate;
+        let k = |a| self.prefs.key_label(a);
         let b = self.player.body;
         let on_ground = b.grounded() && b.y() >= GROUND - 0.01;
         let house = self.course.house.and_then(|h| self.course.level.house(h)).copied();

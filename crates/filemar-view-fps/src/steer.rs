@@ -5,14 +5,16 @@
 use super::Then;
 use super::input::Look;
 use super::level::Placement;
+use super::prefs::Prefs;
 use crate::model::{Action, Glide, Opening, Player, Pose, Room};
 use crate::theme as tf;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
+use filemar_ui_base::anim::Motion;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::explore::keys::{ActionSet, ExploreAction};
 use filemar_view::view_cx::ViewMut;
-use gpui::{App, Keystroke};
+use gpui::Keystroke;
 
 /// A walk the view makes by itself: the glide and what happens when it ends.
 pub(crate) struct Walk {
@@ -40,9 +42,9 @@ impl Steering {
         to: Pose,
         duration: std::time::Duration,
         then: Then,
-        cx: &mut App,
+        motion: Motion,
     ) {
-        let d = filemar_ui_base::anim::duration(duration, vcx.host().settings(cx));
+        let d = motion.duration(duration);
         let glide = Glide { from: self.player.pose(), to, start: filemar_ui_base::anim::now(), duration: d };
         self.walk = Some(Walk { glide, then });
         self.held.clear();
@@ -50,8 +52,8 @@ impl Steering {
     }
 
     /// Turns and tilts the view by a pointer movement of `(dx, dy)` pixels.
-    pub(crate) fn turn_by(&mut self, vcx: &mut ViewMut<'_>, dx: f32, dy: f32, cx: &mut App) {
-        let s = super::PREFS.get(&vcx.host().settings(cx).views);
+    pub(crate) fn turn_by(&mut self, vcx: &mut ViewMut<'_>, dx: f32, dy: f32, prefs: &Prefs) {
+        let s = &prefs.own;
         let k = tf::MOUSE_TURN * s.mouse_speed.factor();
         let dy = if s.invert_y { -dy } else { dy };
         self.player.turn(dx * k);
@@ -60,8 +62,8 @@ impl Steering {
     }
 
     /// A key went up: a held walking or turning action ends.
-    pub(crate) fn release_key(&mut self, ks: &Keystroke, settings: &filemar_core::settings::Settings) {
-        if let Some(action) = Key::of(ks).and_then(|key| super::PREFS.get(&settings.views).keys.action(key))
+    pub(crate) fn release_key(&mut self, ks: &Keystroke, prefs: &Prefs) {
+        if let Some(action) = Key::of(ks).and_then(|key| prefs.own.keys.action(key))
             && action.held()
         {
             self.held.remove(action);

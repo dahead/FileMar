@@ -2,6 +2,7 @@
 //! click-to-move goal ([`super::auto`]), the interact or tag pose and type-ahead.
 
 use super::auto;
+use super::prefs::Prefs;
 use crate::model::{Action, Body, Facing, Input, Level};
 use crate::theme as tp;
 use filemar_core::keys::Key;
@@ -69,8 +70,8 @@ impl PlayerControl {
     }
 
     /// A key went up: a held action it is bound to ends.
-    pub(crate) fn key_released(&mut self, ks: &Keystroke, settings: &filemar_core::settings::Settings) {
-        if let Some(action) = Key::of(ks).and_then(|key| super::PREFS.get(&settings.views).keys.action(key))
+    pub(crate) fn key_released(&mut self, ks: &Keystroke, prefs: &Prefs) {
+        if let Some(action) = Key::of(ks).and_then(|key| prefs.own.keys.action(key))
             && action.held()
         {
             self.held.remove(action);

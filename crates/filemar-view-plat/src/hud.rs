@@ -7,7 +7,8 @@
 
 use super::act::Act;
 use super::backpack::{DropRefusal, Dropped};
-use super::labels::{label_colors, sign_text};
+use super::labels::sign_text;
+use super::prefs::Prefs;
 use super::trash::{DiscardRefusal, Thrown};
 use super::{Overlay, Stage};
 use crate::model::Action;
@@ -28,7 +29,6 @@ use filemar_view::explore::toast::Toast;
 use filemar_view::explore::visited::Visited;
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::ViewHost;
 use filemar_view::view_roles::TIP_SEPARATOR;
 use gpui::App;
 use std::fmt;
@@ -52,10 +52,6 @@ pub(super) struct Hits {
     pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The key bound to `a`, as shown to the user.
-pub(super) fn key_label(settings: &filemar_core::settings::Settings, a: Action) -> &'static str {
-    super::PREFS.get(&settings.views).keys.get(a).label()
-}
 /// The bell rung last: its file and when.
 #[derive(Clone, Copy)]
 pub(crate) struct Rang {
@@ -142,14 +138,14 @@ impl PlatHud {
         }
         self.hits.crumbs.paint(vcx, pt, bar, right, tp::HUD_PAD, tp::PLATE_LOOK);
         self.paint_strip(stage, vcx, pt);
-        paint_legend(a, vcx.host(), pt);
+        paint_legend(a, stage.prefs, pt);
         if let Some(msg) = self.toast.text() {
-            let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
+            let Plate { fill, text: color, .. } = stage.prefs.plate;
             let anchor = v2(a.center().x, a.bottom() - tp::STRIP_HEIGHT - 10.0);
             paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
         }
         if !self.moved_once && matches!(self.overlay, Overlay::None) {
-            paint_hint(a, vcx.host(), pt);
+            paint_hint(a, stage.prefs, pt);
         }
     }
 
@@ -216,9 +212,9 @@ impl PlatHud {
 
 /// The legend of the size classes at the bottom left of `a`, over the strip: a bar as high as each class's
 /// pedestal with the sizes it stands for.
-fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
+fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     use crate::model::SizeClass;
-    let Plate { fill, text, dim } = label_colors(host.settings(pt.cx));
+    let Plate { fill, text, dim } = prefs.plate;
     let mut size = String::new();
     let mut label = |class: SizeClass| match class.upper_bound() {
         Some(end) => {
@@ -254,15 +250,15 @@ fn paint_legend(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
 }
 
 /// The controls in the upper middle of `a`, until the character moved once.
-fn paint_hint(a: Rect, host: &dyn ViewHost, pt: &mut Painter) {
-    let k = |a| key_label(host.settings(pt.cx), a);
+fn paint_hint(a: Rect, prefs: &Prefs, pt: &mut Painter) {
+    let k = |a| prefs.key_label(a);
     let lines = [
         tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump)),
         tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp), k(Action::Drop)),
         tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave)),
         t("plat.hint_click").to_owned(),
     ];
-    let Plate { fill, text: color, dim } = label_colors(host.settings(pt.cx));
+    let Plate { fill, text: color, dim } = prefs.plate;
     let refs: Vec<PlateLine<'_>> = lines
         .iter()
         .enumerate()

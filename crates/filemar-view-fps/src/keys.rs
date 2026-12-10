@@ -29,7 +29,7 @@ impl ViewKeys for Fps {
             return KeyUse::Unused;
         }
         let Some(key) = Key::of(ks) else { return KeyUse::Unused };
-        let Some(action) = super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key) else {
+        let Some(action) = self.prefs.own.keys.action(key) else {
             // The number keys pick a weapon unless an action is bound to them.
             let Some(w) = Weapon::of_key(key) else { return KeyUse::Unused };
             self.arms.take(vcx, w, &mut self.screen);
@@ -46,8 +46,8 @@ impl ViewKeys for Fps {
         // Shift alone picks a key's second task (Ctrl and Alt make other shortcuts).
         let task = if m.shift { Task::Second } else { Task::Primary };
         match action {
-            Action::Use => self.use_aimed(vcx, cx),
-            Action::Fire => self.fire_weapon(vcx, task, cx),
+            Action::Use => self.use_aimed(vcx),
+            Action::Fire => self.fire_weapon(vcx, task),
             Action::PickUp => {
                 let aimed = self.level.aimed_item(&vcx.read(), self.arms.aim);
                 self.pack.pick_up(vcx, aimed, task.drop_mode(), &mut self.screen);
@@ -58,7 +58,7 @@ impl ViewKeys for Fps {
             Action::Teleport => {
                 self.screen.open(vcx, Overlay::List(Finder::new(Source::Places)), &mut self.steer.held, cx)
             }
-            Action::Parent => self.parent(vcx, cx),
+            Action::Parent => self.parent(vcx),
             Action::Leave => self.leave_view(vcx, window),
             // The actions that last while held were taken above.
             Action::Forward
@@ -71,7 +71,7 @@ impl ViewKeys for Fps {
         KeyUse::Used
     }
 
-    fn key_up(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut App) {
-        self.steer.release_key(ks, vcx.host().settings(cx));
+    fn key_up(&mut self, _vcx: &mut ViewMut<'_>, ks: &Keystroke, _cx: &mut App) {
+        self.steer.release_key(ks, &self.prefs);
     }
 }

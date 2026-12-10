@@ -7,6 +7,7 @@ use super::Target;
 use super::level::Level;
 use super::live::Counts;
 use super::paint::FpsCanvas;
+use super::prefs::Prefs;
 use super::render::Camera;
 use crate::model::Opening;
 use crate::model::{CrosshairColor, Player};
@@ -37,9 +38,18 @@ pub(super) fn zone_name(zone: FileClass) -> &'static str {
     }
 }
 
-/// The colors of labels on plates.
-pub(crate) fn label_colors(settings: &filemar_core::settings::Settings) -> Plate {
-    if super::PREFS.get(&settings.views).high_contrast { Plate::HIGH_CONTRAST } else { tf::PLATE_LOOK }
+/// Who looks and through what: the player and the camera of the frame.
+#[derive(Clone, Copy)]
+pub(crate) struct Sight<'a> {
+    pub(crate) cam: &'a Camera,
+    pub(crate) player: Player,
+}
+
+impl Sight<'_> {
+    /// Screen x and depth of world point `(x, y)`; `None` behind the player.
+    fn project(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        self.cam.project(&self.player, x, y)
+    }
 }
 
 impl FpsCanvas {
@@ -55,21 +65,21 @@ impl FpsCanvas {
         x >= 0.0 && (x as usize) < c.image.w && c.z[x as usize] >= depth - 0.3
     }
 
-    /// The labels of `level`'s doors, signs and nearby files, seen by `p` through `cam`.
+    /// The labels of `level`'s doors, signs and nearby files, as `sight` sees them.
     pub(crate) fn paint_labels(
         &self,
         vcx: &mut ViewMut<'_>,
         pt: &mut Painter,
-        cam: &Camera,
+        sight: Sight<'_>,
         level: &Level,
         counts: &Counts,
-        p: Player,
+        prefs: &Prefs,
     ) {
-        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = prefs.plate;
         let mut buf = String::new();
         for (d, door) in level.room.doors() {
             let (fx, fy) = door.front(0.0);
-            let Some((sx, depth)) = cam.project(&p, fx, fy) else { continue };
+            let Some((sx, depth)) = sight.project(fx, fy) else { continue };
             if depth > tf::DOOR_FAR_RANGE || !self.column_clear(sx, depth) {
                 continue;
             }
@@ -80,7 +90,7 @@ impl FpsCanvas {
                 continue;
             }
             let height = self.doors.get(d.slot()).map_or(tf::DOOR_MAX, |l| l.height);
-            let at = self.to_window(sx, cam.y_at(door.z + height + 0.03, depth));
+            let at = self.to_window(sx, sight.cam.y_at(door.z + height + 0.03, depth));
             let size = if depth < 2.5 {
                 Size::Map
             } else if depth < 5.0 {
@@ -120,12 +130,12 @@ impl FpsCanvas {
             paint_plate(pt, at, &lines, fill, PlateSide::Above, tf::LABEL_MAX);
         }
         for sign in level.room.signs() {
-            let Some((sx, depth)) = cam.project(&p, sign.x, sign.y) else { continue };
+            let Some((sx, depth)) = sight.project(sign.x, sign.y) else { continue };
             if depth > tf::SIGN_LABEL_RANGE || !self.column_clear(sx, depth) {
                 continue;
             }
             let label = tf!("fps.zone_sign", t(zone_name(sign.zone)), sign.count);
-            let at = self.to_window(sx, cam.y_at(sign.z, depth));
+            let at = self.to_window(sx, sight.cam.y_at(sign.z, depth));
             let size = if depth < 4.0 { Size::Body } else { Size::Small };
             paint_plate(
                 pt,
@@ -138,12 +148,12 @@ impl FpsCanvas {
         }
         for s in &self.sprites {
             let Some(item) = s.item.filter(|_| s.depth > 0.0 && s.depth <= tf::FILE_LABEL_RANGE) else { continue };
-            let Some((sx, depth)) = cam.project(&p, s.x, s.y) else { continue };
+            let Some((sx, depth)) = sight.project(s.x, s.y) else { continue };
             if !self.column_clear(sx, depth) {
                 continue;
             }
             let lift = if s.look.tagged { 0.32 } else { 0.06 };
-            let at = self.to_window(sx, cam.y_at(s.z + s.scale + lift, depth));
+            let at = self.to_window(sx, sight.cam.y_at(s.z + s.scale + lift, depth));
             let name = vcx.display_name(item);
             paint_plate(pt, at, &[PlateLine::new(name, Size::Small, text)], fill, PlateSide::Above, tf::LABEL_MAX);
         }
@@ -151,8 +161,8 @@ impl FpsCanvas {
 }
 
 /// The crosshair in the middle of `area`.
-pub(crate) fn paint_crosshair(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect) {
-    let s = super::PREFS.get(&vcx.host().settings(pt.cx).views);
+pub(crate) fn paint_crosshair(vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, prefs: &Prefs) {
+    let s = &prefs.own;
     let arm = s.crosshair.arm();
     let color = match s.crosshair_color {
         CrosshairColor::Accent => vcx.core.palette().accent,
@@ -184,9 +194,10 @@ pub(crate) fn paint_aimed(
     level: &Level,
     aim: Option<Target>,
     counts: &Counts,
+    prefs: &Prefs,
 ) {
     let Some(target) = aim else { return };
-    let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text, dim } = prefs.plate;
     let at = v2(area.center().x, area.top() + tf::PANEL_TOP);
     let (title, detail, path) = match (target, level.target_item(target)) {
         (_, Some(item)) => {

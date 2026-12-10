@@ -28,9 +28,9 @@ impl Plat {
     pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, cx: &mut App) -> bool {
         let ks = &e.keystroke;
         // A reload since the last frame: the level is rebuilt before a key acts on an item.
-        self.sync(vcx, cx);
+        self.sync(vcx);
         if !matches!(self.screen.overlay, Overlay::None) {
-            let Some(act) = self.screen.panel_key(&vcx.read(), ks, cx) else { return false };
+            let Some(act) = self.screen.panel_key(&vcx.read(), ks, &self.prefs, cx) else { return false };
             self.act(vcx, act, cx);
             vcx.notify();
             return true;
@@ -41,7 +41,7 @@ impl Plat {
         }
         let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
         let typing = self.player.typing(filemar_ui_base::anim::now());
-        let action = Key::of(ks).and_then(|key| super::PREFS.get(&vcx.host().settings(cx).views).keys.action(key));
+        let action = Key::of(ks).and_then(|key| self.prefs.own.keys.action(key));
         let typed = match (typing, text, action) {
             (true, Some(text), _) => Some(text),
             (false, _, None) => match text.filter(|t| t.chars().all(|c| c.is_alphanumeric())) {

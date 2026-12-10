@@ -56,7 +56,7 @@ impl ViewMouse for Plat {
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
         window.focus(vcx.core.focus(), cx);
         // A reload since the last frame: the level is rebuilt before a hit is mapped to an item.
-        self.sync(vcx, cx);
+        self.sync(vcx);
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
         if !matches!(self.screen.overlay, Overlay::None) {
@@ -80,7 +80,7 @@ impl ViewMouse for Plat {
                 match hit {
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.exhibits.toggle(vcx, item),
                     Some(item) if e.click_count >= 2 && self.course.focus_aims(&vcx.read(), item) => {
-                        self.use_aimed(vcx, item, cx);
+                        self.use_aimed(vcx, item);
                     }
                     Some(item) => {
                         // Runs to the file (or stack) or house of the item (a double click opens or enters it there).

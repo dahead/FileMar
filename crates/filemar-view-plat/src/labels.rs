@@ -3,6 +3,7 @@
 //! for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any background.
 
 use super::Stage;
+use super::prefs::Prefs;
 use crate::model::HOUSE_W;
 use crate::model::Sign;
 use crate::model::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
@@ -25,11 +26,6 @@ const SYMBOLS: &str = "#";
 pub(super) const ARROW_UP: &str = "↑";
 const ARROW_BACK: &str = "←";
 const ARROW_ON: &str = "→";
-
-/// The colors of labels on plates.
-pub(super) fn label_colors(settings: &filemar_core::settings::Settings) -> Plate {
-    if super::PREFS.get(&settings.views).high_contrast { Plate::HIGH_CONTRAST } else { tp::PLATE_LOOK }
-}
 
 /// What a signpost of group `sign` says.
 pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
@@ -67,7 +63,7 @@ impl Stage<'_> {
 
     /// The names over the files and houses, the signposts' groups, the ways' signs and the level's note.
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = self.prefs.plate;
         let a = self.paint.area;
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
@@ -133,13 +129,13 @@ impl Stage<'_> {
             }
         }
         self.paint_house_labels(vcx, pt);
-        paint_note(vcx, pt, a);
+        paint_note(vcx, pt, a, self.prefs);
     }
 
     /// The houses' names over their roofs, cut to the house's width; the house in front shows its whole name in the
     /// info bubble instead.
     fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let Plate { fill, text, dim } = label_colors(vcx.host().settings(pt.cx));
+        let Plate { fill, text, dim } = self.prefs.plate;
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let room = HOUSE_W * T * self.paint.px - 2.0;
         for (k, h) in self.course.level.houses_by_ix() {
@@ -173,7 +169,7 @@ fn paint_badge(vcx: &ViewRead<'_>, pt: &mut Painter, r: Rect, count: u32) {
 }
 
 /// A note in the middle of the level (`a`): still loading, why the folder could not be read, or that it is empty.
-fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect) {
+fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect, prefs: &Prefs) {
     let note = if vcx.is_loading() {
         t("plat.loading").to_owned()
     } else if let Some(msg) = vcx.status().error_message {
@@ -183,7 +179,7 @@ fn paint_note(vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect) {
     } else {
         return;
     };
-    let Plate { fill, text: color, .. } = label_colors(vcx.host().settings(pt.cx));
+    let Plate { fill, text: color, .. } = prefs.plate;
     let at = v2(a.center().x, a.top() + a.height() * 0.3);
     paint_plate(pt, at, &[PlateLine::new(note.as_str(), Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
 }
