@@ -6,7 +6,6 @@ use crate::model::{self, Shape, TimeUnit};
 use crate::theme as tm;
 use filemar_core::zoom::ZoomStep;
 use filemar_view::view_cx::{ListRequest, ViewMut};
-use gpui::App;
 
 /// A change of the pitch (zoom): from and to, keeping lane coordinate `anchor` (in pitches) at screen position
 /// `at` along the axis.
@@ -64,7 +63,7 @@ impl Timeline {
 
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
     /// along the axis; past its ends the next finer or coarser unit takes over.
-    pub(super) fn zoom_at(&mut self, vcx: &mut ViewMut<'_>, factor: f32, at: f32, cx: &mut App) {
+    pub(super) fn zoom_at(&mut self, vcx: &mut ViewMut<'_>, factor: f32, at: f32) {
         let target = self.motion.zoom.map_or(self.scale.pitch, |z| z.to) * factor;
         let next = if target > tm::PITCH_MAX {
             self.scale.unit.finer()
@@ -88,20 +87,20 @@ impl Timeline {
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = self.sky.pitch().max(1.0);
         let anchor = (at - self.frame.zero) / pitch;
-        let duration = filemar_ui_base::anim::duration(tm::ZOOM_DURATION, vcx.host().settings(cx));
+        let duration = self.prefs.motion.duration(tm::ZOOM_DURATION);
         let from = self.motion.zoom.map_or(self.scale.pitch, |z| z.at(filemar_ui_base::anim::now()).0);
         self.motion.zoom = Some(Zoom { from, to, start: filemar_ui_base::anim::now(), duration, anchor, at });
         vcx.notify();
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, cx: &mut App) {
+    pub(crate) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep) {
         let factor = match step {
             ZoomStep::In => tm::ZOOM_STEP,
             ZoomStep::Out => 1.0 / tm::ZOOM_STEP,
         };
         let f = self.frame;
-        self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0, cx);
+        self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0);
     }
 
     pub(super) fn set_unit_at(&mut self, vcx: &mut ViewMut<'_>, unit: TimeUnit) {

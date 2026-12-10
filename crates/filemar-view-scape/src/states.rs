@@ -45,7 +45,7 @@ impl States {
     /// Brings the cut nodes, the folder colors and the tag sets of the scan `tree` (version `version`) up to date
     /// (only what changed).
     pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, tree: Option<&Tree>, version: u64, cx: &App) {
-        let settings = vcx.host().settings(cx);
+        let prefs = vcx.host().prefs(cx);
         let s = self;
         let cut = vcx.host().cut_marks(cx);
         let key = SyncedFor { source: cut.map(|c| c.version), target: version };
@@ -58,7 +58,7 @@ impl States {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
         }
-        let colors = &settings.list.folder_colors;
+        let colors = &prefs.folder_colors;
         let key = SyncedFor { source: Some(colors.version()), target: version };
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
@@ -70,13 +70,17 @@ impl States {
                 s.colors = node_colors(tree, vcx.core.folder(), colors, s.root_color);
             }
         }
-        let key = SyncedFor { source: Some(vcx.host().settings_version(cx)), target: s.values_version };
+        let key = SyncedFor { source: None, target: s.values_version };
         if s.sets_key != Some(key) {
             s.sets_key = Some(key);
-            let list = settings.list.tags.clone().unwrap_or_default();
-            let sets = s.tag_values.iter().map(|(n, tags)| (*n, list.set_of(tags)));
+            let sets = s.tag_values.iter().map(|(n, tags)| (*n, prefs.tags.set_of(tags)));
             s.sets = sets.filter(|(_, set)| !set.is_empty()).collect();
         }
+    }
+
+    /// The settings changed: the tag list may be another, so the tag sets are worked out again.
+    pub(super) fn settings_changed(&mut self) {
+        self.sets_key = None;
     }
 
     /// The tags of a new scan's nodes arrived with it.

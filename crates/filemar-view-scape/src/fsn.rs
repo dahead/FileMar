@@ -24,7 +24,6 @@ use filemar_fs::tree::Tree;
 use filemar_ui_base::geom::V2;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -128,12 +127,12 @@ impl FsnState {
 impl Scape {
     /// Selects the object of block `b` alone (the shown folder's platform: nothing) and flies it to the middle of the
     /// view, looking the same way.
-    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: BlockId, cx: &mut App) {
+    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: BlockId) {
         self.picked.select_block(vcx, &self.stage.scene, b);
         // The camera does not chase what it already flies to.
         self.placed.follows_cursor(vcx.core);
         let to = ScapeMode::Fsn.focus(&self.stage.scene, b, &self.rig.camera);
-        self.rig.fly(to, vcx.host().settings(cx));
+        self.rig.fly(to, self.prefs.motion);
         vcx.notify();
     }
 
@@ -142,7 +141,6 @@ impl Scape {
     pub(super) fn jump(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        cx: &mut App,
         target: impl FnOnce(&Scene, &Beams, BlockId) -> Option<BlockId>,
     ) {
         let key = self.key(&vcx.read());
@@ -152,13 +150,13 @@ impl Scape {
         let current = self.stage.current(&vcx.read(), key, &self.picked);
         if let Some(b) = target(&self.stage.scene, &self.fx.beams, current) {
             vcx.core.viewport_mut().set_keyboard_focus(true);
-            self.go_to(vcx, b, cx);
+            self.go_to(vcx, b);
         }
     }
 
     /// A click on the wire of road member `member`: rides along it to the subfolder at its end, or back to the folder
     /// when the subfolder is where the user is; the wire joins the lit trail.
-    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, member: MemberIx, cx: &mut App) {
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, member: MemberIx) {
         let scene = &self.stage.scene;
         let Some(road) = scene.road_with(member) else { return };
         let (m, parent) = (scene[member], scene[road].parent);
@@ -174,7 +172,7 @@ impl Scape {
         };
         let to = ScapeMode::Fsn.focus(scene, target, &self.rig.camera);
         let base = (sm::TRAVEL_BASE + sm::TRAVEL_PER_UNIT.mul_f32(length(&way))).min(sm::TRAVEL_MAX);
-        let duration = filemar_ui_base::anim::duration(base, vcx.host().settings(cx));
+        let duration = self.prefs.motion.duration(base);
         let sight = Sight { stage: &self.stage, survey: &self.survey };
         if let (Some(folder), Some(sub)) =
             (sight.block_path(&vcx.read(), parent), sight.block_path(&vcx.read(), m.block))
@@ -197,15 +195,14 @@ impl Scape {
         owner: Option<Owner>,
         pending_single: Option<ItemRef>,
         p: V2,
-        cx: &mut App,
     ) {
         if let Some(item) = pending_single.and_then(|r| vcx.core.content().resolve(r)) {
             vcx.core.select().only(item);
         }
         match owner.and_then(|o| self.stage.scene.block_of(o)) {
-            Some(b) => self.go_to(vcx, b, cx),
+            Some(b) => self.go_to(vcx, b),
             None => match pick_way(&self.stage.scene, &self.paint.projector(&self.rig.camera), p) {
-                Some(member) => self.travel(vcx, member, cx),
+                Some(member) => self.travel(vcx, member),
                 None => {
                     vcx.core.select().clear();
                     self.picked.clear();

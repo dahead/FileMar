@@ -36,8 +36,8 @@ impl ViewPaint for Scape {
 }
 
 impl ViewKeys for Scape {
-    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, cx: &mut App) -> KeyUse {
-        if self.key_pressed(vcx, &e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
+    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, _: &mut App) -> KeyUse {
+        if self.key_pressed(vcx, &e.keystroke) { KeyUse::Used } else { KeyUse::ListKeys }
     }
 
     fn key_up(&mut self, _: &mut ViewMut<'_>, ks: &Keystroke, _: &mut App) {
@@ -88,21 +88,21 @@ impl ViewCommands for Scape {
         Some(true)
     }
 
-    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
+    fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, _: &mut App) -> bool {
         let sight = Sight { stage: &self.stage, survey: &self.survey };
         match cmd {
             ViewCmd::Shared(SharedCmd::Prune) => self.fsn.prune(vcx, sight, &self.picked),
             ViewCmd::Shared(SharedCmd::Unprune) => self.fsn.unprune(vcx, sight, &self.picked),
             ViewCmd::Shared(SharedCmd::Match(step)) => {
                 let steps = ScapeMode::ruling(vcx.core.mode()).navigates_tree();
-                self.jump(vcx, cx, |_, beams, current| steps.then(|| beams.next_match(current, step)).flatten());
+                self.jump(vcx, |_, beams, current| steps.then(|| beams.next_match(current, step)).flatten());
             }
             ViewCmd::Own(_) => match ScapeCmd::of(cmd) {
                 // Flies to the bird's-eye view, or back to the overview when the camera is already there.
                 Some(ScapeCmd::BirdsEye) => {
                     if let Some(mode) = ScapeMode::of(vcx.core.mode()) {
                         let overview = mode.overview(&self.stage.scene, self.paint.area);
-                        self.rig.toggle_birds_eye(&self.stage.scene, overview, vcx.host().settings(cx));
+                        self.rig.toggle_birds_eye(&self.stage.scene, overview, self.prefs.motion);
                         vcx.notify();
                     }
                 }
@@ -170,6 +170,12 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
 ];
 
 impl ViewLife for Scape {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.prefs = crate::prefs::Prefs::read(vcx, cx);
+        self.fsn.states.settings_changed();
+        vcx.notify();
+    }
+
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
         match change {
             ListChange::Leaving(to) => self.leaving(vcx, &to.to_path()),

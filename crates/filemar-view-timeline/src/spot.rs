@@ -14,7 +14,6 @@ use filemar_ui_base::anim::Anim;
 use filemar_ui_base::theme::mix;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
 use gpui::Rgba;
 
 /// What lights up.
@@ -55,9 +54,9 @@ impl Light {
 impl Timeline {
     /// The spotlight before a frame: what lights up now (`alt`: Alt is held), and its strength. Returns whether it
     /// still fades (another frame is needed).
-    pub(super) fn spot(&mut self, vcx: &mut ViewMut<'_>, alt: bool, cx: &mut App) -> bool {
+    pub(super) fn spot(&mut self, vcx: &mut ViewMut<'_>, alt: bool) -> bool {
         let now = filemar_ui_base::anim::now();
-        let duration = filemar_ui_base::anim::duration(tm::SPOT_FADE, vcx.host().settings(cx));
+        let duration = self.prefs.motion.duration(tm::SPOT_FADE);
         let placed = self.towers.placed;
         let hovered = match self.hover.hovered().and_then(Hit::segment) {
             Some(pos) if alt => self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()),

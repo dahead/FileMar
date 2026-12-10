@@ -15,7 +15,6 @@ use filemar_fs::tree::FileClass;
 use filemar_ui_base::geom::v2;
 use filemar_view::layout::Layout;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
 
 impl Timeline {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
@@ -52,7 +51,7 @@ impl Timeline {
 
     /// Brings the skyline up to date before a frame (`frame` holds the geometry of this paint without the scroll
     /// and the height scale). Returns whether something keeps moving (another frame is needed).
-    pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, mut frame: Frame, cx: &mut App) -> bool {
+    pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, mut frame: Frame) -> bool {
         // The orientation decides which offset is the one along the axis; a turned view keeps its place.
         let turned = self.frame.orientation != frame.orientation && self.scale.scaled_for.is_some();
         let offset = self.offset(&vcx.read());
@@ -137,9 +136,9 @@ impl Timeline {
         vcx.core.viewport_mut().scroll_mut().update(size, area.size());
         let lead = self.lead();
         self.frame = Frame { zero: frame.start() + lead - self.offset(&vcx.read()), ..frame };
-        let moving = self.follow(vcx, cx) | moving;
+        let moving = self.follow(vcx) | moving;
         if let Some(travel) = travel {
-            self.travel(vcx, travel, landing, cx);
+            self.travel(vcx, travel, landing);
         }
         vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: 1 });
         vcx.core.viewport_mut().scroll_mut().to_item = None;
@@ -201,7 +200,7 @@ impl Timeline {
 
     /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere), gliding
     /// where it is far. Returns whether a glide started (another frame is needed).
-    fn follow(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) -> bool {
+    fn follow(&mut self, vcx: &mut ViewMut<'_>) -> bool {
         // A refresh that renumbers the items finds the followed file again by its name.
         match self.motion.followed.as_mut().map(|r| vcx.core.resolve_named(r)) {
             // Removed: not a move of the cursor.
@@ -214,7 +213,7 @@ impl Timeline {
         }
         let Some(pos) = vcx.core.sel().cursor().and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
         let Some(i) = self.sky.tower_of(pos) else { return false };
-        let glide = self.show_tower(vcx, i, cx);
+        let glide = self.show_tower(vcx, i);
         // A jump shows in this frame already.
         let (lead, offset) = (self.lead(), self.offset(&vcx.read()));
         let f = &mut self.frame;

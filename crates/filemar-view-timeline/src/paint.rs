@@ -44,7 +44,7 @@ impl Timeline {
         }
         let bar = filemar_view::scroll::BAR;
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
-        let orientation = super::PREFS.get(&vcx.host().settings(cx).views).orientation;
+        let orientation = self.prefs.own.orientation;
         let (axis, sky) = match orientation {
             Orientation::Vertical => {
                 let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
@@ -56,16 +56,15 @@ impl Timeline {
             }
         };
         let frame = Frame { area, orientation, axis, zero: 0.0, sky, unit: 1.0 };
-        let mut moving = self.sync(vcx, frame, cx);
+        let mut moving = self.sync(vcx, frame);
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer_mut().pos = pointer;
         moving |= self.drag_scroll(vcx);
-        self.hover(hitbox.is_hovered(window), pointer, vcx.host().settings(cx));
-        moving |= self.spot(vcx, window.modifiers().alt, cx);
+        self.hover(hitbox.is_hovered(window), pointer, self.prefs.motion);
+        moving |= self.spot(vcx, window.modifiers().alt);
         let now = filemar_ui_base::anim::now();
-        let glow = filemar_ui_base::anim::duration(tm::GLOW, vcx.host().settings(cx));
-        let light =
-            self.light(&vcx.read(), now, filemar_ui_base::anim::duration(tm::SPOT_FADE, vcx.host().settings(cx)));
+        let glow = self.prefs.motion.duration(tm::GLOW);
+        let light = self.light(&vcx.read(), now, self.prefs.motion.duration(tm::SPOT_FADE));
         moving |= self.scenery.fx.moving(now, glow);
         moving |= self.scenery.live.moving(now);
         let old_tip = vcx.core.pointer().tip.map(|t| t.1);
@@ -75,7 +74,7 @@ impl Timeline {
         let offset = self.offset(&vcx.read());
         let f = self.frame;
         let mut buf = std::mem::take(&mut self.axis.buf);
-        let (scale, thumbnails) = (window.scale_factor(), vcx.host().settings(cx).list.show_thumbnails);
+        let (scale, thumbnails) = (window.scale_factor(), self.prefs.thumbnails.shown());
         let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);

@@ -6,12 +6,11 @@ use super::{Motion, Rig};
 use crate::model;
 use crate::model::{Camera, Flight, Glide, Scene, Travel};
 use crate::theme as sm;
-use filemar_core::settings::Settings;
 
 impl Rig {
     /// Starts a flight of the camera to `to`.
-    pub(super) fn fly(&mut self, to: Camera, settings: &Settings) {
-        let duration = filemar_ui_base::anim::duration(sm::FLIGHT, settings);
+    pub(super) fn fly(&mut self, to: Camera, motion: filemar_ui_base::anim::Motion) {
+        let duration = motion.duration(sm::FLIGHT);
         self.motion = Motion::Flight(Flight::new(self.camera, to, filemar_ui_base::anim::now(), duration));
         (self.moved, self.birds_eye) = (true, false);
     }
@@ -60,8 +59,8 @@ impl Rig {
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new
     /// place in `scene`.
-    pub(super) fn glide_from(&mut self, old: &Scene, scene: &mut Scene, settings: &Settings) {
-        let duration = filemar_ui_base::anim::duration(sm::PRUNE_GLIDE, settings);
+    pub(super) fn glide_from(&mut self, old: &Scene, scene: &mut Scene, motion: filemar_ui_base::anim::Motion) {
+        let duration = motion.duration(sm::PRUNE_GLIDE);
         let now = filemar_ui_base::anim::now();
         self.glide = Glide::new(old, scene, now, duration);
         if let Some(g) = &self.glide {
@@ -111,11 +110,11 @@ impl Rig {
 
     /// Flies to the bird's-eye view high above `scene` looking straight down, or back to the overview `overview`
     /// when the camera is already there.
-    pub(super) fn toggle_birds_eye(&mut self, scene: &Scene, overview: Camera, settings: &Settings) {
+    pub(super) fn toggle_birds_eye(&mut self, scene: &Scene, overview: Camera, motion: filemar_ui_base::anim::Motion) {
         if self.birds_eye {
-            return self.fly(overview, settings);
+            return self.fly(overview, motion);
         }
-        self.fly(model::birds_eye(scene), settings);
+        self.fly(model::birds_eye(scene), motion);
         self.birds_eye = true;
     }
 

@@ -55,8 +55,8 @@ impl ViewDrop for Timeline {
 
 impl ViewCommands for Timeline {
     /// The lane and cards scale.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, cx: &mut App) -> bool {
-        self.zoom_step(vcx, step, cx);
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
+        self.zoom_step(vcx, step);
         true
     }
 
@@ -71,10 +71,15 @@ impl ViewCommands for Timeline {
 }
 
 impl ViewLife for Timeline {
-    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, cx: &mut App) {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.prefs = crate::prefs::Prefs::read(vcx, cx);
+        vcx.notify();
+    }
+
+    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
         match change {
             ListChange::Leaving(_) => {}
-            ListChange::Applied(applied) => self.changes(vcx, applied, cx),
+            ListChange::Applied(applied) => self.changes(vcx, applied),
             ListChange::FoldersChanged(_) => {}
         }
     }

@@ -15,7 +15,6 @@ use filemar_ui_base::geom::V2;
 use filemar_ui_base::text::Painter;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use gpui::App;
 
 /// The folder a chosen road starts at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,12 +126,12 @@ impl RoadState {
 
 impl Scape {
     /// Chooses `road` (`None`: lets the chosen one go) and flies to show it.
-    pub(super) fn choose_road(&mut self, vcx: &mut ViewMut<'_>, road: Option<RoadId>, cx: &mut App) {
+    pub(super) fn choose_road(&mut self, vcx: &mut ViewMut<'_>, road: Option<RoadId>) {
         let sight = Sight { stage: &self.stage, survey: &self.survey };
         self.fx.roads.choose(&vcx.read(), sight, road);
         if let Some(r) = road {
             let to = model::road_view(&self.stage.scene, r);
-            self.rig.fly(to, vcx.host().settings(cx));
+            self.rig.fly(to, self.prefs.motion);
         }
         vcx.notify();
     }

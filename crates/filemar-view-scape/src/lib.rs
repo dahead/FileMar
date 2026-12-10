@@ -35,6 +35,7 @@ mod mode;
 mod model;
 mod paint;
 mod picked;
+mod prefs;
 mod road;
 mod scan;
 mod scene;
@@ -228,6 +229,8 @@ struct FsnState {
 /// The view's state: the composition root of its parts, which do the work; its own functions route between them.
 #[derive(Default)]
 pub(crate) struct Scape {
+    /// The settings as the view reads them, from the last `settings_changed`.
+    prefs: prefs::Prefs,
     stage: Stage,
     rig: Rig,
     placed: Placed,

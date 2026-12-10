@@ -127,12 +127,12 @@ pub(super) struct InputState {
 
 impl Timeline {
     /// Updates what is under the pointer and the hovered tower's glow (each paint).
-    pub(super) fn hover(&mut self, over: bool, pointer: V2, settings: &filemar_core::settings::Settings) {
+    pub(super) fn hover(&mut self, over: bool, pointer: V2, motion: filemar_ui_base::anim::Motion) {
         let dragging = self.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
         let hit = if over && !dragging { self.hit(pointer) } else { None };
         self.hover.set_hovered(hit);
         let tower = hit.and_then(Hit::segment).and_then(|pos| self.sky.tower_of(pos));
-        let glow = filemar_ui_base::anim::duration(tm::GLOW, settings);
+        let glow = motion.duration(tm::GLOW);
         self.scenery.fx.hover(tower, filemar_ui_base::anim::now(), glow);
     }
 
@@ -186,7 +186,7 @@ impl Timeline {
     }
 
     /// A left click (pressed and released without moving).
-    fn click(&mut self, vcx: &mut ViewMut<'_>, press: Press, cx: &gpui::App) {
+    fn click(&mut self, vcx: &mut ViewMut<'_>, press: Press) {
         match press.on {
             PressOn::Hit(Hit::Segment(_) | Hit::Cut { .. }) => {
                 if let Some(item) = press.pending_single.and_then(|r| vcx.core.content().resolve(r)) {
@@ -209,7 +209,7 @@ impl Timeline {
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
                     if let Some(i) = self.sky.tower_of(range.start()) {
-                        self.show_tower(vcx, i, cx);
+                        self.show_tower(vcx, i);
                     }
                 }
             }
@@ -408,7 +408,7 @@ impl ViewMouse for Timeline {
         None
     }
 
-    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
         let (button, p) = (e.button, V2::from_point(e.position));
         vcx.core.pointer_mut().drag_armed = false;
         let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return false };
@@ -424,7 +424,7 @@ impl ViewMouse for Timeline {
         }
         let click = press.moved < tm::DRAG_THRESHOLD;
         match button {
-            MouseButton::Left if click => self.click(vcx, press, cx),
+            MouseButton::Left if click => self.click(vcx, press),
             MouseButton::Right if click => {
                 match press.on.segment() {
                     Some(pos) => {
@@ -453,7 +453,7 @@ impl ViewMouse for Timeline {
     }
 
     /// The wheel over the view.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
         let p = V2::from_point(e.position);
         let f = self.frame;
         let (wx, wy) = match e.delta {
@@ -468,7 +468,7 @@ impl ViewMouse for Timeline {
                 ScrollDelta::Pixels(_) => wy / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.zoom_at(vcx, tm::ZOOM_STEP.powf(notches), f.along(p), cx);
+                self.zoom_at(vcx, tm::ZOOM_STEP.powf(notches), f.along(p));
             }
             return false;
         }

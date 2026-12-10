@@ -69,7 +69,7 @@ impl Scape {
 
     /// Starts the flight remembered when the folder changed, once the new scene has the platform it starts from
     /// (going up, the folder may still be read: the flight waits for it).
-    pub(super) fn arrive(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+    pub(super) fn arrive(&mut self, vcx: &mut ViewMut<'_>) {
         // One left for another folder (the tab showed it in another view) is of no use.
         let Some(pending) = self.rig.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
         let (sight, scene) = (Sight { stage: &self.stage, survey: &self.survey }, &self.stage.scene);
@@ -89,7 +89,7 @@ impl Scape {
             },
         };
         let to = ScapeMode::ruling(vcx.core.mode()).overview(scene, self.paint.area);
-        let duration = filemar_ui_base::anim::duration(sm::ARRIVAL, vcx.host().settings(cx));
+        let duration = self.prefs.motion.duration(sm::ARRIVAL);
         self.rig.arrive(start, to, duration);
     }
 }

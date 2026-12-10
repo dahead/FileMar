@@ -26,6 +26,7 @@ mod live;
 mod model;
 mod paint;
 mod plaque;
+mod prefs;
 mod scan;
 mod scenery;
 mod spot;
@@ -289,6 +290,8 @@ struct Weights {
 
 #[derive(Default)]
 pub(crate) struct Timeline {
+    /// The settings as the view reads them, from the last `settings_changed`.
+    prefs: prefs::Prefs,
     sky: Skyline,
     towers: Towers,
     scale: Scale,

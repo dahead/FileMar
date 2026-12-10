@@ -134,13 +134,13 @@ pub(super) fn hover_lines(scene: &Scene, pr: &Projector, mode: ScapeMode, p: V2,
 impl Scape {
     /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
     /// Home, the FSN view's arrow keys, Esc while a road is chosen or items are picked).
-    pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut App) -> bool {
+    pub(crate) fn key_pressed(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke) -> bool {
         let m = ks.modifiers;
         let plain = !(m.control || m.platform || m.alt || m.shift);
         let mode = ScapeMode::ruling(vcx.core.mode());
         if Key::of(ks) == Some(Key::Home) && plain {
             // Flies back to the overview of the shown folder.
-            self.rig.fly(mode.overview(&self.stage.scene, self.paint.area), vcx.host().settings(cx));
+            self.rig.fly(mode.overview(&self.stage.scene, self.paint.area), self.prefs.motion);
             vcx.notify();
             return true;
         }
@@ -149,11 +149,11 @@ impl Scape {
             && let Some(step) = step_of(Key::of(ks))
         {
             vcx.request(ListRequest::EndTypeAhead);
-            self.jump(vcx, cx, |scene, _, current| step.take(scene, current));
+            self.jump(vcx, |scene, _, current| step.take(scene, current));
             return true;
         }
         if Key::of(ks) == Some(Key::Escape) && plain && self.fx.roads.chosen.is_some() {
-            self.choose_road(vcx, None, cx);
+            self.choose_road(vcx, None);
             return true;
         }
         if Key::of(ks) == Some(Key::Escape) && plain && !self.picked.is_empty() {
@@ -307,7 +307,7 @@ impl ViewMouse for Scape {
         None
     }
 
-    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
         let (button, p) = (e.button, V2::from_point(e.position));
         vcx.core.pointer_mut().drag_armed = false;
         let key = self.key(&vcx.read());
@@ -315,9 +315,9 @@ impl ViewMouse for Scape {
             MapUp::Not => {}
             taken => {
                 match taken {
-                    MapUp::Platform(b) => self.go_to(vcx, b, cx),
+                    MapUp::Platform(b) => self.go_to(vcx, b),
                     MapUp::Look(spot) => {
-                        self.rig.fly(model::fsn_look_at(spot, &self.rig.camera), vcx.host().settings(cx));
+                        self.rig.fly(model::fsn_look_at(spot, &self.rig.camera), self.prefs.motion);
                         vcx.notify();
                     }
                     MapUp::Not | MapUp::Taken => {}
@@ -340,7 +340,7 @@ impl ViewMouse for Scape {
         let mode = ScapeMode::ruling(vcx.core.mode());
         match button {
             MouseButton::Left if click && plain && mode.navigates_tree() => {
-                self.click(vcx, press.owner, press.pending_single, p, cx)
+                self.click(vcx, press.owner, press.pending_single, p)
             }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
@@ -359,7 +359,7 @@ impl ViewMouse for Scape {
                         self.picked.clear();
                     }
                     if road.is_some() || self.fx.roads.chosen.is_some() {
-                        self.choose_road(vcx, road, cx);
+                        self.choose_road(vcx, road);
                     }
                 }
                 Some(Owner::Root | Owner::Behind(_)) if !press.command => {

@@ -214,7 +214,7 @@ impl Scape {
             };
             let old = self.stage.replace(key, scene, vcx.core.shown().view());
             if pruning {
-                self.rig.glide_from(&old, &mut self.stage.scene, vcx.host().settings(cx));
+                self.rig.glide_from(&old, &mut self.stage.scene, self.prefs.motion);
             }
             self.hover.set_hovered(None);
             self.drops.set_drop(None);
@@ -230,7 +230,7 @@ impl Scape {
             self.placed.follows_cursor(vcx.core);
         }
         if rebuilt || new_folder {
-            self.arrive(vcx, cx);
+            self.arrive(vcx);
         }
         self.fx.beams.update(vcx, Sight { stage: &self.stage, survey: &self.survey }, key);
         if mode.shows_states() {
@@ -243,7 +243,7 @@ impl Scape {
                 && !self.stage.shows(b, &pr, self.rig.camera.pos, self.paint.area)
             {
                 let to = mode.focus(&self.stage.scene, b, &self.rig.camera);
-                self.rig.fly(to, vcx.host().settings(cx));
+                self.rig.fly(to, self.prefs.motion);
             }
         }
         vcx.core.viewport_mut().set_layout(Layout::Grid { cell: v2(1.0, 1.0), cols: self.stage.root_cols.max(1) });

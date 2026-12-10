@@ -122,9 +122,9 @@ impl Effects {
 impl Timeline {
     /// Starts the time `travel`, landing at screen position `landing` along the axis, else on the cursor item's
     /// tower or the newest one. Waits while there are no towers yet.
-    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, travel: Travel, landing: Option<f32>, cx: &gpui::App) {
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, travel: Travel, landing: Option<f32>) {
         let fx = &mut self.scenery.fx;
-        if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+        if self.prefs.motion.transitions_off() {
             (fx.trip, fx.pending, fx.streaks) = (None, None, None);
             return;
         }

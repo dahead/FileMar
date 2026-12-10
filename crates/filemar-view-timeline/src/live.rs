@@ -105,11 +105,11 @@ impl Timeline {
 
     /// The watcher changed the shown folder: called after `applied` reached the listing and before the view and
     /// the towers are built anew, so the skyline still shows what was there.
-    pub(super) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied, cx: &gpui::App) {
+    pub(super) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied) {
         if !(vcx.core.mode() == crate::MODE) || self.sky.is_empty() {
             return;
         }
-        if filemar_ui_base::anim::transitions_off(vcx.host().settings(cx)) {
+        if self.prefs.motion.transitions_off() {
             return;
         }
         let now = filemar_ui_base::anim::now();

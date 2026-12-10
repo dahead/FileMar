@@ -22,7 +22,7 @@ pub(super) struct Glide {
 impl Timeline {
     /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
     /// long. Returns whether a glide started (another frame is needed).
-    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: TowerIx, cx: &gpui::App) -> bool {
+    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: TowerIx) -> bool {
         let Some(tower) = self.sky.tower(i) else { return false };
         let (u, bar) = (tower.u, self.bar());
         let view = self.frame.length() - 2.0 * tm::LANE_PAD;
@@ -38,8 +38,8 @@ impl Timeline {
         let max = self.frame.lane().of(vcx.core.viewport().scroll().max());
         let to = to.clamp(0.0, max.max(0.0));
         let from = self.offset(&vcx.read());
-        let settings = &vcx.host().settings(cx);
-        let duration = filemar_ui_base::anim::duration(tm::GLIDE, settings);
+        let motion = self.prefs.motion;
+        let duration = motion.duration(tm::GLIDE);
         if (to - from).abs() <= self.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
             self.motion.glide = None;
             self.set_offset(vcx, to);
@@ -47,7 +47,7 @@ impl Timeline {
         }
         let now = filemar_ui_base::anim::now();
         self.motion.glide = Some(Glide { from, to, start: now, duration });
-        if !filemar_ui_base::anim::transitions_off(settings) {
+        if !motion.transitions_off() {
             let toward = if to < from { Step::Previous } else { Step::Next };
             self.scenery.fx.rush(toward, tm::GLIDE_STREAKS, now);
         }
