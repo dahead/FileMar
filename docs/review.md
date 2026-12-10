@@ -28,6 +28,12 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
   - `job_queue::plan` und die Physik in `plat/body.rs`
 - Der Windows-Code wird in diesem Setup nie kompiliert. „Clippy ist sauber“ gilt also nur für Linux.
 
+**Stand:** CI erledigt, Tests offen.
+
+- Der Forgejo-Workflow `check` läuft bei jedem Push auf `main` und bei Pull Requests auf dem eigenen Runner: `cargo fmt -- --check`, clippy für den Workspace unter Linux, clippy für `filemar-platform` mit dem Target `x86_64-pc-windows-gnu` (Warnungen sind jeweils Fehler) und `filemar-i18n check`. Der erste Lauf war grün und dauerte knapp acht Minuten.
+- Der Windows-Code wird damit gelintet, aber weder gelinkt noch ausgeführt.
+- Offen: Unit-Tests. Es gibt weiterhin kein `#[test]`, und der Workflow führt kein `cargo test` aus.
+
 ### 2. God Object `Shared`
 
 `crates/filemar/src/shared.rs:20`
