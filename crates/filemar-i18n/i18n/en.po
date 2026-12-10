@@ -3712,7 +3712,7 @@ msgid "prefs.filemar_keeps_itself"
 msgstr "filemar keeps {} for itself: {}"
 
 msgid "prefs.filemar_looks_new_versions"
-msgstr "filemar looks for new versions on Codeberg. Network folders or web addresses that hold a filemar-update-….json can be added, separated by semicolons; the newest version of all sources wins."
+msgstr "filemar looks for new versions on GitHub. Network folders or web addresses that hold a filemar-update-….json can be added, separated by semicolons; the newest version of all sources wins."
 
 msgid "prefs.filemar_not_checked_updates"
 msgstr "filemar {} – not checked for updates yet."

@@ -1,4 +1,4 @@
-//! Looking for a newer release at every source at once: the latest Codeberg release and the user's sources
+//! Looking for a newer release at every source at once: the latest GitHub release and the user's sources
 //! (shares or web folders holding a manifest). Unreachable sources are skipped; only when none answers the check
 //! fails. The newest version wins.
 
@@ -37,7 +37,7 @@ impl Drop for Probe {
 /// A place a release is looked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Source {
-    Codeberg,
+    GitHub,
     User(UpdateSource),
 }
 
@@ -45,7 +45,7 @@ impl Source {
     /// The source as the messages name it.
     fn label(&self) -> String {
         match self {
-            Source::Codeberg => "Codeberg".to_owned(),
+            Source::GitHub => "GitHub".to_owned(),
             Source::User(source) => source.to_string(),
         }
     }
@@ -56,7 +56,7 @@ pub(super) fn run(
     kind: PackageKind,
     in_flight: &InFlight,
 ) -> Result<Option<Release>, UpdateError> {
-    let mut sources = vec![Source::Codeberg];
+    let mut sources = vec![Source::GitHub];
     sources.extend(user_sources.iter().cloned().map(Source::User));
     let current = Version::current();
     let keys = update::release_keys();
@@ -105,8 +105,8 @@ fn fetch(
     keys: &[PublicKey],
 ) -> Result<Option<Release>, UpdateError> {
     let (location, signed) = match source {
-        Source::Codeberg => {
-            let release = match fetch::read_text(&update::codeberg_latest(), MAX_TEXT) {
+        Source::GitHub => {
+            let release = match fetch::read_text(&update::github_latest(), MAX_TEXT) {
                 Ok(text) => text,
                 // No release published yet (HTTP 404).
                 Err(UpdateError::Download(DownloadError::NotFound)) => return Ok(None),

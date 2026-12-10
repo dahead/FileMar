@@ -40,7 +40,7 @@ Build, install and release go through the `Makefile` (Linux; `make help` lists t
 `make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; bumps the version in
 `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package` (tarball,
 AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key and
-uploads to Codeberg, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`. Do not run
+uploads to GitHub, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`. Do not run
 version-bumping or publishing targets unless asked. Update manifests must be signed with a key from
 `assets/update-key.pub`, otherwise filemar refuses the update.
 

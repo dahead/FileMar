@@ -19,7 +19,7 @@ pub enum UpdateError {
     NotHttps(String),
     /// The update file is no valid JSON.
     Damaged(serde_json::Error),
-    /// The release description of the Codeberg release is no valid JSON.
+    /// The release description of the GitHub release is no valid JSON.
     ReleaseJson(serde_json::Error),
     /// A text read from a source is not UTF-8.
     NotText(std::string::FromUtf8Error),

@@ -360,7 +360,7 @@ pub struct ToolPrefs {
 #[serde(default)]
 pub struct UpdatePrefs {
     pub check_for_updates: bool,
-    /// The user's update sources (shares or web folders holding a manifest), checked besides Codeberg.
+    /// The user's update sources (shares or web folders holding a manifest), checked besides GitHub.
     #[serde(rename = "update_url")]
     pub sources: UpdateSources,
     /// The version the user chose to skip (automatic checks do not offer it); stored as its text, `""` for none.

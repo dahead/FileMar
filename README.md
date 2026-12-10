@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://codeberg.org/dahead/FileMar/releases/latest"><img alt="Latest release" src="https://img.shields.io/gitea/v/release/dahead/FileMar?gitea_url=https%3A%2F%2Fcodeberg.org&label=release&color=2f6fdb"></a>
+  <a href="https://github.com/dahead/FileMar/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dahead/FileMar?label=release&color=2f6fdb"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-2f6fdb">
   <img alt="Languages" src="https://img.shields.io/badge/languages-English%20%7C%20Deutsch-555">
 </p>
@@ -103,7 +103,7 @@ Every release has one ZIP per system, each with its SHA-256 checksum.
 | Linux (x86-64) | `filemar-<version>-linux-x86_64.zip` and `.sha256` |
 | Windows 10 / 11 (x64) | `filemar-<version>-windows-x86_64.zip` and `.sha256` |
 
-**[Download the latest release](https://codeberg.org/dahead/FileMar/releases/latest)**
+**[Download the latest release](https://github.com/dahead/FileMar/releases/latest)**
 
 ## Install
 

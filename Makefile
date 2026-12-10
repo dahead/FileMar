@@ -8,7 +8,7 @@
 #   make install                install publish/filemar (or target/release/filemar) with menu entry and icon
 #   make uninstall              remove it again, with its autostart entry and folder association
 #   make package                pack the public build into dist/: tarball, AppImage, .deb, update manifest
-#   make publish                sign the update manifests and publish dist/ as a Codeberg release (or SHARE=dir)
+#   make publish                sign the update manifests and publish dist/ as a GitHub release (or SHARE=dir)
 #   make release [REF=...]      source ZIP and program ZIP of a commit or tag, built from a clean export
 #   make sync-maynard           copy GPUI's crates from a maynard checkout into 3rdparty/GPUI/maynard
 #   make clean                  delete every build output (target/, publish/, dist/, *.pdb)
@@ -22,9 +22,9 @@
 #   NOTES="text"                package: short text about the version, shown in the app's update notification
 #   APPIMAGE=1                  package: fail without appimagetool ($APPIMAGETOOL or PATH)
 #   DEB=1                       package: also build a .deb (needs `cargo install cargo-deb`)
-#   SHARE=<dir>                 publish: into a folder used as update source instead of Codeberg
-#   REPO=owner/name             publish: the Codeberg repository (default dahead/FileMar)
-#   CODEBERG_TOKEN=<token>      publish: Codeberg access token (scope write:repository)
+#   SHARE=<dir>                 publish: into a folder used as update source instead of GitHub
+#   REPO=owner/name             publish: the GitHub repository (default dahead/FileMar)
+#   GITHUB_TOKEN=<token>        publish: GitHub access token (Contents: read and write; default: the one of `gh`)
 #   FILEMAR_SIGN_KEY=<file>     publish: the release key (default ~/.ssh/filemar-release)
 #   REF=<commit|tag> TAG=1      release: what to release (default HEAD) | also create the local tag v<version>
 #   SRC_ONLY=1                  release: only the source ZIP
@@ -342,7 +342,7 @@ package:
 # Publishes every target found in dist/ for the version in Cargo.toml: its packages first, then the signature of its
 # update manifest and the manifest last, so a client never sees a manifest whose packages are not complete yet.
 # The manifest is signed with the release key (an Ed25519 SSH key, ssh-keygen -Y sign, namespace filemar-update);
-# filemar takes only an update whose signature verifies with a key of assets/update-key.pub. A Codeberg release is
+# filemar takes only an update whose signature verifies with a key of assets/update-key.pub. A GitHub release is
 # made only on a tag v<version> that is already pushed there. Assets of other targets are never touched, so Windows
 # and Linux builds can be published into the same release from different machines.
 publish:
@@ -421,25 +421,27 @@ publish:
 	    done
 	    exit 0
 	fi
-	# Codeberg (Forgejo API)
-	api="https://codeberg.org/api/v1/repos/$(REPO)"
+	# GitHub (REST API); assets are uploaded to its own host.
+	api="https://api.github.com/repos/$(REPO)"
+	uploads="https://uploads.github.com/repos/$(REPO)"
 	tag="v$$version"
-	token="$${CODEBERG_TOKEN:-}"
-	[[ -n "$$token" ]] || dry || die "set CODEBERG_TOKEN to a Codeberg access token (scope: write:repository)"
-	auth=(); [[ -z "$$token" ]] || auth=(-H "Authorization: token $$token")
+	token="$${GITHUB_TOKEN:-}"
+	[[ -n "$$token" ]] || ! command -v gh > /dev/null || token="$$(gh auth token 2> /dev/null || true)"
+	[[ -n "$$token" ]] || dry || die "set GITHUB_TOKEN to a GitHub access token (repository permission Contents: read and write), or log in with gh auth login"
+	auth=(); [[ -z "$$token" ]] || auth=(-H "Authorization: Bearer $$token")
 	# GET that answers nothing on 404.
 	get() {
 	    local code
-	    code="$$(curl -sS -o "$$work/body" -w '%{http_code}' "$${auth[@]}" -H 'Accept: application/json' "$$api$$1")"
+	    code="$$(curl -sS -o "$$work/body" -w '%{http_code}' "$${auth[@]}" -H 'Accept: application/vnd.github+json' "$$api$$1")"
 	    [[ "$$code" == 404 ]] && return 0
 	    [[ "$$code" == 2?? ]] || die "GET $$1: HTTP $$code $$(head -c 500 "$$work/body")"
 	    cat "$$work/body"
 	}
-	call() { curl -fsS "$${auth[@]}" -H 'Accept: application/json' "$$@"; }
+	call() { curl -fsS "$${auth[@]}" -H 'Accept: application/vnd.github+json' "$$@"; }
 	release="$$(get "/releases/tags/$$tag")"
 	if [[ -z "$$release" ]]; then
-	    # The release is made on the tag of the built commit: without it, Forgejo would tag the tip of main.
-	    [[ -n "$$(get "/tags/$$tag")" ]] || die "the tag $$tag is not in $(REPO): tag the built commit and push it first (git tag $$tag <commit>; git push origin $$tag)"
+	    # The release is made on the tag of the built commit: without it, GitHub would tag the tip of main.
+	    [[ -n "$$(get "/git/ref/tags/$$tag")" ]] || die "the tag $$tag is not in $(REPO) on GitHub: tag the built commit and push it there first (git tag $$tag <commit>; git push <github remote> $$tag)"
 	    notes="$$(jq -rs 'map(.notes // "") | map(select(. != "")) | .[0] // ""' "$${manifests[@]}")"
 	    echo "create release $$tag in $(REPO) (on the tag $$tag)"
 	    if dry; then release='{"id": 0, "assets": []}'; else
@@ -457,14 +459,14 @@ publish:
 	    aid="$$(jq -r --arg n "$$1" 'map(select(.name == $$n)) | .[0].id // empty' <<< "$$assets")"
 	    [[ -n "$$aid" ]] || return 0
 	    echo "remove asset $$1"
-	    dry || call -X DELETE "$$api/releases/$$id/assets/$$aid" > /dev/null
+	    dry || call -X DELETE "$$api/releases/assets/$$aid" > /dev/null
 	    assets="$$(jq -c --arg n "$$1" 'map(select(.name != $$n))' <<< "$$assets")"
 	}
 	upload() {
 	    local name; name="$$(basename "$$1")"
 	    delete "$$name"
 	    echo "upload asset $$name ($$(size "$$1") bytes)"
-	    dry || call -X POST -F "attachment=@$$1" "$$api/releases/$$id/assets?name=$$name" > /dev/null
+	    dry || call -X POST -H 'Content-Type: application/octet-stream' --data-binary "@$$1" "$$uploads/releases/$$id/assets?name=$$name" > /dev/null
 	}
 	for p in "$${packages[@]}"; do upload "$$p"; done
 	for m in "$${manifests[@]}"; do

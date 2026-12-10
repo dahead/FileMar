@@ -29,10 +29,10 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-/// Built-in update source: the latest release on Codeberg (Forgejo API), read with [`codeberg_latest`].
-const CODEBERG_LATEST: &str = "https://codeberg.org/api/v1/repos/dahead/FileMar/releases/latest";
+/// Built-in update source: the latest release on GitHub (REST API), read with [`github_latest`].
+const GITHUB_LATEST: &str = "https://api.github.com/repos/dahead/FileMar/releases/latest";
 /// Web page of the releases (for installs a package manager updates), read with [`releases_page`].
-const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
+const RELEASES_PAGE: &str = "https://github.com/dahead/FileMar/releases";
 /// How long after the start the first automatic check runs, and how often it repeats.
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
@@ -67,9 +67,9 @@ pub fn releases_page() -> HttpsUrl {
     HttpsUrl::parse(RELEASES_PAGE).expect("an https address")
 }
 
-/// Where the description of the latest release on Codeberg is.
-pub fn codeberg_latest() -> UpdateLocation {
-    UpdateLocation::Web(HttpsUrl::parse(CODEBERG_LATEST).expect("an https address"))
+/// Where the description of the latest release on GitHub is.
+pub fn github_latest() -> UpdateLocation {
+    UpdateLocation::Web(HttpsUrl::parse(GITHUB_LATEST).expect("an https address"))
 }
 
 /// A newer release found at a source, with the package for this install and where it is.
@@ -114,7 +114,7 @@ pub fn newest(releases: impl IntoIterator<Item = Release>) -> Option<Release> {
     releases.into_iter().max_by_key(|r| r.version)
 }
 
-/// Download address of the asset `name` in a Forgejo/Gitea release (JSON of `releases/latest`).
+/// Download address of the asset `name` in a GitHub release (JSON of `releases/latest`).
 pub fn release_asset(json: &str, name: &str) -> Result<Option<UpdateLocation>, UpdateError> {
     #[derive(Deserialize)]
     struct Asset {
