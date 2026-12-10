@@ -24,12 +24,12 @@ pub(crate) enum Page {
     Windows,
     Shortcuts,
     Commands,
-    /// The update's state, the automatic checks and the update sources.
-    Updates,
     /// Settings for experts: motion and rendering.
     Expert,
     /// Exporting and importing the settings, the settings folder.
     Settings,
+    /// The update's state, the automatic checks and the update sources.
+    Updates,
     /// Version, platform and renderer.
     About,
 }
@@ -47,9 +47,9 @@ impl Page {
         Page::Shell,
         Page::Commands,
         Page::Shortcuts,
-        Page::Updates,
         Page::Expert,
         Page::Settings,
+        Page::Updates,
         Page::About,
     ];
 
