@@ -17,7 +17,6 @@ Offen:
   Gruppen, und ihre Elemente fallen aus Treffer, sichtbaren Zeilen und Tastaturnavigation heraus.
 - **Mitlaufender Kopf** (zurückgestellt): eine Angabe der aktuellen Gruppe am oberen Rand, wenn der sichtbare Bereich
   mitten in einer Gruppe beginnt.
-- **Ungeprüft:** Die Umsetzung ist gebaut und gelintet, aber noch nicht in der laufenden App angesehen.
 
 ## 2. Ansicht für Videoordner
 
