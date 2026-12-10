@@ -69,10 +69,12 @@ struct AttachedInput {
 
 impl AttachedInput {
     fn new(to: u32) -> Option<Self> {
-        // SAFETY: no preconditions; both threads exist (the UI thread outlives the drag) and have message queues
-        // (`OleInitialize` created one here).
+        // SAFETY: no preconditions.
         let this = unsafe { GetCurrentThreadId() };
-        (this != to && unsafe { AttachThreadInput(this, to, true) }.as_bool()).then_some(Self { this, to })
+        // SAFETY: both threads exist (the UI thread outlives the drag) and have message queues (`OleInitialize`
+        // created one here).
+        let attach = || unsafe { AttachThreadInput(this, to, true) }.as_bool();
+        (this != to && attach()).then_some(Self { this, to })
     }
 }
 

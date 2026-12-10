@@ -37,9 +37,11 @@ fn mapping(letter: DriveLetter) -> Option<Mapping> {
     let device = wide(letter.device());
     let mut buf = vec![0u16; 512];
     let mut len = buf.len() as u32;
+    // SAFETY: `device` is NUL-terminated; `len` announces the length of `buf` in characters.
     let mut rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
     if rc == ERROR_MORE_DATA {
         buf.resize(len as usize, 0);
+        // SAFETY: as above; `buf` now has the length the first call asked for.
         rc = unsafe { WNetGetConnectionW(PCWSTR(device.as_ptr()), Some(PWSTR(buf.as_mut_ptr())), &mut len) };
     }
     let share = UncPath::parse(&from_wide_string(&buf));
@@ -56,6 +58,7 @@ fn network_display_name(share: Option<&UncPath>, letter: DriveLetter) -> String 
 
 fn volume_label(root: &[u16]) -> Option<String> {
     let mut label = [0u16; 261];
+    // SAFETY: every caller passes a root from `wide`, which ends with a NUL; the label buffer carries its own length.
     unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, None) }.ok()?;
     Some(from_wide_string(&label)).filter(|l| !l.is_empty())
 }
@@ -81,10 +84,12 @@ fn network_drive(letter: DriveLetter, Mapping { share, connected }: Mapping) -> 
 }
 
 pub(super) fn drives() -> Vec<Location> {
+    // SAFETY: a plain query.
     let mask = unsafe { GetLogicalDrives() };
     let mut result = Vec::new();
     for letter in DriveLetter::all().filter(|l| mask & l.bit() != 0) {
         let root = wide(letter.root());
+        // SAFETY: `root` is NUL-terminated.
         match unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } {
             DRIVE_REMOTE => {
                 let mapping = mapping(letter).unwrap_or(Mapping { share: None, connected: false });
@@ -109,6 +114,7 @@ fn remembered_mappings() -> Vec<(DriveLetter, Option<UncPath>)> {
     let mut result = Vec::new();
     let mut handle = HANDLE::default();
     let usage = WNET_OPEN_ENUM_USAGE(0);
+    // SAFETY: `handle` is a valid out value; the enumeration is closed below.
     if unsafe { WNetOpenEnumW(RESOURCE_REMEMBERED, RESOURCETYPE_DISK, usage, None, &mut handle) } != ERROR_SUCCESS {
         return result;
     }
@@ -117,20 +123,27 @@ fn remembered_mappings() -> Vec<(DriveLetter, Option<UncPath>)> {
     loop {
         let mut count = u32::MAX;
         let mut size = (buffer.len() * 8) as u32;
+        // SAFETY: the enumeration is open; `size` announces the bytes of `buffer`.
         let rc = unsafe { WNetEnumResourceW(handle, &mut count, buffer.as_mut_ptr().cast(), &mut size) };
         if rc != ERROR_SUCCESS {
             break;
         }
+        // SAFETY: the call above wrote `count` structures to the start of `buffer`, which is 8-byte aligned and not
+        // written while `items` is read.
         let items = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<NETRESOURCEW>(), count as usize) };
+        // A connection that uses no local device has a null local name, and reading a null string would crash.
+        // SAFETY: a name that is not null points to a NUL-terminated string inside `buffer`.
+        let text = |s: PWSTR| if s.is_null() { String::new() } else { unsafe { s.to_string() }.unwrap_or_default() };
         for item in items {
-            let local = unsafe { item.lpLocalName.to_string() }.unwrap_or_default();
-            let remote = unsafe { item.lpRemoteName.to_string() }.unwrap_or_default();
+            let local = text(item.lpLocalName);
+            let remote = text(item.lpRemoteName);
             // Only drive mappings (`S:`), not connections without a letter.
             if let Some(letter) = DriveLetter::of(Path::new(&local)).filter(|_| local.len() == 2) {
                 result.push((letter, UncPath::parse(&remote)));
             }
         }
     }
+    // SAFETY: the enumeration was opened above and is closed once.
     unsafe {
         let _ = WNetCloseEnum(handle);
     }
@@ -140,6 +153,7 @@ fn remembered_mappings() -> Vec<(DriveLetter, Option<UncPath>)> {
 pub(super) fn disk_space(path: &Path) -> Option<DiskSpace> {
     let wide = super::util::wide_path(path);
     let (mut free, mut total) = (0u64, 0u64);
+    // SAFETY: the path is NUL-terminated; both numbers are valid out values.
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), Some(&mut total), None) }.ok()?;
     Some(DiskSpace { total, free })
 }

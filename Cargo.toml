@@ -37,6 +37,12 @@ mimalloc = "0.1"
 # Workspace lints; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]
 unreachable_pub = "warn"
+# Already a warning in edition 2024; named here so it stays one whatever the edition.
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+# Every `unsafe` block says in a `// SAFETY:` comment why it is sound.
+undocumented_unsafe_blocks = "warn"
 
 # Debug builds: filemar's own code fast to compile, the dependencies (GPUI, image decoders) optimized.
 [profile.dev]

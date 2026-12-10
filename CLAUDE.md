@@ -12,6 +12,7 @@ cargo build                       # the app only (default-members = crates/filem
 cargo run -- [folder]             # explorer.exe-like command line, single instance; --new-window for a new window
 cargo build --workspace           # every crate, incl. the filemar-i18n tool
 cargo clippy --workspace          # lint (clippy + rustfmt come with the pinned toolchain)
+cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu -j4   # lints the Windows adapters from Linux
 cargo fmt                         # rustfmt.toml: max_width 120, use_small_heuristics "Max"
 cargo test -p <crate> <name>      # single test (there are currently no #[test]s in the tree)
 

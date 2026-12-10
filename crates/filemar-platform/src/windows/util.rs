@@ -89,6 +89,7 @@ pub(crate) fn from_wide_string(buf: &[u16]) -> String {
 }
 
 thread_local! {
+    // SAFETY: no memory is passed in; COM stays initialized for the life of the thread.
     static COM: bool = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok() };
 }
 
@@ -121,6 +122,7 @@ pub(crate) struct OwnedHandle(pub HANDLE);
 
 impl Drop for OwnedHandle {
     fn drop(&mut self) {
+        // SAFETY: the wrapper owns the handle and closes it only here.
         unsafe {
             let _ = CloseHandle(self.0);
         }

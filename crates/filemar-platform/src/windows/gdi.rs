@@ -33,6 +33,7 @@ struct GdiObject(HGDIOBJ);
 impl Drop for GdiObject {
     fn drop(&mut self) {
         if !self.0.is_invalid() {
+            // SAFETY: the wrapper owns the object, and no device context has it selected.
             unsafe {
                 let _ = DeleteObject(self.0);
             }
@@ -42,6 +43,7 @@ impl Drop for GdiObject {
 
 fn bitmap_size(bitmap: HBITMAP) -> Option<(i32, i32)> {
     let mut bm = BITMAP::default();
+    // SAFETY: `bm` is a `BITMAP` of the announced size; an invalid handle only makes the call fail.
     let got = unsafe { GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some((&raw mut bm).cast())) };
     (got != 0 && bm.bmWidth > 0 && bm.bmHeight > 0).then_some((bm.bmWidth, bm.bmHeight.abs()))
 }
@@ -61,9 +63,12 @@ fn bitmap_bits(bitmap: HBITMAP, width: i32, height: i32) -> Option<Vec<u8>> {
         ..Default::default()
     };
     let mut pixels = vec![0u8; width as usize * height as usize * 4];
+    // SAFETY: the screen's device context, released below.
     let dc = unsafe { GetDC(None) };
+    // SAFETY: `pixels` holds `height` rows of `width` 32-bit pixels, exactly what the header asks the call to write.
     let lines =
         unsafe { GetDIBits(dc, bitmap, 0, height as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS) };
+    // SAFETY: `dc` came from `GetDC(None)` above.
     unsafe { ReleaseDC(None, dc) };
     (lines == height).then_some(pixels)
 }
@@ -84,6 +89,7 @@ pub(crate) fn take_icon(icon: HICON) -> Option<Image> {
         return None;
     }
     let image = icon_image(icon);
+    // SAFETY: the caller hands the icon over, and it is not used after this.
     unsafe {
         let _ = DestroyIcon(icon);
     }
@@ -92,6 +98,7 @@ pub(crate) fn take_icon(icon: HICON) -> Option<Image> {
 
 fn icon_image(icon: HICON) -> Option<Image> {
     let mut info = ICONINFO::default();
+    // SAFETY: `info` is a valid out value; the two bitmaps it receives are deleted by the guards below.
     unsafe { GetIconInfo(icon, &mut info) }.ok()?;
     let _color = GdiObject(info.hbmColor.into());
     let _mask = GdiObject(info.hbmMask.into());
@@ -130,14 +137,20 @@ pub(crate) fn create_icon(image: &Image) -> Option<HICON> {
     };
     let info = BITMAPINFO { bmiHeader: header, ..Default::default() };
     let mut bits = std::ptr::null_mut();
+    // SAFETY: the header describes a 32-bit bitmap and `bits` is a valid out value; the section is deleted by the guard
+    // below.
     let color = unsafe { CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0) }.ok()?;
     let _color = GdiObject(color.into());
+    // SAFETY: the section holds `w * h` 32-bit pixels, which is `image.rgba.len()` bytes (checked above), and lives
+    // until `_color` is dropped.
     let dst = unsafe { std::slice::from_raw_parts_mut(bits.cast::<u8>(), image.rgba.len()) };
     for (d, s) in dst.as_chunks_mut::<4>().0.iter_mut().zip(image.rgba.as_chunks::<4>().0.iter()) {
         d.copy_from_slice(&[s[2], s[1], s[0], s[3]]);
     }
+    // SAFETY: no pixel data is passed, so the call reads no memory.
     let mask = unsafe { CreateBitmap(w, h, 1, 1, None) };
     let _mask = GdiObject(mask.into());
     let icon_info = ICONINFO { fIcon: true.into(), hbmMask: mask, hbmColor: color, ..Default::default() };
+    // SAFETY: both bitmaps are alive; the icon gets its own copies of them.
     unsafe { CreateIconIndirect(&icon_info) }.ok()
 }

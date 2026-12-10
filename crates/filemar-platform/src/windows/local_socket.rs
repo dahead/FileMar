@@ -180,6 +180,7 @@ struct Pipe(OwnedHandle);
 
 // SAFETY: a kernel handle is not tied to a thread; `OwnedHandle` closes it once.
 unsafe impl Send for Pipe {}
+// SAFETY: the kernel serializes what threads do with one handle; `Pipe` has no state of its own.
 unsafe impl Sync for Pipe {}
 
 fn create_instance(name: &[u16], security: &PipeSecurity, first: bool) -> io::Result<Pipe> {

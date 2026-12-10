@@ -287,8 +287,8 @@ extern "system" fn owner_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPAR
                 // SAFETY: forwards the message unchanged; `result` is a valid out parameter.
                 unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&mut result)) }.ok().map(|()| result)
             }
-            // SAFETY: forwards the message unchanged.
             Some(MenuMessages::V2(menu)) => {
+                // SAFETY: forwards the message unchanged.
                 unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }.ok().map(|()| LRESULT(0))
             }
             None => None,

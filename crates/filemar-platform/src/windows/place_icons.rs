@@ -56,9 +56,11 @@ fn stock_icon(id: SHSTOCKICONID, size: u32) -> Option<Image> {
     let mut info = SHSTOCKICONINFO { cbSize: size_of::<SHSTOCKICONINFO>() as u32, ..Default::default() };
     if size <= 32 {
         let small = if size <= 16 { SHGSI_SMALLICON } else { SHGSI_LARGEICON };
+        // SAFETY: `info` has its size set; the icon it receives is destroyed by `take_icon`.
         unsafe { SHGetStockIconInfo(id, SHGSI_ICON | small, &mut info) }.ok()?;
         return take_icon(info.hIcon);
     }
+    // SAFETY: `info` has its size set; only an index is asked for.
     unsafe { SHGetStockIconInfo(id, SHGSI_SYSICONINDEX, &mut info) }.ok()?;
     from_image_lists(info.iSysImageIndex, size)
 }

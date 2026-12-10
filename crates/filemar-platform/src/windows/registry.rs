@@ -23,6 +23,7 @@ impl Key {
     pub(crate) fn open_user(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
+        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
         check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
@@ -31,6 +32,7 @@ impl Key {
     pub(crate) fn open_machine(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
+        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
         check(unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
@@ -39,6 +41,7 @@ impl Key {
     pub(crate) fn open_classes(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
+        // SAFETY: `path` is NUL-terminated and `key` is a valid out value; the key is closed by `Key`.
         check(unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
@@ -46,6 +49,7 @@ impl Key {
     pub(super) fn open_sub(&self, name: &str) -> io::Result<Key> {
         let name = wide(name);
         let mut key = HKEY::default();
+        // SAFETY: `self.0` is an open key, `name` is NUL-terminated and `key` is a valid out value.
         check(unsafe { RegOpenKeyExW(self.0, PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
     }
@@ -57,6 +61,8 @@ impl Key {
         let mut bytes = 4u32;
         let ptr = (&raw mut data).cast();
         let flags = RRF_RT_REG_DWORD;
+        // SAFETY: `self.0` is an open key, `value` is NUL-terminated, and `data` holds the four bytes `bytes`
+        // announces.
         check(unsafe {
             RegGetValueW(self.0, PCWSTR::null(), PCWSTR(value.as_ptr()), flags, None, Some(ptr), Some(&mut bytes))
         })
@@ -74,6 +80,7 @@ impl Key {
         let mut buf = [0u16; 256];
         for index in 0.. {
             let mut len = buf.len() as u32;
+            // SAFETY: `self.0` is an open key; `len` announces the length of `buf` in characters.
             let err = unsafe {
                 RegEnumKeyExW(self.0, index, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None)
             };
@@ -100,6 +107,7 @@ impl Key {
         let mut buf = vec![0u16; 32_768];
         for index in 0.. {
             let mut len = buf.len() as u32;
+            // SAFETY: `self.0` is an open key; `len` announces the length of `buf` in characters.
             let err = unsafe {
                 RegEnumValueW(self.0, index, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None)
             };
@@ -114,6 +122,7 @@ impl Key {
 
 impl Drop for Key {
     fn drop(&mut self) {
+        // SAFETY: the key was opened by this wrapper and is closed only here.
         unsafe {
             let _ = RegCloseKey(self.0);
         }
@@ -128,9 +137,11 @@ fn get_string(key: HKEY, value: &str) -> Option<String> {
     let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
     let name = PCWSTR(value.as_ptr());
     let mut kind = REG_VALUE_TYPE::default();
+    // SAFETY: `key` is open and `name` is NUL-terminated; without a buffer the call only reports the size.
     check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
     let mut buf = vec![0u16; bytes as usize / 2 + 1];
     let ptr = buf.as_mut_ptr().cast();
+    // SAFETY: `buf` is at least `bytes` bytes long, the size the call above reported and the most this call writes.
     check(unsafe { RegGetValueW(key, PCWSTR::null(), name, flags, Some(&mut kind), Some(ptr), Some(&mut bytes)) })
         .ok()?;
     if kind != REG_EXPAND_SZ {
@@ -152,9 +163,11 @@ pub(crate) fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
     let name = PCWSTR(value.as_ptr());
     let mut bytes = 0u32;
     let flags = RRF_RT_REG_BINARY;
+    // SAFETY: the key is open and `name` is NUL-terminated; without a buffer the call only reports the size.
     check(unsafe { RegGetValueW(key.0, PCWSTR::null(), name, flags, None, None, Some(&mut bytes)) }).ok()?;
     let mut buf = vec![0u8; bytes as usize];
     let ptr = buf.as_mut_ptr().cast();
+    // SAFETY: `buf` is `bytes` bytes long, the most this call writes.
     check(unsafe { RegGetValueW(key.0, PCWSTR::null(), name, flags, None, Some(ptr), Some(&mut bytes)) }).ok()?;
     buf.truncate(bytes as usize);
     Some(buf)
@@ -173,6 +186,7 @@ pub(crate) fn classes_string(path: &str, value: &str) -> Option<String> {
 pub(crate) fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
     let (path, value, data) = (wide(path), wide(value), wide(data));
     let bytes = (data.len() * 2) as u32;
+    // SAFETY: the three strings are NUL-terminated, and `bytes` is the length of `data` with its NUL.
     check(unsafe {
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
@@ -188,6 +202,7 @@ pub(crate) fn set_user_string(path: &str, value: &str, data: &str) -> io::Result
 /// Deletes a value below `HKEY_CURRENT_USER`; a missing value is not an error.
 pub(crate) fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
     let (path, value) = (wide(path), wide(value));
+    // SAFETY: both strings are NUL-terminated.
     match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr())) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
         err => check(err),
@@ -197,6 +212,7 @@ pub(crate) fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
 /// Deletes a key with all its subkeys below `HKEY_CURRENT_USER`; a missing key is not an error.
 pub(crate) fn delete_user_tree(path: &str) -> io::Result<()> {
     let path = wide(path);
+    // SAFETY: `path` is NUL-terminated.
     match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
         err => check(err),

@@ -33,6 +33,7 @@ struct OpenClipboardGuard;
 impl OpenClipboardGuard {
     fn open(owner: Option<HWND>) -> io::Result<Self> {
         for attempt in 0.. {
+            // SAFETY: opening the clipboard passes no memory; a window that is already gone only makes the call fail.
             match unsafe { OpenClipboard(owner) } {
                 Ok(()) => return Ok(Self),
                 Err(e) if attempt >= 10 => return Err(win32_error(&e)),
@@ -45,6 +46,7 @@ impl OpenClipboardGuard {
 
 impl Drop for OpenClipboardGuard {
     fn drop(&mut self) {
+        // SAFETY: this guard exists only while this thread has the clipboard open.
         unsafe {
             let _ = CloseClipboard();
         }
@@ -56,6 +58,8 @@ struct OwnerWindow(HWND);
 
 impl OwnerWindow {
     fn new() -> io::Result<Self> {
+        // SAFETY: the class is the system's own `STATIC` and all strings are static; the window is destroyed by
+        // `OwnerWindow`.
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -79,6 +83,7 @@ impl OwnerWindow {
 
 impl Drop for OwnerWindow {
     fn drop(&mut self) {
+        // SAFETY: the window was created by this wrapper on this thread and is destroyed only here.
         unsafe {
             let _ = DestroyWindow(self.0);
         }
@@ -87,7 +92,10 @@ impl Drop for OwnerWindow {
 
 fn set_data(format: u32, bytes: &[u8]) -> io::Result<()> {
     let global = global_from(bytes)?;
+    // SAFETY: the caller has the clipboard open as its owner; `global` was just allocated here, and the clipboard owns
+    // it once the call succeeds.
     if let Err(e) = unsafe { SetClipboardData(format, Some(HANDLE(global.0))) } {
+        // SAFETY: the clipboard did not take the block, so it is still ours to free.
         unsafe {
             let _ = GlobalFree(Some(global));
         }
@@ -99,6 +107,7 @@ fn set_data(format: u32, bytes: &[u8]) -> io::Result<()> {
 pub(crate) fn set_files(paths: &[PathBuf], intent: ClipboardIntent) -> io::Result<()> {
     let owner = OwnerWindow::new()?;
     let _open = OpenClipboardGuard::open(Some(owner.0))?;
+    // SAFETY: the clipboard is open (`_open`) with our window as its owner.
     unsafe { EmptyClipboard() }.io()?;
     set_data(CF_HDROP.0 as u32, &hdrop_bytes(paths))?;
     let effect = match intent {
@@ -109,10 +118,12 @@ pub(crate) fn set_files(paths: &[PathBuf], intent: ClipboardIntent) -> io::Resul
 }
 
 pub(super) fn files() -> io::Result<Option<ClipboardFiles>> {
+    // SAFETY: a plain query of the clipboard's formats.
     if unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32) }.is_err() {
         return virtual_files();
     }
     let _open = OpenClipboardGuard::open(None)?;
+    // SAFETY: the clipboard is open (`_open`); the handle stays the clipboard's and is only read while it is open.
     let Ok(handle) = (unsafe { GetClipboardData(CF_HDROP.0 as u32) }) else { return Ok(None) };
     let paths = paths_from_hdrop(HDROP(handle.0));
     let moved = read_drop_effect().is_some_and(|e| e & DROPEFFECT_MOVE != 0);
@@ -123,7 +134,9 @@ pub(super) fn files() -> io::Result<Option<ClipboardFiles>> {
 /// pasted from there (always a copy). Runs on the paste worker, which needs OLE for the clipboard's data object.
 fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
     use super::dnd::virtual_files;
+    // SAFETY: registering a clipboard format with a static NUL-terminated name has no preconditions.
     let format = unsafe { RegisterClipboardFormatW(windows::core::w!("FileGroupDescriptorW")) };
+    // SAFETY: a plain query of the clipboard's formats.
     if format == 0 || unsafe { IsClipboardFormatAvailable(format) }.is_err() {
         return Ok(None);
     }
@@ -149,6 +162,8 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
 }
 
 fn read_drop_effect() -> Option<u32> {
+    // SAFETY: the only caller has the clipboard open; the handle stays the clipboard's and is only read while it is
+    // open.
     let handle = unsafe { GetClipboardData(drop_effect_format()) }.ok()?;
     read_u32(HGLOBAL(handle.0))
 }

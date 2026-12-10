@@ -24,6 +24,7 @@ pub(super) fn eject(path: &Path) -> io::Result<()> {
     let letter =
         filemar_fs::path::DriveLetter::of(path).ok_or_else(|| io::Error::from(crate::PlatformError::NotADrive))?;
     let name = wide(format!(r"\\.\{letter}"));
+    // SAFETY: `name` is NUL-terminated; the handle is closed by `OwnedHandle`.
     let handle = unsafe {
         CreateFileW(
             PCWSTR(name.as_ptr()),
@@ -57,6 +58,7 @@ pub(super) fn eject(path: &Path) -> io::Result<()> {
 fn control(handle: &OwnedHandle, code: u32, input: Option<&[u8]>) -> io::Result<()> {
     let (ptr, len) = input.map_or((None, 0), |i| (Some(i.as_ptr().cast()), i.len() as u32));
     let mut returned = 0u32;
+    // SAFETY: the handle is open; `ptr` and `len` describe the borrowed `input`, and `returned` is a valid out value.
     unsafe { DeviceIoControl(handle.0, code, ptr, len, None, 0, Some(&raw mut returned), None) }.io()?;
     Ok(())
 }

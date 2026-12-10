@@ -21,8 +21,11 @@ use windows::core::{GUID, PCWSTR};
 const DRIVE_REMOTE: u32 = 4;
 
 fn known_folder(id: &GUID) -> Option<PathBuf> {
+    // SAFETY: `id` is a valid GUID; the string the call returns is freed below.
     let ptr = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;
+    // SAFETY: a successful call returns a NUL-terminated string.
     let path = unsafe { ptr.to_string() }.ok();
+    // SAFETY: the string was allocated by `SHGetKnownFolderPath` and is not used after this.
     unsafe { CoTaskMemFree(Some(ptr.0.cast())) };
     path.map(PathBuf::from)
 }
@@ -32,6 +35,7 @@ fn display_name(path: &Path) -> Option<String> {
     let wide = wide_shell(path);
     let mut info = SHFILEINFOW::default();
     let size = size_of::<SHFILEINFOW>() as u32;
+    // SAFETY: `wide` is NUL-terminated, and `info` has the announced size.
     let ok = unsafe {
         SHGetFileInfoW(PCWSTR(wide.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), size, SHGFI_DISPLAYNAME)
     };

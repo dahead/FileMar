@@ -51,8 +51,8 @@ impl FolderItems {
         }
         let one_folder = paths.iter().all(|p| p.parent() == paths[0].parent());
         // SAFETY: the PIDL is valid (parsed above); the returned folder is a counted COM reference.
-        let folder =
-            if one_folder { Some(unsafe { SHBindToParent::<IShellFolder>(pidls[0].0, None) }.io()?) } else { None };
+        let parent = || unsafe { SHBindToParent::<IShellFolder>(pidls[0].0, None) }.io();
+        let folder = if one_folder { Some(parent()?) } else { None };
         Ok(Self { folder, pidls })
     }
 

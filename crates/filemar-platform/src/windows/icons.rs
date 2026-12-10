@@ -38,6 +38,8 @@ fn type_probe(ty: &FileType) -> (Vec<u16>, FILE_FLAGS_AND_ATTRIBUTES) {
 
 fn file_info(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS) -> Option<SHFILEINFOW> {
     let mut info = SHFILEINFOW::default();
+    // SAFETY: every caller passes a name from `wide` or `wide_shell`, which ends with a NUL; `info` has the announced
+    // size.
     let ok = unsafe {
         SHGetFileInfoW(PCWSTR(name.as_ptr()), attrs, Some(&mut info), size_of::<SHFILEINFOW>() as u32, flags)
     };
@@ -62,6 +64,7 @@ pub(super) fn init_shell_icons() {
             let _ = take_icon(info.hIcon);
         }
         for list in [SHIL_EXTRALARGE, SHIL_JUMBO] {
+            // SAFETY: COM is initialized on this thread (`ensure_com` above); no memory is passed in.
             let _: Option<IImageList> = unsafe { SHGetImageList(list as i32) }.ok();
         }
     });
@@ -118,7 +121,10 @@ pub(super) fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_
 /// An icon of the system image lists (48 / 256 px) by its index, for sizes above 32 px.
 pub(super) fn from_image_lists(index: i32, size: u32) -> Option<Image> {
     let from_list = |list: u32| -> Option<Image> {
+        // SAFETY: no memory is passed in; the system's image lists exist for the life of the process.
         let list: IImageList = unsafe { SHGetImageList(list as i32) }.ok()?;
+        // SAFETY: a COM call on the live interface from the line above; the icon it returns is destroyed by
+        // `take_icon`.
         take_icon(unsafe { list.GetIcon(index, ILD_TRANSPARENT.0) }.ok()?)
     };
     if size > 48 {
@@ -148,10 +154,12 @@ pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
     let name = wide_shell(path);
     let shell = (|| {
+        // SAFETY: `name` is NUL-terminated, and COM is initialized on this thread.
         let factory: IShellItemImageFactory =
             unsafe { SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None) }.ok()?;
         let side = size as i32;
         let flags = SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK;
+        // SAFETY: a COM call on the live interface; the bitmap it returns is deleted by `take_bitmap`.
         let bitmap = unsafe { factory.GetImage(SIZE { cx: side, cy: side }, flags) }.ok()?;
         take_bitmap(bitmap, true)
     })();

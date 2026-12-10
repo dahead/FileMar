@@ -46,6 +46,7 @@ pub(crate) struct WindowsTray {
 impl TrayHandle for WindowsTray {
     fn set_tooltip(&self, tooltip: &str) {
         *self.tooltip.lock().unwrap_or_else(PoisonError::into_inner) = tooltip.to_owned();
+        // SAFETY: posting to a window handle passes no memory; a window that is already gone only makes the call fail.
         unsafe {
             let _ = PostMessageW(Some(HWND(self.hwnd as *mut _)), WM_SET_TOOLTIP, WPARAM(0), LPARAM(0));
         }
@@ -54,6 +55,7 @@ impl TrayHandle for WindowsTray {
 
 impl Drop for WindowsTray {
     fn drop(&mut self) {
+        // SAFETY: posting to a window handle passes no memory; a window that is already gone only makes the call fail.
         unsafe {
             let _ = PostMessageW(Some(HWND(self.hwnd as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
@@ -84,10 +86,12 @@ fn register_class() -> bool {
     *REGISTERED.get_or_init(|| {
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
+            // SAFETY: the module handle of the running executable.
             hInstance: unsafe { GetModuleHandleW(None) }.unwrap_or_default().into(),
             lpszClassName: CLASS_NAME,
             ..Default::default()
         };
+        // SAFETY: the class structure is fully initialized and its strings are static.
         unsafe { RegisterClassW(&class) != 0 }
     })
 }
@@ -101,14 +105,17 @@ fn run(spec: TraySpec, tooltip: Arc<Mutex<String>>, on_event: TrayCallback, read
         let _ = ready.send(Err(crate::PlatformError::TrayIconFailed.into()));
         return;
     };
+    // SAFETY: the name is a static NUL-terminated string.
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
     let state = State { menu: spec.menu, icon, tooltip, on_event, taskbar_created };
     // A hidden top-level window (not message-only): only those receive the "TaskbarCreated" broadcast.
+    // SAFETY: the class is registered, all strings are static and the window lives as long as this thread.
     let hwnd = match unsafe {
         CreateWindowExW(WINDOW_EX_STYLE(0), CLASS_NAME, w!(""), WS_OVERLAPPED, 0, 0, 0, 0, None, None, None, None)
     } {
         Ok(hwnd) => hwnd,
         Err(e) => {
+            // SAFETY: the icon was created above and nothing shows it yet.
             unsafe {
                 let _ = DestroyIcon(icon);
             }
@@ -117,17 +124,24 @@ fn run(spec: TraySpec, tooltip: Arc<Mutex<String>>, on_event: TrayCallback, read
         }
     };
     let state = Box::into_raw(Box::new(state));
+    // SAFETY: the window was just created by this thread; the state stays allocated until the message loop has ended.
     unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize) };
+    // SAFETY: the pointer comes from `Box::into_raw` above and is freed only after the message loop.
     notify(hwnd, unsafe { &*state }, NIM_ADD);
     let _ = ready.send(Ok(hwnd.0 as isize));
     let mut msg = MSG::default();
+    // SAFETY: the standard message loop of this thread.
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
+        // SAFETY: dispatching a message this thread received.
         unsafe {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
+    // SAFETY: the pointer comes from `Box::into_raw` above; the window is destroyed, so the window procedure no longer
+    // reads it.
     drop(unsafe { Box::from_raw(state) });
+    // SAFETY: the tray icon was removed on `WM_DESTROY`, so nothing shows the icon any more.
     unsafe {
         let _ = DestroyIcon(icon);
     }
@@ -146,15 +160,18 @@ fn notify(hwnd: HWND, state: &State, message: NOTIFY_ICON_MESSAGE) {
     let tip = wide(state.tooltip.lock().unwrap_or_else(PoisonError::into_inner).as_str());
     let len = tip.len().min(data.szTip.len() - 1);
     data.szTip[..len].copy_from_slice(&tip[..len]);
+    // SAFETY: the structure has its size set, and the tooltip ends with a NUL inside its fixed buffer.
     unsafe {
         let _ = Shell_NotifyIconW(message, &data);
     }
 }
 
 fn show_menu(hwnd: HWND, state: &State) {
+    // SAFETY: creates a menu, destroyed again below; no memory is passed in.
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else { return };
     for (index, item) in state.menu.iter().enumerate() {
         let _ = match item {
+            // SAFETY: the menu was created above; a separator has no text.
             TrayItem::Separator => unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) },
             TrayItem::Entry { label, .. } => {
                 let label = wide(label);
@@ -164,13 +181,16 @@ fn show_menu(hwnd: HWND, state: &State) {
         };
     }
     let mut pos = POINT::default();
+    // SAFETY: `pos` is a valid out value, and the window belongs to this thread.
     unsafe {
         let _ = GetCursorPos(&mut pos);
         // Without this the menu does not close when the user clicks elsewhere.
         let _ = SetForegroundWindow(hwnd);
     }
     let flags = TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON;
+    // SAFETY: the menu and the window are alive; the call returns when the menu has closed.
     let chosen = unsafe { TrackPopupMenu(menu, flags, pos.x, pos.y, None, hwnd, None) }.0 as usize;
+    // SAFETY: the window belongs to this thread, and the menu is no longer shown.
     unsafe {
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
@@ -181,7 +201,9 @@ fn show_menu(hwnd: HWND, state: &State) {
 }
 
 extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    // SAFETY: reads the user data of the window this procedure was called for.
     let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const State;
+    // SAFETY: the user data is null or the state `run` stored, which lives until the message loop has ended.
     if let Some(state) = unsafe { ptr.as_ref() } {
         match msg {
             WM_TRAY => match lparam.0 as u32 {
@@ -190,11 +212,13 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
                 _ => {}
             },
             WM_SET_TOOLTIP => notify(hwnd, state, NIM_MODIFY),
+            // SAFETY: the window procedure runs on the thread that owns the window.
             WM_CLOSE => unsafe {
                 let _ = DestroyWindow(hwnd);
             },
             WM_DESTROY => {
                 notify(hwnd, state, NIM_DELETE);
+                // SAFETY: ends the message loop of this thread.
                 unsafe { PostQuitMessage(0) };
             }
             m if m == state.taskbar_created && m != 0 => notify(hwnd, state, NIM_ADD),
@@ -204,5 +228,6 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             return LRESULT(0);
         }
     }
+    // SAFETY: forwards the unchanged arguments of this window procedure.
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }

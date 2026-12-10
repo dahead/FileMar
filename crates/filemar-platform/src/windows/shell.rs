@@ -46,6 +46,7 @@ fn execute_in(
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
+    // SAFETY: `info` has its size set, and every string it points to is NUL-terminated and outlives the call.
     unsafe { ShellExecuteExW(&mut info) }
 }
 
@@ -172,6 +173,7 @@ pub(super) fn open_with_dialog(path: &Path, parent: Option<ParentWindow>) -> io:
         pcszClass: PCWSTR::null(),
         oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC,
     };
+    // SAFETY: `file` is NUL-terminated and outlives the call; COM is initialized on this thread.
     match unsafe { SHOpenWithDialog(Some(hwnd(parent)), &info) } {
         Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()),

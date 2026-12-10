@@ -73,6 +73,7 @@ fn read_i64(buf: &[u8], at: usize) -> i64 {
 
 fn open(path: &Path, access: u32, flags: u32) -> io::Result<OwnedHandle> {
     let wide = wide_path(path);
+    // SAFETY: `wide` is NUL-terminated; the handle is closed by `OwnedHandle`.
     let handle = unsafe {
         CreateFileW(
             PCWSTR(wide.as_ptr()),
@@ -109,6 +110,7 @@ impl DirReader for WindowsDirReader {
             if control.is_cancelled() {
                 return Err(Cancelled.into());
             }
+            // SAFETY: the handle is open, and `storage` is `DIR_BUFFER_BYTES` long and 8-byte aligned.
             let result = unsafe {
                 GetFileInformationByHandleEx(
                     handle.0,
@@ -123,6 +125,7 @@ impl DirReader for WindowsDirReader {
                 }
                 return Err(win32_error(&e));
             }
+            // SAFETY: `storage` is `DIR_BUFFER_BYTES` initialized bytes and is not written while `buf` is read.
             let buf: &[u8] = unsafe { std::slice::from_raw_parts(storage.as_ptr().cast(), DIR_BUFFER_BYTES) };
             let mut at = 0usize;
             loop {
@@ -239,6 +242,7 @@ fn reparse_tag(path: &Path) -> Option<u32> {
     let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
     let handle = open(path, FILE_READ_ATTRIBUTES.0, flags).ok()?;
     let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: the handle is open, and `info` has the announced size.
     unsafe {
         GetFileInformationByHandleEx(
             handle.0,
@@ -256,6 +260,7 @@ fn change_time(path: &Path) -> Option<Timestamp> {
     let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
     let Ok(handle) = open(path, FILE_READ_ATTRIBUTES.0, flags) else { return None };
     let mut info = FILE_BASIC_INFO::default();
+    // SAFETY: the handle is open, and `info` has the announced size.
     let ok = unsafe {
         GetFileInformationByHandleEx(
             handle.0,
@@ -273,6 +278,7 @@ fn allocation_size(path: &Path) -> Option<u64> {
     let flags = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
     let handle = open(path, FILE_READ_ATTRIBUTES.0, flags).ok()?;
     let mut info = FILE_STANDARD_INFO::default();
+    // SAFETY: the handle is open, and `info` has the announced size.
     let ok = unsafe {
         GetFileInformationByHandleEx(
             handle.0,

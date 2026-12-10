@@ -176,6 +176,14 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - Am größten sind die Lücken in `tray.rs` (25 Stellen, 0 Kommentare), `registry.rs` (17/2), `drives.rs` (12/0), `gdi.rs` (11/0) und `clipboard.rs` (14/2).
 - Empfehlung: `clippy::undocumented_unsafe_blocks` und `unsafe_op_in_unsafe_fn` als Workspace-Lints einschalten.
 
+**Stand:** erledigt.
+
+- Jeder `unsafe`-Block und jedes `unsafe impl` hat einen `SAFETY`-Kommentar direkt darüber, der sagt, warum genau diese Stelle stimmt (Länge des Puffers, NUL am Ende, wem das Handle gehört, auf welchem Thread).
+- `clippy::undocumented_unsafe_blocks` und `unsafe_op_in_unsafe_fn` sind Workspace-Lints. Eine neue Stelle ohne Kommentar ist eine Clippy-Warnung.
+- Das Platform-Crate lässt sich unter Linux für Windows linten: `cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu -j4`. Das läuft ohne Warnung.
+- Dabei gefunden und behoben: `drives::remembered_mappings` las den lokalen Namen jeder gemerkten Netzwerkverbindung als String. Bei einer Verbindung ohne Laufwerksbuchstaben ist er ein Null-Zeiger, und das Lesen wäre abgestürzt.
+- Bewusst offen: Einige sichere Funktionen nehmen einen `&[u16]` und verlassen sich darauf, dass er mit NUL endet (`volume_label`, `icons::file_info`, `icons::icon`). Alle Aufrufer geben einen Puffer aus `wide` oder `wide_shell`; ein eigener Typ dafür würde das erzwingen.
+
 ### 11. Ein Thread pro Aufgabe
 
 `filemar-ui-base/src/worker.rs`

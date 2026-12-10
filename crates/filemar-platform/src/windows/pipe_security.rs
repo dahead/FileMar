@@ -80,6 +80,7 @@ pub(crate) struct PipeSecurity(PSECURITY_DESCRIPTOR);
 
 // SAFETY: the descriptor is read-only after creation and freed once, in `drop`.
 unsafe impl Send for PipeSecurity {}
+// SAFETY: the descriptor is never written after creation, so threads may read it at the same time.
 unsafe impl Sync for PipeSecurity {}
 
 impl PipeSecurity {
