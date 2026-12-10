@@ -54,6 +54,12 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `ModeId` hat sogar ein handgeschriebenes `Debug`, nur damit dieser Vertrag hält (`filemar-core/src/kinds.rs:12`).
 - Vorschlag: explizite, stabile IDs pro Kommando, so wie es die View-Kommandos mit `spec.key` schon machen.
 
+**Stand:** erledigt. Die Schlüssel in `settings.toml` sind gleich geblieben, es gibt keine Migration.
+
+- Jedes Kommando hat eine eigene, ausgeschriebene ID (`CommandId` in `filemar-core::shortcuts`): ein Name, mit dem Argument in Klammern, wo es eines gibt (`NewTab`, `SwitchTab(3)`, `View(details)`). Eine Variante von `Cmd` oder den Typ eines Arguments umzubenennen ändert die Settings-Datei nicht mehr.
+- `Settings::shortcuts` ordnet einer `CommandId` ein `Binding` zu. Ein gespeichertes Kürzel für ein Kommando, das diese Version nicht kennt, bleibt unverändert erhalten.
+- Das Kommando einer View hat die ID, die ihr `spec.key` nennt. `ModeId` leitet `Debug` ab, das handgeschriebene `Debug` gibt es nicht mehr.
+
 ## Mittel
 
 ### 4. `Settings` als God Struct
@@ -77,7 +83,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
   und leere Einträge verschwinden schon beim Speichern.
 - `TabState` enthält nur noch, was gespeichert wird. `compare_here` und die geparkten Shells stehen in `TabHere`.
   Das reist in `TabBundle` mit, beim Öffnen eines neuen Fensters (`open_window`) und für Fenster, die im Tray warten.
-- Bewusst offen: Die Schlüssel von `shortcuts` (Punkt 3) und getrennte Store-Versionen je Gruppe.
+- Bewusst offen: getrennte Store-Versionen je Gruppe.
 
 ### 5. Verkapselung nur dem Namen nach
 
