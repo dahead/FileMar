@@ -103,9 +103,16 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
   `reset` und `keep_only` sind dort nicht erreichbar.
 - Mit `_mut` bleiben `viewport`, `pointer` und `deep`: Sie hängen von nichts anderem im Core ab (Geometrie des
   letzten Malens, laufende Geste, die Bücher der Bibliothek).
-- `ViewHost` gibt statt der `Session` nur noch `recent_folders`. `settings()` ist nur lesend, geändert wird über
-  `change_views`. Bewusst offen: Die Views lesen über 80-mal verstreute Felder der `Settings`; eine eigene
-  Schmalstelle wäre nur eine Kopie.
+- `ViewHost` gibt statt der `Session` nur noch `recent_folders` und statt der `Settings` zwei schmale Werte:
+  `prefs()` (`ViewPrefs`: Bewegung, Thumbnails, Streifen, Scroll-Zeilen, versteckte Dateien, Ordnerfarben, Tags,
+  Favoriten, gespeicherte Suchen) und `view_sections()` (die eigenen Abschnitte der Views). `settings()` und
+  `settings_version()` gibt es nicht mehr; keine View nennt den Typ `Settings`. Die App baut `ViewPrefs` an einer
+  Stelle (`app_state::view_prefs`), geändert wird weiter über `change_views`.
+- Eine View erfährt von den Einstellungen durch `ViewLife::settings_changed`: wenn ihr Zustand entsteht, bei jeder
+  Einstellungsänderung und bei „Aktualisieren“. Dort liest sie ihren eigenen Abschnitt und leitet ab, was Malen und
+  Eingabe brauchen (`Prefs` in der First-Person-View, im Platformer, in der Landschaft und der Zeitleiste). Vorher
+  lasen die Views an 87 Stellen bei jedem Frame aus `Settings`, der eigene Abschnitt kostete jedes Mal einen Lock.
+  Auch die klassischen Views der App lesen Thumbnails, Streifen, Scroll-Zeilen, Ordnerfarben und Tags aus `ViewPrefs`.
 - `ViewCx` leitet nur noch weiter, was den Core dazugibt (Namen, Orte, Marken pro Item). Was die Liste ohne Core weiß
   (Suche, Filter, Lesefehler, Speicherplatz, Type-Ahead, Suchmarken, Look, Tag-Farben), ist ein Wert:
   `ListStatus` über `vcx.status()`.

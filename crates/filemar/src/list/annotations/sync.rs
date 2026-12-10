@@ -8,9 +8,9 @@ use crate::list::finding::Results;
 use crate::network::NetSnapshot;
 use crate::ops::clip::CutMark;
 use crate::places::SharedPlaces;
-use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::core::ListCore;
+use filemar_view::view_prefs::ViewPrefs;
 
 /// What the annotations are made from, read once per sync.
 pub(in crate::list) struct SyncInputs<'a> {
@@ -21,8 +21,8 @@ pub(in crate::list) struct SyncInputs<'a> {
     pub(in crate::list) results: Option<&'a Results>,
     /// The network monitor's last check.
     pub(in crate::list) network: &'a NetSnapshot,
-    /// The settings (folder colors, the tag list) and their version.
-    pub(in crate::list) settings: &'a Settings,
+    /// The settings as the views read them (folder colors, the tag list) and the settings' version.
+    pub(in crate::list) prefs: &'a ViewPrefs,
     pub(in crate::list) settings_version: u64,
     /// The shared places.
     pub(in crate::list) places: &'a SharedPlaces,
@@ -36,12 +36,11 @@ impl Annotations {
         self.cut.sync(inputs);
         self.places.sync_unreachable(inputs.core, &self.source, inputs.network);
         self.places.sync_cloud(inputs.core.local_folder());
-        let colors = &inputs.settings.list.folder_colors;
+        let colors = &inputs.prefs.folder_colors;
         if self.colors().outdated(colors.version(), inputs.places.version) {
             self.take_colors(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
-        let list = inputs.settings.list.tags.clone().unwrap_or_default();
-        let changed = self.tags.sync_list(inputs.settings_version, &list, |t| t.color.to_rgba());
+        let changed = self.tags.sync_list(inputs.settings_version, &inputs.prefs.tags, |t| t.color.to_rgba());
         // The tag list's names, colors or order changed the tag sets: a sort or grouping by tags follows.
         Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)
     }

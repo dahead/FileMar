@@ -9,6 +9,7 @@ use super::list_info::list_info;
 use super::{Effects, FileList};
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
+use crate::app_state::view_prefs::ViewPrefsStore;
 use crate::icons::Icons;
 use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
@@ -59,7 +60,7 @@ impl FileList {
             cut: cx.try_global::<CutMark>(),
             results: self.finding.results(),
             network: &network,
-            settings: SettingsStore::read(cx),
+            prefs: ViewPrefsStore::read(cx),
             settings_version: SettingsStore::version(cx),
             places: &places,
             tag_order: self.uses_tag_order(),
@@ -96,8 +97,8 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let s = SettingsStore::read(cx);
-        let (icon, thumbnails_on, stripes) = (self.icon_size(), s.list.show_thumbnails, s.list.alternating_rows);
+        let prefs = ViewPrefsStore::read(cx);
+        let (icon, thumbnails_on, stripes) = (self.icon_size(), prefs.thumbnails.shown(), prefs.stripes.on());
         let area = Rect::from_bounds(bounds);
         let mode = self.classic_mode();
         let layout = match mode {
