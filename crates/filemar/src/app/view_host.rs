@@ -1,4 +1,4 @@
-//! The app's side of the views' port ([`ViewHost`]): the settings, the recent folders and the locations from their stores,
+//! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
 //! rules, the platform's folder reader, path comparison and trash, and the icon cache, which is the views' [`ItemIcons`].
 
@@ -11,7 +11,6 @@ use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::ops::clip::CutMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::RecentPlaces;
-use filemar_core::settings::Settings;
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
@@ -31,14 +30,6 @@ pub(crate) static HOST: AppViewHost = AppViewHost;
 pub(crate) struct AppViewHost;
 
 impl ViewHost for AppViewHost {
-    fn settings<'a>(&self, cx: &'a App) -> &'a Settings {
-        SettingsStore::read(cx)
-    }
-
-    fn settings_version(&self, cx: &App) -> u64 {
-        SettingsStore::version(cx)
-    }
-
     fn prefs<'a>(&self, cx: &'a App) -> &'a ViewPrefs {
         ViewPrefsStore::read(cx)
     }

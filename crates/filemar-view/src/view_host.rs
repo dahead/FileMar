@@ -1,5 +1,5 @@
-//! The views' ports to the app (dependency inversion): what a view needs of the app – the settings to read, the
-//! recently visited folders, shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
+//! The views' ports to the app (dependency inversion): what a view needs of the app – the general settings as the
+//! views read them and their own sections, the recently visited folders, shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
 //! compares paths and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
@@ -7,7 +7,6 @@ use super::view_prefs::ViewPrefs;
 use crate::columns::ColumnRegistry;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::RecentPlaces;
-use filemar_core::settings::Settings;
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
@@ -25,12 +24,6 @@ pub use filemar_platform::{Location, LocationKind};
 /// What a view needs from the app. One value for the whole process (`&'static`, shared with the views' worker
 /// threads, which ask the tag index).
 pub trait ViewHost: Sync {
-    /// The settings, read-only: a view changes only its own sections, through [`ViewHost::change_views`].
-    fn settings<'a>(&self, cx: &'a App) -> &'a Settings;
-
-    /// Changes with every settings change: a view compares it to follow the settings.
-    fn settings_version(&self, cx: &App) -> u64;
-
     /// The general settings as the views read them; a view hears of a change through
     /// `ViewLife::settings_changed`.
     fn prefs<'a>(&self, cx: &'a App) -> &'a ViewPrefs;
