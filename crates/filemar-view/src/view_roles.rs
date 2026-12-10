@@ -187,6 +187,12 @@ pub trait ViewLife {
     /// Something happened to the list ([`ListChange`]); called for every view that was made, shown or not.
     fn on_change(&mut self, _vcx: &mut ViewMut<'_>, _change: &ListChange<'_>, _cx: &mut App) {}
 
+    /// The settings are new to the view: called once when the view's state is made, after every change of the
+    /// settings (shown or not) and when the user refreshes the list. The view reads what it needs of them here
+    /// (`ViewHost::prefs`, its own section through `ViewHost::view_sections`) and keeps it, so painting derives
+    /// nothing.
+    fn settings_changed(&mut self, _vcx: &mut ViewMut<'_>, _cx: &mut App) {}
+
     /// The view was switched to from `from` (a mode of another view).
     fn enter(&mut self, _vcx: &mut ViewMut<'_>, _from: ModeId) {}
 

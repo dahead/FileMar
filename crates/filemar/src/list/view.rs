@@ -34,7 +34,7 @@ impl FileList {
         f: impl FnOnce(&mut dyn ListView, &mut ViewMut<'_>, &mut Context<Self>) -> R,
     ) -> R {
         let ix = shown_view(self.core.mode());
-        self.with_views(views, cx, |views, vcx, cx| f(views.view_mut(ix), vcx, cx))
+        self.with_views(views, cx, |views, vcx, cx| f(views.view_mut(ix, vcx, cx), vcx, cx))
     }
 
     /// Asks the shown view something that only reads the list.
@@ -47,7 +47,7 @@ impl FileList {
     pub(super) fn view_receive(&mut self, views: &mut ViewStates, envelope: ViewEnvelope, cx: &mut Context<Self>) {
         let ViewEnvelope { view, msg } = envelope;
         let Some(ix) = registry().index_of_id(view) else { return };
-        self.with_views(views, cx, |views, vcx, cx| views.view_mut(ix).receive(vcx, msg, cx));
+        self.with_views(views, cx, |views, vcx, cx| views.view_mut(ix, vcx, cx).receive(vcx, msg, cx));
     }
 
     /// Runs `cmd` if it is a command of the shown view; returns whether it was.
@@ -117,7 +117,7 @@ impl FileList {
         // A view entered again before the next paint was not left.
         views.mark_left(old, new);
         if enter {
-            self.with_views(views, cx, |views, vcx, _| views.view_mut(new).enter(vcx, from));
+            self.with_views(views, cx, |views, vcx, cx| views.view_mut(new, vcx, cx).enter(vcx, from));
         }
     }
 
@@ -128,6 +128,24 @@ impl FileList {
             for ix in 0..registry().specs().len() {
                 if let Some(view) = views.view_made(ix) {
                     view.on_change(vcx, &change, cx);
+                }
+            }
+        });
+    }
+
+    /// The user refreshed the list: the folder is read again and the views read the settings again.
+    pub(in crate::list) fn refresh_by_user(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
+        self.refresh(cx);
+        self.settings_to_views(views, cx);
+    }
+
+    /// Tells every view that was made that the settings are new to it (a settings change, or the user refreshed
+    /// the list); a view made later hears of them when it is made.
+    pub(in crate::list) fn settings_to_views(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
+        self.with_views(views, cx, |views, vcx, cx| {
+            for ix in 0..registry().specs().len() {
+                if let Some(view) = views.view_made(ix) {
+                    view.settings_changed(vcx, cx);
                 }
             }
         });

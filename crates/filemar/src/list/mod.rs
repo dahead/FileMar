@@ -185,7 +185,8 @@ impl FileList {
     }
 
     /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,
-    /// the saved search shown; folder colors and the tag list follow at the next paint (`Annotations::sync`).
+    /// the saved search shown, and the views hear of the change; folder colors and the tag list follow at the next
+    /// paint (`Annotations::sync`).
     pub(in crate::list) fn sync_settings(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         self.sync_look(views, cx);
         let s = SettingsStore::read(cx);
@@ -200,6 +201,7 @@ impl FileList {
         }
         self.reshape(fx);
         self.sync_saved_search(cx);
+        self.settings_to_views(views, cx);
     }
 
     /// The list's sort order.

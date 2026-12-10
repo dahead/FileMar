@@ -9,6 +9,7 @@ use super::discovery::Discovery;
 use super::notices::StoreNotices;
 use super::session_store::SessionStore;
 use super::settings_store::SettingsStore;
+use super::view_prefs::ViewPrefsStore;
 use crate::commands::keymap;
 use crate::network::NetworkMonitor;
 use crate::tag_index::TagIndexService;
@@ -54,6 +55,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     let network = NetworkMonitor::start(repaint.clone());
     network.set_pair_folders(pair_folders(&settings));
     cx.set_global(network);
+    ViewPrefsStore::set(&settings, cx);
     cx.set_global(SettingsStore::new(settings, config_dir.clone()));
     cx.set_global(SessionStore::new(session, config_dir.clone(), separate));
     cx.set_global(TagIndexService::start(config_dir, platform.path_case()));
@@ -63,6 +65,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     SettingsStore::follow(cx, |s, cx| keymap::apply(&s.shortcuts, cx));
     SettingsStore::follow(cx, |s, cx| NetworkMonitor::get(cx).set_pair_folders(pair_folders(s)));
     SettingsStore::follow(cx, |s, cx| Updater::get(cx).configure(s));
+    SettingsStore::follow(cx, ViewPrefsStore::set);
     filemar_ui_base::theme::read_settings_with(SettingsStore::try_read, cx);
     filemar_ui_base::theme::load_system_accent(cx);
     filemar_ui_base::theme::set_ui_font(font.as_ref());

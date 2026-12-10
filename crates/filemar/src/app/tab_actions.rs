@@ -24,16 +24,16 @@ impl Root {
             BarAction::CloseWindow => self.with_part(window_link::at, window, cx, WindowLink::close),
             BarAction::FocusAddress => self.with_part(navigator::at, window, cx, Navigator::begin_edit),
             BarAction::Refresh(id) => {
-                let list = self
+                let pane = self
                     .workspace
                     .tabs
                     .strip()
                     .tabs()
                     .iter()
                     .find(|t| t.id() == id)
-                    .and_then(|t| t.content().list().cloned());
-                if let Some(list) = list {
-                    list.update(cx, |l, cx| l.refresh(cx));
+                    .and_then(|t| t.content().pane().cloned());
+                if let Some(pane) = pane {
+                    pane.update(cx, |p, cx| p.refresh_by_user(cx));
                 }
             }
             BarAction::MoveToNewWindow { ids } => {

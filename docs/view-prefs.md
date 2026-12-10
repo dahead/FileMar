@@ -34,7 +34,7 @@ Stand: 2026-12-10.
 - **`ViewLife::settings_changed(vcx, cx)`**: der Hook. Er läuft
   - einmal, wenn der Zustand einer View entsteht,
   - bei jeder Einstellungsänderung für jede View, deren Zustand es gibt (gezeigt oder nicht),
-  - bei „Aktualisieren“ (F5) für die gezeigte View.
+  - bei „Aktualisieren“ (F5 oder das Menü des Tabs) für jede View, deren Zustand es gibt.
 - **`Look` je View**: was die View im Hook ableitet und beim Malen durchreicht (Farben der Schilder, Beschriftung
   der Tasten, eigener Abschnitt). Der gemeinsame Teil der First-Person-View und des Platformers liegt in `explore`.
 

@@ -5,8 +5,10 @@ use filemar_core::settings::ClassicMode;
 use filemar_core::settings::ViewId;
 use filemar_i18n::tr_mark;
 use filemar_view::registry::{ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
+use filemar_view::view_cx::ViewMut;
 use filemar_view::view_roles::ListView;
 use filemar_view::view_submenu::SubmenuPart;
+use gpui::App;
 
 /// The state of the details, list, tiles and icon views: always there, as they are the usual views.
 #[derive(Default)]
@@ -68,9 +70,9 @@ impl ViewStates {
         ix == self.classic_ix
     }
 
-    /// The state of view `ix`, made if it was not.
-    pub(super) fn view_mut(&mut self, ix: usize) -> &mut dyn ListView {
-        if self.is_classic(ix) { &mut self.classic } else { self.slots.view_mut(ix) }
+    /// The state of view `ix`, made if it was not (it hears of the settings then).
+    pub(super) fn view_mut(&mut self, ix: usize, vcx: &mut ViewMut<'_>, cx: &mut App) -> &mut dyn ListView {
+        if self.is_classic(ix) { &mut self.classic } else { self.slots.view_mut(ix, vcx, cx) }
     }
 
     /// The state of view `ix` if it was made (the classic views' always is).

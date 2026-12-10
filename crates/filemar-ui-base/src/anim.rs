@@ -20,10 +20,38 @@ pub fn now() -> f64 {
     START.get_or_init(Instant::now).elapsed().as_secs_f64()
 }
 
-/// The duration of a functional animation in seconds of the animation clock ([`now`]), or zero with "Reduce
-/// motion: On".
+/// How much motion the user wants: the setting "Reduce motion" as the animations read it. Whether rendering runs
+/// without a graphics card is asked when it is read, as only the first window finds that out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Motion(ReduceMotion);
+
+impl Motion {
+    /// The motion the settings ask for.
+    pub fn of(settings: &Settings) -> Motion {
+        Motion(settings.appearance.reduce_motion)
+    }
+
+    /// The duration of a functional animation in seconds of the animation clock ([`now`]), or zero with "Reduce
+    /// motion: On".
+    pub fn duration(self, base: Duration) -> f32 {
+        if self.0 == ReduceMotion::On { 0.0 } else { base.as_secs_f32() }
+    }
+
+    /// "Reduce motion: Automatic" without a graphics card: functional animations run at 20 frames per second.
+    pub fn low_frame_rate(self) -> bool {
+        self.0 == ReduceMotion::Automatic && software_rendering()
+    }
+
+    /// Whether decorative transitions (quick look growing, the operations panel fading) are skipped: with "Reduce
+    /// motion: On", and with "Automatic" without a graphics card.
+    pub fn transitions_off(self) -> bool {
+        self.0 == ReduceMotion::On || self.low_frame_rate()
+    }
+}
+
+/// [`Motion::duration`] of the motion the settings ask for.
 pub fn duration(base: Duration, settings: &Settings) -> f32 {
-    if settings.appearance.reduce_motion == ReduceMotion::On { 0.0 } else { base.as_secs_f32() }
+    Motion::of(settings).duration(base)
 }
 
 /// Whether the windows render on a software adapter (WARP, llvmpipe): read once from the first window's GPU.
@@ -50,15 +78,9 @@ pub fn software_rendering() -> bool {
     SOFTWARE.load(Ordering::Relaxed)
 }
 
-/// "Reduce motion: Automatic" without a graphics card: functional animations run at 20 frames per second.
-fn low_frame_rate(settings: &Settings) -> bool {
-    settings.appearance.reduce_motion == ReduceMotion::Automatic && software_rendering()
-}
-
-/// Whether decorative transitions (quick look growing, the operations panel fading) are skipped: with "Reduce
-/// motion: On", and with "Automatic" without a graphics card.
+/// [`Motion::transitions_off`] of the motion the settings ask for.
 pub fn transitions_off(settings: &Settings) -> bool {
-    settings.appearance.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
+    Motion::of(settings).transitions_off()
 }
 
 /// How [`request_frame`] asked for the next frame.
@@ -77,7 +99,7 @@ pub enum Ask {
 /// duration and only show fewer steps. Like GPUI's own request, the next frame renders the view being painted
 /// again (not every view of the window).
 pub fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
-    if !crate::theme::settings(cx).is_some_and(low_frame_rate) {
+    if !crate::theme::settings(cx).is_some_and(|s| Motion::of(s).low_frame_rate()) {
         window.request_animation_frame();
         return Ask::AtOnce;
     }

@@ -3,6 +3,7 @@
 //! compares paths and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
+use super::view_prefs::ViewPrefs;
 use crate::columns::ColumnRegistry;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::RecentPlaces;
@@ -29,6 +30,13 @@ pub trait ViewHost: Sync {
 
     /// Changes with every settings change: a view compares it to follow the settings.
     fn settings_version(&self, cx: &App) -> u64;
+
+    /// The general settings as the views read them; a view hears of a change through
+    /// `ViewLife::settings_changed`.
+    fn prefs<'a>(&self, cx: &'a App) -> &'a ViewPrefs;
+
+    /// The views' own sections of the settings, read-only: a view reads its own with its `Section`.
+    fn view_sections<'a>(&self, cx: &'a App) -> &'a ViewSections;
 
     /// Changes the views' sections of the settings (each view its own, through its `ViewSection`) when `f` returns
     /// `true`; they are saved and every window follows them.

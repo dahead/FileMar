@@ -83,6 +83,7 @@ impl ListPane {
     forward!(show_folder(place: Place));
     forward!(show_from_outside(folder: Place, select: Option<OsString>));
     forward!(go_up());
+    forward!(refresh_by_user());
     forward!(files_changed(folders: &[PathBuf]));
     forward!(open_selected());
     forward!(open_selected_confirmed());

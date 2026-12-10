@@ -5,10 +5,12 @@
 
 use crate::settings_rows::SettingsSpec;
 use crate::view_cmd::{ViewCmd, ViewCmdSpec};
+use crate::view_cx::ViewMut;
 use crate::view_roles::ListView;
 use crate::view_submenu::{SubmenuPart, ViewSubmenu};
 use filemar_core::settings::ViewId;
 use filemar_core::settings::{ClassicMode, ModeId};
+use gpui::App;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -169,9 +171,15 @@ impl ViewSlots {
         Self { registry, slots: (0..count).map(|_| None).collect(), left: vec![false; count] }
     }
 
-    /// The state of view `ix`, made if it was not.
-    pub fn view_mut(&mut self, ix: usize) -> &mut dyn ListView {
-        &mut **self.slots[ix].get_or_insert_with(|| (self.registry.specs()[ix].make)())
+    /// The state of view `ix`, made if it was not; a state made here hears of the settings at once
+    /// (`ViewLife::settings_changed`).
+    pub fn view_mut(&mut self, ix: usize, vcx: &mut ViewMut<'_>, cx: &mut App) -> &mut dyn ListView {
+        let registry = self.registry;
+        &mut **self.slots[ix].get_or_insert_with(|| {
+            let mut view = (registry.specs()[ix].make)();
+            view.settings_changed(vcx, cx);
+            view
+        })
     }
 
     /// The state of view `ix` if it was made.

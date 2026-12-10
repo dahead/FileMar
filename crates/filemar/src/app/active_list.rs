@@ -388,6 +388,7 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
             p.view_command(vc, cx);
         }
         Cmd::ParentFolder => p.go_up(cx),
+        Cmd::Refresh => p.refresh_by_user(cx),
         _ => {
             p.list().update(cx, |l, cx| model_command(l, cmd, cx));
             return;
@@ -400,7 +401,6 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
 fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
     match cmd {
         Cmd::OpenLinkTarget => l.open_link_target(),
-        Cmd::Refresh => l.refresh(cx),
         Cmd::SelectAll => l.select_all(cx),
         Cmd::SelectNone => l.select_none(cx),
         Cmd::InvertSelection => l.invert_selection(cx),

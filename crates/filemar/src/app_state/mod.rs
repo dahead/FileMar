@@ -7,3 +7,4 @@ pub(crate) mod notices;
 pub(crate) mod session_store;
 pub(crate) mod settings_store;
 pub(crate) mod startup;
+pub(crate) mod view_prefs;

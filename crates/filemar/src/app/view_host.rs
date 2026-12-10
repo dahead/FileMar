@@ -5,6 +5,7 @@
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
+use crate::app_state::view_prefs::ViewPrefsStore;
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::ops::clip::CutMark;
@@ -20,6 +21,7 @@ use filemar_platform::{Location, PlaceIcon};
 use filemar_view::columns::ColumnRegistry;
 use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
+use filemar_view::view_prefs::ViewPrefs;
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 use std::sync::Arc;
 
@@ -35,6 +37,14 @@ impl ViewHost for AppViewHost {
 
     fn settings_version(&self, cx: &App) -> u64 {
         SettingsStore::version(cx)
+    }
+
+    fn prefs<'a>(&self, cx: &'a App) -> &'a ViewPrefs {
+        ViewPrefsStore::read(cx)
+    }
+
+    fn view_sections<'a>(&self, cx: &'a App) -> &'a ViewSections {
+        &SettingsStore::read(cx).views
     }
 
     fn change_views(&self, cx: &mut App, f: &mut dyn FnMut(&mut ViewSections) -> bool) -> bool {
