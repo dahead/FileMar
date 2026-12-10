@@ -18,13 +18,25 @@ Entschieden am 2026-12-10:
 - **Detailansicht:** bleibt, wie sie ist.
 - **Zurückgestellt:** eine mitlaufende Angabe der aktuellen Gruppe am oberen Rand, wenn der sichtbare Bereich mitten
   in einer Gruppe beginnt.
+- **Listenansicht** (füllt Spalten von oben nach unten, scrollt seitwärts): Jede Gruppe ist ein Block aus Spalten,
+  die Beschriftung steht oben über dem Block.
+- **Kopf:** überall derselbe: Beschriftung, Anzahl klein in Grau, Linie, rechts die Icons „alle auswählen" und
+  „einklappen". Mockups: https://claude.ai/artifact/8MNHQwUrrC7Mfj1CfzGjY6
 
-Offen: Die Listenansicht füllt Spalten von oben nach unten und scrollt seitwärts. Annahme dort: Eine Gruppe beginnt
-in einer neuen Spalte, die Beschriftung steht oben in dieser Spalte.
+Umsetzung über Typen statt Sonderfälle:
 
-Umsetzung über Typen statt Sonderfälle: ein Typ für die Gruppen der gezeigten Reihenfolge (erste Zeile und Länge
-jeder Gruppe, mit den Fragen „welche Gruppe enthält Zeile x", „wie viele Köpfe liegen davor"), den alle drei Layouts
-benutzen, und ein Typ für den Gruppenkopf (Beschriftung, Anzahl, Aktionen), den jede Ansicht gleich zeichnet.
+- `GroupStarts`: die erste Zeile jeder Gruppe der gezeigten Reihenfolge, mit den Fragen „welche Gruppe enthält
+  Zeile x" und „welche Zeilen hat Gruppe g". Ersetzt die nackte `Arc<[Row]>` in `Layout::Details`.
+- `GridGroups` und `ListGroups`: `GroupStarts` plus die Zeilen bzw. Spalten vor jeder Gruppe, einmal pro Layout
+  berechnet (hängt von der Spaltenzahl ab). `Layout::Grid` und `Layout::List` tragen sie; Position, sichtbare Zeilen
+  und Treffer bleiben aus der Zeile berechnet, ohne Zustand pro Element.
+- `Layout::group_head(g) -> Rect` ersetzt `group_top`, das heute nur die Detailansicht beantwortet. Das Zeichnen der
+  Köpfe wandert aus den Detailzeilen in den gemeinsamen Teil und läuft für alle Layouts darüber.
+- `GroupHead` zeichnet den Kopf und beantwortet, welche `GroupAction` (`SelectAll`, `ToggleCollapsed`) unter dem
+  Zeiger liegt.
+- `Grouping::wants` prüft „klassische Ansicht" statt „hat Spalten"; das Gruppieren selbst bleibt unverändert.
+- Pfeil hoch/runter im Raster springt über Gruppengrenzen in dieselbe Spalte.
+- Einklappen später: Eine eingeklappte Gruppe zählt null Zeilen vor den folgenden Gruppen.
 
 ## 2. Ansicht für Videoordner
 
