@@ -1,0 +1,57 @@
+# Format, lint (Linux and the Windows adapters) and the translation check on every push.
+# Runs on the self-hosted runner with the label `docker` (image node:22-bookworm, 4 cores, 6 GB RAM):
+# every cargo call names its job count, and no release build runs here.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: docker
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages (GPUI's build needs, MinGW for the Windows target)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential clang cmake pkg-config curl ca-certificates \
+            libasound2-dev libfontconfig-dev libssl-dev libzstd-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev \
+            mingw-w64
+
+      # The compiled dependencies (GPUI takes minutes) and the toolchain survive between runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rustup
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: check-
+
+      - name: Rust toolchain (the version pinned in rust-toolchain.toml)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" show active-toolchain || "$HOME/.cargo/bin/rustup" toolchain install
+          "$HOME/.cargo/bin/rustup" target add x86_64-pc-windows-gnu
+
+      - name: Format
+        run: cargo fmt -- --check
+
+      - name: Clippy (Linux, every crate)
+        run: cargo clippy --workspace -j4 -- -D warnings
+
+      - name: Clippy (Windows adapters)
+        run: cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu -j4 -- -D warnings
+
+      - name: Translations
+        run: cargo run -q -j4 -p filemar-i18n -- check
