@@ -148,9 +148,19 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                         .flex()
                         .items_center()
                         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-                        .child(progress_bar(fraction, m::SETTINGS_CHOICE_WIDTH * 1.5, p))
-                        .child(help_text(progress, p))
-                        .child(button("cancel-download", t("common.cancel"), p).on_click(act(|h, cx| h.cancel(cx)))),
+                        // The bar takes what the amount and the button leave, so the button stays inside a narrow page.
+                        .child(
+                            progress_bar(fraction, m::SETTINGS_CHOICE_WIDTH * 1.5, p)
+                                .flex_1()
+                                .min_w(px(m::SETTINGS_SPACE_M * 4.0))
+                                .max_w(px(m::SETTINGS_CHOICE_WIDTH * 1.5)),
+                        )
+                        .child(help_text(progress, p).flex_none())
+                        .child(
+                            button("cancel-download", t("common.cancel"), p)
+                                .flex_none()
+                                .on_click(act(|h, cx| h.cancel(cx))),
+                        ),
                 )
                 .into_any_element()
         }
