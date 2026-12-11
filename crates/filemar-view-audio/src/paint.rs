@@ -1,7 +1,9 @@
 //! One frame of the audio view: the tiles' grid for the list's width and the chosen tile width, then every tile in
 //! view (a track's cover cropped to the tile or, where it has none, a drawn tile with its title; else a plain tile
-//! with icon and name; over the hovered tile its title, artist and length; along the lower edge of the tile in the
-//! player and of the tile the pointer rests on the track's waveform, bright as far as the track has played; the
+//! with icon and name; over the hovered tile its title, artist and length and the button with the play sign; in
+//! the tile in the player the button with the pause sign, or the play sign while paused; along the lower edge of
+//! the tile in the player and of the tile the pointer rests on the track's waveform, bright as far as the track
+//! has played; the
 //! selection, focus and drop marks), the rubber band, the empty folder's message and the scroll bar. While a
 //! track plays in a tile in view, the list repaints by itself to move the waveform's progress. A track the
 //! player could not play is told here.
@@ -120,6 +122,37 @@ pub(crate) fn wave_hit(tile: Rect, p: V2) -> Option<f32> {
     (wave_band(tile).contains(p) && tile.width() > 0.0).then(|| ((p.x - tile.left()) / tile.width()).clamp(0.0, 1.0))
 }
 
+/// What a click on a tile's button does, which is the sign it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ButtonSign {
+    /// Plays the track, or lets it go on.
+    Play,
+    /// Holds the playing track.
+    Pause,
+}
+
+impl ButtonSign {
+    /// The sign of the button of the tile in the player, its track in `phase`.
+    pub(crate) fn in_player(phase: Phase) -> ButtonSign {
+        match phase {
+            Phase::Starting | Phase::Playing => ButtonSign::Pause,
+            Phase::Paused => ButtonSign::Play,
+        }
+    }
+}
+
+/// The middle and the radius of the round button of `tile`.
+fn button(tile: Rect) -> (V2, f32) {
+    (tile.center(), (tile.width() * ts::BUTTON_PART).clamp(ts::BUTTON_LEAST, ts::BUTTON_MOST))
+}
+
+/// Whether window point `p` is on the button of `tile`.
+pub(crate) fn button_hit(tile: Rect, p: V2) -> bool {
+    let (center, radius) = button(tile);
+    let (dx, dy) = (p.x - center.x, p.y - center.y);
+    dx * dx + dy * dy <= radius * radius
+}
+
 /// What one paint knows beside the tiles.
 #[derive(Clone, Copy)]
 struct Scene<'a> {
@@ -201,8 +234,11 @@ fn paint_tiles(
                         (None, Some(progress)) => media_tiles::progress_line(pt, tile, progress),
                         (None, None) => {}
                     }
-                    if let Some(now) = playing {
-                        paint_badge(pt, tile, now.phase());
+                    // The button: always in the tile in the player, else while the pointer is over the tile.
+                    match playing {
+                        Some(now) => paint_button(pt, tile, ButtonSign::in_player(now.phase())),
+                        None if st.hovered => paint_button(pt, tile, ButtonSign::Play),
+                        None => {}
                     }
                 }
             }
@@ -255,20 +291,19 @@ fn paint_wave(pt: &mut Painter, band: Rect, wave: &Waveform, progress: Option<f3
     }
 }
 
-/// Paints the mark of the tile in the player in its upper left corner: a triangle while its track plays, two bars
-/// while it is paused.
-fn paint_badge(pt: &mut Painter, tile: Rect, phase: Phase) {
-    let center = tile.min + v2(ts::BADGE_INSET, ts::BADGE_INSET);
-    pt.circle_filled(center, ts::BADGE, ts::BADGE_DISC);
-    let half = ts::BADGE / 2.0;
-    match phase {
-        Phase::Starting | Phase::Playing => {
+/// Paints the round button in the middle of `tile` with `sign`: a triangle to play, two bars to pause.
+fn paint_button(pt: &mut Painter, tile: Rect, sign: ButtonSign) {
+    let (center, radius) = button(tile);
+    pt.circle_filled(center, radius, ts::BUTTON_DISC);
+    let half = radius * 0.42;
+    match sign {
+        ButtonSign::Play => {
             // Shifted a little to the right, where a triangle's weight lies.
             let left = center.x - half * 0.7;
             let points = [v2(left, center.y - half), v2(left + half * 1.8, center.y), v2(left, center.y + half)];
             pt.polygon(&points, ts::WHITE);
         }
-        Phase::Paused => {
+        ButtonSign::Pause => {
             let bar = v2(half * 0.6, half * 2.0);
             pt.rect(Rect::from_center_size(center - v2(half * 0.55, 0.0), bar), 0.0, ts::WHITE);
             pt.rect(Rect::from_center_size(center + v2(half * 0.55, 0.0), bar), 0.0, ts::WHITE);

@@ -85,6 +85,7 @@ impl ListPane {
     forward!(go_up());
     forward!(refresh_by_user());
     forward!(files_changed(folders: &[PathBuf]));
+    forward!(tab_hidden());
     forward!(open_selected());
     forward!(open_selected_confirmed());
     forward!(open_selected_in_new_tabs());

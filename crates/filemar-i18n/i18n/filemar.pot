@@ -691,6 +691,9 @@ msgstr ""
 msgid "cmd.list"
 msgstr ""
 
+msgid "cmd.media_views"
+msgstr ""
+
 msgid "cmd.medium_icons"
 msgstr ""
 

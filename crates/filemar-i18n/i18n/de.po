@@ -691,6 +691,9 @@ msgstr "Bibliothek"
 msgid "cmd.list"
 msgstr "Liste"
 
+msgid "cmd.media_views"
+msgstr "Medien"
+
 msgid "cmd.medium_icons"
 msgstr "Mittelgroße Symbole"
 

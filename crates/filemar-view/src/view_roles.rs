@@ -83,6 +83,9 @@ pub enum ListChange<'a> {
     /// File operations (or tagging, or another window) changed these folders: the views' scanned subfolders among
     /// them are read again (the watcher sees only the shown folder).
     FoldersChanged(&'a [LocalPath]),
+    /// The list is on screen no more: its tab gave way to another one. It stays as it is and is shown again when
+    /// the user comes back to its tab.
+    Hidden,
 }
 
 /// A view's frame: what moves before the paint, and the paint.

@@ -32,6 +32,11 @@ impl FileList {
         own.map(|i| self.core.listing().file_type(i)).chain(self.core.deep().types())
     }
 
+    /// The list's tab gave way to another one: the views hear that they are on screen no more.
+    pub(in crate::list) fn tab_hidden(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
+        self.broadcast(views, filemar_view::view_roles::ListChange::Hidden, cx);
+    }
+
     /// File operations changed `folders`: search hits, the compare view, the items selected below the shown folder
     /// and the views' scanned subfolders follow. The shown folder is read again when it is one of them and has no
     /// watcher (a server, the trash); a watched folder follows through its watcher.

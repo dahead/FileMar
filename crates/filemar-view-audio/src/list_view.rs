@@ -1,20 +1,22 @@
 //! The audio view behind [`ListView`](filemar_view::view_roles::ListView). Its mouse is the list's own rows on
 //! the tiles' grid: presses, moves, releases and the wheel are all handed on. Its keys are the list's too. Its own
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
-//! settings, the place of the rename field on a tile, its workers' answers, and the player: a plain click on a
-//! track's tile plays it from its start, pauses it, lets it go on or jumps to the clicked place of its waveform,
-//! Esc and a double click (which opens the track in its program) end what plays, and leaving the folder or the
-//! view ends the track the view started (by dropping its `Started`).
+//! settings, the place of the rename field on a tile, its workers' answers, and the player: a click on a tile's
+//! round button plays its track from the start, pauses it or lets it go on (the press is the button's alone, so
+//! it neither selects nor opens the item), a plain click into the waveform of the track in the player jumps to
+//! that place, Esc ends what plays, a double click (which opens the item in its program) pauses it, the list's
+//! tab giving way to another one pauses the track the view started, and leaving the folder or the view ends it
+//! (by dropping its `Started`).
 
 use super::{AudioWall, PREFS, Started};
-use crate::model::TILE_SIZES;
-use crate::paint::{track_in, wave_hit};
+use crate::model::{TILE_SIZES, TrackKey};
+use crate::paint::{ButtonSign, button_hit, track_in, wave_hit};
 use crate::tracks::TrackMsg;
 use crate::waves::WaveMsg;
 use filemar_core::keys::Key;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{ItemIx, Row};
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
 use filemar_view::media_tiles;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -47,10 +49,17 @@ impl ViewPaint for AudioWall {
 
 impl ViewMouse for AudioWall {
     fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
-        // A double click opens the item in its program: the player does not sound beside that.
-        if e.button == MouseButton::Left && e.click_count >= 2 {
-            vcx.host().audio().stop();
-            self.started = None;
+        if e.button == MouseButton::Left {
+            // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
+            if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
+                self.pressed = Some(key);
+                return PressTo::Taken;
+            }
+            // A double click opens the item in its program: the player does not sound beside that.
+            let audio = vcx.host().audio();
+            if e.click_count >= 2 && audio.state().active().is_some_and(|now| now.phase() != Phase::Paused) {
+                audio.pause();
+            }
         }
         PressTo::Rows
     }
@@ -65,14 +74,24 @@ impl ViewMouse for AudioWall {
         Some(if over || left { RowsMove::Move { left } } else { RowsMove::Exit })
     }
 
-    /// The rows take the release after this: the row they hold pressed, if any, is still known here, and it is
-    /// gone once the press became a drag.
+    /// A release on the button the press went down on is its click. Any other release is the rows', after this:
+    /// the row they hold pressed, if any, is still known here, and it is gone once the press became a drag.
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
-        let plain_click = e.button == MouseButton::Left && e.click_count == 1 && !e.modifiers.modified();
-        if plain_click && let Some(row) = vcx.core.pointer().pressed {
-            self.clicked(vcx, row, V2::from_point(e.position));
+        if e.button != MouseButton::Left {
+            return false;
         }
-        e.button == MouseButton::Left
+        let at = V2::from_point(e.position);
+        if let Some(pressed) = self.pressed.take() {
+            if self.button_under(vcx, at).is_some_and(|key| key == pressed) {
+                self.button_clicked(vcx, pressed);
+            }
+            return false;
+        }
+        let plain_click = e.click_count == 1 && !e.modifiers.modified();
+        if plain_click && let Some(row) = vcx.core.pointer().pressed {
+            self.clicked(vcx, row, at);
+        }
+        true
     }
 
     fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollWheelEvent, _: &mut App) -> bool {
@@ -81,24 +100,28 @@ impl ViewMouse for AudioWall {
 }
 
 impl AudioWall {
-    /// A plain click on the tile in `row`, released at `at`: the tile of the track in the player pauses it, lets
-    /// it go on or, in its waveform, jumps to the place clicked; another track's tile plays that track from its
-    /// start. A click on any other tile is the list's alone.
-    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
-        let Some(key) = track_in(vcx, row) else { return };
+    /// The tile of `row` in the window.
+    fn tile_of(vcx: &ViewMut<'_>, row: Row) -> Rect {
+        let viewport = vcx.core.viewport();
+        viewport.layout().item_rect(row).translate(viewport.origin())
+    }
+
+    /// The track whose button is at window point `p`: the button of the hovered tile or of the tile in the
+    /// player, the only ones that show it.
+    fn button_under(&self, vcx: &ViewMut<'_>, p: V2) -> Option<TrackKey> {
+        let row = vcx.core.pointer().hovered?;
+        let key = track_in(vcx, row)?;
+        button_hit(Self::tile_of(vcx, row), p).then_some(key)
+    }
+
+    /// A click on the button of track `key`: the track in the player pauses or goes on, any other track plays
+    /// from its start in its place.
+    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>, key: TrackKey) {
         let audio = vcx.host().audio();
         let state = audio.state();
-        match state.active().filter(|now| *now.track() == key.path) {
-            Some(now) => {
-                let viewport = vcx.core.viewport();
-                let tile = viewport.layout().item_rect(row).translate(viewport.origin());
-                let length = now.length().or(self.tracks.info(&key).and_then(|info| info.tags.length));
-                match (wave_hit(tile, at).zip(length), now.phase()) {
-                    (Some((fraction, length)), _) => audio.seek(TrackPosition::at_fraction(fraction, length)),
-                    (None, Phase::Starting | Phase::Playing) => audio.pause(),
-                    (None, Phase::Paused) => audio.resume(),
-                }
-            }
+        match state.active().filter(|now| *now.track() == key.path).map(|now| ButtonSign::in_player(now.phase())) {
+            Some(ButtonSign::Pause) => audio.pause(),
+            Some(ButtonSign::Play) => audio.resume(),
             None => {
                 audio.set_volume(self.prefs.volume);
                 // The track started before, if it still plays, ends by the new one taking its place.
@@ -106,6 +129,20 @@ impl AudioWall {
             }
         }
         vcx.notify();
+    }
+
+    /// A plain click on the tile in `row`, released at `at`: in the waveform of the track in the player it jumps
+    /// to the place clicked. Everything else of the click is the list's.
+    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
+        let Some(key) = track_in(vcx, row) else { return };
+        let audio = vcx.host().audio();
+        let state = audio.state();
+        let Some(now) = state.active().filter(|now| *now.track() == key.path) else { return };
+        let length = now.length().or(self.tracks.info(&key).and_then(|info| info.tags.length));
+        if let Some((fraction, length)) = wave_hit(Self::tile_of(vcx, row), at).zip(length) {
+            audio.seek(TrackPosition::at_fraction(fraction, length));
+            vcx.notify();
+        }
     }
 }
 
@@ -159,12 +196,25 @@ impl ViewLife for AudioWall {
         }
     }
 
-    fn on_change(&mut self, _: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
+    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
         match change {
             ListChange::Leaving(_) => {
                 self.tracks.folder_left();
                 self.waves.left();
                 self.started = None;
+            }
+            ListChange::Hidden => {
+                // The track goes on when the user comes back and clicks its button.
+                let audio = vcx.host().audio();
+                let playing = |started: &Started| {
+                    audio
+                        .state()
+                        .active()
+                        .is_some_and(|now| now.track() == started.track() && now.phase() != Phase::Paused)
+                };
+                if self.started.as_ref().is_some_and(playing) {
+                    audio.pause();
+                }
             }
             ListChange::Applied(_) | ListChange::FoldersChanged(_) => {}
         }

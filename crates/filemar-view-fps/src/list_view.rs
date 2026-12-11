@@ -107,7 +107,7 @@ impl ViewLife for Fps {
             ListChange::Applied(applied) => {
                 self.watch.live.changes(vcx, applied, &self.level, &self.paint.sprites, self.prefs.motion)
             }
-            ListChange::FoldersChanged(_) => {}
+            ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

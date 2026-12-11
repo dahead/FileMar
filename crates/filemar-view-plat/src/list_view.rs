@@ -156,7 +156,7 @@ impl ViewLife for Plat {
                     self.watch.changes(&vcx.read(), applied, removed);
                 }
             }
-            ListChange::FoldersChanged(_) => {}
+            ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

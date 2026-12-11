@@ -190,6 +190,7 @@ impl ViewLife for Scape {
                     vcx.notify();
                 }
             }
+            ListChange::Hidden => {}
         }
     }
 

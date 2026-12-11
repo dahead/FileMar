@@ -80,7 +80,7 @@ impl ViewLife for Timeline {
         match change {
             ListChange::Leaving(_) => {}
             ListChange::Applied(applied) => self.changes(vcx, applied),
-            ListChange::FoldersChanged(_) => {}
+            ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

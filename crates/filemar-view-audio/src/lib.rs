@@ -2,10 +2,12 @@
 //! many in a line as the list's width holds. A track's tile is filled by its cover: the picture in the file, else
 //! the folder's `cover.jpg` or `folder.jpg`, else a drawn tile with the title on a color made from the album's
 //! name ([`tracks`]); folders and other files are plain dark tiles with icon and name. A tile shows no text until
-//! the pointer is over it: then its title, artist and length stand on a dark fade above its lower edge. A click
-//! on a track's tile plays the track from its start through the program's one player; a second click pauses it,
-//! Esc ends it, and so does leaving the folder or the view or closing the tab ([`Started`]), while scrolling
-//! and showing another tab do not. The tile of the track in
+//! the pointer is over it: then its title, artist and length stand on a dark fade above its lower edge, and a
+//! round button with a play sign in its middle. A click on that button plays the track from its start through
+//! the program's one player; the button then shows a pause sign and stays, and a click on it pauses the track or
+//! lets it go on. A click elsewhere on a tile selects it and a double click opens it in its program, as in every
+//! view. Esc ends the track, and so does leaving the folder or the view or closing the tab ([`Started`]);
+//! showing another tab pauses it, scrolling changes nothing. The tile of the track in
 //! the player shows the track's waveform along its lower edge as its progress line, and a click into it jumps to
 //! that place ([`waves`]); a tile the pointer rests on shows its waveform too. Nothing sounds on hovering. The
 //! view scans nothing: items, order and selection are the list's, and its tiles are the list's own grid
@@ -22,7 +24,7 @@ mod theme;
 mod tracks;
 mod waves;
 
-use crate::model::AudioPrefs;
+use crate::model::{AudioPrefs, TrackKey};
 use crate::tracks::Tracks;
 use crate::waves::Waves;
 use filemar_core::settings::{ModeId, ViewId};
@@ -49,7 +51,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.music"),
-        submenu: None,
+        submenu: Some(filemar_view::view_submenu::ViewSubmenu::MediaViews),
         part: SubmenuPart::First,
     }],
     commands: &[],
@@ -76,6 +78,8 @@ pub(crate) struct AudioWall {
     waves: Waves,
     /// The track this view put into the player.
     started: Option<Started>,
+    /// The track whose button the pointer went down on and has not come up from yet.
+    pressed: Option<TrackKey>,
 }
 
 /// A track a view put into the player. Dropping it (the view or its folder is left, the tab is closed) ends the

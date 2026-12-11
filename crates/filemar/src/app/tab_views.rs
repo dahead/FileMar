@@ -1,5 +1,5 @@
 //! The workspace's tab views: each shown tab's file list or jobs view, made the first time the tab is shown (restored
-//! tabs load lazily), the subscriptions to the lists, the keyboard for a view a tab swapped in, and the saved
+//! tabs load lazily), word to a list whose tab gave way to another one, the subscriptions to the lists, the keyboard for a view a tab swapped in, and the saved
 //! searches' renames that tabs not shown yet follow. A part of the workspace: it works on the tabs the workspace
 //! hands it.
 
@@ -16,6 +16,8 @@ pub(super) struct TabViews {
     list_subs: Vec<(TabId, Subscription)>,
     /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
     refocus: bool,
+    /// The tabs on screen when the views were last looked after: the active one and its other half.
+    shown: Vec<TabId>,
 }
 
 impl TabViews {
@@ -36,6 +38,24 @@ impl TabViews {
         }
         if std::mem::take(&mut self.refocus) {
             wcx.request(WindowRequest::FocusList);
+        }
+        self.tell_hidden(tabs, wcx);
+    }
+
+    /// Tells the lists of the tabs that were on screen and are not any more (a closed tab's list is gone with it).
+    fn tell_hidden(&mut self, tabs: &Tabs, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        let open = tabs.strip().tabs();
+        let shown: Vec<TabId> =
+            [Some(tabs.strip().active()), tabs.other_half()].into_iter().flatten().map(|ix| open[ix].id()).collect();
+        if shown == self.shown {
+            return;
+        }
+        for hidden in std::mem::replace(&mut self.shown, shown.clone()) {
+            if !shown.contains(&hidden)
+                && let Some(pane) = open.iter().find(|tab| tab.id() == hidden).and_then(|tab| tab.content().pane())
+            {
+                pane.clone().update(wcx.cx, |pane, cx| pane.tab_hidden(cx));
+            }
         }
     }
 

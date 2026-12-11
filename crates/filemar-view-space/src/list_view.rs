@@ -65,7 +65,7 @@ impl ViewLife for Space {
         match change {
             ListChange::Leaving(_) => {}
             ListChange::Applied(applied) => self.changes(!applied.is_empty()),
-            ListChange::FoldersChanged(_) => {}
+            ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

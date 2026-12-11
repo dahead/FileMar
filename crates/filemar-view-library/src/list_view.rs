@@ -58,6 +58,7 @@ impl ViewLife for Library {
             ListChange::Leaving(_) => {}
             ListChange::Applied(applied) => self.changes(vcx, &applied.updated),
             ListChange::FoldersChanged(folders) => self.folders_changed(vcx, folders),
+            ListChange::Hidden => {}
         }
     }
 

@@ -4,9 +4,8 @@
 //! order changes at once for the caller and the thread confirms. The device is opened when a track starts and
 //! given back when it ends. When the device goes away while a track plays (headphones pulled), the thread opens
 //! the system's new default device and goes on at the place reached. A jump opens the file anew at the place
-//! asked for, so the thread never waits for a device that may be gone. A track's first moment fades in, which
-//! keeps the first click of a double click from being heard. A track that cannot be played is told as a
-//! [`Failure`], once.
+//! asked for, so the thread never waits for a device that may be gone. A track that cannot be played is told as
+//! a [`Failure`], once.
 
 use crate::{AudioError, TrackPosition, Volume};
 use filemar_fs::path::LocalPath;
@@ -24,8 +23,6 @@ const TICK: Duration = Duration::from_millis(100);
 /// How often and how far apart a new device is looked for after the old one went away.
 const DEVICE_TRIES: u32 = 10;
 const DEVICE_WAIT: Duration = Duration::from_millis(300);
-/// How long a track played from its start takes to reach its loudness.
-const FADE_IN: Duration = Duration::from_millis(250);
 
 /// The program's sound as its callers use it. Every call returns at once; the sound follows on the player's own
 /// thread.
@@ -306,11 +303,7 @@ impl Opened {
         if paused {
             player.pause();
         }
-        if self.at == TrackPosition::START {
-            player.append(self.decoder.fade_in(FADE_IN));
-        } else {
-            player.append(self.decoder);
-        }
+        player.append(self.decoder);
         player
     }
 }

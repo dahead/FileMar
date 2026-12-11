@@ -691,6 +691,9 @@ msgstr "Library"
 msgid "cmd.list"
 msgstr "List"
 
+msgid "cmd.media_views"
+msgstr "Media"
+
 msgid "cmd.medium_icons"
 msgstr "Medium icons"
 

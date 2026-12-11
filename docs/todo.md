@@ -117,7 +117,8 @@ Offen:
 
 ## 3. Ansicht für Audioordner
 
-Umgesetzt am 2026-12-11 als Crate `filemar-view-audio` (Modus „Musik"), noch nicht im laufenden Programm erprobt.
+Umgesetzt am 2026-12-11 als Crate `filemar-view-audio` (Modus „Musik", mit der Video-Ansicht im Untermenü
+„Medien" des Ansicht-Menüs), noch nicht im laufenden Programm erprobt.
 
 Aussehen und Bedienung:
 
@@ -138,13 +139,18 @@ Aussehen und Bedienung:
   unteren Rand, einmal auf einem Worker berechnet und im Cache abgelegt. Sie erscheint in der Kachel des Stücks im
   Spieler (hell bis zur erreichten Stelle) und in der Kachel, auf der die Maus 150 ms ruht. Ein Klick in sie
   springt an die Stelle. Bis sie berechnet ist, zeigt die spielende Kachel die schlichte Fortschrittslinie.
-- **Abspielen:** der einfache Klick markiert die Kachel und spielt die Datei von vorn ab, ein zweiter pausiert, Esc
-  stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler trägt oben links ein Zeichen (Dreieck beim
-  Spielen, zwei Balken bei Pause) und ist nur mit dem Rahmen markiert, nicht getönt.
-- **Ende des Stücks:** es endet an seinem Ende, bei Esc, beim Doppelklick, beim Verlassen des Ordners oder der
-  Ansicht und beim Schließen des Tabs. Beim Scrollen und beim Wechsel auf einen anderen Tab läuft es weiter.
-- **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht. Der erste
-  Klick eines Doppelklicks startet das Stück schon; damit er nicht zu hören ist, blendet ein Stück in 250 ms ein.
+- **Abspielen:** die überfahrene Kachel zeigt in ihrer Mitte einen runden Knopf mit Play-Zeichen. Ein Klick darauf
+  spielt die Datei von vorn ab; der Knopf zeigt dann das Pause-Zeichen und bleibt stehen, auch ohne Maus, ein
+  Klick darauf pausiert und setzt fort. Der Druck auf den Knopf gehört ihm allein: er markiert, öffnet und zieht
+  nichts. Esc stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler ist nur mit dem Rahmen
+  markiert, nicht getönt.
+- **Klick und Doppelklick** auf die Kachel neben dem Knopf sind die der Liste: der Klick markiert, Doppelklick und
+  Enter öffnen immer das Standardprogramm (ein spielendes Stück pausiert dabei), Strg und Umschalt markieren wie
+  in jeder Ansicht.
+- **Ende und Pause des Stücks:** es endet an seinem Ende, bei Esc, beim Verlassen des Ordners oder der Ansicht und
+  beim Schließen des Tabs. Beim Wechsel auf einen anderen Tab pausiert es (`ListChange::Hidden`, das die App
+  einer Liste meldet, deren Tab nicht mehr zu sehen ist) und geht erst auf einen Klick auf den Knopf weiter. Beim
+  Scrollen läuft es weiter.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
 - **Server und Archive:** schlichte Kacheln, weder Cover noch Abspielen.
 
@@ -190,5 +196,6 @@ Technik:
 Offen:
 
 - **Erproben:** die Ansicht ist gebaut und gelintet, aber noch nie gelaufen. Zu prüfen sind Cover (eingebettet,
-  Ordnerbild, erzeugt), Hover-Zeile, Abspielen, Pause, Springen in der Wellenform, Esc, das Ende beim Verlassen
-  des Ordners, die Lautstärke und der Gerätewechsel, unter Linux und Windows.
+  Ordnerbild, erzeugt), Hover-Zeile, der Knopf (Abspielen, Pause, Fortsetzen), Springen in der Wellenform, Esc,
+  die Pause beim Tab-Wechsel, das Ende beim Verlassen des Ordners, die Lautstärke und der Gerätewechsel, unter
+  Linux und Windows.

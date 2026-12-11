@@ -44,7 +44,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.videos"),
-        submenu: None,
+        submenu: Some(filemar_view::view_submenu::ViewSubmenu::MediaViews),
         part: SubmenuPart::First,
     }],
     commands: &[],

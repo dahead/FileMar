@@ -164,7 +164,7 @@ impl ViewLife for Metro {
                     self.swap_tree(tree, None);
                 }
             }
-            ListChange::FoldersChanged(_) => {}
+            ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

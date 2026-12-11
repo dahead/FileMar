@@ -179,7 +179,7 @@ impl ViewLife for VideoWall {
                 self.preview.folder_left();
                 self.player.stop();
             }
-            ListChange::Applied(_) | ListChange::FoldersChanged(_) => {}
+            ListChange::Applied(_) | ListChange::FoldersChanged(_) | ListChange::Hidden => {}
         }
     }
 

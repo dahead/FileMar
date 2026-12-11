@@ -39,8 +39,9 @@ pub(crate) const WAVE_FADE: f32 = 16.0;
 /// The bars not played yet.
 pub(crate) const WAVE_AHEAD: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 0.38 };
 
-/// The mark of the tile in the player (playing or paused): its size, its distance from the tile's corner and the
-/// dark disc under it.
-pub(crate) const BADGE: f32 = 10.0;
-pub(crate) const BADGE_INSET: f32 = 16.0;
-pub(crate) const BADGE_DISC: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.55 };
+/// The round button in the middle of a track's tile: its radius as a part of the tile's width, the least and the
+/// most it is, and the dark disc under its sign.
+pub(crate) const BUTTON_PART: f32 = 0.16;
+pub(crate) const BUTTON_LEAST: f32 = 13.0;
+pub(crate) const BUTTON_MOST: f32 = 26.0;
+pub(crate) const BUTTON_DISC: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.6 };
