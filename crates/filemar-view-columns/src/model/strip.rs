@@ -4,7 +4,7 @@ use super::{ColumnId, ColumnWidth};
 use filemar_ui_base::geom::{Rect, V2, v2};
 
 /// The geometry of the strip in one frame: `columns` columns of one width side by side from the view's left edge,
-/// scrolled sideways by `scroll` (never past its ends).
+/// scrolled sideways by `scroll`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Strip {
     area: Rect,
@@ -16,6 +16,8 @@ pub(crate) struct Strip {
 /// What of the strip lies under a point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StripHit {
+    /// The line at the right edge of column `column`, which changes the columns' width when dragged.
+    Divider(ColumnId),
     /// Row `row` of column `column`.
     Row { column: ColumnId, row: usize },
     /// Column `column`, beside its rows.
@@ -26,12 +28,11 @@ pub(crate) enum StripHit {
 
 impl Strip {
     /// The strip of `columns` columns `width` wide in the view `area` (a view narrower than a column has columns
-    /// as wide as itself), scrolled by `scroll`, brought into its range.
+    /// as wide as itself), scrolled by `scroll`. On its way to where it rests the strip may be scrolled past its
+    /// right end.
     pub(crate) fn new(area: Rect, width: ColumnWidth, columns: usize, scroll: f32) -> Strip {
         let width = width.as_points().min(area.width()).max(1.0);
-        let mut strip = Strip { area, width, columns, scroll: 0.0 };
-        strip.scroll = scroll.clamp(0.0, strip.max_scroll());
-        strip
+        Strip { area, width, columns, scroll: scroll.max(0.0) }
     }
 
     /// The strip at rest while column `active` is the shown folder's ([`Self::rest`]).
@@ -70,7 +71,23 @@ impl Strip {
         (at >= 0.0 && (at as usize) < self.columns).then(|| ColumnId::new(at as usize))
     }
 
-    /// What lies under window point `p`; `row_at` tells the row of a column under it.
+    /// The column whose right edge is within `grip` of window point `p`.
+    pub(crate) fn divider_at(&self, p: V2, grip: f32) -> Option<ColumnId> {
+        if !self.area.contains(p) {
+            return None;
+        }
+        let x = p.x - self.area.left() + self.scroll;
+        let edge = (x / self.width).round();
+        let near = edge >= 1.0 && (edge as usize) <= self.columns && (x - edge * self.width).abs() <= grip;
+        near.then(|| ColumnId::new(edge as usize - 1))
+    }
+
+    /// The width that puts the right edge of column `divider` at window x `x`, the strip scrolled as it is.
+    pub(crate) fn width_for(&self, divider: ColumnId, x: f32) -> ColumnWidth {
+        ColumnWidth::points((x - self.area.left() + self.scroll) / (divider.position() + 1) as f32)
+    }
+
+    /// What lies under window point `p`, the dividers left aside; `row_at` tells the row of a column under it.
     pub(crate) fn hit(&self, p: V2, row_at: impl FnOnce(ColumnId) -> Option<usize>) -> StripHit {
         match self.column_at(p) {
             Some(column) => row_at(column).map_or(StripHit::Column(column), |row| StripHit::Row { column, row }),

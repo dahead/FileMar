@@ -6,6 +6,7 @@
 use super::{Columns, LOOK};
 use crate::model::IconSize;
 use crate::sides::ReadMsg;
+use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::V2;
@@ -64,10 +65,16 @@ impl ViewCommands for Columns {
 impl ViewLife for Columns {
     fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
         let prefs = vcx.host().prefs(cx);
-        (self.colors, self.scroll_lines) = (prefs.folder_colors.clone(), prefs.scroll_lines.get());
+        (self.colors, self.scroll_lines, self.motion) =
+            (prefs.folder_colors.clone(), prefs.scroll_lines.get(), prefs.motion);
         self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
         self.sides.settings_changed();
         vcx.notify();
+    }
+
+    /// The view was switched to: the strip stands where it rests, without gliding there.
+    fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
+        (self.slide, self.glide) = (None, None);
     }
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {

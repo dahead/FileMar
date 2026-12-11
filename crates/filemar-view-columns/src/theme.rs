@@ -16,6 +16,8 @@ pub(crate) const ARROW_LINE: f32 = 1.4;
 pub(crate) const ARROW_ROOM: f32 = ARROW + ARROW_PAD + 2.0;
 /// How long the cursor rests on a folder before the peek column shows it.
 pub(crate) const PEEK_WAIT: Duration = Duration::from_millis(150);
+/// How long the strip takes to glide to where it rests.
+pub(crate) const STRIP_GLIDE: Duration = Duration::from_millis(150);
 /// Width of the hairline at a column's right edge.
 pub(crate) const DIVIDER: f32 = 1.0;
 

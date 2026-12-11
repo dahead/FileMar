@@ -4,11 +4,12 @@
 
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
-use crate::model::{ColumnRole, ColumnWidth, IconSize, SideState, Strip};
+use crate::model::{ColumnRole, IconSize, SideState, Strip, StripHit};
 use crate::sides::SideColumn;
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
 use filemar_i18n::t;
+use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
@@ -16,7 +17,7 @@ use filemar_view::paint::{self, IconCtx, ListedItem};
 use filemar_view::rows::THUMBNAIL_MIN;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, with_icons};
-use gpui::{App, Bounds, Hitbox, Pixels, Window};
+use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Window};
 
 /// What a side column's paint needs besides the column.
 pub(crate) struct SideFrame<'a> {
@@ -56,10 +57,24 @@ impl Columns {
         // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
         let active = self.sides.active();
         let slots = active.position() + 1 + usize::from(self.sides.local());
-        let strip = match self.slide {
-            Some(scroll) => Strip::new(area, ColumnWidth::default(), slots, scroll),
-            None => Strip::resting(area, ColumnWidth::default(), slots, active),
+        let width = self.live.unwrap_or(self.prefs.width());
+        let resting = Strip::resting(area, width, slots, active);
+        let (now, glide) = (filemar_ui_base::anim::now(), self.motion.duration(tc::STRIP_GLIDE));
+        let scroll = match self.slide {
+            // Scrolled by the user: it stays there, and a later glide starts from there.
+            Some(scroll) => {
+                let scroll = scroll.min(resting.max_scroll());
+                self.glide = Some(Anim::new(scroll));
+                scroll
+            }
+            None => {
+                let anim = self.glide.get_or_insert(Anim::new(resting.scroll()));
+                anim.set(resting.scroll(), now, glide);
+                anim.get(now, glide)
+            }
         };
+        let gliding = self.slide.is_none() && self.glide.is_some_and(|anim| anim.is_moving(now, glide));
+        let strip = Strip::new(area, width, slots, scroll);
         self.strip = Some(strip);
         let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
         vcx.core.pointer_mut().pos = pointer.at;
@@ -91,7 +106,10 @@ impl Columns {
         if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
             vcx.notify(); // the tooltip target moved (render places it)
         }
-        if self.active.pressed() && vcx.core.band_autoscroll() {
+        if self.resize.is_some() || (pointer.over && matches!(self.hit(pointer.at), StripHit::Divider(_))) {
+            window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
+        }
+        if gliding || (self.active.pressed() && vcx.core.band_autoscroll()) {
             filemar_ui_base::anim::request_frame(window, cx);
         }
     }

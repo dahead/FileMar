@@ -1033,6 +1033,12 @@ msgstr "The click on an item in another column that takes the tab to that column
 msgid "columns.unreadable"
 msgstr "This folder can't be read."
 
+msgid "columns.width"
+msgstr "Column width"
+
+msgid "columns.width_help"
+msgstr "The width of every column, in points. Dragging the line between two columns changes it too."
+
 msgid "common.about_filemar"
 msgstr "About filemar"
 

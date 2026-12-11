@@ -1,5 +1,6 @@
 //! How a side column changes the tab's folder, and the view's section of the settings.
 
+use super::ColumnWidth;
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
@@ -29,4 +30,16 @@ impl Choice for SideClick {
 #[serde(default)]
 pub(crate) struct ColumnsSection {
     pub(crate) side_click: SideClick,
+    width: ColumnWidth,
+}
+
+impl ColumnsSection {
+    /// The width of every column, within its limits (a file another version wrote may hold any width).
+    pub(crate) fn width(&self) -> ColumnWidth {
+        ColumnWidth::points(self.width.as_points())
+    }
+
+    pub(crate) fn set_width(&mut self, width: ColumnWidth) {
+        self.width = width;
+    }
 }

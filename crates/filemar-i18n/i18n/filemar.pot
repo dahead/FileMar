@@ -1033,6 +1033,12 @@ msgstr ""
 msgid "columns.unreadable"
 msgstr ""
 
+msgid "columns.width"
+msgstr ""
+
+msgid "columns.width_help"
+msgstr ""
+
 msgid "common.about_filemar"
 msgstr ""
 

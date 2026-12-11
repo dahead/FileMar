@@ -1033,6 +1033,12 @@ msgstr "Der Klick auf ein Element einer anderen Spalte, mit dem der Tab in den O
 msgid "columns.unreadable"
 msgstr "Dieser Ordner lässt sich nicht lesen."
 
+msgid "columns.width"
+msgstr "Spaltenbreite"
+
+msgid "columns.width_help"
+msgstr "Die Breite jeder Spalte in Punkten. Ziehen an der Linie zwischen zwei Spalten ändert sie ebenfalls."
+
 msgid "common.about_filemar"
 msgstr "Über filemar"
 

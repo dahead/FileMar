@@ -9,8 +9,9 @@
 //! list itself: its rows are the details view's rows with only the name, without a column header, so the
 //! selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items, the filter and
 //! type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. The strip of
-//! columns rests at its right end after every change of the folder; Shift+wheel or a sideways wheel scrolls it,
-//! the wheel over a column scrolls that column. A click on a row of a parent folder's column takes the tab to that
+//! columns glides to its right end after every change of the folder; Shift+wheel or a sideways wheel scrolls it,
+//! the wheel over a column scrolls that column. Every column has the same width, a setting; dragging the line at
+//! a column's right edge changes it. A click on a row of a parent folder's column takes the tab to that
 //! column's folder and selects the row's item (a single click, or only a double click: a setting); a double click
 //! on a file opens it, a middle click on a folder opens it in a new tab. Left goes to the parent folder and selects
 //! the folder left, Right goes into the folder under the cursor and to its first item ([`keys`]). A place that is
@@ -29,10 +30,11 @@ mod settings;
 mod sides;
 mod theme;
 
-use crate::model::{ColumnId, ColumnsLook, ColumnsSection, Strip};
+use crate::model::{ColumnId, ColumnWidth, ColumnsLook, ColumnsSection, Strip};
 use filemar_core::folder_colors::FolderColors;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
+use filemar_ui_base::anim::{Anim, Motion};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::pen::Pen;
 use filemar_view::registry::{DeepUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
@@ -93,11 +95,19 @@ pub(crate) struct Columns {
     /// `settings_changed`.
     prefs: std::sync::Arc<ColumnsSection>,
     scroll_lines: u32,
+    /// How much the view animates, from the last `settings_changed`.
+    motion: Motion,
     /// The strip's geometry in the last paint.
     strip: Option<Strip>,
     /// How far the user scrolled the strip sideways (`None`: it rests at its right end, as after every change of
     /// the folder).
     slide: Option<f32>,
+    /// The strip's scroll on its way to where it rests (`None` before the first frame of the view).
+    glide: Option<Anim>,
+    /// The column whose divider the pointer drags, and the width the columns have meanwhile (it reaches the
+    /// settings on release).
+    resize: Option<ColumnId>,
+    live: Option<ColumnWidth>,
     /// The side column's row under the pointer.
     hover: Option<(ColumnId, usize)>,
     /// The side column whose scroll bar the pointer drags.
