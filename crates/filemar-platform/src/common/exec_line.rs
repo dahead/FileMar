@@ -129,6 +129,13 @@ impl<C: ExecCode> ExecLine<C> {
         self.0.first()?.text().filter(|p| !p.is_empty())
     }
 
+    /// The line without the arguments `dropped` accepts; the program (the first argument) always stays.
+    pub fn without_args(&self, dropped: impl Fn(&ExecArg<C>) -> bool) -> ExecLine<C> {
+        ExecLine(
+            self.0.iter().enumerate().filter(|(i, arg)| *i == 0 || !dropped(arg)).map(|(_, a)| a.clone()).collect(),
+        )
+    }
+
     /// Some argument holds a code `wanted` accepts.
     pub fn uses(&self, wanted: impl Fn(C) -> bool) -> bool {
         self.0.iter().flat_map(|a| &a.0).any(|p| matches!(p, ExecPiece::Code { code, .. } if wanted(*code)))

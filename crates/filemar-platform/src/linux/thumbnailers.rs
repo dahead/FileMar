@@ -48,6 +48,40 @@ impl ExecCode for ThumbCode {
     }
 }
 
+/// A thumbnailer program that can draw a decoration of its own onto the picture, and the option that asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Decorator {
+    /// `ffmpegthumbnailer`: `-f` draws a film strip along the picture's left and right edge. Its thumbnailer file
+    /// asks for it, and the strip's width follows the video's size, so it differs from picture to picture.
+    FfmpegThumbnailer,
+}
+
+impl Decorator {
+    /// The decorator `exec` runs, if its program is one.
+    fn of(exec: &ExecLine<ThumbCode>) -> Option<Decorator> {
+        let program = exec.program()?;
+        match Path::new(program.as_ref()).file_name()?.to_str()? {
+            "ffmpegthumbnailer" => Some(Decorator::FfmpegThumbnailer),
+            _ => None,
+        }
+    }
+
+    /// The option that asks for the decoration.
+    fn option(self) -> &'static str {
+        match self {
+            Decorator::FfmpegThumbnailer => "-f",
+        }
+    }
+
+    /// `exec` as it is run: without the decoration, so every picture is the plain frame of the video.
+    fn plain(exec: ExecLine<ThumbCode>) -> ExecLine<ThumbCode> {
+        match Decorator::of(&exec) {
+            Some(decorator) => exec.without_args(|arg| arg.text().is_some_and(|text| text == decorator.option())),
+            None => exec,
+        }
+    }
+}
+
 /// Thumbnailer command lines (`Exec=`) per MIME type.
 struct Thumbnailers {
     by_mime: HashMap<MimeType, ExecLine<ThumbCode>>,
@@ -87,7 +121,7 @@ fn add_entry(text: &str, by_mime: &mut HashMap<MimeType, ExecLine<ThumbCode>>) {
         let Some((key, value)) = line.split_once('=').filter(|_| in_group) else { continue };
         let value = value.trim();
         match key.trim() {
-            "Exec" => exec = Some(ExecLine::parse(&desktop_entry::unescape(value))),
+            "Exec" => exec = Some(Decorator::plain(ExecLine::parse(&desktop_entry::unescape(value)))),
             "TryExec" => try_exec = Some(desktop_entry::unescape(value)),
             "MimeType" => types = Some(value),
             _ => {}

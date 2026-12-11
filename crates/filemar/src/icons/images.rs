@@ -1,6 +1,7 @@
 //! The images of the cache by key: requested, missing or ready, with their pixel budgets. The least recently used item
 //! icons and thumbnails go beyond [`MAX_THUMBNAIL_BYTES`] and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in
-//! the last batch always stay); evicted images are dropped from the windows' sprite atlases as they paint.
+//! the last batch always stay, so what a list shows is never dropped, however far it goes beyond the budget);
+//! evicted images are dropped from the windows' sprite atlases as they paint.
 
 use super::evicted::Evicted;
 use super::key::CacheKey;
@@ -46,8 +47,11 @@ pub(super) enum Found {
 
 pub(super) struct Images {
     slots: HashMap<CacheKey, Slot>,
-    /// Bumped once per batch of results; "last used" of the images for eviction.
+    /// "Last used" of the images for eviction: bumped by a batch of results, but only once between two paints
+    /// (several batches may arrive before the lists paint again, and what they show must not age meanwhile).
     frame: u64,
+    /// An image was looked up since the last bump of `frame`: a list has painted.
+    used: bool,
     /// Bytes of the ready thumbnails.
     thumbnails: usize,
     /// Bytes of the ready item icons (per file, e.g. programs and shortcuts on Windows).
@@ -60,12 +64,22 @@ pub(super) struct Images {
 
 impl Images {
     pub(super) fn new() -> Self {
-        Images { slots: HashMap::new(), frame: 0, thumbnails: 0, item_icons: 0, missing: 0, evicted: Evicted::new() }
+        Images {
+            slots: HashMap::new(),
+            frame: 0,
+            used: false,
+            thumbnails: 0,
+            item_icons: 0,
+            missing: 0,
+            evicted: Evicted::new(),
+        }
     }
 
     /// A batch of results begins.
     pub(super) fn begin_batch(&mut self) {
-        self.frame += 1;
+        if std::mem::take(&mut self.used) {
+            self.frame += 1;
+        }
     }
 
     /// Stores one image result of the workers for `key`, requested for `scope`.
@@ -141,6 +155,7 @@ impl Images {
             Entry::Occupied(e) => match e.into_mut() {
                 Slot::Ready { icon, last_used, .. } => {
                     *last_used = self.frame;
+                    self.used = true;
                     Found::Ready(icon.clone())
                 }
                 Slot::Pending(_) => Found::Waiting,
@@ -179,7 +194,7 @@ impl Images {
             .iter()
             .filter_map(|(k, s)| match s {
                 Slot::Ready { thumbnail, per_folder: true, last_used, cost, .. }
-                    // Not drawn since the previous batch of results (visible ones are drawn after every batch).
+                    // Not drawn by the last two paints between batches (visible ones are drawn by every paint).
                     if *thumbnail == thumbnails && *last_used + 1 < self.frame =>
                 {
                     Some((*last_used, *k, *cost))
