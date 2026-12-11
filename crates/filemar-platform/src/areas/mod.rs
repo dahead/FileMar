@@ -9,6 +9,7 @@ mod previews;
 mod shells;
 mod system;
 mod trash_bin;
+mod videos;
 mod window_chrome;
 
 pub use clipboard::Clipboard;
@@ -22,4 +23,5 @@ pub use previews::{PreviewHost, Previews};
 pub use shells::Shells;
 pub use system::System;
 pub use trash_bin::TrashBin;
+pub use videos::Videos;
 pub use window_chrome::{NativeMenu, WindowChrome};

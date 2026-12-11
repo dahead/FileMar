@@ -132,6 +132,10 @@ impl Platform for WindowsPlatform {
         self
     }
 
+    fn videos(&self) -> &dyn crate::areas::Videos {
+        &crate::common::no_videos::NoVideos
+    }
+
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
         None
     }

@@ -1,4 +1,4 @@
-use super::{Clipboard, Icons, Items, Launcher, Network, Places, Previews, Shells, System, TrashBin, Volumes};
+use super::{Clipboard, Icons, Items, Launcher, Network, Places, Previews, Shells, System, TrashBin, Videos, Volumes};
 use crate::types::Capabilities;
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::{NameRules, PathCase};
@@ -38,6 +38,8 @@ pub trait Platform: Send + Sync {
     fn system(&self) -> &dyn System;
     /// Installed shells and their pseudo terminals for the embedded terminal.
     fn shells(&self) -> &dyn Shells;
+    /// Decoding videos for the video folder view: facts, stills and playback (worker threads).
+    fn videos(&self) -> &dyn Videos;
     /// Mounting and unmounting volumes (Linux UDisks2); `None` where the user cannot.
     fn volumes(&self) -> Option<&dyn Volumes>;
     /// The system's preview handlers (Windows); `None` where it has none.

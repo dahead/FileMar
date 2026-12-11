@@ -1,6 +1,6 @@
 //! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
-//! rules, the platform's folder reader, path comparison and trash, and the icon cache, which is the views' [`ItemIcons`].
+//! rules, the platform's folder reader, path comparison, trash and video decoding, and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
@@ -77,6 +77,10 @@ impl ViewHost for AppViewHost {
 
     fn trash_room(&self, path: &LocalPath) -> TrashRoom {
         filemar_platform::current().trash_bin().trash_room(path)
+    }
+
+    fn videos(&self) -> &'static dyn filemar_view::view_host::Videos {
+        filemar_platform::current().videos()
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {

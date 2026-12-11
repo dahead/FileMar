@@ -122,6 +122,10 @@ impl Platform for LinuxPlatform {
         self
     }
 
+    fn videos(&self) -> &dyn crate::areas::Videos {
+        &crate::common::no_videos::NoVideos
+    }
+
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
         Some(self)
     }

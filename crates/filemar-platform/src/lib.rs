@@ -1,7 +1,7 @@
 //! Platform layer: the app's OS ports and their two adapters. All operating-system-specific code lives in
 //! `windows/` and `linux/` behind the [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
 //!
-//! Layout, bottom up: `types`, `window`, `dnd`, `pty` and `preview_host` hold the ports' values; `common` what both
+//! Layout, bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` and `video` hold the ports' values; `common` what both
 //! adapters share (cfg-free); `areas` the ports (`Platform`, the area traits, `WindowChrome`); `linux` and
 //! `windows` the adapters; `temp`, `instance` and `peers` cfg-free services over an adapter's temporary folder and
 //! local socket. This root is the facade ([`current`], [`ui_thread`], [`place_rules`]), which no adapter uses.
@@ -20,6 +20,7 @@ pub mod pty;
 mod socket_serve;
 pub mod temp;
 mod types;
+pub mod video;
 mod window;
 
 #[cfg(target_os = "linux")]
