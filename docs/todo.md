@@ -43,10 +43,12 @@ Aussehen und Bedienung:
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
   Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle. Die Standbilder sind Keyframes: ein
   kurzes Video mit nur einem Keyframe zeigt zehnmal dasselbe Bild.
-- **Abspielen:** der einfache Klick markiert die Kachel und spielt das Video in ihr ab, ohne Ton. Das Thumbnail
-  bleibt stehen, bis das erste Bild da ist, dann wird übergeblendet. Ein zweiter Klick pausiert, Esc stoppt, ein
-  Klick auf die Fortschrittslinie springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
-  Bild oder wechselt der Ordner, endet es.
+- **Abspielen** (vorhanden): der einfache Klick markiert die Kachel und spielt das Video in ihr ab, ohne Ton. Das
+  Thumbnail bleibt stehen, bis das erste Bild da ist, dann wird in 200 ms übergeblendet. Ein zweiter Klick pausiert,
+  Esc stoppt, ein Klick auf die Fortschrittslinie (die unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft
+  immer nur ein Video; scrollt die Kachel aus dem Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos
+  (die Kachel zeigt wieder ihr Thumbnail), beim Klick auf eine andere Kachel und beim Doppelklick. Die spielende
+  Kachel zeigt statt der Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt.
 - **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
 - **Server und Archive:** nur Thumbnails, weder Vorschau noch Abspielen.
@@ -68,12 +70,13 @@ Technik:
 - **Bereich `Videos` im `Platform`-Trait** (vorhanden, blockierend, nur auf Workern): `decoders`, `facts`,
   `storyboard` und `play`, jeder Aufruf nennt den Decoder; `play` gibt einen `VideoStream` zurück, dessen
   `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet. Die View erreicht den Bereich über den
-  Port `ViewHost::videos()`. Windows bietet bis zu seinem Adapter keinen Decoder an, Linux noch kein Abspielen.
+  Port `ViewHost::videos()`. Windows bietet bis zu seinem Adapter keinen Decoder an.
 - **Linux:** `ffprobe` für die Fakten (vorhanden); ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung
   auf einen Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (vorhanden; je
   Eingang `-threads 1 -skip_frame nokey`, gemessen an 2,2 GB in 4K/HEVC: 1,1 s statt 7 s bei 55 s CPU-Zeit); ein
   `ffmpeg`-Prozess, der rohe BGRA-Bilder in Kachelgröße mit 30 Bildern pro Sekunde in eine
-  Pipe schreibt, für das Abspielen. Beide laufen in der bwrap-Sandbox der Thumbnailer, mit Zeitlimit. Hardware-Dekodierung
+  Pipe schreibt, für das Abspielen (vorhanden; ein Bild darf höchstens 15 s auf sich warten lassen). Alle laufen in
+  der bwrap-Sandbox der Thumbnailer, mit Zeitlimit. Hardware-Dekodierung
   zunächst aus (die Sandbox reicht die Grafikgeräte nicht durch; zu messen). Ohne ffmpeg zeigt die Ansicht nur
   Thumbnails.
 - **Windows:** der Source Reader von Media Foundation für Fakten, Storyboard und Abspielen, skaliert mit dessen
@@ -83,20 +86,24 @@ Technik:
   Dateien), Schlüssel aus Pfad, Änderungszeit, Größe und Format der Standbilder; im Speicher die letzten zwölf, je
   Standbild ein `RenderImage` (ein Streifen von 3840 Pixeln Breite bekäme im Sprite-Atlas eine eigene, viermal so
   große Textur).
-- **Abspielen:** ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz für genau ein
-  Bild; das Malen macht daraus ein `RenderImage` und gibt das alte mit `drop_image` frei. Pause heißt, der Thread
-  liest nicht weiter, die volle Pipe hält den Decoder an. Springen startet den Strom an der neuen Stelle neu.
+- **Abspielen** (vorhanden): ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz
+  für genau ein Bild; das Malen macht daraus ein `RenderImage` und gibt das alte mit `drop_image` frei. Pause heißt,
+  der Thread liest nicht weiter, die volle Pipe hält den Decoder an. Springen startet den Strom an der neuen Stelle
+  neu; ein pausiertes Video zeigt dann das Bild dort und bleibt pausiert. Die Bilder sind so groß, dass sie die
+  Kachel in Gerätepixeln bedecken, höchstens so groß wie das Video. Ein Bild, das mehr als 100 ms zu spät kommt,
+  setzt die Uhr neu (ein zu langsamer Decoder spielt langsamer statt immer weiter hinterher); nimmt 30 Bilder lang
+  kein Malen ein Bild ab (die Liste ist verdeckt), wartet der Thread. GPUI-Bilder haben keine eigene Deckkraft: die
+  Überblendung steht als Alpha in den Pixeln der ersten Bilder.
 - **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
   „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): Vorschau beim Überfahren an oder aus, Abspielen bei
   Klick an oder aus, und der Decoder als Auswahl. Der Decoder ist ein Enum mit einer Variante je Decoder, den das
   System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße dieser View
   steht im selben Abschnitt; geändert wird sie durch den Zoom. Vorhanden sind die Kachelgröße, der Schalter der
   Vorschau und die Auswahl des Decoders („Automatisch" und was ein Worker der View als vorhanden gemeldet hat; die
-  Einstellungsseite hat keinen eigenen Worker zum Fragen); der Schalter für das Abspielen kommt mit seinem Schritt.
+  Einstellungsseite hat keinen eigenen Worker zum Fragen) und der Schalter für das Abspielen.
 
 Schritte (je ein Commit):
 
-4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie und dem Schalter dafür.
 5. Windows-Adapter mit Media Foundation.
 
 ## 3. Ansicht für Audioordner

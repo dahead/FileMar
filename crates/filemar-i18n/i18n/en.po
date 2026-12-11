@@ -5233,6 +5233,12 @@ msgstr "What reads the videos for the preview, their length and their picture si
 msgid "video.no_decoder"
 msgstr "No video decoder was found: videos show without preview, length and picture size"
 
+msgid "video.play"
+msgstr "Play on click"
+
+msgid "video.play_help"
+msgstr "A click on a video's tile plays the video there, without sound; a second click pauses it, Esc ends it"
+
 msgid "video.preview"
 msgstr "Preview on hover"
 

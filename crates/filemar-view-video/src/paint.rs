@@ -1,18 +1,20 @@
 //! One frame of the video view: the tiles' grid for the list's width and the chosen tile width, then every tile in
 //! view (a video's thumbnail cropped to the tile, else a plain tile with icon and name; over the hovered tile its
 //! name, length and picture size, and once the pointer rests there the still of the place the pointer chooses with
-//! a line that shows it; the selection, focus and drop marks), the rubber band, the empty folder's message and the
-//! scroll bar.
+//! a line that shows it; in the playing tile the video's frame, faded in over the thumbnail, with a line that
+//! shows how far it is; the selection, focus and drop marks), the rubber band, the empty folder's message and the
+//! scroll bar. A playing video whose tile is gone or out of view ends here.
 
 use super::VideoWall;
 use crate::model::{Tile, VideoKey, facts_text};
+use crate::player::Playback;
 use crate::preview::{Look, Preview};
 use crate::theme as ts;
-use filemar_fs::listing::{FileItem, ItemIx};
+use filemar_fs::listing::{FileItem, ItemIx, Row, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::media_tiles::{self, Pointer, TileShape};
+use filemar_view::media_tiles::{self, Marks, Pointer, TileShape};
 use filemar_view::paint::{self, IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::view_cx::ViewMut;
@@ -34,11 +36,25 @@ impl VideoWall {
         let layout = media_tiles::tile_grid(area.width(), self.prefs.tile(), TileShape::WIDE);
         let frame = media_tiles::lay_out(vcx, area, layout, pointer);
         let thumbnails = vcx.host().prefs(cx).thumbnails.shown();
-        let hovered = hovered_video(vcx);
-        self.preview.rest_on(vcx, hovered.clone(), &self.prefs, filemar_ui_base::anim::now());
+        let now = filemar_ui_base::anim::now();
+        // The playing video ends when the list has its item no more or its tile is out of view.
+        let playing = self.player.item(vcx.core).filter(|&item| {
+            row_of(vcx.core.shown().view(), item)
+                .is_some_and(|row| frame.layout.item_rect(row).intersects(frame.viewport))
+        });
+        if playing.is_none() {
+            self.player.stop();
+        }
+        self.player.advance(window, now);
+        let hovered = vcx.core.pointer().hovered.and_then(|row| video_in(vcx, row));
+        // The playing tile shows its video, not stills of it.
+        let resting = hovered.clone().filter(|key| !self.player.plays(key));
+        self.preview.rest_on(vcx, resting, &self.prefs, now);
         self.preview.drop_retired(window);
         let preview = &self.preview;
-        let (scale, list) = (window.scale_factor(), vcx.core.list_id());
+        let playback = playing.and_then(|item| self.player.playback(item));
+        self.scale = window.scale_factor();
+        let (scale, list) = (self.scale, vcx.core.list_id());
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
@@ -46,7 +62,8 @@ impl VideoWall {
             // The tiles ask for their thumbnails themselves; the icons of plain tiles are never thumbnails.
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
             pt.clipped(area, |pt| {
-                paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, Hovered { video: hovered.as_ref(), preview });
+                let hovered = Hovered { video: hovered.as_ref(), preview };
+                paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, hovered, playback);
                 let mut rows = RowsCx::of_view(vcx, &mut self.header);
                 rows.paint_band(pt, &frame);
                 rows.empty_message(pt, area);
@@ -62,9 +79,8 @@ impl VideoWall {
     }
 }
 
-/// The video the pointer is over: a file on this computer whose content is here.
-fn hovered_video(vcx: &ViewMut<'_>) -> Option<VideoKey> {
-    let row = vcx.core.pointer().hovered?;
+/// The video shown in `row`: a file on this computer whose content is here.
+pub(crate) fn video_in(vcx: &ViewMut<'_>, row: Row) -> Option<VideoKey> {
     let item = row.item(vcx.core.shown().view())?;
     let it = vcx.core.listing().item(item);
     if it.is_cloud_only() || Tile::of(&vcx.core.listing().file_type(item)) != Tile::Video {
@@ -98,6 +114,7 @@ fn paint_tiles(
     frame: &Frame,
     thumbnails: bool,
     hovered: Hovered<'_>,
+    playback: Option<Playback<'_>>,
 ) {
     let n = vcx.core.shown().view().len();
     let pointer = vcx.core.pointer().pos;
@@ -118,29 +135,47 @@ fn paint_tiles(
             Tile::Video if thumbnails => thumbnail(vcx, ic, item, &it),
             Tile::Video | Tile::Plain => None,
         };
+        let playback = playback.filter(|playback| playback.item == item);
         let (look, fraction) = if st.hovered { hovered.look(tile, pointer) } else { (Look::default(), 0.0) };
-        // The still under the pointer, else the thumbnail.
-        let picture = match (look.still, &thumbnail) {
+        // The still under the pointer (the playing tile shows none), else the thumbnail.
+        let still = look.still.filter(|_| playback.is_none());
+        let below = match (still, &thumbnail) {
             (Some((image, size)), _) => Some(Picture { image, width: size.width(), height: size.height() }),
             (None, Some(icon)) => Some(Picture { image: &icon.image, width: icon.width, height: icon.height }),
             (None, None) => None,
         };
+        // The playing video's frame goes over it, and hides it once it has faded in.
+        let played = playback.and_then(|playback| playback.shown);
+        let below = below.filter(|_| !played.is_some_and(|shown| shown.opaque));
         pt.clipped(tile, |pt| {
             pt.rect(tile, 0.0, ts::TILE);
-            match picture {
-                Some(picture) => {
+            if below.is_none() && played.is_none() {
+                paint_plain(vcx, pt, ic, tile, item, &it, st);
+            } else {
+                if let Some(picture) = below {
                     paint_picture(pt, tile, picture, vcx.fade(item, &it));
-                    if st.hovered {
-                        let facts = look.facts.as_ref().map(facts_text).unwrap_or_default();
-                        media_tiles::hover_row(pt, tile, vcx.display_name(item), &facts);
-                    }
-                    if look.still.is_some() {
-                        media_tiles::progress_line(pt, tile, fraction);
-                    }
                 }
-                None => paint_plain(vcx, pt, ic, tile, item, &it, st),
+                if let Some(shown) = played {
+                    let (width, height) = (shown.size.width(), shown.size.height());
+                    paint_picture(pt, tile, Picture { image: &shown.image, width, height }, 1.0);
+                }
+                if st.hovered {
+                    let facts = look.facts.as_ref().map(facts_text).unwrap_or_default();
+                    media_tiles::hover_row(pt, tile, vcx.display_name(item), &facts);
+                }
+                // How far the playing video is (once its length is known), else the place of the still.
+                let progress = match playback {
+                    Some(playback) => played
+                        .zip(hovered.preview.facts_of(playback.key))
+                        .map(|(shown, facts)| shown.at.fraction_of(facts.duration)),
+                    None => still.map(|_| fraction),
+                };
+                if let Some(progress) = progress {
+                    media_tiles::progress_line(pt, tile, progress);
+                }
             }
-            media_tiles::state_marks(pt, tile, st, ic.palette);
+            let marks = if playback.is_some() { Marks::FrameOnly } else { Marks::Tinted };
+            media_tiles::state_marks(pt, tile, st, ic.palette, marks);
         });
     }
 }

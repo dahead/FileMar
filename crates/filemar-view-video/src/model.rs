@@ -1,7 +1,7 @@
 //! The video view's model (mode `"Videos"`): what a tile shows ([`Tile`]), the widths the tiles zoom through
 //! ([`TILE_SIZES`]), what the view keeps in its section of the settings ([`VideoPrefs`], [`DecoderChoice`]), what a
-//! video is known by ([`VideoKey`]), the stills of its hover preview ([`STILLS`], [`still_size`]) and its facts as
-//! text ([`facts_text`]).
+//! video is known by ([`VideoKey`]), the stills of its hover preview ([`STILLS`], [`still_size`]), the size of the
+//! frames it plays with ([`frame_size`]) and its facts as text ([`facts_text`]).
 
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
@@ -86,12 +86,14 @@ pub(crate) struct VideoPrefs {
     tile: TileWidth,
     /// Whether a tile the pointer rests on shows stills of its video.
     pub(crate) preview: bool,
+    /// Whether a click on a tile plays its video there.
+    pub(crate) play: bool,
     pub(crate) decoder: DecoderChoice,
 }
 
 impl Default for VideoPrefs {
     fn default() -> Self {
-        VideoPrefs { tile: TileWidth::points(320), preview: true, decoder: DecoderChoice::Automatic }
+        VideoPrefs { tile: TileWidth::points(320), preview: true, play: true, decoder: DecoderChoice::Automatic }
     }
 }
 
@@ -127,6 +129,17 @@ const STILL_PX: u32 = 384;
 pub(crate) fn still_size(video: FrameSize) -> FrameSize {
     let long = video.width().max(video.height());
     let scale = (f64::from(STILL_PX) / f64::from(long)).min(1.0);
+    let side = |pixels: u32| ((f64::from(pixels) * scale / 2.0).round() as u32 * 2).max(2);
+    FrameSize::new(side(video.width()), side(video.height())).unwrap_or(video)
+}
+
+/// The size of the frames a video whose picture is `video` plays with in a tile of `tile` pixels: the video's
+/// shape, large enough to cover the tile (the video's own size where that is smaller), both sides even as decoders
+/// want them.
+pub(crate) fn frame_size(video: FrameSize, tile: FrameSize) -> FrameSize {
+    let across = f64::from(tile.width()) / f64::from(video.width());
+    let down = f64::from(tile.height()) / f64::from(video.height());
+    let scale = across.max(down).min(1.0);
     let side = |pixels: u32| ((f64::from(pixels) * scale / 2.0).round() as u32 * 2).max(2);
     FrameSize::new(side(video.width()), side(video.height())).unwrap_or(video)
 }

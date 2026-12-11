@@ -1,6 +1,6 @@
 [package]
 name = "filemar-view-video"
-description = "filemar's video view: a folder's videos as a wall of large tiles showing their thumbnails and, under the pointer, stills of the video; decoding is the platform's, reached through the views' host"
+description = "filemar's video view: a folder's videos as a wall of large tiles showing their thumbnails and, under the pointer, stills of the video, and playing a clicked video in its tile; decoding is the platform's, reached through the views' host"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

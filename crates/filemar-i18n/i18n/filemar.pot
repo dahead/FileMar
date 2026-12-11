@@ -5233,6 +5233,12 @@ msgstr ""
 msgid "video.no_decoder"
 msgstr ""
 
+msgid "video.play"
+msgstr ""
+
+msgid "video.play_help"
+msgstr ""
+
 msgid "video.preview"
 msgstr ""
 

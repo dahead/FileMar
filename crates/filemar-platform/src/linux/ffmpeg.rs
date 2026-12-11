@@ -1,17 +1,17 @@
 //! The video area with the `ffmpeg` and `ffprobe` programs ([`FfmpegVideos`]): `ffprobe` tells a video's facts,
-//! one `ffmpeg` process makes the stills of the hover preview. Both run in the thumbnailers' sandbox where the
-//! system has one, read only the video and write to their standard output, with a time limit. A storyboard made
-//! once is kept in the cache folder `filemar/storyboards` and read from there afterwards. Playback is not offered
-//! yet.
+//! one `ffmpeg` process makes the stills of the hover preview, and one writes a playing video's frames into a pipe
+//! ([`FfmpegStream`]). All run in the thumbnailers' sandbox where the system has one, read only the video and write
+//! to their standard output, with a time limit. A storyboard made once is kept in the cache folder
+//! `filemar/storyboards` and read from there afterwards.
 
-use super::bounded_child::output_within;
+use super::bounded_child::{PipedChild, output_within};
 use super::storyboard_cache::{StoryboardCache, StoryboardKey};
 use super::thumbnailer_sandbox as sandbox;
 use super::thumbnailers::installed;
 use super::xdg;
 use crate::areas::Videos;
 use crate::video::{
-    FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoPosition, VideoStream,
+    FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoFrame, VideoPosition, VideoStream,
 };
 use filemar_fs::path::LocalPath;
 use std::ffi::OsStr;
@@ -27,6 +27,10 @@ const FACTS_LIMIT: Duration = Duration::from_secs(10);
 const STORYBOARD_LIMIT: Duration = Duration::from_secs(30);
 /// More than `ffprobe` ever writes for the few values asked.
 const FACTS_MOST_BYTES: usize = 64 << 10;
+/// The longest a playing video's next frame takes: the jump to a place far into a large file on a slow drive.
+const FRAME_LIMIT: Duration = Duration::from_secs(15);
+/// The frames a playing video shows in a second, whatever the file's own rate.
+const PLAY_RATE: u64 = 30;
 
 pub(super) struct FfmpegVideos;
 
@@ -85,12 +89,57 @@ impl Videos for FfmpegVideos {
 
     fn play(
         &self,
-        _: VideoDecoder,
-        _: &LocalPath,
-        _: FrameSize,
-        _: VideoPosition,
+        decoder: VideoDecoder,
+        path: &LocalPath,
+        size: FrameSize,
+        from: VideoPosition,
     ) -> Result<Box<dyn VideoStream>, VideoError> {
-        Err(VideoError::NoDecoder)
+        if !FfmpegVideos::has(decoder) {
+            return Err(VideoError::NoDecoder);
+        }
+        Ok(Box::new(FfmpegStream::start(path, size, from)?))
+    }
+}
+
+/// A playing video: one `ffmpeg` process that writes raw BGRA frames of one size at [`PLAY_RATE`] into a pipe. It
+/// decodes as fast as the pipe is read, so a reader that waits holds it still. Dropping the stream stops it.
+struct FfmpegStream {
+    ffmpeg: PipedChild,
+    size: FrameSize,
+    /// The bytes of one frame.
+    frame_len: usize,
+    /// Where in the video the first frame is.
+    from: VideoPosition,
+    /// The frames read so far.
+    read: u64,
+}
+
+impl FfmpegStream {
+    fn start(path: &Path, size: FrameSize, from: VideoPosition) -> Result<FfmpegStream, VideoError> {
+        let frame_len = size.bgra_len().ok_or(VideoError::Unsupported)?;
+        let mut command = program(FFMPEG, path);
+        command.args(["-nostdin", "-v", "error", "-ss"]);
+        command.arg(format!("{:.3}", from.from_start().as_secs_f64()));
+        command.args(["-an", "-sn", "-dn", "-i"]).arg(path.as_os_str());
+        // The rate first: frames that are not shown are not scaled.
+        let (w, h) = (size.width(), size.height());
+        command.arg("-vf").arg(format!("fps={PLAY_RATE},scale={w}:{h}:flags=fast_bilinear,setsar=1"));
+        command.args(["-f", "rawvideo", "-pix_fmt", "bgra", "pipe:1"]);
+        Ok(FfmpegStream { ffmpeg: PipedChild::start(command)?, size, frame_len, from, read: 0 })
+    }
+}
+
+impl VideoStream for FfmpegStream {
+    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+        let mut bgra = vec![0u8; self.frame_len];
+        if self.ffmpeg.fill_within(&mut bgra, FRAME_LIMIT)? < bgra.len() {
+            // The video's end; a file `ffmpeg` cannot read ends before its first frame.
+            return if self.read == 0 { Err(VideoError::Unsupported) } else { Ok(None) };
+        }
+        let since_first = Duration::from_nanos(self.read.saturating_mul(1_000_000_000) / PLAY_RATE);
+        self.read += 1;
+        let at = VideoPosition::after(self.from.from_start().saturating_add(since_first));
+        VideoFrame::new(self.size, at, bgra).map(Some).ok_or(VideoError::Unsupported)
     }
 }
 

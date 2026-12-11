@@ -3,7 +3,8 @@
 //! are the list's rows'. Shared is the code only: the grid of a tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
 //! ([`TileSizes`]), a tile's states ([`state_marks`]), the line of text over a hovered tile ([`hover_row`]), the
-//! line that shows a place in what the tile plays ([`progress_line`]) and decoded pixels as an image the window
+//! line that shows a place in what the tile plays ([`progress_line`]), the place a click on that line means
+//! ([`progress_hit`]) and decoded pixels as an image the window
 //! paints ([`bgra_image`]). Every view has its own table of widths, its own shape and its own chosen width.
 
 use crate::layout::Layout;
@@ -118,15 +119,27 @@ pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Point
     Frame { layout, origin, viewport, clip: area }
 }
 
+/// How a tile's states mark it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Marks {
+    /// A tint over the whole tile and a frame around it.
+    Tinted,
+    /// The frame alone: the tile plays, its picture keeps its colors.
+    FrameOnly,
+}
+
 /// Paints what a tile's state adds over its picture: the selection's tint and frame (gray in the unfocused half of
 /// a split view), the keyboard's ring, a drop's frame, and a light veil while pressed.
-pub fn state_marks(pt: &mut Painter, tile: Rect, st: ItemState, p: &Palette) {
+pub fn state_marks(pt: &mut Painter, tile: Rect, st: ItemState, p: &Palette, marks: Marks) {
     let marked = st.selected || st.drop_target;
     let color = if st.inactive && !st.drop_target { p.text_secondary } else { p.accent };
+    let tinted = marks == Marks::Tinted;
     if marked {
-        pt.rect(tile, 0.0, faded(color, if st.pressed { 0.42 } else { 0.32 }));
+        if tinted {
+            pt.rect(tile, 0.0, faded(color, if st.pressed { 0.42 } else { 0.32 }));
+        }
         pt.stroke(tile, 0.0, SELECTED_FRAME, color);
-    } else if st.pressed {
+    } else if st.pressed && tinted {
         pt.rect(tile, 0.0, faded(WHITE, 0.08));
     }
     if st.focused {
@@ -167,6 +180,13 @@ pub fn progress_line(pt: &mut Painter, tile: Rect, fraction: f32) {
     pt.rect(Rect::from_min_max(track.min, v2(reached, track.bottom())), 0.0, WHITE);
 }
 
+/// The place a click at `p` on the progress line of `tile` means, from 0 (the start) to 1 (the end); `None` for a
+/// click elsewhere. The line takes clicks a little above itself too, thin as it is.
+pub fn progress_hit(tile: Rect, p: V2) -> Option<f32> {
+    let reach = Rect::from_min_max(v2(tile.left(), tile.bottom() - PROGRESS_REACH), tile.max);
+    (reach.contains(p) && tile.width() > 0.0).then(|| ((p.x - tile.left()) / tile.width()).clamp(0.0, 1.0))
+}
+
 /// A decoded picture as the window paints it: `bgra` is `width` × `height` pixels, rows top to bottom. `None`
 /// when the bytes are not exactly that picture.
 pub fn bgra_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
@@ -185,5 +205,7 @@ const HOVER_ROW_LINES: f32 = 3.0;
 const HOVER_ROW_SHADE: f32 = 0.78;
 /// Height of the progress line.
 const PROGRESS_LINE: f32 = 3.0;
+/// How far above the tile's lower edge a click still means the progress line.
+const PROGRESS_REACH: f32 = 14.0;
 /// The least room the name keeps beside the facts.
 const NAME_MIN: f32 = 80.0;

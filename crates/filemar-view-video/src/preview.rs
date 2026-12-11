@@ -168,14 +168,25 @@ impl Preview {
         self.hover = Some(Hover { key, since });
     }
 
+    /// The facts of video `key`, if they were asked and the decoder reads the file.
+    pub(crate) fn facts_of(&self, key: &VideoKey) -> Option<VideoFacts> {
+        self.facts.get(key).copied().flatten()
+    }
+
+    /// The decoder `prefs` choose among those the system offers; `None` while they are not known yet, and when the
+    /// system offers none (which the user is told once).
+    pub(crate) fn decoder(&self, prefs: &VideoPrefs) -> Option<VideoDecoder> {
+        let decoder = prefs.decoder.pick(self.offered.as_ref()?);
+        if decoder.is_none() {
+            tell_no_decoder();
+        }
+        decoder
+    }
+
     /// Starts the job for what is missing of video `key`, unless one is running (the paint after its end asks
     /// again for the video hovered then).
     fn fetch(&mut self, vcx: &ViewMut<'_>, key: &VideoKey, prefs: &VideoPrefs) {
-        let Some(offered) = &self.offered else { return };
-        let Some(decoder) = prefs.decoder.pick(offered) else {
-            tell_no_decoder();
-            return;
-        };
+        let Some(decoder) = self.decoder(prefs) else { return };
         if self.running.is_some() {
             return;
         }
@@ -237,7 +248,7 @@ impl Preview {
 
     /// What the tile of video `key` shows while hovered, the pointer at `fraction` of its width.
     pub(crate) fn look(&self, key: &VideoKey, fraction: f32) -> Look<'_> {
-        let facts = self.facts.get(key).copied().flatten();
+        let facts = self.facts_of(key);
         let still = match self.boards.get(key) {
             Some(Board::Stills(stills)) => stills.at(fraction).map(|image| (image, stills.size)),
             Some(Board::Failed) | None => None,
@@ -298,7 +309,7 @@ impl Job {
 }
 
 /// Tells the user once per run that the system has no video decoder.
-fn tell_no_decoder() {
+pub(crate) fn tell_no_decoder() {
     // Process-wide: every tab's video view would otherwise tell it again.
     static TOLD: AtomicBool = AtomicBool::new(false);
     if !TOLD.swap(true, Ordering::Relaxed) {

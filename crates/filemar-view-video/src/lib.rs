@@ -3,7 +3,9 @@
 //! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
 //! it: then its name, length and picture size stand on a dark fade along its lower edge, and once the pointer
 //! rests there the tile shows stills of the video, chosen by where the pointer is across the tile ([`preview`]).
-//! The view scans nothing: items, order and selection
+//! A click on a video's tile plays the video there, without sound; a second click pauses it, a click on the line
+//! along its lower edge jumps to that place, Esc ends it, and so does leaving the folder or scrolling the tile out
+//! of view ([`player`]). The view scans nothing: items, order and selection
 //! are the list's, and its tiles are the list's own grid (`filemar_view::media_tiles`), so selecting, the rubber
 //! band, dragging, dropping, the keyboard and scrolling work as in the icon views. Zooming steps through the
 //! view's own tile widths, kept in its section of the settings. [`paint`] paints a frame, [`list_view`] is the
@@ -12,11 +14,13 @@
 mod list_view;
 mod model;
 mod paint;
+mod player;
 mod preview;
 mod settings;
 mod theme;
 
 use crate::model::VideoPrefs;
+use crate::player::Player;
 use crate::preview::Preview;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
@@ -63,4 +67,8 @@ pub(crate) struct VideoWall {
     header: Header,
     /// The hover preview: the hovered video's facts and stills.
     preview: Preview,
+    /// The video that plays in its tile.
+    player: Player,
+    /// The window's pixels per point in the last paint (0 before the first one).
+    scale: f32,
 }

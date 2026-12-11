@@ -1,5 +1,5 @@
 //! The video view's rows on the settings pages: its section of the Special views page (the hover preview on or
-//! off, the decoder), and the decoders the system offers as the views' workers last found them
+//! off, playing on a click on or off, the decoder), and the decoders the system offers as the views' workers last found them
 //! ([`decoders_offered`]) – the page has no worker of its own to ask.
 
 use super::PREFS;
@@ -34,6 +34,7 @@ fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
         p.preview,
         Box::new(|s, v| _ = PREFS.change(s, |p| p.preview = v)),
     );
+    r.toggle(t("video.play"), t("video.play_help"), p.play, Box::new(|s, v| _ = PREFS.change(s, |p| p.play = v)));
     let offered = OFFERED.lock().map(|offered| offered.clone()).unwrap_or_default();
     // The decoders the system offers, and the chosen one also where the system does not offer it (any more), so
     // the row shows what is stored.

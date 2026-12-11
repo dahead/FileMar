@@ -5233,6 +5233,12 @@ msgstr "Womit die Videos für die Vorschau, ihre Länge und ihre Bildgröße gel
 msgid "video.no_decoder"
 msgstr "Kein Videodecoder gefunden: Videos erscheinen ohne Vorschau, Länge und Bildgröße"
 
+msgid "video.play"
+msgstr "Abspielen bei Klick"
+
+msgid "video.play_help"
+msgstr "Ein Klick auf die Kachel eines Videos spielt es dort ohne Ton ab; ein zweiter Klick pausiert, Esc beendet es"
+
 msgid "video.preview"
 msgstr "Vorschau beim Überfahren"
 
