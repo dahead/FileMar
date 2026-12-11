@@ -354,3 +354,22 @@ Offen:
   verdecken würden. Zu entscheiden, ob sie trotzdem ans Icon sollen.
 - **Übrige Spezialansichten:** die Ansichten ohne das Icon der Liste (Landschaft, Metro-Karte, Icicle und andere)
   zeigen Favoriten nicht.
+
+## 8. Aktive Knöpfe für Sortieren, Gruppieren und Ansicht
+
+Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
+
+- **Sortieren und Gruppieren:** solange ihre Wahl gilt, stehen Icon und Beschriftung des Knopfs in der Akzentfarbe,
+  die Beschriftung fett; ohne getönten Hintergrund, der den an-/aus-Knöpfen vorbehalten bleibt. „Gruppieren nach"
+  gilt, sobald gruppiert wird, „Sortieren", sobald die Liste anders sortiert ist als die Sortierung der
+  Einstellungen (Name aufsteigend, solange der Nutzer dort nichts anderes gewählt hat).
+- **Ansicht:** der Knopf zeigt das Icon der aktiven Ansicht und heißt weiter „Ansicht"; ohne Liste zeigt er das
+  allgemeine Icon. Alle 18 Ansichten haben ein eigenes Linien-Icon.
+- **Technik:** jede Ansicht bringt das Icon ihrer Modi selbst mit (`ModeIcon` an `ModeSpec`), gezeichnet mit dem
+  `Pen`, der dafür in die UI-Basis gezogen ist.
+
+Offen:
+
+- **Icons beurteilen:** die 18 Icons sind entworfen, aber noch nicht am Bildschirm angesehen; welche nicht
+  passen, zeigt das Benutzen.
+- **Icons im Menü:** die Einträge der Ansichten im Menü des Knopfs zeigen ihr Icon nicht.

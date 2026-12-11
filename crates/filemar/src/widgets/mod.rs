@@ -14,7 +14,7 @@ mod key_context;
 pub(crate) mod menu;
 pub(crate) mod modal;
 pub(crate) mod number_field;
-pub(crate) mod pen;
+pub(crate) use filemar_ui_base::pen;
 pub(crate) mod scroll;
 pub(crate) mod selectable;
 pub(crate) mod slider;

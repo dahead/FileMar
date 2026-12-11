@@ -33,7 +33,8 @@ mod travel;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::tree::{Contents, NodeId, Tree};
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
@@ -72,12 +73,22 @@ mod stored_width {
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Metro");
 
+/// A line with a bend between two stations and a branch to a third.
+fn icon(p: &mut Pen<'_>) {
+    p.circle(-5.0, -4.5, 2.0);
+    p.circle(5.0, 4.5, 2.0);
+    p.polyline(&[(-3.0, -4.5), (0.5, -4.5), (5.0, 0.0), (5.0, 2.5)]);
+    p.line((-5.0, -2.5), (-5.0, 3.0));
+    p.fill_circle(-5.0, 4.5, 1.8);
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.metro"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
         part: filemar_view::view_submenu::SubmenuPart::First,
     }],

@@ -29,8 +29,9 @@ use filemar_fs::listing::GroupBy;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_view::registry::ModeIcon;
 use gpui::{
-    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, Modifiers, MouseButton, MouseDownEvent,
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, Modifiers, MouseButton, MouseDownEvent,
     ParentElement as _, ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription,
     Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
@@ -116,8 +117,9 @@ impl ToolButton {
         }
     }
 
-    /// What the button shows: icon, label (not in a `compact` bar), drop-down arrow and tooltip.
-    fn item(self, compact: bool) -> Item {
+    /// What the button shows: icon, label (not in a compact bar), drop-down arrow and tooltip; Sort and Group by
+    /// stand out while their choice is in effect and View shows the icon of the list's mode.
+    fn item(self, look: ButtonLook) -> Item {
         let (glyph, label, tip) = match self {
             ToolButton::New => {
                 (Some(Glyph::New), Some(tr_mark!("common.new")), tr_mark!("toolbar.new_folder_text_document"))
@@ -135,7 +137,16 @@ impl ToolButton {
             Some(glyph) => Item::icon(self.id(), glyph),
             None => Item::plain(self.id()),
         };
-        item.dropdown().label(label.filter(|_| !compact).map(t)).tooltip(t(tip))
+        let item = match self {
+            ToolButton::Sort => item.active(look.list.sorted),
+            ToolButton::Group => item.active(look.list.grouped),
+            ToolButton::View => match look.list.mode_icon {
+                Some(icon) => item.mode_icon(icon),
+                None => item,
+            },
+            ToolButton::New | ToolButton::ShellMenu => item,
+        };
+        item.dropdown().label(label.filter(|_| !look.compact).map(t)).tooltip(t(tip))
     }
 
     /// The least width of a button that is its drop-down arrow alone.
@@ -166,6 +177,37 @@ impl ToolButton {
             ToolButton::New | ToolButton::ShellMenu => None,
         }
     }
+}
+
+/// What of the active list's look the command bar's menu buttons tell.
+#[derive(Clone, Copy)]
+struct ListLook {
+    /// Sorted another way than a list starts with (the sort order of the settings, by name ascending unless the
+    /// user chose another).
+    sorted: bool,
+    /// Grouped at all.
+    grouped: bool,
+    /// The icon of the list's view mode; `None` without a list.
+    mode_icon: Option<ModeIcon>,
+}
+
+impl ListLook {
+    fn of(read: WinRead<'_>, cx: &App) -> Self {
+        let list = read.active_list();
+        ListLook {
+            sorted: super::active_list::sort_of(list.as_ref(), cx) != SettingsStore::read(cx).list.sort,
+            grouped: super::active_list::group_by_of(list.as_ref(), cx) != GroupBy::None,
+            mode_icon: list.and_then(|l| crate::app::views::registry().icon_of(l.read(cx).mode())),
+        }
+    }
+}
+
+/// How the command bar's buttons show now.
+#[derive(Clone, Copy)]
+struct ButtonLook {
+    /// A narrow window: the buttons show no labels.
+    compact: bool,
+    list: ListLook,
 }
 
 /// The drop-down open under a command bar button.
@@ -248,6 +290,7 @@ impl Menus {
         let layout = SettingsStore::read(cx).layout.toolbar.clone();
         let CommandBarInputs { mut filter, shelf } = inputs;
         let mut shelf = Some(shelf);
+        let look = ButtonLook { compact, list: ListLook::of(states.read(), cx) };
         // The groups before the filter give way to the open filter in narrow windows.
         let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
@@ -266,10 +309,9 @@ impl Menus {
                 }
                 _ if layout.visibility(group) == Visibility::Hidden => continue,
                 ToolbarContent::CustomCommands => custom_buttons(states, p, window, cx),
-                ToolbarContent::Items(items) => items
-                    .iter()
-                    .filter_map(|&item| self.item_button(item, &mut shelf, compact, states, p, cx))
-                    .collect(),
+                ToolbarContent::Items(items) => {
+                    items.iter().filter_map(|&item| self.item_button(item, &mut shelf, look, states, p, cx)).collect()
+                }
             };
             if buttons.is_empty() {
                 continue;
@@ -304,7 +346,7 @@ impl Menus {
         &self,
         item: ToolbarItem,
         shelf: &mut Option<AnyElement>,
-        compact: bool,
+        look: ButtonLook,
         states: &CommandStates<'_>,
         p: &Palette,
         cx: &mut Context<Root>,
@@ -312,7 +354,7 @@ impl Menus {
         Some(match item {
             ToolbarItem::Run(button) => run_button(command_item(button, states, cx), button.cmd, p, cx),
             ToolbarItem::Menu(button) => {
-                let el = self.drop_down(button, button.item(compact), p, cx);
+                let el = self.drop_down(button, button.item(look), p, cx);
                 el.when_some(button.min_width(), |el, width| el.min_w(px(width))).into_any_element()
             }
             ToolbarItem::FolderView => folder_view_button(states.read(), p, cx),

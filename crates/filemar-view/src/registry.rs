@@ -10,16 +10,29 @@ use crate::view_roles::ListView;
 use crate::view_submenu::{SubmenuPart, ViewSubmenu};
 use filemar_core::settings::ViewId;
 use filemar_core::settings::{ClassicMode, ModeId};
+use filemar_ui_base::pen::Pen;
 use gpui::App;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+/// A mode's icon: line art its view draws into a 16 × 16 point box around the pen's center, in the pen's color.
+#[derive(Clone, Copy)]
+pub struct ModeIcon(pub fn(&mut Pen<'_>));
+
+impl ModeIcon {
+    pub fn paint(self, pen: &mut Pen<'_>) {
+        (self.0)(pen);
+    }
+}
 
 /// One mode of a view as the View menu shows it.
 pub struct ModeSpec {
     pub mode: ModeId,
     /// Its name, a message id.
     pub label: &'static str,
+    /// What the View button shows while the mode is the list's.
+    pub icon: ModeIcon,
     /// The View menu's submenu it stands in; `None`: in the menu itself.
     pub submenu: Option<ViewSubmenu>,
     /// The part of the submenu it stands in.
@@ -82,6 +95,11 @@ impl ViewRegistry {
     /// Every mode of every view, in menu order.
     pub fn modes(&self) -> impl Iterator<Item = &'static ModeSpec> {
         self.specs.iter().flat_map(|s| s.modes.iter())
+    }
+
+    /// The icon of `mode` (`None`: no view shows it).
+    pub fn icon_of(&self, mode: ModeId) -> Option<ModeIcon> {
+        self.modes().find(|m| m.mode == mode).map(|m| m.icon)
     }
 
     /// Every view's own commands, in menu order (a command two views answer is declared by one of them).

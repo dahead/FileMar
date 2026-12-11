@@ -30,7 +30,8 @@ use crate::waves::Waves;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
 use filemar_fs::path::LocalPath;
-use filemar_view::registry::{DeepUse, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{DeepUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::rows::Header;
 use filemar_view::view_host::Audio;
 use filemar_view::view_submenu::SubmenuPart;
@@ -45,12 +46,22 @@ pub(crate) const MODE: ModeId = ModeId::new("Music");
 /// The view's section of the settings.
 pub(crate) const PREFS: Section<AudioPrefs> = Section::new(ID);
 
+/// Two beamed notes.
+fn icon(p: &mut Pen<'_>) {
+    p.fill_circle(-3.6, 5.0, 2.0);
+    p.fill_circle(3.4, 3.5, 2.0);
+    p.line((-1.7, 5.0), (-1.7, -5.0));
+    p.line((5.3, 3.5), (5.3, -6.5));
+    p.thick_line((-1.7, -5.0), (5.3, -6.5), 2.2);
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.music"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::MediaViews),
         part: SubmenuPart::First,
     }],

@@ -83,7 +83,8 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
 use filemar_fs::path::Place;
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::hash::{Hash, Hasher};
 
@@ -96,12 +97,21 @@ const PREFS: filemar_core::view_sections::Section<crate::model::PlatSettings> =
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Platformer");
 
+/// A figure on the lower of two platforms and a coin above the upper one.
+fn icon(p: &mut Pen<'_>) {
+    p.thick_line((-7.5, 5.5), (0.0, 5.5), 2.0);
+    p.thick_line((1.5, 1.0), (7.5, 1.0), 2.0);
+    p.fill_rect(-4.0, 2.0, 3.0, 5.0);
+    p.circle(4.5, -4.0, 1.9);
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.platformer"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
         part: filemar_view::view_submenu::SubmenuPart::Second,
     }],

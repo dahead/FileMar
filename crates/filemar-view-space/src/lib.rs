@@ -29,7 +29,8 @@ use filemar_fs::path::Place;
 use filemar_fs::usage::{UsageId, UsageTree};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{Rect, V2};
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
@@ -83,13 +84,50 @@ impl SpaceLayout {
         }
     }
 
+    /// The chart in small.
+    const fn icon(self) -> ModeIcon {
+        match self {
+            SpaceLayout::Icicle => ModeIcon(icicle_icon),
+            SpaceLayout::Treemap => ModeIcon(treemap_icon),
+            SpaceLayout::Sunburst => ModeIcon(sunburst_icon),
+        }
+    }
+
     const fn spec(self, label: &'static str) -> ModeSpec {
         ModeSpec {
             mode: self.mode(),
             label,
+            icon: self.icon(),
             submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
             part: filemar_view::view_submenu::SubmenuPart::First,
         }
+    }
+}
+
+/// Three rows of bars, each row split finer than the one above.
+fn icicle_icon(p: &mut Pen<'_>) {
+    p.rect(0.0, -5.0, 14.0, 3.6);
+    p.rect(-3.0, 0.0, 8.0, 3.6);
+    p.rect(4.5, 0.0, 5.0, 3.6);
+    p.rect(-5.0, 5.0, 4.0, 3.6);
+    p.rect(-0.5, 5.0, 3.0, 3.6);
+}
+
+/// A square split into nested rectangles.
+fn treemap_icon(p: &mut Pen<'_>) {
+    p.rect(0.0, 0.0, 14.0, 14.0);
+    p.line((-1.0, -7.0), (-1.0, 7.0));
+    p.line((-1.0, 1.0), (7.0, 1.0));
+    p.line((3.0, 1.0), (3.0, 7.0));
+}
+
+/// A hub and a ring around it, the ring cut into arcs.
+fn sunburst_icon(p: &mut Pen<'_>) {
+    p.circle(0.0, 0.0, 2.5);
+    p.circle(0.0, 0.0, 6.8);
+    for angle in [0.3_f32, 1.9, 3.4, 4.6] {
+        let (dx, dy) = (angle.cos(), angle.sin());
+        p.line((dx * 2.5, dy * 2.5), (dx * 6.8, dy * 6.8));
     }
 }
 

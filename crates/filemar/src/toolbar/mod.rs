@@ -1,5 +1,6 @@
 //! The command bar below the address row: icon buttons with an optional label and drop-down arrow,
-//! toggles that show their state, and thin dividers. This module only draws; `app::toolbar` decides what the
+//! toggles that show their state, menu buttons that stand out while their choice is not the usual one, and thin
+//! dividers. This module only draws; `app::toolbar` decides what the
 //! buttons do.
 
 pub(crate) mod glyphs;
@@ -7,15 +8,19 @@ pub(crate) mod glyphs;
 pub(crate) use glyphs::Glyph;
 
 use crate::widgets::Tooltip;
+use filemar_ui_base::pen;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_view::registry::ModeIcon;
 use gpui::{
-    AnyElement, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    AnyElement, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 /// A button's icon.
 pub(crate) enum ToolIcon {
     Glyph(Glyph),
+    /// A view mode's own icon (the View button shows the list's mode).
+    Mode(ModeIcon),
     /// An image (custom commands show their program's icon).
     Image(AnyElement),
 }
@@ -29,6 +34,9 @@ pub(crate) struct Item {
     pub(crate) dropdown: bool,
     pub(crate) enabled: bool,
     pub(crate) checked: bool,
+    /// The button's choice is in effect (the list is grouped, or sorted another way than usual): icon and label
+    /// in the accent color, the label bold. Unlike `checked` without a fill, which is the toggles' own.
+    pub(crate) active: bool,
     pub(crate) tooltip: Option<SharedString>,
 }
 
@@ -39,7 +47,16 @@ impl Item {
 
     /// A button without an icon.
     pub(crate) fn plain(id: impl Into<ElementId>) -> Self {
-        Item { id: id.into(), icon: None, label: None, dropdown: false, enabled: true, checked: false, tooltip: None }
+        Item {
+            id: id.into(),
+            icon: None,
+            label: None,
+            dropdown: false,
+            enabled: true,
+            checked: false,
+            active: false,
+            tooltip: None,
+        }
     }
 
     pub(crate) fn dropdown(mut self) -> Self {
@@ -54,6 +71,17 @@ impl Item {
 
     pub(crate) fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self
+    }
+
+    pub(crate) fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    /// Shows the view mode's `icon`.
+    pub(crate) fn mode_icon(mut self, icon: ModeIcon) -> Self {
+        self.icon = Some(ToolIcon::Mode(icon));
         self
     }
 
@@ -84,6 +112,7 @@ impl Item {
 pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
     let color = if item.enabled { p.text } else { p.text_tertiary };
     let accent = item.checked && item.enabled;
+    let active = item.active && item.enabled;
     let base = if item.checked { Some(mix(p.layer, p.accent, 0.18)) } else { None };
     let hover = if item.checked { mix(p.layer, p.accent, 0.26) } else { mix(p.layer, p.text, 0.09) };
     let mut el = div()
@@ -97,13 +126,15 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .min_w(px(m::TOOL_BUTTON))
         .px(px(m::TOOL_PADDING))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .text_color(color)
+        .text_color(if active { p.accent } else { color })
+        .when(active, |d| d.font_weight(FontWeight::BOLD))
         .when_some(base, |d, fill| d.bg(fill))
         .when(item.enabled, |d| d.hover(move |s| s.bg(hover)).active(|s| s.bg(mix(p.layer, p.text, 0.05))));
     match item.icon {
         Some(ToolIcon::Glyph(glyph)) => {
-            el = el.child(glyphs::icon(glyph, if accent { p.accent } else { color }, accent));
+            el = el.child(glyphs::icon(glyph, if accent || active { p.accent } else { color }, accent));
         }
+        Some(ToolIcon::Mode(icon)) => el = el.child(pen::icon(16.0, color, move |p| icon.paint(p))),
         Some(ToolIcon::Image(image)) => el = el.child(image),
         None => {}
     }

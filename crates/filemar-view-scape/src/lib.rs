@@ -47,8 +47,9 @@ mod theme;
 mod trail;
 
 use filemar_core::settings::ViewId;
+use filemar_ui_base::pen::Pen;
 pub(crate) use filemar_view::node_tags::NodeTags;
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 pub(crate) use mode::ScapeMode;
 use scene::Shown;
 use sight::Sight;
@@ -95,6 +96,19 @@ pub(crate) const LANDSCAPE: ModeId = ModeId::new("Landscape");
 /// The 3D view after SGI's File System Navigator.
 pub(crate) const FSN: ModeId = ModeId::new("Fsn");
 
+/// A block seen from above its corner.
+fn fsn_icon(p: &mut Pen<'_>) {
+    p.outline(&[(0.0, -7.0), (6.0, -4.0), (0.0, -1.0), (-6.0, -4.0)]);
+    p.polyline(&[(-6.0, -4.0), (-6.0, 3.0), (0.0, 6.5), (6.0, 3.0), (6.0, -4.0)]);
+    p.line((0.0, -1.0), (0.0, 6.5));
+}
+
+/// Two hills under a sun.
+fn landscape_icon(p: &mut Pen<'_>) {
+    p.outline(&[(-7.5, 6.0), (-2.5, -4.0), (0.5, 1.5), (3.0, -1.5), (7.5, 6.0)]);
+    p.circle(4.5, -5.0, 1.8);
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
@@ -102,12 +116,14 @@ pub const SPEC: ViewSpec = ViewSpec {
         ModeSpec {
             mode: FSN,
             label: filemar_i18n::tr_mark!("cmd.fsn"),
+            icon: ModeIcon(fsn_icon),
             submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
             part: filemar_view::view_submenu::SubmenuPart::First,
         },
         ModeSpec {
             mode: LANDSCAPE,
             label: filemar_i18n::tr_mark!("cmd.landscape"),
+            icon: ModeIcon(landscape_icon),
             submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
             part: filemar_view::view_submenu::SubmenuPart::First,
         },

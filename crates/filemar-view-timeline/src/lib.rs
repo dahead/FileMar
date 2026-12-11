@@ -37,7 +37,8 @@ mod zoom;
 
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
@@ -84,12 +85,24 @@ struct TimelinePrefs {
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Timeline");
 
+/// An axis with three events, their stems above and below it.
+fn icon(p: &mut Pen<'_>) {
+    p.line((-7.5, 0.0), (7.5, 0.0));
+    p.fill_circle(-4.5, 0.0, 1.8);
+    p.fill_circle(0.5, 0.0, 1.8);
+    p.fill_circle(5.0, 0.0, 1.8);
+    p.line((-4.5, 0.0), (-4.5, -5.5));
+    p.line((0.5, 0.0), (0.5, 5.5));
+    p.line((5.0, 0.0), (5.0, -5.5));
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.timeline"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
         part: filemar_view::view_submenu::SubmenuPart::Second,
     }],

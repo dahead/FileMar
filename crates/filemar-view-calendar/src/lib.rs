@@ -26,7 +26,8 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::DateKind;
 use filemar_ui_base::geom::Rect;
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{Hover, Picks, ScanSlot};
@@ -49,12 +50,24 @@ struct CalendarPrefs {
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Calendar");
 
+/// A calendar sheet: its head with two rings and some days.
+fn icon(p: &mut Pen<'_>) {
+    p.rect(0.0, 1.0, 14.0, 12.0);
+    p.line((-7.0, -2.0), (7.0, -2.0));
+    p.line((-3.5, -7.0), (-3.5, -4.0));
+    p.line((3.5, -7.0), (3.5, -4.0));
+    for (x, y) in [(-3.5, 1.0), (0.0, 1.0), (3.5, 1.0), (-3.5, 4.2), (0.0, 4.2)] {
+        p.fill_rect(x, y, 1.8, 1.8);
+    }
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.calendar"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::DataViews),
         part: filemar_view::view_submenu::SubmenuPart::Second,
     }],

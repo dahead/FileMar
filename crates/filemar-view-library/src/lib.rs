@@ -27,8 +27,9 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::LocalPath;
+use filemar_ui_base::pen::Pen;
 use filemar_view::built::{Built, ViewStamp};
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks};
@@ -43,12 +44,21 @@ pub(crate) const ID: ViewId = ViewId::new("library");
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Library");
 
+/// Books on a shelf, the last one leaning.
+fn icon(p: &mut Pen<'_>) {
+    p.rect(-5.25, 0.0, 3.5, 12.0);
+    p.rect(-1.25, 1.0, 3.5, 10.0);
+    p.outline(&[(1.8, -4.0), (4.3, -5.0), (7.3, 5.0), (4.8, 6.0)]);
+    p.line((-7.5, 6.5), (7.5, 6.5));
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.library"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
         part: filemar_view::view_submenu::SubmenuPart::First,
     }],

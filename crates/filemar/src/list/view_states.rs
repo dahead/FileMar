@@ -4,7 +4,8 @@
 use filemar_core::settings::ClassicMode;
 use filemar_core::settings::ViewId;
 use filemar_i18n::tr_mark;
-use filemar_view::registry::{ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_roles::ListView;
 use filemar_view::view_submenu::SubmenuPart;
@@ -47,7 +48,60 @@ const fn classic(mode: ClassicMode) -> ModeSpec {
         ClassicMode::MediumIcons => tr_mark!("cmd.medium_icons"),
         ClassicMode::LargeIcons => tr_mark!("cmd.large_icons"),
     };
-    ModeSpec { mode: mode.id(), label, submenu: None, part: SubmenuPart::First }
+    let icon = match mode {
+        ClassicMode::Details => ModeIcon(details_icon),
+        ClassicMode::List => ModeIcon(list_icon),
+        ClassicMode::Tiles => ModeIcon(tiles_icon),
+        ClassicMode::MediumIcons => ModeIcon(medium_icons_icon),
+        ClassicMode::LargeIcons => ModeIcon(large_icons_icon),
+    };
+    ModeSpec { mode: mode.id(), label, icon, submenu: None, part: SubmenuPart::First }
+}
+
+/// Three rows, each an icon and two columns of text.
+fn details_icon(p: &mut Pen<'_>) {
+    for y in [-5.0, 0.0, 5.0] {
+        p.fill_rect(-6.0, y, 2.4, 2.4);
+        p.line((-3.0, y), (1.5, y));
+        p.line((3.5, y), (7.0, y));
+    }
+}
+
+/// Two columns of short rows, each an icon and its name.
+fn list_icon(p: &mut Pen<'_>) {
+    for x in [-7.0, 1.0] {
+        for y in [-5.0, 0.0, 5.0] {
+            p.fill_rect(x + 1.2, y, 2.4, 2.4);
+            p.line((x + 3.5, y), (x + 6.5, y));
+        }
+    }
+}
+
+/// Two tiles, each an icon with two lines of text beside it.
+fn tiles_icon(p: &mut Pen<'_>) {
+    for y in [-4.0, 4.0] {
+        p.rect(-4.5, y, 5.0, 5.0);
+        p.line((0.5, y - 1.5), (7.0, y - 1.5));
+        p.line((0.5, y + 1.5), (5.0, y + 1.5));
+    }
+}
+
+/// Nine small icons.
+fn medium_icons_icon(p: &mut Pen<'_>) {
+    for x in [-5.0, 0.0, 5.0] {
+        for y in [-5.0, 0.0, 5.0] {
+            p.rect(x, y, 3.0, 3.0);
+        }
+    }
+}
+
+/// Four large icons.
+fn large_icons_icon(p: &mut Pen<'_>) {
+    for x in [-3.75, 3.75] {
+        for y in [-3.75, 3.75] {
+            p.rect(x, y, 5.5, 5.5);
+        }
+    }
 }
 
 pub(super) struct ViewStates {

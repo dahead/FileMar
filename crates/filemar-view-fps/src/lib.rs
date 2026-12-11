@@ -44,8 +44,9 @@ use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
+use filemar_ui_base::pen::Pen;
 use filemar_view::core::ItemRef;
-use filemar_view::registry::{ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
 
 /// The view's id, the address of its worker messages.
@@ -56,12 +57,22 @@ const PREFS: filemar_core::view_sections::Section<model::FpsSettings> = filemar_
 /// The view's mode.
 pub(crate) const MODE: ModeId = ModeId::new("Fps");
 
+/// A crosshair.
+fn icon(p: &mut Pen<'_>) {
+    p.circle(0.0, 0.0, 4.8);
+    p.fill_circle(0.0, 0.0, 1.0);
+    for (dx, dy) in [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)] {
+        p.line((dx * 2.8, dy * 2.8), (dx * 7.5, dy * 7.5));
+    }
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.fps"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::ExploreViews),
         part: filemar_view::view_submenu::SubmenuPart::Second,
     }],

@@ -26,7 +26,8 @@ use crate::player::Player;
 use crate::preview::Preview;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
-use filemar_view::registry::{DeepUse, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{DeepUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::rows::Header;
 use filemar_view::view_submenu::SubmenuPart;
 use std::sync::Arc;
@@ -40,12 +41,19 @@ pub(crate) const MODE: ModeId = ModeId::new("Videos");
 /// The view's section of the settings.
 pub(crate) const PREFS: Section<VideoPrefs> = Section::new(ID);
 
+/// A screen with a play sign.
+fn icon(p: &mut Pen<'_>) {
+    p.rect(0.0, 0.0, 15.0, 11.0);
+    p.fill(&[(-2.0, -3.0), (3.0, 0.0), (-2.0, 3.0)]);
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
     modes: &[ModeSpec {
         mode: MODE,
         label: filemar_i18n::tr_mark!("cmd.videos"),
+        icon: ModeIcon(icon),
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::MediaViews),
         part: SubmenuPart::First,
     }],
