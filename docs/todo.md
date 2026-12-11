@@ -112,7 +112,12 @@ Offen:
 - **Test unter Windows:** der Adapter für Media Foundation ist noch nie gelaufen. Zu prüfen sind Fakten, Standbilder,
   Abspielen, Pause und Springen, eine Datei mit fehlendem Codec, und Hochkant-Videos vom Telefon: der Adapter
   verlangt die Bilder in der gedrehten Form und dreht nicht selbst; dreht der Video-Prozessor des Readers sie nicht,
-  erscheinen sie liegend mit Balken.
+  erscheinen sie liegend mit Balken. Entschieden am 2026-12-11: gebaut und erprobt wird in der Windows-VM, nicht
+  als Cross-Build auf dem Forgejo-Runner.
+- **Angleichen an die Musik-Ansicht** (entschieden am 2026-12-11, noch nicht gebaut): die überfahrene Kachel
+  bekommt in ihrer Mitte einen runden Knopf mit Play-Zeichen, der abspielt, pausiert und fortsetzt; der Klick auf
+  die Kachel daneben markiert nur noch. Beim Wechsel auf einen anderen Tab pausiert das Video
+  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter.
 - **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
 
 ## 3. Ansicht für Audioordner
@@ -198,4 +203,11 @@ Offen:
 - **Erproben:** die Ansicht ist gebaut und gelintet, aber noch nie gelaufen. Zu prüfen sind Cover (eingebettet,
   Ordnerbild, erzeugt), Hover-Zeile, der Knopf (Abspielen, Pause, Fortsetzen), Springen in der Wellenform, Esc,
   die Pause beim Tab-Wechsel, das Ende beim Verlassen des Ordners, die Lautstärke und der Gerätewechsel, unter
-  Linux und Windows.
+  Linux und Windows. Entschieden am 2026-12-11: der Autor erprobt selbst. Das Programm für Windows wird in der
+  Windows-VM gebaut, nicht als Cross-Build auf dem Forgejo-Runner.
+- **Lautstärke mit dem Mausrad** (entschieden am 2026-12-11, noch nicht gebaut): das Mausrad über der Kachel des
+  Stücks im Spieler ändert die Lautstärke. Ein Regler in der Kachel kommt nicht. Die Auswahl in den Einstellungen
+  bleibt.
+- **Spektrum:** vorerst keines (entschieden am 2026-12-11). Es kommt höchstens später als zweiter Modus neben der
+  Wellenform in Frage; darüber wird entschieden, wenn der Autor die Wellenform im laufenden Programm gesehen hat.
+- **WMA und Opus:** bestätigt am 2026-12-11: kein zweiter Decoder, solange die Formate beim Benutzen nicht fehlen.
