@@ -20,7 +20,7 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::notice::{self, Notice};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::media_tiles::{self, Marks, Pointer, TileShape};
+use filemar_view::media_tiles::{self, ButtonSign, Marks, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::view_cx::ViewMut;
@@ -122,35 +122,12 @@ pub(crate) fn wave_hit(tile: Rect, p: V2) -> Option<f32> {
     (wave_band(tile).contains(p) && tile.width() > 0.0).then(|| ((p.x - tile.left()) / tile.width()).clamp(0.0, 1.0))
 }
 
-/// What a click on a tile's button does, which is the sign it shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ButtonSign {
-    /// Plays the track, or lets it go on.
-    Play,
-    /// Holds the playing track.
-    Pause,
-}
-
-impl ButtonSign {
-    /// The sign of the button of the tile in the player, its track in `phase`.
-    pub(crate) fn in_player(phase: Phase) -> ButtonSign {
-        match phase {
-            Phase::Starting | Phase::Playing => ButtonSign::Pause,
-            Phase::Paused => ButtonSign::Play,
-        }
+/// The sign of the button of the tile in the player, its track in `phase`.
+pub(crate) fn button_sign(phase: Phase) -> ButtonSign {
+    match phase {
+        Phase::Starting | Phase::Playing => ButtonSign::Pause,
+        Phase::Paused => ButtonSign::Play,
     }
-}
-
-/// The middle and the radius of the round button of `tile`.
-fn button(tile: Rect) -> (V2, f32) {
-    (tile.center(), (tile.width() * ts::BUTTON_PART).clamp(ts::BUTTON_LEAST, ts::BUTTON_MOST))
-}
-
-/// Whether window point `p` is on the button of `tile`.
-pub(crate) fn button_hit(tile: Rect, p: V2) -> bool {
-    let (center, radius) = button(tile);
-    let (dx, dy) = (p.x - center.x, p.y - center.y);
-    dx * dx + dy * dy <= radius * radius
 }
 
 /// What one paint knows beside the tiles.
@@ -236,8 +213,8 @@ fn paint_tiles(
                     }
                     // The button: always in the tile in the player, else while the pointer is over the tile.
                     match playing {
-                        Some(now) => paint_button(pt, tile, ButtonSign::in_player(now.phase())),
-                        None if st.hovered => paint_button(pt, tile, ButtonSign::Play),
+                        Some(now) => media_tiles::play_button(pt, tile, button_sign(now.phase())),
+                        None if st.hovered => media_tiles::play_button(pt, tile, ButtonSign::Play),
                         None => {}
                     }
                 }
@@ -288,25 +265,5 @@ fn paint_wave(pt: &mut Painter, band: Rect, wave: &Waveform, progress: Option<f3
         let color = if x < reached { ts::WHITE } else { ts::WAVE_AHEAD };
         let center = v2(band.left() + x + ts::WAVE_BAR / 2.0, band.center().y);
         pt.rect(Rect::from_center_size(center, v2(ts::WAVE_BAR, height)), 0.0, color);
-    }
-}
-
-/// Paints the round button in the middle of `tile` with `sign`: a triangle to play, two bars to pause.
-fn paint_button(pt: &mut Painter, tile: Rect, sign: ButtonSign) {
-    let (center, radius) = button(tile);
-    pt.circle_filled(center, radius, ts::BUTTON_DISC);
-    let half = radius * 0.42;
-    match sign {
-        ButtonSign::Play => {
-            // Shifted a little to the right, where a triangle's weight lies.
-            let left = center.x - half * 0.7;
-            let points = [v2(left, center.y - half), v2(left + half * 1.8, center.y), v2(left, center.y + half)];
-            pt.polygon(&points, ts::WHITE);
-        }
-        ButtonSign::Pause => {
-            let bar = v2(half * 0.6, half * 2.0);
-            pt.rect(Rect::from_center_size(center - v2(half * 0.55, 0.0), bar), 0.0, ts::WHITE);
-            pt.rect(Rect::from_center_size(center + v2(half * 0.55, 0.0), bar), 0.0, ts::WHITE);
-        }
     }
 }

@@ -11,7 +11,7 @@
 
 use super::{AudioWall, PREFS, Started};
 use crate::model::{TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
-use crate::paint::{ButtonSign, button_hit, track_in, wave_hit};
+use crate::paint::{button_sign, track_in, wave_hit};
 use crate::tracks::TrackMsg;
 use crate::waves::WaveMsg;
 use filemar_core::keys::Key;
@@ -19,7 +19,7 @@ use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
-use filemar_view::media_tiles;
+use filemar_view::media_tiles::{self, ButtonSign};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{Phase, TrackPosition};
 use filemar_view::view_link::ViewMsg;
@@ -131,7 +131,7 @@ impl AudioWall {
     fn button_under(&self, vcx: &ViewMut<'_>, p: V2) -> Option<TrackKey> {
         let row = vcx.core.pointer().hovered?;
         let key = track_in(vcx, row)?;
-        button_hit(Self::tile_of(vcx, row), p).then_some(key)
+        media_tiles::button_hit(Self::tile_of(vcx, row), p).then_some(key)
     }
 
     /// A click on the button of track `key`: the track in the player pauses or goes on, any other track plays
@@ -139,7 +139,7 @@ impl AudioWall {
     fn button_clicked(&mut self, vcx: &mut ViewMut<'_>, key: TrackKey) {
         let audio = vcx.host().audio();
         let state = audio.state();
-        match state.active().filter(|now| *now.track() == key.path).map(|now| ButtonSign::in_player(now.phase())) {
+        match state.active().filter(|now| *now.track() == key.path).map(|now| button_sign(now.phase())) {
             Some(ButtonSign::Pause) => audio.pause(),
             Some(ButtonSign::Play) => audio.resume(),
             None => {

@@ -3,9 +3,11 @@
 //! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
 //! it: then its name, length and picture size stand on a dark fade along its lower edge, and once the pointer
 //! rests there the tile shows stills of the video, chosen by where the pointer is across the tile ([`preview`]).
-//! A click on a video's tile plays the video there, without sound; a second click pauses it, a click on the line
-//! along its lower edge jumps to that place, Esc ends it, and so does leaving the folder or scrolling the tile out
-//! of view ([`player`]). The view scans nothing: items, order and selection
+//! The hovered video's tile has a round button with a play sign in its middle: a click on it plays the video
+//! there, without sound, and then pauses it or lets it go on; a click on the tile beside the button only selects.
+//! A click on the line along the playing tile's lower edge jumps to that place, Esc ends the video, and so does
+//! leaving the folder or scrolling the tile out of view; the list's tab giving way to another one pauses it
+//! ([`player`]). The view scans nothing: items, order and selection
 //! are the list's, and its tiles are the list's own grid (`filemar_view::media_tiles`), so selecting, the rubber
 //! band, dragging, dropping, the keyboard and scrolling work as in the icon views. Zooming steps through the
 //! view's own tile widths, kept in its section of the settings. [`paint`] paints a frame, [`list_view`] is the
@@ -19,7 +21,7 @@ mod preview;
 mod settings;
 mod theme;
 
-use crate::model::VideoPrefs;
+use crate::model::{VideoKey, VideoPrefs};
 use crate::player::Player;
 use crate::preview::Preview;
 use filemar_core::settings::{ModeId, ViewId};
@@ -69,6 +71,8 @@ pub(crate) struct VideoWall {
     preview: Preview,
     /// The video that plays in its tile.
     player: Player,
+    /// The video whose button the pointer went down on and has not come up from yet.
+    pressed: Option<VideoKey>,
     /// The window's pixels per point in the last paint (0 before the first one).
     scale: f32,
 }

@@ -86,7 +86,7 @@ pub(crate) struct VideoPrefs {
     tile: TileWidth,
     /// Whether a tile the pointer rests on shows stills of its video.
     pub(crate) preview: bool,
-    /// Whether a click on a tile plays its video there.
+    /// Whether the videos' tiles have the button that plays them there.
     pub(crate) play: bool,
     pub(crate) decoder: DecoderChoice,
 }

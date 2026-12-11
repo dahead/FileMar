@@ -3,21 +3,22 @@
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
 //! settings, the place of the rename field on a tile, what the hover preview needs (its workers' answers, a
 //! repaint for every move of the pointer over a video, and its end when the folder or the view is left) and
-//! playback: a plain click on a video's tile plays it there, pauses it or jumps to the clicked place of its
-//! progress line, Esc and a double click (which opens the video in its program) end it, and so does leaving the
-//! folder or the view.
+//! playback: a click on the round button of a video's tile plays the video there, pauses it or lets it go on (the
+//! press is the button's alone, so it neither selects nor opens the item), a plain click on the progress line of
+//! the playing tile jumps to that place, Esc and a double click (which opens the video in its program) end it,
+//! the list's tab giving way to another one pauses it, and leaving the folder or the view ends it.
 
 use super::{PREFS, VideoWall};
-use crate::model::TILE_SIZES;
+use crate::model::{TILE_SIZES, VideoKey};
 use crate::paint::video_in;
 use crate::player::{PlayMsg, Start};
 use crate::preview::VideoMsg;
 use filemar_core::keys::Key;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{ItemIx, Row};
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
-use filemar_view::media_tiles;
+use filemar_view::media_tiles::{self, ButtonSign};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{FrameSize, VideoPosition};
 use filemar_view::view_link::ViewMsg;
@@ -47,10 +48,17 @@ impl ViewPaint for VideoWall {
 }
 
 impl ViewMouse for VideoWall {
-    fn press_to(&mut self, _: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
-        // A double click opens the video in its program: the tile does not play beside that.
-        if e.button == MouseButton::Left && e.click_count >= 2 {
-            self.player.stop();
+    fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
+        if e.button == MouseButton::Left {
+            // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
+            if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
+                self.pressed = Some(key);
+                return PressTo::Taken;
+            }
+            // A double click opens the video in its program: the tile does not play beside that.
+            if e.click_count >= 2 {
+                self.player.stop();
+            }
         }
         PressTo::Rows
     }
@@ -68,14 +76,24 @@ impl ViewMouse for VideoWall {
         Some(if over || left { RowsMove::Move { left } } else { RowsMove::Exit })
     }
 
-    /// The rows take the release after this: the row they hold pressed, if any, is still known here, and it is
-    /// gone once the press became a drag.
+    /// A release on the button the press went down on is its click. Any other release is the rows', after this:
+    /// the row they hold pressed, if any, is still known here, and it is gone once the press became a drag.
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
-        let plain_click = e.button == MouseButton::Left && e.click_count == 1 && !e.modifiers.modified();
-        if plain_click && let Some(row) = vcx.core.pointer().pressed {
-            self.clicked(vcx, row, V2::from_point(e.position));
+        if e.button != MouseButton::Left {
+            return false;
         }
-        e.button == MouseButton::Left
+        let at = V2::from_point(e.position);
+        if let Some(pressed) = self.pressed.take() {
+            if self.button_under(vcx, at).is_some_and(|key| key == pressed) {
+                self.button_clicked(vcx, pressed);
+            }
+            return false;
+        }
+        let plain_click = e.click_count == 1 && !e.modifiers.modified();
+        if plain_click && let Some(row) = vcx.core.pointer().pressed {
+            self.clicked(vcx, row, at);
+        }
+        true
     }
 
     fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollWheelEvent, _: &mut App) -> bool {
@@ -84,41 +102,59 @@ impl ViewMouse for VideoWall {
 }
 
 impl VideoWall {
-    /// A plain click on the tile in `row`, released at `at`: the playing video's tile pauses it, lets it go on or,
-    /// on its progress line, jumps to the place clicked; another video's tile plays that video; any other tile
-    /// ends the playing one.
-    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
-        if !self.prefs.play {
-            return;
-        }
-        let Some(key) = video_in(vcx, row) else {
-            self.player.stop();
-            vcx.notify();
-            return;
-        };
+    /// The tile of `row` in the window.
+    fn tile_of(vcx: &ViewMut<'_>, row: Row) -> Rect {
         let viewport = vcx.core.viewport();
-        let tile = viewport.layout().item_rect(row).translate(viewport.origin());
-        if self.player.plays(&key) {
-            match media_tiles::progress_hit(tile, at).zip(self.preview.facts_of(&key)) {
-                Some((fraction, facts)) => self.player.jump(VideoPosition::at_fraction(fraction, facts.duration)),
-                None => self.player.toggle_pause(),
-            }
-        } else if let Some(item) = row.item(vcx.core.shown().view())
-            && let Some(decoder) = self.preview.decoder(&self.prefs)
-        {
-            let scale = self.scale.max(1.0);
-            let pixels = |points: f32| (points * scale).ceil().max(1.0) as u32;
-            let Some(tile) = FrameSize::new(pixels(tile.width()), pixels(tile.height())) else { return };
-            let start = Start {
-                facts: self.preview.facts_of(&key),
-                key,
-                item: vcx.core.content().named_ref(item),
-                decoder,
-                tile,
-            };
-            self.player.start(start, vcx.host().videos(), vcx.core.view_sender(crate::ID));
+        viewport.layout().item_rect(row).translate(viewport.origin())
+    }
+
+    /// The video whose button is at window point `p`: the button of the hovered tile. There is none where
+    /// playing in the tiles is switched off.
+    fn button_under(&self, vcx: &ViewMut<'_>, p: V2) -> Option<VideoKey> {
+        if !self.prefs.play {
+            return None;
+        }
+        let row = vcx.core.pointer().hovered?;
+        let key = video_in(vcx, row)?;
+        media_tiles::button_hit(Self::tile_of(vcx, row), p).then_some(key)
+    }
+
+    /// A click on the button of video `key`: the playing video pauses or goes on, any other video plays from its
+    /// start in its place.
+    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>, key: VideoKey) {
+        match self.player.sign().filter(|_| self.player.plays(&key)) {
+            Some(ButtonSign::Pause) => self.player.pause(),
+            Some(ButtonSign::Play) => self.player.resume(),
+            None => self.play(vcx, key),
         }
         vcx.notify();
+    }
+
+    /// Plays video `key` from its start in its tile, in place of the one that plays.
+    fn play(&mut self, vcx: &mut ViewMut<'_>, key: VideoKey) {
+        let shown = vcx.core.shown().view();
+        let Some(row) = vcx.core.pointer().hovered else { return };
+        let Some(item) = row.item(shown) else { return };
+        let Some(decoder) = self.preview.decoder(&self.prefs) else { return };
+        let tile = Self::tile_of(vcx, row);
+        let scale = self.scale.max(1.0);
+        let pixels = |points: f32| (points * scale).ceil().max(1.0) as u32;
+        let Some(tile) = FrameSize::new(pixels(tile.width()), pixels(tile.height())) else { return };
+        let start =
+            Start { facts: self.preview.facts_of(&key), key, item: vcx.core.content().named_ref(item), decoder, tile };
+        self.player.start(start, vcx.host().videos(), vcx.core.view_sender(crate::ID));
+    }
+
+    /// A plain click on the tile in `row`, released at `at`: on the progress line of the playing video's tile it
+    /// jumps to the place clicked. Everything else of the click is the list's.
+    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
+        let Some(key) = video_in(vcx, row).filter(|key| self.player.plays(key)) else { return };
+        if let Some((fraction, facts)) =
+            media_tiles::progress_hit(Self::tile_of(vcx, row), at).zip(self.preview.facts_of(&key))
+        {
+            self.player.jump(VideoPosition::at_fraction(fraction, facts.duration));
+            vcx.notify();
+        }
     }
 }
 
@@ -179,7 +215,9 @@ impl ViewLife for VideoWall {
                 self.preview.folder_left();
                 self.player.stop();
             }
-            ListChange::Applied(_) | ListChange::FoldersChanged(_) | ListChange::Hidden => {}
+            // The video goes on when the user comes back and clicks its button.
+            ListChange::Hidden => self.player.pause(),
+            ListChange::Applied(_) | ListChange::FoldersChanged(_) => {}
         }
     }
 

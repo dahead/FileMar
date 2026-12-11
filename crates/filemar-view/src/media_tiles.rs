@@ -6,8 +6,8 @@
 //! ([`plain_tile`]), where a tile's name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
 //! of text over a hovered tile ([`hover_row`]), the
 //! line that shows a place in what the tile plays ([`progress_line`]), the place a click on that line means
-//! ([`progress_hit`]) and decoded pixels as an image the window
-//! paints ([`bgra_image`]). Every view has its own table of widths, its own shape and its own chosen width.
+//! ([`progress_hit`]), the round button in a tile's middle that plays and pauses ([`play_button`], [`button_hit`],
+//! its sign a [`ButtonSign`]) and decoded pixels as an image the window paints ([`bgra_image`]). Every view has its own table of widths, its own shape and its own chosen width.
 
 use crate::layout::Layout;
 use crate::paint::{IconCtx, ItemState};
@@ -248,6 +248,47 @@ pub fn progress_hit(tile: Rect, p: V2) -> Option<f32> {
     (reach.contains(p) && tile.width() > 0.0).then(|| ((p.x - tile.left()) / tile.width()).clamp(0.0, 1.0))
 }
 
+/// What a click on a tile's round button does, which is the sign it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonSign {
+    /// Plays what the tile holds, or lets it go on.
+    Play,
+    /// Holds what plays in the tile.
+    Pause,
+}
+
+/// The middle and the radius of the round button of `tile`.
+fn button(tile: Rect) -> (V2, f32) {
+    (tile.center(), (tile.width() * BUTTON_PART).clamp(BUTTON_LEAST, BUTTON_MOST))
+}
+
+/// Whether window point `p` is on the round button of `tile`.
+pub fn button_hit(tile: Rect, p: V2) -> bool {
+    let (center, radius) = button(tile);
+    let (dx, dy) = (p.x - center.x, p.y - center.y);
+    dx * dx + dy * dy <= radius * radius
+}
+
+/// Paints the round button in the middle of `tile` with `sign`: a triangle to play, two bars to pause.
+pub fn play_button(pt: &mut Painter, tile: Rect, sign: ButtonSign) {
+    let (center, radius) = button(tile);
+    pt.circle_filled(center, radius, BUTTON_DISC);
+    let half = radius * 0.42;
+    match sign {
+        ButtonSign::Play => {
+            // Shifted a little to the right, where a triangle's weight lies.
+            let left = center.x - half * 0.7;
+            let points = [v2(left, center.y - half), v2(left + half * 1.8, center.y), v2(left, center.y + half)];
+            pt.polygon(&points, WHITE);
+        }
+        ButtonSign::Pause => {
+            let bar = v2(half * 0.6, half * 2.0);
+            pt.rect(Rect::from_center_size(center - v2(half * 0.55, 0.0), bar), 0.0, WHITE);
+            pt.rect(Rect::from_center_size(center + v2(half * 0.55, 0.0), bar), 0.0, WHITE);
+        }
+    }
+}
+
 /// A decoded picture as the window paints it: `bgra` is `width` × `height` pixels, rows top to bottom. `None`
 /// when the bytes are not exactly that picture.
 pub fn bgra_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
@@ -284,3 +325,9 @@ const PROGRESS_LINE: f32 = 3.0;
 const PROGRESS_REACH: f32 = 14.0;
 /// The least room the name keeps beside the facts.
 const NAME_MIN: f32 = 80.0;
+/// The round button in a tile's middle: its radius as a part of the tile's width, the least and the most it is,
+/// and the dark disc under its sign.
+const BUTTON_PART: f32 = 0.16;
+const BUTTON_LEAST: f32 = 13.0;
+const BUTTON_MOST: f32 = 26.0;
+const BUTTON_DISC: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.6 };

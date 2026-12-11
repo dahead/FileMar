@@ -8,7 +8,7 @@ use crate::model::{VideoKey, frame_size};
 use crate::preview::{VideoMsg, tell_no_decoder};
 use filemar_fs::listing::ItemIx;
 use filemar_view::core::{ListCore, NamedRef};
-use filemar_view::media_tiles::bgra_image;
+use filemar_view::media_tiles::{ButtonSign, bgra_image};
 use filemar_view::view_host::{FrameSize, VideoDecoder, VideoError, VideoFacts, VideoFrame, VideoPosition, Videos};
 use filemar_view::view_link::ViewSender;
 use gpui::{RenderImage, Window};
@@ -238,6 +238,12 @@ struct Playing {
     first_shown: Option<f64>,
 }
 
+impl Playing {
+    fn sign(&self) -> ButtonSign {
+        if self.paused { ButtonSign::Play } else { ButtonSign::Pause }
+    }
+}
+
 impl Drop for Playing {
     /// The thread ends, and its decoder with it.
     fn drop(&mut self) {
@@ -264,6 +270,8 @@ pub(crate) struct Playback<'a> {
     pub(crate) key: &'a VideoKey,
     /// The frame, once the first one is there.
     pub(crate) shown: Option<&'a Shown>,
+    /// What a click on the tile's button does now.
+    pub(crate) sign: ButtonSign,
 }
 
 #[derive(Default)]
@@ -318,11 +326,25 @@ impl Player {
         self.playing.as_ref().is_some_and(|playing| playing.key == *key)
     }
 
-    /// Pauses the playing video, or lets a paused one go on.
-    pub(crate) fn toggle_pause(&mut self) {
+    /// What a click on the button of the playing video's tile does: pause it, or let the paused one go on.
+    /// `None` when nothing plays.
+    pub(crate) fn sign(&self) -> Option<ButtonSign> {
+        self.playing.as_ref().map(Playing::sign)
+    }
+
+    /// Holds the playing video where it is.
+    pub(crate) fn pause(&mut self) {
+        self.set_paused(true);
+    }
+
+    /// Lets the paused video go on.
+    pub(crate) fn resume(&mut self) {
+        self.set_paused(false);
+    }
+
+    fn set_paused(&mut self, paused: bool) {
         if let Some(playing) = &mut self.playing {
-            playing.paused = !playing.paused;
-            let paused = playing.paused;
+            playing.paused = paused;
             playing.link.change(|state| state.paused = paused);
         }
     }
@@ -384,7 +406,7 @@ impl Player {
     /// What the tile of `item` (the playing video's item) shows.
     pub(crate) fn playback(&self, item: ItemIx) -> Option<Playback<'_>> {
         let playing = self.playing.as_ref()?;
-        Some(Playback { item, key: &playing.key, shown: playing.shown.as_ref() })
+        Some(Playback { item, key: &playing.key, shown: playing.shown.as_ref(), sign: playing.sign() })
     }
 
     /// The view is not shown any more: the video ends and its frames leave the window's sprite atlas.

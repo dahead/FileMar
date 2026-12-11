@@ -1,5 +1,5 @@
 //! The video view's rows on the settings pages: its section of the Special views page (the hover preview on or
-//! off, playing on a click on or off, the decoder), and the decoders the system offers as the views' workers last found them
+//! off, playing in the tiles on or off, the decoder), and the decoders the system offers as the views' workers last found them
 //! ([`decoders_offered`]) – the page has no worker of its own to ask.
 
 use super::PREFS;

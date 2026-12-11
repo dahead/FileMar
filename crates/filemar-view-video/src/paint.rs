@@ -2,7 +2,9 @@
 //! view (a video's thumbnail cropped to the tile, else a plain tile with icon and name; over the hovered tile its
 //! name, length and picture size, and once the pointer rests there the still of the place the pointer chooses with
 //! a line that shows it; in the playing tile the video's frame, faded in over the thumbnail, with a line that
-//! shows how far it is; the selection, focus and drop marks), the rubber band, the empty folder's message and the
+//! shows how far it is; in the middle of a hovered video's tile the round button with the play sign, or the pause
+//! sign while its video plays, and the play sign in a paused video's tile also without the pointer; the selection,
+//! focus and drop marks), the rubber band, the empty folder's message and the
 //! scroll bar. A playing video whose tile is gone or out of view ends here.
 
 use super::VideoWall;
@@ -13,7 +15,7 @@ use crate::theme as ts;
 use filemar_fs::listing::{FileItem, ItemIx, Row, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
-use filemar_view::media_tiles::{self, Marks, Picture, Pointer, TileShape};
+use filemar_view::media_tiles::{self, ButtonSign, Marks, Picture, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::view_cx::ViewMut;
@@ -60,7 +62,7 @@ impl VideoWall {
             // The tiles ask for their thumbnails themselves; the icons of plain tiles are never thumbnails.
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
             pt.clipped(area, |pt| {
-                let hovered = Hovered { video: hovered.as_ref(), preview };
+                let hovered = Hovered { video: hovered.as_ref(), preview, buttons: self.prefs.play };
                 paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, hovered, playback);
                 let mut rows = RowsCx::of_view(vcx, &mut self.header);
                 rows.paint_band(pt, &frame);
@@ -93,6 +95,8 @@ struct Hovered<'a> {
     /// The video under the pointer, if it is over one.
     video: Option<&'a VideoKey>,
     preview: &'a Preview,
+    /// Whether the videos' tiles have the button that plays them.
+    buttons: bool,
 }
 
 impl<'a> Hovered<'a> {
@@ -171,6 +175,15 @@ fn paint_tiles(
                 if let Some(progress) = progress {
                     media_tiles::progress_line(pt, tile, progress);
                 }
+            }
+            // The button: in the hovered video's tile, and in a paused video's tile also without the pointer.
+            let over_video = st.hovered && hovered.video.is_some();
+            let sign = match playback {
+                Some(playback) => Some(playback.sign).filter(|&sign| over_video || sign == ButtonSign::Play),
+                None => (over_video && hovered.buttons).then_some(ButtonSign::Play),
+            };
+            if let Some(sign) = sign {
+                media_tiles::play_button(pt, tile, sign);
             }
             let marks = if playback.is_some() { Marks::FrameOnly } else { Marks::Tinted };
             media_tiles::state_marks(pt, tile, st, ic.palette, marks);

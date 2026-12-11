@@ -43,12 +43,18 @@ Aussehen und Bedienung:
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
   Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle. Die Standbilder sind Keyframes: ein
   kurzes Video mit nur einem Keyframe zeigt zehnmal dasselbe Bild.
-- **Abspielen** (vorhanden): der einfache Klick markiert die Kachel und spielt das Video in ihr ab, ohne Ton. Das
-  Thumbnail bleibt stehen, bis das erste Bild da ist, dann wird in 200 ms übergeblendet. Ein zweiter Klick pausiert,
-  Esc stoppt, ein Klick auf die Fortschrittslinie (die unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft
-  immer nur ein Video; scrollt die Kachel aus dem Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos
-  (die Kachel zeigt wieder ihr Thumbnail), beim Klick auf eine andere Kachel und beim Doppelklick. Die spielende
-  Kachel zeigt statt der Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt.
+- **Abspielen** (vorhanden): die überfahrene Kachel eines Videos zeigt in ihrer Mitte einen runden Knopf mit
+  Play-Zeichen. Ein Klick darauf spielt das Video in der Kachel ab, ohne Ton; der Knopf zeigt dann das
+  Pause-Zeichen, ein Klick darauf pausiert und setzt fort. Der Druck auf den Knopf gehört ihm allein: er markiert,
+  öffnet und zieht nichts; der Klick auf die Kachel daneben markiert nur. Solange das Video läuft, ist der Knopf nur
+  beim Überfahren zu sehen, in der pausierten Kachel steht er auch ohne Maus. Das Thumbnail bleibt stehen, bis das
+  erste Bild da ist, dann wird in 200 ms übergeblendet. Esc stoppt, ein Klick auf die Fortschrittslinie (die
+  unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
+  Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos (die Kachel zeigt wieder ihr Thumbnail), beim
+  Start eines anderen Videos und beim Doppelklick. Beim Wechsel auf einen anderen Tab pausiert es
+  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter. Die spielende Kachel zeigt statt der
+  Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt. Umgesetzt am 2026-12-11, noch nicht im
+  laufenden Programm erprobt.
 - **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
 - **Server und Archive:** nur Thumbnails, weder Vorschau noch Abspielen.
@@ -60,7 +66,8 @@ Technik:
   selbst, ohne Rand und Abstand (`Layout::flush_grid`), darum gehören Markieren, Gummiband, Ziehen, Tastatur und
   Scrollen den Zeilen der Liste und sind nicht nachgebaut. Das Teil enthält das Raster aus Breite, Kachelbreite und
   Form, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder kleinere Stufe), die Marken
-  für Markierung und Fokus, die Hover-Zeile, die Fortschrittslinie und das Bild aus BGRA-Pixeln. Geteilt ist nur
+  für Markierung und Fokus, die Hover-Zeile, die Fortschrittslinie, den runden Knopf zum Abspielen und Pausieren
+  und das Bild aus BGRA-Pixeln. Geteilt ist nur
   der Code, kein Wert. Das View-Crate enthält Storyboard, Bildstrom und die Stufentabelle der 16:9-Kacheln.
 - **Domänentypen** (vorhanden, im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
   `VideoFacts` (Dauer, Bildgröße), `VideoFrame` (BGRA-Pixel und Stelle im Video, das Format von `RenderImage`),
@@ -114,10 +121,6 @@ Offen:
   verlangt die Bilder in der gedrehten Form und dreht nicht selbst; dreht der Video-Prozessor des Readers sie nicht,
   erscheinen sie liegend mit Balken. Entschieden am 2026-12-11: gebaut und erprobt wird in der Windows-VM, nicht
   als Cross-Build auf dem Forgejo-Runner.
-- **Angleichen an die Musik-Ansicht** (entschieden am 2026-12-11, noch nicht gebaut): die überfahrene Kachel
-  bekommt in ihrer Mitte einen runden Knopf mit Play-Zeichen, der abspielt, pausiert und fortsetzt; der Klick auf
-  die Kachel daneben markiert nur noch. Beim Wechsel auf einen anderen Tab pausiert das Video
-  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter.
 - **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
 
 ## 3. Ansicht für Audioordner
@@ -166,7 +169,7 @@ Technik:
 
 - **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
 - **Gemeinsames Kachelteil:** Raster, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder
-  kleinere Stufe), Hover-Zeile, Fortschrittslinie, die schlichte Kachel, das Bild, das seine Kachel füllt, und der
+  kleinere Stufe), Hover-Zeile, Fortschrittslinie, der runde Knopf, die schlichte Kachel, das Bild, das seine Kachel füllt, und der
   Ort des Umbenennen-Felds kommen aus `filemar_view::media_tiles`, das auch die Video-Ansicht nutzt. Geteilt ist
   nur der Code, kein Wert. Das View-Crate enthält Cover, Wellenform, die Anzeige des Spielers und die
   Stufentabelle der quadratischen Kacheln.
