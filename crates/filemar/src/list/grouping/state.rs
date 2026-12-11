@@ -26,39 +26,54 @@ pub(in crate::list) struct Grouping {
     grouped: bool,
 }
 
-/// The collapsed groups of one grouping, told apart by their labels. They last as long as the folder is shown:
-/// another folder starts with every group open.
+/// The collapsed groups of one grouping. They last as long as the folder is shown: another folder starts with
+/// every group open.
 #[derive(Default)]
 struct Collapsed {
-    labels: Vec<GroupLabel>,
-    /// The items the labels were collected for (`None`: none yet).
+    groups: Vec<CollapsedGroup>,
+    /// The items the groups were collected for (`None`: none yet).
     stamp: Option<IndexStamp>,
+}
+
+/// A collapsed group: the label that tells it apart, and its items that were selected when it was collapsed. Only
+/// shown items are selected, so they leave the selection while the group is collapsed and return when it opens.
+struct CollapsedGroup {
+    label: GroupLabel,
+    selected: Vec<ItemIx>,
 }
 
 impl Collapsed {
     fn contains(&self, label: GroupLabel) -> bool {
-        self.labels.contains(&label)
+        self.groups.iter().any(|g| g.label == label)
     }
 
-    /// Collapses the group labelled `label`, or opens it again.
-    fn toggle(&mut self, label: GroupLabel) {
-        match self.labels.iter().position(|&l| l == label) {
-            Some(at) => drop(self.labels.swap_remove(at)),
-            None => self.labels.push(label),
+    /// Collapses the group labelled `label`, whose selected items are `selected`, or opens it again: then its
+    /// items selected when it was collapsed are returned.
+    fn toggle(&mut self, label: GroupLabel, selected: Vec<ItemIx>) -> Option<Vec<ItemIx>> {
+        match self.groups.iter().position(|g| g.label == label) {
+            Some(at) => Some(self.groups.swap_remove(at).selected),
+            None => {
+                self.groups.push(CollapsedGroup { label, selected });
+                None
+            }
         }
     }
 
     fn clear(&mut self) {
-        self.labels.clear();
+        self.groups.clear();
     }
 
-    /// The groups are those of the items of `stamp` from now on: another folder load forgets the collapsed ones,
-    /// and a refresh that numbered the items anew forgets the type groups, whose labels are extension ids.
+    /// The groups are those of the items of `stamp` from now on: another folder load forgets the collapsed ones;
+    /// a refresh that numbered the items anew forgets the type groups, whose labels are extension ids, and the
+    /// selected items of the others.
     fn follow(&mut self, stamp: IndexStamp) {
         match self.stamp {
             Some(old) if old == stamp => {}
-            Some(old) if old.load == stamp.load => self.labels.retain(|l| !matches!(l, GroupLabel::Extension(_))),
-            _ => self.labels.clear(),
+            Some(old) if old.load == stamp.load => {
+                self.groups.retain(|g| !matches!(g.label, GroupLabel::Extension(_)));
+                self.groups.iter_mut().for_each(|g| g.selected.clear());
+            }
+            _ => self.groups.clear(),
         }
         self.stamp = Some(stamp);
     }
@@ -119,12 +134,12 @@ impl Grouping {
         self.by = by;
     }
 
-    /// Collapses group `group` of the shown order, or opens it again; the shown order is built again by the
-    /// caller.
-    pub(in crate::list) fn toggle_collapsed(&mut self, group: GroupIx) {
-        if let Some(head) = self.heads.get(group.as_usize()) {
-            self.collapsed.toggle(head.label);
-        }
+    /// Collapses group `group` of the shown order, whose selected items are `selected`, or opens it again: then
+    /// the items that were selected when it was collapsed are returned, to be selected once they are shown. The
+    /// shown order is built again by the caller.
+    pub(in crate::list) fn toggle_collapsed(&mut self, group: GroupIx, selected: Vec<ItemIx>) -> Option<Vec<ItemIx>> {
+        let label = self.heads.get(group.as_usize())?.label;
+        self.collapsed.toggle(label, selected)
     }
 
     /// The classic views show groups, each in its own layout.

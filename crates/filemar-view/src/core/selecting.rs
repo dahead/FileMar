@@ -4,6 +4,7 @@
 
 use super::list_core::ListCore;
 use filemar_fs::listing::{ItemIx, Row, Rows, SelectGesture, SelectMode, Selection};
+use std::collections::HashSet;
 
 /// The selection of a list for a change, beside its shown items.
 pub struct Selecting<'a> {
@@ -76,6 +77,19 @@ impl Selecting<'_> {
         if let Some(&first) = items.first() {
             self.sel.set_cursor(Some(first));
             self.sel.set_anchor(Some(first));
+        }
+    }
+
+    /// Selects those of `items` that are shown in `rows` (a group shown again), beside what is selected.
+    pub fn add_among(&mut self, rows: Rows, items: &[ItemIx]) {
+        if items.is_empty() {
+            return;
+        }
+        let wanted: HashSet<ItemIx> = items.iter().copied().collect();
+        for &item in rows.items(self.view) {
+            if wanted.contains(&item) {
+                self.sel.set(item, true);
+            }
         }
     }
 

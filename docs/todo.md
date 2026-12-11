@@ -14,7 +14,7 @@ Umgesetzt am 2026-12-11:
 
 - **Einklappen:** der Pfeil ganz rechts im Kopf klappt die Gruppe ein und aus. Eine eingeklappte Gruppe zeigt nur
   ihren Kopf mit der Anzahl; ihre Elemente sind nicht mehr in der gezeigten Reihenfolge, also weder markiert noch
-  per Maus oder Tastatur erreichbar. In der Listenansicht behält sie eine leere Spalte für den Kopf. Eingeklappte
+  per Maus oder Tastatur erreichbar. Was in ihr markiert war, ist beim Ausklappen wieder markiert. In der Listenansicht behält sie eine leere Spalte für den Kopf. Eingeklappte
   Gruppen gelten, solange der Ordner gezeigt wird und „Gruppieren nach" gleich bleibt.
 - **Markierung umkehren:** das Kästchen-Icon kehrt die Markierung der Elemente der Gruppe um (erster Klick markiert
   alle, der zweite hebt sie wieder auf); was außerhalb der Gruppe markiert ist, bleibt.

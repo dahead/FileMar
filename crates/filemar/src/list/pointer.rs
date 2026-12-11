@@ -213,10 +213,18 @@ impl FileList {
                 self.core.select().invert_rows(rows);
             }
             GroupAction::ToggleCollapsed => {
-                self.grouping.toggle_collapsed(hit.group);
+                let view = self.core.shown().view();
+                let rows = self.core.viewport().layout().groups().rows(hit.group, view.len());
+                let sel = self.core.sel();
+                let selected = rows.items(view).iter().copied().filter(|&item| sel.is_selected(item)).collect();
+                let returning = self.grouping.toggle_collapsed(hit.group, selected);
                 // The head under the pointer is found again in the next paint's layout.
                 self.core.pointer_mut().group = None;
                 self.rebuild_view();
+                if let Some(items) = returning {
+                    let rows = self.grouping.starts().rows(hit.group, self.core.shown().view().len());
+                    self.core.select().add_among(rows, &items);
+                }
             }
         }
     }
