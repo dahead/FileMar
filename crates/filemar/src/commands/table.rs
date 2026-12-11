@@ -9,6 +9,7 @@ use super::scope::Scope::{Folder, Items, Window};
 use super::slots::{TabSlot, TagSlot};
 use super::submenu::Submenu;
 use crate::tabs::Half;
+use crate::toolbar::Glyph;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ColumnId;
@@ -151,13 +152,13 @@ static FILE_EDIT: &[Command] = &[
     // ---- Edit (undo, clipboard, organize, delete, select, marks, operations)
     c(Cmd::Undo, Edit, 0, tr_mark!("common.undo"), ctrl(Key::Z), true).by(Owner::Transfers).on(Window),
     c(Cmd::Redo, Edit, 0, tr_mark!("cmd.redo"), ctrl(Key::Y), true).by(Owner::Transfers).on(Window),
-    c(Cmd::Cut, Edit, 1, tr_mark!("cmd.cut"), ctrl(Key::X), true).by(Owner::Transfers).on(Items),
-    c(Cmd::Copy, Edit, 1, tr_mark!("common.copy"), ctrl(Key::C), true).by(Owner::Transfers).on(Items),
-    c(Cmd::Paste, Edit, 1, tr_mark!("common.paste"), ctrl(Key::V), true).by(Owner::Transfers).on(Items),
+    c(Cmd::Cut, Edit, 1, tr_mark!("cmd.cut"), ctrl(Key::X), true).glyph(Glyph::Cut).by(Owner::Transfers).on(Items),
+    c(Cmd::Copy, Edit, 1, tr_mark!("common.copy"), ctrl(Key::C), true).glyph(Glyph::Copy).by(Owner::Transfers).on(Items),
+    c(Cmd::Paste, Edit, 1, tr_mark!("common.paste"), ctrl(Key::V), true).glyph(Glyph::Paste).by(Owner::Transfers).on(Items),
     c(Cmd::PasteIntoFolder, Edit, 1, tr_mark!("cmd.paste_into_folder"), None, true).by(Owner::Transfers).on(Items),
     c(Cmd::CopyPath, Edit, 1, tr_mark!("cmd.copy_path"), ctrl_shift(Key::C), true).by(Owner::List).on(Items),
     c(Cmd::CopyName, Edit, 1, tr_mark!("cmd.copy_name"), None, true).by(Owner::List).on(Items),
-    c(Cmd::Rename, Edit, 2, tr_mark!("common.rename"), key(Key::F2), true).by(Owner::List).on(Items),
+    c(Cmd::Rename, Edit, 2, tr_mark!("common.rename"), key(Key::F2), true).glyph(Glyph::Rename).by(Owner::List).on(Items),
     c(Cmd::RenameMultiple, Edit, 2, tr_mark!("cmd.rename_multiple"), None, true).by(Owner::List).on(Items),
     c(Cmd::CopyTo, Edit, 2, tr_mark!("cmd.copy_to"), None, true).by(Owner::Transfers).on(Items),
     c(Cmd::MoveTo, Edit, 2, tr_mark!("cmd.move_to"), None, true).by(Owner::Transfers).on(Items),
@@ -167,7 +168,7 @@ static FILE_EDIT: &[Command] = &[
     c(Cmd::ShelfCopyHere, Edit, 2, tr_mark!("cmd.shelf_copy_here"), ctrl_alt(Key::V), true).by(Owner::Shelf).on(Items),
     c(Cmd::ShelfMoveHere, Edit, 2, tr_mark!("cmd.shelf_move_here"), ctrl_alt(Key::M), true).by(Owner::Shelf).on(Items),
     c(Cmd::ClearShelf, Edit, 2, tr_mark!("cmd.clear_shelf"), None, true).by(Owner::Shelf).on(Window),
-    c(Cmd::Delete, Edit, 3, tr_mark!("common.delete"), key(Key::Delete), true).by(Owner::Transfers).on(Items),
+    c(Cmd::Delete, Edit, 3, tr_mark!("common.delete"), key(Key::Delete), true).glyph(Glyph::Delete).by(Owner::Transfers).on(Items),
     c(Cmd::DeletePermanently, Edit, 3, tr_mark!("common.delete_permanently"), shift(Key::Delete), true).by(Owner::Transfers).on(Items),
     c(Cmd::ReplaceWithHardLinks, Edit, 3, tr_mark!("cmd.replace_with_hard_links"), None, true).by(Owner::Compare).on(Items),
     c(Cmd::RestoreFromTrash, Edit, 3, tr_mark!("common.restore"), None, true).by(Owner::Transfers).on(Items),
@@ -200,14 +201,14 @@ static TAG_TOOLS: &[Command] = &[
 static AFTER_VIEWS: &[Command] = &[
     // ---- View: first exactly the command bar's View button (the views' modes, content, panes), then what only the
     // menu has (zoom, sort and group, menu bar, theme, full screen, refresh).
-    c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).by(Owner::List).on(Window),
+    c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).glyph(Glyph::Eye).by(Owner::List).on(Window),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true).toggles(setting!(list.show_thumbnails)).by(Owner::List).on(Window),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true).toggles(setting!(list.alternating_rows)).by(Owner::List).on(Window),
-    sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).by(Owner::Pane).on(Window),
-    sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).by(Owner::Frame).on(Window),
+    sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).glyph(Glyph::NavPane).by(Owner::Pane).on(Window),
+    sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).glyph(Glyph::CommandBar).by(Owner::Frame).on(Window),
     sub(Cmd::ZoomBar, View, 2, Submenu::Panes, tr_mark!("cmd.zoom_bar"), true).toggles(setting!(layout.show_zoom_bar)).by(Owner::Frame).on(Window),
     sub(Cmd::StatusBar, View, 2, Submenu::Panes, tr_mark!("cmd.status_bar"), true).toggles(setting!(layout.show_status_bar)).by(Owner::StatusBar).on(Window),
-    sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).by(Owner::Preview).on(Window),
+    sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).glyph(Glyph::PreviewPane).by(Owner::Preview).on(Window),
     sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(Second).by(Owner::Shelf).on(Window),
     sub(Cmd::PinShelf, View, 2, Submenu::Panes, tr_mark!("cmd.pin_shelf"), true).part(Second).by(Owner::Shelf).on(Window),
     c(Cmd::SplitView, View, 2, tr_mark!("cmd.split_view"), ctrl_shift(Key::D), true).by(Owner::Workspace).on(Window),
@@ -221,9 +222,9 @@ static AFTER_VIEWS: &[Command] = &[
     sub(Cmd::CompareIgnoreHour, View, 2, Submenu::Compare, tr_mark!("cmd.compare_ignore_hour"), true).part(Third).toggles(setting!(search.compare.ignore_hour)).by(Owner::List).on(Window),
     sub(Cmd::CompareSubfolders, View, 2, Submenu::Compare, tr_mark!("cmd.compare_subfolders"), true).part(Third).toggles(setting!(search.compare.subfolders)).by(Owner::List).on(Window),
     sub(Cmd::CompareNavigateTogether, View, 2, Submenu::Compare, tr_mark!("cmd.compare_navigate_together"), true).part(Third).toggles(setting!(search.compare_navigate_together)).by(Owner::List).on(Window),
-    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::In)), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List).on(Folder),
-    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::Out)), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List).on(Folder),
-    c(Cmd::Zoom(ZoomChange::Reset), View, 3, tr_mark!("cmd.zoom_reset"), ctrl(Key::Num0), true).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::In)), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).glyph(Glyph::ZoomIn).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::Out)), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).glyph(Glyph::ZoomOut).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Reset), View, 3, tr_mark!("cmd.zoom_reset"), ctrl(Key::Num0), true).glyph(Glyph::ZoomReset).by(Owner::List).on(Folder),
 ];
 
 /// The table after the views' own commands, up to the tabs' places.
@@ -243,8 +244,8 @@ static VIEW_TO_TABS: &[Command] = &[
     sub(Cmd::GroupBy(GroupBy::Tags), View, 4, Submenu::GroupBy, GroupBy::Tags.label(), true).by(Owner::List).on(Folder),
     c(Cmd::CalculateFolderSizes, View, 4, tr_mark!("cmd.calculate_folder_sizes"), None, true).by(Owner::List).on(Folder),
     c(Cmd::SizeColumnsToFit, View, 4, tr_mark!("cmd.size_all_columns_to_fit"), None, true).by(Owner::List).on(Folder),
-    c(Cmd::SaveFolderView, View, 4, tr_mark!("cmd.save_folder_view"), ctrl_shift(Key::S), true).by(Owner::List).on(Folder),
-    c(Cmd::ForgetFolderView, View, 4, tr_mark!("cmd.forget_folder_view"), None, true).by(Owner::List).on(Folder),
+    c(Cmd::SaveFolderView, View, 4, tr_mark!("cmd.save_folder_view"), ctrl_shift(Key::S), true).glyph(Glyph::Save).by(Owner::List).on(Folder),
+    c(Cmd::ForgetFolderView, View, 4, tr_mark!("cmd.forget_folder_view"), None, true).glyph(Glyph::Save).by(Owner::List).on(Folder),
     c(Cmd::AlwaysShowMenuBar, View, 5, tr_mark!("cmd.always_show_menu_bar"), None, true).toggles(setting!(appearance.always_show_menu)).by(Owner::Menus).on(Window),
     c(Cmd::FullScreen, View, 7, tr_mark!("cmd.full_screen"), key(Key::F11), true).by(Owner::Frame).on(Window),
     c(Cmd::FullScreenCycle, View, 7, tr_mark!("cmd.full_screen_current_tab"), shift(Key::F11), true).by(Owner::Frame).on(Window),
@@ -289,7 +290,7 @@ static VIEW_TO_TABS: &[Command] = &[
 #[rustfmt::skip]
 static SHELL_TO_HELP: &[Command] = &[
     // ---- Shell (Ctrl+` also matches the key left of 1 on layouts without a backtick key, see `app::terminal`)
-    c(Cmd::ToggleShell, Shell, 0, tr_mark!("cmd.show_shell"), ctrl(Key::Backtick), true).by(Owner::Workspace).on(Window),
+    c(Cmd::ToggleShell, Shell, 0, tr_mark!("cmd.show_shell"), ctrl(Key::Backtick), true).glyph(Glyph::Terminal).by(Owner::Workspace).on(Window),
     c(Cmd::NewShell, Shell, 0, tr_mark!("cmd.new_shell"), None, true).by(Owner::Workspace).on(Window),
     c(Cmd::NewShellTab, Shell, 0, tr_mark!("cmd.new_shell_tab"), ctrl_shift(Key::Backtick), true).by(Owner::Workspace).on(Window),
     c(Cmd::ShellsBelow, Shell, 2, tr_mark!("cmd.shells_below_list"), None, true).by(Owner::Workspace).on(Window),
@@ -300,10 +301,10 @@ static SHELL_TO_HELP: &[Command] = &[
     c(Cmd::CloseShell, Shell, 3, tr_mark!("common.close_shell"), None, true).by(Owner::Workspace).on(Window),
     c(Cmd::ShellAsOtherUser, Shell, 4, tr_mark!("cmd.open_shell_other_user"), None, true).by(Owner::Workspace).on(Window),
     // ---- Favorites, Tools, Help
-    c(Cmd::ToggleFavorite, Favorites, 0, tr_mark!("common.favorite"), ctrl(Key::D), true).by(Owner::List).on(Folder),
+    c(Cmd::ToggleFavorite, Favorites, 0, tr_mark!("common.favorite"), ctrl(Key::D), true).glyph(Glyph::Star).by(Owner::List).on(Folder),
     c(Cmd::AddToFavorites, Favorites, 1, tr_mark!("common.add_favorites"), None, true).by(Owner::List).on(Items),
     c(Cmd::RemoveFromFavorites, Favorites, 1, tr_mark!("common.remove_favorites"), None, true).by(Owner::List).on(Items),
-    c(Cmd::Settings, Tools, 0, tr_mark!("cmd.settings"), ctrl(Key::Comma), true).by(Owner::Dialogs).on(Window),
+    c(Cmd::Settings, Tools, 0, tr_mark!("cmd.settings"), ctrl(Key::Comma), true).glyph(Glyph::Gear).by(Owner::Dialogs).on(Window),
     c(Cmd::DiskUsage, Tools, 0, tr_mark!("cmd.disk_usage"), None, true).by(Owner::List).on(Folder),
     c(Cmd::CompareFiles, Tools, 0, tr_mark!("cmd.compare_files"), ctrl_shift(Key::M), true).by(Owner::Compare).on(Folder),
     c(Cmd::EditCustomCommands, Tools, 1, tr_mark!("cmd.custom_commands"), None, true).by(Owner::Dialogs).on(Window),

@@ -1,6 +1,6 @@
 //! One entry of the command table ([`Command`]): label, shortcut, menu position and the columns that say who runs it
 //! ([`Owner`]), what it works on ([`Scope`]) and what kind it is ([`Kind`]: a setting's toggle is flipped and checked
-//! by the window itself, never by its owner). The table's entries are written with [`command`] and the [`Draft`]
+//! by the window itself, never by its owner) and the icon a command bar button of it shows. The table's entries are written with [`command`] and the [`Draft`]
 //! steps, so none lacks an owner or a scope.
 
 use super::cmd::{Cmd, Menu};
@@ -8,6 +8,7 @@ use super::owner::Owner;
 use super::scope::Scope;
 use super::submenu::Submenu;
 use super::table::COMMANDS;
+use crate::toolbar::Glyph;
 use filemar_core::keys::KeyboardShortcut;
 use filemar_core::settings::Settings;
 use filemar_i18n::tr_mark;
@@ -38,6 +39,8 @@ pub(crate) struct Command {
     pub(crate) scope: Scope,
     /// An action of its owner or a setting's toggle.
     pub(crate) kind: Kind,
+    /// The icon of a command bar button that runs it; a command without one shows its label there.
+    pub(crate) glyph: Option<Glyph>,
 }
 
 /// What running a command does.
@@ -64,6 +67,12 @@ impl Draft {
     /// The entry flips the boolean setting `toggle` names (the window runs and checks it, [`Kind::Toggle`]).
     pub(super) const fn toggles(mut self, toggle: Toggle) -> Self {
         self.0.kind = Kind::Toggle(toggle);
+        self
+    }
+
+    /// The entry with `glyph` as the icon of its command bar button.
+    pub(super) const fn glyph(mut self, glyph: Glyph) -> Self {
+        self.0.glyph = Some(glyph);
         self
     }
 
@@ -113,6 +122,7 @@ pub(super) const fn command(
         owner: Owner::List,
         scope: Scope::Window,
         kind: Kind::Action,
+        glyph: None,
     })
 }
 

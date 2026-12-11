@@ -88,10 +88,9 @@ const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
 
 /// An item of the command bar's right side.
 enum ToolbarItem {
-    /// A button that runs a command and shows whether it is on: element id, glyph, command, tooltip.
+    /// A button that runs a command and shows whether it is on: element id, command, tooltip.
     Toggle {
         id: &'static str,
-        glyph: Glyph,
         cmd: Cmd,
         tip: &'static str,
     },
@@ -105,18 +104,18 @@ enum ToolbarItem {
 /// The right side's items in their order.
 const RIGHT_ITEMS: &[ToolbarItem] = &[
     ToolbarItem::FolderView,
-    toggle("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("common.add_favorites")),
-    toggle("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items")),
+    toggle("favorite", Cmd::ToggleFavorite, tr_mark!("common.add_favorites")),
+    toggle("hidden", Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items")),
     ToolbarItem::Divider,
-    toggle("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("common.navigation_pane")),
-    toggle("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("common.preview_pane")),
-    toggle("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("common.command_bar")),
+    toggle("nav_pane", Cmd::Sidebar, tr_mark!("common.navigation_pane")),
+    toggle("preview_pane", Cmd::PreviewPane, tr_mark!("common.preview_pane")),
+    toggle("command_bar", Cmd::CommandBar, tr_mark!("common.command_bar")),
     ToolbarItem::Divider,
     ToolbarItem::Shell,
 ];
 
-const fn toggle(id: &'static str, glyph: Glyph, cmd: Cmd, tip: &'static str) -> ToolbarItem {
-    ToolbarItem::Toggle { id, glyph, cmd, tip }
+const fn toggle(id: &'static str, cmd: Cmd, tip: &'static str) -> ToolbarItem {
+    ToolbarItem::Toggle { id, cmd, tip }
 }
 
 /// A command bar button with a drop-down menu.
@@ -249,14 +248,15 @@ impl Menus {
             .tooltip(t("toolbar.new_folder_text_document"));
         left = left.child(self.drop_down(ToolButton::New, new, p, cx));
         left = left.child(toolbar::divider(p));
-        for (id, glyph, cmd) in [
-            ("cut", Glyph::Cut, Cmd::Cut),
-            ("copy", Glyph::Copy, Cmd::Copy),
-            ("paste", Glyph::Paste, Cmd::Paste),
-            ("rename", Glyph::Rename, Cmd::Rename),
-            ("delete", Glyph::Delete, Cmd::Delete),
+        for (id, cmd) in [
+            ("cut", Cmd::Cut),
+            ("copy", Cmd::Copy),
+            ("paste", Cmd::Paste),
+            ("rename", Cmd::Rename),
+            ("delete", Cmd::Delete),
         ] {
-            let item = Item::icon(id, glyph).enabled(states.enabled(cmd, cx)).tooltip(Command::get(cmd).tooltip(cx));
+            let command = Command::get(cmd);
+            let item = command_item(id, command).enabled(states.enabled(cmd, cx)).tooltip(command.tooltip(cx));
             left = left.child(run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
@@ -279,14 +279,14 @@ impl Menus {
         // The zoom buttons are a group of their own, set apart from what stands beside them.
         if SettingsStore::read(cx).layout.show_zoom_bar {
             left = left.child(toolbar::divider(p));
-            for (id, glyph, change) in [
-                ("zoom_out", Glyph::ZoomOut, ZoomChange::Step(ZoomStep::Out)),
-                ("zoom_reset", Glyph::ZoomReset, ZoomChange::Reset),
-                ("zoom_in", Glyph::ZoomIn, ZoomChange::Step(ZoomStep::In)),
+            for (id, change) in [
+                ("zoom_out", ZoomChange::Step(ZoomStep::Out)),
+                ("zoom_reset", ZoomChange::Reset),
+                ("zoom_in", ZoomChange::Step(ZoomStep::In)),
             ] {
                 let cmd = Cmd::Zoom(change);
-                let item =
-                    Item::icon(id, glyph).enabled(states.enabled(cmd, cx)).tooltip(Command::get(cmd).tooltip(cx));
+                let command = Command::get(cmd);
+                let item = command_item(id, command).enabled(states.enabled(cmd, cx)).tooltip(command.tooltip(cx));
                 left = left.child(run_button(item, cmd, p, cx));
             }
             if !custom.is_empty() {
@@ -312,22 +312,23 @@ impl Menus {
 
         let mut right = div().flex().flex_none().items_center().gap(px(2.0)).child(toolbar::divider(p));
         // A button that shows whether `cmd` is on.
-        let state_item = |id: &'static str, glyph, cmd, tip, cx: &mut Context<Root>| {
-            Item::icon(id, glyph)
+        let state_item = |id: &'static str, cmd, tip, cx: &mut Context<Root>| {
+            let command = Command::get(cmd);
+            command_item(id, command)
                 .checked(states.checked(cmd, cx) == Some(true))
                 .enabled(states.enabled(cmd, cx))
-                .tooltip(Command::get(cmd).tooltip_as(t(tip), cx))
+                .tooltip(command.tooltip_as(t(tip), cx))
         };
         for item in RIGHT_ITEMS {
             right = match *item {
                 ToolbarItem::Divider => right.child(toolbar::divider(p)),
                 ToolbarItem::FolderView => right.child(folder_view_button(states.read(), p, cx)),
-                ToolbarItem::Toggle { id, glyph, cmd, tip } => {
-                    right.child(run_button(state_item(id, glyph, cmd, tip, cx), cmd, p, cx))
+                ToolbarItem::Toggle { id, cmd, tip } => {
+                    right.child(run_button(state_item(id, cmd, tip, cx), cmd, p, cx))
                 }
                 ToolbarItem::Shell => {
                     let tip = tr_mark!("toolbar.show_hide_shell");
-                    let item = state_item("shell", Glyph::Terminal, Cmd::ToggleShell, tip, cx);
+                    let item = state_item("shell", Cmd::ToggleShell, tip, cx);
                     // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply
                     // here.
                     right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
@@ -339,8 +340,8 @@ impl Menus {
         let shell_menu = Item::plain(ToolButton::ShellMenu.id()).dropdown().tooltip(t("toolbar.shell_menu_new_shell"));
         right = right.child(self.drop_down(ToolButton::ShellMenu, shell_menu, p, cx).min_w(px(m::TOOL_CHEVRON + 8.0)));
         right = right.child(toolbar::divider(p)).child(inputs.shelf);
-        let gear = Item::icon("settings", Glyph::Gear)
-            .tooltip(Command::get(Cmd::Settings).tooltip_as(t("toolbar.settings"), cx));
+        let settings = Command::get(Cmd::Settings);
+        let gear = command_item("settings", settings).tooltip(settings.tooltip_as(t("toolbar.settings"), cx));
         right = right.child(run_button(gear, Cmd::Settings, p, cx));
 
         div()
@@ -463,6 +464,14 @@ fn custom_buttons(read: WinRead<'_>, cx: &gpui::App) -> Vec<CustomButton> {
             Some(CustomButton { id: c.id, name: c.name.clone(), program, applies })
         })
         .collect()
+}
+
+/// What a button of `command` shows: the command's icon, or its label when it has none.
+fn command_item(id: &'static str, command: &Command) -> Item {
+    match command.glyph {
+        Some(glyph) => Item::icon(id, glyph),
+        None => Item::plain(id).named(command.text()),
+    }
 }
 
 /// A button that runs `cmd` (while `item` is enabled).

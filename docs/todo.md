@@ -271,15 +271,14 @@ Domänenmodell:
   - `FolderView`, `Shell`, `Shelf`: die drei Knöpfe mit eigenem Verhalten (Ordneransicht speichern oder vergessen,
     Shell zeigen ohne Rücksicht auf den Tastaturfokus, die Ablage mit ihrem Flyout).
 - **`ToolbarCaption`** (Enum): `IconOnly` oder `IconAndText`; der Text fällt im schmalen Fenster weg wie heute.
-- **Glyph am Befehl:** der Eintrag eines Befehls in der Befehlstabelle nennt sein Glyph (`Option<Glyph>`), statt
-  dass die Leiste es je Knopf festlegt. Ein Befehl ohne Glyph erscheint als Knopf mit seinem Text.
+- **Glyph am Befehl** (vorhanden seit 2026-12-11, Phase 5.1): der Eintrag eines Befehls in der Befehlstabelle nennt
+  sein Glyph (`Command::glyph`), die Leiste liest es von dort. Ein Befehl ohne Glyph erscheint als Knopf mit seinem
+  Text.
 - **`Cmd::ToolbarGroup(ToolbarGroup)`:** ein Befehl je Gruppe, der sie zeigt oder verbirgt und sein Häkchen aus dem
   `ToolbarLayout` liest; in der Einstellungsdatei heißt er `ToolbarGroup(<gruppe>)`. Er ersetzt `Cmd::ZoomBar`.
 
 Phasen:
 
-- **5.1 Glyph in der Befehlstabelle:** `Command` bekommt sein Glyph, die Einträge der heutigen Knöpfe nennen es,
-  die Leiste liest es von dort. Keine sichtbare Änderung.
 - **5.2 Gruppen und Knöpfe als Typen:** `ToolbarGroup` im Core, `ToolbarContent`, `ToolbarItem`, `ToolbarCommand` und `ToolbarCaption`
   in der App mit dem Inhalt der zehn Standardgruppen. Die Leiste wird gezeichnet, indem sie über die Gruppen
   läuft; jede Variante von `ToolbarItem` zeichnet ihren Knopf. Die fest geschriebene linke Seite, das bisherige `ToolbarItem` der rechten Seite und
@@ -290,9 +289,9 @@ Phasen:
   verborgene Zoom-Gruppe ist danach wieder zu sehen. Eine Gruppe ohne Knöpfe (keine eigenen Befehle) zeigt auch
   keinen Trenner. Neue Message-Ids für die Titel der Gruppen in `en.po` und `de.po`.
 
-Offen für 5.3: wo die zehn Häkchen im Menü Ansicht stehen. Zur Wahl stehen ein eigenes Untermenü
-„Ansicht → Befehlsleiste" oder die Einträge direkt im Menü; zehn Einträge direkt machen das Menü und den
-Ansicht-Knopf der Leiste (er zeigt denselben Anfang) lang.
+Entschieden am 2026-12-11: die zehn Häkchen stehen in einem eigenen Untermenü „Ansicht → Befehlsleiste", nicht
+direkt im Menü Ansicht. Der Schalter „Befehlsleiste" unter „Ansicht → Bereiche", der die ganze Zeile zeigt und
+verbirgt, bleibt, wo er ist.
 
 ### Spätere Stufen
 
