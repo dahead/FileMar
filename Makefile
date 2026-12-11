@@ -24,7 +24,8 @@
 #   DEB=1                       package: also build a .deb (needs `cargo install cargo-deb`)
 #   SHARE=<dir>                 publish: into a folder used as update source instead of GitHub
 #   REPO=owner/name             publish: the GitHub repository (default dahead/FileMar)
-#   GITHUB_TOKEN=<token>        publish: GitHub access token (Contents: read and write; default: the one of `gh`)
+#   GITHUB_TOKEN=<token>        publish: GitHub access token (Contents: read and write; default: the token file)
+#   FILEMAR_GITHUB_TOKEN=<file> publish: file holding that token (default ~/.config/repo-sync/github-filemar-release.token; then `gh`)
 #   FILEMAR_SIGN_KEY=<file>     publish: the release key (default ~/.ssh/filemar-release)
 #   REF=<commit|tag> TAG=1      release: what to release (default HEAD) | also create the local tag v<version>
 #   SRC_ONLY=1                  release: only the source ZIP
@@ -426,8 +427,10 @@ publish:
 	uploads="https://uploads.github.com/repos/$(REPO)"
 	tag="v$$version"
 	token="$${GITHUB_TOKEN:-}"
+	token_file="$${FILEMAR_GITHUB_TOKEN:-$$HOME/.config/repo-sync/github-filemar-release.token}"
+	[[ -n "$$token" || ! -f "$$token_file" ]] || token="$$(tr -d '[:space:]' < "$$token_file")"
 	[[ -n "$$token" ]] || ! command -v gh > /dev/null || token="$$(gh auth token 2> /dev/null || true)"
-	[[ -n "$$token" ]] || dry || die "set GITHUB_TOKEN to a GitHub access token (repository permission Contents: read and write), or log in with gh auth login"
+	[[ -n "$$token" ]] || dry || die "no GitHub access token (repository permission Contents: read and write): put it into $$token_file (chmod 600), set GITHUB_TOKEN, or log in with gh auth login"
 	auth=(); [[ -z "$$token" ]] || auth=(-H "Authorization: Bearer $$token")
 	# GET that answers nothing on 404.
 	get() {
