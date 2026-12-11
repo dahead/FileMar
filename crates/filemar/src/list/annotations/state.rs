@@ -4,6 +4,7 @@ use super::compare_marks::CompareMarks;
 use super::compared::ComparedView;
 use super::cut::CutMarks;
 use super::facts::ItemFacts;
+use super::favorite_marks::FavoriteMarks;
 use super::folder_colors::FolderColors;
 use super::item_source::ItemSource;
 use super::notes::{AnnotationMsg, ReadNote};
@@ -43,6 +44,8 @@ pub(in crate::list) struct Annotations {
     pub(super) summaries: Summaries,
     /// The folder colors and place icons of the subfolders.
     colors: FolderColors,
+    /// The favorites the items are told from.
+    pub(super) favorites: FavoriteMarks,
 }
 
 /// What a folder in the cache keeps of the annotations; the rest is made again from the items.
@@ -73,6 +76,7 @@ impl Annotations {
             tags: TagSets::default(),
             summaries: Summaries::default(),
             colors: FolderColors::default(),
+            favorites: FavoriteMarks::default(),
         }
     }
 
@@ -153,6 +157,10 @@ impl Annotations {
 
     pub(in crate::list) fn colors(&self) -> &FolderColors {
         &self.colors
+    }
+
+    pub(in crate::list) fn favorites(&self) -> &FavoriteMarks {
+        &self.favorites
     }
 
     /// Takes the folder colors and place icons of the core's subfolders again (none among search hits:

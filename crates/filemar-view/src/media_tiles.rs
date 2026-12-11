@@ -174,6 +174,35 @@ pub fn plain_tile(
     let (line, _) = pt.name_line(vcx.display_name(item), faded(PLAIN_TEXT, vcx.fade(item, it)), room);
     let width = f32::from(line.width());
     pt.line(&line, tile.center().x - width / 2.0, icon_rect.bottom() + PLAIN_NAME_GAP + line_h / 2.0, Size::Body);
+    tag_dots(vcx, pt, tile, item);
+}
+
+/// How far a tile's marks stand in from its corners.
+const MARK_PAD: f32 = 6.0;
+/// The outer radius of a favorite's star on a picture.
+const MARK_STAR: f32 = 8.0;
+/// What sets a mark off from the picture below it.
+const MARK_RING: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.55 };
+
+/// Paints the marks of `item` on its tile's picture: a favorite's star in the upper left corner, the dots of its
+/// tags in the upper right one. A plain tile needs no call: its icon carries the star and it paints its dots itself.
+pub fn picture_marks(vcx: &ViewMut<'_>, pt: &mut Painter, tile: Rect, item: ItemIx) {
+    if vcx.is_favorite(item) {
+        let center = tile.min + v2(MARK_PAD + MARK_STAR, MARK_PAD + MARK_STAR);
+        crate::marks::favorite_star(pt, center, MARK_STAR, MARK_RING);
+    }
+    tag_dots(vcx, pt, tile, item);
+}
+
+/// The dots of the tags of `item` in the upper right corner of its tile.
+fn tag_dots(vcx: &ViewMut<'_>, pt: &mut Painter, tile: Rect, item: ItemIx) {
+    let tags = vcx.tag_set(item);
+    if tags.is_empty() {
+        return;
+    }
+    let left = tile.right() - MARK_PAD - crate::marks::dots_width(tags);
+    let cy = tile.top() + MARK_PAD + m::TAG_DOT / 2.0;
+    crate::marks::paint_dots(pt, left, cy, tags, vcx.status().tag_colors, MARK_RING);
 }
 
 /// Where the name of `item` is edited: along the lower edge of its tile, where the hovered tile shows its name.

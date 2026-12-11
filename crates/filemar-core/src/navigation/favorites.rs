@@ -28,6 +28,14 @@ impl FavoriteTarget {
         }
     }
 
+    /// The name the target's folder lists it under; `None` for a drive's root and a virtual place.
+    pub fn name(&self) -> Option<&std::ffi::OsStr> {
+        match self {
+            FavoriteTarget::Folder(place) => place.name(),
+            FavoriteTarget::File(path) => path.file_name(),
+        }
+    }
+
     /// Whether both name the same item (a file and a folder at one path are one item).
     pub fn same(&self, other: &FavoriteTarget, case: PathCase) -> bool {
         match (self, other) {

@@ -4,7 +4,8 @@
 //! a line that shows it; in the playing tile the video's frame, faded in over the thumbnail, with a line that
 //! shows how far it is; a paused video's tile shows its stills like any other while the pointer is on it beside
 //! the button, and its frame under the button and without the pointer; in the middle of a hovered video's tile the round button with the play sign, or the pause
-//! sign while its video plays, and the play sign in a paused video's tile also without the pointer; the selection,
+//! sign while its video plays, and the play sign in a paused video's tile also without the pointer; a favorite's
+//! star and the tags' dots in the upper corners; the selection,
 //! focus and drop marks), the rubber band, the empty folder's message and the
 //! scroll bar. A playing video whose tile is gone or out of view ends here.
 
@@ -179,6 +180,7 @@ fn paint_tiles(
                 if let Some(progress) = progress {
                     media_tiles::progress_line(pt, tile, progress);
                 }
+                media_tiles::picture_marks(vcx, pt, tile, item);
             }
             // The button: in the hovered video's tile, and in a paused video's tile also without the pointer.
             let over_video = st.hovered && hovered.video.is_some();

@@ -272,6 +272,14 @@ impl<'a> ListInfo<'a> {
         self.annotations.colors().color_of(core, item)
     }
 
+    /// Whether `item` is one of the user's favorites: a folder by the place it opens as, a file by its path.
+    pub(super) fn is_favorite(&self, core: &ListCore, item: ItemIx) -> bool {
+        let listing = core.listing();
+        self.annotations.favorites().marks(listing.os_name(item), || {
+            crate::archive::favorite_target(&self.item_path(core, item), listing.item(item).kind())
+        })
+    }
+
     /// The tags of `item` read so far.
     pub(super) fn tag_set(&self, item: ItemIx) -> TagSet {
         self.annotations.tags().set_of(item, self.index)
@@ -471,6 +479,10 @@ impl ListFacts for ListInfo<'_> {
 
     fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
         ListInfo::folder_color(self, core, item)
+    }
+
+    fn is_favorite(&self, core: &ListCore, item: ItemIx) -> bool {
+        ListInfo::is_favorite(self, core, item)
     }
 
     fn tag_set(&self, item: ItemIx) -> TagSet {

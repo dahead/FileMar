@@ -276,6 +276,11 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts.folder_color(&self.core, item)
     }
 
+    /// Whether `item` is one of the user's favorites.
+    pub fn is_favorite(&self, item: ItemIx) -> bool {
+        self.facts.is_favorite(&self.core, item)
+    }
+
     /// The tags of `item` read so far.
     pub fn tag_set(&self, item: ItemIx) -> TagSet {
         self.facts.tag_set(item)

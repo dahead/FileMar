@@ -1,5 +1,5 @@
 //! Drawing pieces shared by all views: item background with its states, item icons (thumbnail, own icon, colored
-//! folder, type icon, drawn fallback while loading, link arrow) and the cloud status glyph.
+//! folder, type icon, drawn fallback while loading, link arrow, a favorite's star) and the cloud status glyph.
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
@@ -145,6 +145,9 @@ pub fn icon(
                 link_mark(painter, target, c.palette);
             }
             crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
+            if list.is_favorite(item) {
+                crate::marks::favorite_mark(painter, target, under);
+            }
         }
         None => {
             let folder = color.map(RgbExt::to_rgba);
@@ -157,6 +160,9 @@ pub fn icon(
                 link_mark(painter, target, c.palette);
             }
             crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
+            if list.is_favorite(item) {
+                crate::marks::favorite_mark(painter, target, under);
+            }
         }
     }
 }

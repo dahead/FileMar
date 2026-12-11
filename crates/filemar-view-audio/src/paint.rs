@@ -217,6 +217,7 @@ fn paint_tiles(
                         None if st.hovered => media_tiles::play_button(pt, tile, ButtonSign::Play),
                         None => {}
                     }
+                    media_tiles::picture_marks(vcx, pt, tile, item);
                 }
             }
             let marks = if playing.is_some() { Marks::FrameOnly } else { Marks::Tinted };

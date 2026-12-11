@@ -40,6 +40,7 @@ impl Annotations {
         if self.colors().outdated(colors.version(), inputs.places.version) {
             self.take_colors(inputs.core, inputs.results.is_some(), colors, inputs.places);
         }
+        self.favorites.sync(inputs.settings_version, &inputs.prefs.favorites);
         let changed = self.tags.sync_list(inputs.settings_version, &inputs.prefs.tags, |t| t.color.to_rgba());
         // The tag list's names, colors or order changed the tag sets: a sort or grouping by tags follows.
         Effects::when(changed == Some(true) && inputs.tag_order, Effects::RESORT)

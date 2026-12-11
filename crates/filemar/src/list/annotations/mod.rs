@@ -5,7 +5,8 @@
 //! network say about the items (`PlaceItems`: unreachable network drives, whether the folder lies in a cloud folder
 //! with sync attributes), where the items lie (`ItemSource`: in the place, or the trash's entries, This PC's drives,
 //! the real paths of a tag view's or a compare view's items, read with them), the items' tags with their sets of
-//! tag bits (`TagSets`), the last totals of the selection and the compare marks (`Summaries`), the
+//! tag bits (`TagSets`), the last totals of the selection and the compare marks (`Summaries`), the favorites the items are told from
+//! (`FavoriteMarks`), the
 //! folder colors and place icons of the subfolders (`FolderColors`). [`Annotations`] holds the parts, brings them up to
 //! date at the start of each paint ([`SyncInputs`]) and routes the changes that concern several of them (a read
 //! replaced the items, the memory budget dropped them); the list's operations that need other parts as well (the shown
@@ -18,6 +19,7 @@ mod compare_view;
 mod compared;
 mod cut;
 mod facts;
+mod favorite_marks;
 mod folder_colors;
 mod folder_sizes;
 mod item_source;

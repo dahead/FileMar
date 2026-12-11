@@ -58,6 +58,9 @@ pub trait ListFacts: RowFacts {
 
     fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb>;
 
+    /// Whether `item` is one of the user's favorites.
+    fn is_favorite(&self, core: &ListCore, item: ItemIx) -> bool;
+
     /// The tags of `item` read so far.
     fn tag_set(&self, item: ItemIx) -> TagSet;
 

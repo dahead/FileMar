@@ -334,12 +334,23 @@ Stufen (Icon-Größe, Kachelbreite), aus denen sich ein Prozentwert gegenüber d
 Zeitleiste, Icicle, Metro-Karte und Landschaft zoomen stufenlos oder bewegen eine Kamera. Die Ansichten nennen
 ihre Stufe bisher nicht: sie beantworten nur, ob eine Zoomänderung etwas bewirkt.
 
-## 7. Icon an Favoriten in den Ansichten
+## 7. Favoriten und Tags am Icon
 
-Gewünscht am 2026-12-11, noch nicht entworfen: ein Element, das Favorit ist, zeigt in den Ansichten ein Icon, das
-es als Favorit ausweist. Gemeint sind die Standardansichten sowie die Musik- und die Video-Ansicht.
+Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
 
-Entschieden am 2026-12-11: ein kleines Favoriten-Symbol sitzt am Thumbnail bzw. Icon des Elements, nicht am Namen.
+- **Favoriten:** ein Element, das Favorit ist, trägt einen kleinen goldenen Stern an der oberen linken Ecke seines
+  Icons bzw. Thumbnails. Der Stern gehört zum Icon selbst, darum erscheint er in jeder Ansicht, die das Icon der
+  Liste malt: in den Standardansichten, in der Zeitleiste und auf den schlichten Kacheln der Musik- und der
+  Video-Ansicht. Auf den Kacheln mit Bild (Cover, Video-Thumbnail) sitzt er in der oberen linken Ecke der Kachel.
+- **Tags:** in der Musik- und der Video-Ansicht stehen die Farbpunkte der Tags in der oberen rechten Ecke der
+  Kachel. In den Symbolansichten sitzen sie wie zuvor an der oberen rechten Ecke des Icons.
+- **Technik:** die Liste hält die Favoriten mit ihrem Namen (`FavoriteMarks`, einmal je Änderung der Einstellungen
+  genommen) und beantwortet `ListFacts::is_favorite`; der Pfad eines Elements wird nur gebildet, wenn ein Favorit
+  seinen Namen trägt. Ein Ordner ist Favorit über den Ort, als der er sich öffnet, eine Datei über ihren Pfad.
 
-Zu klären sind das Symbol selbst, seine Ecke und Größe und ob es auch in den übrigen Spezialansichten erscheinen
-soll.
+Offen:
+
+- **Tags in Liste, Details und Kacheln:** dort bleiben die Punkte neben dem Namen, weil sie das kleine Icon der Zeile
+  verdecken würden. Zu entscheiden, ob sie trotzdem ans Icon sollen.
+- **Übrige Spezialansichten:** die Ansichten ohne das Icon der Liste (Landschaft, Metro-Karte, Icicle und andere)
+  zeigen Favoriten nicht.

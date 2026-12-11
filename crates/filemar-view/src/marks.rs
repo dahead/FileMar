@@ -1,5 +1,5 @@
 //! The marks painted on items: the compare marks (the compare column's text, the bar at a row's edge, the badge on an
-//! icon), the tag dots, and the red cross of an unreachable drive.
+//! icon), the tag dots, a favorite's star, and the red cross of an unreachable drive.
 
 use filemar_fs::compare::CompareMark;
 use filemar_fs::tags::TagSet;
@@ -40,7 +40,7 @@ pub fn bar(painter: &mut Painter, rect: Rect, mark: Option<CompareMark>, p: &Pal
 
 /// The mark as a symbol at the upper right corner of the icon in `icon`, so it reads without telling colors
 /// apart: `+` only here, an arrow up / down for newer / older, `≠` different (the lower corners hold the link and
-/// unreachable marks).
+/// unreachable marks, the upper left one a favorite's star).
 pub fn badge(painter: &mut Painter, icon: Rect, mark: Option<CompareMark>, p: &Palette) {
     let Some((mark, fill)) = mark.and_then(|k| Some((k, mark_color(k, p)?))) else { return };
     let r = (icon.width() * 0.28).clamp(5.0, 10.0);
@@ -94,6 +94,31 @@ pub fn paint_dots(painter: &mut Painter, left: f32, cy: f32, tags: TagSet, color
         painter.circle_filled(c, r, color);
     }
     dots_width(tags)
+}
+
+/// The gold of a favorite's star.
+const FAVORITE: Rgba = Rgba { r: 0.96, g: 0.70, b: 0.0, a: 1.0 };
+
+/// A favorite's star around `c` with the outer radius `r`, on a slightly larger star in `ring` (the color below, or
+/// a dark one on a picture) that sets it off.
+pub fn favorite_star(painter: &mut Painter, c: V2, r: f32, ring: Rgba) {
+    painter.polygon(&star(c, r + 1.5), ring);
+    painter.polygon(&star(c, r), FAVORITE);
+}
+
+/// The corners of a five-pointed star around `c`, its first point straight up.
+fn star(c: V2, r: f32) -> [V2; 10] {
+    std::array::from_fn(|k| {
+        let angle = (k as f32 * 36.0 - 90.0).to_radians();
+        let radius = if k % 2 == 0 { r } else { r * 0.45 };
+        c + v2(angle.cos(), angle.sin()) * radius
+    })
+}
+
+/// A favorite's star at the upper left corner of the icon in `icon`; `ring` is the color below the icon.
+pub fn favorite_mark(painter: &mut Painter, icon: Rect, ring: Rgba) {
+    let r = (icon.width() * 0.24).clamp(4.5, 9.0);
+    favorite_star(painter, v2(icon.min.x + r * 0.8, icon.min.y + r * 0.8), r, ring);
 }
 
 /// A small red cross at the lower right corner of the icon in `icon`.
