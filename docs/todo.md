@@ -350,24 +350,123 @@ Offen:
 
 ## 9. Spaltenansicht
 
-Vorgeschlagen am 2026-12-11, noch nicht beschlossen: zu prüfen und auszuarbeiten.
+Vorgeschlagen am 2026-12-11, Plan vom selben Tag; noch nicht beschlossen, gebaut wird nach Zustimmung.
+Klickbares Mockup (Mausklicks und Pfeiltasten gehen): https://claude.ai/artifact/T2GtgDofS3zj9tyHpNcjAV
 
-Miller Columns als neue klassische Navigationsansicht: jede Ordnerebene ist eine Spalte, rechts daneben steht der
-Inhalt des gewählten Ordners, ganz rechts eine Vorschau der gewählten Datei. Man sieht den Pfad und die
-Nachbarordner gleichzeitig und kommt mit den Pfeiltasten schnell durch tiefe Bäume (links und rechts wechseln die
-Ebene, auf und ab das Element).
+Miller Columns als neue Navigationsansicht: jede Ordnerebene ist eine Spalte, rechts daneben steht der Inhalt des
+Ordners unter dem Cursor. Man sieht den Pfad und die Nachbarordner gleichzeitig und kommt mit den Pfeiltasten
+schnell durch tiefe Bäume.
 
-Zu klären:
+Aussehen und Bedienung (Vorschlag):
 
-- **Elemente:** die anderen Ansichten zeigen genau einen Ordner aus dem `ListCore`; hier braucht jede Spalte links
-  vom aktuellen Ordner ihre eigene Auflistung. Woher kommen sie, und wem gehören Markierung, Sortierung und Filter
-  der Elternspalten?
-- **Aktueller Ordner:** ist der Ordner des Tabs die letzte Spalte mit Ordnerinhalt, und wandert er mit jeder Wahl
-  eines Unterordners mit (Verlauf, Adresszeile, Tab-Titel)?
-- **Vorschauspalte:** eigene Spalte der Ansicht oder der vorhandene Vorschaubereich?
-- **Spaltenbreiten:** fest, je Spalte ziehbar oder nach dem längsten Namen; waagerechtes Scrollen bei tiefen Pfaden.
-- **Gruppieren und Zoom:** ob „Gruppieren nach" in den Spalten wirkt und was der Zoom ändert (Zeilenhöhe).
-- **Server und Archive:** Elternspalten kosten dort je eine Auflistung über das Netz.
+- **Drei Arten von Spalten**, von links nach rechts:
+  - *Elternspalten:* je Ordner auf dem Weg zum gezeigten Ordner eine Spalte mit dessen Inhalt. Der Ordner, durch den
+    der Weg führt, ist grau hinterlegt.
+  - *Aktive Spalte:* der Ordner des Tabs. Sie ist die Liste selbst: Markierung, Cursor, Umbenennen, Gummiband,
+    Ziehen und Ablegen, Icons, Tags, ausgeschnittene Elemente, Filter und Tippen zum Suchen arbeiten wie in der
+    Detailansicht. Die Markierung hat die Akzentfarbe, der Grund ist eine Spur heller.
+  - *Vorschauspalte:* steht der Cursor auf genau einem Ordner, zeigt die Spalte rechts dessen Inhalt in gedämpfter
+    Schrift, nach 150 ms Ruhe. Der Tab bleibt dabei, wo er ist: kein Eintrag im Verlauf.
+- **Zeilen:** wie in der Detailansicht mit nur der Spalte „Name": Icon, Name, bei Ordnern rechts ein Pfeil. Kein
+  Spaltenkopf.
+- **Anfang der Kette:** der Ort der Seitenleiste (Persönlicher Ordner, Laufwerk, Favorit), unter dem der Ordner
+  liegt, und zwar der tiefste; sonst die Wurzel des Dateisystems.
+- **Klick:** in einer Elternspalte geht der Tab in den Ordner dieser Spalte und markiert das angeklickte Element; in
+  der Vorschauspalte geht er in den Ordner unter dem Cursor und markiert das angeklickte Element. Ein Doppelklick
+  auf eine Datei öffnet sie, in jeder Spalte.
+- **Tasten:** Links geht in den Elternordner und markiert den Ordner, aus dem man kommt. Rechts geht in den Ordner
+  unter dem Cursor und setzt den Cursor auf dessen erstes Element. Alle anderen Tasten gehören der Liste.
+- **Scrollen:** jede Spalte scrollt für sich senkrecht (Mausrad über ihr). Der Streifen der Spalten scrollt
+  waagerecht (Umschalt+Mausrad, waagerechtes Rad) und rückt nach jedem Ordnerwechsel so, dass die aktive Spalte und
+  die Vorschauspalte zu sehen sind.
+- **Breite:** alle Spalten sind gleich breit (Standard 220 Punkte). Ziehen an einem Trenner ändert die Breite aller
+  Spalten; sie steht im Abschnitt der View in den Einstellungen.
+- **Zoom:** wie in der Detailansicht über die Icongröße; Zeilenhöhe und Icons aller Spalten folgen.
+- **Sortierung, versteckte Elemente, Ordner zuerst:** gelten in allen Spalten wie in der Liste. Der Filter und
+  „Gruppieren nach" wirken nur in der aktiven Spalte.
+- **Vorschau einer Datei:** der vorhandene Vorschaubereich des Fensters (Alt+P), der dem Element unter dem Cursor
+  folgt. Die Ansicht malt keine eigene Vorschau; die rechte Spalte des Mockups steht für diesen Bereich.
+- **Blättern:** die Ansicht bleibt beim Wechsel des Ordners stehen, auch wenn der neue Ordner eine gespeicherte
+  Ansicht hat (`stays_on_browse`).
+- **Archive, Server, „Dieser PC", Papierkorb, Tags, Suchergebnisse:** nur die aktive Spalte, ohne Eltern- und
+  Vorschauspalten.
+- **Menü:** der Modus „Spalten" steht im Ansicht-Menü direkt bei den Standardansichten, mit eigenem Icon (drei
+  senkrechte Spalten).
+
+Domänenmodell (Crate `filemar-view-columns`, das UI-freie im Modul `model`):
+
+- **`ColumnChain`:** die Ordner vom Anfang der Kette bis zum Elternordner des gezeigten Ordners, je Glied
+  (`ChainLink`) der Ordner (`LocalPath`) und der Name des Kindes, durch das der Weg führt. Entsteht aus dem Ort des
+  Tabs und den Orten der Seitenleiste; `None` für einen Ort, der kein lokaler Ordner ist.
+- **`ColumnRole`** (Enum): `Ancestor` (mit dem Namen des Kindes auf dem Weg), `Current`, `Peek`. Die Rolle bestimmt
+  Hintergrund, Hervorhebung und was ein Klick tut, an einer Stelle mit erschöpfendem `match`.
+- **`SideListing`:** der gelesene Inhalt einer Eltern- oder Vorschauspalte: die Elemente (`Listing`) und ihre
+  gezeigte Reihenfolge, sortiert und gefiltert nach versteckt wie die Liste.
+- **`SideState`** (Enum): `Loading`, `Ready(SideListing)`, `Failed(ReadFailure)`; `ReadFailure` nennt den Grund
+  (kein Zugriff, nicht gefunden, anderes) für die Zeile, die statt der Elemente erscheint.
+- **`SideColumn`:** eine Spalte, die die View selbst liest: Ordner, Rolle, `SideState`, senkrechte Scrollposition.
+- **`ListingRules`:** wonach ein `SideListing` gebaut wird (Sortierung, Platz der Ordner, versteckte Elemente),
+  einmal aus der Liste genommen; ändert es sich, werden die Spalten neu sortiert.
+- **`ColumnWidth`:** die Breite einer Spalte in Punkten, mit Grenzen (160 bis 480) und Standard.
+- **`Strip`:** die Geometrie des Streifens: aus Breite der Ansicht, `ColumnWidth` und Zahl der Spalten die Rechtecke
+  der Spalten und Trenner und die waagerechte Scrollposition; beantwortet, was unter einem Punkt liegt
+  (`StripHit`: `Row { column, row }`, `Divider`, `Column`, `Outside`).
+- **`ColumnId`:** welche Spalte gemeint ist (Position im Streifen), statt einer nackten Zahl.
+- **`ReadRequest` / `ColumnRead`:** was ein Worker liest (Ordner, `ListingRules`, Leser des Systems) und was er
+  meldet (Ordner und `SideListing` oder `ReadFailure`), mit dem Lauf (`OfRun`), damit Ergebnisse eines verlassenen
+  Ordners verfallen.
+- **`ListingCache`:** die zuletzt gelesenen `SideListing` nach Ordner (höchstens 24), damit Links und Rechts ohne
+  Flackern gehen.
+- **`ColumnsSection`:** der Abschnitt der View in den Einstellungen: die `ColumnWidth`.
+
+Technik:
+
+- **Aktive Spalte:** dasselbe Muster wie die Abfahrtstafel der Metro-Ansicht: die Zeilen der Liste
+  (`filemar_view::rows`, Layout der Details) in einem Teilrechteck der Ansicht, Maus dort über `PressTo::Rows` und
+  `RowsMove` an die Liste gereicht. In Phase 9.1 zu prüfen: Zeilen ohne Spaltenkopf (das Layout der Details lässt
+  oben Platz für ihn).
+- **Seitenspalten:** die View liest sie auf einem Worker über `ViewHost::dir_reader()`, baut das `Listing` und
+  sortiert mit den Funktionen der Liste (`sort_indices`, `shown_order`). Gemalt werden sie mit den Teilen aus
+  `filemar_view::paint` (Icon aus dem Icon-Cache des Hosts, Name), ohne die Zeilen-Komponente, denn die gehört der
+  Liste des Tabs.
+- **Navigieren:** über `ListRequest::Navigate { place, reselect }`; die View wechselt den Ordner nie selbst.
+- **Aktualität:** die aktive Spalte folgt dem Watcher der Liste. Die Seitenspalten werden neu gelesen bei
+  `ListChange::FoldersChanged` für ihre Ordner, beim Auffrischen (F5) und wenn sich die `ListingRules` ändern. Einen
+  eigenen Watcher haben sie nicht: was ein anderes Programm in einem Elternordner ändert, erscheint erst nach F5.
+- **Texte:** neue Message-Ids (`view.columns`, der leere Ordner, die Lesefehler) in `en.po` und `de.po`.
+
+Phasen (je Phase ein Commit, nach `cargo clippy` und `cargo fmt`):
+
+- **9.1 Crate und aktive Spalte:** Crate `filemar-view-columns` mit `ViewSpec`, Modus, Icon und Texten, eingetragen
+  in die Liste der Views. Die Ansicht zeigt nur die aktive Spalte in Standardbreite als Zeilen der Liste, links im
+  Fenster. Ergebnis: eine benutzbare, schmale Ansicht mit allem, was die Liste kann.
+- **9.2 Elternspalten:** `ColumnChain`, `SideListing`, `SideState`, `ListingRules`, der Worker und der `Strip`.
+  Die Elternspalten werden gelesen und gemalt, der Streifen steht am rechten Ende. Noch ohne Maus.
+- **9.3 Maus und Tasten:** Klick und Doppelklick in Elternspalten, Links und Rechts, Mausrad je Spalte und
+  waagerechtes Scrollen des Streifens, Hover.
+- **9.4 Vorschauspalte:** `ColumnRole::Peek` mit der Wartezeit, Klick in ihr, `ListingCache`.
+- **9.5 Breite:** `ColumnWidth`, `ColumnsSection`, Ziehen am Trenner, Zeile auf der Einstellungsseite, sanftes
+  Nachrücken des Streifens (150 ms).
+- **9.6 Aktualität und Fehler:** Neulesen bei `FoldersChanged`, F5 und geänderten Regeln; die Zeile für leere und
+  nicht lesbare Ordner.
+- **9.7 Ablegen in Seitenspalten:** ein gezogenes Element landet im Ordner unter dem Zeiger oder im Ordner der
+  Spalte (`ViewDrop::drag_over`).
+
+Zu entscheiden, bevor gebaut wird:
+
+- **Einfacher Klick navigiert:** ein Klick in eine Elternspalte wechselt den Ordner des Tabs und ergibt einen Eintrag
+  im Verlauf. So macht es der Finder; die Alternative wäre, nur zu markieren und erst mit Doppelklick zu wechseln.
+- **Vorschau der Datei:** bleibt es beim Vorschaubereich des Fensters, oder schaltet die Ansicht ihn beim Betreten
+  selbst ein?
+- **Anfang der Kette:** der tiefste Ort der Seitenleiste (kurze Kette, Favoriten schneiden sie ab) oder immer die
+  Wurzel des Dateisystems.
+- **Eine Breite für alle Spalten** oder je Spalte eine eigene (dann nach Ebene oder nach Ordner gemerkt).
+
+Später, nicht in diesem Plan:
+
+- Kontextmenü, Umbenennen und Ziehen aus Eltern- und Vorschauspalten (dort gibt es keine Markierung).
+- Elternspalten in Archiven und auf Servern (jede kostet eine Auflistung).
+- Watcher für die Seitenspalten.
 
 ## 10. Ansicht für Fotoordner
 
