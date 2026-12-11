@@ -23,9 +23,9 @@ mod icons;
 mod links;
 pub(crate) mod local_socket;
 mod locations;
+mod media_foundation;
 mod netwatch;
 mod network;
-mod no_videos;
 mod pidl;
 mod pins;
 mod pipe_security;
@@ -134,7 +134,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn videos(&self) -> &dyn crate::areas::Videos {
-        &no_videos::NoVideos
+        &media_foundation::MediaFoundationVideos
     }
 
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {

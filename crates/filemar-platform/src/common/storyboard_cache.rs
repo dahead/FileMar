@@ -4,7 +4,7 @@
 //! stills' size and number), so a video that changed gets new stills and the old file ages out: the folder keeps
 //! the newest [`MOST_FILES`] only.
 
-use crate::video::{FrameSize, StillCount, Storyboard};
+use crate::video::{FrameSize, StillCount, Storyboard, VideoError};
 use image::ImageEncoder as _;
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use std::fs::Metadata;
@@ -17,7 +17,7 @@ const MOST_FILES: usize = 300;
 
 /// What a storyboard was made of, as the name of its file.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct StoryboardKey {
+pub(crate) struct StoryboardKey {
     file_name: String,
     still: FrameSize,
     stills: StillCount,
@@ -25,7 +25,7 @@ pub(super) struct StoryboardKey {
 
 impl StoryboardKey {
     /// The key of `stills` stills of size `still` of the video at `path` as `meta` describes it.
-    pub(super) fn of(path: &Path, meta: &Metadata, still: FrameSize, stills: StillCount) -> StoryboardKey {
+    pub(crate) fn of(path: &Path, meta: &Metadata, still: FrameSize, stills: StillCount) -> StoryboardKey {
         let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
         let mut hash = Fnv::new();
         hash.write(path.as_os_str().as_encoded_bytes());
@@ -57,17 +57,17 @@ impl Fnv {
 }
 
 /// The storyboards on disk, in `folder` (which exists and is the user's alone).
-pub(super) struct StoryboardCache {
+pub(crate) struct StoryboardCache {
     folder: PathBuf,
 }
 
 impl StoryboardCache {
-    pub(super) fn in_folder(folder: PathBuf) -> StoryboardCache {
+    pub(crate) fn in_folder(folder: PathBuf) -> StoryboardCache {
         StoryboardCache { folder }
     }
 
     /// The stored storyboard of `key`, if there is one and it is whole.
-    pub(super) fn load(&self, key: &StoryboardKey) -> Option<Storyboard> {
+    pub(crate) fn load(&self, key: &StoryboardKey) -> Option<Storyboard> {
         let data = std::fs::read(self.folder.join(&key.file_name)).ok()?;
         let image = image::load_from_memory_with_format(&data, image::ImageFormat::Png).ok()?.into_rgba8();
         let mut pixels = image.into_raw();
@@ -79,7 +79,7 @@ impl StoryboardCache {
     /// Stores `board` for `key` (written to a temporary file and renamed, so a reader never sees half a file) and
     /// drops the oldest files beyond what the folder keeps. A storyboard that cannot be stored is made again the
     /// next time.
-    pub(super) fn store(&self, key: &StoryboardKey, board: &Storyboard) {
+    pub(crate) fn store(&self, key: &StoryboardKey, board: &Storyboard) {
         let target = self.folder.join(&key.file_name);
         let part = target.with_extension("png.part");
         if write_png(&part, board).and_then(|()| std::fs::rename(&part, &target)).is_err() {
@@ -87,6 +87,23 @@ impl StoryboardCache {
             return;
         }
         self.trim();
+    }
+
+    /// The storyboard of `key`: the stored one, else what `make` makes, which is stored then. Without a cache
+    /// (its folder could not be made) every storyboard is made anew.
+    pub(crate) fn kept(
+        cache: Option<&StoryboardCache>,
+        key: &StoryboardKey,
+        make: impl FnOnce() -> Result<Storyboard, VideoError>,
+    ) -> Result<Storyboard, VideoError> {
+        if let Some(board) = cache.and_then(|cache| cache.load(key)) {
+            return Ok(board);
+        }
+        let board = make()?;
+        if let Some(cache) = cache {
+            cache.store(key, &board);
+        }
+        Ok(board)
     }
 
     /// Removes the oldest files beyond [`MOST_FILES`].

@@ -70,7 +70,7 @@ Technik:
 - **Bereich `Videos` im `Platform`-Trait** (vorhanden, blockierend, nur auf Workern): `decoders`, `facts`,
   `storyboard` und `play`, jeder Aufruf nennt den Decoder; `play` gibt einen `VideoStream` zurück, dessen
   `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet. Die View erreicht den Bereich über den
-  Port `ViewHost::videos()`. Windows bietet bis zu seinem Adapter keinen Decoder an.
+  Port `ViewHost::videos()`.
 - **Linux:** `ffprobe` für die Fakten (vorhanden); ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung
   auf einen Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (vorhanden; je
   Eingang `-threads 1 -skip_frame nokey`, gemessen an 2,2 GB in 4K/HEVC: 1,1 s statt 7 s bei 55 s CPU-Zeit); ein
@@ -79,11 +79,16 @@ Technik:
   der bwrap-Sandbox der Thumbnailer, mit Zeitlimit. Hardware-Dekodierung
   zunächst aus (die Sandbox reicht die Grafikgeräte nicht durch; zu messen). Ohne ffmpeg zeigt die Ansicht nur
   Thumbnails.
-- **Windows:** der Source Reader von Media Foundation für Fakten, Storyboard und Abspielen, skaliert mit dessen
-  Video-Prozessor. ffmpeg ist dort nicht nötig. Fehlt Windows der Codec (HEVC, AV1 je nach Rechner), bleibt es beim
-  Thumbnail. Unter Linux nur zu linten, zu testen unter Windows.
-- **Storyboard-Cache** (vorhanden): als PNG im Cache-Ordner des Systems (`filemar/storyboards`, die neuesten 300
-  Dateien), Schlüssel aus Pfad, Änderungszeit, Größe und Format der Standbilder; im Speicher die letzten zwölf, je
+- **Windows** (vorhanden, unter Linux nur gelintet): der Source Reader von Media Foundation für Fakten, Storyboard
+  und Abspielen, skaliert und nach BGRA gewandelt von dessen Video-Prozessor. ffmpeg ist dort nicht nötig. Fehlt
+  Windows der Codec (HEVC, AV1 je nach Rechner), bleibt es beim Thumbnail. Media Foundation wird beim ersten Aufruf
+  geladen und nicht gelinkt: ein Windows ohne Medienfunktionen (N-Editionen) startet filemar trotzdem und bietet
+  keinen Decoder an. Das Storyboard nimmt je Standbild das erste Bild nach dem Sprung auf den Keyframe; beim
+  Abspielen fallen die Bilder zwischen Keyframe und gewünschter Stelle weg und von schnelleren Dateien alles über
+  30 Bilder pro Sekunde. Dekodiert wird in Software, ohne Zeitlimit (die Aufrufe des Readers kehren erst zurück,
+  wenn die Datei geantwortet hat).
+- **Storyboard-Cache** (vorhanden, für beide Systeme derselbe Code): als PNG im Cache-Ordner des Systems
+  (`filemar/storyboards`, die neuesten 300 Dateien), Schlüssel aus Pfad, Änderungszeit, Größe und Format der Standbilder; im Speicher die letzten zwölf, je
   Standbild ein `RenderImage` (ein Streifen von 3840 Pixeln Breite bekäme im Sprite-Atlas eine eigene, viermal so
   große Textur).
 - **Abspielen** (vorhanden): ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz
@@ -102,9 +107,13 @@ Technik:
   Vorschau und die Auswahl des Decoders („Automatisch" und was ein Worker der View als vorhanden gemeldet hat; die
   Einstellungsseite hat keinen eigenen Worker zum Fragen) und der Schalter für das Abspielen.
 
-Schritte (je ein Commit):
+Offen:
 
-5. Windows-Adapter mit Media Foundation.
+- **Test unter Windows:** der Adapter für Media Foundation ist noch nie gelaufen. Zu prüfen sind Fakten, Standbilder,
+  Abspielen, Pause und Springen, eine Datei mit fehlendem Codec, und Hochkant-Videos vom Telefon: der Adapter
+  verlangt die Bilder in der gedrehten Form und dreht nicht selbst; dreht der Video-Prozessor des Readers sie nicht,
+  erscheinen sie liegend mit Balken.
+- **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
 
 ## 3. Ansicht für Audioordner
 

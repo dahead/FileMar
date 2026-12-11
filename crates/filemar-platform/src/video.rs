@@ -35,6 +35,20 @@ impl FrameSize {
         usize::try_from(pixels.checked_mul(4)?).ok()
     }
 
+    /// The size a picture stored with this size is shown with: `pixel_shape` is the shape of a stored pixel, width
+    /// to height (pixels that are not square show the picture wider or narrower than it is stored), `turn` the
+    /// turn it is shown with, in degrees. `None` when that is no size.
+    pub(crate) fn shown(self, pixel_shape: Option<(u32, u32)>, turn: i32) -> Option<FrameSize> {
+        let (mut width, mut height) = (self.width(), self.height());
+        if let Some((across, down)) = pixel_shape.filter(|&(across, down)| across > 0 && down > 0) {
+            width = u32::try_from(u64::from(width) * u64::from(across) / u64::from(down)).ok()?;
+        }
+        if turn.rem_euclid(180) == 90 {
+            (width, height) = (height, width);
+        }
+        FrameSize::new(width, height)
+    }
+
     /// The size of `count` pictures of this size side by side; `None` when it is wider than a `u32`.
     fn strip(self, count: StillCount) -> Option<FrameSize> {
         FrameSize::new(self.width().checked_mul(count.get())?, self.height())

@@ -26,7 +26,6 @@ mod read;
 mod shell;
 mod shell_folders;
 mod spawn;
-mod storyboard_cache;
 mod tags;
 pub(crate) mod temp_folder;
 mod terminal;

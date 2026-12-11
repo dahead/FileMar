@@ -1,6 +1,7 @@
 //! What both adapters share, free of `#[cfg]`: running programs, failures, the process' temporary folder (its
 //! system part comes in as [`temp_dir::TempRules`]), the trash through the `trash` crate, own image thumbnails, the
-//! sync clients' folders, "This PC", finding programs and the `Exec` values of freedesktop entries.
+//! sync clients' folders, "This PC", finding programs, the `Exec` values of freedesktop entries and the videos'
+//! stills kept on disk.
 
 pub(crate) mod cloud_clients;
 mod error;
@@ -9,6 +10,7 @@ mod failure;
 pub(crate) mod image_util;
 mod process;
 pub(crate) mod programs;
+pub(crate) mod storyboard_cache;
 pub(crate) mod temp_dir;
 pub(crate) mod thumbnail;
 pub(crate) mod trash;

@@ -5,11 +5,11 @@
 //! `filemar/storyboards` and read from there afterwards.
 
 use super::bounded_child::{PipedChild, output_within};
-use super::storyboard_cache::{StoryboardCache, StoryboardKey};
 use super::thumbnailer_sandbox as sandbox;
 use super::thumbnailers::installed;
 use super::xdg;
 use crate::areas::Videos;
+use crate::common::storyboard_cache::{StoryboardCache, StoryboardKey};
 use crate::video::{
     FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoFrame, VideoPosition, VideoStream,
 };
@@ -76,15 +76,7 @@ impl Videos for FfmpegVideos {
         }
         let meta = std::fs::metadata(path)?;
         let key = StoryboardKey::of(path, &meta, still, stills);
-        let cache = cache();
-        if let Some(board) = cache.as_ref().and_then(|cache| cache.load(&key)) {
-            return Ok(board);
-        }
-        let board = make_storyboard(path, facts, still, stills)?;
-        if let Some(cache) = &cache {
-            cache.store(&key, &board);
-        }
-        Ok(board)
+        StoryboardCache::kept(cache().as_ref(), &key, || make_storyboard(path, facts, still, stills))
     }
 
     fn play(
@@ -233,16 +225,9 @@ impl Probe {
 
     /// The video's facts; `None` without a video stream of a size or without a length.
     fn facts(&self) -> Option<VideoFacts> {
-        let (mut width, mut height) = (self.width?, self.height?);
-        // Pixels that are not square: the picture is shown wider or narrower than it is stored.
-        if let Some((across, down)) = self.pixel_shape.filter(|&(across, down)| across > 0 && down > 0) {
-            width = u32::try_from(u64::from(width) * u64::from(across) / u64::from(down)).ok()?;
-        }
-        if self.rotation.is_some_and(|degrees| degrees.rem_euclid(180) == 90) {
-            (width, height) = (height, width);
-        }
+        let stored = FrameSize::new(self.width?, self.height?)?;
         let duration = self.stream_duration.or(self.file_duration).filter(|d| !d.is_zero())?;
-        Some(VideoFacts { duration, size: FrameSize::new(width, height)? })
+        Some(VideoFacts { duration, size: stored.shown(self.pixel_shape, self.rotation.unwrap_or(0))? })
     }
 }
 
