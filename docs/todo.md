@@ -212,3 +212,24 @@ Offen:
 - **Spektrum:** vorerst keines (entschieden am 2026-12-11). Es kommt höchstens später als zweiter Modus neben der
   Wellenform in Frage; darüber wird entschieden, wenn der Autor die Wellenform im laufenden Programm gesehen hat.
 - **WMA und Opus:** bestätigt am 2026-12-11: kein zweiter Decoder, solange die Formate beim Benutzen nicht fehlen.
+
+## 4. Zoom-Leiste
+
+Vorhanden seit 2026-12-11: ein Minus- und ein Plus-Knopf in der Befehlsleiste rechts neben „Ansicht", die die
+Zoom-Befehle ausführen (wie Strg+Minus und Strg+Plus).
+
+Offen (gewünscht am 2026-12-11, noch nicht gebaut):
+
+- **Zurücksetzen:** ein dritter Knopf in der Mitte zwischen Minus und Plus setzt den Zoom der gezeigten Ansicht
+  auf ihre Standardgröße zurück. Einen Befehl dafür gibt es noch nicht: der Zoom kennt bisher nur die Schritte
+  „größer" und „kleiner", und jede Ansicht hat ihre eigenen Stufen.
+- **Eigene Leiste:** die drei Knöpfe (Minus, Zurücksetzen, Plus) bilden eine eigene Leiste, die sich im Menü
+  „Ansicht" ein- und ausblenden lässt. Zu klären beim Bauen: ob sie eine eigene Gruppe in der Befehlsleiste ist
+  oder eine eigene Zeile.
+
+## 5. Symbolleiste anpassen
+
+Gewünscht am 2026-12-11, noch nicht entworfen: der Nutzer kann die Symbolleiste selbst anpassen. Bisher stehen
+ihre Knöpfe und deren Reihenfolge fest im Code; nur eigene Befehle mit „Als Knopf zeigen" kommen dazu. Zu klären
+sind, was sich anpassen lässt (welche Knöpfe, ihre Reihenfolge, Trenner), wo das geschieht (Einstellungen oder
+direkt in der Leiste) und wie die Zoom-Leiste dazu steht.
