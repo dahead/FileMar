@@ -131,8 +131,8 @@ pub(crate) enum Cmd {
     Sidebar,
     StatusBar,
     CommandBar,
-    /// Shows or hides the zoom buttons of the command bar.
-    ZoomBar,
+    /// Shows or hides this group of the command bar.
+    ToolbarGroup(filemar_core::toolbar::ToolbarGroup),
     AlwaysShowMenuBar,
     FullScreen,
     /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.

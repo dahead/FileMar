@@ -1000,9 +1000,6 @@ msgstr "Kacheldiagramm"
 msgid "cmd.videos"
 msgstr "Videos"
 
-msgid "cmd.zoom_bar"
-msgstr "Zoom-Knöpfe"
-
 msgid "cmd.zoom_in"
 msgstr "Vergrößern"
 
@@ -5134,8 +5131,38 @@ msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
 msgid "toolbar.forget_folder_view"
 msgstr "Dieser Ordner öffnet mit seiner gespeicherten Ansicht (Klick vergisst sie)"
 
+msgid "toolbar.group_arrange"
+msgstr "Anordnen"
+
+msgid "toolbar.group_custom_commands"
+msgstr "Eigene Befehle"
+
+msgid "toolbar.group_edit"
+msgstr "Bearbeiten"
+
+msgid "toolbar.group_filter"
+msgstr "Filter"
+
+msgid "toolbar.group_folder"
+msgstr "Ordner"
+
+msgid "toolbar.group_new"
+msgstr "Neu"
+
+msgid "toolbar.group_panes"
+msgstr "Bereiche"
+
+msgid "toolbar.group_program"
+msgstr "Programm"
+
+msgid "toolbar.group_shell"
+msgstr "Shell"
+
 msgid "toolbar.group_wheel_next"
 msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; nur in der Detailansicht)"
+
+msgid "toolbar.group_zoom"
+msgstr "Zoom"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "Neu: Ordner, Textdokument, Tab, Fenster"

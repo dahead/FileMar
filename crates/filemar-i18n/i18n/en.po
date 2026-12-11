@@ -1000,9 +1000,6 @@ msgstr "Treemap"
 msgid "cmd.videos"
 msgstr "Videos"
 
-msgid "cmd.zoom_bar"
-msgstr "Zoom buttons"
-
 msgid "cmd.zoom_in"
 msgstr "Zoom in"
 
@@ -5134,8 +5131,38 @@ msgstr "Filter this folder by name, size, date and type"
 msgid "toolbar.forget_folder_view"
 msgstr "This folder opens with its saved view (click to forget it)"
 
+msgid "toolbar.group_arrange"
+msgstr "Arrange"
+
+msgid "toolbar.group_custom_commands"
+msgstr "Custom commands"
+
+msgid "toolbar.group_edit"
+msgstr "Edit"
+
+msgid "toolbar.group_filter"
+msgstr "Filter"
+
+msgid "toolbar.group_folder"
+msgstr "Folder"
+
+msgid "toolbar.group_new"
+msgstr "New"
+
+msgid "toolbar.group_panes"
+msgstr "Panes"
+
+msgid "toolbar.group_program"
+msgstr "Program"
+
+msgid "toolbar.group_shell"
+msgstr "Shell"
+
 msgid "toolbar.group_wheel_next"
 msgstr "Group by (mouse wheel or Ctrl+click: next grouping; details view only)"
+
+msgid "toolbar.group_zoom"
+msgstr "Zoom"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "New: folder, text document, tab, window"

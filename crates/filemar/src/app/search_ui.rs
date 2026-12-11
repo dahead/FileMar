@@ -12,6 +12,7 @@ use crate::find::FindUi;
 use crate::list::Scope;
 use crate::widgets::InputEvent;
 use filemar_core::keys::Key;
+use filemar_core::toolbar::ToolbarGroup;
 use gpui::{App, Context, Window};
 use std::ops::{Deref, DerefMut};
 
@@ -63,7 +64,7 @@ impl SearchUi {
     /// Ctrl+F and the filter button: the field gets the keyboard; without the command bar the search box does, in the
     /// scope "This folder". A running search stays until the first keystroke turns it into a filter.
     pub(super) fn focus_filter(&mut self, wcx: &mut WinCx<'_, '_>) {
-        if !wcx.read.command_bar_shown(wcx.cx) {
+        if !wcx.read.toolbar_group_shown(ToolbarGroup::Filter, wcx.cx) {
             self.focus_search(Scope::Folder, wcx);
             return;
         }

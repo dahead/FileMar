@@ -20,6 +20,7 @@ use crate::commands::Cmd;
 use crate::network::NetworkMonitor;
 use crate::tabs::Tabs;
 use filemar_core::keys::Key;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{self, metrics as m};
@@ -126,12 +127,14 @@ impl Render for Root {
                 self.panes.pane().sidebar_width(),
                 cx,
             ));
-            // A shell tab has no files to act on: no command bar. Without it the quick filter chips get a bar of
-            // their own.
+            // Without the command bar or without its filter the quick filter chips get a bar of their own, right
+            // below the navigation bar whose search box filters then.
+            if !self.win_read().toolbar_group_shown(ToolbarGroup::Filter, cx) {
+                root = root.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
+            }
+            // A shell tab has no files to act on: no command bar.
             if self.win_read().command_bar_shown(cx) {
                 root = root.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), cx));
-            } else {
-                root = root.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
             }
             let buttons = {
                 let states = super::command_state::CommandStates::of(self, window, cx);
@@ -165,7 +168,12 @@ impl Render for Root {
             root = root.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), cx));
         }
         let root = root
-            .children(self.panes.shelf().flyout(self.win_read().command_bar_shown(cx), p, window, cx))
+            .children(self.panes.shelf().flyout(
+                self.win_read().toolbar_group_shown(ToolbarGroup::Program, cx),
+                p,
+                window,
+                cx,
+            ))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.flights(p, wcx.window, wcx.cx)))
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(p, wcx)))
             .child(self.panes.preview().quick_look_element())

@@ -48,7 +48,7 @@ impl SearchUi {
         wcx.request(WindowRequest::Notify);
     }
 
-    /// The chips bar below the navigation bar while the command bar is hidden, at its animated height; `None` while
+    /// The chips bar below the navigation bar while the command bar or its filter is hidden, at its animated height; `None` while
     /// it is closed.
     pub(super) fn chips_bar(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
         let FilterOpen { list, shown } = self.filter_open(wcx);

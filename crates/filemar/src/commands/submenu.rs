@@ -14,6 +14,8 @@ pub(crate) enum Submenu {
     Tags,
     /// View: the panes and the shelf.
     Panes,
+    /// View: the groups of the command bar, each shown or hidden.
+    CommandBar,
     /// View: comparing the two lists, how, and its options.
     Compare,
     /// View: the sort key, the direction, where folders go.
@@ -34,6 +36,7 @@ impl Submenu {
             Submenu::FolderColor => tr_mark!("common.folder_color"),
             Submenu::Tags => tr_mark!("common.tags"),
             Submenu::Panes => tr_mark!("cmd.panes"),
+            Submenu::CommandBar => tr_mark!("common.command_bar"),
             Submenu::Compare => tr_mark!("cmd.compare"),
             Submenu::SortBy => tr_mark!("common.sort_by"),
             Submenu::GroupBy => tr_mark!("common.group_by"),

@@ -368,11 +368,11 @@ impl CommandTarget for ShelfPart {
 }
 
 impl ShelfPart {
-    /// The open flyout under the button (on the right below the bars when the command bar is hidden); hidden while
-    /// a drag runs, so it does not cover the targets.
+    /// The open flyout under the button (on the right below the bars when the command bar does not show the button,
+    /// `button_shown`); hidden while a drag runs, so it does not cover the targets.
     pub(super) fn flyout(
         &self,
-        command_bar: bool,
+        button_shown: bool,
         p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Root>,
@@ -381,7 +381,7 @@ impl ShelfPart {
             return None;
         }
         let viewport = window.viewport_size();
-        let button = self.button.get().filter(|_| command_bar);
+        let button = self.button.get().filter(|_| button_shown);
         let width = px(m::SHELF_FLYOUT_WIDTH);
         let (top, right_edge) = match button {
             Some(b) => (b.bottom() + px(4.0), b.right()),

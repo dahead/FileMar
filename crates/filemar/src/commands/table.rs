@@ -14,6 +14,7 @@ use filemar_core::folder_colors::PaletteColor;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;
@@ -60,7 +61,7 @@ const fn sub_key(
 use Menu::*;
 
 /// The commands in menu order: the table's runs with the entries made per argument value (folder colors, tags,
-/// tabs) between them, the modes and commands of the registered views (`filemar_view::registry`) and a sort command
+/// tabs, groups of the command bar) between them, the modes and commands of the registered views (`filemar_view::registry`) and a sort command
 /// per registered column.
 pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     let registry = crate::app::views::registry();
@@ -78,6 +79,8 @@ pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend_from_slice(TAG_TOOLS);
     all.extend(modes);
     all.extend_from_slice(AFTER_VIEWS);
+    all.extend(ToolbarGroup::ALL.map(toolbar_group));
+    all.extend_from_slice(AFTER_TOOLBAR_GROUPS);
     all.extend(registry.commands().map(view_command));
     all.extend(crate::app::columns::registry().specs().iter().map(|spec| sort_by(spec.id, spec.label)));
     all.extend_from_slice(VIEW_TO_TABS);
@@ -112,6 +115,11 @@ fn folder_color(color: Option<PaletteColor>) -> Command {
 fn toggle_tag(slot: TagSlot) -> Command {
     let shortcut = ctrl_alt(slot.key());
     sub_key(Cmd::ToggleTag(slot), Edit, 5, Submenu::Tags, slot.label(), shortcut).by(Owner::Items).on(Items)
+}
+
+/// View → Command bar → `group`, shown or hidden.
+fn toolbar_group(group: ToolbarGroup) -> Command {
+    sub(Cmd::ToolbarGroup(group), View, 2, Submenu::CommandBar, group.title(), true).by(Owner::Menus).on(Window)
 }
 
 /// Tabs → Go to tab → the tab at `slot` (Ctrl+1 … 9).
@@ -196,7 +204,7 @@ static TAG_TOOLS: &[Command] = &[
     sub(Cmd::EditTags, Edit, 5, Submenu::Tags, tr_mark!("cmd.edit_tags"), true).by(Owner::Dialogs).on(Window),
 ];
 
-/// The table after the views' modes.
+/// The table after the views' modes, up to the command bar's groups.
 #[rustfmt::skip]
 static AFTER_VIEWS: &[Command] = &[
     // ---- View: first exactly the command bar's View button (the views' modes, content, panes), then what only the
@@ -206,11 +214,15 @@ static AFTER_VIEWS: &[Command] = &[
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true).toggles(setting!(list.alternating_rows)).by(Owner::List).on(Window),
     sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).glyph(Glyph::NavPane).by(Owner::Pane).on(Window),
     sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).glyph(Glyph::CommandBar).by(Owner::Frame).on(Window),
-    sub(Cmd::ZoomBar, View, 2, Submenu::Panes, tr_mark!("cmd.zoom_bar"), true).toggles(setting!(layout.show_zoom_bar)).by(Owner::Frame).on(Window),
     sub(Cmd::StatusBar, View, 2, Submenu::Panes, tr_mark!("cmd.status_bar"), true).toggles(setting!(layout.show_status_bar)).by(Owner::StatusBar).on(Window),
     sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).glyph(Glyph::PreviewPane).by(Owner::Preview).on(Window),
     sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(Second).by(Owner::Shelf).on(Window),
     sub(Cmd::PinShelf, View, 2, Submenu::Panes, tr_mark!("cmd.pin_shelf"), true).part(Second).by(Owner::Shelf).on(Window),
+];
+
+/// The table after the command bar's groups, up to the views' own commands.
+#[rustfmt::skip]
+static AFTER_TOOLBAR_GROUPS: &[Command] = &[
     c(Cmd::SplitView, View, 2, tr_mark!("cmd.split_view"), ctrl_shift(Key::D), true).by(Owner::Workspace).on(Window),
     c(Cmd::FocusOtherHalf, View, 2, tr_mark!("cmd.focus_other_half"), None, true).by(Owner::Workspace).on(Window),
     c(Cmd::ShowJobs, View, 2, tr_mark!("cmd.show_jobs"), ctrl(Key::J), true).by(Owner::Workspace).on(Window),

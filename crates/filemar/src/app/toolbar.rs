@@ -1,9 +1,11 @@
-//! The command bar below the address row: a row of groups ([`ToolbarGroup`]) with a divider between two of them.
+//! The command bar below the address row: a row of groups ([`ToolbarGroup`]) with a divider between two of them;
+//! the user shows and hides each group.
 //! The groups before the filter stand at the left edge (New ▾, cut to delete, Sort ▾ / Group by ▾ / View ▾, the zoom
 //! buttons, the custom commands marked "Show as a button"), the filter opens in place into a field with the quick
 //! filter chips and takes the free width, and the groups after it stand at the right edge (the folder's view,
 //! favorite and hidden items; the panes' toggles; the shell button with its menu; shelf and settings). Every button
-//! runs a registry command, so enabled and checked states are the same as in the menus.
+//! runs a registry command, so enabled and checked states are the same as in the menus. A hidden filter leaves its
+//! gap: the groups after its place stay at the right edge.
 
 use super::Root;
 use super::command_state::CommandStates;
@@ -19,6 +21,7 @@ use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::custom_commands::CustomCommandId;
+use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_fs::compare::CompareMode;
@@ -55,14 +58,15 @@ pub(super) const GROUP_MENU: &[MenuSlot<Cmd>] = &[
     Run(Cmd::GroupBy(GroupBy::Size)),
     Run(Cmd::GroupBy(GroupBy::Tags)),
 ];
-/// The View button: exactly the start of the menu bar's View menu (the views' modes from the registry, then
-/// [`VIEW_MENU_REST`]), whose further entries only the menu has.
+/// The View button: exactly the start of the menu bar's View menu (the views' modes from the registry,
+/// [`VIEW_MENU_PANES`], the command bar's groups, then [`VIEW_MENU_REST`]), whose further entries only the menu has.
 pub(super) static VIEW_MENU: LazyLock<Vec<MenuSlot<Cmd>>> = LazyLock::new(|| {
     let modes = crate::app::views::registry().modes().map(|m| Run(Cmd::View(m.mode)));
-    modes.chain(VIEW_MENU_REST.iter().copied()).collect()
+    let groups = ToolbarGroup::ALL.map(|group| Run(Cmd::ToolbarGroup(group)));
+    modes.chain(VIEW_MENU_PANES.iter().copied()).chain(groups).chain(VIEW_MENU_REST.iter().copied()).collect()
 });
-/// The View button after the views' modes.
-const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
+/// The View button after the views' modes, up to the command bar's groups.
+const VIEW_MENU_PANES: &[MenuSlot<Cmd>] = &[
     Separator,
     Run(Cmd::HiddenItems),
     Run(Cmd::ShowThumbnails),
@@ -70,11 +74,13 @@ const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
     Separator,
     Run(Cmd::Sidebar),
     Run(Cmd::CommandBar),
-    Run(Cmd::ZoomBar),
     Run(Cmd::StatusBar),
     Run(Cmd::PreviewPane),
     Run(Cmd::ShowShelf),
     Run(Cmd::PinShelf),
+];
+/// The View button after the command bar's groups.
+const VIEW_MENU_REST: &[MenuSlot<Cmd>] = &[
     Run(Cmd::SplitView),
     Run(Cmd::FocusOtherHalf),
     Run(Cmd::ShowJobs),
@@ -221,9 +227,10 @@ pub(super) enum DropDown {
     Menu(Menu),
 }
 
-/// What the command bar shows of other parts: the filter with its chips and the shelf's button.
+/// What the command bar shows of other parts: the filter with its chips (`None` while its group is hidden) and the
+/// shelf's button.
 pub(super) struct CommandBarInputs {
-    pub(super) filter: AnyElement,
+    pub(super) filter: Option<AnyElement>,
     pub(super) shelf: AnyElement,
 }
 
@@ -238,24 +245,26 @@ impl Menus {
         cx: &mut Context<Root>,
     ) -> impl IntoElement {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
-        let show_zoom = SettingsStore::read(cx).layout.show_zoom_bar;
-        let shown = ToolbarGroup::ALL.into_iter().filter(|&group| group != ToolbarGroup::Zoom || show_zoom);
-        let CommandBarInputs { filter, shelf } = inputs;
-        let (mut filter, mut shelf) = (Some(filter), Some(shelf));
+        let layout = SettingsStore::read(cx).layout.toolbar.clone();
+        let CommandBarInputs { mut filter, shelf } = inputs;
+        let mut shelf = Some(shelf);
         // The groups before the filter give way to the open filter in narrow windows.
         let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
-        // The filter, once the row has reached it: the groups after it go to the right edge.
+        // The filter or, while it is hidden, its gap, once the row has reached the filter's place: the groups after
+        // it go to the right edge.
         let mut middle: Option<AnyElement> = None;
-        // Whether the row has something a group's divider would set it apart from.
+        // Whether the row has something a group's divider would set it apart from; the gap does that by itself.
         let mut started = false;
-        for group in shown {
+        for group in ToolbarGroup::ALL {
             let buttons: Vec<AnyElement> = match toolbar_groups::content(group) {
                 ToolbarContent::Filter => {
-                    middle = filter.take();
-                    started = true;
+                    let filter = filter.take();
+                    started = filter.is_some();
+                    middle = Some(filter.unwrap_or_else(|| div().flex_1().into_any_element()));
                     continue;
                 }
+                _ if layout.visibility(group) == Visibility::Hidden => continue,
                 ToolbarContent::CustomCommands => custom_buttons(states, p, window, cx),
                 ToolbarContent::Items(items) => items
                     .iter()

@@ -7,6 +7,7 @@ use crate::tabs::Half;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::{CompareMode, Keep};
 use filemar_fs::listing::{FolderPlacement, GroupBy, SortDirection};
@@ -33,6 +34,7 @@ impl Cmd {
             Cmd::FolderPlacement(placement) => CommandId::with_argument("FolderPlacement", placement_name(placement)),
             Cmd::GroupBy(group) => CommandId::with_argument("GroupBy", group_name(group)),
             Cmd::SwitchTab(slot) => CommandId::with_argument("SwitchTab", slot.number()),
+            Cmd::ToolbarGroup(group) => CommandId::with_argument("ToolbarGroup", toolbar_group_name(group)),
             Cmd::NewWindow => CommandId::new("NewWindow"),
             Cmd::NewTab => CommandId::new("NewTab"),
             Cmd::ReopenClosedWindow => CommandId::new("ReopenClosedWindow"),
@@ -103,7 +105,6 @@ impl Cmd {
             Cmd::Sidebar => CommandId::new("Sidebar"),
             Cmd::StatusBar => CommandId::new("StatusBar"),
             Cmd::CommandBar => CommandId::new("CommandBar"),
-            Cmd::ZoomBar => CommandId::new("ZoomBar"),
             Cmd::AlwaysShowMenuBar => CommandId::new("AlwaysShowMenuBar"),
             Cmd::FullScreen => CommandId::new("FullScreen"),
             Cmd::FullScreenCycle => CommandId::new("FullScreenCycle"),
@@ -226,5 +227,20 @@ fn group_name(group: GroupBy) -> &'static str {
         GroupBy::Changed => "Changed",
         GroupBy::Tags => "Tags",
         GroupBy::Duplicates => "Duplicates",
+    }
+}
+
+fn toolbar_group_name(group: ToolbarGroup) -> &'static str {
+    match group {
+        ToolbarGroup::New => "new",
+        ToolbarGroup::Edit => "edit",
+        ToolbarGroup::Arrange => "arrange",
+        ToolbarGroup::Zoom => "zoom",
+        ToolbarGroup::CustomCommands => "custom_commands",
+        ToolbarGroup::Filter => "filter",
+        ToolbarGroup::Folder => "folder",
+        ToolbarGroup::Panes => "panes",
+        ToolbarGroup::Shell => "shell",
+        ToolbarGroup::Program => "program",
     }
 }

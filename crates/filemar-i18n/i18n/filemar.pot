@@ -1000,9 +1000,6 @@ msgstr ""
 msgid "cmd.videos"
 msgstr ""
 
-msgid "cmd.zoom_bar"
-msgstr ""
-
 msgid "cmd.zoom_in"
 msgstr ""
 
@@ -5134,7 +5131,37 @@ msgstr ""
 msgid "toolbar.forget_folder_view"
 msgstr ""
 
+msgid "toolbar.group_arrange"
+msgstr ""
+
+msgid "toolbar.group_custom_commands"
+msgstr ""
+
+msgid "toolbar.group_edit"
+msgstr ""
+
+msgid "toolbar.group_filter"
+msgstr ""
+
+msgid "toolbar.group_folder"
+msgstr ""
+
+msgid "toolbar.group_new"
+msgstr ""
+
+msgid "toolbar.group_panes"
+msgstr ""
+
+msgid "toolbar.group_program"
+msgstr ""
+
+msgid "toolbar.group_shell"
+msgstr ""
+
 msgid "toolbar.group_wheel_next"
+msgstr ""
+
+msgid "toolbar.group_zoom"
 msgstr ""
 
 msgid "toolbar.new_folder_text_document"

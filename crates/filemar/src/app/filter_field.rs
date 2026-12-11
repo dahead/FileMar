@@ -126,7 +126,7 @@ impl SearchUi {
 }
 
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while
-/// that is shown.
-pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<KeyboardShortcut> {
-    if command_bar { None } else { crate::commands::keymap::applying(Cmd::Filter, cx) }
+/// that is shown (`filter_field`).
+pub(super) fn folder_scope_shortcut(filter_field: bool, cx: &gpui::App) -> Option<KeyboardShortcut> {
+    if filter_field { None } else { crate::commands::keymap::applying(Cmd::Filter, cx) }
 }

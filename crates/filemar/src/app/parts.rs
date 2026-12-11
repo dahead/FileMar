@@ -18,6 +18,7 @@ use super::status_bar;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::ListPane;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, StyleRefinement,
@@ -60,8 +61,12 @@ impl Render for Part {
                     root.with_part(navigator::at, window, cx, |n, wcx| n.render(search, font, p, wcx))
                 }
                 Kind::CommandBar => {
-                    // The filter with its chips and the shelf's button, inside the menus' command bar.
-                    let filter = root.with_part(search_ui::at, window, cx, |s, wcx| s.filter_section(p, wcx));
+                    // The filter with its chips, unless its group is hidden, and the shelf's button, inside the
+                    // menus' command bar.
+                    let filter = root
+                        .win_read()
+                        .toolbar_group_shown(ToolbarGroup::Filter, cx)
+                        .then(|| root.with_part(search_ui::at, window, cx, |s, wcx| s.filter_section(p, wcx)));
                     let shelf = root.panes.shelf().button(p, window, cx);
                     let inputs = super::toolbar::CommandBarInputs { filter, shelf };
                     let states = super::command_state::CommandStates::of(root, window, cx);

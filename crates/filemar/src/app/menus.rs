@@ -1,16 +1,18 @@
 //! The window's menus as one part: the open popup menu (context menus, the navigation bar's drop-downs, the tab menus),
 //! the menu bar's state and the command bar's drop-downs. The part opens and closes the popup, follows the menu bar's
-//! keyboard, draws the command bar with its drop-downs and owns the command Always show menu bar. A menu's entries are
-//! built by functions over the window's [`CommandStates`](super::command_state::CommandStates) (their enabled and
-//! checked states come from every part): the part asks the window for them with a request, and the window hands them to
-//! the part.
+//! keyboard, draws the command bar with its drop-downs and owns the commands Always show menu bar and the showing and
+//! hiding of the command bar's groups. A menu's entries are built by functions over the window's
+//! [`CommandStates`](super::command_state::CommandStates) (their enabled and checked states come from every part): the
+//! part asks the window for them with a request, and the window hands them to the part.
 
 use super::menu_bar::MenuBarState;
 use super::menus;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::toolbar::ToolMenu;
+use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::widgets::menu::{self, MenuEntry, MenuEvent, PopupMenu};
+use filemar_core::navigation::Visibility;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
 
 #[derive(Default)]
@@ -95,15 +97,28 @@ impl Menus {
 }
 
 impl CommandTarget for Menus {
-    /// Its one command, Always show menu bar, is a setting's toggle the window runs.
-    fn run(&mut self, _: Cmd, _: &mut WinCx<'_, '_>) {}
+    /// Shows or hides a group of the command bar in every window. Always show menu bar is a setting's toggle the
+    /// window runs.
+    fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+        if let Cmd::ToolbarGroup(group) = cmd {
+            SettingsStore::change(wcx.cx, |s| {
+                let toolbar = &mut s.layout.toolbar;
+                toolbar.set_visibility(group, toolbar.visibility(group).toggled());
+            });
+        }
+    }
 
     fn enabled(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {
         None
     }
 
-    fn checked(&self, _: Cmd, _: WinRead<'_>, _: &App) -> Option<bool> {
-        None
+    fn checked(&self, cmd: Cmd, _: WinRead<'_>, cx: &App) -> Option<bool> {
+        match cmd {
+            Cmd::ToolbarGroup(group) => {
+                Some(SettingsStore::read(cx).layout.toolbar.visibility(group) == Visibility::Shown)
+            }
+            _ => None,
+        }
     }
 }
 

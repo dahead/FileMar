@@ -6,6 +6,7 @@
 use super::{Root, ShelfPart};
 use crate::app::part::WinCx;
 use crate::app_state::settings_store::SettingsStore;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_fs::path::Item;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -51,7 +52,7 @@ impl ShelfPart {
             None
         } else if settings.layout.shelf_pinned {
             self.panel.get().map(|b| Point::new(b.center().x, b.top() + px(m::TOOL_BUTTON / 2.0)))
-        } else if wcx.read.command_bar_shown(wcx.cx) {
+        } else if wcx.read.toolbar_group_shown(ToolbarGroup::Program, wcx.cx) {
             self.button.get().map(|b| b.center())
         } else {
             None

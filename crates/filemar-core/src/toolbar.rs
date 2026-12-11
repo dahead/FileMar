@@ -1,6 +1,9 @@
 //! The command bar's groups ([`ToolbarGroup`]): the bar is a row of groups, each a run of buttons that belong
-//! together, with a divider between two groups. What a group's buttons are and do is the application's part.
+//! together, with a divider between two groups, and the user shows and hides each group ([`ToolbarLayout`]). What a
+//! group's buttons are and do is the application's part.
 
+use crate::navigation::Visibility;
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 
 /// A group of the command bar.
@@ -44,4 +47,60 @@ impl ToolbarGroup {
         ToolbarGroup::Shell,
         ToolbarGroup::Program,
     ];
+
+    /// The group's name (message id, translated with `t`).
+    pub const fn title(self) -> &'static str {
+        match self {
+            ToolbarGroup::New => tr_mark!("toolbar.group_new"),
+            ToolbarGroup::Edit => tr_mark!("toolbar.group_edit"),
+            ToolbarGroup::Arrange => tr_mark!("toolbar.group_arrange"),
+            ToolbarGroup::Zoom => tr_mark!("toolbar.group_zoom"),
+            ToolbarGroup::CustomCommands => tr_mark!("toolbar.group_custom_commands"),
+            ToolbarGroup::Filter => tr_mark!("toolbar.group_filter"),
+            ToolbarGroup::Folder => tr_mark!("toolbar.group_folder"),
+            ToolbarGroup::Panes => tr_mark!("toolbar.group_panes"),
+            ToolbarGroup::Shell => tr_mark!("toolbar.group_shell"),
+            ToolbarGroup::Program => tr_mark!("toolbar.group_program"),
+        }
+    }
+}
+
+/// Which groups the command bar shows: every group but the ones the user hid. The groups keep the bar's order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToolbarLayout {
+    #[serde(deserialize_with = "known_groups")]
+    hidden: Vec<ToolbarGroup>,
+}
+
+/// The stored groups this version knows, read by their serde names (an older or newer version may have others).
+fn known_groups<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<ToolbarGroup>, D::Error> {
+    /// One stored entry: a group of this version, or anything else, skipped.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry {
+        Known(ToolbarGroup),
+        Other(serde::de::IgnoredAny),
+    }
+    let entries = Vec::<Entry>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|e| match e {
+            Entry::Known(group) => Some(group),
+            Entry::Other(_) => None,
+        })
+        .collect())
+}
+
+impl ToolbarLayout {
+    pub fn visibility(&self, group: ToolbarGroup) -> Visibility {
+        if self.hidden.contains(&group) { Visibility::Hidden } else { Visibility::Shown }
+    }
+
+    pub fn set_visibility(&mut self, group: ToolbarGroup, visibility: Visibility) {
+        self.hidden.retain(|&g| g != group);
+        if visibility == Visibility::Hidden {
+            self.hidden.push(group);
+        }
+    }
 }

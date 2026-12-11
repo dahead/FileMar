@@ -15,6 +15,7 @@ use crate::list::Scope;
 use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{Tooltip, pen};
 use filemar_core::keys::Key;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -131,7 +132,7 @@ impl SearchUi {
     fn scope_menu(&mut self, scope: Scope, e: &ClickEvent, wcx: &mut WinCx<'_, '_>) {
         let cx = &mut *wcx.cx;
         let weak = cx.weak_entity();
-        let command_bar = wcx.read.command_bar_shown(cx);
+        let filter_field = wcx.read.toolbar_group_shown(ToolbarGroup::Filter, cx);
         let mut entries = vec![MenuEntry::note(t("find.search_in"))];
         for s in Scope::CHOICES {
             let weak = weak.clone();
@@ -143,7 +144,7 @@ impl SearchUi {
                 })
                 .checked(scope.is(s))
                 .shortcut(match s {
-                    Scope::Folder => super::filter_field::folder_scope_shortcut(command_bar, cx),
+                    Scope::Folder => super::filter_field::folder_scope_shortcut(filter_field, cx),
                     _ => crate::commands::keymap::applying(s.command(), cx),
                 }),
             );

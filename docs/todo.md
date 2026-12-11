@@ -249,18 +249,19 @@ Eine eigene Ausrichtung je Gruppe gibt es darum nicht.
 
 ### Stufe 1: Leiste aus Daten
 
-Das Programm sieht danach aus wie heute; neu ist nur, dass sich jede Gruppe einzeln zeigen und verbergen lässt.
-Jede Phase ist ein Commit.
+Umgesetzt am 2026-12-11 in den Phasen 5.1 bis 5.3. Das Programm sieht aus wie zuvor; neu ist nur, dass sich jede
+Gruppe einzeln zeigen und verbergen lässt.
 
 Domänenmodell:
 
 - **`ToolbarGroup`** (vorhanden seit 2026-12-11, Phase 5.2; Enum im Core, eine Variante je Standardgruppe): kennt die
-  Reihenfolge (`ALL`). Sie steht mit ihrem serde-Namen in der Einstellungsdatei, nirgends sonst als Text. Ihr Titel
-  als Message-Id kommt mit 5.3.
-- **`ToolbarLayout`** (Record im Core, Feld `layout.toolbar` der Einstellungen): die verborgenen Gruppen.
-  Beantwortet `visibility(group)` und `shown()` (die gezeigten Gruppen in Reihenfolge) und ändert mit
-  `set_visibility`. Unbekannte Gruppen einer anderen Version werden beim Lesen übergangen. Eine Reihenfolge
-  speichert es noch nicht: ohne Editor kann sie niemand ändern.
+  Reihenfolge (`ALL`) und ihren Titel als Message-Id (`title`). Sie steht mit ihrem serde-Namen in der
+  Einstellungsdatei, nirgends sonst als Text.
+- **`ToolbarLayout`** (vorhanden seit 2026-12-11, Phase 5.3; Record im Core, Feld `layout.toolbar` der
+  Einstellungen): die verborgenen Gruppen. Beantwortet `visibility(group)` und ändert mit `set_visibility`; die
+  Leiste läuft selbst über alle Gruppen, weil auch der Platz der verborgenen Filter-Gruppe zählt. Unbekannte Gruppen
+  einer anderen Version werden beim Lesen übergangen. Eine Reihenfolge speichert es noch nicht: ohne Editor kann sie
+  niemand ändern.
 - **`ToolbarContent`** (vorhanden; Enum in der App, da es Befehle nennt): was eine Gruppe zeigt.
   `Items(&[ToolbarItem])` für feste Knöpfe, `CustomCommands` für die eigenen Befehle aus den Einstellungen, `Filter`
   für das Filterfeld. `ToolbarGroup` → `ToolbarContent` ist eine erschöpfende Zuordnung an einer Stelle.
@@ -277,16 +278,12 @@ Domänenmodell:
 - **Glyph am Befehl** (vorhanden seit 2026-12-11, Phase 5.1): der Eintrag eines Befehls in der Befehlstabelle nennt
   sein Glyph (`Command::glyph`), die Leiste liest es von dort. Ein Befehl ohne Glyph erscheint als Knopf mit seinem
   Text.
-- **`Cmd::ToolbarGroup(ToolbarGroup)`:** ein Befehl je Gruppe, der sie zeigt oder verbirgt und sein Häkchen aus dem
-  `ToolbarLayout` liest; in der Einstellungsdatei heißt er `ToolbarGroup(<gruppe>)`. Er ersetzt `Cmd::ZoomBar`.
-
-Phasen:
-
-- **5.3 Gruppen zeigen und verbergen:** `ToolbarLayout` in den Einstellungen, `Cmd::ToolbarGroup` in der Befehlstabelle
-  mit einem Eintrag je Gruppe im Menü Ansicht (dadurch auch in der Palette und mit Tastenkürzel belegbar).
-  `Cmd::ZoomBar`, `layout.show_zoom_bar` und die Zeile „Zoom-Knöpfe" der Einstellungen entfallen; eine heute
-  verborgene Zoom-Gruppe ist danach wieder zu sehen. Eine Gruppe ohne Knöpfe (keine eigenen Befehle) zeigt auch
-  keinen Trenner. Neue Message-Ids für die Titel der Gruppen in `en.po` und `de.po`.
+- **`Cmd::ToolbarGroup(ToolbarGroup)`** (vorhanden seit 2026-12-11, Phase 5.3): ein Befehl je Gruppe, der sie zeigt
+  oder verbirgt und sein Häkchen aus dem `ToolbarLayout` liest; in der Einstellungsdatei heißt er
+  `ToolbarGroup(<gruppe>)`. Die zehn Befehle stehen im Menü Ansicht, in der Palette und sind mit Tastenkürzel
+  belegbar. Er ersetzt `Cmd::ZoomBar`; `layout.show_zoom_bar` und die Zeile „Zoom-Knöpfe" der Einstellungen sind
+  entfallen, eine zuvor verborgene Zoom-Gruppe ist wieder zu sehen. Eine Gruppe ohne Knöpfe (keine eigenen Befehle)
+  zeigt auch keinen Trenner.
 
 Entschieden am 2026-12-11: die zehn Häkchen stehen in einem eigenen Untermenü „Ansicht → Befehlsleiste", nicht
 direkt im Menü Ansicht. Der Schalter „Befehlsleiste" unter „Ansicht → Bereiche", der die ganze Zeile zeigt und
@@ -296,7 +293,7 @@ Entschieden am 2026-12-11 zur verborgenen Filter-Gruppe:
 
 - Sie verhält sich wie die verborgene Befehlsleiste: der Befehl „Filter" (Strg+F) geht ins Suchfeld der Adresszeile
   mit dem Bereich „Dieser Ordner", und die Chips mit der Zusammenfassung erscheinen als eigene Zeile unter der
-  Adresszeile.
+  Adresszeile, über der Befehlsleiste.
 - Welche Gruppen rechtsbündig stehen, bestimmt die Position der Filter-Gruppe in der Reihenfolge, nicht ob sie
   gezeigt wird; so bleibt die Lücke.
 - Die erste Gruppe nach der Lücke bekommt keinen Trenner: die Lücke trennt schon.

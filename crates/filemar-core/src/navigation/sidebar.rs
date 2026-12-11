@@ -47,7 +47,7 @@ impl SidebarSection {
     }
 }
 
-/// Whether a section is in the pane.
+/// Whether something the user can hide is shown: a section of the navigation pane, a group of the command bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Visibility {
     Shown,

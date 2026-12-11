@@ -22,9 +22,11 @@ use crate::sidebar::Row;
 use crate::tabs::Tabs;
 use crate::tabs::menu::BarAction;
 use crate::window_list::TabBundle;
+use filemar_core::navigation::Visibility;
 use filemar_core::session::WindowGeometry;
 use filemar_core::session::WindowId;
 use filemar_core::step::Step;
+use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::Targets;
 use gpui::{App, Context, Entity, Window};
@@ -156,6 +158,11 @@ impl<'a> WinRead<'a> {
             && !tab.terms().shell_tab()
             && !tab.is_jobs()
             && SettingsStore::read(cx).layout.show_command_bar
+    }
+
+    /// Whether the command bar is shown and shows `group`.
+    pub(super) fn toolbar_group_shown(&self, group: ToolbarGroup, cx: &App) -> bool {
+        self.command_bar_shown(cx) && SettingsStore::read(cx).layout.toolbar.visibility(group) == Visibility::Shown
     }
 
     /// The window's tabs.
