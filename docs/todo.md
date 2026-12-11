@@ -347,3 +347,67 @@ Umgesetzt am 2026-12-11.
 Offen:
 
 - **Icons im Menü:** die Einträge der Ansichten im Menü des Knopfs zeigen ihr Icon nicht.
+
+## 9. Spaltenansicht
+
+Vorgeschlagen am 2026-12-11, noch nicht beschlossen: zu prüfen und auszuarbeiten.
+
+Miller Columns als neue klassische Navigationsansicht: jede Ordnerebene ist eine Spalte, rechts daneben steht der
+Inhalt des gewählten Ordners, ganz rechts eine Vorschau der gewählten Datei. Man sieht den Pfad und die
+Nachbarordner gleichzeitig und kommt mit den Pfeiltasten schnell durch tiefe Bäume (links und rechts wechseln die
+Ebene, auf und ab das Element).
+
+Zu klären:
+
+- **Elemente:** die anderen Ansichten zeigen genau einen Ordner aus dem `ListCore`; hier braucht jede Spalte links
+  vom aktuellen Ordner ihre eigene Auflistung. Woher kommen sie, und wem gehören Markierung, Sortierung und Filter
+  der Elternspalten?
+- **Aktueller Ordner:** ist der Ordner des Tabs die letzte Spalte mit Ordnerinhalt, und wandert er mit jeder Wahl
+  eines Unterordners mit (Verlauf, Adresszeile, Tab-Titel)?
+- **Vorschauspalte:** eigene Spalte der Ansicht oder der vorhandene Vorschaubereich?
+- **Spaltenbreiten:** fest, je Spalte ziehbar oder nach dem längsten Namen; waagerechtes Scrollen bei tiefen Pfaden.
+- **Gruppieren und Zoom:** ob „Gruppieren nach" in den Spalten wirkt und was der Zoom ändert (Zeilenhöhe).
+- **Server und Archive:** Elternspalten kosten dort je eine Auflistung über das Netz.
+
+## 10. Ansicht für Fotoordner
+
+Vorgeschlagen am 2026-12-11, noch nicht beschlossen: zu prüfen und auszuarbeiten.
+
+Eine Bilderwand als drittes Mitglied des Untermenüs „Medien", neben Musik und Video: die Bilder im Blocksatz, also
+mit erhaltenem Seitenverhältnis und Zeilen, die bündig abschließen, gruppiert nach dem Aufnahmedatum aus den
+EXIF-Daten. Ein Klick zeigt das Bild groß, die Pfeiltasten blättern weiter.
+
+Zu klären:
+
+- **Raster:** die Musik- und die Video-Wand haben gleich große Kacheln (`Layout::flush_grid` der Liste); der
+  Blocksatz braucht Zeilen aus verschieden breiten Kacheln. Kann das Raster der Liste das lernen, damit Markieren,
+  Gummiband, Ziehen und Tastatur weiter der Liste gehören?
+- **Seitenverhältnis vor dem Thumbnail:** das Layout braucht die Bildgröße jedes Bilds, bevor es gemalt ist. Woher
+  kommt sie schnell (Kopf der Datei, Cache), und wie sieht die Wand aus, bis sie da ist?
+- **Aufnahmedatum:** EXIF-Leser in reinem Rust, auf einem Worker, mit Cache; ohne EXIF das Änderungsdatum. Ist das
+  eine eigene Gruppierung der Ansicht oder ein neues Kriterium für „Gruppieren nach" in allen Ansichten?
+- **Großes Bild:** in der Ansicht selbst (über der Wand) oder im vorhandenen Vorschaubereich; Verhältnis zu
+  Doppelklick und Enter, die das Standardprogramm öffnen.
+- **Zoom:** die Zeilenhöhe in festen Stufen, wie bei den beiden anderen Wänden mit eigener Stufentabelle.
+- **Weitere EXIF-Daten:** Kamera, Brennweite, Ort in der Hover-Zeile; eine Karte der Aufnahmeorte höchstens später.
+- **RAW und HEIC:** hängt an den Thumbnailern der Plattform.
+
+## 11. Git-Ansicht
+
+Vorgeschlagen am 2026-12-11, noch nicht beschlossen: zu prüfen und auszuarbeiten. Lohnt sich nur in Repositories.
+
+Der Ordner als Liste mit dem Git-Status je Element (geändert, neu, ignoriert, im Konflikt) und der letzten
+Commit-Zeile (Betreff, Autor, Alter).
+
+Zu klären:
+
+- **Ansicht oder Spalten:** vielleicht braucht es keine eigene Ansicht, sondern die Spalten „Git-Status" und „Letzter
+  Commit" in der Detailansicht, dazu ein Abzeichen am Icon, das dann in jeder Ansicht erscheint.
+- **Quelle:** eine Git-Bibliothek in reinem Rust (`gix`) oder der Aufruf von `git`; in welches Crate das gehört
+  (kein UI, kein Plattform-Code) und wie teuer der Status in großen Repositories ist.
+- **Letzter Commit je Datei:** kostet einen Gang durch die Historie; nur für die Elemente im Blick, auf einem
+  Worker, mit Cache je `HEAD`.
+- **Ordner:** der Status eines Ordners als Zusammenfassung seiner Inhalte.
+- **Aktualität:** wann neu gelesen wird (Änderung im Ordner, Änderung von `.git/index` und `HEAD`).
+- **Außerhalb von Repositories:** die Ansicht ist ausgegraut oder die Spalten bleiben leer.
+- **Befehle:** nur anzeigen, oder auch Stagen, Verwerfen und Diff? Vorerst nur anzeigen.
