@@ -1,6 +1,6 @@
-//! The command bar below the address row. Left: New ▾, cut, copy, paste, rename, delete, Sort ▾, Group by ▾, View ▾
-//! and the custom commands marked "Show as a button". Then the filter, which opens in place into a field with the
-//! quick filter chips. Right: the folder view's save button, favorite and hidden-items toggles,
+//! The command bar below the address row. Left: New ▾, cut, copy, paste, rename, delete, Sort ▾, Group by ▾, View ▾,
+//! zoom out and zoom in, and the custom commands marked "Show as a button". Then the filter, which opens in place
+//! into a field with the quick filter chips. Right: the folder view's save button, favorite and hidden-items toggles,
 //! the shell button with its menu, and the settings. Every button runs a registry command, so enabled and checked
 //! states are the same as in the menus.
 
@@ -18,6 +18,7 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::step::Step;
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::t;
@@ -272,6 +273,13 @@ impl Menus {
             .label(label(tr_mark!("common.view")))
             .tooltip(t("toolbar.view_wheel_next"));
         left = left.child(self.drop_down(ToolButton::View, view, p, cx));
+        for (id, glyph, cmd) in [
+            ("zoom_out", Glyph::ZoomOut, Cmd::Zoom(ZoomStep::Out)),
+            ("zoom_in", Glyph::ZoomIn, Cmd::Zoom(ZoomStep::In)),
+        ] {
+            let item = Item::icon(id, glyph).enabled(states.enabled(cmd, cx)).tooltip(Command::get(cmd).tooltip(cx));
+            left = left.child(run_button(item, cmd, p, cx));
+        }
         for CustomButton { id, name, program, applies } in custom_buttons(states.read(), cx) {
             let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies);
             // The program's icon; its name when there is none.
