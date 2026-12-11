@@ -36,6 +36,8 @@ env -u DISPLAY WAYLAND_DISPLAY=wayland-2 grim <tmp>/shot.png  # screenshot; inpu
 ```
 
 Build, install and release go through the `Makefile` (Linux; `make help` lists targets and variables):
+`make start` (starts `target/debug/filemar` as it is, without building – so after a change run `cargo build -j4`
+once it is clippy-clean, and the user can start it right away),
 `make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; bumps the version in
 `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package` (tarball,
 AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key and

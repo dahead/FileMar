@@ -2,6 +2,7 @@
 #
 #   make build                  own build (profile `release`, thin LTO) into publish/
 #   make run [ARGS=...]         debug build and start
+#   make start [ARGS=...]       start the debug build that is there (target/debug/filemar), without building
 #   make check                  rustfmt, clippy and the translation check
 #   make fmt | make i18n        format the code | re-extract the message ids into the catalogs
 #   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, bumps the version first
@@ -66,7 +67,7 @@ size() { stat -c %s "$$1"; }
 dry() { [[ "$(DRY_RUN)" == 1 ]]; }
 endef
 
-.PHONY: help build run check fmt i18n dist install uninstall package publish release sync-maynard clean
+.PHONY: help build run start check fmt i18n dist install uninstall package publish release sync-maynard clean
 
 help:
 	@sed -n '2,/^$$/p' $(firstword $(MAKEFILE_LIST)) | sed 's/^# \{0,1\}//'
@@ -75,6 +76,14 @@ help:
 
 run:
 	cargo run -p filemar -- $$ARGS
+
+# Starts what the last debug build left, however old: nothing is compiled.
+start:
+	@$(LIB)
+	bin="$$root/target/debug/filemar"
+	[[ -x "$$bin" ]] || die "there is no debug build yet: make run builds and starts one"
+	echo "filemar debug build of $$(date -r "$$bin" '+%Y-%m-%d %H:%M')"
+	"$$bin" $$ARGS
 
 check:
 	cargo fmt -- --check
