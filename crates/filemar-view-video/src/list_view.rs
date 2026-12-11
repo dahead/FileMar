@@ -14,10 +14,9 @@ use crate::player::{PlayMsg, Start};
 use crate::preview::VideoMsg;
 use filemar_core::keys::Key;
 use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::{ItemIx, Row, row_of};
-use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_fs::listing::{ItemIx, Row};
+use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::metrics as m;
 use filemar_view::media_tiles;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{FrameSize, VideoPosition};
@@ -197,14 +196,6 @@ impl ItemTargets for VideoWall {}
 impl ViewRename for VideoWall {
     /// Along the lower edge of the item's tile, where the hovered tile shows its name.
     fn rename_at(&self, vcx: &ViewRead<'_>, item: ItemIx) -> RenameAt {
-        let Some(row) = row_of(vcx.core.shown().view(), item) else { return RenameAt::Hidden };
-        let viewport = vcx.core.viewport();
-        let tile = viewport.layout().item_rect(row).translate(viewport.origin());
-        let height = m::LIST_ROW_HEIGHT - 4.0;
-        let field = Rect::from_min_max(
-            v2(tile.left() + m::CELL_PAD, tile.bottom() - m::CELL_PAD - height),
-            v2(tile.right() - m::CELL_PAD, tile.bottom() - m::CELL_PAD),
-        );
-        RenameAt::At(field)
+        media_tiles::rename_field(vcx, item)
     }
 }

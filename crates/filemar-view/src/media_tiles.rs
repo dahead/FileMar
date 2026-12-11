@@ -2,17 +2,20 @@
 //! shown item, laid out as the list's own grid, so selecting, the rubber band, dragging, the keyboard and scrolling
 //! are the list's rows'. Shared is the code only: the grid of a tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
-//! ([`TileSizes`]), a tile's states ([`state_marks`]), the line of text over a hovered tile ([`hover_row`]), the
+//! ([`TileSizes`]), a picture that fills its tile ([`picture`]), the plain tile of a folder or another file
+//! ([`plain_tile`]), where a tile's name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
+//! of text over a hovered tile ([`hover_row`]), the
 //! line that shows a place in what the tile plays ([`progress_line`]), the place a click on that line means
 //! ([`progress_hit`]) and decoded pixels as an image the window
 //! paints ([`bgra_image`]). Every view has its own table of widths, its own shape and its own chosen width.
 
 use crate::layout::Layout;
-use crate::paint::ItemState;
+use crate::paint::{IconCtx, ItemState};
 use crate::rows::Frame;
-use crate::view_cx::ViewMut;
+use crate::view_cx::{ViewMut, ViewRead};
+use crate::view_roles::RenameAt;
 use filemar_core::zoom::ZoomStep;
-use filemar_fs::listing::row_of;
+use filemar_fs::listing::{FileItem, ItemIx, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -119,6 +122,64 @@ pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Point
     Frame { layout, origin, viewport, clip: area }
 }
 
+/// What fills a tile: an image and its size in pixels.
+#[derive(Clone, Copy)]
+pub struct Picture<'a> {
+    pub image: &'a Arc<RenderImage>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Paints `picture` scaled to cover `tile`, the rest cropped, at opacity `fade`. The caller clips to the tile.
+pub fn picture(pt: &mut Painter, tile: Rect, picture: Picture<'_>, fade: f32) {
+    let size = v2(picture.width.max(1) as f32, picture.height.max(1) as f32);
+    let scale = (tile.width() / size.x).max(tile.height() / size.y);
+    pt.image(Rect::from_center_size(tile.center(), size * scale), picture.image);
+    if fade < 1.0 {
+        // GPUI images have no opacity of their own: blend towards the tile below.
+        pt.rect(tile, 0.0, faded(TILE, 1.0 - fade));
+    }
+}
+
+/// Paints the plain tile of a folder or a file without a picture: the item's icon above its name, both centered,
+/// on the dark tile, with a hairline around it and a light veil while hovered.
+pub fn plain_tile(
+    vcx: &ViewMut<'_>,
+    pt: &mut Painter,
+    ic: &mut IconCtx,
+    tile: Rect,
+    item: ItemIx,
+    it: &FileItem,
+    st: ItemState,
+) {
+    pt.stroke(tile, 0.0, 1.0, TILE_EDGE);
+    if st.hovered {
+        pt.rect(tile, 0.0, faded(WHITE, 0.06));
+    }
+    let icon = if tile.height() >= PLAIN_ICON_FROM { PLAIN_ICON } else { PLAIN_ICON_SMALL };
+    let line_h = pt.line_height(Size::Body);
+    let top = tile.center().y - (icon + PLAIN_NAME_GAP + line_h) / 2.0;
+    let icon_rect = Rect::from_min_size(v2(tile.center().x - icon / 2.0, top), v2(icon, icon));
+    crate::paint::icon(&vcx.read(), pt, ic, icon_rect, item, icon, TILE);
+    let room = (tile.width() - 2.0 * m::CELL_PAD).max(0.0);
+    let (line, _) = pt.name_line(vcx.display_name(item), faded(PLAIN_TEXT, vcx.fade(item, it)), room);
+    let width = f32::from(line.width());
+    pt.line(&line, tile.center().x - width / 2.0, icon_rect.bottom() + PLAIN_NAME_GAP + line_h / 2.0, Size::Body);
+}
+
+/// Where the name of `item` is edited: along the lower edge of its tile, where the hovered tile shows its name.
+pub fn rename_field(vcx: &ViewRead<'_>, item: ItemIx) -> RenameAt {
+    let Some(row) = row_of(vcx.core.shown().view(), item) else { return RenameAt::Hidden };
+    let viewport = vcx.core.viewport();
+    let tile = viewport.layout().item_rect(row).translate(viewport.origin());
+    let height = m::LIST_ROW_HEIGHT - 4.0;
+    let field = Rect::from_min_max(
+        v2(tile.left() + m::CELL_PAD, tile.bottom() - m::CELL_PAD - height),
+        v2(tile.right() - m::CELL_PAD, tile.bottom() - m::CELL_PAD),
+    );
+    RenameAt::At(field)
+}
+
 /// How a tile's states mark it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Marks {
@@ -195,6 +256,20 @@ pub fn bgra_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderIm
     Some(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)])))
 }
 
+/// A tile without a picture, and what lies under a picture that does not cover its tile: as dark as a cinema's
+/// wall in both themes, so the pictures stand out and a plain tile's icon and name read the same everywhere.
+pub const TILE: Rgba = Rgba { r: 0.086, g: 0.086, b: 0.098, a: 1.0 };
+/// The hairline that sets two plain tiles apart.
+const TILE_EDGE: Rgba = Rgba { r: 0.16, g: 0.16, b: 0.18, a: 1.0 };
+/// A plain tile's name.
+const PLAIN_TEXT: Rgba = Rgba { r: 0.86, g: 0.86, b: 0.88, a: 1.0 };
+/// A plain tile's icon in points, the smaller one of tiles too low for it, and the tile height from which the
+/// larger one is used.
+const PLAIN_ICON: f32 = 48.0;
+const PLAIN_ICON_SMALL: f32 = 32.0;
+const PLAIN_ICON_FROM: f32 = 130.0;
+/// The room between a plain tile's icon and its name.
+const PLAIN_NAME_GAP: f32 = 8.0;
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 const BLACK: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
 /// Width of the frame around a selected tile.

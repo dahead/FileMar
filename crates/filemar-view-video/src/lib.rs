@@ -9,7 +9,7 @@
 //! are the list's, and its tiles are the list's own grid (`filemar_view::media_tiles`), so selecting, the rubber
 //! band, dragging, dropping, the keyboard and scrolling work as in the icon views. Zooming steps through the
 //! view's own tile widths, kept in its section of the settings. [`paint`] paints a frame, [`list_view`] is the
-//! view's interface, [`settings`] its rows on the settings pages, [`theme`] its sizes and colors.
+//! view's interface, [`settings`] its rows on the settings pages, [`theme`] its sizes.
 
 mod list_view;
 mod model;
