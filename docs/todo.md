@@ -339,5 +339,7 @@ ihre Stufe bisher nicht: sie beantworten nur, ob eine Zoomänderung etwas bewirk
 Gewünscht am 2026-12-11, noch nicht entworfen: ein Element, das Favorit ist, zeigt in den Ansichten ein Icon, das
 es als Favorit ausweist. Gemeint sind die Standardansichten sowie die Musik- und die Video-Ansicht.
 
-Zu klären sind das Icon, seine Stelle (in den Standardansichten am Icon oder am Namen, in den Medien-Ansichten auf
-der Kachel, die im Ruhezustand keinen Text zeigt) und ob es auch in den übrigen Spezialansichten erscheinen soll.
+Entschieden am 2026-12-11: ein kleines Favoriten-Symbol sitzt am Thumbnail bzw. Icon des Elements, nicht am Namen.
+
+Zu klären sind das Symbol selbst, seine Ecke und Größe und ob es auch in den übrigen Spezialansichten erscheinen
+soll.
