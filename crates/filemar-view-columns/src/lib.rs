@@ -2,7 +2,10 @@
 //! tab's folder is a column of its items, from the deepest place of the navigation pane the folder lies below (else
 //! the root of the file system); the item the way leads through lies on gray. The view reads these columns itself
 //! ([`sides`]), sorted and with hidden items as the list has them; they are read again only when the list's rules
-//! change, not when another program changes their folders. The tab's folder is the active column, and it is the
+//! change, not when another program changes their folders. After the tab's folder's column stands the peek
+//! column: once the cursor rested for a moment on a folder that is the only item selected, it shows that folder's
+//! items in muted text; the tab stays where it is, and a click on one of its rows goes into the folder and selects
+//! the row's item. The tab's folder is the active column, and it is the
 //! list itself: its rows are the details view's rows with only the name, without a column header, so the
 //! selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items, the filter and
 //! type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. The strip of

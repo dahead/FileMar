@@ -1,10 +1,11 @@
 //! Sizes and colors of the column view (this crate): columns of one width side by side, a hairline between them,
 //! rows as high as the details view's with a small arrow at the right end of a folder's row. The active column's
 //! ground is a trace lighter than the others'; in a parent folder's column the row the way leads through lies on
-//! gray.
+//! gray, and the peek column's names are in the secondary text color.
 
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
+use std::time::Duration;
 
 /// The box of a folder row's arrow and the room between it and the row's right end.
 pub(crate) const ARROW: f32 = 12.0;
@@ -13,6 +14,8 @@ pub(crate) const ARROW_PAD: f32 = 6.0;
 pub(crate) const ARROW_LINE: f32 = 1.4;
 /// Room a row keeps free of its name at its right end, for the arrow.
 pub(crate) const ARROW_ROOM: f32 = ARROW + ARROW_PAD + 2.0;
+/// How long the cursor rests on a folder before the peek column shows it.
+pub(crate) const PEEK_WAIT: Duration = Duration::from_millis(150);
 /// Width of the hairline at a column's right edge.
 pub(crate) const DIVIDER: f32 = 1.0;
 

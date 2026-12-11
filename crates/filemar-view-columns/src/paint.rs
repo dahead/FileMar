@@ -1,10 +1,10 @@
-//! One frame of the column view: the strip's columns from the left, each folder on the way in a column of its own
-//! rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; a line of text for an
-//! empty folder and for one that cannot be read), then the active column with the list's rows.
+//! One frame of the column view: the strip's columns, each folder on the way and the folder under the cursor in a
+//! column of its own rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; a line of
+//! text for an empty folder and for one that cannot be read), and the active column with the list's rows.
 
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
-use crate::model::{ColumnId, ColumnWidth, IconSize, SideState, Strip};
+use crate::model::{ColumnRole, ColumnWidth, IconSize, SideState, Strip};
 use crate::sides::SideColumn;
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
@@ -75,8 +75,7 @@ impl Columns {
             let frame = SideFrame { icon, pointer: pointer.at, colors: &self.colors, generation };
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, palette.content);
-                for (at, side) in self.sides.ancestors_mut().iter_mut().enumerate() {
-                    let id = ColumnId::new(at);
+                for (id, side) in self.sides.columns_mut() {
                     if strip.shows(id) {
                         let hovered = hover.and_then(|(column, row)| (column == id).then_some(row));
                         side.paint(pt, &mut ic, strip.column(id), hovered, &frame);
@@ -140,6 +139,10 @@ impl SideColumn {
             SideState::Ready(side) => side,
         };
         let (listing, shown) = (side.listing(), side.shown());
+        let ink = match self.role {
+            ColumnRole::Ancestor { .. } => p.text,
+            ColumnRole::Peek => p.text_secondary,
+        };
         let row_h = tc::row_height(f.icon);
         let width = (body.width() - 2.0 * m::LIST_MARGIN).max(0.0);
         let top = m::LIST_MARGIN;
@@ -174,7 +177,7 @@ impl SideColumn {
                 paint::listed_icon(pt, ic, icon, &listed, f.icon, under);
                 let x0 = icon.right() + m::ICON_GAP;
                 let max = (row.right() - tc::ARROW_ROOM - x0).max(0.0);
-                let (line, _) = pt.name_line(listing.name(item), faded(p.text, opacity), max);
+                let (line, _) = pt.name_line(listing.name(item), faded(ink, opacity), max);
                 pt.line(&line, x0, cy, Size::Body);
                 if it.is_dir() {
                     arrow(pt, row, p.text_tertiary);

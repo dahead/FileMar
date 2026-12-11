@@ -22,4 +22,6 @@ impl ColumnId {
 pub(crate) enum ColumnRole {
     /// A folder on the way to the shown folder; the way leads through its item `child`.
     Ancestor { child: OsString },
+    /// The folder under the cursor of the shown folder's column: a look ahead, the tab stays where it is.
+    Peek,
 }

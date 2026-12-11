@@ -50,9 +50,10 @@ impl Columns {
                     SideClick::Double => double,
                 };
                 if goes {
-                    // What a click on a row does, by the column's role.
+                    // What a click on a row does, by the column's role: the tab goes to the column's folder, a
+                    // folder on the way or the folder under the cursor.
                     let place = match &side.role {
-                        ColumnRole::Ancestor { .. } => Place::Folder(side.folder.clone()),
+                        ColumnRole::Ancestor { .. } | ColumnRole::Peek => Place::Folder(side.folder.clone()),
                     };
                     vcx.request(ListRequest::EndTypeAhead);
                     vcx.request(ListRequest::Navigate { place, reselect: Some(vec![item.name.clone()]) });
