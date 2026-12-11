@@ -448,6 +448,9 @@ msgstr "Fenster schließen"
 msgid "cmd.cloud_settings"
 msgstr "Cloud-Einstellungen …"
 
+msgid "cmd.columns"
+msgstr "Spalten"
+
 msgid "cmd.commands"
 msgstr "Befehle …"
 

@@ -2185,6 +2185,7 @@ dependencies = [
  "filemar-view",
  "filemar-view-audio",
  "filemar-view-calendar",
+ "filemar-view-columns",
  "filemar-view-fps",
  "filemar-view-library",
  "filemar-view-metro",
@@ -2365,6 +2366,19 @@ name = "filemar-view-calendar"
 version = "0.1.18"
 dependencies = [
  "chrono",
+ "filemar-core",
+ "filemar-fs",
+ "filemar-i18n",
+ "filemar-ui-base",
+ "filemar-view",
+ "gpui",
+ "serde",
+]
+
+[[package]]
+name = "filemar-view-columns"
+version = "0.1.18"
+dependencies = [
  "filemar-core",
  "filemar-fs",
  "filemar-i18n",
