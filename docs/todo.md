@@ -72,11 +72,17 @@ Technik:
 - **Abspielen:** ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz für genau ein
   Bild; das Malen macht daraus ein `RenderImage` und gibt das alte mit `drop_image` frei. Pause heißt, der Thread
   liest nicht weiter, die volle Pipe hält den Decoder an. Springen startet den Strom an der neuen Stelle neu.
+- **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
+  „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): Vorschau beim Überfahren an oder aus, Abspielen bei
+  Klick an oder aus, und der Decoder als Auswahl. Der Decoder ist ein Enum mit einer Variante je Decoder, den das
+  System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße steht im
+  selben Abschnitt und wird mit Strg+Mausrad geändert.
 
 Schritte (je ein Commit):
 
 1. Domänentypen, Bereich `Videos` und Port `ViewHost::videos()`, noch ohne Adapter.
-2. Gemeinsames Kachelteil in `filemar-view` und die View mit Raster, Thumbnails, Hover-Zeile, Markierung, Tastatur.
+2. Gemeinsames Kachelteil in `filemar-view` und die View mit Raster, Thumbnails, Hover-Zeile, Markierung, Tastatur
+   und ihrem Abschnitt der Einstellungen.
 3. Linux-Adapter für Fakten und Storyboard, dazu die Vorschau beim Überfahren.
 4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie.
 5. Windows-Adapter mit Media Foundation.
@@ -105,11 +111,22 @@ Technik:
 - **Gemeinsames Kachelteil:** Raster, Hover-Zeile und Fortschrittslinie kommen aus dem gemeinsamen Teil in
   `filemar-view`, das auch die Video-Ansicht nutzt. Das View-Crate enthält nur Cover, Wellenform und die Anzeige
   des Spielers.
-- **Decoder und Ausgabe in Rust:** `symphonia` dekodiert (MP3, FLAC, Ogg Vorbis, AAC, WAV), `cpal` gibt aus; eine
-  Umsetzung für Linux und Windows, ffmpeg ist nicht nötig. Zu prüfen: Opus und WMA.
+- **Decoder und Ausgabe in Rust:** `rodio` bindet `symphonia` (dekodiert MP3, FLAC, Ogg Vorbis, AAC, WAV) und
+  `cpal` (gibt aus: unter Windows über WASAPI, unter Linux über ALSA) zusammen und rechnet die Abtastrate der Datei
+  auf die des Geräts um. Eine Umsetzung für Linux und Windows ohne `#[cfg]` in filemar, ffmpeg ist nicht nötig.
+- **Crate `filemar-audio`** (ohne UI, ohne Plattform-Code): der Spieler. Die App hängt ihn als Dienst ein.
+- **Gerätewechsel:** meldet der Strom einen Fehler (Kopfhörer ein- oder ausgesteckt), öffnet der Spieler das neue
+  Standardgerät und spielt an der Stelle weiter.
+- **WMA und Opus:** erst wenn die Formate wirklich fehlen. Dann kommt ein zweiter Decoder dazu, unter Windows der
+  Source Reader von Media Foundation im Platform-Crate, und der Nutzer wählt den Decoder in den Einstellungen.
 - **Eigener Port `Audio`:** `play`, `pause`, `position` und Zustand. Der Ton läuft von selbst zum Gerät, die View
   fragt nur Stelle und Zustand ab; es gibt kein gemeinsames Stream-Trait mit den Videos.
 - **Ein Spieler für das ganze Programm:** der Spieler ist ein Dienst der App, die View steuert ihn und zeigt ihn an.
   Musik läuft beim Scrollen weiter, und zwei Fenster spielen nie gleichzeitig.
 - **Tags:** filemar liest bisher nur die Dauer aus den Headern; für Titel, Interpret, Album und das eingebettete
-  Bild kommt ein Tag-Leser dazu (`lofty`).
+  Bild kommt ein Tag-Leser dazu (`lofty`, reines Rust, auf beiden Systemen gleich).
+- **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
+  „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): die Lautstärke und der Decoder als Auswahl. Der
+  Decoder ist ein Enum (eingebaut, System); die Auswahl zeigt nur, was auf diesem System vorhanden ist, und
+  erscheint erst, wenn es mehr als einen Decoder gibt. Die Kachelgröße steht im selben Abschnitt und wird mit
+  Strg+Mausrad geändert.
