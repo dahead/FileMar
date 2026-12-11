@@ -169,6 +169,21 @@ msgstr "Unvollständig gespeichert, der Rest mit Nullen gefüllt: {}"
 msgid "archive.writer_crashed"
 msgstr "Das Schreiben des Archivs ist abgestürzt"
 
+msgid "audio.cannot_read"
+msgstr "„{}“ kann nicht gelesen werden: {}"
+
+msgid "audio.no_device"
+msgstr "Kein Audiogerät gefunden: Musik kann nicht abgespielt werden"
+
+msgid "audio.unsupported"
+msgstr "„{}“ kann nicht abgespielt werden: das Format wird nicht unterstützt"
+
+msgid "audio.volume"
+msgstr "Lautstärke"
+
+msgid "audio.volume_help"
+msgstr "Wie laut ein angeklicktes Stück in seiner Kachel spielt"
+
 msgid "calendar.friday"
 msgstr "Fr"
 
@@ -693,6 +708,9 @@ msgstr "In die andere Hälfte verschieben"
 
 msgid "cmd.move_to"
 msgstr "Verschieben nach …"
+
+msgid "cmd.music"
+msgstr "Musik"
 
 msgid "cmd.new_saved_search"
 msgstr "Neue gespeicherte Suche …"

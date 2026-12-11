@@ -169,6 +169,21 @@ msgstr ""
 msgid "archive.writer_crashed"
 msgstr ""
 
+msgid "audio.cannot_read"
+msgstr ""
+
+msgid "audio.no_device"
+msgstr ""
+
+msgid "audio.unsupported"
+msgstr ""
+
+msgid "audio.volume"
+msgstr ""
+
+msgid "audio.volume_help"
+msgstr ""
+
 msgid "calendar.friday"
 msgstr ""
 
@@ -692,6 +707,9 @@ msgid "cmd.move_other_half"
 msgstr ""
 
 msgid "cmd.move_to"
+msgstr ""
+
+msgid "cmd.music"
 msgstr ""
 
 msgid "cmd.new_saved_search"

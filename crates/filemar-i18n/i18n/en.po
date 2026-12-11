@@ -169,6 +169,21 @@ msgstr "Stored incomplete, the rest filled with zeros: {}"
 msgid "archive.writer_crashed"
 msgstr "Writing the archive crashed"
 
+msgid "audio.cannot_read"
+msgstr "“{}” cannot be read: {}"
+
+msgid "audio.no_device"
+msgstr "No audio device was found: music cannot be played"
+
+msgid "audio.unsupported"
+msgstr "“{}” cannot be played: its format is not supported"
+
+msgid "audio.volume"
+msgstr "Volume"
+
+msgid "audio.volume_help"
+msgstr "How loud a clicked track plays in its tile"
+
 msgid "calendar.friday"
 msgstr "Fri"
 
@@ -693,6 +708,9 @@ msgstr "Move to other half"
 
 msgid "cmd.move_to"
 msgstr "Move to …"
+
+msgid "cmd.music"
+msgstr "Music"
 
 msgid "cmd.new_saved_search"
 msgstr "New saved search …"

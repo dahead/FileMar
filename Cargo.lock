@@ -2183,6 +2183,7 @@ dependencies = [
  "filemar-term",
  "filemar-ui-base",
  "filemar-view",
+ "filemar-view-audio",
  "filemar-view-calendar",
  "filemar-view-fps",
  "filemar-view-library",
@@ -2342,6 +2343,21 @@ dependencies = [
  "image",
  "serde",
  "smallvec",
+]
+
+[[package]]
+name = "filemar-view-audio"
+version = "0.1.18"
+dependencies = [
+ "filemar-audio",
+ "filemar-core",
+ "filemar-fs",
+ "filemar-i18n",
+ "filemar-ui-base",
+ "filemar-view",
+ "gpui",
+ "image",
+ "serde",
 ]
 
 [[package]]

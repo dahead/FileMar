@@ -117,53 +117,78 @@ Offen:
 
 ## 3. Ansicht für Audioordner
 
-Eine neue Ansicht speziell für Ordner mit Audiodateien, als eigenes Crate `filemar-view-audio`.
+Umgesetzt am 2026-12-11 als Crate `filemar-view-audio` (Modus „Musik"), noch nicht im laufenden Programm erprobt.
 
 Aussehen und Bedienung:
 
 - **Raster:** quadratische Kacheln ohne Rand und ohne Abstand, jede zeigt das Cover. Die Spaltenzahl folgt der
   Fensterbreite.
 - **Zoom:** die Kachelgröße ist zoombar wie in jeder anderen Ansicht, mit Strg+Mausrad, Strg+Plus und Strg+Minus
-  und den Zoom-Befehlen in Menü und Palette, in festen Stufen. Die View besitzt den Zoom selbst
+  und den Zoom-Befehlen in Menü und Palette, in festen Stufen (96 bis 480 Punkte). Die View besitzt den Zoom selbst
   (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut. Stufen und gewählte
   Größe gehören dieser View allein: sie hat ihre eigene Stufentabelle und merkt sich ihre Größe in ihrem Abschnitt
   der Einstellungen, der Zoom einer anderen Ansicht ändert sie nicht.
-- **Cover:** das in die Datei eingebettete Bild aus den Tags, sonst `cover.jpg` oder `folder.jpg` im Ordner, sonst
-  eine erzeugte Kachel mit dem Titel und einer Farbe aus dem Albumnamen.
-- **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Titel, Interpret und Dauer.
-- **Wellenform:** die Fortschrittslinie der Kachel ist die Wellenform der Datei, einmal auf einem Worker berechnet
-  und im Cache abgelegt. Ein Klick in sie springt an die Stelle.
+- **Cover:** das in die Datei eingebettete Bild aus den Tags, sonst `cover.jpg` oder `folder.jpg` im Ordner des
+  Stücks (Groß- und Kleinschreibung egal, `cover.jpg` zuerst), sonst eine erzeugte Kachel mit Titel und Interpret
+  auf einer Farbe aus dem Albumnamen. Sind die Thumbnails in den allgemeinen Einstellungen aus, sind alle Kacheln
+  erzeugte.
+- **Kein Text im Ruhezustand:** beim Überfahren erscheint ein dunkler Verlauf mit Titel (ohne Tag: der Dateiname),
+  Interpret und Dauer, über dem Band der Wellenform.
+- **Wellenform:** die Fortschrittslinie der Kachel ist die Wellenform der Datei als Balken in einem Band am
+  unteren Rand, einmal auf einem Worker berechnet und im Cache abgelegt. Sie erscheint in der Kachel des Stücks im
+  Spieler (hell bis zur erreichten Stelle) und in der Kachel, auf der die Maus 150 ms ruht. Ein Klick in sie
+  springt an die Stelle. Bis sie berechnet ist, zeigt die spielende Kachel die schlichte Fortschrittslinie.
 - **Abspielen:** der einfache Klick markiert die Kachel und spielt die Datei von vorn ab, ein zweiter pausiert, Esc
-  stoppt. Beim bloßen Überfahren ertönt nichts.
-- **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
+  stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler trägt oben links ein Zeichen (Dreieck beim
+  Spielen, zwei Balken bei Pause) und ist nur mit dem Rahmen markiert, nicht getönt.
+- **Ende des Stücks:** es endet an seinem Ende, bei Esc, beim Doppelklick, beim Verlassen des Ordners oder der
+  Ansicht und beim Schließen des Tabs. Beim Scrollen und beim Wechsel auf einen anderen Tab läuft es weiter.
+- **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht. Der erste
+  Klick eines Doppelklicks startet das Stück schon; damit er nicht zu hören ist, blendet ein Stück in 250 ms ein.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
+- **Server und Archive:** schlichte Kacheln, weder Cover noch Abspielen.
 
 Technik:
 
 - **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
 - **Gemeinsames Kachelteil:** Raster, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder
-  kleinere Stufe), Hover-Zeile und Fortschrittslinie kommen aus dem gemeinsamen Teil in `filemar-view`, das auch
-  die Video-Ansicht nutzt. Geteilt ist nur der Code, kein Wert. Das View-Crate enthält Cover, Wellenform, die
-  Anzeige des Spielers und die Stufentabelle der quadratischen Kacheln.
-- **Decoder und Ausgabe in Rust:** `rodio` bindet `symphonia` (dekodiert MP3, FLAC, Ogg Vorbis, AAC, WAV) und
+  kleinere Stufe), Hover-Zeile, Fortschrittslinie, die schlichte Kachel, das Bild, das seine Kachel füllt, und der
+  Ort des Umbenennen-Felds kommen aus `filemar_view::media_tiles`, das auch die Video-Ansicht nutzt. Geteilt ist
+  nur der Code, kein Wert. Das View-Crate enthält Cover, Wellenform, die Anzeige des Spielers und die
+  Stufentabelle der quadratischen Kacheln.
+- **Decoder und Ausgabe in Rust:** `rodio` 0.23 bindet `symphonia` (dekodiert MP3, FLAC, Ogg Vorbis, AAC, WAV) und
   `cpal` (gibt aus: unter Windows über WASAPI, unter Linux über ALSA) zusammen und rechnet die Abtastrate der Datei
   auf die des Geräts um. Eine Umsetzung für Linux und Windows ohne `#[cfg]` in filemar, ffmpeg ist nicht nötig.
-- **Crate `filemar-audio`** (vorhanden; ohne UI, ohne Plattform-Code): der Spieler (ein eigener Thread hält Gerät
-  und Decoder; das Gerät wird beim Start eines Stücks geöffnet und an dessen Ende zurückgegeben), der Tag-Leser
+- **Crate `filemar-audio`** (ohne UI, ohne Plattform-Code): der Spieler (ein eigener Thread hält Gerät und
+  Decoder; das Gerät wird beim Start eines Stücks geöffnet und an dessen Ende zurückgegeben), der Tag-Leser
   und die Wellenform mit ihrem Cache (`filemar/waveforms` im Cache-Ordner des Systems, die neuesten 5000
-  Dateien). Die App hängt den Spieler als Dienst ein (`ViewHost::audio()`).
+  Dateien, je 516 Byte). Die App hängt den Spieler als Dienst ein (`ViewHost::audio()`).
 - **Gerätewechsel:** meldet der Strom einen Fehler (Kopfhörer ein- oder ausgesteckt), öffnet der Spieler das neue
-  Standardgerät und spielt an der Stelle weiter.
-- **WMA und Opus:** erst wenn die Formate wirklich fehlen. Dann kommt ein zweiter Decoder dazu, unter Windows der
-  Source Reader von Media Foundation im Platform-Crate, und der Nutzer wählt den Decoder in den Einstellungen.
-- **Eigener Port `Audio`:** `play`, `pause`, `position` und Zustand. Der Ton läuft von selbst zum Gerät, die View
-  fragt nur Stelle und Zustand ab; es gibt kein gemeinsames Stream-Trait mit den Videos.
+  Standardgerät (bis zu zehn Versuche im Abstand von 300 ms) und spielt an der Stelle weiter.
+- **Springen:** der Spieler öffnet die Datei an der neuen Stelle neu, statt den laufenden Strom zu bitten; so
+  wartet sein Thread nie auf ein Gerät, das gerade verschwunden ist.
+- **WMA und Opus:** erst wenn die Formate wirklich fehlen (ihre Kacheln zeigen Tags und Cover, das Abspielen meldet
+  „Format nicht unterstützt"). Dann kommt ein zweiter Decoder dazu, unter Windows der Source Reader von Media
+  Foundation im Platform-Crate, und der Nutzer wählt den Decoder in den Einstellungen.
+- **Eigener Port `Audio`:** `play`, `pause`, `resume`, `seek`, `stop`, `set_volume`, der Zustand (`state`: nichts,
+  oder ein Stück mit Phase, Länge und Stelle) und ein fehlgeschlagenes Stück (`take_failure`). Jeder Aufruf kehrt
+  sofort zurück und ändert den Zustand gleich, der Thread des Spielers zieht nach. Der Ton läuft von selbst zum
+  Gerät, die View fragt nur Stelle und Zustand ab (alle 100 ms, solange die spielende Kachel zu sehen ist); es
+  gibt kein gemeinsames Stream-Trait mit den Videos.
 - **Ein Spieler für das ganze Programm:** der Spieler ist ein Dienst der App, die View steuert ihn und zeigt ihn an.
-  Musik läuft beim Scrollen weiter, und zwei Fenster spielen nie gleichzeitig.
-- **Tags:** filemar liest bisher nur die Dauer aus den Headern; für Titel, Interpret, Album und das eingebettete
-  Bild kommt ein Tag-Leser dazu (`lofty`, reines Rust, auf beiden Systemen gleich).
-- **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
-  „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): die Lautstärke und der Decoder als Auswahl. Der
-  Decoder ist ein Enum (eingebaut, System); die Auswahl zeigt nur, was auf diesem System vorhanden ist, und
-  erscheint erst, wenn es mehr als einen Decoder gibt. Die Kachelgröße dieser View steht im selben Abschnitt;
-  geändert wird sie durch den Zoom.
+  Musik läuft beim Scrollen weiter, und zwei Fenster spielen nie gleichzeitig: ein Stück, das ein Fenster
+  startet, löst das des anderen ab, und jede Audio-Ansicht zeigt die Kachel des Stücks im Spieler.
+- **Tags:** `lofty` (reines Rust, auf beiden Systemen gleich) liest Titel, Interpret, Album, Dauer und das
+  eingebettete Bild. Ein Worker liest die Stücke im Blick in Stapeln von höchstens 48; ein Bild, das mehrere
+  Stücke tragen (ein Album), wird einmal dekodiert und als ein Bild gehalten (320 Pixel, höchstens 300 über die
+  gerade gezeigten hinaus).
+- **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eine eigene Zeile auf der
+  Seite „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): die Lautstärke als Auswahl in Schritten von
+  10 %. Eine Auswahl des Decoders erscheint erst, wenn es mehr als einen gibt. Die Kachelgröße dieser View steht
+  im selben Abschnitt; geändert wird sie durch den Zoom.
+
+Offen:
+
+- **Erproben:** die Ansicht ist gebaut und gelintet, aber noch nie gelaufen. Zu prüfen sind Cover (eingebettet,
+  Ordnerbild, erzeugt), Hover-Zeile, Abspielen, Pause, Springen in der Wellenform, Esc, das Ende beim Verlassen
+  des Ordners, die Lautstärke und der Gerätewechsel, unter Linux und Windows.

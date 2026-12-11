@@ -1,0 +1,22 @@
+[package]
+name = "filemar-view-audio"
+description = "filemar's audio view: a folder's music as a wall of square tiles showing the tracks' covers, playing a clicked track through the program's one player with its waveform as the progress line; the player is the app's, reached through the views' host, tags and waveforms come from filemar-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-audio.workspace = true
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+filemar-ui-base.workspace = true
+filemar-view.workspace = true
+gpui.workspace = true
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

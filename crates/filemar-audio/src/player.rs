@@ -3,7 +3,9 @@
 //! the decoder and takes the callers' orders ([`Order`]); what plays is read as a [`PlayerState`], which every
 //! order changes at once for the caller and the thread confirms. The device is opened when a track starts and
 //! given back when it ends. When the device goes away while a track plays (headphones pulled), the thread opens
-//! the system's new default device and goes on at the place reached. A track that cannot be played is told as a
+//! the system's new default device and goes on at the place reached. A jump opens the file anew at the place
+//! asked for, so the thread never waits for a device that may be gone. A track's first moment fades in, which
+//! keeps the first click of a double click from being heard. A track that cannot be played is told as a
 //! [`Failure`], once.
 
 use crate::{AudioError, TrackPosition, Volume};
@@ -12,6 +14,7 @@ use rodio::cpal::ErrorKind;
 use rodio::decoder::DecoderError;
 use rodio::{Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Source as _};
 use std::fs::File;
+use std::io::BufReader;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -21,6 +24,8 @@ const TICK: Duration = Duration::from_millis(100);
 /// How often and how far apart a new device is looked for after the old one went away.
 const DEVICE_TRIES: u32 = 10;
 const DEVICE_WAIT: Duration = Duration::from_millis(300);
+/// How long a track played from its start takes to reach its loudness.
+const FADE_IN: Duration = Duration::from_millis(250);
 
 /// The program's sound as its callers use it. Every call returns at once; the sound follows on the player's own
 /// thread.
@@ -261,9 +266,53 @@ struct Session {
     paused: bool,
     /// Which opening of a device this is: a lost device's message names it.
     output: u64,
+    /// The place the track was last opened at: `player` counts the time from there.
+    base: TrackPosition,
     player: rodio::Player,
     /// The device; the sound ends when it is dropped. Declared after `player`, so the player goes first.
-    _sink: MixerDeviceSink,
+    sink: MixerDeviceSink,
+}
+
+impl Session {
+    /// The place reached.
+    fn position(&self) -> TrackPosition {
+        self.base.advanced(self.player.get_pos(), self.length)
+    }
+}
+
+/// A track's file opened for decoding.
+struct Opened {
+    decoder: Decoder<BufReader<File>>,
+    length: Option<Duration>,
+    /// The place the decoder is at.
+    at: TrackPosition,
+}
+
+impl Opened {
+    /// Opens `track` at `from`.
+    fn at(track: &LocalPath, from: TrackPosition) -> Result<Opened, AudioError> {
+        let mut decoder = Decoder::try_from(File::open(track.as_path())?).map_err(decoder_error)?;
+        let length = decoder.total_duration();
+        if from != TrackPosition::START {
+            decoder.try_seek(from.from_start()).map_err(|_| AudioError::Unsupported)?;
+        }
+        Ok(Opened { decoder, length, at: from })
+    }
+
+    /// Lets it sound on `sink` at `volume`, paused or playing.
+    fn play_on(self, sink: &MixerDeviceSink, volume: Volume, paused: bool) -> rodio::Player {
+        let player = rodio::Player::connect_new(sink.mixer());
+        player.set_volume(volume.gain());
+        if paused {
+            player.pause();
+        }
+        if self.at == TrackPosition::START {
+            player.append(self.decoder.fade_in(FADE_IN));
+        } else {
+            player.append(self.decoder);
+        }
+        player
+    }
 }
 
 /// The player's thread: the session and the orders that change it.
@@ -340,9 +389,13 @@ impl Worker {
                 }
             }
             Order::Seek(to) => {
-                if let Some(session) = &self.session {
-                    // A track that cannot jump plays on where it is.
-                    let _ = session.player.try_seek(to.from_start());
+                // A track that cannot jump plays on where it is.
+                if let Some(session) = &mut self.session
+                    && let Ok(opened) = Opened::at(&session.track, to)
+                {
+                    // The old player ends as it is dropped.
+                    session.base = opened.at;
+                    session.player = opened.play_on(&session.sink, self.volume, session.paused);
                 }
             }
             Order::Stop => self.session = None,
@@ -355,10 +408,13 @@ impl Worker {
         }
     }
 
-    /// Opens the system's default device and `track` on it, at `from`, paused or playing.
+    /// Opens the system's default device and `track` on it, at `from` (from its start where it cannot jump
+    /// there), paused or playing.
     fn open(&mut self, track: &LocalPath, from: TrackPosition, paused: bool) -> Result<Session, AudioError> {
-        let decoder = Decoder::try_from(File::open(track.as_path())?).map_err(decoder_error)?;
-        let length = decoder.total_duration();
+        let opened = match Opened::at(track, from) {
+            Err(AudioError::Unsupported) if from != TrackPosition::START => Opened::at(track, TrackPosition::START),
+            opened => opened,
+        }?;
         self.outputs += 1;
         let (output, tx) = (self.outputs, self.tx.clone());
         let mut sink = DeviceSinkBuilder::from_default_device()
@@ -372,16 +428,9 @@ impl Worker {
             .open_sink_or_fallback()
             .map_err(device_error)?;
         sink.log_on_drop(false);
-        let player = rodio::Player::connect_new(sink.mixer());
-        player.set_volume(self.volume.gain());
-        if paused {
-            player.pause();
-        }
-        player.append(decoder);
-        if from != TrackPosition::START {
-            let _ = player.try_seek(from.from_start());
-        }
-        Ok(Session { track: track.clone(), length, paused, output, player, _sink: sink })
+        let (length, base) = (opened.length, opened.at);
+        let player = opened.play_on(&sink, self.volume, paused);
+        Ok(Session { track: track.clone(), length, paused, output, base, player, sink })
     }
 
     /// The device of output `output` went away: if the session still plays on it, the track goes on at its place
@@ -389,7 +438,7 @@ impl Worker {
     fn device_lost(&mut self, output: u64) {
         let Some(old) = self.session.take_if(|session| session.output == output) else { return };
         let (track, paused) = (old.track.clone(), old.paused);
-        let from = TrackPosition::after(old.player.get_pos());
+        let from = old.position();
         drop(old);
         let mut tries = 0;
         let opened = loop {
@@ -414,7 +463,7 @@ impl Worker {
                 track: session.track.clone(),
                 phase: if session.paused { Phase::Paused } else { Phase::Playing },
                 length: session.length,
-                position: TrackPosition::after(session.player.get_pos()),
+                position: session.position(),
                 taken: Instant::now(),
             }),
             None => PlayerState::Idle,

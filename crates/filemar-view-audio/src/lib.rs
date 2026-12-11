@@ -1,0 +1,106 @@
+//! The audio view (`MODE`, its UI-free [`model`]): a folder as a wall of square tiles without borders or gaps, as
+//! many in a line as the list's width holds. A track's tile is filled by its cover: the picture in the file, else
+//! the folder's `cover.jpg` or `folder.jpg`, else a drawn tile with the title on a color made from the album's
+//! name ([`tracks`]); folders and other files are plain dark tiles with icon and name. A tile shows no text until
+//! the pointer is over it: then its title, artist and length stand on a dark fade above its lower edge. A click
+//! on a track's tile plays the track from its start through the program's one player; a second click pauses it,
+//! Esc ends it, and so does leaving the folder or the view or closing the tab ([`Started`]), while scrolling
+//! and showing another tab do not. The tile of the track in
+//! the player shows the track's waveform along its lower edge as its progress line, and a click into it jumps to
+//! that place ([`waves`]); a tile the pointer rests on shows its waveform too. Nothing sounds on hovering. The
+//! view scans nothing: items, order and selection are the list's, and its tiles are the list's own grid
+//! (`filemar_view::media_tiles`), so selecting, the rubber band, dragging, dropping, the keyboard and scrolling
+//! work as in the icon views. Zooming steps through the view's own tile widths, kept in its section of the
+//! settings. [`paint`] paints a frame, [`list_view`] is the view's interface, [`settings`] its rows on the
+//! settings pages, [`theme`] its sizes and colors.
+
+mod list_view;
+mod model;
+mod paint;
+mod settings;
+mod theme;
+mod tracks;
+mod waves;
+
+use crate::model::AudioPrefs;
+use crate::tracks::Tracks;
+use crate::waves::Waves;
+use filemar_core::settings::{ModeId, ViewId};
+use filemar_core::view_sections::Section;
+use filemar_fs::path::LocalPath;
+use filemar_view::registry::{DeepUse, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::rows::Header;
+use filemar_view::view_host::Audio;
+use filemar_view::view_submenu::SubmenuPart;
+use std::sync::Arc;
+
+/// The view's id, the name of its section of the settings.
+pub(crate) const ID: ViewId = ViewId::new("audio");
+
+/// The view's mode.
+pub(crate) const MODE: ModeId = ModeId::new("Music");
+
+/// The view's section of the settings.
+pub(crate) const PREFS: Section<AudioPrefs> = Section::new(ID);
+
+/// The view's registration.
+pub const SPEC: ViewSpec = ViewSpec {
+    id: ID,
+    modes: &[ModeSpec {
+        mode: MODE,
+        label: filemar_i18n::tr_mark!("cmd.music"),
+        submenu: None,
+        part: SubmenuPart::First,
+    }],
+    commands: &[],
+    make: make_of::<AudioWall>,
+    empty: empty_of::<AudioWall>,
+    folder_look: false,
+    stays_on_browse: false,
+    marks_type_ahead: false,
+    filter_marks: &[],
+    deep: DeepUse::Drops,
+    settings: Some(settings::SETTINGS),
+};
+
+/// The view's state in one list.
+#[derive(Default)]
+pub(crate) struct AudioWall {
+    /// The view's section of the settings as it was when the view last heard of them.
+    prefs: Arc<AudioPrefs>,
+    /// The list's rows component paints its rubber band and scroll bar under a header; the wall shows none.
+    header: Header,
+    /// The tags and covers of the tracks shown.
+    tracks: Tracks,
+    /// The waveforms of the track in the player and of the hovered one.
+    waves: Waves,
+    /// The track this view put into the player.
+    started: Option<Started>,
+}
+
+/// A track a view put into the player. Dropping it (the view or its folder is left, the tab is closed) ends the
+/// track, unless another one has taken its place in the player by then.
+pub(crate) struct Started {
+    track: LocalPath,
+    audio: &'static dyn Audio,
+}
+
+impl Started {
+    /// Plays `track` from its start.
+    pub(crate) fn play(track: LocalPath, audio: &'static dyn Audio) -> Started {
+        audio.play(track.clone());
+        Started { track, audio }
+    }
+
+    pub(crate) fn track(&self) -> &LocalPath {
+        &self.track
+    }
+}
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        if self.audio.state().active().is_some_and(|now| *now.track() == self.track) {
+            self.audio.stop();
+        }
+    }
+}

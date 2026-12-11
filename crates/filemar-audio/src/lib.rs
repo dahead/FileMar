@@ -21,10 +21,6 @@ impl TrackPosition {
     /// The track's start.
     pub const START: TrackPosition = TrackPosition(Duration::ZERO);
 
-    pub fn after(from_start: Duration) -> TrackPosition {
-        TrackPosition(from_start)
-    }
-
     /// The place at `fraction` (0 the start, 1 the end) of a track `length` long.
     pub fn at_fraction(fraction: f32, length: Duration) -> TrackPosition {
         TrackPosition(length.mul_f64(f64::from(fraction.clamp(0.0, 1.0))))
