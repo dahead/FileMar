@@ -217,6 +217,3 @@ pub fn merge_sorted(
     idx.extend_from_slice(&old[a..]);
     idx.extend_from_slice(&add[b..]);
 }
-
-#[cfg(test)]
-mod tests;

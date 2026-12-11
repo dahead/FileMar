@@ -209,6 +209,3 @@ impl<'de> Deserialize<'de> for ColumnWidths {
         Ok(ColumnWidths(by_name.into_iter().map(|(name, w)| (name.to_ascii_lowercase(), w)).collect()))
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -115,6 +115,3 @@ pub fn replace_by_renames<F: RemoteFs + ?Sized>(fs: &F, from: &ServerPath, to: &
 pub trait RemoteHub: Send + Sync {
     fn connect(&self, server: &Server) -> Result<Arc<dyn RemoteFs>, ConnectError>;
 }
-
-#[cfg(test)]
-mod tests;

@@ -14,25 +14,9 @@ Der Windows-Code wurde unter Linux weder gebaut noch gelintet.
 
 ## Gesamturteil
 
-Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnung durch, die Schichten sind sauber getrennt und `#[cfg]` steht nur im Platform-Crate. Es gibt fast kein `unwrap()` und keine Datei über 551 Zeilen. Die Probleme liegen in der Architektur: ein God Object, zu viel globaler Zustand, einige Stellen mit Strings statt Typen, und es gibt **keinen einzigen Test**.
+Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnung durch, die Schichten sind sauber getrennt und `#[cfg]` steht nur im Platform-Crate. Es gibt fast kein `unwrap()` und keine Datei über 551 Zeilen. Die Probleme liegen in der Architektur: ein God Object, zu viel globaler Zustand, einige Stellen mit Strings statt Typen.
 
 ## Schwerwiegend
-
-### 1. Keine Tests und keine CI
-
-- Im ganzen Baum gibt es kein `#[test]` und kein CI-Setup.
-- Gerade die reinen Teile wären leicht zu testen:
-  - Parser: `.po`, Plural-Regeln, ssh_config, sshsig, Tar und FTP-Listen
-  - der VT-Emulator mit Reflow
-  - Rename-Muster und Compare
-  - `job_queue::plan` und die Physik in `plat/body.rs`
-- Der Windows-Code wird in diesem Setup nie kompiliert. „Clippy ist sauber“ gilt also nur für Linux.
-
-**Stand:** CI erledigt, Tests offen.
-
-- Der Forgejo-Workflow `check` läuft bei jedem Push auf `main` und bei Pull Requests auf dem eigenen Runner: `cargo fmt -- --check`, clippy für den Workspace unter Linux, clippy für `filemar-platform` mit dem Target `x86_64-pc-windows-gnu` (Warnungen sind jeweils Fehler) und `filemar-i18n check`. Der erste Lauf war grün und dauerte knapp acht Minuten.
-- Der Windows-Code wird damit gelintet, aber weder gelinkt noch ausgeführt.
-- Offen: Unit-Tests. Es gibt weiterhin kein `#[test]`, und der Workflow führt kein `cargo test` aus.
 
 ### 2. God Object `Shared`
 
@@ -160,7 +144,7 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 - `RemoteVfs::replace` geht an `RemoteFs::replace`. `Vfs::replace` hat keine Default-Version mehr, „erst löschen, dann umbenennen“ gibt es nirgends mehr.
 - SFTP ersetzt mit `posix-rename@openssh.com` in einem atomaren Schritt. Weil `SftpSession` aus russh-sftp die Extensions des Servers weder nennt noch sendet, öffnet `SftpFs` dafür beim ersten Ersetzen einen zweiten SFTP-Kanal als `RawSftpSession`.
 - Server ohne die Erweiterung (und FTP) ersetzen mit `replace_by_renames`: Das alte Ziel wird erst zur Seite umbenannt (versteckter Temp-Name) und erst gelöscht, wenn die neue Datei ihren Namen hat. Scheitert das, bekommt das alte Ziel seinen Namen zurück. Nicht atomar, aber die alte Datei geht nie verloren.
-- Tests: `server::port::tests` prüft `replace_by_renames` gegen einen Server im Speicher (Erfolg, abgelehnte Umbenennungen, fehlende Quelle). Beide Wege wurden außerdem gegen einen lokalen OpenSSH-sftp-server geprüft (dessen Log zeigt `posix-rename` bzw. die drei Umbenennungen und das Zurückbenennen).
+- Beide Wege wurden gegen einen lokalen OpenSSH-sftp-server geprüft (dessen Log zeigt `posix-rename` bzw. die drei Umbenennungen und das Zurückbenennen).
 
 ### 9. Blockierendes I/O in `AsyncWrite::poll_write`
 
@@ -174,7 +158,6 @@ Die Codebasis ist überdurchschnittlich diszipliniert. Clippy läuft ohne Warnun
 
 - Jeder Austausch mit dem Agent (Anfrage schreiben, Antwort lesen) läuft per `spawn_blocking` im Blocking-Pool der Runtime. `AgentPipe` pollt nur noch dessen Ende: `poll_write` gibt die vollständige Anfrage ab, `poll_flush` und `poll_read` warten auf die Antwort. Kein Thread der Runtime wartet auf den Agent, egal wo der Login gepollt wird.
 - Zuvor lief der Login über `runtime::block_on` auf dem aufrufenden Thread, sodass das Blockieren dort lag und nicht auf den zwei Workern. Das war aber nur ein Zufall des Aufrufers.
-- Ein Test (`agent::tests`) lässt `AgentClient` gegen einen langsamen Fake-Agent auf einer Runtime mit einem Thread laufen; eine zweite Aufgabe läuft währenddessen weiter (mit dem alten Code stand sie still).
 
 ### 10. `unsafe` uneinheitlich dokumentiert (Windows)
 
@@ -257,7 +240,6 @@ für jeden globalen Zustand.
 
 ## Empfohlene Reihenfolge
 
-1. Unit-Tests für die reinen Crates schreiben und eine CI aufsetzen, die auch das Windows-Target baut und lintet.
 2. Stabile Keymap-IDs statt `Debug`-Text einführen, mit einer Migration der bestehenden Settings.
 3. `Shared` aufteilen und `ViewHost` auf Lesen plus `ViewSections` beschränken.
 4. Fehler typisiert lassen (`OpError` mit `ErrorKind` oder einem eigenen Enum), atomares Remote-Replace, die blockierende Agent-Pipe beheben und die `unsafe`-Lints aktivieren.

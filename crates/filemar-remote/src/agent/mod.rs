@@ -145,6 +145,3 @@ impl AsyncRead for AgentPipe {
         Poll::Ready(Ok(()))
     }
 }
-
-#[cfg(test)]
-mod tests;

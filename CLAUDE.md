@@ -14,7 +14,6 @@ cargo build --workspace           # every crate, incl. the filemar-i18n tool
 cargo clippy --workspace          # lint (clippy + rustfmt come with the pinned toolchain)
 cargo clippy -p filemar-platform --target x86_64-pc-windows-gnu -j4   # lints the Windows adapters from Linux
 cargo fmt                         # rustfmt.toml: max_width 120, use_small_heuristics "Max"
-cargo test -p <crate> <name>      # single test (there are currently no #[test]s in the tree)
 
 cargo run -p filemar-i18n -- check    # fails on ids used without English text, broken catalogs, placeholder mismatch
 cargo run -p filemar-i18n -- update   # re-extract message ids: rewrites filemar.pot and every <code>.po
@@ -79,6 +78,7 @@ hand**: changes are made and committed in the separate maynard repo (`../maynard
 
 ## Conventions
 
+- There are no automated tests and none are to be written: the author and the users test the app by using it.
 - Commit as soon as a phase is finished (a step or part of a plan in `docs/`, once it builds and clippy and fmt are
   clean): one commit per phase, never several finished phases left uncommitted in the working tree.
 - Each module starts with a `//!` doc comment explaining its role (comments name modules and types, never file

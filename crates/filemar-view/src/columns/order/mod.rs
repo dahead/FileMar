@@ -43,6 +43,3 @@ pub fn merge(
     listing::sort_indices(cx.listing, add, &ranks, order.direction, folders);
     listing::merge_sorted(cx.listing, idx, add, &ranks, order.direction, folders);
 }
-
-#[cfg(test)]
-mod tests;
