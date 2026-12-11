@@ -7,7 +7,7 @@ use crate::tabs::Half;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::shortcuts::CommandId;
 use filemar_core::step::Step;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::{CompareMode, Keep};
 use filemar_fs::listing::{FolderPlacement, GroupBy, SortDirection};
 
@@ -22,7 +22,8 @@ impl Cmd {
             Cmd::FolderColor(color) => CommandId::with_argument("FolderColor", color_position(color)),
             Cmd::ToggleTag(slot) => CommandId::with_argument("ToggleTag", slot.number()),
             Cmd::View(mode) => CommandId::with_argument("View", mode.as_str()),
-            Cmd::Zoom(zoom) => CommandId::with_argument("Zoom", zoom == ZoomStep::In),
+            Cmd::Zoom(ZoomChange::Step(step)) => CommandId::with_argument("Zoom", step == ZoomStep::In),
+            Cmd::Zoom(ZoomChange::Reset) => CommandId::new("ZoomReset"),
             Cmd::ForView(cmd) => return crate::app::views::registry().command(cmd).map(|spec| spec.key.clone()),
             Cmd::CompareMode(mode) => CommandId::with_argument("CompareMode", compare_mode_name(mode)),
             Cmd::SortBy(column) => CommandId::with_argument("SortBy", column.as_str()),
@@ -102,6 +103,7 @@ impl Cmd {
             Cmd::Sidebar => CommandId::new("Sidebar"),
             Cmd::StatusBar => CommandId::new("StatusBar"),
             Cmd::CommandBar => CommandId::new("CommandBar"),
+            Cmd::ZoomBar => CommandId::new("ZoomBar"),
             Cmd::AlwaysShowMenuBar => CommandId::new("AlwaysShowMenuBar"),
             Cmd::FullScreen => CommandId::new("FullScreen"),
             Cmd::FullScreenCycle => CommandId::new("FullScreenCycle"),

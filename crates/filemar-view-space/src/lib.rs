@@ -266,6 +266,19 @@ impl Space {
         vcx.notify();
     }
 
+    /// Whether the icicle's rows are zoomed: they show less than the whole focus.
+    pub(crate) fn zoomed(&self) -> bool {
+        !self.framing.fitted(&self.spans)
+    }
+
+    /// Back to the zoom the icicle starts with: its rows show the whole focus (the other space views do not zoom).
+    pub(crate) fn zoom_reset(&mut self, vcx: &mut ViewMut<'_>) {
+        if SpaceLayout::of(vcx.core.mode()).is_some_and(SpaceLayout::zooms) {
+            self.framing.fit_window(&self.spans);
+            vcx.notify();
+        }
+    }
+
     /// The place a folder `node` opens as: a list item's, else the one its path in the tree names.
     fn place(&self, vcx: &ViewRead<'_>, node: UsageId) -> Option<Place> {
         match self.item(vcx, node) {

@@ -14,7 +14,7 @@ use crate::paint::{IconCtx, ItemState};
 use crate::rows::Frame;
 use crate::view_cx::{ViewMut, ViewRead};
 use crate::view_roles::RenameAt;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::{FileItem, ItemIx, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
@@ -55,6 +55,15 @@ impl TileSizes {
         match zoom {
             ZoomStep::In => self.0.iter().copied().find(|&s| s > width),
             ZoomStep::Out => self.0.iter().copied().rev().find(|&s| s < width),
+        }
+    }
+
+    /// `width` after `change`, `standard` being the width the view starts with; `None` where nothing changes (the
+    /// end of the table, or the standard width already).
+    pub fn change(&self, width: TileWidth, standard: TileWidth, change: ZoomChange) -> Option<TileWidth> {
+        match change {
+            ZoomChange::Step(step) => self.step(width, step),
+            ZoomChange::Reset => Some(self.clamp(standard)).filter(|&standard| standard != width),
         }
     }
 

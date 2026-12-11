@@ -27,6 +27,7 @@ pub(crate) enum AppSetting {
     PreviewPane,
     SystemPreviews,
     CommandBar,
+    ZoomBar,
     StatusBar,
     DateSeconds,
     CheckForUpdates,

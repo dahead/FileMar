@@ -9,7 +9,7 @@ use super::terminal_actions::Shells;
 use crate::commands::keymap;
 use crate::commands::{Cmd, FixedKey};
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_ui_base::keys::Pressed;
 use gpui::{App, Context, KeyDownEvent, Window};
 
@@ -47,7 +47,7 @@ impl Root {
             cx.notify();
             return;
         }
-        let zoom_in = Cmd::Zoom(ZoomStep::In);
+        let zoom_in = Cmd::Zoom(ZoomChange::Step(ZoomStep::In));
         match FixedKey::of(shortcut, keymap::keeps_default(zoom_in, cx)) {
             Some(FixedKey::MenuBar) => {
                 cx.stop_propagation();

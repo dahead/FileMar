@@ -7,7 +7,7 @@ use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ColumnId;
 use filemar_core::settings::ModeId;
 use filemar_core::step::Step;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::{FolderPlacement, SortDirection};
 use filemar_i18n::tr_mark;
 
@@ -106,8 +106,8 @@ pub(crate) enum Cmd {
     EditTags,
     // View
     View(ModeId),
-    /// One zoom step: the icon size of the current view.
-    Zoom(ZoomStep),
+    /// A zoom step (the icon size of the current view), or back to the size the view starts with.
+    Zoom(ZoomChange),
     /// A command of a view (its spec declares it; the shown view runs and answers it).
     ForView(filemar_view::view_cmd::ViewCmd),
     HiddenItems,
@@ -131,6 +131,8 @@ pub(crate) enum Cmd {
     Sidebar,
     StatusBar,
     CommandBar,
+    /// Shows or hides the zoom buttons of the command bar.
+    ZoomBar,
     AlwaysShowMenuBar,
     FullScreen,
     /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.

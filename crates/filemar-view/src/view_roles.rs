@@ -8,7 +8,7 @@ use super::view_cx::{ViewMut, ViewRead};
 use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::{ModeId, ViewId};
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::{Applied, ItemIx, Row};
 use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
@@ -155,14 +155,15 @@ pub trait ViewDrop {
 
 /// A view's own commands and its zoom.
 pub trait ViewCommands {
-    /// One zoom step; returns whether this view owns zoom – then it never falls through to the icon sizes, also at
-    /// its limit when nothing changed.
-    fn zoom(&mut self, _vcx: &mut ViewMut<'_>, _step: ZoomStep, _cx: &mut App) -> bool {
+    /// A zoom step, or back to the size the view starts with; returns whether this view owns zoom – then it never
+    /// falls through to the icon sizes, also at its limit when nothing changed.
+    fn zoom(&mut self, _vcx: &mut ViewMut<'_>, _change: ZoomChange, _cx: &mut App) -> bool {
         false
     }
 
-    /// Whether a zoom step changes anything, for a view that owns zoom; `None` leaves it to the icon sizes.
-    fn can_zoom(&self, _vcx: &ViewRead<'_>, _step: ZoomStep) -> Option<bool> {
+    /// Whether that change of the zoom changes anything, for a view that owns zoom; `None` leaves it to the icon
+    /// sizes.
+    fn can_zoom(&self, _vcx: &ViewRead<'_>, _change: ZoomChange) -> Option<bool> {
         None
     }
 

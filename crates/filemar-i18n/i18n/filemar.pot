@@ -1000,10 +1000,16 @@ msgstr ""
 msgid "cmd.videos"
 msgstr ""
 
+msgid "cmd.zoom_bar"
+msgstr ""
+
 msgid "cmd.zoom_in"
 msgstr ""
 
 msgid "cmd.zoom_out"
+msgstr ""
+
+msgid "cmd.zoom_reset"
 msgstr ""
 
 msgid "common.about_filemar"

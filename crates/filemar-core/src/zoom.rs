@@ -1,5 +1,6 @@
 //! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
-//! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
+//! icon size (rows and cells grow with the icon), and Ctrl+0 takes it back to the size it starts with
+//! ([`ZoomChange`]). The view itself never changes. The landscape has no icons: zoom
 //! moves its camera instead; the timeline scales its lane and cards smoothly. The navigation pane and the preview pane zoom by a factor of their own.
 
 use crate::kinds::ClassicMode;
@@ -9,6 +10,13 @@ use crate::kinds::ClassicMode;
 pub enum ZoomStep {
     In,
     Out,
+}
+
+/// What a zoom command asks of a view: one step, or back to the size the view starts with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ZoomChange {
+    Step(ZoomStep),
+    Reset,
 }
 
 /// Icon sizes of the details and list views, one zoom step apart.
@@ -49,6 +57,15 @@ impl ClassicMode {
         }
     }
 
+    /// Icon size `size` after `change`, `standard` being the size the view starts with; `None` where nothing
+    /// changes (the end of the range, or the standard size already).
+    pub fn zoom_change(self, size: u32, standard: u32, change: ZoomChange) -> Option<u32> {
+        match change {
+            ZoomChange::Step(step) => self.zoom_step(size, step),
+            ZoomChange::Reset => Some(self.clamp_zoom(standard)).filter(|&standard| standard != size),
+        }
+    }
+
     /// `size` limited to its zoom range.
     pub fn clamp_zoom(self, size: u32) -> u32 {
         let steps = self.zoom_steps();
@@ -74,6 +91,14 @@ pub fn pane_step(zoom: f32, step: ZoomStep) -> Option<f32> {
             let prev = if PANE_ZOOMS[i] < zoom - EPS { i } else { i.checked_sub(1)? };
             PANE_ZOOMS.get(prev).copied()
         }
+    }
+}
+
+/// A pane's factor `zoom` after `change` (it starts with 1); `None` where nothing changes.
+pub fn pane_change(zoom: f32, change: ZoomChange) -> Option<f32> {
+    match change {
+        ZoomChange::Step(step) => pane_step(zoom, step),
+        ZoomChange::Reset => ((zoom - 1.0).abs() > 0.001).then_some(1.0),
     }
 }
 

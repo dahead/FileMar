@@ -1000,11 +1000,17 @@ msgstr "Kacheldiagramm"
 msgid "cmd.videos"
 msgstr "Videos"
 
+msgid "cmd.zoom_bar"
+msgstr "Zoom-Knöpfe"
+
 msgid "cmd.zoom_in"
 msgstr "Vergrößern"
 
 msgid "cmd.zoom_out"
 msgstr "Verkleinern"
+
+msgid "cmd.zoom_reset"
+msgstr "Zoom zurücksetzen"
 
 msgid "common.about_filemar"
 msgstr "Über filemar"

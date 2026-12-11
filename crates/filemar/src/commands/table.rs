@@ -13,7 +13,7 @@ use filemar_core::folder_colors::PaletteColor;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
@@ -205,6 +205,7 @@ static AFTER_VIEWS: &[Command] = &[
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true).toggles(setting!(list.alternating_rows)).by(Owner::List).on(Window),
     sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).by(Owner::Pane).on(Window),
     sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).by(Owner::Frame).on(Window),
+    sub(Cmd::ZoomBar, View, 2, Submenu::Panes, tr_mark!("cmd.zoom_bar"), true).toggles(setting!(layout.show_zoom_bar)).by(Owner::Frame).on(Window),
     sub(Cmd::StatusBar, View, 2, Submenu::Panes, tr_mark!("cmd.status_bar"), true).toggles(setting!(layout.show_status_bar)).by(Owner::StatusBar).on(Window),
     sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).by(Owner::Preview).on(Window),
     sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(Second).by(Owner::Shelf).on(Window),
@@ -220,8 +221,9 @@ static AFTER_VIEWS: &[Command] = &[
     sub(Cmd::CompareIgnoreHour, View, 2, Submenu::Compare, tr_mark!("cmd.compare_ignore_hour"), true).part(Third).toggles(setting!(search.compare.ignore_hour)).by(Owner::List).on(Window),
     sub(Cmd::CompareSubfolders, View, 2, Submenu::Compare, tr_mark!("cmd.compare_subfolders"), true).part(Third).toggles(setting!(search.compare.subfolders)).by(Owner::List).on(Window),
     sub(Cmd::CompareNavigateTogether, View, 2, Submenu::Compare, tr_mark!("cmd.compare_navigate_together"), true).part(Third).toggles(setting!(search.compare_navigate_together)).by(Owner::List).on(Window),
-    c(Cmd::Zoom(ZoomStep::In), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List).on(Folder),
-    c(Cmd::Zoom(ZoomStep::Out), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::In)), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Step(ZoomStep::Out)), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true).by(Owner::List).on(Folder),
+    c(Cmd::Zoom(ZoomChange::Reset), View, 3, tr_mark!("cmd.zoom_reset"), ctrl(Key::Num0), true).by(Owner::List).on(Folder),
 ];
 
 /// The table after the views' own commands, up to the tabs' places.

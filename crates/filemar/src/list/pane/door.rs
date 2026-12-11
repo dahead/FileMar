@@ -13,7 +13,7 @@ use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_view::Look;
 use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ColumnId, ModeId};
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
@@ -63,7 +63,7 @@ impl ShownList<'_> {
     ask!(target_paths_as(format: PathFormat) -> String);
     ask!(selected_folder_paths() -> Vec<PathBuf>);
     ask!(can_open_location() -> bool);
-    ask!(can_zoom(step: ZoomStep) -> bool);
+    ask!(can_zoom(change: ZoomChange, cx: &App) -> bool);
     ask!(context_anchor() -> Option<Point<Pixels>>);
     ask!(holds_pointer() -> bool);
     ask!(status_text() -> StatusText);
@@ -95,7 +95,7 @@ impl ListPane {
     forward!(set_group_by(by: GroupBy));
     forward!(sort_by_user(sort: SortOrder));
     forward!(size_columns_to_fit());
-    forward!(zoom(step: ZoomStep));
+    forward!(zoom(change: ZoomChange));
     forward!(view_command(cmd: ViewCmd) -> bool);
     forward!(run_view_op(op: ItemOp, targets: &Targets) -> bool);
     forward!(focus_find(scope: Scope));

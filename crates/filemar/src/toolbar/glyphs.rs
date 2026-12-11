@@ -17,9 +17,10 @@ pub(crate) enum Glyph {
     /// Two group headers, each with its rows (Group by).
     Group,
     View,
-    /// A plus and a minus (a zoom step in and out).
+    /// A plus and a minus (a zoom step in and out), and a square between them (back to the standard size).
     ZoomIn,
     ZoomOut,
+    ZoomReset,
     Filter,
     Star,
     /// A floppy disk (save the folder's view); `SaveChanged` adds a dot for a saved view the list no longer shows.
@@ -118,6 +119,7 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             p.line((0.0, -5.5), (0.0, 5.5));
         }
         Glyph::ZoomOut => p.line((-5.5, 0.0), (5.5, 0.0)),
+        Glyph::ZoomReset => p.rect(0.0, 0.0, 9.0, 9.0),
         Glyph::Filter => p.outline(&[(-6.5, -5.5), (6.5, -5.5), (1.5, 0.5), (1.5, 5.5), (-1.5, 6.5), (-1.5, 0.5)]),
         Glyph::Star => {
             let points: Vec<(f32, f32)> = (0..10)

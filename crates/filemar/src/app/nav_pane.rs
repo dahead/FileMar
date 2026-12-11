@@ -13,7 +13,7 @@ use crate::commands::Cmd;
 use crate::sidebar::{Row, Sidebar};
 use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::session::WindowSession;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, FocusHandle, Window};
 
@@ -47,10 +47,10 @@ impl NavPane {
         }
     }
 
-    /// One zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard); saved
-    /// in the settings.
-    pub(super) fn zoom(step: ZoomStep, cx: &mut Context<Root>) {
-        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_step(s.layout.sidebar_zoom.get(), step) {
+    /// A zoom step of the pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the keyboard), or
+    /// back to its standard size (Ctrl+0 while it has the keyboard); saved in the settings.
+    pub(super) fn zoom(change: ZoomChange, cx: &mut Context<Root>) {
+        SettingsStore::change_if(cx, |s| match filemar_core::zoom::pane_change(s.layout.sidebar_zoom.get(), change) {
             Some(zoom) => {
                 s.layout.sidebar_zoom = zoom.into();
                 true
@@ -161,8 +161,8 @@ impl NavPane {
 
 impl CommandTarget for NavPane {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
-        if let Cmd::Zoom(step) = cmd {
-            Self::zoom(step, wcx.cx);
+        if let Cmd::Zoom(change) = cmd {
+            Self::zoom(change, wcx.cx);
             wcx.request(WindowRequest::Notify);
         }
     }

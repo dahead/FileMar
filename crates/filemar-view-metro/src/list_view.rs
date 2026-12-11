@@ -5,7 +5,7 @@ use super::pick::DropTarget;
 use super::{Metro, node_path};
 use crate::model::StationId;
 use filemar_core::settings::ModeId;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
@@ -79,15 +79,18 @@ impl ViewDrop for Metro {
 }
 
 impl ViewCommands for Metro {
-    /// The map zooms around its middle.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
-        let bounds = self.geo().bounds();
-        self.camera.zoom_step(self.counts.area(), bounds, step);
+    /// The map zooms around its middle, or lies as it did when it was first shown: fitted to the view.
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, change: ZoomChange, _: &mut App) -> bool {
+        let (area, bounds) = (self.counts.area(), self.geo().bounds());
+        match change {
+            ZoomChange::Step(step) => self.camera.zoom_step(area, bounds, step),
+            ZoomChange::Reset => self.camera.fit(area, bounds, self.plan.orientation()),
+        }
         vcx.notify();
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomChange) -> Option<bool> {
         Some(true)
     }
 

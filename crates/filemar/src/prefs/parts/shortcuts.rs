@@ -5,7 +5,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, FixedKey, keymap};
 
 use filemar_core::keys::{Key, KeyboardShortcut};
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_ui_base::keys::Pressed;
 use gpui::{App, Keystroke};
 
@@ -97,7 +97,7 @@ impl Editor {
             return true;
         }
         // Keys the window handles before the keymap would never run the command.
-        let zoom_in = Cmd::Zoom(ZoomStep::In);
+        let zoom_in = Cmd::Zoom(ZoomChange::Step(ZoomStep::In));
         if let Some(fixed) = FixedKey::of(shortcut, keymap::keeps_default(zoom_in, cx) && cmd != zoom_in) {
             self.refused = Some(Refused { cmd, shortcut, why: Refusal::Fixed(fixed) });
             return true;

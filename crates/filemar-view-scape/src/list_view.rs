@@ -6,7 +6,7 @@ use super::picked::drop_target;
 use super::{Scape, ScapeMode, Sight, is_landscape};
 use filemar_core::keys::{Key, KeyboardShortcut as Ks, Modifiers};
 use filemar_core::step::Step;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
@@ -74,17 +74,21 @@ impl ViewDrop for Scape {
 }
 
 impl ViewCommands for Scape {
-    /// The camera moves forward or back.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
-        self.rig.dolly(match step {
-            ZoomStep::In => 1.0,
-            ZoomStep::Out => -1.0,
-        });
+    /// The camera moves forward or back, or flies back to the overview of the shown folder.
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, change: ZoomChange, _: &mut App) -> bool {
+        match change {
+            ZoomChange::Step(ZoomStep::In) => self.rig.dolly(1.0),
+            ZoomChange::Step(ZoomStep::Out) => self.rig.dolly(-1.0),
+            ZoomChange::Reset => {
+                let mode = ScapeMode::ruling(vcx.core.mode());
+                self.rig.fly(mode.overview(&self.stage.scene, self.paint.area), self.prefs.motion);
+            }
+        }
         vcx.notify();
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomChange) -> Option<bool> {
         Some(true)
     }
 

@@ -139,7 +139,7 @@ impl NavPane {
             .text_size(px(m::FONT_BODY * zoom))
             .child(list)
             .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
-                let _ = root.update(cx, |_, cx| NavPane::zoom(step, cx));
+                let _ = root.update(cx, |_, cx| NavPane::zoom(filemar_core::zoom::ZoomChange::Step(step), cx));
             }))
             .child(splitter)
             .into_any_element()

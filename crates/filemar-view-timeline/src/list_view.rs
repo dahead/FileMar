@@ -2,7 +2,7 @@
 
 use super::Timeline;
 use filemar_core::settings::ModeId;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
@@ -54,14 +54,20 @@ impl ViewDrop for Timeline {
 }
 
 impl ViewCommands for Timeline {
-    /// The lane and cards scale.
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, _: &mut App) -> bool {
-        self.zoom_step(vcx, step);
+    /// The lane and cards scale, or the skyline spreads over the view again.
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, change: ZoomChange, _: &mut App) -> bool {
+        match change {
+            ZoomChange::Step(step) => self.zoom_step(vcx, step),
+            ZoomChange::Reset => self.zoom_reset(vcx),
+        }
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, _: ZoomStep) -> Option<bool> {
-        Some(true)
+    fn can_zoom(&self, _: &ViewRead<'_>, change: ZoomChange) -> Option<bool> {
+        Some(match change {
+            ZoomChange::Step(_) => true,
+            ZoomChange::Reset => self.zoomed(),
+        })
     }
 
     /// Its toggle (a setting, flipped by the window) applies while it is shown.

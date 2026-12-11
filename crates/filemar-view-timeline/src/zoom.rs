@@ -103,6 +103,19 @@ impl Timeline {
         self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0);
     }
 
+    /// Whether the user zoomed: the towers no longer spread over the view by themselves.
+    pub(crate) fn zoomed(&self) -> bool {
+        !self.scale.fitted
+    }
+
+    /// Back to the zoom the view starts with: the towers of the shown unit spread over the view.
+    pub(crate) fn zoom_reset(&mut self, vcx: &mut ViewMut<'_>) {
+        self.stop_glide();
+        self.motion.zoom = None;
+        self.scale.fitted = true;
+        vcx.notify();
+    }
+
     pub(super) fn set_unit_at(&mut self, vcx: &mut ViewMut<'_>, unit: TimeUnit) {
         self.scale.unit_requested = unit != self.scale.unit;
         vcx.request(ListRequest::EditLook(Box::new(move |s| _ = super::LOOK.change(s, |l| l.unit = Some(unit)))));

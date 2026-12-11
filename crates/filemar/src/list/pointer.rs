@@ -6,7 +6,7 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::{Row, SelectMode};
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
@@ -245,7 +245,7 @@ impl FileList {
             if self.core.pointer().zoom_rest.abs() >= 1.0 {
                 let step = if self.core.pointer().zoom_rest > 0.0 { ZoomStep::In } else { ZoomStep::Out };
                 self.core.pointer_mut().zoom_rest -= self.core.pointer().zoom_rest.signum();
-                self.zoom(views, step, cx);
+                self.zoom(views, ZoomChange::Step(step), cx);
             }
             return;
         }

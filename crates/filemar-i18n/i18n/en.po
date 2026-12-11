@@ -1000,11 +1000,17 @@ msgstr "Treemap"
 msgid "cmd.videos"
 msgstr "Videos"
 
+msgid "cmd.zoom_bar"
+msgstr "Zoom buttons"
+
 msgid "cmd.zoom_in"
 msgstr "Zoom in"
 
 msgid "cmd.zoom_out"
 msgstr "Zoom out"
+
+msgid "cmd.zoom_reset"
+msgstr "Reset zoom"
 
 msgid "common.about_filemar"
 msgstr "About filemar"

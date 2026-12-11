@@ -10,16 +10,16 @@
 //! (by dropping its `Started`).
 
 use super::{AudioWall, PREFS, Started};
-use crate::model::{TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
+use crate::model::{AudioPrefs, TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
 use crate::paint::{button_sign, track_in, wave_hit};
 use crate::tracks::TrackMsg;
 use crate::waves::WaveMsg;
 use filemar_core::keys::Key;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
-use filemar_view::media_tiles::{self, ButtonSign};
+use filemar_view::media_tiles::{self, ButtonSign, TileWidth};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{Phase, TrackPosition};
 use filemar_view::view_link::ViewMsg;
@@ -183,9 +183,17 @@ impl ViewKeys for AudioWall {
 
 impl ViewDrop for AudioWall {}
 
+impl AudioWall {
+    /// The tile width after `change`: a step through the view's widths, or the width the view starts with;
+    /// `None` where nothing changes.
+    fn zoomed(&self, change: ZoomChange) -> Option<TileWidth> {
+        TILE_SIZES.change(self.prefs.tile(), AudioPrefs::default().tile(), change)
+    }
+}
+
 impl ViewCommands for AudioWall {
-    fn zoom(&mut self, vcx: &mut ViewMut<'_>, step: ZoomStep, cx: &mut App) -> bool {
-        if let Some(tile) = TILE_SIZES.step(self.prefs.tile(), step) {
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, change: ZoomChange, cx: &mut App) -> bool {
+        if let Some(tile) = self.zoomed(change) {
             vcx.host().change_views(cx, &mut |views| PREFS.change(views, |p| p.set_tile(tile)));
             self.prefs = PREFS.get(vcx.host().view_sections(cx));
             vcx.notify();
@@ -193,8 +201,8 @@ impl ViewCommands for AudioWall {
         true
     }
 
-    fn can_zoom(&self, _: &ViewRead<'_>, step: ZoomStep) -> Option<bool> {
-        Some(TILE_SIZES.step(self.prefs.tile(), step).is_some())
+    fn can_zoom(&self, _: &ViewRead<'_>, change: ZoomChange) -> Option<bool> {
+        Some(self.zoomed(change).is_some())
     }
 }
 

@@ -12,10 +12,10 @@ use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
 use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::view_sections::ViewSections;
-use filemar_core::zoom::ZoomStep;
+use filemar_core::zoom::ZoomChange;
 use filemar_view::columns::{Needs, order};
 use filemar_view::registry::DeepUse;
-use gpui::Context;
+use gpui::{App, Context};
 use std::sync::Arc;
 
 /// The parts of the look the list keeps beside its view, sort order and grouping.
@@ -327,29 +327,36 @@ impl FileList {
         self.set_sort(sort, cx);
     }
 
-    /// One zoom step of the current view (larger or smaller icons and rows). In the landscape the camera moves
-    /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
-    pub(in crate::list) fn zoom(&mut self, views: &mut ViewStates, step: ZoomStep, cx: &mut Context<Self>) {
-        if self.with_view(views, cx, |v, vcx, cx| v.zoom(vcx, step, cx)) {
+    /// A zoom step of the current view (larger or smaller icons and rows), or back to the icon size the settings
+    /// give the view. In the landscape the camera moves forward or back instead, or flies to the overview; the
+    /// timeline scales its lane and cards, the metro map zooms around its middle.
+    pub(in crate::list) fn zoom(&mut self, views: &mut ViewStates, change: ZoomChange, cx: &mut Context<Self>) {
+        if self.with_view(views, cx, |v, vcx, cx| v.zoom(vcx, change, cx)) {
             return;
         }
         let mode = self.core.mode();
-        let Some(size) = mode.classic().and_then(|c| c.zoom_step(self.classic_look().zoom, step)) else {
-            return;
-        };
+        let Some(size) = self.classic_zoom(change, cx) else { return };
         self.edit_look(views, cx, |l| {
             l.view = mode;
             CLASSIC.change(&mut l.views, |c| c.zoom = size);
         });
     }
 
-    /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
-    /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
-    pub(in crate::list) fn can_zoom(&self, views: &ViewStates, step: ZoomStep) -> bool {
-        if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, step)) {
+    /// Whether [`FileList::zoom`] by `change` changes anything: not at the end of the range, not at the standard
+    /// size already, not in views without zoom (treemap, sunburst, first person, platformer, calendar, library).
+    pub(in crate::list) fn can_zoom(&self, views: &ViewStates, change: ZoomChange, cx: &App) -> bool {
+        if let Some(can) = self.read_view(views, |v, vcx| v.can_zoom(vcx, change)) {
             return can;
         }
-        self.core.mode().classic().and_then(|c| c.zoom_step(self.classic_look().zoom, step)).is_some()
+        self.classic_zoom(change, cx).is_some()
+    }
+
+    /// The icon size of the shown classic view after `change`; `None` where nothing changes or another view is
+    /// shown.
+    fn classic_zoom(&self, change: ZoomChange, cx: &App) -> Option<u32> {
+        let mode = self.core.mode();
+        let standard = SettingsStore::read(cx).list.icon_size(mode)?;
+        mode.classic()?.zoom_change(self.classic_look().zoom, standard, change)
     }
 
     /// The icon size of the current view.

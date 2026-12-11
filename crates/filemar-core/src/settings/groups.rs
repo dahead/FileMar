@@ -246,6 +246,8 @@ pub struct Layout {
     pub sidebar_zoom: PaneZoom,
     pub show_status_bar: bool,
     pub show_command_bar: bool,
+    /// The command bar shows the zoom buttons (smaller, standard size, larger).
+    pub show_zoom_bar: bool,
 }
 
 impl Default for Layout {
@@ -261,6 +263,7 @@ impl Default for Layout {
             sidebar_zoom: PaneZoom::default(),
             show_status_bar: true,
             show_command_bar: true,
+            show_zoom_bar: true,
         }
     }
 }

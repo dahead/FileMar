@@ -219,6 +219,8 @@ pub(crate) fn panes(r: &mut Rows, s: &Settings) {
     }
     let label = Command::get(Cmd::CommandBar).text();
     r.toggle(AppSetting::CommandBar, label, "", s.layout.show_command_bar, |s, v| s.layout.show_command_bar = v);
+    let label = Command::get(Cmd::ZoomBar).text();
+    r.toggle(AppSetting::ZoomBar, label, "", s.layout.show_zoom_bar, |s, v| s.layout.show_zoom_bar = v);
     let label = Command::get(Cmd::StatusBar).text();
     r.toggle(AppSetting::StatusBar, label, "", s.layout.show_status_bar, |s, v| s.layout.show_status_bar = v);
 }

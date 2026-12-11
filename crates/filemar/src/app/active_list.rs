@@ -360,9 +360,10 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::SizeColumnsToFit => l.shows_columns() && l.has_column_widths(),
         Cmd::CalculateFolderSizes => local && l.shows_folders(),
         Cmd::SelectNone => l.has_selection(),
-        // Groups are drawn by the classic views only; a zoom step at the end of the range changes nothing.
+        // Groups are drawn by the classic views only; a zoom step at the end of the range changes nothing, nor does
+        // the standard size where the view has it.
         Cmd::GroupBy(_) => l.mode().classic().is_some(),
-        Cmd::Zoom(step) => l.can_zoom(step),
+        Cmd::Zoom(change) => l.can_zoom(change, cx),
         Cmd::Open => l.has_targets(),
         Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
         Cmd::SelectDifferences | Cmd::GoToDifference(_) => l.is_comparing(),
@@ -383,7 +384,7 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
         Cmd::OpenInNewTab => p.open_selected_in_new_tabs(cx),
         Cmd::OpenFileLocation => p.open_file_location(cx),
         Cmd::View(mode) => p.set_mode(mode, cx),
-        Cmd::Zoom(step) => p.zoom(step, cx),
+        Cmd::Zoom(change) => p.zoom(change, cx),
         _ if let Some(vc) = cmd.view_cmd() => {
             p.view_command(vc, cx);
         }

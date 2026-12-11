@@ -100,9 +100,15 @@ impl Framing {
         self.glide = None;
     }
 
-    /// The window is the focus's whole span (the sunburst, which does not zoom along its rings; a glide goes on).
+    /// The window is the focus's whole span (the sunburst, which does not zoom along its rings, and the icicle
+    /// whose zoom is taken back; a glide goes on).
     pub(super) fn fit_window(&mut self, spans: &Spans) {
         self.window = spans.window(self.focus);
+    }
+
+    /// Whether the window is the focus's whole span.
+    pub(super) fn fitted(&self, spans: &Spans) -> bool {
+        self.window == spans.window(self.focus)
     }
 
     /// Another root or a tree that goes: the focus is the root, no glide.
