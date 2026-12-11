@@ -1,6 +1,6 @@
 //! The views' ports to the app (dependency inversion): what a view needs of the app – the general settings as the
 //! views read them and their own sections, the recently visited folders, shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
-//! compares paths, decodes videos and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
+//! compares paths, decodes videos, the program's one audio player and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
 use super::view_prefs::ViewPrefs;
@@ -19,6 +19,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
+pub use filemar_audio::player::{Audio, Failure, NowPlaying, Phase, PlayerState};
+pub use filemar_audio::{AudioError, TrackPosition, Volume};
 pub use filemar_platform::video::{
     FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoFrame, VideoPosition, VideoStream,
 };
@@ -64,6 +66,10 @@ pub trait ViewHost: Sync {
 
     /// This system's video decoding, for a view's worker threads. Blocking: worker threads only.
     fn videos(&self) -> &'static dyn Videos;
+
+    /// The program's one audio player: what a view starts there plays on whatever the view does next, and ends
+    /// what another window started. Its calls return at once.
+    fn audio(&self) -> &'static dyn Audio;
 
     /// Calls `f` with the icon cache (made on first use).
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App));

@@ -148,7 +148,10 @@ Technik:
 - **Decoder und Ausgabe in Rust:** `rodio` bindet `symphonia` (dekodiert MP3, FLAC, Ogg Vorbis, AAC, WAV) und
   `cpal` (gibt aus: unter Windows über WASAPI, unter Linux über ALSA) zusammen und rechnet die Abtastrate der Datei
   auf die des Geräts um. Eine Umsetzung für Linux und Windows ohne `#[cfg]` in filemar, ffmpeg ist nicht nötig.
-- **Crate `filemar-audio`** (ohne UI, ohne Plattform-Code): der Spieler. Die App hängt ihn als Dienst ein.
+- **Crate `filemar-audio`** (vorhanden; ohne UI, ohne Plattform-Code): der Spieler (ein eigener Thread hält Gerät
+  und Decoder; das Gerät wird beim Start eines Stücks geöffnet und an dessen Ende zurückgegeben), der Tag-Leser
+  und die Wellenform mit ihrem Cache (`filemar/waveforms` im Cache-Ordner des Systems, die neuesten 5000
+  Dateien). Die App hängt den Spieler als Dienst ein (`ViewHost::audio()`).
 - **Gerätewechsel:** meldet der Strom einen Fehler (Kopfhörer ein- oder ausgesteckt), öffnet der Spieler das neue
   Standardgerät und spielt an der Stelle weiter.
 - **WMA und Opus:** erst wenn die Formate wirklich fehlen. Dann kommt ein zweiter Decoder dazu, unter Windows der

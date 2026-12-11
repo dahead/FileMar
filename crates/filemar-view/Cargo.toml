@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+filemar-audio.workspace = true
 filemar-core.workspace = true
 filemar-fs.workspace = true
 filemar-i18n.workspace = true

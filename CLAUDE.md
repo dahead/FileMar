@@ -58,6 +58,9 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
 - `filemar-term` – terminal emulator (VT bytes → cell grid). No UI.
 - `filemar-core` – application model (settings, session, navigation, tags, undo, jobs, launch, update). No UI, no
   platform code.
+- `filemar-audio` – the program's one audio player (rodio: symphonia decodes, cpal plays), a track's tags and cover
+  (lofty) and its waveform with the cache on disk. No UI, no platform code; the app hangs the player in as a
+  service the views reach through `ViewHost::audio()`.
 - `filemar-remote` – SFTP/FTP/FTPS (russh, suppaftp, tokio) behind `filemar_fs::server::RemoteFs`; used via
   `filemar_remote::hub()`.
 - `filemar-platform` – the `Platform` trait with `linux/` and `windows/` adapters. **All OS-specific code lives

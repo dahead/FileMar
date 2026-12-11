@@ -1,6 +1,6 @@
 //! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
-//! rules, the platform's folder reader, path comparison, trash and video decoding, and the icon cache, which is the views' [`ItemIcons`].
+//! rules, the platform's folder reader, path comparison, trash and video decoding, the program's one audio player ([`PLAYER`]), and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
@@ -22,12 +22,16 @@ use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
 use filemar_view::view_prefs::ViewPrefs;
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 /// The one host every list hands its views.
 pub(crate) static HOST: AppViewHost = AppViewHost;
 
 pub(crate) struct AppViewHost;
+
+/// The program's one audio player, made with the first view that asks for it: every window's views play through
+/// it, so two windows never sound at once.
+static PLAYER: LazyLock<filemar_audio::player::Player> = LazyLock::new(filemar_audio::player::Player::new);
 
 impl ViewHost for AppViewHost {
     fn prefs<'a>(&self, cx: &'a App) -> &'a ViewPrefs {
@@ -81,6 +85,10 @@ impl ViewHost for AppViewHost {
 
     fn videos(&self) -> &'static dyn filemar_view::view_host::Videos {
         filemar_platform::current().videos()
+    }
+
+    fn audio(&self) -> &'static dyn filemar_view::view_host::Audio {
+        &*PLAYER
     }
 
     fn icons(&self, cx: &mut App, f: &mut dyn FnMut(&mut (dyn ItemIcons + 'static), &mut App)) {
