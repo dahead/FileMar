@@ -3,9 +3,10 @@
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
 //! settings, the place of the rename field on a tile, what the hover preview needs (its workers' answers, a
 //! repaint for every move of the pointer over a video, and its end when the folder or the view is left) and
-//! playback: a click on the round button of a video's tile plays the video there, pauses it or lets it go on (the
-//! press is the button's alone, so it neither selects nor opens the item), a plain click on the progress line of
-//! the playing tile jumps to that place, Esc and a double click (which opens the video in its program) end it,
+//! playback: a plain click on a video's tile plays the video there beside selecting it, the round button of the
+//! tile in the player pauses the video or lets it go on (the press is the button's alone, so it neither selects
+//! nor opens the item), a plain click on the paused tile lets it go on too, one on the progress line of the
+//! playing tile jumps to that place, Esc and a double click (which opens the video in its program) end it,
 //! the list's tab giving way to another one pauses it, and leaving the folder or the view ends it.
 
 use super::{PREFS, VideoWall};
@@ -85,7 +86,7 @@ impl ViewMouse for VideoWall {
         let at = V2::from_point(e.position);
         if let Some(pressed) = self.pressed.take() {
             if self.button_under(vcx, at).is_some_and(|key| key == pressed) {
-                self.button_clicked(vcx, pressed);
+                self.button_clicked(vcx);
             }
             return false;
         }
@@ -108,32 +109,27 @@ impl VideoWall {
         viewport.layout().item_rect(row).translate(viewport.origin())
     }
 
-    /// The video whose button is at window point `p`: the button of the hovered tile. There is none where
-    /// playing in the tiles is switched off.
+    /// The video whose button is at window point `p`: the button of the hovered tile, which only the tile of the
+    /// video in the player has (playing or paused).
     fn button_under(&self, vcx: &ViewMut<'_>, p: V2) -> Option<VideoKey> {
-        if !self.prefs.play {
-            return None;
-        }
         let row = vcx.core.pointer().hovered?;
-        let key = video_in(vcx, row)?;
+        let key = video_in(vcx, row).filter(|key| self.player.plays(key))?;
         media_tiles::button_hit(Self::tile_of(vcx, row), p).then_some(key)
     }
 
-    /// A click on the button of video `key`: the playing video pauses or goes on, any other video plays from its
-    /// start in its place.
-    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>, key: VideoKey) {
-        match self.player.sign().filter(|_| self.player.plays(&key)) {
+    /// A click on the button of the video in the player: it pauses or goes on.
+    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>) {
+        match self.player.sign() {
             Some(ButtonSign::Pause) => self.player.pause(),
             Some(ButtonSign::Play) => self.player.resume(),
-            None => self.play(vcx, key),
+            None => {}
         }
         vcx.notify();
     }
 
-    /// Plays video `key` from its start in its tile, in place of the one that plays.
-    fn play(&mut self, vcx: &mut ViewMut<'_>, key: VideoKey) {
+    /// Plays video `key` from its start in its tile in `row`, in place of the one that plays.
+    fn play(&mut self, vcx: &mut ViewMut<'_>, key: VideoKey, row: Row) {
         let shown = vcx.core.shown().view();
-        let Some(row) = vcx.core.pointer().hovered else { return };
         let Some(item) = row.item(shown) else { return };
         let Some(decoder) = self.preview.decoder(&self.prefs) else { return };
         let tile = Self::tile_of(vcx, row);
@@ -145,16 +141,28 @@ impl VideoWall {
         self.player.start(start, vcx.host().videos(), vcx.core.view_sender(crate::ID));
     }
 
-    /// A plain click on the tile in `row`, released at `at`: on the progress line of the playing video's tile it
-    /// jumps to the place clicked. Everything else of the click is the list's.
+    /// A plain click on the tile in `row`, released at `at`, beside what the list does with it (it selects the
+    /// item). A video that is not in the player plays from its start, where playing in the tiles is switched on.
+    /// In the tile of the video in the player a click on the progress line jumps to the place clicked; elsewhere
+    /// it lets a paused video go on and leaves a running one alone, which only its button pauses.
     fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
-        let Some(key) = video_in(vcx, row).filter(|key| self.player.plays(key)) else { return };
-        if let Some((fraction, facts)) =
-            media_tiles::progress_hit(Self::tile_of(vcx, row), at).zip(self.preview.facts_of(&key))
-        {
-            self.player.jump(VideoPosition::at_fraction(fraction, facts.duration));
-            vcx.notify();
+        let Some(key) = video_in(vcx, row) else { return };
+        if !self.player.plays(&key) {
+            if self.prefs.play {
+                self.play(vcx, key, row);
+                vcx.notify();
+            }
+            return;
         }
+        let jump = media_tiles::progress_hit(Self::tile_of(vcx, row), at).zip(self.preview.facts_of(&key));
+        if let Some((fraction, facts)) = jump {
+            self.player.jump(VideoPosition::at_fraction(fraction, facts.duration));
+        } else if self.player.sign() == Some(ButtonSign::Play) {
+            self.player.resume();
+        } else {
+            return;
+        }
+        vcx.notify();
     }
 }
 

@@ -2,14 +2,15 @@
 //! the tiles' grid: presses, moves, releases and the wheel are handed on, but the bare wheel over the button of the
 //! track in the player, which changes the loudness by a step per notch. Its keys are the list's too. Its own
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
-//! settings, the place of the rename field on a tile, its workers' answers, and the player: a click on a tile's
-//! round button plays its track from the start, pauses it or lets it go on (the press is the button's alone, so
-//! it neither selects nor opens the item), a plain click into the waveform of the track in the player jumps to
-//! that place, Esc ends what plays, a double click (which opens the item in its program) pauses it, the list's
-//! tab giving way to another one pauses the track the view started, and leaving the folder or the view ends it
+//! settings, the place of the rename field on a tile, its workers' answers, and the player: a plain click on a
+//! track's tile plays it from the start beside selecting it, the round button of the tile in the player pauses
+//! the track or lets it go on (the press is the button's alone, so it neither selects nor opens the item), a
+//! plain click on the paused tile lets it go on too, one into the waveform of the track in the player jumps to
+//! that place, Esc ends what plays, a double click (which opens the item in its program) ends the track its
+//! first click started and pauses any other, the list's tab giving way to another one pauses the track the view started, and leaving the folder or the view ends it
 //! (by dropping its `Started`).
 
-use super::{AudioWall, PREFS, Started};
+use super::{AudioWall, ByClick, PREFS, Started};
 use crate::model::{AudioPrefs, TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
 use crate::paint::{button_sign, track_in, wave_hit};
 use crate::tracks::TrackMsg;
@@ -56,10 +57,22 @@ impl ViewMouse for AudioWall {
                 self.pressed = Some(key);
                 return PressTo::Taken;
             }
-            // A double click opens the item in its program: the player does not sound beside that.
+            // A double click opens the item in its program: the player does not sound beside that. The track its
+            // first click started ends, any other one pauses.
             let audio = vcx.host().audio();
-            if e.click_count >= 2 && audio.state().active().is_some_and(|now| now.phase() != Phase::Paused) {
-                audio.pause();
+            if e.click_count >= 2 {
+                match self.by_click.take() {
+                    Some(ByClick::Started) => {
+                        audio.stop();
+                        self.started = None;
+                    }
+                    Some(ByClick::Resumed) | None => {
+                        if audio.state().active().is_some_and(|now| now.phase() != Phase::Paused) {
+                            audio.pause();
+                        }
+                    }
+                }
+                vcx.notify();
             }
         }
         PressTo::Rows
@@ -82,15 +95,16 @@ impl ViewMouse for AudioWall {
             return false;
         }
         let at = V2::from_point(e.position);
+        self.by_click = None;
         if let Some(pressed) = self.pressed.take() {
             if self.button_under(vcx, at).is_some_and(|key| key == pressed) {
-                self.button_clicked(vcx, pressed);
+                self.button_clicked(vcx);
             }
             return false;
         }
         let plain_click = e.click_count == 1 && !e.modifiers.modified();
         if plain_click && let Some(row) = vcx.core.pointer().pressed {
-            self.clicked(vcx, row, at);
+            self.by_click = self.clicked(vcx, row, at);
         }
         true
     }
@@ -126,43 +140,53 @@ impl AudioWall {
         viewport.layout().item_rect(row).translate(viewport.origin())
     }
 
-    /// The track whose button is at window point `p`: the button of the hovered tile or of the tile in the
-    /// player, the only ones that show it.
+    /// The track whose button is at window point `p`: the button of the hovered tile, which only the tile of the
+    /// track in the player has (playing or paused).
     fn button_under(&self, vcx: &ViewMut<'_>, p: V2) -> Option<TrackKey> {
         let row = vcx.core.pointer().hovered?;
         let key = track_in(vcx, row)?;
-        media_tiles::button_hit(Self::tile_of(vcx, row), p).then_some(key)
+        let in_player = vcx.host().audio().state().active().is_some_and(|now| *now.track() == key.path);
+        (in_player && media_tiles::button_hit(Self::tile_of(vcx, row), p)).then_some(key)
     }
 
-    /// A click on the button of track `key`: the track in the player pauses or goes on, any other track plays
-    /// from its start in its place.
-    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>, key: TrackKey) {
+    /// A click on the button of the track in the player: it pauses or goes on.
+    fn button_clicked(&mut self, vcx: &mut ViewMut<'_>) {
         let audio = vcx.host().audio();
-        let state = audio.state();
-        match state.active().filter(|now| *now.track() == key.path).map(|now| button_sign(now.phase())) {
+        match audio.state().active().map(|now| button_sign(now.phase())) {
             Some(ButtonSign::Pause) => audio.pause(),
             Some(ButtonSign::Play) => audio.resume(),
-            None => {
-                audio.set_volume(self.prefs.volume);
-                // The track started before, if it still plays, ends by the new one taking its place.
-                self.started = Some(Started::play(key.path, audio));
-            }
+            None => {}
         }
         vcx.notify();
     }
 
-    /// A plain click on the tile in `row`, released at `at`: in the waveform of the track in the player it jumps
-    /// to the place clicked. Everything else of the click is the list's.
-    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) {
-        let Some(key) = track_in(vcx, row) else { return };
+    /// A plain click on the tile in `row`, released at `at`, beside what the list does with it (it selects the
+    /// item); returns what it did to the player. A track that is not in the player plays from its start. In the
+    /// tile of the track in the player a click into the waveform jumps to the place clicked; elsewhere it lets a
+    /// paused track go on and leaves a playing one alone, which only its button pauses.
+    fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) -> Option<ByClick> {
+        let key = track_in(vcx, row)?;
         let audio = vcx.host().audio();
         let state = audio.state();
-        let Some(now) = state.active().filter(|now| *now.track() == key.path) else { return };
+        let Some(now) = state.active().filter(|now| *now.track() == key.path) else {
+            audio.set_volume(self.prefs.volume);
+            // The track started before, if it still plays, ends by the new one taking its place.
+            self.started = Some(Started::play(key.path, audio));
+            vcx.notify();
+            return Some(ByClick::Started);
+        };
         let length = now.length().or(self.tracks.info(&key).and_then(|info| info.tags.length));
         if let Some((fraction, length)) = wave_hit(Self::tile_of(vcx, row), at).zip(length) {
             audio.seek(TrackPosition::at_fraction(fraction, length));
             vcx.notify();
+            return None;
         }
+        if now.phase() != Phase::Paused {
+            return None;
+        }
+        audio.resume();
+        vcx.notify();
+        Some(ByClick::Resumed)
     }
 }
 

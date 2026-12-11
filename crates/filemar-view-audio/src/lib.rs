@@ -2,11 +2,12 @@
 //! many in a line as the list's width holds. A track's tile is filled by its cover: the picture in the file, else
 //! the folder's `cover.jpg` or `folder.jpg`, else a drawn tile with the title on a color made from the album's
 //! name ([`tracks`]); folders and other files are plain dark tiles with icon and name. A tile shows no text until
-//! the pointer is over it: then its title, artist and length stand on a dark fade above its lower edge, and a
-//! round button with a play sign in its middle. A click on that button plays the track from its start through
-//! the program's one player; the button then shows a pause sign and stays, and a click on it pauses the track or
-//! lets it go on. A click elsewhere on a tile selects it and a double click opens it in its program, as in every
-//! view. Esc ends the track, and so does leaving the folder or the view or closing the tab ([`Started`]);
+//! the pointer is over it: then its title, artist and length stand on a dark fade above its lower edge. A plain
+//! click on a track's tile selects it, as in every view, and plays the track from its start through the
+//! program's one player. Only the tile of the track in the player has a round button in its middle: the pause
+//! sign while it plays, the play sign while it is paused; a click on it pauses the track or lets it go on, and so
+//! does a click on the paused tile beside it. A double click opens the item in its program, as in every view, and
+//! takes back what its first click did to the player ([`ByClick`]). Esc ends the track, and so does leaving the folder or the view or closing the tab ([`Started`]);
 //! showing another tab pauses it, scrolling changes nothing. The tile of the track in
 //! the player shows the track's waveform along its lower edge as its progress line, and a click into it jumps to
 //! that place ([`waves`]); a tile the pointer rests on shows its waveform too. Nothing sounds on hovering. The
@@ -91,8 +92,18 @@ pub(crate) struct AudioWall {
     started: Option<Started>,
     /// The track whose button the pointer went down on and has not come up from yet.
     pressed: Option<TrackKey>,
+    /// What the last click on a tile did to the player, for the double click it may turn out to begin.
+    by_click: Option<ByClick>,
     /// The wheel's turning over the button of the track in the player, on its way to a step of the loudness.
     volume_wheel: VolumeWheel,
+}
+
+/// What a plain click on a tile did to the player. A double click opens the item in its program, so it takes back
+/// what its first click did: a track that click started ends, one it let go on pauses again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ByClick {
+    Started,
+    Resumed,
 }
 
 /// A track a view put into the player. Dropping it (the view or its folder is left, the tab is closed) ends the

@@ -5294,7 +5294,7 @@ msgid "video.play"
 msgstr "Play in the tile"
 
 msgid "video.play_help"
-msgstr "The round button in the middle of a video's tile plays the video there, without sound; a second click on it pauses, Esc ends the video"
+msgstr "A click on a video's tile plays the video there, without sound; the round button in its middle pauses it, Esc ends the video"
 
 msgid "video.preview"
 msgstr "Preview on hover"

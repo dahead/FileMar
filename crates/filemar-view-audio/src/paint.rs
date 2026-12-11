@@ -211,11 +211,10 @@ fn paint_tiles(
                         (None, Some(progress)) => media_tiles::progress_line(pt, tile, progress),
                         (None, None) => {}
                     }
-                    // The button: always in the tile in the player, else while the pointer is over the tile.
-                    match playing {
-                        Some(now) => media_tiles::play_button(pt, tile, button_sign(now.phase())),
-                        None if st.hovered => media_tiles::play_button(pt, tile, ButtonSign::Play),
-                        None => {}
+                    // The button, only in the tile of the track in the player: pause while it plays, play while it
+                    // is paused.
+                    if let Some(now) = playing {
+                        media_tiles::play_button(pt, tile, button_sign(now.phase()));
                     }
                     media_tiles::picture_marks(vcx, pt, tile, item);
                 }

@@ -5294,7 +5294,7 @@ msgid "video.play"
 msgstr "Abspielen in der Kachel"
 
 msgid "video.play_help"
-msgstr "Der runde Knopf in der Mitte der Kachel eines Videos spielt es dort ohne Ton ab; ein zweiter Klick darauf pausiert, Esc beendet es"
+msgstr "Ein Klick auf die Kachel eines Videos spielt es dort ohne Ton ab; der runde Knopf in ihrer Mitte pausiert, Esc beendet es"
 
 msgid "video.preview"
 msgstr "Vorschau beim Überfahren"

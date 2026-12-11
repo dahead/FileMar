@@ -3,8 +3,10 @@
 //! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
 //! it: then its name, length and picture size stand on a dark fade along its lower edge, and once the pointer
 //! rests there the tile shows stills of the video, chosen by where the pointer is across the tile ([`preview`]).
-//! The hovered video's tile has a round button with a play sign in its middle: a click on it plays the video
-//! there, without sound, and then pauses it or lets it go on; a click on the tile beside the button only selects.
+//! A plain click on a video's tile selects it, as in every view, and plays the video there, without sound. Only
+//! the tile of the video in the player has a round button in its middle: the pause sign while the pointer is over
+//! the running video, the play sign of a paused one; a click on it pauses the video or lets it go on, and so does
+//! a click on the paused tile beside it.
 //! A click on the line along the playing tile's lower edge jumps to that place, Esc ends the video, and so does
 //! leaving the folder or scrolling the tile out of view; the list's tab giving way to another one pauses it
 //! ([`player`]). The view scans nothing: items, order and selection

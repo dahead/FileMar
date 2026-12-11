@@ -43,20 +43,20 @@ Aussehen und Bedienung:
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
   Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle. Die Standbilder sind Keyframes: ein
   kurzes Video mit nur einem Keyframe zeigt zehnmal dasselbe Bild.
-- **Abspielen** (vorhanden): die überfahrene Kachel eines Videos zeigt in ihrer Mitte einen runden Knopf mit
-  Play-Zeichen. Ein Klick darauf spielt das Video in der Kachel ab, ohne Ton; der Knopf zeigt dann das
-  Pause-Zeichen, ein Klick darauf pausiert und setzt fort. Der Druck auf den Knopf gehört ihm allein: er markiert,
-  öffnet und zieht nichts; der Klick auf die Kachel daneben markiert nur. Solange das Video läuft, ist der Knopf nur
-  beim Überfahren zu sehen, in der pausierten Kachel steht er auch ohne Maus. Das Thumbnail bleibt stehen, bis das
-  erste Bild da ist, dann wird in 200 ms übergeblendet. Esc stoppt, ein Klick auf die Fortschrittslinie (die
-  unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
-  Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos (die Kachel zeigt wieder ihr Thumbnail), beim
-  Start eines anderen Videos und beim Doppelklick. Beim Wechsel auf einen anderen Tab pausiert es
-  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter. Die Kachel des laufenden Videos zeigt statt
-  der Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt. Die Kachel eines pausierten Videos
-  hat die Vorschau wieder: neben dem Knopf wählt die Maus das Standbild, unter dem Knopf und ohne Maus steht das
-  angehaltene Bild; ein Klick auf die Fortschrittslinie springt an die Stelle des Standbilds. Umgesetzt am 2026-12-11, noch nicht im
-  laufenden Programm erprobt.
+- **Abspielen** (vorhanden; seit 2026-12-11 ohne Play-Knopf beim Überfahren, noch nicht im laufenden Programm
+  erprobt): ein einfacher Klick auf die Kachel eines Videos markiert sie wie in jeder Ansicht und spielt das Video
+  in der Kachel ab, ohne Ton. Strg- und Umschalt-Klick markieren nur, Ziehen startet nichts. Einen runden Knopf hat
+  nur die Kachel des Videos im Spieler: beim Überfahren des laufenden Videos das Pause-Zeichen, in der pausierten
+  Kachel das Play-Zeichen, auch ohne Maus. Nur der Knopf pausiert; der Druck auf ihn gehört ihm allein, er
+  markiert, öffnet und zieht nichts. Ein Klick auf den Knopf oder daneben auf die pausierte Kachel setzt fort. Das
+  Thumbnail bleibt stehen, bis das erste Bild da ist, dann wird in 200 ms übergeblendet. Esc stoppt, ein Klick auf
+  die Fortschrittslinie (die unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft immer nur ein Video;
+  scrollt die Kachel aus dem Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos (die Kachel zeigt
+  wieder ihr Thumbnail), beim Start eines anderen Videos und beim Doppelklick. Beim Wechsel auf einen anderen Tab
+  pausiert es (`ListChange::Hidden`) und geht erst auf einen Klick weiter. Die Kachel des laufenden Videos zeigt
+  statt der Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt. Die Kachel eines pausierten
+  Videos hat die Vorschau wieder: neben dem Knopf wählt die Maus das Standbild, unter dem Knopf und ohne Maus steht
+  das angehaltene Bild; ein Klick auf die Fortschrittslinie springt an die Stelle des Standbilds.
 - **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
 - **Server und Archive:** nur Thumbnails, weder Vorschau noch Abspielen.
@@ -149,17 +149,19 @@ Aussehen und Bedienung:
   unteren Rand, einmal auf einem Worker berechnet und im Cache abgelegt. Sie erscheint in der Kachel des Stücks im
   Spieler (hell bis zur erreichten Stelle) und in der Kachel, auf der die Maus 150 ms ruht. Ein Klick in sie
   springt an die Stelle. Bis sie berechnet ist, zeigt die spielende Kachel die schlichte Fortschrittslinie.
-- **Abspielen:** die überfahrene Kachel zeigt in ihrer Mitte einen runden Knopf mit Play-Zeichen. Ein Klick darauf
-  spielt die Datei von vorn ab; der Knopf zeigt dann das Pause-Zeichen und bleibt stehen, auch ohne Maus, ein
-  Klick darauf pausiert und setzt fort. Der Druck auf den Knopf gehört ihm allein: er markiert, öffnet und zieht
-  nichts. Esc stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler ist nur mit dem Rahmen
-  markiert, nicht getönt.
+- **Abspielen** (seit 2026-12-11 ohne Play-Knopf beim Überfahren): ein einfacher Klick auf die Kachel eines Stücks
+  markiert sie wie in jeder Ansicht und spielt die Datei von vorn ab. Strg- und Umschalt-Klick markieren nur,
+  Ziehen startet nichts. Einen runden Knopf hat nur die Kachel des Stücks im Spieler, auch ohne Maus: das
+  Pause-Zeichen, solange es spielt, das Play-Zeichen, solange es pausiert ist. Nur der Knopf pausiert; der Druck
+  auf ihn gehört ihm allein, er markiert, öffnet und zieht nichts. Ein Klick auf den Knopf oder daneben auf die
+  pausierte Kachel setzt fort. Esc stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler ist nur
+  mit dem Rahmen markiert, nicht getönt.
 - **Lautstärke:** das bloße Mausrad über dem runden Knopf des Stücks im Spieler ändert die Lautstärke, je Raste
   um 10 % (10 bis 100 %), und merkt sie in den Einstellungen der View. Überall sonst auf der Kachel scrollt das
   Rad die Liste, Strg+Mausrad zoomt auch über dem Knopf. Einen Regler in der Kachel gibt es nicht.
-- **Klick und Doppelklick** auf die Kachel neben dem Knopf sind die der Liste: der Klick markiert, Doppelklick und
-  Enter öffnen immer das Standardprogramm (ein spielendes Stück pausiert dabei), Strg und Umschalt markieren wie
-  in jeder Ansicht.
+- **Doppelklick und Enter** öffnen immer das Standardprogramm. Der Doppelklick nimmt zurück, was sein erster
+  Klick am Spieler getan hat: ein damit gestartetes Stück endet, ein damit fortgesetztes pausiert wieder; ein
+  anderes spielendes Stück pausiert. Strg und Umschalt markieren wie in jeder Ansicht.
 - **Ende und Pause des Stücks:** es endet an seinem Ende, bei Esc, beim Verlassen des Ordners oder der Ansicht und
   beim Schließen des Tabs. Beim Wechsel auf einen anderen Tab pausiert es (`ListChange::Hidden`, das die App
   einer Liste meldet, deren Tab nicht mehr zu sehen ist) und geht erst auf einen Klick auf den Knopf weiter. Beim

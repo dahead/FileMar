@@ -64,7 +64,7 @@ impl VideoWall {
             // The tiles ask for their thumbnails themselves; the icons of plain tiles are never thumbnails.
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
             pt.clipped(area, |pt| {
-                let hovered = Hovered { video: hovered.as_ref(), preview, buttons: self.prefs.play };
+                let hovered = Hovered { video: hovered.as_ref(), preview };
                 paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, hovered, playback);
                 let mut rows = RowsCx::of_view(vcx, &mut self.header);
                 rows.paint_band(pt, &frame);
@@ -97,8 +97,6 @@ struct Hovered<'a> {
     /// The video under the pointer, if it is over one.
     video: Option<&'a VideoKey>,
     preview: &'a Preview,
-    /// Whether the videos' tiles have the button that plays them.
-    buttons: bool,
 }
 
 impl<'a> Hovered<'a> {
@@ -182,12 +180,10 @@ fn paint_tiles(
                 }
                 media_tiles::picture_marks(vcx, pt, tile, item);
             }
-            // The button: in the hovered video's tile, and in a paused video's tile also without the pointer.
+            // The button, only in the tile of the video in the player: the pause sign while the pointer is over
+            // the running video, the play sign of a paused one also without the pointer.
             let over_video = st.hovered && hovered.video.is_some();
-            let sign = match playback {
-                Some(playback) => Some(playback.sign).filter(|&sign| over_video || sign == ButtonSign::Play),
-                None => (over_video && hovered.buttons).then_some(ButtonSign::Play),
-            };
+            let sign = playback.map(|playback| playback.sign).filter(|&sign| over_video || sign == ButtonSign::Play);
             if let Some(sign) = sign {
                 media_tiles::play_button(pt, tile, sign);
             }
