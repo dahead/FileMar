@@ -52,8 +52,10 @@ Aussehen und Bedienung:
   unteren 14 Punkte der Kachel) springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
   Bild oder wechselt der Ordner, endet es, ebenso am Ende des Videos (die Kachel zeigt wieder ihr Thumbnail), beim
   Start eines anderen Videos und beim Doppelklick. Beim Wechsel auf einen anderen Tab pausiert es
-  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter. Die spielende Kachel zeigt statt der
-  Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt. Umgesetzt am 2026-12-11, noch nicht im
+  (`ListChange::Hidden`) und geht erst auf einen Klick auf den Knopf weiter. Die Kachel des laufenden Videos zeigt statt
+  der Standbilder ihr Video und ist nur mit dem Rahmen markiert, nicht getönt. Die Kachel eines pausierten Videos
+  hat die Vorschau wieder: neben dem Knopf wählt die Maus das Standbild, unter dem Knopf und ohne Maus steht das
+  angehaltene Bild; ein Klick auf die Fortschrittslinie springt an die Stelle des Standbilds. Umgesetzt am 2026-12-11, noch nicht im
   laufenden Programm erprobt.
 - **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.

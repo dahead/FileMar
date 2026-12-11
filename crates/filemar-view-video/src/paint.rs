@@ -2,7 +2,8 @@
 //! view (a video's thumbnail cropped to the tile, else a plain tile with icon and name; over the hovered tile its
 //! name, length and picture size, and once the pointer rests there the still of the place the pointer chooses with
 //! a line that shows it; in the playing tile the video's frame, faded in over the thumbnail, with a line that
-//! shows how far it is; in the middle of a hovered video's tile the round button with the play sign, or the pause
+//! shows how far it is; a paused video's tile shows its stills like any other while the pointer is on it beside
+//! the button, and its frame under the button and without the pointer; in the middle of a hovered video's tile the round button with the play sign, or the pause
 //! sign while its video plays, and the play sign in a paused video's tile also without the pointer; the selection,
 //! focus and drop marks), the rubber band, the empty folder's message and the
 //! scroll bar. A playing video whose tile is gone or out of view ends here.
@@ -47,8 +48,8 @@ impl VideoWall {
         }
         self.player.advance(window, now);
         let hovered = vcx.core.pointer().hovered.and_then(|row| video_in(vcx, row));
-        // The playing tile shows its video, not stills of it.
-        let resting = hovered.clone().filter(|key| !self.player.plays(key));
+        // The running video's tile shows its video, not stills of it; a paused one's has the preview again.
+        let resting = hovered.clone().filter(|key| !self.player.runs(key));
         self.preview.rest_on(vcx, resting, &self.prefs, now);
         self.preview.drop_retired(window);
         let preview = &self.preview;
@@ -139,15 +140,17 @@ fn paint_tiles(
         };
         let playback = playback.filter(|playback| playback.item == item);
         let (look, fraction) = if st.hovered { hovered.look(tile, pointer) } else { (Look::default(), 0.0) };
-        // The still under the pointer (the playing tile shows none), else the thumbnail.
-        let still = look.still.filter(|_| playback.is_none());
+        // The still under the pointer, else the thumbnail. The running video's tile shows no still, a paused
+        // one's none under its button: there its frame stays, as it does right after the click that paused it.
+        let previews = playback.is_none_or(|playback| playback.paused() && !media_tiles::button_hit(tile, pointer));
+        let still = look.still.filter(|_| previews);
         let below = match (still, &thumbnail) {
             (Some((image, size)), _) => Some(Picture { image, width: size.width(), height: size.height() }),
             (None, Some(icon)) => Some(Picture { image: &icon.image, width: icon.width, height: icon.height }),
             (None, None) => None,
         };
-        // The playing video's frame goes over it, and hides it once it has faded in.
-        let played = playback.and_then(|playback| playback.shown);
+        // The playing video's frame goes over it, and hides it once it has faded in; a still takes its place.
+        let played = playback.and_then(|playback| playback.shown).filter(|_| still.is_none());
         let below = below.filter(|_| !played.is_some_and(|shown| shown.opaque));
         pt.clipped(tile, |pt| {
             pt.rect(tile, 0.0, media_tiles::TILE);
@@ -165,12 +168,13 @@ fn paint_tiles(
                     let facts = look.facts.as_ref().map(facts_text).unwrap_or_default();
                     media_tiles::hover_row(pt, tile, vcx.display_name(item), &facts);
                 }
-                // How far the playing video is (once its length is known), else the place of the still.
-                let progress = match playback {
-                    Some(playback) => played
+                // The place of the still, else how far the playing video is (once its length is known).
+                let progress = match (still, playback) {
+                    (Some(_), _) => Some(fraction),
+                    (None, Some(playback)) => played
                         .zip(hovered.preview.facts_of(playback.key))
                         .map(|(shown, facts)| shown.at.fraction_of(facts.duration)),
-                    None => still.map(|_| fraction),
+                    (None, None) => None,
                 };
                 if let Some(progress) = progress {
                     media_tiles::progress_line(pt, tile, progress);

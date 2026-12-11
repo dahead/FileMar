@@ -274,6 +274,13 @@ pub(crate) struct Playback<'a> {
     pub(crate) sign: ButtonSign,
 }
 
+impl Playback<'_> {
+    /// Whether the video is held where it is.
+    pub(crate) fn paused(self) -> bool {
+        self.sign == ButtonSign::Play
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Player {
     playing: Option<Playing>,
@@ -324,6 +331,11 @@ impl Player {
     /// Whether the video `key` is the one that plays (paused or not).
     pub(crate) fn plays(&self, key: &VideoKey) -> bool {
         self.playing.as_ref().is_some_and(|playing| playing.key == *key)
+    }
+
+    /// Whether the video `key` is the one that plays and it is not paused.
+    pub(crate) fn runs(&self, key: &VideoKey) -> bool {
+        self.playing.as_ref().is_some_and(|playing| playing.key == *key && !playing.paused)
     }
 
     /// What a click on the button of the playing video's tile does: pause it, or let the paused one go on.
