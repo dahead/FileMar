@@ -444,7 +444,14 @@ publish:
 	release="$$(get "/releases/tags/$$tag")"
 	if [[ -z "$$release" ]]; then
 	    # The release is made on the tag of the built commit: without it, GitHub would tag the tip of main.
-	    [[ -n "$$(get "/git/ref/tags/$$tag")" ]] || die "the tag $$tag is not in $(REPO) on GitHub: tag the built commit and push it there first (git tag $$tag <commit>; git push <github remote> $$tag)"
+	    if [[ -z "$$(get "/git/ref/tags/$$tag")" ]]; then
+	        git -C "$$root" rev-parse --verify --quiet "refs/tags/$$tag^{commit}" > /dev/null || die "the tag $$tag exists neither in $(REPO) on GitHub nor here: tag the built commit first (git tag $$tag <commit>)"
+	        echo "push the tag $$tag to $(REPO)"
+	        # The token reaches git through the environment, not the command line, where other users could read it.
+	        dry || FILEMAR_PUSH_TOKEN="$$token" GIT_TERMINAL_PROMPT=0 git -C "$$root" -c credential.helper= \
+	            -c credential.helper='!f() { echo username=x-access-token; echo "password=$$FILEMAR_PUSH_TOKEN"; }; f' \
+	            push "https://github.com/$(REPO).git" "refs/tags/$$tag" || die "cannot push the tag $$tag to $(REPO)"
+	    fi
 	    notes="$$(jq -rs 'map(.notes // "") | map(select(. != "")) | .[0] // ""' "$${manifests[@]}")"
 	    echo "create release $$tag in $(REPO) (on the tag $$tag)"
 	    if dry; then release='{"id": 0, "assets": []}'; else
