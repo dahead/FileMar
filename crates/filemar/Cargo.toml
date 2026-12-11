@@ -28,6 +28,7 @@ filemar-view-timeline.workspace = true
 filemar-view-space.workspace = true
 filemar-view-library.workspace = true
 filemar-view-calendar.workspace = true
+filemar-view-video.workspace = true
 filemar-remote = { path = "../filemar-remote" }
 gpui.workspace = true
 gpui_platform.workspace = true

@@ -976,6 +976,9 @@ msgstr ""
 msgid "cmd.treemap"
 msgstr ""
 
+msgid "cmd.videos"
+msgstr ""
+
 msgid "cmd.zoom_in"
 msgstr ""
 

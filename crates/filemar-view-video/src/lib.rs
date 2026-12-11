@@ -1,0 +1,59 @@
+//! The video view (`MODE`, its UI-free [`model`]): a folder as a wall of large 16:9 tiles without borders or gaps,
+//! as many in a line as the list's width holds. A video's tile is filled by its thumbnail, cropped to the tile;
+//! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
+//! it: then its name stands on a dark fade along its lower edge. The view scans nothing: items, order and selection
+//! are the list's, and its tiles are the list's own grid (`filemar_view::media_tiles`), so selecting, the rubber
+//! band, dragging, dropping, the keyboard and scrolling work as in the icon views. Zooming steps through the
+//! view's own tile widths, kept in its section of the settings. [`paint`] paints a frame, [`list_view`] is the
+//! view's interface, [`theme`] its sizes and colors.
+
+mod list_view;
+mod model;
+mod paint;
+mod theme;
+
+use crate::model::VideoPrefs;
+use filemar_core::settings::{ModeId, ViewId};
+use filemar_core::view_sections::Section;
+use filemar_view::registry::{DeepUse, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::rows::Header;
+use filemar_view::view_submenu::SubmenuPart;
+use std::sync::Arc;
+
+/// The view's id, the name of its section of the settings.
+pub(crate) const ID: ViewId = ViewId::new("video");
+
+/// The view's mode.
+pub(crate) const MODE: ModeId = ModeId::new("Videos");
+
+/// The view's section of the settings.
+pub(crate) const PREFS: Section<VideoPrefs> = Section::new(ID);
+
+/// The view's registration.
+pub const SPEC: ViewSpec = ViewSpec {
+    id: ID,
+    modes: &[ModeSpec {
+        mode: MODE,
+        label: filemar_i18n::tr_mark!("cmd.videos"),
+        submenu: None,
+        part: SubmenuPart::First,
+    }],
+    commands: &[],
+    make: make_of::<VideoWall>,
+    empty: empty_of::<VideoWall>,
+    folder_look: false,
+    stays_on_browse: false,
+    marks_type_ahead: false,
+    filter_marks: &[],
+    deep: DeepUse::Drops,
+    settings: None,
+};
+
+/// The view's state in one list.
+#[derive(Default)]
+pub(crate) struct VideoWall {
+    /// The view's section of the settings as it was when the view last heard of them.
+    prefs: Arc<VideoPrefs>,
+    /// The list's rows component paints its rubber band and scroll bar under a header; the wall shows none.
+    header: Header,
+}

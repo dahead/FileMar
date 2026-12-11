@@ -976,6 +976,9 @@ msgstr "Extras"
 msgid "cmd.treemap"
 msgstr "Kacheldiagramm"
 
+msgid "cmd.videos"
+msgstr "Videos"
+
 msgid "cmd.zoom_in"
 msgstr "Vergrößern"
 

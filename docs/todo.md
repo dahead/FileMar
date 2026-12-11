@@ -52,18 +52,21 @@ Aussehen und Bedienung:
 Technik:
 
 - **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
-- **Gemeinsames Kachelteil:** Raster (Spalten aus Breite und Kachelgröße, sichtbarer Bereich, Kachel unter einem
-  Punkt), die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder kleinere Stufe), Hover-Zeile
-  und Fortschrittslinie liegen als gemeinsames Teil in `filemar-view`, weil die Audio-Ansicht dasselbe braucht.
-  Geteilt ist nur der Code, kein Wert. Das View-Crate enthält Storyboard, Bildstrom und die Stufentabelle der
-  16:9-Kacheln.
-- **Domänentypen** (im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
+- **Gemeinsames Kachelteil** (vorhanden, `filemar_view::media_tiles`): die Kacheln sind das Raster der Liste
+  selbst, ohne Rand und Abstand (`Layout::flush_grid`), darum gehören Markieren, Gummiband, Ziehen, Tastatur und
+  Scrollen den Zeilen der Liste und sind nicht nachgebaut. Das Teil enthält das Raster aus Breite, Kachelbreite und
+  Form, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder kleinere Stufe), die Marken
+  für Markierung und Fokus und die Hover-Zeile; die Fortschrittslinie kommt mit der Vorschau dazu. Geteilt ist nur
+  der Code, kein Wert. Das View-Crate enthält Storyboard, Bildstrom und die Stufentabelle der 16:9-Kacheln.
+- **Domänentypen** (vorhanden, im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
   `VideoFacts` (Dauer, Bildgröße), `VideoFrame` (BGRA-Pixel und Stelle im Video, das Format von `RenderImage`),
   `Storyboard` (die Standbilder als ein Bild mit Zellen nebeneinander), `VideoError` (`NoDecoder`, `Unsupported`,
-  `Io`; `NoDecoder` führt zu einem einmaligen Hinweis).
-- **Bereich `Videos` im `Platform`-Trait** (blockierend, nur auf Workern): `facts`, `storyboard` und `play`; `play`
-  gibt einen `VideoStream` zurück, dessen `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet.
-  Die View erreicht den Bereich über einen Port `ViewHost::videos()`.
+  `Io`; `NoDecoder` führt zu einem einmaligen Hinweis), dazu `VideoPosition` (Stelle im Video), `StillCount`
+  (Zahl der Standbilder) und `VideoDecoder` (eine Variante je Decoder).
+- **Bereich `Videos` im `Platform`-Trait** (vorhanden, blockierend, nur auf Workern): `decoders`, `facts`,
+  `storyboard` und `play`, jeder Aufruf nennt den Decoder; `play` gibt einen `VideoStream` zurück, dessen
+  `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet. Die View erreicht den Bereich über den
+  Port `ViewHost::videos()`. Bis zu den Adaptern bieten beide Systeme keinen Decoder an.
 - **Linux:** `ffprobe` für die Fakten; ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung auf einen
   Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (zu messen; Ausweichlösung:
   zehn Einzelaufrufe); ein `ffmpeg`-Prozess, der rohe BGRA-Bilder in Kachelgröße mit 30 Bildern pro Sekunde in eine
@@ -82,15 +85,14 @@ Technik:
   „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): Vorschau beim Überfahren an oder aus, Abspielen bei
   Klick an oder aus, und der Decoder als Auswahl. Der Decoder ist ein Enum mit einer Variante je Decoder, den das
   System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße dieser View
-  steht im selben Abschnitt; geändert wird sie durch den Zoom.
+  steht im selben Abschnitt; geändert wird sie durch den Zoom. Vorhanden ist bisher nur die Kachelgröße; jeder
+  Schalter und die Auswahl des Decoders kommen mit dem Schritt, der sie wirksam macht.
 
 Schritte (je ein Commit):
 
-1. Domänentypen, Bereich `Videos` und Port `ViewHost::videos()`, noch ohne Adapter.
-2. Gemeinsames Kachelteil in `filemar-view` und die View mit Raster, Thumbnails, Hover-Zeile, Markierung, Tastatur
-   und ihrem Abschnitt der Einstellungen.
-3. Linux-Adapter für Fakten und Storyboard, dazu die Vorschau beim Überfahren.
-4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie.
+3. Linux-Adapter für Fakten und Storyboard, dazu die Vorschau beim Überfahren mit Dauer und Auflösung in der
+   Hover-Zeile, dem Schalter dafür und der Auswahl des Decoders.
+4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie und dem Schalter dafür.
 5. Windows-Adapter mit Media Foundation.
 
 ## 3. Ansicht für Audioordner

@@ -6,7 +6,7 @@
 //!   ([`view_cx`]), and the ports the app implements ([`view_host`]: settings, icons, tags; [`list_facts`]: what the
 //!   list knows beside the core).
 //! - What views share: the rows component ([`rows`]), item painting ([`paint`], [`marks`], [`icon`]), view parts
-//!   ([`view_parts`]), scans ([`scan_job`], [`node_tags`], [`subfolder_counts`]), tables built from the items ([`built`]), what a
+//!   ([`view_parts`]), the media views' tiles ([`media_tiles`]), scans ([`scan_job`], [`node_tags`], [`subfolder_counts`]), tables built from the items ([`built`]), what a
 //!   command acts on ([`item_targets`]), the file classes' colors ([`class_color`]), a file's age ([`file_age`]),
 //!   renames in a watcher's changes ([`item_fingerprint`]), the views' own commands ([`view_cmd`]), settings rows
 //!   ([`settings_rows`]), worker messages ([`view_link`]), the drawn worlds' pixel art ([`art`]) and the kit of the
@@ -28,6 +28,7 @@ pub mod item_targets;
 pub mod layout;
 pub mod list_facts;
 pub mod marks;
+pub mod media_tiles;
 pub mod node_tags;
 pub mod paint;
 pub mod pointer;

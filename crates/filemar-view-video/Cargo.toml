@@ -1,0 +1,20 @@
+[package]
+name = "filemar-view-video"
+description = "filemar's video view: a folder's videos as a wall of large tiles showing their thumbnails; decoding is the platform's, reached through the views' host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+filemar-i18n.workspace = true
+filemar-ui-base.workspace = true
+filemar-view.workspace = true
+gpui.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

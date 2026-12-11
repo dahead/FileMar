@@ -1,0 +1,168 @@
+//! The tiles of the media views (videos, music): large tiles that touch each other and the list's edges, one per
+//! shown item, laid out as the list's own grid, so selecting, the rubber band, dragging, the keyboard and scrolling
+//! are the list's rows'. Shared is the code only: the grid of a tile width and shape ([`tile_grid`]), one paint's
+//! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
+//! ([`TileSizes`]), a tile's states ([`state_marks`]) and the line of text over a hovered tile ([`hover_row`]).
+//! Every view has its own table of widths, its own shape and its own chosen width.
+
+use crate::layout::Layout;
+use crate::paint::ItemState;
+use crate::rows::Frame;
+use crate::view_cx::ViewMut;
+use filemar_core::zoom::ZoomStep;
+use filemar_fs::listing::row_of;
+use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::text::{Painter, Size, faded};
+use filemar_ui_base::theme::{Palette, metrics as m};
+use gpui::Rgba;
+use serde::{Deserialize, Serialize};
+
+/// The width of a tile in points as the user chose it by zooming: one step of a view's [`TileSizes`]. The tiles
+/// shown are this wide or a little wider, as they fill the list's width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TileWidth(u32);
+
+impl TileWidth {
+    pub const fn points(points: u32) -> TileWidth {
+        TileWidth(points)
+    }
+
+    pub fn as_points(self) -> f32 {
+        self.0 as f32
+    }
+}
+
+/// A view's zoom steps: its tile widths from the smallest to the largest.
+pub struct TileSizes(&'static [TileWidth]);
+
+impl TileSizes {
+    /// `steps` in rising order, at least one.
+    pub const fn new(steps: &'static [TileWidth]) -> TileSizes {
+        assert!(!steps.is_empty());
+        TileSizes(steps)
+    }
+
+    /// One zoom step from `width`: the next step of the table in that direction (a width between two steps, from
+    /// a file another version wrote, moves onto the nearer one that way); `None` at the end of the table.
+    pub fn step(&self, width: TileWidth, zoom: ZoomStep) -> Option<TileWidth> {
+        match zoom {
+            ZoomStep::In => self.0.iter().copied().find(|&s| s > width),
+            ZoomStep::Out => self.0.iter().copied().rev().find(|&s| s < width),
+        }
+    }
+
+    /// `width` limited to the table's range.
+    pub fn clamp(&self, width: TileWidth) -> TileWidth {
+        width.clamp(self.0[0], self.0[self.0.len() - 1])
+    }
+}
+
+/// The shape of a view's tiles: how many parts wide and how many high.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TileShape {
+    across: f32,
+    down: f32,
+}
+
+impl TileShape {
+    /// A video's picture: 16 wide, 9 high.
+    pub const WIDE: TileShape = TileShape { across: 16.0, down: 9.0 };
+    pub const SQUARE: TileShape = TileShape { across: 1.0, down: 1.0 };
+
+    /// The height of a tile `width` wide.
+    fn height(self, width: f32) -> f32 {
+        width * self.down / self.across
+    }
+}
+
+/// The grid of tiles of `shape` in a list `width` wide: as many in a line as are at least `tile` wide (one where
+/// the list is narrower), each stretched so the line fills the list.
+pub fn tile_grid(width: f32, tile: TileWidth, shape: TileShape) -> Layout {
+    let cols = ((width / tile.as_points()).floor() as usize).max(1);
+    let across = (width / cols as f32).max(1.0);
+    Layout::flush_grid(v2(across, shape.height(across)), cols)
+}
+
+/// Where the pointer is in a paint: its window position, and whether it is over the view.
+#[derive(Clone, Copy)]
+pub struct Pointer {
+    pub at: V2,
+    pub over: bool,
+}
+
+/// Makes `layout` the list's geometry for this paint of a view filling `area`: the scroll range, the item the
+/// keyboard moved to brought into view, where the content starts, and the row under the pointer. Returns the frame
+/// the view paints its tiles in.
+pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Pointer) -> Frame {
+    let core = &mut *vcx.core;
+    let n = core.shown().view().len();
+    core.viewport_mut().scroll_mut().update(layout.content_size(n, area.size()), area.size());
+    if let Some(item) = core.viewport_mut().scroll_mut().to_item.take()
+        && let Some(row) = row_of(core.shown().view(), item)
+    {
+        core.viewport_mut().scroll_mut().show(layout.item_rect(row), 0.0);
+    }
+    let origin = area.min - core.viewport().scroll().offset;
+    core.viewport_mut().set_origin(origin);
+    core.viewport_mut().set_layout(layout.clone());
+    core.viewport_mut().set_body(area);
+    core.pointer_mut().pos = pointer.at;
+    if core.pointer().band.is_none() {
+        let on = pointer.over && area.contains(pointer.at) && !core.viewport().scroll().on_bar(pointer.at);
+        core.pointer_mut().hovered = if on { layout.hit(pointer.at - origin, n) } else { None };
+    }
+    let viewport = Rect::from_min_size(core.viewport().scroll().offset, area.size());
+    Frame { layout, origin, viewport, clip: area }
+}
+
+/// Paints what a tile's state adds over its picture: the selection's tint and frame (gray in the unfocused half of
+/// a split view), the keyboard's ring, a drop's frame, and a light veil while pressed.
+pub fn state_marks(pt: &mut Painter, tile: Rect, st: ItemState, p: &Palette) {
+    let marked = st.selected || st.drop_target;
+    let color = if st.inactive && !st.drop_target { p.text_secondary } else { p.accent };
+    if marked {
+        pt.rect(tile, 0.0, faded(color, if st.pressed { 0.42 } else { 0.32 }));
+        pt.stroke(tile, 0.0, SELECTED_FRAME, color);
+    } else if st.pressed {
+        pt.rect(tile, 0.0, faded(WHITE, 0.08));
+    }
+    if st.focused {
+        let ring = tile.shrink2(v2(SELECTED_FRAME, SELECTED_FRAME));
+        pt.stroke(ring, 0.0, 1.0, WHITE);
+    }
+}
+
+/// Paints the line of text over the lower edge of a hovered tile: a dark fade with `name` on the left (shortened
+/// to fit) and `facts` on the right (left out where the tile is too narrow for both).
+pub fn hover_row(pt: &mut Painter, tile: Rect, name: &str, facts: &str) {
+    let line_h = pt.line_height(Size::Body);
+    let height = (line_h * HOVER_ROW_LINES).min(tile.height());
+    let band = Rect::from_min_max(v2(tile.left(), tile.bottom() - height), tile.max);
+    pt.gradient(band, 180.0, faded(BLACK, 0.0), faded(BLACK, HOVER_ROW_SHADE));
+    let y = tile.bottom() - m::CELL_PAD - line_h / 2.0;
+    let room = (tile.width() - 2.0 * m::CELL_PAD).max(0.0);
+    let facts_line = (!facts.is_empty()).then(|| pt.shape(facts, Size::Small, faded(WHITE, 0.8)));
+    let facts_w = facts_line.as_ref().map_or(0.0, |l| f32::from(l.width()));
+    // The facts stay whole; the name takes what is left, and all of it where that would be too little to read.
+    let facts_fit = facts_w > 0.0 && room - facts_w - m::ICON_GAP >= NAME_MIN;
+    let name_room = if facts_fit { room - facts_w - m::ICON_GAP } else { room };
+    let (line, _) = pt.name_line(name, WHITE, name_room);
+    pt.clipped(tile, |pt| {
+        pt.line(&line, tile.left() + m::CELL_PAD, y, Size::Body);
+        if let Some(facts_line) = facts_line.filter(|_| facts_fit) {
+            pt.line(&facts_line, tile.right() - m::CELL_PAD - facts_w, y, Size::Small);
+        }
+    });
+}
+
+const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+const BLACK: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
+/// Width of the frame around a selected tile.
+const SELECTED_FRAME: f32 = 2.0;
+/// Height of the hover row's fade in lines of text.
+const HOVER_ROW_LINES: f32 = 3.0;
+/// How dark the hover row's fade is at the tile's lower edge.
+const HOVER_ROW_SHADE: f32 = 0.78;
+/// The least room the name keeps beside the facts.
+const NAME_MIN: f32 = 80.0;

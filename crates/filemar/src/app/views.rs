@@ -6,6 +6,7 @@ use filemar_view::registry::ViewRegistry;
 
 static VIEWS: ViewRegistry = ViewRegistry::new(&[
     list::view_states::CLASSIC,
+    filemar_view_video::SPEC,
     filemar_view_space::SPEC,
     filemar_view_timeline::SPEC,
     filemar_view_calendar::SPEC,

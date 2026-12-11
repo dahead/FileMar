@@ -68,9 +68,9 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   `view_mouse`, `view_cx`), ports the app implements (`view_host`, `list_facts`), shared parts (`rows`, `paint`…),
   and the view `registry` (each view provides a `ViewSpec`; the app lists the specs once, see
   `crates/filemar/src/list/view_states.rs`).
-- `filemar-view-*` – one crate per special view (calendar, fps, library, metro, plat, scape, space, timeline), each
-  depending only on the layers above, not on the app or on each other. Each keeps its UI-free model (layout, rules,
-  physics, scans, settings records) in its own `model` module.
+- `filemar-view-*` – one crate per special view (calendar, fps, library, metro, plat, scape, space, timeline,
+  video), each depending only on the layers above, not on the app or on each other. Each keeps its UI-free model
+  (layout, rules, physics, scans, settings records) in its own `model` module.
 - `filemar` – the GPUI application binary that wires everything together (`app/`, `list/`, `tabs/`, `sidebar/`,
   `dialogs/`, `ops/`, `update/`, …).
 

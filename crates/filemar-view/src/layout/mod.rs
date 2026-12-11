@@ -26,7 +26,9 @@ pub enum Layout {
     /// below its head.
     List { row_h: f32, col_w: f32, rows: usize, groups: ListGroups },
     /// Cells filled left to right, scrolling down (tiles, icons); each group starts a new line below its head.
-    Grid { cell: V2, cols: usize, groups: GridGroups },
+    /// `margin` is the room around all cells, `gap` the room between two cells; both are zero where the cells
+    /// touch each other and the edges (the media views' tiles).
+    Grid { cell: V2, cols: usize, groups: GridGroups, margin: f32, gap: f32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,10 +76,10 @@ impl Layout {
                 let width = block.lines(rows).max(1) as f32 * col_w - GAP;
                 Rect::from_min_size(v2(M + block.before as f32 * col_w, M), v2(width, GROUP_HEAD))
             }
-            Layout::Grid { cell, cols, ref groups } => {
+            Layout::Grid { cell, cols, ref groups, margin, gap } => {
                 let block = groups.0.block(g, n);
-                let y = M + at * GROUP_HEAD + block.before as f32 * (cell.y + GAP);
-                Rect::from_min_size(v2(M, y), v2(cols as f32 * (cell.x + GAP) - GAP, GROUP_HEAD))
+                let y = margin + at * GROUP_HEAD + block.before as f32 * (cell.y + gap);
+                Rect::from_min_size(v2(margin, y), v2(cols as f32 * (cell.x + gap) - gap, GROUP_HEAD))
             }
         }
     }
@@ -87,8 +89,8 @@ impl Layout {
         let g = match *self {
             Layout::Details { row_h, top, ref groups, .. } => Self::details_group(p.y, row_h, top, groups)?.0,
             Layout::List { col_w, ref groups, .. } => groups.0.line_at(p.x - M, 0.0, col_w, n).0.group()?,
-            Layout::Grid { cell, ref groups, .. } => {
-                groups.0.line_at(p.y - M, GROUP_HEAD, cell.y + GAP, n).0.group()?
+            Layout::Grid { cell, ref groups, margin, gap, .. } => {
+                groups.0.line_at(p.y - margin, GROUP_HEAD, cell.y + gap, n).0.group()?
             }
         };
         self.group_head(g, n).contains(p).then_some(g)
@@ -147,12 +149,17 @@ impl Layout {
     /// Cells of size `cell`, as many in a line as fit, in the groups starting at `starts`.
     pub fn grid(cell: V2, viewport: V2, starts: GroupStarts) -> Layout {
         let cols = (((viewport.x - 2.0 * M + GAP) / (cell.x + GAP)).floor() as usize).max(1);
-        Layout::Grid { cell, cols, groups: GridGroups::new(starts, cols) }
+        Layout::Grid { cell, cols, groups: GridGroups::new(starts, cols), margin: M, gap: GAP }
     }
 
     /// A grid of `cols` cells in a line, not grouped.
     pub fn plain_grid(cell: V2, cols: usize) -> Layout {
-        Layout::Grid { cell, cols, groups: GridGroups::default() }
+        Layout::Grid { cell, cols, groups: GridGroups::default(), margin: M, gap: GAP }
+    }
+
+    /// A grid of `cols` cells in a line that touch each other and the edges, not grouped.
+    pub fn flush_grid(cell: V2, cols: usize) -> Layout {
+        Layout::Grid { cell, cols, groups: GridGroups::default(), margin: 0.0, gap: 0.0 }
     }
 
     pub fn content_size(&self, n: usize, viewport: V2) -> V2 {
@@ -163,9 +170,9 @@ impl Layout {
             Layout::List { col_w, rows, ref groups, .. } => {
                 v2(groups.0.lines(rows, n) as f32 * col_w + 2.0 * M, viewport.y)
             }
-            Layout::Grid { cell, cols, ref groups } => {
+            Layout::Grid { cell, cols, ref groups, margin, gap } => {
                 let heads = groups.0.starts().len() as f32 * GROUP_HEAD;
-                v2(viewport.x, heads + groups.0.lines(cols, n) as f32 * (cell.y + GAP) + 2.0 * M)
+                v2(viewport.x, heads + groups.0.lines(cols, n) as f32 * (cell.y + gap) + 2.0 * margin)
             }
         }
     }
@@ -182,10 +189,10 @@ impl Layout {
                 let y = M + Self::list_head(groups) + place.slot as f32 * row_h;
                 Rect::from_min_size(v2(M + place.line as f32 * col_w, y), v2(col_w - GAP, row_h))
             }
-            Layout::Grid { cell, cols, ref groups } => {
+            Layout::Grid { cell, cols, ref groups, margin, gap } => {
                 let place = groups.0.place(row, cols);
-                let y = M + place.heads as f32 * GROUP_HEAD + place.line as f32 * (cell.y + GAP);
-                Rect::from_min_size(v2(M + place.slot as f32 * (cell.x + GAP), y), cell)
+                let y = margin + place.heads as f32 * GROUP_HEAD + place.line as f32 * (cell.y + gap);
+                Rect::from_min_size(v2(margin + place.slot as f32 * (cell.x + gap), y), cell)
             }
         }
     }
@@ -208,8 +215,8 @@ impl Layout {
             Layout::List { col_w, rows, ref groups, .. } => {
                 lines(&groups.0, area.min.x - M, area.max.x - M, 0.0, col_w, rows)
             }
-            Layout::Grid { cell, cols, ref groups } => {
-                lines(&groups.0, area.min.y - M, area.max.y - M, GROUP_HEAD, cell.y + GAP, cols)
+            Layout::Grid { cell, cols, ref groups, margin, gap } => {
+                lines(&groups.0, area.min.y - margin, area.max.y - margin, GROUP_HEAD, cell.y + gap, cols)
             }
         }
     }
@@ -235,15 +242,15 @@ impl Layout {
                 let (block, column) = groups.0.line_at(p.x - M, 0.0, col_w, n);
                 block.line(column, rows).start().forward(slot)
             }
-            Layout::Grid { cell, cols, ref groups } => {
-                if p.x < M || p.y < M {
+            Layout::Grid { cell, cols, ref groups, margin, gap } => {
+                if p.x < margin || p.y < margin {
                     return None;
                 }
-                let col = ((p.x - M) / (cell.x + GAP)) as usize;
+                let col = ((p.x - margin) / (cell.x + gap)) as usize;
                 if col >= cols {
                     return None;
                 }
-                let (block, line) = groups.0.line_at(p.y - M, GROUP_HEAD, cell.y + GAP, n);
+                let (block, line) = groups.0.line_at(p.y - margin, GROUP_HEAD, cell.y + gap, n);
                 block.line(line, cols).start().forward(col)
             }
         };
@@ -266,7 +273,7 @@ impl Layout {
         let lines = lines.max(1) as f32;
         match *self {
             Layout::Details { row_h, .. } | Layout::List { row_h, .. } => row_h * lines,
-            Layout::Grid { cell, .. } => (cell.y + GAP) * lines / 3.0,
+            Layout::Grid { cell, gap, .. } => (cell.y + gap) * lines / 3.0,
         }
     }
 
@@ -275,7 +282,7 @@ impl Layout {
         match *self {
             Layout::Details { row_h, top, .. } => (((viewport.y - top) / row_h).floor() as usize).max(1),
             Layout::List { rows, .. } => rows,
-            Layout::Grid { cell, cols, .. } => ((viewport.y / (cell.y + GAP)).floor() as usize).max(1) * cols,
+            Layout::Grid { cell, cols, gap, .. } => ((viewport.y / (cell.y + gap)).floor() as usize).max(1) * cols,
         }
     }
 
