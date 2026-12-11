@@ -26,7 +26,90 @@ Offen:
 
 ## 2. Ansicht für Videoordner
 
-Eine neue Ansicht speziell für Ordner mit Videos:
+Eine neue Ansicht speziell für Ordner mit Videos, als eigenes Crate `filemar-view-video`.
 
-- Große Kacheln ohne Rand und ohne Abstand dazwischen, jede zeigt das Thumbnail des Videos.
-- Ein Klick auf eine Kachel spielt das Video direkt in filemar ab, ohne Ton.
+Aussehen und Bedienung:
+
+- **Raster:** große 16:9-Kacheln ohne Rand und ohne Abstand, das Thumbnail (512 px, aus der vorhandenen
+  Thumbnail-Warteschlange) füllt die Kachel beschnitten aus. Die Spaltenzahl folgt der Fensterbreite, Strg+Mausrad
+  ändert die Kachelgröße.
+- **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Name, Dauer und Auflösung.
+- **Vorschau beim Überfahren:** ruht die Maus 150 ms auf einer Kachel, entsteht ein Storyboard aus etwa zehn
+  Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
+  Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle.
+- **Abspielen:** der einfache Klick markiert die Kachel und spielt das Video in ihr ab, ohne Ton. Das Thumbnail
+  bleibt stehen, bis das erste Bild da ist, dann wird übergeblendet. Ein zweiter Klick pausiert, Esc stoppt, ein
+  Klick auf die Fortschrittslinie springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
+  Bild oder wechselt der Ordner, endet es.
+- **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
+- **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
+- **Server und Archive:** nur Thumbnails, weder Vorschau noch Abspielen.
+
+Technik:
+
+- **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
+- **Gemeinsames Kachelteil:** Raster (Spalten aus Breite und Kachelgröße, sichtbarer Bereich, Kachel unter einem
+  Punkt), Hover-Zeile und Fortschrittslinie liegen als gemeinsames Teil in `filemar-view`, weil die Audio-Ansicht
+  dasselbe braucht. Das View-Crate enthält nur Storyboard und Bildstrom.
+- **Domänentypen** (im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
+  `VideoFacts` (Dauer, Bildgröße), `VideoFrame` (BGRA-Pixel und Stelle im Video, das Format von `RenderImage`),
+  `Storyboard` (die Standbilder als ein Bild mit Zellen nebeneinander), `VideoError` (`NoDecoder`, `Unsupported`,
+  `Io`; `NoDecoder` führt zu einem einmaligen Hinweis).
+- **Bereich `Videos` im `Platform`-Trait** (blockierend, nur auf Workern): `facts`, `storyboard` und `play`; `play`
+  gibt einen `VideoStream` zurück, dessen `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet.
+  Die View erreicht den Bereich über einen Port `ViewHost::videos()`.
+- **Linux:** `ffprobe` für die Fakten; ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung auf einen
+  Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (zu messen; Ausweichlösung:
+  zehn Einzelaufrufe); ein `ffmpeg`-Prozess, der rohe BGRA-Bilder in Kachelgröße mit 30 Bildern pro Sekunde in eine
+  Pipe schreibt, für das Abspielen. Beide laufen in der bwrap-Sandbox der Thumbnailer. Hardware-Dekodierung
+  zunächst aus (die Sandbox reicht die Grafikgeräte nicht durch; zu messen). Ohne ffmpeg zeigt die Ansicht nur
+  Thumbnails.
+- **Windows:** der Source Reader von Media Foundation für Fakten, Storyboard und Abspielen, skaliert mit dessen
+  Video-Prozessor. ffmpeg ist dort nicht nötig. Fehlt Windows der Codec (HEVC, AV1 je nach Rechner), bleibt es beim
+  Thumbnail. Unter Linux nur zu linten, zu testen unter Windows.
+- **Storyboard-Cache:** als PNG im Cache-Ordner des Systems, Schlüssel aus Pfad, Änderungszeit und Größe; im
+  Speicher die letzten rund zwölf, je als ein `RenderImage`, gemalt verschoben und auf die Kachel beschnitten.
+- **Abspielen:** ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz für genau ein
+  Bild; das Malen macht daraus ein `RenderImage` und gibt das alte mit `drop_image` frei. Pause heißt, der Thread
+  liest nicht weiter, die volle Pipe hält den Decoder an. Springen startet den Strom an der neuen Stelle neu.
+
+Schritte (je ein Commit):
+
+1. Domänentypen, Bereich `Videos` und Port `ViewHost::videos()`, noch ohne Adapter.
+2. Gemeinsames Kachelteil in `filemar-view` und die View mit Raster, Thumbnails, Hover-Zeile, Markierung, Tastatur.
+3. Linux-Adapter für Fakten und Storyboard, dazu die Vorschau beim Überfahren.
+4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie.
+5. Windows-Adapter mit Media Foundation.
+
+## 3. Ansicht für Audioordner
+
+Eine neue Ansicht speziell für Ordner mit Audiodateien, als eigenes Crate `filemar-view-audio`.
+
+Aussehen und Bedienung:
+
+- **Raster:** quadratische Kacheln ohne Rand und ohne Abstand, jede zeigt das Cover. Die Spaltenzahl folgt der
+  Fensterbreite, Strg+Mausrad ändert die Kachelgröße.
+- **Cover:** das in die Datei eingebettete Bild aus den Tags, sonst `cover.jpg` oder `folder.jpg` im Ordner, sonst
+  eine erzeugte Kachel mit dem Titel und einer Farbe aus dem Albumnamen.
+- **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Titel, Interpret und Dauer.
+- **Wellenform:** die Fortschrittslinie der Kachel ist die Wellenform der Datei, einmal auf einem Worker berechnet
+  und im Cache abgelegt. Ein Klick in sie springt an die Stelle.
+- **Abspielen:** der einfache Klick markiert die Kachel und spielt die Datei von vorn ab, ein zweiter pausiert, Esc
+  stoppt. Beim bloßen Überfahren ertönt nichts.
+- **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
+- **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
+
+Technik:
+
+- **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
+- **Gemeinsames Kachelteil:** Raster, Hover-Zeile und Fortschrittslinie kommen aus dem gemeinsamen Teil in
+  `filemar-view`, das auch die Video-Ansicht nutzt. Das View-Crate enthält nur Cover, Wellenform und die Anzeige
+  des Spielers.
+- **Decoder und Ausgabe in Rust:** `symphonia` dekodiert (MP3, FLAC, Ogg Vorbis, AAC, WAV), `cpal` gibt aus; eine
+  Umsetzung für Linux und Windows, ffmpeg ist nicht nötig. Zu prüfen: Opus und WMA.
+- **Eigener Port `Audio`:** `play`, `pause`, `position` und Zustand. Der Ton läuft von selbst zum Gerät, die View
+  fragt nur Stelle und Zustand ab; es gibt kein gemeinsames Stream-Trait mit den Videos.
+- **Ein Spieler für das ganze Programm:** der Spieler ist ein Dienst der App, die View steuert ihn und zeigt ihn an.
+  Musik läuft beim Scrollen weiter, und zwei Fenster spielen nie gleichzeitig.
+- **Tags:** filemar liest bisher nur die Dauer aus den Headern; für Titel, Interpret, Album und das eingebettete
+  Bild kommt ein Tag-Leser dazu (`lofty`).
