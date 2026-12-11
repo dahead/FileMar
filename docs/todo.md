@@ -333,3 +333,11 @@ Zu klären ist auch, was „Stufe" je Ansicht heißt: die klassischen Ansichten 
 Stufen (Icon-Größe, Kachelbreite), aus denen sich ein Prozentwert gegenüber der Standardgröße bilden lässt;
 Zeitleiste, Icicle, Metro-Karte und Landschaft zoomen stufenlos oder bewegen eine Kamera. Die Ansichten nennen
 ihre Stufe bisher nicht: sie beantworten nur, ob eine Zoomänderung etwas bewirkt.
+
+## 7. Icon an Favoriten in den Ansichten
+
+Gewünscht am 2026-12-11, noch nicht entworfen: ein Element, das Favorit ist, zeigt in den Ansichten ein Icon, das
+es als Favorit ausweist. Gemeint sind die Standardansichten sowie die Musik- und die Video-Ansicht.
+
+Zu klären sind das Icon, seine Stelle (in den Standardansichten am Icon oder am Namen, in den Medien-Ansichten auf
+der Kachel, die im Ruhezustand keinen Text zeigt) und ob es auch in den übrigen Spezialansichten erscheinen soll.
