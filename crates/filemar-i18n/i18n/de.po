@@ -1012,11 +1012,23 @@ msgstr "Verkleinern"
 msgid "cmd.zoom_reset"
 msgstr "Zoom zurücksetzen"
 
+msgid "columns.click_double"
+msgstr "Doppelklick"
+
+msgid "columns.click_single"
+msgstr "Einfacher Klick"
+
 msgid "columns.no_access"
 msgstr "Kein Zugriff auf diesen Ordner."
 
 msgid "columns.not_found"
 msgstr "Diesen Ordner gibt es nicht mehr."
+
+msgid "columns.side_click"
+msgstr "Ordner aus einer anderen Spalte wechseln"
+
+msgid "columns.side_click_help"
+msgstr "Der Klick auf ein Element einer anderen Spalte, mit dem der Tab in den Ordner dieser Spalte geht. Mit Doppelklick tut ein einfacher Klick in einer anderen Spalte nichts."
 
 msgid "columns.unreadable"
 msgstr "Dieser Ordner lässt sich nicht lesen."

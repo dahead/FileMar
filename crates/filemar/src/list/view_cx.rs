@@ -65,6 +65,10 @@ impl FileList {
                     self.navigate(views, crate::archive::settle(place), cx);
                     if let Some(names) = reselect {
                         self.browsing.reselect(names);
+                        // A folder shown at once (from the cache) is not read: its items are selected now.
+                        if !self.browsing.is_reading() {
+                            self.apply_reselect(cx);
+                        }
                     }
                 }
                 ListRequest::GoUp => self.go_up(views, cx),

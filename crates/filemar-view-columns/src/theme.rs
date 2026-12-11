@@ -21,9 +21,15 @@ pub(crate) fn active_ground(p: &Palette) -> Rgba {
     mix(p.content, p.text, 0.02)
 }
 
-/// The ground of the row the way to the shown folder leads through, in a parent folder's column.
-pub(crate) fn way_fill(p: &Palette) -> Rgba {
-    mix(p.content, p.text, 0.10)
+/// The ground of a side column's row: gray where the way to the shown folder leads through it (`marked`), a
+/// trace of the text color under the pointer (`hovered`); `None`: the column's own ground.
+pub(crate) fn side_fill(p: &Palette, marked: bool, hovered: bool) -> Option<Rgba> {
+    match (marked, hovered) {
+        (true, true) => Some(mix(p.content, p.text, 0.14)),
+        (true, false) => Some(mix(p.content, p.text, 0.10)),
+        (false, true) => Some(mix(p.content, p.text, 0.06)),
+        (false, false) => None,
+    }
 }
 
 /// The height of every column's rows for icons of `icon` points: the details view's.

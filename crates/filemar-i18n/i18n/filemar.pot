@@ -1012,10 +1012,22 @@ msgstr ""
 msgid "cmd.zoom_reset"
 msgstr ""
 
+msgid "columns.click_double"
+msgstr ""
+
+msgid "columns.click_single"
+msgstr ""
+
 msgid "columns.no_access"
 msgstr ""
 
 msgid "columns.not_found"
+msgstr ""
+
+msgid "columns.side_click"
+msgstr ""
+
+msgid "columns.side_click_help"
 msgstr ""
 
 msgid "columns.unreadable"

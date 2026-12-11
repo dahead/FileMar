@@ -1012,11 +1012,23 @@ msgstr "Zoom out"
 msgid "cmd.zoom_reset"
 msgstr "Reset zoom"
 
+msgid "columns.click_double"
+msgstr "Double click"
+
+msgid "columns.click_single"
+msgstr "Single click"
+
 msgid "columns.no_access"
 msgstr "You don't have access to this folder."
 
 msgid "columns.not_found"
 msgstr "This folder no longer exists."
+
+msgid "columns.side_click"
+msgstr "Change the folder from another column"
+
+msgid "columns.side_click_help"
+msgstr "The click on an item in another column that takes the tab to that column's folder. With a double click, a single click on another column does nothing."
 
 msgid "columns.unreadable"
 msgstr "This folder can't be read."

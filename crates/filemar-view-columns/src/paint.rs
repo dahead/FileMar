@@ -46,13 +46,21 @@ impl Columns {
     ) {
         let area = Rect::from_bounds(bounds);
         self.area = area;
-        self.sides.sync(vcx, cx);
+        if self.sides.sync(vcx, cx) {
+            // Another folder: the strip rests again, and what the pointer met is gone.
+            (self.slide, self.hover, self.thumb) = (None, None, None);
+        }
+        self.select_first(vcx);
         let icon = Self::icon_size(&vcx.read()).as_points();
         let thumbnails = vcx.host().prefs(cx).thumbnails.shown() && icon >= THUMBNAIL_MIN;
         // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
-        let active = ColumnId::new(self.sides.ancestors().len());
+        let active = self.sides.active();
         let slots = active.position() + 1 + usize::from(self.sides.local());
-        let strip = Strip::resting(area, ColumnWidth::default(), slots, active);
+        let strip = match self.slide {
+            Some(scroll) => Strip::new(area, ColumnWidth::default(), slots, scroll),
+            None => Strip::resting(area, ColumnWidth::default(), slots, active),
+        };
+        self.strip = Some(strip);
         let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
         vcx.core.pointer_mut().pos = pointer.at;
         let old_tip = vcx.core.pointer().tip.map(|t| t.1);
@@ -63,13 +71,15 @@ impl Columns {
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             let mut ic = IconCtx { icons, scale, thumbnails, palette };
+            let hover = self.hover.filter(|_| pointer.over);
             let frame = SideFrame { icon, pointer: pointer.at, colors: &self.colors, generation };
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, palette.content);
                 for (at, side) in self.sides.ancestors_mut().iter_mut().enumerate() {
                     let id = ColumnId::new(at);
                     if strip.shows(id) {
-                        side.paint(pt, &mut ic, strip.column(id), &frame);
+                        let hovered = hover.and_then(|(column, row)| (column == id).then_some(row));
+                        side.paint(pt, &mut ic, strip.column(id), hovered, &frame);
                     }
                 }
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
@@ -88,12 +98,37 @@ impl Columns {
     }
 }
 
+impl Columns {
+    /// After Right went into a folder: once its items are there, the cursor goes to the first of them.
+    fn select_first(&mut self, vcx: &mut ViewMut<'_>) {
+        let Some(folder) = &self.enter_first else { return };
+        if vcx.core.folder() != folder.as_path() {
+            self.enter_first = None;
+        } else if !vcx.is_loading() {
+            self.enter_first = None;
+            if let Some(&first) = vcx.core.shown().view().first() {
+                vcx.core.select().only(first);
+                vcx.core.viewport_mut().scroll_mut().to_item = Some(first);
+                vcx.core.viewport_mut().set_keyboard_focus(true);
+            }
+        }
+    }
+}
+
 impl SideColumn {
     /// Paints the column in `column` (window coordinates): its ground, the hairline at its right edge and the rows
-    /// in view.
-    pub(crate) fn paint(&mut self, pt: &mut Painter, ic: &mut IconCtx, column: Rect, f: &SideFrame<'_>) {
+    /// in view, row `hovered` under the pointer.
+    pub(crate) fn paint(
+        &mut self,
+        pt: &mut Painter,
+        ic: &mut IconCtx,
+        column: Rect,
+        hovered: Option<usize>,
+        f: &SideFrame<'_>,
+    ) {
         let p = ic.palette;
         let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
+        (self.body, self.row_h) = (body, tc::row_height(f.icon));
         pt.rect(body, 0.0, p.content);
         pt.rect(Rect::from_min_max(v2(body.right(), column.top()), column.max), 0.0, p.divider);
         let side = match &self.state {
@@ -124,8 +159,8 @@ impl SideColumn {
                 let min = v2(body.left() + m::LIST_MARGIN, body.top() + top + at as f32 * row_h - offset);
                 let row = Rect::from_min_size(min, v2(width, row_h));
                 let mut under = p.content;
-                if self.marked == Some(at) {
-                    under = tc::way_fill(p);
+                if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(at)) {
+                    under = fill;
                     pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
                 }
                 let opacity = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };

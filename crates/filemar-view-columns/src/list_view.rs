@@ -1,6 +1,7 @@
 //! The column view behind [`ListView`](filemar_view::view_roles::ListView). Its zoom steps through the details
 //! view's icon sizes and keeps the chosen one in the view's section of the tab's look; it keeps the folder colors
-//! of the settings for its side columns and takes their readings' messages; the keys are the list's.
+//! of the settings, the rows a wheel notch scrolls and its own section of them, and takes its side columns'
+//! readings' messages.
 
 use super::{Columns, LOOK};
 use crate::model::IconSize;
@@ -11,9 +12,10 @@ use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_roles::{
-    FrameInfo, ItemTargets, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
+    FrameInfo, ItemTargets, KeyUse, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries,
+    ViewRename,
 };
-use gpui::{App, Bounds, Hitbox, Pixels, Window};
+use gpui::{App, Bounds, Hitbox, KeyDownEvent, Pixels, Window};
 
 impl ViewPaint for Columns {
     fn paint(
@@ -29,7 +31,11 @@ impl ViewPaint for Columns {
     }
 }
 
-impl ViewKeys for Columns {}
+impl ViewKeys for Columns {
+    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, _: &mut App) -> KeyUse {
+        self.key_pressed(vcx, &e.keystroke)
+    }
+}
 
 impl ViewDrop for Columns {}
 
@@ -57,7 +63,9 @@ impl ViewCommands for Columns {
 
 impl ViewLife for Columns {
     fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        self.colors = vcx.host().prefs(cx).folder_colors.clone();
+        let prefs = vcx.host().prefs(cx);
+        (self.colors, self.scroll_lines) = (prefs.folder_colors.clone(), prefs.scroll_lines.get());
+        self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
         self.sides.settings_changed();
         vcx.notify();
     }

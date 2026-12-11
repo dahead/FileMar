@@ -6,20 +6,27 @@
 //! list itself: its rows are the details view's rows with only the name, without a column header, so the
 //! selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items, the filter and
 //! type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. The strip of
-//! columns rests at its right end. A place that is no folder on this computer (an archive, a server, This PC, the
-//! trash, a tag, search results) shows the active column alone. Zoom steps through the details view's icon sizes,
-//! kept in the view's section of the tab's look. [`paint`] paints a frame, [`list_view`] is the view's interface,
-//! [`input`] its mouse, [`theme`] its sizes and colors.
+//! columns rests at its right end after every change of the folder; Shift+wheel or a sideways wheel scrolls it,
+//! the wheel over a column scrolls that column. A click on a row of a parent folder's column takes the tab to that
+//! column's folder and selects the row's item (a single click, or only a double click: a setting); a double click
+//! on a file opens it, a middle click on a folder opens it in a new tab. Left goes to the parent folder and selects
+//! the folder left, Right goes into the folder under the cursor and to its first item ([`keys`]). A place that is
+//! no folder on this computer (an archive, a server, This PC, the trash, a tag, search results) shows the active
+//! column alone. Zoom steps through the details view's icon sizes, kept in the view's section of the tab's look.
+//! [`paint`] paints a frame, [`list_view`] is the view's interface, [`input`] its mouse, [`settings`] its rows on
+//! the settings pages, [`theme`] its sizes and colors.
 
 mod active;
 mod input;
+mod keys;
 mod list_view;
 mod model;
 mod paint;
+mod settings;
 mod sides;
 mod theme;
 
-use crate::model::ColumnsLook;
+use crate::model::{ColumnId, ColumnsLook, ColumnsSection, Strip};
 use filemar_core::folder_colors::FolderColors;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
@@ -36,6 +43,9 @@ pub(crate) const MODE: ModeId = ModeId::new("Columns");
 
 /// The view's section of a tab's look.
 pub(crate) const LOOK: Section<ColumnsLook> = Section::new(ID);
+
+/// The view's section of the settings.
+pub(crate) const PREFS: Section<ColumnsSection> = Section::new(ID);
 
 /// A frame split into three upright columns.
 fn icon(p: &mut Pen<'_>) {
@@ -62,7 +72,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,
-    settings: None,
+    settings: Some(settings::SETTINGS),
 };
 
 /// The view's state in one list.
@@ -76,4 +86,22 @@ pub(crate) struct Columns {
     sides: sides::Sides,
     /// The colors the user gave folders, from the last `settings_changed`.
     colors: FolderColors,
+    /// The view's own preferences (its section of the settings) and the rows a wheel notch scrolls, from the last
+    /// `settings_changed`.
+    prefs: std::sync::Arc<ColumnsSection>,
+    scroll_lines: u32,
+    /// The strip's geometry in the last paint.
+    strip: Option<Strip>,
+    /// How far the user scrolled the strip sideways (`None`: it rests at its right end, as after every change of
+    /// the folder).
+    slide: Option<f32>,
+    /// The side column's row under the pointer.
+    hover: Option<(ColumnId, usize)>,
+    /// The side column whose scroll bar the pointer drags.
+    thumb: Option<ColumnId>,
+    /// What the last click on a side column's row met: a second click right after it (a double click) opens it,
+    /// wherever the columns moved to meanwhile.
+    clicked: Option<sides::SideItem>,
+    /// The folder Right went into: once its items are there, the cursor goes to the first of them.
+    enter_first: Option<std::path::PathBuf>,
 }

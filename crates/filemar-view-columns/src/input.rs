@@ -1,33 +1,122 @@
-//! The mouse of the column view: what happens on the active column goes to the list's own rows (selecting, the
-//! rubber band, dragging, the context menu, the wheel). A click on the free ground beside the columns lets the
-//! selection go, a right click there opens the context menu of the shown folder.
+//! The mouse of the column view. What happens on the active column goes to the list's own rows (selecting, the
+//! rubber band, dragging, the context menu, the wheel). On a side column a click on a row takes the tab to the
+//! column's folder and selects the row's item (a single click or only a double click, by the setting), a double
+//! click on a file opens it, a middle click on a folder opens it in a new tab; its scroll bar can be dragged, and
+//! the wheel scrolls it. Shift+wheel and a sideways wheel scroll the strip. A click on the free ground beside the
+//! columns lets the selection go, a right click there opens the context menu of the shown folder.
 
 use super::Columns;
+use crate::model::{ColumnId, ColumnRole, SideClick, StripHit};
+use crate::sides::SideItem;
+use crate::theme as tc;
+use filemar_fs::path::{ItemLocation, ItemPath, Place};
 use filemar_ui_base::geom::V2;
-use filemar_view::view_cx::{ViewEvent, ViewMut};
+use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
-use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollWheelEvent, Window};
+use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollWheelEvent, Window, px};
+
+/// GPUI reports a wheel notch as this many lines; the rows a notch scrolls are filemar's own setting.
+const LINES_PER_NOTCH: f32 = 3.0;
+
+impl Columns {
+    /// What of the strip lies under window point `p` (the shown folder's column has no rows of its own here: they
+    /// are the list's).
+    fn hit(&self, p: V2) -> StripHit {
+        let Some(strip) = &self.strip else { return StripHit::Outside };
+        strip.hit(p, |column| self.sides.column(column)?.row_at(p))
+    }
+
+    /// The side column under window point `p`.
+    fn side_at(&self, p: V2) -> Option<ColumnId> {
+        self.strip?.column_at(p).filter(|&column| self.sides.column(column).is_some())
+    }
+
+    /// Opens the file `item` with its program.
+    fn open(vcx: &mut ViewMut<'_>, item: SideItem) {
+        vcx.emit(ViewEvent::Opened(vec![ItemPath::Local(item.path.clone())]));
+        vcx.request(ListRequest::OpenFiles(vec![ItemLocation::Local(item.path)]));
+    }
+
+    /// A press on row `row` of side column `column`.
+    fn side_press(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, column: ColumnId, row: usize) {
+        let Some(side) = self.sides.column(column) else { return };
+        let Some(item) = side.item(row) else { return };
+        let double = e.click_count >= 2;
+        match e.button {
+            MouseButton::Left if double && !item.is_dir => Self::open(vcx, item),
+            MouseButton::Left => {
+                let goes = match self.prefs.side_click {
+                    SideClick::Single => !double,
+                    SideClick::Double => double,
+                };
+                if goes {
+                    // What a click on a row does, by the column's role.
+                    let place = match &side.role {
+                        ColumnRole::Ancestor { .. } => Place::Folder(side.folder.clone()),
+                    };
+                    vcx.request(ListRequest::EndTypeAhead);
+                    vcx.request(ListRequest::Navigate { place, reselect: Some(vec![item.name.clone()]) });
+                    self.clicked = Some(item);
+                }
+            }
+            MouseButton::Middle if item.is_dir => vcx.emit(ViewEvent::OpenInNewTab(Place::Folder(item.path))),
+            _ => {}
+        }
+    }
+
+    /// Scrolls the strip sideways by `dx` (positive: the columns move right).
+    fn slide_by(&mut self, dx: f32) {
+        if let Some(strip) = &self.strip {
+            self.slide = Some((strip.scroll() - dx).clamp(0.0, strip.max_scroll()));
+        }
+    }
+}
 
 impl ViewMouse for Columns {
-    fn press_to(&mut self, _: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
-        if self.active.holds(V2::from_point(e.position)) {
+    fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
+        let p = V2::from_point(e.position);
+        let left = e.button == MouseButton::Left;
+        // The second click of a double click that began on a side column's row: the columns may have moved under
+        // the pointer since, so it is for what the first click met.
+        if let Some(item) = self.clicked.take().filter(|_| left && e.click_count == 2) {
+            match item.is_dir {
+                true => vcx.request(ListRequest::Navigate { place: Place::Folder(item.path), reselect: None }),
+                false => Self::open(vcx, item),
+            }
+            return PressTo::Taken;
+        }
+        if self.active.holds(p) {
             self.active.press(e);
             return PressTo::Rows;
+        }
+        if left
+            && let Some(column) = self.side_at(p)
+            && self.sides.column_mut(column).is_some_and(|side| side.scroll.press(p))
+        {
+            self.thumb = Some(column);
+            vcx.notify();
+            return PressTo::Taken;
         }
         PressTo::View
     }
 
-    /// A press on the free ground.
+    /// A press on a side column or on the free ground.
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut Window, _: &mut App) {
-        match e.button {
-            MouseButton::Left if !(e.modifiers.control || e.modifiers.platform || e.modifiers.shift) => {
-                vcx.core.select().clear();
+        let p = V2::from_point(e.position);
+        vcx.core.pointer_mut().pos = p;
+        match (self.hit(p), e.button) {
+            (StripHit::Row { column, row }, _) => self.side_press(vcx, e, column, row),
+            (StripHit::Column(_), _) => {}
+            (StripHit::Outside, MouseButton::Left) => {
+                if !(e.modifiers.control || e.modifiers.platform || e.modifiers.shift) {
+                    vcx.core.select().clear();
+                }
             }
-            MouseButton::Right => {
+            (StripHit::Outside, MouseButton::Right) => {
                 vcx.core.select().clear();
                 vcx.emit(ViewEvent::ContextMenu(e.position));
             }
-            _ => {}
+            (StripHit::Outside, _) => {}
         }
         vcx.notify();
     }
@@ -36,16 +125,83 @@ impl ViewMouse for Columns {
         button == MouseButton::Left
     }
 
-    fn mouse_move(&mut self, _: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
-        Some(self.active.mouse_move(e, over).unwrap_or(RowsMove::Exit))
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
+        let p = V2::from_point(e.position);
+        if let Some(column) = self.thumb {
+            if e.pressed_button == Some(MouseButton::Left)
+                && self.sides.column_mut(column).is_some_and(|side| side.scroll.drag_to(p))
+            {
+                vcx.notify();
+            } else {
+                self.release_thumb();
+            }
+            return None;
+        }
+        if let Some(rows) = self.active.mouse_move(e, over) {
+            if self.hover.take().is_some() {
+                vcx.notify();
+            }
+            return Some(rows);
+        }
+        let hover = match self.hit(p) {
+            StripHit::Row { column, row } if over => Some((column, row)),
+            _ => None,
+        };
+        if hover != self.hover {
+            self.hover = hover;
+            vcx.notify();
+        } else if over && self.side_at(p).is_some() {
+            vcx.notify(); // a scroll bar under the pointer shows it
+        }
+        Some(RowsMove::Exit)
     }
 
-    fn mouse_up(&mut self, _: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
-        e.button == MouseButton::Left && self.active.release()
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
+        if e.button != MouseButton::Left {
+            return false;
+        }
+        if self.release_thumb() {
+            vcx.notify();
+            return false;
+        }
+        self.active.release()
     }
 
-    /// The wheel scrolls the active column's rows where it is over them; with Ctrl it zooms, wherever it is.
-    fn wheel(&mut self, _: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
-        e.modifiers.control || e.modifiers.platform || self.active.holds(V2::from_point(e.position))
+    /// With Ctrl the wheel zooms, wherever it is; Shift+wheel and a sideways wheel scroll the strip; else the wheel
+    /// scrolls the column under it: the list's rows in the active column, a side column's own rows.
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+        if e.modifiers.control || e.modifiers.platform {
+            return true;
+        }
+        let p = V2::from_point(e.position);
+        let icon = Self::icon_size(&vcx.read()).as_points();
+        let line = tc::row_height(icon) * self.scroll_lines.max(1) as f32 / LINES_PER_NOTCH;
+        let d = e.delta.pixel_delta(px(line));
+        let (dx, dy) = (f32::from(d.x), f32::from(d.y));
+        let sideways = if e.modifiers.shift && dx == 0.0 { dy } else { dx };
+        if sideways != 0.0 && (e.modifiers.shift || dx.abs() > dy.abs()) {
+            self.slide_by(sideways);
+            vcx.notify();
+            return false;
+        }
+        if self.active.holds(p) {
+            return true;
+        }
+        if let Some(side) = self.side_at(p).and_then(|column| self.sides.column_mut(column))
+            && side.scroll.by(filemar_ui_base::geom::v2(0.0, dy))
+        {
+            vcx.notify();
+        }
+        false
+    }
+}
+
+impl Columns {
+    /// Lets a dragged scroll bar of a side column go; returns whether one was held.
+    fn release_thumb(&mut self) -> bool {
+        match self.thumb.take().and_then(|column| self.sides.column_mut(column)) {
+            Some(side) => side.scroll.release(),
+            None => false,
+        }
     }
 }

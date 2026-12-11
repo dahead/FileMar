@@ -4,15 +4,18 @@
 //! cancelled and its result dropped. Places that are no folder on this computer (an archive, a server, This PC, the
 //! trash, a tag, search results) have no side columns.
 
-use crate::model::{ColumnChain, ColumnRole, ListingRules, ReadFailure, SideListing, SideState, read_side};
+use crate::model::{ColumnChain, ColumnId, ColumnRole, ListingRules, ReadFailure, SideListing, SideState, read_side};
 use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::Hidden;
 use filemar_fs::path::LocalPath;
+use filemar_ui_base::geom::{Rect, V2};
+use filemar_ui_base::theme::metrics as m;
 use filemar_view::core::ListCore;
 use filemar_view::scan_job::{Feed, OfRun, ScanJob};
 use filemar_view::scroll::ScrollState;
 use filemar_view::view_cx::ViewMut;
 use gpui::App;
+use std::ffi::OsString;
 use std::sync::Arc;
 
 /// What a reading sends back: the folder read and its items, or why there are none.
@@ -34,8 +37,19 @@ pub(crate) struct SideColumn {
     pub(crate) scroll: ScrollState,
     /// The marked row is brought into view at the next paint that shows items.
     pub(crate) reveal: bool,
+    /// The column without the hairline at its right edge, in window coordinates, and the height of its rows, in
+    /// the last paint.
+    pub(crate) body: Rect,
+    pub(crate) row_h: f32,
     /// The reading of the folder, and the rules it reads (or last read) by.
     job: ScanJob<ListingRules>,
+}
+
+/// An item of a side column the pointer met.
+pub(crate) struct SideItem {
+    pub(crate) name: OsString,
+    pub(crate) path: LocalPath,
+    pub(crate) is_dir: bool,
 }
 
 impl SideColumn {
@@ -47,8 +61,32 @@ impl SideColumn {
             marked: None,
             scroll: ScrollState::default(),
             reveal: true,
+            body: Rect::default(),
+            row_h: m::LIST_ROW_HEIGHT,
             job: ScanJob::default(),
         }
+    }
+
+    /// The row under window point `p`, not on the scroll bar.
+    pub(crate) fn row_at(&self, p: V2) -> Option<usize> {
+        let SideState::Ready(side) = &self.state else { return None };
+        if !self.body.contains(p) || self.scroll.on_bar(p) {
+            return None;
+        }
+        let x = p.x - self.body.left();
+        if x < m::LIST_MARGIN || x > self.body.width() - m::LIST_MARGIN {
+            return None;
+        }
+        let at = ((p.y - self.body.top() - m::LIST_MARGIN + self.scroll.offset.y) / self.row_h).floor();
+        (at >= 0.0 && (at as usize) < side.shown().len()).then_some(at as usize)
+    }
+
+    /// The item shown in row `row`.
+    pub(crate) fn item(&self, row: usize) -> Option<SideItem> {
+        let SideState::Ready(side) = &self.state else { return None };
+        let (listing, &item) = (side.listing(), side.shown().get(row)?);
+        let name = listing.os_name(item).to_os_string();
+        Some(SideItem { path: self.folder.join(&name), name, is_dir: listing.item(item).is_dir() })
     }
 
     /// The column is for `role` from now on: another marked row comes into view.
@@ -126,12 +164,22 @@ impl Sides {
         self.made_for.is_some()
     }
 
-    pub(crate) fn ancestors(&self) -> &[SideColumn] {
-        &self.ancestors
-    }
-
     pub(crate) fn ancestors_mut(&mut self) -> &mut [SideColumn] {
         &mut self.ancestors
+    }
+
+    /// The shown folder's column: the one after the folders on the way.
+    pub(crate) fn active(&self) -> ColumnId {
+        ColumnId::new(self.ancestors.len())
+    }
+
+    /// The side column at `id` (`None`: the shown folder's column, or none).
+    pub(crate) fn column(&self, id: ColumnId) -> Option<&SideColumn> {
+        self.ancestors.get(id.position())
+    }
+
+    pub(crate) fn column_mut(&mut self, id: ColumnId) -> Option<&mut SideColumn> {
+        self.ancestors.get_mut(id.position())
     }
 
     /// The places that may start the chain changed (the favorites): the chain is made anew at the next paint.
@@ -143,17 +191,18 @@ impl Sides {
 
     /// Keeps the columns fitting the tab's folder and the list's rules (each paint): another folder makes the
     /// chain anew, keeping the columns of the folders still on the way; other rules read every column again.
-    pub(crate) fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &App) {
+    /// Returns whether the chain was made anew.
+    pub(crate) fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &App) -> bool {
         let folder = (vcx.feed() == Feed::Disk).then(|| vcx.core.local_folder().cloned()).flatten();
         let Some(folder) = folder else {
-            self.made_for = None;
             self.ancestors.clear();
-            return;
+            return self.made_for.take().is_some();
         };
         let host = vcx.host();
         let (locations, favorites) = (host.locations(cx), &host.prefs(cx).favorites);
         let starts = locations.len() + favorites.len();
-        if !self.made_for.as_ref().is_some_and(|(made, n)| *made == folder && *n == starts) {
+        let anew = !self.made_for.as_ref().is_some_and(|(made, n)| *made == folder && *n == starts);
+        if anew {
             // The navigation pane's places: the locations, and the favorites that are folders on this computer.
             let pinned = favorites.iter().filter_map(|favorite| match favorite.target() {
                 FavoriteTarget::Folder(place) => place.local_folder(),
@@ -181,6 +230,7 @@ impl Sides {
                 column.read(vcx, rules);
             }
         }
+        anew
     }
 
     /// A reading's message arrived; returns whether a column took it.
