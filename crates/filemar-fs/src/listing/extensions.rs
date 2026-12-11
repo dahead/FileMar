@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use std::ops::{Index, IndexMut};
 
 /// An extension interned in one listing's [`Extensions`]. Like an item index, it means nothing for another listing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExtId(NonZeroU32);
 
 impl ExtId {

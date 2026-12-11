@@ -68,14 +68,11 @@ impl Selecting<'_> {
         self.sel.select_range(order, row, mode);
     }
 
-    /// Selects the shown items in `rows` (a group): only them, or added to the selection; the first becomes cursor
-    /// and anchor.
-    pub fn rows(&mut self, rows: Rows, mode: SelectMode) {
+    /// Inverts the selection of the shown items in `rows` (a group): those not selected become selected and the
+    /// others unselected, whatever else is selected stays; the first becomes cursor and anchor.
+    pub fn invert_rows(&mut self, rows: Rows) {
         let items = rows.items(self.view);
-        match mode {
-            SelectMode::Replace => self.sel.select_exactly(items.iter().copied()),
-            SelectMode::Add => items.iter().for_each(|&item| self.sel.set(item, true)),
-        }
+        self.sel.invert(items);
         if let Some(&first) = items.first() {
             self.sel.set_cursor(Some(first));
             self.sel.set_anchor(Some(first));

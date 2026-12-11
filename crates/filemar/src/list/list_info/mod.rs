@@ -395,7 +395,9 @@ impl<'a> ListInfo<'a> {
         // A running saved search counts as loading (the tab's spinner) but says "Searching" here; a read whose
         // drive does not answer says so (replaced by the items should they come after all).
         let silent = self.browsing.not_responding();
-        if !core.shown().view().is_empty() || (self.is_loading(core) && !self.is_search_running() && !silent) {
+        // Collapsed groups show no items, but their heads.
+        let heads = !core.viewport().layout().groups().is_empty();
+        if !core.shown().view().is_empty() || heads || (self.is_loading(core) && !self.is_search_running() && !silent) {
             return;
         }
         let error = match self.browsing.error() {

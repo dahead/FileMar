@@ -1,6 +1,6 @@
 //! "Group by" of the details view (Explorer): the shown items are reordered so each group stands together (a
 //! stable reorder, so the sort order holds inside a group), and the groups' first rows are returned for the
-//! headers.
+//! headers. A collapsed group keeps its header and shows none of its items ([`collapse`]).
 
 use super::group_ranges::{DateGroup, DateGroups, SizeGroup};
 use super::sort::FolderPlacement;
@@ -61,11 +61,14 @@ impl Choice for GroupBy {
     }
 }
 
-/// One group of the view: its first row, how many rows it has and what its header says.
+/// One group of the view: where its rows start, how many items it has and what its header says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupHead {
+    /// The row its shown items start at (a collapsed group shows none: the next group starts there too).
     pub first_row: Row,
+    /// How many items the group has, shown or not.
     pub rows: u32,
+    /// What the header says; it also tells the groups of one grouping apart, however the items are sorted.
     pub label: GroupLabel,
 }
 
@@ -195,7 +198,26 @@ pub fn group_tagged(
         }
         if let Some(head) = heads.last_mut() {
             head.rows += 1;
+            // Extensions that share a type name share a group: it is labelled by the same one in every sort order.
+            if let (GroupLabel::Extension(mine), GroupLabel::Extension(other)) = (&mut head.label, label) {
+                *mine = (*mine).min(other);
+            }
         }
     }
     heads
+}
+
+/// Takes the items of the groups `collapsed` names out of `view` (grouped into `heads`): such a group keeps its
+/// place and its item count and shows no rows, and the groups after it start that much earlier.
+pub fn collapse(view: &mut Vec<ItemIx>, heads: &mut [GroupHead], collapsed: impl Fn(GroupLabel) -> bool) {
+    let mut shown = 0;
+    for head in heads {
+        let (start, len) = (head.first_row.as_usize(), head.rows as usize);
+        head.first_row = Row::new(shown);
+        if !collapsed(head.label) {
+            view.copy_within(start..start + len, shown);
+            shown += len;
+        }
+    }
+    view.truncate(shown);
 }

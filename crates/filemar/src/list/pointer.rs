@@ -57,7 +57,7 @@ impl FileList {
                     self.deep_clear();
                 }
                 if let Some(hit) = self.core.group_hit(p) {
-                    self.group_action(hit, mode);
+                    self.group_action(hit);
                     cx.notify();
                     return;
                 }
@@ -204,13 +204,19 @@ impl FileList {
         }
     }
 
-    /// A click on an action of a group's head; `mode` is the click's (Ctrl adds to the selection).
-    fn group_action(&mut self, hit: GroupHit, mode: SelectMode) {
+    /// A click on an action of a group's head.
+    fn group_action(&mut self, hit: GroupHit) {
         match hit.action {
-            GroupAction::SelectAll => {
+            GroupAction::InvertSelection => {
                 let n = self.core.shown().view().len();
                 let rows = self.core.viewport().layout().groups().rows(hit.group, n);
-                self.core.select().rows(rows, mode);
+                self.core.select().invert_rows(rows);
+            }
+            GroupAction::ToggleCollapsed => {
+                self.grouping.toggle_collapsed(hit.group);
+                // The head under the pointer is found again in the next paint's layout.
+                self.core.pointer_mut().group = None;
+                self.rebuild_view();
             }
         }
     }

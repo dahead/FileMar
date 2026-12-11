@@ -1,7 +1,8 @@
 //! The groups of the shown order ("Group by") as the layouts need them: where each group starts
 //! ([`GroupStarts`]), and for the layouts that wrap their items the lines or columns that lie before each group
 //! ([`GridGroups`], [`ListGroups`]). A group starts a new line (grid) or a new block of columns (list); a row's
-//! place follows from its group's first row and the lines before it, so there is no state per item.
+//! place follows from its group's first row and the lines before it, so there is no state per item. A collapsed
+//! group has no rows: it starts where the next group does and keeps only its head.
 
 use filemar_fs::listing::{Row, Rows};
 use std::sync::Arc;
@@ -22,12 +23,13 @@ impl GroupIx {
     }
 }
 
-/// The first row of each group of the shown order, in display order (none: the order is not grouped).
+/// The first row of each group of the shown order, in display order (none: the order is not grouped). Groups
+/// without rows (collapsed) start at the same row as the group after them.
 #[derive(Clone, Debug, Default)]
 pub struct GroupStarts(Arc<[Row]>);
 
 impl GroupStarts {
-    /// The groups starting at `starts` (ascending, the first at the first row).
+    /// The groups starting at `starts` (not descending, the first at the first row).
     pub fn new(starts: impl IntoIterator<Item = Row>) -> GroupStarts {
         GroupStarts(starts.into_iter().collect())
     }
@@ -47,9 +49,19 @@ impl GroupStarts {
         self.0.len()
     }
 
-    /// The group that contains `row` (`None`: not grouped).
+    /// The group that contains `row` (`None`: not grouped): the last one starting at or before it, which is the
+    /// one with rows among several starting there.
     pub fn group_of(&self, row: Row) -> Option<GroupIx> {
         self.0.partition_point(|&first| first <= row).checked_sub(1).map(GroupIx::new)
+    }
+
+    /// The groups whose heads may show beside `rows`, first and last: from the first group starting where the
+    /// group of the first row does (collapsed groups before it start there too) through the last one starting at
+    /// or before the row behind them (collapsed groups after them). `None`: not grouped.
+    pub fn beside(&self, rows: Rows) -> Option<(GroupIx, GroupIx)> {
+        let last = self.group_of(rows.end())?;
+        let start = self.start_of(rows.start());
+        Some((GroupIx::new(self.0.partition_point(|&first| first < start)), last))
     }
 
     /// The first row of group `g`.
@@ -75,9 +87,9 @@ impl GroupStarts {
 pub struct GridGroups(pub(super) Wrapped);
 
 impl GridGroups {
-    /// The groups at `starts` in lines of `cols` cells.
+    /// The groups at `starts` in lines of `cols` cells; a group without rows has no line, only its head.
     pub fn new(starts: GroupStarts, cols: usize) -> GridGroups {
-        GridGroups(Wrapped::new(starts, cols))
+        GridGroups(Wrapped::new(starts, cols, 0))
     }
 }
 
@@ -86,9 +98,10 @@ impl GridGroups {
 pub struct ListGroups(pub(super) Wrapped);
 
 impl ListGroups {
-    /// The groups at `starts` in columns of `rows` rows.
+    /// The groups at `starts` in columns of `rows` rows; a group without rows keeps one column, the room of its
+    /// head above the columns.
     pub fn new(starts: GroupStarts, rows: usize) -> ListGroups {
-        ListGroups(Wrapped::new(starts, rows))
+        ListGroups(Wrapped::new(starts, rows, 1))
     }
 }
 
@@ -99,6 +112,8 @@ pub(super) struct Wrapped {
     starts: GroupStarts,
     /// The lines before each group.
     before: Arc<[u32]>,
+    /// The lines a group without rows takes.
+    empty: u32,
 }
 
 /// Where a row is among wrapped groups.
@@ -130,9 +145,14 @@ impl Block {
         Rows::new(Row::new(start), Row::new(start.saturating_add(per).min(end)))
     }
 
-    /// How many lines of `per` rows the block has.
+    /// How many lines of `per` rows the block's rows fill.
     pub(super) fn lines(&self, per: usize) -> usize {
         self.rows.len().div_ceil(per)
+    }
+
+    /// The group the block is (`None`: all rows, not grouped).
+    pub(super) fn group(&self) -> Option<GroupIx> {
+        (self.heads > 0).then_some(GroupIx::new(self.index))
     }
 }
 
@@ -144,18 +164,21 @@ pub(super) enum Toward {
 }
 
 impl Wrapped {
-    fn new(starts: GroupStarts, per: usize) -> Wrapped {
+    fn new(starts: GroupStarts, per: usize, empty: u32) -> Wrapped {
         let mut lines = 0u32;
         let before = (0..starts.len())
             .map(|g| {
                 let mine = lines;
                 if let Some(next) = starts.0.get(g + 1) {
-                    lines += next.since(starts.0[g]).div_ceil(per.max(1)) as u32;
+                    lines += match next.since(starts.0[g]) {
+                        0 => empty,
+                        rows => rows.div_ceil(per.max(1)) as u32,
+                    };
                 }
                 mine
             })
             .collect();
-        Wrapped { starts, before }
+        Wrapped { starts, before, empty }
     }
 
     pub(super) fn starts(&self) -> &GroupStarts {
@@ -199,7 +222,26 @@ impl Wrapped {
     /// All lines of an order of `n` rows, in lines of `per` rows.
     pub(super) fn lines(&self, per: usize, n: usize) -> usize {
         let last = self.block_at(self.blocks() - 1, n);
-        last.before + last.lines(per)
+        let empty_group = last.group().is_some() && last.rows.is_empty();
+        last.before + if empty_group { self.empty as usize } else { last.lines(per) }
+    }
+
+    /// The nearest block with rows from the block at `index` on, that way (`None`: none).
+    fn with_rows(&self, index: Option<usize>, toward: Toward, n: usize) -> Option<Block> {
+        let mut index = index?;
+        loop {
+            if index >= self.blocks() {
+                return None;
+            }
+            let block = self.block_at(index, n);
+            if !block.rows.is_empty() {
+                return Some(block);
+            }
+            index = match toward {
+                Toward::Back => index.checked_sub(1)?,
+                Toward::Forward => index + 1,
+            };
+        }
     }
 
     /// The line at distance `pos` along the lines, each `unit` long, with `head` of room before each group's first
@@ -219,8 +261,8 @@ impl Wrapped {
     }
 
     /// The row one line from `row` in the same position of its line, in lines of `per` rows: within its group, else
-    /// in the nearest line of the group before or after it; the last row of a shorter line. `None` when there is no
-    /// line that way.
+    /// in the nearest line of the nearest group with rows before or after it; the last row of a shorter line. `None`
+    /// when there is no line that way.
     pub(super) fn across(&self, row: Row, per: usize, toward: Toward, n: usize) -> Option<Row> {
         let block = self.block_of(row, n);
         let (inside, len) = (row.since(block.rows.start()), block.rows.len());
@@ -228,18 +270,15 @@ impl Wrapped {
         match toward {
             Toward::Back if inside >= per => Some(row.back(per)),
             Toward::Back => {
-                let before = self.block_at(block.index.checked_sub(1)?, n);
-                let last = before.rows.len().checked_sub(1)?;
+                let before = self.with_rows(block.index.checked_sub(1), toward, n)?;
+                let last = before.rows.len() - 1;
                 Some(before.rows.start().forward((last / per * per + slot).min(last)))
             }
             Toward::Forward if inside + per < len => Some(row.forward(per)),
             Toward::Forward if inside / per < len.saturating_sub(1) / per => Some(block.rows.end().back(1)),
             Toward::Forward => {
-                if block.index + 1 >= self.blocks() {
-                    return None;
-                }
-                let after = self.block_at(block.index + 1, n);
-                let last = after.rows.len().checked_sub(1)?;
+                let after = self.with_rows(Some(block.index + 1), toward, n)?;
+                let last = after.rows.len() - 1;
                 Some(after.rows.start().forward(slot.min(last)))
             }
         }

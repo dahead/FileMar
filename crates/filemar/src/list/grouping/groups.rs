@@ -5,8 +5,9 @@ use crate::list::FileList;
 use filemar_fs::listing::{GroupBy, GroupMarks, ItemIx};
 
 impl FileList {
-    /// Groups `view`, the freshly built shown order (the classic views only), before it is shown.
-    pub(in crate::list) fn apply_groups(&mut self, view: &mut [ItemIx]) {
+    /// Groups `view`, the freshly built shown order (the classic views only), before it is shown; the items of
+    /// collapsed groups leave it.
+    pub(in crate::list) fn apply_groups(&mut self, view: &mut Vec<ItemIx>) {
         if !self.grouping.start(self.core.mode()) {
             return;
         }

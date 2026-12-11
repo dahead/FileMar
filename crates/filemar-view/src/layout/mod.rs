@@ -84,26 +84,38 @@ impl Layout {
 
     /// The group whose head is at `p`, in an order of `n` rows.
     pub fn group_at(&self, p: V2, n: usize) -> Option<GroupIx> {
-        let row = self.visible(Rect::from_min_size(p, V2::ZERO), n).start();
-        let g = self.groups().group_of(row)?;
+        let g = match *self {
+            Layout::Details { row_h, top, ref groups, .. } => Self::details_group(p.y, row_h, top, groups)?.0,
+            Layout::List { col_w, ref groups, .. } => groups.0.line_at(p.x - M, 0.0, col_w, n).0.group()?,
+            Layout::Grid { cell, ref groups, .. } => {
+                groups.0.line_at(p.y - M, GROUP_HEAD, cell.y + GAP, n).0.group()?
+            }
+        };
         self.group_head(g, n).contains(p).then_some(g)
     }
 
-    /// The details row at height `y` (the first row of a group for its header), not clamped to the item count.
-    fn details_row(y: f32, row_h: f32, top: f32, groups: &GroupStarts) -> Row {
-        let Some(last) = groups.len().checked_sub(1) else {
-            return Row::new(((y - top) / row_h).floor().max(0.0) as usize);
-        };
+    /// The last group of the details whose head starts at or above height `y` (the first for a height above them
+    /// all), with the top of its head; `None`: not grouped.
+    fn details_group(y: f32, row_h: f32, top: f32, groups: &GroupStarts) -> Option<(GroupIx, f32)> {
+        let last = groups.len().checked_sub(1)?;
         let head_top = |g: usize| top + groups.start(GroupIx::new(g)).as_usize() as f32 * row_h + g as f32 * GROUP_HEAD;
-        // The last group whose header starts at or above `y` (binary search, no allocation).
+        // Binary search, no allocation.
         let (mut lo, mut hi) = (0, last + 1);
         while lo < hi {
             let mid = (lo + hi) / 2;
             if head_top(mid) <= y { lo = mid + 1 } else { hi = mid }
         }
         let g = lo.saturating_sub(1);
-        let inside = ((y - head_top(g) - GROUP_HEAD) / row_h).floor().max(0.0) as usize;
-        groups.start(GroupIx::new(g)).forward(inside)
+        Some((GroupIx::new(g), head_top(g)))
+    }
+
+    /// The details row at height `y` (the first row of a group for its header), not clamped to the item count.
+    fn details_row(y: f32, row_h: f32, top: f32, groups: &GroupStarts) -> Row {
+        let Some((g, head_top)) = Self::details_group(y, row_h, top, groups) else {
+            return Row::new(((y - top) / row_h).floor().max(0.0) as usize);
+        };
+        let inside = ((y - head_top - GROUP_HEAD) / row_h).floor().max(0.0) as usize;
+        groups.start(g).forward(inside)
     }
 
     /// Headers above (and including the one of) row `row`'s group.

@@ -1,13 +1,14 @@
 //! The groups' heads ("Group by"), the same in every view the rows component paints: the group's text (in the tag's
 //! color behind its dot for a tag's group), its item count small and gray, a line, and at the right the icons of
-//! what a click does with the group ([`GroupAction`]). [`GroupHead`] is one head on screen: it paints itself and
-//! answers which action is under the pointer.
+//! what a click does with the group ([`GroupAction`]): collapsing it or showing it again, and inverting the
+//! selection of its items. [`GroupHead`] is one head on screen: it paints itself and answers which action is under
+//! the pointer.
 
 use super::{Frame, RowsCx};
 use crate::core::ListCore;
 use crate::layout::GroupIx;
 use crate::paint::IconCtx;
-use filemar_fs::listing::GroupLabel;
+use filemar_fs::listing::{GroupLabel, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -26,8 +27,33 @@ const MIDDLE: f32 = 13.0;
 /// What a click in a group's head does with the group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GroupAction {
-    /// Selects every item of the group.
-    SelectAll,
+    /// Selects the group's items that were not selected and unselects the others; the rest of the selection stays.
+    InvertSelection,
+    /// Collapses the group (only its head stays) or shows its items again.
+    ToggleCollapsed,
+}
+
+/// Whether a group shows its items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupFold {
+    Open,
+    /// Only the head is shown.
+    Collapsed,
+}
+
+impl GroupFold {
+    /// The fold of a group that shows `rows`: every group has items, so one without rows is collapsed.
+    pub fn of(rows: Rows) -> GroupFold {
+        if rows.is_empty() { GroupFold::Collapsed } else { GroupFold::Open }
+    }
+
+    /// The actions a head offers, from its right edge leftwards: there is nothing to select in a collapsed group.
+    const fn actions(self) -> &'static [GroupAction] {
+        match self {
+            GroupFold::Open => &[GroupAction::ToggleCollapsed, GroupAction::InvertSelection],
+            GroupFold::Collapsed => &[GroupAction::ToggleCollapsed],
+        }
+    }
 }
 
 /// An action of a group's head under the pointer.
@@ -49,35 +75,36 @@ struct HeadText<'a> {
 /// A group's head on screen.
 pub struct GroupHead {
     rect: Rect,
+    fold: GroupFold,
 }
 
 impl GroupHead {
-    /// The head that fills `rect` (window coordinates).
-    pub fn new(rect: Rect) -> GroupHead {
-        GroupHead { rect }
+    /// The head that fills `rect` (window coordinates) of a group folded as `fold`.
+    pub fn new(rect: Rect, fold: GroupFold) -> GroupHead {
+        GroupHead { rect, fold }
     }
 
     fn middle(&self) -> f32 {
         self.rect.bottom() - MIDDLE
     }
 
-    /// The button of `action`.
-    fn button(&self, action: GroupAction) -> Rect {
-        let from_right = match action {
-            GroupAction::SelectAll => 0.0,
-        };
-        let x = self.rect.right() - m::CELL_PAD - BUTTON / 2.0 - from_right * BUTTON;
-        Rect::from_center_size(v2(x, self.middle()), v2(BUTTON, BUTTON))
+    /// The buttons of the head's actions, from its right edge leftwards.
+    fn buttons(&self) -> impl Iterator<Item = (GroupAction, Rect)> + '_ {
+        let (right, y) = (self.rect.right() - m::CELL_PAD - BUTTON / 2.0, self.middle());
+        let button = move |at: usize| Rect::from_center_size(v2(right - at as f32 * BUTTON, y), v2(BUTTON, BUTTON));
+        self.fold.actions().iter().enumerate().map(move |(at, &action)| (action, button(at)))
     }
 
     /// The action whose button is at `p`.
     pub fn action_at(&self, p: V2) -> Option<GroupAction> {
-        [GroupAction::SelectAll].into_iter().find(|&action| self.button(action).contains(p))
+        self.buttons().find(|(_, button)| button.contains(p)).map(|(action, _)| action)
     }
 
     /// Paints the head; `hovered` is the action under the pointer.
     fn paint(&self, painter: &mut Painter, text: &HeadText<'_>, hovered: Option<GroupAction>, p: &Palette) {
-        let (y, button) = (self.middle(), self.button(GroupAction::SelectAll));
+        let y = self.middle();
+        // Where the buttons begin: the text and the line end before it.
+        let buttons_left = self.buttons().map(|(_, button)| button.left()).fold(self.rect.right(), f32::min);
         let mut x = self.rect.left() + m::CELL_PAD;
         if let Some(color) = text.tag {
             painter.circle_filled(v2(x + m::TAG_DOT / 2.0, y), m::TAG_DOT / 2.0, color);
@@ -90,7 +117,7 @@ impl GroupHead {
         let count = painter.shape(&count, Size::Small, p.text_secondary);
         let count_width = f32::from(count.width());
         // The label gives way to the count and the button in a narrow head (one column of the list view).
-        let room = (button.left() - GAP - x - count_width - GAP).max(0.0);
+        let room = (buttons_left - GAP - x - count_width - GAP).max(0.0);
         let (label, _) = painter.name_line_in(text.label, Size::Body, text.tag.unwrap_or(p.accent), room);
         painter.line(&label, x, y, Size::Body);
         x += f32::from(label.width()) + GAP;
@@ -98,23 +125,40 @@ impl GroupHead {
             painter.line(&count, x, y + 1.0, Size::Small);
             x += count_width + GAP;
         }
-        let line = Rect::from_min_max(v2(x, y), v2(button.left() - GAP, y + 1.0));
+        let line = Rect::from_min_max(v2(x, y), v2(buttons_left - GAP, y + 1.0));
         if line.is_positive() {
             painter.rect(line, 0.0, p.divider);
         }
-        let over = hovered == Some(GroupAction::SelectAll);
-        if over {
-            painter.rect(button, m::RADIUS_CONTROL as f32, mix(p.content, p.text, 0.08));
+        for (action, button) in self.buttons() {
+            let over = hovered == Some(action);
+            if over {
+                painter.rect(button, m::RADIUS_CONTROL as f32, mix(p.content, p.text, 0.08));
+            }
+            let color = if over { p.text } else { p.text_secondary };
+            match action {
+                GroupAction::InvertSelection => selection_icon(painter, button.center(), color),
+                GroupAction::ToggleCollapsed => fold_icon(painter, button.center(), self.fold, color),
+            }
         }
-        select_all_icon(painter, button.center(), if over { p.text } else { p.text_secondary });
     }
 }
 
-/// The icon of [`GroupAction::SelectAll`]: a checked box, centered on `center`.
-fn select_all_icon(painter: &mut Painter, center: V2, color: Rgba) {
+/// The icon of [`GroupAction::InvertSelection`]: a checked box, centered on `center`.
+fn selection_icon(painter: &mut Painter, center: V2, color: Rgba) {
     let o = center - v2(ICON / 2.0, ICON / 2.0);
     painter.stroke(Rect::from_min_max(o + v2(1.5, 1.5), o + v2(12.5, 12.5)), 2.0, 1.2, color);
     painter.polyline(&[o + v2(4.0, 7.2), o + v2(6.0, 9.2), o + v2(10.0, 4.8)], 1.3, color);
+}
+
+/// The icon of [`GroupAction::ToggleCollapsed`], centered on `center`: a chevron pointing down over the items of an
+/// open group, pointing right at a collapsed one.
+fn fold_icon(painter: &mut Painter, center: V2, fold: GroupFold, color: Rgba) {
+    let o = center - v2(ICON / 2.0, ICON / 2.0);
+    let chevron = match fold {
+        GroupFold::Open => [v2(3.5, 5.5), v2(7.0, 9.0), v2(10.5, 5.5)],
+        GroupFold::Collapsed => [v2(5.5, 3.5), v2(9.0, 7.0), v2(5.5, 10.5)],
+    };
+    painter.polyline(&chevron.map(|point| o + point), 1.3, color);
 }
 
 impl ListCore {
@@ -125,19 +169,21 @@ impl ListCore {
             return None;
         }
         let n = self.shown().view().len();
-        let group = vp.layout().group_at(vp.to_content(p), n)?;
-        let head = GroupHead::new(vp.layout().group_head(group, n).translate(vp.origin()));
+        let layout = vp.layout();
+        let group = layout.group_at(vp.to_content(p), n)?;
+        let fold = GroupFold::of(layout.groups().rows(group, n));
+        let head = GroupHead::new(layout.group_head(group, n).translate(vp.origin()), fold);
         head.action_at(p).map(|action| GroupHit { group, action })
     }
 }
 
-/// Paints the heads of the groups with visible rows.
+/// Paints the heads of the groups beside the visible rows.
 pub(super) fn paint_heads(rcx: &mut RowsCx<'_, '_>, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx) {
     let (heads, starts) = (rcx.groups, frame.layout.groups());
     let core = &*rcx.vcx.core;
     let n = core.shown().view().len();
     let visible = frame.layout.visible(frame.viewport, n);
-    let (Some(first), Some(last)) = (starts.group_of(visible.start()), starts.group_of(visible.end().back(1))) else {
+    let Some((first, last)) = starts.beside(visible) else {
         return;
     };
     let hovered = core.pointer().group;
@@ -162,6 +208,7 @@ pub(super) fn paint_heads(rcx: &mut RowsCx<'_, '_>, painter: &mut Painter, frame
             },
         };
         let hovered = hovered.filter(|hit| hit.group == group).map(|hit| hit.action);
-        painter.clipped(clip, |pt| GroupHead::new(rect).paint(pt, &text, hovered, ic.palette));
+        let fold = GroupFold::of(starts.rows(group, n));
+        painter.clipped(clip, |pt| GroupHead::new(rect, fold).paint(pt, &text, hovered, ic.palette));
     }
 }

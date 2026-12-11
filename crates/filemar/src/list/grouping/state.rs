@@ -1,15 +1,15 @@
-//! The state of "Group by": what the list groups by, the groups of the shown order with their first rows, and the
-//! extensions' type groups.
+//! The state of "Group by": what the list groups by, the groups of the shown order with their first rows, the
+//! groups the user collapsed, and the extensions' type groups.
 
 use crate::icons::Icons;
 use crate::list::Effects;
 use chrono::NaiveDate;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{
-    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, GroupMarks, ItemIx, Listing,
+    self, ExtId, ExtTable, FileType, FolderPlacement, GroupBy, GroupHead, GroupLabel, GroupMarks, ItemIx, Listing,
 };
 use filemar_view::core::IndexStamp;
-use filemar_view::layout::GroupStarts;
+use filemar_view::layout::{GroupIx, GroupStarts};
 
 pub(in crate::list) struct Grouping {
     /// "Group by" of the folder's look.
@@ -18,10 +18,50 @@ pub(in crate::list) struct Grouping {
     heads: Vec<GroupHead>,
     /// Where each group starts, for the layout (none: not grouped).
     starts: GroupStarts,
+    /// The groups the user collapsed.
+    collapsed: Collapsed,
     /// Grouped by type: the group of each extension id and what it was made from.
     types: TypeGroups,
     /// The shown order was grouped when it was built (follows view changes).
     grouped: bool,
+}
+
+/// The collapsed groups of one grouping, told apart by their labels. They last as long as the folder is shown:
+/// another folder starts with every group open.
+#[derive(Default)]
+struct Collapsed {
+    labels: Vec<GroupLabel>,
+    /// The items the labels were collected for (`None`: none yet).
+    stamp: Option<IndexStamp>,
+}
+
+impl Collapsed {
+    fn contains(&self, label: GroupLabel) -> bool {
+        self.labels.contains(&label)
+    }
+
+    /// Collapses the group labelled `label`, or opens it again.
+    fn toggle(&mut self, label: GroupLabel) {
+        match self.labels.iter().position(|&l| l == label) {
+            Some(at) => drop(self.labels.swap_remove(at)),
+            None => self.labels.push(label),
+        }
+    }
+
+    fn clear(&mut self) {
+        self.labels.clear();
+    }
+
+    /// The groups are those of the items of `stamp` from now on: another folder load forgets the collapsed ones,
+    /// and a refresh that numbered the items anew forgets the type groups, whose labels are extension ids.
+    fn follow(&mut self, stamp: IndexStamp) {
+        match self.stamp {
+            Some(old) if old == stamp => {}
+            Some(old) if old.load == stamp.load => self.labels.retain(|l| !matches!(l, GroupLabel::Extension(_))),
+            _ => self.labels.clear(),
+        }
+        self.stamp = Some(stamp);
+    }
 }
 
 /// The type group of each extension of the shown folder.
@@ -52,7 +92,14 @@ impl TypeGroups {
 
 impl Grouping {
     pub(in crate::list) fn new(by: GroupBy) -> Self {
-        Grouping { by, heads: Vec::new(), starts: GroupStarts::none(), types: TypeGroups::default(), grouped: false }
+        Grouping {
+            by,
+            heads: Vec::new(),
+            starts: GroupStarts::none(),
+            collapsed: Collapsed::default(),
+            types: TypeGroups::default(),
+            grouped: false,
+        }
     }
 
     pub(in crate::list) fn by(&self) -> GroupBy {
@@ -64,9 +111,20 @@ impl Grouping {
         std::hash::Hash::hash(&self.by, h);
     }
 
-    /// Sets "Group by"; the shown order is grouped again by the caller.
+    /// Sets "Group by"; the shown order is grouped again by the caller. Other groups start open.
     pub(in crate::list) fn set_by(&mut self, by: GroupBy) {
+        if by != self.by {
+            self.collapsed.clear();
+        }
         self.by = by;
+    }
+
+    /// Collapses group `group` of the shown order, or opens it again; the shown order is built again by the
+    /// caller.
+    pub(in crate::list) fn toggle_collapsed(&mut self, group: GroupIx) {
+        if let Some(head) = self.heads.get(group.as_usize()) {
+            self.collapsed.toggle(head.label);
+        }
     }
 
     /// The classic views show groups, each in its own layout.
@@ -90,12 +148,13 @@ impl Grouping {
         self.grouped
     }
 
-    /// Groups the shown order `view` of `listing` (whose index stamp is `stamp`) and keeps the groups' first rows;
-    /// `marks` are the items' tags or duplicate groups when grouping by them.
+    /// Groups the shown order `view` of `listing` (whose index stamp is `stamp`), takes the items of the collapsed
+    /// groups out of it and keeps the groups' first rows; `marks` are the items' tags or duplicate groups when
+    /// grouping by them.
     pub(in crate::list) fn group(
         &mut self,
         listing: &Listing,
-        view: &mut [ItemIx],
+        view: &mut Vec<ItemIx>,
         folders: FolderPlacement,
         today: NaiveDate,
         marks: GroupMarks<'_>,
@@ -104,6 +163,9 @@ impl Grouping {
         // Groups by type of another folder do not fit: each extension stays a group until the next paint.
         let types = self.types.made_for(stamp).then_some(&self.types.ranks);
         self.heads = listing::group_tagged(listing, view, self.by, folders, today, marks, types);
+        self.collapsed.follow(stamp);
+        let collapsed = &self.collapsed;
+        listing::collapse(view, &mut self.heads, |label| collapsed.contains(label));
         self.starts = GroupStarts::new(self.heads.iter().map(|g| g.first_row));
     }
 
