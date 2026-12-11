@@ -223,3 +223,17 @@ ihre Knöpfe und deren Reihenfolge fest im Code; nur eigene Befehle mit „Als K
 sind, was sich anpassen lässt (welche Knöpfe, ihre Reihenfolge, Trenner), wo das geschieht (Einstellungen oder
 direkt in der Leiste) und wie die Zoom-Knöpfe dazu stehen (seit 2026-12-11 eine eigene Gruppe der Befehlsleiste
 aus Verkleinern, Zurücksetzen und Vergrößern, die „Ansicht → Zoom-Knöpfe" ein- und ausblendet).
+
+## 6. Anzeige der Zoomstufe
+
+Gewünscht am 2026-12-11, noch nicht entworfen: der Nutzer sieht, auf welcher Zoomstufe die gezeigte Ansicht steht.
+Zwei Wege stehen zur Wahl, entschieden ist noch keiner:
+
+- **Overlay:** nach einer Zoomänderung erscheint die Stufe kurz groß über der ganzen Ansicht und blendet wieder aus.
+- **Auf dem Knopf:** der Zurücksetzen-Knopf der Zoom-Gruppe in der Befehlsleiste (heute ein Quadrat) zeigt die
+  Stufe an seiner Stelle.
+
+Zu klären ist auch, was „Stufe" je Ansicht heißt: die klassischen Ansichten und die Medien-Ansichten haben feste
+Stufen (Icon-Größe, Kachelbreite), aus denen sich ein Prozentwert gegenüber der Standardgröße bilden lässt;
+Zeitleiste, Icicle, Metro-Karte und Landschaft zoomen stufenlos oder bewegen eine Kamera. Die Ansichten nennen
+ihre Stufe bisher nicht: sie beantworten nur, ob eine Zoomänderung etwas bewirkt.
