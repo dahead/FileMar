@@ -216,13 +216,99 @@ Offen:
   Wellenform in Frage; darüber wird entschieden, wenn der Autor die Wellenform im laufenden Programm gesehen hat.
 - **WMA und Opus:** bestätigt am 2026-12-11: kein zweiter Decoder, solange die Formate beim Benutzen nicht fehlen.
 
-## 5. Symbolleiste anpassen
+## 5. Befehlsleiste aus Gruppen
 
-Gewünscht am 2026-12-11, noch nicht entworfen: der Nutzer kann die Symbolleiste selbst anpassen. Bisher stehen
-ihre Knöpfe und deren Reihenfolge fest im Code; nur eigene Befehle mit „Als Knopf zeigen" kommen dazu. Zu klären
-sind, was sich anpassen lässt (welche Knöpfe, ihre Reihenfolge, Trenner), wo das geschieht (Einstellungen oder
-direkt in der Leiste) und wie die Zoom-Knöpfe dazu stehen (seit 2026-12-11 eine eigene Gruppe der Befehlsleiste
-aus Verkleinern, Zurücksetzen und Vergrößern, die „Ansicht → Zoom-Knöpfe" ein- und ausblendet).
+Gewünscht am 2026-12-11. Die Befehlsleiste soll nicht mehr fest im Code stehen, sondern aus Gruppen bestehen, die
+sich zeigen, verbergen und später auch bearbeiten lassen. Vorbild sind die anpassbaren Leisten von Toolbar97 und
+Windows 2000/XP. filemar soll dabei schlank bleiben: gebaut wird zuerst nur Stufe 1, über alles Weitere wird danach
+entschieden.
+
+Begriffe:
+
+- **Befehlsleiste:** die eine Zeile unter der Adresszeile.
+- **Gruppe:** eine benannte, geordnete Folge von Knöpfen. Zwischen zwei gezeigten Gruppen steht ein Trenner.
+
+Die Standardgruppen in ihrer Reihenfolge; zusammen ergeben sie genau die heutige Leiste:
+
+| Gruppe | Inhalt |
+|---|---|
+| Neu | Neu▾ |
+| Bearbeiten | Ausschneiden, Kopieren, Einfügen, Umbenennen, Löschen |
+| Anordnen | Sortieren▾, Gruppieren▾, Ansicht▾ |
+| Zoom | Verkleinern, Zurücksetzen, Vergrößern |
+| Eigene Befehle | die eigenen Befehle mit „Als Knopf zeigen" |
+| Filter | das Filterfeld mit seinen Chips, nur als Ganzes |
+| Ordner | Ordneransicht speichern, Favorit, Versteckte Elemente |
+| Bereiche | Navigationsbereich, Vorschau, Befehlsleiste |
+| Shell | Shell, Shell▾ |
+| Programm | Ablage, Einstellungen |
+
+Der Filter nimmt den freien Platz der Zeile: was vor ihm steht, ist linksbündig und wird im schmalen Fenster
+abgeschnitten, was hinter ihm steht, ist rechtsbündig. Ist der Filter verborgen, bleibt an seiner Stelle die Lücke.
+Eine eigene Ausrichtung je Gruppe gibt es darum nicht.
+
+### Stufe 1: Leiste aus Daten
+
+Das Programm sieht danach aus wie heute; neu ist nur, dass sich jede Gruppe einzeln zeigen und verbergen lässt.
+Jede Phase ist ein Commit.
+
+Domänenmodell:
+
+- **`BarGroup`** (Enum im Core, eine Variante je Standardgruppe): kennt die Reihenfolge (`ALL`) und ihren Titel als
+  Message-Id. Sie steht mit ihrem serde-Namen in der Einstellungsdatei, nirgends sonst als Text.
+- **`BarLayout`** (Record im Core, Feld `layout.command_bar` der Einstellungen): die verborgenen Gruppen.
+  Beantwortet `visibility(group)` und `shown()` (die gezeigten Gruppen in Reihenfolge) und ändert mit
+  `set_visibility`. Unbekannte Gruppen einer anderen Version werden beim Lesen übergangen. Eine Reihenfolge
+  speichert es noch nicht: ohne Editor kann sie niemand ändern.
+- **`GroupContent`** (Enum in der App, da es Befehle und Glyphen nennt): was eine Gruppe zeigt.
+  `Items(&[BarItem])` für feste Knöpfe, `CustomCommands` für die eigenen Befehle aus den Einstellungen, `Filter`
+  für das Filterfeld. `BarGroup` → `GroupContent` ist eine erschöpfende Zuordnung an einer Stelle.
+- **`BarItem`** (Enum in der App), eine Variante je Art von Knopf:
+  - `Run(RunButton)`: führt einen Befehl der Registry aus. `RunButton` nennt den Befehl (`Cmd`) und die
+    Beschriftung (`Caption`). Glyph, Tooltip, „aktiv" und „angehakt" kommen vom Befehl selbst.
+  - `Menu(ToolButton)`: ein Knopf mit Menü (Neu, Sortieren, Gruppieren, Ansicht, Shell▾), wie heute mit Mausrad und
+    Strg+Klick.
+  - `FolderView`, `Shell`, `Shelf`: die drei Knöpfe mit eigenem Verhalten (Ordneransicht speichern oder vergessen,
+    Shell zeigen ohne Rücksicht auf den Tastaturfokus, die Ablage mit ihrem Flyout).
+- **`Caption`** (Enum): `IconOnly` oder `IconAndText`; der Text fällt im schmalen Fenster weg wie heute.
+- **Glyph am Befehl:** der Eintrag eines Befehls in der Befehlstabelle nennt sein Glyph (`Option<Glyph>`), statt
+  dass die Leiste es je Knopf festlegt. Ein Befehl ohne Glyph erscheint als Knopf mit seinem Text.
+- **`Cmd::BarGroup(BarGroup)`:** ein Befehl je Gruppe, der sie zeigt oder verbirgt und sein Häkchen aus dem
+  `BarLayout` liest; in der Einstellungsdatei heißt er `BarGroup(<gruppe>)`. Er ersetzt `Cmd::ZoomBar`.
+
+Phasen:
+
+- **5.1 Glyph in der Befehlstabelle:** `Command` bekommt sein Glyph, die Einträge der heutigen Knöpfe nennen es,
+  die Leiste liest es von dort. Keine sichtbare Änderung.
+- **5.2 Gruppen und Knöpfe als Typen:** `BarGroup` im Core, `GroupContent`, `BarItem`, `RunButton` und `Caption`
+  in der App mit dem Inhalt der zehn Standardgruppen. Die Leiste wird gezeichnet, indem sie über die Gruppen
+  läuft; jede Variante von `BarItem` zeichnet ihren Knopf. Die fest geschriebene linke Seite, `ToolbarItem` und
+  `RIGHT_ITEMS` entfallen. Die Zoom-Gruppe hängt noch an `show_zoom_bar`. Keine sichtbare Änderung.
+- **5.3 Gruppen zeigen und verbergen:** `BarLayout` in den Einstellungen, `Cmd::BarGroup` in der Befehlstabelle
+  mit einem Eintrag je Gruppe im Menü Ansicht (dadurch auch in der Palette und mit Tastenkürzel belegbar).
+  `Cmd::ZoomBar`, `layout.show_zoom_bar` und die Zeile „Zoom-Knöpfe" der Einstellungen entfallen; eine heute
+  verborgene Zoom-Gruppe ist danach wieder zu sehen. Eine Gruppe ohne Knöpfe (keine eigenen Befehle) zeigt auch
+  keinen Trenner. Neue Message-Ids für die Titel der Gruppen in `en.po` und `de.po`.
+
+Offen für 5.3: wo die zehn Häkchen im Menü Ansicht stehen. Zur Wahl stehen ein eigenes Untermenü
+„Ansicht → Befehlsleiste" oder die Einträge direkt im Menü; zehn Einträge direkt machen das Menü und den
+Ansicht-Knopf der Leiste (er zeigt denselben Anfang) lang.
+
+### Spätere Stufen
+
+Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
+
+- **Stufe 2, Editor:** eine Seite „Befehlsleiste" in den Einstellungen. Gruppen anlegen, umbenennen, löschen und
+  umsortieren; je Gruppe Befehl hinzufügen (jeder Befehl der Registry, auch Menüeinträge wie „Absteigend"),
+  entfernen, verschieben, Trenner innerhalb der Gruppe und vor ihr, Beschriftung je Knopf, „Zurücksetzen" auf den
+  Standard. Die Standardgruppen werden direkt geändert, nicht kopiert. Die Einstellungsdatei nennt Befehle dann
+  mit ihrer `CommandId`, die beim Laden einmal in `Cmd` gewandelt wird. „Anpassen …" im Menü öffnet die Seite.
+- **Stufe 3, eigene Befehle als Knöpfe:** das Häkchen „Als Knopf zeigen" entfällt, ein eigener Befehl wird wie
+  jeder andere in eine Gruppe gelegt; die bisher angehakten bleiben in der Gruppe „Eigene Befehle".
+- **Stufe 4, Überlauf:** im schmalen Fenster öffnet ein „»" die abgeschnittenen Befehle als Menü.
+- **Stufe 5, zweite Zeile:** nur, wenn sie beim Benutzen fehlt.
+- **Icons:** Befehle ohne Glyph zeigen vorerst Text; weitere Glyphen entstehen bei Bedarf.
+- **Eigene Menüknöpfe** aus mehreren Befehlen: nicht vorgesehen.
 
 ## 6. Anzeige der Zoomstufe
 
