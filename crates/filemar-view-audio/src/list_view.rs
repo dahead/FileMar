@@ -1,5 +1,6 @@
 //! The audio view behind [`ListView`](filemar_view::view_roles::ListView). Its mouse is the list's own rows on
-//! the tiles' grid: presses, moves, releases and the wheel are all handed on. Its keys are the list's too. Its own
+//! the tiles' grid: presses, moves, releases and the wheel are handed on, but the bare wheel over the button of the
+//! track in the player, which changes the loudness by a step per notch. Its keys are the list's too. Its own
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
 //! settings, the place of the rename field on a tile, its workers' answers, and the player: a click on a tile's
 //! round button plays its track from the start, pauses it or lets it go on (the press is the button's alone, so
@@ -9,7 +10,7 @@
 //! (by dropping its `Started`).
 
 use super::{AudioWall, PREFS, Started};
-use crate::model::{TILE_SIZES, TrackKey};
+use crate::model::{TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
 use crate::paint::{ButtonSign, button_hit, track_in, wave_hit};
 use crate::tracks::TrackMsg;
 use crate::waves::WaveMsg;
@@ -29,7 +30,7 @@ use filemar_view::view_roles::{
 };
 use gpui::Window;
 use gpui::{
-    App, Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    App, Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollDelta,
     ScrollWheelEvent,
 };
 
@@ -94,8 +95,27 @@ impl ViewMouse for AudioWall {
         true
     }
 
-    fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollWheelEvent, _: &mut App) -> bool {
-        true
+    /// Over the button of the track in the player the bare wheel changes the loudness, a step per notch.
+    /// Everywhere else, and with a modifier held (Ctrl zooms), it is the list's.
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
+        let over_player_button = !e.modifiers.modified()
+            && self
+                .button_under(vcx, V2::from_point(e.position))
+                .is_some_and(|key| vcx.host().audio().state().active().is_some_and(|now| *now.track() == key.path));
+        if !over_player_button {
+            self.volume_wheel = VolumeWheel::default();
+            return true;
+        }
+        let turn = match e.delta {
+            ScrollDelta::Lines(d) => WheelTurn::lines(d.y),
+            ScrollDelta::Pixels(d) => WheelTurn::pixels(f32::from(d.y)),
+        };
+        if let Some(volume) = self.volume_wheel.turned(turn).and_then(|step| step.from(self.prefs.volume)) {
+            vcx.host().change_views(cx, &mut |views| PREFS.change(views, |p| p.volume = volume));
+            self.prefs = PREFS.get(vcx.host().view_sections(cx));
+            vcx.host().audio().set_volume(self.prefs.volume);
+        }
+        false
     }
 }
 

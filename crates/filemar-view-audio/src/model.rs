@@ -71,6 +71,72 @@ pub(crate) const VOLUMES: [Volume; 10] = [
     Volume::percent(100),
 ];
 
+/// One step of the loudness through [`VOLUMES`], as a wheel notch over the button of the track in the player asks
+/// for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VolumeStep {
+    Louder,
+    Quieter,
+}
+
+impl VolumeStep {
+    /// The next step from `volume` in this direction, or `None` at the end of the steps. A loudness between two
+    /// steps (a file another version wrote may hold any) goes to the step beside it.
+    pub(crate) fn from(self, volume: Volume) -> Option<Volume> {
+        match self {
+            VolumeStep::Louder => VOLUMES.iter().copied().find(|v| *v > volume),
+            VolumeStep::Quieter => VOLUMES.iter().copied().rev().find(|v| *v < volume),
+        }
+    }
+}
+
+/// GPUI reports a wheel notch as 3 lines.
+const LINES_PER_NOTCH: f32 = 3.0;
+
+/// The pixels of a touchpad's scrolling that count as one wheel notch.
+const PIXELS_PER_NOTCH: f32 = 40.0;
+
+/// How far the wheel turned, in notches (up is positive).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct WheelTurn(f32);
+
+impl WheelTurn {
+    pub(crate) fn lines(lines: f32) -> WheelTurn {
+        WheelTurn(lines / LINES_PER_NOTCH)
+    }
+
+    pub(crate) fn pixels(pixels: f32) -> WheelTurn {
+        WheelTurn(pixels / PIXELS_PER_NOTCH)
+    }
+}
+
+/// The wheel's turning over the button, collected until it makes a whole notch: a touchpad sends many small
+/// turns, a wheel one notch at a time.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct VolumeWheel {
+    /// The notches turned and not yet spent on a step.
+    rest: f32,
+}
+
+impl VolumeWheel {
+    /// Takes `turn`; a whole notch collected is the step returned. Turning back drops what was collected.
+    pub(crate) fn turned(&mut self, turn: WheelTurn) -> Option<VolumeStep> {
+        if self.rest * turn.0 < 0.0 {
+            self.rest = 0.0;
+        }
+        self.rest += turn.0;
+        if self.rest >= 1.0 {
+            self.rest -= 1.0;
+            Some(VolumeStep::Louder)
+        } else if self.rest <= -1.0 {
+            self.rest += 1.0;
+            Some(VolumeStep::Quieter)
+        } else {
+            None
+        }
+    }
+}
+
 /// The audio view's section of the settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

@@ -149,6 +149,9 @@ Aussehen und Bedienung:
   Klick darauf pausiert und setzt fort. Der Druck auf den Knopf gehört ihm allein: er markiert, öffnet und zieht
   nichts. Esc stoppt. Beim bloßen Überfahren ertönt nichts. Die Kachel im Spieler ist nur mit dem Rahmen
   markiert, nicht getönt.
+- **Lautstärke:** das bloße Mausrad über dem runden Knopf des Stücks im Spieler ändert die Lautstärke, je Raste
+  um 10 % (10 bis 100 %), und merkt sie in den Einstellungen der View. Überall sonst auf der Kachel scrollt das
+  Rad die Liste, Strg+Mausrad zoomt auch über dem Knopf. Einen Regler in der Kachel gibt es nicht.
 - **Klick und Doppelklick** auf die Kachel neben dem Knopf sind die der Liste: der Klick markiert, Doppelklick und
   Enter öffnen immer das Standardprogramm (ein spielendes Stück pausiert dabei), Strg und Umschalt markieren wie
   in jeder Ansicht.
@@ -202,12 +205,10 @@ Offen:
 
 - **Erproben:** die Ansicht ist gebaut und gelintet, aber noch nie gelaufen. Zu prüfen sind Cover (eingebettet,
   Ordnerbild, erzeugt), Hover-Zeile, der Knopf (Abspielen, Pause, Fortsetzen), Springen in der Wellenform, Esc,
-  die Pause beim Tab-Wechsel, das Ende beim Verlassen des Ordners, die Lautstärke und der Gerätewechsel, unter
+  die Pause beim Tab-Wechsel, das Ende beim Verlassen des Ordners, die Lautstärke (Einstellungen und Mausrad über
+  dem Knopf) und der Gerätewechsel, unter
   Linux und Windows. Entschieden am 2026-12-11: der Autor erprobt selbst. Das Programm für Windows wird in der
   Windows-VM gebaut, nicht als Cross-Build auf dem Forgejo-Runner.
-- **Lautstärke mit dem Mausrad** (entschieden am 2026-12-11, noch nicht gebaut): das Mausrad über der Kachel des
-  Stücks im Spieler ändert die Lautstärke. Ein Regler in der Kachel kommt nicht. Die Auswahl in den Einstellungen
-  bleibt.
 - **Spektrum:** vorerst keines (entschieden am 2026-12-11). Es kommt höchstens später als zweiter Modus neben der
   Wellenform in Frage; darüber wird entschieden, wenn der Autor die Wellenform im laufenden Programm gesehen hat.
 - **WMA und Opus:** bestätigt am 2026-12-11: kein zweiter Decoder, solange die Formate beim Benutzen nicht fehlen.

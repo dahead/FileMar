@@ -24,7 +24,7 @@ mod theme;
 mod tracks;
 mod waves;
 
-use crate::model::{AudioPrefs, TrackKey};
+use crate::model::{AudioPrefs, TrackKey, VolumeWheel};
 use crate::tracks::Tracks;
 use crate::waves::Waves;
 use filemar_core::settings::{ModeId, ViewId};
@@ -80,6 +80,8 @@ pub(crate) struct AudioWall {
     started: Option<Started>,
     /// The track whose button the pointer went down on and has not come up from yet.
     pressed: Option<TrackKey>,
+    /// The wheel's turning over the button of the track in the player, on its way to a step of the loudness.
+    volume_wheel: VolumeWheel,
 }
 
 /// A track a view put into the player. Dropping it (the view or its folder is left, the tab is closed) ends the
