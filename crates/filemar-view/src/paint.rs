@@ -1,12 +1,15 @@
 //! Drawing pieces shared by all views: item background with its states, item icons (thumbnail, own icon, colored
-//! folder, type icon, drawn fallback while loading, link arrow, a favorite's star) and the cloud status glyph.
+//! folder, type icon, drawn fallback while loading, link arrow, a favorite's star) of the list's own items and of
+//! the items of a folder a view read beside them, and the cloud status glyph.
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
-use crate::icon::{Icon, ThumbStamp};
+use crate::icon::{Icon, IconGeneration, LocalItem, ThumbStamp};
 use crate::view_host::ItemIcons;
+use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::{CloudState, FileItem};
-use filemar_fs::listing::{ItemIx, Row};
+use filemar_fs::listing::{ItemIx, Listing, Row};
+use filemar_fs::path::LocalPath;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -164,6 +167,69 @@ pub fn icon(
                 crate::marks::favorite_mark(painter, target, under);
             }
         }
+    }
+}
+
+/// An item of a folder on this computer that a view read beside the list's own items (a column of a parent
+/// folder): where it lies, the icon requests it belongs to, the color the user gave it and how faded it is shown.
+pub struct ListedItem<'a> {
+    pub listing: &'a Listing,
+    pub item: ItemIx,
+    /// The folder `listing` was read from.
+    pub folder: &'a LocalPath,
+    /// The list's icon requests (`None`: only the type's icon is shown).
+    pub generation: Option<IconGeneration>,
+    /// The folder's color, if the user gave it or a folder above it one.
+    pub color: Option<Rgb>,
+    pub opacity: f32,
+}
+
+/// Draws the icon of the listed item `at` centered in `rect` (`size` = icon size in points), as [`icon`] draws the
+/// list's own items: its thumbnail, its own icon, a colored folder, its type's icon, the drawn fallback while that
+/// loads, and a link's arrow; `under` is the color below it (a faded item blends towards it).
+pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &ListedItem<'_>, size: f32, under: Rgba) {
+    let (listing, i) = (at.listing, at.item);
+    let it = listing.item(i);
+    let px = (size * c.scale).round() as u32;
+    let local = at.generation.map(|generation| (LocalItem::In(at.folder, listing.os_name(i)), generation));
+    let mut found: Option<Icon> = None;
+    if let Some((item, generation)) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
+        found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
+    }
+    if let Some((item, generation)) =
+        local.filter(|_| found.is_none() && c.icons.needs_item_icon(listing.ext(i), it.kind(), it.attrs()))
+    {
+        found = c.icons.item_icon(item, px, generation);
+    }
+    let color = at.color.filter(|_| it.is_dir());
+    if found.is_none()
+        && let Some(color) = color
+    {
+        found = c.icons.folder_icon(color, px);
+    }
+    if found.is_none() {
+        found = c.icons.type_icon(&listing.file_type(i), px);
+    }
+    let target = match found {
+        Some(icon) => {
+            let natural = v2(icon.width as f32 / c.scale, icon.height as f32 / c.scale);
+            let scale = (rect.width() / natural.x).min(rect.height() / natural.y).min(1.0);
+            let target = Rect::from_center_size(rect.center(), natural * scale);
+            painter.image(target, &icon.image);
+            if at.opacity < 1.0 {
+                // GPUI images have no opacity of their own: blend towards what is below.
+                painter.rect(target, 0.0, faded(under, 1.0 - at.opacity));
+            }
+            target
+        }
+        None => {
+            let folder = color.map(RgbExt::to_rgba);
+            fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, at.opacity);
+            Rect::from_center_size(rect.center(), v2(size, size))
+        }
+    };
+    if it.is_link() {
+        link_mark(painter, target, c.palette);
     }
 }
 

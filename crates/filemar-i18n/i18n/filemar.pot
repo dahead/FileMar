@@ -1012,6 +1012,15 @@ msgstr ""
 msgid "cmd.zoom_reset"
 msgstr ""
 
+msgid "columns.no_access"
+msgstr ""
+
+msgid "columns.not_found"
+msgstr ""
+
+msgid "columns.unreadable"
+msgstr ""
+
 msgid "common.about_filemar"
 msgstr ""
 

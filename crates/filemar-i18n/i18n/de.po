@@ -1012,6 +1012,15 @@ msgstr "Verkleinern"
 msgid "cmd.zoom_reset"
 msgstr "Zoom zurücksetzen"
 
+msgid "columns.no_access"
+msgstr "Kein Zugriff auf diesen Ordner."
+
+msgid "columns.not_found"
+msgstr "Diesen Ordner gibt es nicht mehr."
+
+msgid "columns.unreadable"
+msgstr "Dieser Ordner lässt sich nicht lesen."
+
 msgid "common.about_filemar"
 msgstr "Über filemar"
 

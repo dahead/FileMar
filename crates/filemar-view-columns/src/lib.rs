@@ -1,17 +1,26 @@
-//! The column view of the list (`MODE`, its UI-free [`model`]): Miller columns. The tab's folder is the active
-//! column, and it is the list itself: its rows are the details view's rows with only the name, without a column
-//! header, so the selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items,
-//! the filter and type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. Zoom
-//! steps through the details view's icon sizes, kept in the view's section of the tab's look. [`list_view`] is the
-//! view's interface, [`input`] its mouse, [`theme`] its sizes and colors.
+//! The column view of the list (`MODE`, its UI-free [`model`]): Miller columns. Every folder on the way to the
+//! tab's folder is a column of its items, from the deepest place of the navigation pane the folder lies below (else
+//! the root of the file system); the item the way leads through lies on gray. The view reads these columns itself
+//! ([`sides`]), sorted and with hidden items as the list has them; they are read again only when the list's rules
+//! change, not when another program changes their folders. The tab's folder is the active column, and it is the
+//! list itself: its rows are the details view's rows with only the name, without a column header, so the
+//! selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items, the filter and
+//! type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. The strip of
+//! columns rests at its right end. A place that is no folder on this computer (an archive, a server, This PC, the
+//! trash, a tag, search results) shows the active column alone. Zoom steps through the details view's icon sizes,
+//! kept in the view's section of the tab's look. [`paint`] paints a frame, [`list_view`] is the view's interface,
+//! [`input`] its mouse, [`theme`] its sizes and colors.
 
 mod active;
 mod input;
 mod list_view;
 mod model;
+mod paint;
+mod sides;
 mod theme;
 
 use crate::model::ColumnsLook;
+use filemar_core::folder_colors::FolderColors;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
 use filemar_ui_base::geom::Rect;
@@ -63,4 +72,8 @@ pub(crate) struct Columns {
     area: Rect,
     /// The tab's folder: the list's own rows.
     active: active::ActiveColumn,
+    /// The folders on the way to the tab's folder.
+    sides: sides::Sides,
+    /// The colors the user gave folders, from the last `settings_changed`.
+    colors: FolderColors,
 }

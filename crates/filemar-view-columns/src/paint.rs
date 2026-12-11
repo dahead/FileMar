@@ -1,0 +1,157 @@
+//! One frame of the column view: the strip's columns from the left, each folder on the way in a column of its own
+//! rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; a line of text for an
+//! empty folder and for one that cannot be read), then the active column with the list's rows.
+
+use super::{Columns, LOOK};
+use crate::active::{ActiveFrame, Pointer, arrow};
+use crate::model::{ColumnId, ColumnWidth, IconSize, SideState, Strip};
+use crate::sides::SideColumn;
+use crate::theme as tc;
+use filemar_core::folder_colors::FolderColors;
+use filemar_i18n::t;
+use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::text::{Align, Painter, Size, faded};
+use filemar_ui_base::theme::metrics as m;
+use filemar_view::paint::{self, IconCtx, ListedItem};
+use filemar_view::rows::THUMBNAIL_MIN;
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_host::{IconGeneration, with_icons};
+use gpui::{App, Bounds, Hitbox, Pixels, Window};
+
+/// What a side column's paint needs besides the column.
+pub(crate) struct SideFrame<'a> {
+    /// The size of the rows' icons.
+    pub(crate) icon: f32,
+    pub(crate) pointer: V2,
+    /// The colors the user gave folders.
+    pub(crate) colors: &'a FolderColors,
+    /// The list's icon requests, which the columns' icons belong to.
+    pub(crate) generation: IconGeneration,
+}
+
+impl Columns {
+    /// The size of the rows' icons, from the tab's look.
+    pub(crate) fn icon_size(vcx: &ViewRead<'_>) -> IconSize {
+        LOOK.get(vcx.status().look).icon()
+    }
+
+    /// Paints a frame into `bounds`.
+    pub(crate) fn paint_frame(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let area = Rect::from_bounds(bounds);
+        self.area = area;
+        self.sides.sync(vcx, cx);
+        let icon = Self::icon_size(&vcx.read()).as_points();
+        let thumbnails = vcx.host().prefs(cx).thumbnails.shown() && icon >= THUMBNAIL_MIN;
+        // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
+        let active = ColumnId::new(self.sides.ancestors().len());
+        let slots = active.position() + 1 + usize::from(self.sides.local());
+        let strip = Strip::resting(area, ColumnWidth::default(), slots, active);
+        let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
+        vcx.core.pointer_mut().pos = pointer.at;
+        let old_tip = vcx.core.pointer().tip.map(|t| t.1);
+        vcx.core.pointer_mut().tip = None;
+        let (scale, list, palette) = (window.scale_factor(), vcx.core.list_id(), vcx.core.palette());
+        with_icons(vcx.host(), cx, |icons, cx| {
+            let generation = vcx.core.icon_generation(icons);
+            icons.drop_evicted(window, cx);
+            let mut pt = Painter::new(window, cx);
+            let mut ic = IconCtx { icons, scale, thumbnails, palette };
+            let frame = SideFrame { icon, pointer: pointer.at, colors: &self.colors, generation };
+            pt.clipped(area, |pt| {
+                pt.rect(area, 0.0, palette.content);
+                for (at, side) in self.sides.ancestors_mut().iter_mut().enumerate() {
+                    let id = ColumnId::new(at);
+                    if strip.shows(id) {
+                        side.paint(pt, &mut ic, strip.column(id), &frame);
+                    }
+                }
+                let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
+                self.active.paint(vcx, pt, &mut ic, active);
+            });
+            if ic.icons.take_missed() {
+                ic.icons.wait(list);
+            }
+        });
+        if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
+            vcx.notify(); // the tooltip target moved (render places it)
+        }
+        if self.active.pressed() && vcx.core.band_autoscroll() {
+            filemar_ui_base::anim::request_frame(window, cx);
+        }
+    }
+}
+
+impl SideColumn {
+    /// Paints the column in `column` (window coordinates): its ground, the hairline at its right edge and the rows
+    /// in view.
+    pub(crate) fn paint(&mut self, pt: &mut Painter, ic: &mut IconCtx, column: Rect, f: &SideFrame<'_>) {
+        let p = ic.palette;
+        let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
+        pt.rect(body, 0.0, p.content);
+        pt.rect(Rect::from_min_max(v2(body.right(), column.top()), column.max), 0.0, p.divider);
+        let side = match &self.state {
+            SideState::Loading => return,
+            SideState::Failed(failure) => return note(pt, body, t(failure.message()), paint::ERROR),
+            SideState::Ready(side) if side.shown().is_empty() => {
+                return note(pt, body, t("common.folder_empty"), p.text_tertiary);
+            }
+            SideState::Ready(side) => side,
+        };
+        let (listing, shown) = (side.listing(), side.shown());
+        let row_h = tc::row_height(f.icon);
+        let width = (body.width() - 2.0 * m::LIST_MARGIN).max(0.0);
+        let top = m::LIST_MARGIN;
+        self.scroll.update(v2(body.width(), 2.0 * top + shown.len() as f32 * row_h), body.size());
+        if std::mem::take(&mut self.reveal)
+            && let Some(at) = self.marked
+        {
+            let row = Rect::from_min_size(v2(m::LIST_MARGIN, top + at as f32 * row_h), v2(width, row_h));
+            self.scroll.show(row, 0.0);
+        }
+        let offset = self.scroll.offset.y;
+        let first = ((offset - top) / row_h).floor().max(0.0) as usize;
+        let last = (((offset + body.height() - top) / row_h).ceil().max(0.0) as usize).min(shown.len());
+        pt.clipped(body, |pt| {
+            for (at, &item) in shown.iter().enumerate().take(last).skip(first) {
+                let it = listing.item(item);
+                let min = v2(body.left() + m::LIST_MARGIN, body.top() + top + at as f32 * row_h - offset);
+                let row = Rect::from_min_size(min, v2(width, row_h));
+                let mut under = p.content;
+                if self.marked == Some(at) {
+                    under = tc::way_fill(p);
+                    pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
+                }
+                let opacity = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
+                let cy = row.center().y;
+                let icon = Rect::from_center_size(v2(row.left() + m::CELL_PAD + f.icon / 2.0, cy), v2(f.icon, f.icon));
+                let color = (it.is_dir() && !f.colors.is_empty())
+                    .then(|| f.colors.inherited(&self.folder.join(listing.os_name(item))))
+                    .flatten();
+                let listed =
+                    ListedItem { listing, item, folder: &self.folder, generation: Some(f.generation), color, opacity };
+                paint::listed_icon(pt, ic, icon, &listed, f.icon, under);
+                let x0 = icon.right() + m::ICON_GAP;
+                let max = (row.right() - tc::ARROW_ROOM - x0).max(0.0);
+                let (line, _) = pt.name_line(listing.name(item), faded(p.text, opacity), max);
+                pt.line(&line, x0, cy, Size::Body);
+                if it.is_dir() {
+                    arrow(pt, row, p.text_tertiary);
+                }
+            }
+        });
+        self.scroll.paint(pt, body, f.pointer, p);
+    }
+}
+
+/// The line a column shows instead of items (an empty folder, a folder that cannot be read), at its top.
+fn note(pt: &mut Painter, body: Rect, text: &str, color: gpui::Rgba) {
+    let at = v2(body.left() + m::LIST_MARGIN + m::CELL_PAD, body.top() + m::LIST_MARGIN + m::LIST_ROW_HEIGHT / 2.0);
+    pt.clipped(body, |pt| _ = pt.text(at, Align::Left, text, Size::Body, color));
+}

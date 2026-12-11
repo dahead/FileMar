@@ -1012,6 +1012,15 @@ msgstr "Zoom out"
 msgid "cmd.zoom_reset"
 msgstr "Reset zoom"
 
+msgid "columns.no_access"
+msgstr "You don't have access to this folder."
+
+msgid "columns.not_found"
+msgstr "This folder no longer exists."
+
+msgid "columns.unreadable"
+msgstr "This folder can't be read."
+
 msgid "common.about_filemar"
 msgstr "About filemar"
 

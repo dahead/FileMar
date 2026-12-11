@@ -24,6 +24,18 @@ pub(crate) struct Pointer {
     pub(crate) over: bool,
 }
 
+/// What the active column's paint needs besides the list.
+#[derive(Clone, Copy)]
+pub(crate) struct ActiveFrame {
+    /// The column in window coordinates (it may reach out of the view).
+    pub(crate) column: Rect,
+    /// The whole view: what of the column lies in it is the list's body.
+    pub(crate) view: Rect,
+    /// The size of the rows' icons.
+    pub(crate) icon: f32,
+    pub(crate) pointer: Pointer,
+}
+
 #[derive(Default)]
 pub(crate) struct ActiveColumn {
     /// The column in window coordinates in the last paint.
@@ -47,22 +59,21 @@ impl ActiveColumn {
         self.pressed
     }
 
-    /// Paints the column in `column` (window coordinates): its ground, the list's rows with icons of `icon` points,
-    /// the folders' arrows, the rubber band, the list's message for an empty folder and the scroll bar.
+    /// Paints the column: its ground, the list's rows, the folders' arrows, the rubber band, the list's message
+    /// for an empty folder and the scroll bar.
     pub(crate) fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
         pt: &mut Painter,
         ic: &mut IconCtx,
-        column: Rect,
-        icon: f32,
-        Pointer { at: pointer, over }: Pointer,
+        ActiveFrame { column, view, icon, pointer: Pointer { at: pointer, over } }: ActiveFrame,
     ) {
-        (self.rect, self.icon) = (column, icon);
+        (self.rect, self.icon) = (column.intersect(view), icon);
         let p = vcx.core.palette();
-        let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
-        let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
-        let width = (body.width() - 2.0 * m::LIST_MARGIN).max(0.0);
+        let whole = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
+        let body = whole.intersect(view);
+        let row_h = tc::row_height(icon);
+        let width = (whole.width() - 2.0 * m::LIST_MARGIN).max(0.0);
         let name = (width - tc::ARROW_ROOM).max(0.0);
         let cols = &mut self.header.cols;
         cols.clear();
@@ -78,7 +89,7 @@ impl ActiveColumn {
         {
             core.viewport_mut().scroll_mut().show(layout.item_rect(row), top);
         }
-        let origin = body.min - core.viewport().scroll().offset;
+        let origin = whole.min - core.viewport().scroll().offset;
         core.viewport_mut().set_origin(origin);
         core.viewport_mut().set_layout(layout.clone());
         core.viewport_mut().set_body(body);
@@ -89,7 +100,7 @@ impl ActiveColumn {
         let viewport = Rect::from_min_size(core.viewport().scroll().offset, body.size());
         let frame = Frame { layout, origin, viewport, clip: body };
         pt.rect(body, 0.0, tc::active_ground(p));
-        pt.rect(Rect::from_min_max(v2(body.right(), column.top()), column.max), 0.0, p.divider);
+        pt.rect(Rect::from_min_max(v2(whole.right(), column.top()), column.max), 0.0, p.divider);
         let style = RowsStyle { icon, stripes: false };
         let mut rows = RowsCx::of_view(vcx, &mut self.header);
         let shown = pt.clipped(body, |pt| rows.paint_items(pt, &frame, ic, style));
