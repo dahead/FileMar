@@ -254,37 +254,37 @@ Jede Phase ist ein Commit.
 
 Domänenmodell:
 
-- **`BarGroup`** (Enum im Core, eine Variante je Standardgruppe): kennt die Reihenfolge (`ALL`) und ihren Titel als
+- **`ToolbarGroup`** (Enum im Core, eine Variante je Standardgruppe): kennt die Reihenfolge (`ALL`) und ihren Titel als
   Message-Id. Sie steht mit ihrem serde-Namen in der Einstellungsdatei, nirgends sonst als Text.
-- **`BarLayout`** (Record im Core, Feld `layout.command_bar` der Einstellungen): die verborgenen Gruppen.
+- **`ToolbarLayout`** (Record im Core, Feld `layout.toolbar` der Einstellungen): die verborgenen Gruppen.
   Beantwortet `visibility(group)` und `shown()` (die gezeigten Gruppen in Reihenfolge) und ändert mit
   `set_visibility`. Unbekannte Gruppen einer anderen Version werden beim Lesen übergangen. Eine Reihenfolge
   speichert es noch nicht: ohne Editor kann sie niemand ändern.
-- **`GroupContent`** (Enum in der App, da es Befehle und Glyphen nennt): was eine Gruppe zeigt.
-  `Items(&[BarItem])` für feste Knöpfe, `CustomCommands` für die eigenen Befehle aus den Einstellungen, `Filter`
-  für das Filterfeld. `BarGroup` → `GroupContent` ist eine erschöpfende Zuordnung an einer Stelle.
-- **`BarItem`** (Enum in der App), eine Variante je Art von Knopf:
-  - `Run(RunButton)`: führt einen Befehl der Registry aus. `RunButton` nennt den Befehl (`Cmd`) und die
-    Beschriftung (`Caption`). Glyph, Tooltip, „aktiv" und „angehakt" kommen vom Befehl selbst.
+- **`ToolbarContent`** (Enum in der App, da es Befehle und Glyphen nennt): was eine Gruppe zeigt.
+  `Items(&[ToolbarItem])` für feste Knöpfe, `CustomCommands` für die eigenen Befehle aus den Einstellungen, `Filter`
+  für das Filterfeld. `ToolbarGroup` → `ToolbarContent` ist eine erschöpfende Zuordnung an einer Stelle.
+- **`ToolbarItem`** (Enum in der App), eine Variante je Art von Knopf:
+  - `Run(ToolbarCommand)`: führt einen Befehl der Registry aus. `ToolbarCommand` nennt den Befehl (`Cmd`) und die
+    Beschriftung (`ToolbarCaption`). Glyph, Tooltip, „aktiv" und „angehakt" kommen vom Befehl selbst.
   - `Menu(ToolButton)`: ein Knopf mit Menü (Neu, Sortieren, Gruppieren, Ansicht, Shell▾), wie heute mit Mausrad und
     Strg+Klick.
   - `FolderView`, `Shell`, `Shelf`: die drei Knöpfe mit eigenem Verhalten (Ordneransicht speichern oder vergessen,
     Shell zeigen ohne Rücksicht auf den Tastaturfokus, die Ablage mit ihrem Flyout).
-- **`Caption`** (Enum): `IconOnly` oder `IconAndText`; der Text fällt im schmalen Fenster weg wie heute.
+- **`ToolbarCaption`** (Enum): `IconOnly` oder `IconAndText`; der Text fällt im schmalen Fenster weg wie heute.
 - **Glyph am Befehl:** der Eintrag eines Befehls in der Befehlstabelle nennt sein Glyph (`Option<Glyph>`), statt
   dass die Leiste es je Knopf festlegt. Ein Befehl ohne Glyph erscheint als Knopf mit seinem Text.
-- **`Cmd::BarGroup(BarGroup)`:** ein Befehl je Gruppe, der sie zeigt oder verbirgt und sein Häkchen aus dem
-  `BarLayout` liest; in der Einstellungsdatei heißt er `BarGroup(<gruppe>)`. Er ersetzt `Cmd::ZoomBar`.
+- **`Cmd::ToolbarGroup(ToolbarGroup)`:** ein Befehl je Gruppe, der sie zeigt oder verbirgt und sein Häkchen aus dem
+  `ToolbarLayout` liest; in der Einstellungsdatei heißt er `ToolbarGroup(<gruppe>)`. Er ersetzt `Cmd::ZoomBar`.
 
 Phasen:
 
 - **5.1 Glyph in der Befehlstabelle:** `Command` bekommt sein Glyph, die Einträge der heutigen Knöpfe nennen es,
   die Leiste liest es von dort. Keine sichtbare Änderung.
-- **5.2 Gruppen und Knöpfe als Typen:** `BarGroup` im Core, `GroupContent`, `BarItem`, `RunButton` und `Caption`
+- **5.2 Gruppen und Knöpfe als Typen:** `ToolbarGroup` im Core, `ToolbarContent`, `ToolbarItem`, `ToolbarCommand` und `ToolbarCaption`
   in der App mit dem Inhalt der zehn Standardgruppen. Die Leiste wird gezeichnet, indem sie über die Gruppen
-  läuft; jede Variante von `BarItem` zeichnet ihren Knopf. Die fest geschriebene linke Seite, `ToolbarItem` und
+  läuft; jede Variante von `ToolbarItem` zeichnet ihren Knopf. Die fest geschriebene linke Seite, das bisherige `ToolbarItem` der rechten Seite und
   `RIGHT_ITEMS` entfallen. Die Zoom-Gruppe hängt noch an `show_zoom_bar`. Keine sichtbare Änderung.
-- **5.3 Gruppen zeigen und verbergen:** `BarLayout` in den Einstellungen, `Cmd::BarGroup` in der Befehlstabelle
+- **5.3 Gruppen zeigen und verbergen:** `ToolbarLayout` in den Einstellungen, `Cmd::ToolbarGroup` in der Befehlstabelle
   mit einem Eintrag je Gruppe im Menü Ansicht (dadurch auch in der Palette und mit Tastenkürzel belegbar).
   `Cmd::ZoomBar`, `layout.show_zoom_bar` und die Zeile „Zoom-Knöpfe" der Einstellungen entfallen; eine heute
   verborgene Zoom-Gruppe ist danach wieder zu sehen. Eine Gruppe ohne Knöpfe (keine eigenen Befehle) zeigt auch
