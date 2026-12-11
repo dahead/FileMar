@@ -5,7 +5,7 @@
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
 use crate::model::{ColumnRole, IconSize, SideState, Strip, StripHit};
-use crate::sides::SideColumn;
+use crate::sides::{DropAt, SideColumn};
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
 use filemar_i18n::t;
@@ -13,7 +13,7 @@ use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::paint::{self, IconCtx, ListedItem};
+use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
 use filemar_view::rows::THUMBNAIL_MIN;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, with_icons};
@@ -28,6 +28,15 @@ pub(crate) struct SideFrame<'a> {
     pub(crate) colors: &'a FolderColors,
     /// The list's icon requests, which the columns' icons belong to.
     pub(crate) generation: IconGeneration,
+}
+
+/// What of a side column is marked in a frame.
+#[derive(Clone, Copy)]
+pub(crate) struct RowMarks {
+    /// The row under the pointer.
+    hovered: Option<usize>,
+    /// Where a file drag over the column would land.
+    drop: Option<DropAt>,
 }
 
 impl Columns {
@@ -92,8 +101,11 @@ impl Columns {
                 pt.rect(area, 0.0, palette.content);
                 for (id, side) in self.sides.columns_mut() {
                     if strip.shows(id) {
-                        let hovered = hover.and_then(|(column, row)| (column == id).then_some(row));
-                        side.paint(pt, &mut ic, strip.column(id), hovered, &frame);
+                        let marks = RowMarks {
+                            hovered: hover.and_then(|(column, row)| (column == id).then_some(row)),
+                            drop: self.drop.and_then(|(column, at)| (column == id).then_some(at)),
+                        };
+                        side.paint(pt, &mut ic, strip.column(id), marks, &frame);
                     }
                 }
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
@@ -134,18 +146,22 @@ impl Columns {
 
 impl SideColumn {
     /// Paints the column in `column` (window coordinates): its ground, the hairline at its right edge and the rows
-    /// in view, row `hovered` under the pointer.
+    /// in view, with what `marks` names: the row under the pointer, and where a file drag would land (a folder's
+    /// row as the list's rows show a drop target, or a frame around the whole column).
     pub(crate) fn paint(
         &mut self,
         pt: &mut Painter,
         ic: &mut IconCtx,
         column: Rect,
-        hovered: Option<usize>,
+        RowMarks { hovered, drop }: RowMarks,
         f: &SideFrame<'_>,
     ) {
         let p = ic.palette;
         let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
         (self.body, self.row_h) = (body, tc::row_height(f.icon));
+        if drop == Some(DropAt::Column) {
+            pt.stroke(body.shrink2(v2(1.0, 1.0)), m::RADIUS_CONTROL as f32, 1.0, p.accent);
+        }
         pt.rect(body, 0.0, p.content);
         pt.rect(Rect::from_min_max(v2(body.right(), column.top()), column.max), 0.0, p.divider);
         let side = match &self.state {
@@ -180,7 +196,10 @@ impl SideColumn {
                 let min = v2(body.left() + m::LIST_MARGIN, body.top() + top + at as f32 * row_h - offset);
                 let row = Rect::from_min_size(min, v2(width, row_h));
                 let mut under = p.content;
-                if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(at)) {
+                if drop == Some(DropAt::Row(at)) {
+                    let state = ItemState { drop_target: true, ..Default::default() };
+                    under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
+                } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(at)) {
                     under = fill;
                     pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
                 }

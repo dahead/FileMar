@@ -8,7 +8,7 @@
 
 use super::Columns;
 use crate::model::{ColumnId, ColumnRole, SideClick, StripHit};
-use crate::sides::SideItem;
+use crate::sides::{DropAt, SideItem};
 use crate::theme as tc;
 use filemar_fs::path::{ItemLocation, ItemPath, Place};
 use filemar_ui_base::geom::V2;
@@ -45,6 +45,18 @@ impl Columns {
     /// The side column under window point `p`.
     fn side_at(&self, p: V2) -> Option<ColumnId> {
         self.strip?.column_at(p).filter(|&column| self.sides.column(column).is_some())
+    }
+
+    /// Where a file drag at window point `p` over a side column would land: the folder of the row under it, else
+    /// the column's own folder.
+    pub(crate) fn side_drop(&self, p: V2) -> Option<(ColumnId, DropAt, Place)> {
+        let column = self.side_at(p)?;
+        let side = self.sides.column(column)?;
+        let folder = side.row_at(p).and_then(|row| Some((row, side.item(row).filter(|item| item.is_dir)?)));
+        Some(match folder {
+            Some((row, item)) => (column, DropAt::Row(row), Place::Folder(item.path)),
+            None => (column, DropAt::Column, Place::Folder(side.folder.clone())),
+        })
     }
 
     /// Opens the file `item` with its program.

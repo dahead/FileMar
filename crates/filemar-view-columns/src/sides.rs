@@ -60,6 +60,15 @@ struct ReadFor {
     refreshes: u64,
 }
 
+/// Where in a side column a dragged item would land.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DropAt {
+    /// In the folder shown in this row.
+    Row(usize),
+    /// In the column's own folder.
+    Column,
+}
+
 /// An item of a side column the pointer met.
 pub(crate) struct SideItem {
     pub(crate) name: OsString,

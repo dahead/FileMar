@@ -1,7 +1,8 @@
 //! The column view behind [`ListView`](filemar_view::view_roles::ListView). Its zoom steps through the details
 //! view's icon sizes and keeps the chosen one in the view's section of the tab's look; it keeps the folder colors
 //! of the settings, the rows a wheel notch scrolls and its own section of them, and takes its side columns'
-//! readings' messages; folders filemar changed have their columns read again.
+//! readings' messages; folders filemar changed have their columns read again. A file drag over a side column
+//! marks where it would land.
 
 use super::{Columns, LOOK};
 use crate::model::IconSize;
@@ -9,12 +10,14 @@ use crate::sides::ReadMsg;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::ItemIx;
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
+use filemar_view::view_parts::into_itself;
 use filemar_view::view_roles::{
-    FrameInfo, ItemTargets, KeyUse, ListChange, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint,
-    ViewQueries, ViewRename,
+    DragOver, FrameInfo, ItemTargets, KeyUse, ListChange, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife,
+    ViewPaint, ViewQueries, ViewRename,
 };
 use gpui::{App, Bounds, Hitbox, KeyDownEvent, Pixels, Window};
 
@@ -38,7 +41,29 @@ impl ViewKeys for Columns {
     }
 }
 
-impl ViewDrop for Columns {}
+impl ViewDrop for Columns {
+    /// Over the active column the list's rows take the drop. Over a side column it goes to the folder under the
+    /// pointer, else to the column's folder; a folder dropped onto itself or into a folder below it is refused.
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
+        let before = self.drop.take();
+        let target = if self.active.holds(p) {
+            vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len()))
+        } else {
+            self.side_drop(p).and_then(|(column, at, place)| {
+                if into_itself(&place, dragged, vcx.host().path_case()) {
+                    return None;
+                }
+                self.drop = Some((column, at));
+                Some(place)
+            })
+        };
+        DragOver { target, changed: self.drop != before }
+    }
+
+    fn drag_left(&mut self, _: &mut ViewMut<'_>, _: &mut App) -> bool {
+        self.drop.take().is_some()
+    }
+}
 
 impl ViewCommands for Columns {
     /// A step through the details view's icon sizes, or back to the size the view starts with.

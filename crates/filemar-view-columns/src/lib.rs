@@ -14,7 +14,8 @@
 //! the wheel over a column scrolls that column. Every column has the same width, a setting; dragging the line at
 //! a column's right edge changes it. A click on a row of a parent folder's column takes the tab to that
 //! column's folder and selects the row's item (a single click, or only a double click: a setting); a double click
-//! on a file opens it, a middle click on a folder opens it in a new tab. Left goes to the parent folder and selects
+//! on a file opens it, a middle click on a folder opens it in a new tab. Items dragged over a side column land in
+//! the folder under the pointer, else in the column's folder. Left goes to the parent folder and selects
 //! the folder left, Right goes into the folder under the cursor and to its first item ([`keys`]). A place that is
 //! no folder on this computer (an archive, a server, This PC, the trash, a tag, search results) shows the active
 //! column alone. Zoom steps through the details view's icon sizes, kept in the view's section of the tab's look.
@@ -111,6 +112,8 @@ pub(crate) struct Columns {
     live: Option<ColumnWidth>,
     /// The side column's row under the pointer.
     hover: Option<(ColumnId, usize)>,
+    /// Where a file drag over a side column would land.
+    drop: Option<(ColumnId, sides::DropAt)>,
     /// The side column whose scroll bar the pointer drags.
     thumb: Option<ColumnId>,
     /// What the last click on a side column's row met: a second click right after it (a double click) opens it,
