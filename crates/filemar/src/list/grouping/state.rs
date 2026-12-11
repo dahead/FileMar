@@ -136,9 +136,16 @@ impl Grouping {
 
     /// Collapses group `group` of the shown order, whose selected items are `selected`, or opens it again: then
     /// the items that were selected when it was collapsed are returned, to be selected once they are shown. The
-    /// shown order is built again by the caller.
-    pub(in crate::list) fn toggle_collapsed(&mut self, group: GroupIx, selected: Vec<ItemIx>) -> Option<Vec<ItemIx>> {
+    /// items are those of `stamp`: selected items remembered for others are forgotten first, so the indices
+    /// returned mean the items shown now. The shown order is built again by the caller.
+    pub(in crate::list) fn toggle_collapsed(
+        &mut self,
+        group: GroupIx,
+        selected: Vec<ItemIx>,
+        stamp: IndexStamp,
+    ) -> Option<Vec<ItemIx>> {
         let label = self.heads.get(group.as_usize())?.label;
+        self.collapsed.follow(stamp);
         self.collapsed.toggle(label, selected)
     }
 

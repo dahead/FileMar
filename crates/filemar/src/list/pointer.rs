@@ -217,7 +217,8 @@ impl FileList {
                 let rows = self.core.viewport().layout().groups().rows(hit.group, view.len());
                 let sel = self.core.sel();
                 let selected = rows.items(view).iter().copied().filter(|&item| sel.is_selected(item)).collect();
-                let returning = self.grouping.toggle_collapsed(hit.group, selected);
+                let stamp = self.core.content().index_stamp();
+                let returning = self.grouping.toggle_collapsed(hit.group, selected, stamp);
                 // The head under the pointer is found again in the next paint's layout.
                 self.core.pointer_mut().group = None;
                 self.rebuild_view();
