@@ -34,7 +34,9 @@ Aussehen und Bedienung:
   Thumbnail-Warteschlange) füllt die Kachel beschnitten aus. Die Spaltenzahl folgt der Fensterbreite.
 - **Zoom:** die Kachelgröße ist zoombar wie in jeder anderen Ansicht, mit Strg+Mausrad, Strg+Plus und Strg+Minus
   und den Zoom-Befehlen in Menü und Palette, in festen Stufen. Die View besitzt den Zoom selbst
-  (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut.
+  (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut. Stufen und gewählte
+  Größe gehören dieser View allein: sie hat ihre eigene Stufentabelle und merkt sich ihre Größe in ihrem Abschnitt
+  der Einstellungen, der Zoom einer anderen Ansicht ändert sie nicht.
 - **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Name, Dauer und Auflösung.
 - **Vorschau beim Überfahren:** ruht die Maus 150 ms auf einer Kachel, entsteht ein Storyboard aus etwa zehn
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
@@ -51,8 +53,10 @@ Technik:
 
 - **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
 - **Gemeinsames Kachelteil:** Raster (Spalten aus Breite und Kachelgröße, sichtbarer Bereich, Kachel unter einem
-  Punkt), die Zoom-Stufen der Kachelgröße, Hover-Zeile und Fortschrittslinie liegen als gemeinsames Teil in
-  `filemar-view`, weil die Audio-Ansicht dasselbe braucht. Das View-Crate enthält nur Storyboard und Bildstrom.
+  Punkt), die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder kleinere Stufe), Hover-Zeile
+  und Fortschrittslinie liegen als gemeinsames Teil in `filemar-view`, weil die Audio-Ansicht dasselbe braucht.
+  Geteilt ist nur der Code, kein Wert. Das View-Crate enthält Storyboard, Bildstrom und die Stufentabelle der
+  16:9-Kacheln.
 - **Domänentypen** (im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
   `VideoFacts` (Dauer, Bildgröße), `VideoFrame` (BGRA-Pixel und Stelle im Video, das Format von `RenderImage`),
   `Storyboard` (die Standbilder als ein Bild mit Zellen nebeneinander), `VideoError` (`NoDecoder`, `Unsupported`,
@@ -77,8 +81,8 @@ Technik:
 - **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
   „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): Vorschau beim Überfahren an oder aus, Abspielen bei
   Klick an oder aus, und der Decoder als Auswahl. Der Decoder ist ein Enum mit einer Variante je Decoder, den das
-  System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße steht im
-  selben Abschnitt; geändert wird sie durch den Zoom.
+  System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße dieser View
+  steht im selben Abschnitt; geändert wird sie durch den Zoom.
 
 Schritte (je ein Commit):
 
@@ -99,7 +103,9 @@ Aussehen und Bedienung:
   Fensterbreite.
 - **Zoom:** die Kachelgröße ist zoombar wie in jeder anderen Ansicht, mit Strg+Mausrad, Strg+Plus und Strg+Minus
   und den Zoom-Befehlen in Menü und Palette, in festen Stufen. Die View besitzt den Zoom selbst
-  (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut.
+  (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut. Stufen und gewählte
+  Größe gehören dieser View allein: sie hat ihre eigene Stufentabelle und merkt sich ihre Größe in ihrem Abschnitt
+  der Einstellungen, der Zoom einer anderen Ansicht ändert sie nicht.
 - **Cover:** das in die Datei eingebettete Bild aus den Tags, sonst `cover.jpg` oder `folder.jpg` im Ordner, sonst
   eine erzeugte Kachel mit dem Titel und einer Farbe aus dem Albumnamen.
 - **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Titel, Interpret und Dauer.
@@ -113,9 +119,10 @@ Aussehen und Bedienung:
 Technik:
 
 - **Elemente:** die View scannt nichts selbst; Elemente, Reihenfolge und Markierung kommen aus dem `ListCore`.
-- **Gemeinsames Kachelteil:** Raster, die Zoom-Stufen der Kachelgröße, Hover-Zeile und Fortschrittslinie kommen
-  aus dem gemeinsamen Teil in `filemar-view`, das auch die Video-Ansicht nutzt. Das View-Crate enthält nur Cover,
-  Wellenform und die Anzeige des Spielers.
+- **Gemeinsames Kachelteil:** Raster, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder
+  kleinere Stufe), Hover-Zeile und Fortschrittslinie kommen aus dem gemeinsamen Teil in `filemar-view`, das auch
+  die Video-Ansicht nutzt. Geteilt ist nur der Code, kein Wert. Das View-Crate enthält Cover, Wellenform, die
+  Anzeige des Spielers und die Stufentabelle der quadratischen Kacheln.
 - **Decoder und Ausgabe in Rust:** `rodio` bindet `symphonia` (dekodiert MP3, FLAC, Ogg Vorbis, AAC, WAV) und
   `cpal` (gibt aus: unter Windows über WASAPI, unter Linux über ALSA) zusammen und rechnet die Abtastrate der Datei
   auf die des Geräts um. Eine Umsetzung für Linux und Windows ohne `#[cfg]` in filemar, ffmpeg ist nicht nötig.
@@ -133,5 +140,5 @@ Technik:
 - **Einstellungen:** die View hat einen eigenen Abschnitt der View-Einstellungen und eigene Zeilen auf der Seite
   „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): die Lautstärke und der Decoder als Auswahl. Der
   Decoder ist ein Enum (eingebaut, System); die Auswahl zeigt nur, was auf diesem System vorhanden ist, und
-  erscheint erst, wenn es mehr als einen Decoder gibt. Die Kachelgröße steht im selben Abschnitt; geändert wird sie
-  durch den Zoom.
+  erscheint erst, wenn es mehr als einen Decoder gibt. Die Kachelgröße dieser View steht im selben Abschnitt;
+  geändert wird sie durch den Zoom.
