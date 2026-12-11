@@ -143,6 +143,8 @@ pub const COMMAND_BAR_HEIGHT: f32 = 38.0;
 pub const TOOL_BUTTON: f32 = 32.0;
 pub const TOOL_PADDING: f32 = 8.0;
 pub const TOOL_CHEVRON: f32 = 14.0;
+/// The least width of the command bar's zoom button while it shows a zoom level ("100 %").
+pub const TOOL_ZOOM_LEVEL: f32 = 52.0;
 /// Below this window width the command bar drops the labels of New, Sort and View.
 pub const COMMAND_BAR_COMPACT: f32 = 720.0;
 /// Breadcrumb chevron button (opens the subfolder picker).

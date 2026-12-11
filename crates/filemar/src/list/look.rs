@@ -12,7 +12,9 @@ use filemar_core::folder_view::{CLASSIC, ClassicLook, Look};
 use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::view_sections::ViewSections;
-use filemar_core::zoom::ZoomChange;
+use filemar_core::zoom::{ZoomChange, ZoomLevel};
+use filemar_i18n::tf;
+use filemar_ui_base::notice::{self, Notice};
 use filemar_view::columns::{Needs, order};
 use filemar_view::registry::DeepUse;
 use gpui::{App, Context};
@@ -330,7 +332,29 @@ impl FileList {
     /// A zoom step of the current view (larger or smaller icons and rows), or back to the icon size the settings
     /// give the view. In the landscape the camera moves forward or back instead, or flies to the overview; the
     /// timeline scales its lane and cards, the metro map zooms around its middle.
+    ///
+    /// A view with a zoom level tells its new one in the status bar: the command bar's button that shows it may be
+    /// hidden.
     pub(in crate::list) fn zoom(&mut self, views: &mut ViewStates, change: ZoomChange, cx: &mut Context<Self>) {
+        let before = self.zoom_level(views, cx);
+        self.change_zoom(views, change, cx);
+        if let Some(level) = self.zoom_level(views, cx).filter(|&level| Some(level) != before) {
+            notice::post(Notice::info(tf!("list.zoom_level", tf!("format.percent", level.percent()))));
+        }
+    }
+
+    /// The zoom level of the current view: its size against the size it starts with; `None` in a view that zooms
+    /// smoothly, moves a camera or does not zoom.
+    pub(in crate::list) fn zoom_level(&self, views: &ViewStates, cx: &App) -> Option<ZoomLevel> {
+        if self.read_view(views, |v, vcx| v.can_zoom(vcx, ZoomChange::Reset)).is_some() {
+            return self.read_view(views, |v, vcx| v.zoom_level(vcx));
+        }
+        let mode = self.core.mode();
+        let standard = mode.classic()?.clamp_zoom(SettingsStore::read(cx).list.icon_size(mode)?);
+        Some(ZoomLevel::of(self.classic_look().zoom as f32, standard as f32))
+    }
+
+    fn change_zoom(&mut self, views: &mut ViewStates, change: ZoomChange, cx: &mut Context<Self>) {
         if self.with_view(views, cx, |v, vcx, cx| v.zoom(vcx, change, cx)) {
             return;
         }

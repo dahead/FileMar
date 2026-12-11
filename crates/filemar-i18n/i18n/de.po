@@ -2454,6 +2454,9 @@ msgstr "Status (Cloud-Ordner)"
 msgid "list.trash_cannot_read"
 msgstr "Der Papierkorb kann nicht gelesen werden: {}"
 
+msgid "list.zoom_level"
+msgstr "Zoom: {}"
+
 msgid "metro.denied"
 msgstr "Kein Zugriff"
 

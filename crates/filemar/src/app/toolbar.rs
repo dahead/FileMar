@@ -24,10 +24,11 @@ use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
-use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -357,6 +358,7 @@ impl Menus {
                 let el = self.drop_down(button, button.item(look), p, cx);
                 el.when_some(button.min_width(), |el, width| el.min_w(px(width))).into_any_element()
             }
+            ToolbarItem::ZoomReset => zoom_reset_button(states, p, cx),
             ToolbarItem::FolderView => folder_view_button(states.read(), p, cx),
             ToolbarItem::Shell => {
                 let tip = Some(tr_mark!("toolbar.show_hide_shell"));
@@ -463,6 +465,33 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
         .enabled(state != State::Unavailable)
         .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
     run_button(item, cmd, p, cx)
+}
+
+/// The button between the two zoom steps: it takes the zoom back to the size the view starts with and shows the
+/// view's zoom level in percent; in a view without a level (it zooms smoothly, moves a camera or does not zoom) and
+/// without a list it shows the command's icon.
+fn zoom_reset_button(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+    let cmd = Cmd::Zoom(ZoomChange::Reset);
+    let item = command_item(ToolbarCommand { id: "zoom_reset", cmd, tip: None }, states, cx);
+    let level = states.read().active_pane().and_then(|pane| pane.read(cx).shown(cx).zoom_level(cx));
+    match level {
+        Some(level) => {
+            let mut shown = item;
+            shown.icon = None;
+            let shown = shown.named(tf!("format.percent", level.percent()));
+            let enabled = shown.enabled;
+            // As wide as its longest text, so the buttons after it stay where they are from step to step.
+            toolbar::button(shown, p)
+                .min_w(px(m::TOOL_ZOOM_LEVEL))
+                .on_click(cx.listener(move |root, _, window, cx| {
+                    if enabled {
+                        root.run_command(cmd, window, cx);
+                    }
+                }))
+                .into_any_element()
+        }
+        None => run_button(item, cmd, p, cx),
+    }
 }
 
 /// The buttons of the custom commands marked "Show as a button": the program's icon, its name when there is none.

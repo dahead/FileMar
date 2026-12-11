@@ -14,7 +14,7 @@ use crate::paint::video_in;
 use crate::player::{PlayMsg, Start};
 use crate::preview::VideoMsg;
 use filemar_core::keys::Key;
-use filemar_core::zoom::ZoomChange;
+use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
@@ -193,6 +193,11 @@ impl ViewCommands for VideoWall {
 
     fn can_zoom(&self, _: &ViewRead<'_>, change: ZoomChange) -> Option<bool> {
         Some(self.zoomed(change).is_some())
+    }
+
+    /// The tile width against the width the view starts with.
+    fn zoom_level(&self, _: &ViewRead<'_>) -> Option<ZoomLevel> {
+        Some(ZoomLevel::of(self.prefs.tile().as_points(), VideoPrefs::default().tile().as_points()))
     }
 }
 

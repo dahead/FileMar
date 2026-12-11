@@ -1,6 +1,7 @@
 //! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
 //! icon size (rows and cells grow with the icon), and Ctrl+0 takes it back to the size it starts with
-//! ([`ZoomChange`]). The view itself never changes. The landscape has no icons: zoom
+//! ([`ZoomChange`]). The view itself never changes. Where the steps are fixed sizes, the view's size against the one
+//! it starts with is its [`ZoomLevel`], shown in percent. The landscape has no icons: zoom
 //! moves its camera instead; the timeline scales its lane and cards smoothly. The navigation pane and the preview pane zoom by a factor of their own.
 
 use crate::kinds::ClassicMode;
@@ -17,6 +18,22 @@ pub enum ZoomStep {
 pub enum ZoomChange {
     Step(ZoomStep),
     Reset,
+}
+
+/// How large a view shows its items against the size it starts with, in percent (100: that size). Only views that
+/// zoom in fixed steps have one; a view that zooms smoothly or moves a camera names none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ZoomLevel(u32);
+
+impl ZoomLevel {
+    /// The level of `size` where the view starts with `standard` (both in the same unit, `standard` above 0).
+    pub fn of(size: f32, standard: f32) -> ZoomLevel {
+        ZoomLevel((size / standard * 100.0).round() as u32)
+    }
+
+    pub fn percent(self) -> u32 {
+        self.0
+    }
 }
 
 /// Icon sizes of the details and list views, one zoom step apart.

@@ -2454,6 +2454,9 @@ msgstr "Status (cloud folders)"
 msgid "list.trash_cannot_read"
 msgstr "The trash cannot be read: {}"
 
+msgid "list.zoom_level"
+msgstr "Zoom: {}"
+
 msgid "metro.denied"
 msgstr "No access"
 

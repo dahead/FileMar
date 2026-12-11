@@ -8,7 +8,7 @@ use super::view_cx::{ViewMut, ViewRead};
 use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::{ModeId, ViewId};
-use filemar_core::zoom::ZoomChange;
+use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::{Applied, ItemIx, Row};
 use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
@@ -164,6 +164,12 @@ pub trait ViewCommands {
     /// Whether that change of the zoom changes anything, for a view that owns zoom; `None` leaves it to the icon
     /// sizes.
     fn can_zoom(&self, _vcx: &ViewRead<'_>, _change: ZoomChange) -> Option<bool> {
+        None
+    }
+
+    /// The zoom level of a view that owns zoom and zooms in fixed steps; `None` for one that has no level to name
+    /// (it zooms smoothly or moves a camera) and for one that leaves zoom to the icon sizes.
+    fn zoom_level(&self, _vcx: &ViewRead<'_>) -> Option<ZoomLevel> {
         None
     }
 

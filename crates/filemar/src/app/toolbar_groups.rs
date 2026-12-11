@@ -26,6 +26,8 @@ pub(super) enum ToolbarItem {
     Run(ToolbarCommand),
     /// Opens a drop-down menu.
     Menu(ToolButton),
+    /// Takes the zoom back to the size the view starts with, and shows the view's zoom level where it has one.
+    ZoomReset,
     /// Saves or forgets the shown folder's view, and shows which of the two a click does.
     FolderView,
     /// Shows or hides the shell, whatever has the keyboard.
@@ -66,7 +68,7 @@ const ARRANGE: &[ToolbarItem] =
     &[ToolbarItem::Menu(ToolButton::Sort), ToolbarItem::Menu(ToolButton::Group), ToolbarItem::Menu(ToolButton::View)];
 const ZOOM: &[ToolbarItem] = &[
     run("zoom_out", Cmd::Zoom(ZoomChange::Step(ZoomStep::Out))),
-    run("zoom_reset", Cmd::Zoom(ZoomChange::Reset)),
+    ToolbarItem::ZoomReset,
     run("zoom_in", Cmd::Zoom(ZoomChange::Step(ZoomStep::In))),
 ];
 const FOLDER: &[ToolbarItem] = &[

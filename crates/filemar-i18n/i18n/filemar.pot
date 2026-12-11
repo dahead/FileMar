@@ -2454,6 +2454,9 @@ msgstr ""
 msgid "list.trash_cannot_read"
 msgstr ""
 
+msgid "list.zoom_level"
+msgstr ""
+
 msgid "metro.denied"
 msgstr ""
 

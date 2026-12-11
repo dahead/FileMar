@@ -322,17 +322,18 @@ Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
 
 ## 6. Anzeige der Zoomstufe
 
-Gewünscht am 2026-12-11, noch nicht entworfen: der Nutzer sieht, auf welcher Zoomstufe die gezeigte Ansicht steht.
-Zwei Wege stehen zur Wahl, entschieden ist noch keiner:
+Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
 
-- **Overlay:** nach einer Zoomänderung erscheint die Stufe kurz groß über der ganzen Ansicht und blendet wieder aus.
-- **Auf dem Knopf:** der Zurücksetzen-Knopf der Zoom-Gruppe in der Befehlsleiste (heute ein Quadrat) zeigt die
-  Stufe an seiner Stelle.
-
-Zu klären ist auch, was „Stufe" je Ansicht heißt: die klassischen Ansichten und die Medien-Ansichten haben feste
-Stufen (Icon-Größe, Kachelbreite), aus denen sich ein Prozentwert gegenüber der Standardgröße bilden lässt;
-Zeitleiste, Icicle, Metro-Karte und Landschaft zoomen stufenlos oder bewegen eine Kamera. Die Ansichten nennen
-ihre Stufe bisher nicht: sie beantworten nur, ob eine Zoomänderung etwas bewirkt.
+- **Auf dem Knopf:** der mittlere Knopf der Zoom-Gruppe (Zurücksetzen) zeigt statt des Quadrats die Zoomstufe der
+  gezeigten Ansicht in Prozent, wie in Firefox; ein Klick setzt weiter zurück.
+- **Meldung:** jede Änderung der Stufe (Knöpfe, Tastatur, Strg+Mausrad) erscheint kurz als Meldung in der
+  Statusleiste, weil die Knöpfe verborgen sein können.
+- **Was 100 % heißt:** die Größe, mit der die Ansicht beginnt und auf die „Zurücksetzen" führt: in den klassischen
+  Ansichten die Icon-Größe aus den Einstellungen, in der Video- und der Musik-Ansicht die Standardbreite der Kachel.
+- **Welche Ansichten:** nur die mit festen Stufen, also die fünf klassischen, Videos und Musik (entschieden am
+  2026-12-11). Zeitleiste, Icicle, Metro-Karte, FSN und Landschaft zoomen stufenlos oder bewegen eine Kamera: dort
+  bleibt der Knopf das Quadrat und es kommt keine Meldung.
+- **Technik:** `ZoomLevel` im Core; eine Ansicht mit eigenem Zoom nennt ihre Stufe über `ViewCommands::zoom_level`.
 
 ## 7. Favoriten und Tags am Icon
 
