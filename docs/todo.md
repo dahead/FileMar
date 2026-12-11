@@ -292,6 +292,15 @@ Entschieden am 2026-12-11: die zehn Häkchen stehen in einem eigenen Untermenü 
 direkt im Menü Ansicht. Der Schalter „Befehlsleiste" unter „Ansicht → Bereiche", der die ganze Zeile zeigt und
 verbirgt, bleibt, wo er ist.
 
+Entschieden am 2026-12-11 zur verborgenen Filter-Gruppe:
+
+- Sie verhält sich wie die verborgene Befehlsleiste: der Befehl „Filter" (Strg+F) geht ins Suchfeld der Adresszeile
+  mit dem Bereich „Dieser Ordner", und die Chips mit der Zusammenfassung erscheinen als eigene Zeile unter der
+  Adresszeile.
+- Welche Gruppen rechtsbündig stehen, bestimmt die Position der Filter-Gruppe in der Reihenfolge, nicht ob sie
+  gezeigt wird; so bleibt die Lücke.
+- Die erste Gruppe nach der Lücke bekommt keinen Trenner: die Lücke trennt schon.
+
 ### Spätere Stufen
 
 Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
