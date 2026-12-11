@@ -1,7 +1,7 @@
 //! The side listings read last, so going back and forth between folders shows their columns at once.
 
 use super::{ListingRules, SideListing};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, PathCase};
 use std::sync::Arc;
 
 /// How many listings are kept.
@@ -39,5 +39,15 @@ impl ListingCache {
             self.kept.remove(0);
         }
         self.kept.push(Kept { folder, rules, side });
+    }
+
+    /// Drops the listing of `folder` (its items changed), with paths compared as `case` says.
+    pub(crate) fn forget(&mut self, folder: &LocalPath, case: PathCase) {
+        self.kept.retain(|k| !k.folder.same(folder, case));
+    }
+
+    /// Drops every listing (the user refreshed the list).
+    pub(crate) fn clear(&mut self) {
+        self.kept.clear();
     }
 }

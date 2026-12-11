@@ -1,7 +1,9 @@
 //! The columns the view reads itself: one per folder on the way to the shown folder, and the peek column of the
 //! folder under the cursor, shown once the cursor rested on it ([`Sides`], kept fitting the tab's folder and the
 //! cursor in each paint). The listings read last are kept, so a folder met again shows its column at once and is
-//! read again behind it. Each ([`SideColumn`]) is read on a worker of its own through the system's folder
+//! read again behind it. A column is read again when the list's rules change, when the user refreshes the list
+//! and when filemar itself changed its folder; it has no watcher, so what another program changes in a parent
+//! folder shows after a refresh. Each ([`SideColumn`]) is read on a worker of its own through the system's folder
 //! reader and sorted by the list's rules; a reading the column no longer waits for (another folder, other rules) is
 //! cancelled and its result dropped. Places that are no folder on this computer (an archive, a server, This PC, the
 //! trash, a tag, search results) have no side columns.
@@ -12,7 +14,7 @@ use crate::model::{
 use crate::theme as tc;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::Hidden;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::core::ListCore;
@@ -46,8 +48,16 @@ pub(crate) struct SideColumn {
     /// the last paint.
     pub(crate) body: Rect,
     pub(crate) row_h: f32,
-    /// The reading of the folder, and the rules it reads (or last read) by.
-    job: ScanJob<ListingRules>,
+    /// The reading of the folder, and what it reads (or last read) for.
+    job: ScanJob<ReadFor>,
+}
+
+/// What a column's reading is for: the list's rules, and the refresh of the list it belongs to (F5 reads every
+/// column again).
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ReadFor {
+    rules: ListingRules,
+    refreshes: u64,
 }
 
 /// An item of a side column the pointer met.
@@ -121,10 +131,11 @@ impl SideColumn {
         };
     }
 
-    /// Reads the folder by `rules` on a worker; what the column shows stays until the reading arrives.
-    fn read(&mut self, vcx: &ViewMut<'_>, rules: ListingRules) {
+    /// Reads the folder for `read` on a worker; what the column shows stays until the reading arrives.
+    fn read(&mut self, vcx: &ViewMut<'_>, read: ReadFor) {
+        let rules = read.rules;
         self.job.restart();
-        self.job.set_source(Some(rules));
+        self.job.set_source(Some(read));
         let (run, control) = self.job.start();
         let (send, reader, columns) = (vcx.core.view_sender(crate::ID), vcx.host().dir_reader(), vcx.host().columns());
         let folder = self.folder.clone();
@@ -177,6 +188,8 @@ pub(crate) struct Sides {
     resting: Option<(LocalPath, f64)>,
     /// The listings read last.
     cache: ListingCache,
+    /// The list's refresh the kept listings were read after.
+    seen_refreshes: u64,
 }
 
 impl Sides {
@@ -258,13 +271,32 @@ impl Sides {
             }
             self.made_for = Some((folder, starts));
         }
+        let read = ReadFor { rules, refreshes: vcx.core.content().refresh_generation() };
+        if self.seen_refreshes != read.refreshes {
+            self.seen_refreshes = read.refreshes;
+            self.cache.clear();
+        }
         self.sync_peek(vcx, rules);
         for (_, column) in self.columns_mut() {
-            if !column.job.fits(rules) {
-                column.read(vcx, rules);
+            if !column.job.fits(read) {
+                column.read(vcx, read);
             }
         }
         anew
+    }
+
+    /// File operations (or another window) changed `folders`: the columns of those folders are read again at the
+    /// next paint, and their kept listings go. Returns whether a column is among them.
+    pub(crate) fn folders_changed(&mut self, folders: &[LocalPath], case: PathCase) -> bool {
+        let mut any = false;
+        for folder in folders {
+            self.cache.forget(folder, case);
+            for (_, column) in self.columns_mut().filter(|(_, column)| column.folder.same(folder, case)) {
+                column.job.set_source(None);
+                any = true;
+            }
+        }
+        any
     }
 
     /// Keeps the peek column fitting the cursor: it shows the folder under the cursor while that is the only item
@@ -307,9 +339,9 @@ impl Sides {
         if !column.take(read) {
             return false;
         }
-        if let (SideState::Ready(side), Some(rules)) = (&column.state, column.job.source()) {
+        if let (SideState::Ready(side), Some(read)) = (&column.state, column.job.source()) {
             let (folder, side) = (column.folder.clone(), side.clone());
-            self.cache.put(folder, rules, side);
+            self.cache.put(folder, read.rules, side);
         }
         true
     }

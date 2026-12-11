@@ -1,8 +1,9 @@
 //! The column view of the list (`MODE`, its UI-free [`model`]): Miller columns. Every folder on the way to the
 //! tab's folder is a column of its items, from the deepest place of the navigation pane the folder lies below (else
 //! the root of the file system); the item the way leads through lies on gray. The view reads these columns itself
-//! ([`sides`]), sorted and with hidden items as the list has them; they are read again only when the list's rules
-//! change, not when another program changes their folders. After the tab's folder's column stands the peek
+//! ([`sides`]), sorted and with hidden items as the list has them; they are read again when the list's rules
+//! change, when the user refreshes the list and when filemar itself changed their folders, not when another
+//! program does (they have no watcher). After the tab's folder's column stands the peek
 //! column: once the cursor rested for a moment on a folder that is the only item selected, it shows that folder's
 //! items in muted text; the tab stays where it is, and a click on one of its rows goes into the folder and selects
 //! the row's item. The tab's folder is the active column, and it is the

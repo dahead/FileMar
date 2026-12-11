@@ -1,7 +1,7 @@
 //! The column view behind [`ListView`](filemar_view::view_roles::ListView). Its zoom steps through the details
 //! view's icon sizes and keeps the chosen one in the view's section of the tab's look; it keeps the folder colors
 //! of the settings, the rows a wheel notch scrolls and its own section of them, and takes its side columns'
-//! readings' messages.
+//! readings' messages; folders filemar changed have their columns read again.
 
 use super::{Columns, LOOK};
 use crate::model::IconSize;
@@ -13,8 +13,8 @@ use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_roles::{
-    FrameInfo, ItemTargets, KeyUse, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries,
-    ViewRename,
+    FrameInfo, ItemTargets, KeyUse, ListChange, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint,
+    ViewQueries, ViewRename,
 };
 use gpui::{App, Bounds, Hitbox, KeyDownEvent, Pixels, Window};
 
@@ -75,6 +75,17 @@ impl ViewLife for Columns {
     /// The view was switched to: the strip stands where it rests, without gliding there.
     fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
         (self.slide, self.glide) = (None, None);
+    }
+
+    fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
+        match change {
+            ListChange::FoldersChanged(folders) => {
+                if self.sides.folders_changed(folders, vcx.host().path_case()) {
+                    vcx.notify();
+                }
+            }
+            ListChange::Leaving(_) | ListChange::Applied(_) | ListChange::Hidden => {}
+        }
     }
 
     fn receive(&mut self, vcx: &mut ViewMut<'_>, msg: ViewMsg, _: &mut App) {
