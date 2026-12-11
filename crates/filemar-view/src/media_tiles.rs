@@ -2,8 +2,9 @@
 //! shown item, laid out as the list's own grid, so selecting, the rubber band, dragging, the keyboard and scrolling
 //! are the list's rows'. Shared is the code only: the grid of a tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
-//! ([`TileSizes`]), a tile's states ([`state_marks`]) and the line of text over a hovered tile ([`hover_row`]).
-//! Every view has its own table of widths, its own shape and its own chosen width.
+//! ([`TileSizes`]), a tile's states ([`state_marks`]), the line of text over a hovered tile ([`hover_row`]), the
+//! line that shows a place in what the tile plays ([`progress_line`]) and decoded pixels as an image the window
+//! paints ([`bgra_image`]). Every view has its own table of widths, its own shape and its own chosen width.
 
 use crate::layout::Layout;
 use crate::paint::ItemState;
@@ -14,8 +15,9 @@ use filemar_fs::listing::row_of;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::{Palette, metrics as m};
-use gpui::Rgba;
+use gpui::{RenderImage, Rgba};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// The width of a tile in points as the user chose it by zooming: one step of a view's [`TileSizes`]. The tiles
 /// shown are this wide or a little wider, as they fill the list's width.
@@ -156,6 +158,23 @@ pub fn hover_row(pt: &mut Painter, tile: Rect, name: &str, facts: &str) {
     });
 }
 
+/// Paints the thin line along the lower edge of a tile that shows a place in what the tile plays: dim over the
+/// tile's whole width, bright from the left up to `fraction` of it (0 the start, 1 the end).
+pub fn progress_line(pt: &mut Painter, tile: Rect, fraction: f32) {
+    let track = Rect::from_min_max(v2(tile.left(), tile.bottom() - PROGRESS_LINE), tile.max);
+    pt.rect(track, 0.0, faded(WHITE, 0.25));
+    let reached = track.left() + track.width() * fraction.clamp(0.0, 1.0);
+    pt.rect(Rect::from_min_max(track.min, v2(reached, track.bottom())), 0.0, WHITE);
+}
+
+/// A decoded picture as the window paints it: `bgra` is `width` × `height` pixels, rows top to bottom. `None`
+/// when the bytes are not exactly that picture.
+pub fn bgra_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
+    // The container is named for RGBA, the window reads its bytes as BGRA.
+    let buffer = image::RgbaImage::from_raw(width, height, bgra)?;
+    Some(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)])))
+}
+
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 const BLACK: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
 /// Width of the frame around a selected tile.
@@ -164,5 +183,7 @@ const SELECTED_FRAME: f32 = 2.0;
 const HOVER_ROW_LINES: f32 = 3.0;
 /// How dark the hover row's fade is at the tile's lower edge.
 const HOVER_ROW_SHADE: f32 = 0.78;
+/// Height of the progress line.
+const PROGRESS_LINE: f32 = 3.0;
 /// The least room the name keeps beside the facts.
 const NAME_MIN: f32 = 80.0;

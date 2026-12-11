@@ -1,18 +1,23 @@
 //! The video view (`MODE`, its UI-free [`model`]): a folder as a wall of large 16:9 tiles without borders or gaps,
 //! as many in a line as the list's width holds. A video's tile is filled by its thumbnail, cropped to the tile;
 //! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
-//! it: then its name stands on a dark fade along its lower edge. The view scans nothing: items, order and selection
+//! it: then its name, length and picture size stand on a dark fade along its lower edge, and once the pointer
+//! rests there the tile shows stills of the video, chosen by where the pointer is across the tile ([`preview`]).
+//! The view scans nothing: items, order and selection
 //! are the list's, and its tiles are the list's own grid (`filemar_view::media_tiles`), so selecting, the rubber
 //! band, dragging, dropping, the keyboard and scrolling work as in the icon views. Zooming steps through the
 //! view's own tile widths, kept in its section of the settings. [`paint`] paints a frame, [`list_view`] is the
-//! view's interface, [`theme`] its sizes and colors.
+//! view's interface, [`settings`] its rows on the settings pages, [`theme`] its sizes and colors.
 
 mod list_view;
 mod model;
 mod paint;
+mod preview;
+mod settings;
 mod theme;
 
 use crate::model::VideoPrefs;
+use crate::preview::Preview;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
 use filemar_view::registry::{DeepUse, ModeSpec, ViewSpec, empty_of, make_of};
@@ -46,7 +51,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,
-    settings: None,
+    settings: Some(settings::SETTINGS),
 };
 
 /// The view's state in one list.
@@ -56,4 +61,6 @@ pub(crate) struct VideoWall {
     prefs: Arc<VideoPrefs>,
     /// The list's rows component paints its rubber band and scroll bar under a header; the wall shows none.
     header: Header,
+    /// The hover preview: the hovered video's facts and stills.
+    preview: Preview,
 }

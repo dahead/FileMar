@@ -2,6 +2,7 @@
 //! gsf-office, …) and writing their results into the shared thumbnail cache, so filemar, Nautilus, Dolphin and
 //! the file pickers all use the same thumbnails (Thumbnail Managing Standard).
 
+use super::bounded_child::kill_group;
 use super::desktop_entry;
 use super::mime::{MimeDb, MimeType};
 use super::thumbnailer_sandbox as sandbox;
@@ -137,7 +138,7 @@ fn add_entry(text: &str, by_mime: &mut HashMap<MimeType, ExecLine<ThumbCode>>) {
     }
 }
 
-fn installed(program: &str) -> bool {
+pub(super) fn installed(program: &str) -> bool {
     if program.contains('/') {
         return Path::new(program).is_file();
     }
@@ -233,15 +234,6 @@ fn run(exec: &ExecLine<ThumbCode>, path: &Path, uri: &str, out: &Path, size: u32
         return false;
     }
     child.wait().is_ok_and(|status| status.success()) && out.is_file()
-}
-
-/// Stops `child` and every process of its group (the child leads the group, `process_group(0)`).
-fn kill_group(child: &mut Child) {
-    use rustix::process::{Pid, Signal, kill_process_group};
-    // The child is not reaped yet, so its id (and the group's) cannot belong to another process.
-    let _ = kill_process_group(Pid::from_child(child), Signal::KILL);
-    let _ = child.kill();
-    let _ = child.wait();
 }
 
 /// Waits until `child` ends or `limit` passes and returns whether it ended. The child's pidfd becomes readable

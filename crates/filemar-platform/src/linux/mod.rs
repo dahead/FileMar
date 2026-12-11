@@ -4,12 +4,14 @@ mod accent;
 mod areas_files;
 mod areas_programs;
 mod autostart;
+mod bounded_child;
 mod clipboard;
 mod connect;
 mod default_fm;
 mod desktop_entry;
 mod details;
 mod dir_reader;
+mod ffmpeg;
 mod files;
 mod folder_programs;
 mod fonts;
@@ -24,6 +26,7 @@ mod read;
 mod shell;
 mod shell_folders;
 mod spawn;
+mod storyboard_cache;
 mod tags;
 pub(crate) mod temp_folder;
 mod terminal;
@@ -123,7 +126,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn videos(&self) -> &dyn crate::areas::Videos {
-        &crate::common::no_videos::NoVideos
+        &ffmpeg::FfmpegVideos
     }
 
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {

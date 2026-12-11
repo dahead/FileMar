@@ -25,6 +25,7 @@ pub(crate) mod local_socket;
 mod locations;
 mod netwatch;
 mod network;
+mod no_videos;
 mod pidl;
 mod pins;
 mod pipe_security;
@@ -133,7 +134,7 @@ impl Platform for WindowsPlatform {
     }
 
     fn videos(&self) -> &dyn crate::areas::Videos {
-        &crate::common::no_videos::NoVideos
+        &no_videos::NoVideos
     }
 
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {

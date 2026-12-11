@@ -5221,6 +5221,24 @@ msgstr ""
 msgid "update.version_has_no_package"
 msgstr ""
 
+msgid "video.decoder"
+msgstr ""
+
+msgid "video.decoder_auto"
+msgstr ""
+
+msgid "video.decoder_help"
+msgstr ""
+
+msgid "video.no_decoder"
+msgstr ""
+
+msgid "video.preview"
+msgstr ""
+
+msgid "video.preview_help"
+msgstr ""
+
 msgid "window.cannot_open_window"
 msgstr ""
 

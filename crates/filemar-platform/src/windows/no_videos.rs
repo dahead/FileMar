@@ -7,7 +7,7 @@ use crate::video::{
 };
 use filemar_fs::path::LocalPath;
 
-pub(crate) struct NoVideos;
+pub(super) struct NoVideos;
 
 impl Videos for NoVideos {
     fn decoders(&self) -> Vec<VideoDecoder> {

@@ -5221,6 +5221,24 @@ msgstr "Die Signatur des Updates ist nicht lesbar – Update abgelehnt."
 msgid "update.version_has_no_package"
 msgstr "Version {} hat kein Paket für diese Installationsart."
 
+msgid "video.decoder"
+msgstr "Decoder"
+
+msgid "video.decoder_auto"
+msgstr "Automatisch"
+
+msgid "video.decoder_help"
+msgstr "Womit die Videos für die Vorschau, ihre Länge und ihre Bildgröße gelesen werden"
+
+msgid "video.no_decoder"
+msgstr "Kein Videodecoder gefunden: Videos erscheinen ohne Vorschau, Länge und Bildgröße"
+
+msgid "video.preview"
+msgstr "Vorschau beim Überfahren"
+
+msgid "video.preview_help"
+msgstr "Eine Kachel, auf der die Maus ruht, zeigt Standbilder ihres Videos; die Mausbewegung quer über die Kachel geht durch das Video"
+
 msgid "window.cannot_open_window"
 msgstr "Es kann kein Fenster geöffnet werden: {}"
 

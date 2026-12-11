@@ -5221,6 +5221,24 @@ msgstr "The update's signature cannot be read – update rejected."
 msgid "update.version_has_no_package"
 msgstr "Version {} has no package for this kind of installation."
 
+msgid "video.decoder"
+msgstr "Decoder"
+
+msgid "video.decoder_auto"
+msgstr "Automatic"
+
+msgid "video.decoder_help"
+msgstr "What reads the videos for the preview, their length and their picture size"
+
+msgid "video.no_decoder"
+msgstr "No video decoder was found: videos show without preview, length and picture size"
+
+msgid "video.preview"
+msgstr "Preview on hover"
+
+msgid "video.preview_help"
+msgstr "A tile the pointer rests on shows stills of its video; moving the pointer across the tile goes through the video"
+
 msgid "window.cannot_open_window"
 msgstr "Cannot open a window: {}"
 

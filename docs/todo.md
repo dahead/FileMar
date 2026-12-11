@@ -37,10 +37,12 @@ Aussehen und Bedienung:
   (`ViewCommands::zoom` und `can_zoom`), an den Enden der Stufen sind die Befehle ausgegraut. Stufen und gewählte
   Größe gehören dieser View allein: sie hat ihre eigene Stufentabelle und merkt sich ihre Größe in ihrem Abschnitt
   der Einstellungen, der Zoom einer anderen Ansicht ändert sie nicht.
-- **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Name, Dauer und Auflösung.
-- **Vorschau beim Überfahren:** ruht die Maus 150 ms auf einer Kachel, entsteht ein Storyboard aus etwa zehn
+- **Kein Text im Ruhezustand:** beim Überfahren erscheint unten ein dunkler Verlauf mit Name, Dauer und Auflösung
+  (vorhanden; Dauer und Auflösung kommen, sobald die Maus 150 ms auf der Kachel ist).
+- **Vorschau beim Überfahren** (vorhanden): ist die Maus 150 ms auf einer Kachel, entsteht ein Storyboard aus zehn
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
-  Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle.
+  Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle. Die Standbilder sind Keyframes: ein
+  kurzes Video mit nur einem Keyframe zeigt zehnmal dasselbe Bild.
 - **Abspielen:** der einfache Klick markiert die Kachel und spielt das Video in ihr ab, ohne Ton. Das Thumbnail
   bleibt stehen, bis das erste Bild da ist, dann wird übergeblendet. Ein zweiter Klick pausiert, Esc stoppt, ein
   Klick auf die Fortschrittslinie springt an die Stelle. Es läuft immer nur ein Video; scrollt die Kachel aus dem
@@ -56,7 +58,7 @@ Technik:
   selbst, ohne Rand und Abstand (`Layout::flush_grid`), darum gehören Markieren, Gummiband, Ziehen, Tastatur und
   Scrollen den Zeilen der Liste und sind nicht nachgebaut. Das Teil enthält das Raster aus Breite, Kachelbreite und
   Form, die Schrittlogik des Zooms (aus einer Stufentabelle die nächste größere oder kleinere Stufe), die Marken
-  für Markierung und Fokus und die Hover-Zeile; die Fortschrittslinie kommt mit der Vorschau dazu. Geteilt ist nur
+  für Markierung und Fokus, die Hover-Zeile, die Fortschrittslinie und das Bild aus BGRA-Pixeln. Geteilt ist nur
   der Code, kein Wert. Das View-Crate enthält Storyboard, Bildstrom und die Stufentabelle der 16:9-Kacheln.
 - **Domänentypen** (vorhanden, im Platform-Crate, von `filemar-view` weitergereicht): `FrameSize` (Zielgröße in Pixeln),
   `VideoFacts` (Dauer, Bildgröße), `VideoFrame` (BGRA-Pixel und Stelle im Video, das Format von `RenderImage`),
@@ -66,18 +68,21 @@ Technik:
 - **Bereich `Videos` im `Platform`-Trait** (vorhanden, blockierend, nur auf Workern): `decoders`, `facts`,
   `storyboard` und `play`, jeder Aufruf nennt den Decoder; `play` gibt einen `VideoStream` zurück, dessen
   `next_frame` das nächste Bild liefert und dessen Drop den Decoder beendet. Die View erreicht den Bereich über den
-  Port `ViewHost::videos()`. Bis zu den Adaptern bieten beide Systeme keinen Decoder an.
-- **Linux:** `ffprobe` für die Fakten; ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung auf einen
-  Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (zu messen; Ausweichlösung:
-  zehn Einzelaufrufe); ein `ffmpeg`-Prozess, der rohe BGRA-Bilder in Kachelgröße mit 30 Bildern pro Sekunde in eine
-  Pipe schreibt, für das Abspielen. Beide laufen in der bwrap-Sandbox der Thumbnailer. Hardware-Dekodierung
+  Port `ViewHost::videos()`. Windows bietet bis zu seinem Adapter keinen Decoder an, Linux noch kein Abspielen.
+- **Linux:** `ffprobe` für die Fakten (vorhanden); ein `ffmpeg`-Prozess, der die Datei zehnmal mit je einem Sprung
+  auf einen Keyframe öffnet und die Bilder zu einem Streifen zusammensetzt, für das Storyboard (vorhanden; je
+  Eingang `-threads 1 -skip_frame nokey`, gemessen an 2,2 GB in 4K/HEVC: 1,1 s statt 7 s bei 55 s CPU-Zeit); ein
+  `ffmpeg`-Prozess, der rohe BGRA-Bilder in Kachelgröße mit 30 Bildern pro Sekunde in eine
+  Pipe schreibt, für das Abspielen. Beide laufen in der bwrap-Sandbox der Thumbnailer, mit Zeitlimit. Hardware-Dekodierung
   zunächst aus (die Sandbox reicht die Grafikgeräte nicht durch; zu messen). Ohne ffmpeg zeigt die Ansicht nur
   Thumbnails.
 - **Windows:** der Source Reader von Media Foundation für Fakten, Storyboard und Abspielen, skaliert mit dessen
   Video-Prozessor. ffmpeg ist dort nicht nötig. Fehlt Windows der Codec (HEVC, AV1 je nach Rechner), bleibt es beim
   Thumbnail. Unter Linux nur zu linten, zu testen unter Windows.
-- **Storyboard-Cache:** als PNG im Cache-Ordner des Systems, Schlüssel aus Pfad, Änderungszeit und Größe; im
-  Speicher die letzten rund zwölf, je als ein `RenderImage`, gemalt verschoben und auf die Kachel beschnitten.
+- **Storyboard-Cache** (vorhanden): als PNG im Cache-Ordner des Systems (`filemar/storyboards`, die neuesten 300
+  Dateien), Schlüssel aus Pfad, Änderungszeit, Größe und Format der Standbilder; im Speicher die letzten zwölf, je
+  Standbild ein `RenderImage` (ein Streifen von 3840 Pixeln Breite bekäme im Sprite-Atlas eine eigene, viermal so
+  große Textur).
 - **Abspielen:** ein Thread holt die Bilder, wartet bis zur Zeit des Bilds und legt es in einen Platz für genau ein
   Bild; das Malen macht daraus ein `RenderImage` und gibt das alte mit `drop_image` frei. Pause heißt, der Thread
   liest nicht weiter, die volle Pipe hält den Decoder an. Springen startet den Strom an der neuen Stelle neu.
@@ -85,13 +90,12 @@ Technik:
   „Spezialansichten" (`SettingsSpec` in ihrer Registrierung): Vorschau beim Überfahren an oder aus, Abspielen bei
   Klick an oder aus, und der Decoder als Auswahl. Der Decoder ist ein Enum mit einer Variante je Decoder, den das
   System anbietet; die Auswahl zeigt nur, was der Bereich `Videos` als vorhanden meldet. Die Kachelgröße dieser View
-  steht im selben Abschnitt; geändert wird sie durch den Zoom. Vorhanden ist bisher nur die Kachelgröße; jeder
-  Schalter und die Auswahl des Decoders kommen mit dem Schritt, der sie wirksam macht.
+  steht im selben Abschnitt; geändert wird sie durch den Zoom. Vorhanden sind die Kachelgröße, der Schalter der
+  Vorschau und die Auswahl des Decoders („Automatisch" und was ein Worker der View als vorhanden gemeldet hat; die
+  Einstellungsseite hat keinen eigenen Worker zum Fragen); der Schalter für das Abspielen kommt mit seinem Schritt.
 
 Schritte (je ein Commit):
 
-3. Linux-Adapter für Fakten und Storyboard, dazu die Vorschau beim Überfahren mit Dauer und Auflösung in der
-   Hover-Zeile, dem Schalter dafür und der Auswahl des Decoders.
 4. Linux-Adapter für das Abspielen, dazu Abspielen bei Klick mit Fortschrittslinie und dem Schalter dafür.
 5. Windows-Adapter mit Media Foundation.
 

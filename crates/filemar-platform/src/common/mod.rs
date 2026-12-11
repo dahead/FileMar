@@ -1,14 +1,12 @@
 //! What both adapters share, free of `#[cfg]`: running programs, failures, the process' temporary folder (its
 //! system part comes in as [`temp_dir::TempRules`]), the trash through the `trash` crate, own image thumbnails, the
-//! sync clients' folders, "This PC", finding programs, the `Exec` values of freedesktop entries and the video area of
-//! a system without a decoder.
+//! sync clients' folders, "This PC", finding programs and the `Exec` values of freedesktop entries.
 
 pub(crate) mod cloud_clients;
 mod error;
 mod exec_line;
 mod failure;
 pub(crate) mod image_util;
-pub(crate) mod no_videos;
 mod process;
 pub(crate) mod programs;
 pub(crate) mod temp_dir;

@@ -120,8 +120,11 @@ pub struct StillCount(NonZeroU32);
 
 impl StillCount {
     /// `None` for zero.
-    pub fn new(count: u32) -> Option<StillCount> {
-        NonZeroU32::new(count).map(StillCount)
+    pub const fn new(count: u32) -> Option<StillCount> {
+        match NonZeroU32::new(count) {
+            Some(count) => Some(StillCount(count)),
+            None => None,
+        }
     }
 
     pub fn get(self) -> u32 {
@@ -156,8 +159,24 @@ pub struct Storyboard {
 impl Storyboard {
     /// `None` when `bgra` is not exactly one picture of `stills` stills of size `still` side by side.
     pub fn new(still: FrameSize, stills: StillCount, bgra: Vec<u8>) -> Option<Storyboard> {
-        let len = still.strip(stills)?.bgra_len()?;
+        let len = Storyboard::bgra_len(still, stills)?;
         (len == bgra.len()).then_some(Storyboard { still, stills, bgra })
+    }
+
+    /// The bytes of a storyboard of `stills` stills of size `still`; `None` when that is more than an image holds.
+    pub fn bgra_len(still: FrameSize, stills: StillCount) -> Option<usize> {
+        still.strip(stills)?.bgra_len()
+    }
+
+    /// The BGRA pixels of still `index` (counted from 0; the last one for a larger index), rows top to bottom.
+    pub fn still_bgra(&self, index: u32) -> Vec<u8> {
+        let index = index.min(self.stills.get() - 1) as usize;
+        let (row, part) = (self.size().width() as usize * 4, self.still.width() as usize * 4);
+        let mut out = Vec::with_capacity(part * self.still.height() as usize);
+        for line in self.bgra.chunks_exact(row) {
+            out.extend_from_slice(&line[index * part..(index + 1) * part]);
+        }
+        out
     }
 
     /// The size of one still.
