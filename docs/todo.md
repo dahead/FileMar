@@ -307,6 +307,10 @@ Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
   entfernen, verschieben, Trenner innerhalb der Gruppe und vor ihr, Beschriftung je Knopf (`ToolbarCaption`: nur Icon
   oder Icon mit Text; bis dahin zeigt jeder Befehlsknopf nur sein Icon), „Zurücksetzen" auf den Standard. Die Standardgruppen werden direkt geändert, nicht kopiert. Die Einstellungsdatei nennt Befehle dann
   mit ihrer `CommandId`, die beim Laden einmal in `Cmd` gewandelt wird. „Anpassen …" im Menü öffnet die Seite.
+- **Stufe 2, Kontextmenü der Leisten** (gewünscht am 2026-12-11, Vorbild Toolbar97 von Jordan Russell und Office):
+  ein Rechtsklick auf eine Leiste öffnet ein Menü, in dem sich die Leisten mit Häkchen zeigen und verbergen lassen;
+  auf der Befehlsleiste zeigt es auch deren Gruppen mit Häkchen (dieselben Befehle wie „Ansicht → Befehlsleiste")
+  und „Anpassen …" für den Editor.
 - **Stufe 3, eigene Befehle als Knöpfe:** das Häkchen „Als Knopf zeigen" entfällt, ein eigener Befehl wird wie
   jeder andere in eine Gruppe gelegt; die bisher angehakten bleiben in der Gruppe „Eigene Befehle".
 - **Stufe 4, Überlauf:** im schmalen Fenster öffnet ein „»" die abgeschnittenen Befehle als Menü.
