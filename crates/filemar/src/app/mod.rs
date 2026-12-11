@@ -85,6 +85,7 @@ mod terminal_actions;
 mod title_bar;
 mod tool_cycle;
 mod toolbar;
+mod toolbar_groups;
 mod transfer_to;
 mod trash;
 mod undo;

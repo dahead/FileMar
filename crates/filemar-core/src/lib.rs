@@ -27,6 +27,7 @@ mod sort_order;
 pub mod step;
 pub mod store;
 pub mod tags;
+pub mod toolbar;
 pub mod undo;
 pub mod update;
 pub mod view_sections;

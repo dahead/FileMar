@@ -254,23 +254,26 @@ Jede Phase ist ein Commit.
 
 Domänenmodell:
 
-- **`ToolbarGroup`** (Enum im Core, eine Variante je Standardgruppe): kennt die Reihenfolge (`ALL`) und ihren Titel als
-  Message-Id. Sie steht mit ihrem serde-Namen in der Einstellungsdatei, nirgends sonst als Text.
+- **`ToolbarGroup`** (vorhanden seit 2026-12-11, Phase 5.2; Enum im Core, eine Variante je Standardgruppe): kennt die
+  Reihenfolge (`ALL`). Sie steht mit ihrem serde-Namen in der Einstellungsdatei, nirgends sonst als Text. Ihr Titel
+  als Message-Id kommt mit 5.3.
 - **`ToolbarLayout`** (Record im Core, Feld `layout.toolbar` der Einstellungen): die verborgenen Gruppen.
   Beantwortet `visibility(group)` und `shown()` (die gezeigten Gruppen in Reihenfolge) und ändert mit
   `set_visibility`. Unbekannte Gruppen einer anderen Version werden beim Lesen übergangen. Eine Reihenfolge
   speichert es noch nicht: ohne Editor kann sie niemand ändern.
-- **`ToolbarContent`** (Enum in der App, da es Befehle und Glyphen nennt): was eine Gruppe zeigt.
+- **`ToolbarContent`** (vorhanden; Enum in der App, da es Befehle nennt): was eine Gruppe zeigt.
   `Items(&[ToolbarItem])` für feste Knöpfe, `CustomCommands` für die eigenen Befehle aus den Einstellungen, `Filter`
   für das Filterfeld. `ToolbarGroup` → `ToolbarContent` ist eine erschöpfende Zuordnung an einer Stelle.
-- **`ToolbarItem`** (Enum in der App), eine Variante je Art von Knopf:
-  - `Run(ToolbarCommand)`: führt einen Befehl der Registry aus. `ToolbarCommand` nennt den Befehl (`Cmd`) und die
-    Beschriftung (`ToolbarCaption`). Glyph, Tooltip, „aktiv" und „angehakt" kommen vom Befehl selbst.
-  - `Menu(ToolButton)`: ein Knopf mit Menü (Neu, Sortieren, Gruppieren, Ansicht, Shell▾), wie heute mit Mausrad und
-    Strg+Klick.
+- **`ToolbarItem`** (vorhanden; Enum in der App), eine Variante je Art von Knopf:
+  - `Run(ToolbarCommand)`: führt einen Befehl der Registry aus. `ToolbarCommand` nennt den Befehl (`Cmd`), die
+    Element-Id und, wo der Knopf anders heißt als der Befehl, den Text des Tooltips. Glyph, „aktiv" und „angehakt"
+    kommen vom Befehl selbst.
+  - `Menu(ToolButton)`: ein Knopf mit Menü (Neu, Sortieren, Gruppieren, Ansicht, Shell▾), wie bisher mit Mausrad und
+    Strg+Klick. `ToolButton` nennt Icon, Beschriftung und Tooltip selbst.
   - `FolderView`, `Shell`, `Shelf`: die drei Knöpfe mit eigenem Verhalten (Ordneransicht speichern oder vergessen,
     Shell zeigen ohne Rücksicht auf den Tastaturfokus, die Ablage mit ihrem Flyout).
-- **`ToolbarCaption`** (Enum): `IconOnly` oder `IconAndText`; der Text fällt im schmalen Fenster weg wie heute.
+- **Zeichnen** (vorhanden): die Leiste läuft über die Gruppen und zeichnet deren Inhalt; vor jeder gezeigten Gruppe
+  außer der ersten steht ein Trenner, der Filter trennt die linke von der rechten Seite.
 - **Glyph am Befehl** (vorhanden seit 2026-12-11, Phase 5.1): der Eintrag eines Befehls in der Befehlstabelle nennt
   sein Glyph (`Command::glyph`), die Leiste liest es von dort. Ein Befehl ohne Glyph erscheint als Knopf mit seinem
   Text.
@@ -279,10 +282,6 @@ Domänenmodell:
 
 Phasen:
 
-- **5.2 Gruppen und Knöpfe als Typen:** `ToolbarGroup` im Core, `ToolbarContent`, `ToolbarItem`, `ToolbarCommand` und `ToolbarCaption`
-  in der App mit dem Inhalt der zehn Standardgruppen. Die Leiste wird gezeichnet, indem sie über die Gruppen
-  läuft; jede Variante von `ToolbarItem` zeichnet ihren Knopf. Die fest geschriebene linke Seite, das bisherige `ToolbarItem` der rechten Seite und
-  `RIGHT_ITEMS` entfallen. Die Zoom-Gruppe hängt noch an `show_zoom_bar`. Keine sichtbare Änderung.
 - **5.3 Gruppen zeigen und verbergen:** `ToolbarLayout` in den Einstellungen, `Cmd::ToolbarGroup` in der Befehlstabelle
   mit einem Eintrag je Gruppe im Menü Ansicht (dadurch auch in der Palette und mit Tastenkürzel belegbar).
   `Cmd::ZoomBar`, `layout.show_zoom_bar` und die Zeile „Zoom-Knöpfe" der Einstellungen entfallen; eine heute
@@ -299,8 +298,8 @@ Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
 
 - **Stufe 2, Editor:** eine Seite „Befehlsleiste" in den Einstellungen. Gruppen anlegen, umbenennen, löschen und
   umsortieren; je Gruppe Befehl hinzufügen (jeder Befehl der Registry, auch Menüeinträge wie „Absteigend"),
-  entfernen, verschieben, Trenner innerhalb der Gruppe und vor ihr, Beschriftung je Knopf, „Zurücksetzen" auf den
-  Standard. Die Standardgruppen werden direkt geändert, nicht kopiert. Die Einstellungsdatei nennt Befehle dann
+  entfernen, verschieben, Trenner innerhalb der Gruppe und vor ihr, Beschriftung je Knopf (`ToolbarCaption`: nur Icon
+  oder Icon mit Text; bis dahin zeigt jeder Befehlsknopf nur sein Icon), „Zurücksetzen" auf den Standard. Die Standardgruppen werden direkt geändert, nicht kopiert. Die Einstellungsdatei nennt Befehle dann
   mit ihrer `CommandId`, die beim Laden einmal in `Cmd` gewandelt wird. „Anpassen …" im Menü öffnet die Seite.
 - **Stufe 3, eigene Befehle als Knöpfe:** das Häkchen „Als Knopf zeigen" entfällt, ein eigener Befehl wird wie
   jeder andere in eine Gruppe gelegt; die bisher angehakten bleiben in der Gruppe „Eigene Befehle".
