@@ -43,8 +43,7 @@ Aussehen und Bedienung:
   Standbildern, gleichmäßig über die Länge verteilt. Die Mausposition in der Kachel wählt das Bild (links der
   Anfang, rechts das Ende), eine dünne Linie am unteren Rand zeigt die Stelle. Die Standbilder sind Keyframes: ein
   kurzes Video mit nur einem Keyframe zeigt zehnmal dasselbe Bild.
-- **Abspielen** (vorhanden; seit 2026-12-11 ohne Play-Knopf beim Überfahren, noch nicht im laufenden Programm
-  erprobt): ein einfacher Klick auf die Kachel eines Videos markiert sie wie in jeder Ansicht und spielt das Video
+- **Abspielen** (vorhanden; seit 2026-12-11 ohne Play-Knopf beim Überfahren): ein einfacher Klick auf die Kachel eines Videos markiert sie wie in jeder Ansicht und spielt das Video
   in der Kachel ab, ohne Ton. Strg- und Umschalt-Klick markieren nur, Ziehen startet nichts. Einen runden Knopf hat
   nur die Kachel des Videos im Spieler: beim Überfahren des laufenden Videos das Pause-Zeichen, in der pausierten
   Kachel das Play-Zeichen, auch ohne Maus. Nur der Knopf pausiert; der Druck auf ihn gehört ihm allein, er
@@ -118,17 +117,12 @@ Technik:
 
 Offen:
 
-- **Test unter Windows:** der Adapter für Media Foundation ist noch nie gelaufen. Zu prüfen sind Fakten, Standbilder,
-  Abspielen, Pause und Springen, eine Datei mit fehlendem Codec, und Hochkant-Videos vom Telefon: der Adapter
-  verlangt die Bilder in der gedrehten Form und dreht nicht selbst; dreht der Video-Prozessor des Readers sie nicht,
-  erscheinen sie liegend mit Balken. Entschieden am 2026-12-11: gebaut und erprobt wird in der Windows-VM, nicht
-  als Cross-Build auf dem Forgejo-Runner.
 - **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
 
 ## 3. Ansicht für Audioordner
 
 Umgesetzt am 2026-12-11 als Crate `filemar-view-audio` (Modus „Musik", mit der Video-Ansicht im Untermenü
-„Medien" des Ansicht-Menüs), noch nicht im laufenden Programm erprobt.
+„Medien" des Ansicht-Menüs).
 
 Aussehen und Bedienung:
 
@@ -210,12 +204,6 @@ Technik:
 
 Offen:
 
-- **Erproben:** die Ansicht ist gebaut und gelintet, aber noch nie gelaufen. Zu prüfen sind Cover (eingebettet,
-  Ordnerbild, erzeugt), Hover-Zeile, der Knopf (Abspielen, Pause, Fortsetzen), Springen in der Wellenform, Esc,
-  die Pause beim Tab-Wechsel, das Ende beim Verlassen des Ordners, die Lautstärke (Einstellungen und Mausrad über
-  dem Knopf) und der Gerätewechsel, unter
-  Linux und Windows. Entschieden am 2026-12-11: der Autor erprobt selbst. Das Programm für Windows wird in der
-  Windows-VM gebaut, nicht als Cross-Build auf dem Forgejo-Runner.
 - **Spektrum:** vorerst keines (entschieden am 2026-12-11). Es kommt höchstens später als zweiter Modus neben der
   Wellenform in Frage; darüber wird entschieden, wenn der Autor die Wellenform im laufenden Programm gesehen hat.
 - **WMA und Opus:** bestätigt am 2026-12-11: kein zweiter Decoder, solange die Formate beim Benutzen nicht fehlen.
@@ -324,7 +312,7 @@ Noch nicht beschlossen; entschieden wird, wenn Stufe 1 benutzt ist.
 
 ## 6. Anzeige der Zoomstufe
 
-Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
+Umgesetzt am 2026-12-11.
 
 - **Auf dem Knopf:** der mittlere Knopf der Zoom-Gruppe (Zurücksetzen) zeigt statt des Quadrats die Zoomstufe der
   gezeigten Ansicht in Prozent, wie in Firefox; ein Klick setzt weiter zurück.
@@ -339,7 +327,7 @@ Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
 
 ## 7. Favoriten und Tags am Icon
 
-Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
+Umgesetzt am 2026-12-11.
 
 - **Favoriten:** ein Element, das Favorit ist, trägt einen kleinen goldenen Stern an der oberen linken Ecke seines
   Icons bzw. Thumbnails. Der Stern gehört zum Icon selbst, darum erscheint er in jeder Ansicht, die das Icon der
@@ -360,7 +348,7 @@ Offen:
 
 ## 8. Aktive Knöpfe für Sortieren, Gruppieren und Ansicht
 
-Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
+Umgesetzt am 2026-12-11.
 
 - **Sortieren und Gruppieren:** solange ihre Wahl gilt, stehen Icon und Beschriftung des Knopfs in der Akzentfarbe,
   die Beschriftung fett; ohne getönten Hintergrund, der den an-/aus-Knöpfen vorbehalten bleibt. „Gruppieren nach"
@@ -373,6 +361,4 @@ Umgesetzt am 2026-12-11, noch nicht im laufenden Programm erprobt.
 
 Offen:
 
-- **Icons beurteilen:** die 18 Icons sind entworfen, aber noch nicht am Bildschirm angesehen; welche nicht
-  passen, zeigt das Benutzen.
 - **Icons im Menü:** die Einträge der Ansichten im Menü des Knopfs zeigen ihr Icon nicht.
