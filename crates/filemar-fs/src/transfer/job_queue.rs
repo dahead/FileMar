@@ -10,6 +10,9 @@
 //! - Which waiting jobs may start ([`plan`]): a job waits while an earlier running or waiting job shares one of its
 //!   drives (first come, first served per drive). A job paused by the user frees its drives; a held job neither
 //!   runs nor blocks; a finished one is ignored. "Start now" is the caller starting a job without asking.
+//! - Scans have a lane of their own ([`JobKind::holds_drives`]): a scan of a folder (thumbnails and tags read ahead)
+//!   only reads, in the background, and may take hours on a whole drive. It holds no drive, so it starts at once,
+//!   waits for no job and keeps no job waiting; several scans run side by side.
 //! - A small job slips through ([`Totals::is_small`]): once its sources are counted and they are small, it starts at
 //!   once.
 
@@ -54,6 +57,8 @@ pub enum JobKind {
     Links,
     /// Replace duplicates with hard links.
     HardLinks,
+    /// Read a folder with everything below it ahead (thumbnails, tags), in the scans' own lane.
+    Scan,
 }
 
 impl JobKind {
@@ -72,6 +77,7 @@ impl JobKind {
             JobKind::Restore => "restore",
             JobKind::Links => "links",
             JobKind::HardLinks => "hard links",
+            JobKind::Scan => "scan",
         }
     }
 
@@ -87,6 +93,24 @@ impl JobKind {
             // Within one drive (or one server) a move is a rename.
             JobKind::Op(OpKind::Move) => drives.len() > 1,
             JobKind::Op(OpKind::Trash) | JobKind::Restore | JobKind::Links | JobKind::HardLinks => false,
+            JobKind::Scan => false,
+        }
+    }
+
+    /// Whether a job of this kind holds the drives it works on while it runs, so later jobs on them wait. A scan
+    /// does not: it runs in a lane of its own, beside the file operations.
+    pub fn holds_drives(self) -> bool {
+        match self {
+            JobKind::Op(_)
+            | JobKind::Pack
+            | JobKind::Unpack
+            | JobKind::Compare
+            | JobKind::Sync
+            | JobKind::EmptyTrash
+            | JobKind::Restore
+            | JobKind::Links
+            | JobKind::HardLinks => true,
+            JobKind::Scan => false,
         }
     }
 

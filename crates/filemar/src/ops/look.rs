@@ -184,6 +184,7 @@ impl Icon {
             JobKind::Sync => Icon::Sync,
             JobKind::Compare | JobKind::HardLinks => Icon::Compare,
             JobKind::Links => Icon::Other,
+            JobKind::Scan => Icon::Search,
         }
     }
 
