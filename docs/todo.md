@@ -366,9 +366,6 @@ Anders gebaut als geplant:
 
 Einschränkungen:
 
-- **Kein Watcher für Eltern- und Vorschauspalten:** was ein anderes Programm in einem Elternordner ändert, erscheint
-  dort erst nach F5. Änderungen durch filemar selbst (Dateioperationen, Tags, ein anderes Fenster) erscheinen
-  sofort, und die aktive Spalte folgt wie jede Liste ihrem Watcher.
 - **Seitenspalten nur für lokale Ordner:** Archive, Server und die übrigen Orte zeigen nur die aktive Spalte.
 - **Keine Markierung in Seitenspalten:** darum dort weder Kontextmenü noch Umbenennen noch Ziehen.
 - **Seitenspalten ohne Tags, Favoritenstern und Icons der Benutzerordner:** sie zeigen das Icon des Typs, das
@@ -387,7 +384,6 @@ Später:
 
 - Kontextmenü, Umbenennen und Ziehen aus Eltern- und Vorschauspalten.
 - Elternspalten in Archiven und auf Servern (jede kostet eine Auflistung).
-- Watcher für die Seitenspalten.
 - „Gruppieren nach" in der aktiven Spalte.
 
 ## 10. Ansicht für Fotoordner

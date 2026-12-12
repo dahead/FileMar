@@ -12,6 +12,7 @@ use crate::find::FindUi;
 use crate::list::Scope;
 use crate::widgets::InputEvent;
 use filemar_core::keys::Key;
+use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
 use gpui::{App, Context, Window};
 use std::ops::{Deref, DerefMut};
@@ -78,7 +79,7 @@ impl SearchUi {
     }
 
     /// The search box: typing filters or searches, Enter searches at once, Esc clears (or leaves the box when there is
-    /// nothing to clear), Down gives the list the keyboard.
+    /// nothing to clear), Down gives the list the keyboard, Tab and Shift+Tab go on to the next and previous pane.
     fn search_event(&mut self, e: &InputEvent, wcx: &mut WinCx<'_, '_>) {
         let (Some(list), Some(pane)) = (wcx.read.active_list(), wcx.read.active_pane()) else { return };
         match e {
@@ -96,13 +97,16 @@ impl SearchUi {
                 }
             }
             InputEvent::Key(Key::ArrowDown) => list.update(wcx.cx, |l, cx| l.focus_items(wcx.window, cx)),
-            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste | InputEvent::Blur => {}
+            // Tab leaves the field for the next pane, as it leaves the address bar.
+            InputEvent::Key(Key::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
+            InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
+            InputEvent::Key(_) | InputEvent::Paste | InputEvent::Blur => {}
         }
         wcx.request(WindowRequest::Notify);
     }
 
     /// The filter field: typing filters the folder, Esc clears (or leaves the field when empty), Enter and Down give the
-    /// list the keyboard.
+    /// list the keyboard, Tab and Shift+Tab go on to the next and previous pane.
     fn filter_event(&mut self, e: &InputEvent, wcx: &mut WinCx<'_, '_>) {
         let (Some(list), Some(pane)) = (wcx.read.active_list(), wcx.read.active_pane()) else { return };
         match e {
@@ -122,7 +126,10 @@ impl SearchUi {
             InputEvent::Submit | InputEvent::Key(Key::ArrowDown) => {
                 list.update(wcx.cx, |l, cx| l.focus_items(wcx.window, cx))
             }
-            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste | InputEvent::Blur => {}
+            // Tab leaves the field for the next pane, as it leaves the address bar.
+            InputEvent::Key(Key::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
+            InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
+            InputEvent::Key(_) | InputEvent::Paste | InputEvent::Blur => {}
         }
         wcx.request(WindowRequest::Notify);
     }
