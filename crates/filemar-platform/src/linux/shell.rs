@@ -1,4 +1,5 @@
-//! Opening files: `xdg-open` (follows the desktop's defaults), or a chosen application from a desktop entry.
+//! Opening files: with the default application of their type from the desktop entries (`xdg-open` when there is
+//! none), or with a chosen one.
 
 use super::desktop_entry::command_line;
 use super::spawn::spawn_detached;
@@ -15,14 +16,25 @@ use std::time::{Duration, Instant};
 /// until the application it started ends, and that application's own end is not ours to report.
 const OPEN_FAILURE_TIME: Duration = Duration::from_secs(10);
 
-/// Opens the file or folder `path` with its default application.
+/// Opens the file or folder `path` with its default application: the first of its type's applications, the one
+/// "Open with" marks as the default (a terminal program in a terminal). Only without one, or when a program that
+/// needs no terminal cannot be started, `xdg-open` decides.
 pub(super) fn open(path: &Path) -> io::Result<()> {
     if path.symlink_metadata().is_err() {
         return Err(crate::PlatformError::NoSuchItem(path.to_path_buf()).into());
     }
-    // The path's own bytes, so a name that is no UTF-8 still opens.
-    let dir = path.parent().filter(|d| d.is_dir());
-    open_with_tool(path.as_os_str(), dir)
+    let open_by_tool = || {
+        // The path's own bytes, so a name that is no UTF-8 still opens.
+        let dir = path.parent().filter(|d| d.is_dir());
+        open_with_tool(path.as_os_str(), dir)
+    };
+    match super::desktop_entry::apps_for(path).into_iter().next() {
+        Some(app) => match open_with(path, &app) {
+            Err(_) if !app.terminal => open_by_tool(),
+            result => result,
+        },
+        None => open_by_tool(),
+    }
 }
 
 /// Opens the web address `url` in the default browser.

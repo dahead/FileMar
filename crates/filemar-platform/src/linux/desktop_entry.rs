@@ -1,15 +1,19 @@
-//! Desktop entries (`*.desktop`): applications for a MIME type ("Open with") and starting them with a file.
-//! Sources: `mimeapps.list` (defaults, added and removed associations) and `applications/mimeinfo.cache`.
+//! Desktop entries (`*.desktop`): applications for a MIME type ("Open with", the first of them opens a file) and
+//! starting them with a file. Sources: `mimeapps.list` (defaults, added and removed associations; also the desktop's
+//! own `<desktop>-mimeapps.list`) and `applications/mimeinfo.cache`, read per type once and again only when one
+//! of them changed.
 
 use super::mime::{MimeDb, MimeType, UNKNOWN};
 use super::xdg;
 use crate::common::{ExecLine, FieldCode};
 use crate::types::{AppInfo, DesktopId};
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::SystemTime;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DesktopEntry {
@@ -201,7 +205,67 @@ pub(super) fn apps_for_name(name: &OsStr) -> Vec<AppInfo> {
     apps_for_type(db, mime)
 }
 
+/// The applications of `mime`, from the cache while no list or `applications` folder changed since they were read.
 fn apps_for_type(db: &MimeDb, mime: &MimeType) -> Vec<AppInfo> {
+    static CACHE: Mutex<Option<AppsCache>> = Mutex::new(None);
+    let sources = Sources::now();
+    let Ok(mut cache) = CACHE.lock() else { return read_apps(db, mime, &sources) };
+    let cache = match &mut *cache {
+        Some(c) if c.stamp == sources.stamp => c,
+        slot => slot.insert(AppsCache { stamp: sources.stamp.clone(), by_type: HashMap::new() }),
+    };
+    cache.by_type.entry(mime.clone()).or_insert_with(|| read_apps(db, mime, &sources)).clone()
+}
+
+/// The applications read per MIME type, valid while the sources keep their [`Stamp`].
+struct AppsCache {
+    stamp: Stamp,
+    by_type: HashMap<MimeType, Vec<AppInfo>>,
+}
+
+/// The modification times of every file and folder the applications are read from (`None`: it does not exist), so a
+/// changed default, a new association or an installed application reads them again.
+#[derive(Clone, PartialEq, Eq)]
+struct Stamp(Vec<Option<SystemTime>>);
+
+/// Where the applications of a type come from, most important first: the `mimeapps.list` files (in each folder
+/// the desktop's own, `<desktop>-mimeapps.list`, before the shared one) and the `applications` folders with their
+/// `mimeinfo.cache`.
+struct Sources {
+    mime_lists: Vec<PathBuf>,
+    app_dirs: Vec<PathBuf>,
+    stamp: Stamp,
+}
+
+impl Sources {
+    fn now() -> Sources {
+        let app_dirs: Vec<PathBuf> = xdg::data_dirs().into_iter().map(|d| d.join("applications")).collect();
+        let desktops = current_desktops();
+        let mime_lists: Vec<PathBuf> = xdg::config_dirs()
+            .into_iter()
+            .chain(app_dirs.iter().cloned())
+            .flat_map(|dir| {
+                let own: Vec<PathBuf> = desktops.iter().map(|d| dir.join(format!("{d}-mimeapps.list"))).collect();
+                own.into_iter().chain([dir.join("mimeapps.list")])
+            })
+            .collect();
+        let watched =
+            mime_lists.iter().chain(&app_dirs).cloned().chain(app_dirs.iter().map(|d| d.join("mimeinfo.cache")));
+        let stamp = Stamp(watched.map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()).collect());
+        Sources { mime_lists, app_dirs, stamp }
+    }
+}
+
+/// The desktops of `$XDG_CURRENT_DESKTOP` in lower case, as the `<desktop>-mimeapps.list` files are named.
+fn current_desktops() -> Vec<String> {
+    let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    desktops.split(':').filter(|d| !d.is_empty()).map(str::to_ascii_lowercase).collect()
+}
+
+/// Reads the applications of `mime` and its parent types: per type the defaults, then the added associations,
+/// then the installed applications naming it, without the removed ones (the order GLib's GIO uses); the first is
+/// the default.
+fn read_apps(db: &MimeDb, mime: &MimeType, sources: &Sources) -> Vec<AppInfo> {
     // The type and its parent types, breadth first.
     let mut types = vec![mime];
     let mut next = 0;
@@ -213,15 +277,9 @@ fn apps_for_type(db: &MimeDb, mime: &MimeType) -> Vec<AppInfo> {
         }
         next += 1;
     }
-    let mime_lists: Vec<String> = xdg::config_dirs()
-        .into_iter()
-        .chain(xdg::data_dirs().into_iter().map(|d| d.join("applications")))
-        .filter_map(|d| std::fs::read_to_string(d.join("mimeapps.list")).ok())
-        .collect();
-    let caches: Vec<String> = xdg::data_dirs()
-        .into_iter()
-        .filter_map(|d| std::fs::read_to_string(d.join("applications/mimeinfo.cache")).ok())
-        .collect();
+    let mime_lists: Vec<String> = sources.mime_lists.iter().filter_map(|p| std::fs::read_to_string(p).ok()).collect();
+    let caches: Vec<String> =
+        sources.app_dirs.iter().filter_map(|d| std::fs::read_to_string(d.join("mimeinfo.cache")).ok()).collect();
     let mut ids: Vec<DesktopId> = Vec::new();
     let mut removed = HashSet::new();
     for &mime in &types {
