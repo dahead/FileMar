@@ -274,6 +274,9 @@ msgstr "Copied {}"
 msgid "clipboard.copied_paste"
 msgstr "Copied {} – paste with {}"
 
+msgid "clipboard.copy_cancelled"
+msgstr "Copied items taken off the clipboard"
+
 msgid "clipboard.could_not_take_over"
 msgstr "Could not take over the clipboard"
 
@@ -282,6 +285,9 @@ msgstr "Could not use the clipboard: {}"
 
 msgid "clipboard.cut"
 msgstr "Cut {}"
+
+msgid "clipboard.cut_cancelled"
+msgstr "Cut cancelled: the items stay where they are"
 
 msgid "clipboard.cut_paste"
 msgstr "Cut {} – paste with {}"

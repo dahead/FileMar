@@ -274,6 +274,9 @@ msgstr ""
 msgid "clipboard.copied_paste"
 msgstr ""
 
+msgid "clipboard.copy_cancelled"
+msgstr ""
+
 msgid "clipboard.could_not_take_over"
 msgstr ""
 
@@ -281,6 +284,9 @@ msgid "clipboard.could_not_use_clipboard"
 msgstr ""
 
 msgid "clipboard.cut"
+msgstr ""
+
+msgid "clipboard.cut_cancelled"
 msgstr ""
 
 msgid "clipboard.cut_paste"

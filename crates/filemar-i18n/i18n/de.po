@@ -274,6 +274,9 @@ msgstr "{} kopiert"
 msgid "clipboard.copied_paste"
 msgstr "{} kopiert – mit {} einfügen"
 
+msgid "clipboard.copy_cancelled"
+msgstr "Kopierte Elemente aus der Zwischenablage genommen"
+
 msgid "clipboard.could_not_take_over"
 msgstr "Die Zwischenablage konnte nicht übernommen werden"
 
@@ -282,6 +285,9 @@ msgstr "Die Zwischenablage konnte nicht verwendet werden: {}"
 
 msgid "clipboard.cut"
 msgstr "{} ausgeschnitten"
+
+msgid "clipboard.cut_cancelled"
+msgstr "Ausschneiden abgebrochen: Die Elemente bleiben, wo sie sind"
 
 msgid "clipboard.cut_paste"
 msgstr "{} ausgeschnitten – mit {} einfügen"

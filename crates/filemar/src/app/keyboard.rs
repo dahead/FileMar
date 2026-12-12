@@ -1,7 +1,9 @@
 //! Shortcuts: a key that no focused control took (list, text field, menu) bubbles up to the window, which looks it
-//! up in the keymap (`commands::keymap`, the user's shortcuts) and runs the command.
+//! up in the keymap (`commands::keymap`, the user's shortcuts) and runs the command. An Esc no one took takes what
+//! filemar cut or copied off the clipboard again.
 
 use super::Root;
+use super::file_ops::{self, Transfers};
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WindowRequest};
@@ -80,6 +82,14 @@ impl Root {
         let command = keymap::command_for(shortcut, cx)
             .or_else(|| crate::commands::alias_command(shortcut, |cmd| self.command_enabled(cmd, cx), cx));
         let Some(command) = command else {
+            // Esc that nothing else took: what filemar cut or copied leaves the clipboard again.
+            if shortcut == KeyboardShortcut::new(Modifiers::NONE, Key::Escape)
+                && !text_input
+                && !self.transfers.dialogs.is_open()
+                && self.with_part(file_ops::at, window, cx, Transfers::cancel_clipboard)
+            {
+                cx.stop_propagation();
+            }
             return;
         };
         // F6 leaves a text field as well (focus cycle).

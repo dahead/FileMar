@@ -1,14 +1,15 @@
 //! Cut, copy and paste of files through the system clipboard, in the formats Explorer, Nautilus and Dolphin use
 //! (platform layer). The clipboard is read and written on workers (it may block); pasting starts a copy or move
 //! operation into the shown folder (or the selected folder with "Paste into folder"). Without files on the clipboard
-//! Ctrl+V saves an image or text there as a new file. Cut items stay faded in every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
+//! Ctrl+V saves an image or text there as a new file. Cut items stay faded in every window ([`CutMark`]) until they
+//! are pasted or something else goes to the clipboard; Esc takes what filemar cut or copied off it again.
 
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::WinCx;
 use crate::action_error::Action;
 use crate::list::{ListPane, ShownList};
-use crate::ops::{self, clip::CutMark};
+use crate::ops::{self, clip::CutMark, clip::OwnClip};
 use crate::sidebar::Row;
 use filemar_core::session::WindowId;
 use filemar_fs::path::{LocalPath, Place};
@@ -21,6 +22,33 @@ use gpui::{App, Entity};
 use std::path::PathBuf;
 
 impl Transfers {
+    /// Esc that nothing else took: the items filemar cut or copied leave the clipboard again, as in Explorer – local
+    /// files only while the clipboard still holds them (checked on a worker), and the cut items are no longer
+    /// faded. False when filemar has none there.
+    pub(super) fn cancel_clipboard(&mut self, wcx: &mut WinCx<'_, '_>) -> bool {
+        if let Some(intent) = super::remote_clip::cancel(wcx.cx) {
+            CutMark::set(None, wcx.cx);
+            self.show_message(Notice::info(cancelled_text(intent)), wcx.cx);
+            return true;
+        }
+        let Some(own) = OwnClip::take(wcx.cx) else { return false };
+        let platform = filemar_platform::current();
+        let work = move || {
+            let clipboard = platform.clipboard();
+            let still_there = clipboard.clipboard_files().ok().flatten().is_some_and(|f| f.paths == own.paths);
+            let taken = still_there && clipboard.set_clipboard_files(&[], ClipboardIntent::Copy).is_ok();
+            taken.then_some(own.intent)
+        };
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, taken, _, cx| {
+            // Gone from the clipboard either way: nothing stays faded.
+            CutMark::set(None, cx);
+            if let Some(Some(intent)) = taken {
+                root.show_message(Notice::info(cancelled_text(intent)), cx);
+            }
+        });
+        true
+    }
+
     /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
     fn paste(&mut self, into: Option<PathBuf>, wcx: &mut WinCx<'_, '_>) {
         if self.clip_reading() {
@@ -137,10 +165,19 @@ fn paste_files(files: ClipboardFiles, target: PathBuf, wcx: &mut WinCx<'_, '_>) 
     if files.intent == ClipboardIntent::Cut {
         // Cut items can be pasted once (Explorer empties the clipboard after moving them).
         CutMark::set(None, wcx.cx);
+        OwnClip::set(None, wcx.cx);
         let platform = filemar_platform::current();
         filemar_ui_base::worker::spawn("clipboard", move || {
             let _ = platform.clipboard().set_clipboard_files(&[], ClipboardIntent::Copy);
         });
+    }
+}
+
+/// What the status bar says when Esc took items of intent `intent` off the clipboard.
+fn cancelled_text(intent: ClipboardIntent) -> &'static str {
+    match intent {
+        ClipboardIntent::Cut => t("clipboard.cut_cancelled"),
+        ClipboardIntent::Copy => t("clipboard.copy_cancelled"),
     }
 }
 

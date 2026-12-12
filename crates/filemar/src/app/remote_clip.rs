@@ -31,6 +31,15 @@ pub(super) fn current(cx: &App) -> Option<ClipboardFiles> {
     (text == clip.text).then(|| files.clone())
 }
 
+/// Esc: takes the items off the clipboard while their text is still there (the text goes as well); what they
+/// were for, `None` when they are not there.
+pub(super) fn cancel(cx: &mut App) -> Option<ClipboardIntent> {
+    let files = current(cx)?;
+    cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
+    clear(cx);
+    Some(files.intent)
+}
+
 /// Forgets the items (pasted after a cut).
 pub(super) fn clear(cx: &mut App) {
     cx.set_global(RemoteClip::default());

@@ -1,7 +1,9 @@
 //! Items cut to the clipboard, as a GPUI global: every window's lists show them faded (`theme::metrics::
 //! HIDDEN_OPACITY`) until they are pasted or something else goes to the clipboard. Lists read it with
-//! [`CutMark::get`] and rebuild their per-item set only when [`CutMark::version`] changed.
+//! [`CutMark::get`] and rebuild their per-item set only when [`CutMark::version`] changed. Also the local files
+//! filemar put on the clipboard last ([`OwnClip`]), which Esc takes off again.
 
+use filemar_platform::ClipboardFiles;
 use gpui::{App, Global};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -47,5 +49,25 @@ impl CutMark {
     pub(crate) fn set(items: Option<CutItems>, cx: &mut App) {
         let version = CutVersion(Self::version_of(cx).0 + 1);
         cx.set_global(CutMark { items, version });
+    }
+}
+
+/// The local files filemar put on the system clipboard last (cut or copied), as a GPUI global: Esc takes them off
+/// again while the clipboard still holds them; a paste after a cut or another cut or copy forgets them.
+#[derive(Default)]
+pub(crate) struct OwnClip(Option<ClipboardFiles>);
+
+impl Global for OwnClip {}
+
+impl OwnClip {
+    /// Remembers `files` as filemar's (`None`: none of its own any more).
+    pub(crate) fn set(files: Option<ClipboardFiles>, cx: &mut App) {
+        cx.set_global(OwnClip(files));
+    }
+
+    /// Forgets the files and hands them over (`None`: filemar put none there).
+    pub(crate) fn take(cx: &mut App) -> Option<ClipboardFiles> {
+        cx.try_global::<OwnClip>()?;
+        cx.global_mut::<OwnClip>().0.take()
     }
 }

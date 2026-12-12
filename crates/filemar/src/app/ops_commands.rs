@@ -11,7 +11,7 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::action_error::{Action, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::ops::clip::{CutItems, CutMark};
+use crate::ops::clip::{CutItems, CutMark, OwnClip};
 use crate::ops::{self, JobSpec};
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
@@ -20,7 +20,7 @@ use filemar_fs::path::Place;
 use filemar_fs::path::{ItemLocation, LocalPath};
 use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::tf;
-use filemar_platform::ClipboardIntent;
+use filemar_platform::{ClipboardFiles, ClipboardIntent};
 use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
@@ -49,6 +49,7 @@ impl Transfers {
         };
         self.show_message(Notice::info(message), wcx.cx);
         let items = crate::archive::item_locations(&targets.items);
+        OwnClip::set(None, wcx.cx);
         if items.iter().any(ItemLocation::is_remote) {
             super::remote_clip::put(paths, intent, wcx.cx);
             return;
@@ -59,12 +60,15 @@ impl Transfers {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => return Err(Action::Extract.failed(Cause::from(e))),
             };
-            platform.clipboard().set_clipboard_files(&paths, intent).map_err(|e| Action::UseClipboard.failed(e.into()))
-        };
-        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, result, _, cx| {
-            if let Some(Err(error)) = result {
-                root.show_message(Notice::failure(error), cx);
+            match platform.clipboard().set_clipboard_files(&paths, intent) {
+                Ok(()) => Ok(ClipboardFiles { paths, intent }),
+                Err(e) => Err(Action::UseClipboard.failed(e.into())),
             }
+        };
+        filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "clipboard", work, |root, result, _, cx| match result {
+            Some(Ok(files)) => OwnClip::set(Some(files), cx),
+            Some(Err(error)) => root.show_message(Notice::failure(error), cx),
+            None => {}
         });
     }
 }
