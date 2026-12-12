@@ -90,6 +90,7 @@ impl SettingsDialog {
             folder_apps: Default::default(),
             custom_shells: Default::default(),
             backup: Default::default(),
+            clear_data: Default::default(),
             favorites: Default::default(),
             saved_searches: Default::default(),
             tags: Default::default(),
@@ -148,6 +149,7 @@ impl SettingsDialog {
                 }
             }
             Msg::Favorites(done) => self.parts.favorites.done(done, cx),
+            Msg::Cleared(failures) => self.parts.clear_data.done(failures),
             Msg::FolderPrograms(found) => self.parts.folder_apps.found(found),
         }
         cx.notify();

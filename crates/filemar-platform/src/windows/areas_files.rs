@@ -60,6 +60,11 @@ impl Icons for WindowsPlatform {
     fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
         icons::thumbnail(path, size)
     }
+
+    /// Windows keeps the thumbnails itself.
+    fn thumbnail_cache(&self) -> Option<filemar_fs::cache_folder::CacheFolder> {
+        None
+    }
 }
 
 impl Clipboard for WindowsPlatform {

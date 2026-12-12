@@ -205,6 +205,66 @@ msgstr ""
 msgid "calendar.wednesday"
 msgstr ""
 
+msgid "clear.all"
+msgstr ""
+
+msgid "clear.chosen"
+msgstr ""
+
+msgid "clear.column_widths"
+msgstr ""
+
+msgid "clear.column_widths_help"
+msgstr ""
+
+msgid "clear.done"
+msgstr ""
+
+msgid "clear.failed"
+msgstr ""
+
+msgid "clear.folder_views"
+msgstr ""
+
+msgid "clear.folder_views_help"
+msgstr ""
+
+msgid "clear.help"
+msgstr ""
+
+msgid "clear.history"
+msgstr ""
+
+msgid "clear.history_help"
+msgstr ""
+
+msgid "clear.machine_facts"
+msgstr ""
+
+msgid "clear.machine_facts_help"
+msgstr ""
+
+msgid "clear.tag_index"
+msgstr ""
+
+msgid "clear.tag_index_help"
+msgstr ""
+
+msgid "clear.thumbnails"
+msgstr ""
+
+msgid "clear.thumbnails_help"
+msgstr ""
+
+msgid "clear.title"
+msgstr ""
+
+msgid "clear.view_data"
+msgstr ""
+
+msgid "clear.view_data_help"
+msgstr ""
+
 msgid "clipboard.copied"
 msgstr ""
 

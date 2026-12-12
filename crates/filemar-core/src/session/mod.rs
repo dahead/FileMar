@@ -78,6 +78,13 @@ impl Session {
         crate::store::save(&dir.file(StoredFile::Session), self)
     }
 
+    /// Forgets where the user was: the folders visited last, the files opened last and the closed windows.
+    pub fn forget_history(&mut self) {
+        self.recent_folders.clear();
+        self.recent_files.clear();
+        self.closed_windows.clear();
+    }
+
     /// Adds `window`, closed `at`, to the closed windows (newest last, at most [`MAX_CLOSED_WINDOWS`]).
     pub fn close_window(&mut self, mut window: WindowSession, at: Timestamp) {
         window.closed_at = Some(at);

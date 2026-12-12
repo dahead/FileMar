@@ -205,6 +205,66 @@ msgstr "Reading the files of these days …"
 msgid "calendar.wednesday"
 msgstr "Wed"
 
+msgid "clear.all"
+msgstr "Clear all"
+
+msgid "clear.chosen"
+msgstr "Clear selected"
+
+msgid "clear.column_widths"
+msgstr "Column widths"
+
+msgid "clear.column_widths_help"
+msgstr "The widths you gave the columns of single folders in the Columns view; every column has the standard width again."
+
+msgid "clear.done"
+msgstr "Cleared."
+
+msgid "clear.failed"
+msgstr "{} could not be cleared in full: {}."
+
+msgid "clear.folder_views"
+msgstr "Saved folder views"
+
+msgid "clear.folder_views_help"
+msgstr "The views you saved for single folders; these folders are shown like every other folder again."
+
+msgid "clear.help"
+msgstr "What filemar keeps besides your settings. A kind is always cleared as a whole."
+
+msgid "clear.history"
+msgstr "History"
+
+msgid "clear.history_help"
+msgstr "The folders visited last, the files opened last and the closed windows."
+
+msgid "clear.machine_facts"
+msgstr "Facts about this computer"
+
+msgid "clear.machine_facts_help"
+msgstr "The graphics card and the font found at an earlier start; filemar finds them again at the next start."
+
+msgid "clear.tag_index"
+msgstr "Tag index"
+
+msgid "clear.tag_index_help"
+msgstr "The list of items that carry tags. The tags in the files stay, but a tag shows its items only after their folders were read again."
+
+msgid "clear.thumbnails"
+msgstr "Thumbnails"
+
+msgid "clear.thumbnails_help"
+msgstr "The thumbnails on disk. Other programs share this cache and make their thumbnails again, too."
+
+msgid "clear.title"
+msgstr "Clear data"
+
+msgid "clear.view_data"
+msgstr "View data"
+
+msgid "clear.view_data_help"
+msgstr "What the special views made to be faster: the stills of the video view and the waveforms of the audio view. They are made again when needed."
+
 msgid "clipboard.copied"
 msgstr "Copied {}"
 

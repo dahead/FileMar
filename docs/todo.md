@@ -376,9 +376,13 @@ Offen:
 - **Vorschaubereich beim Betreten:** ob der Wechsel in die Spaltenansicht den Vorschaubereich von sich aus zeigt,
   wenn er gerade verborgen ist (und beim Verlassen wieder verbirgt), oder ob er bleibt, wie der Nutzer ihn mit
   Alt+P gestellt hat.
-- **Eigene Breite zurücknehmen:** die Breite, die ein Ordner durch Ziehen am Trenner oder den Doppelklick darauf
-  bekommen hat (gemerkt je Ordner, die letzten 200), geht nur wieder weg, indem man die Spalte genau auf die
-  Standardbreite zieht; ein Befehl dafür fehlt, auch einer für alle Ordner zugleich.
+- **Eigene Breite eines einzelnen Ordners zurücknehmen:** die Breite, die ein Ordner durch Ziehen am Trenner oder
+  den Doppelklick darauf bekommen hat (gemerkt je Ordner, die letzten 200), geht für einen einzelnen Ordner nur
+  weg, indem man die Spalte genau auf die Standardbreite zieht. Für alle Ordner zugleich: Einstellungen, „Daten
+  löschen", „Spaltenbreiten".
+- **Leere Mitte bei einer Datei** (gemeldet am 2026-12-12): steht der Cursor auf einer Datei, bleibt der Platz der
+  Vorschauspalte leer. Zu klären, was dort stehen soll: Angaben zur Datei (Name, Größe, Datum, Tags, bei Bildern
+  das Thumbnail), oder der Platz entfällt und der Vorschaubereich rückt heran.
 
 Später:
 
@@ -437,3 +441,13 @@ Betrifft das Icon überall, wo es erscheint (Programm, Taskleiste, README).
 
 - **Blauer Rahmen:** der blaue Rahmen des Icons wirkt etwas störend.
 - **Ordnerfenster zu unauffällig:** in der Taskleiste von Windows fällt das Ordnerfenster im Icon nicht genug auf.
+
+## 13. Tab-Runde durch alle Bereiche
+
+Gewünscht am 2026-12-12. Tab und Shift+Tab (wie F6) gehen heute durch Adressleiste, Suchfeld, Navigationsbereich,
+Dateiliste, zweite Hälfte und Shell. Es fehlen:
+
+- **Vorschaubereich:** er nimmt die Tastatur an; die Pfeiltasten, Bild auf/ab, Pos1 und Ende blättern in der
+  Vorschau.
+- **Befehlsleiste** (wenn eingeblendet): sie nimmt die Tastatur an; die Pfeiltasten gehen von Knopf zu Knopf, Enter
+  und Leertaste lösen ihn aus, Pfeil ab öffnet sein Menü.

@@ -137,6 +137,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[FSN],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: None,
+    forget_widths: None,
 };
 
 /// The scene and what it was built for ([`key_of`]): the block of each shown item (by listing item, for the scene

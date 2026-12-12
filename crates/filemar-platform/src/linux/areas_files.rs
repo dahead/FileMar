@@ -63,6 +63,10 @@ impl Icons for LinuxPlatform {
     fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
         thumbnails::thumbnail(path, size)
     }
+
+    fn thumbnail_cache(&self) -> Option<filemar_fs::cache_folder::CacheFolder> {
+        Some(filemar_fs::cache_folder::CacheFolder::at(thumbnails::cache_root()))
+    }
 }
 
 impl Clipboard for LinuxPlatform {

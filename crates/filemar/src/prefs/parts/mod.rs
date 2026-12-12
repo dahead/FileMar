@@ -2,6 +2,7 @@
 //! the pages (free functions) read and change them through the dialog.
 
 pub(crate) mod backup;
+pub(crate) mod clear_data;
 pub(crate) mod favorites;
 pub(crate) mod fields;
 pub(crate) mod folder_apps;
@@ -24,6 +25,7 @@ pub(crate) struct Parts {
     pub(crate) folder_apps: folder_apps::FolderAppsPage,
     pub(crate) custom_shells: ListEditor<CustomShell>,
     pub(crate) backup: backup::Backup,
+    pub(crate) clear_data: clear_data::ClearData,
     pub(crate) favorites: favorites::FavoritesPage,
     pub(crate) saved_searches: ListEditor<SavedSearch>,
     pub(crate) tags: tags::TagsPage,

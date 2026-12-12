@@ -30,10 +30,15 @@ fn find_cached(root: &Path, path: &Path, size: u32, big_enough: bool) -> Option<
         .find(|data| stored_mtime(data) == Some(file_time))
 }
 
+/// The freedesktop thumbnail cache's folder, which every program of the user's shares.
+pub(super) fn cache_root() -> std::path::PathBuf {
+    xdg::cache_home().join("thumbnails")
+}
+
 /// The thumbnail of `path` at up to `size` px. A cached one of a smaller size folder is taken only when no big
 /// one can be made: other programs fill the 128 px folder, and large icons would show it small.
 pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
-    let root = xdg::cache_home().join("thumbnails");
+    let root = cache_root();
     if let Some(img) = find_cached(&root, path, size, true).and_then(|data| decode(&data, size)) {
         return Some(img);
     }

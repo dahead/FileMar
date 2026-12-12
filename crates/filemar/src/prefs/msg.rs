@@ -16,6 +16,8 @@ pub(crate) enum Msg {
     Os(OsSetting, io::Result<bool>),
     Backup(BackupDone),
     Favorites(FavoritesDone),
+    /// "Clear data" is through: the kinds that could not be cleared in full.
+    Cleared(Vec<crate::kept_data::ClearFailure>),
     /// The programs found for "Open with for folders".
     FolderPrograms(Vec<filemar_core::folder_apps::FolderApp>),
 }

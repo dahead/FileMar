@@ -68,6 +68,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: DeepUse::Drops,
     settings: Some(settings::SETTINGS),
+    forget_widths: None,
 };
 
 /// The view's state in one list.

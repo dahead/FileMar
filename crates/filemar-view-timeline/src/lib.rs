@@ -115,6 +115,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: None,
+    forget_widths: None,
 };
 
 /// The date the timeline shows: one of a file's dates, or the time its metadata last changed.

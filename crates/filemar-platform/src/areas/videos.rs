@@ -1,12 +1,15 @@
 use crate::video::{
     FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoPosition, VideoStream,
 };
+use filemar_fs::cache_folder::CacheFolder;
 use filemar_fs::path::LocalPath;
 
 /// Decoding videos for the video folder view ([`crate::Platform::videos`]): facts, the stills of the hover preview
 /// and playback without sound. Blocking: call them from workers. Every call names the decoder to use and fails
 /// with [`VideoError::NoDecoder`] when this system does not have it.
 pub trait Videos: Send + Sync {
+    /// The stills of videos kept on disk (`None`: this system keeps none).
+    fn storyboard_cache(&self) -> Option<CacheFolder>;
     /// The decoders this system has right now, the preferred one first; empty when it has none. May look for
     /// programs on the disk.
     fn decoders(&self) -> Vec<VideoDecoder>;

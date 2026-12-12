@@ -24,6 +24,7 @@ mod find;
 mod glyphs;
 mod icons;
 mod jobs;
+mod kept_data;
 mod launch;
 mod list;
 mod nav;

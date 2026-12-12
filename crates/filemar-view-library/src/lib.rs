@@ -71,6 +71,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Makes,
     settings: None,
+    forget_widths: None,
 };
 
 #[derive(Default)]

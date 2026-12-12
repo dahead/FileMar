@@ -148,6 +148,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: None,
+    forget_widths: None,
 };
 
 /// Something the last frame drew: where it is on screen and what it is.

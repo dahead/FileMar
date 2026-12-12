@@ -8,8 +8,8 @@ use super::page::Page;
 use super::rows::Rows;
 use super::search_text::SearchText;
 use super::{
-    about, backup, cloud, cloud_rsync, custom, custom_shells, dates, favorites, files, folder_apps, groups, icons,
-    pages, saved_searches, sections, shortcuts, tags, updates, view_rows,
+    about, backup, clear_data, cloud, cloud_rsync, custom, custom_shells, dates, favorites, files, folder_apps, groups,
+    icons, pages, saved_searches, sections, shortcuts, tags, updates, view_rows,
 };
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, nav_item};
@@ -227,6 +227,7 @@ fn page_rows(
         Page::Settings => {
             backup::rows(d, r, s, cx);
             backup::folder_rows(r, cx);
+            clear_data::rows(d, r, cx);
         }
         Page::About => {
             about::rows(r, &d.parts().renderer);

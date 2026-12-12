@@ -51,6 +51,12 @@ impl TagIndex {
         self.items.is_empty()
     }
 
+    /// Forgets every item; the index learns them again from the folders that are read.
+    pub fn clear(&mut self) {
+        self.items.clear();
+        self.version += 1;
+    }
+
     /// Records `path`'s tags (empty: none); returns whether the index changed.
     pub fn set(&mut self, path: &LocalPath, tags: &ItemTags) -> bool {
         if path.to_str().is_none() {

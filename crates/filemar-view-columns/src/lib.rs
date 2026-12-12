@@ -63,6 +63,11 @@ fn icon(p: &mut Pen<'_>) {
     p.line((2.2, -5.5), (2.2, 5.5));
 }
 
+/// Forgets the widths of single folders' columns; returns whether there were some.
+fn forget_widths(sections: &mut filemar_core::view_sections::ViewSections) -> bool {
+    PREFS.change(sections, |p| p.forget_widths())
+}
+
 /// The view's registration.
 pub const SPEC: ViewSpec = ViewSpec {
     id: ID,
@@ -82,6 +87,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: DeepUse::Drops,
     settings: Some(settings::SETTINGS),
+    forget_widths: Some(forget_widths),
 };
 
 /// A divider being dragged: its column, that column's folder and the width the column has meanwhile (`None` until

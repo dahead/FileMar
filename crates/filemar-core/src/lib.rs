@@ -12,6 +12,7 @@ pub mod folder_apps;
 pub mod folder_colors;
 pub mod folder_view;
 pub mod job;
+pub mod kept_data;
 pub mod keys;
 mod kinds;
 pub mod launch;

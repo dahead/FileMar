@@ -80,6 +80,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: None,
+    forget_widths: None,
 };
 
 /// What lies under the pointer.

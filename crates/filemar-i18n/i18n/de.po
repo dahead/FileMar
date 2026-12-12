@@ -205,6 +205,66 @@ msgstr "Die Dateien dieser Tage werden gelesen …"
 msgid "calendar.wednesday"
 msgstr "Mi"
 
+msgid "clear.all"
+msgstr "Alles löschen"
+
+msgid "clear.chosen"
+msgstr "Ausgewählte löschen"
+
+msgid "clear.column_widths"
+msgstr "Spaltenbreiten"
+
+msgid "clear.column_widths_help"
+msgstr "Die Breiten, die Sie den Spalten einzelner Ordner in der Spaltenansicht gegeben haben; jede Spalte hat wieder die Standardbreite."
+
+msgid "clear.done"
+msgstr "Gelöscht."
+
+msgid "clear.failed"
+msgstr "{} konnte nicht vollständig gelöscht werden: {}."
+
+msgid "clear.folder_views"
+msgstr "Gespeicherte Ordneransichten"
+
+msgid "clear.folder_views_help"
+msgstr "Die Ansichten, die Sie für einzelne Ordner gespeichert haben; diese Ordner werden wieder wie jeder andere Ordner gezeigt."
+
+msgid "clear.help"
+msgstr "Was filemar neben Ihren Einstellungen aufbewahrt. Eine Art wird immer als Ganzes gelöscht."
+
+msgid "clear.history"
+msgstr "Verlauf"
+
+msgid "clear.history_help"
+msgstr "Die zuletzt besuchten Ordner, die zuletzt geöffneten Dateien und die geschlossenen Fenster."
+
+msgid "clear.machine_facts"
+msgstr "Fakten über diesen Computer"
+
+msgid "clear.machine_facts_help"
+msgstr "Die Grafikkarte und die Schrift, die bei einem früheren Start gefunden wurden; filemar findet sie beim nächsten Start erneut."
+
+msgid "clear.tag_index"
+msgstr "Tag-Index"
+
+msgid "clear.tag_index_help"
+msgstr "Die Liste der Elemente, die Tags tragen. Die Tags in den Dateien bleiben, aber ein Tag zeigt seine Elemente erst wieder, nachdem ihre Ordner neu gelesen wurden."
+
+msgid "clear.thumbnails"
+msgstr "Vorschaubilder"
+
+msgid "clear.thumbnails_help"
+msgstr "Die Vorschaubilder auf der Festplatte. Andere Programme teilen sich diesen Cache und erzeugen ihre Vorschaubilder ebenfalls neu."
+
+msgid "clear.title"
+msgstr "Daten löschen"
+
+msgid "clear.view_data"
+msgstr "Daten der Ansichten"
+
+msgid "clear.view_data_help"
+msgstr "Was die besonderen Ansichten angelegt haben, um schneller zu sein: die Standbilder der Videoansicht und die Wellenformen der Audioansicht. Sie entstehen bei Bedarf neu."
+
 msgid "clipboard.copied"
 msgstr "{} kopiert"
 

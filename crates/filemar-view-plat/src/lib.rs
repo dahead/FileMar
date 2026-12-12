@@ -124,6 +124,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: Some(settings::SETTINGS),
+    forget_widths: None,
 };
 
 /// An end of the level.

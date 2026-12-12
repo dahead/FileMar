@@ -6,6 +6,7 @@
 //! its API, its children private.
 
 pub mod archive;
+pub mod cache_folder;
 pub mod compare;
 pub mod control;
 pub mod ids;

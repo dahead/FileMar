@@ -6,6 +6,7 @@
 
 mod about;
 mod backup;
+mod clear_data;
 mod cloud;
 mod cloud_rsync;
 mod custom;

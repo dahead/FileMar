@@ -38,6 +38,7 @@ pub(crate) const CLASSIC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Keeps,
     settings: None,
+    forget_widths: None,
 };
 
 const fn classic(mode: ClassicMode) -> ModeSpec {

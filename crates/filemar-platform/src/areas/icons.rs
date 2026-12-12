@@ -1,4 +1,5 @@
 use crate::types::{Image, PlaceIcon};
+use filemar_fs::cache_folder::CacheFolder;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind};
 use filemar_fs::path::LocalPath;
 use std::path::Path;
@@ -21,4 +22,7 @@ pub trait Icons: Send + Sync {
     fn type_name(&self, ty: &FileType) -> Option<String>;
     /// Thumbnail at most `size` px on the longer side; `None` if the file has no preview image.
     fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image>;
+    /// The thumbnails kept on disk, where filemar may empty them (`None`: the system keeps them itself, out of
+    /// filemar's reach). Other programs may share this cache.
+    fn thumbnail_cache(&self) -> Option<CacheFolder>;
 }

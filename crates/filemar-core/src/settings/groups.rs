@@ -176,6 +176,11 @@ impl ListPrefs {
         self.saved_views.remove(&case.path_key(folder)).is_some()
     }
 
+    /// Forgets every saved look.
+    pub fn forget_looks(&mut self) {
+        self.saved_views.clear();
+    }
+
     /// Drops the entries saved longest ago until at most `max_folder_views` are left.
     pub fn trim_folder_views(&mut self) {
         while self.saved_views.len() > self.max_folder_views.max(1) {

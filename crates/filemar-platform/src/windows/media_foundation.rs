@@ -40,6 +40,10 @@ const TICK_NANOS: u64 = 100;
 pub(super) struct MediaFoundationVideos;
 
 impl Videos for MediaFoundationVideos {
+    fn storyboard_cache(&self) -> Option<filemar_fs::cache_folder::CacheFolder> {
+        cache_folder().map(filemar_fs::cache_folder::CacheFolder::at)
+    }
+
     fn decoders(&self) -> Vec<VideoDecoder> {
         Library::get().map(|_| VideoDecoder::MediaFoundation).into_iter().collect()
     }
@@ -76,10 +80,15 @@ impl Videos for MediaFoundationVideos {
     }
 }
 
+/// Where the storyboards are kept on disk (`None`: the system names no cache folder).
+fn cache_folder() -> Option<std::path::PathBuf> {
+    Some(dirs::cache_dir()?.join("filemar").join("storyboards"))
+}
+
 /// The storyboards on disk; `None` when their folder cannot be made (then every storyboard is made anew). The
 /// folder is below the user's own application data, which other users cannot read.
 fn cache() -> Option<StoryboardCache> {
-    let folder = dirs::cache_dir()?.join("filemar").join("storyboards");
+    let folder = cache_folder()?;
     std::fs::create_dir_all(&folder).ok()?;
     Some(StoryboardCache::in_folder(folder))
 }

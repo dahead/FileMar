@@ -10,6 +10,7 @@ use crate::view_roles::ListView;
 use crate::view_submenu::{SubmenuPart, ViewSubmenu};
 use filemar_core::settings::ViewId;
 use filemar_core::settings::{ClassicMode, ModeId};
+use filemar_core::view_sections::ViewSections;
 use filemar_ui_base::pen::Pen;
 use gpui::App;
 use std::any::TypeId;
@@ -65,6 +66,9 @@ pub struct ViewSpec {
     pub deep: DeepUse,
     /// Its rows on the settings pages, if it has settings there.
     pub settings: Option<SettingsSpec>,
+    /// Forgets the widths the view keeps for the columns of single folders in its section of the settings, if it
+    /// keeps any; returns whether there were some.
+    pub forget_widths: Option<fn(&mut ViewSections) -> bool>,
 }
 
 /// How a view treats the deep selection (items selected below the shown folder).

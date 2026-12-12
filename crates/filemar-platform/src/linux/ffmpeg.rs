@@ -45,6 +45,10 @@ impl FfmpegVideos {
 }
 
 impl Videos for FfmpegVideos {
+    fn storyboard_cache(&self) -> Option<filemar_fs::cache_folder::CacheFolder> {
+        Some(filemar_fs::cache_folder::CacheFolder::at(cache_folder()))
+    }
+
     fn decoders(&self) -> Vec<VideoDecoder> {
         VideoDecoder::ALL.into_iter().filter(|&decoder| FfmpegVideos::has(decoder)).collect()
     }
@@ -140,10 +144,15 @@ fn program(name: &str, path: &Path) -> Command {
     if sandbox::available() { sandbox::reader(OsStr::new(name), path) } else { Command::new(name) }
 }
 
+/// Where the storyboards are kept on disk.
+fn cache_folder() -> PathBuf {
+    xdg::cache_home().join("filemar").join("storyboards")
+}
+
 /// The storyboards on disk; `None` when their folder cannot be made (then every storyboard is made anew).
 fn cache() -> Option<StoryboardCache> {
     use std::os::unix::fs::DirBuilderExt;
-    let folder: PathBuf = xdg::cache_home().join("filemar").join("storyboards");
+    let folder = cache_folder();
     // The user's alone: the stills show what the user's videos hold.
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder).ok()?;
     Some(StoryboardCache::in_folder(folder))

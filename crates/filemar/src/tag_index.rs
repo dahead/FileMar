@@ -31,6 +31,8 @@ pub(crate) enum Msg {
     With(TagId, Sender<Vec<LocalPath>>),
     /// The items below the folder with their tags, sent back on the channel.
     Under(LocalPath, Sender<Vec<(LocalPath, ItemTags)>>),
+    /// Forget every item (the settings window's "Clear data"); the index learns them again from the folders read.
+    Clear,
     /// Write what is pending and end (at exit; workers may still hold a sender).
     Stop,
 }
@@ -164,6 +166,7 @@ fn handle(index: &mut TagIndex, msg: Msg) {
         }
         Msg::Move(from, to) => index.move_path(&from, &to),
         Msg::Remove(path) => index.remove(&path),
+        Msg::Clear => index.clear(),
         Msg::With(tag, reply) => {
             let _ = reply.send(index.paths_with(&tag));
         }

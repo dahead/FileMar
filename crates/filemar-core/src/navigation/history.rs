@@ -116,6 +116,11 @@ impl<T> Default for Recent<T> {
 
 impl<T: RecentEntry> Recent<T> {
     /// The entries, newest first.
+    /// Forgets every entry.
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &T> {
         self.0.iter()
     }

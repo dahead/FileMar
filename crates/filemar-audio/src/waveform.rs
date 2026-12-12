@@ -86,10 +86,20 @@ pub struct WaveformCache {
 }
 
 impl WaveformCache {
+    /// Where the waveforms are kept (`None`: the system names no cache folder).
+    fn folder() -> Option<PathBuf> {
+        Some(dirs::cache_dir()?.join("filemar").join("waveforms"))
+    }
+
+    /// The waveforms on disk as files that can be made again, for emptying them.
+    pub fn kept() -> Option<filemar_fs::cache_folder::CacheFolder> {
+        Self::folder().map(filemar_fs::cache_folder::CacheFolder::at)
+    }
+
     /// The cache in the system's cache folder; `None` when the folder cannot be made (then every waveform is
     /// made anew).
     pub fn open() -> Option<WaveformCache> {
-        let folder = dirs::cache_dir()?.join("filemar").join("waveforms");
+        let folder = Self::folder()?;
         std::fs::create_dir_all(&folder).ok()?;
         Some(WaveformCache { folder })
     }

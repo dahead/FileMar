@@ -101,6 +101,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
     settings: None,
+    forget_widths: None,
 };
 
 /// The map's top folder (the anchor) and the tree read below it (`None` while it is read), counted by arrival.
