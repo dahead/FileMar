@@ -21,6 +21,7 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#the-window">The window</a> ·
   <a href="#views">Views</a> ·
   <a href="#comparison">Comparison</a> ·
   <a href="#download">Download</a> ·
@@ -47,6 +48,12 @@
 <p align="center">
   <img src="assets/readme/split-view.png" width="49%" alt="Split view with two folders and the preview pane">
   <img src="assets/readme/terminal.png" width="49%" alt="Built-in terminal below the file list">
+</p>
+
+## The window
+
+<p align="center">
+  <img src="assets/readme/parts.png" alt="The filemar window with its parts named: title bar with the tab bar, navigation bar with address bar and search box, command bar with its groups, navigation pane, file list in the Columns view with parent, active and peek column, preview pane and status bar">
 </p>
 
 ## Views
