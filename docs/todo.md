@@ -501,11 +501,9 @@ Menü Ansicht schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Is
 Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der Reihenfolge der Liste und
 in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems. Zwei der drei
 Thumbnail-Threads arbeiten voraus, einer bleibt immer für das Sichtbare frei. Verlässt die Liste den Ordner, verfällt
-der Rest. Offen:
+der Rest. Ein Bild, für das das System keinen Thumbnailer hat, dekodiert filemar unter Linux selbst und legt das
+Thumbnail seitdem ebenfalls im Cache des Systems ab. Offen:
 
-- **Bilder ohne Thumbnailer des Systems (Linux):** filemar dekodiert sie selbst und legt das Ergebnis nicht im
-  Cache ab; für sie bringt das Vorauserzeugen darum nichts. Abhilfe: das selbst dekodierte Thumbnail ebenfalls in
-  den Cache des Systems schreiben.
 - **Start erst mit der ersten Datei im Bild:** die Größe erfährt der Cache aus den Anfragen der Ansicht. Stehen
   oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
 - **Neue Dateien:** kommt in einem gezeigten Ordner später eine Datei dazu, entsteht ihr Thumbnail erst, wenn sie

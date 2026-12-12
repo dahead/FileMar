@@ -8,6 +8,7 @@ use super::mime::{MimeDb, MimeType};
 use super::thumbnailer_sandbox as sandbox;
 use super::xdg;
 use crate::common::{ExecCode, ExecLine};
+use crate::types::Image;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -189,6 +190,34 @@ pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
         let _ = write_png(&fail, &image::RgbaImage::new(1, 1), &uri, mtime, meta.len());
     }
     None
+}
+
+/// The thumbnail of an image file made with filemar's own decoder (no thumbnailer for the type, or it failed), at
+/// up to `size` px. It is stored in the shared cache like a thumbnailer's, in the size folder that holds `size`, so
+/// it is decoded once and the other programs of the user find it too. `None` when the decoder does not read the
+/// file; a thumbnail that cannot be stored is returned all the same.
+pub(super) fn create_decoded(root: &Path, path: &Path, size: u32) -> Option<Image> {
+    // Never thumbnail the thumbnail cache itself.
+    if path.starts_with(root) {
+        return None;
+    }
+    // The file as it is before it is read: the thumbnail counts for that time.
+    let meta = std::fs::metadata(path).ok()?;
+    let cache_size = super::thumb_cache::CacheSize::for_px(size);
+    let decoded = crate::common::thumbnail::image_thumbnail(path, cache_size.px())?;
+    let img = image::RgbaImage::from_raw(decoded.width, decoded.height, decoded.rgba)?;
+    let stored = || {
+        let mtime = super::thumb_cache::mtime_stamp(meta.modified().ok()?)?;
+        let dir = root.join(cache_size.folder());
+        create_private_dir(&dir).ok()?;
+        let target = dir.join(super::thumb_cache::cache_name(path));
+        // Written to a temporary file and renamed, so readers never see half a file.
+        let part = target.with_extension("png.part");
+        write_png(&part, &img, &xdg::file_uri(path), mtime, meta.len()).ok()?;
+        std::fs::rename(&part, target).ok()
+    };
+    let _: Option<()> = stored();
+    Some(crate::common::image_util::from_dynamic(image::DynamicImage::ImageRgba8(img), size))
 }
 
 /// Where one thumbnailer run writes: a new, empty folder in filemar's own temporary folder (runs on other workers

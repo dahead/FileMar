@@ -1,6 +1,6 @@
 //! Thumbnails from the freedesktop thumbnail cache (`~/.cache/thumbnails/<size>/<md5 of URI>.png`). A missing one is
 //! created with the desktop's thumbnailer and stored there ([`super::thumbnailers`]); the own image decoder is the
-//! last fallback (no thumbnailer installed for the type).
+//! last fallback (no thumbnailer installed for the type), and what it makes is stored there as well.
 
 use super::thumb_cache::{CacheSize, cache_name, mtime_secs, stored_mtime};
 use super::xdg;
@@ -47,6 +47,6 @@ pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     {
         return Some(img);
     }
-    crate::common::thumbnail::image_thumbnail(path, size)
+    super::thumbnailers::create_decoded(&root, path, size)
         .or_else(|| find_cached(&root, path, size, false).and_then(|data| decode(&data, size)))
 }
