@@ -1,7 +1,7 @@
 //! The popup menu entity: the entries, the highlighted one, the open submenu and the pointer's state; keys and the
 //! rows' pointer handlers ([`super::view`]) change it, and it tells its owner through [`MenuEvent`]s.
 
-use super::entry::{ItemRole, MenuEntry};
+use super::entry::{ItemRole, MenuEntry, SubmenuKey, prune};
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
@@ -185,6 +185,34 @@ impl PopupMenu {
         let focus = menu.read(cx).focus.clone();
         window.focus(&focus, cx);
         menu
+    }
+
+    /// The submenu named `key` gets `entries` (pruned like the menu's own), also in its open menu; a menu without
+    /// that submenu stays as it is.
+    pub(crate) fn replace_submenu(&mut self, key: SubmenuKey, entries: Vec<MenuEntry>, cx: &mut Context<Self>) {
+        let Some(index) =
+            self.entries.iter().position(|e| matches!(e, MenuEntry::Submenu { key: Some(k), .. } if *k == key))
+        else {
+            return;
+        };
+        let entries = prune(entries);
+        if let Some(MenuEntry::Submenu { entries: children, .. }) = Rc::make_mut(&mut self.entries).get_mut(index) {
+            *children = entries.clone();
+        }
+        if let Some((_, sub)) = self.sub.as_ref().filter(|(i, _)| *i == index) {
+            sub.update(cx, |sub, cx| sub.set_entries(entries, cx));
+        }
+        cx.notify();
+    }
+
+    /// Shows `entries` instead of the menu's; the highlight stays on its row while there is one.
+    fn set_entries(&mut self, entries: Vec<MenuEntry>, cx: &mut Context<Self>) {
+        self.hovered = self.hovered.filter(|&i| i < entries.len() && entries[i].selectable());
+        self.choice = 0;
+        self.sub = None;
+        self.hover_task = None;
+        self.entries = Rc::new(entries);
+        cx.notify();
     }
 
     pub(super) fn look(&self) -> MenuLook<'_> {

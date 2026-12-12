@@ -57,6 +57,9 @@ msgstr ""
 msgid "app.f10_gives_menu_bar"
 msgstr ""
 
+msgid "app.finding_applications"
+msgstr ""
+
 msgid "app.items_renamed"
 msgid_plural "app.items_renamed"
 msgstr[0] ""

@@ -241,8 +241,8 @@ pub(super) enum ListMenu {
     Entries(Vec<MenuEntry>),
 }
 
-/// The list's context menu: the item menu of kind `kind` with a selection, the folder menu without. `items` prefetches the open-with applications and gives the
-/// "Open with" submenu. `None` without a list.
+/// The list's context menu: the item menu of kind `kind` with a selection, the folder menu without. `items` gives
+/// the "Open with" submenu (reading the applications for a file type the first time). `None` without a list.
 pub(super) fn list_menu(
     kind: ItemMenu,
     states: &CommandStates<'_>,
@@ -257,13 +257,10 @@ pub(super) fn list_menu(
     {
         return Some(ListMenu::Native);
     }
-    if has_selection {
-        items.prefetch(read, window, cx);
-    }
     // A file: the applications for its type; one folder (or free space): the programs chosen for folders.
     let open_with = match item_actions::open_with_folder(read, cx) {
         Some(folder) => Some(item_actions::folder_open_with_menu(&folder, cx)),
-        None if has_selection => items.open_with_submenu(read, cx),
+        None if has_selection => items.open_with_submenu(read, window, cx),
         None => None,
     };
     let style = SettingsStore::read(cx).appearance.context_menu;

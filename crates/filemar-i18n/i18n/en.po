@@ -57,6 +57,9 @@ msgstr "“{}” does not apply to the selection."
 msgid "app.f10_gives_menu_bar"
 msgstr "F10 gives the menu bar the keyboard."
 
+msgid "app.finding_applications"
+msgstr "Finding applications …"
+
 msgid "app.items_renamed"
 msgid_plural "app.items_renamed"
 msgstr[0] "{} item renamed"

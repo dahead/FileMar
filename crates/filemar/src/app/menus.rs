@@ -11,7 +11,7 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::toolbar::ToolMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::widgets::menu::{self, MenuEntry, MenuEvent, PopupMenu};
+use crate::widgets::menu::{self, MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 use filemar_core::navigation::Visibility;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
 
@@ -33,6 +33,13 @@ impl Menus {
     /// The open popup menu.
     pub(super) fn popup(&self) -> Option<&Entity<PopupMenu>> {
         self.popup.as_ref().map(|(menu, _, _)| menu)
+    }
+
+    /// The open popup menu's submenu `key` gets `entries` (nothing happens when that menu is closed by now).
+    pub(super) fn replace_submenu(&self, key: SubmenuKey, entries: Vec<MenuEntry>, cx: &mut App) {
+        if let Some(menu) = self.popup() {
+            menu.update(cx, |menu, cx| menu.replace_submenu(key, entries, cx));
+        }
     }
 
     /// The open popup menu at its place, drawn over the window.

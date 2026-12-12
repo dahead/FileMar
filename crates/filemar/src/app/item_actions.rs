@@ -8,6 +8,7 @@ use super::Root;
 use super::dialog;
 use super::dialog::{Ask, Kind};
 use super::item_actions;
+use super::menus;
 use super::part::{CommandTarget, MenuRequest, WinCx, WinRead, WindowRequest};
 use crate::action_error::{Action, ActionError, Cause};
 use crate::app_state::settings_store::SettingsStore;
@@ -15,7 +16,7 @@ use crate::archive::require_local;
 use crate::commands::Cmd;
 use crate::dialogs::DialogEvent;
 use crate::prefs::Page;
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{MenuEntry, SubmenuKey};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
@@ -47,33 +48,40 @@ impl ItemActions {
         self.server = address;
     }
 
-    /// Reads the applications for the selected file's type in the background, so the context menu can show them
-    /// as a submenu next time.
-    pub(super) fn prefetch(&self, read: WinRead<'_>, window: &Window, cx: &mut Context<Root>) {
-        let Some(path) = single_selected_file(read, cx) else { return };
-        let ty = file_type(&path);
-        if filemar_platform::current().capabilities().open_with_dialog || self.open_with.contains_key(&ty) {
-            return;
+    /// The "Open with" submenu of the selected file where the system has no dialog of its own: the applications for
+    /// its type; the first time for a type a note while they are read on a worker, and the open menu gets them when
+    /// they are there. `None` with the system's dialog or without one selected file (the menu has the command then).
+    pub(super) fn open_with_submenu(
+        &self,
+        read: WinRead<'_>,
+        window: &Window,
+        cx: &mut Context<Root>,
+    ) -> Option<MenuEntry> {
+        if filemar_platform::current().capabilities().open_with_dialog {
+            return None;
         }
+        let path = single_selected_file(read, cx)?;
+        let ty = file_type(&path);
+        let notify = edit_notify(read, cx);
+        if let Some(apps) = self.open_with.get(&ty) {
+            return Some(MenuEntry::submenu(t("app.open_with"), app_entries(&path, apps, notify, cx.entity())));
+        }
+        let key = SubmenuKey::new();
+        let file = path.clone();
         filemar_ui_base::worker::run_in(
             window,
             cx,
             "open-with",
-            move || sorted_apps(&path),
-            |root, apps, window, cx| {
-                if let Some(apps) = apps {
-                    root.with_part(at, window, cx, |items, _| items.open_with.insert(ty, apps));
-                }
+            move || sorted_apps(&file),
+            move |root, apps, window, cx| {
+                let Some(apps) = apps else { return };
+                let entries = app_entries(&path, &apps, notify, cx.entity());
+                root.with_part(at, window, cx, |items, _| items.open_with.insert(ty, apps));
+                root.with_part(menus::at, window, cx, |m, wcx| m.replace_submenu(key, entries, wcx.cx));
             },
         );
-    }
-
-    /// The "Open with" entries for the context menu when the applications are known: a submenu.
-    pub(super) fn open_with_submenu(&self, read: WinRead<'_>, cx: &mut Context<Root>) -> Option<MenuEntry> {
-        let path = single_selected_file(read, cx)?;
-        let apps = self.open_with.get(&file_type(&path))?;
-        let entries = app_entries(&path, apps, edit_notify(read, cx), cx.entity());
-        Some(MenuEntry::submenu(t("app.open_with"), entries))
+        let finding = vec![MenuEntry::note(t("app.finding_applications"))];
+        Some(MenuEntry::keyed_submenu(t("app.open_with"), key, finding))
     }
 
     /// Open with …: the system's dialog where there is one; otherwise a dialog listing the applications for the

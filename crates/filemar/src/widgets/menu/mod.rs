@@ -14,6 +14,6 @@ mod entry;
 mod popup;
 mod view;
 
-pub(crate) use entry::{ChoiceFace, MenuChoice, MenuEntry, prune};
+pub(crate) use entry::{ChoiceFace, MenuChoice, MenuEntry, SubmenuKey, prune};
 pub(crate) use popup::{MenuEvent, MenuSize, PopupMenu};
 pub(crate) use view::overlay;

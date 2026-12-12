@@ -1,10 +1,24 @@
 //! Menu entries: items with label, a hint on the right (shortcut or note), check mark, colored dot and tooltip,
-//! rows of choices (words, icons or color dots side by side), submenus, headers and separators.
+//! rows of choices (words, icons or color dots side by side), submenus (a keyed one gets its entries later, while it
+//! is open), headers and separators.
 
 use crate::toolbar::Glyph;
 use filemar_core::keys::KeyboardShortcut;
 use gpui::{App, Rgba, SharedString, Window};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Names one submenu of the menus built in this run, so its entries can be replaced while the menu is open; every
+/// [`SubmenuKey::new`] is another key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SubmenuKey(u64);
+
+impl SubmenuKey {
+    pub(crate) fn new() -> SubmenuKey {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        SubmenuKey(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
 
 /// What an entry does when chosen.
 pub(super) type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -139,6 +153,8 @@ pub(crate) enum MenuEntry {
         entries: Vec<MenuEntry>,
         /// A check mark: the submenu holds the current choice (the view shown).
         checked: bool,
+        /// Names a submenu whose entries arrive after the menu opened (`PopupMenu::replace_submenu`).
+        key: Option<SubmenuKey>,
     },
     /// Several things to choose side by side in one row, after `label` (`None`: the choices fill the row): commands
     /// that belong together, the most used commands as icons, the colors of a folder.
@@ -165,7 +181,12 @@ impl MenuEntry {
     }
 
     pub(crate) fn submenu(label: impl Into<SharedString>, entries: Vec<MenuEntry>) -> Self {
-        MenuEntry::Submenu { label: label.into(), entries, checked: false }
+        MenuEntry::Submenu { label: label.into(), entries, checked: false, key: None }
+    }
+
+    /// A submenu showing `entries` until the open menu gets others for `key` (what is read on a worker).
+    pub(crate) fn keyed_submenu(label: impl Into<SharedString>, key: SubmenuKey, entries: Vec<MenuEntry>) -> Self {
+        MenuEntry::Submenu { label: label.into(), entries, checked: false, key: Some(key) }
     }
 
     /// Whether the entry shows a check mark.
@@ -291,13 +312,13 @@ pub(crate) fn prune(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
     for entry in entries {
         let entry = match entry {
             MenuEntry::Item { role: ItemRole::Action { enabled: false, .. }, .. } => continue,
-            MenuEntry::Submenu { label, entries, checked } => {
+            MenuEntry::Submenu { label, entries, checked, key } => {
                 // What is left is enabled, a note or a kept submenu: a note alone still says why nothing is there.
                 let entries = prune(entries);
                 if entries.iter().all(|e| matches!(e, MenuEntry::Separator | MenuEntry::Header { .. })) {
                     continue;
                 }
-                MenuEntry::Submenu { label, entries, checked }
+                MenuEntry::Submenu { label, entries, checked, key }
             }
             MenuEntry::Choices { label, mut choices } => {
                 choices.retain(|c| c.enabled || c.face.keeps_place());

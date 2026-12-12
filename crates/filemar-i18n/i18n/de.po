@@ -57,6 +57,9 @@ msgstr "„{}“ passt nicht zur Auswahl."
 msgid "app.f10_gives_menu_bar"
 msgstr "F10 führt mit der Tastatur in die Menüleiste."
 
+msgid "app.finding_applications"
+msgstr "Programme werden gesucht …"
+
 msgid "app.items_renamed"
 msgid_plural "app.items_renamed"
 msgstr[0] "{} Element umbenannt"
