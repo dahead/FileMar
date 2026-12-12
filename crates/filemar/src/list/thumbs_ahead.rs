@@ -7,9 +7,14 @@ use super::list_info::list_info;
 use crate::app_state::settings_store::SettingsStore;
 use crate::icons::Icons;
 use filemar_view::icon::ThumbStamp;
-use gpui::{BorrowAppContext as _, Context};
+use gpui::{App, BorrowAppContext as _, Context};
 
 impl FileList {
+    /// The size in pixels the list's view shows thumbnails at; `None` while it has shown none.
+    pub(crate) fn thumbnail_px(&self, cx: &App) -> Option<u32> {
+        cx.global::<Icons>().thumbnail_px(self.core.content().icon_id()?)
+    }
+
     /// After a paint: has the thumbnails of the shown items made ahead, in the order they are shown, or stops that
     /// when the setting or the thumbnails were switched off.
     pub(super) fn thumbnails_ahead(&self, cx: &mut Context<Self>) {

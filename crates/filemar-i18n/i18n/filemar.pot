@@ -931,6 +931,9 @@ msgstr ""
 msgid "cmd.save_folder_view"
 msgstr ""
 
+msgid "cmd.scan_folder"
+msgstr ""
+
 msgid "cmd.select_all"
 msgstr ""
 
@@ -4780,6 +4783,42 @@ msgid "saved_search.within"
 msgstr ""
 
 msgid "saved_search.years"
+msgstr ""
+
+msgid "scan.help"
+msgstr ""
+
+msgid "scan.px1024"
+msgstr ""
+
+msgid "scan.px128"
+msgstr ""
+
+msgid "scan.px256"
+msgstr ""
+
+msgid "scan.px512"
+msgstr ""
+
+msgid "scan.scanned"
+msgstr ""
+
+msgid "scan.scanning"
+msgstr ""
+
+msgid "scan.size"
+msgstr ""
+
+msgid "scan.start"
+msgstr ""
+
+msgid "scan.tags"
+msgstr ""
+
+msgid "scan.thumbnails"
+msgstr ""
+
+msgid "scan.title"
 msgstr ""
 
 msgid "scape.fsn_hint"

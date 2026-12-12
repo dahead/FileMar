@@ -135,6 +135,11 @@ impl Icons {
         self.pool.make_ahead(generation, last, files);
     }
 
+    /// The size in pixels the view of `generation` shows thumbnails at; `None` while it has shown none.
+    pub(crate) fn thumbnail_px(&self, generation: IconGeneration) -> Option<u32> {
+        self.ahead.shown(generation)
+    }
+
     /// How many type names have arrived so far: when it changes, names [`Self::type_name`] did not have yet may be
     /// there now.
     pub(crate) fn names_received(&self) -> u64 {

@@ -321,6 +321,7 @@ static SHELL_TO_HELP: &[Command] = &[
     c(Cmd::Settings, Tools, 0, tr_mark!("cmd.settings"), ctrl(Key::Comma), true).glyph(Glyph::Gear).by(Owner::Dialogs).on(Window),
     c(Cmd::DiskUsage, Tools, 0, tr_mark!("cmd.disk_usage"), None, true).by(Owner::List).on(Folder),
     c(Cmd::CompareFiles, Tools, 0, tr_mark!("cmd.compare_files"), ctrl_shift(Key::M), true).by(Owner::Compare).on(Folder),
+    c(Cmd::ScanFolder, Tools, 0, tr_mark!("cmd.scan_folder"), None, true).by(Owner::Items).on(Folder),
     c(Cmd::EditCustomCommands, Tools, 1, tr_mark!("cmd.custom_commands"), None, true).by(Owner::Dialogs).on(Window),
     c(Cmd::ConnectToServer, Tools, 2, tr_mark!("cmd.connect_server"), None, true).by(Owner::Items).on(Window),
     c(Cmd::DisconnectServer, Tools, 2, tr_mark!("cmd.disconnect_server"), None, true).by(Owner::Items).on(Window),

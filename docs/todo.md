@@ -463,36 +463,21 @@ klären: welche Einträge oben bleiben und welche Untermenüs es gibt.
 
 ## 15. Ordner oder Laufwerk scannen
 
-Gewünscht am 2026-12-12: ein Befehl, den der Nutzer von sich aus startet, bevor er browst. Er liest einen Ordner
-oder ein ganzes Laufwerk mit allen Unterordnern ein, damit die Thumbnails danach sofort da sind. Entschieden am
-2026-12-12:
+Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: „Ordner scannen …" im Menü Extras liest den gezeigten
+Ordner mit allen Unterordnern ein. Der Dialog bietet zwei Häkchen: Miniaturansichten erstellen (in 128, 256, 512
+oder 1024 px, vorgewählt die Größe, in der die Liste gerade Thumbnails zeigt, sonst 256) und Tags in den Tag-Index
+aufnehmen. Der Scan läuft als Job im Operationen-Panel und in der Jobs-Ansicht, mit Fortschritt, Pause und
+Abbruch, in einer eigenen Spur der Warteschlange: er wartet auf keinen Job und hält keinen auf, mehrere Scans
+laufen nebeneinander. Jeder Scan zählt zuerst, was zu tun ist, und erzeugt die Thumbnails dann auf zwei eigenen
+Threads; die Thumbnail-Threads der Listen bleiben unberührt. Es entsteht kein eigener Speicher: die Thumbnails
+kommen in den Thumbnail-Cache des Systems, die Tags in den Tag-Index, „Daten löschen" bleibt, wie es ist. Der Scan
+bleibt im Dateisystem des Ordners (was darunter eingehängt ist, wird nicht betreten), liest nur Ordner auf diesem
+Rechner, öffnet keine Archive, lädt keine Cloud-Dateien herunter und nimmt versteckte Elemente nur mit, wenn die
+Listen sie zeigen. Offen:
 
-- **Was eingelesen wird:** die Thumbnails und der Tag-Index (welche Dateien und Ordner Tags des Nutzers tragen),
-  je ein Häkchen im Dialog. Keine Auflistungen, keine Angaben zu Dateien (Dauer, Bildgröße, Audio-Tags), keine
-  Standbilder und keine Wellenformen.
-- **Wo es liegt:** kein eigener Speicher. Die Thumbnails kommen in den Thumbnail-Cache des Systems (unter Linux
-  der freedesktop-Cache, unter Windows der Cache der Shell), die Tags in den Tag-Index im Config-Ordner. „Daten
-  löschen" in den Einstellungen bleibt, wie es ist: seine Arten „Thumbnails" und „Tag-Index" decken beides ab.
-- **Thumbnail-Größe:** der Dialog bietet 128, 256, 512 und 1024 px und wählt die vor, die die Ansicht braucht, aus
-  der der Scan gestartet wird. Ein größeres Thumbnail bedient auch kleinere Icons, ein kleineres nie größere.
-- **Reichweite:** nur Ordner auf diesem Rechner. Keine Server, und Archive werden nicht geöffnet.
-- **Job:** der Scan ist eine eigene Art von Job und steht im Operationen-Panel und in der Jobs-Ansicht, mit
-  Fortschritt, Pause und Abbruch. Die Warteschlange bekommt dafür eine eigene Spur: ein Scan wartet auf keinen
-  anderen Job und hält keinen auf, mehrere Scans laufen nebeneinander. Für Kopieren, Packen, Vergleichen und die
-  übrigen Dateioperationen ändert sich nichts.
-- **Threads:** jeder Scan hat eigene Threads (Vorschlag: zwei). Die Thumbnail-Worker der Listen bleiben unberührt,
-  das Sichtbare wird also nicht später bedient.
-- **Was es schon gibt:** den Erzeuger der Plattform (Thumbnail dieser Datei in dieser Größe erzeugen und im Cache
-  ablegen) und die Regel, welche Dateien ein Thumbnail bekommen (`ThumbStamp::for_thumbnail`: keine Ordner, keine
-  Dateien, die nur in der Cloud liegen). Die Warteschlange der Listen benutzt der Scan nicht: ihre Anfragen
-  verfallen mit dem gezeigten Ordner.
-
-Schritte:
-
-1. Die Spur für Scans in der Warteschlange und die neue Art von Job.
-2. Das Modell des Scans (Wurzel, gewählte Teile, Thumbnail-Größe, Zähler für den Fortschritt) und der Lauf durch
-   den Baum, der je Datei den Erzeuger ruft und die Tags an den Tag-Index gibt.
-3. Der Befehl „Ordner scannen" mit seinem Dialog und den Texten.
+- **Ziel:** gescannt wird immer der gezeigte Ordner. Ein Eintrag im Kontextmenü eines Ordners oder Laufwerks fehlt.
+- **Keine Auflistungen und keine Angaben zu Dateien** (Dauer, Bildgröße, Audio-Tags): bewusst weggelassen, ebenso
+  Standbilder und Wellenformen.
 
 ## 16. Thumbnails im Voraus erzeugen
 

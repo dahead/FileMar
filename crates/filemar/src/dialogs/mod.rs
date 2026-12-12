@@ -1,5 +1,5 @@
 //! Modal dialogs of a window: properties, batch rename, disk usage, open with, tab sessions, group name and the
-//! confirmation questions, select by pattern, connect to server, disconnect and saved searches. Each dialog is an
+//! confirmation questions, select by pattern, connect to server, disconnect, saved searches and scan folder. Each dialog is an
 //! entity the window shows over a dimmed backdrop
 //! (`widgets::modal::overlay`, hosted by the window's dialog part); it handles Esc (cancel) and Enter (default button,
 //! unless a push button has the focus: Enter clicks that one) itself and reports its answer as an event. Tab moves
@@ -17,6 +17,7 @@ pub(crate) mod open_with;
 pub(crate) mod pattern_select;
 pub(crate) mod properties;
 pub(crate) mod saved_search;
+pub(crate) mod scan_folder;
 pub(crate) mod sync_pair;
 pub(crate) mod tab_sessions;
 pub(crate) mod tag_edit;

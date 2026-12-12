@@ -931,6 +931,9 @@ msgstr "Restart filemar as administrator"
 msgid "cmd.save_folder_view"
 msgstr "Save view for this folder"
 
+msgid "cmd.scan_folder"
+msgstr "Scan folder…"
+
 msgid "cmd.select_all"
 msgstr "Select all"
 
@@ -4781,6 +4784,42 @@ msgstr "In the last"
 
 msgid "saved_search.years"
 msgstr "years"
+
+msgid "scan.help"
+msgstr "The folder is read with all its subfolders, so thumbnails and tags are there at once while browsing. The scan runs in the background as an operation and can be paused and cancelled there."
+
+msgid "scan.px1024"
+msgstr "1024 px"
+
+msgid "scan.px128"
+msgstr "128 px"
+
+msgid "scan.px256"
+msgstr "256 px"
+
+msgid "scan.px512"
+msgstr "512 px"
+
+msgid "scan.scanned"
+msgstr "Scanned {}"
+
+msgid "scan.scanning"
+msgstr "Scanning {}"
+
+msgid "scan.size"
+msgstr "Size"
+
+msgid "scan.start"
+msgstr "Scan"
+
+msgid "scan.tags"
+msgstr "Add tags to the tag index"
+
+msgid "scan.thumbnails"
+msgstr "Create thumbnails"
+
+msgid "scan.title"
+msgstr "Scan folder"
 
 msgid "scape.fsn_hint"
 msgstr "Click: fly there  ·  Click a wire: ride along it  ·  Arrow keys: through the tree  ·  F3: next match  ·  Hold right button + W A S D: walk  ·  Home: overview"

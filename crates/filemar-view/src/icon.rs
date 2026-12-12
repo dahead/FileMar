@@ -42,7 +42,7 @@ impl ThumbStamp {
     /// The stamp of an item that gets a thumbnail where thumbnails are shown: a file whose content is here; `None`
     /// for a folder and for a file that lies only in the cloud (reading it would download it).
     pub fn for_thumbnail(item: &FileItem) -> Option<ThumbStamp> {
-        (!item.is_dir() && !item.is_cloud_only()).then(|| ThumbStamp::of(item))
+        item.is_readable_file().then(|| ThumbStamp::of(item))
     }
 }
 

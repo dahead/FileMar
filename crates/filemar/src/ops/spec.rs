@@ -38,6 +38,9 @@ pub(crate) enum JobSpec {
     Compare { files: Vec<LocalPath>, folders: Vec<LocalPath>, hidden: Hidden, result: crate::compared::SharedResult },
     /// Replaces duplicates with hard links to the files kept from their groups (fs's `compare::link`).
     HardLinks { pairs: Vec<filemar_fs::compare::LinkPair> },
+    /// Reads a folder with everything below it ahead: thumbnails into the system's thumbnail cache, tagged items
+    /// into the tag index (core's `folder_scan`).
+    Scan(filemar_core::folder_scan::FolderScan),
 }
 
 /// The work of a job that another module defines (an rsync run), called once on the job's thread.
@@ -92,6 +95,7 @@ impl JobSpec {
             JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
             JobSpec::Restore { ids } | JobSpec::Purge { scope: PurgeScope::Items(ids), .. } => ids.is_empty(),
             JobSpec::HardLinks { pairs } => pairs.is_empty(),
+            JobSpec::Scan(scan) => scan.parts.is_empty(),
             JobSpec::Purge { scope: PurgeScope::All, .. } | JobSpec::Rsync { .. } => false,
         }
     }
@@ -116,6 +120,7 @@ impl JobSpec {
             JobSpec::Links { .. } => JobKind::Links,
             JobSpec::Restore { .. } => JobKind::Restore,
             JobSpec::HardLinks { .. } => JobKind::HardLinks,
+            JobSpec::Scan(_) => JobKind::Scan,
         }
     }
 
@@ -138,6 +143,7 @@ impl JobSpec {
             }
             JobSpec::Restore { .. } => Vec::new(),
             JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
+            JobSpec::Scan(scan) => vec![scan.root.to_path_buf()],
         };
         match self {
             JobSpec::Op(OpRequest::Transfer { target, .. }) => paths.push(target.to_path_buf()),
@@ -198,6 +204,26 @@ impl JobSpec {
                     // Undo restores the duplicates from the trash.
                     let undo = (!done.is_empty()).then_some(filemar_core::undo::UndoEntry::Linked { pairs: done });
                     JobResult { outcome, undo }
+                })
+            }
+            JobSpec::Scan(scan) => {
+                let (reader, tags) = (platform.dir_reader(), platform.tags());
+                Job::spawn(kind, move |c, p| {
+                    // A broken file in a decoder costs its own thumbnail only, not the scan.
+                    let thumbnail = |file: &LocalPath, size: filemar_core::folder_scan::ThumbSize| {
+                        let make = || filemar_platform::current().icons().thumbnail(file, size.px());
+                        drop(std::panic::catch_unwind(std::panic::AssertUnwindSafe(make)));
+                    };
+                    let tagged = |folder, tagged| {
+                        crate::tag_index::send_from_worker(crate::tag_index::Msg::SyncFolder(folder, tagged));
+                    };
+                    let ports = filemar_core::folder_scan::ScanPorts {
+                        reader: reader.as_ref(),
+                        thumbnail: &thumbnail,
+                        tags: tags.as_ref(),
+                        tagged: &tagged,
+                    };
+                    JobResult { outcome: scan.run(&ports, c, p), undo: None }
                 })
             }
             JobSpec::Compare { files, folders, hidden, result } => {
@@ -306,6 +332,11 @@ impl JobSpec {
                     (filemar_core::cloud::Direction::Upload, _) => Vec::new(),
                 };
                 (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
+            }
+            JobSpec::Scan(scan) => {
+                let what = what(&[scan.root.to_path_buf()]);
+                let detail = tf!("ops.in_x", scan.root.as_path().display());
+                (tf!("scan.scanning", what), tf!("scan.scanned", what), detail, Vec::new())
             }
             JobSpec::Compare { files, folders, .. } if !folders.is_empty() => {
                 let all: Vec<PathBuf> = folders.iter().chain(files).map(|p| p.to_path_buf()).collect();

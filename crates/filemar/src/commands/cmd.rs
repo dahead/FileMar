@@ -230,6 +230,8 @@ pub(crate) enum Cmd {
     DiskUsage,
     /// Compare the selected files (two: identical or where they differ; more: duplicate groups).
     CompareFiles,
+    /// Scans the shown folder with everything below it ahead (thumbnails, tags), as a job, after its dialog.
+    ScanFolder,
     /// Connect a server share by address (Windows WNet, Linux GVfs).
     ConnectToServer,
     /// Disconnect network drives and mounts, forget remembered servers.

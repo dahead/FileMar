@@ -931,6 +931,9 @@ msgstr "filemar als Administrator neu starten"
 msgid "cmd.save_folder_view"
 msgstr "Ansicht für diesen Ordner speichern"
 
+msgid "cmd.scan_folder"
+msgstr "Ordner scannen …"
+
 msgid "cmd.select_all"
 msgstr "Alles auswählen"
 
@@ -4781,6 +4784,42 @@ msgstr "In den letzten"
 
 msgid "saved_search.years"
 msgstr "Jahren"
+
+msgid "scan.help"
+msgstr "Der Ordner wird mit allen Unterordnern eingelesen, damit Miniaturansichten und Tags beim Browsen sofort da sind. Der Scan läuft im Hintergrund als Vorgang und lässt sich dort anhalten und abbrechen."
+
+msgid "scan.px1024"
+msgstr "1024 px"
+
+msgid "scan.px128"
+msgstr "128 px"
+
+msgid "scan.px256"
+msgstr "256 px"
+
+msgid "scan.px512"
+msgstr "512 px"
+
+msgid "scan.scanned"
+msgstr "{} gescannt"
+
+msgid "scan.scanning"
+msgstr "{} wird gescannt"
+
+msgid "scan.size"
+msgstr "Größe"
+
+msgid "scan.start"
+msgstr "Scannen"
+
+msgid "scan.tags"
+msgstr "Tags in den Tag-Index aufnehmen"
+
+msgid "scan.thumbnails"
+msgstr "Miniaturansichten erstellen"
+
+msgid "scan.title"
+msgstr "Ordner scannen"
 
 msgid "scape.fsn_hint"
 msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  F3: nächster Treffer  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"

@@ -90,6 +90,24 @@ impl FileItem {
     pub fn is_cloud_only(&self) -> bool {
         self.attrs().cloud_state().needs_download()
     }
+
+    /// A file whose content is here to be read (see [`ItemMeta::is_readable_file`]).
+    pub fn is_readable_file(&self) -> bool {
+        readable_file(self.kind(), self.attrs())
+    }
+}
+
+/// No folder, and no cloud file that would have to be downloaded first.
+fn readable_file(kind: ItemKind, attrs: Attrs) -> bool {
+    !kind.is_folder() && !attrs.cloud_state().needs_download()
+}
+
+impl ItemMeta {
+    /// A file whose content is here to be read: what gets a thumbnail where thumbnails are shown or made ahead. Not
+    /// a folder, and not a file that lies only in the cloud (reading it would download it).
+    pub fn is_readable_file(&self) -> bool {
+        readable_file(self.kind, self.attrs)
+    }
 }
 
 /// The identity of a file with several names (hard links): equal for every name of it within one file system.

@@ -56,6 +56,7 @@ mod remote_clip;
 mod remote_connect;
 mod remote_edit;
 mod saved_searches;
+mod scan;
 mod search_ui;
 mod shelf;
 mod side_column;

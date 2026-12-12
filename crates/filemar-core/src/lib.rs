@@ -10,6 +10,7 @@ pub mod copy_path;
 pub mod custom_commands;
 pub mod folder_apps;
 pub mod folder_colors;
+pub mod folder_scan;
 pub mod folder_view;
 pub mod job;
 pub mod kept_data;

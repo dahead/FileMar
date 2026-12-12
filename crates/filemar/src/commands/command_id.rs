@@ -165,6 +165,7 @@ impl Cmd {
             Cmd::EditCustomCommands => CommandId::new("EditCustomCommands"),
             Cmd::DiskUsage => CommandId::new("DiskUsage"),
             Cmd::CompareFiles => CommandId::new("CompareFiles"),
+            Cmd::ScanFolder => CommandId::new("ScanFolder"),
             Cmd::ConnectToServer => CommandId::new("ConnectToServer"),
             Cmd::DisconnectServer => CommandId::new("DisconnectServer"),
             Cmd::NewSyncPair => CommandId::new("NewSyncPair"),

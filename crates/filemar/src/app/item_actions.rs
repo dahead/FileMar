@@ -232,6 +232,7 @@ impl CommandTarget for ItemActions {
             }
             Cmd::ConnectToServer => self.connect_server(None, wcx),
             Cmd::DisconnectServer => Self::disconnect(wcx),
+            Cmd::ScanFolder => Self::scan_folder(wcx),
             _ => return,
         }
         wcx.request(WindowRequest::Notify);
@@ -259,6 +260,8 @@ impl CommandTarget for ItemActions {
             Cmd::OpenWith if !local && !ro => l.selected_count() == 1 && l.selection_summary().folders == 0,
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             Cmd::CreateShortcut => l.has_selection() && local,
+            // Only a folder on this computer: no server, no archive, no virtual place.
+            Cmd::ScanFolder => l.place().and_then(Place::local_folder).is_some(),
             _ => return None,
         })
     }
