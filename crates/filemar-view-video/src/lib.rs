@@ -1,5 +1,6 @@
 //! The video view (`MODE`, its UI-free [`model`]): a folder as a wall of large 16:9 tiles without borders or gaps,
-//! as many in a line as the list's width holds. A video's tile is filled by its thumbnail, cropped to the tile;
+//! as many in a line as the list's width holds. A video's tile is filled by its thumbnail, cropped to the tile,
+//! and so is a picture's, which has neither preview nor playing;
 //! folders and other files are plain dark tiles with icon and name. A tile shows no text until the pointer is over
 //! it: then its name, length and picture size stand on a dark fade along its lower edge, and once the pointer
 //! rests there the tile shows stills of the video, chosen by where the pointer is across the tile ([`preview`]).

@@ -1,6 +1,6 @@
 //! One frame of the video view: the tiles' grid for the list's width and the chosen tile width, then every tile in
-//! view (a video's thumbnail cropped to the tile, else a plain tile with icon and name; over the hovered tile its
-//! name, length and picture size, and once the pointer rests there the still of the place the pointer chooses with
+//! view (a video's or a picture's thumbnail cropped to the tile, else a plain tile with icon and name; over the
+//! hovered tile its name, of a video also its length and picture size, and once the pointer rests there the still of the place the pointer chooses with
 //! a line that shows it; in the playing tile the video's frame, faded in over the thumbnail, with a line that
 //! shows how far it is; a paused video's tile shows its stills like any other while the pointer is on it beside
 //! the button, and its frame under the button and without the pointer; in the middle of a hovered video's tile the round button with the play sign, or the pause
@@ -134,8 +134,8 @@ fn paint_tiles(
         let st = ItemState::of(&*vcx.core, item, row);
         let it = *vcx.core.listing().item(item);
         let thumbnail = match Tile::of(&vcx.core.listing().file_type(item)) {
-            Tile::Video if thumbnails => thumbnail(vcx, ic, item, &it),
-            Tile::Video | Tile::Plain => None,
+            Tile::Video | Tile::Picture if thumbnails => thumbnail(vcx, ic, item, &it),
+            Tile::Video | Tile::Picture | Tile::Plain => None,
         };
         let playback = playback.filter(|playback| playback.item == item);
         let (look, fraction) = if st.hovered { hovered.look(tile, pointer) } else { (Look::default(), 0.0) };
@@ -193,7 +193,7 @@ fn paint_tiles(
     }
 }
 
-/// The thumbnail of video `item`, if it is a file on this computer and its thumbnail is made (else it is asked
+/// The thumbnail of the video or picture `item`, if it is a file on this computer and its thumbnail is made (else it is asked
 /// for and the list repaints when it arrives).
 fn thumbnail(vcx: &ViewMut<'_>, ic: &mut IconCtx, item: ItemIx, it: &FileItem) -> Option<Icon> {
     if it.is_cloud_only() {

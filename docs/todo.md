@@ -57,6 +57,9 @@ Aussehen und Bedienung:
   Videos hat die Vorschau wieder: neben dem Knopf wählt die Maus das Standbild, unter dem Knopf und ohne Maus steht
   das angehaltene Bild; ein Klick auf die Fortschrittslinie springt an die Stelle des Standbilds.
 - **Doppelklick und Enter** öffnen den Standardplayer, Strg und Umschalt markieren wie in jeder Ansicht.
+- **Bilder** (vorhanden seit 2026-12-12): ist „Thumbnails anzeigen" eingeschaltet, füllt das Thumbnail des Bildes
+  die Kachel beschnitten aus wie bei einem Video; beim Überfahren steht der Name im dunklen Verlauf. Vorschau und
+  Abspielen gibt es dort nicht. Ohne Thumbnails ist es eine schlichte Kachel.
 - **Ordner und andere Dateien:** schlichte dunkle Kacheln mit Icon und Name.
 - **Server und Archive:** nur Thumbnails, weder Vorschau noch Abspielen.
 
@@ -118,8 +121,6 @@ Technik:
 Offen:
 
 - **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
-- **Thumbnails von Bildern** (gewünscht am 2026-12-12): Bilder zeigen in der Videoansicht nur das Icon ihres Typs
-  auf der dunklen Kachel. Ist „Thumbnails anzeigen" eingeschaltet, soll die Kachel das Thumbnail des Bildes zeigen.
 
 ## 3. Ansicht für Audioordner
 

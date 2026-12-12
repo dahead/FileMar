@@ -16,6 +16,8 @@ use std::time::Duration;
 pub(crate) enum Tile {
     /// A video: its picture fills the tile.
     Video,
+    /// A picture: it fills the tile, without preview or playing.
+    Picture,
     /// A folder or any other file: a plain tile with icon and name.
     Plain,
 }
@@ -27,9 +29,9 @@ impl Tile {
             FileType::Folder => Tile::Plain,
             FileType::File(ext) => match FileClass::of(ext.as_ref()) {
                 FileClass::Video => Tile::Video,
+                FileClass::Image => Tile::Picture,
                 FileClass::Code
                 | FileClass::Document
-                | FileClass::Image
                 | FileClass::Audio
                 | FileClass::Archive
                 | FileClass::Binary
