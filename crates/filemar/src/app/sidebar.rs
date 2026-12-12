@@ -255,7 +255,11 @@ fn section_header(
                 });
             }),
         );
-    super::side_drag::draggable_header(header, section, p, wcx.cx).into_any_element()
+    let header = super::side_drag::draggable_header(header, section, p, wcx.cx);
+    match section {
+        Section::Favorites => super::side_drag::favorites_end(header, p).into_any_element(),
+        _ => header.into_any_element(),
+    }
 }
 
 #[allow(
@@ -403,6 +407,10 @@ fn side_row(
         .child(icon)
         .child(label);
     let el = super::side_drag::draggable_row(el, row, renaming, p, cx);
+    let el = match super::side_drag::favorite_gap(row, p, cx) {
+        Some(gap) => el.relative().children(gap),
+        None => el,
+    };
     let highlight = mix(p.content, p.accent, 0.28);
     match row.tag() {
         // Items dropped on a tag get it.

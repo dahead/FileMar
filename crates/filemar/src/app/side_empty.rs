@@ -43,7 +43,12 @@ pub(super) fn empty_section_row(
         .text_color(p.text_secondary)
         .child(div().flex_none().size(px(12.0 * zoom)));
     let Some(cmd) = cmd else {
-        return row.child(div().flex_none().size(px(icon_size))).child(div().truncate().child(text)).into_any_element();
+        let row = row.child(div().flex_none().size(px(icon_size))).child(div().truncate().child(text));
+        return match section {
+            // Folders and files dropped on the line become the first favorites.
+            Section::Favorites => super::side_drag::favorites_end(row, p).into_any_element(),
+            _ => row.into_any_element(),
+        };
     };
     row.cursor_pointer()
         .hover(|s| s.bg(mix(p.content, p.text, 0.08)).text_color(p.text))

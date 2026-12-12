@@ -127,6 +127,15 @@ impl Favorite {
     }
 }
 
+/// Where a new favorite goes in the list (several added at one slot keep their order).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FavoriteSlot {
+    /// In front of this favorite.
+    Before(FavoriteId),
+    /// Behind the last one.
+    End,
+}
+
 /// The ordered list of favorites (no item twice, can be reordered) and the ones the navigation pane leaves out. In
 /// the settings file two keys: `favorites` and `hidden_favorites` (the left-out ones' paths, in the order they were
 /// left out).
@@ -206,11 +215,26 @@ impl FavoriteList {
 
     /// Adds `favorite` at the end unless its item is in the list already; returns whether it was added.
     pub fn add(&mut self, favorite: Favorite, case: PathCase) -> bool {
+        self.insert(favorite, FavoriteSlot::End, case)
+    }
+
+    /// Adds `favorite` at `slot` unless its item is in the list already; returns whether it was added. A slot in
+    /// front of a favorite that is gone is the end.
+    pub fn insert(&mut self, favorite: Favorite, slot: FavoriteSlot, case: PathCase) -> bool {
         if self.contains(&favorite.target, case) {
             return false;
         }
-        self.entries.push(favorite);
+        let at = match slot {
+            FavoriteSlot::Before(id) => self.index_of(id).unwrap_or(self.entries.len()),
+            FavoriteSlot::End => self.entries.len(),
+        };
+        self.entries.insert(at, favorite);
         true
+    }
+
+    /// The favorite of `target`.
+    pub fn id_of(&self, target: &FavoriteTarget, case: PathCase) -> Option<FavoriteId> {
+        self.entries.iter().find(|f| f.target.same(target, case)).map(|f| f.id)
     }
 
     /// Removes the entry of `target` (and forgets that it was hidden, so adding it again shows it); returns whether

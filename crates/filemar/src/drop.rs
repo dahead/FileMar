@@ -2,7 +2,9 @@
 //! the selection when the drag starts, [`start_drag`]); files dragged in from other applications arrive as GPUI's
 //! [`ExternalPaths`]. Every drop target (folder items, the list background, tabs, sidebar entries, breadcrumbs) is
 //! made with [`target`]: it highlights while the drag is over it (only where a drop would do something) and runs
-//! the copy or move into its folder on release. The innermost target under the pointer wins.
+//! the copy or move into its folder on release. The innermost target under the pointer wins. Other targets take
+//! the items without moving them: a tag ([`tag_target`]), the shelf ([`shelf_target`]) and the favorites
+//! ([`favorites_target`]).
 //!
 //! Effect rules (Explorer): nothing into one of the dragged folders, nothing into the folder the items come from
 //! (except a copy with Ctrl); Ctrl copies, Shift moves; otherwise items move within one drive and are copied to
@@ -14,7 +16,8 @@
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
 //! one more frame); both live in the GPUI global `DropHover`.
 use crate::app_state::settings_store::SettingsStore;
-use filemar_fs::listing::ItemKind;
+use filemar_core::navigation::{Favorite, FavoriteSlot};
+use filemar_fs::listing::{ItemKind, stat_std};
 use filemar_fs::path::{Item, ItemPath, LocalPath, MountPoints, Place};
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
@@ -170,6 +173,8 @@ pub(crate) enum DropTarget {
     Folder { folder: Place, effect: DropEffect },
     /// The shelf takes the items (the badge says so instead of naming a folder).
     Shelf,
+    /// The items become favorites.
+    Favorites,
     /// Nothing takes the items here.
     Refused,
 }
@@ -280,6 +285,11 @@ impl Drag {
             Some(DragOrigin::Archive(_) | DragOrigin::Shelf) => false,
         };
         takes && self.count() > 0
+    }
+
+    /// Whether the items can become favorites: not items inside an archive (no favorite points into one).
+    fn favorites_take(&self) -> bool {
+        self.extraction().is_none() && self.count() > 0
     }
 
     /// Files dragged in from another program.
@@ -484,6 +494,65 @@ pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -
         })
 }
 
+/// A drop target that makes the dropped folders and files favorites at `slot` (the navigation pane's Favorites
+/// section: its header, the line of the empty section, the gaps between its rows), drawn with `mark` while a drop
+/// there would add something. Items inside an archive are refused; items that are favorites already stay where
+/// they are.
+pub(crate) fn favorites_target<E: InteractiveElement>(
+    element: E,
+    slot: FavoriteSlot,
+    mark: impl Fn(gpui::StyleRefinement) -> gpui::StyleRefinement + Clone + 'static,
+) -> E {
+    let other = mark.clone();
+    element
+        .drag_over::<FileDrag>(move |style, drag, window, cx| match drag.current() {
+            Some(d) if d.favorites_take() => {
+                hover(DropTarget::Favorites, window, cx);
+                mark(style)
+            }
+            _ => style,
+        })
+        .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
+            if host(cx).is_some_and(|h| h.carries_tabs(paths)) {
+                return style;
+            }
+            hover(DropTarget::Favorites, window, cx);
+            other(style)
+        })
+        .on_drop::<FileDrag>(move |drag, _, cx| {
+            if let Some(d) = drag.current().filter(|d| d.favorites_take()) {
+                add_favorites(d.items(), slot, cx);
+            }
+        })
+        .on_drop::<ExternalPaths>(move |paths, window, cx| {
+            if host(cx).is_some_and(|h| h.drop_tabs(paths, window, cx)) {
+                return;
+            }
+            // The kinds of another program's files are read on a worker.
+            let paths = paths.paths().to_vec();
+            let item = |p: PathBuf| Item { kind: stat_std(&p).map_or(ItemKind::File, |m| m.kind), path: p };
+            let task = cx.background_executor().spawn(async move { paths.into_iter().map(item).collect::<Vec<_>>() });
+            cx.spawn(async move |cx| {
+                let items = task.await;
+                cx.update(|cx| add_favorites(&items, slot, cx));
+            })
+            .detach();
+        })
+}
+
+/// Makes `items` favorites at `slot`, in their order.
+fn add_favorites(items: &[Item], slot: FavoriteSlot, cx: &mut App) {
+    let targets: Vec<_> = items.iter().filter_map(|i| crate::archive::favorite_target(&i.path, i.kind)).collect();
+    let case = filemar_platform::current().path_case();
+    let added = SettingsStore::change_if(cx, |s| {
+        let list = &mut s.navigation.favorites;
+        targets.into_iter().filter(|target| list.insert(Favorite::new(target.clone()), slot, case)).count() > 0
+    });
+    if added {
+        cx.refresh_windows();
+    }
+}
+
 fn tag_dropped(paths: Vec<PathBuf>, tag: &TagId, window: &mut Window, cx: &mut App) {
     if let Some(host) = host(cx) {
         host.tag(paths, tag, window, cx);
@@ -503,6 +572,20 @@ fn over(
         None => DropTarget::Refused,
     };
     let takes = target != DropTarget::Refused;
+    // A gap between two favorites lies over the edges of their rows and is painted after them: while the last
+    // frame found the drop there, the row leaves the marking to the gap. Whether the gap still has the pointer
+    // shows once this frame is painted.
+    let hovered = cx.default_global::<DropHover>();
+    if hovered.shown == Some(DropTarget::Favorites) {
+        hovered.found = Some(target);
+        window.defer(cx, |window, cx| {
+            let hovered = cx.default_global::<DropHover>();
+            if hovered.found != hovered.shown {
+                window.refresh();
+            }
+        });
+        return style;
+    }
     hover(target, window, cx);
     if takes { style.bg(highlight) } else { style }
 }
@@ -559,6 +642,7 @@ impl Render for DragBadge {
         let label = target.and_then(|t| match t {
             DropTarget::Folder { folder, effect } => effect_label(effect, &folder),
             DropTarget::Shelf => Some(filemar_i18n::t("shelf.drop_label").to_owned()),
+            DropTarget::Favorites => Some(filemar_i18n::t("common.add_favorites").to_owned()),
             DropTarget::Refused => None,
         });
         let Some(label) = label else { return div() };

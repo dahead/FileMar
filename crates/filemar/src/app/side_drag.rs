@@ -3,19 +3,24 @@
 //! header moves the whole section there. A line in the accent color shows where it lands: below the target when it
 //! moves down, above when it moves up; the dragged name follows the pointer. Move up / Move down in the rows' menus
 //! do the same without a mouse (favorites left out of the pane are skipped).
+//!
+//! Folders and files dragged out of a list, off the shelf or in from another program become favorites here: dropped
+//! on the Favorites header or on the line of the empty section they go to the end of the list, dropped on the gap
+//! in front of a favorite (the same line shows it) they go in front of that one. A drop on a favorite folder's row
+//! itself still copies or moves into that folder.
 
 use super::Root;
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Entry, Row, Section, Sidebar};
 use crate::widgets::drag::DragLabel;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::navigation::move_entry;
+use filemar_core::navigation::{FavoriteSlot, move_entry};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
-use filemar_ui_base::theme::Palette;
+use filemar_ui_base::theme::{Palette, mix};
 use gpui::{
-    App, AppContext as _, Context, Div, InteractiveElement as _, SharedString, Stateful,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    App, AppContext as _, Context, Div, InteractiveElement, SharedString, Stateful, StatefulInteractiveElement as _,
+    StyleRefinement, Styled as _, div, px,
 };
 
 /// A row being dragged: its section and its index in the list behind the section (settings order).
@@ -100,6 +105,29 @@ pub(super) fn draggable_header(
             SettingsStore::change_if(cx, |s| s.navigation.sidebar_sections.move_to(drag.section, section));
             cx.refresh_windows();
         }))
+}
+
+/// Makes `el` (the Favorites header, the line of the empty section) take dropped folders and files as favorites
+/// behind the last one.
+pub(super) fn favorites_end<E: InteractiveElement>(el: E, p: &'static Palette) -> E {
+    let highlight = mix(p.content, p.accent, 0.28);
+    crate::drop::favorites_target(el, FavoriteSlot::End, move |style| style.bg(highlight))
+}
+
+/// The gap in front of the favorite `row`, for a row that positions its children: folders and files dropped there
+/// become favorites in front of it. The gap reaches a little into both rows it parts, as two zones that draw the
+/// landing line at the same height, between the rows (none for other rows).
+pub(super) fn favorite_gap(row: &Row, p: &'static Palette, cx: &App) -> Option<[Div; 2]> {
+    if row.section != Section::Favorites || row.is_sub() {
+        return None;
+    }
+    let case = filemar_platform::current().path_case();
+    let slot = FavoriteSlot::Before(SettingsStore::read(cx).navigation.favorites.id_of(&row.favorite()?, case)?);
+    // The rows stand 2 px apart (1 px margin each): the line fills that space.
+    let zone = |top: f32| div().absolute().left_0().right_0().top(px(top)).h(px(5.0));
+    let above = crate::drop::favorites_target(zone(-5.0), slot, move |s| s.border_b_2().border_color(p.accent));
+    let below = crate::drop::favorites_target(zone(-2.0), slot, move |s| s.border_t_2().border_color(p.accent));
+    Some([above, below])
 }
 
 /// Moves the entry at `from` of the list behind `section` to `to` (drag and drop, Move up / Move down).
