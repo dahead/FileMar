@@ -9,7 +9,9 @@ use super::list_core::ListCore;
 use crate::icon::IconGeneration;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::SortOrder;
-use filemar_fs::listing::{Applied, Change, FolderPlacement, ItemIx, ItemMeta, ItemVec, Listing, Selection};
+use filemar_fs::listing::{
+    Applied, Change, DuplicateEntries, FolderPlacement, ItemIx, ItemMeta, ItemVec, Listing, Selection,
+};
 use std::ffi::OsStr;
 use std::sync::Arc;
 
@@ -176,6 +178,12 @@ impl ListCore {
     /// Shows hidden items or not from now on; the shown items are built again by the caller.
     pub fn set_show_hidden(&mut self, on: bool) {
         self.shown.show_hidden = on;
+    }
+
+    /// Shows the entries a folder lists a second time or not from now on; the shown items are built again by the
+    /// caller.
+    pub fn set_duplicates(&mut self, duplicates: DuplicateEntries) {
+        self.shown.duplicates = duplicates;
     }
 
     /// Takes the shown items out to build them again in their storage; nothing is shown until [`Self::set_shown`].

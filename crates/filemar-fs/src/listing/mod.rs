@@ -21,11 +21,11 @@ pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
 pub use row::{Row, Rows};
-pub use shown::{Hidden, SelectGesture, SelectMode, Selection, row_of, shown_order};
+pub use shown::{DuplicateEntries, Hidden, SelectGesture, SelectMode, Selection, Visibility, row_of, shown_order};
 mod items;
 mod unix;
 
-pub use attrs::{Attr, Attrs, CloudState, ItemKind};
+pub use attrs::{Attr, Attrs, CloudState, FileSystemError, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
 pub use date_kind::{DateKind, PerDate};
 pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};

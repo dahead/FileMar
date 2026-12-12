@@ -257,11 +257,12 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
-    /// items are faded.
+    /// items are faded, and an entry its folder lists a second time.
     pub(super) fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
         let mark = self.compare_marks(core).and_then(|marks| marks.get(item).copied());
         let same = mark == Some(CompareMark::Same);
-        if same || it.is_hidden() || self.is_cut(item) || self.annotations.places().is_unreachable(item) {
+        let faint = it.is_hidden() || it.is_duplicate_entry();
+        if same || faint || self.is_cut(item) || self.annotations.places().is_unreachable(item) {
             m::HIDDEN_OPACITY
         } else {
             1.0

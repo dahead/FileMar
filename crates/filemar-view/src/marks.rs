@@ -1,5 +1,6 @@
 //! The marks painted on items: the compare marks (the compare column's text, the bar at a row's edge, the badge on an
-//! icon), the tag dots, a favorite's star, and the red cross of an unreachable drive.
+//! icon), the tag dots, a favorite's star, the red cross of an unreachable drive, and the warning sign of an entry
+//! its file system lists wrongly.
 
 use filemar_fs::compare::CompareMark;
 use filemar_fs::tags::TagSet;
@@ -119,6 +120,19 @@ fn star(c: V2, r: f32) -> [V2; 10] {
 pub fn favorite_mark(painter: &mut Painter, icon: Rect, ring: Rgba) {
     let r = (icon.width() * 0.24).clamp(4.5, 9.0);
     favorite_star(painter, v2(icon.min.x + r * 0.8, icon.min.y + r * 0.8), r, ring);
+}
+
+/// A small warning sign (a triangle with an exclamation mark) at the lower right corner of the icon in `icon`: the
+/// item's entry in its folder is not sound (listed twice, or its name stands for two files).
+pub fn fs_error_mark(painter: &mut Painter, icon: Rect, p: &Palette) {
+    let r = (icon.width() * 0.3).clamp(4.5, 11.0);
+    let c = V2 { x: icon.max.x - r * 0.8, y: icon.max.y - r * 0.8 };
+    let triangle = |r: f32| [c + v2(0.0, -r), c + v2(r, r * 0.8), c + v2(-r, r * 0.8)];
+    painter.polygon(&triangle(r + 1.5), p.content);
+    painter.polygon(&triangle(r), p.caution);
+    let (ink, w) = (p.caution.text_on(), (r / 4.5).max(1.0));
+    painter.polyline(&[c + v2(0.0, -r * 0.4), c + v2(0.0, r * 0.2)], w, ink);
+    painter.polyline(&[c + v2(0.0, r * 0.45), c + v2(0.0, r * 0.6)], w, ink);
 }
 
 /// A small red cross at the lower right corner of the icon in `icon`.

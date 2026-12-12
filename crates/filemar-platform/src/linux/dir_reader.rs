@@ -2,17 +2,20 @@
 //! from `statx`, run in parallel for each chunk on a pool of their own (a hanging network mount blocks those
 //! threads, not rayon's shared pool that sorts and filters), a small folder's on the reading thread. The first chunk
 //! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
-//! allocate it per folder.
+//! allocate it per folder. A name the kernel lists a second time ([`ListedNames`]) is left out, or marked with its
+//! [`FileSystemError`] for the list that shows the folder as it is ([`Repeats`]).
 
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::{Attr, Attrs, HardLinkId, ItemKind, ItemMeta};
-use filemar_fs::listing::{DirReader, Hidden};
+use filemar_fs::listing::{Attr, Attrs, FileSystemError, HardLinkId, ItemKind, ItemMeta};
+use filemar_fs::listing::{DirReader, Hidden, name_hash};
 use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
 use std::cell::RefCell;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::ffi::{CStr, OsStr, OsString};
 use std::io;
 use std::mem::MaybeUninit;
@@ -56,6 +59,53 @@ struct Pending {
     meta: ItemMeta,
 }
 
+/// What a read does with an entry whose name the folder listed before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Repeats {
+    /// Left out: every name is delivered once.
+    Skip,
+    /// Delivered with its [`FileSystemError`].
+    Mark,
+}
+
+/// The names a folder listed so far, each with the file it stood for (the entry's inode number), to tell an entry
+/// the kernel lists a second time. Seen on an ext4 disk from a NAS: 186 of 3653 names of a folder came twice, for
+/// the same file, with every way of reading, while a check of the disk found each entry once.
+#[derive(Default)]
+struct ListedNames {
+    /// The names, one after the other.
+    names: Vec<u8>,
+    /// By the name's hash. Another name with the same hash is not kept: a repeat of it goes unnoticed.
+    by_hash: HashMap<u64, Listed>,
+}
+
+/// A listed name in the arena, and its file.
+struct Listed {
+    off: usize,
+    len: usize,
+    ino: u64,
+}
+
+impl ListedNames {
+    /// Takes note of the entry `name` for the file `ino`; what is wrong with it if the name was listed before.
+    fn note(&mut self, name: &[u8], ino: u64) -> Option<FileSystemError> {
+        match self.by_hash.entry(name_hash(OsStr::from_bytes(name))) {
+            Entry::Vacant(free) => {
+                free.insert(Listed { off: self.names.len(), len: name.len(), ino });
+                self.names.extend_from_slice(name);
+                None
+            }
+            Entry::Occupied(first) => {
+                let first = first.get();
+                if &self.names[first.off..first.off + first.len] != name {
+                    return None;
+                }
+                Some(if first.ino == ino { FileSystemError::DuplicateEntry } else { FileSystemError::SecondFileOfName })
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct Chunk {
     names: Vec<u8>,
@@ -77,14 +127,11 @@ impl DirReader for LinuxDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         control: &Control,
     ) -> io::Result<()> {
-        let fd: OwnedFd =
-            openat(CWD, dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
-        let mut buf = DIR_BUFFER
-            .with_borrow_mut(Option::take)
-            .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
-        let result = read_entries(&fd, &mut buf, visit, control);
-        DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
-        result
+        read_folder(dir, visit, control, Repeats::Skip)
+    }
+
+    fn list_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
+        read_folder(dir, visit, control, Repeats::Mark)
     }
 
     /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
@@ -123,21 +170,44 @@ impl DirReader for LinuxDirReader {
     }
 }
 
-/// Reads the entries of the open folder `fd` into chunks and delivers them; stops between chunks (and before
-/// each `statx`) once `control` is cancelled, with [`Cancelled`] in the error: what was delivered is partial.
+/// Reads the folder `dir` with this thread's getdents buffer ([`read_entries`]).
+fn read_folder(
+    dir: &LocalPath,
+    visit: &mut dyn FnMut(&OsStr, ItemMeta),
+    control: &Control,
+    repeats: Repeats,
+) -> io::Result<()> {
+    let fd: OwnedFd = openat(CWD, dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+    let mut buf = DIR_BUFFER
+        .with_borrow_mut(Option::take)
+        .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
+    let result = read_entries(&fd, &mut buf, visit, control, repeats);
+    DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
+    result
+}
+
+/// Reads the entries of the open folder `fd` into chunks and delivers them, an entry whose name was listed before
+/// as `repeats` says; stops between chunks (and before each `statx`) once `control` is cancelled, with
+/// [`Cancelled`] in the error: what was delivered is partial.
 fn read_entries(
     fd: &OwnedFd,
     buf: &mut [MaybeUninit<u8>],
     visit: &mut dyn FnMut(&OsStr, ItemMeta),
     control: &Control,
+    repeats: Repeats,
 ) -> io::Result<()> {
     let mut raw = RawDir::new(fd.as_fd(), buf);
     let mut chunk = Chunk::default();
+    let mut listed = ListedNames::default();
     let mut limit = FIRST_CHUNK;
     while let Some(entry) = raw.next() {
         let entry = entry?;
         let bytes = entry.file_name().to_bytes();
         if bytes == b"." || bytes == b".." {
+            continue;
+        }
+        let fs_error = listed.note(bytes, entry.ino());
+        if fs_error.is_some() && repeats == Repeats::Skip {
             continue;
         }
         let (kind, attrs) = match entry.file_type() {
@@ -149,7 +219,7 @@ fn read_entries(
         let name_off = chunk.names.len() as u32;
         chunk.names.extend_from_slice(bytes);
         chunk.names.push(0);
-        let meta = ItemMeta { kind, attrs, ..Default::default() };
+        let meta = ItemMeta { kind, attrs, fs_error, ..Default::default() };
         chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
         if chunk.items.len() >= limit {
             if !deliver(fd, &mut chunk, visit, control) {
@@ -164,7 +234,7 @@ fn read_entries(
     Ok(())
 }
 
-/// The subfolders of the open folder `fd` that `hidden` lets through (dot names are hidden).
+/// The subfolders of the open folder `fd` that `hidden` lets through (dot names are hidden), each name once.
 fn read_subfolder_entries(
     fd: &OwnedFd,
     buf: &mut [MaybeUninit<u8>],
@@ -172,10 +242,14 @@ fn read_subfolder_entries(
     visit: &mut dyn FnMut(&OsStr),
 ) -> io::Result<()> {
     let mut raw = RawDir::new(fd.as_fd(), buf);
+    let mut listed = ListedNames::default();
     while let Some(entry) = raw.next() {
         let entry = entry?;
         let bytes = entry.file_name().to_bytes();
         if bytes == b"." || bytes == b".." || !hidden.shows(bytes.first() == Some(&b'.')) {
+            continue;
+        }
+        if listed.note(bytes, entry.ino()).is_some() {
             continue;
         }
         let is_dir = match entry.file_type() {

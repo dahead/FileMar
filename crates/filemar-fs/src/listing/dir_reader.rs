@@ -42,8 +42,10 @@ pub trait DirReader: Send + Sync {
         Volumes::default()
     }
 
-    /// Calls `visit` for every entry of `dir` (without `.` and `..`). Links are reported, not followed:
-    /// a link to a folder is a [`ItemKind::Link`] to a folder with [`Attr::Reparse`].
+    /// Calls `visit` for every entry of `dir` (without `.` and `..`), each name once: an entry the file system
+    /// lists for a name it listed before is left out, so sizes, searches and file operations reach every file
+    /// once. Links are reported, not followed: a link to a folder is a [`ItemKind::Link`] to a folder with
+    /// [`Attr::Reparse`].
     fn read_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
     /// Like [`DirReader::read_dir`], but ends early once `control` is cancelled, so a list that leaves a slow folder
@@ -63,6 +65,14 @@ pub trait DirReader: Send + Sync {
             }
         })?;
         if stopped { Err(Cancelled.into()) } else { Ok(()) }
+    }
+
+    /// Like [`DirReader::read_dir_until`], but with every entry the file system lists: one whose name it listed
+    /// before comes too, with what is wrong with it in [`ItemMeta::fs_error`]
+    /// ([`FileSystemError`](crate::listing::FileSystemError)). For the list that shows a folder as it is. Default:
+    /// [`DirReader::read_dir_until`] (a reader whose file systems list no name twice).
+    fn list_dir(&self, dir: &LocalPath, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
+        self.read_dir_until(dir, visit, control)
     }
 
     /// Calls `visit` with the name of every subfolder of `dir` that `hidden` lets through, without reading the

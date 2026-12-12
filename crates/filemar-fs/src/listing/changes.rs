@@ -113,6 +113,13 @@ pub fn apply(
                 l.mark_removed(i);
                 index.map.remove(&name_hash(&change.name));
                 applied.removed.push(i);
+                // The name is gone, and with it every further entry the folder listed for it.
+                while l.has_fs_errors()
+                    && let Some(repeat) = l.ixs().find(|&r| !l[r].is_removed() && l.os_name(r) == change.name)
+                {
+                    l.mark_removed(repeat);
+                    applied.removed.push(repeat);
+                }
             }
             (None, Some(meta)) => {
                 let i = l.push_os(&change.name, meta);

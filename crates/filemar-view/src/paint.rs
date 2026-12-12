@@ -144,6 +144,9 @@ pub fn icon(
             if list.is_unreachable(item) {
                 crate::marks::unreachable_mark(painter, target);
             }
+            if it.fs_error().is_some() {
+                crate::marks::fs_error_mark(painter, target, c.palette);
+            }
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
@@ -158,6 +161,9 @@ pub fn icon(
             let target = Rect::from_center_size(rect.center(), v2(size, size));
             if list.is_unreachable(item) {
                 crate::marks::unreachable_mark(painter, target);
+            }
+            if it.fs_error().is_some() {
+                crate::marks::fs_error_mark(painter, target, c.palette);
             }
             if it.is_link() {
                 link_mark(painter, target, c.palette);

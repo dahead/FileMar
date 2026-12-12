@@ -1,6 +1,6 @@
 //! A folder's items: names in one string arena and flat fixed-size records.
 
-use super::attrs::{Attr, Attrs, ItemBits, ItemKind};
+use super::attrs::{Attr, Attrs, FileSystemError, ItemBits, ItemKind};
 use super::extensions::{ExtId, Extensions};
 use super::file_type::{Ext, FileType, ext_start};
 use super::ix::ItemIx;
@@ -16,7 +16,8 @@ pub struct FileItem {
     pub text: NameText,
     /// The extension, interned in the listing's [`Extensions`]; `None` for folders and files without one.
     pub ext_id: Option<ExtId>,
-    /// Kind, attributes and the removed mark: [`FileItem::kind`], [`FileItem::attrs`], [`FileItem::is_removed`].
+    /// Kind, attributes, file system error and the removed mark: [`FileItem::kind`], [`FileItem::attrs`],
+    /// [`FileItem::fs_error`], [`FileItem::is_removed`].
     bits: ItemBits,
     pub size: u64,
     /// Last write time.
@@ -69,6 +70,22 @@ impl FileItem {
         self.attrs().has(Attr::Hidden)
     }
 
+    /// What is wrong with the item's entry in its folder, if anything.
+    pub fn fs_error(&self) -> Option<FileSystemError> {
+        self.bits.fs_error()
+    }
+
+    /// The folder lists the item a second time ([`FileSystemError::DuplicateEntry`]): hidden unless a list shows
+    /// duplicate entries.
+    pub fn is_duplicate_entry(&self) -> bool {
+        self.fs_error() == Some(FileSystemError::DuplicateEntry)
+    }
+
+    /// The item's name stood in the folder before ([`FileSystemError::repeats_name`]): work by name leaves it out.
+    pub fn repeats_name(&self) -> bool {
+        self.fs_error().is_some_and(FileSystemError::repeats_name)
+    }
+
     /// Cloud file whose content must be downloaded before it can be read.
     pub fn is_cloud_only(&self) -> bool {
         self.attrs().cloud_state().needs_download()
@@ -103,6 +120,9 @@ pub struct ItemMeta {
     /// Set for a file with several names (hard links); `None` for a single name or where it is unknown. Not kept
     /// in a [`Listing`].
     pub hard_link_id: Option<HardLinkId>,
+    /// What is wrong with the entry in its folder. Only a reader that lists every entry of a folder sets it
+    /// ([`super::DirReader::list_dir`]); a read by name cannot know it.
+    pub fs_error: Option<FileSystemError>,
 }
 
 /// Longest name kept (bytes); longer ones (only possible inside ZIP files) are cut at a character boundary.
@@ -119,6 +139,9 @@ pub struct Listing {
     extensions: Extensions,
     /// Original names that are not valid Unicode (Linux only, rare), by item index. `names` holds a lossy copy.
     raw_names: Vec<(u32, OsString)>,
+    /// How many items that are not removed carry a [`FileSystemError`], and how many of them are duplicate entries.
+    fs_errors: u32,
+    duplicates: u32,
 }
 
 impl Listing {
@@ -185,8 +208,20 @@ impl Listing {
             created: it.created,
             accessed,
             changed,
+            fs_error: it.fs_error(),
             ..ItemMeta::default()
         }
+    }
+
+    /// How many items (removed ones left out) are entries their folder lists a second time
+    /// ([`FileSystemError::DuplicateEntry`]).
+    pub fn duplicate_entries(&self) -> usize {
+        self.duplicates as usize
+    }
+
+    /// Some item (removed ones left out) carries a [`FileSystemError`]: a name may stand in the listing twice.
+    pub fn has_fs_errors(&self) -> bool {
+        self.fs_errors > 0
     }
 
     pub fn extensions(&self) -> &Extensions {
@@ -282,19 +317,59 @@ impl Listing {
         self.items.push(FileItem {
             text: NameText { off: text_off, len: name_len as u16, lower: lower_len },
             ext_id,
-            bits: ItemBits::new(meta.kind, meta.attrs),
+            bits: ItemBits::new(meta.kind, meta.attrs, meta.fs_error),
             size: meta.size,
             modified: meta.modified,
             created: meta.created,
             name_key,
         });
         self.times.push([meta.accessed, meta.changed]);
+        self.count_error(None, meta.fs_error);
+        if meta.fs_error == Some(FileSystemError::SecondFileOfName) {
+            self.mark_first_file(ItemIx::from_usize(self.items.len() - 1));
+        }
+    }
+
+    /// Keeps the error counts right for an item whose error changed from `old` to `new` (a removed item has none).
+    fn count_error(&mut self, old: Option<FileSystemError>, new: Option<FileSystemError>) {
+        let duplicate = |e| u32::from(e == Some(FileSystemError::DuplicateEntry));
+        self.fs_errors = self.fs_errors + u32::from(new.is_some()) - u32::from(old.is_some());
+        self.duplicates = self.duplicates + duplicate(new) - duplicate(old);
+    }
+
+    /// Sets the file system error of item `i`.
+    fn set_fs_error(&mut self, i: ItemIx, error: Option<FileSystemError>) {
+        let item = &mut self.items[i.as_usize()];
+        let old = item.fs_error();
+        let mut bits = ItemBits::new(item.kind(), item.attrs(), error);
+        if item.is_removed() {
+            bits.mark_removed();
+        } else {
+            self.count_error(old, error);
+        }
+        self.items[i.as_usize()].bits = bits;
+    }
+
+    /// Item `second` is the second file of its name: the entry before it that has the name without an error is the
+    /// first one ([`FileSystemError::FirstFileOfName`]). Linear, for a case a sound file system never shows.
+    fn mark_first_file(&mut self, second: ItemIx) {
+        let first = self.ixs().take(second.as_usize()).find(|&i| {
+            let it = &self.items[i.as_usize()];
+            !it.is_removed() && it.fs_error().is_none() && self.os_name(i) == self.os_name(second)
+        });
+        if let Some(first) = first {
+            self.set_fs_error(first, Some(FileSystemError::FirstFileOfName));
+        }
     }
 
     /// Moves all items of `other` to the end of this listing (merging streamed batches).
     pub fn append(&mut self, other: Listing) {
         let text_base = self.text.len() as u32;
         let index_base = self.items.len() as u32;
+        // A second file of a name may have its first one among the items here: found once the batch is in.
+        let second_files = other.fs_errors > other.duplicates;
+        self.fs_errors += other.fs_errors;
+        self.duplicates += other.duplicates;
         let ext_map = self.extensions.merge(&other.extensions);
         self.text.push_str(&other.text);
         self.items.extend(other.items.into_iter().map(|mut e| {
@@ -304,17 +379,36 @@ impl Listing {
         }));
         self.times.extend(other.times);
         self.raw_names.extend(other.raw_names.into_iter().map(|(i, n)| (i + index_base, n)));
+        if second_files {
+            for i in self.ixs().skip(index_base as usize) {
+                if self.items[i.as_usize()].fs_error() == Some(FileSystemError::SecondFileOfName) {
+                    self.mark_first_file(i);
+                }
+            }
+        }
     }
 
     /// Marks item `i` as deleted (see [`FileItem::is_removed`]).
     pub fn mark_removed(&mut self, i: ItemIx) {
-        self.items[i.as_usize()].bits.mark_removed();
+        let item = &mut self.items[i.as_usize()];
+        if !item.is_removed() {
+            let error = item.fs_error();
+            item.bits.mark_removed();
+            self.count_error(error, None);
+        }
     }
 
-    /// Updates the metadata of item `i` in place (watcher change, statx results arriving later).
+    /// Updates the metadata of item `i` in place (watcher change, statx results arriving later). A file system
+    /// error the item carries stays where `meta` names none: a read by name, which such a change comes from, does
+    /// not know it.
     pub fn set_meta(&mut self, i: ItemIx, meta: ItemMeta) {
+        let item = &self.items[i.as_usize()];
+        let old = item.fs_error();
+        let error = meta.fs_error.or(old);
+        // A removed item is not counted, and is no longer removed with its new metadata.
+        self.count_error(old.filter(|_| !item.is_removed()), error);
         let item = &mut self.items[i.as_usize()];
-        item.bits = ItemBits::new(meta.kind, meta.attrs);
+        item.bits = ItemBits::new(meta.kind, meta.attrs, error);
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;

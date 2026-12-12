@@ -78,6 +78,8 @@ pub struct ListPrefs {
     /// Rows scrolled per mouse wheel notch.
     pub scroll_lines: ScrollLines,
     pub show_hidden: bool,
+    /// Shows the entries a folder lists a second time (a fault of its file system), which are left out otherwise.
+    pub show_duplicate_entries: bool,
     pub show_thumbnails: bool,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
     /// look of the tab browsing into it.
@@ -108,6 +110,7 @@ impl Default for ListPrefs {
             icon_sizes: IconSizes::default(),
             scroll_lines: ScrollLines::new(3),
             show_hidden: false,
+            show_duplicate_entries: false,
             show_thumbnails: false,
             saved_views: BTreeMap::new(),
             max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,

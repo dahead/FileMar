@@ -83,8 +83,9 @@ impl Space {
         let started = filemar_ui_base::worker::spawn("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let volumes = reader.volumes(&root);
-            let items =
-                listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| (listing.os_name(i), listing.meta(i)));
+            // Each name once: an entry the folder lists again stands for a file counted already.
+            let once = listing.ixs().filter(|&i| !listing[i].is_removed() && !listing[i].repeats_name());
+            let items = once.map(|i| (listing.os_name(i), listing.meta(i)));
             let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
                 let path = dir.join(name);
                 let enters = (!attrs.has(Attr::Reparse) && volumes.mount_points.is_empty())

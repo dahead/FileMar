@@ -1,5 +1,6 @@
-//! What an item is ([`ItemKind`]) and the attribute flags it carries ([`Attrs`], [`CloudState`]), and how a listing
-//! keeps both, with its own removed mark, in one word per item ([`ItemBits`]).
+//! What an item is ([`ItemKind`]), the attribute flags it carries ([`Attrs`], [`CloudState`]) and what is wrong with
+//! its entry in the folder ([`FileSystemError`]), and how a listing keeps the three, with its own removed mark, in one
+//! word per item ([`ItemBits`]).
 
 /// What an item is. A link says whether its target is a folder (a broken link leads to none).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -102,6 +103,51 @@ impl CloudState {
     }
 }
 
+/// What is wrong with a folder's entry as the file system lists it. It is a fact of the folder's enumeration: reading
+/// the entry by its name (its metadata) does not show it, so only a reader that lists the folder sets it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FileSystemError {
+    /// The folder lists the entry a second time: the same name for the same file as an entry before it. Seen on a
+    /// file system whose folder index the kernel does not read quite right, while a check of the disk finds each
+    /// entry once.
+    DuplicateEntry,
+    /// The folder lists the name of an entry before it again, but for another file. The name reaches only one of
+    /// the two files.
+    SecondFileOfName,
+    /// A later entry of the folder has this entry's name for another file ([`FileSystemError::SecondFileOfName`]).
+    /// A listing sets it once that later entry arrives.
+    FirstFileOfName,
+}
+
+impl FileSystemError {
+    /// The entry's name was listed before: whatever works by name (sizes, searches, file operations) has reached
+    /// its file with the earlier entry and leaves this one out.
+    pub fn repeats_name(self) -> bool {
+        match self {
+            FileSystemError::DuplicateEntry | FileSystemError::SecondFileOfName => true,
+            FileSystemError::FirstFileOfName => false,
+        }
+    }
+
+    fn bits(error: Option<FileSystemError>) -> u32 {
+        match error {
+            None => 0,
+            Some(FileSystemError::DuplicateEntry) => ERROR_DUPLICATE,
+            Some(FileSystemError::SecondFileOfName) => ERROR_SECOND_FILE,
+            Some(FileSystemError::FirstFileOfName) => ERROR_DUPLICATE | ERROR_SECOND_FILE,
+        }
+    }
+
+    fn of_bits(bits: u32) -> Option<FileSystemError> {
+        match (bits & ERROR_DUPLICATE != 0, bits & ERROR_SECOND_FILE != 0) {
+            (false, false) => None,
+            (true, false) => Some(FileSystemError::DuplicateEntry),
+            (false, true) => Some(FileSystemError::SecondFileOfName),
+            (true, true) => Some(FileSystemError::FirstFileOfName),
+        }
+    }
+}
+
 /// The attribute flags of an item, as the Windows `FILE_ATTRIBUTE_*` bits name them (the Linux and server readers
 /// set the ones they know). Never the item's kind: that is its [`ItemKind`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -160,19 +206,25 @@ impl Attrs {
     }
 }
 
-// The kind and the removed mark take bits no attribute uses.
+// The kind, the file system error and the removed mark take bits no attribute uses.
 const KIND_FOLDER: u32 = 0x10;
+const ERROR_DUPLICATE: u32 = 0x0100_0000;
+const ERROR_SECOND_FILE: u32 = 0x0200_0000;
 const KIND_LINK: u32 = 0x4000_0000;
 const REMOVED: u32 = 0x8000_0000;
-const _: () = assert!(KNOWN & (KIND_FOLDER | KIND_LINK | REMOVED) == 0);
+const _: () = assert!(KNOWN & (KIND_FOLDER | ERROR_DUPLICATE | ERROR_SECOND_FILE | KIND_LINK | REMOVED) == 0);
 
-/// An item's kind, attributes and removed mark in one word, so a listing's item stays small.
+/// An item's kind, attributes, file system error and removed mark in one word, so a listing's item stays small.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct ItemBits(u32);
 
 impl ItemBits {
-    pub(super) fn new(kind: ItemKind, attrs: Attrs) -> ItemBits {
-        ItemBits(kind.bits() | attrs.0)
+    pub(super) fn new(kind: ItemKind, attrs: Attrs, error: Option<FileSystemError>) -> ItemBits {
+        ItemBits(kind.bits() | attrs.0 | FileSystemError::bits(error))
+    }
+
+    pub(super) fn fs_error(self) -> Option<FileSystemError> {
+        FileSystemError::of_bits(self.0)
     }
 
     pub(super) fn kind(self) -> ItemKind {

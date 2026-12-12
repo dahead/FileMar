@@ -601,6 +601,9 @@ msgstr "Disconnect …"
 msgid "cmd.disk_usage"
 msgstr "Disk usage …"
 
+msgid "cmd.duplicate_entries"
+msgstr "Duplicate entries"
+
 msgid "cmd.edit"
 msgstr "Edit"
 
@@ -2408,6 +2411,11 @@ msgstr "You do not have permission to open this folder."
 
 msgid "list.drive_not_responding"
 msgstr "The drive is not responding"
+
+msgid "list.duplicate_entries_hidden"
+msgid_plural "list.duplicate_entries_hidden"
+msgstr[0] "{} duplicate entry hidden"
+msgstr[1] "{} duplicate entries hidden"
 
 msgid "list.duration"
 msgstr "Duration"

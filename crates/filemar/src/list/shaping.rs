@@ -1,10 +1,10 @@
-//! Building the shown items from the sorted order: hidden items, the filter (with the subfolders a view keeps),
+//! Building the shown items from the sorted order: hidden items and duplicate entries, the filter (with the subfolders a view keeps),
 //! the compare chips and the tag chip, in this order. No GPUI; the parts hand over what each stage needs. The groups
 //! come after these stages, apart from them: `Grouping` writes its rows for exactly the items that stay.
 
 use crate::list::annotations::{CompareShow, TagSets};
 use filemar_fs::compare::{self, CompareCounts, CompareMark};
-use filemar_fs::listing::{Filter, Hidden, ItemIx, ItemVec, Listing};
+use filemar_fs::listing::{Filter, ItemIx, ItemVec, Listing, Visibility};
 use filemar_fs::tags::TagBit;
 use filemar_view::core::IndexStamp;
 use std::collections::HashSet;
@@ -12,7 +12,7 @@ use std::ffi::OsString;
 
 /// What the stages after the sort need, handed over by the parts that own it.
 pub(in crate::list) struct ShapeInputs<'a> {
-    pub(in crate::list) hidden: Hidden,
+    pub(in crate::list) visibility: Visibility,
     pub(in crate::list) filter: Option<Filter>,
     /// Subfolders kept while filtering (a view's matches below them); empty without a filter.
     pub(in crate::list) deep: HashSet<OsString>,
@@ -44,7 +44,7 @@ pub(in crate::list) fn shape(
     view: &mut Vec<ItemIx>,
 ) -> Option<CompareCounts> {
     let kept = |ix: ItemIx| !i.deep.is_empty() && listing[ix].is_dir() && i.deep.contains(listing.os_name(ix));
-    filemar_fs::listing::shown_order(listing, order, i.hidden, i.filter.as_ref(), kept, view);
+    filemar_fs::listing::shown_order(listing, order, i.visibility, i.filter.as_ref(), kept, view);
     let counts = i.compare.as_ref().map(|c| {
         let counts = compare::counts(c.marks, view);
         view.retain(|&ix| c.show.keeps(c.marks.get(ix).copied()));

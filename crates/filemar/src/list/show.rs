@@ -4,6 +4,7 @@
 use super::FileList;
 use crate::list::view_states::ViewStates;
 use crate::widgets::TextInput;
+use filemar_fs::listing::DuplicateEntries;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::geom::{Rect, V2};
@@ -79,6 +80,16 @@ impl FileList {
         let mut text = filemar_i18n::tn!("common.items", self.core.shown().view().len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
+        }
+        let duplicates = match self.core.shown().duplicates() {
+            DuplicateEntries::Hide => self.core.listing().duplicate_entries(),
+            DuplicateEntries::Show => 0,
+        };
+        if duplicates > 0 {
+            number.clear();
+            filemar_ui_base::format::thousands(duplicates as u64, &mut number);
+            text.push_str("  ·  ");
+            text.push_str(&filemar_i18n::tn!("list.duplicate_entries_hidden", duplicates, number));
         }
         let count = self.core.sel().count();
         if count > 0 {

@@ -5,22 +5,28 @@
 use super::FileList;
 use crate::drop::{Drag, Dragged, FileDrag};
 use crate::list::view_states::ViewStates;
-use filemar_fs::listing::FileType;
+use filemar_fs::listing::{FileType, ItemIx};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::{Item, Place};
 use gpui::{Context, Pixels, Point, Window};
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 impl FileList {
-    /// The selected items in view order. The list's own come first, then those below the shown folder (the library's
+    /// The selected items in view order, a name the folder lists twice once. The list's own come first, then those below the shown folder (the library's
     /// books on subfolder shelves).
     pub(in crate::list) fn selected_items(&self) -> Vec<Item> {
+        let listing = self.core.listing();
+        // A folder that lists a name twice: each name once, so no file operation gets the same file twice.
+        let mut names = HashSet::new();
+        let once = |i: &ItemIx| !listing.has_fs_errors() || names.insert(listing.os_name(*i));
         let mut items: Vec<Item> = self
             .core
             .sel()
             .in_order(self.core.shown().view())
-            .map(|i| Item::new(self.item_path(i), self.core.listing().item(i).kind()))
+            .filter(once)
+            .map(|i| Item::new(self.item_path(i), listing.item(i).kind()))
             .collect();
         items.extend(self.core.deep().items());
         items

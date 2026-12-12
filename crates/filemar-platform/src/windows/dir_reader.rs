@@ -155,6 +155,8 @@ impl DirReader for WindowsDirReader {
                         // The directory listing has no link count: hard links count once per name (as in
                         // Explorer).
                         hard_link_id: None,
+                        // Windows lists no name of a folder twice.
+                        fs_error: None,
                     };
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
@@ -189,6 +191,7 @@ impl DirReader for WindowsDirReader {
                     changed: change_time(&dir.join(name)),
                     allocated: if is_dir { None } else { allocation_size(&dir.join(name)) },
                     hard_link_id: None,
+                    fs_error: None,
                 }
             });
             // A case-only rename reports the old and the new spelling, and both are found on a case-insensitive

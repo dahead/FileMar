@@ -18,7 +18,7 @@ use crate::view_link::{ViewLink, ViewSender};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::SortOrder;
 use filemar_core::settings::ViewId;
-use filemar_fs::listing::{FolderPlacement, Listing, Selection};
+use filemar_fs::listing::{FolderPlacement, Listing, Selection, Visibility};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::Palette;
@@ -53,7 +53,7 @@ impl ListCore {
     pub fn new(
         mode: ModeId,
         sort: SortOrder,
-        show_hidden: bool,
+        visibility: Visibility,
         folders: FolderPlacement,
         views: ViewLink,
         focus: FocusHandle,
@@ -64,7 +64,7 @@ impl ListCore {
             folder: PathBuf::new(),
             mode,
             content: Content::default(),
-            shown: Shown::new(sort, show_hidden, folders),
+            shown: Shown::new(sort, visibility, folders),
             sel: Selection::default(),
             deep: DeepSelection::default(),
             viewport: Viewport::default(),

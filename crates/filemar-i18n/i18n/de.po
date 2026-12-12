@@ -601,6 +601,9 @@ msgstr "Trennen …"
 msgid "cmd.disk_usage"
 msgstr "Speicherbelegung …"
 
+msgid "cmd.duplicate_entries"
+msgstr "Doppelte Einträge"
+
 msgid "cmd.edit"
 msgstr "Bearbeiten"
 
@@ -2408,6 +2411,11 @@ msgstr "Sie haben keine Berechtigung, diesen Ordner zu öffnen."
 
 msgid "list.drive_not_responding"
 msgstr "Das Laufwerk antwortet nicht"
+
+msgid "list.duplicate_entries_hidden"
+msgid_plural "list.duplicate_entries_hidden"
+msgstr[0] "{} doppelter Eintrag ausgeblendet"
+msgstr[1] "{} doppelte Einträge ausgeblendet"
 
 msgid "list.duration"
 msgstr "Dauer"

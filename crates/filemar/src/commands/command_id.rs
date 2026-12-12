@@ -93,6 +93,7 @@ impl Cmd {
             Cmd::NewTag => CommandId::new("NewTag"),
             Cmd::EditTags => CommandId::new("EditTags"),
             Cmd::HiddenItems => CommandId::new("HiddenItems"),
+            Cmd::DuplicateEntries => CommandId::new("DuplicateEntries"),
             Cmd::ShowThumbnails => CommandId::new("ShowThumbnails"),
             Cmd::AlternatingRows => CommandId::new("AlternatingRows"),
             Cmd::SplitView => CommandId::new("SplitView"),

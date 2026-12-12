@@ -69,7 +69,7 @@ use crate::list::view_states::ViewStates;
 use crate::network::NetworkMonitor;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::SortOrder;
-use filemar_fs::listing::{Hidden, ItemIx, ItemVec};
+use filemar_fs::listing::{DuplicateEntries, Hidden, ItemIx, ItemVec, Visibility};
 use filemar_view::columns::{SortCx, order};
 use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
@@ -128,7 +128,10 @@ impl FileList {
             core: filemar_view::core::ListCore::new(
                 crate::app::views::registry().known(defaults.view),
                 defaults.sort,
-                settings.list.show_hidden,
+                Visibility {
+                    hidden: Hidden::from_show_hidden(settings.list.show_hidden),
+                    duplicates: DuplicateEntries::from_show_duplicate_entries(settings.list.show_duplicate_entries),
+                },
                 settings.list.folder_placement,
                 views_link,
                 cx.focus_handle(),
@@ -183,7 +186,7 @@ impl FileList {
         self.info().is_loading(&self.core)
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,
+    /// Follows settings changed elsewhere (menu, other windows): hidden items, duplicate entries, folder placement, the folder's look,
     /// the saved search shown, and the views hear of the change; folder colors and the tag list follow at the next
     /// paint (`Annotations::sync`).
     pub(in crate::list) fn sync_settings(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
@@ -192,6 +195,11 @@ impl FileList {
         let mut fx = Effects::NONE;
         if self.core.shown().show_hidden() != s.list.show_hidden {
             self.core.set_show_hidden(s.list.show_hidden);
+            fx |= Effects::REBUILD;
+        }
+        let duplicates = DuplicateEntries::from_show_duplicate_entries(s.list.show_duplicate_entries);
+        if self.core.shown().duplicates() != duplicates {
+            self.core.set_duplicates(duplicates);
             fx |= Effects::REBUILD;
         }
         if self.core.shown().folders() != s.list.folder_placement {
@@ -240,7 +248,10 @@ impl FileList {
         let filter = self.compiled_filter();
         let now = self.core.content().index_stamp();
         let inputs = shaping::ShapeInputs {
-            hidden: Hidden::from_show_hidden(self.core.shown().show_hidden() || self.saved_shows_hidden()),
+            visibility: Visibility {
+                hidden: Hidden::from_show_hidden(self.core.shown().show_hidden() || self.saved_shows_hidden()),
+                duplicates: self.core.shown().duplicates(),
+            },
             // A view may keep subfolders with matches below them (the landscape's search beams).
             deep: if filter.is_some() { self.finding.kept_while_filtering(self.core.mode()) } else { HashSet::new() },
             filter,

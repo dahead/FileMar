@@ -15,7 +15,7 @@ impl FileList {
         let (core, shown) = (&self.core, self.core.shown());
         (core.content().index_stamp(), shown.version(), shown.view().len(), core.sel().version(), core.deep().version)
             .hash(&mut h);
-        (shown.show_hidden(), core.mode(), shown.sort(), self.is_loading(), self.classic_look().zoom).hash(&mut h);
+        (shown.visibility(), core.mode(), shown.sort(), self.is_loading(), self.classic_look().zoom).hash(&mut h);
         self.browsing.stamp(&mut h);
         self.annotations.stamp(&mut h);
         self.finding.stamp(&mut h);

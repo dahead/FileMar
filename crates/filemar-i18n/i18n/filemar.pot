@@ -601,6 +601,9 @@ msgstr ""
 msgid "cmd.disk_usage"
 msgstr ""
 
+msgid "cmd.duplicate_entries"
+msgstr ""
+
 msgid "cmd.edit"
 msgstr ""
 
@@ -2408,6 +2411,11 @@ msgstr ""
 
 msgid "list.drive_not_responding"
 msgstr ""
+
+msgid "list.duplicate_entries_hidden"
+msgid_plural "list.duplicate_entries_hidden"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "list.duration"
 msgstr ""

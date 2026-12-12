@@ -210,6 +210,7 @@ static AFTER_VIEWS: &[Command] = &[
     // ---- View: first exactly the command bar's View button (the views' modes, content, panes), then what only the
     // menu has (zoom, sort and group, menu bar, theme, full screen, refresh).
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).glyph(Glyph::Eye).by(Owner::List).on(Window),
+    c(Cmd::DuplicateEntries, View, 1, tr_mark!("cmd.duplicate_entries"), None, true).toggles(setting!(list.show_duplicate_entries)).by(Owner::List).on(Window),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true).toggles(setting!(list.show_thumbnails)).by(Owner::List).on(Window),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true).toggles(setting!(list.alternating_rows)).by(Owner::List).on(Window),
     sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).glyph(Glyph::NavPane).by(Owner::Pane).on(Window),

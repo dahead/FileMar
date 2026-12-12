@@ -133,7 +133,8 @@ impl Calendar {
             (vcx.core.view_sender(super::ID), vcx.core.content().shared(), vcx.host().dir_reader());
         let started = filemar_ui_base::worker::spawn("calendar-patch", move || {
             let volumes = reader.volumes(&root);
-            let shown = listing.ixs().filter(|&i| !listing[i].is_removed());
+            // Each name once: an entry the folder lists again stands for a file counted already.
+            let shown = listing.ixs().filter(|&i| !listing[i].is_removed() && !listing[i].repeats_name());
             let items = shown.map(|i| RootItem { name: listing.os_name(i), meta: listing.meta(i) });
             let mut scan_new = |name: &std::ffi::OsStr, attrs: Attrs| {
                 let path = root.join(name);

@@ -2,7 +2,7 @@
 //! ([`shown_order`]), and which of them are selected ([`Selection`]). Both work on item indices, so they survive
 //! sorting and filtering, and allocate nothing per item.
 
-use super::{Filter, ItemIx, ItemVec, Listing, Row, Rows};
+use super::{FileItem, Filter, ItemIx, ItemVec, Listing, Row, Rows};
 
 /// Whether a list shows hidden items.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -24,6 +24,49 @@ impl Hidden {
             Hidden::Show => true,
             Hidden::Hide => !item_hidden,
         }
+    }
+}
+
+/// Whether a list shows the entries a folder lists a second time
+/// ([`FileSystemError::DuplicateEntry`](super::FileSystemError::DuplicateEntry)).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DuplicateEntries {
+    Show,
+    #[default]
+    Hide,
+}
+
+impl DuplicateEntries {
+    /// From the stored setting `show_duplicate_entries`.
+    pub fn from_show_duplicate_entries(show: bool) -> DuplicateEntries {
+        if show { DuplicateEntries::Show } else { DuplicateEntries::Hide }
+    }
+
+    /// Whether an item that is a duplicate entry (`item_duplicate`) or not is shown.
+    pub fn shows(self, item_duplicate: bool) -> bool {
+        match self {
+            DuplicateEntries::Show => true,
+            DuplicateEntries::Hide => !item_duplicate,
+        }
+    }
+}
+
+/// Which of a folder's items a list shows before any filter: the hidden ones and the duplicate entries, each by its
+/// own switch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Visibility {
+    pub hidden: Hidden,
+    pub duplicates: DuplicateEntries,
+}
+
+impl Visibility {
+    pub fn shows(self, item: &FileItem) -> bool {
+        self.hidden.shows(item.is_hidden()) && self.duplicates.shows(item.is_duplicate_entry())
+    }
+
+    /// Every item of `l` is shown: none needs to be looked at.
+    fn shows_all(self, l: &Listing) -> bool {
+        self.hidden == Hidden::Show && (self.duplicates == DuplicateEntries::Show || l.duplicate_entries() == 0)
     }
 }
 
@@ -49,24 +92,24 @@ pub enum SelectGesture {
 }
 
 /// The shown order into `out` (replaced, its storage kept): the items of `order` (all items, sorted) that are
-/// visible (hidden ones only with [`Hidden::Show`]) and pass `filter` (`None`: every item), or are folders `keep`
-/// holds on to although the filter drops them (the landscape's folders with matches below them).
+/// visible by `visibility` (hidden items, duplicate entries) and pass `filter` (`None`: every item), or are folders
+/// `keep` holds on to although the filter drops them (the landscape's folders with matches below them).
 pub fn shown_order(
     l: &Listing,
     order: &[ItemIx],
-    hidden: Hidden,
+    visibility: Visibility,
     filter: Option<&Filter>,
     keep: impl Fn(ItemIx) -> bool,
     out: &mut Vec<ItemIx>,
 ) {
     out.clear();
-    if filter.is_none() && hidden == Hidden::Show {
+    if filter.is_none() && visibility.shows_all(l) {
         out.extend_from_slice(order);
         return;
     }
     // Tested in arena order, then picked in `order`: walking a sorted order touches the items and names at random,
     // a cache miss each (100k items: ~10 ms instead of ~1 ms); the bitmap of one bit per item stays in the cache.
-    let visible = |i: ItemIx| hidden.shows(l[i].is_hidden());
+    let visible = |i: ItemIx| visibility.shows(&l[i]);
     let mut shown = vec![0u64; l.items().len().div_ceil(64)];
     for i in l.ixs() {
         if visible(i) && filter.is_none_or(|f| f.matches(l, i) || keep(i)) {

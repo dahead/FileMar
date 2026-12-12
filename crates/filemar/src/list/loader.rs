@@ -155,7 +155,7 @@ impl Loader {
                 Place::Remote(remote) => read_remote(remote, &mut visit, &stop),
                 // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
                 Place::Folder(local) => {
-                    reader.read_dir_until(local, &mut visit, &stop).map_err(|e| ReadError::of_folder(e.into()))
+                    reader.list_dir(local, &mut visit, &stop).map_err(|e| ReadError::of_folder(e.into()))
                 }
                 // An archive whose file cannot be found; the jobs view and a saved search's results are no folder
                 // to read (the search finds the results).

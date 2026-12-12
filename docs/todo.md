@@ -474,38 +474,3 @@ Gemeldet am 2026-12-12: Thumbnails entstehen wie in anderen Dateimanagern erst, 
 einem Ordner mit vielen Videos muss der Nutzer darum alle paar Sekunden weiterscrollen, bis alle Vorschauen
 erstellt sind; das ist unpraktisch. Die Thumbnails des gezeigten Ordners sollen im Hintergrund weiter entstehen,
 auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. Hängt mit Punkt 15 zusammen.
-
-## 17. Doppelte Einträge eines Ordners
-
-Gemeldet am 2026-12-12: manche Dateien stehen in jeder Ansicht doppelt, und filemar zeigt mehr Elemente als Thunar.
-Ursache ist das Dateisystem, nicht filemar: auf einer per USB angeschlossenen ext4-Platte liefert der Kernel beim
-Aufzählen eines Ordners 186 von 3653 Namen zweimal, jeweils mit derselben Datei (Inode), bei jeder Leseart und
-Puffergröße. filemar zeigt, was der Kernel liefert; Thunar fasst gleiche Namen zusammen. Eine lesende Prüfung
-des ausgehängten Dateisystems (`e2fsck -fn`) meldet keinen Fehler: auf der Platte steht jeder Eintrag einmal, das
-Doppel entsteht erst beim Aufzählen durch den Kernel. Vermutet, nicht belegt: das Dateisystem stammt von einem
-Synology-Gerät (Bezeichnung `1.42.6-5967`), dessen Verzeichnisindex der normale Kernel nicht ganz richtig liest.
-
-Vorgeschlagen, noch nicht beschlossen:
-
-- **Erkennen beim Lesen:** der Ordnerleser markiert einen Eintrag als Wiederholung, wenn derselbe Name im selben
-  Ordner schon einmal kam. Das wird ein eigenes Attribut des Elements, wie „versteckt". Unter Windows liefert das
-  System solche Doppel nicht, dort bleibt das Attribut ungenutzt.
-- **Anzeige:** Wiederholungen sind standardmäßig ausgeblendet. Eine Einstellung „Doppelte Einträge anzeigen" (bei
-  „Versteckte Elemente") zeigt sie blass und mit einem kleinen Warnzeichen am Icon, unterscheidbar von normalen
-  und von versteckten Dateien.
-- **Hinweis:** enthält der gezeigte Ordner Wiederholungen, steht in der Statuszeile, wie viele ausgeblendet sind.
-  Kein Dialog, und kein Rat, das Dateisystem zu prüfen: die Prüfung fand im gemeldeten Fall nichts.
-- **Rechnen und Arbeiten:** Ordnergrößen, Suche, Vergleichen und Dateioperationen überspringen Wiederholungen
-  immer, unabhängig von der Einstellung; sonst stimmt die Größe nicht, und Kopieren oder Löschen fasst dieselbe
-  Datei zweimal an.
-- **Zwei verschiedene Dateien unter einem Namen** (gleiche Namen, verschiedene Inodes): nicht ausblenden, sondern
-  beide mit Warnzeichen zeigen; eine der beiden ist über ihren Namen nicht erreichbar. Öffnen und
-  Dateioperationen treffen die erreichbare.
-- **Andere Dateisystemfehler:** nicht eigens behandelt; was sich nicht lesen lässt, zeigt filemar schon als
-  Lesefehler des Ordners oder als Element ohne Angaben.
-
-Offen:
-
-- **Verschiedene Thumbnails eines Doppels:** in der Videoansicht zeigten die beiden Kacheln eines doppelten
-  Eintrags verschiedene Bilder desselben Videos, obwohl Name, Größe und Änderungszeit gleich sind und beide damit
-  dasselbe Thumbnail bekommen müssten. Ursache unbekannt.

@@ -111,6 +111,8 @@ pub(crate) enum Cmd {
     /// A command of a view (its spec declares it; the shown view runs and answers it).
     ForView(filemar_view::view_cmd::ViewCmd),
     HiddenItems,
+    /// Shows the entries a folder lists a second time (a setting).
+    DuplicateEntries,
     ShowThumbnails,
     /// The details view shades every other row (a setting).
     AlternatingRows,
