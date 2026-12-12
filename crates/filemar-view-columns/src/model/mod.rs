@@ -1,7 +1,7 @@
 //! The column view's UI-free model: the folders on the way to the shown folder ([`ColumnChain`]), what a column
 //! is for ([`ColumnRole`], [`ColumnId`]), what a column the view reads itself shows ([`SideListing`] by
 //! [`ListingRules`], [`SideState`], [`ReadFailure`], [`read_side`], the last ones kept in a [`ListingCache`]), where the columns lie and what lies under a
-//! point ([`Strip`], [`StripHit`]), how wide a column is ([`ColumnWidth`]), how large the rows' icons are
+//! point ([`Strip`], [`StripHit`]), how wide a column is ([`ColumnWidth`], for single folders [`FolderWidths`]), how large the rows' icons are
 //! ([`IconSize`]), kept in the view's section of the tab's look ([`ColumnsLook`]), and the view's section of the
 //! settings ([`ColumnsSection`]) with the click that changes the folder ([`SideClick`]).
 
@@ -21,4 +21,4 @@ pub(crate) use listing::{ListingRules, ReadFailure, SideListing, SideState, read
 pub(crate) use look::{ColumnsLook, IconSize};
 pub(crate) use role::{ColumnId, ColumnRole};
 pub(crate) use strip::{Strip, StripHit};
-pub(crate) use width::ColumnWidth;
+pub(crate) use width::{ColumnWidth, FolderWidths};

@@ -1,5 +1,6 @@
 //! The column view's rows on the settings pages: its section of the Special views page, with the click that makes
-//! a side column change the folder and the width of the columns.
+//! a side column change the folder and the standard width of a column (the width of every column whose folder has
+//! none of its own).
 
 use super::PREFS;
 use crate::model::ColumnWidth;
@@ -14,8 +15,8 @@ pub(super) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: None };
 fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     r.section(t(super::SPEC.modes[0].label));
     let p = PREFS.get(views);
-    // The steps, and the stored width also where it is none of them (set by dragging a divider), so the row shows
-    // what is stored.
+    // The steps, and the stored width also where it is none of them (an earlier version stored the width a divider
+    // was dragged to), so the row shows what is stored.
     let mut widths = ColumnWidth::STEPS.to_vec();
     if !widths.contains(&p.width()) {
         widths.push(p.width());

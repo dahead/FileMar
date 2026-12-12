@@ -1,6 +1,8 @@
-//! How a side column changes the tab's folder, and the view's section of the settings.
+//! How a side column changes the tab's folder, and the view's section of the settings: that click, the standard
+//! width of a column and the widths of single folders' columns.
 
-use super::ColumnWidth;
+use super::{ColumnWidth, FolderWidths};
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
@@ -30,16 +32,31 @@ impl Choice for SideClick {
 #[serde(default)]
 pub(crate) struct ColumnsSection {
     pub(crate) side_click: SideClick,
+    /// The standard width: the width of a column whose folder has none of its own.
     width: ColumnWidth,
+    /// The widths the user gave the columns of single folders.
+    widths: FolderWidths,
 }
 
 impl ColumnsSection {
-    /// The width of every column, within its limits (a file another version wrote may hold any width).
+    /// The standard width, within its limits (a file another version wrote may hold any width).
     pub(crate) fn width(&self) -> ColumnWidth {
         ColumnWidth::points(self.width.as_points())
     }
 
     pub(crate) fn set_width(&mut self, width: ColumnWidth) {
         self.width = width;
+    }
+
+    /// The width of the column of `folder`: its own, else the standard width (also for `None`, a column that
+    /// shows no folder on this computer).
+    pub(crate) fn width_of(&self, folder: Option<&LocalPath>, case: PathCase) -> ColumnWidth {
+        folder.and_then(|folder| self.widths.of(folder, case)).unwrap_or(self.width())
+    }
+
+    /// Gives the column of `folder` a width of its own; the standard width takes it away again.
+    pub(crate) fn give_width(&mut self, folder: LocalPath, width: ColumnWidth, case: PathCase) {
+        let standard = self.width();
+        self.widths.give(folder, width, standard, case);
     }
 }

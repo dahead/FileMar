@@ -379,11 +379,12 @@ Offen:
 - **Vorschaubereich beim Betreten:** ob der Wechsel in die Spaltenansicht den Vorschaubereich von sich aus zeigt,
   wenn er gerade verborgen ist (und beim Verlassen wieder verbirgt), oder ob er bleibt, wie der Nutzer ihn mit
   Alt+P gestellt hat.
+- **Eigene Breite zurücknehmen:** die Breite, die ein Ordner durch Ziehen am Trenner oder den Doppelklick darauf
+  bekommen hat (gemerkt je Ordner, die letzten 200), geht nur wieder weg, indem man die Spalte genau auf die
+  Standardbreite zieht; ein Befehl dafür fehlt, auch einer für alle Ordner zugleich.
 
 Später:
 
-- **Eigene Breite je Spalte** (gewünscht am 2026-12-11): jeder Trenner ändert nur seine Spalte; zu klären, ob die
-  Breite nach Ebene oder nach Ordner gemerkt wird.
 - Kontextmenü, Umbenennen und Ziehen aus Eltern- und Vorschauspalten.
 - Elternspalten in Archiven und auf Servern (jede kostet eine Auflistung).
 - Watcher für die Seitenspalten.

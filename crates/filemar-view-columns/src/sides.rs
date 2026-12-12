@@ -115,6 +115,15 @@ impl SideColumn {
         (at >= 0.0 && (at as usize) < side.shown().len()).then_some(at as usize)
     }
 
+    /// The names of the shown items (none while the folder is not read).
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        let side = match &self.state {
+            SideState::Ready(side) => Some(side),
+            SideState::Loading | SideState::Failed(_) => None,
+        };
+        side.into_iter().flat_map(|side| side.shown().iter().map(|&item| side.listing().name(item)))
+    }
+
     /// The item shown in row `row`.
     pub(crate) fn item(&self, row: usize) -> Option<SideItem> {
         let SideState::Ready(side) = &self.state else { return None };
@@ -217,6 +226,16 @@ impl Sides {
         ColumnId::new(self.ancestors.len() + 1)
     }
 
+    /// The shown folder, if it is one on this computer.
+    pub(crate) fn folder(&self) -> Option<&LocalPath> {
+        self.made_for.as_ref().map(|(folder, _)| folder)
+    }
+
+    /// The folder column `id` shows (`None`: no column there, or the shown one is no folder on this computer).
+    pub(crate) fn folder_of(&self, id: ColumnId) -> Option<&LocalPath> {
+        if id == self.active() { self.folder() } else { self.column(id).map(|column| &column.folder) }
+    }
+
     /// The side column at `id` (`None`: the shown folder's column, or none).
     pub(crate) fn column(&self, id: ColumnId) -> Option<&SideColumn> {
         if id == self.peek_id() { self.peek.as_ref() } else { self.ancestors.get(id.position()) }
@@ -227,6 +246,13 @@ impl Sides {
     }
 
     /// Every side column with its place in the strip, from the left.
+    pub(crate) fn columns(&self) -> impl Iterator<Item = (ColumnId, &SideColumn)> {
+        let peek = self.peek_id();
+        let ancestors = self.ancestors.iter().enumerate().map(|(at, column)| (ColumnId::new(at), column));
+        ancestors.chain(self.peek.iter().map(move |column| (peek, column)))
+    }
+
+    /// [`Self::columns`], to change them.
     pub(crate) fn columns_mut(&mut self) -> impl Iterator<Item = (ColumnId, &mut SideColumn)> {
         let peek = self.peek_id();
         let ancestors = self.ancestors.iter_mut().enumerate().map(|(at, column)| (ColumnId::new(at), column));

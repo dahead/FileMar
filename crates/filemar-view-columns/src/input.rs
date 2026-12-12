@@ -3,14 +3,15 @@
 //! column's folder and selects the row's item (a single click or only a double click, by the setting), a double
 //! click on a file opens it, a middle click on a folder opens it in a new tab; its scroll bar can be dragged, and
 //! the wheel scrolls it. Shift+wheel and a sideways wheel scroll the strip. Dragging the line at a column's right
-//! edge changes the width of every column; it reaches the settings on release. A click on the free ground beside the
+//! edge changes the width of that column; on release the settings keep it as the width of the column's folder. A
+//! double click on the line fits the column to its longest name. A click on the free ground beside the
 //! columns lets the selection go, a right click there opens the context menu of the shown folder.
 
-use super::Columns;
-use crate::model::{ColumnId, ColumnRole, SideClick, StripHit};
+use super::{Columns, Resize};
+use crate::model::{ColumnId, ColumnRole, ColumnWidth, SideClick, StripHit};
 use crate::sides::{DropAt, SideItem};
 use crate::theme as tc;
-use filemar_fs::path::{ItemLocation, ItemPath, Place};
+use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
@@ -25,26 +26,35 @@ impl Columns {
     /// are the list's).
     pub(crate) fn hit(&self, p: V2) -> StripHit {
         let Some(strip) = &self.strip else { return StripHit::Outside };
-        // A column that is shown has a line at its right edge; the free room kept for the peek column has none.
-        let shown = |column: &ColumnId| *column == self.sides.active() || self.sides.column(*column).is_some();
+        // A column that shows a folder on this computer has a line to drag at its right edge; the free room kept
+        // for the peek column has none.
+        let shown = |column: &ColumnId| self.sides.folder_of(*column).is_some();
         if let Some(column) = strip.divider_at(p, m::COLUMN_GRIP).filter(shown) {
             return StripHit::Divider(column);
         }
         strip.hit(p, |column| self.sides.column(column)?.row_at(p))
     }
 
-    /// The divider was let go: the columns' width as shown goes into the settings.
+    /// The divider was let go: the width its column has now goes into the settings, as its folder's own.
     fn resized(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        self.resize = None;
-        let Some(width) = self.live.take() else { return };
-        vcx.host().change_views(cx, &mut |views| super::PREFS.change(views, |p| p.set_width(width)));
+        if let Some(Resize { folder, width: Some(width), .. }) = self.resize.take() {
+            self.give_width(vcx, folder, width, cx);
+        }
+        vcx.notify();
+    }
+
+    /// Gives the column of `folder` the width `width` in the settings.
+    pub(crate) fn give_width(&mut self, vcx: &mut ViewMut<'_>, folder: LocalPath, width: ColumnWidth, cx: &mut App) {
+        let case = vcx.host().path_case();
+        vcx.host()
+            .change_views(cx, &mut |views| super::PREFS.change(views, |p| p.give_width(folder.clone(), width, case)));
         self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
         vcx.notify();
     }
 
     /// The side column under window point `p`.
     fn side_at(&self, p: V2) -> Option<ColumnId> {
-        self.strip?.column_at(p).filter(|&column| self.sides.column(column).is_some())
+        self.strip.as_ref()?.column_at(p).filter(|&column| self.sides.column(column).is_some())
     }
 
     /// Where a file drag at window point `p` over a side column would land: the folder of the row under it, else
@@ -117,9 +127,15 @@ impl ViewMouse for Columns {
         if left
             && let StripHit::Divider(column) = self.hit(p)
             && let Some(strip) = &self.strip
+            && let Some(folder) = self.sides.folder_of(column).cloned()
         {
-            // The strip stays where it is while the columns change their width under the pointer.
-            (self.resize, self.slide) = (Some(column), Some(strip.scroll()));
+            if e.click_count >= 2 {
+                self.fit = Some(folder);
+            } else {
+                // The strip stays where it is while the column changes its width under the pointer.
+                self.slide = Some(strip.scroll());
+                self.resize = Some(Resize { column, folder, width: None });
+            }
             vcx.notify();
             return PressTo::Taken;
         }
@@ -165,10 +181,10 @@ impl ViewMouse for Columns {
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut App) -> Option<RowsMove> {
         let p = V2::from_point(e.position);
-        if let Some(divider) = self.resize {
+        if let Some(resize) = &mut self.resize {
             match (e.pressed_button == Some(MouseButton::Left), &self.strip) {
                 (true, Some(strip)) => {
-                    self.live = Some(strip.width_for(divider, p.x));
+                    resize.width = Some(strip.width_for(resize.column, p.x));
                     vcx.notify();
                 }
                 _ => self.resized(vcx, cx),

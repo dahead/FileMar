@@ -1037,7 +1037,7 @@ msgid "columns.width"
 msgstr "Column width"
 
 msgid "columns.width_help"
-msgstr "The width of every column, in points. Dragging the line between two columns changes it too."
+msgstr "The width of a column whose folder has none of its own, in points. Dragging the line at a column's right edge gives that folder a width of its own; a double click on the line fits the column to its longest name."
 
 msgid "common.about_filemar"
 msgstr "About filemar"

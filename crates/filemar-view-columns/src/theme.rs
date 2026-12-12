@@ -1,4 +1,4 @@
-//! Sizes and colors of the column view (this crate): columns of one width side by side, a hairline between them,
+//! Sizes and colors of the column view (this crate): columns side by side, a hairline between them,
 //! rows as high as the details view's with a small arrow at the right end of a folder's row. The active column's
 //! ground is a trace lighter than the others'; in a parent folder's column the row the way leads through lies on
 //! gray, and the peek column's names are in the secondary text color.

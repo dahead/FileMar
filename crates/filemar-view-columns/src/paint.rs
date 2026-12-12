@@ -4,10 +4,11 @@
 
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
-use crate::model::{ColumnRole, IconSize, SideState, Strip, StripHit};
+use crate::model::{ColumnId, ColumnRole, ColumnWidth, IconSize, SideState, Strip, StripHit};
 use crate::sides::{DropAt, SideColumn};
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -66,8 +67,16 @@ impl Columns {
         // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
         let active = self.sides.active();
         let slots = active.position() + 1 + usize::from(self.sides.local());
-        let width = self.live.unwrap_or(self.prefs.width());
-        let resting = Strip::resting(area, width, slots, active);
+        let case = vcx.host().path_case();
+        // Each column as wide as its folder has it; the one whose divider is dragged follows the pointer.
+        let widths: Vec<ColumnWidth> = (0..slots)
+            .map(|at| {
+                let folder = self.sides.folder_of(ColumnId::new(at));
+                let dragged = self.resize.as_ref().filter(|resize| Some(&resize.folder) == folder);
+                dragged.and_then(|resize| resize.width).unwrap_or_else(|| self.prefs.width_of(folder, case))
+            })
+            .collect();
+        let resting = Strip::resting(area, widths.iter().copied(), active);
         let (now, glide) = (filemar_ui_base::anim::now(), self.motion.duration(tc::STRIP_GLIDE));
         let scroll = match self.slide {
             // Scrolled by the user: it stays there, and a later glide starts from there.
@@ -83,13 +92,15 @@ impl Columns {
             }
         };
         let gliding = self.slide.is_none() && self.glide.is_some_and(|anim| anim.is_moving(now, glide));
-        let strip = Strip::new(area, width, slots, scroll);
-        self.strip = Some(strip);
+        let strip = Strip::new(area, widths, scroll);
+        self.strip = Some(strip.clone());
         let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
         vcx.core.pointer_mut().pos = pointer.at;
         let old_tip = vcx.core.pointer().tip.map(|t| t.1);
         vcx.core.pointer_mut().tip = None;
         let (scale, list, palette) = (window.scale_factor(), vcx.core.list_id(), vcx.core.palette());
+        let fit = self.fit.take();
+        let mut fitted = None;
         with_icons(vcx.host(), cx, |icons, cx| {
             let generation = vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
@@ -114,7 +125,14 @@ impl Columns {
             if ic.icons.take_missed() {
                 ic.icons.wait(list);
             }
+            if let Some(folder) = fit {
+                let width = self.fitting(vcx, &mut pt, &folder, icon);
+                fitted = width.map(|width| (folder, width));
+            }
         });
+        if let Some((folder, width)) = fitted {
+            self.give_width(vcx, folder, width, cx);
+        }
         if vcx.core.pointer().tip.map(|t| t.1) != old_tip {
             vcx.notify(); // the tooltip target moved (render places it)
         }
@@ -128,6 +146,30 @@ impl Columns {
 }
 
 impl Columns {
+    /// The width that shows every name of the column of `folder` in full, for icons of `icon` points (`None`: no
+    /// column shows the folder, or it has no items to go by).
+    fn fitting(&self, vcx: &ViewMut<'_>, pt: &mut Painter, folder: &LocalPath, icon: f32) -> Option<ColumnWidth> {
+        // What a row needs besides its name: the margins, the icon, the arrow and the column's hairline.
+        let beside = 2.0 * m::LIST_MARGIN + 2.0 * m::CELL_PAD + icon + m::ICON_GAP + tc::ARROW_ROOM + tc::DIVIDER;
+        let ink = vcx.core.palette().text;
+        let mut longest: Option<f32> = None;
+        // Names wider than the widest column need no measuring: the column gets no wider.
+        let mut measure = |name: &str| {
+            if longest.is_none_or(|longest| longest + beside < ColumnWidth::MAX) {
+                let width = f32::from(pt.shape(name, Size::Body, ink).width());
+                longest = Some(longest.map_or(width, |longest| longest.max(width)));
+            }
+        };
+        if self.sides.folder() == Some(folder) {
+            let core = &*vcx.core;
+            core.shown().view().iter().for_each(|&item| measure(core.listing().name(item)));
+        } else {
+            let (_, side) = self.sides.columns().find(|(_, side)| side.folder == *folder)?;
+            side.names().for_each(&mut measure);
+        }
+        longest.map(|longest| ColumnWidth::points((longest + beside).ceil()))
+    }
+
     /// After Right went into a folder: once its items are there, the cursor goes to the first of them.
     fn select_first(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(folder) = &self.enter_first else { return };
