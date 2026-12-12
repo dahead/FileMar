@@ -480,7 +480,10 @@ auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. 
 Gemeldet am 2026-12-12: manche Dateien stehen in jeder Ansicht doppelt, und filemar zeigt mehr Elemente als Thunar.
 Ursache ist das Dateisystem, nicht filemar: auf einer per USB angeschlossenen ext4-Platte liefert der Kernel beim
 Aufzählen eines Ordners 186 von 3653 Namen zweimal, jeweils mit derselben Datei (Inode), bei jeder Leseart und
-Puffergröße. filemar zeigt, was der Kernel liefert; Thunar fasst gleiche Namen zusammen.
+Puffergröße. filemar zeigt, was der Kernel liefert; Thunar fasst gleiche Namen zusammen. Eine lesende Prüfung
+des ausgehängten Dateisystems (`e2fsck -fn`) meldet keinen Fehler: auf der Platte steht jeder Eintrag einmal, das
+Doppel entsteht erst beim Aufzählen durch den Kernel. Vermutet, nicht belegt: das Dateisystem stammt von einem
+Synology-Gerät (Bezeichnung `1.42.6-5967`), dessen Verzeichnisindex der normale Kernel nicht ganz richtig liest.
 
 Vorgeschlagen, noch nicht beschlossen:
 
@@ -490,8 +493,8 @@ Vorgeschlagen, noch nicht beschlossen:
 - **Anzeige:** Wiederholungen sind standardmäßig ausgeblendet. Eine Einstellung „Doppelte Einträge anzeigen" (bei
   „Versteckte Elemente") zeigt sie blass und mit einem kleinen Warnzeichen am Icon, unterscheidbar von normalen
   und von versteckten Dateien.
-- **Hinweis:** enthält der gezeigte Ordner Wiederholungen, steht in der Statuszeile, wie viele ausgeblendet sind
-  und dass das Dateisystem geprüft werden sollte. Kein Dialog.
+- **Hinweis:** enthält der gezeigte Ordner Wiederholungen, steht in der Statuszeile, wie viele ausgeblendet sind.
+  Kein Dialog, und kein Rat, das Dateisystem zu prüfen: die Prüfung fand im gemeldeten Fall nichts.
 - **Rechnen und Arbeiten:** Ordnergrößen, Suche, Vergleichen und Dateioperationen überspringen Wiederholungen
   immer, unabhängig von der Einstellung; sonst stimmt die Größe nicht, und Kopieren oder Löschen fasst dieselbe
   Datei zweimal an.
