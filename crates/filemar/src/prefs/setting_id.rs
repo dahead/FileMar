@@ -41,6 +41,7 @@ pub(crate) enum AppSetting {
     DateFormat,
     Language,
     AddressBar,
+    ContextMenuStyle,
     ReduceMotion,
     MaxFolderViews,
     NewTabPosition,

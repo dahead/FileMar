@@ -1,7 +1,7 @@
-//! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, separators, the open submenu beside its
-//! entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
+//! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, rows of choices (words on small
+//! buttons, icons over their labels, color dots), separators, the open submenu beside its entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
 
-use super::entry::{Check, Emphasis, ItemRole, MenuEntry, MenuHint};
+use super::entry::{Check, ChoiceFace, Emphasis, ItemRole, MenuChoice, MenuEntry, MenuHint};
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -25,7 +25,7 @@ impl Render for PopupMenu {
             checks: look.entries.iter().any(|e| match e {
                 MenuEntry::Item { check, .. } => *check != Check::None,
                 MenuEntry::Submenu { checked, .. } => *checked,
-                MenuEntry::Header { .. } | MenuEntry::Separator => false,
+                MenuEntry::Header { .. } | MenuEntry::Choices { .. } | MenuEntry::Separator => false,
             }),
             dots: look.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. })),
         };
@@ -136,6 +136,7 @@ fn row_of(
     match entry {
         MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
         MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
+        MenuEntry::Choices { label, choices } => choices_row(look, i, label.clone(), choices, columns, p, cx),
         MenuEntry::Item { label, hint, check, role, dot, middle, emphasis, tooltip, indent } => {
             let (middle, tooltip) = (middle.clone(), tooltip.clone());
             row(RowLook {
@@ -195,6 +196,110 @@ fn row_of(
             .into_any_element()
         }
     }
+}
+
+/// Height of a row of icons over their labels.
+const ICON_ROW_HEIGHT: f32 = 48.0;
+/// Height of a word's button and diameter of a color dot's ring in a row of choices.
+const WORD_HEIGHT: f32 = 22.0;
+const SWATCH_SIZE: f32 = 18.0;
+
+/// Entry `i` as a row of choices after `label`: each choice highlights under the pointer or the keyboard and is
+/// chosen by a click.
+fn choices_row(
+    look: &MenuLook<'_>,
+    i: usize,
+    label: Option<SharedString>,
+    choices: &[MenuChoice],
+    columns: Columns,
+    p: &Palette,
+    cx: &mut Context<PopupMenu>,
+) -> AnyElement {
+    let icons = choices.iter().any(|c| matches!(c.face, ChoiceFace::Icon(_)));
+    let mut row = div()
+        .flex()
+        .items_center()
+        .h(px(if icons { ICON_ROW_HEIGHT } else { m::MENU_ITEM_HEIGHT }))
+        .gap(px(if icons { 2.0 } else { 4.0 }))
+        .when(!icons, |d| d.pl(px(8.0)).pr(px(4.0)));
+    if let Some(label) = label {
+        // The label starts flush with the other rows' labels.
+        row = row
+            .when(columns.checks, |d| d.child(div().flex_none().w(px(18.0))))
+            .when(columns.dots, |d| d.child(div().flex_none().w(px(14.0))))
+            .child(div().flex_1().pr(px(12.0)).whitespace_nowrap().child(label));
+    }
+    for (j, choice) in choices.iter().enumerate() {
+        let highlighted = look.hovered == Some(i) && look.choice == j && choice.enabled;
+        let face = match choice.face {
+            ChoiceFace::Word => div()
+                .flex()
+                .items_center()
+                .h(px(WORD_HEIGHT))
+                .px(px(8.0))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .bg(mix(p.popup, p.text, if highlighted { 0.2 } else { 0.08 }))
+                .whitespace_nowrap()
+                .child(choice.label.clone()),
+            ChoiceFace::Icon(glyph) => {
+                let color = if choice.enabled { p.text } else { p.text_tertiary };
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(3.0))
+                    .h_full()
+                    .px(px(6.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .when(highlighted, |d| d.bg(mix(p.popup, p.text, 0.08)))
+                    .text_color(color)
+                    .text_size(px(m::FONT_SMALL))
+                    .whitespace_nowrap()
+                    .child(crate::toolbar::glyphs::icon(glyph, color, false))
+                    .child(choice.label.clone())
+            }
+            ChoiceFace::Swatch(color) => {
+                // The ring shows the color in effect, or the one about to be chosen.
+                let ring = if highlighted {
+                    Some(p.accent)
+                } else if choice.current {
+                    Some(p.text)
+                } else {
+                    None
+                };
+                let dot = div().size(px(SWATCH_SIZE - 6.0)).rounded_full().map(|d| match color {
+                    Some(c) => d.bg(c),
+                    None => d.border_1().border_color(p.text_secondary),
+                });
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(SWATCH_SIZE))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(ring.unwrap_or(p.popup))
+                    .child(dot)
+            }
+        };
+        let tooltip = matches!(choice.face, ChoiceFace::Swatch(_)).then(|| choice.label.clone());
+        row = row.child(
+            face.id(("menu-choice", i * 64 + j))
+                .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                    if *over {
+                        this.hover_choice(i, j, window, cx);
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.choose_choice(i, j, window, cx)))
+                // The press that opened the menu held down: its release here chooses (it is no click here).
+                .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
+                .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip))),
+        );
+    }
+    row.into_any_element()
 }
 
 /// A header row: the label on a chip in `color` (tab groups), else in small secondary text; `gap`: space above it.

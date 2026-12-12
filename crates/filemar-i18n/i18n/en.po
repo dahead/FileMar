@@ -2564,8 +2564,41 @@ msgstr "The trash cannot be read: {}"
 msgid "list.zoom_level"
 msgstr "Zoom: {}"
 
+msgid "menu.copy_as"
+msgstr "Copy as"
+
 msgid "menu.open_in"
 msgstr "Open in"
+
+msgid "menu.shelf_here"
+msgstr "Shelf to here"
+
+msgid "menu.to_folder"
+msgstr "To folder …"
+
+msgid "menu.to_other_half"
+msgstr "To other half"
+
+msgid "menu.word_folder"
+msgstr "Folder"
+
+msgid "menu.word_group"
+msgstr "Group"
+
+msgid "menu.word_move"
+msgstr "Move"
+
+msgid "menu.word_path"
+msgstr "Path"
+
+msgid "menu.word_tab"
+msgstr "Tab"
+
+msgid "menu.word_text_file"
+msgstr "Text file"
+
+msgid "menu.word_window"
+msgstr "Window"
 
 msgid "metro.denied"
 msgstr "No access"
@@ -3763,6 +3796,21 @@ msgstr "Columns of the details view"
 
 msgid "prefs.confirm_delete_permanently"
 msgstr "Confirm before deleting permanently"
+
+msgid "prefs.context_menu"
+msgstr "Context menu"
+
+msgid "prefs.context_menu_classic"
+msgstr "Classic"
+
+msgid "prefs.context_menu_modern"
+msgstr "Modern"
+
+msgid "prefs.context_menu_style"
+msgstr "Context menu of the file list"
+
+msgid "prefs.context_menu_style_help"
+msgstr "Modern shows cut, copy, paste, rename and delete as a row of buttons and commands that belong together in one row. Classic shows every command as a line of its own."
 
 msgid "prefs.copy_filemar_was_installed"
 msgstr "This copy of filemar was installed by a package manager, which also updates it."

@@ -89,6 +89,8 @@ pub(crate) struct PopupMenu {
     focus: FocusHandle,
     /// Highlighted entry (pointer or keyboard).
     hovered: Option<usize>,
+    /// The highlighted choice while the highlighted entry is a row of choices.
+    choice: usize,
     /// Open submenu: entry index and its menu.
     sub: Option<(usize, Entity<PopupMenu>)>,
     /// Width of the label column (menus are at least `MENU_MIN_WIDTH` wide).
@@ -111,6 +113,8 @@ pub(super) struct MenuLook<'a> {
     pub(super) focus: &'a FocusHandle,
     /// Highlighted entry (pointer or keyboard).
     pub(super) hovered: Option<usize>,
+    /// The highlighted choice while the highlighted entry is a row of choices.
+    pub(super) choice: usize,
     /// Open submenu: entry index and its menu.
     pub(super) sub: Option<(usize, &'a Entity<PopupMenu>)>,
     pub(super) min_width: Pixels,
@@ -132,6 +136,7 @@ impl PopupMenu {
             entries: Rc::new(entries),
             focus: cx.focus_handle(),
             hovered: None,
+            choice: 0,
             sub: None,
             min_width: px(m::MENU_MIN_WIDTH),
             max_height: None,
@@ -162,6 +167,10 @@ impl PopupMenu {
     /// Highlights entry `index` (the current item of a picker).
     pub(crate) fn highlight(&mut self, index: usize) {
         self.hovered = Some(index);
+        // A row of choices starts at its first choice that can be chosen.
+        if let Some(MenuEntry::Choices { choices, .. }) = self.entries.get(index) {
+            self.choice = choices.iter().position(|c| c.enabled).unwrap_or(0);
+        }
         self.scroll.scroll_to_item(index);
     }
 
@@ -183,6 +192,7 @@ impl PopupMenu {
             entries: &self.entries,
             focus: &self.focus,
             hovered: self.hovered,
+            choice: self.choice,
             sub: self.sub.as_ref().map(|(i, menu)| (*i, menu)),
             min_width: self.min_width,
             max_height: self.max_height,
@@ -222,8 +232,44 @@ impl PopupMenu {
                 action(window, cx);
             }
             Some(MenuEntry::Submenu { .. }) => self.open_sub(index, window, cx),
+            Some(MenuEntry::Choices { choices, .. }) => {
+                if let Some(choice) = choices.get(self.choice).filter(|c| c.enabled) {
+                    let action = choice.action.clone();
+                    cx.emit(MenuEvent::Dismissed);
+                    action(window, cx);
+                }
+            }
             _ => {}
         }
+    }
+
+    /// The pointer is over choice `choice` of the row of choices `index`.
+    pub(super) fn hover_choice(&mut self, index: usize, choice: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.hover(index, window, cx);
+        self.choice = choice;
+    }
+
+    /// A click on choice `choice` of the row of choices `index`.
+    pub(super) fn choose_choice(&mut self, index: usize, choice: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.hovered = Some(index);
+        self.choice = choice;
+        self.choose(index, window, cx);
+    }
+
+    /// Left or Right in a row of choices: the highlight goes to the next choice that way that can be chosen;
+    /// `false` when the highlighted entry is no such row or has no further choice that way.
+    fn step_choice(&mut self, step: Step, cx: &mut Context<Self>) -> bool {
+        let Some(MenuEntry::Choices { choices, .. }) = self.hovered.and_then(|i| self.entries.get(i)) else {
+            return false;
+        };
+        let next = match step {
+            Step::Next => (self.choice + 1..choices.len()).find(|&j| choices[j].enabled),
+            Step::Previous => (0..self.choice.min(choices.len())).rev().find(|&j| choices[j].enabled),
+        };
+        let Some(next) = next else { return false };
+        self.choice = next;
+        cx.notify();
+        true
     }
 
     pub(super) fn open_sub(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -333,6 +379,8 @@ impl PopupMenu {
                     self.enter_sub(window, cx);
                 }
             }
+            Some(Key::ArrowRight) if self.step_choice(Step::Next, cx) => {}
+            Some(Key::ArrowLeft) if self.step_choice(Step::Previous, cx) => {}
             Some(Key::ArrowRight) => match self.role.right() {
                 Some(event) => cx.emit(event),
                 None => return,

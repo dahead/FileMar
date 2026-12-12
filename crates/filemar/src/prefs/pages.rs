@@ -11,7 +11,7 @@ use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::controls::switch;
-use filemar_core::settings::{AddressBar, NewTabPosition, ReduceMotion, Settings, Theme};
+use filemar_core::settings::{AddressBar, ContextMenuStyle, NewTabPosition, ReduceMotion, Settings, Theme};
 use filemar_i18n::{Choice, Language, LanguageChoice, t, tf};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
@@ -69,6 +69,16 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
         t("prefs.click_address_types_path"),
         s.appearance.address_bar,
         |s, v: AddressBar| s.appearance.address_bar = v,
+        cx,
+    );
+
+    r.section(t("prefs.context_menu"));
+    r.choice(
+        AppSetting::ContextMenuStyle,
+        t("prefs.context_menu_style"),
+        t("prefs.context_menu_style_help"),
+        s.appearance.context_menu,
+        |s, v: ContextMenuStyle| s.appearance.context_menu = v,
         cx,
     );
 }

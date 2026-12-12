@@ -24,6 +24,8 @@ pub struct Appearance {
     pub dates: filemar_fs::listing::DateSettings,
     pub always_show_menu: bool,
     pub address_bar: AddressBar,
+    /// How the file list's context menu is laid out.
+    pub context_menu: ContextMenuStyle,
     /// The tab bar stays in full screen (F11).
     pub fullscreen_show_tabs: bool,
 }
@@ -37,6 +39,7 @@ impl Default for Appearance {
             dates: Default::default(),
             always_show_menu: false,
             address_bar: AddressBar::Breadcrumbs,
+            context_menu: ContextMenuStyle::Modern,
             fullscreen_show_tabs: true,
         }
     }

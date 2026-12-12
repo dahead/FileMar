@@ -229,6 +229,28 @@ impl Choice for AddressBar {
     }
 }
 
+/// How the file list's context menu is laid out; both hold the same commands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContextMenuStyle {
+    /// Every command is a line of text with its shortcut.
+    Classic,
+    /// Cut, copy, paste, rename and delete are a row of icon buttons, commands that belong together share a row of
+    /// buttons, and the folder colors are a row of dots.
+    #[default]
+    Modern,
+}
+
+impl Choice for ContextMenuStyle {
+    const ALL: &'static [ContextMenuStyle] = &[ContextMenuStyle::Modern, ContextMenuStyle::Classic];
+
+    fn label(self) -> &'static str {
+        match self {
+            ContextMenuStyle::Classic => tr_mark!("prefs.context_menu_classic"),
+            ContextMenuStyle::Modern => tr_mark!("prefs.context_menu_modern"),
+        }
+    }
+}
+
 /// Where a new tab opens (Ctrl+T, the "+" button, "Open in new tab", middle click). Pinned tabs stay in front;
 /// a reopened closed tab returns to where it was, a duplicate stands right of its original.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,10 +1,15 @@
-//! Context menu of the file list, a classic menu in fixed groups: open – clipboard – organize – archive – marks –
+//! Context menu of the file list, a menu in fixed groups: open – clipboard – organize – archive – marks –
 //! more and properties for items, view – open – clipboard – organize – comparing – marks – more and properties for
 //! free space. What is needed often stands in the menu itself; submenus only offer a choice from a list (open with,
 //! tabs, colors, tags, custom commands, views), and the one submenu "More" holds what is needed seldom. Entries come
 //! from the command registry (label, shortcut, enabled state); what cannot run now and commands this platform does
 //! not have are left out. Where the system has its own menu (Windows), "Show more options" in "More" and Shift+right
 //! click open it.
+//!
+//! The menu comes in the two layouts of the setting `ContextMenuStyle`, built from one description. Classic shows
+//! every command as a line of text. Modern starts with cut, copy, paste, rename and delete as a row of icons, shows
+//! commands that belong together as one row of buttons ("To folder … [Copy] [Move]") and the folder colors as a row
+//! of dots.
 
 use super::Root;
 use super::command_state::CommandStates;
@@ -15,9 +20,10 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::{self as fold, MenuSlot};
 use crate::commands::{COMMANDS, Cmd, Command, Submenu};
 use crate::network::NetworkMonitor;
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{ChoiceFace, MenuChoice, MenuEntry};
+use filemar_core::settings::ContextMenuStyle;
 use filemar_fs::path::Place;
-use filemar_i18n::t;
+use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::view_cmd::ContextSlot;
 use filemar_view::view_submenu::ViewSubmenu;
@@ -25,6 +31,7 @@ use gpui::{App, Context, Pixels, Point, Window};
 
 /// Builds the menu: entries grouped, a separator between groups.
 struct MenuBuilder<'a> {
+    style: ContextMenuStyle,
     states: &'a CommandStates<'a>,
     cx: &'a gpui::App,
     entries: Vec<MenuEntry>,
@@ -106,14 +113,85 @@ impl MenuBuilder<'_> {
         }
     }
 
+    /// The entries of the shown commands among `cmds`.
+    fn entries_of(&self, cmds: &[Cmd]) -> Vec<MenuEntry> {
+        cmds.iter().map(|&cmd| Command::get(cmd)).filter(|c| c.shown()).map(|c| self.command_entry(c)).collect()
+    }
+
+    /// `command` as one of a row's choices, labeled `label` and drawn as `face`: it runs the command, can be chosen
+    /// while the command can run, and is the current one while the command is checked.
+    fn choice(&self, command: &Command, label: &str, face: ChoiceFace) -> MenuChoice {
+        let (entity, cmd) = (self.states.entity().clone(), command.id);
+        let run = move |window: &mut Window, cx: &mut App| {
+            entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
+        };
+        MenuChoice::new(label.to_owned(), face, run)
+            .enabled(self.states.enabled(cmd, self.cx))
+            .current(self.states.checked(cmd, self.cx) == Some(true))
+    }
+
+    /// Commands that belong together: in the modern menu one row named by the message id `label`, each command a
+    /// button with the short word its message id gives; in the classic menu one entry each, worded in full.
+    fn together(&self, label: &'static str, cmds: &[(Cmd, &'static str)]) -> Vec<MenuEntry> {
+        match self.style {
+            ContextMenuStyle::Classic => self.entries_of(&cmds.iter().map(|(cmd, _)| *cmd).collect::<Vec<_>>()),
+            ContextMenuStyle::Modern => {
+                let shown = cmds.iter().map(|&(cmd, word)| (Command::get(cmd), word)).filter(|(c, _)| c.shown());
+                let choices: Vec<MenuChoice> =
+                    shown.map(|(c, word)| self.choice(c, t(word), ChoiceFace::Word)).collect();
+                match choices.is_empty() {
+                    true => Vec::new(),
+                    false => vec![MenuEntry::Choices { label: Some(t(label).into()), choices }],
+                }
+            }
+        }
+    }
+
+    /// Adds `entries` to group `group`.
+    fn push_all(&mut self, group: u8, entries: Vec<MenuEntry>) {
+        for entry in entries {
+            self.push(group, entry);
+        }
+    }
+
+    /// The modern menu's first row: `cmds` as icons over the label of the command each is `shown_as` (pasting into
+    /// the selected folder reads "Paste").
+    fn icon_row(&mut self, group: u8, cmds: &[(Cmd, Cmd)]) {
+        let choices: Vec<MenuChoice> = cmds
+            .iter()
+            .map(|&(cmd, shown_as)| (Command::get(cmd), Command::get(shown_as)))
+            .filter(|(c, _)| c.shown())
+            .filter_map(|(c, shown_as)| Some(self.choice(c, shown_as.text(), ChoiceFace::Icon(shown_as.glyph?))))
+            .collect();
+        if !choices.is_empty() {
+            self.push(group, MenuEntry::Choices { label: None, choices });
+        }
+    }
+
+    /// The folder colors: a submenu in the classic menu, a row of dots in the modern one.
+    fn folder_colors(&mut self, group: u8) {
+        match self.style {
+            ContextMenuStyle::Classic => self.submenu(group, Submenu::FolderColor),
+            ContextMenuStyle::Modern => {
+                let colors = COMMANDS.iter().filter(|c| c.shown() && c.submenu == Some(Submenu::FolderColor));
+                let choices: Vec<MenuChoice> = colors
+                    .map(|c| self.choice(c, c.text(), ChoiceFace::Swatch(c.id.folder_color().map(|rgb| rgb.to_rgba()))))
+                    .collect();
+                if !choices.is_empty() {
+                    let label = Some(Submenu::FolderColor.text().to_owned().into());
+                    self.push(group, MenuEntry::Choices { label, choices });
+                }
+            }
+        }
+    }
+
     /// "More ▸": what is needed seldom, `parts` with a separator between them; left out while nothing in it can
-    /// run.
-    fn more_submenu(&mut self, group: u8, parts: &[&[Cmd]]) {
+    /// be chosen.
+    fn more_submenu(&mut self, group: u8, parts: Vec<Vec<MenuEntry>>) {
         let mut entries = Vec::new();
         for part in parts {
             entries.push(MenuEntry::Separator);
-            entries
-                .extend(part.iter().map(|&cmd| Command::get(cmd)).filter(|c| c.shown()).map(|c| self.command_entry(c)));
+            entries.extend(part);
         }
         self.push(group, MenuEntry::submenu(t("common.more"), entries));
     }
@@ -188,7 +266,8 @@ pub(super) fn list_menu(
         None if has_selection => items.open_with_submenu(read, cx),
         None => None,
     };
-    let mut menu = MenuBuilder { states, cx, entries: Vec::new(), last_group: None };
+    let style = SettingsStore::read(cx).appearance.context_menu;
+    let mut menu = MenuBuilder { style, states, cx, entries: Vec::new(), last_group: None };
     if has_selection {
         menu.item_menu(open_with);
     } else if read.active_pane().is_some_and(|p| p.read(cx).shown(cx).has_view_targets()) {
@@ -232,61 +311,95 @@ impl MenuBuilder<'_> {
             true => (Cmd::OpenInTerminal, Cmd::QuickLook),
             false => (Cmd::QuickLook, Cmd::OpenInTerminal),
         };
+        // The modern menu starts with the commands used most, as icons.
+        if self.style == ContextMenuStyle::Modern {
+            let same = |cmd| (cmd, cmd);
+            let paste = (Cmd::PasteIntoFolder, Cmd::Paste);
+            self.icon_row(0, &[same(Cmd::Cut), same(Cmd::Copy), paste, same(Cmd::Rename), same(Cmd::Delete)]);
+        }
         // Open. The double click action is in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
-            self.separator_for(0);
+            self.separator_for(1);
             let entry = self.command_entry(Command::get(Cmd::Open)).bold();
             self.entries.push(entry);
         }
-        self.open_in_submenu(0);
-        match open_with {
-            Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
-            _ => self.entry(0, Cmd::OpenWith),
+        // Folders: where they open. The classic submenu also lists the window's tab groups.
+        match self.style {
+            ContextMenuStyle::Classic => self.open_in_submenu(1),
+            ContextMenuStyle::Modern => {
+                let places = [
+                    (Cmd::OpenInNewTab, tr_mark!("menu.word_tab")),
+                    (Cmd::OpenInNewTabGroup, tr_mark!("menu.word_group")),
+                    (Cmd::OpenInNewWindow, tr_mark!("menu.word_window")),
+                ];
+                let row = self.together(tr_mark!("menu.open_in"), &places);
+                self.push_all(1, row);
+            }
         }
-        self.entry(0, quick);
-        self.entry(0, Cmd::OpenLinkTarget);
+        match open_with {
+            Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(1, submenu),
+            _ => self.entry(1, Cmd::OpenWith),
+        }
+        self.entry(1, quick);
+        self.entry(1, Cmd::OpenLinkTarget);
         // The views' commands on items (the FSN view's tree, the first-person view's inventory, the platformer's
         // backpack).
-        self.view_entries(0, ContextSlot::Items);
-        // Clipboard.
-        self.entry(1, Cmd::Cut);
-        self.entry(1, Cmd::Copy);
-        self.entry(1, Cmd::PasteIntoFolder);
-        self.entry(1, Cmd::CopyPath);
-        // Organize.
-        self.entry(2, Cmd::Rename);
-        self.entry(2, Cmd::Delete);
+        self.view_entries(1, ContextSlot::Items);
+        // Clipboard and organize: lines in the classic menu; the modern one has them as its icons, and the path
+        // and the name share a row.
+        let copy_as = [(Cmd::CopyPath, tr_mark!("menu.word_path")), (Cmd::CopyName, tr_mark!("common.name"))];
+        match self.style {
+            ContextMenuStyle::Classic => {
+                self.entry(2, Cmd::Cut);
+                self.entry(2, Cmd::Copy);
+                self.entry(2, Cmd::PasteIntoFolder);
+                self.entry(2, Cmd::CopyPath);
+                self.entry(3, Cmd::Rename);
+                self.entry(3, Cmd::Delete);
+            }
+            ContextMenuStyle::Modern => {
+                let row = self.together(tr_mark!("menu.copy_as"), &copy_as);
+                self.push_all(3, row);
+            }
+        }
         // Duplicates of a compare view.
         if list.in_compare_view() {
-            self.entry(2, Cmd::ReplaceWithHardLinks);
+            self.entry(3, Cmd::ReplaceWithHardLinks);
         }
-        self.entry(2, Cmd::CopyTo);
-        self.entry(2, Cmd::MoveTo);
-        self.entry(2, Cmd::CopyToOtherHalf);
-        self.entry(2, Cmd::MoveToOtherHalf);
+        let (copy, mv) = (tr_mark!("common.copy"), tr_mark!("menu.word_move"));
+        let to_folder = self.together(tr_mark!("menu.to_folder"), &[(Cmd::CopyTo, copy), (Cmd::MoveTo, mv)]);
+        self.push_all(3, to_folder);
+        let halves = [(Cmd::CopyToOtherHalf, copy), (Cmd::MoveToOtherHalf, mv)];
+        let to_other_half = self.together(tr_mark!("menu.to_other_half"), &halves);
+        self.push_all(3, to_other_half);
         // Archive: an archive is unpacked here, anything else packed (packing an archive stands in "More").
         let archive = self.states.enabled(Cmd::ExtractHere, self.cx);
-        self.entry(3, Cmd::ExtractHere);
-        self.entry(3, Cmd::ExtractTo);
+        self.entry(4, Cmd::ExtractHere);
+        self.entry(4, Cmd::ExtractTo);
         if !archive {
-            self.entry(3, Cmd::CompressToZip);
+            self.entry(4, Cmd::CompressToZip);
         }
         // In a compare view (left out elsewhere: nothing in it can run).
-        self.submenu(3, Submenu::SelectDuplicates);
+        self.submenu(4, Submenu::SelectDuplicates);
         // Marks. One favorite item offers its removal, anything else is added.
         let (selected, favorites) = super::items::item_favorites(self.states.read(), self.cx);
         if selected == 1 && favorites == 1 {
-            self.entry(4, Cmd::RemoveFromFavorites);
+            self.entry(5, Cmd::RemoveFromFavorites);
         } else {
-            self.entry(4, Cmd::AddToFavorites);
+            self.entry(5, Cmd::AddToFavorites);
         }
-        self.submenu(4, Submenu::FolderColor);
+        self.folder_colors(5);
         if list.tags_writable() {
-            self.push(4, super::tagging::tags_menu(self.states.read(), self.states.entity(), self.cx));
+            self.push(5, super::tagging::tags_menu(self.states.read(), self.states.entity(), self.cx));
         }
-        self.custom_submenu(4);
-        self.network_entry(5);
-        let mut copies = vec![Cmd::CopyName, Cmd::AddToShelf, Cmd::CreateShortcut];
+        self.custom_submenu(5);
+        self.network_entry(6);
+        // The classic menu has "Copy path" among its lines, so only the name is left for "More".
+        let mut copies = match self.style {
+            ContextMenuStyle::Classic => vec![Cmd::CopyName],
+            ContextMenuStyle::Modern => Vec::new(),
+        };
+        copies.extend([Cmd::AddToShelf, Cmd::CreateShortcut]);
         if archive {
             copies.push(Cmd::CompressToZip);
         }
@@ -300,8 +413,9 @@ impl MenuBuilder<'_> {
         if filemar_platform::ui_thread().native_menu().is_some() {
             system.push(Cmd::ShowMoreOptions);
         }
-        self.more_submenu(5, &[&copies, &tools, &system]);
-        self.entry(5, Cmd::Properties);
+        let parts = vec![self.entries_of(&copies), self.entries_of(&tools), self.entries_of(&system)];
+        self.more_submenu(6, parts);
+        self.entry(6, Cmd::Properties);
     }
 
     /// Whether the selection holds folders only.
@@ -356,11 +470,8 @@ impl MenuBuilder<'_> {
         // The list hands out the selected folders as paths: their places are read here, once.
         let paths = pane.read(self.cx).shown(self.cx).selected_folder_paths();
         let places = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
-        let entries = |cmds: &[Cmd]| -> Vec<MenuEntry> {
-            cmds.iter().map(|&c| Command::get(c)).filter(|c| c.shown()).map(|c| self.command_entry(c)).collect()
-        };
-        let tabs = entries(&[Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup]);
-        let window = entries(&[Cmd::OpenInNewWindow]);
+        let tabs = self.entries_of(&[Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup]);
+        let window = self.entries_of(&[Cmd::OpenInNewWindow]);
         let entity = self.states.entity().clone();
         let send: crate::tabs::menu::Send = std::rc::Rc::new(move |cmd, window, cx| {
             entity.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx)))
@@ -391,8 +502,30 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::OpenInTerminal);
         self.entry(2, Cmd::Paste);
         self.view_entries(2, ContextSlot::Paste);
-        self.entry(2, Cmd::CopyPath);
-        self.submenu_of(3, t("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        // The path and the name: the classic menu has the path here and the name in "More", the modern one both
+        // as one row in "More".
+        let copy_as = [(Cmd::CopyPath, tr_mark!("menu.word_path")), (Cmd::CopyName, tr_mark!("common.name"))];
+        let names = match self.style {
+            ContextMenuStyle::Classic => {
+                self.entry(2, Cmd::CopyPath);
+                self.entries_of(&[Cmd::CopyName])
+            }
+            ContextMenuStyle::Modern => self.together(tr_mark!("menu.copy_as"), &copy_as),
+        };
+        // New: a submenu in the classic menu, a row in the modern one.
+        match self.style {
+            ContextMenuStyle::Classic => {
+                self.submenu_of(3, t("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument))
+            }
+            ContextMenuStyle::Modern => {
+                let kinds = [
+                    (Cmd::NewFolder, tr_mark!("menu.word_folder")),
+                    (Cmd::NewTextDocument, tr_mark!("menu.word_text_file")),
+                ];
+                let row = self.together(tr_mark!("common.new"), &kinds);
+                self.push_all(3, row);
+            }
+        }
         self.entry(3, Cmd::SelectAll);
         self.submenu(3, Submenu::SelectDuplicates);
         // Inside an rsync pair's folder.
@@ -405,16 +538,18 @@ impl MenuBuilder<'_> {
         self.submenu_of(4, t("cmd.compare_by"), options);
         self.entry(5, Cmd::ToggleFavorite);
         self.custom_submenu(5);
-        self.more_submenu(
-            6,
-            &[
-                &[Cmd::ShelfCopyHere, Cmd::ShelfMoveHere, Cmd::CopyName],
-                &[Cmd::SaveFolderView, Cmd::ForgetFolderView],
-                // The shown folder with everything below it, read ahead.
-                &[Cmd::OpenInSystemFileManager, Cmd::ScanFolder],
-                &[Cmd::CompareLists],
-            ],
-        );
+        let (copy, mv) = (tr_mark!("common.copy"), tr_mark!("menu.word_move"));
+        let mut shelf =
+            self.together(tr_mark!("menu.shelf_here"), &[(Cmd::ShelfCopyHere, copy), (Cmd::ShelfMoveHere, mv)]);
+        shelf.extend(names);
+        let parts = vec![
+            shelf,
+            self.entries_of(&[Cmd::SaveFolderView, Cmd::ForgetFolderView]),
+            // The shown folder with everything below it, read ahead.
+            self.entries_of(&[Cmd::OpenInSystemFileManager, Cmd::ScanFolder]),
+            self.entries_of(&[Cmd::CompareLists]),
+        ];
+        self.more_submenu(6, parts);
         self.entry(6, Cmd::Properties);
     }
 }

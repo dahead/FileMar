@@ -2564,7 +2564,40 @@ msgstr ""
 msgid "list.zoom_level"
 msgstr ""
 
+msgid "menu.copy_as"
+msgstr ""
+
 msgid "menu.open_in"
+msgstr ""
+
+msgid "menu.shelf_here"
+msgstr ""
+
+msgid "menu.to_folder"
+msgstr ""
+
+msgid "menu.to_other_half"
+msgstr ""
+
+msgid "menu.word_folder"
+msgstr ""
+
+msgid "menu.word_group"
+msgstr ""
+
+msgid "menu.word_move"
+msgstr ""
+
+msgid "menu.word_path"
+msgstr ""
+
+msgid "menu.word_tab"
+msgstr ""
+
+msgid "menu.word_text_file"
+msgstr ""
+
+msgid "menu.word_window"
 msgstr ""
 
 msgid "metro.denied"
@@ -3762,6 +3795,21 @@ msgid "prefs.columns_details_view"
 msgstr ""
 
 msgid "prefs.confirm_delete_permanently"
+msgstr ""
+
+msgid "prefs.context_menu"
+msgstr ""
+
+msgid "prefs.context_menu_classic"
+msgstr ""
+
+msgid "prefs.context_menu_modern"
+msgstr ""
+
+msgid "prefs.context_menu_style"
+msgstr ""
+
+msgid "prefs.context_menu_style_help"
 msgstr ""
 
 msgid "prefs.copy_filemar_was_installed"

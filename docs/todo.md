@@ -476,11 +476,13 @@ Untermenüs. Vorschau beider Varianten neben dem alten Menü: https://claude.ai/
   Vergleichen „Unterschiede auswählen" und „Vergleichen nach ▸" – Favorit, Eigene Befehle ▸ – Mehr ▸,
   Eigenschaften. In „Mehr": Ablage hierher kopieren und verschieben, Name kopieren, Ordneransicht speichern und
   vergessen, Im System-Dateimanager öffnen, Ordner scannen, Listen vergleichen.
-- **Modern** (offen): wie Klassisch, aber oben eine Zeile beschrifteter Symbolknöpfe für Ausschneiden, Kopieren,
+- **Modern** (gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert; Einstellungen → Darstellung →
+  Kontextmenü): wie Klassisch, aber oben eine Zeile beschrifteter Symbolknöpfe für Ausschneiden, Kopieren,
   Einfügen, Umbenennen und Löschen; Paare als eine Zeile mit Knöpfen („Öffnen in [Tab] [Gruppe] [Fenster]",
   „Kopieren als [Pfad] [Name]", „In Ordner … [Kopieren] [Verschieben]", „In andere Hälfte [Kopieren]
   [Verschieben]", „Neu [Ordner] [Textdatei]", in „Mehr" „Ablage hierher [Kopieren] [Verschieben]"); die Ordnerfarbe
-  als Zeile von Farbpunkten. Das Öffnen in einer bestehenden Tabgruppe fehlt dieser Variante.
+  als Zeile von Farbpunkten. In einer solchen Zeile gehen Pfeil links und rechts von Knopf zu Knopf. Das Öffnen
+  in einer bestehenden Tabgruppe fehlt dieser Variante.
 - **Später:** in den Einstellungen wählbar, was im Menü steht und was in „Mehr" liegt.
 
 ## 15. Ordner oder Laufwerk scannen

@@ -2564,8 +2564,41 @@ msgstr "Der Papierkorb kann nicht gelesen werden: {}"
 msgid "list.zoom_level"
 msgstr "Zoom: {}"
 
+msgid "menu.copy_as"
+msgstr "Kopieren als"
+
 msgid "menu.open_in"
 msgstr "Öffnen in"
+
+msgid "menu.shelf_here"
+msgstr "Ablage hierher"
+
+msgid "menu.to_folder"
+msgstr "In Ordner …"
+
+msgid "menu.to_other_half"
+msgstr "In andere Hälfte"
+
+msgid "menu.word_folder"
+msgstr "Ordner"
+
+msgid "menu.word_group"
+msgstr "Gruppe"
+
+msgid "menu.word_move"
+msgstr "Verschieben"
+
+msgid "menu.word_path"
+msgstr "Pfad"
+
+msgid "menu.word_tab"
+msgstr "Tab"
+
+msgid "menu.word_text_file"
+msgstr "Textdatei"
+
+msgid "menu.word_window"
+msgstr "Fenster"
 
 msgid "metro.denied"
 msgstr "Kein Zugriff"
@@ -3763,6 +3796,21 @@ msgstr "Spalten der Detailansicht"
 
 msgid "prefs.confirm_delete_permanently"
 msgstr "Vor dem endgültigen Löschen fragen"
+
+msgid "prefs.context_menu"
+msgstr "Kontextmenü"
+
+msgid "prefs.context_menu_classic"
+msgstr "Klassisch"
+
+msgid "prefs.context_menu_modern"
+msgstr "Modern"
+
+msgid "prefs.context_menu_style"
+msgstr "Kontextmenü der Dateiliste"
+
+msgid "prefs.context_menu_style_help"
+msgstr "Modern zeigt Ausschneiden, Kopieren, Einfügen, Umbenennen und Löschen als Zeile von Knöpfen und zusammengehörige Befehle in einer Zeile. Klassisch zeigt jeden Befehl als eigene Zeile."
 
 msgid "prefs.copy_filemar_was_installed"
 msgstr "Diese filemar-Kopie wurde mit einer Paketverwaltung installiert, die sie auch aktualisiert."
