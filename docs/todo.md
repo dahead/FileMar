@@ -118,6 +118,8 @@ Technik:
 Offen:
 
 - **Hardware-Dekodierung:** auf beiden Systemen aus; zu messen, ob sie sich lohnt.
+- **Thumbnails von Bildern** (gewünscht am 2026-12-12): Bilder zeigen in der Videoansicht nur das Icon ihres Typs
+  auf der dunklen Kachel. Ist „Thumbnails anzeigen" eingeschaltet, soll die Kachel das Thumbnail des Bildes zeigen.
 
 ## 3. Ansicht für Audioordner
 
@@ -451,3 +453,22 @@ Dateiliste, zweite Hälfte und Shell. Es fehlen:
   Vorschau.
 - **Befehlsleiste** (wenn eingeblendet): sie nimmt die Tastatur an; die Pfeiltasten gehen von Knopf zu Knopf, Enter
   und Leertaste lösen ihn aus, Pfeil ab öffnet sein Menü.
+
+## 14. Kontextmenü aufräumen
+
+Gewünscht am 2026-12-12: das Kontextmenü wird aufgeräumt, und zusammengehörige Einträge wandern in Untermenüs. Zu
+klären: welche Einträge oben bleiben und welche Untermenüs es gibt.
+
+## 15. Ordner oder Laufwerk scannen
+
+Gewünscht am 2026-12-12: ein Befehl, den der Nutzer von sich aus startet, bevor er browst. Er liest einen Ordner
+oder ein ganzes Laufwerk in filemar ein, damit Thumbnails und Angaben zu den Dateien danach schneller da sind. Zu
+klären: was genau eingelesen wird (Auflistungen, Thumbnails, Standbilder, Wellenformen, Tags), wo es liegt, wie
+der Fortschritt gezeigt und abgebrochen wird, und wie es zu „Daten löschen" in den Einstellungen passt.
+
+## 16. Thumbnails im Voraus erzeugen
+
+Gemeldet am 2026-12-12: Thumbnails entstehen wie in anderen Dateimanagern erst, wenn die Datei im Bild ist. In
+einem Ordner mit vielen Videos muss der Nutzer darum alle paar Sekunden weiterscrollen, bis alle Vorschauen
+erstellt sind; das ist unpraktisch. Die Thumbnails des gezeigten Ordners sollen im Hintergrund weiter entstehen,
+auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. Hängt mit Punkt 15 zusammen.
