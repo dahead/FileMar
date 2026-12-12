@@ -1,8 +1,10 @@
 //! Context menu of the file list, a classic menu in fixed groups: open – clipboard – organize – archive – marks –
-//! custom commands – properties for items, view – open – clipboard – organize – marks – custom commands – properties
-//! for free space. Entries come from the command registry (label, shortcut, enabled state); what cannot run now and
-//! commands this platform does not have are left out. Where the system has its own menu (Windows),
-//! "Show more options" and Shift+right click open it.
+//! more and properties for items, view – open – clipboard – organize – comparing – marks – more and properties for
+//! free space. What is needed often stands in the menu itself; submenus only offer a choice from a list (open with,
+//! tabs, colors, tags, custom commands, views), and the one submenu "More" holds what is needed seldom. Entries come
+//! from the command registry (label, shortcut, enabled state); what cannot run now and commands this platform does
+//! not have are left out. Where the system has its own menu (Windows), "Show more options" in "More" and Shift+right
+//! click open it.
 
 use super::Root;
 use super::command_state::CommandStates;
@@ -104,6 +106,18 @@ impl MenuBuilder<'_> {
         }
     }
 
+    /// "More ▸": what is needed seldom, `parts` with a separator between them; left out while nothing in it can
+    /// run.
+    fn more_submenu(&mut self, group: u8, parts: &[&[Cmd]]) {
+        let mut entries = Vec::new();
+        for part in parts {
+            entries.push(MenuEntry::Separator);
+            entries
+                .extend(part.iter().map(|&cmd| Command::get(cmd)).filter(|c| c.shown()).map(|c| self.command_entry(c)));
+        }
+        self.push(group, MenuEntry::submenu(t("common.more"), entries));
+    }
+
     /// "View ▸": the views as in the menu bar, the data views and the views to explore a folder in submenus of their
     /// own.
     fn view_submenu(&mut self, group: u8) {
@@ -199,8 +213,9 @@ pub(super) fn key_anchor(ops_dialog: bool, read: WinRead<'_>, window: &Window, c
 }
 
 impl MenuBuilder<'_> {
-    /// The menu of the selection, always in the same groups and order: open, clipboard, organize, archive, marks,
-    /// custom commands, properties. What cannot run on this selection is left out when the menu opens.
+    /// The menu of the selection, always in the same groups and order: open, clipboard, organize, archive, marks
+    /// with the custom commands, more and properties. What cannot run on this selection is left out when the menu
+    /// opens.
     fn item_menu(&mut self, open_with: Option<MenuEntry>) {
         let Some(list) = self.states.read().active_list() else { return };
         let list = list.read(self.cx);
@@ -212,22 +227,24 @@ impl MenuBuilder<'_> {
             self.entry(2, Cmd::Properties);
             return;
         }
+        // Folders are opened in a terminal, files looked at: the one stands in the menu, the other in "More".
+        let (quick, other_quick) = match self.folders_selected() {
+            true => (Cmd::OpenInTerminal, Cmd::QuickLook),
+            false => (Cmd::QuickLook, Cmd::OpenInTerminal),
+        };
         // Open. The double click action is in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
             self.separator_for(0);
             let entry = self.command_entry(Command::get(Cmd::Open)).bold();
             self.entries.push(entry);
         }
-        self.entry(0, Cmd::OpenInNewWindow);
-        self.tabs_submenu(0);
+        self.open_in_submenu(0);
         match open_with {
             Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
             _ => self.entry(0, Cmd::OpenWith),
         }
-        self.entry(0, Cmd::QuickLook);
+        self.entry(0, quick);
         self.entry(0, Cmd::OpenLinkTarget);
-        self.entry(0, Cmd::RunAsAdmin);
-        self.entry(0, Cmd::OpenInTerminal);
         // The views' commands on items (the FSN view's tree, the first-person view's inventory, the platformer's
         // backpack).
         self.view_entries(0, ContextSlot::Items);
@@ -236,7 +253,6 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::Copy);
         self.entry(1, Cmd::PasteIntoFolder);
         self.entry(1, Cmd::CopyPath);
-        self.entry(1, Cmd::CopyName);
         // Organize.
         self.entry(2, Cmd::Rename);
         self.entry(2, Cmd::Delete);
@@ -248,21 +264,15 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::MoveTo);
         self.entry(2, Cmd::CopyToOtherHalf);
         self.entry(2, Cmd::MoveToOtherHalf);
-        self.entry(2, Cmd::AddToShelf);
-        self.entry(2, Cmd::CreateShortcut);
-        // Archive.
+        // Archive: an archive is unpacked here, anything else packed (packing an archive stands in "More").
+        let archive = self.states.enabled(Cmd::ExtractHere, self.cx);
         self.entry(3, Cmd::ExtractHere);
         self.entry(3, Cmd::ExtractTo);
-        self.entry(3, Cmd::CompressToZip);
-        self.entry(3, Cmd::CompareFiles);
+        if !archive {
+            self.entry(3, Cmd::CompressToZip);
+        }
         // In a compare view (left out elsewhere: nothing in it can run).
         self.submenu(3, Submenu::SelectDuplicates);
-        // A folder can become an rsync pair's local folder.
-        if super::clipboard::selected_single_folder(self.states.read().active_pane(), self.cx).is_some() {
-            self.entry(3, Cmd::NewSyncPair);
-            // The folder or drive with everything below it, read ahead.
-            self.entry(3, Cmd::ScanFolder);
-        }
         // Marks. One favorite item offers its removal, anything else is added.
         let (selected, favorites) = super::items::item_favorites(self.states.read(), self.cx);
         if selected == 1 && favorites == 1 {
@@ -274,12 +284,32 @@ impl MenuBuilder<'_> {
         if list.tags_writable() {
             self.push(4, super::tagging::tags_menu(self.states.read(), self.states.entity(), self.cx));
         }
-        self.custom_submenu(5);
-        self.network_entry(6);
-        if filemar_platform::ui_thread().native_menu().is_some() {
-            self.entry(6, Cmd::ShowMoreOptions);
+        self.custom_submenu(4);
+        self.network_entry(5);
+        let mut copies = vec![Cmd::CopyName, Cmd::AddToShelf, Cmd::CreateShortcut];
+        if archive {
+            copies.push(Cmd::CompressToZip);
         }
-        self.entry(6, Cmd::Properties);
+        let mut tools = vec![other_quick, Cmd::CompareFiles];
+        // A folder can become an rsync pair's local folder, and it or a drive can be read ahead with everything
+        // below it.
+        if super::clipboard::selected_single_folder(self.states.read().active_pane(), self.cx).is_some() {
+            tools.extend([Cmd::NewSyncPair, Cmd::ScanFolder]);
+        }
+        let mut system = vec![Cmd::RunAsAdmin];
+        if filemar_platform::ui_thread().native_menu().is_some() {
+            system.push(Cmd::ShowMoreOptions);
+        }
+        self.more_submenu(5, &[&copies, &tools, &system]);
+        self.entry(5, Cmd::Properties);
+    }
+
+    /// Whether the selection holds folders only.
+    fn folders_selected(&self) -> bool {
+        let read = self.states.read();
+        let (Some(pane), Some(list)) = (read.active_pane(), read.active_list()) else { return false };
+        let folders = pane.read(self.cx).shown(self.cx).selected_folder_paths().len();
+        folders > 0 && folders == list.read(self.cx).selected_count()
     }
 
     /// The menu of items picked in the landscape's subfolders (not items of the shown folder): open them, show
@@ -320,24 +350,27 @@ impl MenuBuilder<'_> {
         self.push(group, entry);
     }
 
-    /// "Tabs ▸" for the selected folders: new tab, new tab group, one of the window's groups.
-    fn tabs_submenu(&mut self, group: u8) {
+    /// "Open in ▸" for the selected folders: new tab, new tab group, one of the window's groups, new window.
+    fn open_in_submenu(&mut self, group: u8) {
         let Some(pane) = self.states.read().active_pane() else { return };
         // The list hands out the selected folders as paths: their places are read here, once.
         let paths = pane.read(self.cx).shown(self.cx).selected_folder_paths();
         let places = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
-        let own = [Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup].map(Command::get);
-        let entries = own.iter().filter(|c| c.shown()).map(|c| self.command_entry(c)).collect();
+        let entries = |cmds: &[Cmd]| -> Vec<MenuEntry> {
+            cmds.iter().map(|&c| Command::get(c)).filter(|c| c.shown()).map(|c| self.command_entry(c)).collect()
+        };
+        let tabs = entries(&[Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup]);
+        let window = entries(&[Cmd::OpenInNewWindow]);
         let entity = self.states.entity().clone();
         let send: crate::tabs::menu::Send = std::rc::Rc::new(move |cmd, window, cx| {
             entity.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx)))
         });
-        let entry = crate::tabs::menu::folder_tabs_menu(self.states.read().tabs(), places, entries, &send);
+        let entry = crate::tabs::menu::folder_open_in_menu(self.states.read().tabs(), places, tabs, window, &send);
         self.push(group, entry);
     }
 
     /// The menu of the shown folder (a click on free space), in fixed groups like the item menu: view, open,
-    /// clipboard, organize, comparing with the other list, marks, custom commands, properties.
+    /// clipboard, organize, comparing with the other list, marks with the custom commands, more and properties.
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.states.read().active_list().is_some_and(|l| l.read(self.cx).in_trash());
         self.view_submenu(0);
@@ -346,8 +379,6 @@ impl MenuBuilder<'_> {
         // The views' commands on their look (the calendar's date, left out in the other views: nothing in it can
         // run; the FSN view's unprune).
         self.view_entries(0, ContextSlot::Look);
-        self.entry(0, Cmd::SaveFolderView);
-        self.entry(0, Cmd::ForgetFolderView);
         self.entry(0, Cmd::Refresh);
         if in_trash {
             self.entry(1, Cmd::EmptyTrash);
@@ -358,15 +389,9 @@ impl MenuBuilder<'_> {
             _ => self.entry(1, Cmd::OpenWith),
         }
         self.entry(1, Cmd::OpenInTerminal);
-        self.entry(1, Cmd::OpenInSystemFileManager);
-        // The shown folder with everything below it, read ahead.
-        self.entry(1, Cmd::ScanFolder);
         self.entry(2, Cmd::Paste);
-        self.entry(2, Cmd::ShelfCopyHere);
-        self.entry(2, Cmd::ShelfMoveHere);
         self.view_entries(2, ContextSlot::Paste);
         self.entry(2, Cmd::CopyPath);
-        self.entry(2, Cmd::CopyName);
         self.submenu_of(3, t("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
         self.submenu(3, Submenu::SelectDuplicates);
@@ -374,13 +399,22 @@ impl MenuBuilder<'_> {
         if super::sync::shown_pair(self.states.read(), self.cx).is_some() {
             self.entry(3, Cmd::SyncNow);
         }
-        // Comparing with the other list: on / off, then what it offers (left out while not comparing).
-        self.entry(4, Cmd::CompareLists);
+        // While comparing with the other list: what the comparison offers (turning it on and off stands in "More").
         self.entry(4, Cmd::SelectDifferences);
         let options = |c: &Command| c.submenu == Some(Submenu::Compare) && c.id != Cmd::CompareLists;
         self.submenu_of(4, t("cmd.compare_by"), options);
         self.entry(5, Cmd::ToggleFavorite);
-        self.custom_submenu(6);
-        self.entry(7, Cmd::Properties);
+        self.custom_submenu(5);
+        self.more_submenu(
+            6,
+            &[
+                &[Cmd::ShelfCopyHere, Cmd::ShelfMoveHere, Cmd::CopyName],
+                &[Cmd::SaveFolderView, Cmd::ForgetFolderView],
+                // The shown folder with everything below it, read ahead.
+                &[Cmd::OpenInSystemFileManager, Cmd::ScanFolder],
+                &[Cmd::CompareLists],
+            ],
+        );
+        self.entry(6, Cmd::Properties);
     }
 }

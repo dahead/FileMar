@@ -458,8 +458,30 @@ Dateiliste, zweite Hälfte und Shell. Es fehlen:
 
 ## 14. Kontextmenü aufräumen
 
-Gewünscht am 2026-12-12: das Kontextmenü wird aufgeräumt, und zusammengehörige Einträge wandern in Untermenüs. Zu
-klären: welche Einträge oben bleiben und welche Untermenüs es gibt.
+Entschieden am 2026-12-12: das Kontextmenü der Dateiliste gibt es in zwei Varianten, umschaltbar in den
+Einstellungen (Voreinstellung „Modern"). Für beide gilt: was oft gebraucht wird, steht im Menü selbst; Untermenüs
+bieten nur eine Auswahl aus einer Liste (Öffnen mit, Öffnen in, Ordnerfarbe, Tags, Eigene Befehle, Ansicht,
+Sortieren, Gruppieren, Neu), und ein einziges Untermenü „Mehr" nimmt das Seltene auf. Es gibt nur eine Ebene
+Untermenüs. Vorschau beider Varianten neben dem alten Menü: https://claude.ai/artifact/BAe1hL1GGoqTfpVh32h7XN
+
+- **Klassisch** (gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert): nur Textzeilen mit Tastenkürzeln in der
+  bisherigen Reihenfolge der Gruppen. Auswahl: Öffnen, Öffnen in ▸ (neuer Tab, neue Tabgruppe, die Gruppen des
+  Fensters, neues Fenster), Öffnen mit ▸, bei Ordnern „Im Terminal öffnen", sonst „Schnellansicht" – Ausschneiden,
+  Kopieren, In Ordner einfügen, Pfad kopieren – Umbenennen, Löschen, Kopieren nach, Verschieben nach, in die
+  andere Hälfte kopieren und verschieben – Entpacken bei Archiven, sonst Als ZIP packen – Favorit, Ordnerfarbe ▸,
+  Tags ▸, Eigene Befehle ▸ – Mehr ▸, Eigenschaften. In „Mehr": Name kopieren, Auf die Ablage, Verknüpfung
+  erstellen, Als ZIP packen bei Archiven, die jeweils andere Schnellaktion, Dateien vergleichen, Neues Sync-Paar,
+  Ordner scannen, Als Administrator ausführen, Weitere Optionen. Freie Fläche: Ansicht ▸, Sortieren ▸, Gruppieren
+  ▸, Aktualisieren – Öffnen mit ▸, Im Terminal öffnen – Einfügen, Pfad kopieren – Neu ▸, Alles auswählen – beim
+  Vergleichen „Unterschiede auswählen" und „Vergleichen nach ▸" – Favorit, Eigene Befehle ▸ – Mehr ▸,
+  Eigenschaften. In „Mehr": Ablage hierher kopieren und verschieben, Name kopieren, Ordneransicht speichern und
+  vergessen, Im System-Dateimanager öffnen, Ordner scannen, Listen vergleichen.
+- **Modern** (offen): wie Klassisch, aber oben eine Zeile beschrifteter Symbolknöpfe für Ausschneiden, Kopieren,
+  Einfügen, Umbenennen und Löschen; Paare als eine Zeile mit Knöpfen („Öffnen in [Tab] [Gruppe] [Fenster]",
+  „Kopieren als [Pfad] [Name]", „In Ordner … [Kopieren] [Verschieben]", „In andere Hälfte [Kopieren]
+  [Verschieben]", „Neu [Ordner] [Textdatei]", in „Mehr" „Ablage hierher [Kopieren] [Verschieben]"); die Ordnerfarbe
+  als Zeile von Farbpunkten. Das Öffnen in einer bestehenden Tabgruppe fehlt dieser Variante.
+- **Später:** in den Einstellungen wählbar, was im Menü steht und was in „Mehr" liegt.
 
 ## 15. Ordner oder Laufwerk scannen
 

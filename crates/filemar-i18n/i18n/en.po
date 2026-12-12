@@ -1287,6 +1287,9 @@ msgstr "Link to {}"
 msgid "common.list_all_tabs"
 msgstr "List all tabs"
 
+msgid "common.more"
+msgstr "More"
+
 msgid "common.move_down"
 msgstr "Move down"
 
@@ -2560,6 +2563,9 @@ msgstr "The trash cannot be read: {}"
 
 msgid "list.zoom_level"
 msgstr "Zoom: {}"
+
+msgid "menu.open_in"
+msgstr "Open in"
 
 msgid "metro.denied"
 msgstr "No access"

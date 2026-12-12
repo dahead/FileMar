@@ -1287,6 +1287,9 @@ msgstr ""
 msgid "common.list_all_tabs"
 msgstr ""
 
+msgid "common.more"
+msgstr ""
+
 msgid "common.move_down"
 msgstr ""
 
@@ -2559,6 +2562,9 @@ msgid "list.trash_cannot_read"
 msgstr ""
 
 msgid "list.zoom_level"
+msgstr ""
+
+msgid "menu.open_in"
 msgstr ""
 
 msgid "metro.denied"

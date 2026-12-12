@@ -452,20 +452,46 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
     MenuEntry::submenu(t("common.folder_color"), entries)
 }
 
-/// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
-/// "Open in tab group ▸" with every group of the window, in bar order, that opens `places` in it.
-pub(crate) fn folder_tabs_menu(tabs: &Tabs, places: Vec<Place>, mut entries: Vec<MenuEntry>, send: &Send) -> MenuEntry {
-    let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
+/// One entry per group of the window, in bar order, that opens `places` in it.
+fn group_entries(tabs: &Tabs, places: &[Place], send: &Send) -> Vec<MenuEntry> {
+    (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
-            let cmd = TabCmd::OpenInGroup(places.clone(), GroupTarget::Existing(g.id));
+            let cmd = TabCmd::OpenInGroup(places.to_vec(), GroupTarget::Existing(g.id));
             let send = send.clone();
             MenuEntry::item(g.label(), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(g.color.to_rgba())
                 .enabled(!places.is_empty())
         })
-        .collect();
+        .collect()
+}
+
+/// "Tabs ▸" of a folder's context menu in the navigation pane: `entries` (the menu's own "Open in new tab", "Open
+/// in new tab group"), then "Open in tab group ▸" with every group of the window that opens `places` in it.
+pub(crate) fn folder_tabs_menu(tabs: &Tabs, places: Vec<Place>, mut entries: Vec<MenuEntry>, send: &Send) -> MenuEntry {
+    let groups = group_entries(tabs, &places, send);
     if !groups.is_empty() {
         entries.push(MenuEntry::submenu(t("tabs.open_tab_group"), groups));
     }
     MenuEntry::submenu(t("common.tabs"), entries)
+}
+
+/// "Open in ▸" of the file list's context menu, one level deep: `tabs` (the menu's own "Open in new tab", "Open in
+/// new tab group"), the window's groups under a header, each opening `places` in it, then `window` ("Open in new
+/// window").
+pub(crate) fn folder_open_in_menu(
+    tabs_of: &Tabs,
+    places: Vec<Place>,
+    tabs: Vec<MenuEntry>,
+    window: Vec<MenuEntry>,
+    send: &Send,
+) -> MenuEntry {
+    let mut entries = tabs;
+    let groups = group_entries(tabs_of, &places, send);
+    if !groups.is_empty() {
+        entries.push(MenuEntry::Header { label: t("tabs.open_tab_group").into(), color: None });
+        entries.extend(groups);
+    }
+    entries.push(MenuEntry::Separator);
+    entries.extend(window);
+    MenuEntry::submenu(t("menu.open_in"), entries)
 }

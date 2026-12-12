@@ -1287,6 +1287,9 @@ msgstr "Verknüpfung mit {}"
 msgid "common.list_all_tabs"
 msgstr "Alle Tabs auflisten"
 
+msgid "common.more"
+msgstr "Mehr"
+
 msgid "common.move_down"
 msgstr "Nach unten"
 
@@ -2560,6 +2563,9 @@ msgstr "Der Papierkorb kann nicht gelesen werden: {}"
 
 msgid "list.zoom_level"
 msgstr "Zoom: {}"
+
+msgid "menu.open_in"
+msgstr "Öffnen in"
 
 msgid "metro.denied"
 msgstr "Kein Zugriff"
