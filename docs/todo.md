@@ -428,3 +428,10 @@ Zu klären:
 - **Aktualität:** wann neu gelesen wird (Änderung im Ordner, Änderung von `.git/index` und `HEAD`).
 - **Außerhalb von Repositories:** die Ansicht ist ausgegraut oder die Spalten bleiben leer.
 - **Befehle:** nur anzeigen, oder auch Stagen, Verwerfen und Diff? Vorerst nur anzeigen.
+
+## 12. Programm-Icon
+
+Gemeldet am 2026-12-12, noch nicht bearbeitet:
+
+- **Blauer Rahmen:** der blaue Rahmen des Icons wirkt etwas störend.
+- **Ordnerfenster zu unauffällig:** in der Taskleiste von Windows fällt das Ordnerfenster im Icon nicht genug auf.
