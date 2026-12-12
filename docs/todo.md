@@ -382,9 +382,10 @@ Offen:
   den Doppelklick darauf bekommen hat (gemerkt je Ordner, die letzten 200), geht für einen einzelnen Ordner nur
   weg, indem man die Spalte genau auf die Standardbreite zieht. Für alle Ordner zugleich: Einstellungen, „Daten
   löschen", „Spaltenbreiten".
-- **Leere Mitte bei einer Datei** (gemeldet am 2026-12-12): steht der Cursor auf einer Datei, bleibt der Platz der
-  Vorschauspalte leer. Zu klären, was dort stehen soll: Angaben zur Datei (Name, Größe, Datum, Tags, bei Bildern
-  das Thumbnail), oder der Platz entfällt und der Vorschaubereich rückt heran.
+- **Leere Mitte bei einer Datei** (gemeldet und entschieden am 2026-12-12): steht der Cursor auf einer Datei,
+  bleibt der Platz der Vorschauspalte leer. Der Platz entfällt dann: der Streifen hält nur noch Platz frei, wenn
+  eine Vorschauspalte da ist, und der Rest (die Spalten, der Vorschaubereich) nutzt die Breite. Dass der Streifen
+  dadurch rückt, wenn der Cursor zwischen Ordnern und Dateien wechselt, ist in Kauf genommen.
 
 Später:
 
