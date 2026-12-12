@@ -464,13 +464,51 @@ klären: welche Einträge oben bleiben und welche Untermenüs es gibt.
 ## 15. Ordner oder Laufwerk scannen
 
 Gewünscht am 2026-12-12: ein Befehl, den der Nutzer von sich aus startet, bevor er browst. Er liest einen Ordner
-oder ein ganzes Laufwerk in filemar ein, damit Thumbnails und Angaben zu den Dateien danach schneller da sind. Zu
-klären: was genau eingelesen wird (Auflistungen, Thumbnails, Standbilder, Wellenformen, Tags), wo es liegt, wie
-der Fortschritt gezeigt und abgebrochen wird, und wie es zu „Daten löschen" in den Einstellungen passt.
+oder ein ganzes Laufwerk mit allen Unterordnern ein, damit die Thumbnails danach sofort da sind. Entschieden am
+2026-12-12:
+
+- **Was eingelesen wird:** die Thumbnails und der Tag-Index (welche Dateien und Ordner Tags des Nutzers tragen),
+  je ein Häkchen im Dialog. Keine Auflistungen, keine Angaben zu Dateien (Dauer, Bildgröße, Audio-Tags), keine
+  Standbilder und keine Wellenformen.
+- **Wo es liegt:** kein eigener Speicher. Die Thumbnails kommen in den Thumbnail-Cache des Systems (unter Linux
+  der freedesktop-Cache, unter Windows der Cache der Shell), die Tags in den Tag-Index im Config-Ordner. „Daten
+  löschen" in den Einstellungen bleibt, wie es ist: seine Arten „Thumbnails" und „Tag-Index" decken beides ab.
+- **Thumbnail-Größe:** der Dialog bietet 128, 256, 512 und 1024 px und wählt die vor, die die Ansicht braucht, aus
+  der der Scan gestartet wird. Ein größeres Thumbnail bedient auch kleinere Icons, ein kleineres nie größere.
+- **Reichweite:** nur Ordner auf diesem Rechner. Keine Server, und Archive werden nicht geöffnet.
+- **Job:** der Scan ist eine eigene Art von Job und steht im Operationen-Panel und in der Jobs-Ansicht, mit
+  Fortschritt, Pause und Abbruch. Die Warteschlange bekommt dafür eine eigene Spur: ein Scan wartet auf keinen
+  anderen Job und hält keinen auf, mehrere Scans laufen nebeneinander. Für Kopieren, Packen, Vergleichen und die
+  übrigen Dateioperationen ändert sich nichts.
+- **Threads:** jeder Scan hat eigene Threads (Vorschlag: zwei). Die Thumbnail-Worker der Listen bleiben unberührt,
+  das Sichtbare wird also nicht später bedient.
+- **Gemeinsam mit Punkt 16:** der Erzeuger der Plattform (Thumbnail dieser Datei in dieser Größe erzeugen und im
+  Cache ablegen) und die Regel, welche Dateien ein Thumbnail bekommen. Die Warteschlange der Listen benutzt der
+  Scan nicht: ihre Anfragen verfallen mit dem gezeigten Ordner, und ihre Ergebnisse kommen als dekodierte Bilder
+  in den Speicher der Oberfläche.
+
+Schritte, nach Punkt 16:
+
+1. Die Spur für Scans in der Warteschlange und die neue Art von Job.
+2. Das Modell des Scans (Wurzel, gewählte Teile, Thumbnail-Größe, Zähler für den Fortschritt) und der Lauf durch
+   den Baum, der je Datei den Erzeuger ruft und die Tags an den Tag-Index gibt.
+3. Der Befehl „Ordner scannen" mit seinem Dialog und den Texten.
 
 ## 16. Thumbnails im Voraus erzeugen
 
 Gemeldet am 2026-12-12: Thumbnails entstehen wie in anderen Dateimanagern erst, wenn die Datei im Bild ist. In
 einem Ordner mit vielen Videos muss der Nutzer darum alle paar Sekunden weiterscrollen, bis alle Vorschauen
 erstellt sind; das ist unpraktisch. Die Thumbnails des gezeigten Ordners sollen im Hintergrund weiter entstehen,
-auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. Hängt mit Punkt 15 zusammen.
+auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. Entschieden am 2026-12-12:
+
+- **Schalter:** eine Einstellung für das ganze Programm, am Anfang aus (das Vorauserzeugen kostet Rechenzeit,
+  Plattenzugriffe und Platz im Cache, auch für Dateien, die nie angesehen werden). Dazu ein Befehl, der sie
+  umschaltet und als Knopf in die Befehlsleiste gelegt werden kann.
+- **Reichweite:** nur der gezeigte Ordner, ohne Unterordner, und nur, während Thumbnails gezeigt werden. Verlässt
+  die Liste den Ordner, verfällt der Rest der Anfragen.
+- **Vorrang:** die Thumbnail-Warteschlange der Listen bekommt eine zweite, niedrigere Stufe; was im Bild ist, geht
+  immer vor.
+- **Regel herausziehen:** welche Dateien ein Thumbnail bekommen (keine Ordner, keine Dateien, die nur in der Cloud
+  liegen, nur Dateien auf diesem Rechner), steht heute im Malen der Liste und kommt an eine eigene Stelle, die auch
+  der Scan aus Punkt 15 benutzt.
+- **Reihenfolge:** wird vor Punkt 15 gebaut.
