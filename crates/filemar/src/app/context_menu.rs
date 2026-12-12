@@ -260,6 +260,8 @@ impl MenuBuilder<'_> {
         // A folder can become an rsync pair's local folder.
         if super::clipboard::selected_single_folder(self.states.read().active_pane(), self.cx).is_some() {
             self.entry(3, Cmd::NewSyncPair);
+            // The folder or drive with everything below it, read ahead.
+            self.entry(3, Cmd::ScanFolder);
         }
         // Marks. One favorite item offers its removal, anything else is added.
         let (selected, favorites) = super::items::item_favorites(self.states.read(), self.cx);
@@ -357,6 +359,8 @@ impl MenuBuilder<'_> {
         }
         self.entry(1, Cmd::OpenInTerminal);
         self.entry(1, Cmd::OpenInSystemFileManager);
+        // The shown folder with everything below it, read ahead.
+        self.entry(1, Cmd::ScanFolder);
         self.entry(2, Cmd::Paste);
         self.entry(2, Cmd::ShelfCopyHere);
         self.entry(2, Cmd::ShelfMoveHere);

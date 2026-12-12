@@ -47,6 +47,8 @@ pub(crate) enum Glyph {
     Shelf,
     /// A pushpin (pin the shelf as a panel; `filled` while pinned).
     Pin,
+    /// A picture with a second frame behind it (thumbnails made ahead; `filled`: the picture's sun, while on).
+    ThumbnailsAhead,
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
@@ -224,6 +226,17 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             p.outline(&head);
             p.outline(&[(1.8, -3.8), (3.8, -1.8), (0.5, 2.5), (-2.5, 2.5), (-2.5, -0.5)]);
             p.line((-1.5, 1.5), (-6.5, 6.5));
+        }
+        Glyph::ThumbnailsAhead => {
+            // The picture in front, lower left; of the frame behind it only what looks out at the upper right.
+            p.rect(-1.5, 1.5, 10.0, 8.0);
+            p.polyline(&[(-3.5, -2.5), (-3.5, -5.5), (6.5, -5.5), (6.5, 2.5), (3.5, 2.5)]);
+            p.polyline(&[(-5.5, 4.5), (-1.5, 1.0), (1.0, 3.5), (3.0, 2.0)]);
+            if filled {
+                p.fill_circle(-4.0, -0.3, 1.2);
+            } else {
+                p.circle(-4.0, -0.3, 1.0);
+            }
         }
     }
 }

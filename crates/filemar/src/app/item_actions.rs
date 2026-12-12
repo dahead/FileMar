@@ -261,7 +261,7 @@ impl CommandTarget for ItemActions {
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             Cmd::CreateShortcut => l.has_selection() && local,
             // Only a folder on this computer: no server, no archive, no virtual place.
-            Cmd::ScanFolder => l.place().and_then(Place::local_folder).is_some(),
+            Cmd::ScanFolder => super::scan::scan_root(read, cx).is_some(),
             _ => return None,
         })
     }

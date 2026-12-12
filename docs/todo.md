@@ -463,8 +463,9 @@ klären: welche Einträge oben bleiben und welche Untermenüs es gibt.
 
 ## 15. Ordner oder Laufwerk scannen
 
-Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: „Ordner scannen …" im Menü Extras liest den gezeigten
-Ordner mit allen Unterordnern ein. Der Dialog bietet zwei Häkchen: Miniaturansichten erstellen (in 128, 256, 512
+Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: „Ordner scannen …" im Menü Extras und in den
+Kontextmenüs liest einen Ordner mit allen Unterordnern ein: den einen ausgewählten Ordner oder das ausgewählte
+Laufwerk, sonst den gezeigten Ordner. Der Dialog bietet zwei Häkchen: Miniaturansichten erstellen (in 128, 256, 512
 oder 1024 px, vorgewählt die Größe, in der die Liste gerade Thumbnails zeigt, sonst 256) und Tags in den Tag-Index
 aufnehmen. Der Scan läuft als Job im Operationen-Panel und in der Jobs-Ansicht, mit Fortschritt, Pause und
 Abbruch, in einer eigenen Spur der Warteschlange: er wartet auf keinen Job und hält keinen auf, mehrere Scans
@@ -475,14 +476,13 @@ bleibt im Dateisystem des Ordners (was darunter eingehängt ist, wird nicht betr
 Rechner, öffnet keine Archive, lädt keine Cloud-Dateien herunter und nimmt versteckte Elemente nur mit, wenn die
 Listen sie zeigen. Offen:
 
-- **Ziel:** gescannt wird immer der gezeigte Ordner. Ein Eintrag im Kontextmenü eines Ordners oder Laufwerks fehlt.
 - **Keine Auflistungen und keine Angaben zu Dateien** (Dauer, Bildgröße, Audio-Tags): bewusst weggelassen, ebenso
   Standbilder und Wellenformen.
 
 ## 16. Thumbnails im Voraus erzeugen
 
 Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: der Befehl „Miniaturansichten im Voraus erstellen" im
-Menü Ansicht schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Ist sie an und zeigt die Liste
+Menü Ansicht und als Knopf der Befehlsleiste (Gruppe des Ordners, neben den versteckten Elementen) schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Ist sie an und zeigt die Liste
 Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der Reihenfolge der Liste und
 in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems. Zwei der drei
 Thumbnail-Threads arbeiten voraus, einer bleibt immer für das Sichtbare frei. Verlässt die Liste den Ordner, verfällt

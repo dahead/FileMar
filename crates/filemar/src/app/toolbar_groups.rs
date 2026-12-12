@@ -75,6 +75,7 @@ const FOLDER: &[ToolbarItem] = &[
     ToolbarItem::FolderView,
     run_as("favorite", Cmd::ToggleFavorite, tr_mark!("common.add_favorites")),
     run_as("hidden", Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items")),
+    run("thumbnails_ahead", Cmd::ThumbnailsAhead),
 ];
 const PANES: &[ToolbarItem] = &[
     run_as("nav_pane", Cmd::Sidebar, tr_mark!("common.navigation_pane")),

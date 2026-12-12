@@ -212,7 +212,7 @@ static AFTER_VIEWS: &[Command] = &[
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).glyph(Glyph::Eye).by(Owner::List).on(Window),
     c(Cmd::DuplicateEntries, View, 1, tr_mark!("cmd.duplicate_entries"), None, true).toggles(setting!(list.show_duplicate_entries)).by(Owner::List).on(Window),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true).toggles(setting!(list.show_thumbnails)).by(Owner::List).on(Window),
-    c(Cmd::ThumbnailsAhead, View, 1, tr_mark!("cmd.thumbnails_ahead"), None, true).toggles(setting!(list.thumbnails_ahead)).by(Owner::List).on(Window),
+    c(Cmd::ThumbnailsAhead, View, 1, tr_mark!("cmd.thumbnails_ahead"), None, true).toggles(setting!(list.thumbnails_ahead)).glyph(Glyph::ThumbnailsAhead).by(Owner::List).on(Window),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true).toggles(setting!(list.alternating_rows)).by(Owner::List).on(Window),
     sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).glyph(Glyph::NavPane).by(Owner::Pane).on(Window),
     sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).glyph(Glyph::CommandBar).by(Owner::Frame).on(Window),
