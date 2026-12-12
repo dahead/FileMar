@@ -482,12 +482,12 @@ oder ein ganzes Laufwerk mit allen Unterordnern ein, damit die Thumbnails danach
   übrigen Dateioperationen ändert sich nichts.
 - **Threads:** jeder Scan hat eigene Threads (Vorschlag: zwei). Die Thumbnail-Worker der Listen bleiben unberührt,
   das Sichtbare wird also nicht später bedient.
-- **Gemeinsam mit Punkt 16:** der Erzeuger der Plattform (Thumbnail dieser Datei in dieser Größe erzeugen und im
-  Cache ablegen) und die Regel, welche Dateien ein Thumbnail bekommen. Die Warteschlange der Listen benutzt der
-  Scan nicht: ihre Anfragen verfallen mit dem gezeigten Ordner, und ihre Ergebnisse kommen als dekodierte Bilder
-  in den Speicher der Oberfläche.
+- **Was es schon gibt:** den Erzeuger der Plattform (Thumbnail dieser Datei in dieser Größe erzeugen und im Cache
+  ablegen) und die Regel, welche Dateien ein Thumbnail bekommen (`ThumbStamp::for_thumbnail`: keine Ordner, keine
+  Dateien, die nur in der Cloud liegen). Die Warteschlange der Listen benutzt der Scan nicht: ihre Anfragen
+  verfallen mit dem gezeigten Ordner.
 
-Schritte, nach Punkt 16:
+Schritte:
 
 1. Die Spur für Scans in der Warteschlange und die neue Art von Job.
 2. Das Modell des Scans (Wurzel, gewählte Teile, Thumbnail-Größe, Zähler für den Fortschritt) und der Lauf durch
@@ -496,19 +496,17 @@ Schritte, nach Punkt 16:
 
 ## 16. Thumbnails im Voraus erzeugen
 
-Gemeldet am 2026-12-12: Thumbnails entstehen wie in anderen Dateimanagern erst, wenn die Datei im Bild ist. In
-einem Ordner mit vielen Videos muss der Nutzer darum alle paar Sekunden weiterscrollen, bis alle Vorschauen
-erstellt sind; das ist unpraktisch. Die Thumbnails des gezeigten Ordners sollen im Hintergrund weiter entstehen,
-auch für das, was noch nicht im Bild ist: zuerst das Sichtbare, dann der Rest. Entschieden am 2026-12-12:
+Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: der Befehl „Miniaturansichten im Voraus erstellen" im
+Menü Ansicht schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Ist sie an und zeigt die Liste
+Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der Reihenfolge der Liste und
+in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems. Zwei der drei
+Thumbnail-Threads arbeiten voraus, einer bleibt immer für das Sichtbare frei. Verlässt die Liste den Ordner, verfällt
+der Rest. Offen:
 
-- **Schalter:** eine Einstellung für das ganze Programm, am Anfang aus (das Vorauserzeugen kostet Rechenzeit,
-  Plattenzugriffe und Platz im Cache, auch für Dateien, die nie angesehen werden). Dazu ein Befehl, der sie
-  umschaltet und als Knopf in die Befehlsleiste gelegt werden kann.
-- **Reichweite:** nur der gezeigte Ordner, ohne Unterordner, und nur, während Thumbnails gezeigt werden. Verlässt
-  die Liste den Ordner, verfällt der Rest der Anfragen.
-- **Vorrang:** die Thumbnail-Warteschlange der Listen bekommt eine zweite, niedrigere Stufe; was im Bild ist, geht
-  immer vor.
-- **Regel herausziehen:** welche Dateien ein Thumbnail bekommen (keine Ordner, keine Dateien, die nur in der Cloud
-  liegen, nur Dateien auf diesem Rechner), steht heute im Malen der Liste und kommt an eine eigene Stelle, die auch
-  der Scan aus Punkt 15 benutzt.
-- **Reihenfolge:** wird vor Punkt 15 gebaut.
+- **Bilder ohne Thumbnailer des Systems (Linux):** filemar dekodiert sie selbst und legt das Ergebnis nicht im
+  Cache ab; für sie bringt das Vorauserzeugen darum nichts. Abhilfe: das selbst dekodierte Thumbnail ebenfalls in
+  den Cache des Systems schreiben.
+- **Start erst mit der ersten Datei im Bild:** die Größe erfährt der Cache aus den Anfragen der Ansicht. Stehen
+  oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
+- **Neue Dateien:** kommt in einem gezeigten Ordner später eine Datei dazu, entsteht ihr Thumbnail erst, wenn sie
+  im Bild ist.

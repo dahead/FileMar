@@ -95,6 +95,7 @@ impl Cmd {
             Cmd::HiddenItems => CommandId::new("HiddenItems"),
             Cmd::DuplicateEntries => CommandId::new("DuplicateEntries"),
             Cmd::ShowThumbnails => CommandId::new("ShowThumbnails"),
+            Cmd::ThumbnailsAhead => CommandId::new("ThumbnailsAhead"),
             Cmd::AlternatingRows => CommandId::new("AlternatingRows"),
             Cmd::SplitView => CommandId::new("SplitView"),
             Cmd::FocusOtherHalf => CommandId::new("FocusOtherHalf"),

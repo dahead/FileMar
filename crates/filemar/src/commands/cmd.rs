@@ -114,6 +114,8 @@ pub(crate) enum Cmd {
     /// Shows the entries a folder lists a second time (a setting).
     DuplicateEntries,
     ShowThumbnails,
+    /// Makes the thumbnails of all files of a shown folder, not only of the ones in view (a setting).
+    ThumbnailsAhead,
     /// The details view shades every other row (a setting).
     AlternatingRows,
     SplitView,

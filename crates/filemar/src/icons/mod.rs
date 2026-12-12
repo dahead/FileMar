@@ -8,7 +8,11 @@
 //! stay when another folder or tab is shown, so switching back shows them at once; only the waiting requests of the
 //! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond a pixel budget per kind
 //! ([`images`]). [`Icons`] routes to the images ([`images`]) and the worker pool ([`pool`]).
+//!
+//! With "Create thumbnails ahead" on, the thumbnails of all files of a shown folder are made behind the ones in
+//! view ([`Icons::thumbnails_ahead`]); they go into the system's thumbnail cache only, not into this one.
 
+mod ahead;
 mod cache;
 mod evicted;
 mod images;

@@ -50,6 +50,7 @@ mod shaping;
 mod show;
 mod stamp;
 mod tag_view;
+mod thumbs_ahead;
 mod trash;
 mod view;
 mod view_cx;

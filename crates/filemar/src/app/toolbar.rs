@@ -72,6 +72,7 @@ const VIEW_MENU_PANES: &[MenuSlot<Cmd>] = &[
     Separator,
     Run(Cmd::HiddenItems),
     Run(Cmd::ShowThumbnails),
+    Run(Cmd::ThumbnailsAhead),
     Run(Cmd::AlternatingRows),
     Separator,
     Run(Cmd::Sidebar),

@@ -107,8 +107,8 @@ pub fn icon(
     let local = list.local_item(i);
     // Icons of the files themselves belong to the list's requests, which its paint makes first.
     let local = local.zip(generation);
-    if let Some((item, generation)) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
-        found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
+    if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
+        found = c.icons.thumbnail(item, stamp, px, generation);
     }
     if let Some((item, generation)) =
         local.filter(|_| found.is_none() && c.icons.needs_item_icon(ext, it.kind(), it.attrs()))
@@ -199,8 +199,8 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     let px = (size * c.scale).round() as u32;
     let local = at.generation.map(|generation| (LocalItem::In(at.folder, listing.os_name(i)), generation));
     let mut found: Option<Icon> = None;
-    if let Some((item, generation)) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
-        found = c.icons.thumbnail(item, ThumbStamp::of(it), px, generation);
+    if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
+        found = c.icons.thumbnail(item, stamp, px, generation);
     }
     if let Some((item, generation)) =
         local.filter(|_| found.is_none() && c.icons.needs_item_icon(listing.ext(i), it.kind(), it.attrs()))

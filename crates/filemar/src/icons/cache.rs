@@ -2,12 +2,14 @@
 //! program, type name), each answered from the images ([`Images`]) or asked of the worker pool ([`Pool`]), and the
 //! lists and windows to notify when results arrive.
 
+use super::ahead::AheadRuns;
 use super::images::{Found, Icon, Images};
 use super::key::{CacheKey, KeyKind};
 use super::pool::Pool;
 use super::worker::{self, Job, Output, Request, Scope};
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
+use filemar_fs::path::LocalPath;
 use filemar_platform::PlaceIcon;
 use filemar_view::icon::{IconGeneration, ItemAt, LocalItem, ThumbStamp};
 use futures::StreamExt as _;
@@ -30,6 +32,8 @@ pub(crate) struct Icons {
     waiting_windows: Vec<EntityId>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
+    /// The shown folders whose thumbnails are made ahead.
+    ahead: AheadRuns,
 }
 
 impl Global for Icons {}
@@ -69,6 +73,7 @@ impl Icons {
             waiting: Vec::new(),
             waiting_windows: Vec::new(),
             missed: false,
+            ahead: AheadRuns::default(),
         }
     }
 
@@ -95,6 +100,7 @@ impl Icons {
         if let Some(old) = old {
             // Skipped requests are asked for again when their folder is shown again.
             self.images.drop_pending(Scope::Folder(old));
+            self.ahead.forget(old);
         }
         generation
     }
@@ -104,6 +110,29 @@ impl Icons {
         self.pool.release(generation);
         // Requests dropped from the queues would otherwise stay pending for good, and the files never asked for again.
         self.images.drop_pending(Scope::Folder(generation));
+        self.ahead.forget(generation);
+    }
+
+    /// The view of `generation` has painted. `on`: whether the thumbnails of all its files are to be made ahead,
+    /// behind the ones in view – at the sizes the view asked thumbnails at; `files` gives the files, in the order
+    /// the view shows them, and is called only when there is something to start. With `on` off, and at a size the
+    /// view no longer shows, what still waits is dropped.
+    pub(crate) fn thumbnails_ahead(
+        &mut self,
+        generation: IconGeneration,
+        on: bool,
+        files: impl FnOnce() -> Vec<LocalPath>,
+    ) {
+        let step = self.ahead.step(generation, on);
+        for px in step.stop {
+            self.pool.drop_ahead(generation, Some(px));
+        }
+        let Some((&last, rest)) = step.start.split_last() else { return };
+        let files = files();
+        for &px in rest {
+            self.pool.make_ahead(generation, px, files.iter().cloned());
+        }
+        self.pool.make_ahead(generation, last, files);
     }
 
     /// How many type names have arrived so far: when it changes, names [`Self::type_name`] did not have yet may be
@@ -160,6 +189,7 @@ impl Icons {
         px: u32,
         generation: IconGeneration,
     ) -> Option<Icon> {
+        self.ahead.asked(generation, px);
         let key = CacheKey::new(KeyKind::Thumb, |h| (item.at(), stamp, px).hash(h));
         self.lookup(key, Scope::Folder(generation), || Job::Thumb { path: item.path(), px })
     }

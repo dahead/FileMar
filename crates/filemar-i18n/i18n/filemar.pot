@@ -1048,6 +1048,9 @@ msgstr ""
 msgid "cmd.tag_9"
 msgstr ""
 
+msgid "cmd.thumbnails_ahead"
+msgstr ""
+
 msgid "cmd.tiles"
 msgstr ""
 

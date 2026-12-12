@@ -1048,6 +1048,9 @@ msgstr "Tag 8"
 msgid "cmd.tag_9"
 msgstr "Tag 9"
 
+msgid "cmd.thumbnails_ahead"
+msgstr "Miniaturansichten im Voraus erstellen"
+
 msgid "cmd.tiles"
 msgstr "Kacheln"
 

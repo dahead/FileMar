@@ -81,6 +81,9 @@ pub struct ListPrefs {
     /// Shows the entries a folder lists a second time (a fault of its file system), which are left out otherwise.
     pub show_duplicate_entries: bool,
     pub show_thumbnails: bool,
+    /// Makes the thumbnails of all files of a shown folder, not only of the ones in view (off at first: it costs
+    /// computing time, disk reads and room in the thumbnail cache for files that may never be looked at).
+    pub thumbnails_ahead: bool,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
     /// look of the tab browsing into it.
     pub saved_views: BTreeMap<PathKey, SavedView>,
@@ -112,6 +115,7 @@ impl Default for ListPrefs {
             show_hidden: false,
             show_duplicate_entries: false,
             show_thumbnails: false,
+            thumbnails_ahead: false,
             saved_views: BTreeMap::new(),
             max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
             folder_colors: FolderColors::default(),

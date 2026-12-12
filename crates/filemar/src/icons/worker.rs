@@ -6,6 +6,10 @@
 //! "no image" and the thread goes on, so thumbnails never stop part-way through a folder.
 //!
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
+//!
+//! Thumbnails made ahead ([`Ahead`]) wait behind every request: a thread takes one only while nothing shown is
+//! asked for, in the order of the list, and [`THUMB_WORKERS_FOR_SHOWN`] of the thumbnail threads never take one, so
+//! a file that scrolls into view never waits for a thumbnailer that is busy with a file nobody sees yet.
 
 use super::key::CacheKey;
 use filemar_core::folder_colors::Rgb;
@@ -15,7 +19,7 @@ use filemar_platform::{Image, PlaceIcon};
 use filemar_ui_base::color::{self, RgbaExt as _};
 use filemar_view::icon::{Icon, IconGeneration};
 use gpui::RenderImage;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
@@ -24,6 +28,8 @@ use std::sync::{Arc, Condvar, Mutex};
 pub(super) const ICON_WORKERS: usize = 2;
 /// Threads serving thumbnails.
 pub(super) const THUMB_WORKERS: usize = 3;
+/// Of those, the threads that serve only what is shown and never make a thumbnail ahead.
+pub(super) const THUMB_WORKERS_FOR_SHOWN: usize = 1;
 
 /// Wakes the UI when results are waiting (called from the worker threads).
 pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
@@ -56,6 +62,22 @@ pub(super) struct Request {
     pub(crate) scope: Scope,
 }
 
+/// A thumbnail to make before its file is shown: it only goes into the system's thumbnail cache, from where it is
+/// quick to get once the file scrolls into view. Nothing comes back to the UI.
+pub(super) struct Ahead {
+    pub(crate) path: LocalPath,
+    pub(crate) px: u32,
+    /// The shown folder the file belongs to; left folders' thumbnails are not made.
+    pub(crate) generation: IconGeneration,
+}
+
+/// What a thread takes from a queue.
+enum Work {
+    /// Something a view shows and waits for.
+    Asked(Request),
+    Ahead(Ahead),
+}
+
 impl Job {
     /// The answer when nothing was found (or the request panicked).
     fn empty_output(&self) -> Output {
@@ -84,44 +106,91 @@ pub(super) struct Done {
     pub(crate) out: Output,
 }
 
+/// What waits in a queue: the requests of what is shown (the newest is served first), and behind them the
+/// thumbnails to make ahead (in the order they were asked for).
+#[derive(Default)]
+struct Waiting {
+    stack: Vec<Request>,
+    ahead: VecDeque<Ahead>,
+}
+
 #[derive(Default)]
 pub(super) struct Queue {
-    stack: Mutex<Vec<Request>>,
+    waiting: Mutex<Waiting>,
     ready: Condvar,
 }
 
 impl Queue {
     pub(super) fn push(&self, request: Request) {
-        self.stack.lock().expect("icon queue").push(request);
+        self.waiting.lock().expect("icon queue").stack.push(request);
+        // Every thread serves requests, so any one of them will do.
         self.ready.notify_one();
     }
 
-    /// Drops all waiting requests of folder generation `generation` (the folder was left).
-    pub(super) fn drop_generation(&self, generation: IconGeneration) {
-        self.stack.lock().expect("icon queue").retain(|r| r.scope != Scope::Folder(generation));
+    /// Adds thumbnails to make ahead, behind the ones waiting already.
+    pub(super) fn push_ahead(&self, ahead: impl IntoIterator<Item = Ahead>) {
+        self.waiting.lock().expect("icon queue").ahead.extend(ahead);
+        // Not every thread makes thumbnails ahead: one woken alone might be one that does not.
+        self.ready.notify_all();
     }
 
-    fn pop(&self) -> Request {
-        let mut stack = self.stack.lock().expect("icon queue");
+    /// Drops all waiting requests of folder generation `generation` (the folder was left), with its thumbnails to
+    /// make ahead.
+    pub(super) fn drop_generation(&self, generation: IconGeneration) {
+        let mut waiting = self.waiting.lock().expect("icon queue");
+        waiting.stack.retain(|r| r.scope != Scope::Folder(generation));
+        waiting.ahead.retain(|a| a.generation != generation);
+    }
+
+    /// Drops the thumbnails of `generation` waiting to be made ahead: all of them, or those of `px` only.
+    pub(super) fn drop_ahead(&self, generation: IconGeneration, px: Option<u32>) {
+        let mut waiting = self.waiting.lock().expect("icon queue");
+        waiting.ahead.retain(|a| a.generation != generation || px.is_some_and(|px| a.px != px));
+    }
+
+    /// The next work for a thread; `ahead`: whether it makes thumbnails ahead when nothing shown is asked for.
+    fn pop(&self, ahead: bool) -> Work {
+        let mut waiting = self.waiting.lock().expect("icon queue");
         loop {
-            if let Some(r) = stack.pop() {
-                return r;
+            if let Some(r) = waiting.stack.pop() {
+                return Work::Asked(r);
             }
-            stack = self.ready.wait(stack).expect("icon queue");
+            if let Some(a) = ahead.then(|| waiting.ahead.pop_front()).flatten() {
+                return Work::Ahead(a);
+            }
+            waiting = self.ready.wait(waiting).expect("icon queue");
         }
     }
 }
 
-/// Starts `count` threads named `name-<n>` serving `queue`.
-pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx: Sender<Done>, wake: Wake) {
+/// Starts `count` threads named `name-<n>` serving `queue`; the first `for_shown` of them never make thumbnails
+/// ahead.
+pub(super) fn spawn(
+    name: &str,
+    count: usize,
+    for_shown: usize,
+    queue: Arc<Queue>,
+    live: Live,
+    tx: Sender<Done>,
+    wake: Wake,
+) {
     for n in 0..count {
         let (queue, live, tx, wake) = (queue.clone(), live.clone(), tx.clone(), wake.clone());
         let spawned = filemar_ui_base::worker::service(format!("{name}-{n}"), move || {
+            let shown = |g: &IconGeneration| live.lock().unwrap_or_else(|e| e.into_inner()).contains(g);
             loop {
-                let request = queue.pop();
+                let request = match queue.pop(n >= for_shown) {
+                    Work::Asked(request) => request,
+                    Work::Ahead(ahead) => {
+                        if shown(&ahead.generation) {
+                            make_ahead(ahead);
+                        }
+                        continue;
+                    }
+                };
                 let stale = match request.scope {
                     Scope::Session => false,
-                    Scope::Folder(g) => !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&g),
+                    Scope::Folder(g) => !shown(&g),
                 };
                 let out = if stale { Output::Skipped } else { run_guarded(request.job) };
                 if tx.send(Done { key: request.key, scope: request.scope, out }).is_err() {
@@ -134,6 +203,15 @@ pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx:
             filemar_ui_base::trace::log(&format!("cannot start icon worker: {e}"));
         }
     }
+}
+
+/// Has the platform make the thumbnail, which puts it into the system's cache; the picture itself is dropped. A
+/// panic (a broken file in a decoder) costs this one thumbnail only.
+fn make_ahead(ahead: Ahead) {
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        filemar_platform::current().icons().thumbnail(&ahead.path, ahead.px)
+    }));
+    drop(made);
 }
 
 /// [`run`], turning a panic into "nothing found" so the thread survives it.

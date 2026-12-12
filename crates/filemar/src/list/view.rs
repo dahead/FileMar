@@ -97,6 +97,8 @@ impl FileList {
             let frame = self.with_view(views, cx, |v, vcx, cx| v.advance(vcx, bounds, window, cx));
             self.with_view(views, cx, |v, vcx, cx| v.paint(vcx, bounds, frame, hitbox, window, cx));
         }
+        // The paint asked for the thumbnails in view; the rest of the list's files follow behind them.
+        self.thumbnails_ahead(cx);
     }
 
     /// Shows `mode`: the only place the mode changes after the list was made. Leaving the view (not a mode of the
