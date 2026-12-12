@@ -5177,6 +5177,27 @@ msgstr[1] "{} Elemente konnten nicht getaggt werden: {}"
 msgid "tags.create_tag"
 msgstr "Tag erstellen"
 
+msgid "tags.default_archive"
+msgstr "Archiv"
+
+msgid "tags.default_done"
+msgstr "Erledigt"
+
+msgid "tags.default_important"
+msgstr "Wichtig"
+
+msgid "tags.default_private"
+msgstr "Privat"
+
+msgid "tags.default_to_do"
+msgstr "Zu erledigen"
+
+msgid "tags.default_waiting"
+msgstr "Warten"
+
+msgid "tags.default_work"
+msgstr "Arbeit"
+
 msgid "tags.delete_tag"
 msgstr "Tag löschen"
 

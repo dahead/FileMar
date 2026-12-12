@@ -5177,6 +5177,27 @@ msgstr[1] ""
 msgid "tags.create_tag"
 msgstr ""
 
+msgid "tags.default_archive"
+msgstr ""
+
+msgid "tags.default_done"
+msgstr ""
+
+msgid "tags.default_important"
+msgstr ""
+
+msgid "tags.default_private"
+msgstr ""
+
+msgid "tags.default_to_do"
+msgstr ""
+
+msgid "tags.default_waiting"
+msgstr ""
+
+msgid "tags.default_work"
+msgstr ""
+
 msgid "tags.delete_tag"
 msgstr ""
 

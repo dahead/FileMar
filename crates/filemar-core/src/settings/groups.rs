@@ -93,8 +93,8 @@ pub struct ListPrefs {
     /// Folders with a saved look at most (the ones saved longest ago go first).
     pub max_folder_views: usize,
     pub folder_colors: FolderColors,
-    /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
-    /// tags in the UI language.
+    /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in the default tags
+    /// (Important, To do, Waiting, Done, Work, Private, Archive) in the UI language.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<crate::tags::TagList>,
     /// The bound of the folders named like archives remembered as real folders (only in the file, no dialog).

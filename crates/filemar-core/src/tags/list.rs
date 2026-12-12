@@ -4,6 +4,7 @@
 use super::item::ItemTags;
 use crate::folder_colors::{PaletteColor, Rgb};
 use filemar_fs::tags::{TagBit, TagId, TagName, TagNameError, TagSet};
+use filemar_i18n::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A tag of the tag list: its name (its identity in the files) and color.
@@ -27,6 +28,56 @@ impl TagDef {
 /// The gray of the palette: the color of tags found on files but not in the list.
 pub fn gray() -> Rgb {
     PaletteColor::Gray.rgb()
+}
+
+/// A tag a new installation starts with, named after what it means: four states of work and three areas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DefaultTag {
+    Important,
+    ToDo,
+    Waiting,
+    Done,
+    Work,
+    Private,
+    Archive,
+}
+
+impl DefaultTag {
+    /// The tags in the order of the list.
+    const ALL: [DefaultTag; 7] = [
+        DefaultTag::Important,
+        DefaultTag::ToDo,
+        DefaultTag::Waiting,
+        DefaultTag::Done,
+        DefaultTag::Work,
+        DefaultTag::Private,
+        DefaultTag::Archive,
+    ];
+
+    /// The id of the tag's name; the name is translated once, when the list is made.
+    fn message_id(self) -> &'static str {
+        match self {
+            DefaultTag::Important => tr_mark!("tags.default_important"),
+            DefaultTag::ToDo => tr_mark!("tags.default_to_do"),
+            DefaultTag::Waiting => tr_mark!("tags.default_waiting"),
+            DefaultTag::Done => tr_mark!("tags.default_done"),
+            DefaultTag::Work => tr_mark!("tags.default_work"),
+            DefaultTag::Private => tr_mark!("tags.default_private"),
+            DefaultTag::Archive => tr_mark!("tags.default_archive"),
+        }
+    }
+
+    fn color(self) -> PaletteColor {
+        match self {
+            DefaultTag::Important => PaletteColor::Red,
+            DefaultTag::ToDo => PaletteColor::Orange,
+            DefaultTag::Waiting => PaletteColor::Yellow,
+            DefaultTag::Done => PaletteColor::Green,
+            DefaultTag::Work => PaletteColor::Blue,
+            DefaultTag::Private => PaletteColor::Purple,
+            DefaultTag::Archive => PaletteColor::Gray,
+        }
+    }
 }
 
 /// Why a typed name cannot be taken for a tag.
@@ -64,13 +115,12 @@ impl PartialEq for TagList {
 impl Eq for TagList {}
 
 impl TagList {
-    /// Finder's seven color tags, named after their color in the UI language.
+    /// The tags of a new installation ([`DefaultTag`]), named in the UI language.
     pub fn defaults() -> TagList {
-        use PaletteColor::{Blue, Gray, Green, Orange, Purple, Red, Yellow};
-        let defs = [Red, Orange, Yellow, Green, Blue, Purple, Gray]
+        let defs = DefaultTag::ALL
             .into_iter()
-            .filter_map(|c| {
-                Some(TagDef { name: TagName::parse(filemar_i18n::t(c.message_id())).ok()?, color: c.rgb() })
+            .filter_map(|tag| {
+                Some(TagDef { name: TagName::parse(filemar_i18n::t(tag.message_id())).ok()?, color: tag.color().rgb() })
             })
             .collect();
         TagList { defs, skipped: 0 }

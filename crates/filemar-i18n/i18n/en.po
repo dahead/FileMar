@@ -5177,6 +5177,27 @@ msgstr[1] "Could not tag {} items: {}"
 msgid "tags.create_tag"
 msgstr "Create tag"
 
+msgid "tags.default_archive"
+msgstr "Archive"
+
+msgid "tags.default_done"
+msgstr "Done"
+
+msgid "tags.default_important"
+msgstr "Important"
+
+msgid "tags.default_private"
+msgstr "Private"
+
+msgid "tags.default_to_do"
+msgstr "To do"
+
+msgid "tags.default_waiting"
+msgstr "Waiting"
+
+msgid "tags.default_work"
+msgstr "Work"
+
 msgid "tags.delete_tag"
 msgstr "Delete tag"
 
