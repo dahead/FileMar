@@ -433,5 +433,7 @@ Zu klären:
 
 Gemeldet am 2026-12-12, noch nicht bearbeitet:
 
+Betrifft das Icon überall, wo es erscheint (Programm, Taskleiste, README).
+
 - **Blauer Rahmen:** der blaue Rahmen des Icons wirkt etwas störend.
 - **Ordnerfenster zu unauffällig:** in der Taskleiste von Windows fällt das Ordnerfenster im Icon nicht genug auf.
