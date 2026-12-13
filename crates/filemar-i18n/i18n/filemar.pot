@@ -5427,10 +5427,25 @@ msgstr ""
 msgid "theme.abyss_dark"
 msgstr ""
 
+msgid "theme.amber_dark"
+msgstr ""
+
+msgid "theme.aubergine_dark"
+msgstr ""
+
+msgid "theme.aurora_dark"
+msgstr ""
+
 msgid "theme.blueprint_dark"
 msgstr ""
 
+msgid "theme.bordeaux_dark"
+msgstr ""
+
 msgid "theme.citrus_light"
+msgstr ""
+
+msgid "theme.concrete_light"
 msgstr ""
 
 msgid "theme.cyberpunk_dark"
@@ -5440,6 +5455,9 @@ msgid "theme.dark"
 msgstr ""
 
 msgid "theme.dusk_dark"
+msgstr ""
+
+msgid "theme.ember_dark"
 msgstr ""
 
 msgid "theme.espresso_dark"
@@ -5454,6 +5472,9 @@ msgstr ""
 msgid "theme.graphite_dark"
 msgstr ""
 
+msgid "theme.grayscale_light"
+msgstr ""
+
 msgid "theme.high_contrast_dark"
 msgstr ""
 
@@ -5461,6 +5482,9 @@ msgid "theme.ink_light"
 msgstr ""
 
 msgid "theme.lagoon_light"
+msgstr ""
+
+msgid "theme.lcd_light"
 msgstr ""
 
 msgid "theme.light"
@@ -5476,6 +5500,9 @@ msgid "theme.midnight_dark"
 msgstr ""
 
 msgid "theme.neon_dark"
+msgstr ""
+
+msgid "theme.olive_dark"
 msgstr ""
 
 msgid "theme.orange_light"
@@ -5500,6 +5527,9 @@ msgid "theme.sky_light"
 msgstr ""
 
 msgid "theme.slate_dark"
+msgstr ""
+
+msgid "theme.terracotta_light"
 msgstr ""
 
 msgid "theme.use_system_setting"

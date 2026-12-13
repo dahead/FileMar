@@ -5427,11 +5427,26 @@ msgstr "No folder to start the shell in: the home folder is not known."
 msgid "theme.abyss_dark"
 msgstr "Abyss (dark)"
 
+msgid "theme.amber_dark"
+msgstr "Amber monitor (dark)"
+
+msgid "theme.aubergine_dark"
+msgstr "Aubergine (dark)"
+
+msgid "theme.aurora_dark"
+msgstr "Aurora (dark)"
+
 msgid "theme.blueprint_dark"
 msgstr "Blueprint (dark)"
 
+msgid "theme.bordeaux_dark"
+msgstr "Bordeaux (dark)"
+
 msgid "theme.citrus_light"
 msgstr "Citrus (light)"
+
+msgid "theme.concrete_light"
+msgstr "Concrete (light)"
 
 msgid "theme.cyberpunk_dark"
 msgstr "Cyberpunk (dark)"
@@ -5441,6 +5456,9 @@ msgstr "Dark"
 
 msgid "theme.dusk_dark"
 msgstr "Dusk (dark)"
+
+msgid "theme.ember_dark"
+msgstr "Ember (dark)"
 
 msgid "theme.espresso_dark"
 msgstr "Espresso (dark)"
@@ -5454,6 +5472,9 @@ msgstr "Gotham (dark)"
 msgid "theme.graphite_dark"
 msgstr "Graphite (dark)"
 
+msgid "theme.grayscale_light"
+msgstr "Grayscale (light)"
+
 msgid "theme.high_contrast_dark"
 msgstr "High contrast (dark)"
 
@@ -5462,6 +5483,9 @@ msgstr "Ink (light)"
 
 msgid "theme.lagoon_light"
 msgstr "Lagoon (light)"
+
+msgid "theme.lcd_light"
+msgstr "LCD (light)"
 
 msgid "theme.light"
 msgstr "Light"
@@ -5477,6 +5501,9 @@ msgstr "Midnight (dark)"
 
 msgid "theme.neon_dark"
 msgstr "Neon (dark)"
+
+msgid "theme.olive_dark"
+msgstr "Olive (dark)"
 
 msgid "theme.orange_light"
 msgstr "Orange (light)"
@@ -5501,6 +5528,9 @@ msgstr "Sky (light)"
 
 msgid "theme.slate_dark"
 msgstr "Slate (dark)"
+
+msgid "theme.terracotta_light"
+msgstr "Terracotta (light)"
 
 msgid "theme.use_system_setting"
 msgstr "Use system setting"

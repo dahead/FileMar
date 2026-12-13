@@ -5427,11 +5427,26 @@ msgstr "Kein Ordner, in dem die Shell starten kann: der Home-Ordner ist nicht be
 msgid "theme.abyss_dark"
 msgstr "Tiefsee (dunkel)"
 
+msgid "theme.amber_dark"
+msgstr "Bernstein-Monitor (dunkel)"
+
+msgid "theme.aubergine_dark"
+msgstr "Aubergine (dunkel)"
+
+msgid "theme.aurora_dark"
+msgstr "Polarlicht (dunkel)"
+
 msgid "theme.blueprint_dark"
 msgstr "Blaupause (dunkel)"
 
+msgid "theme.bordeaux_dark"
+msgstr "Bordeaux (dunkel)"
+
 msgid "theme.citrus_light"
 msgstr "Zitrus (hell)"
+
+msgid "theme.concrete_light"
+msgstr "Beton (hell)"
 
 msgid "theme.cyberpunk_dark"
 msgstr "Cyberpunk (dunkel)"
@@ -5441,6 +5456,9 @@ msgstr "Dunkel"
 
 msgid "theme.dusk_dark"
 msgstr "Dämmerung (dunkel)"
+
+msgid "theme.ember_dark"
+msgstr "Glut (dunkel)"
 
 msgid "theme.espresso_dark"
 msgstr "Espresso (dunkel)"
@@ -5454,6 +5472,9 @@ msgstr "Gotham (dunkel)"
 msgid "theme.graphite_dark"
 msgstr "Graphit (dunkel)"
 
+msgid "theme.grayscale_light"
+msgstr "Graustufen (hell)"
+
 msgid "theme.high_contrast_dark"
 msgstr "Hochkontrast (dunkel)"
 
@@ -5462,6 +5483,9 @@ msgstr "Tinte (hell)"
 
 msgid "theme.lagoon_light"
 msgstr "Lagune (hell)"
+
+msgid "theme.lcd_light"
+msgstr "LCD (hell)"
 
 msgid "theme.light"
 msgstr "Hell"
@@ -5477,6 +5501,9 @@ msgstr "Mitternacht (dunkel)"
 
 msgid "theme.neon_dark"
 msgstr "Neon (dunkel)"
+
+msgid "theme.olive_dark"
+msgstr "Oliv (dunkel)"
 
 msgid "theme.orange_light"
 msgstr "Orange (hell)"
@@ -5501,6 +5528,9 @@ msgstr "Himmel (hell)"
 
 msgid "theme.slate_dark"
 msgstr "Schiefer (dunkel)"
+
+msgid "theme.terracotta_light"
+msgstr "Terrakotta (hell)"
 
 msgid "theme.use_system_setting"
 msgstr "Systemeinstellung verwenden"

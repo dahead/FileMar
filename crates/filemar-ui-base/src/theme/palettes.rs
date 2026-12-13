@@ -106,6 +106,26 @@ impl Palette {
     const SKY: Palette = p(Light, 0xA9D3F5, 0xC8E5FB, 0xF2F9FF, 0xFBFDFF, 0x0A2540, 0x1D5A8E, 0x5F7F9C, 0x98C3E6, 0x0E5BD8, 0x2B7A1D, 0xA3520B);
     // lavender paper, ink-violet text, purple secondary text, royal-violet accent
     const LILAC: Palette = p(Light, 0xD7CBF0, 0xE5DCF7, 0xF7F3FD, 0xFFFFFF, 0x221438, 0x5B3E8F, 0x85779F, 0xCBBDE8, 0x6A2FC2, 0x1E7A4A, 0xA3520B);
+    // glowing charcoal: brown-black, ember-orange text, ash secondary text, red-orange accent
+    const EMBER: Palette = p(Dark, 0x1A100C, 0x241510, 0x120B08, 0x2E1B14, 0xFF9A5C, 0xC9B3A6, 0x8E6E60, 0x3A2219, 0xFF6A3D, 0x9BD86A, 0xFFD166);
+    // wine cellar: deep wine red, cream text, gold secondary text, rosé accent
+    const BORDEAUX: Palette = p(Dark, 0x2A0A14, 0x35101B, 0x1F070F, 0x401522, 0xF3E3C8, 0xD9B26A, 0xA07A80, 0x55202F, 0xF28DA6, 0x9BD86A, 0xFFB347);
+    // calm plum violet without neon, lavender-white text, gold secondary text, lilac accent
+    const AUBERGINE: Palette = p(Dark, 0x241330, 0x2D1A3C, 0x1B0E25, 0x362047, 0xEDE3F5, 0xE8C25C, 0x9A86AE, 0x45305A, 0xB89BFF, 0x8BE08F, 0xFF9E7A);
+    // amber terminal: brown-black glass, amber text, dimmer amber secondary text
+    const AMBER: Palette = p(Dark, 0x140C02, 0x1E1304, 0x0D0801, 0x281A06, 0xFFB000, 0xD98A00, 0x8A5C10, 0x3A2508, 0xFFD966, 0x9BE36B, 0xFF6B4A);
+    // northern lights: cold night grey, polar-green text, violet secondary text, ice-blue accent
+    const AURORA: Palette = p(Dark, 0x0E1418, 0x141C22, 0x0A1014, 0x1A242C, 0x9CF5C8, 0xC3A6FF, 0x6E8590, 0x22303A, 0x7FF0FF, 0x6CE08A, 0xFFD166);
+    // earthy khaki: dark olive, sand text, khaki secondary text, brass accent
+    const OLIVE: Palette = p(Dark, 0x22241A, 0x2B2E20, 0x1B1D14, 0x343826, 0xE9DFC0, 0xB8C07A, 0x8A8C70, 0x3E4230, 0xE0B04A, 0x8FD98A, 0xFF8C5A);
+    // industrial: mid-grey ground instead of white, near-black text, signal-orange accent
+    const CONCRETE: Palette = p(Light, 0xB8BCC0, 0xCDD0D3, 0xE6E8EA, 0xF2F3F4, 0x1A1C1E, 0x44494E, 0x6A7076, 0xA5AAAF, 0xC2410C, 0x2B7A1D, 0x1F4FB5);
+    // old handheld screen: pea-green surfaces in a few greens, dark green text, almost one colour
+    const LCD: Palette = p(Light, 0xA6BE48, 0xB8CF5E, 0xCCDE96, 0xD8E7AA, 0x0A200A, 0x24481A, 0x4A6A2E, 0x8FA944, 0x1F3F12, 0x0E5A8A, 0x8A3A00);
+    // e-ink: black, white and grey only, black accent; only success and caution keep a muted colour
+    const GRAYSCALE: Palette = p(Light, 0xD6D6D6, 0xE4E4E4, 0xF5F5F5, 0xFFFFFF, 0x111111, 0x444444, 0x777777, 0xBDBDBD, 0x222222, 0x2F6B3A, 0x8A5A00);
+    // mediterranean: clay-red bars, dark brown text, brick secondary text, deep blue accent
+    const TERRACOTTA: Palette = p(Light, 0xE3967A, 0xEDB49C, 0xFBF1EA, 0xFFF8F3, 0x2A1208, 0x7A2E10, 0x9A7060, 0xD99A80, 0x1F4F8A, 0x2B7A1D, 0x7A4A9A);
 }
 
 /// Windows 11 light and dark with the system's accent color, an app global set by
@@ -167,5 +187,15 @@ pub fn of(theme: Theme, cx: &App) -> Option<&'static Palette> {
         Theme::Lagoon => &Palette::LAGOON,
         Theme::Sky => &Palette::SKY,
         Theme::Lilac => &Palette::LILAC,
+        Theme::Ember => &Palette::EMBER,
+        Theme::Bordeaux => &Palette::BORDEAUX,
+        Theme::Aubergine => &Palette::AUBERGINE,
+        Theme::Amber => &Palette::AMBER,
+        Theme::Aurora => &Palette::AURORA,
+        Theme::Olive => &Palette::OLIVE,
+        Theme::Concrete => &Palette::CONCRETE,
+        Theme::Lcd => &Palette::LCD,
+        Theme::Grayscale => &Palette::GRAYSCALE,
+        Theme::Terracotta => &Palette::TERRACOTTA,
     })
 }

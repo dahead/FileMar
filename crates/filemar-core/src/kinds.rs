@@ -168,6 +168,16 @@ pub enum Theme {
     Lagoon,
     Sky,
     Lilac,
+    Ember,
+    Bordeaux,
+    Aubergine,
+    Amber,
+    Aurora,
+    Olive,
+    Concrete,
+    Lcd,
+    Grayscale,
+    Terracotta,
 }
 
 impl Choice for Theme {
@@ -189,6 +199,12 @@ impl Choice for Theme {
         Theme::Cyberpunk,
         Theme::Neon,
         Theme::Miami,
+        Theme::Ember,
+        Theme::Bordeaux,
+        Theme::Aubergine,
+        Theme::Amber,
+        Theme::Aurora,
+        Theme::Olive,
         Theme::Contrast,
         Theme::Sand,
         Theme::Sage,
@@ -200,6 +216,10 @@ impl Choice for Theme {
         Theme::Lilac,
         Theme::Sky,
         Theme::Lagoon,
+        Theme::Concrete,
+        Theme::Lcd,
+        Theme::Grayscale,
+        Theme::Terracotta,
     ];
 
     fn label(self) -> &'static str {
@@ -231,6 +251,16 @@ impl Choice for Theme {
             Theme::Lagoon => tr_mark!("theme.lagoon_light"),
             Theme::Sky => tr_mark!("theme.sky_light"),
             Theme::Lilac => tr_mark!("theme.lilac_light"),
+            Theme::Ember => tr_mark!("theme.ember_dark"),
+            Theme::Bordeaux => tr_mark!("theme.bordeaux_dark"),
+            Theme::Aubergine => tr_mark!("theme.aubergine_dark"),
+            Theme::Amber => tr_mark!("theme.amber_dark"),
+            Theme::Aurora => tr_mark!("theme.aurora_dark"),
+            Theme::Olive => tr_mark!("theme.olive_dark"),
+            Theme::Concrete => tr_mark!("theme.concrete_light"),
+            Theme::Lcd => tr_mark!("theme.lcd_light"),
+            Theme::Grayscale => tr_mark!("theme.grayscale_light"),
+            Theme::Terracotta => tr_mark!("theme.terracotta_light"),
         }
     }
 }
