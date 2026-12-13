@@ -684,3 +684,15 @@ nachvollzogen.
   `Totals::one(meta)` als erledigt, ruft aber `counts.settle(i)` nicht. Kommt der Zähl-Thread erst danach zu ihr,
   zählt er den schon verschobenen Pfad als null; erledigt ist dann mehr als die Summe, der Balken steht bei 100 %,
   während noch gearbeitet wird.
+
+## 21. Gespeicherte Suchen: Fortschritt nicht in der Filterleiste
+
+Beim Öffnen einer gespeicherten Suche steht ihr Stand („461 Ergebnisse in 9,6 s · 1 Ordner konnte nicht gelesen
+werden“) in der Filterleiste zwischen den Filter-Knöpfen (Art, Größe, Änderungsdatum, Typ, Tag) und „Suche
+bearbeiten“. Solange die Suche läuft, ändert sich der Text laufend, und die Knöpfe rechts davon rutschen hin und her
+(gesehen bei einer Suche über viele Dateien, die einige Sekunden dauerte).
+
+- Der Stand der Suche kommt aus der Filterleiste heraus; die Leiste behält eine feste Anordnung.
+- Stattdessen zeigt die Statusleiste unten Fortschritt und Ergebnis (Anzahl, Dauer, nicht lesbare Ordner).
+- Die Suche läuft als normaler Job: sie erscheint bei den laufenden Vorgängen mit Fortschritt und lässt sich dort
+  abbrechen wie andere Jobs.
