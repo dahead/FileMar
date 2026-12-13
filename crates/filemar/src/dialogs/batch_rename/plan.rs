@@ -1,10 +1,10 @@
 //! What a batch rename will do: the items, the recipe and the preview computed from them on the UI thread (names
-//! in memory, no I/O).
+//! in memory, no I/O), and what changes in the names that are shown.
 
 use filemar_fs::path::PathKey;
-use filemar_fs::rename::{self, FolderContext, Rename, RenamePreview, RenameRecipe, RenameSource};
+use filemar_fs::rename::{self, FolderContext, NameDiff, Rename, RenamePreview, RenameRecipe, RenameSource};
 use filemar_fs::time::Timestamp;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub(super) struct RenamePlan {
@@ -16,6 +16,8 @@ pub(super) struct RenamePlan {
     /// The recipe the previews were computed for.
     computed: Option<RenameRecipe>,
     previews: Vec<RenamePreview>,
+    /// What changes in each name, by index: made when its row is drawn, dropped with the previews.
+    diffs: HashMap<usize, NameDiff>,
 }
 
 /// `{date}` / `{today}`: the date part of the date format chosen in the settings.
@@ -33,7 +35,15 @@ impl RenamePlan {
         existing: HashSet<PathKey>,
         recipe: RenameRecipe,
     ) -> Self {
-        let mut plan = RenamePlan { folder, sources, existing, recipe, computed: None, previews: Vec::new() };
+        let mut plan = RenamePlan {
+            folder,
+            sources,
+            existing,
+            recipe,
+            computed: None,
+            previews: Vec::new(),
+            diffs: HashMap::new(),
+        };
         plan.recompute();
         plan
     }
@@ -58,6 +68,7 @@ impl RenamePlan {
             today: date(Timestamp::now()),
         };
         self.previews = rename::preview(&self.sources, &self.recipe, &ctx);
+        self.diffs.clear();
         self.computed = Some(self.recipe.clone());
     }
 
@@ -76,6 +87,15 @@ impl RenamePlan {
 
     pub(super) fn previews(&self) -> &[RenamePreview] {
         &self.previews
+    }
+
+    /// What changes in the name at `index` (empty when it does not change or cannot be taken).
+    pub(super) fn diff(&mut self, index: usize) -> &NameDiff {
+        let preview = &self.previews[index];
+        self.diffs.entry(index).or_insert_with(|| match preview.problem {
+            None => rename::diff(preview.old.as_str(), &preview.new),
+            Some(_) => NameDiff::default(),
+        })
     }
 
     /// How many names change.

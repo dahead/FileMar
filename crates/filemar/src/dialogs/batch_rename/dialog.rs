@@ -1,6 +1,7 @@
-//! The batch rename dialog's entity: its plan, its fields and the worker that renames.
+//! The batch rename dialog's entity: its plan, its fields, its size and the worker that renames.
 
 use super::inputs::{CounterStart, Inputs};
+use super::layout::{DialogLayout, Resize};
 use super::plan::RenamePlan;
 use crate::widgets::bounded::Bounded;
 use crate::widgets::number_field::{NumberEvent, NumberField};
@@ -8,7 +9,10 @@ use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::path::PathKey;
 use filemar_fs::rename::{self, RenameRecipe, RenameResult, RenameSource, Replacement};
 use filemar_i18n::t;
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
+use gpui::{
+    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, UniformListScrollHandle,
+    Window,
+};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -25,7 +29,7 @@ fn follow<T: Bounded>(
             cx.notify();
         }
         NumberEvent::Submit => this.start(cx),
-        NumberEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
+        NumberEvent::Cancel => this.cancel(cx),
     })
 }
 
@@ -37,13 +41,17 @@ pub(super) fn first_rule(recipe: &mut RenameRecipe) -> &mut Replacement {
     &mut recipe.replacements[0]
 }
 
+/// How the dialog ends; the window keeps its size for next time either way.
 pub(crate) enum RenameOutcome {
-    Cancelled,
+    Cancelled {
+        layout: DialogLayout,
+    },
     /// Renames done (for the undo stack and the status bar), in `folder`; `recipe` is remembered for next time.
     Done {
         folder: PathBuf,
         result: RenameResult,
         recipe: RenameRecipe,
+        layout: DialogLayout,
     },
 }
 
@@ -51,6 +59,10 @@ pub(crate) struct BatchRename {
     plan: RenamePlan,
     running: bool,
     inputs: Inputs,
+    layout: DialogLayout,
+    /// A drag at the grip that runs.
+    resize: Option<Resize>,
+    preview_scroll: UniformListScrollHandle,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -74,12 +86,13 @@ enum Field {
 
 impl BatchRename {
     /// Renames `sources` in `folder`; `existing` holds the name keys of everything in the folder (conflicts),
-    /// `recipe` the last used recipe.
+    /// `recipe` the last used recipe, `layout` the size it had last time.
     pub(crate) fn new(
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<PathKey>,
         recipe: RenameRecipe,
+        layout: DialogLayout,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -99,7 +112,7 @@ impl BatchRename {
                     cx.notify();
                 }
                 InputEvent::Submit => this.start(cx),
-                InputEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
+                InputEvent::Cancel => this.cancel(cx),
                 _ => {}
             }));
             input
@@ -117,6 +130,9 @@ impl BatchRename {
             plan: RenamePlan::new(folder, sources, existing, recipe),
             running: false,
             inputs: Inputs { search, replace, pattern, start, digits },
+            layout,
+            resize: None,
+            preview_scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             _subs: subs,
         }
@@ -126,12 +142,63 @@ impl BatchRename {
         &self.plan
     }
 
+    pub(super) fn plan_mut(&mut self) -> &mut RenamePlan {
+        &mut self.plan
+    }
+
+    pub(super) fn preview_scroll(&self) -> &UniformListScrollHandle {
+        &self.preview_scroll
+    }
+
     pub(super) fn inputs(&self) -> &Inputs {
         &self.inputs
     }
 
     pub(super) fn focus(&self) -> &FocusHandle {
         &self.focus
+    }
+
+    pub(super) fn layout(&self) -> DialogLayout {
+        self.layout
+    }
+
+    pub(super) fn toggle_maximized(&mut self, cx: &mut Context<Self>) {
+        self.layout.toggle_maximized();
+        cx.notify();
+    }
+
+    /// A drag at the grip starts at `from` with the dialog `shown` this large.
+    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, shown: gpui::Size<f32>) {
+        self.resize = Some(Resize::new(from, shown));
+    }
+
+    pub(super) fn resizing(&self) -> bool {
+        self.resize.is_some()
+    }
+
+    /// The pointer of a drag at the grip moved to `at`.
+    pub(super) fn resize_to(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        if let Some(resize) = self.resize {
+            self.layout.resize(resize.size_at(at));
+            cx.notify();
+        }
+    }
+
+    pub(super) fn end_resize(&mut self, cx: &mut Context<Self>) {
+        self.resize = None;
+        cx.notify();
+    }
+
+    /// Closes the dialog without renaming (Esc, Cancel, the X); not while the renames run.
+    pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
+        if !self.running {
+            cx.emit(RenameOutcome::Cancelled { layout: self.layout });
+        }
+    }
+
+    /// What closing the dialog from outside (the X, a click beside it) answers; nothing while the renames run.
+    pub(crate) fn cancelled(&self) -> Option<RenameOutcome> {
+        (!self.running).then_some(RenameOutcome::Cancelled { layout: self.layout })
     }
 
     /// The renames run (the dialog shows only that and cannot be cancelled).
@@ -160,7 +227,7 @@ impl BatchRename {
             |this, result, cx| {
                 let Some(result) = result else { return };
                 let (folder, recipe) = (this.plan.folder().to_owned(), this.plan.recipe().clone());
-                cx.emit(RenameOutcome::Done { folder, result, recipe });
+                cx.emit(RenameOutcome::Done { folder, result, recipe, layout: this.layout });
             },
         );
         self.running = true;

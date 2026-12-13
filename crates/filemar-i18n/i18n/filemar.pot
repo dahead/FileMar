@@ -4728,6 +4728,9 @@ msgstr ""
 msgid "rename.reserved_name"
 msgstr ""
 
+msgid "rename.resize_dialog"
+msgstr ""
+
 msgid "rename.start_at"
 msgstr ""
 

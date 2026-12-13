@@ -5,7 +5,9 @@
 
 mod dialog;
 mod inputs;
+mod layout;
 mod plan;
 mod view;
 
 pub(crate) use dialog::{BatchRename, RenameOutcome};
+pub(crate) use layout::DialogLayout;

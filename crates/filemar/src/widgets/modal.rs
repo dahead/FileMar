@@ -38,6 +38,9 @@ pub(crate) fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
     div().flex().flex_row().justify_end().items_center().gap(px(8.0)).mt(px(20.0)).children(buttons)
 }
 
+/// Space between the window's edge and the largest dialog.
+pub(crate) const BACKDROP_PADDING: f32 = 24.0;
+
 /// Backdrop color: the window dimmed (darker in dark themes).
 fn backdrop(p: &Palette) -> Rgba {
     Rgba { r: 0.0, g: 0.0, b: 0.0, a: p.brightness.dark_or(0.45, 0.3) }
@@ -61,7 +64,7 @@ pub(crate) fn overlay(
             .flex()
             .items_center()
             .justify_center()
-            .p(px(24.0))
+            .p(px(BACKDROP_PADDING))
             .bg(backdrop(p))
             .occlude()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| on_outside(window, cx))

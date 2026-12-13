@@ -4728,6 +4728,9 @@ msgstr "Replace with"
 msgid "rename.reserved_name"
 msgstr "Reserved name"
 
+msgid "rename.resize_dialog"
+msgstr "Resize dialog"
+
 msgid "rename.start_at"
 msgstr "start at"
 

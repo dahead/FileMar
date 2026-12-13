@@ -13,7 +13,7 @@ use crate::app::views::registry;
 use crate::app_state::settings_store::SettingsStore;
 use crate::archive::item_location;
 use crate::commands::Cmd;
-use crate::dialogs::batch_rename::{BatchRename, RenameOutcome};
+use crate::dialogs::batch_rename::{BatchRename, DialogLayout, RenameOutcome};
 use crate::dialogs::disk_usage::{DiskUsage, UsageAction};
 use crate::dialogs::pattern_select::{PatternEvent, PatternSelect};
 use crate::dialogs::properties::PropertiesOf;
@@ -41,8 +41,10 @@ enum FavoriteChange {
 /// The choices the item dialogs remember per window.
 #[derive(Default)]
 pub(super) struct ActiveList {
-    /// Batch rename starts with the options used last.
+    /// Batch rename starts with the recipe used last.
     rename_recipe: RenameRecipe,
+    /// The batch rename dialog's size, kept while the window is open.
+    rename_layout: DialogLayout,
     /// The pattern of the last "Select by pattern".
     pattern: String,
 }
@@ -98,17 +100,21 @@ impl ActiveList {
             list.update(wcx.cx, |l, cx| l.show_message(Notice::error(text), cx));
             return;
         };
-        let recipe = self.rename_recipe.clone();
+        let (recipe, layout) = (self.rename_recipe.clone(), self.rename_layout);
         let window = &mut *wcx.window;
-        let dialog = wcx.cx.new(|cx| BatchRename::new(folder, sources, existing, recipe, window, cx));
+        let dialog = wcx.cx.new(|cx| BatchRename::new(folder, sources, existing, recipe, layout, window, cx));
         let answer = |part: &mut ActiveList, e: &RenameOutcome, wcx: &mut WinCx<'_, '_>| {
-            if let RenameOutcome::Done { folder, result, recipe } = e {
-                part.rename_recipe = recipe.clone();
-                renamed(folder, result, wcx);
+            match e {
+                RenameOutcome::Done { folder, result, recipe, layout } => {
+                    part.rename_recipe = recipe.clone();
+                    part.rename_layout = *layout;
+                    renamed(folder, result, wcx);
+                }
+                RenameOutcome::Cancelled { layout } => part.rename_layout = *layout,
             }
             wcx.request(WindowRequest::CloseDialog);
         };
-        let cancel = |d: &BatchRename| (!d.running()).then_some(RenameOutcome::Cancelled);
+        let cancel = |d: &BatchRename| d.cancelled();
         let ask = Ask::new(dialog, Kind::Other, false, cancel, active_list::at, answer);
         wcx.request(WindowRequest::Dialog(ask));
     }
