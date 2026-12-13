@@ -73,6 +73,7 @@ fn main() {
     let config_dir = ConfigDir::current();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (mut settings, settings_report, nameless) = Settings::load(&config_dir, platform.path_case());
+    let settings_on_disk = settings.clone();
     settings.list.map_modes(|mode| crate::app::views::registry().known(mode));
     filemar_ui_base::trace::load_report(StoredFile::Settings, &settings_report);
     for list in nameless {
@@ -129,7 +130,16 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         filemar_ui_base::trace::mark("event loop running");
         let repaint = filemar_ui_base::worker::repaint_waker(cx);
-        let start = app_state::startup::Start { settings, session, config_dir, separate, repaint, font, leftovers };
+        let start = app_state::startup::Start {
+            settings,
+            settings_on_disk,
+            session,
+            config_dir,
+            separate,
+            repaint,
+            font,
+            leftovers,
+        };
         app_state::startup::install(start, cx);
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.

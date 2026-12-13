@@ -8,6 +8,7 @@
 //!   be copied) and the report says so.
 
 pub(crate) mod lenient;
+pub(crate) mod merge;
 pub(crate) mod text;
 
 use filemar_fs::ids::Pid;

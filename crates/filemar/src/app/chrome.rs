@@ -27,6 +27,8 @@ impl Root {
             root.with_part(super::menus::at, window, cx, |m, wcx| m.bar_mut().alt_reset(wcx.window));
             if window.is_window_active() {
                 window_list::activated(&root.id, cx);
+                // Another filemar process may have changed the settings meanwhile.
+                crate::app_state::settings_store::SettingsStore::look(cx);
             }
         });
         self.link.set_observers(vec![bounds, activation]);

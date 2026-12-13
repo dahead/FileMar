@@ -26,6 +26,8 @@ use std::sync::Arc;
 /// What the start read before the event loop ran.
 pub(crate) struct Start {
     pub(crate) settings: Settings,
+    /// The settings as read from the file, before the start filled in what it fills in (the default tags).
+    pub(crate) settings_on_disk: Settings,
     pub(crate) session: Session,
     pub(crate) config_dir: ConfigDir,
     /// Another filemar process owns the session (single instance off).
@@ -40,7 +42,7 @@ pub(crate) struct Start {
 
 /// Makes the shared state and starts the services.
 pub(crate) fn install(start: Start, cx: &mut App) {
-    let Start { mut settings, session, config_dir, separate, repaint, font, leftovers } = start;
+    let Start { mut settings, settings_on_disk, session, config_dir, separate, repaint, font, leftovers } = start;
     let platform = filemar_platform::current();
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
     cx.set_global(super::lanes::WorkerLanes::new());
@@ -56,7 +58,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     network.set_pair_folders(pair_folders(&settings));
     cx.set_global(network);
     ViewPrefsStore::set(&settings, cx);
-    cx.set_global(SettingsStore::new(settings, config_dir.clone()));
+    SettingsStore::install(settings, settings_on_disk, config_dir.clone(), cx);
     cx.set_global(SessionStore::new(session, config_dir.clone(), separate));
     cx.set_global(TagIndexService::start(config_dir, platform.path_case()));
     cx.set_global(StoreNotices::default());

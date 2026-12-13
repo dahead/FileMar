@@ -99,6 +99,29 @@ impl Settings {
         self
     }
 
+    /// `settings.toml` as it is now, for joining it with this process's settings ([`Settings::joined`]); `None` when
+    /// it is missing or not all of it can be read (this process's settings are written as they are then). Unlike
+    /// [`Settings::load`] it keeps no `.bad` copy. Blocking.
+    pub fn reread(dir: &ConfigDir, case: PathCase) -> Option<Settings> {
+        let text = std::fs::read_to_string(dir.file(StoredFile::Settings)).ok()?;
+        let (mut s, report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
+        if !report.is_clean() {
+            return None;
+        }
+        s.drop_nameless();
+        Some(s.normalized(case))
+    }
+
+    /// `mine` (this process's settings) joined with `theirs` (the file as another process wrote it): each setting
+    /// this process changed since `base` (the file as it last saw it) as it has it, every other one as the file
+    /// has it. A setting is one key of the file; a list (favorites, tags) counts as one setting.
+    pub fn joined(base: &Settings, mine: &Settings, theirs: &Settings, case: PathCase) -> Settings {
+        match crate::store::merge::by_keys(base, mine, theirs) {
+            Some(joined) => joined.normalized(case),
+            None => mine.clone(),
+        }
+    }
+
     pub fn save(&self, dir: &ConfigDir) -> std::io::Result<()> {
         crate::store::save(&dir.file(StoredFile::Settings), self)
     }

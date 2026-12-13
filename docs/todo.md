@@ -598,13 +598,10 @@ ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen tei
 Gefunden am 2026-12-13 beim Lesen des Codes (nicht im Programm nachgestellt). „Geprüft“ heißt: im Code
 nachvollzogen.
 
-- **Zwei Prozesse überschreiben einander die Einstellungen** (geprüft): `single_instance` ist am Anfang aus, zwei
-  Prozesse sind also üblich. Ein Prozess, der die Sitzung nicht besitzt, schreibt nur die Sitzung nicht (`Saver`
-  des `SessionStore` abgeschaltet), `settings.toml` aber ganz, aus dem Stand, den er beim Start gelesen hat; nichts
-  liest die Datei neu. Beispiel: in Prozess A einen Favoriten, ein Tag oder eine Ordnerfarbe anlegen, danach in
-  Prozess B irgendetwas ändern (Zoom, Sortierung) – die Änderung aus A ist ohne Hinweis von der Platte verschwunden.
-  Ebenso `tags.json`: jeder Prozess schreibt seinen ganzen Tag-Index (`tag_index`), Getaggtes des anderen fällt
-  aus den Tag-Ansichten, bis seine Ordner wieder gelesen werden.
+- **Zwei Prozesse überschreiben einander den Tag-Index** (geprüft): `single_instance` ist am Anfang aus, zwei
+  Prozesse sind also üblich. Jeder Prozess schreibt seinen ganzen Tag-Index nach `tags.json` (`tag_index`),
+  Getaggtes des anderen fällt aus den Tag-Ansichten, bis seine Ordner wieder gelesen werden. (Die Einstellungen
+  führt seit 2026-12-13 jeder Prozess vor dem Schreiben mit der Datei zusammen.)
 - **Ein gelöschter und neu angelegter Ordner wird nie mehr überwacht** (geprüft, `watch::keep_watching`): beim
   Löschen des überwachten Ordners (`DELETE_SELF`) entfernt notify 8.2 seine inotify-Überwachung selbst, die Liste
   `watched` des Watcher-Threads führt den Pfad aber weiter, also ruft `watcher.watch` ihn nie wieder auf. Beispiel:
