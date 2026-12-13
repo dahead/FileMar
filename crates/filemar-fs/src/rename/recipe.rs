@@ -1,5 +1,6 @@
 //! What a batch rename does to every name: a [`RenameRecipe`] of replacement rules applied in order, a name pattern,
-//! a counter and a case change. A recipe is also what a preset stores (TOML, every field optional).
+//! a counter and a case change. A recipe is also what a preset stores (TOML, every field optional, unknown keys
+//! refused so another file is not taken for a preset).
 
 use filemar_i18n::{Choice, tr_mark};
 use regex::{NoExpand, Regex, RegexBuilder};
@@ -79,7 +80,7 @@ impl CaseChange {
 
 /// The case change and the part of the name it applies to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct CaseRule {
     pub change: CaseChange,
     pub scope: Scope,
@@ -98,7 +99,7 @@ pub enum SearchMode {
 
 /// One search and replace of a recipe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Replacement {
     /// A switched-off rule keeps its texts but does nothing.
     pub enabled: bool,
@@ -218,7 +219,7 @@ impl From<Digits> for u8 {
 
 /// The counter `{n}`: its first number and its least number of digits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Counter {
     pub start: u32,
     pub digits: Digits,
@@ -233,7 +234,7 @@ impl Default for Counter {
 /// Everything a batch rename does to a name, in this order: the replacements one after the other, the pattern, the
 /// case change, then the clean-up of characters the platform does not allow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct RenameRecipe {
     pub replacements: Vec<Replacement>,
     /// The new name without its extension. Tokens: `{name}` (the name after the replacements), `{n}` (counter),

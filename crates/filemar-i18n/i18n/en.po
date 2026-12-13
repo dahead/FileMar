@@ -3734,11 +3734,17 @@ msgstr "autostart"
 msgid "prefs.back_up_settings"
 msgstr "Back up settings"
 
+msgid "prefs.batch_rename"
+msgstr "Rename multiple items"
+
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Breadcrumbs with folder menus"
 
 msgid "prefs.build"
 msgstr "Build"
+
+msgid "prefs.builtin_rename_presets_help"
+msgstr "The presets that come with filemar, besides your own"
 
 msgid "prefs.cards_disappear_help"
 msgstr "5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."
@@ -4295,6 +4301,9 @@ msgstr "Shells beside the list"
 msgid "prefs.show_address_as"
 msgstr "Show the folder as"
 
+msgid "prefs.show_builtin_rename_presets"
+msgstr "Show built-in presets"
+
 msgid "prefs.show_button_command_bar"
 msgstr "Show as a button in the command bar"
 
@@ -4709,6 +4718,101 @@ msgstr "New name"
 
 msgid "rename.no_name_changes_yet"
 msgstr "No name changes yet"
+
+msgid "rename.preset_clean_downloads"
+msgstr "Clean up downloaded names"
+
+msgid "rename.preset_date_first"
+msgstr "Date before the name"
+
+msgid "rename.preset_delete"
+msgstr "Delete “{}”"
+
+msgid "rename.preset_deleted"
+msgstr "Preset “{}” deleted"
+
+msgid "rename.preset_dots_spaces"
+msgstr "Dots and underscores → spaces"
+
+msgid "rename.preset_export"
+msgstr "Export…"
+
+msgid "rename.preset_exported"
+msgstr "Preset written to {}"
+
+msgid "rename.preset_import"
+msgstr "Import…"
+
+msgid "rename.preset_lowercase_ext"
+msgstr "Extensions in lowercase"
+
+msgid "rename.preset_name"
+msgstr "Preset name"
+
+msgid "rename.preset_name_empty"
+msgstr "Enter a name"
+
+msgid "rename.preset_name_invalid"
+msgstr "Not usable as a file name"
+
+msgid "rename.preset_not_deleted"
+msgstr "Preset “{}” could not be deleted: {}"
+
+msgid "rename.preset_not_exported"
+msgstr "The preset could not be written: {}"
+
+msgid "rename.preset_not_saved"
+msgstr "The preset could not be saved: {}"
+
+msgid "rename.preset_number"
+msgstr "Number sequentially"
+
+msgid "rename.preset_open_folder"
+msgstr "Open preset folder"
+
+msgid "rename.preset_photos_date"
+msgstr "Photos by date and number"
+
+msgid "rename.preset_remove_brackets"
+msgstr "Remove text in brackets"
+
+msgid "rename.preset_remove_copy"
+msgstr "Remove “Copy” and “(2)”"
+
+msgid "rename.preset_replace"
+msgstr "Replace"
+
+msgid "rename.preset_save_as"
+msgstr "Save as…"
+
+msgid "rename.preset_saved"
+msgstr "Saved as preset “{}”"
+
+msgid "rename.preset_spaces_underscores"
+msgstr "Spaces → underscores"
+
+msgid "rename.presets"
+msgstr "Presets"
+
+msgid "rename.presets_builtin"
+msgstr "Built-in"
+
+msgid "rename.presets_imported"
+msgid_plural "rename.presets_imported"
+msgstr[0] "{} preset imported"
+msgstr[1] "{} presets imported"
+
+msgid "rename.presets_none"
+msgstr "No presets of your own yet"
+
+msgid "rename.presets_own"
+msgstr "Your presets"
+
+msgid "rename.presets_refused"
+msgstr "Not imported: {}"
+
+msgid "rename.presets_unreadable"
+msgstr "Not a preset, left out: {}"
 
 msgid "rename.problems_skipped"
 msgstr " · {} with problems (skipped)"

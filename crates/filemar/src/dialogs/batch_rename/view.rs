@@ -6,14 +6,18 @@
 use super::dialog::BatchRename;
 use super::icons::{self, CounterPart, RuleSwitch};
 use super::inputs::{RuleFields, RuleId};
+use super::presets::PresetMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{Glyph, glyph};
 use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
+use crate::widgets::dropdown::dropdown;
 use crate::widgets::{TextInput, Tooltip, button, checkbox, drag, modal, primary_button, text_field};
 use filemar_core::keys::Key;
+use filemar_core::rename_presets::PresetNameProblem;
 use filemar_fs::rename::{Replacement, SearchMode};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -60,8 +64,7 @@ impl Render for BatchRename {
         }
         let title = controls::heading(filemar_i18n::tf!("rename.title", self.plan().count()), m::FONT_HEADING)
             .id("rename-title")
-            .mb(px(10.0))
-            .mr(px(2.0 * m::DIALOG_CLOSE_BUTTON + 8.0))
+            .flex_1()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, _, cx| {
@@ -70,8 +73,18 @@ impl Render for BatchRename {
                     }
                 }),
             );
-        frame
+        let header = div()
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .mb(px(10.0))
+            .mr(px(2.0 * m::DIALOG_CLOSE_BUTTON + 8.0))
             .child(title)
+            .child(preset_menu(self, p, cx));
+        frame
+            .child(header)
+            .children(save_row(self, p, window, cx))
+            .children(preset_notice(self, p))
             .child(fields(self, p, window, cx))
             .child(preview_table(self, p, cx))
             .child(footer(self, p, cx))
@@ -81,6 +94,72 @@ impl Render for BatchRename {
                 f.child(drag::tracker(cx, |this, at, _, cx| this.resize_to(at, cx), |this, _, cx| this.end_resize(cx)))
             })
     }
+}
+
+/// The preset menu: named after the preset loaded last.
+fn preset_menu(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> AnyElement {
+    let presets = dialog.presets();
+    let label = match &presets.current {
+        Some(kind) => kind.label(),
+        None => t("rename.presets").to_owned(),
+    };
+    let entity = cx.entity();
+    dropdown(
+        &presets.menu.view(),
+        PresetMenu,
+        label,
+        240.0,
+        p,
+        |d: &mut BatchRename| &mut d.presets_mut().menu,
+        move |cx| entity.update(cx, |d, cx| d.preset_entries(cx)),
+        cx,
+    )
+}
+
+/// While saving a preset: its name, Save (Replace when the name is taken) and Cancel.
+fn save_row(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Context<BatchRename>) -> Option<Div> {
+    let presets = dialog.presets();
+    let save = presets.save_as.as_ref()?;
+    let (save_button, problem) = match &save.name {
+        Ok(name) => {
+            let label = if presets.exists(name) { t("rename.preset_replace") } else { t("common.save") };
+            let button =
+                primary_button("preset-save", label, p).on_click(cx.listener(|this, _, _, cx| this.save_preset(cx)));
+            (button.into_any_element(), None)
+        }
+        Err(problem) => {
+            let reason = match problem {
+                PresetNameProblem::Empty => t("rename.preset_name_empty"),
+                PresetNameProblem::NotAFileName => t("rename.preset_name_invalid"),
+            };
+            let button = controls::disabled_button("preset-save", t("common.save"), p).font_weight(FontWeight::MEDIUM);
+            (button.into_any_element(), (!matches!(problem, PresetNameProblem::Empty)).then_some(reason))
+        }
+    };
+    let cancel =
+        button("preset-cancel", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| this.cancel_save(cx)));
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .mb(px(8.0))
+            .child(label_column(t("rename.preset_name"), LABEL_WIDTH).flex_none())
+            .child(text_field(&save.input, p, window, cx).w(px(260.0)))
+            .child(save_button)
+            .child(cancel.into_any_element())
+            .children(problem.map(|text| div().text_color(Tone::Error.color(p)).child(text))),
+    )
+}
+
+/// What the last preset action did.
+fn preset_notice(dialog: &BatchRename, p: &Palette) -> Option<Div> {
+    let shown = dialog.presets().notice.as_ref()?.shown();
+    let color = match shown.severity {
+        Severity::Error => Tone::Error.color(p),
+        Severity::Info => p.text_secondary,
+    };
+    Some(div().mb(px(8.0)).text_size(px(m::FONT_SMALL)).text_color(color).child(shown.text))
 }
 
 /// The button left of the X: maximizes the dialog to the window, or gives it its own size back.

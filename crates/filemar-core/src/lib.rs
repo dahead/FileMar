@@ -21,6 +21,7 @@ pub mod machine;
 pub mod navigation;
 pub mod program;
 pub mod records;
+pub mod rename_presets;
 pub mod session;
 pub mod settings;
 pub mod shelf;

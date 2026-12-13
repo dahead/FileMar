@@ -9,6 +9,7 @@ mod icons;
 mod inputs;
 mod layout;
 mod plan;
+mod presets;
 mod view;
 
 pub(crate) use dialog::{BatchRename, RenameOutcome};

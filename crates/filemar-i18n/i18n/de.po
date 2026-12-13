@@ -3734,11 +3734,17 @@ msgstr "Autostart"
 msgid "prefs.back_up_settings"
 msgstr "Einstellungen sichern"
 
+msgid "prefs.batch_rename"
+msgstr "Mehrere Elemente umbenennen"
+
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Pfadschaltflächen mit Ordnermenüs"
 
 msgid "prefs.build"
 msgstr "Build"
+
+msgid "prefs.builtin_rename_presets_help"
+msgstr "Die Presets, die mit filemar kommen, neben den eigenen"
 
 msgid "prefs.cards_disappear_help"
 msgstr "5 Sekunden nach dem Ende; Karten mit fehlgeschlagenen Elementen bleiben, und keine verschwindet, solange der Mauszeiger darauf ist."
@@ -4295,6 +4301,9 @@ msgstr "Shells neben der Liste"
 msgid "prefs.show_address_as"
 msgstr "Ordner anzeigen als"
 
+msgid "prefs.show_builtin_rename_presets"
+msgstr "Mitgelieferte Presets zeigen"
+
 msgid "prefs.show_button_command_bar"
 msgstr "Als Schaltfläche in der Befehlsleiste anzeigen"
 
@@ -4709,6 +4718,101 @@ msgstr "Neuer Name"
 
 msgid "rename.no_name_changes_yet"
 msgstr "Noch keine Namensänderungen"
+
+msgid "rename.preset_clean_downloads"
+msgstr "Heruntergeladene Namen aufräumen"
+
+msgid "rename.preset_date_first"
+msgstr "Datum vor den Namen"
+
+msgid "rename.preset_delete"
+msgstr "„{}“ löschen"
+
+msgid "rename.preset_deleted"
+msgstr "Preset „{}“ gelöscht"
+
+msgid "rename.preset_dots_spaces"
+msgstr "Punkte und Unterstriche → Leerzeichen"
+
+msgid "rename.preset_export"
+msgstr "Exportieren …"
+
+msgid "rename.preset_exported"
+msgstr "Preset gespeichert unter {}"
+
+msgid "rename.preset_import"
+msgstr "Importieren …"
+
+msgid "rename.preset_lowercase_ext"
+msgstr "Endungen kleinschreiben"
+
+msgid "rename.preset_name"
+msgstr "Name des Presets"
+
+msgid "rename.preset_name_empty"
+msgstr "Namen eingeben"
+
+msgid "rename.preset_name_invalid"
+msgstr "Als Dateiname nicht möglich"
+
+msgid "rename.preset_not_deleted"
+msgstr "Preset „{}“ konnte nicht gelöscht werden: {}"
+
+msgid "rename.preset_not_exported"
+msgstr "Das Preset konnte nicht geschrieben werden: {}"
+
+msgid "rename.preset_not_saved"
+msgstr "Das Preset konnte nicht gespeichert werden: {}"
+
+msgid "rename.preset_number"
+msgstr "Fortlaufend nummerieren"
+
+msgid "rename.preset_open_folder"
+msgstr "Preset-Ordner öffnen"
+
+msgid "rename.preset_photos_date"
+msgstr "Fotos nach Datum und Nummer"
+
+msgid "rename.preset_remove_brackets"
+msgstr "Text in Klammern entfernen"
+
+msgid "rename.preset_remove_copy"
+msgstr "„Kopie“ und „(2)“ entfernen"
+
+msgid "rename.preset_replace"
+msgstr "Ersetzen"
+
+msgid "rename.preset_save_as"
+msgstr "Speichern unter …"
+
+msgid "rename.preset_saved"
+msgstr "Als Preset „{}“ gespeichert"
+
+msgid "rename.preset_spaces_underscores"
+msgstr "Leerzeichen → Unterstriche"
+
+msgid "rename.presets"
+msgstr "Presets"
+
+msgid "rename.presets_builtin"
+msgstr "Mitgeliefert"
+
+msgid "rename.presets_imported"
+msgid_plural "rename.presets_imported"
+msgstr[0] "{} Preset importiert"
+msgstr[1] "{} Presets importiert"
+
+msgid "rename.presets_none"
+msgstr "Noch keine eigenen Presets"
+
+msgid "rename.presets_own"
+msgstr "Eigene"
+
+msgid "rename.presets_refused"
+msgstr "Nicht importiert: {}"
+
+msgid "rename.presets_unreadable"
+msgstr "Kein Preset, ausgelassen: {}"
 
 msgid "rename.problems_skipped"
 msgstr " · {} mit Problemen (werden übersprungen)"

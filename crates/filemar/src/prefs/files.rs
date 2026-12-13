@@ -81,6 +81,15 @@ pub(crate) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         |s, v: ResultsIn| s.search.results_in = v,
         cx,
     );
+
+    r.section(t("prefs.batch_rename"));
+    r.toggle(
+        AppSetting::BuiltinRenamePresets,
+        t("prefs.show_builtin_rename_presets"),
+        t("prefs.builtin_rename_presets_help"),
+        s.tools.show_builtin_rename_presets,
+        |s, v| s.tools.show_builtin_rename_presets = v,
+    );
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.

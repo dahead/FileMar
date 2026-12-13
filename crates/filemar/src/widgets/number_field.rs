@@ -78,6 +78,14 @@ impl<T: Bounded> NumberField<T> {
         self.value
     }
 
+    /// Shows `value` (a value the owner set, e.g. from a preset); emits nothing.
+    pub(crate) fn set_value(&mut self, value: T, cx: &mut Context<Self>) {
+        self.value = value;
+        self.invalid = false;
+        self.input.update(cx, |i, cx| i.set_text(value.number().to_string(), cx));
+        cx.notify();
+    }
+
     fn step(&mut self, delta: i64, cx: &mut Context<Self>) {
         let v = self.value.stepped(delta);
         self.invalid = false;

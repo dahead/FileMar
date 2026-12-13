@@ -42,6 +42,7 @@ pub(crate) enum AppSetting {
     Language,
     AddressBar,
     ContextMenuStyle,
+    BuiltinRenamePresets,
     ReduceMotion,
     MaxFolderViews,
     NewTabPosition,

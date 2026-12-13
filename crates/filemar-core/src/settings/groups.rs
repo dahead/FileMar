@@ -359,8 +359,8 @@ impl Default for TerminalPrefs {
     }
 }
 
-/// The user's own commands and programs, the cloud section and the hash algorithm.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// The user's own commands and programs, the cloud section, the hash algorithm and the batch rename presets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ToolPrefs {
     /// The user's own commands (Tools → Custom commands).
@@ -371,6 +371,20 @@ pub struct ToolPrefs {
     pub cloud: crate::cloud::CloudSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: filemar_fs::usage::HashAlgorithm,
+    /// The batch rename dialog offers the presets that come with filemar besides the user's own.
+    pub show_builtin_rename_presets: bool,
+}
+
+impl Default for ToolPrefs {
+    fn default() -> Self {
+        Self {
+            custom_commands: Vec::new(),
+            folder_apps: Vec::new(),
+            cloud: crate::cloud::CloudSettings::default(),
+            hash_algorithm: filemar_fs::usage::HashAlgorithm::default(),
+            show_builtin_rename_presets: true,
+        }
+    }
 }
 
 /// The update check.

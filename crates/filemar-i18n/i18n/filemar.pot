@@ -3734,10 +3734,16 @@ msgstr ""
 msgid "prefs.back_up_settings"
 msgstr ""
 
+msgid "prefs.batch_rename"
+msgstr ""
+
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr ""
 
 msgid "prefs.build"
+msgstr ""
+
+msgid "prefs.builtin_rename_presets_help"
 msgstr ""
 
 msgid "prefs.cards_disappear_help"
@@ -4295,6 +4301,9 @@ msgstr ""
 msgid "prefs.show_address_as"
 msgstr ""
 
+msgid "prefs.show_builtin_rename_presets"
+msgstr ""
+
 msgid "prefs.show_button_command_bar"
 msgstr ""
 
@@ -4708,6 +4717,101 @@ msgid "rename.new_name"
 msgstr ""
 
 msgid "rename.no_name_changes_yet"
+msgstr ""
+
+msgid "rename.preset_clean_downloads"
+msgstr ""
+
+msgid "rename.preset_date_first"
+msgstr ""
+
+msgid "rename.preset_delete"
+msgstr ""
+
+msgid "rename.preset_deleted"
+msgstr ""
+
+msgid "rename.preset_dots_spaces"
+msgstr ""
+
+msgid "rename.preset_export"
+msgstr ""
+
+msgid "rename.preset_exported"
+msgstr ""
+
+msgid "rename.preset_import"
+msgstr ""
+
+msgid "rename.preset_lowercase_ext"
+msgstr ""
+
+msgid "rename.preset_name"
+msgstr ""
+
+msgid "rename.preset_name_empty"
+msgstr ""
+
+msgid "rename.preset_name_invalid"
+msgstr ""
+
+msgid "rename.preset_not_deleted"
+msgstr ""
+
+msgid "rename.preset_not_exported"
+msgstr ""
+
+msgid "rename.preset_not_saved"
+msgstr ""
+
+msgid "rename.preset_number"
+msgstr ""
+
+msgid "rename.preset_open_folder"
+msgstr ""
+
+msgid "rename.preset_photos_date"
+msgstr ""
+
+msgid "rename.preset_remove_brackets"
+msgstr ""
+
+msgid "rename.preset_remove_copy"
+msgstr ""
+
+msgid "rename.preset_replace"
+msgstr ""
+
+msgid "rename.preset_save_as"
+msgstr ""
+
+msgid "rename.preset_saved"
+msgstr ""
+
+msgid "rename.preset_spaces_underscores"
+msgstr ""
+
+msgid "rename.presets"
+msgstr ""
+
+msgid "rename.presets_builtin"
+msgstr ""
+
+msgid "rename.presets_imported"
+msgid_plural "rename.presets_imported"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "rename.presets_none"
+msgstr ""
+
+msgid "rename.presets_own"
+msgstr ""
+
+msgid "rename.presets_refused"
+msgstr ""
+
+msgid "rename.presets_unreadable"
 msgstr ""
 
 msgid "rename.problems_skipped"

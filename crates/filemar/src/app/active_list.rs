@@ -111,6 +111,10 @@ impl ActiveList {
                     renamed(folder, result, wcx);
                 }
                 RenameOutcome::Cancelled { layout } => part.rename_layout = *layout,
+                RenameOutcome::ShowPresets { folder, layout } => {
+                    part.rename_layout = *layout;
+                    show_preset_folder(folder.clone(), wcx);
+                }
             }
             wcx.request(WindowRequest::CloseDialog);
         };
@@ -427,3 +431,21 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
 }
 
 pub(super) use super::actions::list_at as at;
+
+/// Shows the batch rename presets' `folder` in the active pane, made first when it is not there yet.
+fn show_preset_folder(folder: std::path::PathBuf, wcx: &mut WinCx<'_, '_>) {
+    let Some(pane) = wcx.read.active_pane() else { return };
+    let work_folder = folder.clone();
+    filemar_ui_base::worker::run_app(
+        wcx.cx,
+        "rename-preset-folder",
+        move || std::fs::create_dir_all(&work_folder),
+        move |made, cx| {
+            if matches!(made, Some(Ok(())))
+                && let Some(place) = crate::archive::place_of(&folder)
+            {
+                pane.update(cx, |p, cx| p.navigate(place, cx));
+            }
+        },
+    );
+}

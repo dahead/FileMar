@@ -4,6 +4,7 @@
 use super::inputs::{CounterStart, Inputs, RuleFields, RuleId};
 use super::layout::{DialogLayout, Resize};
 use super::plan::RenamePlan;
+use super::presets::Presets;
 use crate::widgets::bounded::Bounded;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
@@ -74,6 +75,11 @@ pub(crate) enum RenameOutcome {
     Cancelled {
         layout: DialogLayout,
     },
+    /// "Open folder" in the preset menu: the list shows the preset `folder` (made when missing).
+    ShowPresets {
+        folder: PathBuf,
+        layout: DialogLayout,
+    },
     /// Renames done (for the undo stack and the status bar), in `folder`; `recipe` is remembered for next time.
     Done {
         folder: PathBuf,
@@ -93,6 +99,7 @@ pub(crate) struct BatchRename {
     /// A drag at the grip that runs.
     resize: Option<Resize>,
     preview_scroll: UniformListScrollHandle,
+    presets: Presets,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -135,7 +142,7 @@ impl BatchRename {
             follow(&start, |r, v| r.counter.start = v.0, cx),
             follow(&digits, |r, v| r.counter.digits = v, cx),
         ];
-        BatchRename {
+        let mut dialog = BatchRename {
             plan: RenamePlan::new(folder, sources, existing, recipe),
             running: false,
             inputs: Inputs { rules, pattern, start, digits },
@@ -143,9 +150,35 @@ impl BatchRename {
             layout,
             resize: None,
             preview_scroll: UniformListScrollHandle::new(),
+            presets: Presets::new(),
             focus: cx.focus_handle(),
             _subs: subs,
+        };
+        dialog.reload_presets(None, cx);
+        dialog
+    }
+
+    /// Takes `recipe` (a preset): new fields for its rules, its pattern and counter in theirs.
+    pub(super) fn set_recipe(&mut self, mut recipe: RenameRecipe, window: &mut Window, cx: &mut Context<Self>) {
+        if recipe.replacements.is_empty() {
+            recipe.replacements.push(Replacement::default());
         }
+        self.inputs.rules =
+            recipe.replacements.iter().map(|r| rule_fields(r, &mut self.next_rule, window, cx)).collect();
+        self.inputs.pattern.update(cx, |i, cx| i.set_text(recipe.pattern.clone(), cx));
+        let start = CounterStart::snapped(i64::from(recipe.counter.start));
+        self.inputs.start.update(cx, |f, cx| f.set_value(start, cx));
+        let digits = recipe.counter.digits;
+        self.inputs.digits.update(cx, |f, cx| f.set_value(digits, cx));
+        self.change(|r| *r = recipe, cx);
+    }
+
+    pub(super) fn presets(&self) -> &Presets {
+        &self.presets
+    }
+
+    pub(super) fn presets_mut(&mut self) -> &mut Presets {
+        &mut self.presets
     }
 
     /// Changes the rule `id` and updates the preview.

@@ -542,6 +542,11 @@ ein Suchen/Ersetzen, keine Presets. Entschieden am 2026-12-13:
   Exportieren, „Ordner öffnen“. Mitgelieferte lassen sich nicht löschen; die Einstellung „Mitgelieferte Presets
   zeigen“ blendet sie aus. Der Ordner wird bei jedem Öffnen des Dialogs neu gelesen.
 
+Gebaut am 2026-12-13 (alle vier Phasen), vom Nutzer noch nicht ausprobiert. Die Presets stehen oben rechts im
+Dialog in einem Menü; „Ordner öffnen“ schließt den Dialog und zeigt den Ordner in der Liste. Ein importiertes
+Preset, dessen Name schon vergeben ist, kommt als „Name (2)“ dazu. Die Einstellung steht unter Dateien →
+„Mehrere Elemente umbenennen“ und als Häkchen im Preset-Menü.
+
 Phasen, je ein Commit:
 
 1. Rezept mit Regelliste, Schreibweise mit Bereich und Diff der Namen im Modell (`filemar_fs::rename`); der Dialog
