@@ -180,6 +180,11 @@ impl EditBuffer {
         true
     }
 
+    /// Whether [`Self::undo`] with `step` would change the field.
+    pub(super) fn can_undo(&self, step: HistoryStep) -> bool {
+        self.history.can(step)
+    }
+
     /// An input method puts `text` in place of `range` and keeps composing it; `caret`: its caret as bytes of `text`
     /// (`None`: after it).
     pub(super) fn compose(&mut self, range: Range<usize>, text: &str, caret: Option<Range<usize>>) {

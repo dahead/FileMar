@@ -2,6 +2,7 @@
 //! before each change. Typing in a row is one step that ends before a space, deleting in a row (Backspace,
 //! Delete) is one step; paste, cut and a replaced selection are steps of their own; moving the caret ends a step.
 
+use filemar_core::undo::HistoryStep;
 use std::ops::Range;
 
 /// Steps kept per field.
@@ -61,6 +62,14 @@ impl History {
         self.undo.push(current);
         self.last = None;
         Some(forward)
+    }
+
+    /// Whether there is a step to go back (`Undo`) or forward again (`Redo`).
+    pub(crate) fn can(&self, step: HistoryStep) -> bool {
+        match step {
+            HistoryStep::Undo => !self.undo.is_empty(),
+            HistoryStep::Redo => !self.redo.is_empty(),
+        }
     }
 
     /// The caret moved: the next change starts a new step.

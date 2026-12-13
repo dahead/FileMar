@@ -8,8 +8,8 @@ use filemar_ui_base::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
     InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad, ParentElement as _, Pixels, Render,
-    ShapedLine, StatefulInteractiveElement as _, Style, Styled as _, TextRun, UnderlineStyle, Window, div, fill, point,
-    px, relative, size,
+    ShapedLine, StatefulInteractiveElement as _, Style, Styled as _, TextRun, UnderlineStyle, Window, anchored,
+    deferred, div, fill, point, px, relative, size,
 };
 
 /// The field's line; drawn inside whatever frame the owner puts around it.
@@ -201,8 +201,14 @@ impl Render for TextInput {
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::right_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
+            // Above dialogs, as a drop-down in a dialog is.
+            .children(self.menu().map(|menu| {
+                deferred(anchored().position(menu.at).snap_to_window_with_margin(px(4.0)).child(menu.popup.clone()))
+                    .with_priority(crate::widgets::modal::DIALOG_PRIORITY + 1)
+            }))
     }
 }

@@ -7,13 +7,15 @@ use super::buffer::{CaretMove, EditBuffer};
 use super::event::InputEvent;
 use super::history::Edit;
 use super::keys::{self, KeyAction};
+use super::menu::FieldAction;
 use super::options::FieldOptions;
 use super::painted::{Painted, PaintedLine};
 use super::shape::Shape;
+use crate::widgets::menu::{MenuEvent, PopupMenu};
 use filemar_fs::path::NameShape;
 use gpui::{
-    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Window,
 };
 use std::ops::Range;
 
@@ -29,6 +31,16 @@ pub(crate) struct TextInput {
     name_shape: Option<NameShape>,
     /// The left button went down in the field and selects while it moves.
     selecting: bool,
+    /// The context menu, while it is open.
+    menu: Option<FieldMenu>,
+}
+
+/// The field's open context menu: the menu, where it opened (window position) and the subscription that hears it
+/// close.
+pub(super) struct FieldMenu {
+    pub(super) popup: Entity<PopupMenu>,
+    pub(super) at: Point<Pixels>,
+    _closed: Subscription,
 }
 
 /// What the field's elements and input handler read.
@@ -53,7 +65,13 @@ impl TextInput {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A Tab stop: dialogs move through their fields and controls with Tab (`focus::dialog_keys`).
         let focus = cx.focus_handle().tab_stop(true);
-        cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)).detach();
+        // The field's own menu taking the keyboard is no leaving: an edit behind it stays open.
+        cx.on_blur(&focus, window, |this, _, cx| {
+            if this.menu.is_none() {
+                cx.emit(InputEvent::Blur);
+            }
+        })
+        .detach();
         TextInput {
             focus,
             placeholder: SharedString::default(),
@@ -63,6 +81,7 @@ impl TextInput {
             options: FieldOptions::default(),
             name_shape: None,
             selecting: false,
+            menu: None,
         }
     }
 
@@ -268,6 +287,47 @@ impl TextInput {
         self.selecting = true;
         self.buffer.caret_to(at, CaretMove::of(e.modifiers));
         self.moved(cx);
+    }
+
+    /// A right click: the caret goes there unless it hit the selection, and the field's context menu opens.
+    pub(super) fn right_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        window.focus(&self.focus, cx);
+        let at = self.index_at(e.position, window);
+        let selected = self.buffer.selected();
+        if !(self.buffer.has_selection() && selected.start <= at && at <= selected.end) {
+            self.buffer.caret_to(at, CaretMove::Move);
+            self.moved(cx);
+        }
+        let field = cx.entity().downgrade();
+        let run = move |action: FieldAction, window: &mut Window, cx: &mut App| {
+            let _ = field.update(cx, |this, cx| {
+                let key = action.key_action(&this.buffer);
+                this.apply(key, window, cx);
+            });
+        };
+        let entries = super::menu::entries(&self.buffer, self.options, run);
+        let popup = PopupMenu::open(entries, window, cx);
+        let closed = cx.subscribe_in(&popup, window, |this, _, _: &MenuEvent, window, cx| this.menu_closed(window, cx));
+        self.menu = Some(FieldMenu { popup, at: e.position, _closed: closed });
+        cx.notify();
+    }
+
+    /// The context menu closed: the keyboard comes back to the field unless the click that closed it gave it to
+    /// something else, which the owner then hears as the field losing it.
+    fn menu_closed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = self.menu.take() else { return };
+        let menu_had_it = window.focused(cx).is_none_or(|f| f == menu.popup.focus_handle(cx));
+        if menu_had_it || self.focus.is_focused(window) {
+            window.focus(&self.focus, cx);
+        } else {
+            cx.emit(InputEvent::Blur);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn menu(&self) -> Option<&FieldMenu> {
+        self.menu.as_ref()
     }
 
     pub(super) fn mouse_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
