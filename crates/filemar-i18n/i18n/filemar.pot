@@ -5424,16 +5424,49 @@ msgstr ""
 msgid "terminal.no_start_folder"
 msgstr ""
 
+msgid "theme.abyss_dark"
+msgstr ""
+
+msgid "theme.blueprint_dark"
+msgstr ""
+
+msgid "theme.citrus_light"
+msgstr ""
+
 msgid "theme.cyberpunk_dark"
 msgstr ""
 
 msgid "theme.dark"
 msgstr ""
 
+msgid "theme.dusk_dark"
+msgstr ""
+
+msgid "theme.espresso_dark"
+msgstr ""
+
+msgid "theme.forest_dark"
+msgstr ""
+
+msgid "theme.gotham_dark"
+msgstr ""
+
 msgid "theme.graphite_dark"
 msgstr ""
 
+msgid "theme.high_contrast_dark"
+msgstr ""
+
+msgid "theme.ink_light"
+msgstr ""
+
+msgid "theme.lagoon_light"
+msgstr ""
+
 msgid "theme.light"
+msgstr ""
+
+msgid "theme.lilac_light"
 msgstr ""
 
 msgid "theme.miami_dark"
@@ -5445,10 +5478,25 @@ msgstr ""
 msgid "theme.neon_dark"
 msgstr ""
 
+msgid "theme.orange_light"
+msgstr ""
+
+msgid "theme.phosphor_dark"
+msgstr ""
+
+msgid "theme.raspberry_light"
+msgstr ""
+
+msgid "theme.rose_light"
+msgstr ""
+
 msgid "theme.sage_light"
 msgstr ""
 
 msgid "theme.sand_light"
+msgstr ""
+
+msgid "theme.sky_light"
 msgstr ""
 
 msgid "theme.slate_dark"

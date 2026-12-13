@@ -5424,17 +5424,50 @@ msgstr "No shell found."
 msgid "terminal.no_start_folder"
 msgstr "No folder to start the shell in: the home folder is not known."
 
+msgid "theme.abyss_dark"
+msgstr "Abyss (dark)"
+
+msgid "theme.blueprint_dark"
+msgstr "Blueprint (dark)"
+
+msgid "theme.citrus_light"
+msgstr "Citrus (light)"
+
 msgid "theme.cyberpunk_dark"
 msgstr "Cyberpunk (dark)"
 
 msgid "theme.dark"
 msgstr "Dark"
 
+msgid "theme.dusk_dark"
+msgstr "Dusk (dark)"
+
+msgid "theme.espresso_dark"
+msgstr "Espresso (dark)"
+
+msgid "theme.forest_dark"
+msgstr "Forest (dark)"
+
+msgid "theme.gotham_dark"
+msgstr "Gotham (dark)"
+
 msgid "theme.graphite_dark"
 msgstr "Graphite (dark)"
 
+msgid "theme.high_contrast_dark"
+msgstr "High contrast (dark)"
+
+msgid "theme.ink_light"
+msgstr "Ink (light)"
+
+msgid "theme.lagoon_light"
+msgstr "Lagoon (light)"
+
 msgid "theme.light"
 msgstr "Light"
+
+msgid "theme.lilac_light"
+msgstr "Lilac (light)"
 
 msgid "theme.miami_dark"
 msgstr "Miami (dark)"
@@ -5445,11 +5478,26 @@ msgstr "Midnight (dark)"
 msgid "theme.neon_dark"
 msgstr "Neon (dark)"
 
+msgid "theme.orange_light"
+msgstr "Orange (light)"
+
+msgid "theme.phosphor_dark"
+msgstr "Phosphor (dark)"
+
+msgid "theme.raspberry_light"
+msgstr "Raspberry (light)"
+
+msgid "theme.rose_light"
+msgstr "Rosé (light)"
+
 msgid "theme.sage_light"
 msgstr "Sage (light)"
 
 msgid "theme.sand_light"
 msgstr "Sand (light)"
+
+msgid "theme.sky_light"
+msgstr "Sky (light)"
 
 msgid "theme.slate_dark"
 msgstr "Slate (dark)"

@@ -5424,17 +5424,50 @@ msgstr "Keine Shell gefunden."
 msgid "terminal.no_start_folder"
 msgstr "Kein Ordner, in dem die Shell starten kann: der Home-Ordner ist nicht bekannt."
 
+msgid "theme.abyss_dark"
+msgstr "Tiefsee (dunkel)"
+
+msgid "theme.blueprint_dark"
+msgstr "Blaupause (dunkel)"
+
+msgid "theme.citrus_light"
+msgstr "Zitrus (hell)"
+
 msgid "theme.cyberpunk_dark"
 msgstr "Cyberpunk (dunkel)"
 
 msgid "theme.dark"
 msgstr "Dunkel"
 
+msgid "theme.dusk_dark"
+msgstr "Dämmerung (dunkel)"
+
+msgid "theme.espresso_dark"
+msgstr "Espresso (dunkel)"
+
+msgid "theme.forest_dark"
+msgstr "Wald (dunkel)"
+
+msgid "theme.gotham_dark"
+msgstr "Gotham (dunkel)"
+
 msgid "theme.graphite_dark"
 msgstr "Graphit (dunkel)"
 
+msgid "theme.high_contrast_dark"
+msgstr "Hochkontrast (dunkel)"
+
+msgid "theme.ink_light"
+msgstr "Tinte (hell)"
+
+msgid "theme.lagoon_light"
+msgstr "Lagune (hell)"
+
 msgid "theme.light"
 msgstr "Hell"
+
+msgid "theme.lilac_light"
+msgstr "Flieder (hell)"
 
 msgid "theme.miami_dark"
 msgstr "Miami (dunkel)"
@@ -5445,11 +5478,26 @@ msgstr "Mitternacht (dunkel)"
 msgid "theme.neon_dark"
 msgstr "Neon (dunkel)"
 
+msgid "theme.orange_light"
+msgstr "Orange (hell)"
+
+msgid "theme.phosphor_dark"
+msgstr "Phosphor (dunkel)"
+
+msgid "theme.raspberry_light"
+msgstr "Himbeere (hell)"
+
+msgid "theme.rose_light"
+msgstr "Rosé (hell)"
+
 msgid "theme.sage_light"
 msgstr "Salbei (hell)"
 
 msgid "theme.sand_light"
 msgstr "Sand (hell)"
+
+msgid "theme.sky_light"
+msgstr "Himmel (hell)"
 
 msgid "theme.slate_dark"
 msgstr "Schiefer (dunkel)"

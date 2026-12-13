@@ -57,22 +57,54 @@ impl Palette {
     // Windows 11 light / dark (Explorer look).
     pub const LIGHT: Palette = p(Light, 0xF3F3F3, 0xF9F9F9, 0xFFFFFF, 0xF9F9F9, 0x1B1B1B, 0x5F5F5F, 0x8A8A8A, 0xE5E5E5, 0x005FB8, 0x0F7B0F, 0x9D5D00);
     const DARK: Palette = p(Dark, 0x1F1F1F, 0x272727, 0x191919, 0x2C2C2C, 0xFFFFFF, 0xCFCFCF, 0x9D9D9D, 0x333333, 0x4CC2FF, 0x6CCB5F, 0xE0A030);
-    // neutral charcoal with an amber accent
-    const GRAPHITE: Palette = p(Dark, 0x18181A, 0x222225, 0x1C1C1F, 0x2A2A2E, 0xECECEE, 0xB4B4BA, 0x86868E, 0x34343A, 0xE8A33D, 0x7BC47F, 0xE06C75);
-    // deep navy with a sky-blue accent
-    const MIDNIGHT: Palette = p(Dark, 0x0D1420, 0x141E2E, 0x101927, 0x1B2739, 0xE3EAF4, 0xA7B4C8, 0x7686A0, 0x24324A, 0x4AA8FF, 0x5FD38D, 0xF2B84B);
+    // warm carbon grey, amber secondary text, copper dividers, amber accent
+    const GRAPHITE: Palette = p(Dark, 0x19171A, 0x232024, 0x1C1A1D, 0x2C292E, 0xEFEAE4, 0xE8B266, 0x8C857F, 0x3A3430, 0xF0A84A, 0x8BCB7F, 0xE8737D);
+    // deep ink navy, ice-blue text, periwinkle secondary text, sky-blue accent
+    const MIDNIGHT: Palette = p(Dark, 0x080F1E, 0x0E1A30, 0x060C18, 0x152340, 0xCFE6FF, 0x8FB0F0, 0x6377A8, 0x1D2E52, 0x5CB8FF, 0x5FD38D, 0xF2B84B);
     // blue-gray with a teal accent
     const SLATE: Palette = p(Dark, 0x1F282D, 0x273238, 0x222C31, 0x2F3B42, 0xE4EBEE, 0xAAB8BF, 0x7D8D95, 0x35434A, 0x2BB3A3, 0x9BD45F, 0xF0B44C);
     // warm paper with a terracotta accent
     const SAND: Palette = p(Light, 0xE9E2D6, 0xF2EDE4, 0xFBF9F5, 0xFFFDF9, 0x2B2520, 0x5E554C, 0x8A8076, 0xDDD4C6, 0xB0532C, 0x3F7D3A, 0x7A5AA6);
-    // cool green-gray with a forest accent
-    const SAGE: Palette = p(Light, 0xDCE5DF, 0xE9EFEB, 0xF8FAF8, 0xFFFFFF, 0x1C2822, 0x4D5C54, 0x7A8880, 0xCCD8D0, 0x2D7A57, 0x1F6FB2, 0x9D5D00);
+    // herb-garden green ground, forest-green text and secondary text, forest accent
+    const SAGE: Palette = p(Light, 0xC7DBCB, 0xDDEBDF, 0xF3F9F3, 0xFBFEFB, 0x0F2A1A, 0x2F6640, 0x6A8A72, 0xB3CEB8, 0x2D7A57, 0x1F6FB2, 0x9D5D00);
     // red-black night, coral-red text, cyan secondary text, signal-yellow accent
     const CYBERPUNK: Palette = p(Dark, 0x140507, 0x1E070B, 0x0E0305, 0x2A0A10, 0xFF7066, 0x4FE6F0, 0xA8483F, 0x5A1520, 0xFCEE0A, 0x3DF58A, 0xFF9F1C);
     // dark navy blue with neon-yellow accent and secondary text
     const NEON: Palette = p(Dark, 0x0A1033, 0x0F1A4A, 0x070C27, 0x16246A, 0xEAF0FF, 0xDDEB3C, 0x7C8CC8, 0x23358C, 0xF2FF00, 0x39FF88, 0xFF8C1A);
     // purple night sky, hot-pink accent, aqua secondary text
     const MIAMI: Palette = p(Dark, 0x2A0E45, 0x35125A, 0x1E0933, 0x431A70, 0xFFE9F6, 0x5CE6EA, 0xB487D0, 0x5E2A8A, 0xFF2E97, 0x5CFF9D, 0xFFB347);
+    // night-watch black with a cold blue-grey cast, signal-yellow text, steel-grey secondary, gold accent
+    const GOTHAM: Palette = p(Dark, 0x101318, 0x171B22, 0x0B0D11, 0x1F242D, 0xFFD83D, 0x9EADC2, 0x6C7889, 0x2A303B, 0xF5B700, 0x7FD99A, 0xFF7A59);
+    // green phosphor terminal: green-black glass, glowing green text, lime accent
+    const PHOSPHOR: Palette = p(Dark, 0x03140A, 0x06200F, 0x010D05, 0x0A2C16, 0x4BFF7A, 0x2DC75A, 0x1E8A41, 0x0E3D1F, 0xB8FF4D, 0x5CE1FF, 0xFFB000);
+    // drafting sheet: saturated blueprint blue, white chalk text, pale cyan lines, yellow marker accent
+    const BLUEPRINT: Palette = p(Dark, 0x0E3466, 0x123E78, 0x0F3A70, 0x1A4A8A, 0xF4F8FF, 0xB4D8FF, 0x85AEDD, 0x3F6DAE, 0xFFD24A, 0x8DF5B5, 0xFF9E8C);
+    // deep pine green, parchment text, ochre secondary text, moss accent
+    const FOREST: Palette = p(Dark, 0x0E1C15, 0x15271D, 0x0A1610, 0x1C3226, 0xEFE8D2, 0xD4AE6A, 0x8A9A80, 0x284232, 0xB5E36B, 0x6FD8CB, 0xF2A65A);
+    // roasted brown, latte-cream text, caramel secondary text, mint accent
+    const ESPRESSO: Palette = p(Dark, 0x1E1410, 0x291C16, 0x170F0C, 0x34241C, 0xF5E6D3, 0xE0A270, 0xA08A78, 0x3E2C22, 0x86E0C8, 0xB5D96A, 0xF2C14E);
+    // deep-sea teal black, aqua text, glowing blue secondary text, coral accent
+    const ABYSS: Palette = p(Dark, 0x021A1F, 0x05242A, 0x011317, 0x0A2F37, 0x9FFFE8, 0x6FB8FF, 0x4F8A8E, 0x0F3D45, 0xFF8A70, 0xC2F25C, 0xFFD166);
+    // evening sky: indigo blue, warm cloud-white text, sunset-peach secondary text, sky-blue accent
+    const DUSK: Palette = p(Dark, 0x1A2456, 0x222E66, 0x141C47, 0x2A3876, 0xF8EEE6, 0xFFB48A, 0x8D93C4, 0x34418A, 0x7FD3FF, 0x8BE08F, 0xFFD166);
+    // high contrast: pure black, white text, cyan secondary text, bright lines, yellow accent
+    const CONTRAST: Palette = p(Dark, 0x0D0D0D, 0x141414, 0x000000, 0x1C1C1C, 0xFFFFFF, 0x3DE8FF, 0x9A9A9A, 0xE0E0E0, 0xFFFF00, 0x3FF23F, 0xFF9A1F);
+    // printed page: warm off-white, black type, hard black lines, red stamp accent
+    const INK: Palette = p(Light, 0xE4E0D4, 0xEFECE3, 0xFAF8F2, 0xFFFFFF, 0x0A0A0A, 0x383838, 0x6E6B63, 0x1A1A1A, 0xC8102E, 0x1B6E2A, 0x1F4FB5);
+    // pink paper, plum text, berry secondary text, magenta accent
+    const ROSE: Palette = p(Light, 0xF5C9D8, 0xFADBE6, 0xFFF0F5, 0xFFF8FB, 0x3A0D24, 0x8A2557, 0xA0657F, 0xE8AFC4, 0xB0175A, 0x1E7A4C, 0x8A5A00);
+    // lemon paper: bold yellow bars, black-brown text, olive secondary text, cobalt accent
+    const CITRUS: Palette = p(Light, 0xF2D52E, 0xFBE772, 0xFFF9D6, 0xFFFDEB, 0x1A1600, 0x5A4A00, 0x7E733C, 0xD8C24A, 0x1D3FAE, 0x2B7A1D, 0xB0361A);
+    // orange peel: bold orange bars, dark brown text, rust secondary text, petrol accent
+    const ORANGE: Palette = p(Light, 0xF7A04A, 0xFFC285, 0xFFF4E8, 0xFFFAF4, 0x241000, 0x7A3500, 0x94673F, 0xE9A66A, 0x0A6B75, 0x2B7A1D, 0x8A2BA0);
+    // raspberry: fruity red bars, near-black wine text, deep raspberry secondary text and accent
+    const RASPBERRY: Palette = p(Light, 0xF2848F, 0xF8A9B1, 0xFFF1F2, 0xFFF8F8, 0x1C0005, 0x9A0C2C, 0x9C5E68, 0xE3909A, 0xB0003A, 0x1F7A3A, 0x7A4A00);
+    // tropical lagoon: turquoise ground, deep-teal text, sea-green secondary text, coral accent
+    const LAGOON: Palette = p(Light, 0xA6DFD8, 0xC7EEE9, 0xEDFAF8, 0xF8FFFE, 0x06302C, 0x0F6A62, 0x4E8A84, 0x8ECFC6, 0xC2412A, 0x2D7A1E, 0x6B3FA0);
+    // daytime sky: light-blue bars, cloud-white list, navy text, sky-blue secondary text, strong blue accent
+    const SKY: Palette = p(Light, 0xA9D3F5, 0xC8E5FB, 0xF2F9FF, 0xFBFDFF, 0x0A2540, 0x1D5A8E, 0x5F7F9C, 0x98C3E6, 0x0E5BD8, 0x2B7A1D, 0xA3520B);
+    // lavender paper, ink-violet text, purple secondary text, royal-violet accent
+    const LILAC: Palette = p(Light, 0xD7CBF0, 0xE5DCF7, 0xF7F3FD, 0xFFFFFF, 0x221438, 0x5B3E8F, 0x85779F, 0xCBBDE8, 0x6A2FC2, 0x1E7A4A, 0xA3520B);
 }
 
 /// Windows 11 light and dark with the system's accent color, an app global set by
@@ -118,5 +150,21 @@ pub fn of(theme: Theme, cx: &App) -> Option<&'static Palette> {
         Theme::Cyberpunk => &Palette::CYBERPUNK,
         Theme::Neon => &Palette::NEON,
         Theme::Miami => &Palette::MIAMI,
+        Theme::Gotham => &Palette::GOTHAM,
+        Theme::Phosphor => &Palette::PHOSPHOR,
+        Theme::Blueprint => &Palette::BLUEPRINT,
+        Theme::Forest => &Palette::FOREST,
+        Theme::Espresso => &Palette::ESPRESSO,
+        Theme::Abyss => &Palette::ABYSS,
+        Theme::Dusk => &Palette::DUSK,
+        Theme::Contrast => &Palette::CONTRAST,
+        Theme::Ink => &Palette::INK,
+        Theme::Rose => &Palette::ROSE,
+        Theme::Citrus => &Palette::CITRUS,
+        Theme::Orange => &Palette::ORANGE,
+        Theme::Raspberry => &Palette::RASPBERRY,
+        Theme::Lagoon => &Palette::LAGOON,
+        Theme::Sky => &Palette::SKY,
+        Theme::Lilac => &Palette::LILAC,
     })
 }
