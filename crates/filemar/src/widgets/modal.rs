@@ -81,7 +81,8 @@ pub(crate) fn overlay(
     .with_priority(DIALOG_PRIORITY)
 }
 
-/// The X in the dialog's top right corner (inside the frame's padding, clear of the title).
+/// The X in the dialog's top right corner, wholly inside the frame's padding: clear of the title, the content and a
+/// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
     let size = m::DIALOG_CLOSE_BUTTON;
     let hover = mix(p.popup, p.text, 0.08);

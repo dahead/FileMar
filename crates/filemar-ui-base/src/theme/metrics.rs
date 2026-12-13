@@ -180,9 +180,11 @@ pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
 pub const DIALOG_WIDTH: f32 = 400.0;
 /// Space between a dialog's edge and its content (Fluent 2 dialogs: 24).
 pub const DIALOG_PADDING: i8 = 24;
-/// The close button (X) in a dialog's top right corner and its distance from the corner.
-pub const DIALOG_CLOSE_BUTTON: f32 = 28.0;
-pub const DIALOG_CLOSE_INSET: f32 = 8.0;
+/// The close button (X) in a dialog's top right corner (and the maximize button beside it) and its distance from the
+/// corner: both lie wholly in the dialog's padding, so they never cover its content or a scroll bar at its edge.
+pub const DIALOG_CLOSE_BUTTON: f32 = 20.0;
+pub const DIALOG_CLOSE_INSET: f32 = 3.0;
+const _: () = assert!(DIALOG_CLOSE_INSET + DIALOG_CLOSE_BUTTON <= DIALOG_PADDING as f32);
 
 // ---- Search, preview, dialogs (phase 9)
 /// Search box at the right end of the navigation bar: share of the bar width and its limits.
