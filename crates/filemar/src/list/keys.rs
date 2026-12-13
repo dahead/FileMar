@@ -5,7 +5,7 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
-use filemar_core::keys::Key;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_fs::listing::{Row, SelectMode, row_of};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::metrics as m;
@@ -38,6 +38,10 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         if self.rename.is_open() {
+            return;
+        }
+        // Ctrl+PageUp / PageDown switch tabs: neither the list nor a view pages with them.
+        if KeyboardShortcut::of(&event.keystroke).is_some_and(|s| crate::commands::switches_tab(s, cx)) {
             return;
         }
         match self.with_view(views, cx, |v, vcx, cx| v.key_down(vcx, event, window, cx)) {

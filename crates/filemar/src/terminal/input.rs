@@ -4,20 +4,22 @@
 //! shell). Printable text arrives through the input handler (`ime`), so input methods and dead keys work.
 
 use super::view::PageDirection;
-use filemar_core::keys::Key;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_term::{self as terminal, FunctionKey, Modes, Mods, MouseButton};
 use filemar_ui_base::keys::Pressed;
-use gpui::Keystroke;
+use gpui::{App, Keystroke};
 
 /// Shortcuts that stay with the app while a terminal has the keyboard: Ctrl+Shift combinations (except copy, paste
-/// and history scrolling), tab switching, the shell toggle and closing the window. Everything else goes to the shell.
-pub(crate) fn reserved(ks: &Keystroke) -> bool {
+/// and history scrolling), tab switching (Ctrl+Tab and the keys of Next tab / Previous tab, such as Ctrl+PageDown),
+/// the shell toggle and closing the window. Everything else goes to the shell.
+pub(crate) fn reserved(ks: &Keystroke, cx: &App) -> bool {
     let m = ks.modifiers;
     let key = Key::of(ks);
     m.platform
         || (m.control && m.shift && !matches!(key, Some(Key::C | Key::V | Key::PageUp | Key::PageDown)))
         || (m.control && key.is_some_and(|k| k == Key::Tab || k.is_left_of_one()))
         || (m.alt && key == Some(Key::F4))
+        || KeyboardShortcut::of(ks).is_some_and(|s| crate::commands::switches_tab(s, cx))
 }
 
 /// What a key does in a focused terminal.
@@ -33,8 +35,8 @@ pub(super) enum KeyAction {
 }
 
 /// What key `ks` does; `has_selection`: Ctrl+C and Ctrl+Insert copy instead of reaching the shell.
-pub(super) fn key_action(ks: &Keystroke, has_selection: bool, modes: &Modes) -> KeyAction {
-    if reserved(ks) {
+pub(super) fn key_action(ks: &Keystroke, has_selection: bool, modes: &Modes, cx: &App) -> KeyAction {
+    if reserved(ks, cx) {
         return KeyAction::Pass;
     }
     let m = ks.modifiers;

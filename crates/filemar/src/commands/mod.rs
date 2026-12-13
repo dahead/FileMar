@@ -42,3 +42,11 @@ pub(crate) fn alias_command(
         .map(|(cmd, _)| Command::get(*cmd))
         .find(|c| c.shown() && keymap::shortcut(c.id, cx) == c.default_shortcut && enabled(c.id))
 }
+
+/// Whether `shortcut` switches tabs (Next tab / Previous tab, by the user's shortcut or a second one such as
+/// Ctrl+PageDown): what has the keyboard (a list and its view, a terminal) leaves such a key to the window, even
+/// where it uses the key without Ctrl.
+pub(crate) fn switches_tab(shortcut: KeyboardShortcut, cx: &gpui::App) -> bool {
+    let command = keymap::command_for(shortcut, cx).or_else(|| alias_command(shortcut, |_| true, cx));
+    command.is_some_and(|c| matches!(c.id, Cmd::NextTab | Cmd::PreviousTab))
+}

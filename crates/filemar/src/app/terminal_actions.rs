@@ -106,7 +106,7 @@ impl<'a> Shells<'a> {
     /// A key that a focused shell keeps (the window's shortcut must not run): everything but the reserved shortcuts.
     /// Printable keys reach the window before their text reaches the shell, so the window has to step aside.
     pub(super) fn terminal_keeps_key(tabs: &Tabs, e: &KeyDownEvent, window: &Window, cx: &App) -> bool {
-        !input::reserved(&e.keystroke) && Self::focused_terminal(tabs, window, cx).is_some()
+        !input::reserved(&e.keystroke, cx) && Self::focused_terminal(tabs, window, cx).is_some()
     }
 
     /// Folder for a new shell: the tab's folder (for a folder inside an archive the one the archive lies in; home

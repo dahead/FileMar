@@ -144,7 +144,7 @@ impl TermSession {
     }
 
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        match input::key_action(&e.keystroke, self.view.has_selection(), &self.shell.modes()) {
+        match input::key_action(&e.keystroke, self.view.has_selection(), &self.shell.modes(), cx) {
             KeyAction::Pass => return, // a window shortcut bubbles up; text arrives through the input handler
             KeyAction::Copy => self.copy(cx),
             KeyAction::Paste => self.paste(cx),
