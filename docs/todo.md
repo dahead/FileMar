@@ -643,13 +643,6 @@ nachvollzogen.
   nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
   ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
   UAC-Abfrage als Administrator aus.
-- **Ein Archiv in einem Archiv lässt sich nicht kopieren, öffnen oder herausziehen, ohne Fehlermeldung**
-  (geprüft, `ArchiveLocation::nested`, `archive::resolve_nested`, `remote_files::materialize_with`): für das Element
-  `inner.zip` in `outer.zip` erkennt `nested` das Archiv mit leerem Rest, `resolve_nested` entpackt es in den Cache
-  und liefert `{cache/inner.zip, Wurzel}`; das Entpacken der Wurzel findet keinen Eintrag (die Wurzel ist nie einer),
-  also entsteht nichts und das Ergebnis ist leer. Kopieren, Einfügen, „Kopieren nach“, Herausziehen und Öffnen
-  tun still nichts. Abhilfe: nicht absteigen, wenn der Rest die Wurzel ist – das Element ist dann die Archivdatei
-  selbst.
 - **Ein Ordner in einem Archiv, dessen Name wie ein Archiv endet (`old.zip/`, `site.tar/`), lässt sich nicht
   öffnen** (geprüft, `ArchivePath::split_at` über `ArchiveLocation::nested`): erkannt wird nur am Namen, nicht ob der
   Eintrag eine Datei ist. `resolve_nested` entpackt den ganzen Ordner in den Cache (bei jedem Besuch erneut, weil

@@ -199,7 +199,7 @@ pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
     }
 }
 
-/// A folder or item inside nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost
+/// A folder inside nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost
 /// extracted to a cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`); one archive level
 /// is returned as it is. Blocking (extracts on first use); call it from a worker.
 pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, MaterializeError> {
@@ -224,6 +224,16 @@ pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, Ma
         current = ArchiveLocation { file: LocalPath::from_system(file), format: nested.format, inner: nested.inner };
     }
     Err(MaterializeError::TooDeep)
+}
+
+/// An item inside nested archives (`outer.zip/inner.zip/docs/a.txt`) in the innermost archive it lies in, the
+/// archives on the way to its folder extracted ([`resolve_nested`]). An archive inside an archive
+/// (`outer.zip/inner.zip`) is the archive file itself, in the archive around it – not the folder it opens as.
+/// Blocking (extracts on first use); call it from a worker.
+pub(crate) fn resolve_nested_item(at: &ArchiveLocation) -> Result<ArchiveLocation, MaterializeError> {
+    let (Some(folder), Some(name)) = (at.inner.parent(), at.inner.name()) else { return resolve_nested(at) };
+    let folder = resolve_nested(&ArchiveLocation { inner: folder, ..at.clone() })?;
+    Ok(ArchiveLocation { inner: folder.inner.join(name), ..folder })
 }
 
 /// Cache folder of the archive at `entry` inside `archive`: keyed by the outer archive's path and stamp, so a changed

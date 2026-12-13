@@ -276,7 +276,7 @@ pub(crate) fn materialize_with(
             ItemLocation::Local(path) => out.push(path.clone()),
             ItemLocation::Remote(remote) => remotes.push(remote.clone()),
             ItemLocation::InArchive(at) => {
-                let at = crate::archive::resolve_nested(at)?;
+                let at = crate::archive::resolve_nested_item(at)?;
                 by_archive.entry(at.archive()).or_default().push(at.inner);
             }
         }
