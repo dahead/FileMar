@@ -292,8 +292,13 @@ impl Navigator {
         }
         let mut used = if first > 0 { OVERFLOW_WIDTH } else { 0.0 };
         for (i, crumb) in crumbs.list().iter().enumerate().skip(first) {
-            let w = (crumb.width + 2.0 * CRUMB_PAD).min(width - used - m::CRUMB_CHEVRON).max(0.0);
-            used += w + m::CRUMB_CHEVRON;
+            // A crumb that fits takes the width its label lays out to: a width of its own, measured beforehand,
+            // came out a fraction of a pixel short at some scale factors (odd counts of a monospace font's half-pixel
+            // advance), and the label got cut. Only the crumb that does not fit gets the room left.
+            let natural = crumb.width + 2.0 * CRUMB_PAD;
+            let room = (width - used - m::CRUMB_CHEVRON).max(0.0);
+            let squeezed = natural > room;
+            used += natural.min(room) + m::CRUMB_CHEVRON;
             let (go, tab) = (crumb.place.clone(), crumb.place.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
@@ -301,7 +306,7 @@ impl Navigator {
             let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
-                    .w(px(w))
+                    .when(squeezed, |d| d.w(px(room)))
                     .px(px(CRUMB_PAD))
                     .text_color(color)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -316,7 +321,7 @@ impl Navigator {
                             Navigator::act(root, NavAction::GoNewTab(tab.clone()), window, cx)
                         }),
                     )
-                    .when(crumb.width + 2.0 * CRUMB_PAD > w, |d| d.tooltip(Tooltip::text(crumb.label.clone())))
+                    .when(squeezed, |d| d.tooltip(Tooltip::text(crumb.label.clone())))
                     .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crumb.label.clone()))
                     .into_any_element(),
             );
