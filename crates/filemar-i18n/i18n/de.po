@@ -4665,6 +4665,9 @@ msgid_plural "rename.button"
 msgstr[0] "{} Element umbenennen"
 msgstr[1] "{} Elemente umbenennen"
 
+msgid "rename.by_hand"
+msgstr "Von Hand"
+
 msgid "rename.case"
 msgstr "Schreibweise"
 
@@ -4691,6 +4694,9 @@ msgstr "z. B. IMG_"
 
 msgid "rename.empty_name"
 msgstr "Leerer Name"
+
+msgid "rename.follow_rules_again"
+msgstr "Den Namen wieder aus den Regeln nehmen"
 
 msgid "rename.include_all"
 msgstr "Alle Elemente umbenennen, oder keines, wenn alle gewählt sind"

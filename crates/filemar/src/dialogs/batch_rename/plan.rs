@@ -4,7 +4,7 @@
 
 use filemar_fs::path::PathKey;
 use filemar_fs::rename::{
-    self, FolderContext, Inclusion, NameDiff, Rename, RenameItem, RenamePreview, RenameRecipe, RenameSource,
+    self, FolderContext, Inclusion, NameChoice, NameDiff, Rename, RenameItem, RenamePreview, RenameRecipe, RenameSource,
 };
 use filemar_fs::time::Timestamp;
 use std::collections::{HashMap, HashSet};
@@ -111,6 +111,19 @@ impl RenamePlan {
             n if n == self.items.len() => Coverage::All,
             _ => Coverage::Some,
         }
+    }
+
+    /// Gives the item at `index` its name from `name` (typed by hand or the recipe's again); includes it.
+    pub(super) fn set_name(&mut self, index: usize, name: NameChoice) {
+        self.choose(index, |i| {
+            i.choice.name = name;
+            i.choice.inclusion = Inclusion::Included;
+        });
+    }
+
+    /// The item at `index` (what it is and what was chosen for it).
+    pub(super) fn item(&self, index: usize) -> Option<&RenameItem> {
+        self.items.get(index)
     }
 
     pub(super) fn folder(&self) -> &Path {

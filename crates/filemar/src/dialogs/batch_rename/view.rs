@@ -168,12 +168,21 @@ fn preset_notice(dialog: &BatchRename, p: &Palette) -> Option<Div> {
 
 impl BatchRename {
     /// A key pressed in the preview; true when the preview used it.
-    fn table_key(&mut self, e: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn table_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let m = e.keystroke.modifiers;
         if m.control || m.alt || m.shift || m.platform {
             return false;
         }
-        let step = match Key::of(&e.keystroke) {
+        let key = Key::of(&e.keystroke);
+        // While a name is typed the keys are the field's; F2 selects the next part of the name.
+        if self.name_edit().is_some() {
+            if key == Some(Key::F2) {
+                self.next_name_part(cx);
+                return true;
+            }
+            return false;
+        }
+        let step = match key {
             Some(Key::ArrowUp) => RowStep::Previous,
             Some(Key::ArrowDown) => RowStep::Next,
             Some(Key::Home) => RowStep::First,
@@ -181,6 +190,12 @@ impl BatchRename {
             Some(Key::Space) => {
                 if let Some(ix) = self.selected() {
                     self.toggle_item(ix, cx);
+                }
+                return true;
+            }
+            Some(Key::F2) => {
+                if let Some(ix) = self.selected() {
+                    self.begin_edit(ix, window, cx);
                 }
                 return true;
             }
@@ -591,31 +606,65 @@ fn preview_rows(
     let hover_bg = mix(p.content, p.text, 0.05);
     let old_w = Some(widths.width(SizedColumn::OldName));
     let new_w = Some(widths.width(SizedColumn::NewName));
+    let editing = dialog.name_edit().map(|e| (e.index(), e.input().clone()));
     range
         .map(|ix| {
             let diff = dialog.plan_mut().diff(ix).clone();
             let r = &dialog.plan().previews()[ix];
             let left_out = r.origin == NameOrigin::LeftOut;
+            let by_hand = r.origin == NameOrigin::ByHand;
             let old = cell(("old", ix), old_w, path(r.old.as_str()))
                 .when(left_out, |c| c.text_color(p.text_tertiary))
                 .child(marked(r.old.to_string(), &diff.removed, removed));
+            let new = cell(("new", ix), new_w, path(&r.new)).when(by_hand, |c| c.italic()).on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                    if e.click_count == 2 {
+                        cx.stop_propagation();
+                        this.begin_edit(ix, window, cx);
+                    }
+                }),
+            );
             let (new, status) = match r.problem {
                 Some(problem) => (
-                    cell(("new", ix), new_w, path(&r.new)).text_color(Tone::Error.color(p)).child(r.new.clone()),
+                    new.text_color(Tone::Error.color(p)).child(r.new.clone()),
                     Some((problem.message(), Tone::Error.color(p))),
                 ),
                 None if left_out => (
-                    cell(("new", ix), new_w, path(&r.new)).text_color(p.text_tertiary).child(r.new.clone()),
+                    new.text_color(p.text_tertiary).child(r.new.clone()),
                     Some((t("rename.left_out"), p.text_tertiary)),
                 ),
-                None if r.new == r.old.as_str() => {
-                    (cell(("new", ix), new_w, path(&r.new)).text_color(p.text_tertiary).child(r.new.clone()), None)
-                }
-                None => (cell(("new", ix), new_w, path(&r.new)).child(marked(r.new.clone(), &diff.added, added)), None),
+                None if r.new == r.old.as_str() => (
+                    new.text_color(p.text_tertiary).child(r.new.clone()),
+                    by_hand.then(|| (t("rename.by_hand"), p.text_secondary)),
+                ),
+                None => (
+                    new.child(marked(r.new.clone(), &diff.added, added)),
+                    by_hand.then(|| (t("rename.by_hand"), p.text_secondary)),
+                ),
             };
-            let status = cell(("status", ix), None, status.map(|(text, _)| text).unwrap_or_default().into())
-                .text_size(px(m::FONT_SMALL))
+            let new = match &editing {
+                Some((at, input)) if *at == ix => name_field(input, new_w, p),
+                _ => new.into_any_element(),
+            };
+            let reset = by_hand.then(|| {
+                small_button(("rename-reset", ix), "↺", true, p)
+                    .tooltip(Tooltip::text(t("rename.follow_rules_again")))
+                    .on_click(cx.listener(move |this, _, _, cx| this.reset_name(ix, cx)))
+            });
+            let status_text = div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
                 .when_some(status, |c, (text, color)| c.text_color(color).child(text));
+            let status = cell(("status", ix), None, status.map(|(text, _)| text).unwrap_or_default().into())
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .text_size(px(m::FONT_SMALL))
+                .child(status_text)
+                .children(reset);
             let check = div()
                 .id(("rename-check", ix))
                 .w(px(CHECK_WIDTH))
@@ -632,7 +681,15 @@ fn preview_rows(
                 .h(px(m::LIST_ITEM_HEIGHT))
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .map(|d| if dialog.selected() == Some(ix) { d.bg(selected_bg) } else { d.hover(|s| s.bg(hover_bg)) })
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.select(ix, window, cx)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, window, cx| {
+                        // A click into the open field places its caret.
+                        if this.name_edit().is_none_or(|e| e.index() != ix) {
+                            this.select(ix, window, cx);
+                        }
+                    }),
+                )
                 .child(check)
                 .child(old)
                 .child(new)
@@ -640,6 +697,28 @@ fn preview_rows(
                 .into_any_element()
         })
         .collect()
+}
+
+/// The field of a name typed by hand, in the new name's cell.
+fn name_field(input: &gpui::Entity<TextInput>, width: Option<f32>, p: &Palette) -> AnyElement {
+    div()
+        .flex_none()
+        .when_some(width, |d, w| d.w(px(w)))
+        .px(px(2.0))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(px(m::LIST_ITEM_HEIGHT - 2.0))
+                .px(px(CELL_PAD - 3.0))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .bg(p.content)
+                .border_1()
+                .border_color(p.accent)
+                .overflow_hidden()
+                .child(input.clone()),
+        )
+        .into_any_element()
 }
 
 fn footer(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> Div {

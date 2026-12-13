@@ -4665,6 +4665,9 @@ msgid_plural "rename.button"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "rename.by_hand"
+msgstr ""
+
 msgid "rename.case"
 msgstr ""
 
@@ -4690,6 +4693,9 @@ msgid "rename.e_g_img"
 msgstr ""
 
 msgid "rename.empty_name"
+msgstr ""
+
+msgid "rename.follow_rules_again"
 msgstr ""
 
 msgid "rename.include_all"

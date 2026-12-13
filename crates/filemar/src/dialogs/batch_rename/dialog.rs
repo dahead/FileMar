@@ -2,6 +2,7 @@
 //! selected in the preview and the worker that renames.
 
 use super::columns::{ColumnDrag, SizedColumn};
+use super::hand_name::NameEdit;
 use super::inputs::{CounterStart, Inputs, RuleFields, RuleId};
 use super::layout::{DialogLayout, LayoutDrag, Resize};
 use super::plan::RenamePlan;
@@ -104,6 +105,8 @@ pub(crate) struct BatchRename {
     selected: Option<usize>,
     /// The preview's keyboard focus.
     table_focus: FocusHandle,
+    /// A new name being typed in a row of the preview.
+    name_edit: Option<NameEdit>,
     presets: Presets,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -157,6 +160,7 @@ impl BatchRename {
             preview_scroll: UniformListScrollHandle::new(),
             selected: None,
             table_focus: cx.focus_handle(),
+            name_edit: None,
             presets: Presets::new(),
             focus: cx.focus_handle(),
             _subs: subs,
@@ -303,6 +307,18 @@ impl BatchRename {
 
     pub(super) fn selected(&self) -> Option<usize> {
         self.selected
+    }
+
+    pub(super) fn set_selected(&mut self, index: usize) {
+        self.selected = Some(index);
+    }
+
+    pub(super) fn name_edit(&self) -> Option<&NameEdit> {
+        self.name_edit.as_ref()
+    }
+
+    pub(super) fn name_edit_mut(&mut self) -> &mut Option<NameEdit> {
+        &mut self.name_edit
     }
 
     /// Selects the row `index` and gives the preview the keyboard focus.

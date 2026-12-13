@@ -4665,6 +4665,9 @@ msgid_plural "rename.button"
 msgstr[0] "Rename {} item"
 msgstr[1] "Rename {} items"
 
+msgid "rename.by_hand"
+msgstr "Typed by hand"
+
 msgid "rename.case"
 msgstr "Case"
 
@@ -4691,6 +4694,9 @@ msgstr "e.g. IMG_"
 
 msgid "rename.empty_name"
 msgstr "Empty name"
+
+msgid "rename.follow_rules_again"
+msgstr "Take the name from the rules again"
 
 msgid "rename.include_all"
 msgstr "Rename all items, or none when all are included"

@@ -573,3 +573,6 @@ Nachtrag, entschieden am 2026-12-13: die Vorschau wird eine echte Tabelle.
    Kollisionen beachten beides.
 6. Tabelle: Spalten mit ziehbaren Rändern, Häkchen je Zeile und im Kopf, Status-Spalte, Zeilenauswahl mit Tastatur.
 7. Name von Hand: Feld in der Zeile mit F2/Doppelklick, Kennzeichen und ↺.
+
+Phasen 5–7 gebaut am 2026-12-13, vom Nutzer noch nicht ausprobiert. Ein Name von Hand steht kursiv mit „Von Hand“
+im Status; Enter auf dem unveränderten Namen aus den Regeln lässt das Element bei den Regeln.
