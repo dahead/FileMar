@@ -727,3 +727,17 @@ herauszugreifen (Musik, Bilder, Videos).
 - Befehl (Menü „Auswahl“ und Befehlspalette): wählt zufällig ein Element oder eine einstellbare Anzahl aus den
   gezeigten Elementen, unter Beachtung von Filter und Suche; erneutes Ausführen würfelt neu.
 - Offen: ob Ordner mitzählen oder nur Dateien, und ob es auch „ein zufälliges Element öffnen“ geben soll.
+
+## 25. Eigene Farben für Tags
+
+Für eigene Tags gibt es nur die neun Farben der Palette (`PaletteColor`: Rot, Orange, Gelb, Grün, Türkis, Blau,
+Lila, Rosa, Grau). Gespeichert wird die Farbe eines Tags schon als beliebiger RGB-Wert (`TagDef::color`), nur die
+Oberfläche bietet nicht mehr an.
+
+- Neben den Paletten-Feldern steht ein Feld „Eigene Farbe…“. Es öffnet einen Farbauswahl-Dialog und zeigt danach
+  die gewählte Farbe.
+- Den Dialog gibt es in GPUI noch nicht, er wird neu gebaut: Farbfläche (Sättigung/Helligkeit) mit Farbton-Leiste,
+  Hex-Eingabe (`#RRGGBB`), Vorschau alt/neu, zuletzt benutzte eigene Farben, OK/Abbrechen. Tastatur und die Farben
+  des aktuellen Themes wie bei den anderen Dialogen.
+- Der Dialog ist ein allgemeines Widget, so dass ihn später auch die Ordnerfarben nutzen können (sie haben dieselbe
+  Palette und denselben RGB-Wert).
