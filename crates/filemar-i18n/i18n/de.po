@@ -4236,6 +4236,12 @@ msgstr "Geöffnete Fenster und Tabs wiederherstellen"
 msgid "prefs.right_click_section_header"
 msgstr "Dieselben Optionen gibt es per Rechtsklick auf eine Abschnittsüberschrift im Navigationsbereich."
 
+msgid "prefs.row_thumbnail_min"
+msgstr "Miniaturansichten ab Symbolgröße"
+
+msgid "prefs.row_thumbnail_min_help"
+msgstr "In der Detail-, Listen- und Spaltenansicht; kleinere Symbole zeigen das Symbol des Dateityps."
+
 msgid "prefs.rows"
 msgid_plural "prefs.rows"
 msgstr[0] "{} Zeile"

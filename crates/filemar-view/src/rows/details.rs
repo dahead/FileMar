@@ -10,9 +10,6 @@ use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 
-/// Smallest zoomed icon of the details and list views that shows thumbnails.
-pub const THUMBNAIL_MIN: f32 = 32.0;
-
 /// Paints the visible rows in the header's columns; returns them.
 pub(super) fn paint(
     rcx: &mut RowsCx<'_, '_>,

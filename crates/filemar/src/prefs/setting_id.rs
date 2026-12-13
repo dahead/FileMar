@@ -23,6 +23,7 @@ pub(crate) enum AppSetting {
     CloseFinishedCards,
     SearchSubfolders,
     AlternatingRows,
+    RowThumbnailMin,
     Sidebar,
     PreviewPane,
     SystemPreviews,

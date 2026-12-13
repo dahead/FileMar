@@ -34,6 +34,53 @@ impl From<ScrollLines> for u32 {
     }
 }
 
+/// The smallest icon size at which the rows of small icons (details, list and columns views) show thumbnails: one of
+/// those views' zoom steps (16–96 pixels), 32 at first. Smaller icons show the type's icon, as a thumbnail that small
+/// is hard to make out but costs as much to make.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u32", into = "u32")]
+pub struct RowThumbnailMin(u32);
+
+impl RowThumbnailMin {
+    /// The sizes offered: the zoom steps of the details view, which the list and columns views share.
+    pub fn steps() -> &'static [u32] {
+        ClassicMode::Details.zoom_steps()
+    }
+
+    /// The step at or above `px` (the largest step above them all).
+    pub fn new(px: u32) -> Self {
+        let steps = Self::steps();
+        RowThumbnailMin(steps.iter().copied().find(|&step| step >= px).unwrap_or(steps[steps.len() - 1]))
+    }
+
+    pub fn get(self) -> u32 {
+        self.0
+    }
+
+    /// Whether rows with icons `icon` points large show thumbnails.
+    pub fn shows(self, icon: f32) -> bool {
+        icon >= self.0 as f32
+    }
+}
+
+impl Default for RowThumbnailMin {
+    fn default() -> Self {
+        RowThumbnailMin(32)
+    }
+}
+
+impl From<u32> for RowThumbnailMin {
+    fn from(px: u32) -> Self {
+        Self::new(px)
+    }
+}
+
+impl From<RowThumbnailMin> for u32 {
+    fn from(min: RowThumbnailMin) -> Self {
+        min.0
+    }
+}
+
 /// How long a folder read may go without an answer before the list says the drive does not respond, in seconds
 /// (1–600).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

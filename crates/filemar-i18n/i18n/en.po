@@ -4236,6 +4236,12 @@ msgstr "Restore open windows and tabs"
 msgid "prefs.right_click_section_header"
 msgstr "Right-click a section header in the navigation pane for the same choices."
 
+msgid "prefs.row_thumbnail_min"
+msgstr "Thumbnails from icon size"
+
+msgid "prefs.row_thumbnail_min_help"
+msgstr "In the details, list and columns views; smaller icons show the file type's icon."
+
 msgid "prefs.rows"
 msgid_plural "prefs.rows"
 msgstr[0] "{} row"

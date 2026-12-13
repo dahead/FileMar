@@ -30,6 +30,7 @@ fn view_prefs(settings: &Settings) -> ViewPrefs {
     ViewPrefs {
         motion: Motion::of(settings),
         thumbnails: if list.show_thumbnails { Thumbnails::Show } else { Thumbnails::Hide },
+        row_thumbnail_min: list.row_thumbnail_min,
         stripes: if list.alternating_rows { Stripes::On } else { Stripes::Off },
         scroll_lines: list.scroll_lines,
         hidden: Hidden::from_show_hidden(list.show_hidden),

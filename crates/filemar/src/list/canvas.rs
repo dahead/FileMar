@@ -98,7 +98,12 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let prefs = ViewPrefsStore::read(cx);
-        let (icon, thumbnails_on, stripes) = (self.icon_size(), prefs.thumbnails.shown(), prefs.stripes.on());
+        let (icon, stripes) = (self.icon_size(), prefs.stripes.on());
+        // In the rows of small icons only a large enough zoom shows thumbnails.
+        let thumbnails = match self.classic_mode() {
+            ClassicMode::Details | ClassicMode::List => prefs.row_thumbnails(icon),
+            ClassicMode::Tiles | ClassicMode::MediumIcons | ClassicMode::LargeIcons => prefs.thumbnails.shown(),
+        };
         let area = Rect::from_bounds(bounds);
         let mode = self.classic_mode();
         let layout = match mode {
@@ -167,12 +172,6 @@ impl FileList {
             self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
-            // In the rows of small icons only a large enough zoom shows thumbnails.
-            let thumbnails = thumbnails_on
-                && match mode {
-                    ClassicMode::Details | ClassicMode::List => icon >= rows::THUMBNAIL_MIN,
-                    ClassicMode::Tiles | ClassicMode::MediumIcons | ClassicMode::LargeIcons => true,
-                };
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette() };
             let shown_rows = painter.clipped(area, |pt| {
                 self.with_rows(views, |r| {

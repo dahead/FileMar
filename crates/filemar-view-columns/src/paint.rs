@@ -15,7 +15,6 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
-use filemar_view::rows::THUMBNAIL_MIN;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, with_icons};
 use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Window};
@@ -63,7 +62,7 @@ impl Columns {
         }
         self.select_first(vcx);
         let icon = Self::icon_size(&vcx.read()).as_points();
-        let thumbnails = vcx.host().prefs(cx).thumbnails.shown() && icon >= THUMBNAIL_MIN;
+        let thumbnails = vcx.host().prefs(cx).row_thumbnails(icon);
         // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
         let active = self.sides.active();
         let slots = active.position() + 1 + usize::from(self.sides.local());

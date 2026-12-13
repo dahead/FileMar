@@ -4236,6 +4236,12 @@ msgstr ""
 msgid "prefs.right_click_section_header"
 msgstr ""
 
+msgid "prefs.row_thumbnail_min"
+msgstr ""
+
+msgid "prefs.row_thumbnail_min_help"
+msgstr ""
+
 msgid "prefs.rows"
 msgid_plural "prefs.rows"
 msgstr[0] ""

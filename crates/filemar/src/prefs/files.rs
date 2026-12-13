@@ -12,10 +12,12 @@ use crate::widgets::bounded::Bounded as _;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::launch::ShellId;
-use filemar_core::settings::{ClassicMode, ColumnId, ResultsIn, ScrollLines, Settings, TerminalPlacement};
+use filemar_core::settings::{
+    ClassicMode, ColumnId, ResultsIn, RowThumbnailMin, ScrollLines, Settings, TerminalPlacement,
+};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection};
-use filemar_i18n::{t, tf};
+use filemar_i18n::{t, tf, tn};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::columns::ColumnSpec;
 use filemar_view::rows::ListColumns;
@@ -133,6 +135,7 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     }
     let (label, help) = (Command::get(Cmd::AlternatingRows).text(), t("prefs.alternating_rows_help"));
     r.toggle(AppSetting::AlternatingRows, label, help, s.list.alternating_rows, |s, v| s.list.alternating_rows = v);
+    row_thumbnail_min(r, s, cx);
 
     r.section(t("prefs.sorting"));
     let offered = crate::app::columns::registry().specs().iter().filter(|spec| spec.offered(ListColumns::default()));
@@ -166,6 +169,22 @@ pub(crate) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut 
     );
 
     columns(r, s);
+}
+
+/// From which icon size the details, list and columns views show thumbnails: one choice per zoom step.
+fn row_thumbnail_min(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    let labels: Vec<(RowThumbnailMin, String)> =
+        RowThumbnailMin::steps().iter().map(|&px| (RowThumbnailMin::new(px), tn!("prefs.pixels", px))).collect();
+    let options: Vec<(RowThumbnailMin, &str)> = labels.iter().map(|(min, text)| (*min, text.as_str())).collect();
+    r.choice_among(
+        AppSetting::RowThumbnailMin,
+        t("prefs.row_thumbnail_min"),
+        t("prefs.row_thumbnail_min_help"),
+        &s.list.row_thumbnail_min,
+        &options,
+        |s, v| s.list.row_thumbnail_min = v,
+        cx,
+    );
 }
 
 /// The details view's columns that a folder offers: a check box each, one block per kind (the file's own, dates,

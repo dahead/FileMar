@@ -4,7 +4,7 @@
 
 use filemar_core::folder_colors::FolderColors;
 use filemar_core::navigation::FavoriteList;
-use filemar_core::settings::ScrollLines;
+use filemar_core::settings::{RowThumbnailMin, ScrollLines};
 use filemar_core::tags::TagList;
 use filemar_fs::listing::Hidden;
 use filemar_fs::search::SavedSearch;
@@ -44,6 +44,8 @@ pub struct ViewPrefs {
     /// How much the views animate.
     pub motion: Motion,
     pub thumbnails: Thumbnails,
+    /// The smallest icon size at which the rows of small icons show thumbnails.
+    pub row_thumbnail_min: RowThumbnailMin,
     pub stripes: Stripes,
     /// Rows scrolled per mouse wheel notch.
     pub scroll_lines: ScrollLines,
@@ -56,4 +58,12 @@ pub struct ViewPrefs {
     pub favorites: FavoriteList,
     /// The saved searches in the navigation pane's order.
     pub saved_searches: Vec<SavedSearch>,
+}
+
+impl ViewPrefs {
+    /// Whether the rows of small icons (details, list and columns views) with icons `icon` points large show
+    /// thumbnails: when they are on and the icons are large enough.
+    pub fn row_thumbnails(&self, icon: f32) -> bool {
+        self.thumbnails.shown() && self.row_thumbnail_min.shows(icon)
+    }
 }

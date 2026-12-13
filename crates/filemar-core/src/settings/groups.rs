@@ -84,6 +84,8 @@ pub struct ListPrefs {
     /// Shows the entries a folder lists a second time (a fault of its file system), which are left out otherwise.
     pub show_duplicate_entries: bool,
     pub show_thumbnails: bool,
+    /// The smallest icon size at which the details, list and columns views show thumbnails.
+    pub row_thumbnail_min: RowThumbnailMin,
     /// Makes the thumbnails of all files of a shown folder, not only of the ones in view (off at first: it costs
     /// computing time, disk reads and room in the thumbnail cache for files that may never be looked at).
     pub thumbnails_ahead: bool,
@@ -118,6 +120,7 @@ impl Default for ListPrefs {
             show_hidden: false,
             show_duplicate_entries: false,
             show_thumbnails: false,
+            row_thumbnail_min: RowThumbnailMin::default(),
             thumbnails_ahead: false,
             saved_views: BTreeMap::new(),
             max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
