@@ -696,3 +696,34 @@ bearbeiten“. Solange die Suche läuft, ändert sich der Text laufend, und die 
 - Stattdessen zeigt die Statusleiste unten Fortschritt und Ergebnis (Anzahl, Dauer, nicht lesbare Ordner).
 - Die Suche läuft als normaler Job: sie erscheint bei den laufenden Vorgängen mit Fortschritt und lässt sich dort
   abbrechen wie andere Jobs.
+
+## 22. Suche: mit „Zurück“ zu den Ergebnissen
+
+Nach einer Suche (Namen oder Inhalt, über das Suchfeld oben rechts) und dem Öffnen eines Treffers oder dem Wechsel in
+einen anderen Ordner bringt „Zurück“ die Ergebnisse nicht zurück. Verlässt man die Suche, zeigt die Liste wieder den
+Ordner, und die Treffer sind weg.
+
+- Eine Suche wird ein eigener Schritt im Verlauf des Tabs: „Zurück“ zeigt wieder die Ergebnisse mit Suchtext,
+  Bereich (Namen/Inhalt, mit oder ohne Unterordner) und Auswahl. „Vor“ geht wieder dorthin, wo man von dort aus war.
+- Gezeigt werden die schon gefundenen Treffer, solange sie im Speicher sind; sonst läuft die Suche neu.
+- „Zurück“ aus den Ergebnissen führt zum Ordner, in dem gesucht wurde.
+
+## 23. Suchfeld oben rechts: mehrere Muster mit `;`
+
+Das Suchfeld am rechten Ende der Navigationsleiste nimmt nur ein Muster. „Nach Muster auswählen“ und gespeicherte
+Suchen nehmen dagegen schon mehrere, durch `;` getrennt (`*.jpg; *.png`): ein Element passt, wenn eines davon
+passt (`NamePatterns`).
+
+- Das Suchfeld nimmt dieselbe Schreibweise, beim Filtern im Ordner wie beim Suchen in Unterordnern.
+- Jedes Teilmuster folgt den bisherigen Regeln (Platzhalter passen auf den ganzen Namen, einfacher Text auf einen
+  Teil davon); leere Teile zählen nicht.
+- Offen: ob die Inhaltssuche `;` ebenso als „oder“ liest oder als Zeichen im gesuchten Text.
+
+## 24. Zufallsauswahl
+
+Eine zufällige Auswahl aus der Liste, z. B. um aus einem Ordner oder aus Suchergebnissen ein paar Dateien
+herauszugreifen (Musik, Bilder, Videos).
+
+- Befehl (Menü „Auswahl“ und Befehlspalette): wählt zufällig ein Element oder eine einstellbare Anzahl aus den
+  gezeigten Elementen, unter Beachtung von Filter und Suche; erneutes Ausführen würfelt neu.
+- Offen: ob Ordner mitzählen oder nur Dateien, und ob es auch „ein zufälliges Element öffnen“ geben soll.
