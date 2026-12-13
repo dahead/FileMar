@@ -24,7 +24,7 @@ use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
-use filemar_core::zoom::ZoomChange;
+use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
@@ -433,6 +433,17 @@ impl Menus {
         }
     }
 
+    /// The mouse wheel over the zoom level: one zoom step per notch, up larger, down smaller (touchpads: per row
+    /// height scrolled).
+    fn zoom_wheel(&mut self, delta: ScrollDelta, wcx: &mut WinCx<'_, '_>) {
+        wcx.cx.stop_propagation();
+        let steps = self.tools_mut().wheel_steps(delta);
+        let step = if steps > 0 { ZoomStep::Out } else { ZoomStep::In };
+        for _ in 0..steps.unsigned_abs() {
+            wcx.request(WindowRequest::Run(Cmd::Zoom(ZoomChange::Step(step))));
+        }
+    }
+
     /// Opens `button`'s drop-down with `entries` (the window built them, [`drop_down_entries`]).
     pub(super) fn open_tool(&mut self, button: ToolButton, entries: Vec<MenuEntry>, wcx: &mut WinCx<'_, '_>) {
         let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
@@ -470,8 +481,17 @@ fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) ->
 
 /// The button between the two zoom steps: it takes the zoom back to the size the view starts with and shows the
 /// view's zoom level in percent; in a view without a level (it zooms smoothly, moves a camera or does not zoom) and
-/// without a list it shows the command's icon.
+/// without a list it shows the command's icon. The mouse wheel over it zooms like the two steps beside it.
 fn zoom_reset_button(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+    let wheel = cx.listener(|root, e: &ScrollWheelEvent, window, cx| {
+        let delta = e.delta;
+        root.with_part(menus::at, window, cx, |m, wcx| m.zoom_wheel(delta, wcx));
+    });
+    div().flex_none().on_scroll_wheel(wheel).child(zoom_reset_face(states, p, cx)).into_any_element()
+}
+
+/// The zoom button itself: the level in percent or the command's icon.
+fn zoom_reset_face(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
     let cmd = Cmd::Zoom(ZoomChange::Reset);
     let item = command_item(ToolbarCommand { id: "zoom_reset", cmd, tip: None }, states, cx);
     let level = states.read().active_pane().and_then(|pane| pane.read(cx).shown(cx).zoom_level(cx));
