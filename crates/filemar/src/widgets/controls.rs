@@ -183,11 +183,13 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
     if enabled { control } else { control.passive() }
 }
 
-/// An entry of a page list (Fluent navigation view): an icon, the label, a short accent pill on the selected page.
+/// An entry of a page list (Fluent navigation view): an icon, the label, a short accent pill on the selected page and
+/// `badge` at the right end.
 pub(crate) fn nav_item(
     id: impl Into<ElementId>,
     icon: impl IntoElement,
     label: impl Into<SharedString>,
+    badge: Option<SharedString>,
     selected: bool,
     p: &Palette,
 ) -> Control {
@@ -210,7 +212,15 @@ pub(crate) fn nav_item(
         .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.04))))
         .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
         .child(icon)
-        .child(label.into());
+        .child(div().flex_1().min_w_0().child(label.into()))
+        // A count at the right end (the settings' search: matches on the page).
+        .children(badge.map(|b| {
+            div()
+                .pr(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+                .text_size(px(m::FONT_SMALL))
+                .text_color(p.accent)
+                .child(b)
+        }));
     control(id, inner, Kind::Button, p)
 }
 
@@ -334,7 +344,12 @@ pub(crate) fn label_column(text: impl Into<SharedString>, width: f32) -> Statefu
 
 /// Secondary text below a setting or field (wraps).
 pub(crate) fn help_text(text: impl Into<SharedString>, p: &Palette) -> Div {
-    div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(text.into())
+    help_styled(text.into(), p)
+}
+
+/// [`help_text`] of a text that styles parts of itself (matches of a search marked).
+pub(crate) fn help_styled(text: impl IntoElement, p: &Palette) -> Div {
+    div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(text)
 }
 
 /// A dialog or page heading.

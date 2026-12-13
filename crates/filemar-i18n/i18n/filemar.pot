@@ -4301,6 +4301,11 @@ msgstr ""
 msgid "prefs.settings_folder"
 msgstr ""
 
+msgid "prefs.settings_matching"
+msgid_plural "prefs.settings_matching"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "prefs.settings_use_now_previous"
 msgstr ""
 

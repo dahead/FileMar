@@ -4301,6 +4301,11 @@ msgstr "Settings"
 msgid "prefs.settings_folder"
 msgstr "Settings folder"
 
+msgid "prefs.settings_matching"
+msgid_plural "prefs.settings_matching"
+msgstr[0] "{} setting matches “{}”"
+msgstr[1] "{} settings match “{}”"
+
 msgid "prefs.settings_use_now_previous"
 msgstr "Settings from {} are in use now. The previous ones are in {}."
 

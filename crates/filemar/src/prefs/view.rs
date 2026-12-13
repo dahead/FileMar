@@ -20,8 +20,8 @@ use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 impl Render for SettingsDialog {
@@ -32,7 +32,7 @@ impl Render for SettingsDialog {
         let screen = window.viewport_size();
         let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
         let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
-        let column = page_column(self, p, window, cx);
+        let (column, hits) = page_column(self, p, window, cx);
         let content = scroll::scroll_area("settings-page", self.scroll(), column, m::SETTINGS_SPACE_L, p);
         modal::dialog_frame(width, p)
             .id("settings")
@@ -45,7 +45,7 @@ impl Render for SettingsDialog {
                     .flex_1()
                     .min_h_0()
                     .gap(px(m::SETTINGS_SPACE_M))
-                    .child(nav(self, p, window, cx))
+                    .child(nav(self, hits.as_ref(), p, window, cx))
                     .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(m::SETTINGS_SPACE_M)))
                     .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(footer(p, cx))),
             )
@@ -75,8 +75,16 @@ fn key_down(d: &mut SettingsDialog, e: &KeyDownEvent, _: &mut Window, cx: &mut C
     cx.notify();
 }
 
-fn nav(d: &mut SettingsDialog, p: &Palette, window: &mut Window, cx: &mut Context<SettingsDialog>) -> Div {
-    let searching = !d.search().read(cx).text().trim().is_empty();
+/// The search box and the page list; while searching (`hits`) each page shows how many settings on it match, and a
+/// page without any is dimmed.
+fn nav(
+    d: &mut SettingsDialog,
+    hits: Option<&SearchHits>,
+    p: &Palette,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) -> Div {
+    let searching = hits.is_some();
     let mut nav = div()
         .flex()
         .flex_col()
@@ -87,7 +95,10 @@ fn nav(d: &mut SettingsDialog, p: &Palette, window: &mut Window, cx: &mut Contex
     for page in Page::ALL.into_iter() {
         let selected = !searching && page == d.page();
         let color = if selected { p.text } else { p.text_secondary };
-        let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), selected, p);
+        let found = hits.map(|h| h.on(page));
+        let badge = found.filter(|&n| n > 0).map(|n| SharedString::from(n.to_string()));
+        let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), badge, selected, p)
+            .when(found == Some(0), |item| item.opacity(0.45));
         // Only the shown page's entry is a Tab stop; a click on another one moves it there.
         let item = if page == d.page() {
             item.focus_handle(d.nav_focus()).on_key_down(cx.listener(nav_key))
@@ -132,13 +143,23 @@ fn footer(p: &Palette, cx: &mut Context<SettingsDialog>) -> Div {
         .child(button("close", t("common.close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))
 }
 
-/// The shown page, or every page through the search filter.
+/// How many settings matched the search on each page.
+struct SearchHits(Vec<(Page, usize)>);
+
+impl SearchHits {
+    fn on(&self, page: Page) -> usize {
+        self.0.iter().find(|(p, _)| *p == page).map_or(0, |&(_, n)| n)
+    }
+}
+
+/// The shown page, or every page through the search filter, headed by what was searched and how much matched (an
+/// accent line); and while searching, what matched on each page.
 fn page_column(
     d: &mut SettingsDialog,
     p: &'static Palette,
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
-) -> Vec<AnyElement> {
+) -> (Vec<AnyElement>, Option<SearchHits>) {
     let search = SearchText::new(d.search().read(cx).text());
     let mut rows = Rows::new(search.as_ref(), p, d.menus());
     if !rows.searching() {
@@ -146,14 +167,25 @@ fn page_column(
     }
     // One copy per render, not one per page (the pages need `cx` while they read the settings).
     let settings = SettingsStore::read(cx).clone();
+    let mut hits = None;
+    let mut header = None;
     if let Some(search) = &search {
+        let mut per_page = Vec::new();
         for page in Page::ALL.into_iter() {
+            let before = rows.shown();
             page_rows(d, page, &settings, &mut rows, window, cx);
+            per_page.push((page, rows.shown() - before));
         }
-        if rows.shown() == 0 {
+        let total = rows.shown();
+        if total == 0 {
             let text = filemar_i18n::tf!("prefs.no_settings_match", search.typed());
             rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
+        } else {
+            let text = filemar_i18n::tn!("prefs.settings_matching", total, total, search.typed());
+            let line = div().pb(px(m::SETTINGS_SPACE_L)).font_weight(FontWeight::SEMIBOLD).text_color(p.accent);
+            header = Some(line.child(text).into_any_element());
         }
+        hits = Some(SearchHits(per_page));
     } else {
         page_rows(d, d.page(), &settings, &mut rows, window, cx);
         // Opened for one section: scrolled there once its heading is laid out.
@@ -162,8 +194,11 @@ fn page_column(
         }
     }
     let mut column = rows.finish();
+    if let Some(header) = header {
+        column.insert(0, header);
+    }
     column.push(div().flex_none().h(px(m::SETTINGS_SPACE_L)).into_any_element());
-    column
+    (column, hits)
 }
 
 fn page_rows(

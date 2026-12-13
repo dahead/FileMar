@@ -10,15 +10,15 @@ use super::search_text::SearchText;
 use super::setting_id::{SettingId, SettingsMenu};
 use crate::app_state::settings_store::SettingsStore;
 
-use crate::widgets::controls::{group_box, help_text, switch};
+use crate::widgets::controls::{group_box, help_styled, switch};
 use crate::widgets::dropdown::{OpenMenu, dropdown};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::settings::Settings;
 use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Div, FontWeight, HighlightStyle, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledText, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -108,6 +108,22 @@ impl<'a> Rows<'a> {
         self.filter.is_some_and(|f| f.matches(text))
     }
 
+    /// `text` with the search's matches marked (accent tint behind them); as it is while not searching.
+    fn marked(&self, text: &str) -> StyledText {
+        let ranges = self.filter.map(|f| f.ranges(text)).unwrap_or_default();
+        let style = HighlightStyle {
+            background_color: Some(self.p.selection_tint().into()),
+            color: Some(self.p.text.into()),
+            ..Default::default()
+        };
+        StyledText::new(text.to_owned()).with_highlights(ranges.into_iter().map(|r| (r, style)))
+    }
+
+    /// Secondary text with the search's matches marked.
+    fn help_marked(&self, text: &str) -> Div {
+        help_styled(self.marked(text), self.p)
+    }
+
     /// Adds a free element to the open card's current row (or to the page when no card is open). Consecutive
     /// elements share one row; a setting row or [`Rows::end_row`] ends it.
     pub(crate) fn add(&mut self, element: impl IntoElement) {
@@ -191,7 +207,7 @@ impl<'a> Rows<'a> {
                 .pt(px(gap))
                 .pb(px(m::SETTINGS_SPACE_M))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(title.to_owned())
+                .child(self.marked(title))
                 .into_any_element(),
         );
         self.card = Some(Vec::new());
@@ -225,7 +241,7 @@ impl<'a> Rows<'a> {
                     .pt(px(gap))
                     .text_size(px(m::FONT_HEADING - 4.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(page)
+                    .child(self.marked(page))
                     .into_any_element(),
             );
             self.first_section = true;
@@ -241,22 +257,19 @@ impl<'a> Rows<'a> {
     /// Secondary text in the current row of free elements.
     pub(crate) fn help(&mut self, text: &str) {
         if !text.is_empty() {
-            let p = self.p;
-            self.add(help_text(text.to_owned(), p));
+            self.add(self.help_marked(text));
         }
     }
 
     /// A setting row: `label` and `help` on the left, `control` on the right. Call after [`Rows::visible`].
     pub(crate) fn setting(&mut self, label: &str, help: &str, control: impl IntoElement) {
-        let p = self.p;
-        let notes = (!help.is_empty()).then(|| help_text(help.to_owned(), p).into_any_element());
+        let notes = (!help.is_empty()).then(|| self.help_marked(help).into_any_element());
         self.setting_notes(label, notes.into_iter().collect(), control);
     }
 
     /// [`Rows::setting`] for a setting that belongs to the one above it (an account of a provider): indented.
     pub(crate) fn setting_under(&mut self, label: &str, help: &str, control: impl IntoElement) {
-        let p = self.p;
-        let notes = (!help.is_empty()).then(|| help_text(help.to_owned(), p).into_any_element());
+        let notes = (!help.is_empty()).then(|| self.help_marked(help).into_any_element());
         self.setting_row(label, notes.into_iter().collect(), control, m::SETTINGS_SPACE_L);
     }
 
@@ -275,7 +288,7 @@ impl<'a> Rows<'a> {
             .min_w_0()
             .pl(px(indent))
             .gap(px(m::SETTINGS_SPACE_S / 2.0))
-            .child(label.to_owned())
+            .child(self.marked(label))
             .children(notes);
         let row = row_frame().items_center().gap(px(m::SETTINGS_SPACE_L)).child(text).child(control);
         self.push_row(row);
@@ -284,7 +297,6 @@ impl<'a> Rows<'a> {
     /// A setting whose control needs the row's full width (a long text field): title and help above it.
     pub(crate) fn setting_below(&mut self, label: &str, help: &str, control: impl IntoElement) {
         self.end_row();
-        let p = self.p;
         let row = row_frame()
             .flex_col()
             .gap(px(m::SETTINGS_SPACE_M))
@@ -293,8 +305,8 @@ impl<'a> Rows<'a> {
                     .flex()
                     .flex_col()
                     .gap(px(m::SETTINGS_SPACE_S / 2.0))
-                    .child(label.to_owned())
-                    .when(!help.is_empty(), |d| d.child(help_text(help.to_owned(), p))),
+                    .child(self.marked(label))
+                    .when(!help.is_empty(), |d| d.child(self.help_marked(help))),
             )
             .child(control);
         self.push_row(row);
