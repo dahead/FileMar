@@ -1,0 +1,166 @@
+//! Dialogs the user can make larger or smaller ([`DialogSize`]): dragged at the grip in the bottom right corner
+//! ([`grip`]), or maximized to the window and back with the button left of the X ([`maximize_button`]) or a double
+//! click on the title. The dialog stays centered, so it grows by twice the way of the pointer and the corner stays
+//! under it. A larger dialog gives its fields more room, also for languages with longer texts. The owner keeps the
+//! size while it runs, so the dialog opens again as large as it was.
+
+use super::Tooltip;
+use super::modal::{self, BACKDROP_PADDING};
+use crate::glyphs::{Glyph, glyph};
+use filemar_i18n::t;
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::{
+    Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
+    Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
+};
+
+/// Which sides of a dialog follow the grip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Resizes {
+    /// Width and height (a dialog with a list or table that takes the room).
+    Both,
+    /// Only the width; the height follows the content (a form).
+    Width,
+}
+
+/// How large a dialog is: as last dragged (shown smaller when the window is smaller), or the whole window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct DialogSize {
+    size: Size<f32>,
+    /// The smallest size the grip leaves (the window may still be smaller).
+    min: Size<f32>,
+    resizes: Resizes,
+    maximized: bool,
+}
+
+impl DialogSize {
+    /// A dialog whose width and height follow the grip, starting at `size`.
+    pub(crate) fn both(size: Size<f32>, min: Size<f32>) -> Self {
+        DialogSize { size, min, resizes: Resizes::Both, maximized: false }
+    }
+
+    /// A dialog whose width follows the grip, starting at `width`; its height follows the content.
+    pub(crate) fn width(width: f32, min: f32) -> Self {
+        DialogSize { size: size(width, 0.0), min: size(min, 0.0), resizes: Resizes::Width, maximized: false }
+    }
+
+    /// The size the dialog has in a window of `viewport` (the height only counts for [`Resizes::Both`]).
+    pub(crate) fn shown(self, viewport: Size<Pixels>) -> Size<f32> {
+        let room = size(
+            (f32::from(viewport.width) - 2.0 * BACKDROP_PADDING).max(0.0),
+            (f32::from(viewport.height) - 2.0 * BACKDROP_PADDING).max(0.0),
+        );
+        if self.maximized { room } else { size(self.size.width.min(room.width), self.size.height.min(room.height)) }
+    }
+
+    /// The dialog's surface in a window of `viewport`: as wide (and for [`Resizes::Both`] as high) as shown, room
+    /// for the grip and the maximize button.
+    pub(crate) fn frame(self, viewport: Size<Pixels>, p: &Palette) -> Div {
+        let shown = self.shown(viewport);
+        let frame = modal::dialog_frame(shown.width, p).relative();
+        match self.resizes {
+            Resizes::Both => frame.h(px(shown.height)),
+            Resizes::Width => frame,
+        }
+    }
+
+    pub(crate) fn maximized(self) -> bool {
+        self.maximized
+    }
+
+    pub(crate) fn toggle_maximized(&mut self) {
+        self.maximized = !self.maximized;
+    }
+
+    /// A drag at the grip that starts at `from` in a window of `viewport`.
+    pub(crate) fn start_resize(self, from: Point<Pixels>, viewport: Size<Pixels>) -> Resize {
+        Resize { from, start: self.shown(viewport) }
+    }
+
+    /// Follows `resize` with the pointer at `at`.
+    pub(crate) fn resize_to(&mut self, resize: Resize, at: Point<Pixels>) {
+        let dx = f32::from(at.x - resize.from.x);
+        let dy = f32::from(at.y - resize.from.y);
+        let width = (resize.start.width + 2.0 * dx).max(self.min.width);
+        self.size = match self.resizes {
+            Resizes::Both => size(width, (resize.start.height + 2.0 * dy).max(self.min.height)),
+            Resizes::Width => size(width, 0.0),
+        };
+    }
+
+    /// The grip's mouse pointer.
+    fn cursor(self) -> CursorStyle {
+        match self.resizes {
+            Resizes::Both => CursorStyle::ResizeUpLeftDownRight,
+            Resizes::Width => CursorStyle::ResizeLeftRight,
+        }
+    }
+}
+
+/// A drag at the grip: where it began and the size shown then.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Resize {
+    from: Point<Pixels>,
+    start: Size<f32>,
+}
+
+/// The button left of the X: maximizes the dialog to the window, or gives it its own size back; `toggle` does it.
+pub(crate) fn maximize_button<V: 'static>(
+    id: &'static str,
+    dialog: DialogSize,
+    p: &Palette,
+    cx: &mut Context<V>,
+    toggle: fn(&mut V, &mut Context<V>),
+) -> impl IntoElement {
+    let side = m::DIALOG_CLOSE_BUTTON;
+    let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.14));
+    let (g, tip) = if dialog.maximized() {
+        (Glyph::Restore, t("window.restore_down"))
+    } else {
+        (Glyph::Maximize, t("window.maximize"))
+    };
+    div()
+        .id(id)
+        .absolute()
+        .top(px(m::DIALOG_CLOSE_INSET))
+        .right(px(m::DIALOG_CLOSE_INSET + side + 4.0))
+        .size(px(side))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
+        .child(glyph(g, side, p.text_secondary))
+        .tooltip(Tooltip::text(tip))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))
+}
+
+/// The grip in the bottom right corner; a press on it calls `start` with the pointer's position (the owner then
+/// follows the drag with a `drag::tracker` and [`DialogSize::resize_to`]).
+pub(crate) fn grip<V: 'static>(
+    id: &'static str,
+    dialog: DialogSize,
+    p: &Palette,
+    cx: &mut Context<V>,
+    start: fn(&mut V, Point<Pixels>, &mut Window, &mut Context<V>),
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .absolute()
+        .right(px(2.0))
+        .bottom(px(2.0))
+        .size(px(m::RESIZE_GRIP))
+        .cursor(dialog.cursor())
+        .tooltip(Tooltip::text(t("common.resize_dialog")))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                start(this, e.position, window, cx);
+                cx.notify();
+            }),
+        )
+        .child(glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary))
+}

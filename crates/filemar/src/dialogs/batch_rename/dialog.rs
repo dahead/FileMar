@@ -4,7 +4,7 @@
 use super::columns::{ColumnDrag, SizedColumn};
 use super::hand_name::NameEdit;
 use super::inputs::{CounterStart, Inputs, RuleFields, RuleId};
-use super::layout::{DialogLayout, LayoutDrag, Resize};
+use super::layout::{DialogLayout, LayoutDrag};
 use super::plan::RenamePlan;
 use super::presets::Presets;
 use crate::widgets::bounded::Bounded;
@@ -268,9 +268,9 @@ impl BatchRename {
         cx.notify();
     }
 
-    /// A drag at the grip starts at `from` with the dialog `shown` this large.
-    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, shown: gpui::Size<f32>) {
-        self.drag = Some(LayoutDrag::Grip(Resize::new(from, shown)));
+    /// A drag at the grip starts at `from`.
+    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, window: &mut Window, _: &mut Context<Self>) {
+        self.drag = Some(LayoutDrag::Grip(self.layout.size().start_resize(from, window.viewport_size())));
     }
 
     /// A drag at the right border of `column` starts at `from`.

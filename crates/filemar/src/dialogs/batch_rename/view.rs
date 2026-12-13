@@ -10,12 +10,10 @@ use super::inputs::{RuleFields, RuleId};
 use super::plan::Coverage;
 use super::presets::PresetMenu;
 use crate::app_state::settings_store::SettingsStore;
-use crate::glyphs::{Glyph, glyph};
 use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
+use crate::widgets::dialog_size;
 use crate::widgets::dropdown::dropdown;
-use crate::widgets::{
-    CheckState, TextInput, Tooltip, button, check_box, checkbox, drag, modal, primary_button, text_field,
-};
+use crate::widgets::{CheckState, TextInput, Tooltip, button, check_box, checkbox, drag, primary_button, text_field};
 use filemar_core::keys::Key;
 use filemar_core::rename_presets::PresetNameProblem;
 use filemar_fs::rename::{NameOrigin, Replacement, SearchMode};
@@ -37,13 +35,9 @@ const LABEL_WIDTH: f32 = 100.0;
 impl Render for BatchRename {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
-        let shown = self.layout().shown(window.viewport_size());
-        let frame = modal::dialog_frame(shown.width, p)
-            .relative()
-            .h(px(shown.height))
-            .id("batch-rename")
-            .track_focus(self.focus())
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
+        let size = self.layout().size();
+        let frame = size.frame(window.viewport_size(), p).id("batch-rename").track_focus(self.focus()).on_key_down(
+            cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
                 Some(Key::Escape) if !this.running() => {
                     cx.stop_propagation();
                     this.cancel(cx);
@@ -53,7 +47,8 @@ impl Render for BatchRename {
                     this.start(cx);
                 }
                 _ => {}
-            }));
+            }),
+        );
         if self.running() {
             return frame.child(
                 div()
@@ -92,8 +87,10 @@ impl Render for BatchRename {
             .child(fields(self, p, window, cx))
             .child(preview_table(self, p, window, cx))
             .child(footer(self, p, cx))
-            .child(maximize_button(self.layout().maximized(), p, cx))
-            .when(!self.layout().maximized(), |f| f.child(grip(shown, p, cx)))
+            .child(dialog_size::maximize_button("rename-maximize", size, p, cx, BatchRename::toggle_maximized))
+            .when(!size.maximized(), |f| {
+                f.child(dialog_size::grip("rename-grip", size, p, cx, BatchRename::start_resize))
+            })
             .when(self.dragging(), |f| {
                 f.child(drag::tracker(cx, |this, at, _, cx| this.drag_to(at, cx), |this, _, cx| this.end_drag(cx)))
             })
@@ -204,51 +201,6 @@ impl BatchRename {
         self.step_selection(step, cx);
         true
     }
-}
-
-/// The button left of the X: maximizes the dialog to the window, or gives it its own size back.
-fn maximize_button(maximized: bool, p: &Palette, cx: &mut Context<BatchRename>) -> impl IntoElement {
-    let size = m::DIALOG_CLOSE_BUTTON;
-    let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.14));
-    let (g, tip) =
-        if maximized { (Glyph::Restore, t("window.restore_down")) } else { (Glyph::Maximize, t("window.maximize")) };
-    div()
-        .id("rename-maximize")
-        .absolute()
-        .top(px(m::DIALOG_CLOSE_INSET))
-        .right(px(m::DIALOG_CLOSE_INSET + size + 4.0))
-        .size(px(size))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed))
-        .child(glyph(g, size, p.text_secondary))
-        .tooltip(Tooltip::text(tip))
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_maximized(cx)))
-}
-
-/// The grip in the bottom right corner: dragging it resizes the dialog (it stays centered).
-fn grip(shown: gpui::Size<f32>, p: &Palette, cx: &mut Context<BatchRename>) -> impl IntoElement {
-    div()
-        .id("rename-grip")
-        .absolute()
-        .right(px(2.0))
-        .bottom(px(2.0))
-        .size(px(m::RESIZE_GRIP))
-        .cursor(CursorStyle::ResizeUpLeftDownRight)
-        .tooltip(Tooltip::text(t("rename.resize_dialog")))
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                cx.stop_propagation();
-                this.start_resize(e.position, shown);
-                cx.notify();
-            }),
-        )
-        .child(glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary))
 }
 
 fn fields(dialog: &BatchRename, p: &'static Palette, window: &mut Window, cx: &mut Context<BatchRename>) -> Div {

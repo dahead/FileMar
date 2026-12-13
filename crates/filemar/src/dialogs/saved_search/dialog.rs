@@ -5,6 +5,7 @@ use super::folder_check::FolderCheck;
 use super::inputs::Inputs;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
+use crate::widgets::dialog_size::{DialogSize, Resize};
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
@@ -13,12 +14,19 @@ use filemar_fs::listing::{ExtList, NamePatterns};
 use filemar_fs::path::LocalPath;
 use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
+use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
 use std::path::{Path, PathBuf};
 
+/// How the dialog closed; both ways tell the size it had, which the window keeps for the next time.
 pub(crate) enum SavedSearchEvent {
-    Cancel,
-    Save(Box<SavedSearch>),
+    Cancel { size: DialogSize },
+    Save { search: Box<SavedSearch>, size: DialogSize },
+}
+
+/// The dialog's size when first opened: a form whose height follows its fields, so only its width can be dragged.
+pub(crate) fn initial_size() -> DialogSize {
+    DialogSize::width(m::SAVED_SEARCH_WIDTH, m::SAVED_SEARCH_MIN_WIDTH)
 }
 
 /// The drop-downs of the saved search dialog.
@@ -46,6 +54,9 @@ pub(crate) struct SavedSearchDialog {
     choices: Choices,
     menus: DropdownSlot<SavedSearchMenu>,
     folder_check: FolderCheck,
+    size: DialogSize,
+    /// A drag at the grip, while it runs.
+    resize: Option<Resize>,
 }
 
 impl EventEmitter<SavedSearchEvent> for SavedSearchDialog {}
@@ -59,15 +70,22 @@ impl Focusable for SavedSearchDialog {
 }
 
 impl SavedSearchDialog {
-    /// Filled with `search`; `mode` says whether it is stored already (title and Save's text follow).
-    pub(crate) fn new(search: SavedSearch, mode: DialogMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Filled with `search`; `mode` says whether it is stored already (title and Save's text follow); `size` as the
+    /// window kept it.
+    pub(crate) fn new(
+        search: SavedSearch,
+        mode: DialogMode,
+        size: DialogSize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let field = |text: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
             input.update(cx, |i, cx| i.set_text(text, cx));
             cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {
                 InputEvent::Submit => this.save(cx),
-                InputEvent::Cancel => cx.emit(SavedSearchEvent::Cancel),
+                InputEvent::Cancel => this.cancel(cx),
                 InputEvent::Changed => cx.notify(),
                 _ => {}
             })
@@ -79,7 +97,7 @@ impl SavedSearchDialog {
         let count = cx.new(|cx| NumberField::new(PeriodCount::new(count), window, cx));
         cx.subscribe(&count, |this, _, e: &NumberEvent<PeriodCount>, cx| match e {
             NumberEvent::Submit => this.save(cx),
-            NumberEvent::Cancel => cx.emit(SavedSearchEvent::Cancel),
+            NumberEvent::Cancel => this.cancel(cx),
             NumberEvent::Changed(_) => cx.notify(),
         })
         .detach();
@@ -118,6 +136,8 @@ impl SavedSearchDialog {
             },
             menus: DropdownSlot::default(),
             folder_check: FolderCheck::new(),
+            size,
+            resize: None,
         };
         this.check_folder(cx);
         this
@@ -269,8 +289,49 @@ impl SavedSearchDialog {
     /// the search runs only finds nothing).
     pub(super) fn save(&mut self, cx: &mut Context<Self>) {
         if let Ok(search) = self.entered(cx) {
-            cx.emit(SavedSearchEvent::Save(Box::new(search)));
+            cx.emit(SavedSearchEvent::Save { search: Box::new(search), size: self.size });
         }
+    }
+
+    /// Closes without saving.
+    pub(super) fn cancel(&mut self, cx: &mut Context<Self>) {
+        cx.emit(SavedSearchEvent::Cancel { size: self.size });
+    }
+
+    /// The event Esc or the X close the dialog with.
+    pub(crate) fn cancelled(&self) -> SavedSearchEvent {
+        SavedSearchEvent::Cancel { size: self.size }
+    }
+
+    pub(super) fn dialog_size(&self) -> DialogSize {
+        self.size
+    }
+
+    pub(super) fn toggle_maximized(&mut self, cx: &mut Context<Self>) {
+        self.size.toggle_maximized();
+        cx.notify();
+    }
+
+    /// A drag at the grip starts at `from`.
+    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, window: &mut Window, _: &mut Context<Self>) {
+        self.resize = Some(self.size.start_resize(from, window.viewport_size()));
+    }
+
+    pub(super) fn resizing(&self) -> bool {
+        self.resize.is_some()
+    }
+
+    /// The pointer of a drag at the grip moved to `at`.
+    pub(super) fn resize_to(&mut self, at: gpui::Point<gpui::Pixels>, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(resize) = self.resize {
+            self.size.resize_to(resize, at);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn end_resize(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.resize = None;
+        cx.notify();
     }
 
     pub(super) fn browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -1416,6 +1416,9 @@ msgstr "Gruppe umbenennen …"
 msgid "common.reopen_closed_tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
+msgid "common.resize_dialog"
+msgstr "Dialoggröße ändern"
+
 msgid "common.restart_shell"
 msgstr "Shell neu starten"
 
@@ -4855,9 +4858,6 @@ msgstr "Ersetzen"
 
 msgid "rename.reserved_name"
 msgstr "Reservierter Name"
-
-msgid "rename.resize_dialog"
-msgstr "Dialoggröße ändern"
 
 msgid "rename.rule_enabled"
 msgstr "Regel verwenden"

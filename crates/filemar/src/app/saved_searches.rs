@@ -19,6 +19,7 @@ use crate::dialogs::saved_search::{SavedSearchDialog, SavedSearchEvent};
 use crate::list::FileList;
 use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
+use crate::widgets::dialog_size::DialogSize;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::{SavedSearchChange, UndoEntry};
 use filemar_fs::listing::{ExtList, NamePatterns};
@@ -38,15 +39,15 @@ pub(super) fn saved_search_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Opt
     }
 }
 
-pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
+pub(super) fn run_saved_search(cmd: Cmd, size: DialogSize, wcx: &mut WinCx<'_, '_>) {
     match cmd {
         Cmd::NewSavedSearch => {
             let draft = draft(wcx.read.active_list(), wcx.cx);
-            search_dialog(draft, DialogMode::New, ReturnTo::Window, wcx);
+            search_dialog(draft, DialogMode::New, ReturnTo::Window, size, wcx);
         }
         Cmd::EditSavedSearch => {
             if let Some(id) = shown(wcx.read, wcx.cx) {
-                edit_search(id, wcx);
+                edit_search(id, size, wcx);
             }
         }
         Cmd::DeleteSavedSearch => {
@@ -58,11 +59,11 @@ pub(super) fn run_saved_search(cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
     }
 }
 
-/// The dialog for the stored search `id`.
-pub(super) fn edit_search(id: SavedSearchId, wcx: &mut WinCx<'_, '_>) {
+/// The dialog for the stored search `id`, `size` large.
+pub(super) fn edit_search(id: SavedSearchId, size: DialogSize, wcx: &mut WinCx<'_, '_>) {
     let saved = search::saved_by_id(&SettingsStore::read(wcx.cx).search.saved_searches, id).cloned();
     if let Some(search) = saved {
-        search_dialog(search, DialogMode::Edit, ReturnTo::Window, wcx);
+        search_dialog(search, DialogMode::Edit, ReturnTo::Window, size, wcx);
     }
 }
 
@@ -75,21 +76,25 @@ enum ReturnTo {
     Settings,
 }
 
-/// The dialog for a new or a stored `search`.
-fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, wcx: &mut WinCx<'_, '_>) {
+/// The dialog for a new or a stored `search`, `size` large.
+fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, size: DialogSize, wcx: &mut WinCx<'_, '_>) {
     let window = &mut *wcx.window;
-    let dialog = wcx.cx.new(|cx| SavedSearchDialog::new(search, mode, window, cx));
-    let answer = move |_: &mut ItemActions, e: &SavedSearchEvent, wcx: &mut WinCx<'_, '_>| {
+    let dialog = wcx.cx.new(|cx| SavedSearchDialog::new(search, mode, size, window, cx));
+    let answer = move |part: &mut ItemActions, e: &SavedSearchEvent, wcx: &mut WinCx<'_, '_>| {
         wcx.request(WindowRequest::CloseDialog);
-        if let SavedSearchEvent::Save(search) = e {
-            store_search((**search).clone(), mode, wcx);
+        match e {
+            SavedSearchEvent::Save { search, size } => {
+                part.set_saved_search_size(*size);
+                store_search((**search).clone(), mode, wcx);
+            }
+            SavedSearchEvent::Cancel { size } => part.set_saved_search_size(*size),
         }
         if back == ReturnTo::Settings {
             let at = crate::prefs::SettingsSection::SavedSearches;
             wcx.later(dialog::at, move |d, wcx| d.open_settings(at, wcx));
         }
     };
-    let cancel = |_: &SavedSearchDialog| Some(SavedSearchEvent::Cancel);
+    let cancel = |d: &SavedSearchDialog| Some(d.cancelled());
     let ask = Ask::new(dialog, Kind::Other, false, cancel, item_actions::at, answer);
     wcx.request(WindowRequest::Dialog(ask));
 }
@@ -258,7 +263,9 @@ pub(super) fn row_menu(row: &Row, id: SavedSearchId, moves: Vec<MenuEntry>, cx: 
         MenuEntry::item(
             Command::get(Cmd::EditSavedSearch).text(),
             run(|root, id, window, cx| {
-                root.with_part(item_actions::at, window, cx, |_, wcx| edit_search(id, wcx));
+                root.with_part(item_actions::at, window, cx, |part, wcx| {
+                    edit_search(id, part.saved_search_size(), wcx)
+                });
             }),
         ),
     ];
@@ -295,7 +302,9 @@ impl SavedSearchHost for WindowSavedSearches {
             };
             let Some(search) = search else { return };
             root.ask(WindowRequest::CloseDialog, window, cx);
-            root.with_part(item_actions::at, window, cx, |_, wcx| search_dialog(search, mode, ReturnTo::Settings, wcx));
+            root.with_part(item_actions::at, window, cx, |part, wcx| {
+                search_dialog(search, mode, ReturnTo::Settings, part.saved_search_size(), wcx);
+            });
         });
     }
 }

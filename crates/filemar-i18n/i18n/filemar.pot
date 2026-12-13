@@ -1416,6 +1416,9 @@ msgstr ""
 msgid "common.reopen_closed_tab"
 msgstr ""
 
+msgid "common.resize_dialog"
+msgstr ""
+
 msgid "common.restart_shell"
 msgstr ""
 
@@ -4854,9 +4857,6 @@ msgid "rename.replacements"
 msgstr ""
 
 msgid "rename.reserved_name"
-msgstr ""
-
-msgid "rename.resize_dialog"
 msgstr ""
 
 msgid "rename.rule_enabled"

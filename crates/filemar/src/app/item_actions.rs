@@ -16,6 +16,7 @@ use crate::archive::require_local;
 use crate::commands::Cmd;
 use crate::dialogs::DialogEvent;
 use crate::prefs::Page;
+use crate::widgets::dialog_size::DialogSize;
 use crate::widgets::menu::{MenuEntry, SubmenuKey};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
@@ -31,14 +32,34 @@ use std::path::{Path, PathBuf};
 
 /// The part: the applications for "Open with" by file type (read on a worker the first time), the address
 /// connected last.
-#[derive(Default)]
 pub(super) struct ItemActions {
     open_with: HashMap<FileType, Vec<AppInfo>>,
     /// The address of the last "Connect to server" (per window).
     server: String,
+    /// The saved search dialog's size, kept while the window is open.
+    saved_search_size: DialogSize,
+}
+
+impl Default for ItemActions {
+    fn default() -> Self {
+        ItemActions {
+            open_with: HashMap::new(),
+            server: String::new(),
+            saved_search_size: crate::dialogs::saved_search::initial_size(),
+        }
+    }
 }
 
 impl ItemActions {
+    /// The saved search dialog's size as it closed last.
+    pub(super) fn saved_search_size(&self) -> DialogSize {
+        self.saved_search_size
+    }
+
+    pub(super) fn set_saved_search_size(&mut self, size: DialogSize) {
+        self.saved_search_size = size;
+    }
+
     /// The address of the last "Connect to server".
     pub(super) fn last_server(&self) -> &str {
         &self.server
@@ -236,7 +257,7 @@ impl CommandTarget for ItemActions {
             Cmd::ToggleTag(slot) => super::tagging::toggle_tag_at(slot, wcx),
             Cmd::NewTag => super::tagging::edit_tag(None, wcx),
             Cmd::NewSavedSearch | Cmd::EditSavedSearch | Cmd::DeleteSavedSearch => {
-                super::saved_searches::run_saved_search(cmd, wcx)
+                super::saved_searches::run_saved_search(cmd, self.saved_search_size, wcx)
             }
             Cmd::ConnectToServer => self.connect_server(None, wcx),
             Cmd::DisconnectServer => Self::disconnect(wcx),

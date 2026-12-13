@@ -2,11 +2,11 @@
 //! name's problem right below its field, the reason Save is disabled beside the buttons.
 
 use super::choices::DateMode;
-use super::dialog::{SavedSearchDialog, SavedSearchEvent, SavedSearchMenu};
+use super::dialog::{SavedSearchDialog, SavedSearchMenu};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::{choice_entries, dropdown, value_entries};
-use crate::widgets::{self, TextInput, controls, modal};
+use crate::widgets::{self, TextInput, controls, dialog_size, drag, modal};
 use filemar_core::keys::Key;
 use filemar_fs::search::SizeUnit;
 use filemar_i18n::{Choice as _, t, tr_mark};
@@ -14,8 +14,9 @@ use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, Context, Div, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, Context, Div, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
+    px,
 };
 
 /// A form row: the label in its column, then the controls.
@@ -132,8 +133,8 @@ impl Render for SavedSearchDialog {
             }
             Some(_) => controls::disabled_button("ss_save", save_text, p),
         };
-        let cancel = widgets::button("ss_cancel", t("common.cancel"), p)
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(SavedSearchEvent::Cancel)));
+        let cancel =
+            widgets::button("ss_cancel", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| this.cancel(cx)));
         let browse = widgets::button("ss_browse", t("cloud.browse"), p)
             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)));
         let (choices, inputs) = (self.choices(), self.inputs());
@@ -176,15 +177,24 @@ impl Render for SavedSearchDialog {
             DialogMode::Edit => t("saved_search.edit_title"),
         };
         let date = date_controls(self, p, window, cx);
-        modal::dialog_frame(m::SAVED_SEARCH_WIDTH, p)
+        let size = self.dialog_size();
+        let heading = controls::heading(title, m::FONT_HEADING).id("ss-title").on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                if e.click_count == 2 {
+                    this.toggle_maximized(cx);
+                }
+            }),
+        );
+        size.frame(window.viewport_size(), p)
             .id("saved_search")
-            .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {
                     cx.stop_propagation();
-                    cx.emit(SavedSearchEvent::Cancel);
+                    this.cancel(cx);
                 }
             }))
-            .child(controls::heading(title, m::FONT_HEADING))
+            .child(heading)
             .child(
                 row(
                     tr_mark!("saved_search.folder"),
@@ -219,5 +229,12 @@ impl Render for SavedSearchDialog {
                     .children(status)
                     .child(modal::button_row([save.into_any_element(), cancel.into_any_element()])),
             )
+            .child(dialog_size::maximize_button("ss-maximize", size, p, cx, SavedSearchDialog::toggle_maximized))
+            .when(!size.maximized(), |f| {
+                f.child(dialog_size::grip("ss-grip", size, p, cx, SavedSearchDialog::start_resize))
+            })
+            .when(self.resizing(), |f| {
+                f.child(drag::tracker(cx, SavedSearchDialog::resize_to, SavedSearchDialog::end_resize))
+            })
     }
 }

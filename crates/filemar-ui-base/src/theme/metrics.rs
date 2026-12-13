@@ -257,8 +257,10 @@ pub const TERMINAL_MIN_SIZE: f32 = 120.0;
 pub const CONFIRM_WIDTH: f32 = 380.0;
 /// The indeterminate bar beside the hit count while a search runs.
 pub const SEARCH_BUSY_WIDTH: f32 = 64.0;
-/// The saved search dialog, its label column, its unit drop-downs and the date mode drop-down.
-pub const SAVED_SEARCH_WIDTH: f32 = 560.0;
+/// The saved search dialog's width when first opened and the narrowest its grip leaves, its label column, its unit
+/// drop-downs and the date mode drop-down.
+pub const SAVED_SEARCH_WIDTH: f32 = 680.0;
+pub const SAVED_SEARCH_MIN_WIDTH: f32 = 560.0;
 pub const SAVED_SEARCH_LABEL: f32 = 130.0;
 pub const SAVED_SEARCH_UNIT: f32 = 84.0;
 pub const SAVED_SEARCH_DATE_MODE: f32 = 170.0;

@@ -7,6 +7,7 @@
 pub(crate) mod bounded;
 pub(crate) mod controls;
 pub(crate) mod cursor;
+pub(crate) mod dialog_size;
 pub(crate) mod drag;
 pub(crate) mod dropdown;
 pub(crate) mod focus;
