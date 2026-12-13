@@ -1,19 +1,22 @@
-//! What a batch rename will do: the items, the recipe and the preview computed from them on the UI thread (names
-//! in memory, no I/O), and what changes in the names that are shown.
+//! What a batch rename will do: the items with the user's choice for each (left out, a name typed by hand), the
+//! recipe and the preview computed from them on the UI thread (names in memory, no I/O), and what changes in the
+//! names that are shown.
 
 use filemar_fs::path::PathKey;
-use filemar_fs::rename::{self, FolderContext, NameDiff, Rename, RenamePreview, RenameRecipe, RenameSource};
+use filemar_fs::rename::{
+    self, FolderContext, NameDiff, Rename, RenameItem, RenamePreview, RenameRecipe, RenameSource,
+};
 use filemar_fs::time::Timestamp;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub(super) struct RenamePlan {
     folder: PathBuf,
-    sources: Vec<RenameSource>,
+    items: Vec<RenameItem>,
     /// Name keys (case rules of the platform) of everything in the folder.
     existing: HashSet<PathKey>,
     recipe: RenameRecipe,
-    /// The recipe the previews were computed for.
+    /// The recipe the previews were computed for; `None` after a choice changed.
     computed: Option<RenameRecipe>,
     previews: Vec<RenamePreview>,
     /// What changes in each name, by index: made when its row is drawn, dropped with the previews.
@@ -37,7 +40,7 @@ impl RenamePlan {
     ) -> Self {
         let mut plan = RenamePlan {
             folder,
-            sources,
+            items: sources.into_iter().map(RenameItem::new).collect(),
             existing,
             recipe,
             computed: None,
@@ -67,7 +70,7 @@ impl RenamePlan {
             date: &date,
             today: date(Timestamp::now()),
         };
-        self.previews = rename::preview(&self.sources, &self.recipe, &ctx);
+        self.previews = rename::preview(&self.items, &self.recipe, &ctx);
         self.diffs.clear();
         self.computed = Some(self.recipe.clone());
     }
@@ -80,9 +83,9 @@ impl RenamePlan {
         &self.recipe
     }
 
-    /// How many items were chosen.
+    /// How many items were chosen in the list.
     pub(super) fn count(&self) -> usize {
-        self.sources.len()
+        self.items.len()
     }
 
     pub(super) fn previews(&self) -> &[RenamePreview] {

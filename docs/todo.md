@@ -555,3 +555,21 @@ Phasen, je ein Commit:
 3. Regelliste mit +/−, Häkchen und Reihenfolge; Icons für die Schalter, den Bereich, die Schreibweise und den
    Zähler.
 4. Presets: mitgelieferte, eigene Dateien, Laden, Speichern, Löschen, Import, Export, Ordner öffnen, Einstellung.
+
+Nachtrag, entschieden am 2026-12-13: die Vorschau wird eine echte Tabelle.
+
+- **Spalten:** Häkchen, Alter Name, Neuer Name, Status (der Grund, warum ein Name nicht geht, steht dort statt hinter
+  dem Namen). Die Ränder zwischen den Spalten lassen sich ziehen; die Status-Spalte füllt den Rest. Die Breiten
+  bleiben wie die Fenstergröße erhalten, solange filemar läuft.
+- **Abwählen:** ein Häkchen je Zeile nimmt das Element vom Umbenennen aus, das Häkchen im Kopf wählt alle an oder
+  ab (Strich, wenn nur manche gewählt sind). Ein abgewähltes Element behält seinen Namen, der damit belegt bleibt;
+  der Zähler zählt nur gewählte Elemente.
+- **Von Hand:** F2 oder Doppelklick auf den neuen Namen öffnet ein Feld in der Zeile (Name ohne Endung markiert,
+  F2 wechselt den markierten Teil), Enter übernimmt, Esc bricht ab. Ein Name von Hand bleibt, auch wenn sich das
+  Rezept ändert, wird wie jeder Name geprüft und ist gekennzeichnet; ↺ in der Zeile gibt ihn ans Rezept zurück.
+- **Auswahl:** ein Klick wählt eine Zeile, ↑/↓/Pos1/Ende wandern, Leertaste schaltet ihr Häkchen.
+
+5. Modell: je Element gewählt/abgewählt und Name aus dem Rezept oder von Hand (`filemar_fs::rename`); Zähler und
+   Kollisionen beachten beides.
+6. Tabelle: Spalten mit ziehbaren Rändern, Häkchen je Zeile und im Kopf, Status-Spalte, Zeilenauswahl mit Tastatur.
+7. Name von Hand: Feld in der Zeile mit F2/Doppelklick, Kennzeichen und ↺.
