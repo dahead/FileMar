@@ -7,15 +7,15 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::read_error::ReadError;
 use crate::list::{Cleared, FileList};
-use filemar_fs::path::Place;
+use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, SavedSearch};
 use gpui::Context;
 
-/// The folder `saved` searches below, read from its text once; else the message id saying why it cannot run (no
-/// folder, or one on a server).
-fn saved_root(saved: &SavedSearch) -> Result<Place, ReadError> {
+/// The folder `saved` searches below: its own, read from its text once, or `shown` (the folder shown where it was
+/// opened) for one without; else why it cannot run (no folder, or one on a server).
+fn saved_root(saved: &SavedSearch, shown: Option<&LocalPath>) -> Result<Place, ReadError> {
     // Read as a place again: a hand-edited file may name a server.
-    match saved.folder.as_deref().and_then(crate::archive::place_of) {
+    match saved.folder.resolve(shown).and_then(|folder| crate::archive::place_of(folder)) {
         Some(root) if root.is_remote() => Err(ReadError::SearchOnServer),
         Some(root) => Ok(root),
         None => Err(ReadError::SavedSearchNoFolder),
@@ -43,13 +43,24 @@ impl FileList {
         self.core.place().is_some_and(Place::items_renamable)
     }
 
+    /// The folder shown where the saved search the list shows was opened (searched by one without a folder of its
+    /// own).
+    fn search_shown(&self) -> Option<&LocalPath> {
+        match self.core.place() {
+            Some(Place::SavedSearch(view)) => view.shown.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Searches the saved search the list's place names (again); a saved search that is gone, or whose folder is
     /// missing or on a server, leaves a note.
     pub(in crate::list) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
-        let Some(Place::SavedSearch(id)) = self.core.place() else { return };
-        let found = search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, *id).cloned();
+        let Some(Place::SavedSearch(view)) = self.core.place() else { return };
+        let found = search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, view.id).cloned();
         self.finding.only_filter();
-        let run = found.ok_or(ReadError::SavedSearchGone).and_then(|saved| Ok((saved_root(&saved)?, saved)));
+        let shown = self.search_shown().cloned();
+        let run =
+            found.ok_or(ReadError::SavedSearchGone).and_then(|saved| Ok((saved_root(&saved, shown.as_ref())?, saved)));
         match run {
             Ok((root, saved)) => self.run_saved(saved, root),
             Err(error) => {
@@ -72,7 +83,7 @@ impl FileList {
         let now = now.clone();
         if changed {
             // A folder that is missing now or on a server: the view says so when it is shown again.
-            if let Ok(root) = saved_root(&now) {
+            if let Ok(root) = saved_root(&now, self.search_shown()) {
                 self.run_saved(now, root);
             }
         } else if let Some(r) = self.finding.results_mut() {

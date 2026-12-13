@@ -4928,9 +4928,6 @@ msgstr "Dateitypen"
 msgid "saved_search.folder"
 msgstr "Ordner"
 
-msgid "saved_search.folder_needed"
-msgstr "Es fehlt der Ordner, in dem gesucht wird."
-
 msgid "saved_search.folder_not_found"
 msgstr "Diesen Ordner gibt es nicht."
 
@@ -4964,11 +4961,20 @@ msgstr "Neue gespeicherte Suche"
 msgid "saved_search.no_results"
 msgstr "Zu dieser Suche passt im Moment nichts."
 
+msgid "saved_search.no_shown_folder"
+msgstr "Diese Suche hat keinen eigenen Ordner und durchsucht den Ordner, in dem sie geöffnet wird. Öffne sie aus einem Ordner heraus."
+
 msgid "saved_search.older_than"
 msgstr "Vor mehr als"
 
 msgid "saved_search.save"
 msgstr "Suche speichern"
+
+msgid "saved_search.shown_folder"
+msgstr "Der gezeigte Ordner"
+
+msgid "saved_search.shown_folder_hint"
+msgstr "<aktueller Ordner>"
 
 msgid "saved_search.size"
 msgstr "Größe"

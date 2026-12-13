@@ -9,10 +9,8 @@ use crate::widgets::dialog_size::{DialogSize, Resize};
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::copy_path::PathStyle;
 use filemar_fs::listing::{ExtList, NamePatterns};
-use filemar_fs::path::LocalPath;
-use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SearchRoot, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
@@ -63,9 +61,7 @@ impl EventEmitter<SavedSearchEvent> for SavedSearchDialog {}
 
 impl Focusable for SavedSearchDialog {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        let inputs = &self.inputs;
-        let field = if inputs.folder.read(cx).text().trim().is_empty() { &inputs.folder } else { &inputs.name };
-        field.read(cx).focus_handle(cx)
+        self.inputs.name.read(cx).focus_handle(cx)
     }
 }
 
@@ -101,12 +97,8 @@ impl SavedSearchDialog {
             NumberEvent::Changed(_) => cx.notify(),
         })
         .detach();
-        let example_folder = match filemar_platform::current().capabilities().os.path_style() {
-            PathStyle::Windows => r"C:\Users\me\Documents",
-            PathStyle::Unix => "/home/me",
-        };
-        let folder_text = search.folder.as_ref().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-        let folder = field(&folder_text, example_folder, window, cx);
+        let folder_text = search.folder.folder().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        let folder = field(&folder_text, t("saved_search.shown_folder_hint"), window, cx);
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
         let others =
             SettingsStore::read(cx).search.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
@@ -209,17 +201,19 @@ impl SavedSearchDialog {
         Ok(Some(SizeLimit { value, unit }))
     }
 
-    /// The folder on this computer the folder field names.
-    fn folder(&self, cx: &App) -> Result<LocalPath, SavedSearchProblem> {
+    /// Where the search searches: the folder on this computer the folder field names, or (field empty) the folder
+    /// shown where it is opened.
+    fn folder(&self, cx: &App) -> Result<SearchRoot, SavedSearchProblem> {
         let text = self.inputs.folder.read(cx).text().trim();
         if text.is_empty() {
-            return Err(SavedSearchProblem::FolderNeeded);
+            return Ok(SearchRoot::Shown);
         }
         let place = crate::nav::typed::place(text, None).map_err(|_| SavedSearchProblem::FolderNotFound)?;
         if place.is_remote() {
             return Err(SavedSearchProblem::FolderOnServer);
         }
-        place.into_local_folder().filter(|_| !self.folder_check.missing()).ok_or(SavedSearchProblem::FolderNotFound)
+        let folder = place.into_local_folder().filter(|_| !self.folder_check.missing());
+        folder.map(SearchRoot::Folder).ok_or(SavedSearchProblem::FolderNotFound)
     }
 
     /// The date range as chosen and typed.
@@ -265,7 +259,7 @@ impl SavedSearchDialog {
         Ok(SavedSearch {
             id: self.id,
             name,
-            folder: Some(folder),
+            folder,
             subfolders: choices.subfolders,
             hidden: choices.hidden,
             name_patterns: NamePatterns::new(inputs.name_pattern.read(cx).text()),

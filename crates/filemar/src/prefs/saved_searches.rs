@@ -51,7 +51,11 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut 
     let shown: Vec<Entry<_>> = (s.search.saved_searches.iter())
         .map(|x| Entry {
             key: x.id,
-            path: x.folder.as_ref().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
+            path: x
+                .folder
+                .folder()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_else(|| t("saved_search.shown_folder").to_owned()),
             name: x.name.clone().into(),
             hidden: false,
         })

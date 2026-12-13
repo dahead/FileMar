@@ -9,7 +9,9 @@ mod definition;
 use std::path::Path;
 
 pub use criteria::{Hit, run};
-pub use definition::{Modified, Period, SavedSearch, SavedSearchId, SizeLimit, SizeUnit, date_text, parse_date};
+pub use definition::{
+    Modified, Period, SavedSearch, SavedSearchId, SearchRoot, SizeLimit, SizeUnit, date_text, parse_date,
+};
 
 /// The search with the id `id`.
 pub fn by_id(list: &[SavedSearch], id: SavedSearchId) -> Option<&SavedSearch> {

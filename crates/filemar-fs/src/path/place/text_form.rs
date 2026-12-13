@@ -6,7 +6,7 @@
 //! `::Compare:12` (a comparison by its job's number, which lives only while the app runs).
 
 use super::remote_url::names_server;
-use super::value::ArchiveLocation;
+use super::value::{ArchiveLocation, SearchView};
 use super::{ArchivePath, FolderFormat, LocalPath, Place, PlaceRules, RemotePath, Rules, ServerName};
 use crate::tags::{TagName, TagNameError};
 use std::fmt;
@@ -18,6 +18,8 @@ const TRASH: &str = "::Trash";
 const JOBS: &str = "::Jobs";
 const TAG_PREFIX: &str = "::Tag:";
 const SEARCH_PREFIX: &str = "::Search:";
+/// Between a saved search's id and the folder shown where it was opened (`::Search:<id>@/home/me`).
+const SEARCH_SHOWN: char = '@';
 const COMPARE_PREFIX: &str = "::Compare:";
 
 /// Why a text names no place.
@@ -96,7 +98,10 @@ impl fmt::Display for Place {
             Place::Jobs => f.write_str(JOBS),
             Place::Shares(server) => write!(f, r"\\{server}"),
             Place::Tag(tag) => write!(f, "{TAG_PREFIX}{tag}"),
-            Place::SavedSearch(id) => write!(f, "{SEARCH_PREFIX}{id}"),
+            Place::SavedSearch(SearchView { id, shown: None }) => write!(f, "{SEARCH_PREFIX}{id}"),
+            Place::SavedSearch(SearchView { id, shown: Some(shown) }) => {
+                write!(f, "{SEARCH_PREFIX}{id}{SEARCH_SHOWN}{}", shown.display())
+            }
             Place::Compare(id) => write!(f, "{COMPARE_PREFIX}{id}"),
         }
     }
@@ -134,8 +139,12 @@ fn virtual_place(text: &str) -> Result<Option<Place>, PlaceError> {
         _ if let Some(name) = text.strip_prefix(TAG_PREFIX) => {
             Place::Tag(TagName::parse(name).map_err(PlaceError::Tag)?.into())
         }
-        _ if let Some(id) = text.strip_prefix(SEARCH_PREFIX) => {
-            Place::SavedSearch(id.parse().map_err(|_| PlaceError::SavedSearch)?)
+        _ if let Some(rest) = text.strip_prefix(SEARCH_PREFIX) => {
+            let (id, shown) = match rest.split_once(SEARCH_SHOWN) {
+                Some((id, shown)) => (id, Some(LocalPath::stored(shown.to_owned()))),
+                None => (rest, None),
+            };
+            Place::SavedSearch(SearchView { id: id.parse().map_err(|_| PlaceError::SavedSearch)?, shown })
         }
         _ if let Some(id) = text.strip_prefix(COMPARE_PREFIX) => {
             Place::Compare(id.parse().map_err(|_| PlaceError::Compare)?)

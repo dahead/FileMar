@@ -32,9 +32,26 @@ pub enum Place {
     /// The items carrying a tag.
     Tag(TagId),
     /// A saved search's results, searched again when shown.
-    SavedSearch(SavedSearchId),
+    SavedSearch(SearchView),
     /// The result of a comparison of files, kept in memory with its job.
     Compare(JobId),
+}
+
+/// A saved search as a tab shows it: the search, and for one without a folder of its own (it searches the folder
+/// shown where it is opened) the folder shown there. The same search opened in two folders is two places.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SearchView {
+    pub id: SavedSearchId,
+    /// The folder shown where the search was opened; `None` for a search with a folder of its own, and where no
+    /// folder was shown.
+    pub shown: Option<LocalPath>,
+}
+
+impl SearchView {
+    /// The search `id` before it is opened anywhere: nothing shown yet.
+    pub fn of(id: SavedSearchId) -> Self {
+        SearchView { id, shown: None }
+    }
 }
 
 /// A folder inside an archive file: the archive file on this computer, its format, and the folder inside it (the
@@ -263,6 +280,17 @@ impl Place {
         }
     }
 
+    /// The folder a saved search without a folder of its own searches when opened here: the folder on this computer
+    /// shown here, or the one the saved search shown here searches (opening another search from its results keeps
+    /// the folder).
+    pub fn search_base(&self) -> Option<&LocalPath> {
+        match self {
+            Place::Folder(path) => Some(path),
+            Place::SavedSearch(view) => view.shown.as_ref(),
+            _ => None,
+        }
+    }
+
     /// [`Place::local_folder`], taking the place.
     pub fn into_local_folder(self) -> Option<LocalPath> {
         match self {
@@ -288,6 +316,15 @@ impl Place {
             (Place::Folder(a), Place::Folder(b)) => a.same(b, case),
             (Place::Archive(a), Place::Archive(b)) => a.file.same(&b.file, case) && a.inner == b.inner,
             _ => self == other,
+        }
+    }
+
+    /// Whether a link to this place (a row of the navigation pane) leads to what `other` shows: the same place, or the
+    /// same saved search opened in any folder.
+    pub fn leads_to(&self, other: &Place, case: PathCase) -> bool {
+        match (self, other) {
+            (Place::SavedSearch(a), Place::SavedSearch(b)) => a.id == b.id,
+            _ => self.same(other, case),
         }
     }
 

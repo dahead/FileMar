@@ -23,8 +23,8 @@ use crate::widgets::dialog_size::DialogSize;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::{SavedSearchChange, UndoEntry};
 use filemar_fs::listing::{ExtList, NamePatterns};
-use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::search::{self, SavedSearch, SavedSearchId};
+use filemar_fs::path::{Place, SearchView};
+use filemar_fs::search::{self, SavedSearch, SavedSearchId, SearchRoot};
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
@@ -102,7 +102,7 @@ fn search_dialog(search: SavedSearch, mode: DialogMode, back: ReturnTo, size: Di
 /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
 /// follow by themselves.
 pub(super) fn store_search(search: SavedSearch, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
-    let place = Place::SavedSearch(search.id);
+    let place = Place::SavedSearch(SearchView::of(search.id));
     let (mut before, mut index) = (None, 0);
     SettingsStore::change(wcx.cx, |s| {
         let list = &mut s.search.saved_searches;
@@ -143,6 +143,20 @@ pub(super) fn delete_search(id: SavedSearchId, wcx: &mut WinCx<'_, '_>) {
     wcx.request(WindowRequest::Message(Notice::info(filemar_i18n::tf!("saved_search.deleted", name, undo))));
 }
 
+/// `place` opened from a tab that shows `from`: the view of a saved search without a folder of its own takes the
+/// folder shown there (it searches that one); every other place stays as it is.
+pub(super) fn opened_from(place: Place, from: &Place, cx: &App) -> Place {
+    match place {
+        Place::SavedSearch(SearchView { id, shown: None })
+            if search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id)
+                .is_some_and(|s| s.folder == SearchRoot::Shown) =>
+        {
+            Place::SavedSearch(SearchView { id, shown: from.search_base().cloned() })
+        }
+        place => place,
+    }
+}
+
 /// The saved search the active tab shows, while it exists.
 fn shown(read: WinRead<'_>, cx: &App) -> Option<SavedSearchId> {
     shown_id(read).filter(|&id| search::saved_by_id(&SettingsStore::read(cx).search.saved_searches, id).is_some())
@@ -151,7 +165,7 @@ fn shown(read: WinRead<'_>, cx: &App) -> Option<SavedSearchId> {
 /// The saved search the active tab shows.
 fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
     match read.tabs().strip().active_tab().place() {
-        Place::SavedSearch(id) => Some(*id),
+        Place::SavedSearch(view) => Some(view.id),
         _ => None,
     }
 }
@@ -173,20 +187,16 @@ pub(super) fn put_back(change: &SavedSearchChange, index: usize, cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// A new search from what the active tab shows: its folder (a saved search's view: a copy of that search), its
-/// search text and quick filters, hidden items as shown.
+/// A new search from what the active tab shows: its folder (a saved search's view: a copy of that search; no folder
+/// on this computer: the folder shown where it is opened), its search text and quick filters, hidden items as shown.
 fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
-    let home = || std::env::home_dir().map(LocalPath::from_system);
     let mut draft = SavedSearch { hidden: SettingsStore::read(cx).list.show_hidden, ..SavedSearch::default() };
-    let Some(list) = list else {
-        draft.folder = home();
-        return draft;
-    };
+    let Some(list) = list else { return draft };
     let l = list.read(cx);
     if let Some(shown) = l.shown_saved_search() {
         return SavedSearch { id: SavedSearchId::new(), name: String::new(), ..shown.clone() };
     }
-    draft.folder = l.place().and_then(Place::local_folder).cloned().or_else(home);
+    draft.folder = l.place().and_then(Place::local_folder).cloned().map_or(SearchRoot::Shown, SearchRoot::Folder);
     let find = l.find();
     let text = find.text().trim().to_owned();
     match l.search_scope() {
@@ -221,7 +231,7 @@ pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntr
     let entries = list
         .iter()
         .map(|s| {
-            let (entity, place) = (entity.clone(), Place::SavedSearch(s.id));
+            let (entity, place) = (entity.clone(), Place::SavedSearch(SearchView::of(s.id)));
             MenuEntry::item(s.name.clone(), move |window, cx| {
                 entity
                     .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(place.clone(), wcx)))

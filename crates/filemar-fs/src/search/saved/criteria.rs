@@ -130,19 +130,19 @@ fn date_range(modified: &Modified, now: DateTime<Local>) -> TimeRange {
     }
 }
 
-/// Searches below `search.folder` for entries matching its criteria (and containing its content text). Hits arrive
-/// in `on_hit`, from worker threads for a content search; `progress` gets each folder as the walk enters it. Stops
-/// after `max_results` hits; returns their number and the folders that could not be read. A search without a
-/// folder finds nothing.
+/// Searches below `root` (the search's folder, or the one shown where it was opened) for entries matching
+/// `search`'s criteria (and containing its content text). Hits arrive in `on_hit`, from worker threads for a content
+/// search; `progress` gets each folder as the walk enters it. Stops after `max_results` hits; returns their number
+/// and the folders that could not be read.
 pub fn run(
     search: &SavedSearch,
+    root: &LocalPath,
     reader: &dyn DirReader,
     max_results: usize,
     control: &Control,
     progress: &mut dyn FnMut(&LocalPath),
     on_hit: &(dyn Fn(Hit<'_>) + Sync),
 ) -> Searched {
-    let Some(root) = &search.folder else { return Searched::default() };
     let criteria = Criteria::new(search, Local::now());
     let options = SearchOptions { recursive: search.subfolders, include_hidden: search.hidden, max_results };
     let mut lower = String::new();

@@ -163,21 +163,48 @@ mod patterns_text {
     }
 }
 
-/// An `Option<LocalPath>` stored as the path's text, `""` for `None`.
-mod folder_text {
-    use crate::path::LocalPath;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+/// Where a saved search searches. Stored as the folder's text, `""` for [`SearchRoot::Shown`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SearchRoot {
+    /// Below the folder shown where the search is opened (a search that follows the user around).
+    #[default]
+    Shown,
+    /// Below a folder of its own.
+    Folder(LocalPath),
+}
 
-    pub(super) fn serialize<S: Serializer>(folder: &Option<LocalPath>, s: S) -> Result<S::Ok, S::Error> {
-        match folder {
-            Some(folder) => folder.serialize(s),
-            None => s.serialize_str(""),
+impl SearchRoot {
+    /// The folder to search below, where `shown` is the folder shown where the search was opened (`None`: none
+    /// was, so a search without a folder of its own cannot run).
+    pub fn resolve<'a>(&'a self, shown: Option<&'a LocalPath>) -> Option<&'a LocalPath> {
+        match self {
+            SearchRoot::Shown => shown,
+            SearchRoot::Folder(folder) => Some(folder),
         }
     }
 
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<LocalPath>, D::Error> {
+    /// The folder of its own, if it has one.
+    pub fn folder(&self) -> Option<&LocalPath> {
+        match self {
+            SearchRoot::Shown => None,
+            SearchRoot::Folder(folder) => Some(folder),
+        }
+    }
+}
+
+impl Serialize for SearchRoot {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            SearchRoot::Folder(folder) => folder.serialize(s),
+            SearchRoot::Shown => s.serialize_str(""),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SearchRoot {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let text = String::deserialize(d)?;
-        Ok((!text.is_empty()).then(|| LocalPath::stored(text)))
+        Ok(if text.is_empty() { SearchRoot::Shown } else { SearchRoot::Folder(LocalPath::stored(text)) })
     }
 }
 
@@ -193,9 +220,8 @@ pub struct SavedSearch {
     /// A search read without one gets a new id.
     pub id: SavedSearchId,
     pub name: String,
-    /// The folder searched below; a search without one finds nothing.
-    #[serde(with = "folder_text")]
-    pub folder: Option<LocalPath>,
+    /// Where it searches: below a folder of its own, or below the folder shown where it is opened.
+    pub folder: SearchRoot,
     pub subfolders: bool,
     pub hidden: bool,
     /// The names that match: parts of the name or wildcard patterns, any of them (`bericht*; rechnung`);
@@ -218,7 +244,7 @@ impl Default for SavedSearch {
         Self {
             id: SavedSearchId::new(),
             name: String::new(),
-            folder: None,
+            folder: SearchRoot::Shown,
             subfolders: true,
             hidden: false,
             name_patterns: None,

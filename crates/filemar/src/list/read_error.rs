@@ -25,7 +25,7 @@ pub(crate) enum ReadError {
     CompareGone,
     /// The saved search shown is gone (deleted here or in another window).
     SavedSearchGone,
-    /// The saved search names no folder to search.
+    /// The saved search has no folder of its own and was opened where no folder is shown.
     SavedSearchNoFolder,
     /// Searching reads every folder and file below: not over a server connection.
     SearchOnServer,
@@ -57,7 +57,7 @@ impl fmt::Display for ReadError {
             ReadError::Trash(e) => tf!("list.trash_cannot_read", e),
             ReadError::CompareGone => t("compare.result_gone").to_owned(),
             ReadError::SavedSearchGone => t("saved_search.gone").to_owned(),
-            ReadError::SavedSearchNoFolder => t("saved_search.folder_needed").to_owned(),
+            ReadError::SavedSearchNoFolder => t("saved_search.no_shown_folder").to_owned(),
             ReadError::SearchOnServer => t("list.search_not_on_server").to_owned(),
             ReadError::NotStarted(e) => tf!("list.cannot_start_reading_folder", e),
             ReadError::Stopped => t("list.reading_folder_stopped_unexpectedly").to_owned(),

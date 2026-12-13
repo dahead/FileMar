@@ -1,6 +1,7 @@
 //! Going somewhere in the active tab: a folder (recorded in its history), steps back or forward, the jobs view, a
 //! folder in a new tab. The workspace owns it, since going changes the tabs; the other parts call it through
-//! `WinCx::later`; a removed volume's tabs go to This PC (`leave_volume`).
+//! `WinCx::later`; a removed volume's tabs go to This PC (`leave_volume`). A saved search without a folder of its own
+//! goes with the folder the active tab shows.
 
 use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::workspace::Workspace;
@@ -16,6 +17,7 @@ use std::path::Path;
 impl Workspace {
     /// Shows `place` in the active tab (recorded in its history).
     pub(super) fn go(&mut self, place: Place, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        let place = super::saved_searches::opened_from(place, self.tabs.strip().active_tab().place(), wcx.cx);
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = place.local_folder().cloned();
@@ -106,6 +108,7 @@ impl Workspace {
     /// Opens `place` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
     /// in the background.
     pub(super) fn open_in_new_tab(&mut self, place: Place, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        let place = super::saved_searches::opened_from(place, self.tabs.strip().active_tab().place(), wcx.cx);
         let group = self.tabs.strip().active_tab().group().cloned();
         self.tabs.open(OpenTab::new(place).in_group(group).behind());
         wcx.request(WindowRequest::Notify);

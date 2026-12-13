@@ -72,7 +72,7 @@ fn virtual_name<'a>(place: &Place, saved: &[SavedSearch]) -> Cow<'a, str> {
         Place::Trash => Cow::Borrowed(t(filemar_platform::current().capabilities().trash_name.label())),
         Place::Jobs => Cow::Borrowed(t("jobs.title")),
         Place::Tag(tag) => Cow::Owned(tag.to_string()),
-        Place::SavedSearch(id) => Cow::Owned(saved_search_name(*id, saved)),
+        Place::SavedSearch(view) => Cow::Owned(saved_search_name(view.id, saved)),
         Place::Compare(id) => Cow::Owned(filemar_i18n::tf!("compare.tab_title", id)),
         Place::Folder(_) | Place::Archive(_) | Place::Remote(_) | Place::Shares(_) => Cow::Borrowed(""),
     }

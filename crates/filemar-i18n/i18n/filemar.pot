@@ -4928,9 +4928,6 @@ msgstr ""
 msgid "saved_search.folder"
 msgstr ""
 
-msgid "saved_search.folder_needed"
-msgstr ""
-
 msgid "saved_search.folder_not_found"
 msgstr ""
 
@@ -4964,10 +4961,19 @@ msgstr ""
 msgid "saved_search.no_results"
 msgstr ""
 
+msgid "saved_search.no_shown_folder"
+msgstr ""
+
 msgid "saved_search.older_than"
 msgstr ""
 
 msgid "saved_search.save"
+msgstr ""
+
+msgid "saved_search.shown_folder"
+msgstr ""
+
+msgid "saved_search.shown_folder_hint"
 msgstr ""
 
 msgid "saved_search.size"

@@ -92,7 +92,6 @@ impl DateInput {
 /// Why the search cannot be saved yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SavedSearchProblem {
-    FolderNeeded,
     /// A saved search runs only on this computer.
     FolderOnServer,
     FolderNotFound,
@@ -109,7 +108,6 @@ pub(super) enum SavedSearchProblem {
 impl std::fmt::Display for SavedSearchProblem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            SavedSearchProblem::FolderNeeded => t("saved_search.folder_needed"),
             SavedSearchProblem::FolderOnServer => t("list.search_not_on_server"),
             SavedSearchProblem::FolderNotFound => t("saved_search.folder_not_found"),
             SavedSearchProblem::NameTaken => t("saved_search.name_taken"),

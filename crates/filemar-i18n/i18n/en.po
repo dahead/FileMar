@@ -4928,9 +4928,6 @@ msgstr "File types"
 msgid "saved_search.folder"
 msgstr "Folder"
 
-msgid "saved_search.folder_needed"
-msgstr "The folder to search in is missing."
-
 msgid "saved_search.folder_not_found"
 msgstr "This folder does not exist."
 
@@ -4964,11 +4961,20 @@ msgstr "New saved search"
 msgid "saved_search.no_results"
 msgstr "Nothing matches this search at the moment."
 
+msgid "saved_search.no_shown_folder"
+msgstr "This search has no folder of its own and searches the folder shown where it is opened. Open it from a folder."
+
 msgid "saved_search.older_than"
 msgstr "Older than"
 
 msgid "saved_search.save"
 msgstr "Save search"
+
+msgid "saved_search.shown_folder"
+msgstr "The folder shown"
+
+msgid "saved_search.shown_folder_hint"
+msgstr "<current folder>"
 
 msgid "saved_search.size"
 msgstr "Size"

@@ -6,7 +6,7 @@ use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
-use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place};
+use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place, SearchView};
 use filemar_fs::search::SavedSearchId;
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_fs::tags::TagId;
@@ -139,7 +139,7 @@ impl Row {
         match &self.kind {
             RowKind::Place { place, .. } => Some(place.clone()),
             RowKind::Tag { id, .. } => Some(Place::Tag(id.clone())),
-            RowKind::SavedSearch(id) => Some(Place::SavedSearch(*id)),
+            RowKind::SavedSearch(id) => Some(Place::SavedSearch(SearchView::of(*id))),
             RowKind::Subfolder(_) | RowKind::More { .. } | RowKind::Cloud { .. } | RowKind::Pair { .. } => {
                 self.local_folder().cloned().map(Place::Folder)
             }
@@ -279,7 +279,7 @@ impl Row {
             RowKind::File(path) => SideAction::OpenFile(path.clone()),
             RowKind::Place { place, .. } => SideAction::Go(place.clone()),
             RowKind::Tag { id, .. } => SideAction::Go(Place::Tag(id.clone())),
-            RowKind::SavedSearch(id) => SideAction::Go(Place::SavedSearch(*id)),
+            RowKind::SavedSearch(id) => SideAction::Go(Place::SavedSearch(SearchView::of(*id))),
             RowKind::Subfolder(folder)
             | RowKind::More { folder, .. }
             | RowKind::Cloud { folder, .. }

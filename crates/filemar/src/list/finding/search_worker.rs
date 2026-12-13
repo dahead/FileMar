@@ -179,14 +179,18 @@ pub(super) fn spawn(
                 }
                 None => Unreadable::default(),
             },
-            Job::Saved(saved) => {
-                let mut progress = |dir: &LocalPath| lock().entered(dir);
-                let add_hit = |hit: filemar_fs::search::SavedHit<'_>| {
-                    lock().add(hit.dir, hit.name, hit.meta, hit.found.cloned());
-                };
-                let max = options.max_results;
-                search::run_saved_search(&saved, reader.as_ref(), max, &control, &mut progress, &add_hit).unreadable
-            }
+            Job::Saved(saved) => match &local {
+                Some(local) => {
+                    let mut progress = |dir: &LocalPath| lock().entered(dir);
+                    let add_hit = |hit: filemar_fs::search::SavedHit<'_>| {
+                        lock().add(hit.dir, hit.name, hit.meta, hit.found.cloned());
+                    };
+                    let max = options.max_results;
+                    search::run_saved_search(&saved, local, reader.as_ref(), max, &control, &mut progress, &add_hit)
+                        .unreadable
+                }
+                None => Unreadable::default(),
+            },
         };
         lock().flush();
         let _ = tx.send(Msg::Done(unreadable));

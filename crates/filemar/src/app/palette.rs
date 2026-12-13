@@ -17,7 +17,7 @@ use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_core::tags::TagDef;
-use filemar_fs::path::{ItemPath, Place};
+use filemar_fs::path::{ItemPath, Place, SearchView};
 use filemar_fs::search::SavedSearchId;
 use filemar_fs::tags::TagId;
 use filemar_i18n::tr_mark;
@@ -331,7 +331,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File(file) => PaletteAction::File(file.clone()),
         Entry::Custom { id, .. } => PaletteAction::Custom(*id),
         Entry::Tag(tag) => PaletteAction::Tag(tag.clone()),
-        Entry::Search { id, .. } => PaletteAction::Folder(Place::SavedSearch(*id)),
+        Entry::Search { id, .. } => PaletteAction::Folder(Place::SavedSearch(SearchView::of(*id))),
     }
 }
 
