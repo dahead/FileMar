@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "filemar"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-audio",
@@ -2211,7 +2211,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-audio"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "dirs 7.0.0",
  "filemar-fs",
@@ -2222,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-core"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-fs"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "blake3",
  "chrono",
@@ -2265,11 +2265,11 @@ dependencies = [
 
 [[package]]
 name = "filemar-i18n"
-version = "0.1.19"
+version = "0.1.20"
 
 [[package]]
 name = "filemar-platform"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "dirs 7.0.0",
  "filemar-core",
@@ -2295,7 +2295,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-remote"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-fs",
@@ -2309,7 +2309,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-term"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "unicode-normalization",
  "unicode-width",
@@ -2318,7 +2318,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-ui-base"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-audio",
  "filemar-core",
@@ -2348,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-audio"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-audio",
  "filemar-core",
@@ -2363,7 +2363,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-calendar"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2377,7 +2377,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-columns"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
@@ -2390,7 +2390,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-fps"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
@@ -2403,7 +2403,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-library"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-metro"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
@@ -2428,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-plat"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2442,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-scape"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2456,7 +2456,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-space"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
@@ -2468,7 +2468,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-timeline"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2483,7 +2483,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-view-video"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "filemar-core",
  "filemar-fs",
