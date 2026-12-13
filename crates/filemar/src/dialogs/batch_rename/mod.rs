@@ -4,6 +4,7 @@
 //! computed on the UI thread from names in memory (no I/O); the renames run on a worker and come back as one
 //! [`RenameOutcome::Done`] for the undo stack.
 
+mod columns;
 mod dialog;
 mod icons;
 mod inputs;

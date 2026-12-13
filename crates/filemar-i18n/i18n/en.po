@@ -4692,6 +4692,9 @@ msgstr "e.g. IMG_"
 msgid "rename.empty_name"
 msgstr "Empty name"
 
+msgid "rename.include_all"
+msgstr "Rename all items, or none when all are included"
+
 msgid "rename.insert_token"
 msgstr "Insert into the new name"
 
@@ -4703,6 +4706,9 @@ msgstr "Invalid regular expression"
 
 msgid "rename.left_as"
 msgstr "{}; left as {}: {}"
+
+msgid "rename.left_out"
+msgstr "Left out"
 
 msgid "rename.lowercase"
 msgstr "lowercase"
@@ -4849,6 +4855,9 @@ msgstr "Rule {}"
 
 msgid "rename.start_at"
 msgstr "start at"
+
+msgid "rename.status"
+msgstr "Status"
 
 msgid "rename.title"
 msgstr "Rename {} items"

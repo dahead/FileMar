@@ -4,11 +4,19 @@
 
 use filemar_fs::path::PathKey;
 use filemar_fs::rename::{
-    self, FolderContext, NameDiff, Rename, RenameItem, RenamePreview, RenameRecipe, RenameSource,
+    self, FolderContext, Inclusion, NameDiff, Rename, RenameItem, RenamePreview, RenameRecipe, RenameSource,
 };
 use filemar_fs::time::Timestamp;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+
+/// How many items are included: what the check box above the column shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Coverage {
+    All,
+    Some,
+    None,
+}
 
 pub(super) struct RenamePlan {
     folder: PathBuf,
@@ -73,6 +81,36 @@ impl RenamePlan {
         self.previews = rename::preview(&self.items, &self.recipe, &ctx);
         self.diffs.clear();
         self.computed = Some(self.recipe.clone());
+    }
+
+    /// Changes the choice for the item at `index` and updates the preview.
+    fn choose(&mut self, index: usize, f: impl FnOnce(&mut RenameItem)) {
+        let Some(item) = self.items.get_mut(index) else { return };
+        f(item);
+        self.computed = None;
+        self.recompute();
+    }
+
+    /// Includes the item at `index` or leaves it out.
+    pub(super) fn toggle(&mut self, index: usize) {
+        self.choose(index, |i| i.choice.inclusion = i.choice.inclusion.toggled());
+    }
+
+    /// Includes every item, or leaves every item out when all are included.
+    pub(super) fn toggle_all(&mut self) {
+        let to = if self.coverage() == Coverage::All { Inclusion::LeftOut } else { Inclusion::Included };
+        self.items.iter_mut().for_each(|i| i.choice.inclusion = to);
+        self.computed = None;
+        self.recompute();
+    }
+
+    pub(super) fn coverage(&self) -> Coverage {
+        let included = self.items.iter().filter(|i| i.choice.inclusion == Inclusion::Included).count();
+        match included {
+            0 => Coverage::None,
+            n if n == self.items.len() => Coverage::All,
+            _ => Coverage::Some,
+        }
     }
 
     pub(super) fn folder(&self) -> &Path {

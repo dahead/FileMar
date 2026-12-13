@@ -4692,6 +4692,9 @@ msgstr ""
 msgid "rename.empty_name"
 msgstr ""
 
+msgid "rename.include_all"
+msgstr ""
+
 msgid "rename.insert_token"
 msgstr ""
 
@@ -4702,6 +4705,9 @@ msgid "rename.invalid_regular_expression"
 msgstr ""
 
 msgid "rename.left_as"
+msgstr ""
+
+msgid "rename.left_out"
 msgstr ""
 
 msgid "rename.lowercase"
@@ -4848,6 +4854,9 @@ msgid "rename.rule_n"
 msgstr ""
 
 msgid "rename.start_at"
+msgstr ""
+
+msgid "rename.status"
 msgstr ""
 
 msgid "rename.title"

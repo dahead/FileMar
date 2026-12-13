@@ -3,18 +3,22 @@
 //! the user gave it at the grip, or the whole window when maximized. The primary button names the action ("Rename
 //! 12 items") and is disabled with the reason while nothing changes.
 
-use super::dialog::BatchRename;
+use super::columns::{CHECK_WIDTH, ColumnWidths, SizedColumn};
+use super::dialog::{BatchRename, RowStep};
 use super::icons::{self, CounterPart, RuleSwitch};
 use super::inputs::{RuleFields, RuleId};
+use super::plan::Coverage;
 use super::presets::PresetMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{Glyph, glyph};
 use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
 use crate::widgets::dropdown::dropdown;
-use crate::widgets::{TextInput, Tooltip, button, checkbox, drag, modal, primary_button, text_field};
+use crate::widgets::{
+    CheckState, TextInput, Tooltip, button, check_box, checkbox, drag, modal, primary_button, text_field,
+};
 use filemar_core::keys::Key;
 use filemar_core::rename_presets::PresetNameProblem;
-use filemar_fs::rename::{Replacement, SearchMode};
+use filemar_fs::rename::{NameOrigin, Replacement, SearchMode};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Severity;
@@ -86,12 +90,12 @@ impl Render for BatchRename {
             .children(save_row(self, p, window, cx))
             .children(preset_notice(self, p))
             .child(fields(self, p, window, cx))
-            .child(preview_table(self, p, cx))
+            .child(preview_table(self, p, window, cx))
             .child(footer(self, p, cx))
             .child(maximize_button(self.layout().maximized(), p, cx))
             .when(!self.layout().maximized(), |f| f.child(grip(shown, p, cx)))
-            .when(self.resizing(), |f| {
-                f.child(drag::tracker(cx, |this, at, _, cx| this.resize_to(at, cx), |this, _, cx| this.end_resize(cx)))
+            .when(self.dragging(), |f| {
+                f.child(drag::tracker(cx, |this, at, _, cx| this.drag_to(at, cx), |this, _, cx| this.end_drag(cx)))
             })
     }
 }
@@ -160,6 +164,31 @@ fn preset_notice(dialog: &BatchRename, p: &Palette) -> Option<Div> {
         Severity::Info => p.text_secondary,
     };
     Some(div().mb(px(8.0)).text_size(px(m::FONT_SMALL)).text_color(color).child(shown.text))
+}
+
+impl BatchRename {
+    /// A key pressed in the preview; true when the preview used it.
+    fn table_key(&mut self, e: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let m = e.keystroke.modifiers;
+        if m.control || m.alt || m.shift || m.platform {
+            return false;
+        }
+        let step = match Key::of(&e.keystroke) {
+            Some(Key::ArrowUp) => RowStep::Previous,
+            Some(Key::ArrowDown) => RowStep::Next,
+            Some(Key::Home) => RowStep::First,
+            Some(Key::End) => RowStep::Last,
+            Some(Key::Space) => {
+                if let Some(ix) = self.selected() {
+                    self.toggle_item(ix, cx);
+                }
+                return true;
+            }
+            _ => return false,
+        };
+        self.step_selection(step, cx);
+        true
+    }
 }
 
 /// The button left of the X: maximizes the dialog to the window, or gives it its own size back.
@@ -386,13 +415,51 @@ fn rule_row(
         )
 }
 
-fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> Div {
-    let head =
-        |text: &str| div().flex_1().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(text.to_owned());
+/// The preview: a header with the columns and a row per item, each with its check box; a click selects a row.
+fn preview_table(
+    dialog: &BatchRename,
+    p: &Palette,
+    window: &Window,
+    cx: &mut Context<BatchRename>,
+) -> impl IntoElement {
+    let widths = dialog.layout().columns();
     let rows = dialog.plan().previews().len();
     let scroll = dialog.preview_scroll().clone();
     let bar = crate::widgets::scroll::scrollbar(&scroll.0.borrow().base_handle, p);
+    let all = match dialog.plan().coverage() {
+        Coverage::All => CheckState::On,
+        Coverage::Some => CheckState::Partial,
+        Coverage::None => CheckState::Off,
+    };
+    let check_all = div()
+        .id("rename-check-all")
+        .w(px(CHECK_WIDTH))
+        .flex()
+        .flex_none()
+        .justify_center()
+        .tooltip(Tooltip::text(t("rename.include_all")))
+        .child(check_box(all, p))
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_all(cx)));
+    let header = div()
+        .flex()
+        .items_center()
+        .h(px(24.0))
+        .pr(px(12.0))
+        .border_b_1()
+        .border_color(p.divider)
+        .child(check_all)
+        .child(sized_head(SizedColumn::OldName, widths, p, cx))
+        .child(sized_head(SizedColumn::NewName, widths, p, cx))
+        .child(head_text(t("rename.status"), p).flex_1().min_w_0().px(px(CELL_PAD)));
+    let focused = dialog.table_focus().is_focused(window);
     div()
+        .id("rename-table")
+        .track_focus(dialog.table_focus())
+        .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+            if this.table_key(e, window, cx) {
+                cx.stop_propagation();
+            }
+        }))
         .flex()
         .flex_col()
         .flex_1()
@@ -401,15 +468,9 @@ fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename
         .p(px(6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .bg(p.content)
-        .child(
-            div()
-                .flex()
-                .gap(px(12.0))
-                .h(px(18.0))
-                .pr(px(12.0))
-                .child(head(t("rename.current_name")))
-                .child(head(t("rename.new_name"))),
-        )
+        .border_1()
+        .border_color(if focused { p.accent } else { p.content })
+        .child(header)
         .child(
             div().relative().flex().flex_col().flex_1().min_h_0().children(bar).child(
                 uniform_list(
@@ -417,7 +478,7 @@ fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename
                     rows,
                     cx.processor(|this, range: Range<usize>, window, cx| {
                         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
-                        preview_rows(this, range, p)
+                        preview_rows(this, range, p, window, cx)
                     }),
                 )
                 .track_scroll(&scroll)
@@ -425,6 +486,68 @@ fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename
                 .pr(px(12.0)),
             ),
         )
+}
+
+/// Room between a cell's text and the column borders.
+const CELL_PAD: f32 = 6.0;
+
+/// A column title.
+fn head_text(text: &str, p: &Palette) -> Div {
+    div()
+        .text_size(px(m::FONT_SMALL))
+        .text_color(p.text_secondary)
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(text.to_owned())
+}
+
+/// The title of a sized column and its right border, which a drag moves (a double click: default width).
+fn sized_head(
+    column: SizedColumn,
+    widths: ColumnWidths,
+    p: &Palette,
+    cx: &mut Context<BatchRename>,
+) -> impl IntoElement {
+    let width = widths.width(column);
+    let title = match column {
+        SizedColumn::OldName => t("rename.current_name"),
+        SizedColumn::NewName => t("rename.new_name"),
+    };
+    let line = mix(p.divider, p.text, 0.2);
+    let border = div()
+        .id(("rename-column-border", column.ix()))
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .right(px(-4.0))
+        .w(px(8.0))
+        .flex()
+        .justify_center()
+        .cursor(CursorStyle::ResizeLeftRight)
+        .child(div().w(px(1.0)).h_full().bg(line))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                if e.click_count == 2 {
+                    this.reset_column(column, cx);
+                } else {
+                    this.start_column_drag(column, e.position);
+                    cx.notify();
+                }
+            }),
+        );
+    div()
+        .relative()
+        .h_full()
+        .flex()
+        .items_center()
+        .flex_none()
+        .w(px(width))
+        .px(px(CELL_PAD))
+        .child(head_text(title, p))
+        .child(border)
 }
 
 /// `text` with `marks` in `color` behind it.
@@ -438,44 +561,82 @@ fn behind(color: Rgba) -> Rgba {
     Rgba { a: 0.32, ..color }
 }
 
-fn preview_rows(dialog: &mut BatchRename, range: Range<usize>, p: &Palette) -> Vec<AnyElement> {
-    let cell = |id: (&'static str, usize), tip: SharedString| {
+fn preview_rows(
+    dialog: &mut BatchRename,
+    range: Range<usize>,
+    p: &Palette,
+    window: &Window,
+    cx: &mut Context<BatchRename>,
+) -> Vec<AnyElement> {
+    let widths = dialog.layout().columns();
+    let cell = |id: (&'static str, usize), width: Option<f32>, tip: SharedString| {
         div()
             .id(id)
-            .flex_1()
+            .px(px(CELL_PAD))
             .min_w_0()
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
+            .map(|d| match width {
+                Some(w) => d.flex_none().w(px(w)),
+                None => d.flex_1(),
+            })
             .tooltip(Tooltip::text(tip))
     };
     let folder = dialog.plan().folder().to_owned();
     let path = |name: &str| SharedString::from(folder.join(name).display().to_string());
     let (removed, added) = (behind(Tone::Warning.color(p)), behind(Tone::Success.color(p)));
+    let focused = dialog.table_focus().is_focused(window);
+    let selected_bg = if focused { mix(p.content, p.accent, 0.22) } else { mix(p.content, p.text, 0.10) };
+    let hover_bg = mix(p.content, p.text, 0.05);
+    let old_w = Some(widths.width(SizedColumn::OldName));
+    let new_w = Some(widths.width(SizedColumn::NewName));
     range
         .map(|ix| {
             let diff = dialog.plan_mut().diff(ix).clone();
             let r = &dialog.plan().previews()[ix];
-            let old = cell(("old", ix), path(r.old.as_str())).child(marked(r.old.to_string(), &diff.removed, removed));
-            let new = match r.problem {
-                Some(problem) => {
-                    let text = format!("{}  –  {}", r.new, problem.message());
-                    let tip = format!("{}\n{}", path(&r.new), problem.message());
-                    cell(("new", ix), tip.into()).text_color(Tone::Error.color(p)).child(text)
-                }
+            let left_out = r.origin == NameOrigin::LeftOut;
+            let old = cell(("old", ix), old_w, path(r.old.as_str()))
+                .when(left_out, |c| c.text_color(p.text_tertiary))
+                .child(marked(r.old.to_string(), &diff.removed, removed));
+            let (new, status) = match r.problem {
+                Some(problem) => (
+                    cell(("new", ix), new_w, path(&r.new)).text_color(Tone::Error.color(p)).child(r.new.clone()),
+                    Some((problem.message(), Tone::Error.color(p))),
+                ),
+                None if left_out => (
+                    cell(("new", ix), new_w, path(&r.new)).text_color(p.text_tertiary).child(r.new.clone()),
+                    Some((t("rename.left_out"), p.text_tertiary)),
+                ),
                 None if r.new == r.old.as_str() => {
-                    cell(("new", ix), path(&r.new)).text_color(p.text_tertiary).child(r.new.clone())
+                    (cell(("new", ix), new_w, path(&r.new)).text_color(p.text_tertiary).child(r.new.clone()), None)
                 }
-                None => cell(("new", ix), path(&r.new)).child(marked(r.new.clone(), &diff.added, added)),
+                None => (cell(("new", ix), new_w, path(&r.new)).child(marked(r.new.clone(), &diff.added, added)), None),
             };
+            let status = cell(("status", ix), None, status.map(|(text, _)| text).unwrap_or_default().into())
+                .text_size(px(m::FONT_SMALL))
+                .when_some(status, |c, (text, color)| c.text_color(color).child(text));
+            let check = div()
+                .id(("rename-check", ix))
+                .w(px(CHECK_WIDTH))
+                .flex()
+                .flex_none()
+                .justify_center()
+                .child(check_box(if left_out { CheckState::Off } else { CheckState::On }, p))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_item(ix, cx)));
             div()
+                .id(("rename-row", ix))
                 .flex()
                 .w_full()
                 .items_center()
-                .gap(px(12.0))
                 .h(px(m::LIST_ITEM_HEIGHT))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .map(|d| if dialog.selected() == Some(ix) { d.bg(selected_bg) } else { d.hover(|s| s.bg(hover_bg)) })
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, window, cx| this.select(ix, window, cx)))
+                .child(check)
                 .child(old)
                 .child(new)
+                .child(status)
                 .into_any_element()
         })
         .collect()

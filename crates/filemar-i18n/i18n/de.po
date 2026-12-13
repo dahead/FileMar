@@ -4692,6 +4692,9 @@ msgstr "z. B. IMG_"
 msgid "rename.empty_name"
 msgstr "Leerer Name"
 
+msgid "rename.include_all"
+msgstr "Alle Elemente umbenennen, oder keines, wenn alle gewählt sind"
+
 msgid "rename.insert_token"
 msgstr "In den neuen Namen einfügen"
 
@@ -4703,6 +4706,9 @@ msgstr "Ungültiger regulärer Ausdruck"
 
 msgid "rename.left_as"
 msgstr "{}; verbleibt als {}: {}"
+
+msgid "rename.left_out"
+msgstr "Ausgelassen"
 
 msgid "rename.lowercase"
 msgstr "kleinbuchstaben"
@@ -4849,6 +4855,9 @@ msgstr "Regel {}"
 
 msgid "rename.start_at"
 msgstr "beginnt bei"
+
+msgid "rename.status"
+msgstr "Status"
 
 msgid "rename.title"
 msgstr "{} Elemente umbenennen"

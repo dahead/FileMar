@@ -1,8 +1,9 @@
-//! The batch rename dialog's entity: its plan, its fields (a row of them per replacement rule), its size and the
-//! worker that renames.
+//! The batch rename dialog's entity: its plan, its fields (a row of them per replacement rule), its size, the row
+//! selected in the preview and the worker that renames.
 
+use super::columns::{ColumnDrag, SizedColumn};
 use super::inputs::{CounterStart, Inputs, RuleFields, RuleId};
-use super::layout::{DialogLayout, Resize};
+use super::layout::{DialogLayout, LayoutDrag, Resize};
 use super::plan::RenamePlan;
 use super::presets::Presets;
 use crate::widgets::bounded::Bounded;
@@ -12,8 +13,8 @@ use filemar_fs::path::PathKey;
 use filemar_fs::rename::{self, RenameRecipe, RenameResult, RenameSource, Replacement};
 use filemar_i18n::t;
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, UniformListScrollHandle,
-    Window,
+    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollStrategy, Subscription,
+    UniformListScrollHandle, Window,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -96,9 +97,13 @@ pub(crate) struct BatchRename {
     /// The id the next rule row gets.
     next_rule: u64,
     layout: DialogLayout,
-    /// A drag at the grip that runs.
-    resize: Option<Resize>,
+    /// A drag at the grip or at a column border that runs.
+    drag: Option<LayoutDrag>,
     preview_scroll: UniformListScrollHandle,
+    /// The row selected in the preview (the keys of the preview act on it).
+    selected: Option<usize>,
+    /// The preview's keyboard focus.
+    table_focus: FocusHandle,
     presets: Presets,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -148,8 +153,10 @@ impl BatchRename {
             inputs: Inputs { rules, pattern, start, digits },
             next_rule,
             layout,
-            resize: None,
+            drag: None,
             preview_scroll: UniformListScrollHandle::new(),
+            selected: None,
+            table_focus: cx.focus_handle(),
             presets: Presets::new(),
             focus: cx.focus_handle(),
             _subs: subs,
@@ -259,23 +266,69 @@ impl BatchRename {
 
     /// A drag at the grip starts at `from` with the dialog `shown` this large.
     pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, shown: gpui::Size<f32>) {
-        self.resize = Some(Resize::new(from, shown));
+        self.drag = Some(LayoutDrag::Grip(Resize::new(from, shown)));
     }
 
-    pub(super) fn resizing(&self) -> bool {
-        self.resize.is_some()
+    /// A drag at the right border of `column` starts at `from`.
+    pub(super) fn start_column_drag(&mut self, column: SizedColumn, from: gpui::Point<gpui::Pixels>) {
+        self.drag = Some(LayoutDrag::Column(ColumnDrag::new(column, from, self.layout.columns())));
     }
 
-    /// The pointer of a drag at the grip moved to `at`.
-    pub(super) fn resize_to(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
-        if let Some(resize) = self.resize {
-            self.layout.resize(resize.size_at(at));
+    /// A double click on the right border of `column`.
+    pub(super) fn reset_column(&mut self, column: SizedColumn, cx: &mut Context<Self>) {
+        self.layout.reset_column(column);
+        cx.notify();
+    }
+
+    pub(super) fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// The pointer of a drag moved to `at`.
+    pub(super) fn drag_to(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        if let Some(drag) = self.drag {
+            self.layout.drag_to(drag, at);
             cx.notify();
         }
     }
 
-    pub(super) fn end_resize(&mut self, cx: &mut Context<Self>) {
-        self.resize = None;
+    pub(super) fn end_drag(&mut self, cx: &mut Context<Self>) {
+        self.drag = None;
+        cx.notify();
+    }
+
+    pub(super) fn table_focus(&self) -> &FocusHandle {
+        &self.table_focus
+    }
+
+    pub(super) fn selected(&self) -> Option<usize> {
+        self.selected
+    }
+
+    /// Selects the row `index` and gives the preview the keyboard focus.
+    pub(super) fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.selected = Some(index);
+        window.focus(&self.table_focus, cx);
+        cx.notify();
+    }
+
+    /// Moves the selection by `step` and scrolls it into view.
+    pub(super) fn step_selection(&mut self, step: RowStep, cx: &mut Context<Self>) {
+        let Some(index) = step.from(self.selected, self.plan.count()) else { return };
+        self.selected = Some(index);
+        self.preview_scroll.scroll_to_item(index, ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    /// Includes the item at `index` or leaves it out.
+    pub(super) fn toggle_item(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.plan.toggle(index);
+        cx.notify();
+    }
+
+    /// The check box above the column: includes every item, or leaves all out when all are included.
+    pub(super) fn toggle_all(&mut self, cx: &mut Context<Self>) {
+        self.plan.toggle_all();
         cx.notify();
     }
 
@@ -322,6 +375,28 @@ impl BatchRename {
         );
         self.running = true;
         cx.notify();
+    }
+}
+
+/// A move of the preview's selection by a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RowStep {
+    Previous,
+    Next,
+    First,
+    Last,
+}
+
+impl RowStep {
+    /// The row selected after the step from `current` among `count` rows (the first or last when none is).
+    fn from(self, current: Option<usize>, count: usize) -> Option<usize> {
+        let last = count.checked_sub(1)?;
+        Some(match (self, current) {
+            (RowStep::First, _) | (RowStep::Next, None) => 0,
+            (RowStep::Last, _) | (RowStep::Previous, None) => last,
+            (RowStep::Previous, Some(i)) => i.saturating_sub(1),
+            (RowStep::Next, Some(i)) => (i + 1).min(last),
+        })
     }
 }
 

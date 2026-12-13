@@ -97,6 +97,35 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal
         .child(label.into())
 }
 
+/// What a check box shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CheckState {
+    Off,
+    On,
+    /// True for some of the things it stands for (a dash).
+    Partial,
+}
+
+/// The box of a check box alone, no Tab stop: for rows of a list whose keys the list handles itself.
+pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
+    let on_accent = p.on_accent();
+    let mark = match state {
+        CheckState::Off => None,
+        CheckState::On => Some("✓"),
+        CheckState::Partial => Some("–"),
+    };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(18.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(if mark.is_some() { p.accent } else { mix(p.divider, p.text, 0.35) })
+        .when_some(mark, |d, mark| d.bg(p.accent).text_color(on_accent).child(mark))
+}
+
 /// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
 pub(crate) fn checkbox(
     id: impl Into<ElementId>,
@@ -104,16 +133,7 @@ pub(crate) fn checkbox(
     label: impl Into<SharedString>,
     p: &Palette,
 ) -> Control {
-    let on_accent = p.on_accent();
-    let boxed = div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .size(px(18.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .border_1()
-        .border_color(if checked { p.accent } else { mix(p.divider, p.text, 0.35) })
-        .when(checked, |d| d.bg(p.accent).text_color(on_accent).child("✓"));
+    let boxed = check_box(if checked { CheckState::On } else { CheckState::Off }, p);
     let id = id.into();
     let inner = div()
         .id(id.clone())
