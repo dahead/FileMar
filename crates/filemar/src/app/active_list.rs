@@ -24,7 +24,7 @@ use filemar_core::navigation::{Favorite, FavoriteTarget};
 use filemar_core::settings::SortOrder;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::rename::{RenameOptions, RenameResult};
+use filemar_fs::rename::{RenameRecipe, RenameResult};
 use filemar_ui_base::notice::Notice;
 use filemar_view::columns::order;
 use filemar_view::view_cmd::CmdKind;
@@ -42,7 +42,7 @@ enum FavoriteChange {
 #[derive(Default)]
 pub(super) struct ActiveList {
     /// Batch rename starts with the options used last.
-    rename_options: RenameOptions,
+    rename_recipe: RenameRecipe,
     /// The pattern of the last "Select by pattern".
     pattern: String,
 }
@@ -98,12 +98,12 @@ impl ActiveList {
             list.update(wcx.cx, |l, cx| l.show_message(Notice::error(text), cx));
             return;
         };
-        let options = self.rename_options.clone();
+        let recipe = self.rename_recipe.clone();
         let window = &mut *wcx.window;
-        let dialog = wcx.cx.new(|cx| BatchRename::new(folder, sources, existing, options, window, cx));
+        let dialog = wcx.cx.new(|cx| BatchRename::new(folder, sources, existing, recipe, window, cx));
         let answer = |part: &mut ActiveList, e: &RenameOutcome, wcx: &mut WinCx<'_, '_>| {
-            if let RenameOutcome::Done { folder, result, options } = e {
-                part.rename_options = options.clone();
+            if let RenameOutcome::Done { folder, result, recipe } = e {
+                part.rename_recipe = recipe.clone();
                 renamed(folder, result, wcx);
             }
             wcx.request(WindowRequest::CloseDialog);

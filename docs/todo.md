@@ -517,3 +517,36 @@ Thumbnail seitdem ebenfalls im Cache des Systems ab. Offen:
   oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
 - **Neue Dateien:** kommt in einem gezeigten Ordner später eine Datei dazu, entsteht ihr Thumbnail erst, wenn sie
   im Bild ist.
+
+## 17. Mehrfach-Umbenennen überarbeiten
+
+Der Dialog „n Elemente umbenennen“ (F2 mit mehreren markierten Elementen) wird neu gebaut. Bisher: ein festes,
+kleines Fenster, die Vorschau ohne Scrollleiste und ohne vollen Pfad, keine Hervorhebung, Schalter als Text, nur
+ein Suchen/Ersetzen, keine Presets. Entschieden am 2026-12-13:
+
+- **Rezept statt Optionen:** eine geordnete Liste von Ersetzungsregeln, jede mit eigenem Suchtext, Ersatz, Regex,
+  Groß-/Kleinschreibung, „alle Treffer“ und Bereich (Name, Endung, beides) und einzeln ein- und ausschaltbar;
+  dazu Namensmuster (`{name}`, `{n}`, `{date}`, `{today}`), Zähler und Schreibweise mit eigenem Bereich. Die
+  Regeln wirken der Reihe nach.
+- **Hervorhebung als Diff** zwischen altem und neuem Namen: was wegfällt oder sich ändert, im alten Namen gelb
+  hinterlegt, was dazukommt, im neuen Namen grün. Rot bleibt Fehlern vorbehalten. Berechnet nur für die sichtbaren
+  Zeilen.
+- **Fenster:** größer, an einem Griff unten rechts in der Größe veränderbar, ein Maximieren-Knopf neben dem X
+  macht den Dialog so groß wie das filemar-Fenster (noch einmal: zurück). Die Vorschau füllt den Rest, hat eine
+  Scrollleiste und zeigt den vollen Pfad als Tooltip. Größe und letzte Einstellungen gelten nur, solange das
+  Fenster offen ist; dauerhaft gespeichert werden nur Presets.
+- **Icons mit Tooltip statt Text** für die Schalter der Regeln, den Bereich, die Schreibweise und den Zähler.
+- **Presets:** mitgelieferte stehen im Code (aus denselben Typen, der Compiler prüft sie), eigene liegen als je
+  eine TOML-Datei in `<config>/presets/rename/`, der Dateiname ist der Name. Laden, „Speichern unter …“
+  (Überschreiben nach Rückfrage), Löschen, Importieren (mehrere Dateien, geprüft, dann in den Ordner kopiert),
+  Exportieren, „Ordner öffnen“. Mitgelieferte lassen sich nicht löschen; die Einstellung „Mitgelieferte Presets
+  zeigen“ blendet sie aus. Der Ordner wird bei jedem Öffnen des Dialogs neu gelesen.
+
+Phasen, je ein Commit:
+
+1. Rezept mit Regelliste, Schreibweise mit Bereich und Diff der Namen im Modell (`filemar_fs::rename`); der Dialog
+   bedient vorerst die erste Regel.
+2. Fenster: Größe, Griff, Maximieren, Vorschau mit Scrollleiste, Tooltip mit vollem Pfad, Hervorhebung.
+3. Regelliste mit +/−, Häkchen und Reihenfolge; Icons für die Schalter, den Bereich, die Schreibweise und den
+   Zähler.
+4. Presets: mitgelieferte, eigene Dateien, Laden, Speichern, Löschen, Import, Export, Ordner öffnen, Einstellung.

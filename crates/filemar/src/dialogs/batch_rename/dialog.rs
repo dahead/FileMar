@@ -6,16 +6,16 @@ use crate::widgets::bounded::Bounded;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::path::PathKey;
-use filemar_fs::rename::{self, RenameOptions, RenameResult, RenameSource};
+use filemar_fs::rename::{self, RenameRecipe, RenameResult, RenameSource, Replacement};
 use filemar_i18n::t;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-/// Follows a number field of the dialog: `apply` stores its value in the options.
+/// Follows a number field of the dialog: `apply` stores its value in the recipe.
 fn follow<T: Bounded>(
     field: &Entity<NumberField<T>>,
-    apply: fn(&mut RenameOptions, T),
+    apply: fn(&mut RenameRecipe, T),
     cx: &mut Context<BatchRename>,
 ) -> Subscription {
     cx.subscribe(field, move |this, _, e: &NumberEvent<T>, cx| match e {
@@ -29,13 +29,21 @@ fn follow<T: Bounded>(
     })
 }
 
+/// The recipe's first rule (made when there is none).
+pub(super) fn first_rule(recipe: &mut RenameRecipe) -> &mut Replacement {
+    if recipe.replacements.is_empty() {
+        recipe.replacements.push(Replacement::default());
+    }
+    &mut recipe.replacements[0]
+}
+
 pub(crate) enum RenameOutcome {
     Cancelled,
-    /// Renames done (for the undo stack and the status bar), in `folder`; `options` are remembered for next time.
+    /// Renames done (for the undo stack and the status bar), in `folder`; `recipe` is remembered for next time.
     Done {
         folder: PathBuf,
         result: RenameResult,
-        options: RenameOptions,
+        recipe: RenameRecipe,
     },
 }
 
@@ -66,12 +74,12 @@ enum Field {
 
 impl BatchRename {
     /// Renames `sources` in `folder`; `existing` holds the name keys of everything in the folder (conflicts),
-    /// `options` the last used options.
+    /// `recipe` the last used recipe.
     pub(crate) fn new(
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<PathKey>,
-        options: RenameOptions,
+        recipe: RenameRecipe,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -83,10 +91,10 @@ impl BatchRename {
             subs.push(cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
                 InputEvent::Changed => {
                     let text = input.read(cx).text().to_owned();
-                    this.plan.change(|o| match field {
-                        Field::Search => o.search = text,
-                        Field::Replace => o.replace = text,
-                        Field::Pattern => o.pattern = text,
+                    this.plan.change(|r| match field {
+                        Field::Search => first_rule(r).search = text,
+                        Field::Replace => first_rule(r).replace = text,
+                        Field::Pattern => r.pattern = text,
                     });
                     cx.notify();
                 }
@@ -96,16 +104,17 @@ impl BatchRename {
             }));
             input
         };
-        let search = input(&options.search, t("rename.e_g_img"), Field::Search, cx);
-        let replace = input(&options.replace, t("rename.e_g_holiday"), Field::Replace, cx);
-        let pattern = input(&options.pattern, "{name}_{n}", Field::Pattern, cx);
-        let start = CounterStart::snapped(i64::from(options.start));
+        let rule = recipe.replacements.first().cloned().unwrap_or_default();
+        let search = input(&rule.search, t("rename.e_g_img"), Field::Search, cx);
+        let replace = input(&rule.replace, t("rename.e_g_holiday"), Field::Replace, cx);
+        let pattern = input(&recipe.pattern, "{name}_{n}", Field::Pattern, cx);
+        let start = CounterStart::snapped(i64::from(recipe.counter.start));
         let start = cx.new(|cx| NumberField::new(start, window, cx));
-        let digits = cx.new(|cx| NumberField::new(options.digits, window, cx));
-        subs.push(follow(&start, |o, v| o.start = v.0, cx));
-        subs.push(follow(&digits, |o, v| o.digits = v, cx));
+        let digits = cx.new(|cx| NumberField::new(recipe.counter.digits, window, cx));
+        subs.push(follow(&start, |r, v| r.counter.start = v.0, cx));
+        subs.push(follow(&digits, |r, v| r.counter.digits = v, cx));
         BatchRename {
-            plan: RenamePlan::new(folder, sources, existing, options),
+            plan: RenamePlan::new(folder, sources, existing, recipe),
             running: false,
             inputs: Inputs { search, replace, pattern, start, digits },
             focus: cx.focus_handle(),
@@ -130,8 +139,8 @@ impl BatchRename {
         self.running
     }
 
-    /// Changes an option from a check box or choice and updates the preview.
-    pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameOptions), cx: &mut Context<Self>) {
+    /// Changes the recipe from a check box or choice and updates the preview.
+    pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameRecipe), cx: &mut Context<Self>) {
         self.plan.change(f);
         cx.notify();
     }
@@ -150,8 +159,8 @@ impl BatchRename {
             move || rename::execute(&folder, &renames, case),
             |this, result, cx| {
                 let Some(result) = result else { return };
-                let (folder, options) = (this.plan.folder().to_owned(), this.plan.options().clone());
-                cx.emit(RenameOutcome::Done { folder, result, options });
+                let (folder, recipe) = (this.plan.folder().to_owned(), this.plan.recipe().clone());
+                cx.emit(RenameOutcome::Done { folder, result, recipe });
             },
         );
         self.running = true;

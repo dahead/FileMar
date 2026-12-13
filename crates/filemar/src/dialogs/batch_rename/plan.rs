@@ -1,8 +1,8 @@
-//! What a batch rename will do: the items, the options and the preview computed from them on the UI thread (names
+//! What a batch rename will do: the items, the recipe and the preview computed from them on the UI thread (names
 //! in memory, no I/O).
 
 use filemar_fs::path::PathKey;
-use filemar_fs::rename::{self, FolderContext, Rename, RenameOptions, RenamePreview, RenameSource};
+use filemar_fs::rename::{self, FolderContext, Rename, RenamePreview, RenameRecipe, RenameSource};
 use filemar_fs::time::Timestamp;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -12,9 +12,9 @@ pub(super) struct RenamePlan {
     sources: Vec<RenameSource>,
     /// Name keys (case rules of the platform) of everything in the folder.
     existing: HashSet<PathKey>,
-    options: RenameOptions,
-    /// The options the previews were computed for.
-    computed: Option<RenameOptions>,
+    recipe: RenameRecipe,
+    /// The recipe the previews were computed for.
+    computed: Option<RenameRecipe>,
     previews: Vec<RenamePreview>,
 }
 
@@ -31,21 +31,21 @@ impl RenamePlan {
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<PathKey>,
-        options: RenameOptions,
+        recipe: RenameRecipe,
     ) -> Self {
-        let mut plan = RenamePlan { folder, sources, existing, options, computed: None, previews: Vec::new() };
+        let mut plan = RenamePlan { folder, sources, existing, recipe, computed: None, previews: Vec::new() };
         plan.recompute();
         plan
     }
 
-    /// Changes the options and updates the preview when they differ from the ones it was computed for.
-    pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameOptions)) {
-        f(&mut self.options);
+    /// Changes the recipe and updates the preview when it differs from the one it was computed for.
+    pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameRecipe)) {
+        f(&mut self.recipe);
         self.recompute();
     }
 
     fn recompute(&mut self) {
-        if self.computed.as_ref() == Some(&self.options) {
+        if self.computed.as_ref() == Some(&self.recipe) {
             return;
         }
         let case = filemar_platform::current().path_case();
@@ -57,16 +57,16 @@ impl RenamePlan {
             date: &date,
             today: date(Timestamp::now()),
         };
-        self.previews = rename::preview(&self.sources, &self.options, &ctx);
-        self.computed = Some(self.options.clone());
+        self.previews = rename::preview(&self.sources, &self.recipe, &ctx);
+        self.computed = Some(self.recipe.clone());
     }
 
     pub(super) fn folder(&self) -> &Path {
         &self.folder
     }
 
-    pub(super) fn options(&self) -> &RenameOptions {
-        &self.options
+    pub(super) fn recipe(&self) -> &RenameRecipe {
+        &self.recipe
     }
 
     /// How many items were chosen.

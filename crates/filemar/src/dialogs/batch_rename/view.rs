@@ -2,12 +2,12 @@
 //! the summary with the buttons. The primary button names the action ("Rename 12 items") and is disabled with the
 //! reason while nothing changes.
 
-use super::dialog::{BatchRename, RenameOutcome};
+use super::dialog::{BatchRename, RenameOutcome, first_rule};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, chip_group, label_column};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
 use filemar_core::keys::Key;
-use filemar_fs::rename::SearchMode;
+use filemar_fs::rename::{Replacement, SearchMode};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
@@ -60,29 +60,41 @@ impl Render for BatchRename {
 fn fields(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Context<BatchRename>) -> Div {
     let line =
         |label: &str| div().flex().items_center().gap(px(12.0)).child(label_column(label.to_owned(), LABEL_WIDTH));
-    let o = dialog.plan().options().clone();
+    let recipe = dialog.plan().recipe();
+    let rule = recipe.replacements.first().cloned().unwrap_or_default();
+    let case_change = recipe.case.change;
     let inputs = dialog.inputs();
     let entity = cx.entity();
-    let set = move |f: fn(&mut filemar_fs::rename::RenameOptions, bool), value: bool| {
+    let set = move |f: fn(&mut Replacement, bool), value: bool| {
         let entity = entity.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            entity.update(cx, |d, cx| d.change(|o| f(o, value), cx));
+            entity.update(cx, |d, cx| d.change(|r| f(first_rule(r), value), cx));
         }
     };
-    let regex = o.mode == SearchMode::Regex;
+    let regex = rule.mode == SearchMode::Regex;
     let regex = checkbox("regex", regex, t("rename.regular_expression"), p)
         .tooltip(Tooltip::text(t("rename.replace_groups_hint")))
         .on_click(set(|o, v| o.mode = if v { SearchMode::Regex } else { SearchMode::Text }, !regex));
-    let case =
-        checkbox("case", o.match_case, t("rename.match_case"), p).on_click(set(|o, v| o.match_case = v, !o.match_case));
-    let all = checkbox("all", o.replace_all, t("rename.replace_all_matches"), p)
-        .on_click(set(|o, v| o.replace_all = v, !o.replace_all));
+    let case = checkbox("case", rule.match_case, t("rename.match_case"), p)
+        .on_click(set(|o, v| o.match_case = v, !rule.match_case));
+    let all = checkbox("all", rule.replace_all, t("rename.replace_all_matches"), p)
+        .on_click(set(|o, v| o.replace_all = v, !rule.replace_all));
     let entity = cx.entity();
-    let scope =
-        chip_group("scope", o.scope, p, move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.scope = v, cx)));
+    let scope = chip_group("scope", rule.scope, p, move |v, _, cx| {
+        entity.update(cx, |d, cx| {
+            d.change(
+                |r| {
+                    first_rule(r).scope = v;
+                    r.case.scope = v;
+                },
+                cx,
+            )
+        })
+    });
     let entity = cx.entity();
-    let cases =
-        chip_group("casechange", o.case, p, move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.case = v, cx)));
+    let cases = chip_group("casechange", case_change, p, move |v, _, cx| {
+        entity.update(cx, |d, cx| d.change(|r| r.case.change = v, cx))
+    });
     div()
         .flex()
         .flex_col()
