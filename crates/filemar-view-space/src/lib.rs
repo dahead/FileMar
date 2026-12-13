@@ -20,13 +20,13 @@ mod sunburst;
 mod theme;
 mod treemap;
 
-use crate::model::{Piece, Spans};
+use crate::model::{Chart, Piece};
 use crate::theme as ts;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Place;
-use filemar_fs::usage::{UsageId, UsageTree};
+use filemar_fs::usage::UsageId;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::pen::Pen;
@@ -212,8 +212,8 @@ fn tip_number(piece: Piece) -> u64 {
 #[derive(Default)]
 pub(crate) struct Space {
     /// The scanned folder and its tree (`None` while the first scan runs), counted by arrival.
-    slot: ScanSlot<UsageTree, ScanJob<Source>>,
-    spans: Spans,
+    /// The tree comes with its spans ([`Chart`]): without a tree there are none to look a node up in.
+    slot: ScanSlot<Chart, ScanJob<Source>>,
     nodes: pick::NodeItems,
     colors: colors::NodeColors,
     framing: framing::Framing,
@@ -231,8 +231,9 @@ pub(crate) struct Space {
 }
 
 impl Space {
+    /// How deep `node` lies below the root (0 without a tree).
     fn depth(&self, node: UsageId) -> u16 {
-        self.spans.depth(node)
+        self.slot.get().map_or(0, |chart| chart.spans().depth(node))
     }
 
     /// What this frame shows of the rows: the window, the top row and whether a glide still runs.
@@ -244,24 +245,26 @@ impl Space {
     fn set_focus(&mut self, node: UsageId, now: f64, duration: f32) {
         let Some(tree) = self.slot.model().cloned() else { return };
         let from = self.current(now, duration);
-        let base = model::common_ancestor(&tree, &self.spans, self.framing.base(from.gliding), node);
+        let base = model::common_ancestor(&tree, tree.spans(), self.framing.base(from.gliding), node);
         self.tiles.begin_zoom(&tree, self.map.hits(), self.framing.focus(), node, now, duration);
-        self.framing.glide_to(node, from, now, duration, base, &self.spans);
+        self.framing.glide_to(node, from, now, duration, base, tree.spans());
         self.side.show(node);
     }
 
-    /// Zooms along the rows by `factor` around the screen x `x`.
+    /// Zooms along the rows by `factor` around the screen x `x` (without a tree there is nothing to zoom).
     fn zoom_at(&mut self, factor: f64, x: f32) {
+        let Some(tree) = self.slot.model().cloned() else { return };
         let area = self.map.area();
         let along = f64::from(((x - area.left()) / area.width().max(1.0)).clamp(0.0, 1.0));
-        self.framing.zoom_at(&self.spans, factor, along);
+        self.framing.zoom_at(tree.spans(), factor, along);
     }
 
     /// Pans the zoomed rows by `dx` pixels.
     fn pan(&mut self, dx: f32) {
+        let Some(tree) = self.slot.model().cloned() else { return };
         let window = self.framing.window();
         let by = window.width() * f64::from(dx / self.map.area().width().max(1.0));
-        self.framing.clamp_window(&self.spans, window.shifted(-by));
+        self.framing.clamp_window(tree.spans(), window.shifted(-by));
     }
 
     /// The bar, tile, arc or side list row under screen point `p`.
@@ -305,15 +308,18 @@ impl Space {
         vcx.notify();
     }
 
-    /// Whether the icicle's rows are zoomed: they show less than the whole focus.
+    /// Whether the icicle's rows are zoomed: they show less than the whole focus (never before the tree is there).
     pub(crate) fn zoomed(&self) -> bool {
-        !self.framing.fitted(&self.spans)
+        self.slot.get().is_some_and(|chart| !self.framing.fitted(chart.spans()))
     }
 
     /// Back to the zoom the icicle starts with: its rows show the whole focus (the other space views do not zoom).
     pub(crate) fn zoom_reset(&mut self, vcx: &mut ViewMut<'_>) {
-        if SpaceLayout::of(vcx.core.mode()).is_some_and(SpaceLayout::zooms) {
-            self.framing.fit_window(&self.spans);
+        if !SpaceLayout::of(vcx.core.mode()).is_some_and(SpaceLayout::zooms) {
+            return;
+        }
+        if let Some(tree) = self.slot.model().cloned() {
+            self.framing.fit_window(tree.spans());
             vcx.notify();
         }
     }

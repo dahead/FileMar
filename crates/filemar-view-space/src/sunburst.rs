@@ -116,7 +116,7 @@ impl Space {
         self.map.clear_hits();
         let Some(tree) = self.slot.model().cloned() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
-        self.framing.fit_window(&self.spans);
+        self.framing.fit_window(tree.spans());
         let Framed { window, top, gliding } = self.current(now, duration);
         let base = self.framing.base(gliding);
         let base_depth = f32::from(self.depth(base));
@@ -125,7 +125,7 @@ impl Space {
         self.rings.center = chart.center();
         let levels = (top - base_depth).ceil() as u16 + ts::RINGS + 1;
         let frame = Frame { base, levels, window, width: TAU, min: ts::ARC_MIN };
-        model::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        model::icicle_layout(&tree, tree.spans(), frame, self.framing.bars_mut());
         for b in self.framing.bars() {
             // Rings counted from the center disc (0), sliding while the chart glides.
             let q = base_depth + f32::from(b.level) - top;

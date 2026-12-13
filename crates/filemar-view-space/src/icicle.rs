@@ -28,7 +28,7 @@ impl Space {
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
         let frame = Frame { base, levels, window, width: area.width(), min: ts::BAR_MIN };
-        model::icicle_layout(&tree, &self.spans, frame, self.framing.bars_mut());
+        model::icicle_layout(&tree, tree.spans(), frame, self.framing.bars_mut());
         for b in self.framing.bars() {
             let y = area.top() + (base_depth + f32::from(b.level) - top) * ts::ROW;
             if y + ts::ROW <= area.top() || y >= area.bottom() {

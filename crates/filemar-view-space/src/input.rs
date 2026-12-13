@@ -98,9 +98,10 @@ impl Space {
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn reveal(&mut self, node: UsageId) {
-        let (shown, of) = (self.framing.window(), self.spans.window(node));
+        let Some(tree) = self.slot.model().cloned() else { return };
+        let (shown, of) = (self.framing.window(), tree.spans().window(node));
         if !shown.holds(of) {
-            self.framing.clamp_window(&self.spans, Span::around(of.mid(), shown.width().max(of.width())));
+            self.framing.clamp_window(tree.spans(), Span::around(of.mid(), shown.width().max(of.width())));
         }
     }
 }

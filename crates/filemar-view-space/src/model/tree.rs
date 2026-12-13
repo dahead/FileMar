@@ -6,6 +6,7 @@ use filemar_fs::tree::FileClass;
 use filemar_fs::usage::{Node, NodeKind, NodeName, UsageId, UsageTree};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// The part of its folder's span a child of zero bytes gets, and the most all such children of one folder get
 /// together (both as shares of the folder's span; folders with bytes only).
@@ -92,6 +93,37 @@ impl Span {
     pub(crate) fn toward(self, to: Span, t: f64) -> Span {
         let lerp = |a: f64, b: f64| a + (b - a) * t;
         Span { start: lerp(self.start, to.start), end: lerp(self.end, to.end) }
+    }
+}
+
+/// A size tree as the charts draw it: the tree with its [`Spans`], made together so no chart ever looks a node up in
+/// the spans of another tree or in none. It reads as the tree itself.
+pub(crate) struct Chart {
+    tree: Arc<UsageTree>,
+    spans: Spans,
+}
+
+impl Chart {
+    pub(crate) fn new(tree: Arc<UsageTree>) -> Chart {
+        let spans = Spans::new(&tree);
+        Chart { tree, spans }
+    }
+
+    pub(crate) fn spans(&self) -> &Spans {
+        &self.spans
+    }
+
+    /// The tree alone (shared, for a worker that changes a copy of it).
+    pub(crate) fn tree(&self) -> &Arc<UsageTree> {
+        &self.tree
+    }
+}
+
+impl std::ops::Deref for Chart {
+    type Target = UsageTree;
+
+    fn deref(&self) -> &UsageTree {
+        &self.tree
     }
 }
 

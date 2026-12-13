@@ -7,7 +7,7 @@
 //! read, a node for each of them.
 
 use super::Space;
-use crate::model::FlatItem;
+use crate::model::{Chart, FlatItem};
 use crate::pick::{Flat, FlatItems};
 use filemar_fs::listing::{Attr, Attrs};
 use filemar_fs::path::Place;
@@ -68,7 +68,7 @@ impl Space {
     /// Brings the tab's folder's level of the tree up to date with the list's items on a worker (the watcher saw a
     /// change there), scanning only subfolders that are new; without a tree or that folder in it, scans again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
-        let tree = self.slot.model().cloned();
+        let tree = self.slot.get().map(|chart| chart.tree().clone());
         let Some((tree, folder)) = tree.and_then(|t| crate::model::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
         else {
             return self.scan(vcx, Feed::Disk);
@@ -148,14 +148,14 @@ impl Space {
         let picked: Vec<_> = self.nodes.picked().iter().filter_map(|&n| path(n)).collect();
         let cursor = self.picks.cursor().and_then(path);
         let listed = path(self.side.listed());
+        let tree = Arc::new(Chart::new(tree));
         let find = |p: &std::path::Path| crate::model::node_of(&tree, p);
         self.nodes.set_picked(picked.iter().filter_map(|p| find(p)).collect());
         self.picks.set_cursor(cursor.as_deref().and_then(find));
-        self.spans = crate::model::Spans::new(&tree);
         let focus = crate::model::node_of(&tree, vcx.core.folder()).unwrap_or(UsageId::ROOT);
         let below = |n: &UsageId| crate::model::is_below(&tree, *n, focus);
         self.side.set_listed(listed.as_deref().and_then(find).filter(below).unwrap_or(focus));
-        self.framing.jump(focus, &self.spans);
+        self.framing.jump(focus, tree.spans());
         self.hover.clear();
         self.colors.forget();
         self.nodes.new_tree(flat);
