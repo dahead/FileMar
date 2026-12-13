@@ -580,3 +580,15 @@ im Status; Enter auf dem unveränderten Namen aus den Regeln lässt das Element 
 ## 18. Tabs der Shells verschieben
 
 Notiert am 2026-12-13: die Tabs der Shells lassen sich verschieben.
+
+## 19. Icons in Menüs
+
+Notiert am 2026-12-13: Menüeinträge zeigen ein Icon, wo es ein eindeutiges gibt (nicht bei jedem Eintrag).
+Einträge haben bisher keinen Platz dafür, nur Häkchen und Farbpunkt; einige Befehle der Befehlstabelle haben schon
+ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen teilt, gefüllt aus dem Glyph des Befehls.
+
+- **Tab-Menü:** Tab schließen ✕, Geschlossenen Tab wieder öffnen ↺, Tab duplizieren ⧉, Tab anheften (Pin), In neues
+  Fenster ↗, Alle Tabs auflisten ☰, Nächster/Vorheriger Tab ←/→.
+- **Ansicht-Menü:** die Ansichten mit den Icons, die der Ansicht-Knopf der Befehlsleiste schon zeigt; Versteckte
+  Elemente (Auge), Geteilte Ansicht, Vollbild, Aktualisieren ⟳, dazu Vergleichen, Sortieren und Bereiche mit ihrem
+  Icon aus der Befehlsleiste.
