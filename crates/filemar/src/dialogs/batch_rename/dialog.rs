@@ -1,6 +1,7 @@
-//! The batch rename dialog's entity: its plan, its fields, its size and the worker that renames.
+//! The batch rename dialog's entity: its plan, its fields (a row of them per replacement rule), its size and the
+//! worker that renames.
 
-use super::inputs::{CounterStart, Inputs};
+use super::inputs::{CounterStart, Inputs, RuleFields, RuleId};
 use super::layout::{DialogLayout, Resize};
 use super::plan::RenamePlan;
 use crate::widgets::bounded::Bounded;
@@ -33,12 +34,39 @@ fn follow<T: Bounded>(
     })
 }
 
-/// The recipe's first rule (made when there is none).
-pub(super) fn first_rule(recipe: &mut RenameRecipe) -> &mut Replacement {
-    if recipe.replacements.is_empty() {
-        recipe.replacements.push(Replacement::default());
-    }
-    &mut recipe.replacements[0]
+/// Which text of the recipe a text field holds.
+#[derive(Clone, Copy)]
+enum Field {
+    Search(RuleId),
+    Replace(RuleId),
+    Pattern,
+}
+
+/// A text field for `field` holding `text`, and the subscription that keeps the recipe up to date.
+fn text_field(
+    text: &str,
+    placeholder: &str,
+    field: Field,
+    window: &mut Window,
+    cx: &mut Context<BatchRename>,
+) -> (Entity<TextInput>, Subscription) {
+    let placeholder = placeholder.to_owned();
+    let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+    input.update(cx, |i, cx| i.set_text(text, cx));
+    let sub = cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
+        InputEvent::Changed => {
+            let text = input.read(cx).text().to_owned();
+            match field {
+                Field::Search(id) => this.change_rule(id, |r| r.search = text, cx),
+                Field::Replace(id) => this.change_rule(id, |r| r.replace = text, cx),
+                Field::Pattern => this.change(|r| r.pattern = text, cx),
+            }
+        }
+        InputEvent::Submit => this.start(cx),
+        InputEvent::Cancel => this.cancel(cx),
+        _ => {}
+    });
+    (input, sub)
 }
 
 /// How the dialog ends; the window keeps its size for next time either way.
@@ -59,6 +87,8 @@ pub(crate) struct BatchRename {
     plan: RenamePlan,
     running: bool,
     inputs: Inputs,
+    /// The id the next rule row gets.
+    next_rule: u64,
     layout: DialogLayout,
     /// A drag at the grip that runs.
     resize: Option<Resize>,
@@ -69,19 +99,14 @@ pub(crate) struct BatchRename {
 
 impl EventEmitter<RenameOutcome> for BatchRename {}
 
-/// The dialog opens with the Find field focused.
+/// The dialog opens with the first rule's Find field focused.
 impl Focusable for BatchRename {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.inputs.search.read(cx).focus_handle(cx)
+        match self.inputs.rules.first() {
+            Some(rule) => rule.search.read(cx).focus_handle(cx),
+            None => self.inputs.pattern.read(cx).focus_handle(cx),
+        }
     }
-}
-
-/// Which text field an input belongs to.
-#[derive(Clone, Copy)]
-enum Field {
-    Search,
-    Replace,
-    Pattern,
 }
 
 impl BatchRename {
@@ -91,51 +116,83 @@ impl BatchRename {
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<PathKey>,
-        recipe: RenameRecipe,
+        mut recipe: RenameRecipe,
         layout: DialogLayout,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut subs = Vec::new();
-        let mut input = |text: &str, placeholder: &str, field: Field, cx: &mut Context<Self>| {
-            let placeholder = placeholder.to_owned();
-            let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
-            input.update(cx, |i, cx| i.set_text(text, cx));
-            subs.push(cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
-                InputEvent::Changed => {
-                    let text = input.read(cx).text().to_owned();
-                    this.plan.change(|r| match field {
-                        Field::Search => first_rule(r).search = text,
-                        Field::Replace => first_rule(r).replace = text,
-                        Field::Pattern => r.pattern = text,
-                    });
-                    cx.notify();
-                }
-                InputEvent::Submit => this.start(cx),
-                InputEvent::Cancel => this.cancel(cx),
-                _ => {}
-            }));
-            input
-        };
-        let rule = recipe.replacements.first().cloned().unwrap_or_default();
-        let search = input(&rule.search, t("rename.e_g_img"), Field::Search, cx);
-        let replace = input(&rule.replace, t("rename.e_g_holiday"), Field::Replace, cx);
-        let pattern = input(&recipe.pattern, "{name}_{n}", Field::Pattern, cx);
+        if recipe.replacements.is_empty() {
+            recipe.replacements.push(Replacement::default());
+        }
+        let mut next_rule = 0;
+        let rules = recipe.replacements.iter().map(|r| rule_fields(r, &mut next_rule, window, cx)).collect();
+        let (pattern, pattern_sub) = text_field(&recipe.pattern, "{name}_{n}", Field::Pattern, window, cx);
         let start = CounterStart::snapped(i64::from(recipe.counter.start));
         let start = cx.new(|cx| NumberField::new(start, window, cx));
         let digits = cx.new(|cx| NumberField::new(recipe.counter.digits, window, cx));
-        subs.push(follow(&start, |r, v| r.counter.start = v.0, cx));
-        subs.push(follow(&digits, |r, v| r.counter.digits = v, cx));
+        let subs = vec![
+            pattern_sub,
+            follow(&start, |r, v| r.counter.start = v.0, cx),
+            follow(&digits, |r, v| r.counter.digits = v, cx),
+        ];
         BatchRename {
             plan: RenamePlan::new(folder, sources, existing, recipe),
             running: false,
-            inputs: Inputs { search, replace, pattern, start, digits },
+            inputs: Inputs { rules, pattern, start, digits },
+            next_rule,
             layout,
             resize: None,
             preview_scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             _subs: subs,
         }
+    }
+
+    /// Changes the rule `id` and updates the preview.
+    pub(super) fn change_rule(&mut self, id: RuleId, f: impl FnOnce(&mut Replacement), cx: &mut Context<Self>) {
+        let Some(index) = self.inputs.rule_index(id) else { return };
+        self.change(|r| f(&mut r.replacements[index]), cx);
+    }
+
+    /// Adds an empty rule at the end and puts the keyboard focus in its Find field.
+    pub(super) fn add_rule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rule = Replacement::default();
+        let fields = rule_fields(&rule, &mut self.next_rule, window, cx);
+        TextInput::focus(&fields.search, window, cx);
+        self.inputs.rules.push(fields);
+        self.change(|r| r.replacements.push(rule), cx);
+    }
+
+    /// Removes the rule `id`; the last one left is emptied instead.
+    pub(super) fn remove_rule(&mut self, id: RuleId, cx: &mut Context<Self>) {
+        let Some(index) = self.inputs.rule_index(id) else { return };
+        if self.inputs.rules.len() == 1 {
+            let fields = &self.inputs.rules[0];
+            fields.search.update(cx, |i, cx| i.set_text("", cx));
+            fields.replace.update(cx, |i, cx| i.set_text("", cx));
+            self.change(|r| r.replacements[0] = Replacement::default(), cx);
+            return;
+        }
+        self.inputs.rules.remove(index);
+        self.change(|r| _ = r.replacements.remove(index), cx);
+    }
+
+    /// Moves the rule `id` to place `to` (rules apply in this order).
+    pub(super) fn move_rule(&mut self, id: RuleId, to: usize, cx: &mut Context<Self>) {
+        let Some(from) = self.inputs.rule_index(id) else { return };
+        let to = to.min(self.inputs.rules.len() - 1);
+        if from == to {
+            return;
+        }
+        let fields = self.inputs.rules.remove(from);
+        self.inputs.rules.insert(to, fields);
+        self.change(
+            |r| {
+                let rule = r.replacements.remove(from);
+                r.replacements.insert(to, rule);
+            },
+            cx,
+        );
     }
 
     pub(super) fn plan(&self) -> &RenamePlan {
@@ -233,4 +290,13 @@ impl BatchRename {
         self.running = true;
         cx.notify();
     }
+}
+
+/// The text fields of `rule` with a new id.
+fn rule_fields(rule: &Replacement, next: &mut u64, window: &mut Window, cx: &mut Context<BatchRename>) -> RuleFields {
+    let id = RuleId(*next);
+    *next += 1;
+    let (search, search_sub) = text_field(&rule.search, t("rename.e_g_img"), Field::Search(id), window, cx);
+    let (replace, replace_sub) = text_field(&rule.replace, t("rename.e_g_holiday"), Field::Replace(id), window, cx);
+    RuleFields { id, search, replace, _subs: [search_sub, replace_sub] }
 }

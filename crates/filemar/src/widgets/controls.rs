@@ -1,6 +1,7 @@
 //! Small shared controls in the Fluent 2 look: toggle switch, radio button and radio group, group box (card),
-//! page list entry, link, small icon button, color swatch and the palette's row of them, progress bar, busy
-//! indicator, label column and help text. Stateless functions: the caller adds `on_click` and keeps the value.
+//! page list entry, link, small icon button, icon toggles and rows of them, color swatch and the palette's row of
+//! them, progress bar, busy indicator, label column and help text. Stateless functions: the caller adds `on_click`
+//! and keeps the value.
 
 use super::focus::{Control, Kind, control};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
@@ -61,32 +62,47 @@ pub(crate) fn radio_group<T: Choice>(
     row
 }
 
-/// A row of selectable chips, one for every value of `T`: the chosen one is filled.
-pub(crate) fn chip_group<T: Choice>(
+/// A square toggle showing an icon drawn by `face` in the color it gets (accent while on); the caller adds a
+/// tooltip that names it and `on_click`. A Tab stop that Space toggles.
+pub(crate) fn icon_toggle(
+    id: impl Into<ElementId>,
+    on: bool,
+    face: impl FnOnce(Rgba) -> AnyElement,
+    p: &Palette,
+) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(m::CONTROL_HEIGHT - 4.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(if on { p.accent } else { mix(p.divider, p.text, 0.12) })
+        .when(on, |d| d.bg(mix(p.content, p.accent, 0.18)))
+        .when(!on, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
+        .child(face(if on { p.accent } else { p.text_secondary }));
+    control(id, inner, Kind::Toggle, p)
+}
+
+/// One [`icon_toggle`] for every value of `T` side by side, the chosen one on; each names its value in a tooltip.
+pub(crate) fn icon_choices<T: Choice>(
     id: impl Into<ElementId>,
     value: T,
     p: &Palette,
+    face: impl Fn(T, Rgba) -> AnyElement,
     on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
 ) -> Div {
     let (group, on_pick) = (id.into(), Rc::new(on_pick));
-    let mut row = div().flex().flex_wrap().items_center().gap(px(4.0));
+    let mut row = div().flex().flex_none().items_center().gap(px(2.0));
     for &v in T::ALL {
         let on_pick = on_pick.clone();
-        let selected = v == value;
-        let chip_id = choice_id(&group, v);
-        let chip = div()
-            .id(chip_id.clone())
-            .flex()
-            .items_center()
-            .h(px(m::CONTROL_HEIGHT - 4.0))
-            .px(px(10.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .border_1()
-            .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.12) })
-            .when(selected, |d| d.bg(mix(p.content, p.accent, 0.18)).font_weight(FontWeight::MEDIUM))
-            .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
-            .child(t(v.label()));
-        row = row.child(control(chip_id, chip, Kind::Toggle, p).on_click(move |_, window, cx| on_pick(v, window, cx)));
+        let toggle = icon_toggle(choice_id(&group, v), v == value, |color| face(v, color), p)
+            .tooltip(super::Tooltip::text(t(v.label())))
+            .on_click(move |_, window, cx| on_pick(v, window, cx));
+        row = row.child(toggle);
     }
     row
 }

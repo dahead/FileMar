@@ -4648,8 +4648,8 @@ msgstr "The file was opened from {} and saved with changes. Uploading replaces i
 msgid "remote.wrong_password"
 msgstr "The server did not accept the user name or password"
 
-msgid "rename.apply_to"
-msgstr "Apply to"
+msgid "rename.add_rule"
+msgstr "Add rule"
 
 msgid "rename.button"
 msgid_plural "rename.button"
@@ -4668,6 +4668,9 @@ msgstr "Current name"
 msgid "rename.digits"
 msgstr "digits"
 
+msgid "rename.drag_rule"
+msgstr "Drag to change the order"
+
 msgid "rename.duplicate_name"
 msgstr "Duplicate name"
 
@@ -4680,8 +4683,8 @@ msgstr "e.g. IMG_"
 msgid "rename.empty_name"
 msgstr "Empty name"
 
-msgid "rename.find"
-msgstr "Find"
+msgid "rename.insert_token"
+msgstr "Insert into the new name"
 
 msgid "rename.invalid_characters"
 msgstr "Invalid characters"
@@ -4713,6 +4716,9 @@ msgstr " · {} with problems (skipped)"
 msgid "rename.regular_expression"
 msgstr "Regular expression"
 
+msgid "rename.remove_rule"
+msgstr "Remove rule"
+
 msgid "rename.renaming"
 msgstr "Renaming …"
 
@@ -4722,14 +4728,20 @@ msgstr "Replace all matches"
 msgid "rename.replace_groups_hint"
 msgstr "Replace may use $1, ${name} for groups"
 
-msgid "rename.replace_with"
-msgstr "Replace with"
+msgid "rename.replacements"
+msgstr "Replace"
 
 msgid "rename.reserved_name"
 msgstr "Reserved name"
 
 msgid "rename.resize_dialog"
 msgstr "Resize dialog"
+
+msgid "rename.rule_enabled"
+msgstr "Use this rule"
+
+msgid "rename.rule_n"
+msgstr "Rule {}"
 
 msgid "rename.start_at"
 msgstr "start at"

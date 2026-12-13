@@ -4648,7 +4648,7 @@ msgstr ""
 msgid "remote.wrong_password"
 msgstr ""
 
-msgid "rename.apply_to"
+msgid "rename.add_rule"
 msgstr ""
 
 msgid "rename.button"
@@ -4668,6 +4668,9 @@ msgstr ""
 msgid "rename.digits"
 msgstr ""
 
+msgid "rename.drag_rule"
+msgstr ""
+
 msgid "rename.duplicate_name"
 msgstr ""
 
@@ -4680,7 +4683,7 @@ msgstr ""
 msgid "rename.empty_name"
 msgstr ""
 
-msgid "rename.find"
+msgid "rename.insert_token"
 msgstr ""
 
 msgid "rename.invalid_characters"
@@ -4713,6 +4716,9 @@ msgstr ""
 msgid "rename.regular_expression"
 msgstr ""
 
+msgid "rename.remove_rule"
+msgstr ""
+
 msgid "rename.renaming"
 msgstr ""
 
@@ -4722,13 +4728,19 @@ msgstr ""
 msgid "rename.replace_groups_hint"
 msgstr ""
 
-msgid "rename.replace_with"
+msgid "rename.replacements"
 msgstr ""
 
 msgid "rename.reserved_name"
 msgstr ""
 
 msgid "rename.resize_dialog"
+msgstr ""
+
+msgid "rename.rule_enabled"
+msgstr ""
+
+msgid "rename.rule_n"
 msgstr ""
 
 msgid "rename.start_at"

@@ -3,20 +3,22 @@
 //! the user gave it at the grip, or the whole window when maximized. The primary button names the action ("Rename
 //! 12 items") and is disabled with the reason while nothing changes.
 
-use super::dialog::{BatchRename, first_rule};
+use super::dialog::BatchRename;
+use super::icons::{self, CounterPart, RuleSwitch};
+use super::inputs::{RuleFields, RuleId};
 use crate::app_state::settings_store::SettingsStore;
 use crate::glyphs::{Glyph, glyph};
-use crate::widgets::controls::{self, chip_group, label_column};
-use crate::widgets::{Tooltip, button, checkbox, drag, modal, primary_button, text_field};
+use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
+use crate::widgets::{TextInput, Tooltip, button, checkbox, drag, modal, primary_button, text_field};
 use filemar_core::keys::Key;
 use filemar_fs::rename::{Replacement, SearchMode};
-use filemar_i18n::t;
+use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, Context, CursorStyle, Div, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Render, Rgba, SharedString,
+    AnyElement, AppContext as _, Context, CursorStyle, Div, FontWeight, HighlightStyle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Render, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, prelude::FluentBuilder as _, px,
     uniform_list,
 };
@@ -126,69 +128,183 @@ fn grip(shown: gpui::Size<f32>, p: &Palette, cx: &mut Context<BatchRename>) -> i
         .child(glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary))
 }
 
-fn fields(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Context<BatchRename>) -> Div {
-    let line =
-        |label: &str| div().flex().items_center().gap(px(12.0)).child(label_column(label.to_owned(), LABEL_WIDTH));
-    let recipe = dialog.plan().recipe();
-    let rule = recipe.replacements.first().cloned().unwrap_or_default();
-    let case_change = recipe.case.change;
-    let inputs = dialog.inputs();
-    let entity = cx.entity();
-    let set = move |f: fn(&mut Replacement, bool), value: bool| {
-        let entity = entity.clone();
-        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            entity.update(cx, |d, cx| d.change(|r| f(first_rule(r), value), cx));
-        }
+fn fields(dialog: &BatchRename, p: &'static Palette, window: &mut Window, cx: &mut Context<BatchRename>) -> Div {
+    let line = |label: &str| {
+        div().flex().items_center().gap(px(12.0)).child(label_column(label.to_owned(), LABEL_WIDTH).flex_none())
     };
-    let regex = rule.mode == SearchMode::Regex;
-    let regex = checkbox("regex", regex, t("rename.regular_expression"), p)
-        .tooltip(Tooltip::text(t("rename.replace_groups_hint")))
-        .on_click(set(|o, v| o.mode = if v { SearchMode::Regex } else { SearchMode::Text }, !regex));
-    let case = checkbox("case", rule.match_case, t("rename.match_case"), p)
-        .on_click(set(|o, v| o.match_case = v, !rule.match_case));
-    let all = checkbox("all", rule.replace_all, t("rename.replace_all_matches"), p)
-        .on_click(set(|o, v| o.replace_all = v, !rule.replace_all));
+    let recipe = dialog.plan().recipe();
+    let case = recipe.case;
     let entity = cx.entity();
-    let scope = chip_group("scope", rule.scope, p, move |v, _, cx| {
-        entity.update(cx, |d, cx| {
-            d.change(
-                |r| {
-                    first_rule(r).scope = v;
-                    r.case.scope = v;
-                },
-                cx,
-            )
-        })
+    let e1 = entity.clone();
+    let changes = icon_choices("case-change", case.change, p, icons::case, move |v, _, cx| {
+        e1.update(cx, |d, cx| d.change(|r| r.case.change = v, cx))
     });
-    let entity = cx.entity();
-    let cases = chip_group("casechange", case_change, p, move |v, _, cx| {
-        entity.update(cx, |d, cx| d.change(|r| r.case.change = v, cx))
+    let e2 = entity.clone();
+    let case_scope = icon_choices("case-scope", case.scope, p, icons::scope, move |v, _, cx| {
+        e2.update(cx, |d, cx| d.change(|r| r.case.scope = v, cx))
     });
+    let inputs = dialog.inputs();
+    let mut rules = div().flex().flex_col().flex_1().min_w_0().gap(px(4.0));
+    for (index, (rule, fields)) in recipe.replacements.iter().zip(&inputs.rules).enumerate() {
+        rules = rules.child(rule_row(index, rule, fields, p, window, cx));
+    }
+    let add = small_button("rule-add", "+", true, p)
+        .tooltip(Tooltip::text(t("rename.add_rule")))
+        .on_click(cx.listener(|this, _, window, cx| this.add_rule(window, cx)));
+    let rules = rules.child(div().flex().child(add));
+    let pattern = inputs.pattern.clone();
+    let tokens =
+        div().flex().items_center().gap(px(2.0)).children(["{name}", "{n}", "{date}", "{today}"].map(|token| {
+            let pattern = pattern.clone();
+            small_button(SharedString::new_static(token), token, true, p)
+                .text_color(p.text_secondary)
+                .tooltip(Tooltip::text(t("rename.insert_token")))
+                .on_click(move |_, window, cx| {
+                    pattern.update(cx, |i, cx| {
+                        let at = i.selection();
+                        i.insert_pasted(at, token, cx);
+                    });
+                    TextInput::focus(&pattern, window, cx);
+                })
+        }));
+    let number = |id: &'static str, part: CounterPart, tip: &str, field: AnyElement| {
+        div()
+            .id(id)
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .tooltip(Tooltip::text(tip.to_owned()))
+            .child(icons::counter(part, p.text_secondary))
+            .child(field)
+    };
     div()
         .flex()
         .flex_col()
         .gap(px(8.0))
         .child(
-            line(t("rename.find"))
-                .child(text_field(&inputs.search, p, window, cx).w(px(220.0)))
-                .child(t("rename.replace_with"))
-                .child(text_field(&inputs.replace, p, window, cx).flex_1()),
+            div()
+                .flex()
+                .items_start()
+                .gap(px(12.0))
+                .child(label_column(t("rename.replacements"), LABEL_WIDTH).flex_none().mt(px(8.0)))
+                .child(rules),
         )
-        .child(line("").child(regex).child(case).child(all))
-        .child(line(t("rename.apply_to")).child(scope))
-        .child(
-            line(t("rename.new_name")).child(text_field(&inputs.pattern, p, window, cx).w(px(220.0))).child(
-                div().text_size(px(m::FONT_MONO)).text_color(p.text_tertiary).child("{name} {n} {date} {today}"),
-            ),
-        )
+        .child(line(t("rename.new_name")).child(text_field(&inputs.pattern, p, window, cx).w(px(260.0))).child(tokens))
         .child(
             line(t("rename.counter"))
-                .child(t("rename.start_at"))
-                .child(inputs.start.clone())
-                .child(t("rename.digits"))
-                .child(inputs.digits.clone()),
+                .child(number(
+                    "counter-start",
+                    CounterPart::Start,
+                    t("rename.start_at"),
+                    inputs.start.clone().into_any_element(),
+                ))
+                .child(number(
+                    "counter-digits",
+                    CounterPart::Digits,
+                    t("rename.digits"),
+                    inputs.digits.clone().into_any_element(),
+                )),
         )
-        .child(line(t("rename.case")).child(cases))
+        .child(line(t("rename.case")).child(changes).child(div().w(px(8.0))).child(case_scope))
+}
+
+/// What is dragged when a rule's handle is dragged to a new place.
+#[derive(Clone, Copy)]
+struct RuleDrag(RuleId);
+
+/// One replacement rule: drag handle, on/off, Find → Replace, its switches, the part of the name and remove.
+fn rule_row(
+    index: usize,
+    rule: &Replacement,
+    fields: &RuleFields,
+    p: &'static Palette,
+    window: &mut Window,
+    cx: &mut Context<BatchRename>,
+) -> impl IntoElement {
+    let id = fields.id;
+    let entity = cx.entity();
+    let set = move |f: fn(&mut Replacement)| {
+        let entity = entity.clone();
+        move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+            entity.update(cx, |d, cx| d.change_rule(id, f, cx));
+        }
+    };
+    let error = rule.compile().err();
+    let search = text_field(&fields.search, p, window, cx)
+        .flex_1()
+        .min_w(px(120.0))
+        .when(error.is_some(), |f| f.border_color(Tone::Error.color(p)));
+    let search =
+        div().id(("rule-search", id.0)).flex().flex_1().min_w_0().child(search).when_some(error, |d, e| {
+            d.tooltip(Tooltip::text(format!("{}\n{e}", t("rename.invalid_regular_expression"))))
+        });
+    let replace = text_field(&fields.replace, p, window, cx).flex_1().min_w(px(120.0));
+    let toggle = |s: RuleSwitch, on: bool, tip: String, f: fn(&mut Replacement)| {
+        icon_toggle(SharedString::from(format!("rule-{}-{s:?}", id.0)), on, |c| icons::switch(s, c), p)
+            .tooltip(Tooltip::text(tip))
+            .on_click(set(f))
+    };
+    let regex_tip = format!("{}\n{}", t("rename.regular_expression"), t("rename.replace_groups_hint"));
+    let regex = rule.mode == SearchMode::Regex;
+    let entity = cx.entity();
+    let scope = icon_choices(
+        SharedString::from(format!("rule-scope-{}", id.0)),
+        rule.scope,
+        p,
+        icons::scope,
+        move |v, _, cx| entity.update(cx, |d, cx| d.change_rule(id, |r| r.scope = v, cx)),
+    );
+    let name: SharedString =
+        if rule.search.is_empty() { tf!("rename.rule_n", index + 1).into() } else { rule.search.clone().into() };
+    let handle = div()
+        .id(("rule-handle", id.0))
+        .w(px(14.0))
+        .flex_none()
+        .text_color(p.text_tertiary)
+        .cursor(CursorStyle::OpenHand)
+        .tooltip(Tooltip::text(t("rename.drag_rule")))
+        .child("≡")
+        .on_drag(RuleDrag(id), move |_, _, _, cx| {
+            let name = name.clone();
+            cx.new(|_| drag::DragLabel { name, p })
+        });
+    div()
+        .id(("rule", id.0))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .border_t_2()
+        .border_color(gpui::transparent_black())
+        .drag_over::<RuleDrag>(move |style, drag, _, _| if drag.0 != id { style.border_color(p.accent) } else { style })
+        .on_drop::<RuleDrag>(cx.listener(move |this, drag: &RuleDrag, _, cx| this.move_rule(drag.0, index, cx)))
+        .child(handle)
+        .child(
+            checkbox(("rule-on", id.0), rule.enabled, "", p)
+                .tooltip(Tooltip::text(t("rename.rule_enabled")))
+                .on_click(set(|r| r.enabled = !r.enabled)),
+        )
+        .child(search)
+        .child(div().flex_none().text_color(p.text_tertiary).child("→"))
+        .child(replace)
+        .child(toggle(RuleSwitch::Regex, regex, regex_tip, |r| {
+            r.mode = match r.mode {
+                SearchMode::Text => SearchMode::Regex,
+                SearchMode::Regex => SearchMode::Text,
+            }
+        }))
+        .child(toggle(RuleSwitch::MatchCase, rule.match_case, t("rename.match_case").to_owned(), |r| {
+            r.match_case = !r.match_case
+        }))
+        .child(toggle(RuleSwitch::EveryMatch, rule.replace_all, t("rename.replace_all_matches").to_owned(), |r| {
+            r.replace_all = !r.replace_all
+        }))
+        .child(div().w(px(4.0)))
+        .child(scope)
+        .child(
+            small_button(("rule-remove", id.0), "−", true, p)
+                .tooltip(Tooltip::text(t("rename.remove_rule")))
+                .on_click(cx.listener(move |this, _, _, cx| this.remove_rule(id, cx))),
+        )
 }
 
 fn preview_table(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> Div {

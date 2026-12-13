@@ -4648,8 +4648,8 @@ msgstr "Die Datei wurde aus {} geöffnet und mit Änderungen gespeichert. Hochla
 msgid "remote.wrong_password"
 msgstr "Der Server hat Benutzername oder Passwort nicht akzeptiert"
 
-msgid "rename.apply_to"
-msgstr "Anwenden auf"
+msgid "rename.add_rule"
+msgstr "Regel hinzufügen"
 
 msgid "rename.button"
 msgid_plural "rename.button"
@@ -4668,6 +4668,9 @@ msgstr "Aktueller Name"
 msgid "rename.digits"
 msgstr "Stellen"
 
+msgid "rename.drag_rule"
+msgstr "Ziehen, um die Reihenfolge zu ändern"
+
 msgid "rename.duplicate_name"
 msgstr "Doppelter Name"
 
@@ -4680,8 +4683,8 @@ msgstr "z. B. IMG_"
 msgid "rename.empty_name"
 msgstr "Leerer Name"
 
-msgid "rename.find"
-msgstr "Suchen"
+msgid "rename.insert_token"
+msgstr "In den neuen Namen einfügen"
 
 msgid "rename.invalid_characters"
 msgstr "Ungültige Zeichen"
@@ -4713,6 +4716,9 @@ msgstr " · {} mit Problemen (werden übersprungen)"
 msgid "rename.regular_expression"
 msgstr "Regulärer Ausdruck"
 
+msgid "rename.remove_rule"
+msgstr "Regel entfernen"
+
 msgid "rename.renaming"
 msgstr "Umbenennen …"
 
@@ -4722,14 +4728,20 @@ msgstr "Alle Treffer ersetzen"
 msgid "rename.replace_groups_hint"
 msgstr "„Ersetzen durch“ kann $1, ${name} für Gruppen verwenden"
 
-msgid "rename.replace_with"
-msgstr "Ersetzen durch"
+msgid "rename.replacements"
+msgstr "Ersetzen"
 
 msgid "rename.reserved_name"
 msgstr "Reservierter Name"
 
 msgid "rename.resize_dialog"
 msgstr "Dialoggröße ändern"
+
+msgid "rename.rule_enabled"
+msgstr "Regel verwenden"
+
+msgid "rename.rule_n"
+msgstr "Regel {}"
 
 msgid "rename.start_at"
 msgstr "beginnt bei"
