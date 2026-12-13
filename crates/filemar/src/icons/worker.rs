@@ -9,7 +9,8 @@
 //!
 //! Thumbnails made ahead ([`Ahead`]) wait behind every request: a thread takes one only while nothing shown is
 //! asked for, in the order of the list, and [`THUMB_WORKERS_FOR_SHOWN`] of the thumbnail threads never take one, so
-//! a file that scrolls into view never waits for a thumbnailer that is busy with a file nobody sees yet.
+//! a file that scrolls into view never waits for a thumbnailer that is busy with a file nobody sees yet. The queue
+//! counts per folder how many were asked for and how many are made ([`AheadProgress`]).
 
 use super::key::CacheKey;
 use filemar_core::folder_colors::Rgb;
@@ -19,7 +20,7 @@ use filemar_platform::{Image, PlaceIcon};
 use filemar_ui_base::color::{self, RgbaExt as _};
 use filemar_view::icon::{Icon, IconGeneration};
 use gpui::RenderImage;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
@@ -71,6 +72,20 @@ pub(super) struct Ahead {
     pub(crate) generation: IconGeneration,
 }
 
+/// How far a shown folder's thumbnails made ahead are: of `total` asked for (dropped ones not counted), `done` are
+/// made. A run that is finished starts again from zero when more are asked for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct AheadProgress {
+    pub(crate) done: usize,
+    pub(crate) total: usize,
+}
+
+impl AheadProgress {
+    fn finished(&self) -> bool {
+        self.done >= self.total
+    }
+}
+
 /// What a thread takes from a queue.
 enum Work {
     /// Something a view shows and waits for.
@@ -107,11 +122,26 @@ pub(super) struct Done {
 }
 
 /// What waits in a queue: the requests of what is shown (the newest is served first), and behind them the
-/// thumbnails to make ahead (in the order they were asked for).
+/// thumbnails to make ahead (in the order they were asked for) with each folder's progress.
 #[derive(Default)]
 struct Waiting {
     stack: Vec<Request>,
     ahead: VecDeque<Ahead>,
+    runs: HashMap<IconGeneration, AheadProgress>,
+}
+
+impl Waiting {
+    /// Drops the waiting thumbnails to make ahead that `picked` chooses, taking them off their folders' totals.
+    fn drop_ahead_where(&mut self, picked: impl Fn(&Ahead) -> bool) {
+        let Waiting { ahead, runs, .. } = self;
+        ahead.retain(|a| {
+            let gone = picked(a);
+            if gone && let Some(run) = runs.get_mut(&a.generation) {
+                run.total -= 1;
+            }
+            !gone
+        });
+    }
 }
 
 #[derive(Default)]
@@ -129,7 +159,16 @@ impl Queue {
 
     /// Adds thumbnails to make ahead, behind the ones waiting already.
     pub(super) fn push_ahead(&self, ahead: impl IntoIterator<Item = Ahead>) {
-        self.waiting.lock().expect("icon queue").ahead.extend(ahead);
+        let mut waiting = self.waiting.lock().expect("icon queue");
+        for a in ahead {
+            let run = waiting.runs.entry(a.generation).or_default();
+            if run.finished() {
+                *run = AheadProgress::default();
+            }
+            run.total += 1;
+            waiting.ahead.push_back(a);
+        }
+        drop(waiting);
         // Not every thread makes thumbnails ahead: one woken alone might be one that does not.
         self.ready.notify_all();
     }
@@ -140,12 +179,26 @@ impl Queue {
         let mut waiting = self.waiting.lock().expect("icon queue");
         waiting.stack.retain(|r| r.scope != Scope::Folder(generation));
         waiting.ahead.retain(|a| a.generation != generation);
+        waiting.runs.remove(&generation);
     }
 
     /// Drops the thumbnails of `generation` waiting to be made ahead: all of them, or those of `px` only.
     pub(super) fn drop_ahead(&self, generation: IconGeneration, px: Option<u32>) {
         let mut waiting = self.waiting.lock().expect("icon queue");
-        waiting.ahead.retain(|a| a.generation != generation || px.is_some_and(|px| a.px != px));
+        waiting.drop_ahead_where(|a| a.generation == generation && px.is_none_or(|px| a.px == px));
+    }
+
+    /// A thumbnail of `generation` was made ahead (or skipped, its folder left).
+    fn made_ahead(&self, generation: IconGeneration) {
+        if let Some(run) = self.waiting.lock().expect("icon queue").runs.get_mut(&generation) {
+            run.done += 1;
+        }
+    }
+
+    /// How far the thumbnails of `generation` made ahead are; `None` while none are waiting or being made.
+    pub(super) fn ahead_progress(&self, generation: IconGeneration) -> Option<AheadProgress> {
+        let waiting = self.waiting.lock().expect("icon queue");
+        waiting.runs.get(&generation).copied().filter(|run| !run.finished())
     }
 
     /// The next work for a thread; `ahead`: whether it makes thumbnails ahead when nothing shown is asked for.
@@ -182,9 +235,11 @@ pub(super) fn spawn(
                 let request = match queue.pop(n >= for_shown) {
                     Work::Asked(request) => request,
                     Work::Ahead(ahead) => {
-                        if shown(&ahead.generation) {
+                        let generation = ahead.generation;
+                        if shown(&generation) {
                             make_ahead(ahead);
                         }
+                        queue.made_ahead(generation);
                         continue;
                     }
                 };

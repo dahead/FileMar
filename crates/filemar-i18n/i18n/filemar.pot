@@ -2570,6 +2570,9 @@ msgstr ""
 msgid "list.status_cloud_folders"
 msgstr ""
 
+msgid "list.thumbnails_ahead_progress"
+msgstr ""
+
 msgid "list.trash_cannot_read"
 msgstr ""
 

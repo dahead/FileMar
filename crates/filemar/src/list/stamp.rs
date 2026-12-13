@@ -21,6 +21,7 @@ impl FileList {
         self.finding.stamp(&mut h);
         self.grouping.stamp(&mut h);
         self.rename.stamp(&mut h);
+        self.ahead.stamp(&mut h);
         self.folder_view_state().hash(&mut h);
         self.read_view(views, |v, vcx| v.hash_status(vcx, &mut h));
         self.view_filter_matches(views).hash(&mut h);

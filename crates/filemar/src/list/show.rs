@@ -27,6 +27,8 @@ pub(crate) struct StatusText {
     /// What a drawn view says of itself: "Timeline: Date created · months" (the date and unit the timeline
     /// shows), the sizes a space view shows.
     pub(crate) view: Option<String>,
+    /// "Thumbnails ahead: 120 of 450" while thumbnails are made ahead.
+    pub(crate) thumbnails: Option<String>,
 }
 
 /// A tooltip over the list: the shown view's own, or the full name of a shortened one.
@@ -73,7 +75,7 @@ impl FileList {
 
 impl FileList {
     /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
-    /// timeline's date and unit and the last message.
+    /// timeline's date and unit, the thumbnails made ahead and the last message.
     pub(in crate::list) fn status_text(&self, views: &ViewStates) -> StatusText {
         let mut number = String::new();
         filemar_ui_base::format::thousands(self.core.shown().view().len() as u64, &mut number);
@@ -119,6 +121,7 @@ impl FileList {
             compare: (!compare.is_empty()).then_some(compare),
             below: self.deep_status(),
             view: self.read_view(views, |v, vcx| v.status(vcx)),
+            thumbnails: self.ahead.status(),
         }
     }
 }

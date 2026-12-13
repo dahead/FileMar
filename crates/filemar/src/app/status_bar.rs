@@ -1,7 +1,8 @@
 //! The status bar as one part: each shown list's status (items, selection, free space, compare totals, the library's
-//! books below, the timeline's date and its message; split where a split view's halves meet), the file operations'
-//! message and summary, and the update's entry. The part owns the command Status bar. It keeps no state: the window
-//! hands it what other parts show in the bar ([`StatusInputs`]) and makes the bar a handle that moves the window.
+//! books below, the timeline's date, the thumbnails made ahead and its message; split where a split view's halves
+//! meet), the file operations' message and summary, and the update's entry. The part owns the command Status bar. It
+//! keeps no state: the window hands it what other parts show in the bar ([`StatusInputs`]) and makes the bar a handle
+//! that moves the window.
 
 use super::dialog;
 use super::part::{CommandTarget, WinCx, WinRead};
@@ -99,7 +100,7 @@ impl StatusBar {
     }
 
     /// What the bar shows of tab `index`'s list: items, selection, free space, compare totals, the timeline's date
-    /// and unit and its message.
+    /// and unit, how far its thumbnails made ahead are and its message.
     fn section(index: usize, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Vec<AnyElement> {
         let Some(pane) = wcx.read.tabs().strip().tabs()[index].content().pane().cloned() else { return Vec::new() };
         let text = pane.read(wcx.cx).shown(wcx.cx).status_text();
@@ -110,6 +111,7 @@ impl StatusBar {
         parts.extend(below.map(IntoElement::into_any_element));
         parts.extend(compare.map(IntoElement::into_any_element));
         parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));
+        parts.extend(text.thumbnails.map(|text| div().flex_none().child(text).into_any_element()));
         parts.extend(text.message.map(|shown| {
             let error = shown.is_error();
             div()

@@ -2570,6 +2570,9 @@ msgstr "Status"
 msgid "list.status_cloud_folders"
 msgstr "Status (cloud folders)"
 
+msgid "list.thumbnails_ahead_progress"
+msgstr "Thumbnails ahead: {} of {}"
+
 msgid "list.trash_cannot_read"
 msgstr "The trash cannot be read: {}"
 

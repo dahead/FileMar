@@ -102,6 +102,8 @@ pub(crate) struct FileList {
     link: worker_link::WorkerLink,
     /// The workers' results; the pane's task takes them.
     pump: pump::Pump,
+    /// How far the thumbnails made ahead are, for the status bar.
+    ahead: thumbs_ahead::AheadWatch,
 }
 
 impl FileList {
@@ -151,6 +153,7 @@ impl FileList {
             finding: finding::Finding::new(settings),
             link: worker_link::WorkerLink::new(async_tx, wake),
             pump,
+            ahead: thumbs_ahead::AheadWatch::default(),
         }
     }
 

@@ -10,7 +10,8 @@
 //! ([`images`]). [`Icons`] routes to the images ([`images`]) and the worker pool ([`pool`]).
 //!
 //! With "Create thumbnails ahead" on, the thumbnails of all files of a shown folder are made behind the ones in
-//! view ([`Icons::thumbnails_ahead`]); they go into the system's thumbnail cache only, not into this one.
+//! view ([`Icons::thumbnails_ahead`]); they go into the system's thumbnail cache only, not into this one. How far
+//! a folder's are is [`Icons::ahead_progress`].
 
 mod ahead;
 mod cache;
@@ -24,3 +25,4 @@ mod worker;
 pub(crate) use cache::Icons;
 pub(crate) use filemar_view::icon::{ItemAt, LocalItem};
 pub(crate) use images::Icon;
+pub(crate) use worker::AheadProgress;

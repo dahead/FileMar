@@ -6,7 +6,7 @@ use super::ahead::AheadRuns;
 use super::images::{Found, Icon, Images};
 use super::key::{CacheKey, KeyKind};
 use super::pool::Pool;
-use super::worker::{self, Job, Output, Request, Scope};
+use super::worker::{self, AheadProgress, Job, Output, Request, Scope};
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
@@ -133,6 +133,11 @@ impl Icons {
             self.pool.make_ahead(generation, px, files.iter().cloned());
         }
         self.pool.make_ahead(generation, last, files);
+    }
+
+    /// How far the thumbnails of `generation` made ahead are; `None` while none are waiting or being made.
+    pub(crate) fn ahead_progress(&self, generation: IconGeneration) -> Option<AheadProgress> {
+        self.pool.ahead_progress(generation)
     }
 
     /// The size in pixels the view of `generation` shows thumbnails at; `None` while it has shown none.

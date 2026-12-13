@@ -1,7 +1,7 @@
 //! The worker pool: the icon and the thumbnail queue with their threads ([`super::worker`]), the folder generations
 //! still shown (requests of others are skipped), and the results waiting for the UI thread.
 
-use super::worker::{self, Ahead, Done, Live, Queue, Request};
+use super::worker::{self, Ahead, AheadProgress, Done, Live, Queue, Request};
 use filemar_fs::path::LocalPath;
 use filemar_view::icon::IconGeneration;
 use std::sync::Arc;
@@ -43,6 +43,11 @@ impl Pool {
     /// Drops the thumbnails of `generation` waiting to be made ahead: all of them, or those of `px` only.
     pub(super) fn drop_ahead(&self, generation: IconGeneration, px: Option<u32>) {
         self.thumbs.drop_ahead(generation, px);
+    }
+
+    /// How far the thumbnails of `generation` made ahead are; `None` while none are waiting or being made.
+    pub(super) fn ahead_progress(&self, generation: IconGeneration) -> Option<AheadProgress> {
+        self.thumbs.ahead_progress(generation)
     }
 
     /// A list shows another folder: `old` (its previous generation, if any) is no longer shown and its waiting

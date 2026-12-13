@@ -2570,6 +2570,9 @@ msgstr "Status"
 msgid "list.status_cloud_folders"
 msgstr "Status (Cloud-Ordner)"
 
+msgid "list.thumbnails_ahead_progress"
+msgstr "Miniaturansichten im Voraus: {} von {}"
+
 msgid "list.trash_cannot_read"
 msgstr "Der Papierkorb kann nicht gelesen werden: {}"
 
