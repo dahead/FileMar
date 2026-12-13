@@ -135,17 +135,19 @@ impl std::error::Error for RenameError {
     }
 }
 
-/// Renames the item `old` in `folder` to `new` (an inline rename: list, navigation pane). `case_only`: `new` is
-/// `old` in other letter case on a file system that ignores case.
-pub fn rename_one(folder: &Path, old: &OsStr, new: &FileName, case_only: bool) -> Result<(), RenameError> {
+/// Renames the item `old` in `folder` to `new` (an inline rename: list, navigation pane). A name that is taken is
+/// refused – unless `new` is `old` in other letter case and the folder lists no item named exactly `new`: the file
+/// system ignores case then, and the item that seems to be there is `old` itself. Whether it does is the folder's
+/// matter, not the system's: Windows has folders that tell case apart (WSL, `fsutil setCaseSensitiveInfo`), Linux
+/// mounts FAT and NTFS that do not.
+pub fn rename_one(folder: &Path, old: &OsStr, new: &FileName) -> Result<(), RenameError> {
     let (from, to) = (folder.join(old), folder.join(new.as_str()));
     let failed = |source| RenameError::Failed { old: old.to_owned(), source };
-    if !case_only && to.symlink_metadata().is_ok() {
+    if to.symlink_metadata().is_ok() {
         // Only Unicode names differ by letter case alone.
         let Some(old) = old.to_str().filter(|old| is_case_alias(folder, old, new.as_str())) else {
             return Err(RenameError::Exists { new: new.clone() });
         };
-        // A file system that ignores case, mounted on Linux: the "existing" item is this one.
         return rename_case(folder, old, new.as_str()).map_err(failed);
     }
     std::fs::rename(&from, &to).map_err(failed)

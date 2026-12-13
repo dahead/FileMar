@@ -671,12 +671,6 @@ nachvollzogen.
   `Place::Folder("C:")`. Das System liest das als aktuellen Ordner des Prozesses auf C: (etwa den
   Installationsordner), angezeigt als „C:“; „Nach oben“ springt von dort zu „Dieser PC“. In der Befehlspalette
   (ohne gezeigten Ordner) scheitert es mit „braucht einen Ordner“.
-- **Windows: Umbenennen nur in der Schreibweise kann eine andere Datei überschreiben** (geprüft, `RenameKind::of`,
-  `rename::rename_one`): die Schreibweise gilt für das ganze System (unter Windows: Groß/klein egal), also wird
-  `readme` → `README` ein `CaseOnly`; `rename_one` überspringt dann die Prüfung, ob das Ziel existiert, und
-  `std::fs::rename` ersetzt unter Windows ein vorhandenes Ziel. In einem Ordner, der Groß/klein unterscheidet
-  (WSL-Freigabe `\\wsl$\…`, `fsutil setCaseSensitiveInfo`), mit `readme` und `README` vernichtet das Umbenennen in
-  der Liste still das vorhandene `README`. Das Mehrfach-Umbenennen ist geschützt (`is_case_alias` liest den Ordner).
 - **Linux: Verschieben auf ein anderes Laufwerk entfernt Quellordner ohne Schreibrecht nicht** (geprüft,
   `remove_copied` des lokalen Dateisystems): die kopierten Elemente werden Dateien vor Ordnern entfernt, jedes wird
   erst beim eigenen Entfernen entsperrt, und das Entsperren unter Linux ändert nur Ordner. Die Dateien in einem

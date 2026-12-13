@@ -10,7 +10,6 @@ use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::ops::rename::RenameKind;
 use crate::sidebar::{Row, RowKind, Section};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::tags::TagNameProblem;
@@ -338,10 +337,9 @@ fn rename_item(path: &Path, original: &str, text: &str, wcx: &mut WinCx<'_, '_>)
         return;
     }
     let Some(to) = FileName::new(&new) else { return };
-    let kind = RenameKind::of(original, &to);
     // The navigation pane renames only items on this computer.
     let Some(from) = crate::archive::local_path(path).map(ItemPath::Local) else { return };
-    let work = move || crate::ops::rename::rename_item(&from, &to, kind);
+    let work = move || crate::ops::rename::rename_item(&from, &to);
     let old = original.to_owned();
     filemar_ui_base::worker::run_in(wcx.window, wcx.cx, "rename", work, |root, result, window, cx| match result {
         None => {}

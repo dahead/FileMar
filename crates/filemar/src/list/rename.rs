@@ -5,7 +5,6 @@
 use super::FileList;
 use super::receive::Async;
 use crate::list::view_states::ViewStates;
-use crate::ops::rename::RenameKind;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{ClassicMode, ColumnId};
 use filemar_fs::listing::ItemIx;
@@ -136,10 +135,9 @@ impl FileList {
         let Some(new) = FileName::new(&new) else { return };
         let folder = self.item_folder(item);
         let Some(from) = crate::archive::item_path(&self.item_path(item)) else { return };
-        let kind = RenameKind::of(&original, &new);
         let send = self.sender();
         filemar_ui_base::worker::spawn("rename", move || {
-            let result = crate::ops::rename::rename_item(&from, &new, kind);
+            let result = crate::ops::rename::rename_item(&from, &new);
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: name, new: new.as_str().into() },
                 Err(e) => Async::failed(e),
