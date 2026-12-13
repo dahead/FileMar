@@ -592,3 +592,118 @@ ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen tei
 - **Ansicht-Menü:** die Ansichten mit den Icons, die der Ansicht-Knopf der Befehlsleiste schon zeigt; Versteckte
   Elemente (Auge), Geteilte Ansicht, Vollbild, Aktualisieren ⟳, dazu Vergleichen, Sortieren und Bereiche mit ihrem
   Icon aus der Befehlsleiste.
+
+## 20. Fehler aus der Fehlersuche
+
+Gefunden am 2026-12-13 beim Lesen des Codes (nicht im Programm nachgestellt). „Geprüft“ heißt: im Code
+nachvollzogen.
+
+- **Zwei Prozesse überschreiben einander die Einstellungen** (geprüft): `single_instance` ist am Anfang aus, zwei
+  Prozesse sind also üblich. Ein Prozess, der die Sitzung nicht besitzt, schreibt nur die Sitzung nicht (`Saver`
+  des `SessionStore` abgeschaltet), `settings.toml` aber ganz, aus dem Stand, den er beim Start gelesen hat; nichts
+  liest die Datei neu. Beispiel: in Prozess A einen Favoriten, ein Tag oder eine Ordnerfarbe anlegen, danach in
+  Prozess B irgendetwas ändern (Zoom, Sortierung) – die Änderung aus A ist ohne Hinweis von der Platte verschwunden.
+  Ebenso `tags.json`: jeder Prozess schreibt seinen ganzen Tag-Index (`tag_index`), Getaggtes des anderen fällt
+  aus den Tag-Ansichten, bis seine Ordner wieder gelesen werden.
+- **Ein gelöschter und neu angelegter Ordner wird nie mehr überwacht** (geprüft, `watch::keep_watching`): beim
+  Löschen des überwachten Ordners (`DELETE_SELF`) entfernt notify 8.2 seine inotify-Überwachung selbst, die Liste
+  `watched` des Watcher-Threads führt den Pfad aber weiter, also ruft `watcher.watch` ihn nie wieder auf. Beispiel:
+  die Liste zeigt `proj/build`, im Terminal `rm -rf build && mkdir build && make` – die neuen Dateien erscheinen
+  nicht, auch nicht nach F5, erst nach Weg- und Zurücknavigieren. Ebenso: ein gezeigter Ordner, der gelöscht und
+  wieder angelegt wird, bleibt bei „nicht gefunden“; ein umbenannter überwachter Ordner meldet weiter unter dem
+  alten Pfad.
+- **Ein selbst überwachter Unterordner verschluckt die Änderung des Elternordners** (geprüft,
+  `FolderWatch::changed`): ist der Pfad eines Ereignisses selbst ein überwachter Ordner, wird nur er als geändert
+  markiert; wegen des `else if` bekommt der ebenfalls überwachte Elternordner den Eintrag nicht. Beispiel: die
+  Liste zeigt `proj`, `proj/src` ist im Navigationsbereich aufgeklappt (oder in einem anderen Tab offen), außerhalb
+  von filemar `rm -rf src` – die Liste zeigt `src` weiter; nach `mv src lib` zeigt sie `lib` und das alte `src`.
+  Nur Änderungen von außen: filemars eigene Operationen frischen ihre Ordner selbst auf.
+- **Ein Ordner, dessen Überwachung fehlschlug, hält bei jedem Ordnerwechsel den Watcher-Thread auf** (nicht
+  geprüft; hängt davon ab, ob `watch` auf einem solchen Mount wirklich blockiert): `FolderWatch::sync` schickt bei
+  jedem Zeigen die ganze Liste, der Watcher-Thread versucht jeden noch nicht überwachten Ordner erneut, einen nach
+  dem anderen, der neueste zuletzt. Liegt ein Hintergrund-Tab oder ein aufgeklappter Ordner auf einer hängenden
+  Netzfreigabe, wartet der Thread vor jedem neu geöffneten Ordner deren Zeitüberschreitung ab; Dateien, die in
+  dieser Zeit im neuen Ordner entstehen, erscheinen nicht.
+- **Ein geerbtes `$APPIMAGE` lässt das Update ein fremdes Programm ersetzen** (geprüft, Linux-`installation` im
+  Platform-Crate): die Variable gilt, sobald sie eine vorhandene Datei nennt, ohne zu prüfen, ob dieser Prozess
+  wirklich aus diesem AppImage läuft; Kindprozesse erben sie. Beispiel: ein filemar aus dem Tarball wird aus dem
+  Terminal einer anderen AppImage-Anwendung gestartet – filemar bietet sein AppImage-Paket an, „Aktualisieren“
+  benennt die fremde Anwendung in `.old` um, legt filemar an ihre Stelle, und das Aufräumen beim nächsten Start
+  löscht `.old`: die andere Anwendung ist weg.
+- **Eine erreichbare Quelle mit falscher Signatur wird stillschweigend übergangen** (geprüft, `update::check`):
+  Fehler (Signatur falsch, unsigniert, unbekannter Schlüssel, anderes Ziel) erscheinen nur, wenn keine Quelle
+  antwortete. Beispiel: eine Freigabe in der Firma hat eine neuere, falsch signierte Version, GitHub meldet nichts
+  Neueres – der Nutzer liest „aktuell“ und erfährt nie, dass das Update der Freigabe abgelehnt wurde.
+- **Der Tausch des Programms beim Update ist nicht atomar, Fehler beim Zurückrollen gehen verloren** (geprüft,
+  `update::swap`, `update::rollback`): `swap` benennt erst das Programm in `.old` und dann das neue an seine Stelle
+  um, dazwischen gibt es kein Programm am Pfad; unter Linux ginge es mit einem einzigen `rename` (vorher ein
+  harter Link nach `.old`). Die Aufrufe von `rollback` beim Beenden verwerfen ihr Ergebnis (`let _ =`). Absturz
+  oder Stromausfall zwischen den beiden Umbenennungen, oder ein halb gelungenes Zurückrollen, lässt kein filemar
+  am Pfad zurück; der Nutzer liest nur „neue Version startete nicht“. Selten.
+- **„Alle Reste“ löscht die Update-Dateien anderer laufender filemar-Prozesse** (nicht geprüft, wie weit der Name
+  der Instanz reicht): ein Prozess, der den Namen der Instanz als Erster hält, nimmt an, dass sonst keiner läuft
+  (`Leftovers::All` in `main`). Unter Windows enthält der Name die RDP-Sitzung, mit `FILEMAR_CONFIG_DIR` einen Hash
+  des Ordners, also können andere Prozesse desselben Programms laufen. Beispiel: filemar in zwei RDP-Sitzungen aus
+  einer Installation – ein Start in Sitzung 2 löscht `.new-<pid>` und `.download-<pid>` von Sitzung 1, deren Update
+  schlägt fehl; löscht er `.old`, während Sitzung 1 auf den Start der neuen Version wartet, gilt das fehlende
+  `.old` als Erfolg und Sitzung 1 beendet sich ohne Zurückrollen.
+- **Windows: eine als Administrator neu gestartete Instanz führt weitergeleitete Befehlszeilen mit Adminrechten
+  aus** (nicht geprüft, vor allem nicht, ob ein Prozess mit mittlerer Integrität die Pipe öffnen darf): nach
+  „Als Administrator neu starten“ übernimmt der erhöhte Prozess denselben Pipe-Namen (gleiche SID und Sitzung),
+  nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
+  ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
+  UAC-Abfrage als Administrator aus.
+- **Ein Archiv in einem Archiv lässt sich nicht kopieren, öffnen oder herausziehen, ohne Fehlermeldung**
+  (geprüft, `ArchiveLocation::nested`, `archive::resolve_nested`, `remote_files::materialize_with`): für das Element
+  `inner.zip` in `outer.zip` erkennt `nested` das Archiv mit leerem Rest, `resolve_nested` entpackt es in den Cache
+  und liefert `{cache/inner.zip, Wurzel}`; das Entpacken der Wurzel findet keinen Eintrag (die Wurzel ist nie einer),
+  also entsteht nichts und das Ergebnis ist leer. Kopieren, Einfügen, „Kopieren nach“, Herausziehen und Öffnen
+  tun still nichts. Abhilfe: nicht absteigen, wenn der Rest die Wurzel ist – das Element ist dann die Archivdatei
+  selbst.
+- **Ein Ordner in einem Archiv, dessen Name wie ein Archiv endet (`old.zip/`, `site.tar/`), lässt sich nicht
+  öffnen** (geprüft, `ArchivePath::split_at` über `ArchiveLocation::nested`): erkannt wird nur am Namen, nicht ob der
+  Eintrag eine Datei ist. `resolve_nested` entpackt den ganzen Ordner in den Cache (bei jedem Besuch erneut, weil
+  `cache/old.zip` kein File ist) und liefert ihn als Archiv; der Loader findet keine Archivdatei und meldet „nicht
+  gefunden“. Kopieren aus dem Ordner scheitert, weil ein Ordner als ZIP geöffnet wird.
+- **`file://C:/…` (zwei Schrägstriche, so schreiben es manche Programme) wird ein Netzwerkpfad** (geprüft,
+  `address::file_url`): `C:` gilt als Host, unter Windows entsteht `\\C:\Users\…`, unter Unix `//C:/Users/…`.
+  Abhilfe: ein Host der Form `<Buchstabe>:` ist der Anfang des Pfads.
+- **Windows: ein bloßes Laufwerk wie `C:` in der Adressleiste öffnet einen laufwerksrelativen Pfad statt der
+  Wurzel** (im Code nachvollzogen, nicht unter Windows ausprobiert, `address::typed`): `Path::new("C:")` ist nicht
+  absolut, wird also `Address::Relative`; `below` hängt den Präfix an, der die Basis ersetzt, heraus kommt
+  `Place::Folder("C:")`. Das System liest das als aktuellen Ordner des Prozesses auf C: (etwa den
+  Installationsordner), angezeigt als „C:“; „Nach oben“ springt von dort zu „Dieser PC“. In der Befehlspalette
+  (ohne gezeigten Ordner) scheitert es mit „braucht einen Ordner“.
+- **Windows: Umbenennen nur in der Schreibweise kann eine andere Datei überschreiben** (geprüft, `RenameKind::of`,
+  `rename::rename_one`): die Schreibweise gilt für das ganze System (unter Windows: Groß/klein egal), also wird
+  `readme` → `README` ein `CaseOnly`; `rename_one` überspringt dann die Prüfung, ob das Ziel existiert, und
+  `std::fs::rename` ersetzt unter Windows ein vorhandenes Ziel. In einem Ordner, der Groß/klein unterscheidet
+  (WSL-Freigabe `\\wsl$\…`, `fsutil setCaseSensitiveInfo`), mit `readme` und `README` vernichtet das Umbenennen in
+  der Liste still das vorhandene `README`. Das Mehrfach-Umbenennen ist geschützt (`is_case_alias` liest den Ordner).
+- **Linux: Verschieben auf ein anderes Laufwerk entfernt Quellordner ohne Schreibrecht nicht** (geprüft,
+  `remove_copied` des lokalen Dateisystems): die kopierten Elemente werden Dateien vor Ordnern entfernt, jedes wird
+  erst beim eigenen Entfernen entsperrt, und das Entsperren unter Linux ändert nur Ordner. Die Dateien in einem
+  Ordner mit 0o555 scheitern also mit EACCES, bevor ihr Ordner entsperrt ist. Beispiel: einen Baum mit r-x-Ordnern
+  (Go-Modul-Cache, von einer CD/ISO kopiert) auf eine andere Platte verschieben – alles ist kopiert, die Quelle
+  bleibt ganz, der Nutzer liest „Quelle behalten“, die Kopie am Ziel steht nicht im Undo, und die Ordner der Quelle
+  sind danach beschreibbar. Endgültiges Löschen macht es richtig (entsperrt jeden Ordner vor dem Auflisten).
+- **Ein abgebrochenes oder gescheitertes Verschieben auf ein anderes Laufwerk lässt eine unbemerkte Kopie am Ziel**
+  (geprüft, `copy_tree` im Transfer-Engine): liefert das Kopieren `false` (ein Element scheiterte oder Abbrechen),
+  bleibt die Quelle ganz, und die teilweise Kopie kommt weder in `created` noch in `moved`. Beispiel: 10 GB auf
+  einen FAT32-Stick verschieben, eine Datei ist über 4 GB – 9,9 GB bleiben auf dem Stick, Undo kennt sie nicht, ein
+  zweiter Versuch meldet für jede Datei einen Konflikt. Beim Abbrechen steht nur „Abgebrochen“ da. Beim Kopieren
+  dagegen kommt das teilweise kopierte Element ins Undo.
+- **Das Entfernen des geleerten Quellordners nach einem Verschieben mit Zusammenführen wird verschluckt**
+  (geprüft, `merge` im Transfer-Engine, `_ = src_fs.remove(…)`): wurden alle Kinder verschoben, scheitert aber das
+  Entfernen des leeren Ordners (unter Windows in einem anderen Prozess offen, Elternordner nicht beschreibbar),
+  bleibt der leere Ordner ohne Meldung stehen.
+- **Ein abgebrochener Vorgang kann noch einen Konflikt zeigen, und „Ersetzen“ führt ihn aus** (nicht geprüft, ob
+  die Abfrage nach dem Abbrechen noch Konflikte annimmt): `Task::cancel` verwirft nur einen schon angezeigten
+  Konflikt. Eine Anfrage, die der Worker geschickt, die Oberfläche aber noch nicht abgeholt hat (Abfrage alle
+  200 ms), wird danach noch zum Konflikt. Klickt der Nutzer „Ersetzen“ bei einem Verschieben auf demselben
+  Laufwerk, ersetzt `file` das Ziel ohne Blick auf den Abbruch.
+- **Der Fortschritt kann über die gezählte Summe laufen** (nicht geprüft, geringe Folgen): eine Quelle der obersten
+  Ebene, die beim Verschieben auf demselben Laufwerk mit Ersetzen oder „Beide behalten“ endet, bucht
+  `Totals::one(meta)` als erledigt, ruft aber `counts.settle(i)` nicht. Kommt der Zähl-Thread erst danach zu ihr,
+  zählt er den schon verschobenen Pfad als null; erledigt ist dann mehr als die Summe, der Balken steht bei 100 %,
+  während noch gearbeitet wird.
