@@ -10,13 +10,15 @@
 
 use filemar_fs::path::LocalPath;
 use futures::StreamExt as _;
+use futures::channel::mpsc::UnboundedSender;
 use gpui::{AnyWeakEntity, App, BorrowAppContext as _, Context, Global, WeakEntity};
+use notify::event::ModifyKind;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 const DEBOUNCE: Duration = Duration::from_millis(30);
@@ -24,6 +26,8 @@ const DEBOUNCE: Duration = Duration::from_millis(30);
 const MAX_DELAY: Duration = Duration::from_millis(500);
 /// More distinct changed entries than this in one batch: reading the folder again is cheaper.
 const MAX_ENTRIES: usize = 20_000;
+/// How often the watcher thread looks whether a watched folder that was deleted or moved away is there again.
+const GONE_POLL: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub(crate) enum Changed {
@@ -111,10 +115,33 @@ struct Wanted {
     of_lists: Vec<PathBuf>,
 }
 
+/// What the watcher thread is asked or told.
+enum Request {
+    /// Watch exactly these folders.
+    Wanted(Wanted),
+    /// The item at this path was deleted, moved or renamed. If it is a watched folder, the system dropped its
+    /// watch (or reports under a path that is no longer the folder's): it is watched again once a folder is there.
+    Gone(PathBuf),
+}
+
+/// How the watcher thread reports a folder it watches again after it was gone: as a change of the folder itself,
+/// so the lists showing it read it again.
+struct Back {
+    events: Sender<Event>,
+    wake: UnboundedSender<()>,
+}
+
+impl Back {
+    fn changed(&self, folder: &Path) {
+        let _ = self.events.send(Event::Path(folder.to_path_buf()));
+        let _ = self.wake.unbounded_send(());
+    }
+}
+
 pub(crate) struct FolderWatch {
     /// To the thread that owns the OS watcher: adding a watch is I/O (an unreachable share blocks for its
     /// timeout), never done on the UI thread. `None` when the watcher could not be made.
-    requests: Option<Sender<Wanted>>,
+    requests: Option<Sender<Request>>,
     rx: Receiver<Event>,
     /// The lists and the folder each shows (empty: nothing to watch).
     lists: Vec<ShownFolder>,
@@ -135,6 +162,9 @@ impl FolderWatch {
         }
         let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
         let (tx, rx) = channel();
+        let (requests, wanted) = channel::<Request>();
+        let back = Back { events: tx.clone(), wake: wake_tx.clone() };
+        let gone = requests.clone();
         let watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
             let Ok(event) = result else {
                 let _ = tx.send(Event::Rescan);
@@ -147,6 +177,11 @@ impl FolderWatch {
             if event.need_rescan() {
                 let _ = tx.send(Event::Rescan);
             }
+            if matches!(event.kind, EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))) {
+                for path in &event.paths {
+                    let _ = gone.send(Request::Gone(path.clone()));
+                }
+            }
             for path in event.paths {
                 let _ = tx.send(Event::Path(path));
             }
@@ -156,8 +191,7 @@ impl FolderWatch {
             .map_err(|e| filemar_ui_base::notice::error(filemar_i18n::tf!("list.changes_folders_do_not", e)))
             .ok();
         let requests = watcher.and_then(|watcher| {
-            let (requests, wanted) = channel();
-            let thread = filemar_ui_base::worker::service("watch", move || keep_watching(watcher, wanted));
+            let thread = filemar_ui_base::worker::service("watch", move || keep_watching(watcher, wanted, back));
             thread.ok().map(|_| requests)
         });
         cx.set_global(FolderWatch {
@@ -233,7 +267,7 @@ impl FolderWatch {
         // Sent even when nothing changed: the thread tries the folders again that could not be watched before.
         self.watched = wanted.clone();
         let of_lists = self.lists.iter().map(|l| l.folder.to_path_buf()).collect();
-        let _ = requests.send(Wanted { folders: wanted, of_lists });
+        let _ = requests.send(Request::Wanted(Wanted { folders: wanted, of_lists }));
     }
 
     fn mark(&mut self, folder: &Path, entry: Option<&OsStr>, now: Instant) {
@@ -310,38 +344,81 @@ impl FolderWatch {
 }
 
 /// The watcher thread: watches the newest wanted folders. A folder that could not be watched is not counted as
-/// watched, so the next request tries it again (the limit of watches may have room by then).
-fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Wanted>) {
+/// watched, so the next request tries it again (the limit of watches may have room by then). A watched folder that
+/// was deleted or moved away is looked for every [`GONE_POLL`] and watched again once a folder is at its path
+/// (`rm -rf build && mkdir build`), which counts as a change of the folder.
+fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Request>, back: Back) {
     let mut watched: Vec<PathBuf> = Vec::new();
+    // Watched folders whose watch the system dropped, still wanted.
+    let mut gone: Vec<PathBuf> = Vec::new();
     // A folder a list shows could not be watched, and the user was told (once: the reason is one for all).
     let mut failure_told = false;
-    while let Ok(mut wanted) = requests.recv() {
-        while let Ok(newer) = requests.try_recv() {
-            wanted = newer;
-        }
-        for old in &watched {
-            if !wanted.folders.contains(old) {
-                let _ = watcher.unwatch(old);
-            }
-        }
-        let mut now = Vec::with_capacity(wanted.folders.len());
-        for new in wanted.folders {
-            if watched.contains(&new) {
-                now.push(new);
-                continue;
-            }
-            match watcher.watch(&new, RecursiveMode::NonRecursive) {
-                Ok(()) => now.push(new),
-                // A folder of the navigation pane may be gone; a list shows its own error for that.
-                Err(e) if wanted.of_lists.contains(&new) && new.is_dir() => {
-                    if !std::mem::replace(&mut failure_told, true) {
-                        filemar_ui_base::notice::error(filemar_i18n::tf!("list.changes_do_not_show", new.display(), e));
+    loop {
+        let request = match gone.is_empty() {
+            true => requests.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            false => requests.recv_timeout(GONE_POLL),
+        };
+        let mut wanted = None;
+        match request {
+            Ok(request) => {
+                for request in std::iter::once(request).chain(requests.try_iter()) {
+                    match request {
+                        Request::Wanted(newer) => wanted = Some(newer),
+                        Request::Gone(path) => {
+                            if let Some(i) = watched.iter().position(|w| *w == path) {
+                                watched.swap_remove(i);
+                                let _ = watcher.unwatch(&path);
+                                gone.push(path);
+                            }
+                        }
                     }
                 }
-                Err(_) => {}
             }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
         }
-        watched = now;
+        if let Some(wanted) = wanted {
+            for old in &watched {
+                if !wanted.folders.contains(old) {
+                    let _ = watcher.unwatch(old);
+                }
+            }
+            gone.retain(|g| wanted.folders.contains(g));
+            let mut now = Vec::with_capacity(wanted.folders.len());
+            for new in wanted.folders {
+                if watched.contains(&new) {
+                    now.push(new);
+                    continue;
+                }
+                // Looked for below, every time.
+                if gone.contains(&new) {
+                    continue;
+                }
+                match watcher.watch(&new, RecursiveMode::NonRecursive) {
+                    Ok(()) => now.push(new),
+                    // A folder of the navigation pane may be gone; a list shows its own error for that.
+                    Err(e) if wanted.of_lists.contains(&new) && new.is_dir() => {
+                        if !std::mem::replace(&mut failure_told, true) {
+                            filemar_ui_base::notice::error(filemar_i18n::tf!(
+                                "list.changes_do_not_show",
+                                new.display(),
+                                e
+                            ));
+                        }
+                    }
+                    Err(_) => {}
+                }
+            }
+            watched = now;
+        }
+        gone.retain(|folder| {
+            if !folder.is_dir() || watcher.watch(folder, RecursiveMode::NonRecursive).is_err() {
+                return true;
+            }
+            watched.push(folder.clone());
+            back.changed(folder);
+            false
+        });
     }
 }
 

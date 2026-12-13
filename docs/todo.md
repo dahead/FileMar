@@ -602,13 +602,6 @@ nachvollzogen.
   Prozesse sind also üblich. Jeder Prozess schreibt seinen ganzen Tag-Index nach `tags.json` (`tag_index`),
   Getaggtes des anderen fällt aus den Tag-Ansichten, bis seine Ordner wieder gelesen werden. (Die Einstellungen
   führt seit 2026-12-13 jeder Prozess vor dem Schreiben mit der Datei zusammen.)
-- **Ein gelöschter und neu angelegter Ordner wird nie mehr überwacht** (geprüft, `watch::keep_watching`): beim
-  Löschen des überwachten Ordners (`DELETE_SELF`) entfernt notify 8.2 seine inotify-Überwachung selbst, die Liste
-  `watched` des Watcher-Threads führt den Pfad aber weiter, also ruft `watcher.watch` ihn nie wieder auf. Beispiel:
-  die Liste zeigt `proj/build`, im Terminal `rm -rf build && mkdir build && make` – die neuen Dateien erscheinen
-  nicht, auch nicht nach F5, erst nach Weg- und Zurücknavigieren. Ebenso: ein gezeigter Ordner, der gelöscht und
-  wieder angelegt wird, bleibt bei „nicht gefunden“; ein umbenannter überwachter Ordner meldet weiter unter dem
-  alten Pfad.
 - **Ein selbst überwachter Unterordner verschluckt die Änderung des Elternordners** (geprüft,
   `FolderWatch::changed`): ist der Pfad eines Ereignisses selbst ein überwachter Ordner, wird nur er als geändert
   markiert; wegen des `else if` bekommt der ebenfalls überwachte Elternordner den Eintrag nicht. Beispiel: die
