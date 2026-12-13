@@ -87,6 +87,26 @@ pub(crate) fn icon_toggle(
     control(id, inner, Kind::Toggle, p)
 }
 
+/// A button showing only an icon, as large as an [`icon_toggle`] and framed like one that is off; the caller adds a
+/// tooltip naming what it does and `on_click`.
+pub(crate) fn icon_button(id: impl Into<ElementId>, face: impl FnOnce(Rgba) -> AnyElement, p: &Palette) -> Control {
+    let id = id.into();
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(m::CONTROL_HEIGHT - 4.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .border_1()
+        .border_color(mix(p.divider, p.text, 0.12))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.06)))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.12)))
+        .child(face(p.text_secondary));
+    control(id, inner, Kind::Button, p)
+}
+
 /// One [`icon_toggle`] for every value of `T` side by side, the chosen one on; each names its value in a tooltip.
 pub(crate) fn icon_choices<T: Choice>(
     id: impl Into<ElementId>,

@@ -1,12 +1,15 @@
-//! The look of the saved search dialog: a form with the labels in a column on the left, the
-//! name's problem right below its field, the reason Save is disabled beside the buttons.
+//! The look of the saved search dialog: a form with the labels in a column on the left, the fields as wide as the
+//! dialog lets them; beside the folder the browse button and the switches for subfolders and hidden items, beside the
+//! name patterns the kinds of items as icons. The name's problem stands right below its field, the reason Save is
+//! disabled beside the buttons.
 
 use super::choices::DateMode;
 use super::dialog::{SavedSearchDialog, SavedSearchMenu};
+use super::icons::{self, FolderSwitch};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
 use crate::widgets::dropdown::{choice_entries, dropdown, value_entries};
-use crate::widgets::{self, TextInput, controls, dialog_size, drag, modal};
+use crate::widgets::{self, TextInput, Tooltip, controls, dialog_size, drag, modal};
 use filemar_core::keys::Key;
 use filemar_fs::search::SizeUnit;
 use filemar_i18n::{Choice as _, t, tr_mark};
@@ -135,14 +138,19 @@ impl Render for SavedSearchDialog {
         };
         let cancel =
             widgets::button("ss_cancel", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| this.cancel(cx)));
-        let browse = widgets::button("ss_browse", t("cloud.browse"), p)
+        let browse = controls::icon_button("ss_browse", icons::browse, p)
+            .tooltip(Tooltip::text(t("cloud.browse")))
             .on_click(cx.listener(|this, _, window, cx| this.browse(window, cx)));
         let (choices, inputs) = (self.choices(), self.inputs());
-        let subfolders = widgets::checkbox("ss_subfolders", choices.subfolders, t("common.subfolders"), p)
+        let switch = |s: FolderSwitch, on: bool, tip: &str| {
+            controls::icon_toggle(("ss-switch", s as usize), on, move |c| icons::folder_switch(s, on, c), p)
+                .tooltip(Tooltip::text(tip.to_owned()))
+        };
+        let subfolders = switch(FolderSwitch::Subfolders, choices.subfolders, t("common.subfolders"))
             .on_click(cx.listener(|this, _, _, cx| this.choose(|c| c.subfolders = !c.subfolders, cx)));
-        let hidden = widgets::checkbox("ss_hidden", choices.hidden, t("cmd.hidden_items"), p)
+        let hidden = switch(FolderSwitch::Hidden, choices.hidden, t("cmd.hidden_items"))
             .on_click(cx.listener(|this, _, _, cx| this.choose(|c| c.hidden = !c.hidden, cx)));
-        let kind = controls::radio_group("ss_kind", choices.kind, p, {
+        let kind = controls::icon_choices("ss-kind", choices.kind, p, icons::kind, {
             let weak = cx.weak_entity();
             move |kind, _, cx| {
                 let _ = weak.update(cx, |this, cx| this.choose(|c| c.kind = kind, cx));
@@ -162,16 +170,23 @@ impl Render for SavedSearchDialog {
         let status = problem.filter(|_| name_problem.is_none()).map(|problem| {
             div().flex_1().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(problem.to_string())
         });
+        // The number fields share the room the row leaves; the units keep their width.
+        let number = |input, cx: &Context<Self>| {
+            div().flex_1().min_w(px(m::SAVED_SEARCH_NUMBER)).child(widgets::text_field(input, p, window, cx))
+        };
+        let (min_size, max_size) = (number(&inputs.min_size, cx), number(&inputs.max_size, cx));
+        let (min_unit, max_unit) = (unit_menu(self, false, p, cx), unit_menu(self, true, p, cx));
         let sizes = div()
             .flex()
+            .flex_1()
+            .min_w_0()
             .items_center()
             .gap(px(8.0))
-            .child(t("saved_search.at_least"))
-            .child(field(&inputs.min_size, m::SAVED_SEARCH_NUMBER, p, window, cx))
-            .child(unit_menu(self, false, p, cx))
-            .child(t("saved_search.at_most"))
-            .child(field(&inputs.max_size, m::SAVED_SEARCH_NUMBER, p, window, cx))
-            .child(unit_menu(self, true, p, cx));
+            .child(min_size)
+            .child(min_unit)
+            .child(div().flex_none().child(t("saved_search.size_to")))
+            .child(max_size)
+            .child(max_unit);
         let title = match self.mode() {
             DialogMode::New => t("saved_search.new_title"),
             DialogMode::Edit => t("saved_search.edit_title"),
@@ -200,15 +215,27 @@ impl Render for SavedSearchDialog {
                     tr_mark!("saved_search.folder"),
                     div().flex_1().child(widgets::text_field(&inputs.folder, p, window, cx)),
                 )
-                .child(browse),
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(2.0))
+                        .ml(px(8.0))
+                        .child(browse)
+                        .child(subfolders)
+                        .child(hidden),
+                ),
             )
-            .child(row("", div().flex().gap(px(16.0)).child(subfolders).child(hidden)))
             .child(row(tr_mark!("common.name"), div().flex_1().child(widgets::text_field(&inputs.name, p, window, cx))))
             .children(name_problem)
-            .child(row(
-                tr_mark!("saved_search.name_contains"),
-                div().flex_1().child(widgets::text_field(&inputs.name_pattern, p, window, cx)),
-            ))
+            .child(
+                row(
+                    tr_mark!("saved_search.name_contains"),
+                    div().flex_1().child(widgets::text_field(&inputs.name_pattern, p, window, cx)),
+                )
+                .child(kind.ml(px(8.0))),
+            )
             .child(row(
                 tr_mark!("saved_search.file_types"),
                 div().flex_1().child(widgets::text_field(&inputs.extensions, p, window, cx)),
@@ -217,7 +244,6 @@ impl Render for SavedSearchDialog {
                 tr_mark!("saved_search.content"),
                 div().flex_1().child(widgets::text_field(&inputs.content, p, window, cx)),
             ))
-            .child(row(tr_mark!("saved_search.kind"), kind))
             .child(row(tr_mark!("saved_search.size"), sizes))
             .child(row(tr_mark!("saved_search.modified"), date))
             .child(

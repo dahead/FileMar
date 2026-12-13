@@ -4892,12 +4892,6 @@ msgstr "und"
 msgid "saved_search.any_time"
 msgstr "Beliebig"
 
-msgid "saved_search.at_least"
-msgstr "mindestens"
-
-msgid "saved_search.at_most"
-msgstr "höchstens"
-
 msgid "saved_search.between"
 msgstr "Zwischen"
 
@@ -4933,9 +4927,6 @@ msgstr "Diesen Ordner gibt es nicht."
 
 msgid "saved_search.gone"
 msgstr "Diese gespeicherte Suche gibt es nicht mehr."
-
-msgid "saved_search.kind"
-msgstr "Art"
 
 msgid "saved_search.kind_any"
 msgstr "Dateien und Ordner"
@@ -4984,6 +4975,9 @@ msgstr "Größen sind ganze Zahlen."
 
 msgid "saved_search.size_range"
 msgstr "Die Mindestgröße ist größer als die Höchstgröße."
+
+msgid "saved_search.size_to"
+msgstr "bis"
 
 msgid "saved_search.weeks"
 msgstr "Wochen"

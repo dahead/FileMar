@@ -4892,12 +4892,6 @@ msgstr "and"
 msgid "saved_search.any_time"
 msgstr "Any time"
 
-msgid "saved_search.at_least"
-msgstr "at least"
-
-msgid "saved_search.at_most"
-msgstr "at most"
-
 msgid "saved_search.between"
 msgstr "Between"
 
@@ -4933,9 +4927,6 @@ msgstr "This folder does not exist."
 
 msgid "saved_search.gone"
 msgstr "This saved search no longer exists."
-
-msgid "saved_search.kind"
-msgstr "Kind"
 
 msgid "saved_search.kind_any"
 msgstr "Files and folders"
@@ -4984,6 +4975,9 @@ msgstr "Sizes are whole numbers."
 
 msgid "saved_search.size_range"
 msgstr "The smallest size is larger than the largest size."
+
+msgid "saved_search.size_to"
+msgstr "to"
 
 msgid "saved_search.weeks"
 msgstr "weeks"
