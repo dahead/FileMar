@@ -67,8 +67,9 @@ impl Palette {
     const SAND: Palette = p(Light, 0xE9E2D6, 0xF2EDE4, 0xFBF9F5, 0xFFFDF9, 0x2B2520, 0x5E554C, 0x8A8076, 0xDDD4C6, 0xB0532C, 0x3F7D3A, 0x7A5AA6);
     // herb-garden green ground, forest-green text and secondary text, forest accent
     const SAGE: Palette = p(Light, 0xC7DBCB, 0xDDEBDF, 0xF3F9F3, 0xFBFEFB, 0x0F2A1A, 0x2F6640, 0x6A8A72, 0xB3CEB8, 0x2D7A57, 0x1F6FB2, 0x9D5D00);
-    // red-black night, coral-red text, cyan secondary text, signal-yellow accent
-    const CYBERPUNK: Palette = p(Dark, 0x140507, 0x1E070B, 0x0E0305, 0x2A0A10, 0xFF7066, 0x4FE6F0, 0xA8483F, 0x5A1520, 0xFCEE0A, 0x3DF58A, 0xFF9F1C);
+    // red-black night, coral text, cyan secondary text, signal-yellow accent (deep enough that coral text stays legible
+    // on the selection tint)
+    const CYBERPUNK: Palette = p(Dark, 0x140507, 0x1E070B, 0x0E0305, 0x2A0A10, 0xFF8A7A, 0x4FE6F0, 0xA8483F, 0x5A1520, 0xF0D000, 0x3DF58A, 0xFF9F1C);
     // dark navy blue with neon-yellow accent and secondary text
     const NEON: Palette = p(Dark, 0x0A1033, 0x0F1A4A, 0x070C27, 0x16246A, 0xEAF0FF, 0xDDEB3C, 0x7C8CC8, 0x23358C, 0xF2FF00, 0x39FF88, 0xFF8C1A);
     // purple night sky, hot-pink accent, aqua secondary text
