@@ -21,7 +21,7 @@ use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::{SavedSearchChange, UndoEntry};
-use filemar_fs::listing::ExtList;
+use filemar_fs::listing::{ExtList, NamePatterns};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_i18n::t;
@@ -189,10 +189,10 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
             draft.content = text;
             draft.subfolders = subfolders;
         }
-        Some(_) => draft.name_pattern = text,
+        Some(_) => draft.name_patterns = NamePatterns::new(&text),
         // A filter of this folder alone.
         None if !text.is_empty() => {
-            draft.name_pattern = text;
+            draft.name_patterns = NamePatterns::new(&text);
             draft.subfolders = false;
         }
         None => {}

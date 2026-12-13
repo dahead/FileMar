@@ -1,6 +1,6 @@
 //! A saved search's definition: where, what (name, kinds, extensions, size, date) and how it is shown.
 
-use crate::listing::{Age, ExtList, Kind, MinSize};
+use crate::listing::{Age, ExtList, Kind, MinSize, NamePatterns};
 use crate::path::LocalPath;
 use chrono::NaiveDate;
 use filemar_i18n::{Choice, tr_mark};
@@ -149,6 +149,20 @@ mod date_text {
     }
 }
 
+/// An `Option<NamePatterns>` stored as the text typed, `""` for `None`.
+mod patterns_text {
+    use crate::listing::NamePatterns;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(patterns: &Option<NamePatterns>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(patterns.as_ref().map_or("", NamePatterns::text))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<NamePatterns>, D::Error> {
+        Ok(NamePatterns::new(&String::deserialize(d)?))
+    }
+}
+
 /// An `Option<LocalPath>` stored as the path's text, `""` for `None`.
 mod folder_text {
     use crate::path::LocalPath;
@@ -184,8 +198,10 @@ pub struct SavedSearch {
     pub folder: Option<LocalPath>,
     pub subfolders: bool,
     pub hidden: bool,
-    /// Part of the name, or a wildcard pattern matched against the whole name (`bericht*`); case-insensitive.
-    pub name_pattern: String,
+    /// The names that match: parts of the name or wildcard patterns, any of them (`bericht*; rechnung`);
+    /// case-insensitive. `None`: every name. Stored as the text typed (`name_pattern`).
+    #[serde(rename = "name_pattern", with = "patterns_text")]
+    pub name_patterns: Option<NamePatterns>,
     /// The file types that match; empty: every type.
     pub extensions: ExtList,
     /// Text the files contain (full-text search; empty: names only).
@@ -205,7 +221,7 @@ impl Default for SavedSearch {
             folder: None,
             subfolders: true,
             hidden: false,
-            name_pattern: String::new(),
+            name_patterns: None,
             extensions: ExtList::default(),
             content: String::new(),
             kind: Kind::Any,

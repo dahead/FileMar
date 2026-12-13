@@ -9,7 +9,7 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::copy_path::PathStyle;
-use filemar_fs::listing::ExtList;
+use filemar_fs::listing::{ExtList, NamePatterns};
 use filemar_fs::path::LocalPath;
 use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SizeLimit, SizeUnit};
 use filemar_i18n::t;
@@ -93,7 +93,8 @@ impl SavedSearchDialog {
         let others =
             SettingsStore::read(cx).search.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
         let name = field(&search.name, "", window, cx);
-        let name_pattern = field(&search.name_pattern, t("saved_search.name_pattern_placeholder"), window, cx);
+        let name_patterns = search.name_patterns.as_ref().map_or("", NamePatterns::text);
+        let name_pattern = field(name_patterns, t("saved_search.name_pattern_placeholder"), window, cx);
         let extensions = field(&search.extensions.to_string(), "jpg; png; pdf", window, cx);
         let content = field(&search.content, t("saved_search.content_placeholder"), window, cx);
         let min_size = field(&size_text(search.min_size), "10", window, cx);
@@ -247,7 +248,7 @@ impl SavedSearchDialog {
             folder: Some(folder),
             subfolders: choices.subfolders,
             hidden: choices.hidden,
-            name_pattern: text(&inputs.name_pattern),
+            name_patterns: NamePatterns::new(inputs.name_pattern.read(cx).text()),
             extensions: ExtList::parse(inputs.extensions.read(cx).text()),
             content: text(&inputs.content),
             kind: choices.kind,

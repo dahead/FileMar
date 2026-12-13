@@ -4953,7 +4953,7 @@ msgid "saved_search.name_contains"
 msgstr "Name enthält"
 
 msgid "saved_search.name_pattern_placeholder"
-msgstr "z. B. bericht*"
+msgstr "z. B. bericht*; rechnung"
 
 msgid "saved_search.name_taken"
 msgstr "Eine andere gespeicherte Suche heißt schon so."

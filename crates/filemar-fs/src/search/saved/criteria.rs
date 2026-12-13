@@ -5,7 +5,7 @@ use super::definition::{Modified, Period, SavedSearch, SizeLimit};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::ItemMeta;
-use crate::listing::{Ext, ExtList, Kind, TextFilter};
+use crate::listing::{Ext, ExtList, Kind, NamePatterns};
 use crate::path::LocalPath;
 use crate::search::{LineMatch, SearchOptions, Searched, content_search_where, walk};
 use crate::time::Timestamp;
@@ -23,7 +23,7 @@ pub struct Hit<'a> {
 
 /// The criteria of a [`SavedSearch`], ready to test entries.
 pub(crate) struct Criteria<'a> {
-    name: Option<TextFilter>,
+    name: Option<&'a NamePatterns>,
     extensions: &'a ExtList,
     /// The file sizes that match; with one set, folders (whose size is not known while walking) do not match.
     size: Option<SizeRange>,
@@ -71,7 +71,7 @@ impl<'a> Criteria<'a> {
     /// Compiles `search`'s criteria; relative date ranges count back from `now`.
     pub(super) fn new(search: &'a SavedSearch, now: DateTime<Local>) -> Self {
         Self {
-            name: TextFilter::new(&search.name_pattern),
+            name: search.name_patterns.as_ref(),
             extensions: &search.extensions,
             size: SizeRange::between(search.min_size, search.max_size),
             modified: date_range(&search.modified, now),
@@ -104,7 +104,7 @@ impl<'a> Criteria<'a> {
         if !self.extensions.is_empty() && !Ext::of_name(lower).is_some_and(|ext| self.extensions.contains(&ext)) {
             return false;
         }
-        self.name.as_ref().is_none_or(|f| f.matches(lower))
+        self.name.is_none_or(|f| f.matches(lower))
     }
 }
 

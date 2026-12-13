@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// The typed filter text: with `*` or `?` it is a wildcard pattern matched against the whole name,
 /// otherwise a substring. Always case-insensitive; surrounding spaces are ignored.
+#[derive(Clone)]
 pub enum TextFilter {
     Substring(Box<memchr::memmem::Finder<'static>>),
     Wildcard(Vec<u8>),
@@ -38,8 +39,10 @@ impl TextFilter {
     }
 }
 
-/// Several name patterns separated by `;` (`*.jpg; *.png`), for "Select by pattern": an item matches if any of
-/// them does. Each one follows [`TextFilter`] (wildcards match the whole name, plain text is a substring).
+/// Several name patterns separated by `;` (`*.jpg; *.png`), for "Select by pattern" and saved searches: an item
+/// matches if any of them does. Each one follows [`TextFilter`] (wildcards match the whole name, plain text is a
+/// substring). Two are equal when typed the same.
+#[derive(Clone)]
 pub struct NamePatterns {
     /// The text as typed, without surrounding spaces.
     text: String,
@@ -61,6 +64,20 @@ impl NamePatterns {
     /// `name_lower` must be lowercase (see [`Listing::lower`]).
     pub fn matches(&self, name_lower: &str) -> bool {
         self.parts.iter().any(|p| p.matches(name_lower))
+    }
+}
+
+impl PartialEq for NamePatterns {
+    fn eq(&self, other: &Self) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for NamePatterns {}
+
+impl std::fmt::Debug for NamePatterns {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("NamePatterns").field(&self.text).finish()
     }
 }
 
