@@ -14,7 +14,7 @@ use filemar_core::rename_presets::{
 use filemar_core::store::ConfigDir;
 use filemar_i18n::{t, tf, tn};
 use filemar_ui_base::notice::Notice;
-use gpui::{AppContext as _, Context, ElementId, Entity, PathPromptOptions, Subscription, Window};
+use gpui::{App, AppContext as _, Context, ElementId, Entity, PathPromptOptions, Subscription, Window};
 use std::path::PathBuf;
 
 /// The dialog's one drop-down: the preset menu.
@@ -102,54 +102,15 @@ impl BatchRename {
         );
     }
 
-    /// The entries of the preset menu.
-    pub(super) fn preset_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let entity = cx.entity();
+    /// What the preset menu shows, taken while rendering: the menu is built in the click handler, while the dialog
+    /// is borrowed and cannot be read.
+    pub(super) fn preset_menu_facts(&self, cx: &App) -> PresetMenuFacts {
         let presets = self.presets();
-        let show_builtin = SettingsStore::read(cx).tools.show_builtin_rename_presets;
-        let load = |preset: RenamePreset| {
-            let entity = entity.clone();
-            let current = presets.current.as_ref() == Some(&preset.kind);
-            MenuEntry::item(preset.kind.label(), move |window, cx| {
-                let preset = preset.clone();
-                entity.update(cx, |d, cx| d.load_preset(preset, window, cx));
-            })
-            .checked(current)
-        };
-        let mut entries = Vec::new();
-        if show_builtin {
-            entries.push(MenuEntry::Header { label: t("rename.presets_builtin").into(), color: None });
-            entries.extend(
-                BuiltInPreset::ALL
-                    .iter()
-                    .map(|&b| load(RenamePreset { kind: PresetKind::BuiltIn(b), recipe: b.recipe() }).indented()),
-            );
+        PresetMenuFacts {
+            saved: presets.saved.presets.clone(),
+            current: presets.current.clone(),
+            show_builtin: SettingsStore::read(cx).tools.show_builtin_rename_presets,
         }
-        entries.push(MenuEntry::Header { label: t("rename.presets_own").into(), color: None });
-        if presets.saved.presets.is_empty() {
-            entries.push(MenuEntry::note(t("rename.presets_none")).indented());
-        }
-        entries.extend(presets.saved.presets.iter().cloned().map(|p| load(p).indented()));
-        entries.push(MenuEntry::Separator);
-        let act = |label: String, f: fn(&mut BatchRename, &mut Window, &mut Context<BatchRename>)| {
-            let entity = entity.clone();
-            MenuEntry::item(label, move |window, cx| entity.update(cx, |d, cx| f(d, window, cx)))
-        };
-        entries.push(act(t("rename.preset_save_as").into(), |d, window, cx| d.start_save(window, cx)));
-        if let Some(PresetKind::Saved(name)) = &presets.current {
-            entries.push(act(tf!("rename.preset_delete", name), |d, _, cx| d.delete_preset(cx)));
-        }
-        entries.push(act(t("rename.preset_import").into(), |d, _, cx| d.import_presets(cx)));
-        entries.push(act(t("rename.preset_export").into(), |d, _, cx| d.export_preset(cx)));
-        entries.push(act(t("rename.preset_open_folder").into(), |d, _, cx| d.show_preset_folder(cx)));
-        entries.push(MenuEntry::Separator);
-        entries.push(
-            MenuEntry::item(t("prefs.show_builtin_rename_presets"), move |_, cx| {
-                SettingsStore::update(cx, |s| s.tools.show_builtin_rename_presets = !show_builtin);
-            })
-            .checked(show_builtin),
-        );
-        entries
     }
 
     /// Takes the recipe of `preset`.
@@ -308,6 +269,63 @@ impl BatchRename {
     fn show_preset_folder(&mut self, cx: &mut Context<Self>) {
         let folder: PathBuf = self.presets().folder().path().to_owned();
         cx.emit(RenameOutcome::ShowPresets { folder, layout: self.layout() });
+    }
+}
+
+/// What the preset menu shows: the user's presets, the one loaded last and whether built-in ones are shown.
+pub(super) struct PresetMenuFacts {
+    saved: Vec<RenamePreset>,
+    current: Option<PresetKind>,
+    show_builtin: bool,
+}
+
+impl PresetMenuFacts {
+    /// The entries of the preset menu; picking one updates the dialog `entity`.
+    pub(super) fn entries(&self, entity: &Entity<BatchRename>) -> Vec<MenuEntry> {
+        let show_builtin = self.show_builtin;
+        let load = |preset: RenamePreset| {
+            let entity = entity.clone();
+            let current = self.current.as_ref() == Some(&preset.kind);
+            MenuEntry::item(preset.kind.label(), move |window, cx| {
+                let preset = preset.clone();
+                entity.update(cx, |d, cx| d.load_preset(preset, window, cx));
+            })
+            .checked(current)
+        };
+        let mut entries = Vec::new();
+        if show_builtin {
+            entries.push(MenuEntry::Header { label: t("rename.presets_builtin").into(), color: None });
+            entries.extend(
+                BuiltInPreset::ALL
+                    .iter()
+                    .map(|&b| load(RenamePreset { kind: PresetKind::BuiltIn(b), recipe: b.recipe() }).indented()),
+            );
+        }
+        entries.push(MenuEntry::Header { label: t("rename.presets_own").into(), color: None });
+        if self.saved.is_empty() {
+            entries.push(MenuEntry::note(t("rename.presets_none")).indented());
+        }
+        entries.extend(self.saved.iter().cloned().map(|p| load(p).indented()));
+        entries.push(MenuEntry::Separator);
+        let act = |label: String, f: fn(&mut BatchRename, &mut Window, &mut Context<BatchRename>)| {
+            let entity = entity.clone();
+            MenuEntry::item(label, move |window, cx| entity.update(cx, |d, cx| f(d, window, cx)))
+        };
+        entries.push(act(t("rename.preset_save_as").into(), |d, window, cx| d.start_save(window, cx)));
+        if let Some(PresetKind::Saved(name)) = &self.current {
+            entries.push(act(tf!("rename.preset_delete", name), |d, _, cx| d.delete_preset(cx)));
+        }
+        entries.push(act(t("rename.preset_import").into(), |d, _, cx| d.import_presets(cx)));
+        entries.push(act(t("rename.preset_export").into(), |d, _, cx| d.export_preset(cx)));
+        entries.push(act(t("rename.preset_open_folder").into(), |d, _, cx| d.show_preset_folder(cx)));
+        entries.push(MenuEntry::Separator);
+        entries.push(
+            MenuEntry::item(t("prefs.show_builtin_rename_presets"), move |_, cx| {
+                SettingsStore::update(cx, |s| s.tools.show_builtin_rename_presets = !show_builtin);
+            })
+            .checked(show_builtin),
+        );
+        entries
     }
 }
 

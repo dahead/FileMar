@@ -103,7 +103,7 @@ fn preset_menu(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>)
         Some(kind) => kind.label(),
         None => t("rename.presets").to_owned(),
     };
-    let entity = cx.entity();
+    let (entity, facts) = (cx.entity(), dialog.preset_menu_facts(cx));
     dropdown(
         &presets.menu.view(),
         PresetMenu,
@@ -111,7 +111,7 @@ fn preset_menu(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>)
         240.0,
         p,
         |d: &mut BatchRename| &mut d.presets_mut().menu,
-        move |cx| entity.update(cx, |d, cx| d.preset_entries(cx)),
+        move |_| facts.entries(&entity),
         cx,
     )
 }
