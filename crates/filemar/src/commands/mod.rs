@@ -19,7 +19,7 @@ pub(crate) use cmd::{Cmd, Menu};
 pub(crate) use command::{Command, Kind, set_platform};
 pub(crate) use fixed_key::FixedKey;
 pub(crate) use owner::{Owner, owner};
-pub(crate) use slots::TagSlot;
+pub(crate) use slots::{TabSlot, TagSlot};
 pub(crate) use submenu::Submenu;
 pub(crate) use table::{ALIASES, COMMANDS};
 

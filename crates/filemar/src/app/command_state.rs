@@ -5,10 +5,11 @@
 use super::Root;
 use super::part::WinRead;
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, Command};
+use crate::commands::{Cmd, Command, TabSlot};
 use crate::tabs::Tabs;
 use crate::widgets::menu::MenuEntry;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::place_label::PlaceLabel as _;
 use gpui::{App, Context, Entity, Window};
 
 /// The window's command states for a builder of menu entries or buttons: whether a command can run now and its check
@@ -58,7 +59,22 @@ impl<'a> CommandStates<'a> {
         if let Some(color) = cmd.folder_color() {
             entry = entry.dot(color.to_rgba());
         }
+        if let Cmd::SwitchTab(slot) = cmd {
+            entry = self.tab_slot_entry(entry, slot, cx);
+        }
         entry
+    }
+
+    /// The entry of a number key's tab: a numbered slot is named as its tab is titled in the tab bar, the last tab
+    /// keeps its name; both show the tab's address on hover.
+    fn tab_slot_entry(&self, entry: MenuEntry, slot: TabSlot, cx: &App) -> MenuEntry {
+        let tabs = self.read().tabs().strip().tabs();
+        let Some(tab) = slot.tab(tabs.len()).map(|i| &tabs[i]) else { return entry };
+        let entry = match slot {
+            TabSlot::Nth(_) => entry.labeled(tab.title(cx).into_owned()),
+            TabSlot::Last => entry,
+        };
+        entry.tooltip(tab.place().address(&[]).into_owned())
     }
 }
 

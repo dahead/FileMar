@@ -76,6 +76,17 @@ impl TabSlot {
         }
     }
 
+    /// Whether the slot's entry carries the check mark while tab `active` of `count` is shown: the slot that shows
+    /// it, the last tab's only while no numbered slot reaches that tab (one mark, not two).
+    pub(crate) fn marks(self, active: usize, count: usize) -> bool {
+        let numbered = |s: &TabSlot| matches!(s, TabSlot::Nth(_)) && s.tab(count) == Some(active);
+        self.tab(count) == Some(active)
+            && match self {
+                TabSlot::Nth(_) => true,
+                TabSlot::Last => !Self::ALL.iter().any(numbered),
+            }
+    }
+
     /// The place as the user counts it: 1 … 8, and 9 for the last tab.
     pub(crate) fn number(self) -> u8 {
         match self {

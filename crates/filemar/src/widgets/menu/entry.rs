@@ -221,6 +221,14 @@ impl MenuEntry {
         self
     }
 
+    /// Words the entry anew: a command's entry that names what it acts on now (the tab a number key shows).
+    pub(crate) fn labeled(mut self, text: impl Into<SharedString>) -> Self {
+        if let MenuEntry::Item { label, .. } = &mut self {
+            *label = text.into();
+        }
+        self
+    }
+
     /// A tooltip shown on hover.
     pub(crate) fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         if let MenuEntry::Item { tooltip, .. } = &mut self {

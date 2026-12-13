@@ -344,7 +344,7 @@ impl CommandTarget<OwnTabs> for Workspace {
         match cmd {
             Cmd::SplitView => Some(self.tabs.other_half().is_some()),
             Cmd::PinTab => Some(tabs.active_tab().pinned()),
-            Cmd::SwitchTab(slot) => Some(slot.tab(tabs.tabs().len()) == Some(tabs.active())),
+            Cmd::SwitchTab(slot) => Some(slot.marks(tabs.active(), tabs.tabs().len())),
             _ => Shells::command_checked(&self.tabs, cmd, cx),
         }
     }
