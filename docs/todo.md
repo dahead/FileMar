@@ -576,3 +576,7 @@ Nachtrag, entschieden am 2026-12-13: die Vorschau wird eine echte Tabelle.
 
 Phasen 5–7 gebaut am 2026-12-13, vom Nutzer noch nicht ausprobiert. Ein Name von Hand steht kursiv mit „Von Hand“
 im Status; Enter auf dem unveränderten Namen aus den Regeln lässt das Element bei den Regeln.
+
+## 18. Tabs der Shells verschieben
+
+Notiert am 2026-12-13: die Tabs der Shells lassen sich verschieben.
