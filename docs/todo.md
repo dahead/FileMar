@@ -50,10 +50,6 @@ nicht beschlossen; entschieden wird, wenn die Gruppen benutzt sind.
 - **Übrige Spezialansichten:** die Ansichten ohne das Icon der Liste (Landschaft, Metro-Karte, Icicle und andere)
   zeigen den Favoritenstern nicht.
 
-## 8. Aktive Knöpfe für Sortieren, Gruppieren und Ansicht
-
-- **Icons im Menü:** die Einträge der Ansichten im Menü des Ansicht-Knopfs zeigen ihr Icon nicht.
-
 ## 9. Spaltenansicht
 
 - **Vorschaubereich beim Betreten:** ob der Wechsel in die Spaltenansicht den Vorschaubereich von sich aus zeigt,

@@ -1,4 +1,4 @@
-//! Popup menus (context menus, menu bar menus, drop-downs): entries with label, shortcut, check mark and submenu,
+//! Popup menus (context menus, menu bar menus, drop-downs): entries with label, shortcut, check mark, icon and submenu,
 //! and rows of choices side by side ([`entry`]), keyboard navigation and dismissal by a click outside. The owner keeps the [`PopupMenu`] entity,
 //! shows it with [`overlay`] and drops it on [`MenuEvent::Dismissed`].
 //!
@@ -14,6 +14,6 @@ mod entry;
 mod popup;
 mod view;
 
-pub(crate) use entry::{ChoiceFace, MenuChoice, MenuEntry, SubmenuKey, prune};
+pub(crate) use entry::{ChoiceFace, MenuChoice, MenuEntry, MenuIcon, SubmenuKey, prune};
 pub(crate) use popup::{MenuEvent, MenuSize, PopupMenu};
 pub(crate) use view::overlay;

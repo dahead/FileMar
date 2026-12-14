@@ -1,9 +1,11 @@
-//! Menu entries: items with label, a hint on the right (shortcut or note), check mark, colored dot and tooltip,
+//! Menu entries: items with label, a hint on the right (shortcut or note), check mark, icon, colored dot and tooltip,
 //! rows of choices (words, icons or color dots side by side), submenus (a keyed one gets its entries later, while it
 //! is open), headers and separators.
 
 use crate::toolbar::Glyph;
 use filemar_core::keys::KeyboardShortcut;
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::ModeIcon;
 use gpui::{App, Rgba, SharedString, Window};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -60,6 +62,22 @@ pub(crate) enum ItemRole {
     Action { enabled: bool, action: MenuAction },
     /// A line that only informs ("No subfolders"): never choosable, kept by [`prune`].
     Note,
+}
+
+/// The icon an item shows before its label: what it stands for, where that has a picture of its own.
+#[derive(Clone, Copy)]
+pub(crate) enum MenuIcon {
+    /// A view mode's line art, the one the View button shows while the mode is the list's.
+    Mode(ModeIcon),
+}
+
+impl MenuIcon {
+    /// Draws the icon into a 16 × 16 point box around the pen's center, in the pen's color.
+    pub(super) fn paint(self, pen: &mut Pen<'_>) {
+        match self {
+            MenuIcon::Mode(icon) => icon.paint(pen),
+        }
+    }
 }
 
 /// How an item stands out among the others.
@@ -136,6 +154,8 @@ pub(crate) enum MenuEntry {
         hint: Option<MenuHint>,
         check: Check,
         role: ItemRole,
+        /// An icon before the label (the views' modes).
+        icon: Option<MenuIcon>,
         /// A colored dot before the label (group and folder colors).
         dot: Option<Rgba>,
         /// Middle click (the "List all tabs" menu closes a tab with it).
@@ -175,6 +195,7 @@ impl MenuEntry {
             hint: None,
             check: Check::None,
             role: ItemRole::Action { enabled: true, action: Rc::new(action) },
+            icon: None,
             dot: None,
             middle: None,
             emphasis: Emphasis::Normal,
@@ -244,6 +265,14 @@ impl MenuEntry {
     pub(crate) fn bold(mut self) -> Self {
         if let MenuEntry::Item { emphasis, .. } = &mut self {
             *emphasis = Emphasis::Default;
+        }
+        self
+    }
+
+    /// Shows `picture` before the label.
+    pub(crate) fn icon(mut self, picture: MenuIcon) -> Self {
+        if let MenuEntry::Item { icon, .. } = &mut self {
+            *icon = Some(picture);
         }
         self
     }

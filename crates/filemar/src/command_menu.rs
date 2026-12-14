@@ -1,9 +1,9 @@
 //! Menu entries from the command table, above both the table and the menu widget: an entry that runs a command with
-//! its label and shortcut ([`item`]), and a run of commands of one submenu folded into that submenu ([`fold`]), with a
+//! its label, shortcut and, for a view's mode, the mode's icon ([`item`]), and a run of commands of one submenu folded into that submenu ([`fold`]), with a
 //! separator between its parts.
 
 use crate::commands::{Cmd, Command, keymap};
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::menu::{MenuEntry, MenuIcon};
 use gpui::{App, Window};
 
 /// A place in a list of menu entries: a command, or a separator between commands.
@@ -23,9 +23,18 @@ impl<C> MenuSlot<C> {
     }
 }
 
-/// An entry that does `action`, worded as `command` with the shortcut that runs it now.
+/// An entry that does `action`, worded as `command` with the shortcut that runs it now; a view's mode shows the icon
+/// the View button shows for it.
 pub(crate) fn item(command: &Command, action: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> MenuEntry {
-    MenuEntry::item(command.text(), action).shortcut(keymap::applying(command.id, cx))
+    let entry = MenuEntry::item(command.text(), action).shortcut(keymap::applying(command.id, cx));
+    let icon = match command.id {
+        Cmd::View(mode) => crate::app::views::registry().icon_of(mode).map(MenuIcon::Mode),
+        _ => None,
+    };
+    match icon {
+        Some(icon) => entry.icon(icon),
+        None => entry,
+    }
 }
 
 /// Submenu `text` holding `cmds` (in table order), each made by `entry`, with a separator where their part changes.

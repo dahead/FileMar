@@ -1,10 +1,11 @@
-//! Drawing of a [`PopupMenu`]: rows with check mark, dot, label and shortcut, rows of choices (words on small
+//! Drawing of a [`PopupMenu`]: rows with check mark, icon, dot, label and shortcut, rows of choices (words on small
 //! buttons, icons over their labels, color dots), separators, the open submenu beside its entry. A menu never grows taller than the window: beyond that (or its own limit) it scrolls.
 
-use super::entry::{Check, ChoiceFace, Emphasis, ItemRole, MenuChoice, MenuEntry, MenuHint};
+use super::entry::{Check, ChoiceFace, Emphasis, ItemRole, MenuChoice, MenuEntry, MenuHint, MenuIcon};
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
 use crate::glyphs::{Glyph, glyph};
 use filemar_ui_base::color::RgbaExt as _;
+use filemar_ui_base::pen;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
@@ -15,12 +16,14 @@ use std::rc::Rc;
 
 /// Room kept free between a menu and the window's edges.
 const WINDOW_MARGIN: f32 = 8.0;
+/// Side of an item's icon.
+const ICON_SIZE: f32 = 16.0;
 
 impl Render for PopupMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
         let p = filemar_ui_base::theme::palette(theme, window, cx);
-        // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
+        // Check mark, icon and dot columns are reserved for every row once one row uses them, so all labels start flush.
         let look = self.look();
         let columns = Columns {
             checks: look.entries.iter().any(|e| match e {
@@ -28,6 +31,7 @@ impl Render for PopupMenu {
                 MenuEntry::Submenu { checked, .. } => *checked,
                 MenuEntry::Header { .. } | MenuEntry::Choices { .. } | MenuEntry::Separator => false,
             }),
+            icons: look.entries.iter().any(|e| matches!(e, MenuEntry::Item { icon: Some(_), .. })),
             dots: look.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. })),
         };
         let limit = window.viewport_size().height - px(2.0 * WINDOW_MARGIN);
@@ -66,6 +70,7 @@ impl Render for PopupMenu {
 #[derive(Clone, Copy)]
 struct Columns {
     checks: bool,
+    icons: bool,
     dots: bool,
 }
 
@@ -76,6 +81,7 @@ struct RowLook {
     right: Option<SharedString>,
     check: Check,
     enabled: bool,
+    icon: Option<MenuIcon>,
     dot: Option<Rgba>,
     emphasis: Emphasis,
     indent: bool,
@@ -91,7 +97,7 @@ fn row_of(
     cx: &mut Context<PopupMenu>,
 ) -> AnyElement {
     let hovered = look.hovered == Some(i);
-    let row = |RowLook { label, right, check, enabled, dot, emphasis, indent }: RowLook| {
+    let row = |RowLook { label, right, check, enabled, icon, dot, emphasis, indent }: RowLook| {
         let current = emphasis == Emphasis::Current;
         div()
             .id(i)
@@ -118,6 +124,15 @@ fn row_of(
                 };
                 d.child(div().flex_none().w(px(14.0)).child(mark))
             })
+            .when(columns.icons, |d| {
+                let color = if enabled { p.text } else { p.text_tertiary };
+                d.child(
+                    div()
+                        .flex_none()
+                        .size(px(ICON_SIZE))
+                        .when_some(icon, |d, icon| d.child(pen::icon(ICON_SIZE, color, move |pen| icon.paint(pen)))),
+                )
+            })
             .when(columns.dots, |d| {
                 d.child(div().flex_none().size(px(10.0)).rounded_full().when_some(dot, |d, c| d.bg(c)))
             })
@@ -138,13 +153,14 @@ fn row_of(
         MenuEntry::Separator => div().h(px(1.0)).my(px(4.0)).mx(px(4.0)).bg(p.divider).into_any_element(),
         MenuEntry::Header { label, color } => header(label.clone(), *color, i > 0, p),
         MenuEntry::Choices { label, choices } => choices_row(look, i, label.clone(), choices, columns, p, cx),
-        MenuEntry::Item { label, hint, check, role, dot, middle, emphasis, tooltip, indent } => {
+        MenuEntry::Item { label, hint, check, role, icon, dot, middle, emphasis, tooltip, indent } => {
             let (middle, tooltip) = (middle.clone(), tooltip.clone());
             row(RowLook {
                 label: label.clone(),
                 right: hint.as_ref().map(MenuHint::text),
                 check: *check,
                 enabled: matches!(role, ItemRole::Action { enabled: true, .. }),
+                icon: *icon,
                 dot: *dot,
                 emphasis: *emphasis,
                 indent: *indent,
@@ -176,6 +192,7 @@ fn row_of(
                 right: Some("›".into()),
                 check: if *checked { Check::On } else { Check::Off },
                 enabled: true,
+                icon: None,
                 dot: None,
                 emphasis: Emphasis::Normal,
                 indent: false,
@@ -249,6 +266,7 @@ fn choices_row(
         // The label starts flush with the other rows' labels.
         row = row
             .when(columns.checks, |d| d.child(div().flex_none().w(px(18.0))))
+            .when(columns.icons, |d| d.child(div().flex_none().w(px(ICON_SIZE + 4.0))))
             .when(columns.dots, |d| d.child(div().flex_none().w(px(14.0))))
             .child(div().flex_1().pr(px(12.0)).whitespace_nowrap().child(label));
     }
