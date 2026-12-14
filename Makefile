@@ -5,6 +5,7 @@
 #   make start [ARGS=...]       start the debug build that is there (target/debug/filemar), without building
 #   make check                  rustfmt, clippy and the translation check
 #   make fmt | make i18n        format the code | re-extract the message ids into the catalogs
+#   make icons                  render the program icon's PNGs and Windows ICO from assets/icon/*.svg (resvg, python3)
 #   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, bumps the version first
 #   make install                install publish/filemar (or target/release/filemar) with menu entry and icon
 #   make uninstall              remove it again, with its autostart entry and folder association
@@ -67,7 +68,7 @@ size() { stat -c %s "$$1"; }
 dry() { [[ "$(DRY_RUN)" == 1 ]]; }
 endef
 
-.PHONY: help build run start check fmt i18n dist install uninstall package publish release sync-maynard clean
+.PHONY: help build run start check fmt i18n icons dist install uninstall package publish release sync-maynard clean
 
 help:
 	@sed -n '2,/^$$/p' $(firstword $(MAKEFILE_LIST)) | sed 's/^# \{0,1\}//'
@@ -95,6 +96,32 @@ fmt:
 
 i18n:
 	cargo run -q -p filemar-i18n -- update
+
+# The icon is drawn in two SVGs: filemar.svg for 32 px and up, filemar-small.svg (fewer, bolder shapes) for 16 to
+# 24 px. The 256 px PNG serves Linux (menu entry, tray, About page) and the README; the ICO holds every size Windows
+# asks for.
+icons:
+	@$(LIB)
+	command -v resvg > /dev/null || die "resvg is missing"
+	src="$$root/assets/icon"; tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT
+	frames=()
+	for s in 16 20 24 32 40 48 64 256; do
+	    svg="$$src/filemar.svg"; (( s > 24 )) || svg="$$src/filemar-small.svg"
+	    resvg -w $$s -h $$s "$$svg" "$$tmp/$$s.png"; frames+=("$$tmp/$$s.png")
+	done
+	cp "$$tmp/256.png" "$$root/assets/linux/filemar.png"
+	cp "$$tmp/256.png" "$$root/assets/readme/logo.png"
+	# An ICO of PNG frames (Windows Vista and later), which keeps the 256 px frame small; no indented blocks, as make
+	# strips the indentation of recipe lines.
+	python3 - "$${frames[@]}" > "$$root/assets/windows/filemar.ico" <<-'PY'
+	import struct, sys
+	data = [open(f, "rb").read() for f in sys.argv[1:]]
+	sizes = [struct.unpack(">II", d[16:24]) for d in data]
+	offsets = [6 + 16 * len(data) + sum(len(e) for e in data[:i]) for i in range(len(data))]
+	entries = [struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, len(d), o) for (w, h), d, o in zip(sizes, data, offsets)]
+	sys.stdout.buffer.write(struct.pack("<HHH", 0, 1, len(data)) + b"".join(entries) + b"".join(data))
+	PY
+	echo "icons written: assets/linux/filemar.png, assets/readme/logo.png, assets/windows/filemar.ico"
 
 # ---- Builds ---------------------------------------------------------------------------------------------------
 

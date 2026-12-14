@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- filemar at 16 to 24 px: the Mahr on its folder with fewer, bolder shapes (no grin, no claws). -->
+  <defs>
+    <g id="silhouette">
+      <path d="M96 70 C80 50 80 26 90 4 C104 26 116 38 126 50 Z"/>
+      <path d="M184 70 C200 50 200 26 190 4 C176 26 164 38 154 50 Z"/>
+      <path d="M90 90 L44 64 L88 124 Z"/>
+      <path d="M190 90 L236 64 L192 124 Z"/>
+      <ellipse cx="140" cy="104" rx="60" ry="60"/>
+    </g>
+  </defs>
+  <path d="M8 112 a20 20 0 0 1 20 -20 h62 a16 16 0 0 1 12 5.5 l14 16.5 h112 a20 20 0 0 1 20 20 v104
+           a20 20 0 0 1 -20 20 h-200 a20 20 0 0 1 -20 -20 z" fill="#D98A06"/>
+  <use href="#silhouette" fill="#B49CF5" stroke="#B49CF5" stroke-width="20" stroke-linejoin="round"/>
+  <use href="#silhouette" fill="#4A2F8C"/>
+  <rect x="104" y="72" width="28" height="36" rx="12" fill="#FFE45C"/>
+  <rect x="148" y="72" width="28" height="36" rx="12" fill="#FFE45C"/>
+  <rect x="8" y="140" width="240" height="104" rx="20" fill="#FFC53D"/>
+</svg>

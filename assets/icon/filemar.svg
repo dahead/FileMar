@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- filemar: the Mahr (a small horned night imp) crouching on a folder, claws over its edge. -->
+  <defs>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD65A"/><stop offset="1" stop-color="#FFB627"/>
+    </linearGradient>
+    <linearGradient id="imp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5E42A6"/><stop offset="1" stop-color="#3A2470"/>
+    </linearGradient>
+    <g id="silhouette">
+      <path d="M104 62 C92 44 90 26 98 6 C108 26 118 38 126 48 Z"/>
+      <path d="M176 62 C188 44 190 26 182 6 C172 26 162 38 154 48 Z"/>
+      <path d="M92 84 L56 62 L90 110 Z"/>
+      <path d="M188 84 L224 62 L190 110 Z"/>
+      <ellipse cx="140" cy="96" rx="54" ry="56"/>
+    </g>
+  </defs>
+  <!-- back of the folder with its tab -->
+  <path d="M12 112 a20 20 0 0 1 20 -20 h62 a16 16 0 0 1 12 5.5 l14 16.5 h104 a20 20 0 0 1 20 20 v100
+           a20 20 0 0 1 -20 20 h-192 a20 20 0 0 1 -20 -20 z" fill="#D98A06"/>
+  <!-- light rim, so ears and horns stand out on dark backgrounds -->
+  <use href="#silhouette" fill="#B49CF5" stroke="#B49CF5" stroke-width="9" stroke-linejoin="round"/>
+  <!-- horns, ears, head -->
+  <path d="M104 62 C92 44 90 26 98 6 C108 26 118 38 126 48 Z" fill="#45308A"/>
+  <path d="M176 62 C188 44 190 26 182 6 C172 26 162 38 154 48 Z" fill="#45308A"/>
+  <path d="M92 84 L56 62 L90 110 Z" fill="url(#imp)"/>
+  <path d="M188 84 L224 62 L190 110 Z" fill="url(#imp)"/>
+  <ellipse cx="140" cy="96" rx="54" ry="56" fill="url(#imp)"/>
+  <!-- eyes -->
+  <ellipse cx="119" cy="86" rx="15" ry="17" fill="#FFE45C"/>
+  <ellipse cx="161" cy="86" rx="15" ry="17" fill="#FFE45C"/>
+  <ellipse cx="122" cy="89" rx="6" ry="9" fill="#1A1033"/>
+  <ellipse cx="158" cy="89" rx="6" ry="9" fill="#1A1033"/>
+  <!-- grin with two fangs -->
+  <path d="M117 112 Q140 128 163 112" fill="none" stroke="#1A1033" stroke-width="6" stroke-linecap="round"/>
+  <path d="M125 117 l4 10 l4 -7 Z M147 120 l4 7 l4 -10 Z" fill="#FFFFFF"/>
+  <!-- front of the folder -->
+  <rect x="12" y="140" width="232" height="100" rx="20" fill="url(#front)"/>
+  <rect x="12" y="140" width="232" height="100" rx="20" fill="none" stroke="#B87400" stroke-opacity=".35" stroke-width="4"/>
+  <!-- claws over the edge -->
+  <g fill="#3A2470" stroke="#3A2470" stroke-width="7" stroke-linecap="round">
+    <ellipse cx="106" cy="140" rx="17" ry="12" stroke="none"/>
+    <ellipse cx="174" cy="140" rx="17" ry="12" stroke="none"/>
+    <path d="M96 144 v10 M106 146 v10 M116 144 v10 M164 144 v10 M174 146 v10 M184 144 v10" fill="none"/>
+  </g>
+</svg>

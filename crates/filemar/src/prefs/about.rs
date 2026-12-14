@@ -1,14 +1,25 @@
-//! About page: name, version, build number, platform and renderer.
+//! About page: the program's logo, name, version, build number, platform and renderer.
 
 use super::rows::Rows;
 use crate::widgets::controls::heading;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
-use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
+use gpui::{FontWeight, Image, ImageFormat, ParentElement as _, Styled as _, div, img, px};
+use std::sync::{Arc, LazyLock};
 
 /// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; set by the build
 /// script).
 const BUILD: &str = env!("FILEMAR_BUILD");
+
+/// The program icon at 256 px (the Mahr on its folder), shown large at the top of the page.
+const LOGO_PNG: &[u8] = include_bytes!("../../../../assets/linux/filemar.png");
+
+/// Edge length of the logo on the page.
+const LOGO_SIZE: f32 = 112.0;
+
+/// The logo as a GPUI image, made once: the image is identified by a hash of its bytes, which would otherwise be worked
+/// out again in every frame the page is drawn. Owned by this page, never changed.
+static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Png, LOGO_PNG.to_vec())));
 
 pub(super) fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p();
@@ -18,10 +29,17 @@ pub(super) fn rows(r: &mut Rows, renderer: &str) {
         r.add(
             div()
                 .flex()
-                .flex_col()
+                .items_center()
+                .gap(px(m::SETTINGS_SPACE_M))
                 .pb(px(m::SETTINGS_SPACE_M))
-                .child(heading(name, m::FONT_HEADING + 6.0))
-                .child(div().text_color(p.text_secondary).child(t("prefs.fast_lightweight_file_manager"))),
+                .child(img(LOGO.clone()).flex_none().size(px(LOGO_SIZE)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(heading(name, m::FONT_HEADING + 6.0))
+                        .child(div().text_color(p.text_secondary).child(t("prefs.fast_lightweight_file_manager"))),
+                ),
         );
     }
     let platform = filemar_platform::current();
