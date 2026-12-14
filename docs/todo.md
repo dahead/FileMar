@@ -694,7 +694,12 @@ passt (`NamePatterns`).
 - Das Suchfeld nimmt dieselbe Schreibweise, beim Filtern im Ordner wie beim Suchen in Unterordnern.
 - Jedes Teilmuster folgt den bisherigen Regeln (Platzhalter passen auf den ganzen Namen, einfacher Text auf einen
   Teil davon); leere Teile zählen nicht.
-- Offen: ob die Inhaltssuche `;` ebenso als „oder“ liest oder als Zeichen im gesuchten Text.
+- Offen: ob die Inhaltssuche `;` ebenso als „oder“ liest oder als Zeichen im gesuchten Text. Bis das entschieden
+  ist, sucht sie den Text mit `;` wie getippt.
+
+Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert: Filter (Suchfeld und Filterfeld der Befehlsleiste), Suche
+nach Namen in Unterordnern, die Treffermarken der Ansichten (z. B. FSN) und die Unterordner, die die Landschaft beim
+Filtern behält, lesen den Text alle als Muster mit `;` (`NamePatterns`).
 
 ## 24. Zufallsauswahl
 

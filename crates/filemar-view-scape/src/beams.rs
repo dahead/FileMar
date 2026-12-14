@@ -16,7 +16,7 @@ use crate::model::{Behind, BlockId, Owner};
 use crate::model::{Vec3, vec3};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_core::step::Step;
-use filemar_fs::listing::TextFilter;
+use filemar_fs::listing::NamePatterns;
 use filemar_fs::tree::Tree;
 use filemar_view::list_facts::FindQuery;
 use filemar_view::view_cx::{FolderKeep, ViewMut, ViewRead};
@@ -141,7 +141,7 @@ impl FolderKeep for TreeKeep {
     fn kept(&self, text: &str) -> HashSet<OsString> {
         let mut kept = HashSet::new();
         let tree = &self.0;
-        let Some(filter) = TextFilter::new(text) else { return kept };
+        let Some(filter) = NamePatterns::new(text) else { return kept };
         let tops = tree.tops();
         let mut hit = vec![false; tops.len()];
         let mut lower = String::new();

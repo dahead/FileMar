@@ -114,7 +114,8 @@ pub struct ListStatus<'a> {
 pub enum FindQuery<T> {
     /// What type-ahead collects while it is typed: names starting with it match.
     TypeAhead(T),
-    /// The filter's text: names containing it, or matching its wildcards, match.
+    /// The filter's text: names containing it, or matching its wildcards, match; several patterns are separated by
+    /// `;`.
     Filter(T),
 }
 
@@ -123,7 +124,7 @@ impl<'a> FindQuery<&'a str> {
     pub fn matcher(self) -> impl Fn(&str) -> bool + 'a {
         let filter = match self {
             FindQuery::TypeAhead(_) => None,
-            FindQuery::Filter(text) => filemar_fs::listing::TextFilter::new(text),
+            FindQuery::Filter(text) => filemar_fs::listing::NamePatterns::new(text),
         };
         move |lower: &str| match self {
             FindQuery::TypeAhead(text) => lower.starts_with(text),

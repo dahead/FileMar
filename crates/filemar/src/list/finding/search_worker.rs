@@ -6,7 +6,7 @@ use super::results::{HitDir, HitFolder};
 use crate::list::FileList;
 use crate::ops::SearchWork;
 use filemar_fs::control::Control;
-use filemar_fs::listing::TextFilter;
+use filemar_fs::listing::NamePatterns;
 use filemar_fs::listing::{ItemVec, Listing};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, LineMatch, SavedSearch, SearchOptions, Unreadable};
@@ -44,7 +44,7 @@ pub(super) enum Msg {
 
 /// What a search looks for.
 pub(super) enum Job {
-    /// Names containing (or matching the wildcard pattern of) the text.
+    /// Names containing (or matching the wildcard pattern of) one of the text's patterns, separated by `;`.
     Names(String),
     /// Files containing the text.
     Contents(String),
@@ -148,7 +148,7 @@ pub(super) fn work(list: &FileList, root: &Place, job: Job, options: SearchOptio
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         let mut entered = on_new_folder(|dir| lock().entered(dir));
         let unreadable = match job {
-            Job::Names(query) => match (TextFilter::new(&query), &local) {
+            Job::Names(query) => match (NamePatterns::new(&query), &local) {
                 (Some(filter), Some(local)) => {
                     let (mut hits, mut lower) = (0, String::new());
                     search::walk(local, reader.as_ref(), &options, control, &mut |dir, name, meta| {

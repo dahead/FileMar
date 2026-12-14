@@ -28,7 +28,7 @@ mod unix;
 pub use attrs::{Attr, Attrs, CloudState, FileSystemError, ItemKind};
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};
 pub use date_kind::{DateKind, PerDate};
-pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, TextFilter, top_extensions};
+pub use filter::{Age, ExtCount, Filter, Kind, MinSize, NamePatterns, QuickFilter, top_extensions};
 pub use group::{DuplicateGroup, GroupBy, GroupHead, GroupLabel, GroupMarks, collapse, group_tagged};
 pub use group_ranges::{DateGroup, SizeGroup};
 pub use items::{FileItem, HardLinkId, ItemMeta, Listing};

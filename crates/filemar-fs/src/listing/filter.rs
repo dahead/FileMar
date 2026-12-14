@@ -8,17 +8,17 @@ use chrono::{Datelike, Local, NaiveDate};
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
-/// The typed filter text: with `*` or `?` it is a wildcard pattern matched against the whole name,
-/// otherwise a substring. Always case-insensitive; surrounding spaces are ignored.
+/// One name pattern: with `*` or `?` it is a wildcard pattern matched against the whole name, otherwise a substring.
+/// Always case-insensitive; surrounding spaces are ignored.
 #[derive(Clone)]
-pub enum TextFilter {
+enum TextFilter {
     Substring(Box<memchr::memmem::Finder<'static>>),
     Wildcard(Vec<u8>),
 }
 
 impl TextFilter {
-    /// `None` for an empty filter (everything matches).
-    pub fn new(text: &str) -> Option<Self> {
+    /// `None` for an empty pattern (it does not count).
+    fn new(text: &str) -> Option<Self> {
         // Per character, as the listing lowercases names (`str::to_lowercase` would turn a final Σ into ς).
         let lower: String = text.trim().chars().flat_map(char::to_lowercase).collect();
         if lower.is_empty() {
@@ -31,7 +31,7 @@ impl TextFilter {
     }
 
     /// `name_lower` must be lowercase (see [`Listing::lower`]).
-    pub fn matches(&self, name_lower: &str) -> bool {
+    fn matches(&self, name_lower: &str) -> bool {
         match self {
             TextFilter::Substring(f) => f.find(name_lower.as_bytes()).is_some(),
             TextFilter::Wildcard(p) => wildcard_match(p, name_lower.as_bytes()),
@@ -39,9 +39,9 @@ impl TextFilter {
     }
 }
 
-/// Several name patterns separated by `;` (`*.jpg; *.png`), for "Select by pattern" and saved searches: an item
-/// matches if any of them does. Each one follows [`TextFilter`] (wildcards match the whole name, plain text is a
-/// substring). Two are equal when typed the same.
+/// Name patterns separated by `;` (`*.jpg; *.png`), as the search box, the filter field, "Select by pattern" and
+/// saved searches take them: an item matches if any of them does. Each one follows [`TextFilter`] (wildcards match
+/// the whole name, plain text is a substring); empty parts do not count. Two are equal when typed the same.
 #[derive(Clone)]
 pub struct NamePatterns {
     /// The text as typed, without surrounding spaces.
@@ -211,7 +211,7 @@ impl QuickFilter {
 
 /// All active filters, compiled once per change of the filter text or chips.
 pub struct Filter {
-    text: Option<TextFilter>,
+    text: Option<NamePatterns>,
     min_size: u64,
     modified_since: Option<Timestamp>,
     kind: Kind,
@@ -235,7 +235,7 @@ impl Filter {
             Some(ext) => l.extensions().find(ext).map_or(ExtFilter::NoneInListing, ExtFilter::Only),
         };
         Self {
-            text: text.and_then(TextFilter::new),
+            text: text.and_then(NamePatterns::new),
             min_size: quick.min_size.bytes(),
             modified_since: quick.age.cutoff(Local::now().date_naive()),
             kind: quick.kind,

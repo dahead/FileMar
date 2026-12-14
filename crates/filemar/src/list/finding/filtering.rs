@@ -1,7 +1,8 @@
 //! Filtering and the search box's text: in the scope "This folder" the text filters the shown items per keystroke
-//! (substring, or wildcards with `*` and `?`); the quick filters (size, date, kind, type) narrow the items further,
-//! also search results. Both are applied in [`FileList::rebuild_view`] on the index vector. In the other scopes the
-//! text starts a search after a short pause in typing.
+//! (substring, or wildcards with `*` and `?`; several patterns separated by `;`, of which one has to match); the
+//! quick filters (size, date, kind, type) narrow the items further, also search results. Both are applied in
+//! [`FileList::rebuild_view`] on the index vector. In the other scopes the text starts a search after a short pause
+//! in typing.
 
 use super::{FindState, Scope};
 use crate::app_state::settings_store::SettingsStore;
