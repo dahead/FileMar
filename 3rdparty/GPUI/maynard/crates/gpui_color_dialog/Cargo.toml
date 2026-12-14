@@ -1,0 +1,16 @@
+[package]
+name = "gpui_color_dialog"
+version = "0.1.0"
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "A color dialog for GPUI: standard colors, a spectrum with HSL, RGB and hex fields; no platform code."
+
+[lib]
+path = "src/gpui_color_dialog.rs"
+
+[dependencies]
+gpui.workspace = true
+
+[lints]
+workspace = true
