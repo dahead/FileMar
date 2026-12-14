@@ -191,11 +191,15 @@ impl Root {
         if self.dialogs.is_open() {
             return;
         }
-        if let Some(list) = self.workspace.active_list() {
-            let focus = list.read(cx).focus_handle().clone();
+        let tab = self.workspace.tabs.strip().active_tab();
+        let focus = match tab.kind() {
+            crate::tabs::TabKind::Folder => tab.content().list().map(|l| l.read(cx).focus_handle().clone()),
+            crate::tabs::TabKind::Jobs => tab.content().jobs().map(|j| j.focus_handle(cx)),
+            // A shell tab has no list: its shell takes the keyboard (after the menu bar, say).
+            crate::tabs::TabKind::Shells => tab.terms().active_session().map(|s| s.read(cx).focus_handle().clone()),
+        };
+        if let Some(focus) = focus {
             window.focus(&focus, cx);
-        } else if let Some(jobs) = self.workspace.tabs.strip().active_tab().content().jobs().cloned() {
-            window.focus(&jobs.focus_handle(cx), cx);
         }
     }
 }

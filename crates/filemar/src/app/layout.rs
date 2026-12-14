@@ -1,7 +1,8 @@
 //! The window's layout: title bar with the tabs, menu bar, navigation bar, command bar, the
 //! content row (navigation pane, the active tab's list with its shells, preview pane) and the status bar; popup
 //! menus, the palette, dialogs, quick look, file operations, the dragged tab and the frame's resize handles on
-//! top. Full screen with the current tab only (Shift+F11) shows the content row alone.
+//! top. Shell tabs alone (both halves of a split view) show the title bar and the shells, the menu bar only after Alt;
+//! full screen with the current tab only (Shift+F11) shows the content row alone.
 
 use super::Root;
 use super::compare;
@@ -120,12 +121,9 @@ impl Render for Root {
         if tab_bar {
             root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
         }
+        root = root.children(super::menu_bar::slot(self, bar_mode, p, window, cx));
         if bar_mode.tool_bars() {
-            root = root.children(super::menu_bar::slot(self, p, window, cx)).child(self.bars.view(
-                Kind::NavBar,
-                self.panes.pane().sidebar_width(),
-                cx,
-            ));
+            root = root.child(self.bars.view(Kind::NavBar, self.panes.pane().sidebar_width(), cx));
             // Without the command bar or without its filter the quick filter chips get a bar of their own, right
             // below the navigation bar whose search box filters then.
             if !self.win_read().toolbar_group_shown(ToolbarGroup::Filter, cx) {

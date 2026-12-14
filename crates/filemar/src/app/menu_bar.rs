@@ -1,6 +1,7 @@
 //! Menu bar built from the command registry: one menu per [`Menu`], separators between groups, submenus, check
 //! marks for toggles and the shortcut on the right. Menus without a ready command are not shown. Shown always
-//! (setting) or after Alt / F10 (Explorer: pressing and releasing Alt alone toggles it).
+//! (setting) or after Alt / F10 (Explorer: pressing and releasing Alt alone toggles it); while only shell tabs are
+//! shown, only after Alt / F10 (F10 goes to a focused shell, so there it is Alt alone).
 //!
 //! Alt alone or F10 also give the bar the keyboard (Windows): the first title is highlighted, Left / Right move along
 //! the titles, Down / Up / Enter / Space open the menu, Esc or Alt / F10 again leave the bar. In an open menu Left /
@@ -8,6 +9,7 @@
 //! the bar. A click or a switch to another window while Alt is down means Alt was not pressed alone.
 
 use super::Root;
+use super::bar_mode::BarMode;
 use super::command_state::CommandStates;
 use super::menu_request::OpenedBy;
 use super::menus;
@@ -31,7 +33,7 @@ use gpui::{
 /// Menu bar state of a window.
 #[derive(Default)]
 pub(super) struct MenuBarState {
-    /// Shown with Alt/F10 while `always_show_menu` is off.
+    /// Opened with Alt / F10 (shown even while `always_show_menu` is off, or in a window of shell tabs alone).
     open: bool,
     /// The open menu of the bar.
     menu: Option<(Menu, Entity<PopupMenu>, Subscription)>,
@@ -43,8 +45,9 @@ pub(super) struct MenuBarState {
 }
 
 impl MenuBarState {
-    fn visible(&self, cx: &App) -> bool {
-        SettingsStore::read(cx).appearance.always_show_menu || self.open
+    /// Shown in a window with the bars of `bar_mode`.
+    fn visible(&self, bar_mode: BarMode, cx: &App) -> bool {
+        bar_mode.menu_bar(self.open, SettingsStore::read(cx).appearance.always_show_menu)
     }
 
     /// Follows the Alt key; true when Alt was just released after being pressed on its own.
@@ -164,13 +167,10 @@ impl Menus {
 
     /// The bar gives the keyboard back to the file list (and hides unless it is always shown).
     fn leave_bar(&mut self, wcx: &mut WinCx<'_, '_>) {
-        let always = SettingsStore::read(wcx.cx).appearance.always_show_menu;
         let bar = self.bar_mut();
         bar.keyboard = None;
         bar.menu = None;
-        if !always {
-            bar.open = false;
-        }
+        bar.open = false;
         wcx.request(WindowRequest::FocusList);
         wcx.request(WindowRequest::Notify);
     }
@@ -242,12 +242,9 @@ impl Menus {
                 wcx.request(WindowRequest::Notify);
             }
             _ => {
-                let always = SettingsStore::read(wcx.cx).appearance.always_show_menu;
                 let bar = self.bar_mut();
                 bar.menu = None;
-                if !always {
-                    bar.open = false;
-                }
+                bar.open = false;
                 wcx.request(WindowRequest::FocusList);
                 wcx.request(WindowRequest::Notify);
             }
@@ -320,8 +317,15 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
 }
 
 /// The menu bar row, or nothing while it is hidden.
-pub(super) fn slot(root: &Root, p: &Palette, window: &Window, cx: &mut Context<Root>) -> Option<AnyElement> {
-    root.bars.menus().bar().visible(cx).then(|| root.bars.menus().bar().bar(p, window, cx).into_any_element())
+pub(super) fn slot(
+    root: &Root,
+    bar_mode: BarMode,
+    p: &Palette,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<AnyElement> {
+    let bar = root.bars.menus().bar();
+    bar.visible(bar_mode, cx).then(|| bar.bar(p, window, cx).into_any_element())
 }
 
 /// The menus shown in the bar, in order.

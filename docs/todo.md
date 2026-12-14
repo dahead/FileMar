@@ -164,10 +164,11 @@ Phasen:
   und die Shell-Befehle fragen nur sie. `BarMode` sagt, welche Leisten und Seitenbereiche das Fenster zeigt (bisher: alle, oder
   keine bei Umschalt+F11), und ersetzt `tab_only` in Layout, Fokusfolge, Navigator, Suchfeld, Navigationsbereich und
   Regal. Nebenbei: „Shell in Ordner-Tab verschieben“ wählt nicht mehr die Auftragsansicht als Ordner-Tab.
-- **Phase 2, Layout und Tastatur:** `BarMode` bekommt die Variante „nur Tab-Leiste“, bestimmt aus den Arten der
-  gezeigten Tabs (alle Hälften Shell-Tabs); die Menüleiste folgt der Regel oben. Prüfen im headless sway: Wechsel
-  zwischen Ordner- und Shell-Tab, geteilte Ansicht, F11, Umschalt+F11, Alt und F10 in einer Shell, die Alt selbst
-  nutzt.
+- **Phase 2, Layout und Tastatur:** gebaut am 2026-12-14. `BarMode` hat die Variante „nur Tab-Leiste“, bestimmt aus
+  den Arten der gezeigten Tabs (alle Hälften Shell-Tabs); die Menüleiste folgt der Regel oben. F10 und F11 gehen in
+  einer Shell wie bisher an die Shell, dort öffnet also Alt allein die Menüleiste; Alt+Taste bleibt bei der Shell.
+  Nebenbei: wer die Menüleiste verlässt, gibt die Tastatur in einem Shell-Tab an die Shell zurück (bisher blieb sie
+  nirgends), und mit „Menü immer zeigen“ schluckt ein späteres Esc nicht mehr einmal den Tastendruck.
 - **Phase 3, Öffnen ohne Menüleiste:** die Shell-Auswahl auch dort, wo man sie ohne Menüleiste findet: ein Rechtsklick
   auf den „+“-Knopf der Tab-Leiste öffnet „Neuer Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der
   Tabs und je Shell ein Eintrag in der Befehlspalette.

@@ -82,6 +82,12 @@ impl Tabs {
         self.splits.partner(self.strip.tabs(), self.strip.active())
     }
 
+    /// The tabs on screen: the active one and the other half of its split view.
+    pub(crate) fn shown_tabs(&self) -> impl Iterator<Item = &Tab> {
+        let partner = self.other_half().map(|i| &self.strip.tabs()[i]);
+        std::iter::once(self.strip.active_tab()).chain(partner)
+    }
+
     /// The lists on screen: the active tab's and its other half's.
     pub(crate) fn shown_lists(&self) -> impl Iterator<Item = &gpui::Entity<crate::list::FileList>> {
         let partner = self.other_half().and_then(|i| self.strip.tabs()[i].content().list());
