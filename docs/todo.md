@@ -143,7 +143,7 @@ keine Menü-, Navigations-, Filter-, Befehls-, Vergleichs- und Statusleiste, kei
 Seitenspalte (Vorschau). Shell-Tabs gibt es schon („Neuer Shell-Tab“, Strg+Umschalt+`, Untermenü mit den gefundenen
 Shells wie PowerShell, cmd, bash, zsh, fish); bisher behalten sie alle Leisten außer der Befehlsleiste.
 
-Beschlossen (Vorschlag, zu bestätigen):
+Beschlossen am 2026-12-14:
 
 - **Tab-Leiste bleibt:** sie trägt die Tabs, die Fensterknöpfe und das Verschieben des Fensters (das Fenster hat
   keinen Systemrahmen). Im Vollbild (F11) gilt wie bisher „Tabs im Vollbild zeigen“; Umschalt+F11 („nur der Tab“)
