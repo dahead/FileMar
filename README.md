@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/main.png" alt="filemar showing holiday photos as large thumbnails, with the preview pane on the right">
+  <a href="assets/readme/main.png"><img src="assets/readme/main.png" alt="filemar showing holiday photos as large thumbnails, with the preview pane on the right"></a>
 </p>
 
 <p align="center">
@@ -62,14 +62,14 @@
 - **Safe updates** – filemar updates itself and only installs updates signed by the publisher.
 
 <p align="center">
-  <img src="assets/readme/split-view.png" width="49%" alt="Split view with two folders and the preview pane">
-  <img src="assets/readme/terminal.png" width="49%" alt="Built-in terminal below the file list">
+  <a href="assets/readme/split-view.png"><img src="assets/readme/split-view.png" width="49%" alt="Split view with two folders and the preview pane"></a>
+  <a href="assets/readme/terminal.png"><img src="assets/readme/terminal.png" width="49%" alt="Built-in terminal below the file list"></a>
 </p>
 
 ## The window
 
 <p align="center">
-  <img src="assets/readme/parts.png" alt="The filemar window with its parts named: title bar with the tab bar, navigation bar with address bar and search box, command bar with its groups, navigation pane, file list in the Columns view with parent, active and peek column, preview pane and status bar">
+  <a href="assets/readme/parts.png"><img src="assets/readme/parts.png" alt="The filemar window with its parts named: title bar with the tab bar, navigation bar with address bar and search box, command bar with its groups, navigation pane, file list in the Columns view with parent, active and peek column, preview pane and status bar"></a>
 </p>
 
 ## Views
@@ -78,15 +78,15 @@ The everyday views, each with the preview pane beside it and tags as colored dot
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/readme/view-details.png" alt="Details view of a documents folder with tagged files and a text preview"><br><b>Details</b> – sortable columns for date, type, size and more</td>
-    <td width="50%"><img src="assets/readme/view-list.png" alt="List view of a recipes folder with a Markdown preview"><br><b>List</b> – many names at a glance, in columns</td>
+    <td width="50%"><a href="assets/readme/view-details.png"><img src="assets/readme/view-details.png" alt="Details view of a documents folder with tagged files and a text preview"></a><br><b>Details</b> – sortable columns for date, type, size and more</td>
+    <td width="50%"><a href="assets/readme/view-list.png"><img src="assets/readme/view-list.png" alt="List view of a recipes folder with a Markdown preview"></a><br><b>List</b> – many names at a glance, in columns</td>
   </tr>
   <tr>
-    <td><img src="assets/readme/view-tiles.png" alt="Tiles view of a downloads folder with type and size under each name"><br><b>Tiles</b> – large icons with type and size</td>
-    <td><img src="assets/readme/view-icons.png" alt="Large icons view of wallpapers as thumbnails with an image preview"><br><b>Icons</b> – pictures as thumbnails, medium or large</td>
+    <td><a href="assets/readme/view-tiles.png"><img src="assets/readme/view-tiles.png" alt="Tiles view of a downloads folder with type and size under each name"></a><br><b>Tiles</b> – large icons with type and size</td>
+    <td><a href="assets/readme/view-icons.png"><img src="assets/readme/view-icons.png" alt="Large icons view of wallpapers as thumbnails with an image preview"></a><br><b>Icons</b> – pictures as thumbnails, medium or large</td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="assets/readme/view-columns.png" width="50%" alt="Columns view with the folders on the way side by side and a code preview"><br><b>Columns</b> – the folders on the way side by side, a peek into the next one</td>
+    <td colspan="2" align="center"><a href="assets/readme/view-columns.png"><img src="assets/readme/view-columns.png" width="50%" alt="Columns view with the folders on the way side by side and a code preview"></a><br><b>Columns</b> – the folders on the way side by side, a peek into the next one</td>
   </tr>
 </table>
 
@@ -94,16 +94,16 @@ filemar can also show a folder in ways that make sizes, structure and age easy t
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/readme/view-sunburst.png" alt="Sunburst view"><br><b>Sunburst</b> – where the space goes, ring by ring</td>
-    <td width="50%"><img src="assets/readme/view-treemap.png" alt="Treemap view"><br><b>Treemap</b> – each file a box as large as the file</td>
+    <td width="50%"><a href="assets/readme/view-sunburst.png"><img src="assets/readme/view-sunburst.png" alt="Sunburst view"></a><br><b>Sunburst</b> – where the space goes, ring by ring</td>
+    <td width="50%"><a href="assets/readme/view-treemap.png"><img src="assets/readme/view-treemap.png" alt="Treemap view"></a><br><b>Treemap</b> – each file a box as large as the file</td>
   </tr>
   <tr>
-    <td><img src="assets/readme/view-metro.png" alt="Metro map view"><br><b>Metro map</b> – the folder tree as metro lines</td>
-    <td><img src="assets/readme/view-fsn.png" alt="3D file system view"><br><b>FSN</b> – fly through the folder tree in 3D</td>
+    <td><a href="assets/readme/view-metro.png"><img src="assets/readme/view-metro.png" alt="Metro map view"></a><br><b>Metro map</b> – the folder tree as metro lines</td>
+    <td><a href="assets/readme/view-fsn.png"><img src="assets/readme/view-fsn.png" alt="3D file system view"></a><br><b>FSN</b> – fly through the folder tree in 3D</td>
   </tr>
   <tr>
-    <td><img src="assets/readme/view-landscape.png" alt="3D landscape view"><br><b>3D landscape</b> – folders as platforms, files as blocks</td>
-    <td><img src="assets/readme/view-platformer.png" alt="2D platformer view"><br><b>Platformer</b> – run, jump and tidy up</td>
+    <td><a href="assets/readme/view-landscape.png"><img src="assets/readme/view-landscape.png" alt="3D landscape view"></a><br><b>3D landscape</b> – folders as platforms, files as blocks</td>
+    <td><a href="assets/readme/view-platformer.png"><img src="assets/readme/view-platformer.png" alt="2D platformer view"></a><br><b>Platformer</b> – run, jump and tidy up</td>
   </tr>
 </table>
 
