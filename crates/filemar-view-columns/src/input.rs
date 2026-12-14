@@ -2,13 +2,13 @@
 //! rubber band, dragging, the context menu, the wheel). On a side column a click on a row takes the tab to the
 //! column's folder and selects the row's item (a single click or only a double click, by the setting), a double
 //! click on a file opens it, a middle click on a folder opens it in a new tab; its scroll bar can be dragged, and
-//! the wheel scrolls it. Shift+wheel and a sideways wheel scroll the strip. Dragging the line at a column's right
+//! the wheel scrolls it; the button in a group's head collapses the group or shows it again. Shift+wheel and a sideways wheel scroll the strip. Dragging the line at a column's right
 //! edge changes the width of that column; on release the settings keep it as the width of the column's folder. A
 //! double click on the line fits the column to its longest name. A click on the free ground beside the
 //! columns lets the selection go, a right click there opens the context menu of the shown folder.
 
 use super::{Columns, Resize};
-use crate::model::{ColumnId, ColumnRole, ColumnWidth, SideClick, StripHit};
+use crate::model::{ColumnId, ColumnRole, ColumnWidth, SideClick, SideSpot, StripHit};
 use crate::sides::{DropAt, SideItem};
 use crate::theme as tc;
 use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
@@ -31,6 +31,11 @@ impl Columns {
         let shown = |column: &ColumnId| self.sides.folder_of(*column).is_some();
         if let Some(column) = strip.divider_at(p, m::COLUMN_GRIP).filter(shown) {
             return StripHit::Divider(column);
+        }
+        if let Some(column) = strip.column_at(p)
+            && let Some(group) = self.sides.column(column).and_then(|side| side.fold_at(p))
+        {
+            return StripHit::Fold { column, group };
         }
         strip.hit(p, |column| self.sides.column(column)?.row_at(p))
     }
@@ -160,7 +165,12 @@ impl ViewMouse for Columns {
         vcx.core.pointer_mut().pos = p;
         match (self.hit(p), e.button) {
             (StripHit::Row { column, row }, _) => self.side_press(vcx, e, column, row),
-            (StripHit::Column(_) | StripHit::Divider(_), _) => {}
+            (StripHit::Fold { column, group }, MouseButton::Left) => {
+                if let Some(side) = self.sides.column_mut(column) {
+                    side.toggle_group(group);
+                }
+            }
+            (StripHit::Fold { .. } | StripHit::Column(_) | StripHit::Divider(_), _) => {}
             (StripHit::Outside, MouseButton::Left) => {
                 if !(e.modifiers.control || e.modifiers.platform || e.modifiers.shift) {
                     vcx.core.select().clear();
@@ -215,7 +225,8 @@ impl ViewMouse for Columns {
             return Some(rows);
         }
         let hover = match self.hit(p) {
-            StripHit::Row { column, row } if over => Some((column, row)),
+            StripHit::Row { column, row } if over => Some((column, SideSpot::Row(row))),
+            StripHit::Fold { column, group } if over => Some((column, SideSpot::Fold(group))),
             _ => None,
         };
         if hover != self.hover {

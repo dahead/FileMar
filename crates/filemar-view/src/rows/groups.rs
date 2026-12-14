@@ -1,14 +1,16 @@
 //! The groups' heads ("Group by"), the same in every view the rows component paints: the group's text (in the tag's
 //! color behind its dot for a tag's group), its item count small and gray, a line, and at the right the icons of
 //! what a click does with the group ([`GroupAction`]): collapsing it or showing it again, and inverting the
-//! selection of its items. [`GroupHead`] is one head on screen: it paints itself and answers which action is under
-//! the pointer.
+//! selection of its items, where its rows select ([`HeadActions`]). [`GroupHead`] is one head on screen: it paints
+//! itself and answers which action is under the pointer. [`listing_label`] writes the text of a head that the listing
+//! alone names.
 
 use super::{Frame, RowsCx};
 use crate::core::ListCore;
 use crate::layout::GroupIx;
 use crate::paint::IconCtx;
-use filemar_fs::listing::{GroupLabel, Rows};
+use crate::view_host::ItemIcons;
+use filemar_fs::listing::{FileType, GroupLabel, Listing, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -56,6 +58,24 @@ impl GroupFold {
     }
 }
 
+/// What the heads of some rows let the user do with their groups.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeadActions {
+    /// Collapse the group and invert the selection of its items: the list's own rows.
+    FoldAndSelect,
+    /// Only collapse the group: rows that select nothing (the side columns of the columns view).
+    FoldOnly,
+}
+
+impl HeadActions {
+    const fn allows(self, action: GroupAction) -> bool {
+        match (self, action) {
+            (HeadActions::FoldAndSelect, _) | (HeadActions::FoldOnly, GroupAction::ToggleCollapsed) => true,
+            (HeadActions::FoldOnly, GroupAction::InvertSelection) => false,
+        }
+    }
+}
+
 /// An action of a group's head under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GroupHit {
@@ -64,24 +84,25 @@ pub struct GroupHit {
 }
 
 /// What a head says about its group.
-struct HeadText<'a> {
-    label: &'a str,
+pub struct HeadText<'a> {
+    pub label: &'a str,
     /// The group's item count (`None`: the label says it).
-    count: Option<u32>,
+    pub count: Option<u32>,
     /// The color of the tag the group is of.
-    tag: Option<Rgba>,
+    pub tag: Option<Rgba>,
 }
 
 /// A group's head on screen.
 pub struct GroupHead {
     rect: Rect,
     fold: GroupFold,
+    actions: HeadActions,
 }
 
 impl GroupHead {
-    /// The head that fills `rect` (window coordinates) of a group folded as `fold`.
-    pub fn new(rect: Rect, fold: GroupFold) -> GroupHead {
-        GroupHead { rect, fold }
+    /// The head that fills `rect` (window coordinates) of a group folded as `fold`, with the buttons of `actions`.
+    pub fn new(rect: Rect, fold: GroupFold, actions: HeadActions) -> GroupHead {
+        GroupHead { rect, fold, actions }
     }
 
     fn middle(&self) -> f32 {
@@ -92,7 +113,8 @@ impl GroupHead {
     fn buttons(&self) -> impl Iterator<Item = (GroupAction, Rect)> + '_ {
         let (right, y) = (self.rect.right() - m::CELL_PAD - BUTTON / 2.0, self.middle());
         let button = move |at: usize| Rect::from_center_size(v2(right - at as f32 * BUTTON, y), v2(BUTTON, BUTTON));
-        self.fold.actions().iter().enumerate().map(move |(at, &action)| (action, button(at)))
+        let offered = self.fold.actions().iter().copied().filter(|&action| self.actions.allows(action));
+        offered.enumerate().map(move |(at, action)| (action, button(at)))
     }
 
     /// The action whose button is at `p`.
@@ -101,7 +123,7 @@ impl GroupHead {
     }
 
     /// Paints the head; `hovered` is the action under the pointer.
-    fn paint(&self, painter: &mut Painter, text: &HeadText<'_>, hovered: Option<GroupAction>, p: &Palette) {
+    pub fn paint(&self, painter: &mut Painter, text: &HeadText<'_>, hovered: Option<GroupAction>, p: &Palette) {
         let y = self.middle();
         // Where the buttons begin: the text and the line end before it.
         let buttons_left = self.buttons().map(|(_, button)| button.left()).fold(self.rect.right(), f32::min);
@@ -172,7 +194,7 @@ impl ListCore {
         let layout = vp.layout();
         let group = layout.group_at(vp.to_content(p), n)?;
         let fold = GroupFold::of(layout.groups().rows(group, n));
-        let head = GroupHead::new(layout.group_head(group, n).translate(vp.origin()), fold);
+        let head = GroupHead::new(layout.group_head(group, n).translate(vp.origin()), fold, HeadActions::FoldAndSelect);
         head.action_at(p).map(|action| GroupHit { group, action })
     }
 }
@@ -209,6 +231,26 @@ pub(super) fn paint_heads(rcx: &mut RowsCx<'_, '_>, painter: &mut Painter, frame
         };
         let hovered = hovered.filter(|hit| hit.group == group).map(|hit| hit.action);
         let fold = GroupFold::of(starts.rows(group, n));
-        painter.clipped(clip, |pt| GroupHead::new(rect, fold).paint(pt, &text, hovered, ic.palette));
+        let head = GroupHead::new(rect, fold, HeadActions::FoldAndSelect);
+        painter.clipped(clip, |pt| head.paint(pt, &text, hovered, ic.palette));
+    }
+}
+
+/// Writes the text of a head that `listing` alone names into `out`: a fixed name, a size or date group, or an
+/// extension's type (the system's name, as the details view's Type column shows it). A tag's name and a duplicate
+/// group's title are the list's to name: they write nothing here.
+pub fn listing_label(listing: &Listing, label: GroupLabel, icons: &mut dyn ItemIcons, out: &mut String) {
+    match label {
+        GroupLabel::Text(label) => out.push_str(filemar_i18n::t(label)),
+        GroupLabel::Size(g) => out.push_str(filemar_i18n::t(g.label())),
+        GroupLabel::Date(g) => out.push_str(filemar_i18n::t(g.label())),
+        GroupLabel::Extension(id) => {
+            let ty = FileType::File(id.and_then(|id| listing.extensions().get(id)).cloned());
+            match icons.type_name(&ty) {
+                Some(name) => out.push_str(name),
+                None => super::type_fallback(&ty, out),
+            }
+        }
+        GroupLabel::Tag(_) | GroupLabel::Duplicate(_) => {}
     }
 }

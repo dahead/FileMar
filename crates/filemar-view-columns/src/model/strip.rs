@@ -2,6 +2,7 @@
 
 use super::{ColumnId, ColumnWidth};
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_view::layout::GroupIx;
 
 /// The geometry of the strip in one frame: the columns side by side from the view's left edge, each as wide as
 /// its folder has it, scrolled sideways by `scroll`.
@@ -20,10 +21,19 @@ pub(crate) enum StripHit {
     Divider(ColumnId),
     /// Row `row` of column `column`.
     Row { column: ColumnId, row: usize },
+    /// The button in the head of group `group` of column `column` that collapses the group or shows it again.
+    Fold { column: ColumnId, group: GroupIx },
     /// Column `column`, beside its rows.
     Column(ColumnId),
     /// The free ground beside the columns, or outside the view.
     Outside,
+}
+
+/// What of a side column is under the pointer: a row, or the fold button of a group's head.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SideSpot {
+    Row(usize),
+    Fold(GroupIx),
 }
 
 impl Strip {

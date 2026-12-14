@@ -1,20 +1,24 @@
 //! One frame of the column view: the strip's columns, each folder on the way and the folder under the cursor in a
-//! column of its own rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; a line of
-//! text for an empty folder and for one that cannot be read), and the active column with the list's rows.
+//! column of its own rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; the groups'
+//! heads of "Group by"; a line of text for an empty folder and for one that cannot be read), and the active column
+//! with the list's rows.
 
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
-use crate::model::{ColumnId, ColumnRole, ColumnWidth, IconSize, SideState, Strip, StripHit};
+use crate::model::{ColumnId, ColumnRole, ColumnWidth, IconSize, SideSpot, SideState, Strip, StripHit};
 use crate::sides::{DropAt, SideColumn};
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
+use filemar_fs::listing::{Row, Rows};
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
+use filemar_view::layout::{GroupIx, Layout};
 use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
+use filemar_view::rows::{GroupAction, HeadText, listing_label};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, with_icons};
 use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Window};
@@ -33,8 +37,8 @@ pub(crate) struct SideFrame<'a> {
 /// What of a side column is marked in a frame.
 #[derive(Clone, Copy)]
 pub(crate) struct RowMarks {
-    /// The row under the pointer.
-    hovered: Option<usize>,
+    /// The row or group head's fold button under the pointer.
+    hovered: Option<SideSpot>,
     /// Where a file drag over the column would land.
     drop: Option<DropAt>,
 }
@@ -112,7 +116,7 @@ impl Columns {
                 for (id, side) in self.sides.columns_mut() {
                     if strip.shows(id) {
                         let marks = RowMarks {
-                            hovered: hover.and_then(|(column, row)| (column == id).then_some(row)),
+                            hovered: hover.and_then(|(column, spot)| (column == id).then_some(spot)),
                             drop: self.drop.and_then(|(column, at)| (column == id).then_some(at)),
                         };
                         side.paint(pt, &mut ic, strip.column(id), marks, &frame);
@@ -199,7 +203,7 @@ impl SideColumn {
     ) {
         let p = ic.palette;
         let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
-        (self.body, self.row_h) = (body, tc::row_height(f.icon));
+        self.body = body;
         if drop == Some(DropAt::Column) {
             pt.stroke(body.shrink2(v2(1.0, 1.0)), m::RADIUS_CONTROL as f32, 1.0, p.accent);
         }
@@ -213,34 +217,35 @@ impl SideColumn {
             }
             SideState::Ready(side) => side,
         };
-        let (listing, shown) = (side.listing(), side.shown());
+        let listing = side.listing();
         let ink = match self.role {
             ColumnRole::Ancestor { .. } => p.text,
             ColumnRole::Peek => p.text_secondary,
         };
-        let row_h = tc::row_height(f.icon);
         let width = (body.width() - 2.0 * m::LIST_MARGIN).max(0.0);
         let top = m::LIST_MARGIN;
-        self.scroll.update(v2(body.width(), 2.0 * top + shown.len() as f32 * row_h), body.size());
+        let row_h = tc::row_height(f.icon);
+        self.layout = Layout::Details { row_h, top, width, groups: self.rows.starts().clone() };
+        let n = self.rows.items().len();
+        self.scroll.update(self.layout.content_size(n, body.size()), body.size());
         if std::mem::take(&mut self.reveal)
             && let Some(at) = self.marked
         {
-            let row = Rect::from_min_size(v2(m::LIST_MARGIN, top + at as f32 * row_h), v2(width, row_h));
-            self.scroll.show(row, 0.0);
+            self.scroll.show(self.layout.item_rect(Row::new(at)), 0.0);
         }
-        let offset = self.scroll.offset.y;
-        let first = ((offset - top) / row_h).floor().max(0.0) as usize;
-        let last = (((offset + body.height() - top) / row_h).ceil().max(0.0) as usize).min(shown.len());
+        let origin = self.origin();
+        let visible = self.layout.visible(Rect::from_min_size(self.scroll.offset, body.size()), n);
         pt.clipped(body, |pt| {
-            for (at, &item) in shown.iter().enumerate().take(last).skip(first) {
+            for row in visible {
+                let (at, item) = (row.as_usize(), self.rows.items()[row.as_usize()]);
                 let it = listing.item(item);
-                let min = v2(body.left() + m::LIST_MARGIN, body.top() + top + at as f32 * row_h - offset);
-                let row = Rect::from_min_size(min, v2(width, row_h));
+                let row = self.layout.item_rect(row).translate(origin);
                 let mut under = p.content;
                 if drop == Some(DropAt::Row(at)) {
                     let state = ItemState { drop_target: true, ..Default::default() };
                     under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
-                } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(at)) {
+                } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(SideSpot::Row(at)))
+                {
                     under = fill;
                     pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
                 }
@@ -261,8 +266,27 @@ impl SideColumn {
                     arrow(pt, row, p.text_tertiary);
                 }
             }
+            self.paint_heads(pt, ic, visible, hovered);
         });
         self.scroll.paint(pt, body, f.pointer, p);
+    }
+}
+
+impl SideColumn {
+    /// Paints the heads of the groups beside the `visible` rows; `hovered` names the fold button under the pointer.
+    fn paint_heads(&self, pt: &mut Painter, ic: &mut IconCtx, visible: Rows, hovered: Option<SideSpot>) {
+        let SideState::Ready(side) = &self.state else { return };
+        let Some((first, last)) = self.rows.starts().beside(visible) else { return };
+        let mut label = String::new();
+        for (g, head) in self.rows.heads().iter().enumerate().take(last.as_usize() + 1).skip(first.as_usize()) {
+            let group = GroupIx::new(g);
+            label.clear();
+            listing_label(side.listing(), head.label, &mut *ic.icons, &mut label);
+            // Side columns are not grouped by tags or duplicates: no tag colors, and every head shows its count.
+            let text = HeadText { label: &label, count: Some(head.rows), tag: None };
+            let over = (hovered == Some(SideSpot::Fold(group))).then_some(GroupAction::ToggleCollapsed);
+            self.head(group).paint(pt, &text, over, ic.palette);
+        }
     }
 }
 

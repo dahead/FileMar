@@ -8,6 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 filemar-core.workspace = true
 filemar-fs.workspace = true
 filemar-i18n.workspace = true

@@ -5,7 +5,7 @@
 use super::super::core::ListCore;
 use super::super::layout::GroupStarts;
 use super::super::view_host::ItemIcons;
-use filemar_fs::listing::{self, GroupLabel};
+use filemar_fs::listing::{self, GroupBy, GroupLabel};
 use filemar_fs::tags::TagSet;
 use std::any::{Any, TypeId};
 
@@ -30,6 +30,8 @@ pub trait RowFacts {
 /// The groups of the list's shown order, as a view lays them out and paints their heads.
 #[derive(Clone, Copy)]
 pub struct ShownGroups<'a> {
+    /// "Group by" of the list's look, also while the shown view passes it.
+    pub by: GroupBy,
     /// The groups' heads, in display order.
     pub heads: &'a [listing::GroupHead],
     /// Where each group starts in the shown order.

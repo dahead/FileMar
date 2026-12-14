@@ -18,7 +18,7 @@ mod widths;
 pub use crate::columns::type_fallback;
 pub use band::Band;
 pub use facts::{RowFacts, ShownGroups, part_of};
-pub use groups::{GroupAction, GroupFold, GroupHead, GroupHit};
+pub use groups::{GroupAction, GroupFold, GroupHead, GroupHit, HeadActions, HeadText, listing_label};
 pub use header::{ColumnWidth, Header, ShownColumn};
 pub use header_input::{Click, HeaderUse, reorder};
 pub use list_kind::{ListColumns, ListKind};

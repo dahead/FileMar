@@ -127,8 +127,8 @@ pub(crate) struct Columns {
     resize: Option<Resize>,
     /// The folder whose column the next paint fits to its names (a double click on its divider).
     fit: Option<LocalPath>,
-    /// The side column's row under the pointer.
-    hover: Option<(ColumnId, usize)>,
+    /// What of a side column is under the pointer: a row or a group head's fold button.
+    hover: Option<(ColumnId, model::SideSpot)>,
     /// Where a file drag over a side column would land.
     drop: Option<(ColumnId, sides::DropAt)>,
     /// The side column whose scroll bar the pointer drags.

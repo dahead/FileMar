@@ -9,13 +9,13 @@ use super::super::interaction::TypeAhead;
 use super::ListInfo;
 use crate::compared::Checksum;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::listing::{FileType, GroupLabel, ItemIx};
+use filemar_fs::listing::{GroupLabel, ItemIx};
 use filemar_fs::search::LineMatch;
 use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 use filemar_platform::TrashEntry;
 use filemar_view::core::{IndexStamp, ListCore};
-use filemar_view::rows::{RowFacts, ShownGroups, part_of, type_fallback};
+use filemar_view::rows::{RowFacts, ShownGroups, listing_label, part_of};
 use filemar_view::view_host::ItemIcons;
 use std::any::{Any, TypeId};
 
@@ -69,26 +69,19 @@ impl RowFacts for ListInfo<'_> {
     }
 
     fn groups(&self) -> ShownGroups<'_> {
-        ShownGroups { heads: self.grouping.heads(), starts: self.grouping.starts_ref() }
+        ShownGroups { by: self.grouping.by(), heads: self.grouping.heads(), starts: self.grouping.starts_ref() }
     }
 
     fn group_label(&self, core: &ListCore, label: GroupLabel, icons: &mut dyn ItemIcons, out: &mut String) {
         match label {
-            GroupLabel::Text(label) => out.push_str(filemar_i18n::t(label)),
-            GroupLabel::Size(g) => out.push_str(filemar_i18n::t(g.label())),
-            GroupLabel::Date(g) => out.push_str(filemar_i18n::t(g.label())),
             GroupLabel::Tag(bit) => out.push_str(self.annotations.tags().name(bit).map_or("", |n| n.as_str())),
             GroupLabel::Duplicate(g) => {
                 if let Some(group) = self.compare_result(core).and_then(|r| r.groups.get(g.index())) {
                     out.push_str(&crate::compared::group_title(&group.hash, group.files.len(), group.size));
                 }
             }
-            GroupLabel::Extension(id) => {
-                let ty = FileType::File(id.and_then(|id| core.listing().extensions().get(id)).cloned());
-                match icons.type_name(&ty) {
-                    Some(name) => out.push_str(name),
-                    None => type_fallback(&ty, out),
-                }
+            GroupLabel::Text(_) | GroupLabel::Size(_) | GroupLabel::Date(_) | GroupLabel::Extension(_) => {
+                listing_label(core.listing(), label, icons, out);
             }
         }
     }

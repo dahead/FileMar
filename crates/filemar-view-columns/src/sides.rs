@@ -9,15 +9,17 @@
 //! trash, a tag, search results) have no side columns.
 
 use crate::model::{
-    ColumnChain, ColumnId, ColumnRole, ListingCache, ListingRules, ReadFailure, SideListing, SideState, read_side,
+    CollapsedGroups, ColumnChain, ColumnId, ColumnRole, ListingCache, ListingRules, ReadFailure, SideGrouping,
+    SideListing, SideRows, SideState, read_side,
 };
 use crate::theme as tc;
 use filemar_core::navigation::FavoriteTarget;
-use filemar_fs::listing::Hidden;
+use filemar_fs::listing::{Hidden, Row};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::core::ListCore;
+use filemar_view::layout::{GroupIx, GroupStarts, Layout};
+use filemar_view::rows::{GroupAction, GroupFold, GroupHead, HeadActions};
 use filemar_view::scan_job::{Feed, OfRun, ScanJob};
 use filemar_view::scroll::ScrollState;
 use filemar_view::view_cx::ViewMut;
@@ -39,15 +41,19 @@ pub(crate) struct SideColumn {
     pub(crate) folder: LocalPath,
     pub(crate) role: ColumnRole,
     pub(crate) state: SideState,
+    /// The groups the user collapsed in the column.
+    pub(crate) collapsed: CollapsedGroups,
+    /// What the column shows of its listing: the items of its open groups and the groups' heads.
+    pub(crate) rows: SideRows,
     /// The position of the item the way leads through among the shown ones, if it is shown.
     pub(crate) marked: Option<usize>,
     pub(crate) scroll: ScrollState,
     /// The marked row is brought into view at the next paint that shows items.
     pub(crate) reveal: bool,
-    /// The column without the hairline at its right edge, in window coordinates, and the height of its rows, in
-    /// the last paint.
+    /// The column without the hairline at its right edge, in window coordinates, and where its rows and groups'
+    /// heads lay in it (in content coordinates), in the last paint.
     pub(crate) body: Rect,
-    pub(crate) row_h: f32,
+    pub(crate) layout: Layout,
     /// The reading of the folder, and what it reads (or last read) for.
     job: ScanJob<ReadFor>,
 }
@@ -82,7 +88,7 @@ impl SideColumn {
         let mut column = SideColumn::empty(folder, role);
         if let Some(side) = kept {
             column.state = SideState::Ready(side);
-            column.mark();
+            column.arrange();
         }
         column
     }
@@ -92,27 +98,66 @@ impl SideColumn {
             folder,
             role,
             state: SideState::Loading,
+            collapsed: CollapsedGroups::default(),
+            rows: SideRows::default(),
             marked: None,
             scroll: ScrollState::default(),
             reveal: true,
             body: Rect::default(),
-            row_h: m::LIST_ROW_HEIGHT,
+            layout: Layout::Details {
+                row_h: m::LIST_ROW_HEIGHT,
+                top: m::LIST_MARGIN,
+                width: 0.0,
+                groups: GroupStarts::none(),
+            },
             job: ScanJob::default(),
         }
     }
 
+    /// Where the column's content starts in the window in the last paint.
+    pub(crate) fn origin(&self) -> V2 {
+        self.body.min - self.scroll.offset
+    }
+
+    /// Window point `p` lies on the column's rows, not on its scroll bar.
+    fn on_rows(&self, p: V2) -> bool {
+        matches!(self.state, SideState::Ready(_)) && self.body.contains(p) && !self.scroll.on_bar(p)
+    }
+
     /// The row under window point `p`, not on the scroll bar.
     pub(crate) fn row_at(&self, p: V2) -> Option<usize> {
-        let SideState::Ready(side) = &self.state else { return None };
-        if !self.body.contains(p) || self.scroll.on_bar(p) {
+        if !self.on_rows(p) {
             return None;
         }
-        let x = p.x - self.body.left();
-        if x < m::LIST_MARGIN || x > self.body.width() - m::LIST_MARGIN {
+        let n = self.rows.items().len();
+        self.layout.hit(p - self.origin(), n).map(Row::as_usize).filter(|&row| row < n)
+    }
+
+    /// The group whose head's fold button is under window point `p`.
+    pub(crate) fn fold_at(&self, p: V2) -> Option<GroupIx> {
+        if !self.on_rows(p) {
             return None;
         }
-        let at = ((p.y - self.body.top() - m::LIST_MARGIN + self.scroll.offset.y) / self.row_h).floor();
-        (at >= 0.0 && (at as usize) < side.shown().len()).then_some(at as usize)
+        let n = self.rows.items().len();
+        let group = self.layout.group_at(p - self.origin(), n)?;
+        let action = self.head(group).action_at(p);
+        (action == Some(GroupAction::ToggleCollapsed)).then_some(group)
+    }
+
+    /// The head of group `group` on screen, in the last paint's layout: it offers only folding, as the column's
+    /// rows select nothing.
+    pub(crate) fn head(&self, group: GroupIx) -> GroupHead {
+        let n = self.rows.items().len();
+        let fold = GroupFold::of(self.rows.starts().rows(group, n));
+        GroupHead::new(self.layout.group_head(group, n).translate(self.origin()), fold, HeadActions::FoldOnly)
+    }
+
+    /// Collapses group `group` or shows its items again.
+    pub(crate) fn toggle_group(&mut self, group: GroupIx) {
+        if let Some(label) = self.rows.label(group) {
+            self.collapsed.toggle(label);
+            self.arrange();
+        }
     }
 
     /// The names of the shown items (none while the folder is not read).
@@ -121,13 +166,13 @@ impl SideColumn {
             SideState::Ready(side) => Some(side),
             SideState::Loading | SideState::Failed(_) => None,
         };
-        side.into_iter().flat_map(|side| side.shown().iter().map(|&item| side.listing().name(item)))
+        side.into_iter().flat_map(|side| self.rows.items().iter().map(|&item| side.listing().name(item)))
     }
 
     /// The item shown in row `row`.
     pub(crate) fn item(&self, row: usize) -> Option<SideItem> {
         let SideState::Ready(side) = &self.state else { return None };
-        let (listing, &item) = (side.listing(), side.shown().get(row)?);
+        let (listing, &item) = (side.listing(), self.rows.items().get(row)?);
         let name = listing.os_name(item).to_os_string();
         Some(SideItem { path: self.folder.join(&name), name, is_dir: listing.item(item).is_dir() })
     }
@@ -141,10 +186,21 @@ impl SideColumn {
         }
     }
 
-    /// Finds the marked row again (the role or the items changed).
+    /// Makes the rows the column shows from its listing and its collapsed groups, and finds the marked row again.
+    fn arrange(&mut self) {
+        self.rows = match &self.state {
+            SideState::Ready(side) => SideRows::of(side, &self.collapsed),
+            SideState::Loading | SideState::Failed(_) => SideRows::default(),
+        };
+        self.mark();
+    }
+
+    /// Finds the marked row again (the role or the rows changed); an item in a collapsed group is not marked.
     fn mark(&mut self) {
         self.marked = match (&self.role, &self.state) {
-            (ColumnRole::Ancestor { child }, SideState::Ready(side)) => side.position(child),
+            (ColumnRole::Ancestor { child }, SideState::Ready(side)) => {
+                side.find(child).and_then(|item| self.rows.items().iter().position(|&i| i == item))
+            }
             (ColumnRole::Ancestor { .. }, SideState::Loading | SideState::Failed(_)) | (ColumnRole::Peek, _) => None,
         };
     }
@@ -182,15 +238,20 @@ impl SideColumn {
             Ok(side) => SideState::Ready(Arc::new(side)),
             Err(failure) => SideState::Failed(failure),
         };
-        self.mark();
+        self.arrange();
         true
     }
 }
 
 /// The rules the list's own items are shown by.
-fn rules_of(core: &ListCore) -> ListingRules {
-    let shown = core.shown();
-    ListingRules { sort: shown.sort(), folders: shown.folders(), hidden: Hidden::from_show_hidden(shown.show_hidden()) }
+fn rules_of(vcx: &ViewMut<'_>) -> ListingRules {
+    let shown = vcx.core.shown();
+    ListingRules {
+        sort: shown.sort(),
+        folders: shown.folders(),
+        hidden: Hidden::from_show_hidden(shown.show_hidden()),
+        groups: SideGrouping::of(vcx.row_facts().groups().by),
+    }
 }
 
 #[derive(Default)]
@@ -279,7 +340,7 @@ impl Sides {
         let host = vcx.host();
         let (locations, favorites) = (host.locations(cx), &host.prefs(cx).favorites);
         let starts = locations.len() + favorites.len();
-        let rules = rules_of(vcx.core);
+        let rules = rules_of(vcx);
         let anew = !self.made_for.as_ref().is_some_and(|(made, n)| *made == folder && *n == starts);
         if anew {
             // The navigation pane's places: the locations, and the favorites that are folders on this computer.

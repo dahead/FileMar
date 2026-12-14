@@ -2380,6 +2380,7 @@ dependencies = [
 name = "filemar-view-columns"
 version = "0.1.20"
 dependencies = [
+ "chrono",
  "filemar-core",
  "filemar-fs",
  "filemar-i18n",

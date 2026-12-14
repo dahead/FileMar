@@ -35,8 +35,9 @@ Offen:
     als Zeile zwischen den randlosen Kacheln; Pfeiltasten über Gruppengrenzen und Einklappen kommen vom Raster.
   - **Spalten** (entschieden am 2026-12-14): jede Spalte gruppiert ihre eigenen Elemente. Die aktive Spalte nutzt
     das Details-Layout der Liste, das Gruppen schon kann, bisher aber leere bekommt. Die Eltern- und die
-    Vorschauspalten malt die Ansicht selbst; sie brauchen die Gruppen ihres Ordners und denselben Kopf. Zu klären:
-    ob Einklappen und „Markierung umkehren" auch dort gehen oder nur in der aktiven Spalte.
+    Vorschauspalten malt die Ansicht selbst; sie brauchen die Gruppen ihres Ordners und denselben Kopf. Entschieden
+    am 2026-12-14: ihr Kopf hat nur den Pfeil zum Einklappen, „Markierung umkehren" fehlt, weil dort nichts markiert
+    wird.
   - Phasen, je ein Commit: (1) das Merkmal am `ViewSpec` statt der Abfrage auf klassische Modi, ohne sichtbare
     Änderung; (2) Musik und Videos zeigen Gruppen; (3) die aktive Spalte der Spaltenansicht; (4) die Eltern- und
     Vorschauspalten.
@@ -44,6 +45,12 @@ Offen:
     `ViewSpec`; die Ansichten lesen die Gruppen der Liste über `RowFacts::groups`. In Musik und Videos beginnt jede
     Gruppe eine neue Zeile randloser Kacheln unter ihrem Kopf, Einklappen und „Markierung umkehren" gehen wie in den
     klassischen Ansichten.
+  - Phasen 3 und 4 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Die aktive Spalte gruppiert wie die
+    Detailansicht. Die Eltern- und Vorschauspalten gruppieren ihren Ordner selbst (`SideGrouping`, beim Lesen auf
+    dem Worker) und liegen dafür im selben Details-Layout wie die aktive Spalte; eingeklappte Gruppen gelten je
+    Spalte, solange sie ihren Ordner zeigt. Nach Tags und Duplikaten gruppieren sie nicht, weil sie keine Tags
+    lesen: dann bleiben sie ungruppiert. Nach Typ bildet dort jede Endung eine eigene Gruppe, auch wenn zwei
+    Endungen denselben Typnamen haben (die Liste fasst sie über die Typnamen der Icons zusammen).
 
 ## 2. Ansicht für Videoordner
 
