@@ -115,16 +115,6 @@ Zu klären:
 - **Außerhalb von Repositories:** die Ansicht ist ausgegraut oder die Spalten bleiben leer.
 - **Befehle:** nur anzeigen, oder auch Stagen, Verwerfen und Diff? Vorerst nur anzeigen.
 
-## 12. Programm-Icon
-
-Gemeldet am 2026-12-12: der blaue Rahmen des alten Icons wirkte störend, und in der Taskleiste von Windows fiel das
-Ordnerfenster darin nicht genug auf.
-
-Gebaut am 2026-12-14: das neue Icon zeigt den Nachtmahr, einen kleinen lila Alb mit Hörnern, der hinter der Kante
-eines goldenen Ordners hervorschaut. Eine helle Umrandung hebt Ohren und Hörner auf dunklem
-Grund ab; 16 bis 24 px haben eine eigene, vereinfachte Fassung. Es ist Programm-, Taskleisten- und Tray-Icon, Logo der
-README und steht groß auf der Seite „Über filemar". Die Quellen sind zwei SVGs, `make icons` erzeugt daraus PNG und ICO.
-
 ## 14. Kontextmenü aufräumen
 
 - **Später:** in den Einstellungen wählbar, was im Kontextmenü steht und was in „Mehr“ liegt.
@@ -164,10 +154,6 @@ ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen tei
 Gefunden am 2026-12-13 beim Lesen des Codes (nicht im Programm nachgestellt). „Geprüft“ heißt: im Code
 nachvollzogen.
 
-- **Zwei Prozesse überschreiben einander den Tag-Index** (geprüft): `single_instance` ist am Anfang aus, zwei
-  Prozesse sind also üblich. Jeder Prozess schreibt seinen ganzen Tag-Index nach `tags.json` (`tag_index`),
-  Getaggtes des anderen fällt aus den Tag-Ansichten, bis seine Ordner wieder gelesen werden. (Die Einstellungen
-  führt jeder Prozess vor dem Schreiben mit der Datei zusammen.)
 - **Ein selbst überwachter Unterordner verschluckt die Änderung des Elternordners** (geprüft,
   `FolderWatch::changed`): ist der Pfad eines Ereignisses selbst ein überwachter Ordner, wird nur er als geändert
   markiert; wegen des `else if` bekommt der ebenfalls überwachte Elternordner den Eintrag nicht. Beispiel: die

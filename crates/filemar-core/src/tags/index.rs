@@ -1,13 +1,14 @@
 //! The tag index: which items carry tags, with their tags. A cache in the config folder (`tags.json`, saved as
 //! path → stored value) for the view of all items with a tag, since attributes cannot be searched; the files stay
 //! the truth. It learns from what filemar writes and from every folder whose tags a list reads. Paths that are not
-//! valid Unicode are not indexed.
+//! valid Unicode are not indexed. Several filemar processes share the file: each joins in what the others wrote
+//! ([`TagIndex::join`]).
 
 use super::item::ItemTags;
 use filemar_fs::path::{FileName, LocalPath, PathCase, PathKey};
 use filemar_fs::tags::TagId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Tagged items by path key ([`PathCase::path_key`]). Set the path case after loading.
 #[derive(Clone, Debug, Default)]
@@ -97,6 +98,31 @@ impl TagIndex {
         changed |= !gone.is_empty();
         for key in gone {
             self.items.remove(&key);
+        }
+        self.version += u64::from(changed);
+        changed
+    }
+
+    /// Takes in what another process wrote to the index file: `base` is the file as this process last read or wrote
+    /// it, `theirs` as it is now, both keyed for this index's path case. An item this process changed since `base`
+    /// (tagged, retagged, untagged, moved) stays as it is here, every other one follows `theirs`. Returns whether the
+    /// index changed.
+    pub fn join(&mut self, base: &TagIndex, theirs: &TagIndex) -> bool {
+        let keys: BTreeSet<&PathKey> = base.items.keys().chain(theirs.items.keys()).collect();
+        let mut changed = false;
+        for key in keys {
+            let mine = self.items.get(key);
+            if mine != base.items.get(key) {
+                continue;
+            }
+            match theirs.items.get(key) {
+                Some(item) if mine != Some(item) => {
+                    self.items.insert(key.clone(), item.clone());
+                    changed = true;
+                }
+                Some(_) => {}
+                None => changed |= self.items.remove(key).is_some(),
+            }
         }
         self.version += u64::from(changed);
         changed

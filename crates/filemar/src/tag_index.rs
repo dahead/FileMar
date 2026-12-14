@@ -1,15 +1,19 @@
 //! The tag index (core `tags::index`) on a thread of its own: it is read from the config folder there, learns what
 //! the lists read and what filemar writes, answers which items carry a tag, and is written back a few seconds
-//! after the last change and at exit. The UI thread only sends messages and never waits for the file.
+//! after the last change and at exit. The UI thread only sends messages and never waits for the file. Other filemar
+//! processes write the same file: before writing and before answering which items carry a tag, the thread joins in
+//! what they wrote since it last read or wrote the file (core `TagIndex::join`).
 
 use crate::app_state::notices::{StoreNotice, StoreNotices};
 use filemar_core::store;
 use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_core::tags::{ItemTags, TagIndex};
 use filemar_fs::path::{FileName, LocalPath, PathCase};
+use filemar_fs::stamp::FileStamp;
 use filemar_fs::tags::TagId;
 use futures::channel::oneshot;
 use gpui::{App, BorrowAppContext as _, Global};
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
@@ -97,6 +101,8 @@ impl TagIndexService {
             filemar_ui_base::trace::load_report(StoredFile::TagIndex, &report);
             let _ = report_tx.send(report);
             index.set_case(case);
+            let stamp = FileStamp::read(&file).ok();
+            let mut disk = OnDisk { file, case, index: index.clone(), stamp };
             let mut saved = index.version();
             loop {
                 let msg = if index.version() == saved {
@@ -107,12 +113,20 @@ impl TagIndexService {
                 match msg {
                     Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => {
                         if index.version() != saved {
-                            save(&index, &file);
+                            disk.save(&mut index);
                         }
                         return;
                     }
-                    Ok(msg) => handle(&mut index, msg),
-                    Err(RecvTimeoutError::Timeout) => saved = save(&index, &file),
+                    Ok(msg) => {
+                        // A question changes the index only by what other processes wrote: with nothing of this
+                        // process unsaved, the file already holds all of it.
+                        let unchanged = index.version() == saved && matches!(msg, Msg::With(..) | Msg::Under(..));
+                        handle(&mut index, &mut disk, msg);
+                        if unchanged {
+                            saved = index.version();
+                        }
+                    }
+                    Err(RecvTimeoutError::Timeout) => saved = disk.save(&mut index),
                 }
             }
         });
@@ -156,7 +170,7 @@ pub(crate) fn watch(cx: &mut App) {
     .detach();
 }
 
-fn handle(index: &mut TagIndex, msg: Msg) {
+fn handle(index: &mut TagIndex, disk: &mut OnDisk, msg: Msg) {
     match msg {
         Msg::SyncFolder(folder, tagged) => {
             index.sync_folder(&folder, tagged.iter().map(|(n, t)| (n, t)));
@@ -168,19 +182,56 @@ fn handle(index: &mut TagIndex, msg: Msg) {
         Msg::Remove(path) => index.remove(&path),
         Msg::Clear => index.clear(),
         Msg::With(tag, reply) => {
+            disk.take_in(index);
             let _ = reply.send(index.paths_with(&tag));
         }
         Msg::Under(folder, reply) => {
+            disk.take_in(index);
             let _ = reply.send(index.under(&folder));
         }
         Msg::Stop => {}
     }
 }
 
-/// Writes the index (when allowed) and returns the version that is on disk now.
-fn save(index: &TagIndex, file: &std::path::Path) -> u64 {
-    if let Err(e) = store::save(file, index) {
-        filemar_ui_base::notice::error(filemar_i18n::tf!("tags.index_cannot_saved", e));
+/// The index file as this process last read or wrote it, so what other processes wrote since can be told from what
+/// this one changed.
+struct OnDisk {
+    file: PathBuf,
+    case: PathCase,
+    /// The file's items then.
+    index: TagIndex,
+    /// The file's stamp then (`None`: there was no file).
+    stamp: Option<FileStamp>,
+}
+
+impl OnDisk {
+    /// Joins into `index` what another process wrote to the file since this process last read or wrote it. A file
+    /// that cannot be read in full is left out: it would look as if every item had been untagged.
+    fn take_in(&mut self, index: &mut TagIndex) {
+        let stamp = FileStamp::read(&self.file).ok();
+        if stamp == self.stamp {
+            return;
+        }
+        self.stamp = stamp;
+        let (mut theirs, report): (TagIndex, _) = store::load(&self.file);
+        if !report.is_clean() {
+            return;
+        }
+        theirs.set_case(self.case);
+        index.join(&self.index, &theirs);
+        self.index = theirs;
     }
-    index.version()
+
+    /// Writes `index` with what other processes wrote joined in, and returns the version that is on disk now.
+    fn save(&mut self, index: &mut TagIndex) -> u64 {
+        self.take_in(index);
+        match store::save(&self.file, index) {
+            Ok(()) => {
+                self.index = index.clone();
+                self.stamp = FileStamp::read(&self.file).ok();
+            }
+            Err(e) => filemar_ui_base::notice::error(filemar_i18n::tf!("tags.index_cannot_saved", e)),
+        }
+        index.version()
+    }
 }
