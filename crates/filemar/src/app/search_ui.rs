@@ -49,7 +49,7 @@ impl SearchUi {
     /// Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I and the scope menu: the box gets the keyboard with `scope`.
     pub(super) fn focus_search(&mut self, scope: Scope, wcx: &mut WinCx<'_, '_>) {
         let Some(pane) = wcx.read.active_pane() else { return };
-        if wcx.read.tab_only() {
+        if !wcx.read.bar_mode().tool_bars() {
             return;
         }
         // The tab's bar acts on the tab's list.

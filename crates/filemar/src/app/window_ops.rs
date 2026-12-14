@@ -49,7 +49,8 @@ impl<'a> TabMoves<'a> {
         wcx: &mut WinCx<'_, '_, OwnTabs>,
     ) {
         let case = filemar_platform::current().path_case();
-        let showing = self.tabs.strip().tabs().iter().position(|t| t.shows_folder() && t.place().same(&folder, case));
+        let showing =
+            self.tabs.strip().tabs().iter().position(|t| t.kind().shows_place() && t.place().same(&folder, case));
         let Some(index) = showing else {
             let end = self.tabs.strip().tabs().len();
             let index = self.tabs.open(OpenTab::new(folder).at(end));

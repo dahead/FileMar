@@ -270,7 +270,7 @@ impl ShelfPart {
     /// The folder the shelf's items go to: the active list's, when it takes files.
     fn target(read: WinRead<'_>, cx: &App) -> Option<Place> {
         let tab = read.tabs().strip().active_tab();
-        if tab.is_jobs() || tab.terms().shell_tab() {
+        if !tab.kind().shows_list() {
             return None;
         }
         let pane = read.active_pane()?;

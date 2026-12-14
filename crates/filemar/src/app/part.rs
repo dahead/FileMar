@@ -5,6 +5,7 @@
 //! besides itself it reads through [`WinRead`] or asks for with a request.
 
 use super::Root;
+use super::bar_mode::BarMode;
 use super::command_state::CommandStates;
 use super::dialog;
 use super::dialog::Ask;
@@ -36,7 +37,7 @@ use std::path::PathBuf;
 /// every accessor gives all of it.
 #[derive(Clone, Copy)]
 pub(super) struct WinFacts {
-    tab_only: bool,
+    bar_mode: BarMode,
     popup_open: bool,
     /// A command bar button's drop-down is open.
     bar_menu_open: bool,
@@ -117,9 +118,9 @@ impl<'a, T> WinRead<'a, T> {
         self.id
     }
 
-    /// Full screen with the current tab only: the bars are hidden.
-    pub(super) fn tab_only(&self) -> bool {
-        self.facts.tab_only
+    /// Which bars and side panes the window shows.
+    pub(super) fn bar_mode(&self) -> BarMode {
+        self.facts.bar_mode
     }
 }
 
@@ -161,10 +162,7 @@ impl<'a> WinRead<'a> {
     /// Whether the command bar is shown (not for a shell tab or the jobs view, nor without bars).
     pub(super) fn command_bar_shown(&self, cx: &App) -> bool {
         let tab = self.tabs.strip().active_tab();
-        !self.facts.tab_only
-            && !tab.terms().shell_tab()
-            && !tab.is_jobs()
-            && SettingsStore::read(cx).layout.show_command_bar
+        self.facts.bar_mode.tool_bars() && tab.kind().shows_list() && SettingsStore::read(cx).layout.show_command_bar
     }
 
     /// Whether the command bar is shown and shows `group`.
@@ -292,10 +290,15 @@ impl Root {
         WinRead::of(&self.workspace, &self.id, self.panes.pane(), self.facts())
     }
 
+    /// Which bars and side panes the window shows.
+    pub(super) fn bar_mode(&self) -> BarMode {
+        BarMode::of(self.bars.frame().tab_only())
+    }
+
     /// What every read of the window holds besides the borrowed parts; taken before an accessor lends a part out.
     pub(super) fn facts(&self) -> WinFacts {
         WinFacts {
-            tab_only: self.bars.frame().tab_only(),
+            bar_mode: self.bar_mode(),
             popup_open: self.bars.menus().popup_open(),
             bar_menu_open: self.bars.menus().tools().is_open(),
             layout: WinLayout {

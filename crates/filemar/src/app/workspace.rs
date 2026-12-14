@@ -102,7 +102,7 @@ impl Workspace {
             }
             let moved_to = moved_items.iter().find_map(|(from, to)| tab.place().rebased(from, to, case));
             if tab.content().list().is_none()
-                && !tab.terms().shell_tab()
+                && tab.kind().shows_place()
                 && let Some(new) = moved_to
             {
                 tab.set_place(new);
@@ -138,7 +138,7 @@ impl Workspace {
     pub(super) fn show_compare_result(&mut self, id: JobId, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let place = Place::Compare(id);
         let strip = self.tabs.strip();
-        let index = match strip.tabs().iter().position(|t| *t.place() == place && !t.terms().shell_tab()) {
+        let index = match strip.tabs().iter().position(|t| *t.place() == place && t.kind().shows_place()) {
             Some(index) => index,
             None => {
                 let group = strip.active_tab().group().cloned();

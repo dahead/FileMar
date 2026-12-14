@@ -104,7 +104,7 @@ impl OpCards {
         let ops = Operations::get(cx);
         let count = ops.tasks().cards(id).count();
         // The jobs view shows every operation itself: no cards above it.
-        if count == 0 || wcx.read.tabs().strip().active_tab().is_jobs() {
+        if count == 0 || wcx.read.tabs().strip().active_tab().kind() == crate::tabs::TabKind::Jobs {
             return None;
         }
         let undo = undo.map(|op| {

@@ -6,6 +6,7 @@
 //! the command to its owner; the pane's actions are `NavPane::act`.
 
 use super::Root;
+use super::bar_mode::BarMode;
 use super::nav_pane;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
@@ -100,8 +101,8 @@ impl NavPane {
     }
 
     /// Gives the keyboard to the pane, starting at its first row (F6).
-    pub(super) fn focus_sidebar(&mut self, tab_only: bool, window: &mut Window, cx: &mut Context<Root>) {
-        if !SettingsStore::read(cx).layout.show_sidebar || tab_only {
+    pub(super) fn focus_sidebar(&mut self, bar_mode: BarMode, window: &mut Window, cx: &mut Context<Root>) {
+        if !SettingsStore::read(cx).layout.show_sidebar || !bar_mode.side_panes() {
             return;
         }
         self.sidebar.set_focus(Some(0));

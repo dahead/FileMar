@@ -5,8 +5,8 @@
 
 use super::part::{OwnTabs, WinCx, WindowRequest};
 use crate::list::{ListEvent, ListPane};
-use crate::tabs::TabId;
 use crate::tabs::Tabs;
+use crate::tabs::{TabId, TabKind};
 use filemar_fs::path::Place;
 use gpui::{AppContext as _, Subscription};
 
@@ -62,14 +62,16 @@ impl TabViews {
     fn ensure_view(&mut self, tabs: &mut Tabs, index: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let tab = tabs.strip_mut().tab_mut(index);
         // Shell tabs have no file list; the jobs view has its own view.
-        if tab.is_jobs() {
-            if tab.content().jobs().is_none() {
-                tab.content_mut().set_jobs(wcx.cx.new(crate::jobs::JobsView::new));
+        match tab.kind() {
+            TabKind::Jobs => {
+                if tab.content().jobs().is_none() {
+                    tab.content_mut().set_jobs(wcx.cx.new(crate::jobs::JobsView::new));
+                }
+                return;
             }
-            return;
-        }
-        if tab.content().list().is_some() || tab.terms().shell_tab() {
-            return;
+            TabKind::Shells => return,
+            TabKind::Folder if tab.content().list().is_some() => return,
+            TabKind::Folder => {}
         }
         let place = tab.place().clone();
         let id = tab.id();

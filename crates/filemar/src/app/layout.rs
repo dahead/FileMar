@@ -40,9 +40,8 @@ impl Render for Root {
         let settings = SettingsStore::read(cx);
         let p = theme::palette(settings.appearance.theme, window, cx);
         let (show_sidebar, show_status) = (settings.layout.show_sidebar, settings.layout.show_status_bar);
-        let bars = !self.bars.frame().tab_only();
-        // Full screen (F11) shows the tab bar unless the setting turns it off.
-        let tab_bar = bars && (settings.appearance.fullscreen_show_tabs || !window.is_fullscreen());
+        let bar_mode = self.bar_mode();
+        let tab_bar = bar_mode.title_bar(window.is_fullscreen(), settings);
         self.with_part(compare::at, window, cx, |c, wcx| c.sync(wcx.read, wcx.cx));
         if let Some(failure) = NetworkMonitor::get(cx).take_failure() {
             self.show_message(Notice::failure(failure), cx);
@@ -118,10 +117,10 @@ impl Render for Root {
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
-        if bars {
-            if tab_bar {
-                root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
-            }
+        if tab_bar {
+            root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
+        }
+        if bar_mode.tool_bars() {
             root = root.children(super::menu_bar::slot(self, p, window, cx)).child(self.bars.view(
                 Kind::NavBar,
                 self.panes.pane().sidebar_width(),
@@ -144,7 +143,7 @@ impl Render for Root {
             root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.result_bar(p, wcx)));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();
-        if bars && show_sidebar {
+        if bar_mode.side_panes() && show_sidebar {
             row = row.child(self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx));
         }
         let main = div()
@@ -160,11 +159,11 @@ impl Render for Root {
             .child(self.workspace.split.area_probe())
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.cards.render(p, t.undo.top(), wcx)));
         row = row.child(main);
-        if bars {
+        if bar_mode.side_panes() {
             row = row.children(self.panes.side_column(p, window, cx));
         }
         root = root.child(row);
-        if bars && show_status {
+        if bar_mode.status_bar() && show_status {
             root = root.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), cx));
         }
         let root = root

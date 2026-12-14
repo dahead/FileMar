@@ -48,10 +48,10 @@ impl ShelfPart {
         if filemar_ui_base::anim::transitions_off(settings) {
             return false;
         }
-        let target = if wcx.read.tab_only() {
-            None
-        } else if settings.layout.shelf_pinned {
-            self.panel.get().map(|b| Point::new(b.center().x, b.top() + px(m::TOOL_BUTTON / 2.0)))
+        let target = if settings.layout.shelf_pinned {
+            (self.panel.get())
+                .filter(|_| wcx.read.bar_mode().side_panes())
+                .map(|b| Point::new(b.center().x, b.top() + px(m::TOOL_BUTTON / 2.0)))
         } else if wcx.read.toolbar_group_shown(ToolbarGroup::Program, wcx.cx) {
             self.button.get().map(|b| b.center())
         } else {

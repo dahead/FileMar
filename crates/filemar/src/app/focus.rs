@@ -69,7 +69,7 @@ impl Root {
             }
             Pane::CommandBar => self.with_part(menus::at, window, cx, |m, wcx| m.tools_mut().enter(wcx.window, wcx.cx)),
             Pane::Sidebar => self
-                .with_part(nav_pane::at, window, cx, |p, wcx| p.focus_sidebar(wcx.read.tab_only(), wcx.window, wcx.cx)),
+                .with_part(nav_pane::at, window, cx, |p, wcx| p.focus_sidebar(wcx.read.bar_mode(), wcx.window, wcx.cx)),
             Pane::List => match halves {
                 Some((left, _)) => self.with_part(workspace::at, window, cx, |w, wcx| w.focus_half(left, wcx)),
                 None => self.focus_list(window, cx),
@@ -118,19 +118,18 @@ impl Root {
     /// Whether `pane` is shown and can take the keyboard.
     fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
         let tabs = &self.workspace.tabs;
-        // Full screen with the current tab only.
-        let tab_only = self.bars.frame().tab_only();
+        let bars = self.bar_mode();
         let tab = tabs.strip().active_tab();
         match pane {
-            Pane::Address => !tab_only,
-            Pane::Filter => !tab_only && tab.content().list().is_some(),
+            Pane::Address => bars.tool_bars(),
+            Pane::Filter => bars.tool_bars() && tab.content().list().is_some(),
             Pane::CommandBar => {
                 self.win_read().command_bar_shown(cx) && !super::toolbar_groups::stops(&[], cx).is_empty()
             }
-            Pane::Sidebar => !tab_only && SettingsStore::read(cx).layout.show_sidebar,
+            Pane::Sidebar => bars.side_panes() && SettingsStore::read(cx).layout.show_sidebar,
             Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
             Pane::Second => tabs.other_half().is_some(),
-            Pane::Preview => !tab_only && SettingsStore::read(cx).layout.show_preview,
+            Pane::Preview => bars.side_panes() && SettingsStore::read(cx).layout.show_preview,
             Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),
         }
     }

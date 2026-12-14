@@ -10,7 +10,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::tabs::OpenTab;
 use crate::tabs::Tabs;
-use crate::tabs::{TabId, TabScope};
+use crate::tabs::{TabId, TabKind, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::{ShellIx, TabTerminals};
 use crate::terminal::{TermEvent, TermSession, input};
@@ -119,7 +119,7 @@ impl<'a> Shells<'a> {
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
     pub(super) fn shell_tab_go(&mut self, path: LocalPath, cx: &mut App) -> bool {
         let tab = self.tabs.strip_mut().active_tab_mut();
-        if !tab.terms().shell_tab() {
+        if tab.kind() != TabKind::Shells {
             return false;
         }
         if let Some(s) = tab.terms().active_session().cloned() {
@@ -164,10 +164,10 @@ impl<'a> Shells<'a> {
             self.tabs.mark_changed();
             // An exited shell had the keyboard: the active tab's shell (shell tab) or its list takes it.
             if Self::focused_terminal(self.tabs, wcx.window, wcx.cx).is_none() {
-                let terms = self.tabs.strip().active_tab().terms();
-                match terms.active_session().filter(|_| terms.shell_tab()).cloned() {
-                    Some(s) => focus_session(Some(&s), wcx),
-                    None => self.activate(self.tabs.strip().active(), wcx),
+                let tab = self.tabs.strip().active_tab();
+                match (tab.kind(), tab.terms().active_session().cloned()) {
+                    (TabKind::Shells, Some(s)) => focus_session(Some(&s), wcx),
+                    _ => self.activate(self.tabs.strip().active(), wcx),
                 }
             }
         }
@@ -216,12 +216,15 @@ impl<'a> Shells<'a> {
     /// Ctrl+`: opens the default shell, shows hidden shells, focuses them, or hides them when they have the focus.
     fn toggle_shell(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let focused = Self::focused_terminal(self.tabs, wcx.window, wcx.cx).is_some();
-        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
+        let tab = self.tabs.strip_mut().active_tab_mut();
+        let kind = tab.kind();
+        let terms = tab.terms_mut();
         if terms.sessions().is_empty() {
             self.open_shell(None, ShellTarget::Pane, wcx);
             return;
         }
-        if focused && !terms.shell_tab() {
+        // Shells beside a list hide; a shell tab's shells are the tab.
+        if focused && kind != TabKind::Shells {
             terms.set_hidden(true);
             wcx.request(WindowRequest::FocusList);
         } else {
@@ -234,8 +237,10 @@ impl<'a> Shells<'a> {
 
     /// The command bar's shell button: hides visible shells of a folder tab, otherwise like Ctrl+`.
     pub(super) fn shell_button(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
-        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
-        if terms.visible() && !terms.shell_tab() {
+        let tab = self.tabs.strip_mut().active_tab_mut();
+        let kind = tab.kind();
+        let terms = tab.terms_mut();
+        if terms.visible() && kind != TabKind::Shells {
             terms.set_hidden(true);
             wcx.request(WindowRequest::FocusList);
             self.tabs.mark_changed();
@@ -266,13 +271,15 @@ impl<'a> Shells<'a> {
 
     /// Whether a Shell command can run now (`None` for other commands).
     pub(super) fn command_enabled(tabs: &Tabs, cmd: Cmd) -> Option<bool> {
-        let terms = tabs.strip().active_tab().terms();
+        let tab = tabs.strip().active_tab();
+        let terms = tab.terms();
         let has = terms.active_session().is_some();
+        let shell_tab = tab.kind() == TabKind::Shells;
         Some(match cmd {
             Cmd::RestartShell | Cmd::CloseShell | Cmd::ClearScrollback => has,
-            Cmd::MoveShellToTab => has && (!terms.shell_tab() || terms.sessions().len() > 1),
-            Cmd::MoveShellToFolderTab => has && terms.shell_tab(),
-            Cmd::ShellsBelow => !terms.shell_tab(),
+            Cmd::MoveShellToTab => has && (!shell_tab || terms.sessions().len() > 1),
+            Cmd::MoveShellToFolderTab => has && shell_tab,
+            Cmd::ShellsBelow => !shell_tab,
             _ => return None,
         })
     }
@@ -399,7 +406,7 @@ impl<'a> Shells<'a> {
     fn folder_tab_for(&mut self, folder: Option<&LocalPath>) -> usize {
         let case = filemar_platform::current().path_case();
         let tabs = self.tabs.strip().tabs();
-        let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab();
+        let is_folder_tab = |i: usize| tabs[i].kind() == TabKind::Folder;
         let shows = |i: usize| {
             folder.is_some_and(|folder| tabs[i].place().local_folder().is_some_and(|f| f.same(folder, case)))
         };
@@ -418,7 +425,7 @@ impl<'a> Shells<'a> {
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
     fn close_empty_shell_tabs(&mut self) {
         let empty: Vec<TabId> = (self.tabs.strip().tabs().iter())
-            .filter(|t| t.terms().shell_tab() && t.terms().sessions().is_empty())
+            .filter(|t| t.kind() == TabKind::Shells && t.terms().sessions().is_empty())
             .map(|t| t.id())
             .collect();
         for id in empty {
@@ -443,8 +450,9 @@ impl<'a> Shells<'a> {
                 })
             }
         };
-        let terms = self.tabs.strip().active_tab().terms();
-        let shell_tab = terms.shell_tab();
+        let tab = self.tabs.strip().active_tab();
+        let terms = tab.terms();
+        let shell_tab = tab.kind() == TabKind::Shells;
         let session_entries = |ix: ShellIx| {
             let to_tab = if shell_tab {
                 MenuEntry::item(t("common.move_shell_folder_tab"), run(ShellMenuOp::ToFolderTab(ix)))

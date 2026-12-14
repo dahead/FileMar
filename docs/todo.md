@@ -159,14 +159,15 @@ Beschlossen am 2026-12-14:
 
 Phasen:
 
-- **Phase 1, Modell:** ein Typ für das, was das Fenster an Leisten zeigt, mit einer Variante je Fall (alle Leisten,
-  nur die Tab-Leiste für Shell-Tabs, nichts bei Umschalt+F11), einmal je Frame aus dem Vollbild-Zustand des Rahmens,
-  den gezeigten Tabs und der Einstellung bestimmt. Er ersetzt die verstreuten Prüfungen auf `tab_only` und
-  `shell_tab()` im Layout, in der Fokusfolge, bei der Befehlsleiste, beim Suchfeld, beim Navigator, beim
-  Navigationsbereich und beim Regal.
-- **Phase 2, Layout und Tastatur:** das Layout des Fensters und die Fokusfolge fragen nur noch diesen Typ; die
-  Menüleiste folgt der Regel oben. Prüfen im headless sway: Wechsel zwischen Ordner- und Shell-Tab, geteilte Ansicht,
-  F11, Umschalt+F11, Alt und F10 in einer Shell, die Alt selbst nutzt.
+- **Phase 1, Modell:** gebaut am 2026-12-14. `TabKind` (Ordner, Auftragsansicht, Shells) ist die Art eines Tabs,
+  abgeleitet aus seinem Ort und dem Layout seiner Shells; Titel, Icon, Ansicht, Befehlsleiste, Regal, Ablegen von Dateien
+  und die Shell-Befehle fragen nur sie. `BarMode` sagt, welche Leisten und Seitenbereiche das Fenster zeigt (bisher: alle, oder
+  keine bei Umschalt+F11), und ersetzt `tab_only` in Layout, Fokusfolge, Navigator, Suchfeld, Navigationsbereich und
+  Regal. Nebenbei: „Shell in Ordner-Tab verschieben“ wählt nicht mehr die Auftragsansicht als Ordner-Tab.
+- **Phase 2, Layout und Tastatur:** `BarMode` bekommt die Variante „nur Tab-Leiste“, bestimmt aus den Arten der
+  gezeigten Tabs (alle Hälften Shell-Tabs); die Menüleiste folgt der Regel oben. Prüfen im headless sway: Wechsel
+  zwischen Ordner- und Shell-Tab, geteilte Ansicht, F11, Umschalt+F11, Alt und F10 in einer Shell, die Alt selbst
+  nutzt.
 - **Phase 3, Öffnen ohne Menüleiste:** die Shell-Auswahl auch dort, wo man sie ohne Menüleiste findet: ein Rechtsklick
   auf den „+“-Knopf der Tab-Leiste öffnet „Neuer Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der
   Tabs und je Shell ein Eintrag in der Befehlspalette.

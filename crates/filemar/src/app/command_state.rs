@@ -112,5 +112,5 @@ impl Root {
 /// The active tab shows a file list (not the jobs view or a shell tab).
 fn shows_list(tabs: &Tabs) -> bool {
     let tab = tabs.strip().active_tab();
-    !tab.is_jobs() && tab.content().list().is_some()
+    tab.kind().shows_list() && tab.content().list().is_some()
 }

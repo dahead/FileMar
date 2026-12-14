@@ -21,7 +21,7 @@ impl Workspace {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = place.local_folder().cloned();
-        if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab() {
+        if local.is_none() && self.tabs.strip().active_tab().kind() == crate::tabs::TabKind::Shells {
             let group = self.tabs.strip().active_tab().group().cloned();
             self.tabs.open(OpenTab::new(place).in_group(group));
             wcx.request(WindowRequest::Notify);
@@ -35,7 +35,7 @@ impl Workspace {
         }
         // The jobs view becomes a folder tab, a folder tab the jobs view (its list or view is made before the next
         // frame), as with Back and Forward.
-        if self.tabs.strip().active_tab().is_jobs() || place == Place::Jobs {
+        if self.tabs.strip().active_tab().kind() == crate::tabs::TabKind::Jobs || place == Place::Jobs {
             let case = filemar_platform::current().path_case();
             let from = self.current_step(wcx.cx);
             let tab = self.tabs.strip_mut().active_tab_mut();
@@ -89,7 +89,7 @@ impl Workspace {
         }
         let Some(target) = target else { return };
         // Into or out of the jobs view: the tab swaps its list for the view or back (a search's step shows its folder).
-        if tab.is_jobs() || *target.place() == Place::Jobs {
+        if tab.kind() == crate::tabs::TabKind::Jobs || *target.place() == Place::Jobs {
             self.show_in_tab(self.tabs.strip().active(), target.place().clone());
             self.tabs.mark_changed();
             wcx.request(WindowRequest::Notify);
@@ -106,7 +106,7 @@ impl Workspace {
 
     /// Shows the jobs view: the window's tab that shows it, else a new tab.
     pub(super) fn show_jobs(&mut self, wcx: &mut WinCx<'_, '_, OwnTabs>) {
-        let index = match self.tabs.strip().tabs().iter().position(|t| t.is_jobs()) {
+        let index = match self.tabs.strip().tabs().iter().position(|t| t.kind() == crate::tabs::TabKind::Jobs) {
             Some(index) => index,
             None => self.tabs.open(OpenTab::new(Place::Jobs)),
         };

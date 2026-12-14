@@ -6,7 +6,7 @@
 use super::Root;
 use super::part::{OwnTabs, WinCx};
 use super::workspace;
-use crate::tabs::{Half, Tabs};
+use crate::tabs::{Half, TabKind, Tabs};
 use filemar_core::session::SplitRatio;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -194,11 +194,12 @@ fn half(tabs: &Tabs, index: usize, p: &'static Palette, wcx: &mut WinCx<'_, '_, 
     let tab = &tabs.strip().tabs()[index];
     let id = tab.id();
     let split = tabs.splits().partner(tabs.strip().tabs(), index).is_some();
-    let list: AnyElement = match (tab.content().pane().cloned(), tab.content().jobs().cloned()) {
-        (Some(pane), _) => pane.into_any_element(),
-        (None, Some(jobs)) => jobs.into_any_element(),
-        (None, None) => div().into_any_element(),
-    };
+    let list: AnyElement = match tab.kind() {
+        TabKind::Folder => tab.content().pane().cloned().map(IntoElement::into_any_element),
+        TabKind::Jobs => tab.content().jobs().cloned().map(IntoElement::into_any_element),
+        TabKind::Shells => None,
+    }
+    .unwrap_or_else(|| div().into_any_element());
     let marked = split && index == tabs.strip().active();
     let content = super::terminal::tab_area(tabs, index, list, p, wcx);
     let header = split.then(|| super::half_header::half_header(tabs, index, marked, p, wcx.cx));

@@ -3,7 +3,7 @@
 //! ([`super::bar_layout`]); the window adds the interaction.
 
 use super::group::Group;
-use super::{Half, Tab};
+use super::{Half, Tab, TabKind};
 use crate::glyphs::{self, Glyph};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
@@ -66,11 +66,13 @@ pub(crate) enum TabIcon {
 impl TabIcon {
     /// The icon `tab` shows: loading, shell and line icon go first; `folder` gives the cached folder icon.
     pub(crate) fn of(tab: &Tab, loading: bool, folder: impl FnOnce() -> Option<crate::icons::Icon>) -> TabIcon {
-        match tab.glyph() {
-            _ if loading => TabIcon::Loading,
-            _ if tab.terms().shell_tab() => TabIcon::Shell,
-            Some(glyph) => TabIcon::Glyph(glyph),
-            None => TabIcon::Folder(folder()),
+        if loading {
+            return TabIcon::Loading;
+        }
+        match (tab.kind(), tab.glyph()) {
+            (TabKind::Shells, _) => TabIcon::Shell,
+            (TabKind::Folder | TabKind::Jobs, Some(glyph)) => TabIcon::Glyph(glyph),
+            (TabKind::Folder | TabKind::Jobs, None) => TabIcon::Folder(folder()),
         }
     }
 }

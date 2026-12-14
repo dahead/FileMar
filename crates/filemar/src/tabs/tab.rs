@@ -3,6 +3,7 @@
 //! inside `tabs`. Which split view a tab is in is not the tab's: `SplitViews` knows it by tab id.
 
 use super::content::TabContent;
+use super::kind::TabKind;
 use crate::app_state::settings_store::SettingsStore;
 use crate::terminal::TermSessionId;
 use crate::terminal::tab::TabTerminals;
@@ -241,11 +242,23 @@ impl Tab {
         std::mem::take(&mut self.parked)
     }
 
+    /// What the tab is: a shell tab while its shells are the whole tab, the jobs view while it shows `::Jobs`, else a
+    /// folder tab.
+    pub(crate) fn kind(&self) -> TabKind {
+        if self.terms.shell_tab() {
+            TabKind::Shells
+        } else if self.place == Place::Jobs {
+            TabKind::Jobs
+        } else {
+            TabKind::Folder
+        }
+    }
+
     /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
     /// full path in tab titles"; a shell tab shows its shell's title.
     pub(crate) fn title(&self, cx: &App) -> Cow<'_, str> {
-        match self.terms.active_session() {
-            Some(session) if self.terms.shell_tab() => Cow::Owned(session.read(cx).shell().title()),
+        match (self.kind(), self.terms.active_session()) {
+            (TabKind::Shells, Some(session)) => Cow::Owned(session.read(cx).shell().title()),
             _ if self.shows_full_path(cx) => self.place.address(&[]),
             _ => self.folder_title(cx),
         }
@@ -253,7 +266,7 @@ impl Tab {
 
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
     pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
-        !self.terms.shell_tab()
+        self.kind().shows_place()
             && SettingsStore::try_read(cx).is_some_and(|s| s.windows.tab_title_full_path)
             && !self.place.is_virtual()
     }
@@ -270,14 +283,12 @@ impl Tab {
         self.place.label(saved)
     }
 
-    /// Shows the jobs view instead of a folder.
-    pub(crate) fn is_jobs(&self) -> bool {
-        !self.terms.shell_tab() && self.place == Place::Jobs
-    }
-
     /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
     pub(crate) fn glyph(&self) -> Option<crate::ops::look::Icon> {
-        if self.terms.shell_tab() { None } else { crate::ops::look::Icon::of_place(&self.place) }
+        match self.kind() {
+            TabKind::Folder | TabKind::Jobs => crate::ops::look::Icon::of_place(&self.place),
+            TabKind::Shells => None,
+        }
     }
 
     /// The comparison whose result the tab shows.
@@ -288,15 +299,10 @@ impl Tab {
         }
     }
 
-    /// Whether the tab shows a folder or virtual folder (not a shell tab, not the jobs view).
-    pub(crate) fn shows_folder(&self) -> bool {
-        !self.terms.shell_tab() && !self.is_jobs()
-    }
-
     /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a place that
     /// cannot take items).
     pub(crate) fn drop_folder(&self) -> Option<&Place> {
-        (self.shows_folder() && self.place.takes_items()).then_some(&self.place)
+        (self.kind().shows_list() && self.place.takes_items()).then_some(&self.place)
     }
 
     pub(crate) fn is_loading(&self, cx: &App) -> bool {

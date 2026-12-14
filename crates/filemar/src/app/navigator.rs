@@ -38,7 +38,7 @@ pub(super) struct Navigator {
 impl Navigator {
     /// Turns the address bar into a text field with the whole path selected (not while the bars are hidden).
     pub(super) fn begin_edit(&mut self, wcx: &mut WinCx<'_, '_>) {
-        if wcx.read.tab_only() {
+        if !wcx.read.bar_mode().tool_bars() {
             return;
         }
         let path = wcx.read.tabs().strip().active_tab().place().typed_text().into_owned();
