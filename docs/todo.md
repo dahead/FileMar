@@ -106,18 +106,6 @@ ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen tei
   Elemente (Auge), Geteilte Ansicht, Vollbild, Aktualisieren ⟳, dazu Vergleichen, Sortieren und Bereiche mit ihrem
   Icon aus der Befehlsleiste.
 
-## 20. Fehler aus der Fehlersuche
-
-Gefunden am 2026-12-13 beim Lesen des Codes (nicht im Programm nachgestellt). „Geprüft“ heißt: im Code
-nachvollzogen.
-
-- **Ein geerbtes `$APPIMAGE` lässt das Update ein fremdes Programm ersetzen** (geprüft, Linux-`installation` im
-  Platform-Crate): die Variable gilt, sobald sie eine vorhandene Datei nennt, ohne zu prüfen, ob dieser Prozess
-  wirklich aus diesem AppImage läuft; Kindprozesse erben sie. Beispiel: ein filemar aus dem Tarball wird aus dem
-  Terminal einer anderen AppImage-Anwendung gestartet – filemar bietet sein AppImage-Paket an, „Aktualisieren“
-  benennt die fremde Anwendung in `.old` um, legt filemar an ihre Stelle, und das Aufräumen beim nächsten Start
-  löscht `.old`: die andere Anwendung ist weg.
-
 ## 24. Zufallsauswahl
 
 Eine zufällige Auswahl aus der Liste, z. B. um aus einem Ordner oder aus Suchergebnissen ein paar Dateien

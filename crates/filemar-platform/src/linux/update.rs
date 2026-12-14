@@ -12,13 +12,25 @@ use std::process::{Child, Command, Stdio};
 const MANAGED: [&str; 5] = ["/usr/", "/nix/", "/snap/", "/app/", "/gnu/"];
 
 pub(super) fn installation() -> Option<Installation> {
-    // An AppImage runs from a mount; `$APPIMAGE` is the file to replace.
-    if let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
+    let exe = std::env::current_exe().ok()?;
+    if let Some(image) = own_appimage(&exe) {
         return Some(Installation { exe: image, kind: PackageKind::AppImage, swap: ProgramSwap::Replace });
     }
-    let exe = std::env::current_exe().ok()?;
     let managed = MANAGED.iter().any(|prefix| exe.starts_with(Path::new(prefix)));
     (!managed).then_some(Installation { exe, kind: PackageKind::Tarball, swap: ProgramSwap::Replace })
+}
+
+/// The AppImage file this process runs from, the file an update replaces. The AppImage runtime mounts (or extracts)
+/// the image at `$APPDIR` and names the image file in `$APPIMAGE`; child processes inherit both variables, so they
+/// count only when this program lies inside `$APPDIR`. Otherwise a filemar started from the terminal of another
+/// AppImage application would take that application's file for its own and replace it on update.
+fn own_appimage(exe: &Path) -> Option<PathBuf> {
+    let dir = std::env::var_os("APPDIR").map(PathBuf::from).filter(|dir| dir.is_absolute())?;
+    // `current_exe` is the resolved path (`/proc/self/exe`), so the folder is compared resolved as well.
+    if !exe.starts_with(dir.canonicalize().ok()?) {
+        return None;
+    }
+    std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|image| image.is_absolute() && image.is_file())
 }
 
 pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> Result<(), DownloadError> {
