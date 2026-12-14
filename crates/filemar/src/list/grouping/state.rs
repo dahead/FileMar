@@ -198,6 +198,11 @@ impl Grouping {
         self.starts.clone()
     }
 
+    /// Where each group starts, as the views that lay out their own items read it (none: not grouped).
+    pub(in crate::list) fn starts_ref(&self) -> &GroupStarts {
+        &self.starts
+    }
+
     /// The groups' heads, in display order, as the rows component paints them.
     pub(in crate::list) fn heads(&self) -> &[GroupHead] {
         &self.heads

@@ -35,7 +35,7 @@ impl VideoWall {
     ) {
         let area = Rect::from_bounds(bounds);
         let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
-        let layout = media_tiles::tile_grid(area.width(), self.prefs.tile(), TileShape::WIDE);
+        let layout = media_tiles::tile_grid(vcx, area.width(), self.prefs.tile(), TileShape::WIDE);
         let frame = media_tiles::lay_out(vcx, area, layout, pointer);
         let thumbnails = vcx.host().prefs(cx).thumbnails.shown();
         let now = filemar_ui_base::anim::now();
@@ -67,6 +67,7 @@ impl VideoWall {
                 let hovered = Hovered { video: hovered.as_ref(), preview };
                 paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, hovered, playback);
                 let mut rows = RowsCx::of_view(vcx, &mut self.header);
+                rows.paint_group_heads(pt, &frame, &mut ic);
                 rows.paint_band(pt, &frame);
                 rows.empty_message(pt, area);
                 rows.paint_scroll_bar(pt, pointer.at);

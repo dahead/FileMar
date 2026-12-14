@@ -4,6 +4,7 @@
 use super::super::annotations::{Annotations, SourceItem};
 use super::super::browsing::Browsing;
 use super::super::finding::Finding;
+use super::super::grouping::Grouping;
 use super::super::interaction::TypeAhead;
 use super::ListInfo;
 use crate::compared::Checksum;
@@ -14,7 +15,7 @@ use filemar_fs::tags::TagSet;
 use filemar_fs::usage::MediaInfo;
 use filemar_platform::TrashEntry;
 use filemar_view::core::{IndexStamp, ListCore};
-use filemar_view::rows::{RowFacts, part_of, type_fallback};
+use filemar_view::rows::{RowFacts, ShownGroups, part_of, type_fallback};
 use filemar_view::view_host::ItemIcons;
 use std::any::{Any, TypeId};
 
@@ -27,6 +28,7 @@ impl<'a> ListInfo<'a> {
             part_of::<Browsing>(facts)?,
             part_of::<TypeAhead>(facts)?,
             part_of::<ViewSections>(facts)?,
+            part_of::<Grouping>(facts)?,
             *part_of::<IndexStamp>(facts)?,
         ))
     }
@@ -57,13 +59,17 @@ impl<'a> ListInfo<'a> {
 
 impl RowFacts for ListInfo<'_> {
     fn part(&self, of: TypeId) -> Option<&dyn Any> {
-        let parts: [&dyn Any; 6] =
-            [self.finding, self.annotations, self.browsing, self.type_ahead, self.look, &self.index];
+        let parts: [&dyn Any; 7] =
+            [self.finding, self.annotations, self.browsing, self.type_ahead, self.look, self.grouping, &self.index];
         parts.into_iter().find(|part| (*part).type_id() == of)
     }
 
     fn tag_names_into(&self, set: TagSet, out: &mut String) {
         self.annotations.tags().names_into(out, set);
+    }
+
+    fn groups(&self) -> ShownGroups<'_> {
+        ShownGroups { heads: self.grouping.heads(), starts: self.grouping.starts_ref() }
     }
 
     fn group_label(&self, core: &ListCore, label: GroupLabel, icons: &mut dyn ItemIcons, out: &mut String) {

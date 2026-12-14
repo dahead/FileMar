@@ -17,7 +17,7 @@ mod widths;
 
 pub use crate::columns::type_fallback;
 pub use band::Band;
-pub use facts::{RowFacts, part_of};
+pub use facts::{RowFacts, ShownGroups, part_of};
 pub use groups::{GroupAction, GroupFold, GroupHead, GroupHit};
 pub use header::{ColumnWidth, Header, ShownColumn};
 pub use header_input::{Click, HeaderUse, reorder};
@@ -77,10 +77,16 @@ pub struct RowsStyle {
 }
 
 impl<'v, 'a> RowsCx<'v, 'a> {
-    /// The rows of a view, under its own `header`, not grouped.
+    /// The rows of a view, under its own `header`, with the groups of the shown order (none while it is not
+    /// grouped).
     pub fn of_view(vcx: &'v mut ViewMut<'a>, header: &'v mut Header) -> Self {
         let facts = vcx.row_facts();
-        RowsCx { vcx, facts, header, groups: &[] }
+        RowsCx { vcx, facts, header, groups: facts.groups().heads }
+    }
+
+    /// Paints the heads of the groups beside the visible items, for a view that paints its items itself.
+    pub fn paint_group_heads(&mut self, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx) {
+        groups::paint_heads(self, painter, frame, ic);
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.

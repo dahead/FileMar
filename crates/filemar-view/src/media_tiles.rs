@@ -1,6 +1,7 @@
 //! The tiles of the media views (videos, music): large tiles that touch each other and the list's edges, one per
 //! shown item, laid out as the list's own grid, so selecting, the rubber band, dragging, the keyboard and scrolling
-//! are the list's rows'. Shared is the code only: the grid of a tile width and shape ([`tile_grid`]), one paint's
+//! are the list's rows', and so are the groups of "Group by" with their heads. Shared is the code only: the grid of a
+//! tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
 //! ([`TileSizes`]), a picture that fills its tile ([`picture`]), the plain tile of a folder or another file
 //! ([`plain_tile`]), where a tile's name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
@@ -92,11 +93,12 @@ impl TileShape {
 }
 
 /// The grid of tiles of `shape` in a list `width` wide: as many in a line as are at least `tile` wide (one where
-/// the list is narrower), each stretched so the line fills the list.
-pub fn tile_grid(width: f32, tile: TileWidth, shape: TileShape) -> Layout {
+/// the list is narrower), each stretched so the line fills the list; each group of the shown order ("Group by")
+/// starts a new line below its head.
+pub fn tile_grid(vcx: &ViewMut<'_>, width: f32, tile: TileWidth, shape: TileShape) -> Layout {
     let cols = ((width / tile.as_points()).floor() as usize).max(1);
     let across = (width / cols as f32).max(1.0);
-    Layout::flush_grid(v2(across, shape.height(across)), cols)
+    Layout::flush_grid(v2(across, shape.height(across)), cols, vcx.group_starts())
 }
 
 /// Where the pointer is in a paint: its window position, and whether it is over the view.
@@ -107,8 +109,8 @@ pub struct Pointer {
 }
 
 /// Makes `layout` the list's geometry for this paint of a view filling `area`: the scroll range, the item the
-/// keyboard moved to brought into view, where the content starts, and the row under the pointer. Returns the frame
-/// the view paints its tiles in.
+/// keyboard moved to brought into view, where the content starts, and the row or group head's action under the
+/// pointer. Returns the frame the view paints its tiles in.
 pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Pointer) -> Frame {
     let core = &mut *vcx.core;
     let n = core.shown().view().len();
@@ -126,6 +128,7 @@ pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Point
     if core.pointer().band.is_none() {
         let on = pointer.over && area.contains(pointer.at) && !core.viewport().scroll().on_bar(pointer.at);
         core.pointer_mut().hovered = if on { layout.hit(pointer.at - origin, n) } else { None };
+        core.pointer_mut().group = if pointer.over { core.group_hit(pointer.at) } else { None };
     }
     let viewport = Rect::from_min_size(core.viewport().scroll().offset, area.size());
     Frame { layout, origin, viewport, clip: area }

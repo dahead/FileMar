@@ -157,9 +157,9 @@ impl Layout {
         Layout::Grid { cell, cols, groups: GridGroups::default(), margin: M, gap: GAP }
     }
 
-    /// A grid of `cols` cells in a line that touch each other and the edges, not grouped.
-    pub fn flush_grid(cell: V2, cols: usize) -> Layout {
-        Layout::Grid { cell, cols, groups: GridGroups::default(), margin: 0.0, gap: 0.0 }
+    /// A grid of `cols` cells in a line that touch each other and the edges, in the groups starting at `starts`.
+    pub fn flush_grid(cell: V2, cols: usize, starts: GroupStarts) -> Layout {
+        Layout::Grid { cell, cols, groups: GridGroups::new(starts, cols), margin: 0.0, gap: 0.0 }
     }
 
     pub fn content_size(&self, n: usize, viewport: V2) -> V2 {

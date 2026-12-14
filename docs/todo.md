@@ -40,6 +40,10 @@ Offen:
   - Phasen, je ein Commit: (1) das Merkmal am `ViewSpec` statt der Abfrage auf klassische Modi, ohne sichtbare
     Änderung; (2) Musik und Videos zeigen Gruppen; (3) die aktive Spalte der Spaltenansicht; (4) die Eltern- und
     Vorschauspalten.
+  - Phasen 1 und 2 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert: `GroupUse` (`Shows`, `Passes`) am
+    `ViewSpec`; die Ansichten lesen die Gruppen der Liste über `RowFacts::groups`. In Musik und Videos beginnt jede
+    Gruppe eine neue Zeile randloser Kacheln unter ihrem Kopf, Einklappen und „Markierung umkehren" gehen wie in den
+    klassischen Ansichten.
 
 ## 2. Ansicht für Videoordner
 

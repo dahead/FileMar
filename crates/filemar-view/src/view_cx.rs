@@ -195,6 +195,12 @@ impl<'a, C: Deref<Target = ListCore>> ViewCx<'a, C> {
         self.facts
     }
 
+    /// Where the groups of the shown order start ("Group by"), for a view that shows groups: none while the order
+    /// is not grouped.
+    pub fn group_starts(&self) -> crate::layout::GroupStarts {
+        self.facts.groups().starts.clone()
+    }
+
     /// The date format in effect (set with the UI language at the start and on every change of the settings).
     pub fn date_format(&self) -> std::sync::Arc<filemar_fs::listing::DateFormat> {
         filemar_ui_base::format::date_format()

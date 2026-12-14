@@ -67,7 +67,7 @@ impl FileList {
         };
         // A folder was colored or the tag list changed (here, in the navigation pane, another window): followed here.
         let fx = self.annotations.sync(&inputs)
-            // The view changed to or from a classic one: group or ungroup it.
+            // The view changed to or from one that shows groups: group or ungroup it.
             | self.grouping.follow_mode(self.core.mode())
             | self.sync_group_types(cx);
         self.reshape(fx);
@@ -75,9 +75,9 @@ impl FileList {
         self.rename.drop_if_lost(self.core.shown().view());
     }
 
-    /// Groups by type once the icon names came (only the classic views are grouped).
+    /// Groups by type once the icon names came (only for the views that show groups).
     fn sync_group_types(&mut self, cx: &mut Context<Self>) -> Effects {
-        if self.core.mode().classic().is_none() {
+        if crate::app::views::registry().group_use(self.core.mode()) != filemar_view::registry::GroupUse::Shows {
             return Effects::NONE;
         }
         let (stamp, exts) = (self.core.content().index_stamp(), self.core.listing().extensions().len());

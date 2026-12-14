@@ -6,6 +6,7 @@ use super::annotations::{Annotations, SourceItem};
 use super::browsing::Browsing;
 use super::finding::Finding;
 use super::finding::Results;
+use super::grouping::Grouping;
 use super::{FileList, Scope, interaction};
 use crate::compared::Shown;
 use crate::icons::{ItemAt, LocalItem};
@@ -57,6 +58,8 @@ pub(super) struct ListInfo<'a> {
     type_ahead: &'a interaction::TypeAhead,
     /// The views' sections of the list's look.
     look: &'a ViewSections,
+    /// "Group by" and the groups of the shown order.
+    grouping: &'a Grouping,
     /// What an item index means now.
     index: IndexStamp,
 }
@@ -79,6 +82,7 @@ macro_rules! list_info {
             &$list.browsing,
             $list.interaction.type_ahead(),
             &$list.look.views,
+            &$list.grouping,
             $list.core.content().index_stamp(),
         )
     };
@@ -93,9 +97,10 @@ impl<'a> ListInfo<'a> {
         browsing: &'a Browsing,
         type_ahead: &'a interaction::TypeAhead,
         look: &'a ViewSections,
+        grouping: &'a Grouping,
         index: IndexStamp,
     ) -> Self {
-        ListInfo { finding, annotations, browsing, type_ahead, look, index }
+        ListInfo { finding, annotations, browsing, type_ahead, look, grouping, index }
     }
 
     #[inline]
