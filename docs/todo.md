@@ -214,15 +214,6 @@ nachvollzogen.
   Eintrag eine Datei ist. `resolve_nested` entpackt den ganzen Ordner in den Cache (bei jedem Besuch erneut, weil
   `cache/old.zip` kein File ist) und liefert ihn als Archiv; der Loader findet keine Archivdatei und meldet „nicht
   gefunden“. Kopieren aus dem Ordner scheitert, weil ein Ordner als ZIP geöffnet wird.
-- **`file://C:/…` (zwei Schrägstriche, so schreiben es manche Programme) wird ein Netzwerkpfad** (geprüft,
-  `address::file_url`): `C:` gilt als Host, unter Windows entsteht `\\C:\Users\…`, unter Unix `//C:/Users/…`.
-  Abhilfe: ein Host der Form `<Buchstabe>:` ist der Anfang des Pfads.
-- **Windows: ein bloßes Laufwerk wie `C:` in der Adressleiste öffnet einen laufwerksrelativen Pfad statt der
-  Wurzel** (im Code nachvollzogen, nicht unter Windows ausprobiert, `address::typed`): `Path::new("C:")` ist nicht
-  absolut, wird also `Address::Relative`; `below` hängt den Präfix an, der die Basis ersetzt, heraus kommt
-  `Place::Folder("C:")`. Das System liest das als aktuellen Ordner des Prozesses auf C: (etwa den
-  Installationsordner), angezeigt als „C:“; „Nach oben“ springt von dort zu „Dieser PC“. In der Befehlspalette
-  (ohne gezeigten Ordner) scheitert es mit „braucht einen Ordner“.
 - **Linux: Verschieben auf ein anderes Laufwerk entfernt Quellordner ohne Schreibrecht nicht** (geprüft,
   `remove_copied` des lokalen Dateisystems): die kopierten Elemente werden Dateien vor Ordnern entfernt, jedes wird
   erst beim eigenen Entfernen entsperrt, und das Entsperren unter Linux ändert nur Ordner. Die Dateien in einem

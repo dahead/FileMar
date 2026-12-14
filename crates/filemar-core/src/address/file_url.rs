@@ -1,11 +1,13 @@
 //! `file:` URLs as paths, and percent-decoding.
 
+use super::{drive_rooted, is_drive};
 use crate::copy_path::PathStyle;
 use std::path::PathBuf;
 
 /// The path of a `file:` URL, percent-decoded: `file:///C:/a%20b` → `C:\a b`, `file://server/share/x` →
 /// `\\server\share\x` (Windows); `file:///home/me` → `/home/me` (Unix, a host other than `localhost` is kept as
-/// `//host/…`). `None` for other URLs or text that does not decode to UTF-8.
+/// `//host/…`). A drive in the host's place (`file://C:/x`, as some programs write it) starts the path, a drive alone
+/// is its root (`file:///C:` → `C:\`). `None` for other URLs or text that does not decode to UTF-8.
 pub(super) fn file_url_path(url: &str, style: PathStyle) -> Option<PathBuf> {
     let scheme = url.get(..5)?;
     if !scheme.eq_ignore_ascii_case("file:") {
@@ -21,6 +23,7 @@ pub(super) fn file_url_path(url: &str, style: PathStyle) -> Option<PathBuf> {
         None => ("", rest),
     };
     let path = String::from_utf8(percent_decode(path.as_bytes())).ok()?;
+    let (host, path) = if is_drive(host) { ("", format!("/{host}{path}")) } else { (host, path) };
     let host = if host.eq_ignore_ascii_case("localhost") { "" } else { host };
     Some(PathBuf::from(match style {
         PathStyle::Windows => {
@@ -29,7 +32,7 @@ pub(super) fn file_url_path(url: &str, style: PathStyle) -> Option<PathBuf> {
             if !host.is_empty() {
                 format!(r"\\{host}\{drive}")
             } else if drive.as_bytes().get(1) == Some(&b':') {
-                drive.to_owned()
+                drive_rooted(drive).into_owned()
             } else {
                 path
             }

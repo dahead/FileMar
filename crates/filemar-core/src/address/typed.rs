@@ -1,8 +1,10 @@
 //! A typed or pasted address read into a place, once, where it enters filemar: the address bar, the command
 //! palette, "Copy to" / "Extract to" and the command line. `~` is the home folder, a `file:` URL its path, the name of
 //! "This PC" the drives, a server address (`sftp://…`) and the virtual places' texts (`::Trash`) their places; a
-//! relative path lies below the shown folder, also on a server or inside an archive.
+//! relative path lies below the shown folder, also on a server or inside an archive. On Windows a drive without a
+//! root (`C:`, `C:docs`) means that drive's root, as filemar keeps no current folder per drive.
 
+use super::drive_rooted;
 use super::file_url::file_url_path;
 use crate::copy_path::PathStyle;
 use filemar_fs::path::{Place, PlaceError, PlaceRules, RemotePath, ServerPath};
@@ -58,7 +60,10 @@ impl Address {
         }
         let path = match file_url_path(text, rules.style) {
             Some(path) => path,
-            None => home_relative(text, rules.home)?,
+            None => match rules.style {
+                PathStyle::Windows => home_relative(&drive_rooted(text), rules.home)?,
+                PathStyle::Unix => home_relative(text, rules.home)?,
+            },
         };
         match Place::from_path(&path, rules.places) {
             Ok(Place::Folder(_) | Place::Archive(_)) if !path.is_absolute() => Ok(Address::Relative(path)),

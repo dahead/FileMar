@@ -68,6 +68,22 @@ fn unquote(text: &str) -> &str {
     }
 }
 
+/// Whether `text` is a Windows drive and nothing else (`C:`, `d:`).
+fn is_drive(text: &str) -> bool {
+    matches!(text.as_bytes(), [letter, b':'] if letter.is_ascii_alphabetic())
+}
+
+/// A Windows path whose drive has no root after it (`C:`, `C:docs`) as the path from that drive's root (`C:\`,
+/// `C:\docs`): filemar keeps no current folder per drive, so a drive-relative path has nothing else to mean. Any other
+/// text stays as it is.
+fn drive_rooted(text: &str) -> Cow<'_, str> {
+    let rooted = matches!(text.as_bytes().get(2), Some(b'\\' | b'/'));
+    match text.get(..2) {
+        Some(drive) if is_drive(drive) && !rooted => Cow::Owned(format!(r"{drive}\{}", &text[2..])),
+        _ => Cow::Borrowed(text),
+    }
+}
+
 /// Runs of backslashes as one, except the two of a network path at the start (`\\server\share`).
 fn even_separators(text: &str) -> String {
     let lead = if text.starts_with(r"\\") { 2 } else { 0 };
