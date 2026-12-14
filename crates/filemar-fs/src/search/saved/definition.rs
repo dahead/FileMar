@@ -231,8 +231,8 @@ pub struct SavedSearch {
     pub name_patterns: Option<NamePatterns>,
     /// The file types that match; empty: every type.
     pub extensions: ExtList,
-    /// Texts the files contain, any of them (full-text search; `None`: names only). Stored as the text typed
-    /// (`"invoice";"bill"` for several).
+    /// Texts the files contain (full-text search; `None`: names only). Stored as the text typed: `"a" "b"` for
+    /// both, `"a";"b"` for either.
     #[serde(with = "crate::search::query::optional_text")]
     pub content: Option<ContentQuery>,
     pub kind: Kind,

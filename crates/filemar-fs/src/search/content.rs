@@ -1,7 +1,8 @@
-//! Full-text search: finds files containing one of the texts of a [`ContentQuery`] (case-insensitive substring,
-//! no wildcards) and reports the first matching line. Skipped: cloud-only files, empty files, files over 50 MB, binary files
-//! (NUL in the first 4 KB, unless UTF-16) and known binary formats by extension. Lines are read in pieces of
-//! 64 KB, so a search thread holds a few hundred KB however long a file's lines are.
+//! Full-text search: finds files containing every text of one of a [`ContentQuery`]'s alternatives
+//! (case-insensitive substring, no wildcards) and reports the first line with one of them. Skipped: cloud-only
+//! files, empty files, files over 50 MB, binary files (NUL in the first 4 KB, unless UTF-16) and known binary
+//! formats by extension. Lines are read in pieces of 64 KB, so a search thread holds a few hundred KB however long
+//! a file's lines are.
 
 use super::scan::{Needles, Scanner, Utf16Reader};
 use super::{ContentQuery, SearchOptions, Searched, walk};
@@ -88,7 +89,7 @@ const SKIPPED_EXTENSIONS: &[&str] = &[
     "bz2",
 ];
 
-/// The first line of a file that contains one of the searched texts.
+/// The first line of a file that contains one of the searched texts (of the alternative the file matches).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineMatch {
     /// 1-based line number.
@@ -188,8 +189,8 @@ fn has_skipped_extension(name: &str) -> bool {
     }
 }
 
-/// The first line of `path` containing one of the needles, with the buffers of the calling thread. `Ok(None)` for
-/// binary files and files without a match.
+/// The line of `path` to show for an alternative of the needles whose texts are all in it, with the buffers of the
+/// calling thread. `Ok(None)` for binary files and files without a match.
 fn find_in_file(path: &Path, needles: &Needles, scanner: &mut Scanner) -> io::Result<Option<LineMatch>> {
     let mut file = BufReader::with_capacity(64 * 1024, File::open(path)?);
     let head = file.fill_buf()?;

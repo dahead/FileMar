@@ -1,4 +1,4 @@
-//! Finding a text in the lines of one file with bounded memory. A line is read in pieces of at most [`PIECE`]
+//! Finding texts in the lines of one file with bounded memory. A line is read in pieces of at most [`PIECE`]
 //! bytes: a file that is one long line (minified JSON, a log without line breaks) never sits in memory whole. The
 //! end of a piece stays in the buffer for the next one, so a match across the cut is still found. UTF-16 files are
 //! turned into UTF-8 on the way ([`Utf16Reader`]), piece by piece as well.
@@ -43,9 +43,12 @@ impl Needle {
     }
 }
 
-/// The texts of a [`ContentQuery`], prepared once per search: a line matches if it contains any of them.
+/// The texts of a [`ContentQuery`], prepared once per search.
 pub(crate) struct Needles {
+    /// Every text once, however many alternatives name it.
     needles: Vec<Needle>,
+    /// Per alternative, the indexes of its texts in `needles`.
+    alternatives: Vec<Vec<usize>>,
     /// Some texts are ASCII (compared against the line lowered byte by byte).
     ascii: bool,
     /// Some texts are not ASCII (compared against the line folded character by character).
@@ -57,13 +60,36 @@ pub(crate) struct Needles {
 
 impl Needles {
     pub(super) fn new(query: &ContentQuery) -> Needles {
-        let needles: Vec<Needle> = query.texts().iter().map(|t| Needle::new(t)).collect();
+        let mut needles: Vec<Needle> = Vec::new();
+        let mut index = |text: &str| match needles.iter().position(|n| n.lower == text) {
+            Some(i) => i,
+            None => {
+                needles.push(Needle::new(text));
+                needles.len() - 1
+            }
+        };
+        let alternatives: Vec<Vec<usize>> =
+            query.alternatives().iter().map(|all| all.texts().iter().map(|t| index(t)).collect()).collect();
         Needles {
             ascii: needles.iter().any(|n| n.ascii),
             folded: needles.iter().any(|n| !n.ascii),
             overlap: needles.iter().map(|n| 4 * n.lower.chars().count() + 3).max().unwrap_or(3),
             needles,
+            alternatives,
         }
+    }
+
+    /// The first line of an alternative whose texts `first` (per needle, its first line in the file) all holds; of
+    /// several such alternatives the one whose line comes first.
+    fn satisfied(&self, first: &[Option<LineMatch>]) -> Option<LineMatch> {
+        self.alternatives
+            .iter()
+            .filter_map(|all| {
+                let lines: Option<Vec<&LineMatch>> = all.iter().map(|&i| first[i].as_ref()).collect();
+                lines?.into_iter().min_by_key(|m| m.line)
+            })
+            .min_by_key(|m| m.line)
+            .cloned()
     }
 }
 
@@ -73,16 +99,20 @@ pub(crate) struct Scanner {
     line: Vec<u8>,
     lower: Vec<u8>,
     lower_text: String,
+    /// Per needle, the first line of the current file that contains it.
+    first: Vec<Option<LineMatch>>,
 }
 
 impl Scanner {
-    /// The first line of `file` containing one of the needles.
+    /// The first line of `file` belonging to an alternative of the needles whose texts are all in the file.
     pub(super) fn find(&mut self, file: &mut impl BufRead, needles: &Needles) -> io::Result<Option<LineMatch>> {
         // Room for a piece and the overlap, so the buffers never grow past it by doubling.
         self.line.reserve(PIECE + needles.overlap);
         if needles.ascii {
             self.lower.reserve(PIECE + needles.overlap);
         }
+        self.first.clear();
+        self.first.resize(needles.needles.len(), None);
         // The line the buffer holds (a piece of).
         let mut number = NonZeroUsize::MIN;
         // The buffer goes on with a line whose start was searched already.
@@ -102,16 +132,10 @@ impl Scanner {
             if self.line.len() == before {
                 return Ok(None);
             }
-            if let Some(needle) = self.found(needles) {
-                let text = String::from_utf8_lossy(&self.line);
-                let mut snippet = snippet(text.trim(), &needle.lower);
-                if continued && !snippet.starts_with('…') {
-                    snippet.insert(0, '…');
-                }
-                if !ended && !snippet.ends_with('…') {
-                    snippet.push('…');
-                }
-                return Ok(Some(LineMatch { line: number, snippet }));
+            if self.note_hits(needles, number, continued, ended)
+                && let Some(found) = needles.satisfied(&self.first)
+            {
+                return Ok(Some(found));
             }
             if ended {
                 number = number.saturating_add(1);
@@ -120,8 +144,9 @@ impl Scanner {
         }
     }
 
-    /// The first needle the buffer contains.
-    fn found<'n>(&mut self, needles: &'n Needles) -> Option<&'n Needle> {
+    /// Notes line `number` as the first of each needle not seen yet in the file that the buffer contains. Returns
+    /// whether there was one.
+    fn note_hits(&mut self, needles: &Needles, number: NonZeroUsize, continued: bool, ended: bool) -> bool {
         if needles.ascii {
             self.lower.clear();
             self.lower.extend(self.line.iter().map(u8::to_ascii_lowercase));
@@ -130,10 +155,27 @@ impl Scanner {
             self.lower_text.clear();
             self.lower_text.extend(String::from_utf8_lossy(&self.line).chars().flat_map(fold));
         }
-        needles.needles.iter().find(|n| match n.ascii {
-            true => n.finder.find(&self.lower).is_some(),
-            false => self.lower_text.contains(&n.folded),
-        })
+        let mut any = false;
+        for (needle, first) in needles.needles.iter().zip(self.first.iter_mut()) {
+            let found = first.is_none()
+                && match needle.ascii {
+                    true => needle.finder.find(&self.lower).is_some(),
+                    false => self.lower_text.contains(&needle.folded),
+                };
+            if found {
+                let text = String::from_utf8_lossy(&self.line);
+                let mut snippet = snippet(text.trim(), &needle.lower);
+                if continued && !snippet.starts_with('…') {
+                    snippet.insert(0, '…');
+                }
+                if !ended && !snippet.ends_with('…') {
+                    snippet.push('…');
+                }
+                *first = Some(LineMatch { line: number, snippet });
+                any = true;
+            }
+        }
+        any
     }
 }
 
