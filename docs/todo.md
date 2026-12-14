@@ -160,10 +160,6 @@ nachvollzogen.
   Terminal einer anderen AppImage-Anwendung gestartet – filemar bietet sein AppImage-Paket an, „Aktualisieren“
   benennt die fremde Anwendung in `.old` um, legt filemar an ihre Stelle, und das Aufräumen beim nächsten Start
   löscht `.old`: die andere Anwendung ist weg.
-- **Eine erreichbare Quelle mit falscher Signatur wird stillschweigend übergangen** (geprüft, `update::check`):
-  Fehler (Signatur falsch, unsigniert, unbekannter Schlüssel, anderes Ziel) erscheinen nur, wenn keine Quelle
-  antwortete. Beispiel: eine Freigabe in der Firma hat eine neuere, falsch signierte Version, GitHub meldet nichts
-  Neueres – der Nutzer liest „aktuell“ und erfährt nie, dass das Update der Freigabe abgelehnt wurde.
 - **Der Tausch des Programms beim Update ist nicht atomar, Fehler beim Zurückrollen gehen verloren** (geprüft,
   `update::swap`, `update::rollback`): `swap` benennt erst das Programm in `.old` und dann das neue an seine Stelle
   um, dazwischen gibt es kein Programm am Pfad; unter Linux ginge es mit einem einzigen `rename` (vorher ein

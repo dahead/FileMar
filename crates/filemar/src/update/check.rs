@@ -1,6 +1,7 @@
 //! Looking for a newer release at every source at once: the latest GitHub release and the user's sources
 //! (shares or web folders holding a manifest). Unreachable sources are skipped; only when none answers the check
-//! fails. The newest version wins.
+//! fails. The newest version wins; when there is none, a source whose update was refused (signature, target) makes
+//! the check fail, so a refused update never reads as "up to date".
 
 use super::fetch::{self, MAX_TEXT};
 use super::inner::InFlight;
@@ -93,7 +94,13 @@ pub(super) fn run(
     if reached == 0 {
         return Err(UpdateError::NoSource(errors));
     }
-    Ok(update::newest(releases))
+    let newest = update::newest(releases);
+    // Nothing newer to offer is "up to date" only if no source offered an update that was refused.
+    let refused: Vec<UpdateError> = errors.into_iter().filter(UpdateError::source_answered).collect();
+    if newest.is_none() && !refused.is_empty() {
+        return Err(UpdateError::Refused(refused));
+    }
+    Ok(newest)
 }
 
 /// The newest release at `source` for `target` (this build's).

@@ -52,6 +52,25 @@ pub enum UpdateError {
     Source(String, Box<UpdateError>),
     /// No source answered: each one's error.
     NoSource(Vec<UpdateError>),
+    /// No source offered a newer release that could be used, and some answered with one that was refused (wrong
+    /// signature, unsigned, unknown key, another target): their errors.
+    Refused(Vec<UpdateError>),
+}
+
+impl UpdateError {
+    /// The source answered (its update file was read), and what it offered was refused; false when it could not
+    /// be reached or was not asked.
+    pub fn source_answered(&self) -> bool {
+        match self {
+            UpdateError::Cancelled
+            | UpdateError::Io(_)
+            | UpdateError::Download(_)
+            | UpdateError::StillProbing
+            | UpdateError::NoSource(_) => false,
+            UpdateError::Source(_, e) => e.source_answered(),
+            _ => true,
+        }
+    }
 }
 
 impl From<io::Error> for UpdateError {
@@ -102,17 +121,21 @@ impl fmt::Display for UpdateError {
             UpdateError::NoWritePermission(folder) => tf!("update.no_write_permission_program", folder.display()),
             UpdateError::StillProbing => t("update.source_still_not_answering").to_owned(),
             UpdateError::Source(source, e) => format!("{source}: {e}"),
-            UpdateError::NoSource(errors) => {
-                let mut text = t("update.no_update_source_could").to_owned();
-                for e in errors {
-                    text.push('\n');
-                    text.push_str(&e.to_string());
-                }
-                text
-            }
+            UpdateError::NoSource(errors) => listed(t("update.no_update_source_could"), errors),
+            UpdateError::Refused(errors) => listed(t("update.source_update_refused"), errors),
         };
         f.write_str(&text)
     }
+}
+
+/// `head`, then each error on a line of its own.
+fn listed(head: &str, errors: &[UpdateError]) -> String {
+    let mut text = head.to_owned();
+    for e in errors {
+        text.push('\n');
+        text.push_str(&e.to_string());
+    }
+    text
 }
 
 impl std::error::Error for UpdateError {

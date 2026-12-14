@@ -5767,6 +5767,9 @@ msgstr "Das Update in den Einstellungen zeigen"
 msgid "update.source_still_not_answering"
 msgstr "antwortet seit einer früheren Prüfung noch nicht; übersprungen"
 
+msgid "update.source_update_refused"
+msgstr "Eine Update-Quelle bot ein Update an, das abgelehnt wurde:"
+
 msgid "update.update_available"
 msgstr "Update auf {} verfügbar"
 

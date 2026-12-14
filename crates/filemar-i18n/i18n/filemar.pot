@@ -5767,6 +5767,9 @@ msgstr ""
 msgid "update.source_still_not_answering"
 msgstr ""
 
+msgid "update.source_update_refused"
+msgstr ""
+
 msgid "update.update_available"
 msgstr ""
 
