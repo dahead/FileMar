@@ -36,13 +36,30 @@
 - **Compare and sync** – compare two folders by time, size or content, copy the differences across, and keep folders in sync with rsync after a preview.
 - **Duplicate finder** – finds identical files by checksum, selects all but one per group, and can replace the copies with hard links.
 - **Search** – filter as you type, search subfolders and file contents, narrow by kind, size, date or tag, and keep searches in the sidebar.
-- **Tags** – color tags stored in the files themselves, so they travel along when files are copied.
+  Several name patterns at once (`*.jpg;*.png`), file contents that hold any of several texts (`"a";"b"`) or all of
+  them (`"a" "b"`); searches run in the background with progress, pause and cancel, and Back and Forward show their results again.
+- **Tags** – color tags stored in the files themselves, so they travel along when files are copied; any color you like,
+  and new installations start with tags such as Important, To do, Waiting and Done.
+- **Favorites and folder colors** – drop folders and files on the favorites in the sidebar; favorites carry a small star
+  on their icon, and folders can get any color, picked from a palette, a color dialog or right from the screen.
+- **Themes** – 36 light and dark themes, from Light, Dark and High contrast to Gotham, Phosphor, Blueprint, Amber monitor
+  or Terracotta, or simply the system's setting.
+- **Group by** – group a folder by type, size, a date or tag in details, list, tiles, icons, columns and the music and
+  video views, with group heads that collapse their group or select all of it.
+- **Music and video** – a music view of cover tiles that plays a track with its waveform as the progress line, and a video
+  view that shows stills as the pointer moves over a video and plays it right in its tile.
 - **Servers** – SFTP, FTP and FTPS built in on both systems, plus SMB and WebDAV; passwords are never written to disk.
 - **Archives** – open ZIP and tar archives like folders, extract them (also 7z), and compress to ZIP or tar.
-- **Batch rename** – find and replace with regular expressions, counters and case changes, with a live preview.
+- **Batch rename** – a list of find-and-replace rules with regular expressions, counters and case changes, built-in and
+  own presets, and a live preview in which single items can be left out or given a name by hand.
 - **Shelf** – collect files from several folders, then copy or move all of them in one go.
 - **File operations** – queued per drive, reorderable, with undo and redo.
-- **Keyboard first** – command palette, quick jump to any folder or tab, custom commands and freely assignable shortcuts.
+- **Thumbnails ahead** – thumbnails for a whole folder, or a folder with everything below it, made in the background, so
+  scrolling through photos never waits.
+- **Your command bar** – show or hide each group of buttons, or fold a group into one button with a menu; groups fold by
+  themselves when the window gets narrow. The context menu comes classic or modern, with icons for the common commands.
+- **Keyboard first** – command palette, quick jump to any folder or tab, custom commands and freely assignable shortcuts;
+  Tab and F6 reach every part of the window, the command bar and the preview pane included.
 - **Safe updates** – filemar updates itself and only installs updates signed by the publisher.
 
 <p align="center">
@@ -58,7 +75,7 @@
 
 ## Views
 
-Besides details, list, tiles and icons, filemar can show a folder in ways that make sizes, structure and age easy to see.
+Besides details, list, tiles, icons and columns, filemar can show a folder in ways that make sizes, structure and age easy to see.
 
 <table>
   <tr>
@@ -75,7 +92,7 @@ Besides details, list, tiles and icons, filemar can show a folder in ways that m
   </tr>
 </table>
 
-Also included: icicle, timeline, calendar heatmap, library and a first-person view.
+Also included: music and video views, icicle, timeline, calendar heatmap, library and a first-person view.
 
 ## Comparison
 
@@ -136,8 +153,8 @@ install -Dm644 filemar.desktop ~/.local/share/applications/filemar.desktop
 install -Dm644 filemar.png     ~/.local/share/icons/hicolor/256x256/apps/filemar.png
 ```
 
-filemar needs Wayland or X11, `libxkbcommon`, `fontconfig` and `curl` or `wget`. Vulkan is optional: without it filemar
-draws on the CPU.
+filemar needs Wayland or X11, `libxkbcommon`, `fontconfig`, ALSA (`libasound`) and `curl` or `wget`. Vulkan is optional:
+without it filemar draws on the CPU. `ffmpeg` is optional too: it gives the video view its stills and playback.
 
 ### Windows
 
