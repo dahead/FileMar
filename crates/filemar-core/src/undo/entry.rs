@@ -101,13 +101,19 @@ impl UndoEntry {
     pub(crate) fn from_outcome(kind: OpKind, outcome: &OpOutcome) -> Option<UndoEntry> {
         let entry = match kind {
             OpKind::Copy => UndoEntry::Created { paths: local_paths(&outcome.created) },
-            OpKind::Move => UndoEntry::Move {
-                moves: outcome
+            OpKind::Move => {
+                let moves = outcome
                     .moved
                     .iter()
                     .map(|m| Move { from: LocalPath::from_system(&m.from), to: LocalPath::from_system(&m.to) })
-                    .collect(),
-            },
+                    .collect();
+                let moved = UndoEntry::Move { moves };
+                // Copies a move left at the target when it stopped partway (the source stayed whole).
+                match outcome.created.is_empty() {
+                    true => moved,
+                    false => UndoEntry::Batch(vec![moved, UndoEntry::Created { paths: local_paths(&outcome.created) }]),
+                }
+            }
             OpKind::Trash => UndoEntry::Trashed { paths: local_paths(&outcome.trashed) },
             OpKind::Delete => return None,
         };

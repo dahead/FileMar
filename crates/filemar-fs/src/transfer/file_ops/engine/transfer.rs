@@ -217,6 +217,12 @@ impl<R: Route> Source<'_, '_, R> {
                 self.outcome.created.push(shown(route.dst(), dest));
             }
             TransferMode::Move if copied => self.delete_source(src, dest),
+            // Stopped or failed partway: the source stays whole, and what was copied of it is the operation's own,
+            // so undo takes it away and the user hears that it is there.
+            TransferMode::Move if exists(route.dst(), dest) => {
+                self.outcome.created.push(shown(route.dst(), dest));
+                self.dst_error(dest, OpCause::PartlyCopied);
+            }
             TransferMode::Copy | TransferMode::Move => {}
         }
     }
@@ -249,7 +255,15 @@ impl<R: Route> Source<'_, '_, R> {
         }
         match self.cx.mode {
             TransferMode::Copy => {}
-            TransferMode::Move => _ = src_fs.remove(src, EntryKind::Dir), // only succeeds when everything was moved
+            TransferMode::Move => {
+                // Fails while children stayed behind (skipped or failed, reported each); else it is told.
+                if let Err(e) = src_fs.remove(src, EntryKind::Dir)
+                    && e.kind() != io::ErrorKind::DirectoryNotEmpty
+                    && is_empty_folder(src_fs, src, control)
+                {
+                    self.src_error(src, OpCause::SourceKept(e.into()));
+                }
+            }
         }
     }
 
@@ -312,6 +326,13 @@ impl<R: Route> Source<'_, '_, R> {
         let route = self.route;
         remove::remove_copied(route.src(), self.copier.take(), src, shown(route.dst(), dest), self.outcome);
     }
+}
+
+/// The folder `path` has nothing in it (read again; a folder that cannot be read counts as not empty).
+fn is_empty_folder<F: Vfs>(fs: &F, path: &F::Path, control: &Control) -> bool {
+    let mut empty = true;
+    let listed = fs.list(path, &mut |_, _| empty = false, control);
+    listed.is_ok() && empty
 }
 
 impl Source<'_, '_, Local<'_>> {

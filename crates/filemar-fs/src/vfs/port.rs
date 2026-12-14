@@ -138,6 +138,10 @@ pub trait Vfs: Send + Sync {
     /// (missing: nothing to do) and takes a read-only flag out of the way; a server removes it as it was seen.
     fn remove_copied(&self, path: &Self::Path, seen: EntryKind) -> io::Result<()>;
 
+    /// Before any item a move copied is removed: takes a read-only flag off the copied folder `path`, so the items
+    /// in it can go before it does (a folder without write permission on Linux). Nothing on a server.
+    fn unlock_copied_folder(&self, _path: &Self::Path) {}
+
     /// Sets the modification time. Best effort.
     fn set_modified(&self, path: &Self::Path, time: Timestamp);
 

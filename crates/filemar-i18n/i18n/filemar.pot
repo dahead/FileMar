@@ -3081,6 +3081,9 @@ msgstr ""
 msgid "ops.overwrite_existing_file"
 msgstr ""
 
+msgid "ops.partly_copied_move"
+msgstr ""
+
 msgid "ops.pause"
 msgstr ""
 

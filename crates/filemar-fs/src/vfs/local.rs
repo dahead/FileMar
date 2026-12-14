@@ -121,6 +121,14 @@ impl Vfs for LocalFs {
         self.remove(path, entry.kind())
     }
 
+    fn unlock_copied_folder(&self, path: &LocalPath) {
+        if let Ok(Some(entry)) = self.stat(path)
+            && entry.is_dir()
+        {
+            self.unlock(path, &entry);
+        }
+    }
+
     fn set_modified(&self, path: &LocalPath, time: Timestamp) {
         let _ = filetime::set_file_mtime(path, filetime::FileTime::from_unix_time(time.unix(), 0));
     }

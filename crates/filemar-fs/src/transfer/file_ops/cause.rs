@@ -81,6 +81,9 @@ pub enum OpCause {
     StillExists,
     /// Copied, but the source could not be removed.
     SourceKept(IoFailure),
+    /// A move by copying stopped partway (an item failed, or it was cancelled): the source is whole, and what was
+    /// copied so far stays at the target.
+    PartlyCopied,
     /// Replacing failed after the old file was gone: the new content stays under the temporary name `temp`.
     TempKept {
         error: IoFailure,
@@ -157,6 +160,7 @@ impl fmt::Display for OpCause {
             OpCause::NotOnThisComputer => t("common.not_on_this_computer"),
             OpCause::StillExists => t("ops.still_exists_after_moving"),
             OpCause::SourceKept(e) => return f.write_str(&tf!("ops.copied_but_source_not", e)),
+            OpCause::PartlyCopied => t("ops.partly_copied_move"),
             OpCause::TempKept { error, temp } => return write!(f, "{error} ({})", temp.display()),
             OpCause::LeftAs { error, temp, back } => {
                 return f.write_str(&tf!("rename.left_as", error, temp.to_string_lossy(), back));

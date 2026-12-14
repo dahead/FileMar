@@ -3081,6 +3081,9 @@ msgstr "The original name is taken"
 msgid "ops.overwrite_existing_file"
 msgstr "Overwrite the existing file"
 
+msgid "ops.partly_copied_move"
+msgstr "Not moved: what was copied so far stays here, the source is complete"
+
 msgid "ops.pause"
 msgstr "Pause"
 

@@ -3081,6 +3081,9 @@ msgstr "Der ursprüngliche Name ist vergeben"
 msgid "ops.overwrite_existing_file"
 msgstr "Die vorhandene Datei überschreiben"
 
+msgid "ops.partly_copied_move"
+msgstr "Nicht verschoben: was schon kopiert war, bleibt hier, die Quelle ist vollständig"
+
 msgid "ops.pause"
 msgstr "Anhalten"
 

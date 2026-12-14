@@ -183,23 +183,6 @@ nachvollzogen.
   nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
   ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
   UAC-Abfrage als Administrator aus.
-- **Linux: Verschieben auf ein anderes Laufwerk entfernt Quellordner ohne Schreibrecht nicht** (geprüft,
-  `remove_copied` des lokalen Dateisystems): die kopierten Elemente werden Dateien vor Ordnern entfernt, jedes wird
-  erst beim eigenen Entfernen entsperrt, und das Entsperren unter Linux ändert nur Ordner. Die Dateien in einem
-  Ordner mit 0o555 scheitern also mit EACCES, bevor ihr Ordner entsperrt ist. Beispiel: einen Baum mit r-x-Ordnern
-  (Go-Modul-Cache, von einer CD/ISO kopiert) auf eine andere Platte verschieben – alles ist kopiert, die Quelle
-  bleibt ganz, der Nutzer liest „Quelle behalten“, die Kopie am Ziel steht nicht im Undo, und die Ordner der Quelle
-  sind danach beschreibbar. Endgültiges Löschen macht es richtig (entsperrt jeden Ordner vor dem Auflisten).
-- **Ein abgebrochenes oder gescheitertes Verschieben auf ein anderes Laufwerk lässt eine unbemerkte Kopie am Ziel**
-  (geprüft, `copy_tree` im Transfer-Engine): liefert das Kopieren `false` (ein Element scheiterte oder Abbrechen),
-  bleibt die Quelle ganz, und die teilweise Kopie kommt weder in `created` noch in `moved`. Beispiel: 10 GB auf
-  einen FAT32-Stick verschieben, eine Datei ist über 4 GB – 9,9 GB bleiben auf dem Stick, Undo kennt sie nicht, ein
-  zweiter Versuch meldet für jede Datei einen Konflikt. Beim Abbrechen steht nur „Abgebrochen“ da. Beim Kopieren
-  dagegen kommt das teilweise kopierte Element ins Undo.
-- **Das Entfernen des geleerten Quellordners nach einem Verschieben mit Zusammenführen wird verschluckt**
-  (geprüft, `merge` im Transfer-Engine, `_ = src_fs.remove(…)`): wurden alle Kinder verschoben, scheitert aber das
-  Entfernen des leeren Ordners (unter Windows in einem anderen Prozess offen, Elternordner nicht beschreibbar),
-  bleibt der leere Ordner ohne Meldung stehen.
 - **Ein abgebrochener Vorgang kann noch einen Konflikt zeigen, und „Ersetzen“ führt ihn aus** (nicht geprüft, ob
   die Abfrage nach dem Abbrechen noch Konflikte annimmt): `Task::cancel` verwirft nur einen schon angezeigten
   Konflikt. Eine Anfrage, die der Worker geschickt, die Oberfläche aber noch nicht abgeholt hat (Abfrage alle
