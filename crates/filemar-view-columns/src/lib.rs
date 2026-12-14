@@ -86,6 +86,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,
+    groups: filemar_view::registry::GroupUse::Passes,
     settings: Some(settings::SETTINGS),
     forget_widths: Some(forget_widths),
 };

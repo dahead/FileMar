@@ -1,6 +1,7 @@
 //! The state of "Group by": what the list groups by, the groups of the shown order with their first rows, the
 //! groups the user collapsed, and the extensions' type groups.
 
+use crate::app::views::registry;
 use crate::icons::Icons;
 use crate::list::Effects;
 use chrono::NaiveDate;
@@ -10,6 +11,7 @@ use filemar_fs::listing::{
 };
 use filemar_view::core::IndexStamp;
 use filemar_view::layout::{GroupIx, GroupStarts};
+use filemar_view::registry::GroupUse;
 
 pub(in crate::list) struct Grouping {
     /// "Group by" of the folder's look.
@@ -149,9 +151,9 @@ impl Grouping {
         self.collapsed.toggle(label, selected)
     }
 
-    /// The classic views show groups, each in its own layout.
+    /// Groups are made for the views that show them ([`GroupUse::Shows`]), each in its own layout.
     fn wants(&self, mode: ModeId) -> bool {
-        self.by != GroupBy::None && mode.classic().is_some()
+        self.by != GroupBy::None && registry().group_use(mode) == GroupUse::Shows
     }
 
     /// The view changed to or from a classic one since the shown order was built: it has to be built again.

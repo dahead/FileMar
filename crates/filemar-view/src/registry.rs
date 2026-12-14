@@ -64,6 +64,8 @@ pub struct ViewSpec {
     pub filter_marks: &'static [ModeId],
     /// What the view does with the items selected below the folder (the deep selection).
     pub deep: DeepUse,
+    /// What the view does with "Group by".
+    pub groups: GroupUse,
     /// Its rows on the settings pages, if it has settings there.
     pub settings: Option<SettingsSpec>,
     /// Forgets the widths the view keeps for the columns of single folders in its section of the settings, if it
@@ -80,6 +82,15 @@ pub enum DeepUse {
     Keeps,
     /// The view selects items below the folder: it keeps it, and the status bar's count of it shows the view again.
     Makes,
+}
+
+/// How a view treats "Group by".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum GroupUse {
+    /// The view shows the groups of the list's order, each below its head; "Group by" is on while it is shown.
+    Shows,
+    /// The view lays the items out by its own rules: the list's order stays ungrouped and "Group by" is off.
+    Passes,
 }
 
 /// The registered views, in menu order.
@@ -135,6 +146,11 @@ impl ViewRegistry {
     /// The view of `mode`'s treatment of the deep selection (a mode no view shows drops it).
     pub fn deep_use(&self, mode: ModeId) -> DeepUse {
         self.index_of(mode).map_or(DeepUse::Drops, |ix| self.specs[ix].deep)
+    }
+
+    /// The view of `mode`'s treatment of "Group by" (a mode no view shows passes it).
+    pub fn group_use(&self, mode: ModeId) -> GroupUse {
+        self.index_of(mode).map_or(GroupUse::Passes, |ix| self.specs[ix].groups)
     }
 
     /// The first mode of the view that makes deep selections ([`DeepUse::Makes`]).

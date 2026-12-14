@@ -27,6 +27,7 @@ use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::rename::{RenameRecipe, RenameResult};
 use filemar_ui_base::notice::Notice;
 use filemar_view::columns::order;
+use filemar_view::registry::GroupUse;
 use filemar_view::view_cmd::CmdKind;
 use gpui::{App, AppContext as _, Context, Entity};
 use std::path::Path;
@@ -370,9 +371,9 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::SizeColumnsToFit => l.shows_columns() && l.has_column_widths(),
         Cmd::CalculateFolderSizes => local && l.shows_folders(),
         Cmd::SelectNone => l.has_selection(),
-        // Groups are drawn by the classic views only; a zoom step at the end of the range changes nothing, nor does
+        // Groups are drawn by the views that show them; a zoom step at the end of the range changes nothing, nor does
         // the standard size where the view has it.
-        Cmd::GroupBy(_) => l.mode().classic().is_some(),
+        Cmd::GroupBy(_) => super::views::registry().group_use(l.mode()) == GroupUse::Shows,
         Cmd::Zoom(change) => l.can_zoom(change, cx),
         Cmd::Open => l.has_targets(),
         Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),

@@ -37,6 +37,7 @@ pub(crate) const CLASSIC: ViewSpec = ViewSpec {
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Keeps,
+    groups: filemar_view::registry::GroupUse::Shows,
     settings: None,
     forget_widths: None,
 };
