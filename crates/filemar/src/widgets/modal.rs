@@ -47,12 +47,13 @@ pub(crate) fn backdrop(p: &Palette) -> Rgba {
 }
 
 /// The dialog `view` centered over a dimmed backdrop that covers the window. `on_outside` runs for a click on the
-/// backdrop (close the dialog when that is safe), `on_close` for the close button (the dialog's Esc).
+/// backdrop (close the dialog when that is safe), `on_close` for the close button (the dialog's Esc; `None`: the
+/// dialog draws its own).
 pub(crate) fn overlay(
     view: AnyView,
     p: &Palette,
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
-    on_close: impl Fn(&mut Window, &mut App) + 'static,
+    on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
 ) -> impl IntoElement {
     deferred(
         div()
@@ -75,7 +76,7 @@ pub(crate) fn overlay(
                     .max_h_full()
                     .flex()
                     .child(view)
-                    .child(close_button(p, on_close)),
+                    .children(on_close.map(|on_close| close_button(p, on_close))),
             ),
     )
     .with_priority(DIALOG_PRIORITY)

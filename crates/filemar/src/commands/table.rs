@@ -69,7 +69,8 @@ pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
         let submenu = m.submenu.map(Submenu::View);
         command(Cmd::View(m.mode), View, 0, submenu, m.label, None, true).part(m.part).by(Owner::List).on(Folder)
     });
-    let colors = PaletteColor::ALL.map(Some).into_iter().chain([None]).map(folder_color);
+    let palette = PaletteColor::ALL.map(|c| folder_color(Some(c)));
+    let colors = palette.into_iter().chain([pick_folder_color(), folder_color(None)]);
     let tags = TagSlot::ALL.map(toggle_tag);
     let tabs = TabSlot::ALL.map(switch_tab);
     let mut all = Vec::with_capacity(256);
@@ -109,6 +110,12 @@ fn sort_by(column: ColumnId, label: &'static str) -> Command {
 fn folder_color(color: Option<PaletteColor>) -> Command {
     let label = color.map_or(tr_mark!("common.no_color"), PaletteColor::message_id);
     sub(Cmd::FolderColor(color), Edit, 5, Submenu::FolderColor, label, true).by(Owner::Transfers).on(Items)
+}
+
+/// Edit → Folder color → "Custom color…": any color from the color dialog.
+fn pick_folder_color() -> Command {
+    let label = tr_mark!("color.custom_color");
+    sub(Cmd::PickFolderColor, Edit, 5, Submenu::FolderColor, label, true).by(Owner::Transfers).on(Items)
 }
 
 /// Edit → Tags → the tag at `slot` (Ctrl+Alt+1 … 9).

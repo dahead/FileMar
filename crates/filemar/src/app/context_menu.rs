@@ -174,9 +174,11 @@ impl MenuBuilder<'_> {
             ContextMenuStyle::Classic => self.submenu(group, Submenu::FolderColor),
             ContextMenuStyle::Modern => {
                 let colors = COMMANDS.iter().filter(|c| c.shown() && c.submenu == Some(Submenu::FolderColor));
-                let choices: Vec<MenuChoice> = colors
-                    .map(|c| self.choice(c, c.text(), ChoiceFace::Swatch(c.id.folder_color().map(|rgb| rgb.to_rgba()))))
-                    .collect();
+                let face = |c: &Command| match c.id {
+                    Cmd::PickFolderColor => ChoiceFace::AnyColor,
+                    id => ChoiceFace::Swatch(id.folder_color().map(|rgb| rgb.to_rgba())),
+                };
+                let choices: Vec<MenuChoice> = colors.map(|c| self.choice(c, c.text(), face(c))).collect();
                 if !choices.is_empty() {
                     let label = Some(Submenu::FolderColor.text().to_owned().into());
                     self.push(group, MenuEntry::Choices { label, choices });

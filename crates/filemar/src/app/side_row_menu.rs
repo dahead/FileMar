@@ -175,10 +175,11 @@ impl Entries {
         crate::tabs::menu::folder_tabs_menu(read.tabs(), vec![place.clone()], own.collect(), &send)
     }
 
-    /// Folder color ▸ with the palette and "No color", when the row's folder can have a color.
+    /// Folder color ▸ with the palette, "Custom color…" and "No color", when the row's folder can have a color.
     fn color_submenu(&self, cx: &App) -> Option<MenuEntry> {
-        let colors = PaletteColor::ALL.into_iter().map(Some).chain([None]);
-        let entries: Vec<MenuEntry> = colors.filter_map(|c| self.cmd_entry(Cmd::FolderColor(c), cx)).collect();
+        let palette = PaletteColor::ALL.map(|c| Cmd::FolderColor(Some(c)));
+        let cmds = palette.into_iter().chain([Cmd::PickFolderColor, Cmd::FolderColor(None)]);
+        let entries: Vec<MenuEntry> = cmds.filter_map(|cmd| self.cmd_entry(cmd, cx)).collect();
         (!entries.is_empty()).then(|| MenuEntry::submenu(t("common.folder_color"), entries))
     }
 }

@@ -55,6 +55,8 @@ impl DialogHost {
         let slot = self.slot.as_ref()?;
         let root = cx.entity().downgrade();
         let dismiss = Rc::clone(&slot.dismiss);
+        let close =
+            (!slot.kind.has_own_close()).then_some(move |window: &mut Window, cx: &mut App| dismiss(window, cx));
         Some(crate::widgets::modal::overlay(
             slot.view.clone(),
             p,
@@ -63,7 +65,7 @@ impl DialogHost {
                     root.with_part(dialog::at, window, cx, |d, wcx| d.backdrop_click(wcx));
                 });
             },
-            move |window, cx| dismiss(window, cx),
+            close,
         ))
     }
 
@@ -216,7 +218,19 @@ impl Slot {
 
 pub(super) enum Kind {
     Settings(Entity<SettingsDialog>),
+    /// maynard's color dialog: it has its own title and close button, so the window adds no close button.
+    ColorDialog,
     Other,
+}
+
+impl Kind {
+    /// The dialog draws its own close button.
+    fn has_own_close(&self) -> bool {
+        match self {
+            Kind::ColorDialog => true,
+            Kind::Settings(_) | Kind::Other => false,
+        }
+    }
 }
 
 impl Root {

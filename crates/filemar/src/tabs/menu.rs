@@ -52,6 +52,8 @@ pub(crate) enum TabCmd {
     Separate(TabId),
     /// Folder color of tab `TabId`'s folder (`None` removes it).
     FolderColor(TabId, Option<Rgb>),
+    /// Any folder color for tab `TabId`'s folder, from the color dialog.
+    PickFolderColor(TabId),
     /// Open these folders as new tabs in the background in a group (folder context menus).
     OpenInGroup(Vec<Place>, GroupTarget),
 }
@@ -77,6 +79,8 @@ pub(crate) enum BarAction {
     NameGroup { group: GroupId, mode: DialogMode },
     /// Folder color of a tab's folder (the tab shows it).
     FolderColor { path: std::path::PathBuf, color: Option<Rgb> },
+    /// Ask the color dialog for a tab's folder color.
+    PickFolderColor { path: std::path::PathBuf },
     /// Every tab was dragged out: the window joins the one under the pointer.
     MergeWindow(Point<f32>),
 }
@@ -180,6 +184,11 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::FolderColor(id, color) => {
             if let Some(i) = at(tabs, id) {
                 out.push(BarAction::FolderColor { path: tabs.strip().tabs()[i].place().to_path(), color });
+            }
+        }
+        TabCmd::PickFolderColor(id) => {
+            if let Some(i) = at(tabs, id) {
+                out.push(BarAction::PickFolderColor { path: tabs.strip().tabs()[i].place().to_path() });
             }
         }
         TabCmd::Group(cmd) => apply_group(tabs, cmd, out),
@@ -447,6 +456,7 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
                 .dot(color.to_rgba())
         })
         .collect();
+    entries.push(item(send, tr_mark!("color.custom_color"), None, true, TabCmd::PickFolderColor(id), cx));
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None), cx));
     MenuEntry::submenu(t("common.folder_color"), entries)

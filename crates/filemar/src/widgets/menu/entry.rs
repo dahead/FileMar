@@ -81,6 +81,9 @@ pub(crate) enum ChoiceFace {
     Icon(Glyph),
     /// A dot in a color (`None`: an empty dot, no color), its label as the tooltip.
     Swatch(Option<Rgba>),
+    /// A dot with a plus, beside the [`ChoiceFace::Swatch`]es: opens the color dialog for any color; its label as the
+    /// tooltip.
+    AnyColor,
 }
 
 impl ChoiceFace {
@@ -88,7 +91,7 @@ impl ChoiceFace {
     fn keeps_place(self) -> bool {
         match self {
             ChoiceFace::Icon(_) => true,
-            ChoiceFace::Word | ChoiceFace::Swatch(_) => false,
+            ChoiceFace::Word | ChoiceFace::Swatch(_) | ChoiceFace::AnyColor => false,
         }
     }
 }

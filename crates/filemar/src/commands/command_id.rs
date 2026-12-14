@@ -91,6 +91,7 @@ impl Cmd {
             Cmd::CopyPath => CommandId::new("CopyPath"),
             Cmd::CopyName => CommandId::new("CopyName"),
             Cmd::NewTag => CommandId::new("NewTag"),
+            Cmd::PickFolderColor => CommandId::new("PickFolderColor"),
             Cmd::EditTags => CommandId::new("EditTags"),
             Cmd::HiddenItems => CommandId::new("HiddenItems"),
             Cmd::DuplicateEntries => CommandId::new("DuplicateEntries"),

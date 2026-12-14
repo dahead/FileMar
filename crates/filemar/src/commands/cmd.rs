@@ -97,6 +97,8 @@ pub(crate) enum Cmd {
     CopyName,
     /// Color of the selected folders; `None` removes it.
     FolderColor(Option<PaletteColor>),
+    /// Any color for the selected folders, chosen in the color dialog.
+    PickFolderColor,
     /// Adds the tag at this place of the tag list to the selection, or removes it when every selected item carries
     /// it.
     ToggleTag(TagSlot),

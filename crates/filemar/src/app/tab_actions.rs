@@ -1,8 +1,10 @@
 //! What the tab bar's model asks of the window after a tab command (tab bar, menus, keyboard, other windows), routed
 //! to the part that does it: closing the window (the window link), the address field (the navigator), moving tabs to
-//! other windows (the workspace), confirming to close many tabs and naming a group (the frame's overlays).
+//! other windows (the workspace), confirming to close many tabs and naming a group (the frame's overlays), a folder
+//! color from the color dialog (the transfers part).
 
 use super::Root;
+use super::file_ops;
 use super::frame;
 use super::frame::{Frame, Overlay};
 use super::navigator;
@@ -62,6 +64,8 @@ impl Root {
             BarAction::FolderColor { path, color } => SettingsStore::change(cx, |s| {
                 s.list.folder_colors.set(&path, color);
             }),
+            BarAction::PickFolderColor { path } => self
+                .with_part(file_ops::at, window, cx, |_, wcx| super::ops_commands::pick_folder_color(vec![path], wcx)),
         }
         cx.notify();
     }

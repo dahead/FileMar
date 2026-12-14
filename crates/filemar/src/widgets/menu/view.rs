@@ -3,12 +3,13 @@
 
 use super::entry::{Check, ChoiceFace, Emphasis, ItemRole, MenuChoice, MenuEntry, MenuHint};
 use super::popup::{MenuEvent, MenuLook, PopupMenu};
+use crate::glyphs::{Glyph, glyph};
 use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    Pixels, Point, Render, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window, anchored,
-    deferred, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Pixels, Point, Render, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -204,6 +205,28 @@ const ICON_ROW_HEIGHT: f32 = 48.0;
 const WORD_HEIGHT: f32 = 22.0;
 const SWATCH_SIZE: f32 = 18.0;
 
+/// A swatch's `dot` in its ring, which shows the color in effect (`current`) or the one about to be chosen
+/// (`highlighted`).
+fn swatch_ring(dot: Div, highlighted: bool, current: bool, p: &Palette) -> Div {
+    let ring = if highlighted {
+        Some(p.accent)
+    } else if current {
+        Some(p.text)
+    } else {
+        None
+    };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(SWATCH_SIZE))
+        .rounded_full()
+        .border_1()
+        .border_color(ring.unwrap_or(p.popup))
+        .child(dot)
+}
+
 /// Entry `i` as a row of choices after `label`: each choice highlights under the pointer or the keyboard and is
 /// chosen by a click.
 fn choices_row(
@@ -261,31 +284,27 @@ fn choices_row(
                     .child(choice.label.clone())
             }
             ChoiceFace::Swatch(color) => {
-                // The ring shows the color in effect, or the one about to be chosen.
-                let ring = if highlighted {
-                    Some(p.accent)
-                } else if choice.current {
-                    Some(p.text)
-                } else {
-                    None
-                };
                 let dot = div().size(px(SWATCH_SIZE - 6.0)).rounded_full().map(|d| match color {
                     Some(c) => d.bg(c),
                     None => d.border_1().border_color(p.text_secondary),
                 });
-                div()
+                swatch_ring(dot, highlighted, choice.current, p)
+            }
+            ChoiceFace::AnyColor => {
+                let size = SWATCH_SIZE - 6.0;
+                let dot = div()
                     .flex()
-                    .flex_none()
                     .items_center()
                     .justify_center()
-                    .size(px(SWATCH_SIZE))
+                    .size(px(size))
                     .rounded_full()
                     .border_1()
-                    .border_color(ring.unwrap_or(p.popup))
-                    .child(dot)
+                    .border_color(p.text_secondary)
+                    .child(glyph(Glyph::Plus, size * 0.7, p.text_secondary));
+                swatch_ring(dot, highlighted, choice.current, p)
             }
         };
-        let tooltip = matches!(choice.face, ChoiceFace::Swatch(_)).then(|| choice.label.clone());
+        let tooltip = matches!(choice.face, ChoiceFace::Swatch(_) | ChoiceFace::AnyColor).then(|| choice.label.clone());
         row = row.child(
             face.id(("menu-choice", i * 64 + j))
                 .on_hover(cx.listener(move |this, over: &bool, window, cx| {

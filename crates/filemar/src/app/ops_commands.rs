@@ -1,10 +1,11 @@
 //! What the file operation commands do (clipboard, paste, delete, undo and redo, archives, copying or moving into the
-//! other half or a typed folder, folder colors): the transfers part ([`Transfers`]) runs them and answers Undo's and
+//! other half or a typed folder, folder colors from the palette or the color dialog): the transfers part ([`Transfers`]) runs them and answers Undo's and
 //! Redo's state; the trash commands are in the `trash` module. Nothing runs while a dialog of the file operations is
 //! open.
 
 use super::Root;
 use super::clipboard::PasteInto;
+use super::dialog::{Ask, Kind};
 use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
@@ -13,6 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::ops::clip::{CutItems, CutMark, OwnClip};
 use crate::ops::{self, JobSpec};
+use crate::widgets::color_pick;
 use filemar_core::folder_colors::PaletteColor;
 use filemar_core::undo::HistoryStep;
 use filemar_fs::archive::{self, CompressionLevel, FolderFormat};
@@ -24,6 +26,7 @@ use filemar_platform::{ClipboardFiles, ClipboardIntent};
 use filemar_ui_base::notice::Notice;
 use filemar_view::item_targets::DeleteMode;
 use gpui::{App, Context};
+use gpui_color_dialog::{ColorDialog, ColorDialogEvent};
 use std::path::PathBuf;
 
 impl Transfers {
@@ -130,6 +133,30 @@ fn set_folder_color(read: WinRead<'_>, color: Option<PaletteColor>, cx: &mut App
     });
 }
 
+/// Asks the color dialog for a color of `folders`, starting at the first one's color (its own or inherited, else
+/// the folder icon's); OK colors them all.
+pub(super) fn pick_folder_color(folders: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
+    let Some(first) = folders.first() else { return };
+    let settings = SettingsStore::read(wcx.cx);
+    let current = settings.list.folder_colors.inherited(first).unwrap_or(crate::glyphs::FOLDER_RGB);
+    let p = filemar_ui_base::theme::palette(settings.appearance.theme, wcx.window, wcx.cx);
+    let dialog = color_pick::dialog(current, p, wcx.cx);
+    let answer = move |_: &mut Transfers, e: &ColorDialogEvent, wcx: &mut WinCx<'_, '_>| {
+        wcx.request(WindowRequest::CloseDialog);
+        if let ColorDialogEvent::Chosen(color) = e {
+            let color = color_pick::from_dialog(*color);
+            SettingsStore::change(wcx.cx, |shared| {
+                for path in &folders {
+                    shared.list.folder_colors.set(path, Some(color));
+                }
+            });
+        }
+    };
+    let cancel = |_: &ColorDialog| Some(ColorDialogEvent::Cancelled);
+    let ask = Ask::new(dialog, Kind::ColorDialog, false, cancel, file_ops::at, answer);
+    wcx.request(WindowRequest::Dialog(ask));
+}
+
 impl CommandTarget for Transfers {
     fn run(&mut self, cmd: Cmd, wcx: &mut WinCx<'_, '_>) {
         if super::trash::run(cmd, wcx) {
@@ -143,6 +170,11 @@ impl CommandTarget for Transfers {
             Cmd::CopyToOtherHalf => transfer_to_other_half(TransferMode::Copy, wcx),
             Cmd::MoveToOtherHalf => transfer_to_other_half(TransferMode::Move, wcx),
             Cmd::FolderColor(color) => set_folder_color(wcx.read, color, wcx.cx),
+            Cmd::PickFolderColor => {
+                if let Some(targets) = wcx.read.targets(wcx.cx) {
+                    pick_folder_color(targets.folder_paths(), wcx);
+                }
+            }
             Cmd::Undo => self.undo_or_redo(HistoryStep::Undo, wcx),
             Cmd::Redo => self.undo_or_redo(HistoryStep::Redo, wcx),
             Cmd::Delete => super::delete::delete(DeleteMode::Trash, wcx),

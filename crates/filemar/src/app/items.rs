@@ -142,7 +142,7 @@ fn item_rule(cmd: Cmd, src: &Source, row_renamable: &dyn Fn(&Row) -> bool, cx: &
         Cmd::Paste => src.takes_paste(),
         Cmd::PasteIntoFolder => src.paste_folder(),
         Cmd::CopyPath | Cmd::CopyName | Cmd::Properties => src.exists(),
-        Cmd::FolderColor(_) => src.folders() > 0 && src.local(),
+        Cmd::FolderColor(_) | Cmd::PickFolderColor => src.folders() > 0 && src.local(),
         // The system knows nothing of items on a server or in an archive.
         Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal | Cmd::ShowMoreOptions => src.local(),
         Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => src.open_folders() > 0,

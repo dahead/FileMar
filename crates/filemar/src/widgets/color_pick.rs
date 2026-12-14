@@ -1,6 +1,7 @@
 //! Choosing any color: maynard's color dialog (`gpui_color_dialog`) over the dialog that asks for the color. The
 //! window holds one dialog at a time, so the asking dialog keeps the color dialog ([`ColorPick`]) and draws it over
-//! itself and the dimmed window ([`ColorPick::overlay`]). The color dialog gets its colors from the theme, its
+//! itself and the dimmed window ([`ColorPick::overlay`]); where no dialog asks (the folder colors), the window shows
+//! the color dialog as its dialog ([`dialog`]). The color dialog gets its colors from the theme, its
 //! texts from the translations, and the keyboard while it is open; closing it gives the keyboard back to where it
 //! was. filemar's [`Rgb`] and the dialog's [`Rgb8`] meet only here; [`custom_swatch`] is the swatch that opens it.
 
@@ -33,7 +34,7 @@ impl ColorPick {
         cx: &mut Context<V>,
         answer: impl Fn(&mut V, Option<Rgb>, &mut Window, &mut Context<V>) + 'static,
     ) -> Self {
-        let dialog = cx.new(|cx| ColorDialog::new(to_dialog(current), theme(p), texts(), cx));
+        let dialog = dialog(current, p, cx);
         let back = window.focused(cx);
         let sub = cx.subscribe_in(&dialog, window, move |owner, _, e: &ColorDialogEvent, window, cx| {
             let chosen = match e {
@@ -109,11 +110,17 @@ pub(crate) fn custom_swatch(id: &str, selected: Rgb, size: f32, p: &Palette) -> 
     swatch.tooltip(Tooltip::text(t("color.custom_color")))
 }
 
+/// A color dialog starting at `current`, in the theme's colors and with the translated texts; for a host that shows
+/// it on its own (the window's dialog for the folder colors).
+pub(crate) fn dialog(current: Rgb, p: &Palette, cx: &mut gpui::App) -> Entity<ColorDialog> {
+    cx.new(|cx| ColorDialog::new(to_dialog(current), theme(p), texts(), cx))
+}
+
 fn to_dialog(color: Rgb) -> Rgb8 {
     Rgb8::new(color.0, color.1, color.2)
 }
 
-fn from_dialog(color: Rgb8) -> Rgb {
+pub(crate) fn from_dialog(color: Rgb8) -> Rgb {
     Rgb(color.r, color.g, color.b)
 }
 

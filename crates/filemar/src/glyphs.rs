@@ -1,6 +1,8 @@
 //! Small line glyphs of the window frame (caption buttons, tab close, navigation arrows, chevrons) and a folder
 //! icon, drawn as paths so they stay sharp at every scale. Sizes are in points around the element's center.
 
+use filemar_core::folder_colors::Rgb;
+use filemar_ui_base::color::RgbExt as _;
 use gpui::{
     AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas,
     div, point, px,
@@ -130,6 +132,9 @@ fn darker(c: Rgba) -> Rgba {
 }
 
 /// The default folder color (Explorer's manila yellow).
+pub(crate) const FOLDER_RGB: Rgb = Rgb(0xE8, 0xB8, 0x4A);
+
+/// The default folder color, to paint with.
 pub(crate) fn folder_color() -> Rgba {
-    gpui::rgb(0xE8B84A)
+    FOLDER_RGB.to_rgba()
 }

@@ -785,4 +785,9 @@ Phasen, je ein Commit:
 Phasen 1 und 2 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Das Feld „Eigene Farbe…“ ist ein Plus
 hinter den neun Farben; trägt der Tag eine eigene Farbe, zeigt es statt des Plus diese Farbe mit Ring. Der Dialog
 öffnet auf „Standard“, wenn die Farbe dort vorkommt, sonst auf „Eigene“; ein Klick in die Farbfläche bei Schwarz
-oder Weiß setzt die Helligkeit auf 50 %, sonst bleibt sie. Die Ordnerfarben nutzen ihn noch nicht.
+oder Weiß setzt die Helligkeit auf 50 %, sonst bleibt sie.
+
+Ordnerfarben gebaut am 2026-12-14: „Eigene Farbe…“ steht im Untermenü Ordnerfarbe (Liste, Seitenleiste, Tab) vor
+„Keine Farbe“, im modernen Kontextmenü als Punkt mit Plus nach den neun Farben. Der Farbdialog ist dort selbst der
+Dialog des Fensters (ohne dessen zweites X) und beginnt bei der Farbe des ersten Ordners (eigene oder geerbte, sonst
+das Gelb des Ordnersymbols); OK färbt alle gewählten Ordner.
