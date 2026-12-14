@@ -1,16 +1,19 @@
-//! The terminal area of a tab: a strip with the tab's shells (switch, close, add, arrange) above the active shell.
+//! The terminal area of a tab: a strip with the tab's shells (switch, close, add, arrange, reorder by dragging a
+//! pill onto another) above the active shell.
 //! The shell gets the keyboard focus when clicked and gives it up when the user clicks elsewhere in the window.
 //! What the user asks for goes to the window as an [`AreaAction`] (it owns the tabs and the menus).
 
+use super::session::TermSessionId;
 use super::tab::{ShellIx, TabTerminals};
 use crate::widgets::Tooltip;
+use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement,
+    Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -18,6 +21,11 @@ use std::rc::Rc;
 pub(crate) enum AreaAction {
     Activate(ShellIx),
     Close(ShellIx),
+    /// The shell takes the place of the shell it was dropped onto (the others close up behind it).
+    Move {
+        shell: TermSessionId,
+        to: ShellIx,
+    },
     /// A new shell of this kind (`None`: the default shell) in this tab.
     New(Option<filemar_core::launch::ShellId>),
     Hide,
@@ -40,6 +48,26 @@ pub(crate) enum MenuKind {
 }
 
 pub(crate) type OnAction = Rc<dyn Fn(AreaAction, &mut Window, &mut App)>;
+
+/// A shell's pill being dragged. It lands only on the pills of its own tab's shells, so a pill dragged into the
+/// other half of a split view stays where it is.
+#[derive(Clone)]
+struct PillDrag {
+    shell: TermSessionId,
+    from: ShellIx,
+    title: SharedString,
+}
+
+/// The landing line on the pill at `to` for a pill dragged from `from`: right of it when the pill moves right,
+/// left when it moves left (none on itself or on a pill of another tab, `own` false).
+fn landing(style: StyleRefinement, own: bool, from: ShellIx, to: ShellIx, p: &Palette) -> StyleRefinement {
+    match from.cmp(&to) {
+        _ if !own => style,
+        std::cmp::Ordering::Less => style.border_r_2().border_color(p.accent),
+        std::cmp::Ordering::Greater => style.border_l_2().border_color(p.accent),
+        std::cmp::Ordering::Equal => style,
+    }
+}
 
 /// The terminal area of `terms` (strip and active shell), filling its parent. `focused`: the active shell has the
 /// keyboard; `hide_tip`: tooltip of the hide button (with its shortcut).
@@ -108,9 +136,10 @@ fn strip_bar(
 ) -> Div {
     let h = m::TERMINAL_STRIP_HEIGHT - 8.0;
     let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0)).overflow_hidden();
+    let shells: Rc<[TermSessionId]> = terms.sessions().iter().map(|s| s.read(cx).id()).collect();
     for (i, s) in terms.sessions_ix() {
         let session = s.read(cx);
-        let (title, id) = (session.shell().title(), session.id());
+        let (title, id) = (SharedString::from(session.shell().title()), session.id());
         let active = i == terms.active();
         let group: SharedString = format!("terminal_pill{id}").into();
         let close = {
@@ -125,7 +154,9 @@ fn strip_bar(
                     on(AreaAction::Close(i), w, cx)
                 })
         };
-        let (on_click, on_middle, on_menu) = (on.clone(), on.clone(), on.clone());
+        let (on_click, on_middle, on_menu, on_drop) = (on.clone(), on.clone(), on.clone(), on.clone());
+        let drag = PillDrag { shell: id, from: i, title: title.clone() };
+        let (over, dropped) = (shells.clone(), shells.clone());
         pills = pills.child(
             div()
                 .id(("terminal_pill", id.get()))
@@ -153,6 +184,13 @@ fn strip_bar(
                 .on_mouse_up(MouseButton::Middle, move |_, w, cx| on_middle(AreaAction::Close(i), w, cx))
                 .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
                     on_menu(AreaAction::Menu(MenuKind::Pill(i), e.position), w, cx)
+                })
+                .on_drag(drag, move |d: &PillDrag, _, _, cx| cx.new(|_| DragLabel { name: d.title.clone(), p }))
+                .drag_over::<PillDrag>(move |style, d, _, _| landing(style, over.contains(&d.shell), d.from, i, p))
+                .on_drop(move |d: &PillDrag, w, cx| {
+                    if dropped.contains(&d.shell) {
+                        on_drop(AreaAction::Move { shell: d.shell, to: i }, w, cx)
+                    }
                 }),
         );
     }

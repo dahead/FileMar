@@ -319,6 +319,14 @@ impl<'a> Shells<'a> {
                     self.activate(self.tabs.strip().active(), wcx);
                 }
             }
+            AreaAction::Move { shell, to } => {
+                if let Some(from) = terms.position_of(shell, wcx.cx) {
+                    terms.move_shell(from, to);
+                }
+                // The shell keeps the keyboard (the press on the strip went to the window).
+                let session = terms.active_session().cloned();
+                focus_session(session.as_ref(), wcx);
+            }
             AreaAction::New(shell) => self.open_shell(shell.as_ref(), ShellTarget::Pane, wcx),
             AreaAction::Hide => {
                 terms.set_hidden(true);

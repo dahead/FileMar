@@ -90,10 +90,6 @@ gezeigten Dateien. Offen:
   erzeugten Thumbnails aus dem Cache so lange dauert oder ob doch nicht alle erzeugt wurden; der Nutzer testet noch
   einmal und meldet sich.
 
-## 18. Tabs der Shells verschieben
-
-Notiert am 2026-12-13: die Tabs der Shells lassen sich verschieben.
-
 ## 19. Icons in Menüs
 
 Notiert am 2026-12-13: Menüeinträge zeigen ein Icon, wo es ein eindeutiges gibt (nicht bei jedem Eintrag).

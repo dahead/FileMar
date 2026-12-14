@@ -13,7 +13,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 /// A shell's place among its tab's shells, in the order of their pills. It holds until a shell is added or removed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ShellIx(usize);
 
 pub(crate) struct TabTerminals {
@@ -174,6 +174,22 @@ impl TabTerminals {
         self.sessions.push(session);
         self.active = self.sessions.len() - 1;
         self.set_hidden(false);
+    }
+
+    /// The place of the session with id `id`, if it is one of this tab's.
+    pub(crate) fn position_of(&self, id: TermSessionId, cx: &App) -> Option<ShellIx> {
+        self.sessions.iter().position(|s| s.read(cx).id() == id).map(ShellIx)
+    }
+
+    /// Moves session `from` to place `to` (the others close up behind it); the shown session stays shown. True if
+    /// the order changed.
+    pub(crate) fn move_shell(&mut self, from: ShellIx, to: ShellIx) -> bool {
+        let shown = self.sessions.get(self.active).map(Entity::entity_id);
+        if !filemar_core::navigation::move_entry(&mut self.sessions, from.0, to.0) {
+            return false;
+        }
+        self.active = shown.and_then(|id| self.sessions.iter().position(|s| s.entity_id() == id)).unwrap_or(0);
+        true
     }
 
     /// Removes session `ix` (its shell ends when the last handle is dropped).
