@@ -4372,6 +4372,15 @@ msgstr[1] "{} settings match “{}”"
 msgid "prefs.settings_use_now_previous"
 msgstr "Settings from {} are in use now. The previous ones are in {}."
 
+msgid "prefs.shell_tabs"
+msgstr "Shell tabs"
+
+msgid "prefs.shell_tabs_without_bars"
+msgstr "Shell tabs without bars"
+
+msgid "prefs.shell_tabs_without_bars_help"
+msgstr "Above shell tabs only the tab bar stays; Alt opens the menu bar. In a split view only when both halves are shell tabs."
+
 msgid "prefs.shells_beside_list"
 msgstr "Shells beside the list"
 

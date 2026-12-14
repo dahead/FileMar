@@ -173,4 +173,6 @@ Phasen:
   Menüleiste findet: ein Rechtsklick auf den „+“-Knopf der Tab-Leiste öffnet ein Menü mit „Neuer Tab“ und „Neuer
   Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der Tabs unter „Neuer Tab“, und je Shell ein Eintrag
   in der Befehlspalette („Shell › Neuer Shell-Tab › bash“).
-- **Phase 4, Einstellung:** „Shell-Tabs ohne Leisten“ mit Texten in `en.po` und `de.po`.
+- **Phase 4, Einstellung:** gebaut am 2026-12-14. „Shell-Tabs ohne Leisten“ (an) im Abschnitt „Shell-Tabs“ der
+  Einstellungsseite „Shell“, mit Texten in `en.po` und `de.po`; aus heißt: Shell-Tabs behalten die Leisten wie
+  bisher.

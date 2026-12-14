@@ -281,4 +281,12 @@ pub(crate) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>
         |s, v: TerminalPlacement| s.terminal.placement = v,
         cx,
     );
+    r.section(t("prefs.shell_tabs"));
+    r.toggle(
+        AppSetting::ShellTabsWithoutBars,
+        t("prefs.shell_tabs_without_bars"),
+        t("prefs.shell_tabs_without_bars_help"),
+        s.terminal.shell_tabs_without_bars,
+        |s, v| s.terminal.shell_tabs_without_bars = v,
+    );
 }

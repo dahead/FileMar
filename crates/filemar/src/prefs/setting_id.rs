@@ -39,6 +39,7 @@ pub(crate) enum AppSetting {
     GroupBy,
     DefaultShell,
     TerminalPlacement,
+    ShellTabsWithoutBars,
     DateFormat,
     Language,
     AddressBar,

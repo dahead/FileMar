@@ -48,6 +48,9 @@ pub(super) struct Frame {
     geometry: WindowGeometry,
     /// Full screen with the current tab only (Shift+F11): no title, menu, navigation, command or status bar.
     tab_only: bool,
+    /// The setting "Shell tabs without bars", taken over before every frame (the window's questions about its bars
+    /// have no access to the settings).
+    shell_tabs_without_bars: bool,
     overlay: Option<Overlay>,
     /// Keyboard focus of the confirmation (Enter, Esc).
     overlay_focus: FocusHandle,
@@ -70,6 +73,7 @@ impl Frame {
         Frame {
             geometry: session.geometry,
             tab_only: false,
+            shell_tabs_without_bars: SettingsStore::read(cx).terminal.shell_tabs_without_bars,
             overlay: None,
             overlay_focus: cx.focus_handle(),
             title_move: false,
@@ -108,9 +112,11 @@ impl Frame {
             WindowBounds::Fullscreen(_) => {}
         }
     }
-    /// Per frame: a full screen the system ended ends the tab-only mode, and the OS window title follows the active
-    /// tab's `name`. True when the title changed.
-    pub(super) fn sync_frame(&mut self, name: &str, window: &mut Window) -> bool {
+    /// Per frame: a full screen the system ended ends the tab-only mode, the setting "Shell tabs without bars"
+    /// (`shell_tabs_without_bars`) is taken over, and the OS window title follows the active tab's `name`. True when
+    /// the title changed.
+    pub(super) fn sync_frame(&mut self, name: &str, shell_tabs_without_bars: bool, window: &mut Window) -> bool {
+        self.shell_tabs_without_bars = shell_tabs_without_bars;
         if self.tab_only && !window.is_fullscreen() {
             self.tab_only = false;
         }
@@ -124,6 +130,10 @@ impl Frame {
     /// Full screen with the current tab only.
     pub(super) fn tab_only(&self) -> bool {
         self.tab_only
+    }
+    /// The setting "Shell tabs without bars" as of the last frame.
+    pub(super) fn shell_tabs_without_bars(&self) -> bool {
+        self.shell_tabs_without_bars
     }
     /// F11: full screen on or off (always with the tab bar).
     fn toggle_full_screen(&mut self, window: &mut Window) {

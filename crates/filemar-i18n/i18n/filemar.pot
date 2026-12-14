@@ -4372,6 +4372,15 @@ msgstr[1] ""
 msgid "prefs.settings_use_now_previous"
 msgstr ""
 
+msgid "prefs.shell_tabs"
+msgstr ""
+
+msgid "prefs.shell_tabs_without_bars"
+msgstr ""
+
+msgid "prefs.shell_tabs_without_bars_help"
+msgstr ""
+
 msgid "prefs.shells_beside_list"
 msgstr ""
 

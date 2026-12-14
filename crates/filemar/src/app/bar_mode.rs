@@ -1,5 +1,6 @@
 //! Which of its bars and side panes the window shows around the content of its tabs: all that their settings show;
-//! only the title bar with the tabs while every shown tab is a shell tab (the menu bar only once Alt opens it); or
+//! only the title bar with the tabs while every shown tab is a shell tab and the setting "Shell tabs without bars" is
+//! on (the menu bar only once Alt opens it); or
 //! none in full screen with the current tab only (Shift+F11). The layout draws by it, and the keyboard skips what it
 //! leaves out (the address bar, the filter, the navigation pane, the preview pane).
 
@@ -10,8 +11,8 @@ use filemar_core::settings::Settings;
 pub(super) enum BarMode {
     /// Every bar and side pane its setting shows.
     All,
-    /// Shells only (the active tab and the other half of its split view are shell tabs): the title bar with the tabs,
-    /// which also moves the window, and the shells below it.
+    /// Shells only (the active tab and the other half of its split view are shell tabs, and the setting "Shell tabs
+    /// without bars" is on): the title bar with the tabs, which also moves the window, and the shells below it.
     TabBar,
     /// Full screen with the current tab only: the content alone.
     None,
@@ -19,11 +20,16 @@ pub(super) enum BarMode {
 
 impl BarMode {
     /// The mode of a window that is (`tab_only`) or is not in full screen with the current tab only, showing tabs of
-    /// the kinds `shown` (the active tab and the other half of its split view).
-    pub(super) fn of(tab_only: bool, mut shown: impl Iterator<Item = TabKind>) -> BarMode {
+    /// the kinds `shown` (the active tab and the other half of its split view); `shell_tabs_without_bars`: the
+    /// setting of that name.
+    pub(super) fn of(
+        tab_only: bool,
+        shell_tabs_without_bars: bool,
+        mut shown: impl Iterator<Item = TabKind>,
+    ) -> BarMode {
         if tab_only {
             BarMode::None
-        } else if shown.all(|kind| kind == TabKind::Shells) {
+        } else if shell_tabs_without_bars && shown.all(|kind| kind == TabKind::Shells) {
             BarMode::TabBar
         } else {
             BarMode::All

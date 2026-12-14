@@ -45,7 +45,9 @@ impl Root {
     pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.with_part(workspace::at, window, cx, Workspace::before_frame);
         let name = self.workspace.tabs.strip().active_tab().title(cx).into_owned();
-        let title_changed = self.with_part(super::frame::at, window, cx, |f, wcx| f.sync_frame(&name, wcx.window));
+        let bare = crate::app_state::settings_store::SettingsStore::read(cx).terminal.shell_tabs_without_bars;
+        let title_changed =
+            self.with_part(super::frame::at, window, cx, |f, wcx| f.sync_frame(&name, bare, wcx.window));
         if self.workspace.tabs.take_changed() || title_changed {
             self.with_part(window_link::at, window, cx, |l, wcx| l.publish(wcx));
             window_list::schedule_save(cx);

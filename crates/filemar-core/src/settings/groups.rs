@@ -354,11 +354,19 @@ pub struct TerminalPrefs {
     pub placement: TerminalPlacement,
     /// The user's own shells, offered after the detected ones.
     pub custom_shells: Vec<crate::launch::CustomShell>,
+    /// A window that shows only shell tabs (both halves of a split view) leaves out every bar but the tab bar and
+    /// the side panes; off, shell tabs keep the bars like folder tabs.
+    pub shell_tabs_without_bars: bool,
 }
 
 impl Default for TerminalPrefs {
     fn default() -> Self {
-        Self { default_shell: None, placement: TerminalPlacement::Below, custom_shells: Vec::new() }
+        Self {
+            default_shell: None,
+            placement: TerminalPlacement::Below,
+            custom_shells: Vec::new(),
+            shell_tabs_without_bars: true,
+        }
     }
 }
 

@@ -292,7 +292,9 @@ impl Root {
 
     /// Which bars and side panes the window shows.
     pub(super) fn bar_mode(&self) -> BarMode {
-        BarMode::of(self.bars.frame().tab_only(), self.workspace.tabs.shown_tabs().map(crate::tabs::Tab::kind))
+        let frame = self.bars.frame();
+        let shown = self.workspace.tabs.shown_tabs().map(crate::tabs::Tab::kind);
+        BarMode::of(frame.tab_only(), frame.shell_tabs_without_bars(), shown)
     }
 
     /// What every read of the window holds besides the borrowed parts; taken before an accessor lends a part out.

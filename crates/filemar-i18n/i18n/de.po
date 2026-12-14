@@ -4372,6 +4372,15 @@ msgstr[1] "{} Einstellungen passen zu „{}“"
 msgid "prefs.settings_use_now_previous"
 msgstr "Die Einstellungen aus {} gelten jetzt. Die bisherigen liegen in {}."
 
+msgid "prefs.shell_tabs"
+msgstr "Shell-Tabs"
+
+msgid "prefs.shell_tabs_without_bars"
+msgstr "Shell-Tabs ohne Leisten"
+
+msgid "prefs.shell_tabs_without_bars_help"
+msgstr "Über Shell-Tabs bleibt nur die Tab-Leiste; Alt öffnet die Menüleiste. In einer geteilten Ansicht nur, wenn beide Hälften Shell-Tabs sind."
+
 msgid "prefs.shells_beside_list"
 msgstr "Shells neben der Liste"
 
