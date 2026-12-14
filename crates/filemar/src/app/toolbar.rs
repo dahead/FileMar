@@ -812,7 +812,7 @@ fn collapsed_glyph(group: ToolbarGroup) -> Glyph {
         ToolbarGroup::New => Glyph::New,
         ToolbarGroup::Edit => Glyph::Cut,
         ToolbarGroup::Arrange => Glyph::Sort,
-        ToolbarGroup::Zoom => Glyph::ZoomIn,
+        ToolbarGroup::Zoom => Glyph::Zoom,
         ToolbarGroup::CustomCommands => Glyph::Terminal,
         ToolbarGroup::Filter => Glyph::Filter,
         ToolbarGroup::Folder => Glyph::Star,

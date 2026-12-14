@@ -21,6 +21,8 @@ pub(crate) enum Glyph {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// A magnifier with a plus over a minus in its lens (the collapsed zoom group).
+    Zoom,
     Filter,
     Star,
     /// A floppy disk (save the folder's view); `SaveChanged` adds a dot for a saved view the list no longer shows.
@@ -122,6 +124,13 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
         }
         Glyph::ZoomOut => p.line((-5.5, 0.0), (5.5, 0.0)),
         Glyph::ZoomReset => p.rect(0.0, 0.0, 9.0, 9.0),
+        Glyph::Zoom => {
+            p.circle(-1.5, -1.5, 5.5);
+            p.thick_line((2.6, 2.6), (7.0, 7.0), 2.2);
+            p.line((-3.5, -3.0), (0.5, -3.0));
+            p.line((-1.5, -5.0), (-1.5, -1.0));
+            p.line((-3.5, 1.0), (0.5, 1.0));
+        }
         Glyph::Filter => p.outline(&[(-6.5, -5.5), (6.5, -5.5), (1.5, 0.5), (1.5, 5.5), (-1.5, 6.5), (-1.5, 0.5)]),
         Glyph::Star => {
             let points: Vec<(f32, f32)> = (0..10)
