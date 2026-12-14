@@ -458,54 +458,14 @@ Dateiliste, zweite Hälfte und Shell. Es fehlen:
 
 ## 14. Kontextmenü aufräumen
 
-Entschieden am 2026-12-12: das Kontextmenü der Dateiliste gibt es in zwei Varianten, umschaltbar in den
-Einstellungen (Voreinstellung „Modern"). Für beide gilt: was oft gebraucht wird, steht im Menü selbst; Untermenüs
-bieten nur eine Auswahl aus einer Liste (Öffnen mit, Öffnen in, Ordnerfarbe, Tags, Eigene Befehle, Ansicht,
-Sortieren, Gruppieren, Neu), und ein einziges Untermenü „Mehr" nimmt das Seltene auf. Es gibt nur eine Ebene
-Untermenüs. Vorschau beider Varianten neben dem alten Menü: https://claude.ai/artifact/BAe1hL1GGoqTfpVh32h7XN
+Die beiden Varianten „Klassisch“ und „Modern“ (Einstellungen → Darstellung → Kontextmenü) funktionieren, bestätigt am
+2026-12-14. Offen:
 
-- **Klassisch** (gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert): nur Textzeilen mit Tastenkürzeln in der
-  bisherigen Reihenfolge der Gruppen. Auswahl: Öffnen, Öffnen in ▸ (neuer Tab, neue Tabgruppe, die Gruppen des
-  Fensters, neues Fenster), Öffnen mit ▸, bei Ordnern „Im Terminal öffnen", sonst „Schnellansicht" – Ausschneiden,
-  Kopieren, In Ordner einfügen, Pfad kopieren – Umbenennen, Löschen, Kopieren nach, Verschieben nach, in die
-  andere Hälfte kopieren und verschieben – Entpacken bei Archiven, sonst Als ZIP packen – Favorit, Ordnerfarbe ▸,
-  Tags ▸, Eigene Befehle ▸ – Mehr ▸, Eigenschaften. In „Mehr": Name kopieren, Auf die Ablage, Verknüpfung
-  erstellen, Als ZIP packen bei Archiven, die jeweils andere Schnellaktion, Dateien vergleichen, Neues Sync-Paar,
-  Ordner scannen, Als Administrator ausführen, Weitere Optionen. Freie Fläche: Ansicht ▸, Sortieren ▸, Gruppieren
-  ▸, Aktualisieren – Öffnen mit ▸, Im Terminal öffnen – Einfügen, Pfad kopieren – Neu ▸, Alles auswählen – beim
-  Vergleichen „Unterschiede auswählen" und „Vergleichen nach ▸" – Favorit, Eigene Befehle ▸ – Mehr ▸,
-  Eigenschaften. In „Mehr": Ablage hierher kopieren und verschieben, Name kopieren, Ordneransicht speichern und
-  vergessen, Im System-Dateimanager öffnen, Ordner scannen, Listen vergleichen.
-- **Modern** (gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert; Einstellungen → Darstellung →
-  Kontextmenü): wie Klassisch, aber oben eine Zeile beschrifteter Symbolknöpfe für Ausschneiden, Kopieren,
-  Einfügen, Umbenennen und Löschen; Paare als eine Zeile mit Knöpfen („Öffnen in [Tab] [Gruppe] [Fenster]",
-  „Kopieren als [Pfad] [Name]", „In Ordner … [Kopieren] [Verschieben]", „In andere Hälfte [Kopieren]
-  [Verschieben]", „Neu [Ordner] [Textdatei]", in „Mehr" „Ablage hierher [Kopieren] [Verschieben]"); die Ordnerfarbe
-  als Zeile von Farbpunkten. In einer solchen Zeile gehen Pfeil links und rechts von Knopf zu Knopf. Das Öffnen
-  in einer bestehenden Tabgruppe fehlt dieser Variante.
-- **Später:** in den Einstellungen wählbar, was im Menü steht und was in „Mehr" liegt.
-
-## 15. Ordner oder Laufwerk scannen
-
-Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: „Ordner scannen …" im Menü Extras und in den
-Kontextmenüs liest einen Ordner mit allen Unterordnern ein: den einen ausgewählten Ordner oder das ausgewählte
-Laufwerk, sonst den gezeigten Ordner. Der Dialog bietet zwei Häkchen: Miniaturansichten erstellen (in 128, 256, 512
-oder 1024 px, vorgewählt die Größe, in der die Liste gerade Thumbnails zeigt, sonst 256) und Tags in den Tag-Index
-aufnehmen. Der Scan läuft als Job im Operationen-Panel und in der Jobs-Ansicht, mit Fortschritt, Pause und
-Abbruch, in einer eigenen Spur der Warteschlange: er wartet auf keinen Job und hält keinen auf, mehrere Scans
-laufen nebeneinander. Jeder Scan zählt zuerst, was zu tun ist, und erzeugt die Thumbnails dann auf zwei eigenen
-Threads; die Thumbnail-Threads der Listen bleiben unberührt. Es entsteht kein eigener Speicher: die Thumbnails
-kommen in den Thumbnail-Cache des Systems, die Tags in den Tag-Index, „Daten löschen" bleibt, wie es ist. Der Scan
-bleibt im Dateisystem des Ordners (was darunter eingehängt ist, wird nicht betreten), liest nur Ordner auf diesem
-Rechner, öffnet keine Archive, lädt keine Cloud-Dateien herunter und nimmt versteckte Elemente nur mit, wenn die
-Listen sie zeigen. Offen:
-
-- **Keine Auflistungen und keine Angaben zu Dateien** (Dauer, Bildgröße, Audio-Tags): bewusst weggelassen, ebenso
-  Standbilder und Wellenformen.
+- **Später:** in den Einstellungen wählbar, was im Menü steht und was in „Mehr“ liegt.
 
 ## 16. Thumbnails im Voraus erzeugen
 
-Gebaut am 2026-12-12, vom Nutzer noch nicht ausprobiert: der Befehl „Miniaturansichten im Voraus erstellen" im
+Gebaut am 2026-12-12, vom Nutzer am 2026-12-14 ausprobiert: der Befehl „Miniaturansichten im Voraus erstellen" im
 Menü Ansicht und als Knopf der Befehlsleiste (Gruppe des Ordners, neben den versteckten Elementen) schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Ist sie an und zeigt die Liste
 Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der Reihenfolge der Liste und
 in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems. Zwei der drei
@@ -517,6 +477,10 @@ Thumbnail seitdem ebenfalls im Cache des Systems ab. Offen:
   oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
 - **Neue Dateien:** kommt in einem gezeigten Ordner später eine Datei dazu, entsteht ihr Thumbnail erst, wenn sie
   im Bild ist.
+- **Thumbnails wirken nachgeladen** (gemeldet am 2026-12-14): das Vorauserzeugen funktioniert, aber in manchen
+  Ordnern sind die Vorschaubilder nicht sofort da, sondern erscheinen wie nachgeladen. Unklar, ob das Lesen der schon
+  erzeugten Thumbnails aus dem Cache so lange dauert oder ob doch nicht alle erzeugt wurden; der Nutzer testet noch
+  einmal und meldet sich.
 
 ## 17. Mehrfach-Umbenennen überarbeiten
 
