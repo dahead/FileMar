@@ -124,8 +124,8 @@ Zu klären:
 Gemeldet am 2026-12-12: der blaue Rahmen des alten Icons wirkte störend, und in der Taskleiste von Windows fiel das
 Ordnerfenster darin nicht genug auf.
 
-Gebaut am 2026-12-14: das neue Icon zeigt den Nachtmahr, einen kleinen lila Alb mit Hörnern, der auf einem goldenen
-Ordner hockt und sich mit den Krallen an dessen Kante festhält. Eine helle Umrandung hebt Ohren und Hörner auf dunklem
+Gebaut am 2026-12-14: das neue Icon zeigt den Nachtmahr, einen kleinen lila Alb mit Hörnern, der hinter der Kante
+eines goldenen Ordners hervorschaut. Eine helle Umrandung hebt Ohren und Hörner auf dunklem
 Grund ab; 16 bis 24 px haben eine eigene, vereinfachte Fassung. Es ist Programm-, Taskleisten- und Tray-Icon, Logo der
 README und steht groß auf der Seite „Über filemar". Die Quellen sind zwei SVGs, `make icons` erzeugt daraus PNG und ICO.
 
