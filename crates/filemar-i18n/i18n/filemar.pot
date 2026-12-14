@@ -71,6 +71,9 @@ msgstr ""
 msgid "app.new_version_did_not_start"
 msgstr ""
 
+msgid "app.new_version_failed_to_start"
+msgstr ""
+
 msgid "app.new_version_no_answer"
 msgstr ""
 
@@ -80,6 +83,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "app.not_restarted_open_tabs"
+msgstr ""
+
+msgid "app.old_version_not_put_back"
 msgstr ""
 
 msgid "app.open_tabs_windows_cannot"

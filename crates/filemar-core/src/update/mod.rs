@@ -18,7 +18,7 @@ mod tar;
 
 pub use download::DownloadError;
 pub use error::UpdateError;
-pub use install::{Leftovers, START_MARKER_ENV, UpdateFile, cleanup, confirm_start, prepare, rollback, swap};
+pub use install::{ProgramSwap, START_MARKER_ENV, UpdateFile, cleanup, confirm_start, prepare, rollback, swap};
 pub use location::{HttpsUrl, UpdateLocation, UpdateSource, WebAddress};
 pub use release::{NotAVersion, Package, PackageContent, PackageKind, Target, Version};
 pub use tar::TarError;

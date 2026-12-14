@@ -36,13 +36,13 @@ pub(crate) struct Start {
     pub(crate) repaint: Repaint,
     /// The UI font's family (`None`: GPUI's default).
     pub(crate) font: Option<FontFamily>,
-    /// Leftovers of an update this process may remove.
-    pub(crate) leftovers: Option<filemar_core::update::Leftovers>,
+    /// The process this one replaced (a restart), whose update files are leftovers once it quits.
+    pub(crate) replaced_pid: Option<filemar_fs::ids::Pid>,
 }
 
 /// Makes the shared state and starts the services.
 pub(crate) fn install(start: Start, cx: &mut App) {
-    let Start { mut settings, settings_on_disk, session, config_dir, separate, repaint, font, leftovers } = start;
+    let Start { mut settings, settings_on_disk, session, config_dir, separate, repaint, font, replaced_pid } = start;
     let platform = filemar_platform::current();
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
     cx.set_global(super::lanes::WorkerLanes::new());
@@ -84,7 +84,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::drop::set_host(&crate::app::dnd::WindowDrops, cx);
     crate::list::budget::count_shown_with(crate::windows::shown_lists, cx);
     // Update checks start 20 s after the start and wake every window when their state changes.
-    Updater::get(cx).start(Box::new(move || repaint()), leftovers);
+    Updater::get(cx).start(Box::new(move || repaint()), replaced_pid);
 }
 
 /// Writes what is pending and stops the saver threads and the tag index (at exit).

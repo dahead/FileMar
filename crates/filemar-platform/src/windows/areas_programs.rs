@@ -133,7 +133,14 @@ impl System for WindowsPlatform {
 
     fn installation(&self) -> Option<crate::types::Installation> {
         let exe = std::env::current_exe().ok()?;
-        Some(crate::types::Installation { exe, kind: filemar_core::update::PackageKind::Zip })
+        // A running program may be renamed, not replaced.
+        let swap = filemar_core::update::ProgramSwap::TwoRenames;
+        Some(crate::types::Installation { exe, kind: filemar_core::update::PackageKind::Zip, swap })
+    }
+
+    fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool {
+        use crate::common::temp_dir::TempRules as _;
+        crate::NativeTemp.process_runs(pid.get())
     }
 
     fn download(

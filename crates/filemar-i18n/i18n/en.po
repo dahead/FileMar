@@ -71,6 +71,9 @@ msgstr "Items from several folders cannot be renamed together."
 msgid "app.new_version_did_not_start"
 msgstr "The new version did not start, the old one was put back: {}"
 
+msgid "app.new_version_failed_to_start"
+msgstr "The new version did not start: {}"
+
 msgid "app.new_version_no_answer"
 msgstr "no answer"
 
@@ -81,6 +84,9 @@ msgstr[1] "{} items not renamed – “{}”: {}"
 
 msgid "app.not_restarted_open_tabs"
 msgstr "Not restarted: the open tabs cannot be saved ({})"
+
+msgid "app.old_version_not_put_back"
+msgstr "{} The old version could not be put back ({}); it is at “{}”."
 
 msgid "app.open_tabs_windows_cannot"
 msgstr "The open tabs and windows cannot be saved: {}"

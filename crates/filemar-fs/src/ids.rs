@@ -138,6 +138,11 @@ impl Pid {
     pub fn current() -> Pid {
         Pid(std::process::id())
     }
+
+    /// The system's number for the process (for the system calls that look at it).
+    pub fn get(self) -> u32 {
+        self.0
+    }
 }
 
 impl fmt::Display for Pid {

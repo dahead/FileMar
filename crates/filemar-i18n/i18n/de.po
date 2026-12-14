@@ -71,6 +71,9 @@ msgstr "Elemente aus mehreren Ordnern können nicht zusammen umbenannt werden."
 msgid "app.new_version_did_not_start"
 msgstr "Die neue Version ist nicht gestartet, die alte wurde wiederhergestellt: {}"
 
+msgid "app.new_version_failed_to_start"
+msgstr "Die neue Version ist nicht gestartet: {}"
+
 msgid "app.new_version_no_answer"
 msgstr "keine Antwort"
 
@@ -81,6 +84,9 @@ msgstr[1] "{} Elemente nicht umbenannt – „{}“: {}"
 
 msgid "app.not_restarted_open_tabs"
 msgstr "Nicht neu gestartet: Die offenen Tabs können nicht gespeichert werden ({})"
+
+msgid "app.old_version_not_put_back"
+msgstr "{} Die alte Version konnte nicht zurückgelegt werden ({}); sie liegt unter „{}“."
 
 msgid "app.open_tabs_windows_cannot"
 msgstr "Die offenen Tabs und Fenster können nicht gespeichert werden: {}"

@@ -96,6 +96,11 @@ impl System for LinuxPlatform {
         update::installation()
     }
 
+    fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool {
+        use crate::common::temp_dir::TempRules as _;
+        crate::NativeTemp.process_runs(pid.get())
+    }
+
     fn download(
         &self,
         url: &filemar_core::update::HttpsUrl,

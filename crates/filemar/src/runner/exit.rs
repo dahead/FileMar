@@ -232,7 +232,7 @@ fn install_update_now(cx: &mut App) {
     if Runner::try_get(cx).is_some_and(Runner::installing) {
         return;
     }
-    let Some(ReadyUpdate { program: exe, new_program: new_exe }) = Updater::get(cx).ready() else { return };
+    let Some(ReadyUpdate { program: exe, new_program: new_exe, swap }) = Updater::get(cx).ready() else { return };
     // Until the new program runs or the installation failed: a second request is ignored.
     set_installing(true, cx);
     let handoff = Handoff::collect(cx);
@@ -240,10 +240,10 @@ fn install_update_now(cx: &mut App) {
     // The session and the program file are written on a worker, never on the UI thread.
     let work = move || {
         handoff.write().map_err(InstallError::SaveTabs)?;
-        update::swap(&old, &new).map_err(InstallError::Replace)
+        update::swap(&old, &new, swap).map_err(InstallError::Replace)
     };
     filemar_ui_base::worker::run_app(cx, "update-install", work, move |result, cx| match result {
-        Some(Ok(())) => start_update(exe, new_exe, cx),
+        Some(Ok(())) => start_update(exe, new_exe, swap, cx),
         failed => {
             set_installing(false, cx);
             remove_handoff(Discovery::get(cx).config_dir());
@@ -260,18 +260,18 @@ fn set_installing(on: bool, cx: &mut App) {
 }
 
 /// The session is written and the new program is in place: starts it and waits for it to run.
-fn start_update(exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+fn start_update(exe: PathBuf, new_exe: PathBuf, swap: filemar_core::update::ProgramSwap, cx: &mut App) {
     use filemar_core::update;
     let marker = update::UpdateFile::Started.next_to(&exe);
     let _ = std::fs::remove_file(&marker);
     let spawned = std::process::Command::new(&exe).args(restart_args()).env(update::START_MARKER_ENV, &marker).spawn();
     match spawned {
-        Ok(child) => await_start(child, exe, new_exe, cx),
+        Ok(child) => await_start(child, exe, new_exe, swap, cx),
         Err(e) => {
             set_installing(false, cx);
-            let _ = update::rollback(&exe, &new_exe);
+            let rolled = update::rollback(&exe, &new_exe, swap);
             remove_handoff(Discovery::get(cx).config_dir());
-            Updater::get(cx).install_failed(InstallError::Start(e));
+            Updater::get(cx).install_failed(InstallError::Start(e).rolled_back(rolled, &exe));
         }
     }
 }
@@ -283,15 +283,21 @@ const START_WAIT: Duration = Duration::from_secs(15);
 /// at once) or stays silent, the update is rolled back and this process stays, with the reason on the settings'
 /// updates page.
 /// The waiting (file checks) runs on a worker thread.
-fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+fn await_start(
+    mut child: std::process::Child,
+    exe: PathBuf,
+    new_exe: PathBuf,
+    swap: filemar_core::update::ProgramSwap,
+    cx: &mut App,
+) {
     use filemar_core::update;
     set_installing(true, cx);
-    let work = move || -> Option<StartFailure> {
-        let (marker, old) = (update::UpdateFile::Started.next_to(&exe), update::UpdateFile::Old.next_to(&exe));
+    let work = move || -> Option<InstallError> {
+        // Created by the new program first thing, before it removes any leftovers.
+        let marker = update::UpdateFile::Started.next_to(&exe);
         let until = Instant::now() + START_WAIT;
         let failure = loop {
-            // The marker, or a new program that already cleaned up after itself.
-            if marker.exists() || !old.exists() {
+            if marker.exists() {
                 break None;
             }
             match child.try_wait() {
@@ -305,9 +311,8 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             }
         };
-        if failure.is_some() {
-            let _ = update::rollback(&exe, &new_exe);
-        }
+        let failure =
+            failure.map(|why| InstallError::DidNotStart(why).rolled_back(update::rollback(&exe, &new_exe, swap), &exe));
         // Removed here, never by the new program: its cleanup could take it away before this loop sees it.
         let _ = std::fs::remove_file(&marker);
         failure
@@ -317,7 +322,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         Some(reason) => {
             set_installing(false, cx);
             remove_handoff(Discovery::get(cx).config_dir());
-            Updater::get(cx).install_failed(InstallError::DidNotStart(reason));
+            Updater::get(cx).install_failed(reason);
             cx.refresh_windows();
         }
     });

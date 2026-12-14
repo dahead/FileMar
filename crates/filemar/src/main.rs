@@ -98,11 +98,8 @@ fn main() {
     let replaced = launch::replaced(&command_line, &config_dir);
     let others_run = instance.is_none() && launch::another_process_runs(&config_dir);
     let separate = others_run && !matches!(replaced, launch::Replaced::Owner);
-    // Leftovers of an update: all when alone, else only those of the process this one replaced.
-    let leftovers = match (others_run, command_line.args.from_pid().filter(|_| command_line.restart())) {
-        (false, _) => Some(filemar_core::update::Leftovers::All),
-        (true, pid) => pid.map(filemar_core::update::Leftovers::Of),
-    };
+    // The process this one replaced: its update files are leftovers even while it is still quitting.
+    let replaced_pid = command_line.args.from_pid().filter(|_| command_line.restart());
     let mut session_report = filemar_core::store::Report::default();
     let mut session = if separate {
         Session::default()
@@ -138,7 +135,7 @@ fn main() {
             separate,
             repaint,
             font,
-            leftovers,
+            replaced_pid,
         };
         app_state::startup::install(start, cx);
         if !separate {

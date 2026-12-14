@@ -37,6 +37,8 @@ pub trait System: Send + Sync {
     fn accent_colors(&self) -> Option<AccentColors>;
     /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
     fn installation(&self) -> Option<Installation>;
+    /// Process `pid` still runs (when that cannot be told: `true`). Cheap.
+    fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool;
     /// Downloads `url` (https only, also after redirects) into `out`, checking `control` between chunks (a cancel
     /// ends it with `DownloadError::Cancelled`). Blocks: call it from a worker.
     fn download(

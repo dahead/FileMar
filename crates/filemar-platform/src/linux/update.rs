@@ -2,7 +2,7 @@
 //! proxy settings and certificate store, and keep a TLS stack with C code out of filemar.
 
 use crate::types::Installation;
-use filemar_core::update::{DownloadError, HttpsUrl, PackageKind};
+use filemar_core::update::{DownloadError, HttpsUrl, PackageKind, ProgramSwap};
 use filemar_fs::control::Control;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -14,11 +14,11 @@ const MANAGED: [&str; 5] = ["/usr/", "/nix/", "/snap/", "/app/", "/gnu/"];
 pub(super) fn installation() -> Option<Installation> {
     // An AppImage runs from a mount; `$APPIMAGE` is the file to replace.
     if let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
-        return Some(Installation { exe: image, kind: PackageKind::AppImage });
+        return Some(Installation { exe: image, kind: PackageKind::AppImage, swap: ProgramSwap::Replace });
     }
     let exe = std::env::current_exe().ok()?;
     let managed = MANAGED.iter().any(|prefix| exe.starts_with(Path::new(prefix)));
-    (!managed).then_some(Installation { exe, kind: PackageKind::Tarball })
+    (!managed).then_some(Installation { exe, kind: PackageKind::Tarball, swap: ProgramSwap::Replace })
 }
 
 pub(super) fn download(url: &HttpsUrl, out: &mut dyn Write, control: &Control) -> Result<(), DownloadError> {

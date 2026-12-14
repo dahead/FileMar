@@ -28,6 +28,22 @@ pub(crate) enum InstallError {
     Start(io::Error),
     /// The new program was started but did not confirm that it runs.
     DidNotStart(StartFailure),
+    /// The installation failed (`failure`) after the new program was in place, and the old program could not be
+    /// put back (`error`): it is still at `old`.
+    NotRolledBack { failure: Box<InstallError>, error: io::Error, old: std::path::PathBuf },
+}
+
+impl InstallError {
+    /// This failure after the old program of `program` was to be put back (`rolled`, the rollback's result).
+    pub(crate) fn rolled_back(self, rolled: io::Result<()>, program: &std::path::Path) -> InstallError {
+        match rolled {
+            Ok(()) => self,
+            Err(error) => {
+                let old = filemar_core::update::UpdateFile::Old(filemar_fs::ids::Pid::current()).next_to(program);
+                InstallError::NotRolledBack { failure: Box::new(self), error, old }
+            }
+        }
+    }
 }
 
 /// Why a started new program did not confirm that it runs.
@@ -58,6 +74,14 @@ impl fmt::Display for InstallError {
             InstallError::Stopped => t("app.update_install_stopped").to_owned(),
             InstallError::Start(e) => tf!("app.cannot_start_new_version", e),
             InstallError::DidNotStart(why) => tf!("app.new_version_did_not_start", why),
+            InstallError::NotRolledBack { failure, error, old } => {
+                // Not the text that says the old version is back.
+                let failure = match failure.as_ref() {
+                    InstallError::DidNotStart(why) => tf!("app.new_version_failed_to_start", why),
+                    other => other.to_string(),
+                };
+                tf!("app.old_version_not_put_back", failure, error, old.display())
+            }
         };
         f.write_str(&text)
     }

@@ -160,19 +160,6 @@ nachvollzogen.
   Terminal einer anderen AppImage-Anwendung gestartet – filemar bietet sein AppImage-Paket an, „Aktualisieren“
   benennt die fremde Anwendung in `.old` um, legt filemar an ihre Stelle, und das Aufräumen beim nächsten Start
   löscht `.old`: die andere Anwendung ist weg.
-- **Der Tausch des Programms beim Update ist nicht atomar, Fehler beim Zurückrollen gehen verloren** (geprüft,
-  `update::swap`, `update::rollback`): `swap` benennt erst das Programm in `.old` und dann das neue an seine Stelle
-  um, dazwischen gibt es kein Programm am Pfad; unter Linux ginge es mit einem einzigen `rename` (vorher ein
-  harter Link nach `.old`). Die Aufrufe von `rollback` beim Beenden verwerfen ihr Ergebnis (`let _ =`). Absturz
-  oder Stromausfall zwischen den beiden Umbenennungen, oder ein halb gelungenes Zurückrollen, lässt kein filemar
-  am Pfad zurück; der Nutzer liest nur „neue Version startete nicht“. Selten.
-- **„Alle Reste“ löscht die Update-Dateien anderer laufender filemar-Prozesse** (nicht geprüft, wie weit der Name
-  der Instanz reicht): ein Prozess, der den Namen der Instanz als Erster hält, nimmt an, dass sonst keiner läuft
-  (`Leftovers::All` in `main`). Unter Windows enthält der Name die RDP-Sitzung, mit `FILEMAR_CONFIG_DIR` einen Hash
-  des Ordners, also können andere Prozesse desselben Programms laufen. Beispiel: filemar in zwei RDP-Sitzungen aus
-  einer Installation – ein Start in Sitzung 2 löscht `.new-<pid>` und `.download-<pid>` von Sitzung 1, deren Update
-  schlägt fehl; löscht er `.old`, während Sitzung 1 auf den Start der neuen Version wartet, gilt das fehlende
-  `.old` als Erfolg und Sitzung 1 beendet sich ohne Zurückrollen.
 - **Windows: eine als Administrator neu gestartete Instanz führt weitergeleitete Befehlszeilen mit Adminrechten
   aus** (nicht geprüft, vor allem nicht, ob ein Prozess mit mittlerer Integrität die Pipe öffnen darf): nach
   „Als Administrator neu starten“ übernimmt der erhöhte Prozess denselben Pipe-Namen (gleiche SID und Sitzung),

@@ -1,6 +1,7 @@
 //! Preparing a downloaded package (checksums, taking the program out) and swapping it with the running program.
-//! A running program file may be renamed on Windows and Linux but not overwritten on Windows, so the running one
-//! becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
+//! The running one becomes `<program>.old-<pid>` and the new one takes its place ([`ProgramSwap`]: on Linux in one
+//! rename, so there is a program at the path at every moment; on Windows a running program may be renamed but not
+//! replaced). Starting processes remove the leftovers of processes that no longer run ([`cleanup`]).
 
 use super::UpdateError;
 use super::release::{Package, PackageContent};
@@ -16,8 +17,8 @@ use std::path::{Path, PathBuf};
 /// file system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UpdateFile {
-    /// The replaced program (`.old`), removed by the next start.
-    Old,
+    /// The program process `pid` replaced (`.old-<pid>`), removed by the next start once that process ended.
+    Old(Pid),
     /// Created by a new program when it runs ([`confirm_start`]); the old one quits only once it is there.
     Started,
     /// The package process `pid` downloads (`.download-<pid>`). Per process: filemar processes started from one
@@ -27,7 +28,7 @@ pub enum UpdateFile {
     New(Pid),
 }
 
-const OLD: &str = ".old";
+const OLD: &str = ".old-";
 const STARTED: &str = ".started";
 const DOWNLOAD: &str = ".download-";
 const NEW: &str = ".new-";
@@ -36,7 +37,7 @@ impl UpdateFile {
     /// This file next to `program`.
     pub fn next_to(self, program: &Path) -> PathBuf {
         let suffix = match self {
-            UpdateFile::Old => OLD.to_owned(),
+            UpdateFile::Old(pid) => format!("{OLD}{pid}"),
             UpdateFile::Started => STARTED.to_owned(),
             UpdateFile::Download(pid) => format!("{DOWNLOAD}{pid}"),
             UpdateFile::New(pid) => format!("{NEW}{pid}"),
@@ -50,18 +51,36 @@ impl UpdateFile {
     pub fn parse(program: &str, name: &str) -> Option<UpdateFile> {
         let suffix = name.strip_prefix(program)?;
         let pid = |rest: &str| rest.bytes().all(|b| b.is_ascii_digit()).then(|| rest.parse().ok()).flatten();
-        match suffix {
-            OLD => Some(UpdateFile::Old),
-            STARTED => Some(UpdateFile::Started),
-            _ => {
-                if let Some(rest) = suffix.strip_prefix(DOWNLOAD) {
-                    pid(rest).map(UpdateFile::Download)
-                } else {
-                    pid(suffix.strip_prefix(NEW)?).map(UpdateFile::New)
-                }
-            }
+        if suffix == STARTED {
+            Some(UpdateFile::Started)
+        } else if let Some(rest) = suffix.strip_prefix(OLD) {
+            pid(rest).map(UpdateFile::Old)
+        } else if let Some(rest) = suffix.strip_prefix(DOWNLOAD) {
+            pid(rest).map(UpdateFile::Download)
+        } else {
+            pid(suffix.strip_prefix(NEW)?).map(UpdateFile::New)
         }
     }
+
+    /// The process the file belongs to; `None` for the `.started` marker, which is no one's leftover.
+    fn owner(self) -> Option<Pid> {
+        match self {
+            UpdateFile::Old(pid) | UpdateFile::Download(pid) | UpdateFile::New(pid) => Some(pid),
+            UpdateFile::Started => None,
+        }
+    }
+}
+
+/// How the new program takes the place of the running one (the platform's installation says which).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProgramSwap {
+    /// The running program gets a second name (`.old-<pid>`, a hard link), then the new one is renamed over it: one
+    /// rename, so there is a program at the path at every moment (Linux). Where no hard link can be made, as
+    /// [`ProgramSwap::TwoRenames`].
+    Replace,
+    /// The running program is renamed to `.old-<pid>`, then the new one to its path; in between there is none
+    /// (Windows: a running program may be renamed, not replaced).
+    TwoRenames,
 }
 
 /// Checks the downloaded package against the manifest and writes the program from it to `new_exe`
@@ -131,13 +150,21 @@ fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> Result<(), Update
     out.into_inner().map_err(|e| UpdateError::Io(e.into_error()))?.sync_all().map_err(UpdateError::Io)
 }
 
-/// Puts `new_exe` in the place of `target`; the old program becomes `<target>.old`. The new file gets the
-/// permissions of the old one (executable bits). On failure the old program stays in place.
-pub fn swap(target: &Path, new_exe: &Path) -> io::Result<()> {
-    let old = UpdateFile::Old.next_to(target);
+/// Puts `new_exe` in the place of `target` as `how` says; the old program becomes `<target>.old-<pid>` (this
+/// process). The new file gets the permissions of the old one (executable bits). On failure the old program stays
+/// in place.
+pub fn swap(target: &Path, new_exe: &Path, how: ProgramSwap) -> io::Result<()> {
+    let old = UpdateFile::Old(Pid::current()).next_to(target);
     let _ = fs::remove_file(&old);
     if let Ok(meta) = fs::metadata(target) {
         fs::set_permissions(new_exe, meta.permissions())?;
+    }
+    if how == ProgramSwap::Replace && fs::hard_link(target, &old).is_ok() {
+        if let Err(e) = fs::rename(new_exe, target) {
+            let _ = fs::remove_file(&old);
+            return Err(e);
+        }
+        return Ok(());
     }
     fs::rename(target, &old)?;
     if let Err(e) = fs::rename(new_exe, target) {
@@ -147,10 +174,21 @@ pub fn swap(target: &Path, new_exe: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Undoes [`swap`] (the new program could not be started): the new one goes back to `new_exe`.
-pub fn rollback(target: &Path, new_exe: &Path) -> io::Result<()> {
-    fs::rename(target, new_exe)?;
-    fs::rename(UpdateFile::Old.next_to(target), target)
+/// Undoes [`swap`] (the new program could not be started): the old program goes back to `target`. With
+/// [`ProgramSwap::Replace`] in one rename over the new one; else the new one goes back to `new_exe` first, and
+/// returns to `target` when the old one cannot, so a program stays at the path. The error says that the old program
+/// is not back (it is still at `<target>.old-<pid>`).
+pub fn rollback(target: &Path, new_exe: &Path, how: ProgramSwap) -> io::Result<()> {
+    let old = UpdateFile::Old(Pid::current()).next_to(target);
+    match how {
+        ProgramSwap::Replace => fs::rename(&old, target),
+        ProgramSwap::TwoRenames => {
+            fs::rename(target, new_exe)?;
+            fs::rename(&old, target).inspect_err(|_| {
+                let _ = fs::rename(new_exe, target);
+            })
+        }
+    }
 }
 
 /// Environment variable that tells a program started after an update where to confirm that it runs.
@@ -166,38 +204,25 @@ pub fn confirm_start() {
     let _ = File::create(marker);
 }
 
-/// Which leftovers of an update a starting process removes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Leftovers {
-    /// No other filemar process runs: `.old` and the downloads and new programs of every process.
-    All,
-    /// Others run and this process replaced process `pid` (a restart, maybe for an update): `.old` and that
-    /// process's files. The files of the others are theirs.
-    Of(Pid),
-}
-
-/// Removes leftovers of an update next to `target`. False if one is still there (Windows releases the old program
-/// file only shortly after its process ended). The `.started` marker is not touched: the old process removes it
-/// once it has seen it.
-pub fn cleanup(target: &Path, which: Leftovers) -> bool {
-    let mut clean = remove(&UpdateFile::Old.next_to(target));
-    match which {
-        Leftovers::Of(pid) => {
-            clean &= remove(&UpdateFile::Download(pid).next_to(target));
-            clean &= remove(&UpdateFile::New(pid).next_to(target));
-        }
-        Leftovers::All => {
-            let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
-                return clean;
-            };
-            let Ok(entries) = fs::read_dir(folder) else { return clean };
-            for entry in entries.flatten() {
-                let file = entry.file_name();
-                let update_file = file.to_str().and_then(|file| UpdateFile::parse(name, file));
-                if matches!(update_file, Some(UpdateFile::Download(_) | UpdateFile::New(_))) {
-                    clean &= remove(&entry.path());
-                }
-            }
+/// Removes the leftovers of updates next to `target`: the files of every process that no longer runs (`runs`
+/// tells, by process id) and those of `replaced`, the process this one replaced (a restart, maybe after an update),
+/// which is quitting. The files of processes that still run are theirs, whichever session or config folder they
+/// belong to. False if one is still there (Windows releases the old program file only shortly after its process
+/// ended). The `.started` marker is not touched: the old process removes it once it has seen it.
+pub fn cleanup(target: &Path, replaced: Option<Pid>, runs: impl Fn(Pid) -> bool) -> bool {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
+        return true;
+    };
+    let Ok(entries) = fs::read_dir(folder) else { return true };
+    let mut clean = true;
+    for entry in entries.flatten() {
+        let file = entry.file_name();
+        let Some(owner) = file.to_str().and_then(|file| UpdateFile::parse(name, file)).and_then(UpdateFile::owner)
+        else {
+            continue;
+        };
+        if owner != Pid::current() && (Some(owner) == replaced || !runs(owner)) {
+            clean &= remove(&entry.path());
         }
     }
     clean

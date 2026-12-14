@@ -583,6 +583,8 @@ pub enum Handled {
 pub struct Installation {
     pub exe: std::path::PathBuf,
     pub kind: filemar_core::update::PackageKind,
+    /// How the new program takes the place of the running one.
+    pub swap: filemar_core::update::ProgramSwap,
 }
 
 /// The trash's own id of one of its items (restore and delete it by this; Windows: its path inside

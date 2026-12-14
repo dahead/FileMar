@@ -6,6 +6,7 @@ use super::state::{Phase, State};
 use super::{InstallError, UpdateFailure, check, download};
 use filemar_core::settings::Settings;
 use filemar_core::update;
+use filemar_fs::ids::Pid;
 use filemar_fs::time::Timestamp;
 use filemar_platform::Installation;
 use gpui::{App, Global};
@@ -23,6 +24,8 @@ pub(crate) struct ReadyUpdate {
     pub(crate) program: PathBuf,
     /// The new program next to it.
     pub(crate) new_program: PathBuf,
+    /// How the new program takes the place of the running one.
+    pub(crate) swap: update::ProgramSwap,
 }
 
 impl Global for Updater {}
@@ -41,17 +44,18 @@ impl Updater {
         updater
     }
 
-    /// Starts the checking thread and removes leftovers of an earlier update (once, by the runner); `leftovers`
-    /// `None` while other filemar processes run and this one replaced none of them (their files are theirs).
-    pub(crate) fn start(&self, waker: Waker, leftovers: Option<update::Leftovers>) {
+    /// Starts the checking thread and removes leftovers of earlier updates (once, by the runner): those of filemar
+    /// processes that no longer run and those of `replaced`, the process this one replaced (it is quitting).
+    pub(crate) fn start(&self, waker: Waker, replaced: Option<Pid>) {
         if !self.inner.set_waker(waker) {
             return;
         }
-        if let (Some(inst), Some(leftovers)) = (self.inner.installation().cloned(), leftovers) {
+        if let Some(inst) = self.inner.installation().cloned() {
             filemar_ui_base::worker::detach("update-cleanup", move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
                 for _ in 0..20 {
-                    if update::cleanup(&inst.exe, leftovers) {
+                    let runs = |pid| filemar_platform::current().system().process_runs(pid);
+                    if update::cleanup(&inst.exe, replaced, runs) {
                         break;
                     }
                     std::thread::sleep(Duration::from_millis(250));
@@ -130,9 +134,10 @@ impl Updater {
 
     /// The update ready to be installed, if there is one.
     pub(crate) fn ready(&self) -> Option<ReadyUpdate> {
-        let program = self.inner.installation()?.exe.clone();
+        let installation = self.inner.installation()?;
+        let (program, swap) = (installation.exe.clone(), installation.swap);
         match self.state().phase() {
-            Phase::Ready { new_exe, .. } => Some(ReadyUpdate { program, new_program: new_exe.clone() }),
+            Phase::Ready { new_exe, .. } => Some(ReadyUpdate { program, new_program: new_exe.clone(), swap }),
             _ => None,
         }
     }
