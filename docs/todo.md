@@ -183,11 +183,6 @@ nachvollzogen.
   nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
   ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
   UAC-Abfrage als Administrator aus.
-- **Ein Ordner in einem Archiv, dessen Name wie ein Archiv endet (`old.zip/`, `site.tar/`), lässt sich nicht
-  öffnen** (geprüft, `ArchivePath::split_at` über `ArchiveLocation::nested`): erkannt wird nur am Namen, nicht ob der
-  Eintrag eine Datei ist. `resolve_nested` entpackt den ganzen Ordner in den Cache (bei jedem Besuch erneut, weil
-  `cache/old.zip` kein File ist) und liefert ihn als Archiv; der Loader findet keine Archivdatei und meldet „nicht
-  gefunden“. Kopieren aus dem Ordner scheitert, weil ein Ordner als ZIP geöffnet wird.
 - **Linux: Verschieben auf ein anderes Laufwerk entfernt Quellordner ohne Schreibrecht nicht** (geprüft,
   `remove_copied` des lokalen Dateisystems): die kopierten Elemente werden Dateien vor Ordnern entfernt, jedes wird
   erst beim eigenen Entfernen entsperrt, und das Entsperren unter Linux ändert nur Ordner. Die Dateien in einem

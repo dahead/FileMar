@@ -69,6 +69,11 @@ impl ArchiveIndex {
         other.all(|e| e.path == found.path).then_some(&found.path)
     }
 
+    /// `path` is a folder in the archive (stored, or there through the paths of its contents).
+    pub fn is_folder(&self, path: &ArchivePath) -> bool {
+        self.spelled(path, Among::Folders).is_some()
+    }
+
     /// Entries directly inside `folder`.
     pub fn children(&self, folder: &ArchivePath) -> io::Result<Vec<&ArchiveEntry>> {
         let folder = match folder.is_root() {

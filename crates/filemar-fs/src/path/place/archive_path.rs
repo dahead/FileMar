@@ -69,15 +69,20 @@ impl ArchivePath {
         (!rest.is_empty()).then_some(rest)
     }
 
-    /// Splits this path after its first part that `find` recognizes (an archive inside the archive, by its name):
-    /// the path to that item, what `find` made of its name, and the rest of the path below it.
-    pub fn split_at<T>(&self, mut find: impl FnMut(&str) -> Option<T>) -> Option<(ArchivePath, T, ArchivePath)> {
+    /// Splits this path after its first part that `find` recognizes (an archive inside the archive): `find` gets
+    /// the path to each part from the root down, and the split gives that path, what `find` made of it, and the
+    /// rest of the path below it.
+    pub fn split_at<T>(
+        &self,
+        mut find: impl FnMut(&ArchivePath) -> Option<T>,
+    ) -> Option<(ArchivePath, T, ArchivePath)> {
         let mut start = 0;
         for part in self.0.split('/') {
             let end = start + part.len();
-            if let Some(found) = (!part.is_empty()).then(|| find(part)).flatten() {
+            let item = ArchivePath(self.0[..end].to_owned());
+            if let Some(found) = (!part.is_empty()).then(|| find(&item)).flatten() {
                 let rest = self.0[end..].trim_matches('/').to_owned();
-                return Some((ArchivePath(self.0[..end].to_owned()), found, ArchivePath(rest)));
+                return Some((item, found, ArchivePath(rest)));
             }
             start = end + 1;
         }

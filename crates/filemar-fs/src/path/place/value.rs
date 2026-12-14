@@ -71,9 +71,11 @@ impl ArchiveLocation {
     }
 
     /// The first archive inside the archive file on the way to `inner` (`b.zip` of `a.zip/b.zip/docs`); `None`
-    /// when the way leads through none.
-    pub fn nested(&self) -> Option<NestedArchive> {
-        let (entry, format, inner) = self.inner.split_at(FolderFormat::from_name)?;
+    /// when the way leads through none. An archive is told by its name; `is_folder` tells which items with such a
+    /// name are folders in the archive file (`old.zip/` of `a.zip/old.zip/docs`), asked only for those.
+    pub fn nested(&self, mut is_folder: impl FnMut(&ArchivePath) -> bool) -> Option<NestedArchive> {
+        let archive = |item: &ArchivePath| FolderFormat::from_name(item.name()?).filter(|_| !is_folder(item));
+        let (entry, format, inner) = self.inner.split_at(archive)?;
         Some(NestedArchive { entry, format, inner })
     }
 }

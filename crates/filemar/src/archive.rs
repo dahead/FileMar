@@ -201,13 +201,21 @@ pub(crate) fn note_folder(folder: &Path, name: &OsStr, bound: Bound) {
 
 /// A folder inside nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost
 /// extracted to a cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`); one archive level
-/// is returned as it is. Blocking (extracts on first use); call it from a worker.
+/// is returned as it is. A folder that only has an archive's name (`outer.zip/old.zip/docs`) is a folder. Blocking (extracts on first use); call it from a worker.
 pub(crate) fn resolve_nested(at: &ArchiveLocation) -> Result<ArchiveLocation, MaterializeError> {
     let mut current = at.clone();
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {
-        let Some(nested) = current.nested() else { return Ok(current) };
         let archive = current.archive();
+        // A folder with an archive's name is no archive; the index is read only when a name asks for it.
+        let mut index = None;
+        let is_folder = |item: &ArchivePath| {
+            let index = index.get_or_insert_with(|| {
+                archive::open_cached(archive.path.as_path(), current.format, &Control::new()).ok()
+            });
+            index.as_ref().is_some_and(|index| index.is_folder(item))
+        };
+        let Some(nested) = current.nested(is_folder) else { return Ok(current) };
         let cache = nested_cache(&archive, &nested.entry)?;
         // The entry has a name: an archive's name made it nested.
         let file = cache.join(nested.entry.name().unwrap_or_default());
