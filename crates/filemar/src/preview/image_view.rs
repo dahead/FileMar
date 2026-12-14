@@ -2,6 +2,7 @@
 //! toggles between fit and actual pixels, Ctrl+wheel zooms around the pointer, dragging or the wheel pans a zoomed
 //! image.
 
+use super::scroll::ScrollKey;
 use filemar_fs::usage::Dimensions;
 use gpui::{
     AnyElement, Bounds, Context, Corners, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
@@ -16,6 +17,8 @@ use std::sync::Arc;
 const MIN_ZOOM: f32 = 0.05;
 const MAX_ZOOM: f32 = 16.0;
 const STEP: f32 = 1.25;
+/// How far one arrow key pans a zoomed image.
+const PAN_STEP: f32 = 40.0;
 /// A press that moved less than this is a click.
 const CLICK_SLOP: f32 = 3.0;
 
@@ -126,6 +129,38 @@ impl ImageView {
         self.geo.offset = self.geo.offset + rel - point(rel.x * k, rel.y * k);
         self.geo.zoom = Some(new);
         self.clamp();
+    }
+
+    /// Pans a zoomed image by `key`: a step, a page (the height shown), or to the top or bottom edge. Whether it
+    /// moved: an image fitted into the area does not.
+    pub(crate) fn scroll(&mut self, key: ScrollKey) -> bool {
+        if self.geo.zoom.is_none() {
+            return false;
+        }
+        let (bounds, _) = self.last.get();
+        let (step, page) = (px(PAN_STEP), bounds.size.height);
+        // The offset moves the image: showing more of its top moves it down.
+        let far = bounds.size.height + self.shown_height();
+        let delta = match key {
+            ScrollKey::Up => point(px(0.0), step),
+            ScrollKey::Down => point(px(0.0), -step),
+            ScrollKey::Left => point(step, px(0.0)),
+            ScrollKey::Right => point(-step, px(0.0)),
+            ScrollKey::PageUp => point(px(0.0), page),
+            ScrollKey::PageDown => point(px(0.0), -page),
+            ScrollKey::Home => point(px(0.0), far),
+            ScrollKey::End => point(px(0.0), -far),
+        };
+        let before = self.geo.offset;
+        self.geo.offset += delta;
+        self.clamp();
+        self.geo.offset != before
+    }
+
+    /// The height of the image as drawn at the last draw.
+    fn shown_height(&self) -> Pixels {
+        let (bounds, scale) = self.last.get();
+        self.geo.shown(bounds, scale).size.height
     }
 
     /// Click: fit ↔ actual pixels (around the pointer).

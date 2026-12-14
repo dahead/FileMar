@@ -2,18 +2,22 @@
 //! the top of the window's right column, which holds its width and, below it, the pinned shelf. With the setting
 //! `pane_system_previews` the system's preview handlers show the types they handle (Windows: PDF, Office, mail) in
 //! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
-//! dialogs, menus, the command palette), since a native window would stay on top of it.
+//! dialogs, menus, the command palette), since a native window would stay on top of it. The pane takes the keyboard
+//! by Tab or F6 only (a click leaves it with the list); while it has it, an accent frame shows that, and the arrow
+//! keys, Page Up/Down, Home and End move through the preview ([`ScrollKey`]).
 
 use super::load::PreviewSource;
 use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
+use super::scroll::ScrollKey;
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
-    Context, IntoElement, ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Styled as _,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 pub(crate) struct PreviewPane {
@@ -22,6 +26,8 @@ pub(crate) struct PreviewPane {
     native: Option<NativeSlot>,
     /// Something of filemar's lies over the pane: the native preview hides.
     covered: bool,
+    /// The pane's keyboard focus (given by the window's focus cycle).
+    focus: FocusHandle,
 }
 
 impl HasPreview for PreviewPane {
@@ -34,7 +40,23 @@ impl PreviewPane {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let settings = SettingsStore::read(cx);
         let source = PreviewSource::system_if(settings.layout.pane_system_previews);
-        PreviewPane { preview: Preview::new(source, cx), native: None, covered: false }
+        PreviewPane { preview: Preview::new(source, cx), native: None, covered: false, focus: cx.focus_handle() }
+    }
+
+    /// The pane's keyboard focus.
+    pub(crate) fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    /// A key while the pane has the keyboard: a move through the preview stays here; anything else, and a move
+    /// that cannot go anywhere, goes on to the window.
+    fn key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(key) = ScrollKey::of(&e.keystroke)
+            && self.preview.scroll(key)
+        {
+            cx.stop_propagation();
+            cx.notify();
+        }
     }
 
     /// Whether something of filemar's lies over the pane (the native preview hides meanwhile).
@@ -96,7 +118,10 @@ impl Render for PreviewPane {
         if let Some(native) = self.native.as_mut() {
             native.place(&mut self.preview, !self.covered, window);
         }
+        let focused = self.focus.is_focused(window);
         div()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key))
             .relative()
             .size_full()
             .flex()
@@ -132,5 +157,7 @@ impl Render for PreviewPane {
                     let _ = pane.update(cx, |pane, cx| pane.zoom(step, cx));
                 }))
             })
+            // The frame of the pane that has the keyboard, over the preview.
+            .when(focused, |d| d.child(div().absolute().inset_0().border_2().border_color(p.accent)))
     }
 }

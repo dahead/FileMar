@@ -49,6 +49,15 @@ impl Root {
             cx.notify();
             return;
         }
+        // The preview pane has no items: Esc gives the keyboard back to the list, and the keys of commands on the
+        // picked items do nothing there (they would act on the list's selection out of the user's sight).
+        let in_preview = self.panes.preview().pane_focused(window, cx);
+        if in_preview && shortcut == KeyboardShortcut::new(Modifiers::NONE, Key::Escape) {
+            cx.stop_propagation();
+            self.focus_list(window, cx);
+            cx.notify();
+            return;
+        }
         let zoom_in = Cmd::Zoom(ZoomChange::Step(ZoomStep::In));
         match FixedKey::of(shortcut, keymap::keeps_default(zoom_in, cx)) {
             Some(FixedKey::MenuBar) => {
@@ -95,6 +104,10 @@ impl Root {
         // F6 leaves a text field as well (focus cycle).
         let pane = matches!(command.id, Cmd::FocusNextPane | Cmd::FocusPreviousPane);
         if text_input && !pane {
+            return;
+        }
+        if in_preview && command.acts_on_items() {
+            cx.stop_propagation();
             return;
         }
         cx.stop_propagation();

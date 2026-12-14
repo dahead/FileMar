@@ -1,14 +1,12 @@
 //! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab as well): address bar →
-//! filter → navigation pane → file list (the left half of a split view) → the right half → shell, skipping what is not
-//! shown.
+//! filter → navigation pane → file list (the left half of a split view) → the right half → preview pane → shell,
+//! skipping what is not shown. Esc in the preview pane gives the keyboard back to the list.
 
 use super::Root;
 use super::nav_pane;
-use super::nav_pane::NavPane;
 use super::navigator;
 use super::navigator::Navigator;
 use super::search_ui;
-use super::search_ui::SearchUi;
 use super::terminal_actions::Shells;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
@@ -23,17 +21,18 @@ enum Pane {
     Sidebar,
     List,
     Second,
+    Preview,
     Shell,
 }
 
-const ORDER: [Pane; 6] = [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Second, Pane::Shell];
+const ORDER: [Pane; 7] =
+    [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Second, Pane::Preview, Pane::Shell];
 
 impl Root {
     /// Moves the keyboard focus to the next or previous shown pane.
     pub(super) fn cycle_focus(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
-        let current =
-            current_pane(&self.navigator, self.actions.search(), self.panes.pane(), &self.workspace.tabs, window, cx);
-        let at = ORDER.iter().position(|p| *p == current).unwrap_or(3);
+        let current = current_pane(self, window, cx);
+        let at = ORDER.iter().position(|p| *p == current).expect("every pane is in the order");
         let n = ORDER.len();
         let next = std::iter::successors(Some(at), |&i| Some(step.wrapping(i, n)))
             .skip(1)
@@ -69,6 +68,7 @@ impl Root {
                 }
                 self.focus_list(window, cx);
             }
+            Pane::Preview => self.panes.preview().focus_pane(window, cx),
             Pane::Shell => {
                 if let Some(s) = self.workspace.tabs.strip().active_tab().terms().active_session() {
                     let focus = s.read(cx).focus_handle().clone();
@@ -81,20 +81,16 @@ impl Root {
 }
 
 /// The pane that has the keyboard.
-fn current_pane(
-    navigator: &Navigator,
-    search: &SearchUi,
-    nav_pane: &NavPane,
-    tabs: &Tabs,
-    window: &Window,
-    cx: &gpui::App,
-) -> Pane {
-    if navigator.bar.editing() {
+fn current_pane(root: &Root, window: &Window, cx: &gpui::App) -> Pane {
+    let (search, tabs) = (root.actions.search(), &root.workspace.tabs);
+    if root.navigator.bar.editing() {
         Pane::Address
     } else if search.search_focused(window, cx) || search.filter_focused(window, cx) {
         Pane::Filter
-    } else if nav_pane.sidebar_focus().is_focused(window) {
+    } else if root.panes.pane().sidebar_focus().is_focused(window) {
         Pane::Sidebar
+    } else if root.panes.preview().pane_focused(window, cx) {
+        Pane::Preview
     } else if Shells::focused_terminal(tabs, window, cx).is_some() {
         Pane::Shell
     } else if tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()) == Some(Half::Right) {
@@ -113,6 +109,7 @@ fn pane_available(tabs: &Tabs, tab_only: bool, pane: Pane, cx: &gpui::App) -> bo
         Pane::Sidebar => !tab_only && SettingsStore::read(cx).layout.show_sidebar,
         Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
         Pane::Second => tabs.other_half().is_some(),
+        Pane::Preview => !tab_only && SettingsStore::read(cx).layout.show_preview,
         Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),
     }
 }

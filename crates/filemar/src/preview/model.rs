@@ -5,6 +5,7 @@ use super::image_view::ImageView;
 use super::load::{self, PreviewSource};
 use super::loaded::Loaded;
 use super::render::{TextView, message, spinner, text_view};
+use super::scroll::ScrollKey;
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{Item, ItemLocation, LocalPath};
 use filemar_fs::usage::Dimensions;
@@ -249,6 +250,15 @@ impl Preview {
     /// Whether the loaded content is a native preview.
     pub(crate) fn shows_native(&self) -> bool {
         matches!(self.content, Content::Native(_))
+    }
+
+    /// Moves through the shown text or zoomed image by `key`; whether it moved (other content does not).
+    pub(crate) fn scroll(&mut self, key: ScrollKey) -> bool {
+        match &mut self.content {
+            Content::Text(view) => view.scroll(key),
+            Content::Image(view) => view.scroll(key),
+            Content::Nothing | Content::Loading | Content::Message(_) | Content::Native(_) => false,
+        }
     }
 
     /// The image view, when the content is an image.

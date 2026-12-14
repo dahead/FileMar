@@ -17,6 +17,7 @@ mod native;
 mod pane;
 mod quick_look;
 mod render;
+mod scroll;
 
 pub(crate) use pane::PreviewPane;
 pub(crate) use quick_look::{QuickLook, QuickLookEvent};

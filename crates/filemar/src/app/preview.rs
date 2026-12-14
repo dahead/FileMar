@@ -42,7 +42,13 @@ impl PreviewPart {
     /// focused item (they load only when it changed). `others_cover`: a dialog, menu or the palette lies over the
     /// pane.
     pub(super) fn sync(&mut self, others_cover: bool, wcx: &mut WinCx<'_, '_>) {
-        if !self.sync_pane(wcx.window, wcx.cx) {
+        // A pane hidden while it had the keyboard gives it back to the list.
+        let had_keyboard = self.pane_focused(wcx.window, wcx.cx);
+        let shown = self.sync_pane(wcx.window, wcx.cx);
+        if had_keyboard && self.pane.is_none() {
+            wcx.request(WindowRequest::FocusList);
+        }
+        if !shown {
             return;
         }
         let quick_look_open = self.quick_look_open(wcx.cx);
@@ -83,6 +89,19 @@ impl PreviewPart {
     /// The pane for the slot right of the tab's content, while it is shown.
     pub(super) fn pane_element(&self) -> Option<AnyElement> {
         self.pane.clone().map(IntoElement::into_any_element)
+    }
+
+    /// Whether the pane is shown and has the keyboard.
+    pub(super) fn pane_focused(&self, window: &Window, cx: &App) -> bool {
+        self.pane.as_ref().is_some_and(|pane| pane.read(cx).focus_handle().is_focused(window))
+    }
+
+    /// Gives the pane the keyboard, while it is shown.
+    pub(super) fn focus_pane(&self, window: &mut Window, cx: &mut App) {
+        if let Some(pane) = &self.pane {
+            let focus = pane.read(cx).focus_handle().clone();
+            window.focus(&focus, cx);
+        }
     }
 
     /// Quick look, over the whole window (draws nothing while closed).
