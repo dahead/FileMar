@@ -1,8 +1,7 @@
-<p align="center">
-  <img src="assets/readme/logo.png" width="112" alt="filemar logo">
-</p>
-
-<h1 align="center">filemar</h1>
+<h1 align="center">
+  <img src="assets/readme/logo.png" width="72" align="center" alt="filemar logo: a small purple night imp peeking over a folder">
+  filemar
+</h1>
 
 <p align="center">
   <b>A fast, keyboard-friendly file manager for Linux and Windows.</b><br>
@@ -75,7 +74,23 @@
 
 ## Views
 
-Besides details, list, tiles, icons and columns, filemar can show a folder in ways that make sizes, structure and age easy to see.
+The everyday views, each with the preview pane beside it and tags as colored dots:
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/view-details.png" alt="Details view of a documents folder with tagged files and a text preview"><br><b>Details</b> – sortable columns for date, type, size and more</td>
+    <td width="50%"><img src="assets/readme/view-list.png" alt="List view of a recipes folder with a Markdown preview"><br><b>List</b> – many names at a glance, in columns</td>
+  </tr>
+  <tr>
+    <td><img src="assets/readme/view-tiles.png" alt="Tiles view of a downloads folder with type and size under each name"><br><b>Tiles</b> – large icons with type and size</td>
+    <td><img src="assets/readme/view-icons.png" alt="Large icons view of wallpapers as thumbnails with an image preview"><br><b>Icons</b> – pictures as thumbnails, medium or large</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="assets/readme/view-columns.png" width="50%" alt="Columns view with the folders on the way side by side and a code preview"><br><b>Columns</b> – the folders on the way side by side, a peek into the next one</td>
+  </tr>
+</table>
+
+filemar can also show a folder in ways that make sizes, structure and age easy to see:
 
 <table>
   <tr>
