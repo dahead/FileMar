@@ -3,7 +3,7 @@
 //! end of a piece stays in the buffer for the next one, so a match across the cut is still found. UTF-16 files are
 //! turned into UTF-8 on the way ([`Utf16Reader`]), piece by piece as well.
 
-use super::LineMatch;
+use super::{ContentQuery, LineMatch};
 use std::io::{self, BufRead};
 use std::num::NonZeroUsize;
 
@@ -15,17 +15,14 @@ pub(crate) const PIECE: usize = 64 * 1024;
 /// Bytes of UTF-16 turned into UTF-8 at once.
 const UTF16_BLOCK: usize = 64 * 1024;
 
-/// The search text, prepared once per search.
-pub(crate) struct Needle {
+/// One search text, prepared once per search.
+struct Needle {
     lower: String,
     ascii: bool,
     finder: memchr::memmem::Finder<'static>,
     /// Non-ASCII texts compare character by character, with a final sigma counting as a sigma (the lowercasing of
     /// whole strings turns a word's last Σ into ς, character by character it stays σ).
     folded: String,
-    /// Bytes kept from the end of a piece: a match of the text spans at most this many source bytes, plus three
-    /// for a character cut at the edge.
-    overlap: usize,
 }
 
 fn fold(c: char) -> impl Iterator<Item = char> {
@@ -34,7 +31,7 @@ fn fold(c: char) -> impl Iterator<Item = char> {
 
 impl Needle {
     /// `lower`: the search text in lowercase.
-    pub(super) fn new(lower: &str) -> Needle {
+    fn new(lower: &str) -> Needle {
         let ascii = lower.is_ascii();
         let folded: String = if ascii { String::new() } else { lower.chars().flat_map(fold).collect() };
         Needle {
@@ -42,7 +39,30 @@ impl Needle {
             ascii,
             finder: memchr::memmem::Finder::new(lower.as_bytes()).into_owned(),
             folded,
-            overlap: 4 * lower.chars().count() + 3,
+        }
+    }
+}
+
+/// The texts of a [`ContentQuery`], prepared once per search: a line matches if it contains any of them.
+pub(crate) struct Needles {
+    needles: Vec<Needle>,
+    /// Some texts are ASCII (compared against the line lowered byte by byte).
+    ascii: bool,
+    /// Some texts are not ASCII (compared against the line folded character by character).
+    folded: bool,
+    /// Bytes kept from the end of a piece: a match of the longest text spans at most this many source bytes, plus
+    /// three for a character cut at the edge.
+    overlap: usize,
+}
+
+impl Needles {
+    pub(super) fn new(query: &ContentQuery) -> Needles {
+        let needles: Vec<Needle> = query.texts().iter().map(|t| Needle::new(t)).collect();
+        Needles {
+            ascii: needles.iter().any(|n| n.ascii),
+            folded: needles.iter().any(|n| !n.ascii),
+            overlap: needles.iter().map(|n| 4 * n.lower.chars().count() + 3).max().unwrap_or(3),
+            needles,
         }
     }
 }
@@ -56,12 +76,12 @@ pub(crate) struct Scanner {
 }
 
 impl Scanner {
-    /// The first line of `file` containing the needle.
-    pub(super) fn find(&mut self, file: &mut impl BufRead, needle: &Needle) -> io::Result<Option<LineMatch>> {
+    /// The first line of `file` containing one of the needles.
+    pub(super) fn find(&mut self, file: &mut impl BufRead, needles: &Needles) -> io::Result<Option<LineMatch>> {
         // Room for a piece and the overlap, so the buffers never grow past it by doubling.
-        self.line.reserve(PIECE + needle.overlap);
-        if needle.ascii {
-            self.lower.reserve(PIECE + needle.overlap);
+        self.line.reserve(PIECE + needles.overlap);
+        if needles.ascii {
+            self.lower.reserve(PIECE + needles.overlap);
         }
         // The line the buffer holds (a piece of).
         let mut number = NonZeroUsize::MIN;
@@ -69,7 +89,7 @@ impl Scanner {
         let mut continued = false;
         loop {
             if continued {
-                let mut cut = self.line.len().saturating_sub(needle.overlap);
+                let mut cut = self.line.len().saturating_sub(needles.overlap);
                 while self.line.get(cut).is_some_and(|b| b & 0xC0 == 0x80) {
                     cut += 1;
                 }
@@ -82,7 +102,7 @@ impl Scanner {
             if self.line.len() == before {
                 return Ok(None);
             }
-            if self.contains(needle) {
+            if let Some(needle) = self.found(needles) {
                 let text = String::from_utf8_lossy(&self.line);
                 let mut snippet = snippet(text.trim(), &needle.lower);
                 if continued && !snippet.starts_with('…') {
@@ -100,16 +120,20 @@ impl Scanner {
         }
     }
 
-    fn contains(&mut self, needle: &Needle) -> bool {
-        if needle.ascii {
+    /// The first needle the buffer contains.
+    fn found<'n>(&mut self, needles: &'n Needles) -> Option<&'n Needle> {
+        if needles.ascii {
             self.lower.clear();
             self.lower.extend(self.line.iter().map(u8::to_ascii_lowercase));
-            needle.finder.find(&self.lower).is_some()
-        } else {
+        }
+        if needles.folded {
             self.lower_text.clear();
             self.lower_text.extend(String::from_utf8_lossy(&self.line).chars().flat_map(fold));
-            self.lower_text.contains(&needle.folded)
         }
+        needles.needles.iter().find(|n| match n.ascii {
+            true => n.finder.find(&self.lower).is_some(),
+            false => self.lower_text.contains(&n.folded),
+        })
     }
 }
 

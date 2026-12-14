@@ -5,7 +5,9 @@
 
 mod content;
 mod scan;
-pub use content::{ContentHit, LineMatch, content_search, content_search_where, find_in_file};
+pub use content::{ContentHit, LineMatch, content_search, content_search_where};
+mod query;
+pub use query::ContentQuery;
 mod walk;
 
 pub use walk::{SearchOptions, Searched, Unreadable, walk};

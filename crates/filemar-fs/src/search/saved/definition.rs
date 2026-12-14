@@ -2,6 +2,7 @@
 
 use crate::listing::{Age, ExtList, Kind, MinSize, NamePatterns};
 use crate::path::LocalPath;
+use crate::search::ContentQuery;
 use chrono::NaiveDate;
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
@@ -230,8 +231,10 @@ pub struct SavedSearch {
     pub name_patterns: Option<NamePatterns>,
     /// The file types that match; empty: every type.
     pub extensions: ExtList,
-    /// Text the files contain (full-text search; empty: names only).
-    pub content: String,
+    /// Texts the files contain, any of them (full-text search; `None`: names only). Stored as the text typed
+    /// (`"invoice";"bill"` for several).
+    #[serde(with = "crate::search::query::optional_text")]
+    pub content: Option<ContentQuery>,
     pub kind: Kind,
     pub min_size: Option<SizeLimit>,
     pub max_size: Option<SizeLimit>,
@@ -249,7 +252,7 @@ impl Default for SavedSearch {
             hidden: false,
             name_patterns: None,
             extensions: ExtList::default(),
-            content: String::new(),
+            content: None,
             kind: Kind::Any,
             min_size: None,
             max_size: None,

@@ -16,7 +16,7 @@ use filemar_core::navigation::{HistoryStep, SearchStep};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_fs::search::{SavedSearch, SearchOptions};
+use filemar_fs::search::{ContentQuery, SavedSearch, SearchOptions};
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
@@ -211,6 +211,14 @@ impl FileList {
             self.browsing.set_message(Notice::failure(ReadError::SearchOnServer));
             return;
         }
+        // A content search without a text to search (`""`) does not start.
+        let job = match scope {
+            Scope::Contents { .. } => match ContentQuery::new(query) {
+                Some(contents) => Job::Contents(contents),
+                None => return,
+            },
+            Scope::Folder | Scope::Names => Job::Names(query.to_owned()),
+        };
         if !self.finding.in_search() {
             // Keep the folder's items in the cache, so leaving the search shows them at once.
             self.stash();
@@ -219,18 +227,14 @@ impl FileList {
         let recursive = scope.subfolders();
         let options =
             SearchOptions { include_hidden: self.core.shown().show_hidden(), recursive, ..Default::default() };
-        let job = match scope {
-            Scope::Contents { .. } => Job::Contents(query.to_owned()),
-            Scope::Folder | Scope::Names => Job::Names(query.to_owned()),
-        };
         self.begin_results(scope, query, root, None, job, options, cx);
     }
 
     /// Starts the search of the saved search `saved` below its folder `root` (the list shows its view).
     pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch, root: Place, cx: &mut Context<Self>) {
-        let scope = match saved.content.trim().is_empty() {
-            true => Scope::Names,
-            false => Scope::Contents { subfolders: saved.subfolders },
+        let scope = match saved.content {
+            None => Scope::Names,
+            Some(_) => Scope::Contents { subfolders: saved.subfolders },
         };
         let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
         let saved = Box::new(saved);

@@ -155,7 +155,7 @@ pub fn run(
             progress(dir);
         }
     };
-    if search.content.trim().is_empty() {
+    let Some(query) = &search.content else {
         let mut hits = 0;
         let unreadable = walk(root, reader, &options, control, &mut |dir, name, meta| {
             entered(dir);
@@ -166,12 +166,12 @@ pub fn run(
             hits < max_results
         });
         return Searched { hits, unreadable };
-    }
+    };
     let mut accept = |dir: &LocalPath, name: &OsStr, meta: &ItemMeta| {
         entered(dir);
         criteria.matches(name, meta, &mut lower)
     };
-    content_search_where(root, &search.content, reader, &options, control, &mut accept, &|hit| {
+    content_search_where(root, query, reader, &options, control, &mut accept, &|hit| {
         let (Some(dir), Some(name)) = (hit.path.folder(), hit.path.file_name()) else { return };
         on_hit(Hit { dir: &dir, name, meta: hit.meta, found: Some(&hit.found) });
     })

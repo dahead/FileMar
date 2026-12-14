@@ -1,10 +1,10 @@
-//! Full-text search: finds files containing a text (case-insensitive substring, no wildcards) and reports
-//! the first matching line. Skipped: cloud-only files, empty files, files over 50 MB, binary files
+//! Full-text search: finds files containing one of the texts of a [`ContentQuery`] (case-insensitive substring,
+//! no wildcards) and reports the first matching line. Skipped: cloud-only files, empty files, files over 50 MB, binary files
 //! (NUL in the first 4 KB, unless UTF-16) and known binary formats by extension. Lines are read in pieces of
 //! 64 KB, so a search thread holds a few hundred KB however long a file's lines are.
 
-use super::scan::{Needle, Scanner, Utf16Reader};
-use super::{SearchOptions, Searched, walk};
+use super::scan::{Needles, Scanner, Utf16Reader};
+use super::{ContentQuery, SearchOptions, Searched, walk};
 use crate::control::Control;
 use crate::listing::DirReader;
 use crate::listing::{CloudState, ItemMeta};
@@ -88,7 +88,7 @@ const SKIPPED_EXTENSIONS: &[&str] = &[
     "bz2",
 ];
 
-/// The first line of a file that contains the searched text.
+/// The first line of a file that contains one of the searched texts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineMatch {
     /// 1-based line number.
@@ -112,35 +112,31 @@ pub struct ContentHit {
     pub found: LineMatch,
 }
 
-/// Searches the files below `root` for `term` with several worker threads (half the cores, 2..=8). Hits
+/// Searches the files below `root` for the texts of `query` with several worker threads (half the cores, 2..=8). Hits
 /// arrive in `on_hit` from the worker threads; returns their number and the folders that could not be read.
 pub fn content_search(
     root: &LocalPath,
-    term: &str,
+    query: &ContentQuery,
     reader: &dyn DirReader,
     options: &SearchOptions,
     control: &Control,
     on_hit: &(dyn Fn(ContentHit) + Sync),
 ) -> Searched {
-    content_search_where(root, term, reader, options, control, &mut |_, _, _| true, on_hit)
+    content_search_where(root, query, reader, options, control, &mut |_, _, _| true, on_hit)
 }
 
 /// [`content_search`] of only the files `accept` takes (folder, name, metadata; called on the walking thread for
 /// every entry, folders included, so it can also report progress).
 pub fn content_search_where(
     root: &LocalPath,
-    term: &str,
+    query: &ContentQuery,
     reader: &dyn DirReader,
     options: &SearchOptions,
     control: &Control,
     accept: &mut dyn FnMut(&LocalPath, &OsStr, &ItemMeta) -> bool,
     on_hit: &(dyn Fn(ContentHit) + Sync),
 ) -> Searched {
-    let term = term.trim().to_lowercase();
-    if term.is_empty() {
-        return Searched::default();
-    }
-    let needle = Needle::new(&term);
+    let needles = Needles::new(query);
     let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(2, 8));
     let hits = AtomicUsize::new(0);
     let (tx, rx) = mpsc::sync_channel::<(LocalPath, ItemMeta)>(1024);
@@ -155,7 +151,7 @@ pub fn content_search_where(
                     if control.checkpoint().is_err() || hits.load(Ordering::Relaxed) >= options.max_results {
                         continue; // drain the queue so the walker can finish
                     }
-                    if let Ok(Some(found)) = find_with(&path, &needle, &mut scanner)
+                    if let Ok(Some(found)) = find_in_file(&path, &needles, &mut scanner)
                         && hits.fetch_add(1, Ordering::Relaxed) < options.max_results
                     {
                         on_hit(ContentHit { path, meta, found });
@@ -192,19 +188,15 @@ fn has_skipped_extension(name: &str) -> bool {
     }
 }
 
-/// First line of `path` containing `term_lower` (lowercase). `Ok(None)` for binary files and files without a match.
-pub fn find_in_file(path: &Path, term_lower: &str) -> io::Result<Option<LineMatch>> {
-    find_with(path, &Needle::new(term_lower), &mut Scanner::default())
-}
-
-/// [`find_in_file`] with a prepared needle and the buffers of the calling thread.
-fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<Option<LineMatch>> {
+/// The first line of `path` containing one of the needles, with the buffers of the calling thread. `Ok(None)` for
+/// binary files and files without a match.
+fn find_in_file(path: &Path, needles: &Needles, scanner: &mut Scanner) -> io::Result<Option<LineMatch>> {
     let mut file = BufReader::with_capacity(64 * 1024, File::open(path)?);
     let head = file.fill_buf()?;
     if head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) {
         let big_endian = head[0] == 0xFE;
         file.consume(2);
-        return scanner.find(&mut Utf16Reader::new(file, big_endian), needle);
+        return scanner.find(&mut Utf16Reader::new(file, big_endian), needles);
     }
     if memchr::memchr(0, &head[..head.len().min(BINARY_PROBE)]).is_some() {
         return Ok(None);
@@ -212,5 +204,5 @@ fn find_with(path: &Path, needle: &Needle, scanner: &mut Scanner) -> io::Result<
     if head.starts_with(&[0xEF, 0xBB, 0xBF]) {
         file.consume(3);
     }
-    scanner.find(&mut file, needle)
+    scanner.find(&mut file, needles)
 }

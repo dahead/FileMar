@@ -9,7 +9,7 @@ use filemar_fs::control::Control;
 use filemar_fs::listing::NamePatterns;
 use filemar_fs::listing::{ItemVec, Listing};
 use filemar_fs::path::{LocalPath, Place};
-use filemar_fs::search::{self, LineMatch, SavedSearch, SearchOptions, Unreadable};
+use filemar_fs::search::{self, ContentQuery, LineMatch, SavedSearch, SearchOptions, Unreadable};
 use filemar_fs::transfer::Progress;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -46,8 +46,8 @@ pub(super) enum Msg {
 pub(super) enum Job {
     /// Names containing (or matching the wildcard pattern of) one of the text's patterns, separated by `;`.
     Names(String),
-    /// Files containing the text.
-    Contents(String),
+    /// Files containing one of the query's texts.
+    Contents(ContentQuery),
     /// A saved search's criteria.
     Saved(Box<SavedSearch>),
 }

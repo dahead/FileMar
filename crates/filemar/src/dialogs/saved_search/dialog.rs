@@ -10,7 +10,7 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::listing::{ExtList, NamePatterns};
-use filemar_fs::search::{self, Modified, SavedSearch, SavedSearchId, SearchRoot, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, ContentQuery, Modified, SavedSearch, SavedSearchId, SearchRoot, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
@@ -106,7 +106,8 @@ impl SavedSearchDialog {
         let name_patterns = search.name_patterns.as_ref().map_or("", NamePatterns::text);
         let name_pattern = field(name_patterns, t("saved_search.name_pattern_placeholder"), window, cx);
         let extensions = field(&search.extensions.to_string(), "jpg; png; pdf", window, cx);
-        let content = field(&search.content, t("saved_search.content_placeholder"), window, cx);
+        let content = search.content.as_ref().map_or("", ContentQuery::text);
+        let content = field(content, t("saved_search.content_placeholder"), window, cx);
         let min_size = field(&size_text(search.min_size), "10", window, cx);
         let max_size = field(&size_text(search.max_size), "500", window, cx);
         let date = |date: Option<chrono::NaiveDate>| date.map(search::date_text).unwrap_or_default();
@@ -264,7 +265,7 @@ impl SavedSearchDialog {
             hidden: choices.hidden,
             name_patterns: NamePatterns::new(inputs.name_pattern.read(cx).text()),
             extensions: ExtList::parse(inputs.extensions.read(cx).text()),
-            content: text(&inputs.content),
+            content: ContentQuery::new(inputs.content.read(cx).text()),
             kind: choices.kind,
             min_size,
             max_size,

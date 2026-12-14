@@ -254,11 +254,6 @@ nachvollzogen.
   zählt er den schon verschobenen Pfad als null; erledigt ist dann mehr als die Summe, der Balken steht bei 100 %,
   während noch gearbeitet wird.
 
-## 23. Inhaltssuche mit `;`
-
-- Offen: ob die Inhaltssuche `;` als „oder“ zwischen mehreren Texten liest (wie Filter und Namenssuche mehrere
-  Muster) oder als Zeichen im gesuchten Text. Bis das entschieden ist, sucht sie den Text mit `;` wie getippt.
-
 ## 24. Zufallsauswahl
 
 Eine zufällige Auswahl aus der Liste, z. B. um aus einem Ordner oder aus Suchergebnissen ein paar Dateien

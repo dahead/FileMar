@@ -24,7 +24,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::{SavedSearchChange, UndoEntry};
 use filemar_fs::listing::{ExtList, NamePatterns};
 use filemar_fs::path::{Place, SearchView};
-use filemar_fs::search::{self, SavedSearch, SavedSearchId, SearchRoot};
+use filemar_fs::search::{self, ContentQuery, SavedSearch, SavedSearchId, SearchRoot};
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
@@ -201,7 +201,7 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     let text = find.text().trim().to_owned();
     match l.search_scope() {
         Some(crate::list::Scope::Contents { subfolders }) => {
-            draft.content = text;
+            draft.content = ContentQuery::new(&text);
             draft.subfolders = subfolders;
         }
         Some(_) => draft.name_patterns = NamePatterns::new(&text),
