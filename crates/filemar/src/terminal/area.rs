@@ -1,5 +1,5 @@
 //! The terminal area of a tab: a strip with the tab's shells (switch, close, add, arrange, reorder by dragging a
-//! pill onto another) above the active shell.
+//! pill onto another, or up into the tab bar to make it a shell tab) above the active shell.
 //! The shell gets the keyboard focus when clicked and gives it up when the user clicks elsewhere in the window.
 //! What the user asks for goes to the window as an [`AreaAction`] (it owns the tabs and the menus).
 
@@ -49,13 +49,20 @@ pub(crate) enum MenuKind {
 
 pub(crate) type OnAction = Rc<dyn Fn(AreaAction, &mut Window, &mut App)>;
 
-/// A shell's pill being dragged. It lands only on the pills of its own tab's shells, so a pill dragged into the
-/// other half of a split view stays where it is.
+/// A shell's pill being dragged. Among pills it lands only on those of its own tab's shells, so a pill dragged into
+/// the other half of a split view stays where it is; dropped on the tab bar, its shell becomes a shell tab.
 #[derive(Clone)]
-struct PillDrag {
+pub(crate) struct PillDrag {
     shell: TermSessionId,
     from: ShellIx,
     title: SharedString,
+}
+
+impl PillDrag {
+    /// The dragged shell.
+    pub(crate) fn shell(&self) -> TermSessionId {
+        self.shell
+    }
 }
 
 /// The landing line on the pill at `to` for a pill dragged from `from`: right of it when the pill moves right,

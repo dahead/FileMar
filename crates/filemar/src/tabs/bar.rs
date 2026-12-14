@@ -1,6 +1,7 @@
 //! The tab bar's state: its layout of the last frame and the animation towards it (keyed by tab id, so tabs slide
 //! instead of jumping), scrolling of tabs that do not fit, the pointer (hover, the spring-loaded tab of a file drag,
-//! a click suppressed after a drag) and the drag of tabs and groups. After closing a tab with the pointer, the tabs
+//! a click suppressed after a drag, a gap for a shell's pill dragged up from a tab's shells) and the drag of tabs
+//! and groups. After closing a tab with the pointer, the tabs
 //! keep their width until the pointer leaves the bar, so the next close button lands under the pointer (`filemar-ui`
 //! §3). The bar reads the strip and the split views; it never changes the order: a finished drag is handed on as a
 //! request (`drag::DropRequest`). Its elements are built from the layout by the window.
@@ -30,6 +31,8 @@ pub(crate) struct TabBar {
     drag: Option<Drag>,
     /// Tabs from another window hovering over the bar (a gap opens there).
     incoming: Option<Incoming>,
+    /// Window x of a shell's pill dragged over the bar: a gap opens there for the shell tab it becomes.
+    shell_pill: Option<f32>,
     /// The tab, chip or split handle under the pointer (its close button shows).
     hovered: Option<BarItemKey>,
     /// A drag just ended on a chip or handle: its click does nothing.
@@ -96,6 +99,10 @@ impl TabBar {
         if let Some(Incoming { x, count }) = self.incoming {
             let k = drag::insertion(&self.frame.units, x);
             bar_layout::open_gap(&mut self.frame.items, k, self.frame.tab_width * count.clamp(1, 3) as f32);
+        }
+        if let Some(x) = self.shell_pill {
+            let k = drag::insertion(&self.frame.units, x);
+            bar_layout::open_gap(&mut self.frame.items, k, self.frame.tab_width);
         }
         let keep = |key: BarItemKey| drag.is_some_and(|d| key.tab().is_some_and(|id| d.ids().contains(&id)));
         self.motion.animate(&mut self.frame.items, now, dur, keep);
@@ -223,6 +230,21 @@ impl TabBar {
 
     pub(crate) fn incoming(&self) -> Option<Incoming> {
         self.incoming
+    }
+
+    /// A shell's pill over the bar at window x (`None`: it left, landed or the drag ended). Returns whether that
+    /// changed.
+    pub(crate) fn set_shell_pill(&mut self, x: Option<f32>) -> bool {
+        let changed = self.shell_pill != x;
+        self.shell_pill = x;
+        changed
+    }
+
+    /// The index the shell tab of a pill dropped on the bar opens at (`tabs_len`: the number of tabs), and the gap
+    /// closes; `None` when no pill was over the bar.
+    pub(crate) fn take_shell_pill(&mut self, tabs_len: usize) -> Option<usize> {
+        let x = self.shell_pill.take()?;
+        Some(self.tab_index_at(tabs_len, x))
     }
 
     pub(crate) fn set_suppress_click(&mut self, suppress: bool) {

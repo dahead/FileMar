@@ -2,7 +2,8 @@
 //! activate on press, middle click and the close button close (the tabs keep their width while the pointer stays
 //! over the bar), a press that moves becomes a drag, right click opens the tab or group menu, a click on a chip
 //! collapses or expands its group, the wheel scrolls tabs that do not fit; "+" (right click: "New tab", "New shell
-//! tab ▸") and "List all tabs" at the right end. Functions over the workspace (the bar's state is its tabs'), called
+//! tab ▸") and "List all tabs" at the right end; a shell's pill dragged up onto the bar becomes a shell tab where
+//! the gap opens. Functions over the workspace (the bar's state is its tabs'), called
 //! through `with_part(workspace::at, …)`; every listener goes back the same way.
 
 use super::Root;
@@ -18,6 +19,7 @@ use crate::tabs::geometry::{BarItemKey, Item, Kind, Strip};
 use crate::tabs::menu::{Send, TabCmd};
 use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
+use crate::terminal::area::PillDrag;
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use crate::window_list::{GroupCmd, OtherWindow, Windows};
@@ -68,6 +70,10 @@ pub(super) fn render(
     let settings = SettingsStore::read(cx);
     let dur = anim::duration(m::MOTION_MOVE, settings);
     let strip = Strip { right: area.right - m::NEW_TAB_BUTTON - 4.0, ..area };
+    // A pill's gap outlives its drag when the drag ends outside the bar's drop target (released outside the window).
+    if !cx.has_active_drag() {
+        w.tabs.bar_mut().set_shell_pill(None);
+    }
     let (bar, tabs, splits) = w.tabs.bar_with();
     bar.layout(tabs, splits, strip, anim::now(), dur, &mut |g, count| {
         let label = paint::chip_label(g, count);
@@ -176,7 +182,25 @@ pub(super) fn render(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| root.with_part(workspace::at, window, cx, Workspace::tab_list)))
         .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
-    div().absolute().inset_0().child(clip).child(new_tab).child(list).into_any_element()
+    div()
+        .absolute()
+        .inset_0()
+        .child(clip)
+        .child(new_tab)
+        .child(list)
+        // A shell's pill dragged up from a tab's shells: a gap where it would land; dropped, it becomes a shell tab.
+        .on_drag_move::<PillDrag>(cx.listener(|root, e: &DragMoveEvent<PillDrag>, window, cx| {
+            let over = e.bounds.contains(&e.event.position).then_some(f32::from(e.event.position.x));
+            root.with_part(workspace::at, window, cx, |w, wcx| {
+                if w.tabs.bar_mut().set_shell_pill(over) {
+                    wcx.cx.notify();
+                }
+            });
+        }))
+        .on_drop(cx.listener(|root, d: &PillDrag, window, cx| {
+            root.with_part(workspace::at, window, cx, |w, wcx| w.shells().pill_to_tab(d.shell(), wcx));
+        }))
+        .into_any_element()
 }
 
 /// What a tab is drawn with besides its own state.

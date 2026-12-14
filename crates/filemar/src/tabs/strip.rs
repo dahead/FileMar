@@ -82,6 +82,13 @@ impl TabStrip {
         self.tabs.get(index).and_then(Tab::group).and_then(|g| self.groups.get(g))
     }
 
+    /// The group a tab inserted at index `at` belongs to: the one of the tabs on both sides of that gap, so it lands
+    /// inside a group only between two of its members.
+    pub(crate) fn group_at_gap(&self, at: usize) -> Option<&GroupId> {
+        let before = at.checked_sub(1).and_then(|i| self.tabs.get(i)).and_then(Tab::group)?;
+        self.tabs.get(at).and_then(Tab::group).filter(|&g| g == before)
+    }
+
     /// Number of pinned tabs (they stand first).
     pub(crate) fn pinned_count(&self) -> usize {
         order::pinned_count(&self.tabs)

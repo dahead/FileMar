@@ -13,10 +13,11 @@ use crate::tabs::Tabs;
 use crate::tabs::{TabId, TabKind, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::{ShellIx, TabTerminals};
-use crate::terminal::{TermEvent, TermSession, input};
+use crate::terminal::{TermEvent, TermSession, TermSessionId, input};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::launch::ShellId;
+use filemar_core::session::GroupId;
 use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::{Choice, t};
@@ -177,9 +178,20 @@ impl<'a> Shells<'a> {
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
-        let dir = session.read(wcx.cx).shell().folder().map_or(Place::ThisPc, Place::Folder);
         let group = self.tabs.strip().active_tab().group().cloned();
-        let at = self.tabs.open(OpenTab::new(dir).at(self.tabs.strip().active() + 1).in_group(group).behind());
+        self.insert_shell_tab_at(session, self.tabs.strip().active() + 1, group, wcx);
+    }
+
+    /// Opens a shell tab for `session` at index `at` in `group` and shows it.
+    fn insert_shell_tab_at(
+        &mut self,
+        session: Entity<TermSession>,
+        at: usize,
+        group: Option<GroupId>,
+        wcx: &mut WinCx<'_, '_, OwnTabs>,
+    ) {
+        let dir = session.read(wcx.cx).shell().folder().map_or(Place::ThisPc, Place::Folder);
+        let at = self.tabs.open(OpenTab::new(dir).at(at).in_group(group).behind());
         let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
         terms.set_shell_tab(true);
         terms.add(session.clone());
@@ -390,6 +402,22 @@ impl<'a> Shells<'a> {
         self.insert_shell_tab(session, wcx);
         self.close_empty_shell_tabs();
         self.tabs.mark_changed();
+    }
+
+    /// A shell's pill dropped on the tab bar: the shell leaves its tab (the active one or the other half of a split
+    /// view) and becomes a shell tab in the gap the bar showed, inside a group only between two of its members.
+    pub(super) fn pill_to_tab(&mut self, shell: TermSessionId, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        let len = self.tabs.strip().tabs().len();
+        let Some(at) = self.tabs.bar_mut().take_shell_pill(len) else { return };
+        let from = (self.tabs.strip().tabs().iter().enumerate())
+            .find_map(|(i, tab)| Some((i, tab.terms().position_of(shell, wcx.cx)?)));
+        let Some((tab, ix)) = from else { return };
+        let group = self.tabs.strip().group_at_gap(at).cloned();
+        let Some(session) = self.tabs.strip_mut().tab_mut(tab).terms_mut().remove(ix) else { return };
+        self.insert_shell_tab_at(session, at, group, wcx);
+        self.close_empty_shell_tabs();
+        self.tabs.mark_changed();
+        wcx.request(WindowRequest::Notify);
     }
 
     /// Moves session `index` of a shell tab back below the list of a folder tab.
