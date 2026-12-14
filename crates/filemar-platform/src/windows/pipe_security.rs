@@ -1,6 +1,8 @@
 //! Who may use filemar's named pipes: the user of this process alone. A pipe is created with this user as its
 //! owner and a DACL that grants only this user, and a client accepts a pipe only when this user owns it – another
-//! user on the same machine (a terminal server) can neither connect to our pipes nor stand in for them.
+//! user on the same machine (a terminal server) can neither connect to our pipes nor stand in for them. A process
+//! with administrator rights labels its pipes with high integrity, so the same user's processes without those rights
+//! cannot write to them: they cannot have it open or run anything with its rights.
 
 use super::util::{OwnedHandle, WideString, WinIo};
 use std::io;
@@ -17,11 +19,13 @@ use windows::Win32::Security::{
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::PWSTR;
 
-/// The user of this process (its SID as bytes and as text) and its logon session.
+/// The user of this process (its SID as bytes and as text), its logon session and whether it runs with
+/// administrator rights.
 struct Identity {
     sid: Vec<u8>,
     text: String,
     session: u32,
+    elevated: bool,
 }
 
 fn identity() -> io::Result<&'static Identity> {
@@ -57,7 +61,7 @@ fn read_identity() -> io::Result<Identity> {
     let mut session = 0u32;
     // SAFETY: TokenSessionId is one u32.
     unsafe { GetTokenInformation(token.0, TokenSessionId, Some((&raw mut session).cast()), 4, &mut len) }.io()?;
-    Ok(Identity { sid, text: string?, session })
+    Ok(Identity { sid, text: string?, session, elevated: super::shell::is_elevated() })
 }
 
 /// `\\.\pipe\<app>-<SID>-<name>`: each user has names of their own, so users never meet in one name by chance.
@@ -75,6 +79,11 @@ pub(super) fn session() -> u32 {
     identity().map_or(0, |id| id.session)
 }
 
+/// This process runs with administrator rights.
+pub(super) fn elevated() -> bool {
+    identity().is_ok_and(|id| id.elevated)
+}
+
 /// A security descriptor for new pipes: owner and only grantee is this user.
 pub(crate) struct PipeSecurity(PSECURITY_DESCRIPTOR);
 
@@ -85,9 +94,12 @@ unsafe impl Sync for PipeSecurity {}
 
 impl PipeSecurity {
     pub(super) fn new() -> io::Result<PipeSecurity> {
-        let sid = &identity()?.text;
-        // Protected DACL (no inherited entries), full access for this user only.
-        let sddl = WideString::new(format!("O:{sid}D:P(A;;GA;;;{sid})"))?;
+        let own = identity()?;
+        let sid = &own.text;
+        // Protected DACL (no inherited entries), full access for this user only; with administrator rights a high
+        // integrity label that keeps processes of lower integrity from writing (no write up).
+        let label = if own.elevated { "S:(ML;;NW;;;HI)" } else { "" };
+        let sddl = WideString::new(format!("O:{sid}D:P(A;;GA;;;{sid}){label}"))?;
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
         // SAFETY: `sddl` is a `WideString`; the descriptor is LocalAlloc'd and freed in `drop`.
         unsafe {

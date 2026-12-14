@@ -59,9 +59,13 @@ pub fn peer_ids(dir: &Path) -> Vec<Pid> {
     entries.flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).filter(|pid| *pid != own).collect()
 }
 
-/// Whether peer `pid` still listens (connects only; does not wait for its UI). Removes the marker of a gone one.
+/// Whether peer `pid` still listens (connects only; does not wait for its UI). Removes the marker of a gone one. A
+/// peer that refuses this process (Windows: one with administrator rights, to one without) is alive.
 pub fn alive(app_id: &str, dir: &Path, pid: Pid) -> bool {
-    let alive = Stream::connect(&socket_name(app_id, pid)).is_ok();
+    let alive = match Stream::connect(&socket_name(app_id, pid)) {
+        Ok(_) => true,
+        Err(e) => e.kind() == io::ErrorKind::PermissionDenied,
+    };
     if !alive {
         forget(dir, pid);
     }

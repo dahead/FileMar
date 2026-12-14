@@ -160,12 +160,6 @@ nachvollzogen.
   Terminal einer anderen AppImage-Anwendung gestartet – filemar bietet sein AppImage-Paket an, „Aktualisieren“
   benennt die fremde Anwendung in `.old` um, legt filemar an ihre Stelle, und das Aufräumen beim nächsten Start
   löscht `.old`: die andere Anwendung ist weg.
-- **Windows: eine als Administrator neu gestartete Instanz führt weitergeleitete Befehlszeilen mit Adminrechten
-  aus** (nicht geprüft, vor allem nicht, ob ein Prozess mit mittlerer Integrität die Pipe öffnen darf): nach
-  „Als Administrator neu starten“ übernimmt der erhöhte Prozess denselben Pipe-Namen (gleiche SID und Sitzung),
-  nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
-  ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
-  UAC-Abfrage als Administrator aus.
 
 ## 24. Zufallsauswahl
 

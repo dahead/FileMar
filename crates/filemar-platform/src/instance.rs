@@ -1,7 +1,8 @@
 //! Single instance: the first process owns a local socket (Windows named pipe, Linux socket in the user's private
 //! runtime folder, [`crate::local_socket`]); later processes hand their command line to it and exit. Local sockets
 //! belong to one user, so different users on the same machine (terminal servers) each get their own instance; on
-//! Windows the name also contains the session, so the same user in two RDP sessions has one instance in each.
+//! Windows the name also contains the session, so the same user in two RDP sessions has one instance in each, and
+//! whether the process has administrator rights, so such an instance takes no command line of one without them.
 
 use crate::local_socket::{Listener, Stream};
 use std::io::{self, Read, Write};

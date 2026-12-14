@@ -34,9 +34,12 @@ const BUSY_WAIT: Duration = Duration::from_secs(2);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The Windows session of this process, as part of a name: a name of one session (single instance) is not met by
-/// the same user's processes in another RDP session, whose windows would open on the other desktop.
+/// the same user's processes in another RDP session, whose windows would open on the other desktop. With
+/// administrator rights the name is another one: a process without them never hands its command line (files to
+/// open) to a process that runs them with administrator rights.
 pub(crate) fn session_tag() -> String {
-    format!("-s{}", pipe_security::session())
+    let admin = if pipe_security::elevated() { "-admin" } else { "" };
+    format!("-s{}{admin}", pipe_security::session())
 }
 
 /// A listening pipe.
