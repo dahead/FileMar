@@ -35,6 +35,7 @@ filemar-audio = { path = "crates/filemar-audio" }
 # GPUI (Zed's UI framework) as maynard, filemar's fork with Zed's history: its crates are vendored unchanged from a
 # maynard commit; changes are made in maynard, then copied.
 gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["wayland", "x11"] }
+gpui_color_dialog = { path = "3rdparty/GPUI/maynard/crates/gpui_color_dialog" }
 gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["wayland", "x11"] }
 mimalloc = "0.1"
 

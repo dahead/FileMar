@@ -736,8 +736,53 @@ Oberfläche bietet nicht mehr an.
 
 - Neben den Paletten-Feldern steht ein Feld „Eigene Farbe…“. Es öffnet einen Farbauswahl-Dialog und zeigt danach
   die gewählte Farbe.
-- Den Dialog gibt es in GPUI noch nicht, er wird neu gebaut: Farbfläche (Sättigung/Helligkeit) mit Farbton-Leiste,
-  Hex-Eingabe (`#RRGGBB`), Vorschau alt/neu, zuletzt benutzte eigene Farben, OK/Abbrechen. Tastatur und die Farben
-  des aktuellen Themes wie bei den anderen Dialogen.
 - Der Dialog ist ein allgemeines Widget, so dass ihn später auch die Ordnerfarben nutzen können (sie haben dieselbe
   Palette und denselben RGB-Wert).
+
+Entschieden am 2026-12-14: der Dialog entsteht in maynard als eigenes Crate `gpui_color_dialog` (hängt nur von
+`gpui` ab, kommt mit `make sync-maynard` nach `3rdparty/GPUI/maynard`); filemar nutzt ihn von dort. Vorbild ist der
+Farbdialog von Windows/Office mit zwei Reitern:
+
+- **Standard:** ein Sechseck aus 127 sechseckigen Farbfeldern (Mitte Weiß, außen dunkler, der Farbton läuft im
+  Kreis), darunter eine Reihe Grautöne von Weiß bis Schwarz. Ein Klick wählt das Feld, ein Doppelklick wählt und
+  schließt mit OK.
+- **Eigene:** eine Farbfläche (waagrecht der Farbton, senkrecht die Sättigung, oben voll) und daneben eine Leiste
+  der Helligkeit mit Dreieck als Marke. Darunter Felder mit Pfeilen für Farbton (0–359°), Sättigung und Helligkeit
+  (0–100 %), Rot, Grün und Blau (0–255) und das Hex-Feld. Die Felder nehmen Ziffern, ↑/↓ (±1), Bild auf/ab (±10)
+  und das Mausrad.
+- **Rechts:** OK, Abbrechen, „Auswählen…“ (Pipette: eine Farbe vom Bildschirm) und unten die Vorschau „Neu“ über
+  „Aktuell“.
+- Esc bricht ab, Enter ist OK, Tab läuft durch die Felder, ohne den Dialog zu verlassen. Farben, Schriftgrößen und
+  Texte gibt der Gastgeber herein (filemar: aus dem Theme und den Übersetzungen).
+- Zuletzt benutzte eigene Farben entfallen: das Vorbild hat sie nicht.
+
+Domänenmodell (im Crate):
+
+- **`Rgb8`**: die gewählte Farbe, 8 Bit je Kanal; Hex-Text nur an der Grenze (`to_hex`, `parse_hex`).
+- **`Hsl`**: Farbton in Grad, Sättigung und Helligkeit 0…1.
+- **`ColorState`**: hält `Rgb8` und `Hsl` zusammen. Wer RGB setzt, behält den Farbton eines Grautons (sonst sprängen
+  die Marken), wer HSL setzt, bekommt das gerundete RGB.
+- **`Channel`**: eine Variante je Zahlenfeld (Farbton, Sättigung, Helligkeit, Rot, Grün, Blau) mit Bereich, Lesen
+  und Setzen am `ColorState`.
+- **`DialogTab`**: Standard oder Eigene.
+- **`Honeycomb`**: die Felder des Reiters Standard (Mittelpunkt, Größe, Farbe) und das Feld unter einem Punkt.
+- **`ColorDialogEvent`**: `Chosen(Rgb8)` oder `Cancelled`.
+- **`ColorDialogTheme`** und **`ColorDialogTexts`**: Farben, Größen und Texte vom Gastgeber.
+
+In filemar: der Farbdialog öffnet sich über dem Dialog „Tag bearbeiten“ bzw. den Einstellungen (das Fenster hält
+nur einen Dialog, also zeigt der offene Dialog ihn über sich); `Rgb` ↔ `Rgb8` an dieser Stelle.
+
+Phasen, je ein Commit:
+
+1. maynard: Crate `gpui_color_dialog` mit Modell, beiden Reitern, Feldern, OK/Abbrechen und Vorschau; in
+   `MAYNARD_CRATES` aufgenommen, `make sync-maynard`.
+2. filemar: das Feld „Eigene Farbe…“ im Dialog „Tag bearbeiten“ und auf der Seite Tags der Einstellungen, der
+   Farbdialog darüber, die Texte in `en.po` und `de.po`.
+3. Pipette „Auswählen…“: GPUI fragt das System nach einer Farbe vom Bildschirm (Linux: das Desktop-Portal
+   `Screenshot.PickColor`, Windows: ein Fenster über allen Bildschirmen, das den Klick abfängt); ohne Unterstützung
+   fehlt der Knopf.
+
+Phasen 1 und 2 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Das Feld „Eigene Farbe…“ ist ein Plus
+hinter den neun Farben; trägt der Tag eine eigene Farbe, zeigt es statt des Plus diese Farbe mit Ring. Der Dialog
+öffnet auf „Standard“, wenn die Farbe dort vorkommt, sonst auf „Eigene“; ein Klick in die Farbfläche bei Schwarz
+oder Weiß setzt die Helligkeit auf 50 %, sonst bleibt sie. Die Ordnerfarben nutzen ihn noch nicht.

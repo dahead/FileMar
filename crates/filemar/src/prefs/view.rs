@@ -49,6 +49,7 @@ impl Render for SettingsDialog {
                     .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(m::SETTINGS_SPACE_M)))
                     .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(footer(p, cx))),
             )
+            .children(self.parts().tags.picker().map(|pick| pick.overlay(p, window, cx)))
     }
 }
 

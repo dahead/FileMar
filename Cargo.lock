@@ -2196,6 +2196,7 @@ dependencies = [
  "filemar-view-video",
  "futures",
  "gpui",
+ "gpui_color_dialog",
  "gpui_platform",
  "image",
  "libmimalloc-sys",
@@ -3059,6 +3060,13 @@ dependencies = [
  "objc",
  "objc2 0.6.5",
  "parking_lot",
+]
+
+[[package]]
+name = "gpui_color_dialog"
+version = "0.1.0"
+dependencies = [
+ "gpui",
 ]
 
 [[package]]

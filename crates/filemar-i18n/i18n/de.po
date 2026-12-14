@@ -1090,6 +1090,48 @@ msgstr "Verkleinern"
 msgid "cmd.zoom_reset"
 msgstr "Zoom zurücksetzen"
 
+msgid "color.blue"
+msgstr "Blau:"
+
+msgid "color.colors"
+msgstr "Farben:"
+
+msgid "color.current"
+msgstr "Aktuell"
+
+msgid "color.custom"
+msgstr "Eigene"
+
+msgid "color.custom_color"
+msgstr "Eigene Farbe…"
+
+msgid "color.green"
+msgstr "Grün:"
+
+msgid "color.hue"
+msgstr "Farbton:"
+
+msgid "color.lightness"
+msgstr "Helligkeit:"
+
+msgid "color.new"
+msgstr "Neu"
+
+msgid "color.ok"
+msgstr "OK"
+
+msgid "color.red"
+msgstr "Rot:"
+
+msgid "color.saturation"
+msgstr "Sättigung:"
+
+msgid "color.standard"
+msgstr "Standard"
+
+msgid "color.title"
+msgstr "Farben"
+
 msgid "columns.click_double"
 msgstr "Doppelklick"
 

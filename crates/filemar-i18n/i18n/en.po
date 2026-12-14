@@ -1090,6 +1090,48 @@ msgstr "Zoom out"
 msgid "cmd.zoom_reset"
 msgstr "Reset zoom"
 
+msgid "color.blue"
+msgstr "Blue:"
+
+msgid "color.colors"
+msgstr "Colors:"
+
+msgid "color.current"
+msgstr "Current"
+
+msgid "color.custom"
+msgstr "Custom"
+
+msgid "color.custom_color"
+msgstr "Custom color…"
+
+msgid "color.green"
+msgstr "Green:"
+
+msgid "color.hue"
+msgstr "Hue:"
+
+msgid "color.lightness"
+msgstr "Lum:"
+
+msgid "color.new"
+msgstr "New"
+
+msgid "color.ok"
+msgstr "OK"
+
+msgid "color.red"
+msgstr "Red:"
+
+msgid "color.saturation"
+msgstr "Sat:"
+
+msgid "color.standard"
+msgstr "Standard"
+
+msgid "color.title"
+msgstr "Colors"
+
 msgid "columns.click_double"
 msgstr "Double click"
 

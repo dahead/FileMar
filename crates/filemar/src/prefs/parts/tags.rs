@@ -1,9 +1,10 @@
-//! The tags page's state: the name fields being edited, why a typed name was not taken, and the tag whose deletion
-//! waits for its confirmation, each by the tag's id.
+//! The tags page's state: the name fields being edited, why a typed name was not taken, the tag whose deletion
+//! waits for its confirmation, each by the tag's id, and the color dialog open for a tag.
 
 use super::super::hosts::TagHost;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::TextInput;
+use crate::widgets::color_pick::ColorPick;
 use filemar_core::tags::TagNameProblem;
 use filemar_fs::tags::TagId;
 use gpui::{App, Entity, Subscription};
@@ -17,6 +18,8 @@ pub(crate) struct TagsPage {
     problems: HashMap<TagId, TagNameProblem>,
     /// The tag whose deletion waits for its confirmation.
     deleting: Option<TagId>,
+    /// The color dialog, while it is open for a tag.
+    picker: Option<ColorPick>,
 }
 
 impl TagsPage {
@@ -33,6 +36,16 @@ impl TagsPage {
     /// Why the name last typed for `tag` was not taken.
     pub(crate) fn problem(&self, tag: &TagId) -> Option<TagNameProblem> {
         self.problems.get(tag).copied()
+    }
+
+    /// The open color dialog.
+    pub(crate) fn picker(&self) -> Option<&ColorPick> {
+        self.picker.as_ref()
+    }
+
+    /// Shows `picker` (`None`: closes it).
+    pub(crate) fn set_picker(&mut self, picker: Option<ColorPick>) {
+        self.picker = picker;
     }
 
     /// The tag whose deletion waits for its confirmation.

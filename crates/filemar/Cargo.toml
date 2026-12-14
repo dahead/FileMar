@@ -34,6 +34,7 @@ filemar-view-columns.workspace = true
 filemar-audio.workspace = true
 filemar-remote = { path = "../filemar-remote" }
 gpui.workspace = true
+gpui_color_dialog.workspace = true
 gpui_platform.workspace = true
 mimalloc = { workspace = true, optional = true }
 # mimalloc's options and statistics; the version mimalloc itself uses.

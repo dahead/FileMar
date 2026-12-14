@@ -1090,6 +1090,48 @@ msgstr ""
 msgid "cmd.zoom_reset"
 msgstr ""
 
+msgid "color.blue"
+msgstr ""
+
+msgid "color.colors"
+msgstr ""
+
+msgid "color.current"
+msgstr ""
+
+msgid "color.custom"
+msgstr ""
+
+msgid "color.custom_color"
+msgstr ""
+
+msgid "color.green"
+msgstr ""
+
+msgid "color.hue"
+msgstr ""
+
+msgid "color.lightness"
+msgstr ""
+
+msgid "color.new"
+msgstr ""
+
+msgid "color.ok"
+msgstr ""
+
+msgid "color.red"
+msgstr ""
+
+msgid "color.saturation"
+msgstr ""
+
+msgid "color.standard"
+msgstr ""
+
+msgid "color.title"
+msgstr ""
+
 msgid "columns.click_double"
 msgstr ""
 

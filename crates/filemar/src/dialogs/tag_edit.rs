@@ -1,7 +1,9 @@
 //! "New tag" and "Edit tag": a tag's name and color in one step. The name is checked while typing (not empty, no
-//! comma, not taken by another tag); the button stays disabled with the reason below the field until it fits.
+//! comma, not taken by another tag); the button stays disabled with the reason below the field until it fits. The
+//! color is one of the palette's or any color from the color dialog, which opens over this dialog.
 
 use crate::app_state::settings_store::SettingsStore;
+use crate::widgets::color_pick::{self, ColorPick};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::keys::Key;
@@ -32,6 +34,8 @@ pub(crate) struct TagEdit {
     input: Entity<TextInput>,
     /// The tag list when the dialog opened (a name may not be taken twice).
     list: TagList,
+    /// The color dialog, while it is open.
+    picker: Option<ColorPick>,
 }
 
 impl EventEmitter<TagEditEvent> for TagEdit {}
@@ -65,7 +69,7 @@ impl TagEdit {
             _ => {}
         })
         .detach();
-        Self { old, color, input, list }
+        Self { old, color, input, list, picker: None }
     }
 
     /// The typed name, or why it cannot be taken.
@@ -79,7 +83,17 @@ impl TagEdit {
         }
     }
 
-    fn swatches(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    fn swatches(&self, p: &'static Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let custom = color_pick::custom_swatch("tag_swatch", self.color, 20.0, p).on_click(cx.listener(
+            move |this, _, window, cx| {
+                let pick = ColorPick::open(this.color, p, window, cx, |this: &mut Self, chosen, _, _| {
+                    this.color = chosen.unwrap_or(this.color);
+                    this.picker = None;
+                });
+                this.picker = Some(pick);
+                cx.notify();
+            },
+        ));
         controls::palette_swatches("tag_swatch", self.color, 20.0, p, |color| {
             cx.listener(move |this, _, _, cx| {
                 this.color = color;
@@ -87,6 +101,7 @@ impl TagEdit {
             })
         })
         .gap(px(4.0))
+        .child(custom)
     }
 }
 
@@ -126,5 +141,6 @@ impl Render for TagEdit {
             .child(label("tabs.color"))
             .child(self.swatches(p, cx))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
+            .children(self.picker.as_ref().map(|pick| pick.overlay(p, window, cx)))
     }
 }

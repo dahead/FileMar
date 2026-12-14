@@ -1,5 +1,5 @@
-//! The tags on the Navigation pane page: the tag list in its order – name, color, order – plus a new tag and deleting one. Colors and order
-//! change only the list; a new name and deleting go into every file the tag index knows to carry the tag, through a
+//! The tags on the Navigation pane page: the tag list in its order – name, color (one of the palette's or any color
+//! from the color dialog), order – plus a new tag and deleting one. Colors and order change only the list; a new name and deleting go into every file the tag index knows to carry the tag, through a
 //! [`TagHost`] the window provides, so the lists follow at once. Deleting asks in place first: it
 //! cannot be undone.
 
@@ -8,6 +8,7 @@ use super::hosts::TagHost;
 use super::page::SettingsSection;
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
+use crate::widgets::color_pick::{ColorPick, custom_swatch};
 use crate::widgets::controls::{help_text, palette_swatches, small_button};
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::Rgb;
@@ -76,11 +77,26 @@ pub(crate) fn rows(
         }
         let id = def.id();
         let name = name_field(d, &id, host.clone(), window, cx);
+        let tag = id.clone();
+        let current = def.color;
+        let custom =
+            custom_swatch(&format!("tag-{k}"), def.color, 14.0, p).on_click(cx.listener(move |d, _, window, cx| {
+                let tag = tag.clone();
+                let pick = ColorPick::open(current, p, window, cx, move |d: &mut SettingsDialog, chosen, _, cx| {
+                    if let Some(color) = chosen {
+                        recolor(&tag, color, cx);
+                    }
+                    d.parts_mut().tags.set_picker(None);
+                });
+                d.parts_mut().tags.set_picker(Some(pick));
+                cx.notify();
+            }));
         let colors = palette_swatches(&format!("tag-{k}"), def.color, 14.0, p, |color| {
             let tag = id.clone();
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| recolor(&tag, color, cx)
         })
-        .flex_nowrap();
+        .flex_nowrap()
+        .child(custom);
         let (first, last) = (k == 0, k + 1 == defs.len());
         let up = small_button(gpui::SharedString::from(format!("tag-{k}-up")), "↑", !first, p)
             .tooltip(Tooltip::text(t("common.move_up")));

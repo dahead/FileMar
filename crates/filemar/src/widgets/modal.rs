@@ -42,7 +42,7 @@ pub(crate) fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
 pub(crate) const BACKDROP_PADDING: f32 = 24.0;
 
 /// Backdrop color: the window dimmed (darker in dark themes).
-fn backdrop(p: &Palette) -> Rgba {
+pub(crate) fn backdrop(p: &Palette) -> Rgba {
     Rgba { r: 0.0, g: 0.0, b: 0.0, a: p.brightness.dark_or(0.45, 0.3) }
 }
 
