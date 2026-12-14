@@ -268,7 +268,11 @@ herauszugreifen (Musik, Bilder, Videos).
   gezeigten Elementen, unter Beachtung von Filter und Suche; erneutes Ausführen würfelt neu.
 - Offen: ob Ordner mitzählen oder nur Dateien, und ob es auch „ein zufälliges Element öffnen“ geben soll.
 
-## 26. Befehlsleiste: zu wenig Platz bei 1600 px
+## 26. Befehlsleiste: Filter platzsparender
 
-Gemeldet am 2026-12-14: bei 1600 px Fensterbreite reicht der Platz in der Befehlsleiste nicht. Das geöffnete
-Filterfeld wird links abgeschnitten, und „Suche speichern“ ist nicht zu sehen.
+Noch zu prüfen (gewünscht am 2026-12-14), ob der offene Filter so weniger Breite braucht und die Gruppen seltener
+einklappen müssen:
+
+- Das Filterfeld steht rechts, direkt links neben dem Filter-Knopf (bisher: Feld, Chips, Zusammenfassung, Knopf).
+- Die Chips Kind, Size, Modified, Type und Tags werden ein Menü, das ein Klick auf das Filtersymbol im Filterfeld
+  aufklappt, so wie „Search subfolders“ im Suchfeld.
