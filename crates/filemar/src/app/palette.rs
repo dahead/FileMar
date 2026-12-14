@@ -1,13 +1,16 @@
 //! Quick jump (Ctrl+P): open tabs, favorite, pinned and recent folders and every command in one searchable list.
 //! Commands only (Ctrl+Shift+P): the ready commands with their menu path and shortcut. Arrow keys move, Enter runs,
-//! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly.
+//! Esc or a click outside closes. A typed path that exists as text ("~/x", "C:\x") can be opened directly. Each
+//! detected shell has an entry that opens it in a new shell tab.
 //! [`PalettePart`] is the window's part: it owns the commands Command palette, Quick jump and Recent files.
 
 use super::item_actions;
 use super::palette;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
+use super::terminal_actions::ShellTarget;
 use super::workspace;
 use crate::action_error::Action;
+use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
@@ -15,6 +18,7 @@ use crate::tabs::TabId;
 use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
+use filemar_core::launch::ShellId;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_core::tags::TagDef;
 use filemar_fs::path::{ItemPath, Place, SearchView};
@@ -61,6 +65,11 @@ pub(super) enum Entry {
         id: SavedSearchId,
         name: String,
     },
+    /// A detected shell: opens it in a new shell tab.
+    Shell {
+        id: ShellId,
+        name: String,
+    },
 }
 
 /// Why quick jump offers a folder.
@@ -94,6 +103,10 @@ impl Entry {
             Entry::Tag(tag) => format!("edit tags tag {} {tag}", t("common.tags")),
             Entry::Search { name, .. } => {
                 format!("go saved searches saved search {} {name}", t("common.saved_searches"))
+            }
+            Entry::Shell { name, .. } => {
+                let command = Command::get(Cmd::NewShellTab);
+                format!("shell new shell tab {} {} {name}", Menu::Shell.label(), command.text())
             }
             Entry::Command(c) => {
                 // Other words people look for it by, in English and the UI language.
@@ -132,6 +145,8 @@ pub(super) enum PaletteAction {
     Custom(CustomCommandId),
     /// Toggle the tag on the selection.
     Tag(TagId),
+    /// Open this shell in a new shell tab.
+    Shell(ShellId),
 }
 
 /// What the palette tells the window: run something, or it closed.
@@ -263,6 +278,10 @@ impl CommandPalette {
             Entry::Search { name, .. } => {
                 (format!("{} › {} › ", Menu::Go.label(), t("common.saved_searches")), name.clone(), None)
             }
+            Entry::Shell { name, .. } => {
+                let command = Command::get(Cmd::NewShellTab);
+                (format!("{} › {} › ", Menu::Shell.label(), command.text()), name.clone(), None)
+            }
             Entry::File(file) => {
                 let name = file.file_name().map_or_else(|| file.to_string(), |n| n.to_string_lossy().into_owned());
                 let folder = file.parent().map(|folder| folder.to_string());
@@ -332,6 +351,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::Custom { id, .. } => PaletteAction::Custom(*id),
         Entry::Tag(tag) => PaletteAction::Tag(tag.clone()),
         Entry::Search { id, .. } => PaletteAction::Folder(Place::SavedSearch(SearchView::of(*id))),
+        Entry::Shell { id, .. } => PaletteAction::Shell(id.clone()),
     }
 }
 
@@ -417,6 +437,9 @@ impl PalettePart {
             PaletteAction::Tag(tag) => {
                 return wcx.later(item_actions::at, move |_, wcx| super::tagging::toggle_tag(&tag, wcx));
             }
+            PaletteAction::Shell(id) => {
+                return wcx.later(workspace::at, move |w, wcx| w.shells().open_shell(Some(&id), ShellTarget::Tab, wcx));
+            }
         };
         wcx.request(request);
     }
@@ -478,15 +501,17 @@ fn recent_files(cx: &gpui::App) -> Vec<Entry> {
     SessionStore::read(cx).recent_files.iter().take(30).cloned().map(Entry::File).collect()
 }
 
-/// What the user named in the settings: the custom commands with a program, the tags in tag list order and the
-/// saved searches in theirs.
+/// What has a name of its own: the custom commands with a program, the tags in tag list order, the saved searches
+/// in theirs and the detected shells (none while they are not known yet).
 fn named_entries(cx: &gpui::App) -> Vec<Entry> {
     let s = SettingsStore::read(cx);
     let custom = filemar_core::custom_commands::ready(&s.tools.custom_commands)
         .map(|c| Entry::Custom { id: c.id, name: c.name.clone() });
     let tags = s.list.tags.iter().flatten().map(|tag| Entry::Tag(TagDef::id(tag)));
     let searches = s.search.saved_searches.iter().map(|s| Entry::Search { id: s.id, name: s.name.clone() });
-    custom.chain(tags).chain(searches).collect()
+    let shells = Discovery::get(cx).shell_list(&s.terminal.custom_shells).unwrap_or_default();
+    let shells = shells.into_iter().map(|shell| Entry::Shell { id: shell.id, name: shell.name.to_string() });
+    custom.chain(tags).chain(searches).chain(shells).collect()
 }
 
 /// Shows the palette centered below the title bar.

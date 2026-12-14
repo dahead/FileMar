@@ -169,7 +169,8 @@ Phasen:
   einer Shell wie bisher an die Shell, dort öffnet also Alt allein die Menüleiste; Alt+Taste bleibt bei der Shell.
   Nebenbei: wer die Menüleiste verlässt, gibt die Tastatur in einem Shell-Tab an die Shell zurück (bisher blieb sie
   nirgends), und mit „Menü immer zeigen“ schluckt ein späteres Esc nicht mehr einmal den Tastendruck.
-- **Phase 3, Öffnen ohne Menüleiste:** die Shell-Auswahl auch dort, wo man sie ohne Menüleiste findet: ein Rechtsklick
-  auf den „+“-Knopf der Tab-Leiste öffnet „Neuer Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der
-  Tabs und je Shell ein Eintrag in der Befehlspalette.
+- **Phase 3, Öffnen ohne Menüleiste:** gebaut am 2026-12-14. Die Shell-Auswahl auch dort, wo man sie ohne
+  Menüleiste findet: ein Rechtsklick auf den „+“-Knopf der Tab-Leiste öffnet ein Menü mit „Neuer Tab“ und „Neuer
+  Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der Tabs unter „Neuer Tab“, und je Shell ein Eintrag
+  in der Befehlspalette („Shell › Neuer Shell-Tab › bash“).
 - **Phase 4, Einstellung:** „Shell-Tabs ohne Leisten“ mit Texten in `en.po` und `de.po`.

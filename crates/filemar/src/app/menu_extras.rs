@@ -1,5 +1,6 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
-//! (Shell menu, command bar's shell drop-down: "New shell ▸", "New shell tab ▸", "Default shell ▸"), the saved
+//! (Shell menu, command bar's shell drop-down, tab bar's "+" and tab menus: "New shell ▸", "New shell tab ▸",
+//! "Default shell ▸"), the saved
 //! searches at the end of the Go menu and the custom commands at the end of the Tools menu (left out where they do
 //! not apply to the selection).
 
@@ -53,6 +54,20 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
         entries.extend(others);
     }
     Some(MenuEntry::submenu(command.text(), entries))
+}
+
+/// "New shell tab ▸" where the menu bar may be hidden (right click on the tab bar's "+", a tab's context menu): the
+/// detected shells; until they are known, the plain command, which starts the default shell.
+pub(super) fn new_shell_tab_entry(entity: &Entity<Root>, cx: &App) -> MenuEntry {
+    new_shell_submenu(ShellTarget::Tab, entity, cx).unwrap_or_else(|| {
+        let (entity, command) = (entity.clone(), Command::get(Cmd::NewShellTab));
+        MenuEntry::item(command.text(), move |window, cx| {
+            entity.update(cx, |root, cx| {
+                root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(None, ShellTarget::Tab, wcx))
+            });
+        })
+        .shortcut(crate::commands::keymap::applying(command.id, cx))
+    })
 }
 
 /// "Default shell ▸": the shell "New shell" starts.

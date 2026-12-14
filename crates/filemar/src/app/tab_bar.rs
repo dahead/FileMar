@@ -1,9 +1,9 @@
 //! The tab bar in the title bar: the layout of [`crate::tabs::bar`] turned into elements with their interaction –
 //! activate on press, middle click and the close button close (the tabs keep their width while the pointer stays
-//! over the bar), a press that moves becomes a drag, right click opens the tab or group menu, a
-//! click on a chip collapses or expands its group, the wheel scrolls tabs that do not fit; "+" and "List all tabs"
-//! at the right end. Functions over the workspace (the bar's state is its tabs'), called through
-//! `with_part(workspace::at, …)`; every listener goes back the same way.
+//! over the bar), a press that moves becomes a drag, right click opens the tab or group menu, a click on a chip
+//! collapses or expands its group, the wheel scrolls tabs that do not fit; "+" (right click: "New tab", "New shell
+//! tab ▸") and "List all tabs" at the right end. Functions over the workspace (the bar's state is its tabs'), called
+//! through `with_part(workspace::at, …)`; every listener goes back the same way.
 
 use super::Root;
 use super::part::{MenuRequest, OwnTabs, WinCx, WindowRequest};
@@ -157,6 +157,16 @@ pub(super) fn render(
         .on_click(cx.listener(|root, _, window, cx| {
             root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(TabCmd::NewTab, wcx))
         }))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(|root, e: &MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                let shells = super::menu_extras::new_shell_tab_entry(&cx.entity(), cx);
+                root.with_part(workspace::at, window, cx, |w, wcx| {
+                    open_menu(w, e.position, wcx, |_, _, send, cx| crate::tabs::menu::new_tab_menu(send, shells, cx))
+                });
+            }),
+        )
         .child(glyphs::glyph(Glyph::Plus, 14.0, p.text_secondary));
     let list = paint::bar_button("tab_list", p)
         .absolute()
@@ -189,6 +199,12 @@ fn open_menu(
     let send = super::workspace::tab_sender(wcx.cx);
     let entries = build(&w.tabs, &others, &send, wcx.cx);
     wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
+}
+
+/// Opens the context menu of tab `i` at `at`.
+fn open_tab_menu(w: &Workspace, i: usize, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    let shells = super::menu_extras::new_shell_tab_entry(&wcx.cx.entity(), wcx.cx);
+    open_menu(w, at, wcx, |tabs, others, send, cx| crate::tabs::menu::tab_menu(tabs, i, others, send, shells, cx));
 }
 
 /// The handle of the split view whose left half is tab `left`: a click shows the pair (or, when it is shown,
@@ -255,9 +271,7 @@ fn pair_element(
                     let active = w.tabs.strip().active_tab().id();
                     let id = if active == right_id { right_id } else { left_id };
                     let Some(i) = w.tabs.strip().position_of(id) else { return };
-                    open_menu(w, e.position, wcx, |tabs, others, send, cx| {
-                        crate::tabs::menu::tab_menu(tabs, i, others, send, cx)
-                    });
+                    open_tab_menu(w, i, e.position, wcx);
                 });
             }),
         );
@@ -350,9 +364,7 @@ fn tab_element(
                 cx.stop_propagation();
                 root.with_part(workspace::at, window, cx, |w, wcx| {
                     let Some(i) = w.tabs.strip().position_of(id) else { return };
-                    open_menu(w, e.position, wcx, |tabs, others, send, cx| {
-                        crate::tabs::menu::tab_menu(tabs, i, others, send, cx)
-                    });
+                    open_tab_menu(w, i, e.position, wcx);
                 });
             }),
         )

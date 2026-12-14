@@ -280,12 +280,27 @@ fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, 
     MenuEntry::item(t(label), move |window, cx| send(cmd.clone(), window, cx)).shortcut(keys).enabled(enabled)
 }
 
-/// Context menu of tab `i`.
-pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &[OtherWindow], send: &Send, cx: &App) -> Vec<MenuEntry> {
+/// Menu of the tab bar's "+" (right click): "New tab", then `new_shell_tab` ("New shell tab ▸" with the shells,
+/// which the app finds).
+pub(crate) fn new_tab_menu(send: &Send, new_shell_tab: MenuEntry, cx: &App) -> Vec<MenuEntry> {
+    vec![item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab, cx), new_shell_tab]
+}
+
+/// Context menu of tab `i`; `new_shell_tab` ("New shell tab ▸" with the shells, which the app finds) follows "New
+/// tab".
+pub(crate) fn tab_menu(
+    tabs: &Tabs,
+    i: usize,
+    others: &[OtherWindow],
+    send: &Send,
+    new_shell_tab: MenuEntry,
+    cx: &App,
+) -> Vec<MenuEntry> {
     let n = tabs.strip().tabs().len();
     let (id, pin) = (tabs.strip().tabs()[i].id(), tabs.strip().tabs()[i].pin());
     let mut entries = vec![
         item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab, cx),
+        new_shell_tab,
         item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id), cx),
         item(send, tr_mark!("common.refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id), cx),
         item(
