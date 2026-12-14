@@ -1,11 +1,12 @@
-//! The filter of the command bar: a button that turns in place into a text field filtering the shown folder (per
-//! keystroke, substring or wildcards), with the quick filter chips and the summary to its right in the
-//! same row. It opens with a click on the button or Ctrl+F, and stays open while the field or the search box has the
-//! keyboard, a filter, quick filter or search is active, the pointer is over it or a chip's menu is open. Esc clears
-//! the text, then gives the list the keyboard; Enter and Down give it to the list at once.
+//! The filter of the command bar: a button that opens a text field left of it filtering the shown folder (per
+//! keystroke, substring or wildcards), with the quick filter chips and the summary between field and button. It opens
+//! with a click on the button or Ctrl+F, and stays open while the field or the search box has the keyboard, a filter,
+//! quick filter or search is active, the pointer is over it or a chip's menu is open; a click on the button while it
+//! is open clears filter and quick filters and closes it. Esc clears the text, then gives the list the keyboard;
+//! Enter and Down give it to the list at once.
 
 use super::Root;
-use super::part::WinCx;
+use super::part::{WinCx, WindowRequest};
 use super::search_ui;
 use super::search_ui::SearchUi;
 use crate::commands::{Cmd, Command};
@@ -13,6 +14,7 @@ use crate::list::Scope;
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
 use filemar_core::keys::{Key, KeyboardShortcut};
+use filemar_fs::listing::QuickFilter;
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -22,22 +24,18 @@ use gpui::{
 
 impl SearchUi {
     /// The filter part of the command bar: it takes the free width between the left buttons and the toggles and
-    /// stands at its right end, the button when closed, field, chips and summary when open (sliding open).
+    /// stands at its right end: the filter's button, and while open the field, chips and summary left of it (sliding
+    /// open).
     pub(super) fn filter_section(&mut self, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
         let super::chips::FilterOpen { list, shown } = self.filter_open(wcx);
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
         let section = div().flex().flex_1().h_full().items_center().justify_end().overflow_hidden();
         let open = list.filter(|_| shown > 0.0 || self.bar_opening());
+        let button = filter_button(open.is_some(), wcx.read.active_list().is_some(), p, cx);
         let Some(list) = open else {
-            let item = Item::icon("filter", Glyph::Filter)
-                .enabled(wcx.read.active_list().is_some())
-                .tooltip(Command::get(Cmd::Filter).tooltip_as(t("toolbar.filter_folder"), cx));
-            let button = toolbar::button(item, p).on_click(
-                cx.listener(|root, _, window, cx| root.with_part(search_ui::at, window, cx, SearchUi::focus_filter)),
-            );
             return section.min_w(px(m::TOOL_BUTTON)).child(button).into_any_element();
         };
-        let field_width = m::TOOL_BUTTON + (m::FILTER_FIELD_WIDTH - m::TOOL_BUTTON) * shown;
+        let field_width = m::FILTER_FIELD_WIDTH * shown;
         let pane = wcx.read.active_pane();
         let field = self.filter_field(&list, pane.clone(), field_width, p, window, cx);
         // The chips keep their width (an active chip's remove button stays in reach); the summary gives way first.
@@ -53,14 +51,34 @@ impl SearchUi {
         };
         section
             .id("filter_section")
-            .min_w(px(field_width))
+            .min_w(px(field_width + m::TOOL_BUTTON))
             .on_hover(cx.listener(|root, hovered: &bool, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.bar_hovered(*hovered, wcx))
             }))
             .child(field)
             .child(chips)
             .child(rest)
+            .child(div().flex_none().ml(px(6.0)).child(button))
             .into_any_element()
+    }
+
+    /// The filter's button closed the open filter: its text and quick filters are cleared and the list takes the
+    /// keyboard; a search keeps its text (it belongs to the search box).
+    fn close_filter(&mut self, wcx: &mut WinCx<'_, '_>) {
+        if let Some(list) = wcx.read.active_list() {
+            let folder = list.read(wcx.cx).find().scope() == Scope::Folder;
+            if folder && let Some(pane) = wcx.read.active_pane() {
+                pane.update(wcx.cx, |p, cx| p.set_find_text("", cx));
+            }
+            list.update(wcx.cx, |l, cx| {
+                if *l.find().quick() != QuickFilter::default() {
+                    l.set_quick(QuickFilter::default(), cx);
+                }
+            });
+        }
+        self.close_bar();
+        wcx.request(WindowRequest::FocusList);
+        wcx.request(WindowRequest::Notify);
     }
 
     /// The field `width` wide: the filter glyph, the text and the clear button.
@@ -123,6 +141,26 @@ impl SearchUi {
             .child(div().flex_1().min_w_0().px(px(4.0)).child(input))
             .children(clear)
     }
+}
+
+/// The filter's button: it opens the filter and gives its field the keyboard, and while the filter is `open` it
+/// stays at its right end, marked, and closes it.
+fn filter_button(open: bool, enabled: bool, p: &'static Palette, cx: &mut Context<Root>) -> gpui::Stateful<gpui::Div> {
+    let tip = if open { t("toolbar.close_filter") } else { t("toolbar.filter_folder") };
+    let item = Item::icon("filter", Glyph::Filter)
+        .enabled(enabled)
+        .checked(open)
+        .tooltip(Command::get(Cmd::Filter).tooltip_as(tip, cx));
+    toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
+        if !enabled {
+            return;
+        }
+        if open {
+            root.with_part(search_ui::at, window, cx, SearchUi::close_filter);
+        } else {
+            root.with_part(search_ui::at, window, cx, SearchUi::focus_filter);
+        }
+    }))
 }
 
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while

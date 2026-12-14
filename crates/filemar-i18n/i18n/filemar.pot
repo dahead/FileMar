@@ -1978,6 +1978,9 @@ msgstr ""
 msgid "find.manage_saved_searches"
 msgstr ""
 
+msgid "find.modified"
+msgstr ""
+
 msgid "find.modified_month"
 msgstr ""
 
@@ -5624,6 +5627,9 @@ msgid "timeline.status_months"
 msgstr ""
 
 msgid "timeline.status_years"
+msgstr ""
+
+msgid "toolbar.close_filter"
 msgstr ""
 
 msgid "toolbar.filter_folder"

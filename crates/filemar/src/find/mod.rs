@@ -27,11 +27,22 @@ pub(crate) struct FindUi {
     /// The command bar's filter field (it filters the active tab's list in the scope "This folder").
     filter: Entity<TextInput>,
     _filter_subscription: Subscription,
-    /// The pointer is over the open filter with its chips (it stays while it is used).
-    bar_hovered: bool,
+    /// Where the pointer is for the open filter with its chips (it stays open while the pointer is over it).
+    bar_pointer: BarPointer,
     /// How far the filter with its chips is open (0 a button … 1 field and chips), animated; without the command bar
     /// the height share of the chips bar.
     bar: Anim,
+}
+
+/// Where the pointer is for the open filter with its chips.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BarPointer {
+    Away,
+    /// Over it: it stays open.
+    Over,
+    /// Over it, but the filter's button closed it: it opens again by a click or a filter, not by the pointer, until
+    /// the pointer has left.
+    OverClosed,
 }
 
 /// What the window (`V`, the view that owns the search UI) does with an event of the search box or the filter
@@ -68,7 +79,7 @@ impl FindUi {
             saved: false,
             filter,
             _filter_subscription: filter_subscription,
-            bar_hovered: false,
+            bar_pointer: BarPointer::Away,
             bar: Anim::new(0.0),
         }
     }
@@ -158,7 +169,18 @@ impl FindUi {
 
     /// The pointer came over the open filter with its chips or left it.
     pub(crate) fn set_bar_hovered(&mut self, hovered: bool) {
-        self.bar_hovered = hovered;
+        self.bar_pointer = match (hovered, self.bar_pointer) {
+            (false, _) => BarPointer::Away,
+            (true, BarPointer::OverClosed) => BarPointer::OverClosed,
+            (true, _) => BarPointer::Over,
+        };
+    }
+
+    /// The filter's button closed the open filter: the pointer over it no longer keeps it open until it leaves.
+    pub(crate) fn close_bar(&mut self) {
+        if self.bar_pointer == BarPointer::Over {
+            self.bar_pointer = BarPointer::OverClosed;
+        }
     }
 
     /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
@@ -171,7 +193,7 @@ impl FindUi {
             filemar_ui_base::anim::request_frame(window, cx);
         }
         if shown <= 0.0 {
-            self.bar_hovered = false;
+            self.bar_pointer = BarPointer::Away;
         }
         shown
     }
@@ -182,7 +204,7 @@ impl FindUi {
         list.find().is_active()
             || list.search_scope().is_some()
             || box_focused
-            || self.bar_hovered
+            || self.bar_pointer == BarPointer::Over
             || (menu_open && self.bar.target() > 0.0)
     }
 }

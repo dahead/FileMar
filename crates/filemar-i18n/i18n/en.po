@@ -1978,6 +1978,9 @@ msgstr "Kind: {}"
 msgid "find.manage_saved_searches"
 msgstr "Manage saved searches …"
 
+msgid "find.modified"
+msgstr "Modified"
+
 msgid "find.modified_month"
 msgstr "Modified: this month"
 
@@ -5625,6 +5628,9 @@ msgstr "Timeline: {} · months"
 
 msgid "timeline.status_years"
 msgstr "Timeline: {} · years"
+
+msgid "toolbar.close_filter"
+msgstr "Close the filter and clear it"
 
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"

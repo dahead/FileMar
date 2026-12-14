@@ -95,7 +95,7 @@ impl Chip {
         t(match self {
             Chip::Kind => tr_mark!("find.kind"),
             Chip::Size => tr_mark!("common.size"),
-            Chip::Age => tr_mark!("common.date_modified"),
+            Chip::Age => tr_mark!("find.modified"),
             Chip::Type => tr_mark!("common.type"),
             Chip::Tag => tr_mark!("find.tag"),
         })
