@@ -377,8 +377,8 @@ impl Task {
 
     /// Cancels it; a waiting task ends with the next poll.
     pub(super) fn cancel(&mut self) {
-        // Cancelling while a conflict waits: the dropped reply channel cancels the operation.
-        self.conflicts.drop_pending();
+        // Cancelling while a conflict waits or is on its way: the dropped reply channel cancels the operation.
+        self.conflicts.close();
         self.control.cancel();
     }
 

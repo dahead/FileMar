@@ -183,16 +183,6 @@ nachvollzogen.
   nimmt weitergeleitete Dateien jedes Prozesses desselben Nutzers an und öffnet sie mit `ShellExecute`. Beispiel:
   ein normaler Prozess startet `filemar.exe C:\Users\x\evil.bat`, die erhöhte Instanz führt die Datei ohne
   UAC-Abfrage als Administrator aus.
-- **Ein abgebrochener Vorgang kann noch einen Konflikt zeigen, und „Ersetzen“ führt ihn aus** (nicht geprüft, ob
-  die Abfrage nach dem Abbrechen noch Konflikte annimmt): `Task::cancel` verwirft nur einen schon angezeigten
-  Konflikt. Eine Anfrage, die der Worker geschickt, die Oberfläche aber noch nicht abgeholt hat (Abfrage alle
-  200 ms), wird danach noch zum Konflikt. Klickt der Nutzer „Ersetzen“ bei einem Verschieben auf demselben
-  Laufwerk, ersetzt `file` das Ziel ohne Blick auf den Abbruch.
-- **Der Fortschritt kann über die gezählte Summe laufen** (nicht geprüft, geringe Folgen): eine Quelle der obersten
-  Ebene, die beim Verschieben auf demselben Laufwerk mit Ersetzen oder „Beide behalten“ endet, bucht
-  `Totals::one(meta)` als erledigt, ruft aber `counts.settle(i)` nicht. Kommt der Zähl-Thread erst danach zu ihr,
-  zählt er den schon verschobenen Pfad als null; erledigt ist dann mehr als die Summe, der Balken steht bei 100 %,
-  während noch gearbeitet wird.
 
 ## 24. Zufallsauswahl
 

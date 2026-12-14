@@ -74,11 +74,13 @@ impl TaskConflicts {
         }
     }
 
-    /// Drops the pending conflict unanswered: its dropped reply channel cancels the operation.
-    pub(super) fn drop_pending(&mut self) {
+    /// The operation is cancelled: drops the pending conflict unanswered, and with the requests every conflict
+    /// sent but not taken yet; their dropped reply channels cancel the operation, and none is shown any more.
+    pub(super) fn close(&mut self) {
         if let Some(c) = self.pending.take() {
             c.cancel_compare();
         }
+        self.requests = None;
     }
 
     /// The operation ended: nothing waits any more.

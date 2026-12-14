@@ -24,6 +24,10 @@ impl<'a> ConflictAsk<'a> {
         progress.set_phase(Phase::Conflict);
         let decision = self.handler.resolve(conflict);
         progress.set_phase(Phase::Running);
+        // Cancelled while the conflict waited: an answer that came anyway is not carried out.
+        if control.is_cancelled() {
+            return None;
+        }
         match decision {
             Some(d) => {
                 if d.for_all {

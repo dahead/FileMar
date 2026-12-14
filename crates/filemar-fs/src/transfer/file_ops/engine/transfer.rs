@@ -173,7 +173,7 @@ impl<R: Route> Source<'_, '_, R> {
         let Some(resolution) = self.ask.decide(&conflict, self.cx.control, self.cx.progress) else { return };
         match resolution {
             Resolution::Skip => self.done_uncopied(top, || Totals::one(meta)),
-            Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
+            Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta), top),
             Resolution::KeepBoth => {
                 let free = match (dest.folder(), dest.leaf()) {
                     (Some(folder), Some(name)) => free_dest(dst, &folder, name, NameShape::File, None),
@@ -183,7 +183,7 @@ impl<R: Route> Source<'_, '_, R> {
                     Ok(free) => free,
                     Err(e) => return self.dst_error(dest, e),
                 };
-                self.file(src, &free, meta, None);
+                self.file(src, &free, meta, None, top);
                 if self.cx.mode == TransferMode::Copy && exists(dst, &free) {
                     self.outcome.created.push(shown(dst, &free));
                 }
@@ -267,8 +267,9 @@ impl<R: Route> Source<'_, '_, R> {
         }
     }
 
-    /// One file or link onto `dest`; `replace` is what is there and has to go.
-    fn file(&mut self, src: &SrcPath<R>, dest: &DstPath<R>, meta: &Entry, replace: Option<&Entry>) {
+    /// One file or link onto `dest`; `replace` is what is there and has to go; `top`: the index of a top-level
+    /// source.
+    fn file(&mut self, src: &SrcPath<R>, dest: &DstPath<R>, meta: &Entry, replace: Option<&Entry>, top: Option<usize>) {
         let route = self.route;
         if self.cx.mode == TransferMode::Move && route.moves() == Moves::ByRename {
             if let Some(old) = replace {
@@ -280,7 +281,8 @@ impl<R: Route> Source<'_, '_, R> {
             };
             match moved {
                 Ok(()) => {
-                    self.done(Totals::one(meta));
+                    // A top-level source is settled with the count, which could no longer count it once it moved.
+                    self.done_uncopied(top, || Totals::one(meta));
                     self.outcome.moved.push(Move { from: shown(route.src(), src), to: shown(route.dst(), dest) });
                     return;
                 }
