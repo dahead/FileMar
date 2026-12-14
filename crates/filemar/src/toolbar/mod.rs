@@ -8,6 +8,7 @@ pub(crate) mod glyphs;
 pub(crate) use glyphs::Glyph;
 
 use crate::widgets::Tooltip;
+use filemar_core::toolbar::GroupFold;
 use filemar_ui_base::pen;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
@@ -153,4 +154,14 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
 /// A thin vertical divider between button groups.
 pub(crate) fn divider(p: &Palette) -> impl IntoElement {
     div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).bg(p.divider).flex_none()
+}
+
+/// The small arrow on a group's grip that says what a click does (10 × 10): pointing left to collapse the group,
+/// right to expand it.
+pub(crate) fn fold_arrow(fold: GroupFold, color: impl Into<gpui::Hsla>) -> impl IntoElement {
+    let x = match fold {
+        GroupFold::Collapsed => 1.5,
+        GroupFold::Expanded => -1.5,
+    };
+    pen::icon(10.0, color, move |p| p.polyline(&[(x, -3.0), (-x, 0.0), (x, 3.0)]))
 }

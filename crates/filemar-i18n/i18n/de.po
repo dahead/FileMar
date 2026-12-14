@@ -5632,6 +5632,12 @@ msgstr "Zeitleiste: {} · Jahre"
 msgid "toolbar.close_filter"
 msgstr "Filter schließen und leeren"
 
+msgid "toolbar.collapse_group"
+msgstr "„{}“ einklappen"
+
+msgid "toolbar.expand_group"
+msgstr "„{}“ ausklappen"
+
 msgid "toolbar.filter_folder"
 msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
 

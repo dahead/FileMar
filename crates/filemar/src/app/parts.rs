@@ -63,10 +63,11 @@ impl Render for Part {
                 Kind::CommandBar => {
                     // The filter with its chips, unless its group is hidden, and the shelf's button, inside the
                     // menus' command bar.
+                    let fit = root.bars.menus().tools().fit().clone();
                     let filter = root
                         .win_read()
                         .toolbar_group_shown(ToolbarGroup::Filter, cx)
-                        .then(|| root.with_part(search_ui::at, window, cx, |s, wcx| s.filter_section(p, wcx)));
+                        .then(|| root.with_part(search_ui::at, window, cx, |s, wcx| s.filter_section(p, &fit, wcx)));
                     let shelf = root.panes.shelf().button(p, window, cx);
                     let inputs = super::toolbar::CommandBarInputs { filter, shelf };
                     let states = super::command_state::CommandStates::of(root, window, cx);

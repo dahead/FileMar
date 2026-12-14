@@ -38,6 +38,8 @@ use std::path::PathBuf;
 pub(super) struct WinFacts {
     tab_only: bool,
     popup_open: bool,
+    /// A command bar button's drop-down is open.
+    bar_menu_open: bool,
     layout: WinLayout,
 }
 
@@ -98,6 +100,11 @@ impl<'a, T> WinRead<'a, T> {
     /// Whether a popup menu is open.
     pub(super) fn popup_open(&self) -> bool {
         self.facts.popup_open
+    }
+
+    /// Whether a command bar button's drop-down is open.
+    pub(super) fn bar_menu_open(&self) -> bool {
+        self.facts.bar_menu_open
     }
 
     /// The navigation pane's row an item command acts on while it runs from the pane.
@@ -290,6 +297,7 @@ impl Root {
         WinFacts {
             tab_only: self.bars.frame().tab_only(),
             popup_open: self.bars.menus().popup_open(),
+            bar_menu_open: self.bars.menus().tools().is_open(),
             layout: WinLayout {
                 geometry: self.bars.frame().geometry(),
                 sidebar_width: self.panes.pane().sidebar_width(),

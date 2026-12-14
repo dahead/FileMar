@@ -12,6 +12,7 @@ use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
 use crate::widgets::menu::MenuEntry;
+use filemar_core::custom_commands::CustomCommand;
 use filemar_i18n::t;
 use gpui::{App, Context, Entity};
 
@@ -83,19 +84,19 @@ fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
     if ready.peek().is_none() {
         return Vec::new();
     }
-    let entity = states.entity();
     let mut out = vec![MenuEntry::Separator];
-    for command in ready {
-        let enabled = super::item_actions::custom_applies(states.read(), command, cx);
-        let (entity, id) = (entity.clone(), command.id);
-        out.push(
-            MenuEntry::item(command.name.clone(), move |window, cx| {
-                entity.update(cx, |root, cx| {
-                    root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
-                });
-            })
-            .enabled(enabled),
-        );
-    }
+    out.extend(ready.map(|command| custom_entry(command, states, cx)));
     out
+}
+
+/// The entry that runs custom `command` (disabled where it does not apply to the selection).
+pub(super) fn custom_entry(command: &CustomCommand, states: &CommandStates<'_>, cx: &App) -> MenuEntry {
+    let enabled = super::item_actions::custom_applies(states.read(), command, cx);
+    let (entity, id) = (states.entity().clone(), command.id);
+    MenuEntry::item(command.name.clone(), move |window, cx| {
+        entity.update(cx, |root, cx| {
+            root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
+        });
+    })
+    .enabled(enabled)
 }

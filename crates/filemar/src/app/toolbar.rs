@@ -5,8 +5,10 @@
 //! filter chips and takes the free width, and the groups after it stand at the right edge (the folder's view,
 //! favorite and hidden items; the panes' toggles; the shell button with its menu; shelf and settings). Every button
 //! runs a registry command, so enabled and checked states are the same as in the menus. A hidden filter leaves its
-//! gap: the groups after its place stay at the right edge. While the bar has the keyboard (Tab or F6), a ring marks
-//! the button the keys act on (`toolbar_keys`).
+//! gap: the groups after its place stay at the right edge. A group of more than one button collapses into one button
+//! whose menu holds its buttons: by the user with the grip at its divider, or by itself while the bar's width is too
+//! small (`toolbar_fit`). While the bar has the keyboard (Tab or F6), a ring marks the button the keys act on
+//! (`toolbar_keys`).
 
 use super::Root;
 use super::command_state::CommandStates;
@@ -15,7 +17,8 @@ use super::menu_request::OpenedBy;
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WinRead, WindowRequest};
-use super::toolbar_groups::{self, BarSlot, ToolStop, ToolbarCommand, ToolbarItem};
+use super::toolbar_fit::{BarFit, Measure};
+use super::toolbar_groups::{self, BarSlot, FoldCause, GroupForm, ToolStop, ToolbarCommand, ToolbarItem};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::MenuSlot::{self, Command as Run, Separator};
@@ -24,7 +27,7 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::step::Step;
-use filemar_core::toolbar::ToolbarGroup;
+use filemar_core::toolbar::{GroupFold, ToolbarGroup};
 use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
@@ -106,6 +109,8 @@ pub(super) enum ToolButton {
     View,
     /// The arrow right of the shell button.
     ShellMenu,
+    /// A collapsed group: its menu holds the group's buttons.
+    Collapsed(ToolbarGroup),
 }
 
 impl ToolButton {
@@ -117,25 +122,45 @@ impl ToolButton {
             ToolButton::Group => "group",
             ToolButton::View => "view",
             ToolButton::ShellMenu => "shell_menu",
+            ToolButton::Collapsed(group) => match group {
+                ToolbarGroup::New => "collapsed_new",
+                ToolbarGroup::Edit => "collapsed_edit",
+                ToolbarGroup::Arrange => "collapsed_arrange",
+                ToolbarGroup::Zoom => "collapsed_zoom",
+                ToolbarGroup::CustomCommands => "collapsed_custom_commands",
+                ToolbarGroup::Filter => "collapsed_filter",
+                ToolbarGroup::Folder => "collapsed_folder",
+                ToolbarGroup::Panes => "collapsed_panes",
+                ToolbarGroup::Shell => "collapsed_shell",
+                ToolbarGroup::Program => "collapsed_program",
+            },
+        }
+    }
+
+    /// The button's label (message id) where it has one; a collapsed group's menu names its submenu with it.
+    fn label(self) -> Option<&'static str> {
+        match self {
+            ToolButton::New => Some(tr_mark!("common.new")),
+            ToolButton::Sort => Some(tr_mark!("toolbar.sort")),
+            ToolButton::Group => Some(tr_mark!("common.group_by")),
+            ToolButton::View => Some(tr_mark!("common.view")),
+            ToolButton::ShellMenu | ToolButton::Collapsed(_) => None,
         }
     }
 
     /// What the button shows: icon, label (not in a compact bar), drop-down arrow and tooltip; Sort and Group by
-    /// stand out while their choice is in effect and View shows the icon of the list's mode.
+    /// (and the collapsed Arrange group) stand out while their choice is in effect and View shows the icon of the
+    /// list's mode.
     fn item(self, look: ButtonLook) -> Item {
-        let (glyph, label, tip) = match self {
-            ToolButton::New => {
-                (Some(Glyph::New), Some(tr_mark!("common.new")), tr_mark!("toolbar.new_folder_text_document"))
-            }
-            ToolButton::Sort => {
-                (Some(Glyph::Sort), Some(tr_mark!("toolbar.sort")), tr_mark!("toolbar.sort_wheel_next"))
-            }
-            ToolButton::Group => {
-                (Some(Glyph::Group), Some(tr_mark!("common.group_by")), tr_mark!("toolbar.group_wheel_next"))
-            }
-            ToolButton::View => (Some(Glyph::View), Some(tr_mark!("common.view")), tr_mark!("toolbar.view_wheel_next")),
-            ToolButton::ShellMenu => (None, None, tr_mark!("toolbar.shell_menu_new_shell")),
+        let (glyph, tip) = match self {
+            ToolButton::New => (Some(Glyph::New), tr_mark!("toolbar.new_folder_text_document")),
+            ToolButton::Sort => (Some(Glyph::Sort), tr_mark!("toolbar.sort_wheel_next")),
+            ToolButton::Group => (Some(Glyph::Group), tr_mark!("toolbar.group_wheel_next")),
+            ToolButton::View => (Some(Glyph::View), tr_mark!("toolbar.view_wheel_next")),
+            ToolButton::ShellMenu => (None, tr_mark!("toolbar.shell_menu_new_shell")),
+            ToolButton::Collapsed(group) => (Some(collapsed_glyph(group)), group.title()),
         };
+        let label = self.label();
         let item = match glyph {
             Some(glyph) => Item::icon(self.id(), glyph),
             None => Item::plain(self.id()),
@@ -147,7 +172,8 @@ impl ToolButton {
                 Some(icon) => item.mode_icon(icon),
                 None => item,
             },
-            ToolButton::New | ToolButton::ShellMenu => item,
+            ToolButton::Collapsed(ToolbarGroup::Arrange) => item.active(look.list.sorted || look.list.grouped),
+            ToolButton::New | ToolButton::ShellMenu | ToolButton::Collapsed(_) => item,
         };
         item.dropdown().label(label.filter(|_| !look.compact).map(t)).tooltip(t(tip))
     }
@@ -156,7 +182,9 @@ impl ToolButton {
     fn min_width(self) -> Option<f32> {
         match self {
             ToolButton::ShellMenu => Some(m::TOOL_CHEVRON + 8.0),
-            ToolButton::New | ToolButton::Sort | ToolButton::Group | ToolButton::View => None,
+            ToolButton::New | ToolButton::Sort | ToolButton::Group | ToolButton::View | ToolButton::Collapsed(_) => {
+                None
+            }
         }
     }
 
@@ -168,6 +196,7 @@ impl ToolButton {
             ToolButton::Group => DropDown::Flat(GROUP_MENU),
             ToolButton::View => DropDown::Commands(&VIEW_MENU),
             ToolButton::ShellMenu => DropDown::Menu(Menu::Shell),
+            ToolButton::Collapsed(group) => DropDown::Collapsed(group),
         }
     }
 
@@ -177,7 +206,7 @@ impl ToolButton {
             ToolButton::Sort => Some(Cycle::Sort),
             ToolButton::Group => Some(Cycle::Group),
             ToolButton::View => Some(Cycle::View),
-            ToolButton::New | ToolButton::ShellMenu => None,
+            ToolButton::New | ToolButton::ShellMenu | ToolButton::Collapsed(_) => None,
         }
     }
 }
@@ -232,11 +261,23 @@ pub(super) struct ToolMenu {
     focus: FocusHandle,
     /// The button the keys act on; `None` or a button no longer shown: the first one that can be pressed.
     cursor: Option<ToolStop>,
+    /// The bar's fit to the window's width: the groups collapsed because it is too small.
+    fit: BarFit,
 }
 
 impl ToolMenu {
     pub(super) fn new(cx: &mut App) -> Self {
-        ToolMenu { open: None, wheel: 0.0, focus: cx.focus_handle(), cursor: None }
+        ToolMenu { open: None, wheel: 0.0, focus: cx.focus_handle(), cursor: None, fit: BarFit::default() }
+    }
+
+    /// The bar's fit to the window's width.
+    pub(super) fn fit(&self) -> &BarFit {
+        &self.fit
+    }
+
+    /// Whether a button's drop-down is open.
+    pub(super) fn is_open(&self) -> bool {
+        self.open.is_some()
     }
 
     /// Closes the open drop-down.
@@ -294,6 +335,8 @@ pub(super) enum DropDown {
     /// The Sort button's menu, flat: its columns are the active list's.
     Sort,
     Menu(Menu),
+    /// A collapsed group's buttons, a menu button's menu as a submenu.
+    Collapsed(ToolbarGroup),
 }
 
 /// What the command bar shows of other parts: the filter with its chips (`None` while its group is hidden) and the
@@ -317,34 +360,51 @@ impl Menus {
         let CommandBarInputs { mut filter, shelf } = inputs;
         let mut shelf = Some(shelf);
         let look = ButtonLook { compact, list: ListLook::of(states.read(), cx) };
+        // Without the filter its gap needs no width; groups give way to the filter's width, or to the window's.
+        let fit = self.tools().fit.clone();
+        if filter.is_none() {
+            fit.set_needed(0.0);
+        }
+        let expanded: Vec<ToolbarGroup> = toolbar_groups::bar_slots(&[], cx)
+            .into_iter()
+            .filter_map(|slot| match slot {
+                BarSlot::Group(shown) if shown.form == GroupForm::Expanded => Some(shown.group),
+                BarSlot::Group(_) | BarSlot::Filter => None,
+            })
+            .collect();
+        fit.settle(|group| expanded.contains(&group), window);
+        let room = fit.collapsed();
         // The button the keys act on, while the bar has the keyboard.
         let ring = self.tools().focus.is_focused(window).then(|| {
-            let stops = toolbar_groups::stops(cx);
+            let stops = toolbar_groups::stops(&room, cx);
             let usable = |i: usize| super::toolbar_keys::press(stops[i], states, cx).is_some();
             self.tools().cursor_in(&stops, usable).map(|i| stops[i])
         });
         let ring = ring.flatten();
-        // The groups before the filter give way to the open filter in narrow windows.
-        let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
-        let mut right = div().flex().flex_none().items_center().gap(px(2.0));
+        // The groups before the filter give way to the open filter in narrow windows (cut off once all that can
+        // have collapsed).
+        let mut left = Vec::new();
+        let mut right = Vec::new();
         // The filter or, while it is hidden, its gap, once the row has reached the filter's place: the groups after
         // it go to the right edge.
         let mut middle: Option<AnyElement> = None;
         // Whether the row has something a group's divider would set it apart from; the gap does that by itself.
         let mut started = false;
-        for slot in toolbar_groups::bar_slots(cx) {
-            let stops = match slot {
+        for slot in toolbar_groups::bar_slots(&room, cx) {
+            let shown = match slot {
                 BarSlot::Filter => {
                     let filter = filter.take();
                     started = filter.is_some();
-                    middle = Some(filter.unwrap_or_else(|| div().flex_1().into_any_element()));
+                    let gap = || div().flex_1().relative().child(fit.measure(Measure::Room)).into_any_element();
+                    middle = Some(filter.unwrap_or_else(gap));
                     continue;
                 }
-                BarSlot::Group(stops) => stops,
+                BarSlot::Group(shown) => shown,
             };
-            let buttons: Vec<AnyElement> = stops
-                .into_iter()
-                .filter_map(|stop| {
+            let buttons: Vec<AnyElement> = shown
+                .stops
+                .iter()
+                .filter_map(|&stop| {
                     let button = match stop {
                         ToolStop::Item(item) => self.item_button(item, &mut shelf, look, states, p, cx),
                         ToolStop::Custom(id) => custom_button(id, states, p, window, cx),
@@ -355,14 +415,36 @@ impl Menus {
             if buttons.is_empty() {
                 continue;
             }
+            let group = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(2.0))
+                .relative()
+                .children(group_edge(shown.group, shown.form, started, p, cx))
+                .children(buttons)
+                .child(fit.measure(Measure::Group(shown.group)));
             let side = if middle.is_some() { &mut right } else { &mut left };
-            let mut placed = std::mem::replace(side, div());
-            if started {
-                placed = placed.child(toolbar::divider(p));
-            }
-            *side = placed.children(buttons);
+            side.push(group);
             started = true;
         }
+        let left_needed = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(2.0))
+            .relative()
+            .children(left)
+            .child(fit.measure(Measure::LeftNeeded));
+        let left = div()
+            .flex()
+            .min_w_0()
+            .overflow_hidden()
+            .items_center()
+            .relative()
+            .child(left_needed)
+            .child(fit.measure(Measure::LeftShown));
+        let right = div().flex().flex_none().items_center().gap(px(2.0)).children(right);
 
         div()
             .track_focus(&self.tools().focus)
@@ -655,6 +737,7 @@ pub(super) fn drop_down_entries(menu: DropDown, states: &CommandStates<'_>, cx: 
     let sort_slots;
     let cmds: &[MenuSlot<Cmd>] = match menu {
         DropDown::Menu(menu) => return super::menu_bar::menu_entries(menu, states, cx),
+        DropDown::Collapsed(group) => return collapsed_entries(group, states, cx),
         DropDown::Commands(cmds) | DropDown::Flat(cmds) => cmds,
         DropDown::Sort => {
             sort_slots = super::sort_menu::button_slots(&super::sort_menu::columns(states.read(), cx));
@@ -680,6 +763,108 @@ pub(super) fn drop_down_entries(menu: DropDown, states: &CommandStates<'_>, cx: 
             Separator => MenuEntry::Separator,
         })
         .collect()
+}
+
+/// The menu of collapsed `group`: its buttons as entries, a menu button's menu as a submenu named like the button
+/// (the shell's arrow after a separator, as entries); collapsed by the user, "Expand" at the end.
+fn collapsed_entries(group: ToolbarGroup, states: &CommandStates<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+    let mut entries = Vec::new();
+    for stop in toolbar_groups::group_stops(group, cx) {
+        let cmd = match stop {
+            ToolStop::Item(ToolbarItem::Run(button)) => button.cmd,
+            ToolStop::Item(ToolbarItem::Menu(button)) => {
+                let menu = drop_down_entries(button.menu(), states, cx);
+                match button.label() {
+                    Some(label) => entries.push(MenuEntry::submenu(t(label), menu)),
+                    None => {
+                        entries.push(MenuEntry::Separator);
+                        entries.extend(menu);
+                    }
+                }
+                continue;
+            }
+            ToolStop::Item(ToolbarItem::ZoomReset) => Cmd::Zoom(ZoomChange::Reset),
+            ToolStop::Item(ToolbarItem::FolderView) => folder_view_face(folder_view_state(states.read(), cx)).1,
+            ToolStop::Item(ToolbarItem::Shell) => Cmd::ToggleShell,
+            ToolStop::Item(ToolbarItem::Shelf) => Cmd::ShowShelf,
+            ToolStop::Custom(id) => {
+                let commands = &SettingsStore::read(cx).tools.custom_commands;
+                if let Some(command) = filemar_core::custom_commands::ready(commands).find(|c| c.id == id) {
+                    entries.push(super::menu_extras::custom_entry(command, states, cx));
+                }
+                continue;
+            }
+        };
+        entries.push(states.entry(cmd, cx));
+    }
+    if SettingsStore::read(cx).layout.toolbar.fold(group) == GroupFold::Collapsed {
+        entries.push(MenuEntry::Separator);
+        entries.push(MenuEntry::item(tf!("toolbar.expand_group", t(group.title())), move |_, cx| {
+            SettingsStore::change(cx, |s| s.layout.toolbar.set_fold(group, GroupFold::Expanded));
+        }));
+    }
+    entries
+}
+
+/// The icon of collapsed `group`'s button.
+fn collapsed_glyph(group: ToolbarGroup) -> Glyph {
+    match group {
+        ToolbarGroup::New => Glyph::New,
+        ToolbarGroup::Edit => Glyph::Cut,
+        ToolbarGroup::Arrange => Glyph::Sort,
+        ToolbarGroup::Zoom => Glyph::ZoomIn,
+        ToolbarGroup::CustomCommands => Glyph::Terminal,
+        ToolbarGroup::Filter => Glyph::Filter,
+        ToolbarGroup::Folder => Glyph::Star,
+        ToolbarGroup::Panes => Glyph::NavPane,
+        ToolbarGroup::Shell => Glyph::Terminal,
+        ToolbarGroup::Program => Glyph::Gear,
+    }
+}
+
+/// What stands before a group's buttons: the divider (`line`: something stands before it in the row) and, where the
+/// user can collapse or expand the group, the grip that does so: over it the pointer sees an arrow instead of the
+/// line. A group the bar collapsed for its width, or with one button, has the divider alone.
+fn group_edge(
+    group: ToolbarGroup,
+    form: GroupForm,
+    line: bool,
+    p: &Palette,
+    cx: &mut Context<Root>,
+) -> Option<AnyElement> {
+    let fold = match form {
+        GroupForm::Expanded => GroupFold::Collapsed,
+        GroupForm::Collapsed(FoldCause::User) => GroupFold::Expanded,
+        GroupForm::Single | GroupForm::Collapsed(FoldCause::Room) => {
+            return line.then(|| toolbar::divider(p).into_any_element());
+        }
+    };
+    let tip = match fold {
+        GroupFold::Collapsed => tf!("toolbar.collapse_group", t(group.title())),
+        GroupFold::Expanded => tf!("toolbar.expand_group", t(group.title())),
+    };
+    const GRIP: &str = "toolbar_grip";
+    let arrow = toolbar::fold_arrow(fold, p.text_secondary);
+    let grip = div()
+        .id(("toolbar_grip", group as usize))
+        .group(GRIP)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .w(px(13.0))
+        .h(px(m::TOOL_BUTTON))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.09)))
+        .tooltip(crate::widgets::Tooltip::text(tip))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(move |_, _, _, cx| {
+            SettingsStore::change(cx, |s| s.layout.toolbar.set_fold(group, fold));
+        }))
+        .when(line, |d| d.child(div().w(px(1.0)).h(px(20.0)).bg(p.divider).group_hover(GRIP, |s| s.invisible())))
+        .child(div().absolute().invisible().group_hover(GRIP, |s| s.visible()).child(arrow));
+    Some(grip.into_any_element())
 }
 
 /// The icon of a custom command's program from the icon cache (`Icons::program_icon`); `None` while it is being

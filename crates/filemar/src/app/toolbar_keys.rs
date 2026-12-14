@@ -99,7 +99,7 @@ impl Root {
             cx.notify();
             return;
         }
-        let stops = toolbar_groups::stops(cx);
+        let stops = toolbar_groups::stops(&self.bars.menus().tools().fit().collapsed(), cx);
         let presses: Vec<Option<Press>> = {
             let states = CommandStates::of(self, window, cx);
             stops.iter().map(|&stop| press(stop, &states, cx)).collect()

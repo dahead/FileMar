@@ -86,6 +86,7 @@ mod terminal_actions;
 mod title_bar;
 mod tool_cycle;
 mod toolbar;
+mod toolbar_fit;
 mod toolbar_groups;
 mod toolbar_keys;
 mod transfer_to;

@@ -199,7 +199,7 @@ impl FindUi {
     }
 
     /// Whether the filter with its chips is open for `list` (`box_focused`: the search box or the filter field has
-    /// the keyboard; `menu_open`: a popup menu is open, a chip's menu keeps it).
+    /// the keyboard; `menu_open`: a popup menu or a command bar drop-down is open, which keeps it while it is open).
     pub(crate) fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {
         list.find().is_active()
             || list.search_scope().is_some()

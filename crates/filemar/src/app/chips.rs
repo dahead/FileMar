@@ -9,7 +9,9 @@ use super::Root;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::search_ui;
 use super::search_ui::SearchUi;
+use super::toolbar_fit::{BarFit, Measure};
 use crate::app_state::settings_store::SettingsStore;
+use crate::commands::Cmd;
 use crate::find::chips::{CHIPS, Chip, ChipChoice};
 use crate::find::{self};
 use crate::list::{FileList, ListPane, SearchKind};
@@ -20,7 +22,7 @@ use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
 
@@ -37,7 +39,8 @@ impl SearchUi {
     pub(super) fn filter_open(&mut self, wcx: &mut WinCx<'_, '_>) -> FilterOpen {
         let list = wcx.read.active_list();
         let focused = self.search_focused(wcx.window, wcx.cx) || self.filter_focused(wcx.window, wcx.cx);
-        let menu_open = wcx.read.popup_open();
+        // A chip's menu, or a command bar button's (a group collapsed for the filter's width), keeps it open.
+        let menu_open = wcx.read.popup_open() || wcx.read.bar_menu_open();
         let wanted = list.as_ref().is_some_and(|l| self.wants_bar(l.read(wcx.cx), focused, menu_open));
         let shown = self.animate_bar(wanted, wcx.window, wcx.cx);
         FilterOpen { list, shown }
@@ -59,7 +62,7 @@ impl SearchUi {
         }
         let cx = &mut *wcx.cx;
         let row = chips_row(&list, p, cx).h(px(m::CHIPS_BAR_HEIGHT)).px(px(12.0));
-        let row = add_summary(row, &list, &pane, p, true, cx);
+        let row = add_summary(row, &list, &pane, p, None, cx);
         let bar = div()
             .id("chips_bar")
             .flex_none()
@@ -85,16 +88,18 @@ pub(super) fn chips_row(list: &Entity<FileList>, p: &'static Palette, cx: &mut C
     row
 }
 
-/// Adds the summary (cut off first; with `grow` it takes the free width) and, with search results, "Save search" or
-/// "Edit search" to `row`.
+/// Adds the summary (cut off first) and, with search results, "Save search" or "Edit search" to `row`. In the
+/// command bar (`fit`: its fit to the window's width, which measures the search's action) the summary takes the
+/// width it has; in the chips bar it takes the free width.
 pub(super) fn add_summary(
     mut row: Div,
     list: &Entity<FileList>,
     pane: &Entity<ListPane>,
     p: &'static Palette,
-    grow: bool,
+    fit: Option<&BarFit>,
     cx: &mut Context<Root>,
 ) -> Div {
+    let grow = fit.is_none();
     let mut summary = String::new();
     find::summary(&pane.read(cx).shown(cx), &mut summary);
     row = row.child(
@@ -113,13 +118,7 @@ pub(super) fn add_summary(
     );
     // A running search says how far it is in the status bar and is stopped there, in the operations panel or with
     // Esc: nothing here comes and goes with it.
-    let search = list.read(cx).search_state();
-    // A search can be kept as a saved search, a saved search's view edits its search.
-    let action = search.kind().map(|kind| match kind {
-        SearchKind::Saved => (crate::commands::Cmd::EditSavedSearch, t("find.edit_search")),
-        SearchKind::Typed => (crate::commands::Cmd::NewSavedSearch, t("find.save_search")),
-    });
-    if let Some((cmd, label)) = action {
+    if let Some((cmd, label)) = search_action(list, cx) {
         let tip = crate::commands::Command::get(cmd).tooltip(cx);
         row = row.child(
             chip_frame("saved_search_action", false, p)
@@ -128,10 +127,20 @@ pub(super) fn add_summary(
                 .whitespace_nowrap()
                 .tooltip(Tooltip::text(tip))
                 .on_click(cx.listener(move |root, _, window, cx| root.run_command(cmd, window, cx)))
-                .child(label),
+                .child(label)
+                .when_some(fit, |d, fit| d.relative().child(fit.measure(Measure::SearchAction))),
         );
     }
     row
+}
+
+/// What the button after the summary does with search results, and its label: a search can be kept as a saved
+/// search, a saved search's view edits its search; `None` without search results.
+pub(super) fn search_action(list: &Entity<FileList>, cx: &App) -> Option<(Cmd, &'static str)> {
+    list.read(cx).search_state().kind().map(|kind| match kind {
+        SearchKind::Saved => (Cmd::EditSavedSearch, t("find.edit_search")),
+        SearchKind::Typed => (Cmd::NewSavedSearch, t("find.save_search")),
+    })
 }
 
 /// One chip: an inactive one shows its name with a chevron, an active one its choice with a remove button.

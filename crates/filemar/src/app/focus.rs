@@ -124,7 +124,9 @@ impl Root {
         match pane {
             Pane::Address => !tab_only,
             Pane::Filter => !tab_only && tab.content().list().is_some(),
-            Pane::CommandBar => self.win_read().command_bar_shown(cx) && !super::toolbar_groups::stops(cx).is_empty(),
+            Pane::CommandBar => {
+                self.win_read().command_bar_shown(cx) && !super::toolbar_groups::stops(&[], cx).is_empty()
+            }
             Pane::Sidebar => !tab_only && SettingsStore::read(cx).layout.show_sidebar,
             Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
             Pane::Second => tabs.other_half().is_some(),

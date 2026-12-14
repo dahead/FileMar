@@ -5632,6 +5632,12 @@ msgstr "Timeline: {} · years"
 msgid "toolbar.close_filter"
 msgstr "Close the filter and clear it"
 
+msgid "toolbar.collapse_group"
+msgstr "Collapse “{}”"
+
+msgid "toolbar.expand_group"
+msgstr "Expand “{}”"
+
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"
 

@@ -5632,6 +5632,12 @@ msgstr ""
 msgid "toolbar.close_filter"
 msgstr ""
 
+msgid "toolbar.collapse_group"
+msgstr ""
+
+msgid "toolbar.expand_group"
+msgstr ""
+
 msgid "toolbar.filter_folder"
 msgstr ""
 
