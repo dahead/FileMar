@@ -31,6 +31,12 @@ impl Rgb8 {
         Some(Rgb8::new(byte(0)?, byte(2)?, byte(4)?))
     }
 
+    /// The nearest color to `color` (its alpha left out).
+    pub fn from_rgba(color: Rgba) -> Self {
+        let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+        Rgb8::new(channel(color.r), channel(color.g), channel(color.b))
+    }
+
     pub fn to_rgba(self) -> Rgba {
         Rgba {
             r: f32::from(self.r) / 255.0,

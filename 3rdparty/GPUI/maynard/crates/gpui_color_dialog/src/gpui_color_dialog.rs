@@ -1,6 +1,7 @@
 //! A color dialog for GPUI applications, after the Windows color dialog: a page of standard colors (a hexagon of
 //! colors and a row of grays) and a page for any color (a spectrum of hue and saturation, a lightness bar and fields
-//! for hue, saturation, lightness, red, green, blue and the hex code), OK and Cancel, and the new color above the
+//! for hue, saturation, lightness, red, green, blue and the hex code), OK and Cancel, "Select…" to pick a color from
+//! the screen (only where the platform can, see [`gpui::App::pick_screen_color`]), and the new color above the
 //! current one. The host shows the dialog's entity where it likes (usually centered over a dimmed window), gives it
 //! the keyboard focus and listens for [`ColorDialogEvent`]. Colors, sizes and texts come from the host
 //! ([`ColorDialogTheme`], [`ColorDialogTexts`]).
@@ -101,6 +102,8 @@ pub struct ColorDialogTexts {
     pub blue: SharedString,
     pub ok: SharedString,
     pub cancel: SharedString,
+    /// The button that picks a color from the screen.
+    pub pick: SharedString,
     /// Above the chosen color in the preview.
     pub new: SharedString,
     /// Below the color the dialog started with in the preview.
@@ -135,6 +138,7 @@ impl Default for ColorDialogTexts {
             blue: "Blue:".into(),
             ok: "OK".into(),
             cancel: "Cancel".into(),
+            pick: "Select…".into(),
             new: "New".into(),
             current: "Current".into(),
         }
@@ -235,6 +239,8 @@ enum Button {
     Tab(DialogTab),
     Ok,
     Cancel,
+    /// Pick a color from the screen.
+    Pick,
 }
 
 struct ButtonFocus {
@@ -242,6 +248,7 @@ struct ButtonFocus {
     custom: FocusHandle,
     ok: FocusHandle,
     cancel: FocusHandle,
+    pick: FocusHandle,
 }
 
 impl ButtonFocus {
@@ -251,13 +258,20 @@ impl ButtonFocus {
             Button::Tab(DialogTab::Custom) => &self.custom,
             Button::Ok => &self.ok,
             Button::Cancel => &self.cancel,
+            Button::Pick => &self.pick,
         }
     }
 
     fn any_focused(&self, window: &Window) -> bool {
-        [&self.standard, &self.custom, &self.ok, &self.cancel]
-            .into_iter()
-            .any(|handle| handle.is_focused(window))
+        [
+            &self.standard,
+            &self.custom,
+            &self.ok,
+            &self.cancel,
+            &self.pick,
+        ]
+        .into_iter()
+        .any(|handle| handle.is_focused(window))
     }
 }
 
@@ -300,6 +314,8 @@ pub struct ColorDialog {
     drag: Option<Drag>,
     /// Scrolling of a touchpad not yet a whole step.
     wheel: f32,
+    /// The platform can pick a color from the screen (asked when the dialog opens): "Select…" is shown.
+    can_pick: bool,
     spectrum_bounds: Rc<Cell<Bounds<Pixels>>>,
     bar_bounds: Rc<Cell<Bounds<Pixels>>>,
     honeycomb_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -333,7 +349,19 @@ impl ColorDialog {
             custom: stop(),
             ok: stop(),
             cancel: stop(),
+            pick: stop(),
         };
+        let can_pick = cx.can_pick_screen_color();
+        cx.spawn(async move |this, cx| {
+            if can_pick.await.unwrap_or(false) {
+                this.update(cx, |this, cx| {
+                    this.can_pick = true;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
         let fields = FieldFocus {
             channels: std::array::from_fn(|_| stop()),
             hex: stop(),
@@ -351,6 +379,7 @@ impl ColorDialog {
             draft: None,
             drag: None,
             wheel: 0.0,
+            can_pick: false,
             spectrum_bounds: Rc::default(),
             bar_bounds: Rc::default(),
             honeycomb_bounds: Rc::default(),
@@ -376,6 +405,33 @@ impl ColorDialog {
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
         cx.emit(ColorDialogEvent::Cancelled);
+    }
+
+    /// Lets the user pick a color from the screen; the picked color becomes the new one. When the
+    /// platform fails to pick, "Select…" goes away.
+    fn pick_from_screen(&mut self, cx: &mut Context<Self>) {
+        let picked = cx.pick_screen_color();
+        cx.spawn(async move |this, cx| {
+            let picked = picked.await;
+            this.update(cx, |this, cx| match picked {
+                Ok(Ok(Some(color))) => this.take_picked(Rgb8::from_rgba(color), cx),
+                Ok(Ok(None)) => {}
+                Ok(Err(_)) | Err(_) => {
+                    this.can_pick = false;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The color picked from the screen: on the standard page when it is one of its colors, else on the custom page.
+    fn take_picked(&mut self, color: Rgb8, cx: &mut Context<Self>) {
+        if self.honeycomb.cell_of(color).is_none() {
+            self.tab = DialogTab::Custom;
+        }
+        self.change(|state| state.set_rgb(color), cx);
     }
 
     /// Changes the color from outside the fields: what was typed gives way to the new color.
@@ -976,6 +1032,11 @@ impl Render for ColorDialog {
         let cancel = self
             .button(Button::Cancel, self.texts.cancel.clone(), false, window)
             .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)));
+        let pick = self.can_pick.then(|| {
+            self.button(Button::Pick, self.texts.pick.clone(), false, window)
+                .mt(px(8.0))
+                .on_click(cx.listener(|this, _, _, cx| this.pick_from_screen(cx)))
+        });
         div()
             .id("color-dialog")
             .key_context("ColorDialog")
@@ -1052,6 +1113,7 @@ impl Render for ColorDialog {
                             .gap(px(8.0))
                             .child(ok)
                             .child(cancel)
+                            .children(pick)
                             .child(div().flex_1())
                             .child(self.preview()),
                     ),

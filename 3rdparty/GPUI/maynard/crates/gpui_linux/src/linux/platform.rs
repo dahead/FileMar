@@ -581,6 +581,67 @@ impl<P: LinuxClient + 'static> Platform for LinuxPlatform<P> {
         false
     }
 
+    fn can_pick_screen_color(&self) -> oneshot::Receiver<bool> {
+        let (done_tx, done_rx) = oneshot::channel();
+
+        #[cfg(not(any(feature = "wayland", feature = "x11")))]
+        let _ = done_tx.send(false);
+
+        // The portal's Screenshot interface has PickColor from its version 2 on. It is asked
+        // once per process: portals do not come and go while the session runs.
+        #[cfg(any(feature = "wayland", feature = "x11"))]
+        {
+            static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            match AVAILABLE.get() {
+                Some(available) => {
+                    let _ = done_tx.send(*available);
+                }
+                None => self
+                    .foreground_executor()
+                    .spawn(async move {
+                        let available = ashpd::desktop::screenshot::ScreenshotProxy::new()
+                            .await
+                            .is_ok_and(|proxy| proxy.version() >= 2);
+                        let _ = done_tx.send(*AVAILABLE.get_or_init(|| available));
+                    })
+                    .detach(),
+            }
+        }
+        done_rx
+    }
+
+    fn pick_screen_color(&self) -> oneshot::Receiver<Result<Option<gpui::Rgba>>> {
+        let (done_tx, done_rx) = oneshot::channel();
+
+        #[cfg(not(any(feature = "wayland", feature = "x11")))]
+        let _ = done_tx.send(Err(anyhow!("no desktop portal to pick a color with")));
+
+        #[cfg(any(feature = "wayland", feature = "x11"))]
+        let identifier = self.inner.window_identifier();
+
+        #[cfg(any(feature = "wayland", feature = "x11"))]
+        self.foreground_executor()
+            .spawn(async move {
+                let request = ashpd::desktop::Color::pick()
+                    .identifier(identifier.await)
+                    .send()
+                    .await;
+                let result = match request.and_then(|request| request.response()) {
+                    Ok(color) => Ok(Some(gpui::Rgba {
+                        r: color.red() as f32,
+                        g: color.green() as f32,
+                        b: color.blue() as f32,
+                        a: 1.0,
+                    })),
+                    Err(ashpd::Error::Response(_)) => Ok(None),
+                    Err(err) => Err(err.into()),
+                };
+                let _ = done_tx.send(result);
+            })
+            .detach();
+        done_rx
+    }
+
     fn reveal_path(&self, path: &Path) {
         self.inner.reveal_path(path.to_owned());
     }

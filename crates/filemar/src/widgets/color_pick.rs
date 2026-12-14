@@ -157,6 +157,7 @@ fn texts() -> ColorDialogTexts {
         blue: t("color.blue").into(),
         ok: t("color.ok").into(),
         cancel: t("common.cancel").into(),
+        pick: t("color.pick").into(),
         new: t("color.new").into(),
         current: t("color.current").into(),
     }

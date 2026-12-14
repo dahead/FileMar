@@ -48,7 +48,7 @@ use crate::{
     LayoutId, Menu, MenuItem, MissingGlyph, OwnedMenu, PathPromptOptions, Pixels, Platform,
     PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, Point, Priority,
     PromptBuilder, PromptButton, PromptHandle, PromptLevel, Render, RenderImage,
-    RenderablePromptHandle, Reservation, ScreenCaptureSource, SharedString, SubscriberSet,
+    RenderablePromptHandle, Reservation, Rgba, ScreenCaptureSource, SharedString, SubscriberSet,
     Subscription, SvgRenderer, SystemNotification, SystemNotificationResponse, Task,
     TextRenderingMode, TextSystem, ThermalState, Window, WindowAppearance, WindowButtonLayout,
     WindowHandle, WindowId, WindowInvalidator,
@@ -1699,6 +1699,19 @@ impl App {
         suggested_name: Option<&str>,
     ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
         self.platform.prompt_for_new_path(directory, suggested_name)
+    }
+
+    /// Whether the user can pick a color from the screen with [`App::pick_screen_color`]. The
+    /// answer comes through the returned channel: on Linux it asks the desktop portal first.
+    pub fn can_pick_screen_color(&self) -> oneshot::Receiver<bool> {
+        self.platform.can_pick_screen_color()
+    }
+
+    /// Lets the user pick the color of a pixel anywhere on the screen: on Linux through the
+    /// desktop portal (its own way of picking), on Windows by a click anywhere (Esc or a right
+    /// click cancels). The color, or `None` when cancelled, comes through the returned channel.
+    pub fn pick_screen_color(&self) -> oneshot::Receiver<Result<Option<Rgba>>> {
+        self.platform.pick_screen_color()
     }
 
     /// Reveals the specified path at the platform level, such as in Finder on macOS.

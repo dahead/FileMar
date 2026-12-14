@@ -1120,6 +1120,9 @@ msgstr "New"
 msgid "color.ok"
 msgstr "OK"
 
+msgid "color.pick"
+msgstr "Select…"
+
 msgid "color.red"
 msgstr "Red:"
 

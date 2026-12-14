@@ -791,3 +791,11 @@ Ordnerfarben gebaut am 2026-12-14: „Eigene Farbe…“ steht im Untermenü Ord
 „Keine Farbe“, im modernen Kontextmenü als Punkt mit Plus nach den neun Farben. Der Farbdialog ist dort selbst der
 Dialog des Fensters (ohne dessen zweites X) und beginnt bei der Farbe des ersten Ordners (eigene oder geerbte, sonst
 das Gelb des Ordnersymbols); OK färbt alle gewählten Ordner.
+
+Phase 3 gebaut am 2026-12-14: GPUI (maynard) hat `App::can_pick_screen_color` und `App::pick_screen_color`. Linux
+fragt das Portal (`Screenshot` ab Version 2, einmal je Prozess) und pickt über `PickColor`; Windows legt ein fast
+durchsichtiges Fenster über alle Bildschirme (Fadenkreuz, Klick nimmt das Pixel darunter, Esc, Rechtsklick oder
+Fensterwechsel bricht ab). „Auswählen…“ steht unter Abbrechen, sobald die Antwort ja ist; scheitert das Picken, geht
+der Knopf weg. Eine gepickte Farbe, die nicht im Sechseck liegt, schaltet auf „Eigene“. Unter Linux mit einem
+Schein-Portal auf eigenem D-Bus geprüft (Farbe kommt an, Fehler blendet den Knopf aus, ohne Portal kein Knopf); das
+echte Portal unter Hyprland und das Windows-Fenster sind noch nicht ausprobiert (Windows nur per Cross-Clippy).

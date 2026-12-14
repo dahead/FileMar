@@ -719,6 +719,16 @@ impl Platform for WindowsPlatform {
         false
     }
 
+    fn can_pick_screen_color(&self) -> Receiver<bool> {
+        let (tx, rx) = oneshot::channel();
+        tx.send(true).ok();
+        rx
+    }
+
+    fn pick_screen_color(&self) -> Receiver<Result<Option<Rgba>>> {
+        pick_screen_color()
+    }
+
     fn reveal_path(&self, path: &Path) {
         if path.as_os_str().is_empty() {
             return;
