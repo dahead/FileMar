@@ -1,6 +1,6 @@
 //! Tags of the shown items (core `tags`): read on a worker after the folder is read (the shown order first), never
 //! on the UI thread and never in the listing's hot path; the part `TagSets` keeps them. A complete read of a folder
-//! updates the tag index; tags found on files but missing in the tag list are added to it (gray). How many selected
+//! updates the tag index, and so does every read of single items after it (watcher changes, tagging); tags found on files but missing in the tag list are added to it (gray). How many selected
 //! items carry each tag (`SelectionTags`).
 
 use super::tag_sets::{TagJob, TagRead};
@@ -55,6 +55,8 @@ impl FileList {
     pub(in crate::list) fn read_all_tags(&mut self, cx: &Context<Self>) {
         self.annotations.tags.reset_if_stale(self.core.content());
         if !self.reads_tags() || self.core.listing().is_empty() {
+            // Nothing to read: complete, so items appearing later reach the index.
+            self.annotations.tags.read_nothing();
             self.sync_index(Vec::new(), cx);
             return;
         }
@@ -100,7 +102,7 @@ impl FileList {
             });
             cx.refresh_windows();
         }
-        if taken.done {
+        if taken.complete {
             let tagged = self.annotations.tags().tagged(self.core.listing());
             self.sync_index(tagged, cx);
         }

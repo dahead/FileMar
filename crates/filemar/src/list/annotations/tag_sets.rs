@@ -35,13 +35,21 @@ pub(in crate::list) struct TagRead {
     found: Vec<(ItemIx, ItemTags)>,
     /// Items read without tags.
     untagged: Vec<ItemIx>,
-    /// The full read with this id is complete.
-    done: Option<u64>,
+    part: ReadPart,
+}
+
+/// Which job a batch of read tags belongs to.
+#[derive(Clone, Copy)]
+enum ReadPart {
+    /// The full read `id`; `last`: this batch completes it.
+    Full { id: u64, last: bool },
+    /// A job reading single items.
+    Items,
 }
 
 impl TagRead {
-    fn new(key: IndexStamp) -> Self {
-        TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None }
+    fn new(key: IndexStamp, part: ReadPart) -> Self {
+        TagRead { key, found: Vec::new(), untagged: Vec::new(), part }
     }
 
     /// The items this batch was read for.
@@ -61,8 +69,9 @@ pub(super) struct Taken {
     pub(super) changed: bool,
     /// Tags were found that the tag list lacked: they are in `list` now.
     pub(super) missing: bool,
-    /// The newest full read is complete.
-    pub(super) done: bool,
+    /// The tags of every item are read, the batch completed the newest full read or changed items after it: the
+    /// tag index is to hear of them.
+    pub(super) complete: bool,
     /// The batch is not the last one of an outdated full read.
     pub(super) fresh: bool,
 }
@@ -80,6 +89,8 @@ pub(in crate::list) struct TagSets {
     worker: Option<Sender<TagJob>>,
     /// Id of the newest full read.
     current: Arc<AtomicU64>,
+    /// Id of the newest full read that completed for the items of `key`.
+    completed: Option<u64>,
 }
 
 impl TagSets {
@@ -120,6 +131,7 @@ impl TagSets {
         if !content.accepts(self.key) {
             self.key = content.index_stamp();
             self.values.clear();
+            self.completed = None;
         }
     }
 
@@ -127,6 +139,12 @@ impl TagSets {
     pub(super) fn full_read(&self, content: &Content, folder: LocalPath, order: Vec<ItemIx>) -> TagJob {
         let id = self.current.fetch_add(1, Ordering::Relaxed) + 1;
         TagJob::All { key: content.index_stamp(), id, listing: content.shared(), folder, order }
+    }
+
+    /// The content has no items to read: its (empty) full read counts as complete.
+    pub(super) fn read_nothing(&mut self) {
+        let id = self.current.fetch_add(1, Ordering::Relaxed) + 1;
+        self.completed = Some(id);
     }
 
     /// Hands `job` to the worker, starting it (again, when it ended) with the sender `send` makes for its answers.
@@ -163,8 +181,20 @@ impl TagSets {
             }
             self.values.insert(i, Tagged { set: list.set_of(&tags), tags });
         }
-        let done = read.done.is_some_and(|id| id == self.current.load(Ordering::Relaxed));
-        Taken { changed, missing, done, fresh: done || read.done.is_none() }
+        let current = self.current.load(Ordering::Relaxed);
+        let (complete, fresh) = match read.part {
+            ReadPart::Full { id, last: true } => {
+                let done = id == current;
+                if done {
+                    self.completed = Some(id);
+                }
+                (done, done)
+            }
+            ReadPart::Full { last: false, .. } => (false, true),
+            // Items read again after the full read (watcher changes, tagging): the index learns of them, too.
+            ReadPart::Items => (self.completed == Some(current), true),
+        };
+        Taken { changed, missing, complete, fresh }
     }
 
     /// The tagged items by name with their tags (for the tag index).
@@ -214,7 +244,8 @@ fn start_worker(send: impl Fn(Async) + Send + 'static, current: Arc<AtomicU64>) 
         for job in rx {
             match job {
                 TagJob::All { key, id, listing, folder, order } => {
-                    let mut read = TagRead::new(key);
+                    let part = ReadPart::Full { id, last: false };
+                    let mut read = TagRead::new(key, part);
                     let mut since = Instant::now();
                     for (n, &i) in order.iter().enumerate() {
                         if current.load(Ordering::Relaxed) != id {
@@ -226,16 +257,16 @@ fn start_worker(send: impl Fn(Async) + Send + 'static, current: Arc<AtomicU64>) 
                         }
                         let last = n + 1 == order.len();
                         if last {
-                            read.done = Some(id);
+                            read.part = ReadPart::Full { id, last: true };
                         }
                         if last || read.untagged.len() >= BATCH_ITEMS || since.elapsed() >= BATCH_TIME {
-                            send(Async::Tags(std::mem::replace(&mut read, TagRead::new(key))));
+                            send(Async::Tags(std::mem::replace(&mut read, TagRead::new(key, part))));
                             since = Instant::now();
                         }
                     }
                 }
                 TagJob::Items { key, items } => {
-                    let mut read = TagRead::new(key);
+                    let mut read = TagRead::new(key, ReadPart::Items);
                     for (i, path) in items {
                         match store.read(&path) {
                             Ok(tags) if !tags.is_empty() => read.found.push((i, tags)),

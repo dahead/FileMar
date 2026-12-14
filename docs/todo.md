@@ -215,12 +215,6 @@ nachvollzogen.
   `Totals::one(meta)` als erledigt, ruft aber `counts.settle(i)` nicht. Kommt der Zähl-Thread erst danach zu ihr,
   zählt er den schon verschobenen Pfad als null; erledigt ist dann mehr als die Summe, der Balken steht bei 100 %,
   während noch gearbeitet wird.
-- **Von außen getaggte oder neu erschienene Dateien kommen erst beim nächsten vollen Lesen in den Tag-Index**
-  (im Programm nachgestellt am 2026-12-14, Ursache im Code nachvollzogen): eine Liste schickt die Tags ihres Ordners
-  nur an den Index, wenn das Lesen aller Elemente (`TagJob::All`) fertig ist; das Nachlesen einzelner Elemente nach
-  einer Meldung des Watchers (`TagJob::Items`) meldet sich nie als fertig. Beispiel: in einem gezeigten Ordner
-  erscheint eine getaggte Datei (kopiert, von einem anderen Programm getaggt) – die Liste zeigt sie mit Farbpunkt,
-  die Tag-Ansicht kennt sie aber erst nach F5 oder erneutem Öffnen des Ordners.
 
 ## 24. Zufallsauswahl
 
