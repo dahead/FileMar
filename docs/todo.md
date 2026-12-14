@@ -41,16 +41,15 @@ Offen:
   - Phasen, je ein Commit: (1) das Merkmal am `ViewSpec` statt der Abfrage auf klassische Modi, ohne sichtbare
     Änderung; (2) Musik und Videos zeigen Gruppen; (3) die aktive Spalte der Spaltenansicht; (4) die Eltern- und
     Vorschauspalten.
-  - Phasen 1 und 2 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert: `GroupUse` (`Shows`, `Passes`) am
-    `ViewSpec`; die Ansichten lesen die Gruppen der Liste über `RowFacts::groups`. In Musik und Videos beginnt jede
-    Gruppe eine neue Zeile randloser Kacheln unter ihrem Kopf, Einklappen und „Markierung umkehren" gehen wie in den
-    klassischen Ansichten.
-  - Phasen 3 und 4 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Die aktive Spalte gruppiert wie die
-    Detailansicht. Die Eltern- und Vorschauspalten gruppieren ihren Ordner selbst (`SideGrouping`, beim Lesen auf
-    dem Worker) und liegen dafür im selben Details-Layout wie die aktive Spalte; eingeklappte Gruppen gelten je
-    Spalte, solange sie ihren Ordner zeigt. Nach Tags und Duplikaten gruppieren sie nicht, weil sie keine Tags
-    lesen: dann bleiben sie ungruppiert. Nach Typ bildet dort jede Endung eine eigene Gruppe, auch wenn zwei
-    Endungen denselben Typnamen haben (die Liste fasst sie über die Typnamen der Icons zusammen).
+  - Phasen 1 und 2 gebaut am 2026-12-14: `GroupUse` (`Shows`, `Passes`) am `ViewSpec`; die Ansichten lesen die Gruppen
+    der Liste über `RowFacts::groups`. In Musik und Videos beginnt jede Gruppe eine neue Zeile randloser Kacheln unter
+    ihrem Kopf, Einklappen und „Markierung umkehren" gehen wie in den klassischen Ansichten.
+  - Phasen 3 und 4 gebaut am 2026-12-14. Die aktive Spalte gruppiert wie die Detailansicht. Die Eltern- und
+    Vorschauspalten gruppieren ihren Ordner selbst (`SideGrouping`, beim Lesen auf dem Worker) und liegen dafür im
+    selben Details-Layout wie die aktive Spalte; eingeklappte Gruppen gelten je Spalte, solange sie ihren Ordner zeigt.
+    Nach Tags und Duplikaten gruppieren sie nicht, weil sie keine Tags lesen: dann bleiben sie ungruppiert. Nach Typ
+    bildet dort jede Endung eine eigene Gruppe, auch wenn zwei Endungen denselben Typnamen haben (die Liste fasst sie
+    über die Typnamen der Icons zusammen).
 
 ## 2. Ansicht für Videoordner
 
@@ -483,8 +482,8 @@ Dateiliste, zweite Hälfte und Shell. Es fehlen:
 - **Befehlsleiste** (wenn eingeblendet): sie nimmt die Tastatur an; die Pfeiltasten gehen von Knopf zu Knopf, Enter
   und Leertaste lösen ihn aus, Pfeil ab öffnet sein Menü.
 
-Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Die Runde geht jetzt: Adressleiste → Suchfeld/Filter →
-Befehlsleiste → Navigationsbereich → Dateiliste → zweite Hälfte → Vorschaubereich → Shell.
+Gebaut am 2026-12-14. Die Runde geht jetzt: Adressleiste → Suchfeld/Filter → Befehlsleiste → Navigationsbereich →
+Dateiliste → zweite Hälfte → Vorschaubereich → Shell.
 
 - **Vorschaubereich:** zeigt einen Rahmen in der Akzentfarbe, solange er die Tastatur hat. Ein Text blättert (Pfeile
   zeilenweise, links/rechts nur bei Text ohne Umbruch), ein gezoomtes Bild verschiebt sich; ein Klick in die
@@ -504,13 +503,13 @@ Die beiden Varianten „Klassisch“ und „Modern“ (Einstellungen → Darstel
 
 ## 16. Thumbnails im Voraus erzeugen
 
-Gebaut am 2026-12-12, vom Nutzer am 2026-12-14 ausprobiert: der Befehl „Miniaturansichten im Voraus erstellen" im
-Menü Ansicht und als Knopf der Befehlsleiste (Gruppe des Ordners, neben den versteckten Elementen) schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus). Ist sie an und zeigt die Liste
-Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der Reihenfolge der Liste und
-in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems. Zwei der drei
-Thumbnail-Threads arbeiten voraus, einer bleibt immer für das Sichtbare frei. Verlässt die Liste den Ordner, verfällt
-der Rest. Ein Bild, für das das System keinen Thumbnailer hat, dekodiert filemar unter Linux selbst und legt das
-Thumbnail seitdem ebenfalls im Cache des Systems ab. Offen:
+Gebaut am 2026-12-12: der Befehl „Miniaturansichten im Voraus erstellen" im Menü Ansicht und als Knopf der Befehlsleiste
+(Gruppe des Ordners, neben den versteckten Elementen) schaltet die Einstellung `thumbnails_ahead` um (am Anfang aus).
+Ist sie an und zeigt die Liste Thumbnails, entstehen nach denen im Bild auch die aller übrigen gezeigten Dateien, in der
+Reihenfolge der Liste und in der Größe, in der die Ansicht sie zeigt. Sie kommen nur in den Thumbnail-Cache des Systems.
+Zwei der drei Thumbnail-Threads arbeiten voraus, einer bleibt immer für das Sichtbare frei. Verlässt die Liste den
+Ordner, verfällt der Rest. Ein Bild, für das das System keinen Thumbnailer hat, dekodiert filemar unter Linux selbst und
+legt das Thumbnail seitdem ebenfalls im Cache des Systems ab. Offen:
 
 - **Start erst mit der ersten Datei im Bild:** die Größe erfährt der Cache aus den Anfragen der Ansicht. Stehen
   oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
@@ -545,10 +544,9 @@ ein Suchen/Ersetzen, keine Presets. Entschieden am 2026-12-13:
   Exportieren, „Ordner öffnen“. Mitgelieferte lassen sich nicht löschen; die Einstellung „Mitgelieferte Presets
   zeigen“ blendet sie aus. Der Ordner wird bei jedem Öffnen des Dialogs neu gelesen.
 
-Gebaut am 2026-12-13 (alle vier Phasen), vom Nutzer noch nicht ausprobiert. Die Presets stehen oben rechts im
-Dialog in einem Menü; „Ordner öffnen“ schließt den Dialog und zeigt den Ordner in der Liste. Ein importiertes
-Preset, dessen Name schon vergeben ist, kommt als „Name (2)“ dazu. Die Einstellung steht unter Dateien →
-„Mehrere Elemente umbenennen“ und als Häkchen im Preset-Menü.
+Gebaut am 2026-12-13 (alle vier Phasen). Die Presets stehen oben rechts im Dialog in einem Menü; „Ordner öffnen“
+schließt den Dialog und zeigt den Ordner in der Liste. Ein importiertes Preset, dessen Name schon vergeben ist, kommt
+als „Name (2)“ dazu. Die Einstellung steht unter Dateien → „Mehrere Elemente umbenennen“ und als Häkchen im Preset-Menü.
 
 Phasen, je ein Commit:
 
@@ -577,8 +575,8 @@ Nachtrag, entschieden am 2026-12-13: die Vorschau wird eine echte Tabelle.
 6. Tabelle: Spalten mit ziehbaren Rändern, Häkchen je Zeile und im Kopf, Status-Spalte, Zeilenauswahl mit Tastatur.
 7. Name von Hand: Feld in der Zeile mit F2/Doppelklick, Kennzeichen und ↺.
 
-Phasen 5–7 gebaut am 2026-12-13, vom Nutzer noch nicht ausprobiert. Ein Name von Hand steht kursiv mit „Von Hand“
-im Status; Enter auf dem unveränderten Namen aus den Regeln lässt das Element bei den Regeln.
+Phasen 5–7 gebaut am 2026-12-13. Ein Name von Hand steht kursiv mit „Von Hand“ im Status; Enter auf dem unveränderten
+Namen aus den Regeln lässt das Element bei den Regeln.
 
 ## 18. Tabs der Shells verschieben
 
@@ -700,7 +698,7 @@ bearbeiten“. Solange die Suche läuft, ändert sich der Text laufend, und die 
 - Die Suche läuft als normaler Job: sie erscheint bei den laufenden Vorgängen mit Fortschritt und lässt sich dort
   abbrechen wie andere Jobs.
 
-Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert:
+Gebaut am 2026-12-14:
 
 - **Filterleiste:** neben den Chips steht während einer Suche nur noch „Suche speichern“ bzw. „Suche bearbeiten“;
   Stand, Ladebalken und „Stopp“ sind dort weg. Ohne Suche zeigt sie wie bisher „12 von 340 Elementen“ beim Filtern.
@@ -725,9 +723,9 @@ passt (`NamePatterns`).
 - Offen: ob die Inhaltssuche `;` ebenso als „oder“ liest oder als Zeichen im gesuchten Text. Bis das entschieden
   ist, sucht sie den Text mit `;` wie getippt.
 
-Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert: Filter (Suchfeld und Filterfeld der Befehlsleiste), Suche
-nach Namen in Unterordnern, die Treffermarken der Ansichten (z. B. FSN) und die Unterordner, die die Landschaft beim
-Filtern behält, lesen den Text alle als Muster mit `;` (`NamePatterns`).
+Gebaut am 2026-12-14: Filter (Suchfeld und Filterfeld der Befehlsleiste), Suche nach Namen in Unterordnern, die
+Treffermarken der Ansichten (z. B. FSN) und die Unterordner, die die Landschaft beim Filtern behält, lesen den Text alle
+als Muster mit `;` (`NamePatterns`).
 
 ## 24. Zufallsauswahl
 
@@ -792,10 +790,10 @@ Phasen, je ein Commit:
    `Screenshot.PickColor`, Windows: ein Fenster über allen Bildschirmen, das den Klick abfängt); ohne Unterstützung
    fehlt der Knopf.
 
-Phasen 1 und 2 gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Das Feld „Eigene Farbe…“ ist ein Plus
-hinter den neun Farben; trägt der Tag eine eigene Farbe, zeigt es statt des Plus diese Farbe mit Ring. Der Dialog
-öffnet auf „Standard“, wenn die Farbe dort vorkommt, sonst auf „Eigene“; ein Klick in die Farbfläche bei Schwarz
-oder Weiß setzt die Helligkeit auf 50 %, sonst bleibt sie.
+Phasen 1 und 2 gebaut am 2026-12-14. Das Feld „Eigene Farbe…“ ist ein Plus hinter den neun Farben; trägt der Tag eine
+eigene Farbe, zeigt es statt des Plus diese Farbe mit Ring. Der Dialog öffnet auf „Standard“, wenn die Farbe dort
+vorkommt, sonst auf „Eigene“; ein Klick in die Farbfläche bei Schwarz oder Weiß setzt die Helligkeit auf 50 %, sonst
+bleibt sie.
 
 Ordnerfarben gebaut am 2026-12-14: „Eigene Farbe…“ steht im Untermenü Ordnerfarbe (Liste, Seitenleiste, Tab) vor
 „Keine Farbe“, im modernen Kontextmenü als Punkt mit Plus nach den neun Farben. Der Farbdialog ist dort selbst der
