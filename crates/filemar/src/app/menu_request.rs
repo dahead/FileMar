@@ -28,8 +28,8 @@ pub(super) enum MenuRequest {
     Commands(Vec<Option<Cmd>>, Point<Pixels>),
     /// This menu of the menu bar, opened by the pointer or the keyboard.
     Bar(Menu, OpenedBy),
-    /// The drop-down of this command bar button.
-    Tool(ToolButton),
+    /// The drop-down of this command bar button, opened by the pointer or the keyboard.
+    Tool(ToolButton, OpenedBy),
     /// The list's context menu of this kind at a window position.
     List(Point<Pixels>, ItemMenu),
     /// The popup menu just opened chooses the entry under the pointer when the button is released (a menu opened by
@@ -61,9 +61,9 @@ impl Root {
                 let entries = menu_bar::menu_entries(menu, &CommandStates::of(self, window, cx), cx);
                 self.with_part(menus::at, window, cx, |m, wcx| m.open_bar(menu, entries, by, wcx));
             }
-            MenuRequest::Tool(button) => {
+            MenuRequest::Tool(button, by) => {
                 let entries = toolbar::drop_down_entries(button.menu(), &CommandStates::of(self, window, cx), cx);
-                self.with_part(menus::at, window, cx, |m, wcx| m.open_tool(button, entries, wcx));
+                self.with_part(menus::at, window, cx, |m, wcx| m.open_tool(button, entries, by, wcx));
             }
             MenuRequest::List(at, kind) => {
                 let states = CommandStates::of(self, window, cx);

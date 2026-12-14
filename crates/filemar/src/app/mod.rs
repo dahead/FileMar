@@ -87,6 +87,7 @@ mod title_bar;
 mod tool_cycle;
 mod toolbar;
 mod toolbar_groups;
+mod toolbar_keys;
 mod transfer_to;
 mod trash;
 mod undo;
@@ -145,7 +146,7 @@ impl Root {
             link: window_link::WindowLink::new(),
             workspace: workspace::Workspace::new(crate::tabs::session::tabs_from_bundle(open.into_tabs())),
             focus: cx.focus_handle(),
-            bars: bars::Bars::new(frame),
+            bars: bars::Bars::new(frame, cx),
             transfers: file_ops::Transfers::new(cx),
             panes,
             dialogs: Default::default(),

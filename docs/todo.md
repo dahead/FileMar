@@ -456,6 +456,18 @@ Dateiliste, zweite Hälfte und Shell. Es fehlen:
 - **Befehlsleiste** (wenn eingeblendet): sie nimmt die Tastatur an; die Pfeiltasten gehen von Knopf zu Knopf, Enter
   und Leertaste lösen ihn aus, Pfeil ab öffnet sein Menü.
 
+Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert. Die Runde geht jetzt: Adressleiste → Suchfeld/Filter →
+Befehlsleiste → Navigationsbereich → Dateiliste → zweite Hälfte → Vorschaubereich → Shell.
+
+- **Vorschaubereich:** zeigt einen Rahmen in der Akzentfarbe, solange er die Tastatur hat. Ein Text blättert (Pfeile
+  zeilenweise, links/rechts nur bei Text ohne Umbruch), ein gezoomtes Bild verschiebt sich; ein Klick in die
+  Vorschau nimmt der Liste die Tastatur nicht. Befehle auf die gewählten Elemente (Entf, F2, Enter …) tun dort
+  nichts, Esc gibt die Tastatur an die Liste zurück, ebenso das Ausblenden mit Alt+P.
+- **Befehlsleiste:** ein Ring markiert den Knopf; links/rechts überspringen gesperrte Knöpfe und laufen am Ende
+  herum, Pos1/Ende springen zum ersten/letzten. Ein per Tastatur geöffnetes Menü markiert seinen ersten Eintrag und
+  gibt die Tastatur beim Schließen an die Leiste zurück. Esc gibt sie an die Liste. Das Filterfeld bleibt eine eigene
+  Station der Runde, kein Knopf der Leiste.
+
 ## 14. Kontextmenü aufräumen
 
 Die beiden Varianten „Klassisch“ und „Modern“ (Einstellungen → Darstellung → Kontextmenü) funktionieren, bestätigt am

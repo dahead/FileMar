@@ -5,15 +5,17 @@
 //! filter chips and takes the free width, and the groups after it stand at the right edge (the folder's view,
 //! favorite and hidden items; the panes' toggles; the shell button with its menu; shelf and settings). Every button
 //! runs a registry command, so enabled and checked states are the same as in the menus. A hidden filter leaves its
-//! gap: the groups after its place stay at the right edge.
+//! gap: the groups after its place stay at the right edge. While the bar has the keyboard (Tab or F6), a ring marks
+//! the button the keys act on (`toolbar_keys`).
 
 use super::Root;
 use super::command_state::CommandStates;
 use super::item_actions;
+use super::menu_request::OpenedBy;
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WinRead, WindowRequest};
-use super::toolbar_groups::{self, ToolbarCommand, ToolbarContent, ToolbarItem};
+use super::toolbar_groups::{self, BarSlot, ToolStop, ToolbarCommand, ToolbarItem};
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::MenuSlot::{self, Command as Run, Separator};
@@ -21,7 +23,6 @@ use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::custom_commands::CustomCommandId;
-use filemar_core::navigation::Visibility;
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_core::zoom::{ZoomChange, ZoomStep};
@@ -32,9 +33,9 @@ use filemar_i18n::{t, tf};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, Modifiers, MouseButton, MouseDownEvent,
-    ParentElement as _, ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers,
+    MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::sync::LazyLock;
 
@@ -216,30 +217,54 @@ struct ButtonLook {
 struct OpenTool {
     button: ToolButton,
     popup: Entity<PopupMenu>,
+    /// Opened by the keyboard: closing it gives the keyboard back to the bar, not to the list.
+    by: OpenedBy,
     _closed: Subscription,
 }
 
-/// A custom command shown as a button.
-struct CustomButton {
-    id: CustomCommandId,
-    name: String,
-    program: String,
-    /// The command applies to the selection.
-    applies: bool,
-}
-
-/// The command bar's drop-down menus: the one open under a button and the wheel stepping through a button's choices.
-#[derive(Default)]
+/// The command bar's drop-down menus (the one open under a button and the wheel stepping through a button's
+/// choices) and its keyboard: the bar's focus and the button the keys act on.
 pub(super) struct ToolMenu {
     open: Option<OpenTool>,
     /// Wheel movement over the Sort / View button not yet turned into a step (touchpads scroll in pixels).
     wheel: f32,
+    /// The bar's keyboard focus (given by the window's focus cycle).
+    focus: FocusHandle,
+    /// The button the keys act on; `None` or a button no longer shown: the first one that can be pressed.
+    cursor: Option<ToolStop>,
 }
 
 impl ToolMenu {
+    pub(super) fn new(cx: &mut App) -> Self {
+        ToolMenu { open: None, wheel: 0.0, focus: cx.focus_handle(), cursor: None }
+    }
+
     /// Closes the open drop-down.
     pub(super) fn close(&mut self) {
         self.open = None;
+    }
+
+    /// The bar's keyboard focus.
+    pub(super) fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    /// Gives the bar the keyboard, starting at its first button that can be pressed.
+    pub(super) fn enter(&mut self, window: &mut Window, cx: &mut App) {
+        self.cursor = None;
+        window.focus(&self.focus, cx);
+    }
+
+    /// The keys act on `stop` from now on.
+    pub(super) fn set_cursor(&mut self, stop: ToolStop) {
+        self.cursor = Some(stop);
+    }
+
+    /// Where in `stops` the keys act: the cursor's button, else the first one `usable`, else none.
+    pub(super) fn cursor_in(&self, stops: &[ToolStop], usable: impl Fn(usize) -> bool) -> Option<usize> {
+        self.cursor
+            .and_then(|cursor| stops.iter().position(|&s| s == cursor))
+            .or_else(|| (0..stops.len()).find(|&i| usable(i)))
     }
 
     /// Steps the wheel `delta` over a button makes: one per notch, for touchpads one per row height scrolled.
@@ -289,10 +314,16 @@ impl Menus {
         cx: &mut Context<Root>,
     ) -> impl IntoElement {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
-        let layout = SettingsStore::read(cx).layout.toolbar.clone();
         let CommandBarInputs { mut filter, shelf } = inputs;
         let mut shelf = Some(shelf);
         let look = ButtonLook { compact, list: ListLook::of(states.read(), cx) };
+        // The button the keys act on, while the bar has the keyboard.
+        let ring = self.tools().focus.is_focused(window).then(|| {
+            let stops = toolbar_groups::stops(cx);
+            let usable = |i: usize| super::toolbar_keys::press(stops[i], states, cx).is_some();
+            self.tools().cursor_in(&stops, usable).map(|i| stops[i])
+        });
+        let ring = ring.flatten();
         // The groups before the filter give way to the open filter in narrow windows.
         let mut left = div().flex().min_w_0().overflow_hidden().items_center().gap(px(2.0));
         let mut right = div().flex().flex_none().items_center().gap(px(2.0));
@@ -301,20 +332,26 @@ impl Menus {
         let mut middle: Option<AnyElement> = None;
         // Whether the row has something a group's divider would set it apart from; the gap does that by itself.
         let mut started = false;
-        for group in ToolbarGroup::ALL {
-            let buttons: Vec<AnyElement> = match toolbar_groups::content(group) {
-                ToolbarContent::Filter => {
+        for slot in toolbar_groups::bar_slots(cx) {
+            let stops = match slot {
+                BarSlot::Filter => {
                     let filter = filter.take();
                     started = filter.is_some();
                     middle = Some(filter.unwrap_or_else(|| div().flex_1().into_any_element()));
                     continue;
                 }
-                _ if layout.visibility(group) == Visibility::Hidden => continue,
-                ToolbarContent::CustomCommands => custom_buttons(states, p, window, cx),
-                ToolbarContent::Items(items) => {
-                    items.iter().filter_map(|&item| self.item_button(item, &mut shelf, look, states, p, cx)).collect()
-                }
+                BarSlot::Group(stops) => stops,
             };
+            let buttons: Vec<AnyElement> = stops
+                .into_iter()
+                .filter_map(|stop| {
+                    let button = match stop {
+                        ToolStop::Item(item) => self.item_button(item, &mut shelf, look, states, p, cx),
+                        ToolStop::Custom(id) => custom_button(id, states, p, window, cx),
+                    }?;
+                    Some(if ring == Some(stop) { focus_ring(button, p) } else { button })
+                })
+                .collect();
             if buttons.is_empty() {
                 continue;
             }
@@ -328,6 +365,8 @@ impl Menus {
         }
 
         div()
+            .track_focus(&self.tools().focus)
+            .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| root.command_bar_key(e, window, cx)))
             .flex()
             .flex_none()
             // Across the window: as a cached part the bar is laid out as a root and took only its content's width,
@@ -419,7 +458,7 @@ impl Menus {
         } else if self.tools().open.as_ref().is_some_and(|open| open.button == button) {
             self.tools_mut().close();
         } else {
-            wcx.request(WindowRequest::Menu(MenuRequest::Tool(button)));
+            wcx.request(WindowRequest::Menu(MenuRequest::Tool(button, OpenedBy::Pointer)));
         }
         wcx.request(WindowRequest::Notify);
     }
@@ -444,19 +483,40 @@ impl Menus {
         }
     }
 
-    /// Opens `button`'s drop-down with `entries` (the window built them, [`drop_down_entries`]).
-    pub(super) fn open_tool(&mut self, button: ToolButton, entries: Vec<MenuEntry>, wcx: &mut WinCx<'_, '_>) {
+    /// Opens `button`'s drop-down with `entries` (the window built them, [`drop_down_entries`]); opened by the
+    /// keyboard, with its first entry highlighted.
+    pub(super) fn open_tool(
+        &mut self,
+        button: ToolButton,
+        entries: Vec<MenuEntry>,
+        by: OpenedBy,
+        wcx: &mut WinCx<'_, '_>,
+    ) {
         let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
-        let closed = wcx.cx.subscribe_in(&popup, wcx.window, |root, _, _: &MenuEvent, window, cx| {
-            root.with_part(menus::at, window, cx, Menus::tool_closed);
+        if by == OpenedBy::Keyboard {
+            popup.update(wcx.cx, |popup, cx| popup.highlight_first(cx));
+        }
+        let closed = wcx.cx.subscribe_in(&popup, wcx.window, |root, popup, _: &MenuEvent, window, cx| {
+            // The chosen entry may have given the keyboard elsewhere (a rename, a dialog): it keeps it.
+            let popup_focus = gpui::Focusable::focus_handle(popup.read(cx), cx);
+            let refocus = popup_focus.contains_focused(window, cx) || window.focused(cx).is_none();
+            root.with_part(menus::at, window, cx, |m, wcx| m.tool_closed(refocus, wcx));
         });
-        self.tools_mut().open = Some(OpenTool { button, popup, _closed: closed });
+        self.tools_mut().open = Some(OpenTool { button, popup, by, _closed: closed });
     }
 
-    /// The drop-down closed: the list takes the keyboard back.
-    fn tool_closed(&mut self, wcx: &mut WinCx<'_, '_>) {
-        self.tools_mut().close();
-        wcx.request(WindowRequest::FocusList);
+    /// The drop-down closed: the list takes the keyboard back; one opened by the keyboard gives it back to the bar
+    /// while it still had it (`refocus`).
+    fn tool_closed(&mut self, refocus: bool, wcx: &mut WinCx<'_, '_>) {
+        let by = self.tools_mut().open.take().map(|open| open.by);
+        if by == Some(OpenedBy::Keyboard) {
+            if refocus {
+                let focus = self.tools().focus.clone();
+                wcx.window.focus(&focus, wcx.cx);
+            }
+        } else {
+            wcx.request(WindowRequest::FocusList);
+        }
         wcx.request(WindowRequest::Notify);
     }
 }
@@ -466,17 +526,29 @@ impl Menus {
 /// shown forgets it.
 fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
     use crate::list::FolderViewState as State;
-    let state = read.active_list().map_or(State::Unavailable, |l| l.read(cx).folder_view_state());
-    let (glyph, cmd, tip) = match state {
-        State::Saved => (Glyph::Save, Cmd::ForgetFolderView, tr_mark!("toolbar.forget_folder_view")),
-        State::Changed => (Glyph::SaveChanged, Cmd::SaveFolderView, tr_mark!("toolbar.save_folder_view_changes")),
-        State::Unsaved | State::Unavailable => (Glyph::Save, Cmd::SaveFolderView, tr_mark!("cmd.save_folder_view")),
-    };
+    let state = folder_view_state(read, cx);
+    let (glyph, cmd, tip) = folder_view_face(state);
     let item = Item::icon("folder_view", glyph)
         .checked(state == State::Saved)
         .enabled(state != State::Unavailable)
         .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
     run_button(item, cmd, p, cx)
+}
+
+/// Whether the shown folder's view is saved, changed since, or can be saved at all.
+pub(super) fn folder_view_state(read: WinRead<'_>, cx: &App) -> crate::list::FolderViewState {
+    use crate::list::FolderViewState as State;
+    read.active_list().map_or(State::Unavailable, |l| l.read(cx).folder_view_state())
+}
+
+/// The save button's icon, the command a click runs and its tooltip (a message id) in `state`.
+pub(super) fn folder_view_face(state: crate::list::FolderViewState) -> (Glyph, Cmd, &'static str) {
+    use crate::list::FolderViewState as State;
+    match state {
+        State::Saved => (Glyph::Save, Cmd::ForgetFolderView, tr_mark!("toolbar.forget_folder_view")),
+        State::Changed => (Glyph::SaveChanged, Cmd::SaveFolderView, tr_mark!("toolbar.save_folder_view_changes")),
+        State::Unsaved | State::Unavailable => (Glyph::Save, Cmd::SaveFolderView, tr_mark!("cmd.save_folder_view")),
+    }
 }
 
 /// The button between the two zoom steps: it takes the zoom back to the size the view starts with and shows the
@@ -515,35 +587,40 @@ fn zoom_reset_face(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Roo
     }
 }
 
-/// The buttons of the custom commands marked "Show as a button": the program's icon, its name when there is none.
-fn custom_buttons(states: &CommandStates<'_>, p: &Palette, window: &Window, cx: &mut Context<Root>) -> Vec<AnyElement> {
+/// The button of custom command `id` (one marked "Show as a button"): the program's icon, its name when there is
+/// none; `None` once the command is gone.
+fn custom_button(
+    id: CustomCommandId,
+    states: &CommandStates<'_>,
+    p: &Palette,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<AnyElement> {
     let commands = &SettingsStore::read(cx).tools.custom_commands;
-    let shown: Vec<CustomButton> = filemar_core::custom_commands::ready(commands)
-        .filter(|c| c.on_toolbar)
-        .filter_map(|c| {
-            let program = c.call.program.as_ref()?.to_string();
-            let applies = super::item_actions::custom_applies(states.read(), c, cx);
-            Some(CustomButton { id: c.id, name: c.name.clone(), program, applies })
-        })
-        .collect();
-    let mut buttons = Vec::with_capacity(shown.len());
-    for CustomButton { id, name, program, applies } in shown {
-        let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies);
-        let item = match custom_icon(&program, window, cx) {
-            Some(icon) => {
-                let opacity = if applies { 1.0 } else { 0.45 };
-                item.image(gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element())
-            }
-            None => item.named(name),
-        };
-        let button = toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
-            if applies {
-                root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx));
-            }
-        }));
-        buttons.push(button.into_any_element());
-    }
-    buttons
+    let command = filemar_core::custom_commands::ready(commands).find(|c| c.id == id)?;
+    let (name, program) = (command.name.clone(), command.call.program.as_ref()?.to_string());
+    // Whether the command applies to the selection.
+    let applies = super::item_actions::custom_applies(states.read(), command, cx);
+    let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies);
+    let item = match custom_icon(&program, window, cx) {
+        Some(icon) => {
+            let opacity = if applies { 1.0 } else { 0.45 };
+            item.image(gpui::img(icon.image).size(px(m::ICON_SMALL)).opacity(opacity).into_any_element())
+        }
+        None => item.named(name),
+    };
+    let button = toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
+        if applies {
+            root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx));
+        }
+    }));
+    Some(button.into_any_element())
+}
+
+/// `button` with the ring that marks the command bar's button the keys act on.
+fn focus_ring(button: AnyElement, p: &Palette) -> AnyElement {
+    let ring = div().absolute().inset_0().rounded(px(m::RADIUS_CONTROL as f32)).border_2().border_color(p.text);
+    div().relative().flex_none().child(button).child(ring).into_any_element()
 }
 
 /// What `button` shows: its command's icon (the label when it has none), whether it can run and is on, and the

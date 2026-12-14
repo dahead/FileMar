@@ -41,8 +41,8 @@ impl Bars {
         &self.palette
     }
 
-    pub(super) fn new(frame: Frame) -> Self {
-        Bars { frame, menus: Default::default(), status: Default::default(), palette: Default::default(), views: None }
+    pub(super) fn new(frame: Frame, cx: &mut gpui::App) -> Self {
+        Bars { frame, menus: Menus::new(cx), status: Default::default(), palette: Default::default(), views: None }
     }
 
     /// Whether a menu or the palette lies over the window's content (the preview pane's native host hides then).

@@ -15,7 +15,6 @@ use crate::widgets::menu::{self, MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 use filemar_core::navigation::Visibility;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
 
-#[derive(Default)]
 pub(super) struct Menus {
     /// The open popup menu and where it is shown.
     popup: Option<(Entity<PopupMenu>, Point<Pixels>, Subscription)>,
@@ -25,6 +24,10 @@ pub(super) struct Menus {
 }
 
 impl Menus {
+    pub(super) fn new(cx: &mut App) -> Self {
+        Menus { popup: None, bar: Default::default(), tools: ToolMenu::new(cx) }
+    }
+
     /// Whether a popup menu is open.
     pub(super) fn popup_open(&self) -> bool {
         self.popup.is_some()

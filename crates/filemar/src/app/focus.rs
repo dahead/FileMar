@@ -1,8 +1,10 @@
 //! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab as well): address bar →
-//! filter → navigation pane → file list (the left half of a split view) → the right half → preview pane → shell,
-//! skipping what is not shown. Esc in the preview pane gives the keyboard back to the list.
+//! filter → command bar → navigation pane → file list (the left half of a split view) → the right half → preview
+//! pane → shell, skipping what is not shown. Esc in the command bar or the preview pane gives the keyboard back to
+//! the list.
 
 use super::Root;
+use super::menus;
 use super::nav_pane;
 use super::navigator;
 use super::navigator::Navigator;
@@ -10,7 +12,7 @@ use super::search_ui;
 use super::terminal_actions::Shells;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::tabs::{Half, Tabs};
+use crate::tabs::Half;
 use filemar_core::step::Step;
 use gpui::{Context, Window};
 
@@ -18,6 +20,7 @@ use gpui::{Context, Window};
 enum Pane {
     Address,
     Filter,
+    CommandBar,
     Sidebar,
     List,
     Second,
@@ -25,8 +28,16 @@ enum Pane {
     Shell,
 }
 
-const ORDER: [Pane; 7] =
-    [Pane::Address, Pane::Filter, Pane::Sidebar, Pane::List, Pane::Second, Pane::Preview, Pane::Shell];
+const ORDER: [Pane; 8] = [
+    Pane::Address,
+    Pane::Filter,
+    Pane::CommandBar,
+    Pane::Sidebar,
+    Pane::List,
+    Pane::Second,
+    Pane::Preview,
+    Pane::Shell,
+];
 
 impl Root {
     /// Moves the keyboard focus to the next or previous shown pane.
@@ -38,7 +49,7 @@ impl Root {
             .skip(1)
             .take(n - 1)
             .map(|i| ORDER[i])
-            .find(|p| pane_available(&self.workspace.tabs, self.bars.frame().tab_only(), *p, cx));
+            .find(|p| self.pane_available(*p, cx));
         let Some(next) = next else { return };
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
         self.navigator.bar.end_edit();
@@ -56,6 +67,7 @@ impl Root {
                     self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search(scope, wcx));
                 }
             }
+            Pane::CommandBar => self.with_part(menus::at, window, cx, |m, wcx| m.tools_mut().enter(wcx.window, wcx.cx)),
             Pane::Sidebar => self
                 .with_part(nav_pane::at, window, cx, |p, wcx| p.focus_sidebar(wcx.read.tab_only(), wcx.window, wcx.cx)),
             Pane::List => match halves {
@@ -87,6 +99,8 @@ fn current_pane(root: &Root, window: &Window, cx: &gpui::App) -> Pane {
         Pane::Address
     } else if search.search_focused(window, cx) || search.filter_focused(window, cx) {
         Pane::Filter
+    } else if root.bars.menus().tools().focus_handle().is_focused(window) {
+        Pane::CommandBar
     } else if root.panes.pane().sidebar_focus().is_focused(window) {
         Pane::Sidebar
     } else if root.panes.preview().pane_focused(window, cx) {
@@ -100,16 +114,22 @@ fn current_pane(root: &Root, window: &Window, cx: &gpui::App) -> Pane {
     }
 }
 
-/// Whether `pane` is shown and can take the keyboard (`tab_only`: full screen with the current tab only).
-fn pane_available(tabs: &Tabs, tab_only: bool, pane: Pane, cx: &gpui::App) -> bool {
-    let tab = tabs.strip().active_tab();
-    match pane {
-        Pane::Address => !tab_only,
-        Pane::Filter => !tab_only && tab.content().list().is_some(),
-        Pane::Sidebar => !tab_only && SettingsStore::read(cx).layout.show_sidebar,
-        Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
-        Pane::Second => tabs.other_half().is_some(),
-        Pane::Preview => !tab_only && SettingsStore::read(cx).layout.show_preview,
-        Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),
+impl Root {
+    /// Whether `pane` is shown and can take the keyboard.
+    fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
+        let tabs = &self.workspace.tabs;
+        // Full screen with the current tab only.
+        let tab_only = self.bars.frame().tab_only();
+        let tab = tabs.strip().active_tab();
+        match pane {
+            Pane::Address => !tab_only,
+            Pane::Filter => !tab_only && tab.content().list().is_some(),
+            Pane::CommandBar => self.win_read().command_bar_shown(cx) && !super::toolbar_groups::stops(cx).is_empty(),
+            Pane::Sidebar => !tab_only && SettingsStore::read(cx).layout.show_sidebar,
+            Pane::List => tab.content().list().is_some() || tabs.other_half().is_some(),
+            Pane::Second => tabs.other_half().is_some(),
+            Pane::Preview => !tab_only && SettingsStore::read(cx).layout.show_preview,
+            Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),
+        }
     }
 }
