@@ -1,6 +1,7 @@
 //! The active column: the tab's folder as the list's own rows. The rows are the details view's with only the name
 //! column, laid out without a column header, in the column's rectangle of the strip; so the list's selection, cursor,
-//! rename (F2), rubber band, drag and drop, icons, tags and cut items work on it as in the details view. What the
+//! rename (F2), rubber band, drag and drop, icons, tags, cut items and the groups of "Group by" with their heads work
+//! on it as in the details view. What the
 //! mouse does on it goes to the list's own rows. A folder's row ends in a small arrow.
 
 use crate::theme as tc;
@@ -59,7 +60,7 @@ impl ActiveColumn {
         self.pressed
     }
 
-    /// Paints the column: its ground, the list's rows, the folders' arrows, the rubber band, the list's message
+    /// Paints the column: its ground, the list's rows and groups' heads, the folders' arrows, the rubber band, the list's message
     /// for an empty folder and the scroll bar.
     pub(crate) fn paint(
         &mut self,
@@ -80,7 +81,7 @@ impl ActiveColumn {
         cols.push(ShownColumn { column: ColumnId::NAME, spec: &columns::NAME, x: 0.0, width: name });
         // No column header: the rows start below the column's margin.
         let top = m::LIST_MARGIN;
-        let layout = Layout::Details { row_h, top, width, groups: Default::default() };
+        let layout = Layout::Details { row_h, top, width, groups: vcx.group_starts() };
         let core = &mut *vcx.core;
         let n = core.shown().view().len();
         core.viewport_mut().scroll_mut().update(layout.content_size(n, body.size()), body.size());
@@ -96,6 +97,7 @@ impl ActiveColumn {
         if core.pointer().band.is_none() {
             let on = over && body.contains(pointer) && !core.viewport().scroll().on_bar(pointer);
             core.pointer_mut().hovered = if on { layout.hit(pointer - origin, n) } else { None };
+            core.pointer_mut().group = if over { core.group_hit(pointer) } else { None };
         }
         let viewport = Rect::from_min_size(core.viewport().scroll().offset, body.size());
         let frame = Frame { layout, origin, viewport, clip: body };
