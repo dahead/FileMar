@@ -109,6 +109,8 @@ impl TaskList {
                 handover.record(task, undo);
             }
         }
+        // A search leaves neither a finished card nor a record: the list that started it shows the result.
+        self.tasks.retain(|t| !t.is_finished() || t.text().kind.leaves_record());
         ended
     }
 
@@ -123,10 +125,11 @@ impl TaskList {
         &self.total
     }
 
-    /// Overall progress of the running operations (0..=1), by bytes where known.
+    /// Overall progress of the running operations (0..=1), by bytes where known; a search has no total and counts
+    /// for nothing.
     pub(crate) fn fraction(&self) -> f32 {
         let (mut done, mut total, mut items_done, mut items_total) = (0u64, 0u64, 0u64, 0u64);
-        for t in self.running() {
+        for t in self.running().filter(|t| !t.text().kind.finds()) {
             let s = t.progress().snapshot();
             done += s.done_bytes;
             total += s.total_bytes;
@@ -137,9 +140,9 @@ impl TaskList {
         if t == 0 { 0.0 } else { (d as f64 / t as f64).min(1.0) as f32 }
     }
 
-    /// Still counting what to do (no totals yet).
+    /// Still counting what to do (no totals yet), or only searches run (they have none).
     pub(crate) fn is_indeterminate(&self) -> bool {
-        self.running().all(|t| t.progress().snapshot().phase == transfer::Phase::Scanning)
+        self.running().all(|t| t.text().kind.finds() || t.progress().snapshot().phase == transfer::Phase::Scanning)
     }
 
     /// One line for the status bar.
@@ -156,10 +159,16 @@ impl TaskList {
                 0 => t("ops.all_file_operations_done").to_owned(),
                 n => tn!("ops.file_operations_finished_errors", n),
             },
-            1 => {
-                let task = self.running().next().map_or("", Task::title);
-                format!("{task} · {}", filemar_ui_base::format::percent_text(self.fraction()))
-            }
+            1 => match self.running().next() {
+                // A search says what it found, it has no percentage.
+                Some(task) if task.text().kind.finds() => {
+                    format!("{} · {}", task.title(), super::card::found(task.progress().snapshot()))
+                }
+                task => {
+                    let title = task.map_or("", Task::title);
+                    format!("{title} · {}", filemar_ui_base::format::percent_text(self.fraction()))
+                }
+            },
             n => tf!("ops.operations_percent", n, (self.fraction() * 100.0).floor() as u32),
         };
         match waiting {

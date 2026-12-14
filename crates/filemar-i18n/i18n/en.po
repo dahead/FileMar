@@ -1960,6 +1960,12 @@ msgstr "Folders only"
 msgid "find.in_seconds"
 msgstr " in {} s"
 
+msgid "find.job_searched"
+msgstr "Searched for “{}”"
+
+msgid "find.job_searching"
+msgstr "Searching for “{}”"
+
 msgid "find.kind"
 msgstr "Kind"
 
@@ -2024,12 +2030,6 @@ msgstr "{} of {} items"
 
 msgid "find.size_value"
 msgstr "≥ {}"
-
-msgid "find.stop"
-msgstr "Stop"
-
-msgid "find.stop_searching_results_found"
-msgstr "Stop searching (the results found so far stay)"
 
 msgid "find.subfolders_off"
 msgstr "This folder only (click: search subfolders too)"

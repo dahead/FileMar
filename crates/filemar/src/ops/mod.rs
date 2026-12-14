@@ -37,7 +37,7 @@ use filemar_fs::path::ItemPath;
 use filemar_fs::transfer::JobId;
 pub(crate) use operations::Operations;
 use poll::POLL_INTERVAL;
-pub(crate) use spec::{JobBody, JobSpec};
+pub(crate) use spec::{JobBody, JobSpec, SearchJob, SearchWork};
 pub(crate) use task::{Ending, Task, TaskPhase};
 use task_list::DONE_SHOWN;
 pub(crate) use task_list::TaskList;

@@ -11,7 +11,6 @@ use crate::list::{FileList, Scope, ShownList};
 use crate::widgets::pen;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_i18n::t;
-use filemar_i18n::tr_mark;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Entity, Hsla, IntoElement, Subscription, Window};
@@ -226,42 +225,14 @@ pub(crate) fn cross(color: impl Into<Hsla>) -> impl IntoElement {
     })
 }
 
-/// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary right of the chips.
+/// "12 of 340 items", "120 found": the summary right of the chips while a filter applies. A search says how far it
+/// is in the status bar instead, so the chips and the buttons beside them keep their place while it runs.
 pub(crate) fn summary(list: &ShownList<'_>, out: &mut String) {
-    use filemar_ui_base::format::{decimal, thousands};
+    use filemar_ui_base::format::thousands;
     out.clear();
     let shown = list.shown_count();
     match list.search_scope() {
-        Some(scope) => {
-            if list.is_search_running() {
-                out.push_str(t(if scope.is_contents() {
-                    tr_mark!("find.searching_file_contents")
-                } else {
-                    tr_mark!("find.searching")
-                }));
-            }
-            let mut number = String::new();
-            thousands(shown as u64, &mut number);
-            out.push_str(&filemar_i18n::tn!("find.results", shown, number));
-            // Where the running search is, so it is plain that it goes on.
-            if let Some(location) = list.search_location() {
-                out.push_str(" · ");
-                out.push_str(&location);
-            }
-            if let Some(elapsed) = list.search_elapsed() {
-                let mut secs = String::new();
-                decimal(elapsed.as_secs_f64(), 1, &mut secs);
-                out.push_str(&filemar_i18n::tf!("find.in_seconds", secs));
-            }
-            // Folders left out: the hits may be incomplete.
-            let unreadable = list.search_unreadable().folders;
-            if unreadable > 0 {
-                let mut number = String::new();
-                thousands(unreadable, &mut number);
-                out.push_str(" · ");
-                out.push_str(&filemar_i18n::tn!("find.unreadable_folders", unreadable, number));
-            }
-        }
+        Some(_) => {}
         // A view that keeps every item counts the matches itself (FSN: in the whole scanned tree).
         None if let Some(found) = list.view_filter_matches() => {
             let mut number = String::new();

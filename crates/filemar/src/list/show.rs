@@ -29,6 +29,8 @@ pub(crate) struct StatusText {
     pub(crate) view: Option<String>,
     /// "Thumbnails ahead: 120 of 450" while thumbnails are made ahead.
     pub(crate) thumbnails: Option<String>,
+    /// "Searching … 120 results · src", "461 results in 9.6 s" while search results are shown.
+    pub(crate) search: Option<String>,
 }
 
 /// A tooltip over the list: the shown view's own, or the full name of a shortened one.
@@ -75,7 +77,7 @@ impl FileList {
 
 impl FileList {
     /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
-    /// timeline's date and unit, the thumbnails made ahead and the last message.
+    /// timeline's date and unit, the thumbnails made ahead, how far a search is and the last message.
     pub(in crate::list) fn status_text(&self, views: &ViewStates) -> StatusText {
         let mut number = String::new();
         filemar_ui_base::format::thousands(self.core.shown().view().len() as u64, &mut number);
@@ -122,6 +124,7 @@ impl FileList {
             below: self.deep_status(),
             view: self.read_view(views, |v, vcx| v.status(vcx)),
             thumbnails: self.ahead.status(),
+            search: self.search_status(),
         }
     }
 }

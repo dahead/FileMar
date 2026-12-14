@@ -151,7 +151,8 @@ pub fn content_search_where(
                 let mut scanner = Scanner::default();
                 loop {
                     let Ok((path, meta)) = rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
-                    if control.is_cancelled() || hits.load(Ordering::Relaxed) >= options.max_results {
+                    // Waits while the search is paused.
+                    if control.checkpoint().is_err() || hits.load(Ordering::Relaxed) >= options.max_results {
                         continue; // drain the queue so the walker can finish
                     }
                     if let Ok(Some(found)) = find_with(&path, &needle, &mut scanner)

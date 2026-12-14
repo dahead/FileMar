@@ -80,7 +80,16 @@ impl Job {
         kind: JobKind,
         work: impl FnOnce(&Control, &Progress) -> JobResult + Send + 'static,
     ) -> std::io::Result<Job> {
-        let control = Control::new();
+        Job::spawn_under(kind, Control::new(), work)
+    }
+
+    /// [`Job::spawn`] under `control`, which the caller shares: cancelling it there cancels the job, and the job's
+    /// Cancel cancels it there (a search the list that shows its hits can also stop).
+    pub fn spawn_under(
+        kind: JobKind,
+        control: Control,
+        work: impl FnOnce(&Control, &Progress) -> JobResult + Send + 'static,
+    ) -> std::io::Result<Job> {
         let progress = Arc::new(Progress::default());
         let end = Arc::new(Mutex::new(End::Running { notify: None }));
         let thread = {

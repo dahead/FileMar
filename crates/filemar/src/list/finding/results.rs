@@ -156,11 +156,6 @@ impl Results {
         self.elapsed
     }
 
-    /// Stops the running search, keeping the hits found so far.
-    pub(in crate::list) fn stop(&mut self) {
-        self.control.cancel();
-    }
-
     /// The folder the running search is in, for the text beside the hit count: below the searched folder relative
     /// to it (its own name for the folder itself).
     pub(in crate::list) fn location(&self) -> Option<String> {

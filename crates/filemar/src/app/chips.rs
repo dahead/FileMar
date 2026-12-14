@@ -1,5 +1,6 @@
 //! The quick filter chips: kind, size, date modified and file type, and the summary right of them that says what the
-//! list shows ("12 of 340 items", "Searching … 120 results") with Stop while a search runs. They stand in the
+//! filter shows ("12 of 340 items"); with search results "Save search" or "Edit search" (how far the search is,
+//! the status bar says). They stand in the
 //! command bar right of its filter field; while the command bar is hidden they slide in as a bar
 //! of their own below the navigation bar. Both open while the search box or the filter field has the keyboard, or a
 //! filter, quick filter or search is active.
@@ -84,7 +85,8 @@ pub(super) fn chips_row(list: &Entity<FileList>, p: &'static Palette, cx: &mut C
     row
 }
 
-/// Adds the summary (cut off first; with `grow` it takes the free width) and, while a search runs, Stop to `row`.
+/// Adds the summary (cut off first; with `grow` it takes the free width) and, with search results, "Save search" or
+/// "Edit search" to `row`.
 pub(super) fn add_summary(
     mut row: Div,
     list: &Entity<FileList>,
@@ -109,28 +111,9 @@ pub(super) fn add_summary(
             .text_color(p.text_secondary)
             .child(summary),
     );
+    // A running search says how far it is in the status bar and is stopped there, in the operations panel or with
+    // Esc: nothing here comes and goes with it.
     let search = list.read(cx).search_state();
-    if search.is_running() {
-        // A calm bar sliding along while the search goes on (its length is not known).
-        row = row.child(
-            div().flex_none().ml(px(8.0)).child(crate::widgets::controls::busy_indicator(m::SEARCH_BUSY_WIDTH, p)),
-        );
-        let stop_list = list.clone();
-        row = row.child(
-            chip_frame("stop_search", false, p)
-                .w(px(56.0))
-                .justify_center()
-                .ml(px(4.0))
-                .tooltip(Tooltip::text(t("find.stop_searching_results_found")))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    stop_list.update(cx, |l, cx| {
-                        l.stop_search();
-                        cx.notify();
-                    });
-                }))
-                .child(t("find.stop")),
-        );
-    }
     // A search can be kept as a saved search, a saved search's view edits its search.
     let action = search.kind().map(|kind| match kind {
         SearchKind::Saved => (crate::commands::Cmd::EditSavedSearch, t("find.edit_search")),

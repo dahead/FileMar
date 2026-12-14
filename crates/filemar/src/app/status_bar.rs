@@ -1,5 +1,5 @@
-//! The status bar as one part: each shown list's status (items, selection, free space, compare totals, the library's
-//! books below, the timeline's date, the thumbnails made ahead and its message; split where a split view's halves
+//! The status bar as one part: each shown list's status (items, selection, free space, how far a search is, compare
+//! totals, the library's books below, the timeline's date, the thumbnails made ahead and its message; split where a split view's halves
 //! meet), the file operations' message and summary, and the update's entry. The part owns the command Status bar. It
 //! keeps no state: the window hands it what other parts show in the bar ([`StatusInputs`]) and makes the bar a handle
 //! that moves the window.
@@ -108,6 +108,8 @@ impl StatusBar {
         let below =
             (text.below.zip(registry().deep_maker())).map(|(text, mode)| Self::below(text, mode, pane.clone(), p, wcx));
         let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
+        // It grows while the search runs: cut off at the end, before the parts after it are.
+        parts.extend(text.search.map(|text| div().min_w_0().truncate().child(text).into_any_element()));
         parts.extend(below.map(IntoElement::into_any_element));
         parts.extend(compare.map(IntoElement::into_any_element));
         parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));

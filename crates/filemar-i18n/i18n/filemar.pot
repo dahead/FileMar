@@ -1960,6 +1960,12 @@ msgstr ""
 msgid "find.in_seconds"
 msgstr ""
 
+msgid "find.job_searched"
+msgstr ""
+
+msgid "find.job_searching"
+msgstr ""
+
 msgid "find.kind"
 msgstr ""
 
@@ -2023,12 +2029,6 @@ msgid "find.shown_of_items"
 msgstr ""
 
 msgid "find.size_value"
-msgstr ""
-
-msgid "find.stop"
-msgstr ""
-
-msgid "find.stop_searching_results_found"
 msgstr ""
 
 msgid "find.subfolders_off"

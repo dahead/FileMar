@@ -1960,6 +1960,12 @@ msgstr "Nur Ordner"
 msgid "find.in_seconds"
 msgstr " in {} s"
 
+msgid "find.job_searched"
+msgstr "Gesucht nach „{}“"
+
+msgid "find.job_searching"
+msgstr "Suche nach „{}“"
+
 msgid "find.kind"
 msgstr "Art"
 
@@ -2024,12 +2030,6 @@ msgstr "{} von {} Elementen"
 
 msgid "find.size_value"
 msgstr "≥ {}"
-
-msgid "find.stop"
-msgstr "Stopp"
-
-msgid "find.stop_searching_results_found"
-msgstr "Suche beenden (die bisher gefundenen Ergebnisse bleiben)"
 
 msgid "find.subfolders_off"
 msgstr "Nur dieser Ordner (Klick: Unterordner mit durchsuchen)"

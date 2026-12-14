@@ -62,7 +62,7 @@ impl FileList {
         let run =
             found.ok_or(ReadError::SavedSearchGone).and_then(|saved| Ok((saved_root(&saved, shown.as_ref())?, saved)));
         match run {
-            Ok((root, saved)) => self.run_saved(saved, root),
+            Ok((root, saved)) => self.run_saved(saved, root, cx),
             Err(error) => {
                 drop(self.finding.take_results());
                 self.browsing.fail(error);
@@ -84,7 +84,7 @@ impl FileList {
         if changed {
             // A folder that is missing now or on a server: the view says so when it is shown again.
             if let Ok(root) = saved_root(&now, self.search_shown()) {
-                self.run_saved(now, root);
+                self.run_saved(now, root, cx);
             }
         } else if let Some(r) = self.finding.results_mut() {
             r.set_saved(now);

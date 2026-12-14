@@ -1,5 +1,6 @@
 //! Search results in the list: searching the shown folder's subfolders by name (Ctrl+Shift+F) or by content
-//! (Ctrl+Shift+I) replaces the items with the hits ([`Results`]), streamed from a worker. Leaving the search shows the
+//! (Ctrl+Shift+I) replaces the items with the hits ([`Results`]), streamed from a job of the operations panel that
+//! the window starts ([`ListEvent::SearchStarted`]). Leaving the search shows the
 //! folder again (from the list's cache, at once). A saved search's view shows the same kind of results, searched below
 //! the saved search's folder.
 
@@ -7,16 +8,17 @@ use super::search_worker::{self, Job};
 use super::{Results, Scope};
 use crate::list::read_error::ReadError;
 use crate::list::view_states::ViewStates;
-use crate::list::{Cleared, FileList};
+use crate::list::{Cleared, FileList, ListEvent};
+use crate::ops::SearchJob;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
-use filemar_fs::search::{SavedSearch, SearchOptions, Unreadable};
+use filemar_fs::search::{SavedSearch, SearchOptions};
+use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::notice::Notice;
 use gpui::Context;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
-use std::time::Duration;
 
 /// The search whose results the list shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +39,6 @@ pub(crate) enum SearchKind {
 }
 
 impl SearchState {
-    pub(crate) fn is_running(self) -> bool {
-        matches!(self, SearchState::Running(_))
-    }
-
     /// Where the shown search comes from.
     pub(crate) fn kind(self) -> Option<SearchKind> {
         match self {
@@ -62,24 +60,47 @@ impl FileList {
         self.finding.results().map(Results::scope)
     }
 
-    /// How long the finished search took.
-    pub(crate) fn search_elapsed(&self) -> Option<Duration> {
-        self.finding.results().and_then(Results::elapsed)
-    }
-
-    /// The folders the finished search could not read.
-    pub(crate) fn search_unreadable(&self) -> Unreadable {
-        self.finding.results().map(Results::unreadable).unwrap_or_default()
-    }
-
     pub(crate) fn is_search_running(&self) -> bool {
         self.info().is_search_running()
     }
 
-    /// The folder the running search is in, for the text beside the hit count: below the searched folder relative
-    /// to it (its own name for the folder itself).
-    pub(crate) fn search_location(&self) -> Option<String> {
-        self.finding.results()?.location()
+    /// "Searching subfolders … 120 results · src", "461 results in 9.6 s · 1 folder could not be read": how far the
+    /// shown search is, for the status bar.
+    pub(crate) fn search_status(&self) -> Option<String> {
+        use filemar_ui_base::format::{decimal, thousands};
+        let results = self.finding.results()?;
+        let mut out = String::new();
+        if results.is_running() {
+            out.push_str(t(if results.scope().is_contents() {
+                tr_mark!("find.searching_file_contents")
+            } else {
+                tr_mark!("find.searching")
+            }));
+        }
+        // The hits as found, before the filter and the quick filters narrow them.
+        let found = self.core.shown().order().len();
+        let mut number = String::new();
+        thousands(found as u64, &mut number);
+        out.push_str(&filemar_i18n::tn!("find.results", found, number));
+        // Where the running search is, so it is plain that it goes on.
+        if let Some(location) = results.location() {
+            out.push_str(" · ");
+            out.push_str(&location);
+        }
+        if let Some(elapsed) = results.elapsed() {
+            let mut secs = String::new();
+            decimal(elapsed.as_secs_f64(), 1, &mut secs);
+            out.push_str(&filemar_i18n::tf!("find.in_seconds", secs));
+        }
+        // Folders left out: the hits may be incomplete.
+        let unreadable = results.unreadable().folders;
+        if unreadable > 0 {
+            number.clear();
+            thousands(unreadable, &mut number);
+            out.push_str(" · ");
+            out.push_str(&filemar_i18n::tn!("find.unreadable_folders", unreadable, number));
+        }
+        Some(out)
     }
 
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
@@ -94,13 +115,13 @@ impl FileList {
             self.leave_search(views, cx);
             return;
         }
-        self.run_search(scope, query);
+        self.run_search(scope, query, cx);
         self.watch_folder(cx);
         cx.notify();
     }
 
     /// Starts a search for a non-empty query (hidden items as shown in the list).
-    pub(in crate::list) fn run_search(&mut self, scope: Scope, query: &str) {
+    pub(in crate::list) fn run_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
         let Some(root) = self.core.place().cloned() else { return };
         if root.is_remote() {
             // Searching reads every folder and file below: not over a server connection (the filter works there).
@@ -119,11 +140,11 @@ impl FileList {
             Scope::Contents { .. } => Job::Contents(query.to_owned()),
             Scope::Folder | Scope::Names => Job::Names(query.to_owned()),
         };
-        self.begin_results(scope, query, root, None, job, options);
+        self.begin_results(scope, query, root, None, job, options, cx);
     }
 
     /// Starts the search of the saved search `saved` below its folder `root` (the list shows its view).
-    pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch, root: Place) {
+    pub(in crate::list) fn run_saved(&mut self, saved: SavedSearch, root: Place, cx: &mut Context<Self>) {
         let scope = match saved.content.trim().is_empty() {
             true => Scope::Names,
             false => Scope::Contents { subfolders: saved.subfolders },
@@ -131,10 +152,12 @@ impl FileList {
         let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
         let saved = Box::new(saved);
         let job = Job::Saved(saved.clone());
-        self.begin_results(scope, "", root, Some(saved), job, options);
+        self.begin_results(scope, "", root, Some(saved), job, options, cx);
     }
 
-    /// Empties the list and starts `job` below `root` on a worker; the hits stream in ([`Self::receive_search`]).
+    /// Empties the list and asks the window to start `job` below `root` as a job of the operations panel; the hits
+    /// stream in ([`Self::receive_search`]).
+    #[expect(clippy::too_many_arguments, reason = "the search's parts as its two callers have them")]
     fn begin_results(
         &mut self,
         scope: Scope,
@@ -143,6 +166,7 @@ impl FileList {
         saved: Option<Box<SavedSearch>>,
         job: Job,
         options: SearchOptions,
+        cx: &mut Context<Self>,
     ) {
         // The read stops; the error, the message and the folder colors go.
         self.clear_items(Cleared::Search);
@@ -150,8 +174,14 @@ impl FileList {
         self.core.viewport_mut().scroll_mut().reset_to = Some(filemar_ui_base::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
-        search_worker::spawn(self, &root, job, options, control.clone(), tx);
+        let what = match &saved {
+            Some(saved) => saved.name.clone(),
+            None => query.to_owned(),
+        };
+        let run = search_worker::work(self, &root, job, options, tx);
+        let search = SearchJob { root: root.to_path(), what, control: control.clone(), run };
         self.finding.set_results(Results::new(scope, query, root, saved, rx, control));
+        cx.emit(ListEvent::SearchStarted(search));
     }
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
@@ -165,13 +195,6 @@ impl FileList {
         self.show_folder(views, place, cx);
         self.finding.put_find(find);
         self.rebuild_view();
-    }
-
-    /// Stops a running search, keeping the hits found so far.
-    pub(crate) fn stop_search(&mut self) {
-        if let Some(r) = self.finding.results_mut() {
-            r.stop();
-        }
     }
 
     /// Takes the hits found since the last call; returns whether anything changed.

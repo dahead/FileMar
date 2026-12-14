@@ -18,7 +18,9 @@ use crate::commands::Cmd;
 use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::dialogs::connect_server::ServerLogin;
 use crate::list::{ListEvent, ListPane};
+use crate::ops::JobSpec;
 use crate::tabs::TabId;
+use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_view::view_cx::ViewEvent;
 use gpui::{AppContext as _, Context, Window};
 
@@ -54,6 +56,11 @@ impl Root {
                 self.with_part(workspace::at, window, cx, |w, wcx| w.search_in_new_tab(folder, scope, query, wcx));
                 // Typing goes on in the search box, now for the new tab.
                 self.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx));
+            }
+            // A search changes no file: it has no conflicts to decide.
+            ListEvent::SearchStarted(search) => {
+                let policy = ConflictPolicy::Fixed(Resolution::Skip);
+                crate::ops::start_job(JobSpec::Search(search.clone()), policy, &self.id, cx);
             }
             ListEvent::View(ViewEvent::OpenInNewTab(place)) => {
                 let (place, look) = (place.clone(), list.read(cx).own_look());

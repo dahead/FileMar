@@ -41,6 +41,54 @@ pub(crate) enum JobSpec {
     /// Reads a folder with everything below it ahead: thumbnails into the system's thumbnail cache, tagged items
     /// into the tag index (core's `folder_scan`).
     Scan(filemar_core::folder_scan::FolderScan),
+    /// Searches below a folder for a list, which shows the hits (in the scans' lane, gone as soon as it ends).
+    Search(SearchJob),
+}
+
+/// A search below a folder that a list started and shows the hits of ([`JobSpec::Search`]).
+#[derive(Clone)]
+pub(crate) struct SearchJob {
+    /// The folder searched below.
+    pub(crate) root: PathBuf,
+    /// What is searched for, as the card names it: the typed text or the saved search's name.
+    pub(crate) what: String,
+    /// The list's control of the search: its Stop and the card's Cancel both end it.
+    pub(crate) control: Control,
+    pub(crate) run: SearchWork,
+}
+
+/// The search itself, run once on the job's thread with its control and progress. Dropped without running (the
+/// job did not start), it drops what it sends the hits through, so the list sees the search end.
+#[derive(Clone)]
+pub(crate) struct SearchWork(std::sync::Arc<std::sync::Mutex<Option<Box<SearchRun>>>>);
+
+/// What a [`SearchWork`] runs.
+type SearchRun = dyn FnOnce(&Control, &Progress) + Send;
+
+impl SearchWork {
+    pub(crate) fn new(run: impl FnOnce(&Control, &Progress) + Send + 'static) -> Self {
+        SearchWork(std::sync::Arc::new(std::sync::Mutex::new(Some(Box::new(run)))))
+    }
+
+    /// Runs the search, the first time only.
+    fn run(&self, control: &Control, progress: &Progress) {
+        let run = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        if let Some(run) = run {
+            run(control, progress);
+        }
+    }
+}
+
+impl std::fmt::Debug for SearchJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SearchJob").field("root", &self.root).field("what", &self.what).finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for SearchWork {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SearchWork")
+    }
 }
 
 /// The work of a job that another module defines (an rsync run), called once on the job's thread.
@@ -96,6 +144,7 @@ impl JobSpec {
             JobSpec::Restore { ids } | JobSpec::Purge { scope: PurgeScope::Items(ids), .. } => ids.is_empty(),
             JobSpec::HardLinks { pairs } => pairs.is_empty(),
             JobSpec::Scan(scan) => scan.parts.is_empty(),
+            JobSpec::Search(_) => false,
             JobSpec::Purge { scope: PurgeScope::All, .. } | JobSpec::Rsync { .. } => false,
         }
     }
@@ -121,6 +170,7 @@ impl JobSpec {
             JobSpec::Restore { .. } => JobKind::Restore,
             JobSpec::HardLinks { .. } => JobKind::HardLinks,
             JobSpec::Scan(_) => JobKind::Scan,
+            JobSpec::Search(_) => JobKind::Search,
         }
     }
 
@@ -144,6 +194,7 @@ impl JobSpec {
             JobSpec::Restore { .. } => Vec::new(),
             JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
             JobSpec::Scan(scan) => vec![scan.root.to_path_buf()],
+            JobSpec::Search(search) => vec![search.root.clone()],
         };
         match self {
             JobSpec::Op(OpRequest::Transfer { target, .. }) => paths.push(target.to_path_buf()),
@@ -226,6 +277,11 @@ impl JobSpec {
                     JobResult { outcome: scan.run(&ports, c, p), undo: None }
                 })
             }
+            JobSpec::Search(search) => Job::spawn_under(kind, search.control, move |c, p| {
+                p.set_phase(transfer::Phase::Running);
+                search.run.run(c, p);
+                JobResult::default()
+            }),
             JobSpec::Compare { files, folders, hidden, result } => {
                 let identity = ctx.files;
                 let reader = platform.dir_reader();
@@ -337,6 +393,10 @@ impl JobSpec {
                 let what = what(&[scan.root.to_path_buf()]);
                 let detail = tf!("ops.in_x", scan.root.as_path().display());
                 (tf!("scan.scanning", what), tf!("scan.scanned", what), detail, Vec::new())
+            }
+            JobSpec::Search(search) => {
+                let detail = tf!("ops.in_x", search.root.display());
+                (tf!("find.job_searching", search.what), tf!("find.job_searched", search.what), detail, Vec::new())
             }
             JobSpec::Compare { files, folders, .. } if !folders.is_empty() => {
                 let all: Vec<PathBuf> = folders.iter().chain(files).map(|p| p.to_path_buf()).collect();

@@ -661,6 +661,19 @@ bearbeiten“. Solange die Suche läuft, ändert sich der Text laufend, und die 
 - Die Suche läuft als normaler Job: sie erscheint bei den laufenden Vorgängen mit Fortschritt und lässt sich dort
   abbrechen wie andere Jobs.
 
+Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert:
+
+- **Filterleiste:** neben den Chips steht während einer Suche nur noch „Suche speichern“ bzw. „Suche bearbeiten“;
+  Stand, Ladebalken und „Stopp“ sind dort weg. Ohne Suche zeigt sie wie bisher „12 von 340 Elementen“ beim Filtern.
+- **Statusleiste:** ein eigener Teil hinter der Anzahl der Elemente: „Suche läuft … 120 Ergebnisse · src/foo“, danach
+  „461 Ergebnisse in 9,6 s · 1 Ordner konnte nicht gelesen werden“. Er wird zuerst abgeschnitten, wenn der Platz fehlt.
+- **Job:** jede Suche (Namen, Inhalt, gespeicherte Suche) läuft als Job „Suche nach „…““ in der eigenen Spur der
+  Scans: sie wartet auf keinen Job und hält keinen auf. Karte und Jobs-Ansicht zeigen „n Ergebnisse“ und den Ordner,
+  in dem sie gerade sucht, mit Pause und Abbrechen; die Zeile der Jobs in der Statusleiste nennt sie ohne Prozent.
+  Abbrechen behält die gefundenen Treffer. Endet die Suche, verschwindet ihr Job sofort, ohne fertige Karte und ohne
+  Eintrag bei den erledigten Jobs: das Ergebnis steht in der Statusleiste, und bei jeder Pause im Tippen beginnt eine
+  neue Suche. Die Karte erscheint wie bei jedem Job erst nach 1,5 s.
+
 ## 22. Suche: mit „Zurück“ zu den Ergebnissen
 
 Nach einer Suche (Namen oder Inhalt, über das Suchfeld oben rechts) und dem Öffnen eines Treffers oder dem Wechsel in

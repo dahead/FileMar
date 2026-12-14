@@ -10,9 +10,9 @@
 //! - Which waiting jobs may start ([`plan`]): a job waits while an earlier running or waiting job shares one of its
 //!   drives (first come, first served per drive). A job paused by the user frees its drives; a held job neither
 //!   runs nor blocks; a finished one is ignored. "Start now" is the caller starting a job without asking.
-//! - Scans have a lane of their own ([`JobKind::holds_drives`]): a scan of a folder (thumbnails and tags read ahead)
-//!   only reads, in the background, and may take hours on a whole drive. It holds no drive, so it starts at once,
-//!   waits for no job and keeps no job waiting; several scans run side by side.
+//! - Scans and searches have a lane of their own ([`JobKind::holds_drives`]): a scan of a folder (thumbnails and tags
+//!   read ahead) or a search below it only reads, in the background, and a scan may take hours on a whole drive. It
+//!   holds no drive, so it starts at once, waits for no job and keeps no job waiting; several run side by side.
 //! - A small job slips through ([`Totals::is_small`]): once its sources are counted and they are small, it starts at
 //!   once.
 
@@ -59,6 +59,9 @@ pub enum JobKind {
     HardLinks,
     /// Read a folder with everything below it ahead (thumbnails, tags), in the scans' own lane.
     Scan,
+    /// Search below a folder by name, content or a saved search's criteria, in the scans' lane; the list that
+    /// started it shows the hits.
+    Search,
 }
 
 impl JobKind {
@@ -78,6 +81,7 @@ impl JobKind {
             JobKind::Links => "links",
             JobKind::HardLinks => "hard links",
             JobKind::Scan => "scan",
+            JobKind::Search => "search",
         }
     }
 
@@ -93,12 +97,12 @@ impl JobKind {
             // Within one drive (or one server) a move is a rename.
             JobKind::Op(OpKind::Move) => drives.len() > 1,
             JobKind::Op(OpKind::Trash) | JobKind::Restore | JobKind::Links | JobKind::HardLinks => false,
-            JobKind::Scan => false,
+            JobKind::Scan | JobKind::Search => false,
         }
     }
 
     /// Whether a job of this kind holds the drives it works on while it runs, so later jobs on them wait. A scan
-    /// does not: it runs in a lane of its own, beside the file operations.
+    /// and a search do not: they run in a lane of their own, beside the file operations.
     pub fn holds_drives(self) -> bool {
         match self {
             JobKind::Op(_)
@@ -110,13 +114,26 @@ impl JobKind {
             | JobKind::Restore
             | JobKind::Links
             | JobKind::HardLinks => true,
-            JobKind::Scan => false,
+            JobKind::Scan | JobKind::Search => false,
         }
     }
 
     /// Whether a finished job's card stays until it is closed: it holds the answer (a comparison).
     pub fn keeps_card(self) -> bool {
         self == JobKind::Compare
+    }
+
+    /// Whether a job of this kind goes as soon as it ends, without a finished card and without a record among the
+    /// finished jobs: a search, whose result the list that started it shows (a search runs again with every pause
+    /// in typing).
+    pub fn leaves_record(self) -> bool {
+        self != JobKind::Search
+    }
+
+    /// Whether a job of this kind finds items instead of working through counted ones: its progress is the number
+    /// found so far (done items, no totals) and the folder it is in.
+    pub fn finds(self) -> bool {
+        self == JobKind::Search
     }
 }
 

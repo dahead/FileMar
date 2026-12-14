@@ -143,7 +143,7 @@ impl FileList {
         }
         if let Some(r) = self.finding.results() {
             let (scope, query) = (r.scope(), r.query().to_owned());
-            self.run_search(scope, &query);
+            self.run_search(scope, &query, cx);
             cx.notify();
             return;
         }

@@ -1,13 +1,16 @@
-//! The search threads: they walk below the searched folder, collect the hits in batches with their folders
-//! interned, and report the folder they are in, so the window shows that the search is still running and where.
+//! The search's work, run as a job of the operations panel ([`work`]): it walks below the searched folder, collects
+//! the hits in batches with their folders interned, and reports the folder it is in, so the window shows that the
+//! search is still running and where; the job's progress counts the hits and names that folder.
 
 use super::results::{HitDir, HitFolder};
 use crate::list::FileList;
+use crate::ops::SearchWork;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::search::{self, LineMatch, SavedSearch, SearchOptions, Unreadable};
+use filemar_fs::transfer::Progress;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -50,7 +53,7 @@ pub(super) enum Job {
 }
 
 /// Collects hits into batches and interns their folders; shared by the content search's worker threads.
-struct Collector {
+struct Collector<'a> {
     root: PathBuf,
     dirs: HashMap<PathBuf, HitDir>,
     batch: Batch,
@@ -58,9 +61,11 @@ struct Collector {
     last_folder: Option<Instant>,
     tx: Sender<Msg>,
     wake: crate::list::loader::Wake,
+    /// The job's progress: the hits found and the folder the search is in.
+    progress: &'a Progress,
 }
 
-impl Collector {
+impl Collector<'_> {
     /// Adds the hit `name` in folder `parent`.
     fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_fs::listing::ItemMeta, matched: Option<LineMatch>) {
         // Looked up by reference: most hits share a folder seen before, which costs no allocation.
@@ -79,6 +84,7 @@ impl Collector {
         if let Some(m) = matched {
             self.batch.matches.push(m);
         }
+        self.progress.add_items(1);
         if self.batch.listing.len() >= BATCH_HITS || self.last_send.elapsed() >= BATCH_TIME {
             self.flush();
         }
@@ -90,6 +96,7 @@ impl Collector {
             return;
         }
         self.last_folder = Some(Instant::now());
+        self.progress.set_current(dir);
         if self.tx.send(Msg::Folder(dir.to_path_buf())).is_ok() {
             (self.wake)();
         }
@@ -120,21 +127,14 @@ fn on_new_folder(mut f: impl FnMut(&Path)) -> impl FnMut(&Path) {
     }
 }
 
-/// Starts the search thread for `job` below `root`.
-pub(super) fn spawn(
-    list: &FileList,
-    root: &Place,
-    job: Job,
-    options: SearchOptions,
-    control: Control,
-    tx: Sender<Msg>,
-) {
+/// The search for `job` below `root`, to run as a job under the control of the list's results; its messages go to
+/// `tx`. A search that never runs drops `tx`, which ends it in the list.
+pub(super) fn work(list: &FileList, root: &Place, job: Job, options: SearchOptions, tx: Sender<Msg>) -> SearchWork {
     let reader = filemar_platform::current().dir_reader();
     // Names and contents are searched in a folder on this computer only (not inside an archive).
     let (local, root) = (root.local_folder().cloned(), root.to_path());
     let wake = list.link.wake();
-    let (failed, wake_failed) = (tx.clone(), wake.clone());
-    let started = filemar_ui_base::worker::spawn("search", move || {
+    SearchWork::new(move |control: &Control, progress: &Progress| {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),
             dirs: HashMap::new(),
@@ -143,6 +143,7 @@ pub(super) fn spawn(
             last_folder: None,
             tx: tx.clone(),
             wake: wake.clone(),
+            progress,
         }));
         let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
         let mut entered = on_new_folder(|dir| lock().entered(dir));
@@ -150,7 +151,7 @@ pub(super) fn spawn(
             Job::Names(query) => match (TextFilter::new(&query), &local) {
                 (Some(filter), Some(local)) => {
                     let (mut hits, mut lower) = (0, String::new());
-                    search::walk(local, reader.as_ref(), &options, &control, &mut |dir, name, meta| {
+                    search::walk(local, reader.as_ref(), &options, control, &mut |dir, name, meta| {
                         entered(dir);
                         lower.clear();
                         lower.extend(name.to_string_lossy().chars().flat_map(char::to_lowercase));
@@ -174,19 +175,19 @@ pub(super) fn spawn(
                         lock().add(parent, name, hit.meta, Some(hit.found.clone()));
                     };
                     let reader = reader.as_ref();
-                    search::content_search_where(local, &query, reader, &options, &control, &mut accept, &add_hit)
+                    search::content_search_where(local, &query, reader, &options, control, &mut accept, &add_hit)
                         .unreadable
                 }
                 None => Unreadable::default(),
             },
             Job::Saved(saved) => match &local {
                 Some(local) => {
-                    let mut progress = |dir: &LocalPath| lock().entered(dir);
+                    let mut in_folder = |dir: &LocalPath| lock().entered(dir);
                     let add_hit = |hit: filemar_fs::search::SavedHit<'_>| {
                         lock().add(hit.dir, hit.name, hit.meta, hit.found.cloned());
                     };
                     let max = options.max_results;
-                    search::run_saved_search(&saved, local, reader.as_ref(), max, &control, &mut progress, &add_hit)
+                    search::run_saved_search(&saved, local, reader.as_ref(), max, control, &mut in_folder, &add_hit)
                         .unreadable
                 }
                 None => Unreadable::default(),
@@ -195,9 +196,5 @@ pub(super) fn spawn(
         lock().flush();
         let _ = tx.send(Msg::Done(unreadable));
         wake();
-    });
-    // Without its thread the search ends at once instead of running for ever.
-    if !started && failed.send(Msg::Done(Unreadable::default())).is_ok() {
-        wake_failed();
-    }
+    })
 }

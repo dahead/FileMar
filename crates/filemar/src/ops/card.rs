@@ -214,6 +214,9 @@ pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
         }
         TaskPhase::Asking(_) => line.child(look::dot(Tone::Warning.color(p))).child(t("ops.waiting_decision")),
         TaskPhase::Waiting { .. } => line.child(waiting_text(task, cx)),
+        // A search counts what it found, it has nothing to count ahead.
+        TaskPhase::Running if task.text().kind.finds() => line.child(found(s)),
+        TaskPhase::Paused if task.text().kind.finds() => line.child(format!("{} · {}", t("ops.paused"), found(s))),
         TaskPhase::Running | TaskPhase::Paused if s.indeterminate() => line.child(t("ops.counting_items")),
         TaskPhase::Paused => line.child(format!("{} · {}", t("ops.paused"), counts(task, true))),
         TaskPhase::Running => {
@@ -278,6 +281,13 @@ pub(crate) fn waiting_text(task: &Task, cx: &App) -> String {
         },
         None => t("ops.waiting").to_owned(),
     }
+}
+
+/// "120 results": what a search found so far.
+pub(crate) fn found(s: &filemar_fs::transfer::ProgressSnapshot) -> String {
+    let mut text = String::new();
+    format::thousands(s.done_items, &mut text);
+    filemar_i18n::tn!("find.results", s.done_items, text)
 }
 
 /// "11,186 of 40,000", with `bytes` also " · 1.1 GB of 2.4 GB".

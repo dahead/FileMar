@@ -33,6 +33,8 @@ pub(crate) enum ListEvent {
     RemoteEdited(crate::remote_files::RemoteCopy),
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
     SearchInNewTab { scope: Scope, query: String },
+    /// A search started: the window runs it as a job of the operations panel (dropped unstarted, it ends at once).
+    SearchStarted(crate::ops::SearchJob),
 }
 
 impl EventEmitter<ListEvent> for FileList {}
