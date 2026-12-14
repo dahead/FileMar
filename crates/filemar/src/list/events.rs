@@ -2,6 +2,7 @@
 
 use super::FileList;
 use super::Scope;
+use filemar_core::navigation::{HistoryStep, SearchStep};
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::Place;
 use filemar_fs::server::RemotePath;
@@ -10,8 +11,12 @@ use gpui::{EventEmitter, Pixels, Point};
 
 /// What the list tells its tab or window.
 pub(crate) enum ListEvent {
-    /// The list opened another place by itself (double click, Backspace, Enter): record it in the history.
-    Navigated { from: Place, to: Place },
+    /// The list opened another place by itself (double click, Backspace, Enter), or a search typed into its box
+    /// started in the folder it shows: record it in the history.
+    Navigated { from: HistoryStep, to: HistoryStep },
+    /// The list left the typed search `0` for the folder it searched below (its text was cleared, the scope set to
+    /// filter): the history takes it as a step back to that folder.
+    SearchLeft(SearchStep),
     /// The list shows this place (any reason; also when its read found it to be another kind of place).
     Shown(Place),
     /// The list's look changed (view, zoom, sort order, grouping, columns): its tab keeps it.

@@ -10,6 +10,7 @@ use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::watch::{Changed, FolderWatch, Listener};
+use filemar_core::navigation::HistoryStep;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::Listing;
 use filemar_fs::path::Place;
@@ -23,12 +24,20 @@ use std::path::Path;
 
 impl FileList {
     /// Shows `place` (from the cache at once, else read in the background) and records the navigation for the
-    /// tab's history ([`ListEvent::Navigated`]).
+    /// tab's history ([`ListEvent::Navigated`]), from the search whose results it showed or from its place.
     pub(in crate::list) fn navigate(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
-        let from = self.core.place().cloned();
+        let from = self.history_step();
         self.show_folder(views, place, cx);
         if let (Some(from), Some(to)) = (from, self.core.place()) {
-            cx.emit(ListEvent::Navigated { from, to: to.clone() });
+            cx.emit(ListEvent::Navigated { from, to: HistoryStep::Place(to.clone()) });
+        }
+    }
+
+    /// Shows the step `step` of the tab's history without recording it (back / forward): a place, or a search.
+    pub(in crate::list) fn show_step(&mut self, views: &mut ViewStates, step: HistoryStep, cx: &mut Context<Self>) {
+        match step {
+            HistoryStep::Place(place) => self.show_folder(views, place, cx),
+            HistoryStep::Search(search) => self.show_search(views, search, cx),
         }
     }
 
@@ -43,31 +52,8 @@ impl FileList {
     /// Shows `place` without recording it in the history (back / forward, first show).
     pub(in crate::list) fn show_folder(&mut self, views: &mut ViewStates, place: Place, cx: &mut Context<Self>) {
         filemar_ui_base::trace::begin(filemar_ui_base::trace::Stretch::ShowFolder);
-        // While the landscape still shows the folder being left: where its camera flies from.
-        self.broadcast(views, ListChange::Leaving(&place), cx);
-        if self.finding.in_search() {
-            // Search results are not cached (the folder's own items already are): no stash below.
-            self.core.set_place(None);
-        }
+        self.leave_shown(views, &place, cx);
         let case = filemar_platform::current().path_case();
-        // Browsing elsewhere lets the books selected below the folder go.
-        if !self.core.place().is_some_and(|shown| shown.same(&place, case)) {
-            self.deep_clear();
-        }
-        // An unloaded list stops being so with the rest of the browsing state below (`Lifecycle::FolderLeft`).
-        let unloaded = self.browsing.is_unloaded();
-        self.core.viewport_mut().scroll_mut().after_load = None;
-        // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
-        if !unloaded {
-            self.stash();
-        }
-        // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
-        // entered with the next folder's look must not read it.
-        self.core.forget_selection();
-        // After the stash, which keeps the compare result and the tag paths of a complete listing. A read of the folder
-        // shown so far (a first load the stash skipped, or a reload) belongs to that folder: it stops here, so none of
-        // its batches reach the next folder's items.
-        self.lifecycle(Lifecycle::FolderLeft);
         if let Some(Snapshot { core, annotations, .. }) = self.browsing.take_cached(&place, case) {
             self.core.set_place(Some(core.place));
             self.load_look(views, cx);
@@ -105,6 +91,38 @@ impl FileList {
             cx.emit(ListEvent::Shown(place.clone()));
         }
         cx.notify();
+    }
+
+    /// Leaves what the list shows for `place`: the folder goes into the cache, a finished search it showed is kept
+    /// with its hits ([`Self::keep_left_search`]), and the browsing state of what was shown goes.
+    pub(in crate::list) fn leave_shown(&mut self, views: &mut ViewStates, place: &Place, cx: &mut Context<Self>) {
+        // While the landscape still shows the folder being left: where its camera flies from.
+        self.broadcast(views, ListChange::Leaving(place), cx);
+        let in_search = self.finding.in_search();
+        self.keep_left_search();
+        if in_search {
+            // Search results are not cached as a folder (the folder's own items already are): no stash below.
+            self.core.set_place(None);
+        }
+        let case = filemar_platform::current().path_case();
+        // Browsing elsewhere lets the books selected below the folder go.
+        if !self.core.place().is_some_and(|shown| shown.same(place, case)) {
+            self.deep_clear();
+        }
+        // An unloaded list stops being so with the rest of the browsing state below (`Lifecycle::FolderLeft`).
+        let unloaded = self.browsing.is_unloaded();
+        self.core.viewport_mut().scroll_mut().after_load = None;
+        // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
+        if !unloaded {
+            self.stash();
+        }
+        // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
+        // entered with the next folder's look must not read it.
+        self.core.forget_selection();
+        // After the stash, which keeps the compare result and the tag paths of a complete listing. A read of the folder
+        // shown so far (a first load the stash skipped, or a reload) belongs to that folder: it stops here, so none of
+        // its batches reach the next folder's items.
+        self.lifecycle(Lifecycle::FolderLeft);
     }
 
     /// Registers the shown folder with the folder watcher (ZIP and virtual folders are not watched).

@@ -2,6 +2,7 @@
 //! contents in it or below it. The subfolders button is part of the scope, not a second setting beside it.
 
 use crate::commands::Cmd;
+use filemar_core::navigation::SearchScope;
 use filemar_i18n::t;
 
 /// What the search box does with its text.
@@ -85,6 +86,23 @@ impl Scope {
             Scope::Folder => Cmd::Filter,
             Scope::Names => Cmd::SearchSubfolders,
             Scope::Contents { .. } => Cmd::SearchContents,
+        }
+    }
+
+    /// How a search in this scope looks, as a step of the history keeps it (`None`: the filter, no search).
+    pub(crate) fn search(self) -> Option<SearchScope> {
+        match self {
+            Scope::Folder => None,
+            Scope::Names => Some(SearchScope::Names),
+            Scope::Contents { subfolders } => Some(SearchScope::Contents { subfolders }),
+        }
+    }
+
+    /// The scope of a search step of the history.
+    pub(crate) fn of_search(scope: SearchScope) -> Scope {
+        match scope {
+            SearchScope::Names => Scope::Names,
+            SearchScope::Contents { subfolders } => Scope::Contents { subfolders },
         }
     }
 

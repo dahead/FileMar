@@ -9,5 +9,7 @@ pub use favorites::{
     Favorite, FavoriteId, FavoriteList, FavoriteSlot, FavoriteTarget, Removed as RemovedFavorite, format_path_list,
     parse_path_list,
 };
-pub use history::{History, HistoryDirection, Recent, RecentEntry, RecentFiles, RecentPlaces};
+pub use history::{
+    History, HistoryDirection, HistoryStep, Recent, RecentEntry, RecentFiles, RecentPlaces, SearchScope, SearchStep,
+};
 pub use sidebar::{SectionLayout, SidebarSection, Visibility, move_entry};

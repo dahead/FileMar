@@ -8,7 +8,7 @@ use super::workspace::Workspace;
 use crate::list::Scope;
 use crate::tabs::OpenTab;
 use filemar_core::folder_view::Look;
-use filemar_core::navigation::HistoryDirection;
+use filemar_core::navigation::{HistoryDirection, HistoryStep};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::path::Place;
 use std::ffi::OsString;
@@ -37,9 +37,9 @@ impl Workspace {
         // frame), as with Back and Forward.
         if self.tabs.strip().active_tab().is_jobs() || place == Place::Jobs {
             let case = filemar_platform::current().path_case();
+            let from = self.current_step(wcx.cx);
             let tab = self.tabs.strip_mut().active_tab_mut();
-            let from = tab.place().clone();
-            tab.history_mut().navigated(Some(&from), &place, case);
+            tab.history_mut().navigated(Some(&from), &HistoryStep::Place(place.clone()), case);
             self.show_in_tab(self.tabs.strip().active(), place);
             wcx.request(WindowRequest::Notify);
             return;
@@ -69,10 +69,18 @@ impl Workspace {
         }
     }
 
-    /// `steps` steps back or forward in the active tab's history.
+    /// The step of its history the active tab is on: what its list says (the typed search whose results it shows,
+    /// or its place), else its place.
+    fn current_step(&self, cx: &gpui::App) -> HistoryStep {
+        let tab = self.tabs.strip().active_tab();
+        let step = tab.content().list().and_then(|list| list.read(cx).history_step());
+        step.unwrap_or_else(|| HistoryStep::Place(tab.place().clone()))
+    }
+
+    /// `steps` steps back or forward in the active tab's history: a place, or a search whose results come back.
     pub(super) fn history_jump(&mut self, direction: HistoryDirection, steps: usize, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+        let mut current = self.current_step(wcx.cx);
         let tab = self.tabs.strip_mut().active_tab_mut();
-        let mut current = tab.place().clone();
         let mut target = None;
         for _ in 0..steps.max(1) {
             let Some(next) = tab.history_mut().go(direction, current) else { break };
@@ -80,17 +88,17 @@ impl Workspace {
             target = Some(next);
         }
         let Some(target) = target else { return };
-        // Into or out of the jobs view: the tab swaps its list for the view or back.
-        if tab.is_jobs() || target == Place::Jobs {
-            self.show_in_tab(self.tabs.strip().active(), target);
+        // Into or out of the jobs view: the tab swaps its list for the view or back (a search's step shows its folder).
+        if tab.is_jobs() || *target.place() == Place::Jobs {
+            self.show_in_tab(self.tabs.strip().active(), target.place().clone());
             self.tabs.mark_changed();
             wcx.request(WindowRequest::Notify);
             return;
         }
         let pane = tab.content().pane().cloned();
-        tab.set_place(target.clone());
+        tab.set_place(target.place().clone());
         if let Some(pane) = pane {
-            pane.update(wcx.cx, |p, cx| p.show_folder(target, cx));
+            pane.update(wcx.cx, |p, cx| p.show_step(target, cx));
         }
         self.tabs.mark_changed();
         wcx.request(WindowRequest::Notify);

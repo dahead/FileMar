@@ -2,10 +2,12 @@
 //! search results shown instead of the folder's items, and the box's scope put aside while a saved search's view
 //! is shown.
 
-use super::{Results, Scope};
+use super::{LeftSearch, Results, Scope};
 use crate::list::Lifecycle;
+use filemar_core::navigation::SearchStep;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::QuickFilter;
+use filemar_fs::path::PathCase;
 use filemar_view::view_cx::KeptFolders;
 use gpui::Task;
 use std::collections::HashSet;
@@ -71,11 +73,20 @@ pub(in crate::list) struct Finding {
     /// What the shown view keeps among the shown items while the list filters (the landscape's subfolders with
     /// matches below them), as the view handed it over.
     kept: Option<KeptFolders>,
+    /// The last finished search the list left, for Back and Forward.
+    left: Option<LeftSearch>,
 }
 
 impl Finding {
     pub(in crate::list) fn new(settings: &filemar_core::settings::Settings) -> Self {
-        Finding { find: FindState::new(settings), timer: None, results: None, saved_scope: None, kept: None }
+        Finding {
+            find: FindState::new(settings),
+            timer: None,
+            results: None,
+            saved_scope: None,
+            kept: None,
+            left: None,
+        }
     }
 
     pub(in crate::list) fn find(&self) -> &FindState {
@@ -155,8 +166,23 @@ impl Finding {
                 self.restore_scope();
                 self.reset();
             }
-            Lifecycle::ItemsCleared(_) | Lifecycle::Unloaded => {}
+            // The memory budget drops the listing of a tab in the background: the hits of a search it left go too.
+            Lifecycle::Unloaded => self.left = None,
+            Lifecycle::ItemsCleared(_) => {}
         }
+    }
+
+    /// Keeps `left` as the last search the list left (instead of the one kept before).
+    pub(in crate::list) fn keep_left(&mut self, left: LeftSearch) {
+        self.left = Some(left);
+    }
+
+    /// Takes the kept search when it holds the results of `step`.
+    pub(in crate::list) fn take_left(&mut self, step: &SearchStep, case: PathCase) -> Option<LeftSearch> {
+        if !self.left.as_ref().is_some_and(|left| left.step.same(step, case)) {
+            return None;
+        }
+        self.left.take()
     }
 
     /// Navigation to another folder resets the filter (the scope stays).

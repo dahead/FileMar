@@ -22,6 +22,7 @@ use crate::tabs::menu::{self, TabCmd};
 use crate::tabs::{Half, Tabs};
 use crate::tabs::{TabId, TabScope};
 use crate::window_list::GroupCmd;
+use filemar_core::navigation::HistoryStep;
 use filemar_core::session::GroupId;
 use filemar_fs::path::{ItemPath, LocalPath, Place};
 use filemar_fs::transfer::{JobId, Move};
@@ -210,12 +211,19 @@ impl Workspace {
             ListEvent::Navigated { from, to } => {
                 let case = filemar_platform::current().path_case();
                 tab.history_mut().navigated(Some(from), to, case);
-                SessionStore::visited(to.clone(), wcx.cx);
-                tab.set_place(to.clone());
-                if let Some(half) = half {
-                    let (from, to) = (from.clone(), to.clone());
-                    wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));
+                tab.set_place(to.place().clone());
+                // A search started in the folder stays there: only going to a place is a visit the other half follows.
+                if let HistoryStep::Place(to) = to {
+                    SessionStore::visited(to.clone(), wcx.cx);
+                    if let Some(half) = half {
+                        let (from, to) = (from.place().clone(), to.clone());
+                        wcx.later(compare::at, move |c, wcx| c.follow(half, &from, &to, wcx.read, wcx.cx));
+                    }
                 }
+            }
+            ListEvent::SearchLeft(search) => {
+                let case = filemar_platform::current().path_case();
+                tab.history_mut().left_search(search, case);
             }
             ListEvent::Shown(place) => {
                 tab.set_place(place.clone());

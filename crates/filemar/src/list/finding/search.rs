@@ -2,14 +2,17 @@
 //! (Ctrl+Shift+I) replaces the items with the hits ([`Results`]), streamed from a job of the operations panel that
 //! the window starts ([`ListEvent::SearchStarted`]). Leaving the search shows the
 //! folder again (from the list's cache, at once). A saved search's view shows the same kind of results, searched below
-//! the saved search's folder.
+//! the saved search's folder. A typed search is a step of the tab's history: entering and leaving it are recorded
+//! there, and Back or Forward to it shows the hits the list kept when it left them, or searches again
+//! ([`FileList::show_search`]).
 
 use super::search_worker::{self, Job};
-use super::{Results, Scope};
+use super::{LeftSearch, Results, Scope};
 use crate::list::read_error::ReadError;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, ListEvent};
 use crate::ops::SearchJob;
+use filemar_core::navigation::{HistoryStep, SearchStep};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
@@ -103,7 +106,78 @@ impl FileList {
         Some(out)
     }
 
-    /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
+    /// The step of the tab's history the list is on: the typed search whose results it shows, else its place.
+    pub(crate) fn history_step(&self) -> Option<HistoryStep> {
+        match self.search_step() {
+            Some(search) => Some(HistoryStep::Search(search)),
+            None => self.core.place().cloned().map(HistoryStep::Place),
+        }
+    }
+
+    /// The typed search whose results the list shows, as the history names it (none in a saved search's view).
+    fn search_step(&self) -> Option<SearchStep> {
+        if self.in_saved_search() {
+            return None;
+        }
+        let results = self.finding.results()?;
+        let scope = results.scope().search()?;
+        Some(SearchStep { folder: results.root().clone(), scope, query: results.query().to_owned() })
+    }
+
+    /// The list leaves the search results it shows: a finished typed search is kept with its hits, selection and
+    /// scroll position for Back and Forward ([`LeftSearch`]); a running one stops with the rest of the results.
+    pub(in crate::list) fn keep_left_search(&mut self) {
+        let Some(step) = self.search_step() else { return };
+        if self.finding.results().is_none_or(Results::is_running) {
+            return;
+        }
+        let Some(results) = self.finding.take_results() else { return };
+        let left = LeftSearch {
+            step,
+            results,
+            items: self.take_items(),
+            annotations: self.annotations.stash(),
+            sort: self.core.shown().sort(),
+            folders: self.core.shown().folders(),
+            scroll: self.core.viewport().scroll().offset,
+        };
+        self.finding.keep_left(left);
+    }
+
+    /// Shows the search `step` of the tab's history without recording it: the hits the list kept when it left this
+    /// search, with their selection and scroll position; else the search runs again below its folder.
+    pub(in crate::list) fn show_search(&mut self, views: &mut ViewStates, step: SearchStep, cx: &mut Context<Self>) {
+        let scope = Scope::of_search(step.scope);
+        let case = filemar_platform::current().path_case();
+        let Some(left) = self.finding.take_left(&step, case) else {
+            self.show_folder(views, step.folder, cx);
+            self.finding.set_query(scope, &step.query);
+            self.search_or_leave(views, scope, &step.query, cx);
+            return;
+        };
+        self.leave_shown(views, &step.folder, cx);
+        self.core.set_place(Some(step.folder.clone()));
+        self.load_look(views, cx);
+        self.core.restore_items(left.items);
+        // Before the view is built: it groups by tag and needs the real paths.
+        self.annotations.restore(left.annotations);
+        self.finding.set_results(left.results);
+        self.finding.set_query(scope, &step.query);
+        self.core.viewport_mut().scroll_mut().reset_to = Some(left.scroll);
+        if left.sort != self.core.shown().sort() || left.folders != self.core.shown().folders() {
+            self.resort();
+        } else {
+            self.rebuild_view();
+        }
+        self.core.new_load();
+        self.watch_folder(cx);
+        cx.emit(ListEvent::Shown(step.folder));
+        cx.notify();
+    }
+
+    /// Starts (or restarts) a search below the shown folder; an empty query leaves the search. Entering a search
+    /// from the folder is a step of the tab's history ([`ListEvent::Navigated`]); a new text for the search shown
+    /// is not.
     pub(in crate::list) fn start_search(
         &mut self,
         views: &mut ViewStates,
@@ -111,6 +185,15 @@ impl FileList {
         query: &str,
         cx: &mut Context<Self>,
     ) {
+        let from = if self.finding.in_search() { None } else { self.core.place().cloned() };
+        self.search_or_leave(views, scope, query, cx);
+        if let (Some(from), Some(to)) = (from, self.search_step()) {
+            cx.emit(ListEvent::Navigated { from: HistoryStep::Place(from), to: HistoryStep::Search(to) });
+        }
+    }
+
+    /// [`Self::start_search`] without recording anything in the history.
+    fn search_or_leave(&mut self, views: &mut ViewStates, scope: Scope, query: &str, cx: &mut Context<Self>) {
         if scope == Scope::Folder || query.trim().is_empty() {
             self.leave_search(views, cx);
             return;
@@ -185,16 +268,21 @@ impl FileList {
     }
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
+    /// The tab's history hears of it ([`ListEvent::SearchLeft`]), and a finished search keeps its hits for Forward.
     pub(in crate::list) fn leave_search(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) {
         // A saved search's view is its results: the search box only filters them.
         if !self.finding.in_search() || self.in_saved_search() {
             return;
         }
         let Some(place) = self.core.place().cloned() else { return };
+        let step = self.search_step();
         let find = self.finding.take_find();
         self.show_folder(views, place, cx);
         self.finding.put_find(find);
         self.rebuild_view();
+        if let Some(step) = step {
+            cx.emit(ListEvent::SearchLeft(step));
+        }
     }
 
     /// Takes the hits found since the last call; returns whether anything changed.

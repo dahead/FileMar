@@ -1957,6 +1957,9 @@ msgstr ""
 msgid "find.folders_only"
 msgstr ""
 
+msgid "find.history_search"
+msgstr ""
+
 msgid "find.in_seconds"
 msgstr ""
 

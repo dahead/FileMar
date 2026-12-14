@@ -685,6 +685,21 @@ Ordner, und die Treffer sind weg.
 - Gezeigt werden die schon gefundenen Treffer, solange sie im Speicher sind; sonst läuft die Suche neu.
 - „Zurück“ aus den Ergebnissen führt zum Ordner, in dem gesucht wurde.
 
+Gebaut am 2026-12-14, vom Nutzer noch nicht ausprobiert:
+
+- **Schritte:** der Verlauf eines Tabs hält Orte und getippte Suchen (`HistoryStep`: Ordner, Bereich, Text). Eine
+  Suche beginnt einen Schritt, wenn sie im Ordner startet; ein neuer Text für die gezeigte Suche ersetzt ihn, statt
+  einen weiteren anzulegen. Das Menü von Zurück und Vor nennt sie „Suche nach „…““ mit dem Ordner darunter.
+- **Im Speicher:** jede Liste behält die zuletzt verlassene, fertige Suche mit Treffern, Auswahl und Bildlauf; sie
+  kommt mit Zurück oder Vor sofort wieder. Eine ältere Suche oder eine, die beim Verlassen noch lief, sucht neu (ohne
+  die alte Auswahl). Läuft der Speicher eines Tabs im Hintergrund über, gehen die behaltenen Treffer mit.
+- **Leeren** (Esc, ×, leerer Text, Bereich „Dieser Ordner“) wirkt wie im Explorer: ein Schritt zurück zum Ordner der
+  Suche, „Vor“ bringt die Ergebnisse wieder.
+- **Nach einem Neustart** fehlen die Suchen im Verlauf (in `session.json` stehen nur Orte); der Schritt davor ist
+  ohnehin ihr Ordner. Gespeicherte Suchen sind wie bisher Orte.
+- **Jobs-Ansicht:** wird ein Tab mit Suchergebnissen zur Jobs-Ansicht, zeigt „Zurück“ den Ordner der Suche, nicht
+  ihre Ergebnisse.
+
 ## 23. Suchfeld oben rechts: mehrere Muster mit `;`
 
 Das Suchfeld am rechten Ende der Navigationsleiste nimmt nur ein Muster. „Nach Muster auswählen“ und gespeicherte

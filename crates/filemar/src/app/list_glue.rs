@@ -34,7 +34,7 @@ impl Root {
         // Only a tab with a list sends its events.
         let (Some(list), Some(pane)) = (self.workspace.list_of(tab_id), self.workspace.pane_of(tab_id)) else { return };
         match event {
-            ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::LookChanged => {
+            ListEvent::Navigated { .. } | ListEvent::SearchLeft(_) | ListEvent::Shown(_) | ListEvent::LookChanged => {
                 self.with_part(workspace::at, window, cx, |w, wcx| w.list_event(tab_id, event, wcx));
             }
             ListEvent::View(ViewEvent::ContextMenu(at)) => {

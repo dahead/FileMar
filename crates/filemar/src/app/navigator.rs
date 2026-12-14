@@ -13,7 +13,7 @@ use crate::commands::Cmd;
 use crate::nav::{Edit, NavAction, NavBar};
 use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::navigation::HistoryDirection;
+use filemar_core::navigation::{HistoryDirection, HistoryStep};
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::place_label::PlaceLabel as _;
@@ -146,7 +146,7 @@ impl Navigator {
         root.with_part(navigator::at, window, cx, |_, wcx| Self::nav_action(action, wcx));
     }
 
-    /// The history menu of the back or forward button: the nearest folder first; opened by holding the button,
+    /// The history menu of the back or forward button: the nearest step (a folder, or a search) first; opened by holding the button,
     /// releasing over an entry chooses it.
     pub(super) fn history_menu(
         direction: HistoryDirection,
@@ -161,9 +161,14 @@ impl Navigator {
             .nearest(direction)
             .take(MENU_FOLDERS)
             .enumerate()
-            .map(|(k, place)| {
+            .map(|(k, step)| {
                 let weak = weak.clone();
-                let label = place.label(saved).into_owned();
+                // A search's step names its text; the detail is the folder it searched below.
+                let place = step.place();
+                let label = match step {
+                    HistoryStep::Place(place) => place.label(saved).into_owned(),
+                    HistoryStep::Search(search) => filemar_i18n::tf!("find.history_search", search.query),
+                };
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
