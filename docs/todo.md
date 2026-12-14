@@ -154,18 +154,6 @@ ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen tei
 Gefunden am 2026-12-13 beim Lesen des Codes (nicht im Programm nachgestellt). „Geprüft“ heißt: im Code
 nachvollzogen.
 
-- **Ein selbst überwachter Unterordner verschluckt die Änderung des Elternordners** (geprüft,
-  `FolderWatch::changed`): ist der Pfad eines Ereignisses selbst ein überwachter Ordner, wird nur er als geändert
-  markiert; wegen des `else if` bekommt der ebenfalls überwachte Elternordner den Eintrag nicht. Beispiel: die
-  Liste zeigt `proj`, `proj/src` ist im Navigationsbereich aufgeklappt (oder in einem anderen Tab offen), außerhalb
-  von filemar `rm -rf src` – die Liste zeigt `src` weiter; nach `mv src lib` zeigt sie `lib` und das alte `src`.
-  Nur Änderungen von außen: filemars eigene Operationen frischen ihre Ordner selbst auf.
-- **Ein Ordner, dessen Überwachung fehlschlug, hält bei jedem Ordnerwechsel den Watcher-Thread auf** (nicht
-  geprüft; hängt davon ab, ob `watch` auf einem solchen Mount wirklich blockiert): `FolderWatch::sync` schickt bei
-  jedem Zeigen die ganze Liste, der Watcher-Thread versucht jeden noch nicht überwachten Ordner erneut, einen nach
-  dem anderen, der neueste zuletzt. Liegt ein Hintergrund-Tab oder ein aufgeklappter Ordner auf einer hängenden
-  Netzfreigabe, wartet der Thread vor jedem neu geöffneten Ordner deren Zeitüberschreitung ab; Dateien, die in
-  dieser Zeit im neuen Ordner entstehen, erscheinen nicht.
 - **Ein geerbtes `$APPIMAGE` lässt das Update ein fremdes Programm ersetzen** (geprüft, Linux-`installation` im
   Platform-Crate): die Variable gilt, sobald sie eine vorhandene Datei nennt, ohne zu prüfen, ob dieser Prozess
   wirklich aus diesem AppImage läuft; Kindprozesse erben sie. Beispiel: ein filemar aus dem Tarball wird aus dem

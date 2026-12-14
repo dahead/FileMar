@@ -28,6 +28,8 @@ const MAX_DELAY: Duration = Duration::from_millis(500);
 const MAX_ENTRIES: usize = 20_000;
 /// How often the watcher thread looks whether a watched folder that was deleted or moved away is there again.
 const GONE_POLL: Duration = Duration::from_secs(1);
+/// How long the watcher thread waits before it tries again to watch a folder whose watch failed.
+const FAILED_RETRY: Duration = Duration::from_secs(30);
 
 #[derive(Clone)]
 pub(crate) enum Changed {
@@ -306,7 +308,9 @@ impl FolderWatch {
                     if self.watched.contains(&path) {
                         // The folder itself changed (deleted, renamed, attributes).
                         self.mark(&path, None, now);
-                    } else if let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+                    }
+                    // Also when the path is a watched folder itself: it is an entry of its watched parent, too.
+                    if let (Some(parent), Some(name)) = (path.parent(), path.file_name())
                         && self.watched.iter().any(|w| w == parent)
                     {
                         self.mark(parent, Some(name), now);
@@ -344,13 +348,17 @@ impl FolderWatch {
 }
 
 /// The watcher thread: watches the newest wanted folders. A folder that could not be watched is not counted as
-/// watched, so the next request tries it again (the limit of watches may have room by then). A watched folder that
+/// watched and is tried again by a request after [`FAILED_RETRY`] (the limit of watches may have room by then), after
+/// the folders not tried yet: a folder on a hanging share, whose try blocks for the share's timeout, holds up neither
+/// every request nor the watch of a folder just shown. A watched folder that
 /// was deleted or moved away is looked for every [`GONE_POLL`] and watched again once a folder is at its path
 /// (`rm -rf build && mkdir build`), which counts as a change of the folder.
 fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Request>, back: Back) {
     let mut watched: Vec<PathBuf> = Vec::new();
     // Watched folders whose watch the system dropped, still wanted.
     let mut gone: Vec<PathBuf> = Vec::new();
+    // Wanted folders whose watch failed, with when to try again.
+    let mut failed: Vec<(PathBuf, Instant)> = Vec::new();
     // A folder a list shows could not be watched, and the user was told (once: the reason is one for all).
     let mut failure_told = false;
     loop {
@@ -384,7 +392,10 @@ fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Request>, b
                 }
             }
             gone.retain(|g| wanted.folders.contains(g));
+            failed.retain(|(f, _)| wanted.folders.contains(f));
             let mut now = Vec::with_capacity(wanted.folders.len());
+            let mut retry = Vec::new();
+            let started = Instant::now();
             for new in wanted.folders {
                 if watched.contains(&new) {
                     now.push(new);
@@ -394,20 +405,14 @@ fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Request>, b
                 if gone.contains(&new) {
                     continue;
                 }
-                match watcher.watch(&new, RecursiveMode::NonRecursive) {
-                    Ok(()) => now.push(new),
-                    // A folder of the navigation pane may be gone; a list shows its own error for that.
-                    Err(e) if wanted.of_lists.contains(&new) && new.is_dir() => {
-                        if !std::mem::replace(&mut failure_told, true) {
-                            filemar_ui_base::notice::error(filemar_i18n::tf!(
-                                "list.changes_do_not_show",
-                                new.display(),
-                                e
-                            ));
-                        }
-                    }
-                    Err(_) => {}
+                match failed.iter().find(|(f, _)| *f == new) {
+                    Some((_, at)) if *at > started => {}
+                    Some(_) => retry.push(new),
+                    None => try_watch(&mut watcher, new, &wanted.of_lists, &mut now, &mut failed, &mut failure_told),
                 }
+            }
+            for new in retry {
+                try_watch(&mut watcher, new, &wanted.of_lists, &mut now, &mut failed, &mut failure_told);
             }
             watched = now;
         }
@@ -419,6 +424,30 @@ fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Request>, b
             back.changed(folder);
             false
         });
+    }
+}
+
+/// Watches `folder`: once watched it goes to `watched`, else to `failed` with the time of its next try. A failure
+/// in a folder a list shows is told (once, `failure_told`).
+fn try_watch(
+    watcher: &mut RecommendedWatcher,
+    folder: PathBuf,
+    of_lists: &[PathBuf],
+    watched: &mut Vec<PathBuf>,
+    failed: &mut Vec<(PathBuf, Instant)>,
+    failure_told: &mut bool,
+) {
+    failed.retain(|(f, _)| *f != folder);
+    match watcher.watch(&folder, RecursiveMode::NonRecursive) {
+        Ok(()) => watched.push(folder),
+        Err(e) => {
+            // A folder of the navigation pane may be gone; a list shows its own error for that.
+            if of_lists.contains(&folder) && folder.is_dir() && !std::mem::replace(failure_told, true) {
+                filemar_ui_base::notice::error(filemar_i18n::tf!("list.changes_do_not_show", folder.display(), e));
+            }
+            // Counted from the end of the try: on a hanging share the try itself took the share's timeout.
+            failed.push((folder, Instant::now() + FAILED_RETRY));
+        }
     }
 }
 
