@@ -23,19 +23,23 @@ Offen:
 
 - **Mitlaufender Kopf** (zurückgestellt): eine Angabe der aktuellen Gruppe am oberen Rand, wenn der sichtbare Bereich
   mitten in einer Gruppe beginnt.
-- **Musik und Videos** (gewünscht am 2026-12-14): „Gruppieren nach" soll in allen Standardansichten wirken, also in
-  allen außer denen unter „Daten" und „Erkunden". Heute wirkt es nur in den klassischen Ansichten (Details, Liste,
-  Kacheln, mittelgroße und große Symbole); in Musik und Videos sind die Einträge gesperrt. Die Spaltenansicht bleibt
-  ohne Gruppen (entschieden am 2026-12-14: dort ergibt Gruppieren keinen Sinn).
+- **Musik, Videos und Spalten** (gewünscht am 2026-12-14): „Gruppieren nach" soll in allen Standardansichten wirken,
+  also in allen außer denen unter „Daten" und „Erkunden". Heute wirkt es nur in den klassischen Ansichten (Details,
+  Liste, Kacheln, mittelgroße und große Symbole); in Musik, Videos und Spalten sind die Einträge gesperrt.
   - **Domänenmodell:** heute entscheidet die Abfrage, ob der Modus klassisch ist (in `Grouping::wants` und bei der
     Freigabe der Befehle). Stattdessen sagt jede Ansicht in ihrem `ViewSpec` selbst, ob sie Gruppen zeigt (ein Enum
-    mit den Varianten „zeigt Gruppen" und „übergeht sie"); Liste und Befehle fragen nur das. Spalten und die
-    Ansichten unter „Daten" und „Erkunden" übergehen Gruppen.
+    mit den Varianten „zeigt Gruppen" und „übergeht sie"); Liste und Befehle fragen nur das. Die Ansichten unter
+    „Daten" und „Erkunden" übergehen Gruppen.
   - **Musik und Videos:** beide nutzen das Raster der Liste (`Layout::flush_grid`), das Gruppen schon kann, bisher
     aber leere bekommt. Sie geben die Gruppenanfänge weiter und malen denselben Kopf wie die klassischen Ansichten,
     als Zeile zwischen den randlosen Kacheln; Pfeiltasten über Gruppengrenzen und Einklappen kommen vom Raster.
+  - **Spalten** (entschieden am 2026-12-14): jede Spalte gruppiert ihre eigenen Elemente. Die aktive Spalte nutzt
+    das Details-Layout der Liste, das Gruppen schon kann, bisher aber leere bekommt. Die Eltern- und die
+    Vorschauspalten malt die Ansicht selbst; sie brauchen die Gruppen ihres Ordners und denselben Kopf. Zu klären:
+    ob Einklappen und „Markierung umkehren" auch dort gehen oder nur in der aktiven Spalte.
   - Phasen, je ein Commit: (1) das Merkmal am `ViewSpec` statt der Abfrage auf klassische Modi, ohne sichtbare
-    Änderung; (2) Musik und Videos zeigen Gruppen.
+    Änderung; (2) Musik und Videos zeigen Gruppen; (3) die aktive Spalte der Spaltenansicht; (4) die Eltern- und
+    Vorschauspalten.
 
 ## 2. Ansicht für Videoordner
 
