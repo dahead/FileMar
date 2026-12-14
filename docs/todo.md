@@ -135,3 +135,39 @@ einklappen müssen:
 - Das Filterfeld steht rechts, direkt links neben dem Filter-Knopf (bisher: Feld, Chips, Zusammenfassung, Knopf).
 - Die Chips Kind, Size, Modified, Type und Tags werden ein Menü, das ein Klick auf das Filtersymbol im Filterfeld
   aufklappt, so wie „Search subfolders“ im Suchfeld.
+
+## 27. Shell-Tab ohne Leisten
+
+Gewünscht am 2026-12-14: ein Shell-Tab zeigt nur die Shell, über die ganze Fläche des Fensters unter der Tab-Leiste;
+keine Menü-, Navigations-, Filter-, Befehls-, Vergleichs- und Statusleiste, kein Navigationsbereich, keine
+Seitenspalte (Vorschau). Shell-Tabs gibt es schon („Neuer Shell-Tab“, Strg+Umschalt+`, Untermenü mit den gefundenen
+Shells wie PowerShell, cmd, bash, zsh, fish); bisher behalten sie alle Leisten außer der Befehlsleiste.
+
+Beschlossen (Vorschlag, zu bestätigen):
+
+- **Tab-Leiste bleibt:** sie trägt die Tabs, die Fensterknöpfe und das Verschieben des Fensters (das Fenster hat
+  keinen Systemrahmen). Im Vollbild (F11) gilt wie bisher „Tabs im Vollbild zeigen“; Umschalt+F11 („nur der Tab“)
+  bleibt, wie es ist.
+- **Menüleiste:** in einem Shell-Tab nur, wenn Alt allein oder F10 sie öffnet, auch bei „Menü immer zeigen“.
+- **Geteilte Ansicht:** die Leisten verschwinden nur, wenn jede gezeigte Hälfte ein Shell-Tab ist; sonst würden
+  Navigationsbereich und Statusleiste beim Wechsel zwischen den Hälften springen.
+- **Was wegfällt:** bisher wechselt die Shell eines Shell-Tabs den Ordner, wenn der Nutzer in Adressleiste oder
+  Navigationsbereich einen Ordner wählt. Ohne diese Leisten geschieht das nur noch über Befehle, die einen Ordner
+  ansteuern (Favoriten, Befehlspalette, „Gehe zu“); Strg+L und die übrigen Bereiche, die nicht zu sehen sind, werden
+  beim Wechsel der Tastatur übersprungen.
+- **Einstellung:** „Shell-Tabs ohne Leisten“ bei den Shell-Einstellungen, an als Standard; aus heißt: wie bisher.
+
+Phasen:
+
+- **Phase 1, Modell:** ein Typ für das, was das Fenster an Leisten zeigt, mit einer Variante je Fall (alle Leisten,
+  nur die Tab-Leiste für Shell-Tabs, nichts bei Umschalt+F11), einmal je Frame aus dem Vollbild-Zustand des Rahmens,
+  den gezeigten Tabs und der Einstellung bestimmt. Er ersetzt die verstreuten Prüfungen auf `tab_only` und
+  `shell_tab()` im Layout, in der Fokusfolge, bei der Befehlsleiste, beim Suchfeld, beim Navigator, beim
+  Navigationsbereich und beim Regal.
+- **Phase 2, Layout und Tastatur:** das Layout des Fensters und die Fokusfolge fragen nur noch diesen Typ; die
+  Menüleiste folgt der Regel oben. Prüfen im headless sway: Wechsel zwischen Ordner- und Shell-Tab, geteilte Ansicht,
+  F11, Umschalt+F11, Alt und F10 in einer Shell, die Alt selbst nutzt.
+- **Phase 3, Öffnen ohne Menüleiste:** die Shell-Auswahl auch dort, wo man sie ohne Menüleiste findet: ein Rechtsklick
+  auf den „+“-Knopf der Tab-Leiste öffnet „Neuer Shell-Tab ▸“ mit den gefundenen Shells, dasselbe im Kontextmenü der
+  Tabs und je Shell ein Eintrag in der Befehlspalette.
+- **Phase 4, Einstellung:** „Shell-Tabs ohne Leisten“ mit Texten in `en.po` und `de.po`.
