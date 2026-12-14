@@ -208,8 +208,12 @@ pub fn group_tagged(
 }
 
 /// Takes the items of the groups `collapsed` names out of `view` (grouped into `heads`): such a group keeps its
-/// place and its item count and shows no rows, and the groups after it start that much earlier.
+/// place and its item count and shows no rows, and the groups after it start that much earlier. Without heads the
+/// view is not grouped and stays as it is.
 pub fn collapse(view: &mut Vec<ItemIx>, heads: &mut [GroupHead], collapsed: impl Fn(GroupLabel) -> bool) {
+    if heads.is_empty() {
+        return;
+    }
     let mut shown = 0;
     for head in heads {
         let (start, len) = (head.first_row.as_usize(), head.rows as usize);
