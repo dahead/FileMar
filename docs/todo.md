@@ -796,3 +796,8 @@ Fensterwechsel bricht ab). „Auswählen…“ steht unter Abbrechen, sobald die
 der Knopf weg. Eine gepickte Farbe, die nicht im Sechseck liegt, schaltet auf „Eigene“. Unter Linux mit einem
 Schein-Portal auf eigenem D-Bus geprüft (Farbe kommt an, Fehler blendet den Knopf aus, ohne Portal kein Knopf); das
 echte Portal unter Hyprland und das Windows-Fenster sind noch nicht ausprobiert (Windows nur per Cross-Clippy).
+
+## 26. Befehlsleiste: zu wenig Platz bei 1600 px
+
+Gemeldet am 2026-12-14: bei 1600 px Fensterbreite reicht der Platz in der Befehlsleiste nicht. Das geöffnete
+Filterfeld wird links abgeschnitten, und „Suche speichern“ ist nicht zu sehen.
