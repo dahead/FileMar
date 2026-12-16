@@ -13,7 +13,8 @@
 //! columns glides to its right end after every change of the folder; Shift+wheel or a sideways wheel scrolls it,
 //! the wheel over a column scrolls that column. A column has the standard width of the settings until the user
 //! gives its folder a width of its own: dragging the line at a column's right edge does, and a double click on
-//! that line fits the column to its longest name; the settings keep these widths by folder. A click on a row of a parent folder's column takes the tab to that
+//! that line fits the column to its longest name, or gives a column with a width of its own the standard width
+//! back; the settings keep these widths by folder. A click on a row of a parent folder's column takes the tab to that
 //! column's folder and selects the row's item (a single click, or only a double click: a setting); a double click
 //! on a file opens it, a middle click on a folder opens it in a new tab. Items dragged over a side column land in
 //! the folder under the pointer, else in the column's folder. Left goes to the parent folder and selects

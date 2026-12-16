@@ -117,7 +117,7 @@ impl Columns {
 }
 
 impl ViewMouse for Columns {
-    fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
+    fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut App) -> PressTo {
         let p = V2::from_point(e.position);
         let left = e.button == MouseButton::Left;
         // The second click of a double click that began on a side column's row: the columns may have moved under
@@ -135,7 +135,13 @@ impl ViewMouse for Columns {
             && let Some(folder) = self.sides.folder_of(column).cloned()
         {
             if e.click_count >= 2 {
-                self.fit = Some(folder);
+                // A column with a width of its own gets the standard width back, any other fits its names.
+                if self.prefs.has_own_width(&folder, vcx.host().path_case()) {
+                    let standard = self.prefs.width();
+                    self.give_width(vcx, folder, standard, cx);
+                } else {
+                    self.fit = Some(folder);
+                }
             } else {
                 // The strip stays where it is while the column changes its width under the pointer.
                 self.slide = Some(strip.scroll());

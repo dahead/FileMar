@@ -54,6 +54,11 @@ impl ColumnsSection {
         folder.and_then(|folder| self.widths.of(folder, case)).unwrap_or(self.width())
     }
 
+    /// Whether the column of `folder` has a width of its own.
+    pub(crate) fn has_own_width(&self, folder: &LocalPath, case: PathCase) -> bool {
+        self.widths.of(folder, case).is_some()
+    }
+
     /// Takes every folder's own width away: each column has the standard width again.
     pub(crate) fn forget_widths(&mut self) {
         self.widths = FolderWidths::default();

@@ -1166,7 +1166,7 @@ msgid "columns.width"
 msgstr "Spaltenbreite"
 
 msgid "columns.width_help"
-msgstr "Die Breite einer Spalte, deren Ordner keine eigene hat, in Punkten. Ziehen an der Linie am rechten Rand einer Spalte gibt diesem Ordner eine eigene Breite; ein Doppelklick auf die Linie passt die Spalte an ihren längsten Namen an."
+msgstr "Die Breite einer Spalte, deren Ordner keine eigene hat, in Punkten. Ziehen an der Linie am rechten Rand einer Spalte gibt diesem Ordner eine eigene Breite; ein Doppelklick auf die Linie nimmt sie zurück oder passt die Spalte, wenn der Ordner keine hat, an ihren längsten Namen an."
 
 msgid "common.about_filemar"
 msgstr "Über filemar"
