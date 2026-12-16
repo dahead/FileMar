@@ -20,28 +20,10 @@ Offene Vorhaben. Die Nummern bleiben fest: Erledigtes wird entfernt, die übrige
   Fehlen sie, kommt ein zweiter Decoder dazu (unter Windows der Source Reader von Media Foundation im Platform-Crate),
   und der Nutzer wählt den Decoder in den Einstellungen.
 
-## 5. Befehlsleiste aus Gruppen
+## 5. Eigene Befehle als Knöpfe auf einer Benutzerleiste
 
-Die Befehlsleiste besteht aus Gruppen, die sich einzeln zeigen und verbergen lassen. Die weiteren Stufen sind noch
-nicht beschlossen; entschieden wird, wenn die Gruppen benutzt sind.
-
-- **Stufe 2, Editor:** eine Seite „Befehlsleiste" in den Einstellungen. Gruppen anlegen, umbenennen, löschen und
-  umsortieren; je Gruppe Befehl hinzufügen (jeder Befehl der Registry, auch Menüeinträge wie „Absteigend"),
-  entfernen, verschieben, Trenner innerhalb der Gruppe und vor ihr, Beschriftung je Knopf (`ToolbarCaption`: nur Icon
-  oder Icon mit Text; bis dahin zeigt jeder Befehlsknopf nur sein Icon), „Zurücksetzen" auf den Standard. Die
-  Standardgruppen werden direkt geändert, nicht kopiert. Die Einstellungsdatei nennt Befehle dann mit ihrer
-  `CommandId`, die beim Laden einmal in `Cmd` gewandelt wird; das `ToolbarLayout` speichert dann auch die
-  Reihenfolge. „Anpassen …" im Menü öffnet die Seite.
-- **Stufe 2, Kontextmenü der Leisten** (gewünscht am 2026-12-11, Vorbild Toolbar97 von Jordan Russell und Office):
-  ein Rechtsklick auf eine Leiste öffnet ein Menü, in dem sich die Leisten mit Häkchen zeigen und verbergen lassen;
-  auf der Befehlsleiste zeigt es auch deren Gruppen mit Häkchen (dieselben Befehle wie „Ansicht → Befehlsleiste")
-  und „Anpassen …" für den Editor.
-- **Stufe 3, eigene Befehle als Knöpfe:** das Häkchen „Als Knopf zeigen" entfällt, ein eigener Befehl wird wie
-  jeder andere in eine Gruppe gelegt; die bisher angehakten bleiben in der Gruppe „Eigene Befehle".
-- **Stufe 4, Überlauf:** im schmalen Fenster öffnet ein „»" die abgeschnittenen Befehle als Menü.
-- **Stufe 5, zweite Zeile:** nur, wenn sie beim Benutzen fehlt.
-- **Icons:** Befehle ohne Glyph zeigen vorerst Text; weitere Glyphen entstehen bei Bedarf.
-- **Eigene Menüknöpfe** aus mehreren Befehlen: nicht vorgesehen.
+Die eigenen Befehle (Werkzeuge → eigene Befehle) stehen als Knöpfe auf einer eigenen Leiste des Nutzers, die sich
+wie die anderen Leisten zeigen und verbergen lässt.
 
 ## 7. Favoriten und Tags am Icon
 
@@ -89,18 +71,6 @@ gezeigten Dateien. Offen:
   Ordnern sind die Vorschaubilder nicht sofort da, sondern erscheinen wie nachgeladen. Unklar, ob das Lesen der schon
   erzeugten Thumbnails aus dem Cache so lange dauert oder ob doch nicht alle erzeugt wurden; der Nutzer testet noch
   einmal und meldet sich.
-
-## 19. Icons in Menüs
-
-Notiert am 2026-12-13: Menüeinträge zeigen ein Icon, wo es ein eindeutiges gibt (nicht bei jedem Eintrag).
-Einträge haben bisher keinen Platz dafür, nur Häkchen und Farbpunkt; einige Befehle der Befehlstabelle haben schon
-ein Glyph. Vorschlag: eine Icon-Spalte links vom Text, die sich das Häkchen teilt, gefüllt aus dem Glyph des Befehls.
-
-- **Tab-Menü:** Tab schließen ✕, Geschlossenen Tab wieder öffnen ↺, Tab duplizieren ⧉, Tab anheften (Pin), In neues
-  Fenster ↗, Alle Tabs auflisten ☰, Nächster/Vorheriger Tab ←/→.
-- **Ansicht-Menü:** die Ansichten mit den Icons, die der Ansicht-Knopf der Befehlsleiste schon zeigt; Versteckte
-  Elemente (Auge), Geteilte Ansicht, Vollbild, Aktualisieren ⟳, dazu Vergleichen, Sortieren und Bereiche mit ihrem
-  Icon aus der Befehlsleiste.
 
 ## 24. Zufallsauswahl
 
