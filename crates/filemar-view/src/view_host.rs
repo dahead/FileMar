@@ -18,7 +18,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
-pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
+pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, PlacesIn, ThumbStamp};
 pub use filemar_audio::player::{Audio, Failure, NowPlaying, Phase, PlayerState};
 pub use filemar_audio::{AudioError, TrackPosition, Volume};
 pub use filemar_platform::video::{
@@ -51,6 +51,9 @@ pub trait ViewHost: Sync {
 
     /// The items cut to the clipboard, if any were.
     fn cut_marks<'a>(&self, cx: &'a App) -> Option<CutMarks<'a>>;
+
+    /// The subfolders of `folder` that are places with an icon of their own (user folders, mount points).
+    fn places_in(&self, folder: &LocalPath, cx: &App) -> PlacesIn;
 
     /// The tagged items below `folder` as the tag index knows them. Blocking: worker threads only.
     fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)>;

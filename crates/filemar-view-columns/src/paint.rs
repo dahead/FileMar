@@ -1,27 +1,29 @@
 //! One frame of the column view: the strip's columns, each folder on the way and the folder under the cursor in a
-//! column of its own rows (icon, name, a folder's arrow; the row the way leads through on a gray ground; the groups'
+//! column of its own rows (icon with a user folder's own icon and a favorite's star, name, tag dots, a folder's arrow; the row the way leads through on a gray ground; the groups'
 //! heads of "Group by"; a line of text for an empty folder and for one that cannot be read), and the active column
 //! with the list's rows.
 
 use super::{Columns, LOOK};
 use crate::active::{ActiveFrame, Pointer, arrow};
-use crate::model::{ColumnId, ColumnRole, ColumnWidth, IconSize, SideSpot, SideState, Strip, StripHit};
+use crate::model::{ColumnId, ColumnRole, ColumnWidth, IconSize, ItemMarks, SideSpot, SideState, Strip, StripHit};
 use crate::sides::{DropAt, SideColumn};
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
 use filemar_fs::listing::{Row, Rows};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::tags::TagSet;
 use filemar_i18n::t;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::{GroupIx, Layout};
+use filemar_view::marks;
 use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
 use filemar_view::rows::{GroupAction, HeadText, listing_label};
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::{IconGeneration, with_icons};
-use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Window};
+use filemar_view::view_host::{IconGeneration, PlacesIn, with_icons};
+use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Rgba, Window};
 
 /// What a side column's paint needs besides the column.
 pub(crate) struct SideFrame<'a> {
@@ -30,6 +32,10 @@ pub(crate) struct SideFrame<'a> {
     pub(crate) pointer: V2,
     /// The colors the user gave folders.
     pub(crate) colors: &'a FolderColors,
+    /// The favorites and tags marked on the items, and the tags' colors by bit.
+    pub(crate) marks: &'a ItemMarks,
+    pub(crate) tag_colors: &'a [Rgba],
+    pub(crate) case: PathCase,
     /// The list's icon requests, which the columns' icons belong to.
     pub(crate) generation: IconGeneration,
 }
@@ -105,22 +111,37 @@ impl Columns {
         let (scale, list, palette) = (window.scale_factor(), vcx.core.list_id(), vcx.core.palette());
         let fit = self.fit.take();
         let mut fitted = None;
+        // The user folders among the items of the side columns in view.
+        let places: Vec<(ColumnId, PlacesIn)> = self
+            .sides
+            .columns()
+            .filter(|(id, _)| strip.shows(*id))
+            .map(|(id, side)| (id, vcx.host().places_in(&side.folder, cx)))
+            .collect();
         with_icons(vcx.host(), cx, |icons, cx| {
             let generation = vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             let mut ic = IconCtx { icons, scale, thumbnails, palette };
             let hover = self.hover.filter(|_| pointer.over);
-            let frame = SideFrame { icon, pointer: pointer.at, colors: &self.colors, generation };
+            let frame = SideFrame {
+                icon,
+                pointer: pointer.at,
+                colors: &self.colors,
+                marks: &self.marks,
+                tag_colors: &self.tag_colors,
+                case,
+                generation,
+            };
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, palette.content);
                 for (id, side) in self.sides.columns_mut() {
-                    if strip.shows(id) {
+                    if let Some((_, places)) = places.iter().find(|(column, _)| *column == id) {
                         let marks = RowMarks {
                             hovered: hover.and_then(|(column, spot)| (column == id).then_some(spot)),
                             drop: self.drop.and_then(|(column, at)| (column == id).then_some(at)),
                         };
-                        side.paint(pt, &mut ic, strip.column(id), marks, &frame);
+                        side.paint(pt, &mut ic, strip.column(id), marks, places, &frame);
                     }
                 }
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
@@ -192,14 +213,16 @@ impl Columns {
 
 impl SideColumn {
     /// Paints the column in `column` (window coordinates): its ground, the hairline at its right edge and the rows
-    /// in view, with what `marks` names: the row under the pointer, and where a file drag would land (a folder's
-    /// row as the list's rows show a drop target, or a frame around the whole column).
+    /// in view (a user folder among `places` with its own icon, a favorite with its star, the tags as dots after the
+    /// name), with what `marks` names: the row under the pointer, and where a file drag would land (a folder's row as
+    /// the list's rows show a drop target, or a frame around the whole column).
     pub(crate) fn paint(
         &mut self,
         pt: &mut Painter,
         ic: &mut IconCtx,
         column: Rect,
         RowMarks { hovered, drop }: RowMarks,
+        places: &PlacesIn,
         f: &SideFrame<'_>,
     ) {
         let p = ic.palette;
@@ -253,16 +276,30 @@ impl SideColumn {
                 let opacity = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
                 let cy = row.center().y;
                 let icon = Rect::from_center_size(v2(row.left() + m::CELL_PAD + f.icon / 2.0, cy), v2(f.icon, f.icon));
-                let color = (it.is_dir() && !f.colors.is_empty())
-                    .then(|| f.colors.inherited(&self.folder.join(listing.os_name(item))))
-                    .flatten();
-                let listed =
-                    ListedItem { listing, item, folder: &self.folder, generation: Some(f.generation), color, opacity };
+                let (name, is_dir) = (listing.os_name(item), it.is_dir());
+                let color =
+                    (is_dir && !f.colors.is_empty()).then(|| f.colors.inherited(&self.folder.join(name))).flatten();
+                let listed = ListedItem {
+                    listing,
+                    item,
+                    folder: &self.folder,
+                    generation: Some(f.generation),
+                    color,
+                    place: is_dir.then(|| places.icon_of(name, f.case)).flatten(),
+                    favorite: f.marks.is_favorite(&self.folder, name, is_dir, f.case),
+                    opacity,
+                };
                 paint::listed_icon(pt, ic, icon, &listed, f.icon, under);
                 let x0 = icon.right() + m::ICON_GAP;
                 let max = (row.right() - tc::ARROW_ROOM - x0).max(0.0);
-                let (line, _) = pt.name_line(listing.name(item), faded(ink, opacity), max);
+                let tags = side.tags_of(item).map_or(TagSet::EMPTY, |tags| f.marks.tag_set(tags));
+                let dots = if tags.is_empty() { 0.0 } else { marks::dots_width(tags) + m::TAG_GAP };
+                let (line, _) = pt.name_line(listing.name(item), faded(ink, opacity), (max - dots).max(0.0));
                 pt.line(&line, x0, cy, Size::Body);
+                if !tags.is_empty() {
+                    let left = x0 + f32::from(line.width()) + m::TAG_GAP;
+                    marks::paint_dots(pt, left, cy, tags, f.tag_colors, under);
+                }
                 if it.is_dir() {
                     arrow(pt, row, p.text_tertiary);
                 }

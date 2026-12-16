@@ -1,12 +1,13 @@
-//! What a column the view reads itself shows: a folder's items in the list's order and grouped as the list groups
-//! ([`SideListing`]), made by the list's rules ([`ListingRules`]), or why there are none ([`SideState`], [`ReadFailure`]); [`read_side`] reads one.
+//! What a column the view reads itself shows: a folder's items in the list's order and grouped as the list groups,
+//! with the tags the tag index knows for them ([`SideListing`]), made by the list's rules ([`ListingRules`]), or why there are none ([`SideState`], [`ReadFailure`]); [`read_side`] reads one.
 
 use super::SideGrouping;
 use chrono::NaiveDate;
 use filemar_core::settings::SortOrder;
+use filemar_core::tags::ItemTags;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{self, DirReader, FolderPlacement, GroupHead, GroupMarks, Hidden, ItemIx, Listing};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_view::columns::{ColumnRegistry, SortCx, order};
 use std::ffi::OsStr;
 use std::io;
@@ -28,6 +29,8 @@ pub(crate) struct SideListing {
     shown: Vec<ItemIx>,
     /// The groups of `shown` (none: not grouped).
     heads: Vec<GroupHead>,
+    /// The tagged items, by item.
+    tags: Vec<(ItemIx, ItemTags)>,
 }
 
 impl SideListing {
@@ -44,7 +47,25 @@ impl SideListing {
         order::sort(columns, &SortCx { listing: &listing, list: None }, &mut shown, rules.sort, rules.folders);
         let (by, marks) = (rules.groups.by(), GroupMarks::None);
         let heads = listing::group_tagged(&listing, &mut shown, by, rules.folders, today, marks, None);
-        SideListing { listing, shown, heads }
+        SideListing { listing, shown, heads, tags: Vec::new() }
+    }
+
+    /// Takes the tags of the items of `dir` from `tagged` (the tag index's items below `dir`), with paths compared
+    /// as `case` says.
+    fn take_tags(&mut self, dir: &LocalPath, tagged: Vec<(LocalPath, ItemTags)>, case: PathCase) {
+        let inside = |path: &LocalPath| path.folder().is_some_and(|folder| folder.same(dir, case));
+        self.tags = tagged
+            .into_iter()
+            .filter(|(path, _)| inside(path))
+            .filter_map(|(path, tags)| Some((self.listing.find(path.file_name()?)?, tags)))
+            .collect();
+        self.tags.sort_unstable_by_key(|(item, _)| *item);
+    }
+
+    /// The tags of `item` (`None`: it has none).
+    pub(crate) fn tags_of(&self, item: ItemIx) -> Option<&ItemTags> {
+        let at = self.tags.binary_search_by_key(&item, |(i, _)| *i).ok()?;
+        Some(&self.tags[at].1)
     }
 
     /// The groups of the shown items, in order (none: not grouped).
@@ -107,14 +128,17 @@ pub(crate) enum SideState {
     Failed(ReadFailure),
 }
 
-/// Reads the folder `dir` into a [`SideListing`] by `rules`; stops early once `control` is cancelled (the reader's
-/// error then), so a slow folder the user left is not read to its end.
+/// Reads the folder `dir` into a [`SideListing`] by `rules`, with the tags `tagged_under` knows for the items below
+/// a folder (blocking); stops early once `control` is cancelled (the reader's error then), so a slow folder the user
+/// left is not read to its end.
 pub(crate) fn read_side(
     dir: &LocalPath,
     reader: &dyn DirReader,
+    tagged_under: impl FnOnce(LocalPath) -> Vec<(LocalPath, ItemTags)>,
     control: &Control,
     rules: ListingRules,
     columns: &ColumnRegistry,
+    case: PathCase,
 ) -> io::Result<SideListing> {
     let mut listing = Listing::default();
     reader.read_dir_until(
@@ -124,5 +148,7 @@ pub(crate) fn read_side(
         },
         control,
     )?;
-    Ok(SideListing::new(listing, rules, columns, chrono::Local::now().date_naive()))
+    let mut side = SideListing::new(listing, rules, columns, chrono::Local::now().date_naive());
+    side.take_tags(dir, tagged_under(dir.clone()), case);
+    Ok(side)
 }

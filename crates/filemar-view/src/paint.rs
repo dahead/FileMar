@@ -4,12 +4,13 @@
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
-use crate::icon::{Icon, IconGeneration, LocalItem, ThumbStamp};
+use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
 use crate::view_host::ItemIcons;
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::{CloudState, FileItem};
 use filemar_fs::listing::{ItemIx, Listing, Row};
 use filemar_fs::path::LocalPath;
+use filemar_platform::PlaceIcon;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -177,7 +178,8 @@ pub fn icon(
 }
 
 /// An item of a folder on this computer that a view read beside the list's own items (a column of a parent
-/// folder): where it lies, the icon requests it belongs to, the color the user gave it and how faded it is shown.
+/// folder): where it lies, the icon requests it belongs to, the color the user gave it, the place it is, whether it
+/// is a favorite and how faded it is shown.
 pub struct ListedItem<'a> {
     pub listing: &'a Listing,
     pub item: ItemIx,
@@ -187,12 +189,17 @@ pub struct ListedItem<'a> {
     pub generation: Option<IconGeneration>,
     /// The folder's color, if the user gave it or a folder above it one.
     pub color: Option<Rgb>,
+    /// The place the item is (a user folder, a mount point), which picks its icon.
+    pub place: Option<PlaceIcon>,
+    /// The item is one of the user's favorites: a star on its icon.
+    pub favorite: bool,
     pub opacity: f32,
 }
 
 /// Draws the icon of the listed item `at` centered in `rect` (`size` = icon size in points), as [`icon`] draws the
-/// list's own items: its thumbnail, its own icon, a colored folder, its type's icon, the drawn fallback while that
-/// loads, and a link's arrow; `under` is the color below it (a faded item blends towards it).
+/// list's own items: its thumbnail, its own icon, a place's icon, a colored folder, its type's icon, the drawn
+/// fallback while that loads, a link's arrow and a favorite's star; `under` is the color below it (a faded item
+/// blends towards it).
 pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &ListedItem<'_>, size: f32, under: Rgba) {
     let (listing, i) = (at.listing, at.item);
     let it = listing.item(i);
@@ -208,6 +215,12 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
         found = c.icons.item_icon(item, px, generation);
     }
     let color = at.color.filter(|_| it.is_dir());
+    // A user folder: its own icon, unless a color the user chose paints a folder-shaped one.
+    if found.is_none()
+        && let Some(place) = at.place.filter(|_| color.is_none())
+    {
+        found = c.icons.place_icon(place, ItemAt::In(at.folder.as_path(), listing.os_name(i)), px);
+    }
     if found.is_none()
         && let Some(color) = color
     {
@@ -236,6 +249,9 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     };
     if it.is_link() {
         link_mark(painter, target, c.palette);
+    }
+    if at.favorite {
+        crate::marks::favorite_mark(painter, target, under);
     }
 }
 

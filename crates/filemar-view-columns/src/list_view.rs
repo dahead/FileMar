@@ -11,6 +11,7 @@ use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::ItemPath;
+use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -92,6 +93,8 @@ impl ViewLife for Columns {
         let prefs = vcx.host().prefs(cx);
         (self.colors, self.scroll_lines, self.motion) =
             (prefs.folder_colors.clone(), prefs.scroll_lines.get(), prefs.motion);
+        self.marks = crate::model::ItemMarks::new(&prefs.favorites, &prefs.tags);
+        self.tag_colors = prefs.tags.shown().map(|(_, tag)| tag.color.to_rgba()).collect();
         self.prefs = super::PREFS.get(vcx.host().view_sections(cx));
         self.sides.settings_changed();
         vcx.notify();

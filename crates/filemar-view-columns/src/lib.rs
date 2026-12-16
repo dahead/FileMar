@@ -111,6 +111,9 @@ pub(crate) struct Columns {
     sides: sides::Sides,
     /// The colors the user gave folders, from the last `settings_changed`.
     colors: FolderColors,
+    /// The favorites and tags the side columns mark, and the tags' colors by bit, from the last `settings_changed`.
+    marks: model::ItemMarks,
+    tag_colors: Vec<gpui::Rgba>,
     /// The view's own preferences (its section of the settings) and the rows a wheel notch scrolls, from the last
     /// `settings_changed`.
     prefs: std::sync::Arc<ColumnsSection>,

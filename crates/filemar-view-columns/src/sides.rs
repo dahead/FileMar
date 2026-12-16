@@ -4,7 +4,7 @@
 //! read again behind it. A column is read again when the list's rules change, when the user refreshes the list
 //! and when filemar itself changed its folder; it has no watcher, so what another program changes in a parent
 //! folder shows after a refresh. Each ([`SideColumn`]) is read on a worker of its own through the system's folder
-//! reader and sorted by the list's rules; a reading the column no longer waits for (another folder, other rules) is
+//! reader and sorted by the list's rules, with the tags the tag index knows for its items; a reading the column no longer waits for (another folder, other rules) is
 //! cancelled and its result dropped. Places that are no folder on this computer (an archive, a server, This PC, the
 //! trash, a tag, search results) have no side columns.
 
@@ -211,11 +211,13 @@ impl SideColumn {
         self.job.restart();
         self.job.set_source(Some(read));
         let (run, control) = self.job.start();
-        let (send, reader, columns) = (vcx.core.view_sender(crate::ID), vcx.host().dir_reader(), vcx.host().columns());
+        let (send, reader, host) = (vcx.core.view_sender(crate::ID), vcx.host().dir_reader(), vcx.host());
         let folder = self.folder.clone();
         let (failed, unread) = (send.clone(), folder.clone());
         let started = filemar_ui_base::worker::spawn("columns-read", move || {
-            let result = read_side(&folder, reader.as_ref(), &control, rules, columns);
+            let tagged_under = |dir| host.tags_under(dir);
+            let (columns, case) = (host.columns(), host.path_case());
+            let result = read_side(&folder, reader.as_ref(), tagged_under, &control, rules, columns, case);
             if control.is_cancelled() {
                 return;
             }

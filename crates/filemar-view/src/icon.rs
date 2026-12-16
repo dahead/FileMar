@@ -1,13 +1,14 @@
 //! An icon as the views paint it ([`Icon`]), and where an item lies, borrowed from its list ([`ItemAt`],
 //! [`LocalItem`]): the icon cache's key is hashed from the pieces, and the item's path is built only when its icon or
 //! thumbnail is not cached yet and has to be asked for. A thumbnail's key also holds what the file was like
-//! ([`ThumbStamp`]).
+//! ([`ThumbStamp`]). The subfolders of a folder that are places with an icon of their own ([`PlacesIn`]).
 
 use filemar_fs::listing::FileItem;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::time::Timestamp;
+use filemar_platform::PlaceIcon;
 use gpui::RenderImage;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,6 +18,22 @@ filemar_fs::serial_type!(
     /// so the cache does not make icons nobody sees any more.
     pub IconGeneration
 );
+
+/// The subfolders of one folder that are places with an icon of their own (the home folder's Documents, a mount
+/// point), by name. Usually empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlacesIn(Vec<(OsString, PlaceIcon)>);
+
+impl PlacesIn {
+    pub fn new(places: Vec<(OsString, PlaceIcon)>) -> PlacesIn {
+        PlacesIn(places)
+    }
+
+    /// The icon of the subfolder `name`, with names compared as `case` says.
+    pub fn icon_of(&self, name: &OsStr, case: PathCase) -> Option<PlaceIcon> {
+        self.0.iter().find(|(n, _)| case.os_eq(n, name)).map(|(_, icon)| *icon)
+    }
+}
 
 /// An image of the icon cache.
 #[derive(Clone)]

@@ -34,9 +34,6 @@ wie die anderen Leisten zeigen und verbergen lässt.
 
 ## 9. Spaltenansicht
 
-- **Seitenspalten ohne Tags, Favoritenstern und Icons der Benutzerordner:** sie zeigen das Icon des Typs, das
-  eigene Icon der Datei oder den gefärbten Ordner.
-
 Später:
 
 - Kontextmenü, Umbenennen und Ziehen aus Eltern- und Vorschauspalten (dort wird bisher nichts markiert).

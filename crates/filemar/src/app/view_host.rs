@@ -1,5 +1,5 @@
 //! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and the locations from their stores,
-//! shortcut labels from the keymap, the cut items from the clipboard's mark, the tag index, the archive place
+//! shortcut labels from the keymap, the cut items from the clipboard's mark, the places with icons of their own, the tag index, the archive place
 //! rules, the platform's folder reader, path comparison, trash and video decoding, the program's one audio player ([`PLAYER`]), and the icon cache, which is the views' [`ItemIcons`].
 
 use crate::app_state::discovery::Discovery;
@@ -8,6 +8,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::app_state::view_prefs::ViewPrefsStore;
 use crate::commands::Cmd;
 use crate::icons::{Icon, Icons, ItemAt, LocalItem};
+use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::RecentPlaces;
@@ -19,7 +20,7 @@ use filemar_fs::transfer::TrashRoom;
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::columns::ColumnRegistry;
 use filemar_view::view_cmd::WindowCmd;
-use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, ThumbStamp, ViewHost};
+use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, PlacesIn, ThumbStamp, ViewHost};
 use filemar_view::view_prefs::ViewPrefs;
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 use std::sync::{Arc, LazyLock};
@@ -65,6 +66,13 @@ impl ViewHost for AppViewHost {
         let mark = CutMark::get(cx)?;
         let items = mark.items.as_ref()?;
         Some(CutMarks { folder: &items.folder, names: &items.names, version: mark.version.get() })
+    }
+
+    fn places_in(&self, folder: &LocalPath, cx: &App) -> PlacesIn {
+        let shared = Discovery::get(cx).places_for(&NetworkMonitor::get(cx).snapshot());
+        PlacesIn::new(
+            shared.places.subfolders(folder).into_iter().map(|(name, icon)| (name.to_owned(), icon)).collect(),
+        )
     }
 
     fn tags_under(&self, folder: LocalPath) -> Vec<(LocalPath, ItemTags)> {
