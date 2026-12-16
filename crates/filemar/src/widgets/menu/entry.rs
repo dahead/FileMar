@@ -277,6 +277,18 @@ impl MenuEntry {
         self
     }
 
+    /// The entry without icons, its submenus' entries included (the menu bar's menus show none).
+    pub(crate) fn without_icons(mut self) -> Self {
+        match &mut self {
+            MenuEntry::Item { icon, .. } => *icon = None,
+            MenuEntry::Submenu { entries, .. } => {
+                *entries = std::mem::take(entries).into_iter().map(MenuEntry::without_icons).collect();
+            }
+            MenuEntry::Header { .. } | MenuEntry::Choices { .. } | MenuEntry::Separator => {}
+        }
+        self
+    }
+
     /// Shows a dot in `color` before the label.
     pub(crate) fn dot(mut self, color: Rgba) -> Self {
         if let MenuEntry::Item { dot, .. } = &mut self {

@@ -191,7 +191,7 @@ impl ToolButton {
     /// The drop-down the button opens.
     pub(super) fn menu(self) -> DropDown {
         match self {
-            ToolButton::New => DropDown::Commands(NEW_MENU),
+            ToolButton::New => DropDown::Flat(NEW_MENU),
             ToolButton::Sort => DropDown::Sort,
             ToolButton::Group => DropDown::Flat(GROUP_MENU),
             ToolButton::View => DropDown::Commands(&VIEW_MENU),

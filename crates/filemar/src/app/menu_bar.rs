@@ -271,8 +271,8 @@ impl Menus {
     }
 }
 
-/// The entries of `menu`: its commands in table order, separators between groups, submenus; what cannot run now is
-/// left out (`menu::prune`).
+/// The entries of `menu`: its commands in table order, separators between groups, submenus, no icons; what cannot run
+/// now is left out (`menu::prune`).
 pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
     let mut out = Vec::with_capacity(items.len() + 8);
@@ -313,7 +313,7 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
         i += 1;
     }
     out.extend(super::menu_extras::extras(menu, states, cx));
-    crate::widgets::menu::prune(out)
+    crate::widgets::menu::prune(out.into_iter().map(MenuEntry::without_icons).collect())
 }
 
 /// The menu bar row, or nothing while it is hidden.

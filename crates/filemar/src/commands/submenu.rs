@@ -6,6 +6,12 @@ use filemar_view::view_submenu::ViewSubmenu;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Submenu {
+    /// File: new windows, tabs, folders, documents and shortcuts.
+    New,
+    /// File: where the selected folders open (tabs, a window, another program).
+    OpenIn,
+    /// File: which program opens the selection.
+    OpenWith,
     /// Edit: in a compare view, every duplicate but the one a rule keeps.
     SelectDuplicates,
     /// Edit: the color of the selected folders.
@@ -32,6 +38,9 @@ impl Submenu {
     /// Its name, a message id.
     pub(crate) fn label(self) -> &'static str {
         match self {
+            Submenu::New => tr_mark!("common.new"),
+            Submenu::OpenIn => tr_mark!("menu.open_in"),
+            Submenu::OpenWith => tr_mark!("app.open_with"),
             Submenu::SelectDuplicates => tr_mark!("cmd.select_duplicates"),
             Submenu::FolderColor => tr_mark!("common.folder_color"),
             Submenu::Tags => tr_mark!("common.tags"),
