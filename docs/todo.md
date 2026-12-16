@@ -41,11 +41,6 @@ wie die anderen Leisten zeigen und verbergen lässt.
   den Doppelklick darauf bekommen hat (gemerkt je Ordner, die letzten 200), geht für einen einzelnen Ordner nur
   weg, indem man die Spalte genau auf die Standardbreite zieht. Für alle Ordner zugleich: Einstellungen, „Daten
   löschen", „Spaltenbreiten".
-- **Leere Mitte bei einer Datei** (gemeldet und entschieden am 2026-12-12): der Streifen hält rechts der aktiven
-  Spalte immer eine Spaltenbreite für die Vorschauspalte frei; steht der Cursor auf einer Datei, bleibt dieser Platz
-  leer. Der Platz entfällt dann: der Streifen hält nur noch Platz frei, wenn eine Vorschauspalte da ist, und der Rest
-  (die Spalten, der Vorschaubereich) nutzt die Breite. Dass der Streifen dadurch rückt, wenn der Cursor zwischen
-  Ordnern und Dateien wechselt, ist in Kauf genommen.
 - **Seitenspalten ohne Tags, Favoritenstern und Icons der Benutzerordner:** sie zeigen das Icon des Typs, das
   eigene Icon der Datei oder den gefärbten Ordner.
 

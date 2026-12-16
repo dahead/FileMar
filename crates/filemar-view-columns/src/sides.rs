@@ -272,9 +272,10 @@ pub(crate) struct Sides {
 }
 
 impl Sides {
-    /// Whether the tab shows a folder on this computer: only then there are side columns.
-    pub(crate) fn local(&self) -> bool {
-        self.made_for.is_some()
+    /// Whether the folder under the cursor has a column after the shown folder's, or gets one once the cursor rested
+    /// on it: only then the strip keeps room for it.
+    pub(crate) fn peeking(&self) -> bool {
+        self.peek.is_some() || self.resting.is_some()
     }
 
     /// The shown folder's column: the one after the folders on the way.

@@ -67,9 +67,10 @@ impl Columns {
         self.select_first(vcx);
         let icon = Self::icon_size(&vcx.read()).as_points();
         let thumbnails = vcx.host().prefs(cx).row_thumbnails(icon);
-        // After the shown folder's column the strip keeps room for the column of the folder under the cursor.
+        // After the shown folder's column the strip keeps room for the column of the folder under the cursor, only
+        // while there is one (or one comes): on a file the columns and the preview use the width.
         let active = self.sides.active();
-        let slots = active.position() + 1 + usize::from(self.sides.local());
+        let slots = active.position() + 1 + usize::from(self.sides.peeking());
         let case = vcx.host().path_case();
         // Each column as wide as its folder has it; the one whose divider is dragged follows the pointer.
         let widths: Vec<ColumnWidth> = (0..slots)
