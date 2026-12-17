@@ -74,3 +74,20 @@ einklappen müssen:
 - Das Filterfeld steht rechts, direkt links neben dem Filter-Knopf (bisher: Feld, Chips, Zusammenfassung, Knopf).
 - Die Chips Kind, Size, Modified, Type und Tags werden ein Menü, das ein Klick auf das Filtersymbol im Filterfeld
   aufklappt, so wie „Search subfolders“ im Suchfeld.
+
+## 29. Weitere Controls nach maynard
+
+Wie der Text-Input (`gpui_text_input`) sollen allgemeine Controls ohne filemar-Fachlichkeit als eigene Crates nach
+maynard (dort committen, dann `make sync-maynard`). Reihenfolge:
+
+1. **Popup-Menü** samt Tastatur-Cursor der Listen-Widgets: statt `Glyph`, `ModeIcon`, `KeyboardShortcut`, `Key`/`Step`
+   und filemar-Palette ein Icon-Element, ein Shortcut-Text und eigene Menüfarben und -maße (wie `FieldColors` beim
+   Text-Input). Der Text-Input nimmt sein Kontextmenü dann direkt daher statt über den `FieldHost`.
+2. **Scroll-Bereich mit Overlay-Scrollbar:** ebenso; der `FieldHost` behält danach nur Farben und Texte.
+3. **Fokus und Tab-Stopps** (`Control`, Fokusring erst nach Tastatur, Tab bleibt im Dialog, Hineinscrollen).
+4. Offen, erst nach 1–3: Buttons, Checkbox, Toggle, Radio, Slider, Zahlenfeld, auswählbarer Nur-Lese-Text. Bringt
+   wenig, solange maynard keine Widget-Bibliothek für andere Programme sein soll; Slider und Zahlenfeld bräuchten
+   statt `Bounded` einen allgemeinen Trait, das Dropdown bliebe ein filemar-Adapter über dem Menü.
+
+Bleibt in filemar: die Dateiliste und ihre Ansichten (GPUI hat für die Mechanik schon `uniform_list`/`list`), Glyphen,
+Key-Kontexte, `FieldHost`, Umbenennfeld, Farbwahl, Modal- und Dialoggröße.
