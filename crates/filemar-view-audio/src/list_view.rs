@@ -32,7 +32,7 @@ use filemar_view::view_roles::{
 use gpui::Window;
 use gpui::{
     App, Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollDelta,
-    ScrollWheelEvent,
+    ScrollEvent,
 };
 
 impl ViewPaint for AudioWall {
@@ -111,7 +111,7 @@ impl ViewMouse for AudioWall {
 
     /// Over the button of the track in the player the bare wheel changes the loudness, a step per notch.
     /// Everywhere else, and with a modifier held (Ctrl zooms), it is the list's.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, cx: &mut App) -> bool {
         let over_player_button = !e.modifiers.modified()
             && self
                 .button_under(vcx, V2::from_point(e.position))

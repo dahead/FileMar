@@ -14,6 +14,7 @@ use crate::model::Projector;
 use crate::model::Scene;
 use crate::model::{Behind, BlockId, Owner};
 use crate::model::{Vec3, vec3};
+use crate::screen::Shapes;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_core::step::Step;
 use filemar_fs::listing::NamePatterns;
@@ -163,7 +164,7 @@ impl Frame<'_> {
     /// The beams: a soft glow, a bright lower part and a fainter upper part, each one path (GPUI's cost is per
     /// primitive), not fogged.
     pub(super) fn paint_beams(&self, window: &mut Window, pr: &Projector, c: &ScapeColors) {
-        let (mut glow, mut core, mut upper) = (None, None, None);
+        let (mut glow, mut core, mut upper) = (Shapes::default(), Shapes::default(), Shapes::default());
         let eye = pr.eye();
         for &b in self.fx.beams.blocks.iter().take(sm::MAX_BEAMS) {
             let aabb = &self.stage.scene[b].aabb;

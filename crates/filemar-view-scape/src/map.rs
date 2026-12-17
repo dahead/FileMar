@@ -11,12 +11,13 @@ use crate::model::FOV_Y;
 use crate::model::P2;
 use crate::model::{BlockId, Scene, Vec3};
 use crate::model::{MapFrame, platform_at};
-use crate::screen::pp;
+use crate::screen::Shapes;
+
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::view_cx::ViewRead;
-use gpui::{MouseButton, Path, Pixels, point};
+use gpui::MouseButton;
 
 #[derive(Default)]
 pub(super) struct MapState {
@@ -146,12 +147,12 @@ impl Frame<'_> {
         let scene = &self.stage.scene;
         pt.clipped(panel, |pt| {
             let window = &mut *pt.window;
-            let mut wires = None;
+            let mut wires = Shapes::default();
             for (a, b) in scene.links().iter().map(|l| (l.a, l.b)).chain(scene.stubs().iter().map(|s| (s.a, s.b))) {
                 line_quad(&mut wires, at(a), at(b), sm::MAP_LINE);
             }
             ground::paint(window, wires, c.map_link);
-            let (mut bright, mut faded) = (None, None);
+            let (mut bright, mut faded) = (Shapes::default(), Shapes::default());
             for g in scene.groups() {
                 let a = &scene[g.platform].aabb;
                 let path = if self.fx.beams.faded(g.platform) { &mut faded } else { &mut bright };
@@ -159,7 +160,7 @@ impl Frame<'_> {
             }
             ground::paint(window, faded, c.map_faded);
             ground::paint(window, bright, c.map_platform);
-            let mut matches = None;
+            let mut matches = Shapes::default();
             for &b in &self.fx.beams.blocks {
                 let center = at(scene[b].aabb.center());
                 square(&mut matches, center, center, sm::MAP_MATCH);
@@ -185,23 +186,16 @@ impl Frame<'_> {
         let (forward, right) = (camera.flat_forward(), camera.right());
         let side = |s: f32| camera.pos + (forward * half.cos() + right * (s * half.sin())) * sm::MAP_VIEW_LENGTH;
         let [o, l, r] = [at(camera.pos), at(side(-1.0)), at(side(1.0))];
-        let mut cone = Path::new(pp(o));
-        cone.line_to(pp(l));
-        cone.line_to(pp(r));
-        window.paint_path(cone, c.map_view);
-        let mut dot = None;
+        crate::screen::fill(window, &[o, l, r], c.map_view);
+        let mut dot = Shapes::default();
         square(&mut dot, o, o, sm::MAP_CAMERA);
         ground::paint(window, dot, c.accent);
     }
 }
 
 /// Adds the rectangle spanned by `a` and `b`, at least `min` pixels on each side around its center, to `path`.
-fn square(path: &mut Option<Path<Pixels>>, a: P2, b: P2, min: f32) {
+fn square(path: &mut Shapes, a: P2, b: P2, min: f32) {
     let (cx, cy) = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
     let (hw, hh) = (((b[0] - a[0]).abs()).max(min) * 0.5, ((b[1] - a[1]).abs()).max(min) * 0.5);
-    let c = [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]].map(pp);
-    let path = path.get_or_insert_with(|| Path::new(c[0]));
-    let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
-    path.push_triangle((c[0], c[1], c[2]), solid);
-    path.push_triangle((c[0], c[2], c[3]), solid);
+    path.add(&[[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]]);
 }

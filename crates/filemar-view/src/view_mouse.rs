@@ -4,9 +4,7 @@
 //! outside the list); the wheel over the hitbox only, and it stops there.
 
 use super::view_cx::{ViewMut, ViewRead};
-use gpui::{
-    App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent, ScrollWheelEvent, Window,
-};
+use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent, ScrollEvent, Window};
 
 /// Where a press over the view goes ([`ListView::press_to`](ViewMouse::press_to)).
 pub enum PressTo {
@@ -71,7 +69,7 @@ pub trait ViewMouse {
     }
 
     /// The wheel turned over the view; returns whether the list's own rows scroll (or zoom) with it.
-    fn wheel(&mut self, _vcx: &mut ViewMut<'_>, _e: &ScrollWheelEvent, _cx: &mut App) -> bool {
+    fn wheel(&mut self, _vcx: &mut ViewMut<'_>, _e: &ScrollEvent, _cx: &mut App) -> bool {
         false
     }
 }

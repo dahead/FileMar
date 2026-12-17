@@ -23,7 +23,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
-    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// Where a key moves the keyboard's item.
@@ -448,7 +448,7 @@ impl ViewMouse for Timeline {
     }
 
     /// The wheel over the view.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         let p = V2::from_point(e.position);
         let f = self.frame;
         let (wx, wy) = match e.delta {

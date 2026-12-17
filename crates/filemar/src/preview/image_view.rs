@@ -7,7 +7,7 @@ use filemar_fs::usage::Dimensions;
 use gpui::{
     AnyElement, Bounds, Context, Corners, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderImage, ScrollDelta,
-    ScrollWheelEvent, Size, Styled as _, canvas, div, point, px, size,
+    ScrollEvent, Size, Styled as _, canvas, div, point, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -251,7 +251,7 @@ impl ImageView {
                     with_image(owner, image_of, |v| v.press = None);
                 }),
             )
-            .on_scroll_wheel(cx.listener(move |owner, e: &ScrollWheelEvent, _, cx| {
+            .on_scroll(cx.listener(move |owner, e: &ScrollEvent, _, cx| {
                 let line = px(40.0);
                 let delta = match e.delta {
                     ScrollDelta::Pixels(p) => p,

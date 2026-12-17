@@ -30,7 +30,7 @@ use filemar_view::view_host::with_icons;
 use filemar_view::view_mouse::{PressTo, RowsMove};
 use filemar_view::view_parts::Hover;
 use gpui::App;
-use gpui::{CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent, Window};
+use gpui::{CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollEvent, Window};
 
 /// Opacity of the title's first line ("Departures").
 const KICKER: f32 = 0.7;
@@ -343,7 +343,7 @@ impl Board {
     }
 
     /// The wheel over the board scrolls its rows (`Some(true)`; Ctrl does nothing there); `None`: not over it.
-    pub(super) fn wheel(&self, e: &ScrollWheelEvent) -> Option<bool> {
+    pub(super) fn wheel(&self, e: &ScrollEvent) -> Option<bool> {
         let over = self.rect.is_some_and(|r| r.contains(V2::from_point(e.position)));
         over.then_some(!(e.modifiers.control || e.modifiers.platform))
     }

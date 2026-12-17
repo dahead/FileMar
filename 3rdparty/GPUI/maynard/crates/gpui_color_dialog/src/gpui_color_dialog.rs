@@ -16,9 +16,8 @@ use gpui::{
     App, Background, Bounds, Context, EventEmitter, FocusHandle, Focusable, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement as _, PathBuilder, Pixels, Point, Render, Rgba,
-    ScrollWheelEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas,
-    div, fill, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, quad,
-    size,
+    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    fill, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, quad, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -547,7 +546,7 @@ impl ColorDialog {
         cx.notify();
     }
 
-    fn field_wheel(&mut self, channel: Channel, event: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn field_wheel(&mut self, channel: Channel, event: &ScrollEvent, cx: &mut Context<Self>) {
         let delta = event.delta.pixel_delta(px(WHEEL_STEP));
         self.wheel += f32::from(delta.y);
         let steps = (self.wheel / WHEEL_STEP).trunc();
@@ -894,7 +893,7 @@ impl ColorDialog {
             }));
         match field {
             Field::Channel(channel) => element
-                .on_scroll_wheel(cx.listener(move |this, event: &ScrollWheelEvent, _, cx| {
+                .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
                     this.field_wheel(channel, event, cx)
                 }))
                 .child(self.spin_buttons(channel, cx)),

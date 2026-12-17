@@ -6,7 +6,7 @@ use crate::theme as tm;
 use filemar_core::zoom::ZoomStep;
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, V2, v2};
-use gpui::{ScrollDelta, ScrollWheelEvent};
+use gpui::{ScrollDelta, ScrollEvent};
 
 /// GPUI reports a wheel notch as 3 lines.
 const LINES_PER_NOTCH: f32 = 3.0;
@@ -97,7 +97,7 @@ impl Camera {
 
     /// The wheel over the map: it scrolls (Shift: sideways), with Ctrl it zooms around the pointer; returns whether
     /// the map moved.
-    pub(super) fn wheel(&mut self, area: Rect, bounds: Rect, e: &ScrollWheelEvent) -> bool {
+    pub(super) fn wheel(&mut self, area: Rect, bounds: Rect, e: &ScrollEvent) -> bool {
         let p = V2::from_point(e.position);
         let (wx, wy) = match e.delta {
             ScrollDelta::Lines(d) => (d.x * tm::WHEEL_STEP / LINES_PER_NOTCH, d.y * tm::WHEEL_STEP / LINES_PER_NOTCH),

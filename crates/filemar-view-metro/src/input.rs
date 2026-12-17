@@ -12,7 +12,7 @@ use filemar_ui_base::geom::V2;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
-use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollWheelEvent, Window};
+use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollEvent, Window};
 
 /// The left button held down on the map.
 #[derive(Clone, Copy)]
@@ -166,7 +166,7 @@ impl ViewMouse for Metro {
         false
     }
 
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         if let Some(rows) = self.board.wheel(e) {
             return rows;
         }

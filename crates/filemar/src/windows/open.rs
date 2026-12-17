@@ -8,7 +8,7 @@ use crate::window_list::{OpenWindow, TabBundle, Windows};
 use filemar_core::session::WindowId;
 use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{
-    App, AppContext as _, Bounds, Pixels, Point, TitlebarOptions, WindowBounds, WindowDecorations, WindowHandle,
+    App, AppContext as _, Bounds, Pixels, Point, Task, TitlebarOptions, WindowBounds, WindowDecorations, WindowHandle,
     WindowOptions, point, px, size,
 };
 
@@ -18,7 +18,13 @@ const MIN_WIDTH: f32 = 480.0;
 const MIN_HEIGHT: f32 = 320.0;
 
 /// Opens window `open` (its moving tabs keep their compare views and parked shells).
-pub(crate) fn open_window(open: OpenWindow, cx: &mut App) -> Option<WindowHandle<Root>> {
+pub(crate) fn open_window(open: OpenWindow, cx: &mut App) {
+    open_window_task(open, cx).detach();
+}
+
+/// Opens window `open` like [`open_window`]. GPUI creates it on a later turn of the event loop; the task ends with
+/// its handle, or `None` when it could not be opened (the user was told).
+pub(crate) fn open_window_task(open: OpenWindow, cx: &mut App) -> Task<Option<WindowHandle<Root>>> {
     let font = Windows::get(cx).font.clone();
     let options = WindowOptions {
         window_bounds: Some(window_bounds(&open.frame().geometry, cx)),
@@ -33,17 +39,20 @@ pub(crate) fn open_window(open: OpenWindow, cx: &mut App) -> Option<WindowHandle
         window_min_size: Some(size(px(MIN_WIDTH), px(MIN_HEIGHT))),
         ..Default::default()
     };
-    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(open, font, window, cx)));
-    match opened {
-        Ok(handle) => {
-            crate::window_list::schedule_save(cx);
-            Some(handle)
-        }
-        Err(e) => {
-            filemar_ui_base::notice::error(filemar_i18n::tf!("window.cannot_open_window", e));
-            None
-        }
-    }
+    let task = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(open, font, window, cx)));
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| match result {
+            Ok(handle) => {
+                crate::window_list::schedule_save(cx);
+                Some(handle)
+            }
+            Err(e) => {
+                filemar_ui_base::notice::error(filemar_i18n::tf!("window.cannot_open_window", e));
+                None
+            }
+        })
+    })
 }
 
 /// The saved geometry as GPUI bounds; without a position the window is centered.

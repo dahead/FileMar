@@ -104,14 +104,6 @@ impl ParentElement for Control {
     }
 }
 
-impl IntoElement for Control {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl gpui::Element for Control {
     type RequestLayoutState = AnyElement;
     type PrepaintState = ();

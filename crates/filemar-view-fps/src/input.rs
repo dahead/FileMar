@@ -13,8 +13,7 @@ use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::App;
 use gpui::{
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent, ScrollDelta, ScrollWheelEvent,
-    Window,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// Pointer travel (pixels) below which a press without pointer lock is a click, not a look.
@@ -138,7 +137,7 @@ impl ViewMouse for Fps {
     }
 
     /// The wheel switches the weapon, or scrolls an open panel.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         let lines = match e.delta {
             ScrollDelta::Lines(d) => d.y,
             ScrollDelta::Pixels(d) => f32::from(d.y) / tf::LIST_ROW,

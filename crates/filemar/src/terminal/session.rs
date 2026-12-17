@@ -11,7 +11,7 @@ use filemar_core::launch::ShellId;
 use filemar_fs::path::LocalPath;
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent,
-    MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollWheelEvent, Task, Window,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollEvent, Task, Window,
 };
 use std::sync::Arc;
 
@@ -198,7 +198,7 @@ impl TermSession {
     }
 
     /// Wheel: reported to the program, arrow keys in full-screen programs without mouse support, else the history.
-    pub(super) fn scroll_wheel(&mut self, e: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn scroll_wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(bytes) = self.view.wheel(e, &self.shell.term()) else { return };
         self.shell.write(bytes);
         cx.stop_propagation();

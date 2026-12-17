@@ -22,7 +22,7 @@ use crate::model::vec3;
 use crate::model::{Owner, Seen};
 use crate::model::{P2, Poly, Projector, Side, faces};
 pub(super) use crate::screen::fill;
-use crate::screen::v2_of;
+use crate::screen::{Shapes, v2_of};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::Painter;
@@ -105,7 +105,7 @@ impl Scape {
             if changing {
                 f.fx.live.entries(&mut order, platforms, camera.pos, now);
             }
-            pt.window.paint_layer(area.bounds(), |window| {
+            pt.window.paint_layer(|window| {
                 ground::grid(window, &pr, &camera, &colors);
                 let (roads, scene) = (&f.fx.roads, &f.stage.scene);
                 let lit = ground::Lit {
@@ -118,10 +118,10 @@ impl Scape {
                 ground::links(window, &pr, scene, lit, &colors);
                 f.paint_blocks(&read, window, &pr, &order[..platforms], &colors);
             });
-            pt.window.paint_layer(area.bounds(), |window| {
+            pt.window.paint_layer(|window| {
                 f.paint_blocks(&read, window, &pr, &order[platforms..], &colors);
             });
-            pt.window.paint_layer(area.bounds(), |window| {
+            pt.window.paint_layer(|window| {
                 f.paint_cones(&read, window, &pr, &visible, &mut cones, &colors);
                 f.paint_beams(window, &pr, &colors);
             });
@@ -300,7 +300,7 @@ fn bounding(pts: &[P2]) -> Rect {
 }
 
 pub(super) fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {
-    let mut path = None;
+    let mut path = Shapes::default();
     for i in 0..pts.len() {
         line_quad(&mut path, pts[i], pts[(i + 1) % pts.len()], width);
     }

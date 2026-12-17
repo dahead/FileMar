@@ -580,16 +580,17 @@ release:
 # Every crate of maynard that filemar's Cargo.lock names (gpui, gpui_platform, gpui_color_dialog and their
 # dependencies, for all targets). A crate GPUI starts to depend on fails filemar's build with "no matching package";
 # add it here.
-MAYNARD_CRATES := crates/collections crates/gpui crates/gpui_apple crates/gpui_color_dialog crates/gpui_linux \
-    crates/gpui_text_input \
-    crates/gpui_macos crates/gpui_macros crates/gpui_platform crates/gpui_shared_string crates/gpui_util \
-    crates/gpui_web crates/gpui_wgpu crates/gpui_windows crates/http_client crates/media crates/refineable crates/scheduler \
-    crates/sum_tree crates/util_macros crates/zlog crates/ztracing crates/ztracing_macro tooling/perf
+MAYNARD_CRATES := crates/bench_metrics crates/gpui crates/gpui_color_dialog crates/gpui_macros crates/gpui_platform \
+    crates/gpui_platform_apple crates/gpui_platform_ios crates/gpui_platform_linux crates/gpui_platform_macos \
+    crates/gpui_platform_web crates/gpui_platform_windows crates/gpui_renderer_d3d11 crates/gpui_renderer_metal \
+    crates/gpui_renderer_wgpu crates/gpui_scheduler crates/gpui_shared_string crates/gpui_text_input crates/gpui_util \
+    crates/http_client crates/refineable crates/sum_tree
 # Workspace members: the crates plus the ones nested inside them.
 MAYNARD_MEMBERS := $(MAYNARD_CRATES) crates/refineable/derive_refineable
 
 # Replaces 3rdparty/GPUI/maynard with the crates of a maynard commit (only committed, tracked files), symlinks turned
-# into plain files (for Windows checkouts), and a small workspace Cargo.toml made from maynard's.
+# into plain files (for Windows checkouts; gpui's README.md links to GPUI's own, which is copied for it and then
+# replaced by the README written below), and a small workspace Cargo.toml made from maynard's.
 sync-maynard:
 	@$(LIB)
 	maynard="$(abspath $(MAYNARD))"
@@ -601,7 +602,7 @@ sync-maynard:
 	fi
 	dest="$$root/3rdparty/GPUI/maynard"
 	rm -rf "$$dest"; mkdir -p "$$dest"
-	git -C "$$maynard" archive --format=tar "$$commit" -- "$${crates[@]}" LICENSE-APACHE | tar -x -C "$$dest"
+	git -C "$$maynard" archive --format=tar "$$commit" -- "$${crates[@]}" LICENSE-APACHE README.md | tar -x -C "$$dest"
 	while IFS= read -r -d '' link; do
 	    target="$$(readlink -f "$$link")"; rm "$$link"; cp "$$target" "$$link"
 	done < <(find "$$dest" -type l -print0)
@@ -617,13 +618,13 @@ sync-maynard:
 	cat > "$$dest/README.md" <<-EOF
 	# maynard
 
-	filemar's fork of GPUI, the UI framework of [Zed](https://github.com/zed-industries/zed), under the
+	filemar's fork of [GPUI](https://github.com/zed-industries/gpui), the UI framework from Zed, under the
 	Apache License 2.0. These are the $${#members[@]} crates filemar builds on, copied unchanged from maynard
-	commit \`$$short\` by \`make sync-maynard\`. maynard keeps Zed's full history: changes are
-	made and committed there, then copied here again, never edited in this folder.
+	commit \`$$short\` by \`make sync-maynard\`. maynard is GPUI's repository with filemar's own commits on
+	top: changes are made and committed there, then copied here again, never edited in this folder.
 
 	The \`Cargo.toml\` here is a small workspace of its own (excluded from filemar's), so the crates'
-	shared \`workspace = true\` settings resolve as in Zed.
+	shared \`workspace = true\` settings resolve as in GPUI.
 	EOF
 	echo "copied $${#members[@]} crates of maynard $$short into 3rdparty/GPUI/maynard"
 

@@ -36,7 +36,7 @@ impl Render for TermSession {
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(Self::mouse_move))
-            .on_scroll_wheel(cx.listener(Self::scroll_wheel))
+            .on_scroll(cx.listener(Self::scroll_wheel))
             .child(TerminalElement { session: cx.entity(), palette: p, focused })
             .children(tracker)
     }
@@ -67,14 +67,6 @@ struct TerminalElement {
     session: Entity<TermSession>,
     palette: &'static Palette,
     focused: bool,
-}
-
-impl IntoElement for TerminalElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 /// What prepaint hands to paint: the row caches (taken from the view and put back after painting), the selected

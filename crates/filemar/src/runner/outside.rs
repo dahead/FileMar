@@ -6,7 +6,7 @@ use crate::window_list::{TabBundle, Windows};
 use crate::windows;
 use filemar_core::launch::{Forwarded, Target};
 use filemar_core::session::WindowId;
-use gpui::{App, WindowHandle};
+use gpui::App;
 
 /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
 pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
@@ -41,21 +41,26 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let recent_id = recent(cx);
     let existing = recent_id.as_ref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
     let existing = existing.and_then(windows::root);
-    let handle: Option<WindowHandle<crate::app::Root>> = existing.or_else(|| {
-        let bundle = TabBundle::single(folder.clone());
-        let windows = Windows::get(cx);
-        let near = recent_id.as_ref().and_then(|id| windows.list.iter().find(|w| &w.id == id));
-        let open = windows::open::near_window(bundle, near.map(|w| w.bounds), None, windows.positions_known);
-        windows::open_window(open, cx)
-    });
-    let Some(handle) = handle else { return };
-    cx.defer(move |cx| {
-        let _ = handle.update(cx, |root, window, cx| root.show_from_outside(folder, select, window, cx));
-        // A new window comes to the front by itself.
-        if existing.is_some() {
+    if let Some(handle) = existing {
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |root, window, cx| root.show_from_outside(folder, select, window, cx));
             windows::open::activate(handle, cx);
-        }
-    });
+        });
+        return;
+    }
+    let bundle = TabBundle::single(folder.clone());
+    let windows = Windows::get(cx);
+    let near = recent_id.as_ref().and_then(|id| windows.list.iter().find(|w| &w.id == id));
+    let open = windows::open::near_window(bundle, near.map(|w| w.bounds), None, windows.positions_known);
+    // A new window comes to the front by itself.
+    let opening = windows::open::open_window_task(open, cx);
+    cx.spawn(async move |cx| {
+        let Some(handle) = opening.await else { return };
+        cx.update(|cx| {
+            let _ = handle.update(cx, |root, window, cx| root.show_from_outside(folder, select, window, cx));
+        });
+    })
+    .detach();
 }
 
 /// The most recently focused window's session id.

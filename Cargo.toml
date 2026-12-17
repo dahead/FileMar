@@ -9,7 +9,7 @@ default-members = ["crates/filemar"]
 [workspace.package]
 version = "0.1.21"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 repository = "https://github.com/dahead/FileMar"
 
 [workspace.dependencies]
@@ -32,12 +32,12 @@ filemar-view-video = { path = "crates/filemar-view-video" }
 filemar-view-audio = { path = "crates/filemar-view-audio" }
 filemar-view-columns = { path = "crates/filemar-view-columns" }
 filemar-audio = { path = "crates/filemar-audio" }
-# GPUI (Zed's UI framework) as maynard, filemar's fork with Zed's history: its crates are vendored unchanged from a
-# maynard commit; changes are made in maynard, then copied.
-gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["wayland", "x11"] }
+# GPUI (the UI framework from Zed) as maynard, filemar's fork of GPUI's repository: its crates are vendored unchanged
+# from a maynard commit; changes are made in maynard, then copied.
+gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["font-kit", "image", "wayland", "x11"] }
 gpui_color_dialog = { path = "3rdparty/GPUI/maynard/crates/gpui_color_dialog" }
 gpui_text_input = { path = "3rdparty/GPUI/maynard/crates/gpui_text_input" }
-gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["wayland", "x11"] }
+gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["font-kit", "image", "wayland", "x11"] }
 mimalloc = "0.1"
 
 # Workspace lints; every crate opts in with `[lints] workspace = true`.

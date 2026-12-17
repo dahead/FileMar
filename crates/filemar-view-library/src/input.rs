@@ -18,7 +18,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
-    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// The left button held down: on the free wall without Ctrl, a click lets the selection go; on a selected piece
@@ -246,7 +246,7 @@ impl ViewMouse for Library {
         false
     }
 
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         let dy = match e.delta {
             ScrollDelta::Lines(d) => d.y * ts::WHEEL_STEP,
             ScrollDelta::Pixels(d) => f32::from(d.y),

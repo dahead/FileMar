@@ -8,6 +8,7 @@ use super::ground::{self, line_quad};
 use super::paint::{Frame, fill, outline};
 use crate::model::{Aabb, BlockId, vec3};
 use crate::model::{Poly, Projector, faces};
+use crate::screen::Shapes;
 use crate::theme::{self as sm, ScapeColors};
 use filemar_fs::tags::TagSet;
 use filemar_view::view_cx::ViewRead;
@@ -168,7 +169,7 @@ pub(super) fn wire(window: &mut Window, pr: &Projector, aabb: &Aabb, color: Rgba
         let pick = |bit: usize, a: f32, b: f32| if i & bit != 0 { b } else { a };
         vec3(pick(1, lo.x, hi.x), pick(2, lo.y, hi.y), pick(4, lo.z, hi.z))
     };
-    let mut path = None;
+    let mut path = Shapes::default();
     for i in 0..8 {
         for bit in [1, 2, 4] {
             if i & bit == 0

@@ -28,8 +28,8 @@ use crate::{
     AnyWindowHandle, App, AppCell, AppContext, AsyncApp, BackgroundExecutor, BorrowAppContext,
     Bounds, ClipboardItem, Context, Entity, ForegroundExecutor, Global, InputEvent, Keystroke,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Platform,
-    PlatformTextSystem, Point, Render, Size, Task, TestDispatcher, TestPlatform, TextSystem,
-    Window, WindowBounds, WindowHandle, WindowOptions, app::GpuiMode,
+    PlatformTextSystem, Point, Render, Size, Task, TestDispatcher, TextSystem, Window,
+    WindowBounds, WindowHandle, WindowOptions, app::GpuiMode, platform::TestPlatform,
 };
 use std::{future::Future, rc::Rc, sync::Arc, time::Duration};
 
@@ -77,16 +77,11 @@ impl TestApp {
         asset_source: Arc<dyn crate::AssetSource>,
     ) -> Self {
         let dispatcher = TestDispatcher::new(seed);
-        let arc_dispatcher = Arc::new(dispatcher.clone());
-        let background_executor = BackgroundExecutor::new(arc_dispatcher.clone());
-        let foreground_executor = ForegroundExecutor::new(arc_dispatcher);
+        let foreground_executor = ForegroundExecutor::new(Arc::new(dispatcher.clone()));
+        let background_executor = foreground_executor.background_executor();
         let platform = match platform_text_system.clone() {
-            Some(ts) => TestPlatform::with_text_system(
-                background_executor.clone(),
-                foreground_executor.clone(),
-                ts,
-            ),
-            None => TestPlatform::new(background_executor.clone(), foreground_executor.clone()),
+            Some(ts) => TestPlatform::with_text_system(foreground_executor.clone(), ts),
+            None => TestPlatform::new(foreground_executor.clone()),
         };
         let http_client = http_client::FakeHttpClient::with_404_response();
         let text_system = Arc::new(TextSystem::new(
@@ -156,7 +151,7 @@ impl TestApp {
     ) -> TestAppWindow<V> {
         let bounds = self.read(|cx| Bounds::maximized(None, cx));
         let handle = self.update(|cx| {
-            cx.open_window(
+            cx.open_window_sync(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()
@@ -181,7 +176,7 @@ impl TestApp {
         build_view: impl FnOnce(&mut Window, &mut Context<V>) -> V,
     ) -> TestAppWindow<V> {
         let handle = self.update(|cx| {
-            cx.open_window(options, |window, cx| cx.new(|cx| build_view(window, cx)))
+            cx.open_window_sync(options, |window, cx| cx.new(|cx| build_view(window, cx)))
                 .unwrap()
         });
 
@@ -279,6 +274,11 @@ impl TestApp {
     /// Get URLs that have been opened via `cx.open_url()`.
     pub fn opened_url(&self) -> Option<String> {
         self.platform.opened_url.borrow().clone()
+    }
+
+    /// Get the path that was opened via `cx.open_with_system()`.
+    pub fn opened_path(&self) -> Option<std::path::PathBuf> {
+        self.platform.opened_path.borrow().clone()
     }
 
     /// Check if a file path prompt is pending.
@@ -382,7 +382,8 @@ impl<V: 'static + Render> TestAppWindow<V> {
 
     /// Simulate a keystroke.
     pub fn simulate_keystroke(&mut self, keystroke: &str) {
-        let keystroke = Keystroke::parse(keystroke).unwrap();
+        let os = self.app.borrow().platform_info().os;
+        let keystroke = Keystroke::parse_with_os(keystroke, os).unwrap();
         {
             let mut app = self.app.borrow_mut();
             let any_handle: AnyWindowHandle = self.handle.into();
@@ -444,13 +445,14 @@ impl<V: 'static + Render> TestAppWindow<V> {
         self.simulate_mouse_up(position, button);
     }
 
-    /// Simulate a scroll event.
+    /// Simulate a precise pointer scroll, as from a trackpad.
     pub fn simulate_scroll(&mut self, position: Point<Pixels>, delta: Point<Pixels>) {
-        self.simulate_event(crate::ScrollWheelEvent {
+        self.simulate_event(crate::ScrollEvent {
             position,
             delta: crate::ScrollDelta::Pixels(delta),
             modifiers: Default::default(),
             touch_phase: crate::TouchPhase::Moved,
+            source: crate::ScrollSource::Pointer,
         });
     }
 

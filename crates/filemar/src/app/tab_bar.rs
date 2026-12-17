@@ -103,7 +103,7 @@ pub(super) fn render(
                 wcx.cx.notify();
             });
         }))
-        .on_scroll_wheel(cx.listener(|root, e: &gpui::ScrollWheelEvent, window, cx| {
+        .on_scroll(cx.listener(|root, e: &gpui::ScrollEvent, window, cx| {
             let d = e.delta.pixel_delta(px(m::LIST_ROW_HEIGHT));
             root.with_part(workspace::at, window, cx, |w, wcx| {
                 if w.tabs.bar_mut().scroll_by(f32::from(d.x + d.y)) {

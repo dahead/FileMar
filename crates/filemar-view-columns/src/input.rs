@@ -16,7 +16,7 @@ use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
-use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollWheelEvent, Window, px};
+use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollEvent, Window, px};
 
 /// GPUI reports a wheel notch as this many lines; the rows a notch scrolls are filemar's own setting.
 const LINES_PER_NOTCH: f32 = 3.0;
@@ -261,7 +261,7 @@ impl ViewMouse for Columns {
 
     /// With Ctrl the wheel zooms, wherever it is; Shift+wheel and a sideways wheel scroll the strip; else the wheel
     /// scrolls the column under it: the list's rows in the active column, a side column's own rows.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         if e.modifiers.control || e.modifiers.platform {
             return true;
         }

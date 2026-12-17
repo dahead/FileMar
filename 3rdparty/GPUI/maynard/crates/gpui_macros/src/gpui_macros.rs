@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 mod bench;
 mod derive_action;
 mod derive_app_context;
@@ -13,7 +15,39 @@ mod test;
 mod derive_inspector_reflection;
 
 use proc_macro::TokenStream;
+use quote::quote;
 use syn::{DeriveInput, Ident};
+
+/// Registers a synchronous or async test with gpui_platform's native runner.
+/// The test may take a single `&mut AsyncApp` argument.
+/// `#[test(window_manager)]` opts into tests that manipulate the desktop.
+/// Return `libtest_mimic::Completion` to report an unsupported compositor at runtime.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn platform_test(args: TokenStream, input: TokenStream) -> TokenStream {
+    syn::custom_keyword!(window_manager);
+    let managed = syn::parse_macro_input!(args as Option<window_manager>).is_some();
+    let function = syn::parse_macro_input!(input as syn::ItemFn);
+    let name = &function.sig.ident;
+    let context = (!function.sig.inputs.is_empty()).then(|| quote!(cx));
+    let wait = function.sig.asyncness.map(|_| quote!(.await));
+    let run = quote!(#name(#context)#wait);
+    let run = match function.sig.output {
+        syn::ReturnType::Default => quote! { #run; libtest_mimic::Completion::Completed },
+        syn::ReturnType::Type(..) => run,
+    };
+    quote! {
+        #function
+        inventory::submit! {
+            crate::NativeTest {
+                name: concat!(module_path!(), "::", stringify!(#name)),
+                window_manager: #managed,
+                run: |cx| Box::pin(async move { #run }),
+            }
+        }
+    }
+    .into()
+}
 
 /// `Action` derive macro - see the trait documentation for details.
 #[proc_macro_derive(Action, attributes(action))]
@@ -185,6 +219,9 @@ pub fn box_shadow_style_methods(input: TokenStream) -> TokenStream {
 ///
 /// - `SEED`: sets a seed for the first run
 /// - `ITERATIONS`: forces the value of the `iterations` argument
+/// - `RUST_LOG`: filters the log records the test prints. The test installs
+///   `env_logger` unless the process already has a logger, and logs only
+///   errors when `RUST_LOG` is unset.
 #[proc_macro_attribute]
 pub fn test(args: TokenStream, function: TokenStream) -> TokenStream {
     test::test(args, function)
@@ -197,9 +234,30 @@ pub fn test(args: TokenStream, function: TokenStream) -> TokenStream {
 /// `bench_with_input`. `group`, `input_name`, and `sample_size` can customize
 /// the generated input benchmark group.
 ///
-/// The benchmark crate must add `criterion` and `gpui_platform` (with its
-/// `test-support` feature) to its dev-dependencies and enable gpui's `bench`
-/// feature, since the generated code references all three.
+/// A benchmark that takes a `StdRng` parameter (by value, in any position) is run
+/// once per seed, with the RNG seeded from it. Seeds are chosen exactly as for
+/// `#[gpui::test]`: `seed = N`, `seeds(...)`, and `iterations = N` take the same
+/// meaning, and the `SEED` and `ITERATIONS` environment variables override them the
+/// same way, so one `SEED` reproduces a test or a benchmark. Each seed is its own
+/// Criterion benchmark, named `<input>/seed-<seed>` (or `<function>/seed-<seed>`
+/// without inputs), and the RNG is rebuilt for every Criterion routine call so all
+/// samples measure the same seed. The generated code seeds it through gpui's own
+/// `rand`, so the crate needs `rand` only to name `StdRng` in the signature.
+///
+/// ```ignore
+/// #[gpui::bench(inputs = families(), iterations = 6)]
+/// fn full_refresh(family: &Family, mut rng: StdRng, cx: &mut BenchAppContext) {
+///     let tree = family.sample(&mut rng);
+///     // ...
+/// }
+/// ```
+///
+/// The benchmark crate must enable gpui's `bench-support` feature and depend on
+/// `gpui_platform` with its `bench-support` feature, which supplies the headless
+/// renderer and text system. `gpui_platform` depends on `gpui`, so `gpui` cannot
+/// re-export it and the generated code names `gpui_platform` directly. Criterion
+/// is reached through gpui, so the crate needs its own `criterion` dependency only
+/// to name Criterion types itself, such as in a `bench_group!` `config`.
 #[proc_macro_attribute]
 pub fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
     bench::bench(args, function)
@@ -233,6 +291,9 @@ pub fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
 /// a test needs to make a random decision based on the current state of some
 /// structure. In this case, a standard GPUI randomized test may be more
 /// suitable.
+///
+/// Like `#[gpui::test]`, a property test installs `env_logger`, filtered by
+/// `RUST_LOG`.
 ///
 /// ## Customizing random values
 ///

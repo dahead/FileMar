@@ -1,7 +1,4 @@
-use crate::{
-    Bounds, Capslock, Context, Empty, IntoElement, Keystroke, LongPressEvent, Modifiers, Pixels,
-    Point, Render, TouchDragEvent, Window, point, seal::Sealed,
-};
+use crate::{Bounds, Capslock, Instant, Keystroke, Modifiers, Pixels, Point, point, seal::Sealed};
 use smallvec::SmallVec;
 use std::{any::Any, fmt::Debug, ops::Deref, path::PathBuf};
 
@@ -99,6 +96,100 @@ pub enum TouchPhase {
     Cancelled,
 }
 
+/// A direct touch drag claimed by an element before touch input becomes a tap,
+/// long press, or scrolling gesture.
+#[derive(Clone, Debug)]
+pub struct TouchDragEvent {
+    /// The phase of the touch drag.
+    pub phase: TouchPhase,
+    /// The position where the touch started.
+    pub start_position: Point<Pixels>,
+    /// The touch's current position.
+    pub position: Point<Pixels>,
+}
+
+impl Sealed for TouchDragEvent {}
+impl InputEvent for TouchDragEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::TouchDrag(self)
+    }
+}
+impl GestureEvent for TouchDragEvent {}
+impl MouseEvent for TouchDragEvent {}
+
+/// A back-navigation gesture, such as the iOS swipe from the leading screen
+/// edge.
+///
+/// Elements receive it through
+/// [`InteractiveElement::on_back_gesture`](crate::InteractiveElement::on_back_gesture).
+/// The innermost element under [`Self::start_position`] claims the whole
+/// gesture when it starts; the platform cancels the gesture if no element does.
+/// Every phase is delivered at the start position, so the claiming element
+/// should stay in place while it animates its contents.
+#[derive(Clone, Debug, Default)]
+pub struct BackGestureEvent {
+    /// The phase of the gesture.
+    pub phase: BackGesturePhase,
+    /// Where the gesture started.
+    pub start_position: Point<Pixels>,
+    /// How far the gesture has travelled toward going back, from 0 to 1.
+    pub progress: f32,
+}
+
+/// The phase of a [`BackGestureEvent`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BackGesturePhase {
+    /// The gesture began. Claiming it here routes the remaining phases to the
+    /// same element.
+    #[default]
+    Started,
+    /// The gesture moved; [`BackGestureEvent::progress`] changed.
+    Progressed,
+    /// The gesture ended and the platform decided to go back.
+    Committed,
+    /// The gesture ended without going back.
+    Cancelled,
+}
+
+impl Sealed for BackGestureEvent {}
+impl InputEvent for BackGestureEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::BackGesture(self)
+    }
+}
+impl GestureEvent for BackGestureEvent {}
+impl MouseEvent for BackGestureEvent {}
+
+/// A phased long-press gesture recognized from a touch.
+#[derive(Clone, Debug)]
+pub struct LongPressEvent {
+    /// The phase of the long press.
+    pub phase: TouchPhase,
+    /// The position where the touch started.
+    pub start_position: Point<Pixels>,
+    /// The touch's current position.
+    pub position: Point<Pixels>,
+}
+
+impl Default for LongPressEvent {
+    fn default() -> Self {
+        Self {
+            phase: TouchPhase::Started,
+            start_position: Point::default(),
+            position: Point::default(),
+        }
+    }
+}
+
+impl Sealed for LongPressEvent {}
+impl InputEvent for LongPressEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::LongPress(self)
+    }
+}
+impl GestureEvent for LongPressEvent {}
+impl MouseEvent for LongPressEvent {}
+
 /// Identifies one touch (finger or stylus contact) for its lifetime, from
 /// [`TouchPhase::Started`] through [`TouchPhase::Ended`] or
 /// [`TouchPhase::Cancelled`].
@@ -134,6 +225,22 @@ pub struct TouchEvent {
     pub predicted_position: Option<Point<Pixels>>,
     /// Normalized touch force in `0.0..=1.0`, if the hardware reports it.
     pub force: Option<f32>,
+    /// When the hardware sampled this contact, if the platform reports it;
+    /// `None` means the moment the event is dispatched.
+    ///
+    /// Release velocity is estimated from these times. A platform that
+    /// drains its input queue between frames hands over the samples that
+    /// queued during a slow frame all at once: stamped on arrival, samples
+    /// taken a frame apart look simultaneous, and a release flings much
+    /// faster than the finger moved.
+    ///
+    /// A platform whose clock is not [`Instant::now`] converts by age: the
+    /// sample's age on the platform clock, taken off [`Instant::now`]. A
+    /// timestamp later than dispatch time is treated as dispatch time, and
+    /// one earlier than the touch's previous sample as that sample's time.
+    /// Set it on every event of a touch or on none: dispatch times and
+    /// sample times do not mix.
+    pub timestamp: Option<Instant>,
 }
 
 impl Sealed for TouchEvent {}
@@ -175,7 +282,7 @@ impl MouseDownEvent {
     pub fn is_focusing(&self) -> bool {
         match self.button {
             MouseButton::Left => true,
-            _ => false,
+            MouseButton::Right | MouseButton::Middle | MouseButton::Navigate(_) => false,
         }
     }
 }
@@ -210,7 +317,7 @@ impl MouseUpEvent {
     pub fn is_focusing(&self) -> bool {
         match self.button {
             MouseButton::Left => true,
-            _ => false,
+            MouseButton::Right | MouseButton::Middle | MouseButton::Navigate(_) => false,
         }
     }
 }
@@ -538,31 +645,52 @@ impl InputEvent for PointerMotionEvent {
 }
 impl MouseEvent for PointerMotionEvent {}
 
-/// A mouse wheel event from the platform.
+/// One step of scrolling from a mouse wheel, trackpad, or touch pan.
 #[derive(Clone, Debug, Default)]
-pub struct ScrollWheelEvent {
-    /// The position of the mouse on the window.
+pub struct ScrollEvent {
+    /// The position the scroll targets. For touch pans this is where the pan
+    /// started, so the whole gesture stays with the container it began on.
     pub position: Point<Pixels>,
 
-    /// The change in scroll wheel position for this event.
+    /// The change in scroll position for this event.
     pub delta: ScrollDelta,
 
-    /// The modifiers that were held down when the mouse was moved.
+    /// The modifiers that were held down when the scroll happened.
     pub modifiers: Modifiers,
 
-    /// The phase of the touch event.
+    /// The phase of the scroll gesture.
     pub touch_phase: TouchPhase,
+
+    /// The kind of input that produced this scroll.
+    pub source: ScrollSource,
 }
 
-impl Sealed for ScrollWheelEvent {}
-impl InputEvent for ScrollWheelEvent {
+/// The former name of [`ScrollEvent`].
+#[deprecated(since = "0.3.0", note = "renamed to `ScrollEvent`")]
+pub type ScrollWheelEvent = ScrollEvent;
+
+/// The kind of input that produced a [`ScrollEvent`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScrollSource {
+    /// A scroll the platform reported from a pointing device, such as a mouse
+    /// wheel or a trackpad. [`ScrollDelta::precise`] tells continuous devices
+    /// apart from wheel notches.
+    #[default]
+    Pointer,
+    /// A pan of a finger on a touchscreen, recognized by GPUI, including the
+    /// momentum GPUI synthesizes after the finger lifts.
+    Touch,
+}
+
+impl Sealed for ScrollEvent {}
+impl InputEvent for ScrollEvent {
     fn to_platform_input(self) -> PlatformInput {
-        PlatformInput::ScrollWheel(self)
+        PlatformInput::Scroll(self)
     }
 }
-impl MouseEvent for ScrollWheelEvent {}
+impl MouseEvent for ScrollEvent {}
 
-impl Deref for ScrollWheelEvent {
+impl Deref for ScrollEvent {
     type Target = Modifiers;
 
     fn deref(&self) -> &Self::Target {
@@ -570,7 +698,7 @@ impl Deref for ScrollWheelEvent {
     }
 }
 
-/// The scroll delta for a scroll wheel event.
+/// The scroll delta for a [`ScrollEvent`].
 #[derive(Clone, Copy, Debug)]
 pub enum ScrollDelta {
     /// An exact scroll delta in pixels.
@@ -736,20 +864,33 @@ pub struct FileDragPaths(SmallVec<[(PathBuf, bool); 2]>);
 
 impl FileDragPaths {
     /// Creates a native file-drag payload from paths paired with whether each path is a directory.
+    ///
+    /// Relative paths are resolved against the current working directory, because the
+    /// application receiving the drop would resolve them against its own. Paths that can't be
+    /// resolved, such as empty ones, are left out.
     pub fn new(entries: impl IntoIterator<Item = (PathBuf, bool)>) -> Self {
-        Self(entries.into_iter().collect())
+        Self(
+            entries
+                .into_iter()
+                .filter_map(|(path, is_directory)| {
+                    if path.is_absolute() {
+                        return Some((path, is_directory));
+                    }
+                    match std::path::absolute(&path) {
+                        Ok(path) => Some((path, is_directory)),
+                        Err(error) => {
+                            log::warn!("left out file drag path {path:?}: {error}");
+                            None
+                        }
+                    }
+                })
+                .collect(),
+        )
     }
 
-    /// The dragged paths, each paired with whether it is a directory.
+    /// The dragged paths, each paired with whether it is a directory. Every path is absolute.
     pub fn entries(&self) -> &[(PathBuf, bool)] {
         &self.0
-    }
-}
-
-impl Render for ExternalPaths {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // the platform will render icons for the dragged files
-        Empty
     }
 }
 
@@ -808,14 +949,17 @@ pub enum PlatformInput {
     MouseExited(MouseExitEvent),
     /// The mouse was moved while the pointer is locked.
     PointerMotion(PointerMotionEvent),
-    /// The scroll wheel was used.
-    ScrollWheel(ScrollWheelEvent),
+    /// A mouse wheel or trackpad scrolled. Touch pans reach the window as
+    /// [`PlatformInput::Touch`] and are recognized into scrolls by GPUI.
+    Scroll(ScrollEvent),
     /// A pinch gesture was performed.
     Pinch(PinchEvent),
     /// A long-press gesture recognized from touch input.
     LongPress(LongPressEvent),
     /// A direct touch drag claimed by an element.
     TouchDrag(TouchDragEvent),
+    /// A back-navigation gesture recognized by the platform.
+    BackGesture(BackGestureEvent),
     /// Files were dragged and dropped onto the window.
     FileDrop(FileDropEvent),
     /// A raw touch event on a touch screen.
@@ -834,10 +978,11 @@ impl PlatformInput {
             PlatformInput::MousePressure(event) => Some(event),
             PlatformInput::MouseExited(event) => Some(event),
             PlatformInput::PointerMotion(event) => Some(event),
-            PlatformInput::ScrollWheel(event) => Some(event),
+            PlatformInput::Scroll(event) => Some(event),
             PlatformInput::Pinch(event) => Some(event),
             PlatformInput::LongPress(event) => Some(event),
             PlatformInput::TouchDrag(event) => Some(event),
+            PlatformInput::BackGesture(event) => Some(event),
             PlatformInput::FileDrop(event) => Some(event),
             PlatformInput::Touch(_) => None,
         }
@@ -854,10 +999,11 @@ impl PlatformInput {
             PlatformInput::MousePressure(_) => None,
             PlatformInput::MouseExited(_) => None,
             PlatformInput::PointerMotion(_) => None,
-            PlatformInput::ScrollWheel(_) => None,
+            PlatformInput::Scroll(_) => None,
             PlatformInput::Pinch(_) => None,
             PlatformInput::LongPress(_) => None,
             PlatformInput::TouchDrag(_) => None,
+            PlatformInput::BackGesture(_) => None,
             PlatformInput::FileDrop(_) => None,
             PlatformInput::Touch(_) => None,
         }
@@ -876,10 +1022,11 @@ impl PlatformInput {
             PlatformInput::MouseMove(_) => "mouse_move",
             PlatformInput::MouseExited(_) => "mouse_exited",
             PlatformInput::PointerMotion(_) => "pointer_motion",
-            PlatformInput::ScrollWheel(_) => "scroll_wheel",
+            PlatformInput::Scroll(_) => "scroll",
             PlatformInput::Pinch(_) => "pinch",
             PlatformInput::LongPress(_) => "long_press",
             PlatformInput::TouchDrag(_) => "touch_drag",
+            PlatformInput::BackGesture(_) => "back_gesture",
             PlatformInput::FileDrop(_) => "file_drop",
             PlatformInput::Touch(_) => "touch",
         }
@@ -889,7 +1036,21 @@ impl PlatformInput {
     pub fn touch_event(&self) -> Option<&TouchEvent> {
         match self {
             PlatformInput::Touch(event) => Some(event),
-            _ => None,
+            PlatformInput::KeyDown(_)
+            | PlatformInput::KeyUp(_)
+            | PlatformInput::ModifiersChanged(_)
+            | PlatformInput::MouseDown(_)
+            | PlatformInput::MouseUp(_)
+            | PlatformInput::MousePressure(_)
+            | PlatformInput::MouseMove(_)
+            | PlatformInput::MouseExited(_)
+            | PlatformInput::PointerMotion(_)
+            | PlatformInput::Scroll(_)
+            | PlatformInput::Pinch(_)
+            | PlatformInput::LongPress(_)
+            | PlatformInput::TouchDrag(_)
+            | PlatformInput::BackGesture(_)
+            | PlatformInput::FileDrop(_) => None,
         }
     }
 }
@@ -935,7 +1096,7 @@ mod test {
     #[gpui::test]
     fn test_on_events(cx: &mut TestAppContext) {
         let window = cx.update(|cx| {
-            cx.open_window(Default::default(), |_, cx| {
+            cx.open_window_sync(Default::default(), |_, cx| {
                 cx.new(|cx| TestView {
                     saw_key_down: false,
                     saw_action: false,
@@ -982,7 +1143,9 @@ mod test {
         });
         test_view.update_in(cx, |test_view, window, cx| {
             window.focus(&test_view.focus_handle, cx);
+            window.activate_window();
         });
+        cx.run_until_parked();
 
         cx.simulate_modifiers_change(Modifiers::alt());
         cx.simulate_modifiers_change(Modifiers::alt() | Modifiers::shift());

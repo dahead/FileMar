@@ -1,51 +1,62 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
+#![cfg_attr(
+    test,
+    expect(
+        unreachable_pub,
+        reason = "actions! generates public actions in private test modules"
+    )
+)]
 #![allow(clippy::type_complexity)] // Not useful, GPUI makes heavy use of callbacks
-#![allow(clippy::collapsible_else_if)] // False positives in platform specific code
-#![allow(unused_mut)] // False positives in platform specific code
+
+pub extern crate accesskit;
+pub extern crate http_client;
+#[cfg(any(test, feature = "test-support"))]
+pub extern crate proptest;
+/// Subsecond entry points for hot-patching callbacks outside GPUI's render boundaries.
+#[cfg(all(
+    feature = "hot-reload",
+    any(
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "windows",
+        target_os = "ios"
+    )
+))]
+pub extern crate subsecond;
 
 extern crate self as gpui;
+
+pub mod colors;
+pub mod prelude;
+pub mod profiler;
+
 #[macro_use]
 mod action;
 mod app;
-
 mod arena;
 mod asset_cache;
 mod assets;
-mod bounds_tree;
+mod atlas;
 mod color;
-/// The default colors used by GPUI.
-pub mod colors;
-#[cfg(feature = "profiler")]
-mod debug_overlay;
+mod easing;
 mod element;
 mod elements;
 mod executor;
-mod platform_scheduler;
-pub(crate) use platform_scheduler::PlatformScheduler;
+mod file_system;
+mod focus;
 mod geometry;
 mod gestures;
 mod global;
+mod image_format;
 mod input;
 mod inspector;
 mod interactive;
 mod key_dispatch;
 mod keymap;
-mod path_builder;
+mod path;
 mod platform;
-pub mod prelude;
-/// Profiling utilities for task, frame, and thread performance tracking.
-pub mod profiler;
-#[cfg(any(
-    test,
-    target_os = "windows",
-    target_os = "linux",
-    target_family = "wasm",
-    feature = "test-support",
-    feature = "bench-support"
-))]
-#[expect(missing_docs)]
-pub mod queue;
+mod platform_scheduler;
 mod scene;
 mod shared_uri;
 mod spring;
@@ -53,119 +64,290 @@ mod style;
 mod styled;
 mod subscription;
 mod svg_renderer;
-mod tab_stop;
 mod taffy;
-#[cfg(any(test, feature = "test-support"))]
-pub mod test;
 mod text_system;
+mod transformation;
 mod util;
 mod view;
 mod window;
 
-#[cfg(any(test, feature = "test-support"))]
-pub use proptest;
+#[cfg(feature = "profiler")]
+mod debug_overlay;
+#[cfg(feature = "profiler")]
+pub use debug_overlay::DebugFrameOverlayMode;
 
-#[cfg(doc)]
-pub mod _accessibility;
-#[cfg(doc)]
-pub mod _ownership_and_data_flow;
+#[cfg(gpui_hot_reload)]
+mod hot_reload;
+pub mod queue;
+
+#[cfg(any(test, feature = "bench-support"))]
+pub mod randomized_element_tree;
+
+#[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+mod bench;
+#[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+mod seeds;
+#[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+pub use seeds::calculate_seeds;
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod test;
+#[cfg(any(test, feature = "test-support"))]
+pub use test::{
+    Observation, apply_seed_to_proptest_config, observe, run_test, run_test_once, seed_strategy,
+};
 
 /// Do not touch, here be dragons for use by gpui_macros and such.
 #[doc(hidden)]
 pub mod private {
     pub use anyhow;
+    #[cfg(feature = "bench-support")]
+    pub use criterion;
     pub use inventory;
+    pub use rand;
     pub use schemars;
     pub use serde;
     pub use serde_json;
 }
+
+pub use queue::{PriorityQueueReceiver, PriorityQueueSender};
+
+pub use accesskit::{Action as AccessibleAction, Orientation, Role, Toggled};
+pub use action::{
+    Action, ActionBuildError, NoAction, Unbind, generate_list_of_all_registered_actions,
+    is_no_action, is_unbind,
+};
+#[doc(hidden)]
+pub use action::{MacroActionBuilder, MacroActionData};
+pub use anyhow::Result;
+#[cfg(any(test, feature = "test-support", gpui_leak_detection))]
+pub use app::LeakDetectorSnapshot;
+#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
+pub use app::VisualTestAppContext;
+pub use app::{
+    AnyDrag, AnyEntity, AnyTooltip, AnyWeakEntity, App, Application, ApplicationHandle, AsyncApp,
+    AsyncWindowContext, Context, CursorHideMode, Entity, EntityId, ExternalDragPayloadSource,
+    GpuiBorrow, InputPreference, KeystrokeEvent, QuitMode, SHUTDOWN_TIMEOUT,
+    SystemWindowTabController, WeakEntity,
+};
+#[doc(hidden)]
+pub use app::{AppCell, AppRef, AppRefMut, SystemWindowTab};
+#[cfg(feature = "bench-support")]
+pub use app::{
+    BenchAppContext, BenchMeasurement, BenchReport, BenchWindowContext, CountingAllocator,
+    MetricReport, bench_platform,
+};
+#[cfg(any(test, feature = "test-support"))]
+pub use app::{HeadlessAppContext, TestApp, TestAppContext, TestAppWindow, VisualTestContext};
+pub use asset_cache::{Asset, AssetLogger, Resource, hash};
+pub use assets::{
+    AnyImageCache, AssetSource, BgraImage, DefaultImageDecoder, Image, ImageAssetLoader,
+    ImageCache, ImageCacheError, ImageCacheItem, ImageCacheProvider, ImageDecodeLimits,
+    ImageDecoder, ImageFrame, ImageId, ImageSource, ImgResourceLoader, RenderImage,
+    RenderImageParams, RetainAllImageCache, RetainAllImageCacheProvider, retain_all,
+};
+pub use atlas::{AtlasTextureId, AtlasTextureKind, AtlasTile, TileId};
+pub use color::{
+    Background, ColorSpace, Hsla, LinearColorStop, Rgba, black, blue, checkerboard, green, hsla,
+    linear_color_stop, linear_gradient, opaque_grey, pattern_slash, red, rgb, rgba,
+    solid_background, swap_rgba_pa_to_bgra, transparent_black, transparent_white, white, yellow,
+};
+pub use easing::{
+    bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, quadratic,
+};
+pub use element::{
+    AnyElement, Drawable, Element, Empty, GlobalElementId, IntoElement, ParentElement, Render,
+    RenderOnce,
+};
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use elements::surface;
+#[doc(hidden)]
+pub use elements::{__hash_text_macro_location_unstable_do_not_use, InteractiveTextState};
+pub use elements::{
+    Anchored, AnchoredFitMode, AnchoredPositionMode, AnchoredState, Animation, AnimationElement,
+    AnimationExt, Canvas, ContainerQuery, Deferred, DeferredScrollToItem, Div, DivFrameState,
+    DivInspectorState, DragMoveEvent, ElementClickedState, ElementHoverState, FollowMode,
+    GroupStyle, HoverListenerMode, ImageCacheElement, ImageStyle, Img, ImgLayoutState,
+    InteractiveElement, InteractiveElementState, InteractiveText, Interactivity, ItemSize,
+    LOADING_DELAY, List, ListAlignment, ListHorizontalSizingBehavior, ListMeasuringBehavior,
+    ListOffset, ListPrepaintState, ListScrollEvent, ListSizingBehavior, ListState, ScrollAnchor,
+    ScrollHandle, ScrollStrategy, SpringAnimationElement, Stateful, StatefulInteractiveElement,
+    StyledImage, StyledText, Surface, SurfaceSource, Svg, Text, TextLayout, UniformList,
+    UniformListDecoration, UniformListFrameState, UniformListScrollHandle, UniformListScrollState,
+    anchored, canvas, container_query, deferred, div, image_cache, img, list, svg, uniform_list,
+};
+pub use executor::{
+    BackgroundExecutor, DedicatedBuilder, DedicatedExecutor, FallibleTask, ForegroundExecutor,
+    Instant, Priority, SchedulerLocalExecutor, SendForegroundExecutor, Task, TaskExt, Timer,
+};
+pub use focus::{FocusHandle, FocusId, WeakFocusHandle};
+pub use geometry::{
+    AbsoluteLength, Along, Anchor, Axis, Bounds, BoundsRefinement, Corners, CornersRefinement,
+    DefiniteLength, DevicePixels, Edges, EdgesRefinement, GridLocation, GridPlacement, Half,
+    IsZero, Length, Percentage, Pixels, Point, PointRefinement, Radians, Rems, ScaledPixels, Size,
+    SizeRefinement, auto, bounds, percentage, phi, point, px, radians, relative, rems, size,
+};
+pub use gestures::{
+    GestureKinds, GestureTuning, NullPlatformGestures, OngoingScroll, PlatformGestures,
+    ScrollPhysics,
+};
+pub use global::{Global, ReadGlobal, UpdateGlobal};
+pub use gpui_macros::{
+    AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
+};
+pub use gpui_shared_string::SharedString;
+pub use gpui_util::arc_cow::ArcCow;
+pub use image_format::{ClipboardImagePreferences, ImageFormat, ImageFormatIter};
+pub use input::{ElementInputHandler, EntityInputHandler};
+pub use inspector::InspectorElementId;
+#[cfg(any(feature = "inspector", debug_assertions))]
+pub use inspector::{Inspector, InspectorElementPath, InspectorRenderer, inspector_reflection};
+#[expect(deprecated)]
+pub use interactive::ScrollWheelEvent;
+pub use interactive::{
+    BackGestureEvent, BackGesturePhase, ClickEvent, ExternalDragPayload, ExternalPaths,
+    FileDragPaths, FileDropEvent, GestureEvent, InputEvent, KeyDownEvent, KeyEvent, KeyUpEvent,
+    KeyboardButton, KeyboardClickEvent, LongPressEvent, ModifiersChangedEvent, MouseButton,
+    MouseClickEvent, MouseDownEvent, MouseEvent, MouseExitEvent, MouseMoveEvent,
+    MousePressureEvent, MouseUpEvent, NavigationDirection, PinchEvent, PlatformInput,
+    PointerMotionEvent, PressureStage, ScrollDelta, ScrollEvent, ScrollSource, TouchClickEvent,
+    TouchDragEvent, TouchEvent, TouchId, TouchPhase,
+};
+pub use keymap::{
+    BindingIndex, ContextEntry, KeyBinding, KeyBindingContextPredicate, KeyBindingMetaIndex,
+    KeyContext, Keymap, KeymapVersion,
+};
+pub use path::{
+    FillOptions, FillRule, LineCap, LineJoin, Path, PathBuilder, PathCurve, PathStyle, PathTile,
+    StrokeOptions, Transform,
+};
+#[cfg(any(test, feature = "headless-renderer"))]
+pub use platform::PlatformHeadlessRenderer;
+#[cfg(any(test, feature = "test-support"))]
+pub use platform::TestDispatcher;
+#[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+pub use platform::ThreadedDispatcher;
+#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
+pub use platform::VisualTestPlatform;
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub use platform::WindowingModes;
+#[cfg(all(any(target_os = "linux", target_os = "freebsd"), feature = "wayland"))]
+pub use platform::layer_shell;
+pub use platform::{
+    A11yCallbacks, ActivationPolicy, ActivityGuard, AppLifecyclePhase, AsKeystroke, AtlasEntry,
+    AtlasKey, Autocapitalize, Capslock, ClipboardEntry, ClipboardItem, ClipboardReadError,
+    ClipboardString, CursorStyle, CursorStyleIter, Decorations, DisplayChanges, DisplayEvent,
+    DisplayId, DrawOutcome, DummyKeyboardMapper, FontData, FrameRequestSource, GenericFontFamily,
+    GraphicalEnvironment, HeadlessAtlas, InputHandler, InvalidKeystrokeError,
+    KEYSTROKE_PARSE_EXPECTED_MESSAGE, KeybindingKeystroke, Keystroke, KeystrokeDisplay,
+    MAX_BUTTONS_PER_SIDE, Menu, MenuItem, Modifiers, NoopTextSystem, OperatingSystem, OsAction,
+    OsMenu, PathPromptOptions, Platform, PlatformAtlas, PlatformDisplay, PlatformFrameSignal,
+    PlatformInfo, PlatformInputHandler, PlatformKeyboardLayout, PlatformKeyboardMapper,
+    PlatformTarget, PlatformTextSystem, PlatformWindow, PowerMode, PromptButton, PromptLevel,
+    RequestFrameOptions, ResizeEdge, RunnableMeta, SystemMenuType, SystemNotification,
+    SystemNotificationAction, SystemNotificationResponse, TextInputAction, TextInputConfiguration,
+    TextInputStateChange, TextRenderingMode, ThermalState, Tiling, TitlebarOptions, UTF16Selection,
+    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowButton, WindowButtonLayout,
+    WindowControls, WindowDecorations, WindowInsets, WindowKind, WindowOptions, WindowParams,
+    WindowVisibility, WindowingRequest, get_gamma_correction_ratios, popup,
+    refresh_interval_from_hz,
+};
+#[doc(hidden)]
+pub use platform::{
+    AtlasBackend, AtlasInvalidationFlag, AtlasState, AtlasTextureList, HeadlessAtlasBackend,
+    PlatformDispatcher, TasksIncluded,
+};
+#[cfg(feature = "bench-support")]
+pub use platform::{GpuStats, GpuStatsUnsupported};
+#[expect(deprecated)]
+pub use platform::{OwnedMenu, OwnedMenuItem, OwnedOsMenu};
+#[doc(inline)]
+pub use platform::{RunnableVariant, TimerResolutionGuard};
+pub use profiler::{
+    ActionStatistics, ActionTiming, ActiveTiming, GLOBAL_THREAD_TIMINGS, GlobalThreadTimings,
+    GuardedTaskTimings, ProfilingCollector, SerializedLocation, SerializedTaskTiming,
+    SerializedThreadTaskTimings, TaskStatistics, TaskTiming, ThreadTaskStatistics,
+    ThreadTaskTimings, ThreadTimings, ThreadTimingsDelta, YieldTime, get_all_timings,
+    get_current_thread_task_timings, get_current_thread_timings, save_task_timing,
+    set_trace_enabled, take_action_stats, take_all_stats, trace_enabled, update_running_task,
+};
+#[cfg(feature = "profiler")]
+pub use profiler::{
+    DrawPhases, FRAME_BUDGET_FLOOR, FRAME_DURATION_BUCKETS_MS, FRAME_WORK_BUCKETS_PERCENT,
+    FrameDurationSnapshot, FrameEvent, FrameTiming, FrameTimingCollector, InputLatencySnapshot,
+    PresentTiming, RefreshIntervalFrames, UNKNOWN_REFRESH_FRAME_BUDGET, VIEW_TIMING_FLOOR,
+    ViewPhase, ViewTiming, WindowProfiler, hang, histogram_bucket_counts, journal,
+    record_frame_event,
+};
+pub use refineable::{Cascade, CascadeSlot, IsEmpty, Refineable};
+pub use scene::{
+    BorderStyle, ContentMask, DrawOrder, HitboxId, MonochromeSprite, NativeViewId, PaddedBool32,
+    PaintNativeView, PaintSurface, PaintedPath, PathPaint, PolychromeSprite, Primitive,
+    PrimitiveBatch, Quad, Scene, Shadow, SpriteAnimationId, SubpixelSprite, Underline, quad_depth,
+    quad_depth_scale,
+};
+pub use shared_uri::SharedUri;
+pub use spring::{
+    AnimationPhase, Interpolate, SpringAnimation, SpringConfig, SpringPlayback, SpringState,
+    SpringTarget, sampled_easing,
+};
+pub use style::{
+    AlignContent, AlignItems, AlignSelf, BoxShadow, Display, Fill, FlexDirection, FlexWrap,
+    GridTemplate, GridTemplateMinSize, GridTemplateRefinement, HighlightStyle, JustifyContent,
+    JustifyItems, JustifySelf, ObjectFit, Overflow, Position, Style, StyleRefinement, TextOverflow,
+    TextStyle, TextStyleRefinement, Visibility, WhiteSpace, combine_highlights,
+};
+#[cfg(all(any(feature = "inspector", debug_assertions), not(rust_analyzer)))]
+pub use styled::styled_reflection;
+pub use styled::{
+    Styled, border_style_methods, box_shadow_style_methods, cursor_style_methods,
+    margin_style_methods, overflow_style_methods, padding_style_methods, position_style_methods,
+    visibility_style_methods,
+};
+pub use subscription::Subscription;
+pub use svg_renderer::{
+    ParsedSvg, RenderSvgParams, SMOOTH_SVG_SCALE_FACTOR, SvgAlphaMask, SvgRenderer, SvgSize,
+    SvgTextFont,
+};
+pub use taffy::{AvailableSpace, LayoutId};
+pub use text_system::{
+    Boundary, ColorBitmapSupport, ColorGlyphSupport, ColrSupport, DecorationRun, FallbackFontClass,
+    Font, FontFaceInfo, FontFallbacks, FontFamilyId, FontFeatureTag, FontFeatures, FontId,
+    FontMetrics, FontRun, FontStyle, FontWeight, GlyphId, GlyphRasterData, IndentAdjustment,
+    InvalidFontFeatureTag, LineFragment, LineLayout, LineWrapper, LineWrapperHandle, MissingGlyph,
+    MissingGlyphSink, PlacedLine, RenderGlyphParams, SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y,
+    ShapedGlyph, ShapedGlyphs, ShapedLine, ShapedLineCursor, ShapedRun, StrikethroughStyle,
+    StrikethroughStyleRefinement, TextAlign, TextRun, TextSystem, TruncateFrom, UnderlineStyle,
+    UnderlineStyleRefinement, VisualRow, WindowTextSystem, WrapAffinity, WrapBoundary, WrappedLine,
+    WrappedLineLayout, font, font_name_with_fallbacks, font_name_with_fallbacks_shared,
+    underline_y_offset,
+};
+pub use transformation::{Easing, TimedTransformation, Transformation, TransformationMatrix};
+pub use util::{FutureExt, Timeout};
+#[doc(hidden)]
+pub use view::ViewElement;
+pub use view::{AnyView, AnyWeakView, EmptyView, View};
+#[cfg(debug_assertions)]
+pub use window::DebugBelow;
+pub use window::{
+    A11ySubtreeBuilder, AnyWindowHandle, ArenaClearNeeded, DEFAULT_ADDITIONAL_WINDOW_SIZE,
+    DEFAULT_WINDOW_SIZE, DismissEvent, DispatchEventResult, DispatchPhase, ElementId,
+    FallbackPromptRenderer, FocusOutEvent, Focusable, Hitbox, HitboxBehavior, ManagedView,
+    NativeView, PaintQuad, PendingInputStatus, PendingInputTimeoutStatus, Prompt, PromptHandle,
+    PromptResponse, RenderablePromptHandle, TooltipId, Window, WindowControlArea, WindowHandle,
+    WindowId, fallback_prompt_renderer, fill, outline, quad,
+};
+
+#[cfg(not(target_family = "wasm"))]
+pub use pollster::block_on;
+
+use std::{any::Any, future::Future};
 
 mod seal {
     /// A mechanism for restricting implementations of a trait to only those in GPUI.
     /// See: <https://predr.ag/blog/definitive-guide-to-sealed-traits-in-rust/>
     pub trait Sealed {}
 }
-
-pub use accesskit;
-pub use accesskit::Action as AccessibleAction;
-pub use accesskit::{Orientation, Role, Toggled};
-pub use action::*;
-pub use anyhow::Result;
-pub use app::*;
-pub(crate) use arena::*;
-pub use asset_cache::*;
-pub use assets::*;
-pub use color::*;
-pub use ctor::ctor;
-#[cfg(feature = "profiler")]
-pub use debug_overlay::*;
-pub use element::*;
-pub use elements::*;
-pub use executor::*;
-pub use geometry::*;
-pub use gestures::*;
-pub use global::*;
-pub use gpui_macros::{
-    AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
-};
-pub use spring::*;
-
-/// Defines a Criterion benchmark group for benchmarks annotated with [`gpui::bench`].
-///
-/// This mirrors `criterion::criterion_group!` so GPUI benchmark files can keep the
-/// same shape as ordinary Criterion benchmarks.
-///
-/// [`gpui::bench`]: crate::bench
-#[macro_export]
-macro_rules! bench_group {
-    ($($tokens:tt)*) => {
-        criterion::criterion_group!($($tokens)*);
-    };
-}
-
-/// Defines the entry point for GPUI Criterion benchmark groups.
-///
-/// This mirrors `criterion::criterion_main!` so GPUI benchmark files can keep the
-/// same shape as ordinary Criterion benchmarks.
-#[macro_export]
-macro_rules! bench_main {
-    ($($tokens:tt)*) => {
-        criterion::criterion_main!($($tokens)*);
-    };
-}
-pub use gpui_shared_string::*;
-pub use gpui_util::arc_cow::ArcCow;
-pub use http_client;
-pub use input::*;
-pub use inspector::*;
-pub use interactive::*;
-use key_dispatch::*;
-pub use keymap::*;
-pub use path_builder::*;
-pub use platform::*;
-pub use profiler::*;
-#[cfg(any(target_os = "windows", target_os = "linux", target_family = "wasm"))]
-pub use queue::{PriorityQueueReceiver, PriorityQueueSender};
-pub use refineable::*;
-pub use scene::*;
-pub use shared_uri::*;
-use std::{any::Any, future::Future};
-pub use style::*;
-pub use styled::*;
-pub use subscription::*;
-pub use svg_renderer::*;
-pub(crate) use tab_stop::*;
-use taffy::TaffyLayoutEngine;
-pub use taffy::{AvailableSpace, LayoutId};
-#[cfg(any(test, feature = "test-support"))]
-pub use test::*;
-pub use text_system::*;
-pub use util::{FutureExt, Timeout};
-pub use view::*;
-pub use window::*;
-
-#[cfg(not(target_family = "wasm"))]
-pub use pollster::block_on;
 
 /// The context trait, allows the different contexts in GPUI to be used
 /// interchangeably for certain operations.
@@ -191,6 +373,7 @@ pub trait AppContext {
     ) -> Entity<T>;
 
     /// Update a entity in the app context.
+    #[track_caller]
     fn update_entity<T, R>(
         &mut self,
         handle: &Entity<T>,
@@ -210,6 +393,7 @@ pub trait AppContext {
         T: 'static;
 
     /// Update a window for the given handle.
+    #[track_caller]
     fn update_window<T, F>(&mut self, window: AnyWindowHandle, f: F) -> Result<T>
     where
         F: FnOnce(AnyView, &mut Window, &mut App) -> T;
@@ -246,7 +430,7 @@ pub trait AppContext {
 
 /// Returned by [Context::reserve_entity] to later be passed to [Context::insert_entity].
 /// Allows you to obtain the [EntityId] for a entity before it is created.
-pub struct Reservation<T>(pub(crate) Slot<T>);
+pub struct Reservation<T>(pub(crate) app::Slot<T>);
 
 impl<T: 'static> Reservation<T> {
     /// Returns the [EntityId] that will be associated with the entity once it is inserted.

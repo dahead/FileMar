@@ -171,11 +171,8 @@ impl<'a> Painter<'a> {
         let _ = self.window.paint_image(b, b, Corners::default(), image.clone(), 0, false);
     }
 
-    /// `text` shaped at `size` (cached by content).
+    /// `text` shaped at `size` (GPUI caches the layout by its content).
     pub fn shape(&mut self, text: &str, size: Size, color: Rgba) -> ShapedLine {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        text.hash(&mut h);
-        let hash = h.finish();
         let run = TextRun {
             len: text.len(),
             font: self.font_of(size),
@@ -185,9 +182,7 @@ impl<'a> Painter<'a> {
             strikethrough: None,
         };
         let font_size = self.font_size(size);
-        self.window
-            .text_system()
-            .shape_line_by_hash(hash, text.len(), font_size, &[run], None, || gpui::SharedString::from(text.to_owned()))
+        self.window.text_system().shape_line(gpui::SharedString::from(text.to_owned()), font_size, &[run], None)
     }
 
     /// Width of `c` at `size` (middle ellipsis).

@@ -14,25 +14,17 @@ use gpui::{
 };
 
 /// The field's line; drawn inside whatever frame the owner puts around it.
-pub struct TextElement {
+pub(crate) struct TextElement {
     input: Entity<TextInput>,
     colors: FieldColors,
 }
 
-pub struct Prepainted {
+pub(crate) struct Prepainted {
     /// Where the line starts: the field's left edge, moved by the scroll offset.
     origin: gpui::Point<Pixels>,
     line: Option<ShapedLine>,
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
-}
-
-impl IntoElement for TextElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 impl Element for TextElement {

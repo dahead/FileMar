@@ -31,12 +31,14 @@
 //! elements when you need to take manual control of the layout and painting process, such as when using
 //! your own custom layout algorithm or rendering a code editor.
 
+#[cfg(any(feature = "inspector", debug_assertions))]
+use crate::InspectorElementPath;
 use crate::{
-    A11ySubtreeBuilder, App, ArenaBox, AvailableSpace, Bounds, Context, DispatchNodeId, ElementId,
-    FocusHandle, InspectorElementId, LayoutId, Pixels, Point, Size, Style, Window,
-    util::FluentBuilder, window::with_element_arena,
+    A11ySubtreeBuilder, App, AvailableSpace, Bounds, Context, ElementId, FocusHandle,
+    InspectorElementId, LayoutId, Pixels, Point, Size, Style, Window, arena::ArenaBox,
+    key_dispatch::DispatchNodeId, util::FluentBuilder, window::with_element_arena,
 };
-use derive_more::{Deref, DerefMut};
+use gpui_util::collections::FxHasher;
 use std::{
     any::Any,
     fmt::{self, Debug, Display},
@@ -48,7 +50,7 @@ use std::{
 /// Elements form a tree and are laid out according to web-based layout rules, as implemented by Taffy.
 /// You can create custom elements by implementing this trait, see the module-level documentation
 /// for more details.
-pub trait Element: 'static + IntoElement {
+pub trait Element: 'static + Sized {
     /// The type of state returned from [`Element::request_layout`]. A mutable reference to this state is subsequently
     /// provided to [`Element::prepaint`] and [`Element::paint`].
     type RequestLayoutState: 'static;
@@ -108,7 +110,7 @@ pub trait Element: 'static + IntoElement {
     ///
     /// Note: inclusion in accessibility tree requires non-`None` [`id`][Element::id].
     ///
-    /// See the [accessibility guide](crate::_accessibility) for an overview.
+    /// See the [accessibility guide](https://gpui.rs/docs/app/accessibility/) for an overview.
     fn a11y_role(&self) -> Option<accesskit::Role> {
         None
     }
@@ -116,7 +118,7 @@ pub trait Element: 'static + IntoElement {
     /// Write accessibility properties to the given node.
     /// Called only when `a11y_role()` returns `Some`.
     ///
-    /// See the [accessibility guide](crate::_accessibility) for an overview.
+    /// See the [accessibility guide](https://gpui.rs/docs/app/accessibility/) for an overview.
     fn write_a11y_info(&self, _node: &mut accesskit::Node) {}
 
     /// Add synthetic child nodes to an [`Element`] that has an
@@ -126,7 +128,7 @@ pub trait Element: 'static + IntoElement {
     /// correspond to any GPUI element. For example, a custom text field element
     /// may want to inject synthetic child nodes for the text content.
     ///
-    /// See [Synthetic children](crate::_accessibility#synthetic-children) in
+    /// See [Synthetic children](https://gpui.rs/docs/app/accessibility/#synthetic-children) in
     /// the accessibility guide for more detail.
     fn a11y_synthetic_children(
         &mut self,
@@ -137,7 +139,15 @@ pub trait Element: 'static + IntoElement {
 
     /// Convert this element into a dynamically-typed [`AnyElement`].
     fn into_any(self) -> AnyElement {
-        AnyElement::new(self)
+        AnyElement::new_please_call_into_any_to_avoid_double_box(self)
+    }
+}
+
+impl<T: Element> IntoElement for T {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
     }
 }
 
@@ -209,27 +219,96 @@ pub trait ParentElement {
 }
 
 /// A globally unique identifier for an element, used to track state across frames.
-#[derive(Deref, DerefMut, Clone, Default, Debug, Eq, PartialEq, Hash)]
-pub struct GlobalElementId(pub(crate) Arc<[ElementId]>);
+///
+/// The hash of the id path is computed once, when the id is built. Every
+/// element with an id is looked up in the element-state maps of two frames
+/// and recorded as accessed on every frame it is drawn, and each of those
+/// hashes the whole path — every ancestor's id, string names byte by byte —
+/// so on a deep tree the hashing alone was a visible share of a frame.
+#[derive(Clone, Debug)]
+pub struct GlobalElementId {
+    ids: Arc<[ElementId]>,
+    hash: PathHash,
+}
+
+/// The hash of an element id path. Every path hash is folded from [`PathHash::EMPTY`] with
+/// [`PathHash::extend`], one id at a time, so the window can keep the hash of each prefix
+/// of its id stack and never re-hash a path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct PathHash(u64);
+
+impl PathHash {
+    /// The hash of an empty id path.
+    pub(crate) const EMPTY: Self = Self(0);
+
+    /// The hash of this path with `id` appended.
+    pub(crate) fn extend(self, id: &ElementId) -> Self {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = FxHasher::with_seed(self.0 as usize);
+        id.hash(&mut hasher);
+        Self(hasher.finish())
+    }
+}
+
+impl GlobalElementId {
+    pub(crate) fn new(ids: &[ElementId]) -> Self {
+        let hash = ids.iter().fold(PathHash::EMPTY, PathHash::extend);
+        Self::with_hash(ids, hash)
+    }
+
+    /// `ids` with its hash already known, as the window's id stack keeps it.
+    pub(crate) fn with_hash(ids: &[ElementId], hash: PathHash) -> Self {
+        debug_assert_eq!(hash, ids.iter().fold(PathHash::EMPTY, PathHash::extend));
+        Self {
+            ids: Arc::from(ids),
+            hash,
+        }
+    }
+
+    pub(crate) fn accesskit_node_id(&self) -> accesskit::NodeId {
+        accesskit::NodeId(self.hash.0)
+    }
+}
+
+impl Default for GlobalElementId {
+    fn default() -> Self {
+        Self::new(&[])
+    }
+}
+
+impl std::ops::Deref for GlobalElementId {
+    type Target = [ElementId];
+
+    fn deref(&self) -> &Self::Target {
+        &self.ids
+    }
+}
+
+impl PartialEq for GlobalElementId {
+    fn eq(&self, other: &Self) -> bool {
+        let Self { ids, hash } = self;
+        *hash == other.hash && (Arc::ptr_eq(ids, &other.ids) || *ids == other.ids)
+    }
+}
+
+impl Eq for GlobalElementId {}
+
+impl std::hash::Hash for GlobalElementId {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        let Self { ids: _, hash } = self;
+        state.write_u64(hash.0);
+    }
+}
 
 impl Display for GlobalElementId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (i, element_id) in self.0.iter().enumerate() {
+        for (i, element_id) in self.ids.iter().enumerate() {
             if i > 0 {
                 write!(f, ".")?;
             }
             write!(f, "{}", element_id)?;
         }
         Ok(())
-    }
-}
-
-impl GlobalElementId {
-    pub(crate) fn accesskit_node_id(&self) -> accesskit::NodeId {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::hash::DefaultHasher::default();
-        self.hash(&mut hasher);
-        accesskit::NodeId(hasher.finish())
     }
 }
 
@@ -297,21 +376,21 @@ impl<E: Element> Drawable<E> {
     fn request_layout(&mut self, window: &mut Window, cx: &mut App) -> LayoutId {
         match mem::take(&mut self.phase) {
             ElementDrawPhase::Start => {
-                let global_id = self.element.id().map(|element_id| {
-                    window.element_id_stack.push(element_id);
-                    GlobalElementId(Arc::from(&*window.element_id_stack))
-                });
+                let global_id = self
+                    .element
+                    .id()
+                    .map(|element_id| prepare_element_id(element_id, window));
 
                 let inspector_id;
                 #[cfg(any(feature = "inspector", debug_assertions))]
                 {
-                    inspector_id = self.element.source_location().map(|source| {
-                        let path = crate::InspectorElementPath {
-                            global_id: GlobalElementId(Arc::from(&*window.element_id_stack)),
-                            source_location: source,
-                        };
-                        window.build_inspector_element_id(path)
-                    });
+                    inspector_id = if window.inspector_enabled() {
+                        self.element
+                            .source_location()
+                            .map(|source| prepare_inspector_id(source, window))
+                    } else {
+                        None
+                    };
                 }
                 #[cfg(not(any(feature = "inspector", debug_assertions)))]
                 {
@@ -337,7 +416,10 @@ impl<E: Element> Drawable<E> {
                 };
                 layout_id
             }
-            _ => panic!("must call request_layout only once"),
+            ElementDrawPhase::RequestLayout { .. }
+            | ElementDrawPhase::LayoutComputed { .. }
+            | ElementDrawPhase::Prepaint { .. }
+            | ElementDrawPhase::Painted => panic!("must call request_layout only once"),
         }
     }
 
@@ -358,7 +440,7 @@ impl<E: Element> Drawable<E> {
             } => {
                 if let Some(element_id) = self.element.id() {
                     window.element_id_stack.push(element_id);
-                    debug_assert_eq!(&*global_id.as_ref().unwrap().0, &*window.element_id_stack);
+                    debug_assert_eq!(&**global_id.as_ref().unwrap(), &*window.element_id_stack);
                 }
 
                 let bounds = window.layout_bounds(layout_id);
@@ -376,8 +458,7 @@ impl<E: Element> Drawable<E> {
                                 y1: ((bounds.origin.y.0 + bounds.size.height.0) * scale) as f64,
                             });
                             self.element.write_a11y_info(&mut node);
-                            window.a11y.node_bounds.insert(node_id, bounds);
-                            pushed_a11y_node = window.a11y.nodes.push(node_id, node);
+                            pushed_a11y_node = window.a11y.push_node(node_id, node, bounds);
                             #[cfg(debug_assertions)]
                             if pushed_a11y_node {
                                 let view = window
@@ -391,7 +472,7 @@ impl<E: Element> Drawable<E> {
                                     crate::window::a11y::debug::NodeDebugInfo {
                                         synthetic: false,
                                         view,
-                                        element_id: global_id.0.last().map(|id| format!("{id:?}")),
+                                        element_id: global_id.last().map(|id| format!("{id:?}")),
                                         source_location,
                                     },
                                 );
@@ -400,16 +481,16 @@ impl<E: Element> Drawable<E> {
                     }
                 }
 
-                let node_id = window.next_frame.dispatch_tree.push_node();
-                let mut prepaint = self.element.prepaint(
-                    global_id.as_ref(),
-                    inspector_id.as_ref(),
-                    bounds,
-                    &mut request_layout,
-                    window,
-                    cx,
-                );
-                window.next_frame.dispatch_tree.pop_node();
+                let (node_id, mut prepaint) = window.prepaint_dispatch_node(|window| {
+                    self.element.prepaint(
+                        global_id.as_ref(),
+                        inspector_id.as_ref(),
+                        bounds,
+                        &mut request_layout,
+                        window,
+                        cx,
+                    )
+                });
 
                 if pushed_a11y_node {
                     if let Some(global_id) = global_id.as_ref() {
@@ -420,7 +501,7 @@ impl<E: Element> Drawable<E> {
                                 .view_type_names
                                 .get(&window.current_view())
                                 .copied(),
-                            element_id: global_id.0.last().map(|id| format!("{id:?}")),
+                            element_id: global_id.last().map(|id| format!("{id:?}")),
                             source_location: self.element.source_location(),
                         };
                         let mut builder = A11ySubtreeBuilder::new(
@@ -450,7 +531,9 @@ impl<E: Element> Drawable<E> {
                     prepaint,
                 };
             }
-            _ => panic!("must call request_layout before prepaint"),
+            ElementDrawPhase::Start
+            | ElementDrawPhase::Prepaint { .. }
+            | ElementDrawPhase::Painted => panic!("must call request_layout before prepaint"),
         }
     }
 
@@ -471,19 +554,20 @@ impl<E: Element> Drawable<E> {
             } => {
                 if let Some(element_id) = self.element.id() {
                     window.element_id_stack.push(element_id);
-                    debug_assert_eq!(&*global_id.as_ref().unwrap().0, &*window.element_id_stack);
+                    debug_assert_eq!(&**global_id.as_ref().unwrap(), &*window.element_id_stack);
                 }
 
-                window.next_frame.dispatch_tree.set_active_node(node_id);
-                self.element.paint(
-                    global_id.as_ref(),
-                    inspector_id.as_ref(),
-                    bounds,
-                    &mut request_layout,
-                    &mut prepaint,
-                    window,
-                    cx,
-                );
+                window.paint_dispatch_node(node_id, |window| {
+                    self.element.paint(
+                        global_id.as_ref(),
+                        inspector_id.as_ref(),
+                        bounds,
+                        &mut request_layout,
+                        &mut prepaint,
+                        window,
+                        cx,
+                    );
+                });
 
                 if global_id.is_some() {
                     window.element_id_stack.pop();
@@ -492,7 +576,10 @@ impl<E: Element> Drawable<E> {
                 self.phase = ElementDrawPhase::Painted;
                 (request_layout, prepaint)
             }
-            _ => panic!("must call prepaint before paint"),
+            ElementDrawPhase::Start
+            | ElementDrawPhase::RequestLayout { .. }
+            | ElementDrawPhase::LayoutComputed { .. }
+            | ElementDrawPhase::Painted => panic!("must call prepaint before paint"),
         }
     }
 
@@ -542,7 +629,9 @@ impl<E: Element> Drawable<E> {
                 };
                 layout_id
             }
-            _ => panic!("cannot measure after painting"),
+            ElementDrawPhase::Start
+            | ElementDrawPhase::Prepaint { .. }
+            | ElementDrawPhase::Painted => panic!("cannot measure after painting"),
         };
 
         window.layout_bounds(layout_id).size
@@ -588,7 +677,12 @@ where
 pub struct AnyElement(ArenaBox<dyn ElementObject>);
 
 impl AnyElement {
-    pub(crate) fn new<E>(element: E) -> Self
+    /// Boxes `element` into an `AnyElement`, erasing its concrete type.
+    ///
+    /// This always allocates and always adds a level of boxing, even when `element` is
+    /// already an [`AnyElement`], which would nest one `AnyElement` inside another. Call
+    /// [`Element::into_any`] instead; it skips the wrapper for `AnyElement` itself.
+    fn new_please_call_into_any_to_avoid_double_box<E>(element: E) -> Self
     where
         E: 'static + Element,
         E::RequestLayoutState: Any,
@@ -612,15 +706,7 @@ impl AnyElement {
     /// Prepares the element to be painted by storing its bounds, giving it a chance to draw hitboxes and
     /// request autoscroll before the final paint pass is confirmed.
     pub fn prepaint(&mut self, window: &mut Window, cx: &mut App) -> Option<FocusHandle> {
-        let focus_assigned = window.next_frame.focus.is_some();
-
-        self.0.prepaint(window, cx);
-
-        if !focus_assigned && let Some(focus_id) = window.next_frame.focus {
-            return FocusHandle::for_id(focus_id, &cx.focus_handles);
-        }
-
-        None
+        window.prepaint_and_find_focus(cx, |window, cx| self.0.prepaint(window, cx))
     }
 
     /// Paints the element stored in this `AnyElement`.
@@ -710,30 +796,14 @@ impl Element for AnyElement {
     ) {
         self.paint(window, cx);
     }
-}
 
-impl IntoElement for AnyElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-
-    fn into_any_element(self) -> AnyElement {
+    fn into_any(self) -> AnyElement {
         self
     }
 }
 
 /// The empty element, which renders nothing.
 pub struct Empty;
-
-impl IntoElement for Empty {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
 
 impl Element for Empty {
     type RequestLayoutState = ();
@@ -788,5 +858,154 @@ impl Element for Empty {
         _window: &mut Window,
         _cx: &mut App,
     ) {
+    }
+}
+
+#[inline(never)]
+fn prepare_element_id(element_id: ElementId, window: &mut Window) -> GlobalElementId {
+    window.element_id_stack.push(element_id);
+    window.element_id_stack.global_id()
+}
+
+#[cfg(any(feature = "inspector", debug_assertions))]
+#[inline(never)]
+fn prepare_inspector_id(
+    source: &'static panic::Location<'static>,
+    window: &mut Window,
+) -> InspectorElementId {
+    let path = InspectorElementPath {
+        global_id: window.element_id_stack.global_id(),
+        source_location: source,
+    };
+    window.build_inspector_element_id(path)
+}
+
+#[cfg(test)]
+mod global_element_id_tests {
+    use super::*;
+    use std::hash::{Hash, Hasher};
+
+    fn path(depth: usize, leaf: u64) -> Vec<ElementId> {
+        let mut ids: Vec<ElementId> = (0..depth as u64)
+            .map(|level| ElementId::NamedInteger("some-container-element".into(), level))
+            .collect();
+        ids.push(ElementId::NamedInteger("leaf".into(), leaf));
+        ids
+    }
+
+    fn fx_hash(value: &impl Hash) -> u64 {
+        let mut hasher = FxHasher::default();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn equal_paths_are_equal_and_hash_alike() {
+        let a = GlobalElementId::new(&path(8, 1));
+        let b = GlobalElementId::new(&path(8, 1));
+        let c = GlobalElementId::new(&path(8, 2));
+        let shallower = GlobalElementId::new(&path(7, 1));
+        assert_eq!(a, b);
+        assert_eq!(fx_hash(&a), fx_hash(&b));
+        assert_eq!(a.accesskit_node_id(), b.accesskit_node_id());
+        assert_ne!(a, c);
+        assert_ne!(a, shallower);
+        assert_ne!(fx_hash(&a), fx_hash(&c));
+        assert_eq!(&*a, path(8, 1).as_slice());
+        assert_eq!(a.to_string(), b.to_string());
+        assert_eq!(GlobalElementId::default(), GlobalElementId::new(&[]));
+    }
+
+    /// A window of `items` columns of `depth` nested stateful divs — the
+    /// shape of a list of cards — drawn from scratch on every frame.
+    struct DeepStatefulTree {
+        items: usize,
+        depth: usize,
+    }
+
+    impl crate::Render for DeepStatefulTree {
+        fn render(&mut self, _: &mut Window, _: &mut crate::Context<Self>) -> impl IntoElement {
+            use crate::{InteractiveElement as _, ParentElement as _, Styled as _, div, px};
+            let depth = self.depth;
+            div()
+                .flex()
+                .flex_wrap()
+                .size_full()
+                .children((0..self.items).map(move |item| {
+                    let mut element = div().id(("leaf", item as u64)).size(px(2.));
+                    for level in (0..depth).rev() {
+                        element = div()
+                            .id(("some-container-element", level as u64))
+                            .child(element);
+                    }
+                    element.id(("item", item as u64)).size(px(4.))
+                }))
+        }
+    }
+
+    /// Frame cost of a tree of stateful elements: every one of them builds a
+    /// `GlobalElementId` and looks its state up in two frames' maps.
+    ///
+    /// `cargo test -p gpui --release --lib global_element_id_tests::frame_cost -- --ignored --nocapture`
+    #[crate::test]
+    #[ignore = "prints timings; run by hand"]
+    fn frame_cost(cx: &mut crate::TestAppContext) {
+        use crate::AppContext as _;
+        for (items, depth) in [(500, 4), (500, 12), (2000, 12)] {
+            let window = cx.add_window(move |_, _| DeepStatefulTree { items, depth });
+            let window = crate::AnyWindowHandle::from(window);
+            let frame = |cx: &mut crate::TestAppContext| {
+                cx.update_window(window, |_, window, cx| {
+                    window.refresh();
+                    let started = std::time::Instant::now();
+                    window.draw(cx).clear(cx);
+                    started.elapsed()
+                })
+                .unwrap()
+            };
+            for _ in 0..5 {
+                frame(cx);
+            }
+            let mut samples: Vec<_> = (0..40).map(|_| frame(cx)).collect();
+            samples.sort();
+            let median = samples[samples.len() / 2];
+            let stateful = items * (depth + 2);
+            eprintln!(
+                "{items} items x {depth} deep ({stateful} stateful elements): median frame {:.2} ms, {:.0} ns per stateful element",
+                median.as_secs_f64() * 1e3,
+                median.as_nanos() as f64 / stateful as f64,
+            );
+        }
+    }
+
+    /// `cargo test -p gpui --release --lib global_element_id_tests::hash_cost -- --ignored --nocapture`
+    #[test]
+    #[ignore = "prints timings; run by hand"]
+    fn hash_cost() {
+        let ids = path(11, 7);
+        let id = GlobalElementId::new(&ids);
+        let n = 1_000_000u64;
+        let mut acc = 0u64;
+        let started = std::time::Instant::now();
+        for _ in 0..n {
+            acc ^= fx_hash(&std::hint::black_box(ids.as_slice()));
+        }
+        let walk = started.elapsed();
+        let started = std::time::Instant::now();
+        for _ in 0..n {
+            acc ^= fx_hash(std::hint::black_box(&id));
+        }
+        let cached = started.elapsed();
+        let started = std::time::Instant::now();
+        for _ in 0..n {
+            acc ^= GlobalElementId::new(std::hint::black_box(&ids)).hash.0;
+        }
+        let build = started.elapsed();
+        eprintln!(
+            "12-deep path: hash by walking ids {:.1} ns, cached {:.1} ns, build (clone + hash once) {:.1} ns [{acc}]",
+            walk.as_nanos() as f64 / n as f64,
+            cached.as_nanos() as f64 / n as f64,
+            build.as_nanos() as f64 / n as f64,
+        );
     }
 }

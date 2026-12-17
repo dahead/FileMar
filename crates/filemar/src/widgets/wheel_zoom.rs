@@ -3,9 +3,7 @@
 //! add up their small deltas). Without Ctrl the wheel scrolls as usual.
 
 use filemar_core::zoom::ZoomStep;
-use gpui::{
-    App, DispatchPhase, HitboxBehavior, IntoElement, ScrollDelta, ScrollWheelEvent, Styled as _, Window, canvas,
-};
+use gpui::{App, DispatchPhase, HitboxBehavior, IntoElement, ScrollDelta, ScrollEvent, Styled as _, Window, canvas};
 use std::cell::Cell;
 
 /// GPUI reports a wheel notch as 3 lines (Linux: its `SCROLL_LINES`; Windows: the system's "lines per notch").
@@ -24,7 +22,7 @@ pub(crate) fn ctrl_wheel(step: impl Fn(ZoomStep, &mut Window, &mut App) + 'stati
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
-            window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
+            window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
                 if phase != DispatchPhase::Capture || !e.modifiers.control || !hitbox.is_hovered(window) {
                     return;
                 }

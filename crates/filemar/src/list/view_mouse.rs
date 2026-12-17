@@ -10,7 +10,7 @@ use filemar_view::view_cx::ViewMut;
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::{
     App, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent, ScrollDelta,
-    ScrollWheelEvent, Window,
+    ScrollEvent, Window,
 };
 
 /// GPUI reports a wheel notch as 3 lines (Linux: its `SCROLL_LINES`; Windows: the system's "lines per notch",
@@ -40,7 +40,7 @@ impl ViewMouse for super::view_states::ClassicState {
         e.button == MouseButton::Left
     }
 
-    fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollEvent, _: &mut App) -> bool {
         true
     }
 }
@@ -91,7 +91,7 @@ impl FileList {
         }
     }
 
-    pub(super) fn view_wheel(&mut self, views: &mut ViewStates, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    pub(super) fn view_wheel(&mut self, views: &mut ViewStates, e: &ScrollEvent, cx: &mut Context<Self>) {
         if !self.with_view(views, cx, |v, vcx, cx| v.wheel(vcx, e, cx)) {
             return;
         }

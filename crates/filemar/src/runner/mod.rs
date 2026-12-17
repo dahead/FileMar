@@ -56,18 +56,35 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
         async {}
     })
     .detach();
-    let mut first_window = None;
-    if startup.visible {
-        for window in startup.windows {
-            let opened = crate::windows::open_window(OpenWindow::saved(window), cx);
-            first_window = first_window.or(opened);
-        }
+    let opening: Vec<_> = if startup.visible {
+        startup
+            .windows
+            .into_iter()
+            .map(|window| crate::windows::open::open_window_task(OpenWindow::saved(window), cx))
+            .collect()
     } else {
         cx.global_mut::<Runner>().set_hidden(startup.windows);
-    }
-    if startup.target != Target::None {
-        outside::on_launch(startup.target, false, cx);
-    }
+        Vec::new()
+    };
+    // GPUI creates windows on a later turn of the event loop: the command line's folder goes into the most recently
+    // used of them once they exist, and the tray icon follows its setting once the first one's first frame is on
+    // screen, which does not wait for it (~10 ms on Windows).
+    let (target, tray_after_first) = (startup.target, startup.visible && tray_setting);
+    cx.spawn(async move |cx| {
+        let mut first_window = None;
+        for window in opening {
+            first_window = first_window.or(window.await);
+        }
+        cx.update(|cx| {
+            if target != Target::None {
+                outside::on_launch(target, false, cx);
+            }
+            if tray_after_first {
+                after_first_frame(first_window, cx, tray::sync);
+            }
+        });
+    })
+    .detach();
     if let Some(primary) = startup.instance {
         let inbox = inbox.clone();
         primary.serve(move |args| {
@@ -75,12 +92,8 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
         });
     }
     // Started minimized, the windows wait in the tray: its icon is there for this start whatever the settings say.
-    // Otherwise it follows its setting once the first frame is on screen, which does not wait for it (~10 ms on
-    // Windows).
     if !startup.visible {
         tray::create(cx);
-    } else if tray_setting {
-        after_first_frame(first_window, cx, tray::sync);
     }
     let sink: peers::PeerSink = Arc::new(move |event| {
         let _ = inbox.unbounded_send(Inbound::Peer(event));

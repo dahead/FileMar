@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-filemar is a GPUI-based file manager for Windows and Linux (Rust 2024, toolchain pinned to 1.98.0 in
+filemar is a GPUI-based file manager for Windows and Linux (Rust 2024, toolchain pinned to 1.100.0 in
 `rust-toolchain.toml`).
 
 ## Commands
@@ -78,8 +78,9 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
 - `filemar` – the GPUI application binary that wires everything together (`app/`, `list/`, `tabs/`, `sidebar/`,
   `dialogs/`, `ops/`, `update/`, …).
 
-GPUI is Zed's UI framework, vendored as the fork "maynard" in `3rdparty/GPUI/maynard/`. **Never edit that copy by
-hand**: changes are made and committed in the separate maynard repo (`../maynard`), then copied over with
+GPUI is the UI framework from Zed (its own repository `zed-industries/gpui`, remote `gpui` in maynard), vendored as
+the fork "maynard" in `3rdparty/GPUI/maynard/`: GPUI's history with filemar's own commits on top. **Never edit that
+copy by hand**: changes are made and committed in the separate maynard repo (`../maynard`), then copied over with
 `make sync-maynard`. The first build compiles GPUI (minutes, several GB in `target/`).
 
 ## Conventions

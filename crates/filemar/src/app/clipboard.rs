@@ -140,11 +140,11 @@ impl ClipRead {
 fn paste_content(wcx: &mut WinCx<'_, '_>) -> bool {
     let (Some(list), Some(item)) = (wcx.read.active_list(), wcx.cx.read_from_clipboard()) else { return false };
     let image = item.entries().iter().find_map(|e| match e {
-        gpui::ClipboardEntry::Image(image) => Some(image),
+        gpui::ClipboardEntry::Image(image) => pasted_image_name(&image.format).map(|name| (name, image)),
         _ => None,
     });
     let (name, bytes) = match (image, item.text()) {
-        (Some(image), _) => (pasted_image_name(image.format), image.bytes.clone()),
+        (Some((name, image)), _) => (name, image.bytes.clone()),
         (None, Some(text)) if !text.is_empty() => (t("clipboard.pasted_text_txt"), text.into_bytes()),
         _ => return false,
     };
@@ -202,18 +202,22 @@ pub(super) fn make_links(sources: Vec<PathBuf>, target: LocalPath, origin: &Wind
     ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);
 }
 
-/// "Pasted image.png" with the extension of `format` (the translations keep the extension).
-fn pasted_image_name(format: gpui::ImageFormat) -> &'static str {
+/// "Pasted image.png" with the extension of `format` (the translations keep the extension); `None` for a format
+/// without a file type of its own here, whose bytes are not pasted as an image.
+fn pasted_image_name(format: &gpui::ImageFormat) -> Option<&'static str> {
     use gpui::ImageFormat as F;
-    t(match format {
-        F::Png => tr_mark!("clipboard.pasted_image_png"),
-        F::Jpeg => tr_mark!("clipboard.pasted_image_jpg"),
-        F::Webp => tr_mark!("clipboard.pasted_image_webp"),
-        F::Gif => tr_mark!("clipboard.pasted_image_gif"),
-        F::Svg => tr_mark!("clipboard.pasted_image_svg"),
-        F::Bmp => tr_mark!("clipboard.pasted_image_bmp"),
-        F::Tiff => tr_mark!("clipboard.pasted_image_tiff"),
-        F::Ico => tr_mark!("clipboard.pasted_image_ico"),
-        F::Pnm => tr_mark!("clipboard.pasted_image_pnm"),
-    })
+    let id = [
+        (F::PNG, tr_mark!("clipboard.pasted_image_png")),
+        (F::JPEG, tr_mark!("clipboard.pasted_image_jpg")),
+        (F::WEBP, tr_mark!("clipboard.pasted_image_webp")),
+        (F::GIF, tr_mark!("clipboard.pasted_image_gif")),
+        (F::SVG, tr_mark!("clipboard.pasted_image_svg")),
+        (F::BMP, tr_mark!("clipboard.pasted_image_bmp")),
+        (F::TIFF, tr_mark!("clipboard.pasted_image_tiff")),
+        (F::ICO, tr_mark!("clipboard.pasted_image_ico")),
+        (F::PNM, tr_mark!("clipboard.pasted_image_pnm")),
+    ]
+    .into_iter()
+    .find_map(|(known, id)| (known == *format).then_some(id))?;
+    Some(t(id))
 }

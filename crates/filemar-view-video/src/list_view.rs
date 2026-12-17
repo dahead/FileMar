@@ -30,8 +30,7 @@ use filemar_view::view_roles::{
 };
 use gpui::Window;
 use gpui::{
-    App, Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    ScrollWheelEvent,
+    App, Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollEvent,
 };
 
 impl ViewPaint for VideoWall {
@@ -97,7 +96,7 @@ impl ViewMouse for VideoWall {
         true
     }
 
-    fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, _: &mut ViewMut<'_>, _: &ScrollEvent, _: &mut App) -> bool {
         true
     }
 }

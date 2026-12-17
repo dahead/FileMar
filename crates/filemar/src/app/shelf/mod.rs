@@ -413,7 +413,7 @@ impl ShelfPart {
                 }
                 root.with_part(at, window, cx, |s, wcx| s.close_flyout(wcx.cx));
             }))
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+            .on_scroll(|_, _, cx| cx.stop_propagation())
             .child(self.view.clone());
         Some(deferred(flyout).with_priority(1).into_any_element())
     }

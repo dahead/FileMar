@@ -15,7 +15,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_mouse::{PressTo, ViewMouse};
 use gpui::App;
-use gpui::{MouseButton, MouseDownEvent, ScrollDelta, ScrollWheelEvent, Window};
+use gpui::{MouseButton, MouseDownEvent, ScrollDelta, ScrollEvent, Window};
 
 const T: f32 = TILE_PX as f32;
 
@@ -111,7 +111,7 @@ impl ViewMouse for Plat {
     }
 
     /// The wheel scrolls an open panel.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         let lines = match e.delta {
             ScrollDelta::Lines(d) => d.y,
             ScrollDelta::Pixels(d) => f32::from(d.y) / tp::LIST_ROW,

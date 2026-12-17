@@ -8,7 +8,7 @@ use super::input::{mods, mouse_button};
 use super::rows::RowCaches;
 use filemar_platform::pty::PtySize;
 use filemar_term::{self as terminal, CellPos, LinePos, Mods, MouseButton, MouseEvent, MouseMode, ScreenKind, Term};
-use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta, ScrollWheelEvent, Size};
+use gpui::{MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta, ScrollEvent, Size};
 
 /// A cell, word or line: its first and last cell.
 pub(super) type Unit = (LinePos, LinePos);
@@ -288,7 +288,7 @@ impl TermView {
 
     /// Wheel: reported to the program, arrow keys in full-screen programs without mouse support, else the history.
     /// `None` while the wheel has not moved a whole line yet.
-    pub(super) fn wheel(&mut self, e: &ScrollWheelEvent, term: &Term) -> Option<Vec<u8>> {
+    pub(super) fn wheel(&mut self, e: &ScrollEvent, term: &Term) -> Option<Vec<u8>> {
         let delta = match e.delta {
             ScrollDelta::Lines(l) => l.y,
             ScrollDelta::Pixels(p) => f32::from(p.y) / f32::from(self.cell.height).max(1.0),

@@ -19,7 +19,7 @@ const LOGO_SIZE: f32 = 112.0;
 
 /// The logo as a GPUI image, made once: the image is identified by a hash of its bytes, which would otherwise be worked
 /// out again in every frame the page is drawn. Owned by this page, never changed.
-static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Png, LOGO_PNG.to_vec())));
+static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::PNG, LOGO_PNG.to_vec())));
 
 pub(super) fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p();

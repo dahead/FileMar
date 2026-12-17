@@ -24,7 +24,7 @@ use filemar_ui_base::theme::{self, metrics as m};
 use filemar_view::view_link::ViewEnvelope;
 use gpui::{
     AnyElement, Context, DispatchPhase, Entity, Hitbox, HitboxBehavior, InteractiveElement as _, IntoElement,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PointerMotionEvent, Render, ScrollWheelEvent,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PointerMotionEvent, Render, ScrollEvent,
     StatefulInteractiveElement as _, Styled as _, Task, WeakEntity, Window, canvas, div, px,
 };
 use std::sync::mpsc::Receiver;
@@ -171,7 +171,7 @@ fn listen(this: WeakEntity<ListPane>, hitbox: Hitbox, window: &mut Window) {
             let _ = pane.update(cx, |p, cx| p.with_list(cx, |l, v, cx| l.view_release(v, e, cx)));
         }
     });
-    window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
+    window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }

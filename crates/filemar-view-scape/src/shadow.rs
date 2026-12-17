@@ -6,9 +6,9 @@
 use super::paint::Frame;
 use crate::model::{BlockId, vec3};
 use crate::model::{Poly, Projector};
-use crate::screen::pp;
+use crate::screen::Shapes;
 use crate::theme::{self as sm, ScapeColors};
-use gpui::{Path, Pixels, Window, point};
+use gpui::Window;
 
 /// The widest a block gets (a tall one, world units): a platform farther than this shows no block in detail.
 const MAX_BLOCK_SIZE: f32 = 8.0;
@@ -32,7 +32,7 @@ impl Frame<'_> {
         }
         let (s, f) = (sm::SHADOW_SPREAD, sm::SHADOW_FALL);
         let y = top + 0.01;
-        let mut path: Option<Path<Pixels>> = None;
+        let mut path = Shapes::default();
         let mut poly = Poly::default();
         for b in g.boxes() {
             let aabb = &scene[b].aabb;
@@ -50,17 +50,10 @@ impl Frame<'_> {
             if !pr.polygon(&quad, &mut poly) {
                 continue;
             }
-            let pts = poly.points();
-            let path = path.get_or_insert_with(|| Path::new(pp(pts[0])));
-            let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
-            for i in 1..pts.len() - 1 {
-                path.push_triangle((pp(pts[0]), pp(pts[i]), pp(pts[i + 1])), solid);
-            }
+            path.add(poly.points());
         }
-        if let Some(path) = path {
-            // Far ones fade with the fog like the blocks.
-            let color = gpui::Rgba { a: c.shadow.a * (1.0 - sm::fog_amount(near)), ..c.shadow };
-            window.paint_path(path, color);
-        }
+        // Far ones fade with the fog like the blocks.
+        let color = gpui::Rgba { a: c.shadow.a * (1.0 - sm::fog_amount(near)), ..c.shadow };
+        path.paint(window, color);
     }
 }

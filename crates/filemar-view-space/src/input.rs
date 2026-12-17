@@ -18,7 +18,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
-    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// GPUI reports a wheel notch as 3 lines.
@@ -185,7 +185,7 @@ impl ViewMouse for Space {
         false
     }
 
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, cx: &mut App) -> bool {
         let p = V2::from_point(e.position);
         match SpaceLayout::of(vcx.core.mode()) {
             Some(SpaceLayout::Icicle) => {}

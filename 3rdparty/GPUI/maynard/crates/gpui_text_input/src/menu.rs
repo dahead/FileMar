@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 /// What an entry of the field's menu does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldAction {
+pub(crate) enum FieldAction {
     History(UndoStep),
     Cut,
     Copy,
@@ -48,7 +48,7 @@ impl Default for FieldTexts {
 }
 
 /// Carries out a chosen entry on the field.
-pub type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// An entry of the menu as the host shows it.
 pub enum MenuItem {

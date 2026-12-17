@@ -18,7 +18,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
-    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// GPUI reports a wheel notch as 3 lines.
@@ -159,7 +159,7 @@ impl ViewMouse for Calendar {
         false
     }
 
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, cx: &mut App) -> bool {
         let p = V2::from_point(e.position);
         // The user's lines per wheel notch, as rows of the list; the years move by a fixed step per notch.
         let rows = vcx.host().prefs(cx).scroll_lines.get() as f32;

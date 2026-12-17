@@ -49,25 +49,17 @@ fn runs_for(range: &Range<usize>, marked: Option<&Range<usize>>, run: TextRun) -
 }
 
 /// The lines of a multi-line field; the owner puts it in a scroll container tracked by the field's handle.
-pub struct AreaElement {
+pub(crate) struct AreaElement {
     pub input: Entity<TextInput>,
     pub colors: FieldColors,
 }
 
-pub struct AreaPrepaint {
+pub(crate) struct AreaPrepaint {
     /// Where the first line starts: the element's corner, moved sideways by the scroll offset.
     origin: Point<Pixels>,
     lines: Vec<ShapedLine>,
     selection: Vec<PaintQuad>,
     cursor: Option<PaintQuad>,
-}
-
-impl gpui::IntoElement for AreaElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 impl Element for AreaElement {

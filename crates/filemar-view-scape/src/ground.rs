@@ -8,15 +8,15 @@ use crate::model::Camera;
 use crate::model::{Link, RoadId, Scene};
 use crate::model::{P2, Projector};
 use crate::model::{Vec3, vec3};
-use crate::screen::{pp, v2_of};
+use crate::screen::{Shapes, v2_of};
 use crate::theme::{self as sm, ScapeColors};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, faded};
 use filemar_ui_base::theme::mix;
-use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point};
+use gpui::{Rgba, Window, linear_color_stop, linear_gradient};
 
 /// One path per fog band, nearest first.
-type Bands = [Option<Path<Pixels>>; sm::FOG_BANDS];
+type Bands = [Shapes; sm::FOG_BANDS];
 
 /// The fog band of distance `dist`.
 fn band(dist: f32) -> usize {
@@ -118,7 +118,7 @@ pub(super) fn links(window: &mut Window, pr: &Projector, scene: &Scene, lit: Lit
     let Lit { hovered, chosen, trail, found, way } = lit;
     let eye = pr.eye();
     let mut bands = Bands::default();
-    let (mut hover, mut road) = (None, None);
+    let (mut hover, mut road) = (Shapes::default(), Shapes::default());
     for l in scene.links() {
         if Some(l.road) == chosen {
             for (a, b) in dashes(l) {
@@ -167,7 +167,7 @@ pub(super) fn links(window: &mut Window, pr: &Projector, scene: &Scene, lit: Lit
         }
     }
     for (lines, color, glow_color) in [(trail, c.trail, c.trail_glow), (found, c.beam, c.beam_glow)] {
-        let (mut glow, mut lit) = (None, None);
+        let (mut glow, mut lit) = (Shapes::default(), Shapes::default());
         for &(a, b) in lines {
             if eye.distance_to_segment(a, b) > sm::DRAW_DISTANCE {
                 continue;
@@ -214,7 +214,7 @@ fn dashes(l: &Link) -> impl Iterator<Item = (Vec3, Vec3)> {
 
 /// Adds the line `a`–`b` of `width` pixels to `path` as two triangles (no stroke tessellation), its ends reaching
 /// half the width beyond `a` and `b` so lines meeting at a corner or a junction leave no notch.
-pub(super) fn line_quad(path: &mut Option<Path<Pixels>>, a: P2, b: P2, width: f32) {
+pub(super) fn line_quad(path: &mut Shapes, a: P2, b: P2, width: f32) {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let len = (dx * dx + dy * dy).sqrt();
     if len < 0.01 {
@@ -224,15 +224,9 @@ pub(super) fn line_quad(path: &mut Option<Path<Pixels>>, a: P2, b: P2, width: f3
     let (ux, uy) = (dx / len * half, dy / len * half);
     let (nx, ny) = (-uy, ux);
     let (a, b) = ([a[0] - ux, a[1] - uy], [b[0] + ux, b[1] + uy]);
-    let c = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]].map(pp);
-    let path = path.get_or_insert_with(|| Path::new(c[0]));
-    let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
-    path.push_triangle((c[0], c[1], c[2]), solid);
-    path.push_triangle((c[0], c[2], c[3]), solid);
+    path.add(&[[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]);
 }
 
-pub(super) fn paint(window: &mut Window, path: Option<Path<Pixels>>, color: Rgba) {
-    if let Some(path) = path {
-        window.paint_path(path, color);
-    }
+pub(super) fn paint(window: &mut Window, path: Shapes, color: Rgba) {
+    path.paint(window, color);
 }

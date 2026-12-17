@@ -25,7 +25,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
 use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
-    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
+    App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
 
 /// GPUI reports a wheel notch as 3 lines.
@@ -398,7 +398,7 @@ impl ViewMouse for Scape {
     }
 
     /// The wheel moves the camera along its view.
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
         let notches = match e.delta {
             ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
             ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,

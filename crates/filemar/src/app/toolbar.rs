@@ -37,7 +37,7 @@ use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers,
-    MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _,
+    MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollEvent, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::sync::LazyLock;
@@ -516,7 +516,7 @@ impl Menus {
                 }),
             )
             .when_some(button.cycle(), |d, what| {
-                d.on_scroll_wheel(cx.listener(move |root, e: &ScrollWheelEvent, window, cx| {
+                d.on_scroll(cx.listener(move |root, e: &ScrollEvent, window, cx| {
                     let delta = e.delta;
                     root.with_part(menus::at, window, cx, |m, wcx| m.tool_wheel(what, delta, wcx));
                 }))
@@ -637,11 +637,11 @@ pub(super) fn folder_view_face(state: crate::list::FolderViewState) -> (Glyph, C
 /// view's zoom level in percent; in a view without a level (it zooms smoothly, moves a camera or does not zoom) and
 /// without a list it shows the command's icon. The mouse wheel over it zooms like the two steps beside it.
 fn zoom_reset_button(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
-    let wheel = cx.listener(|root, e: &ScrollWheelEvent, window, cx| {
+    let wheel = cx.listener(|root, e: &ScrollEvent, window, cx| {
         let delta = e.delta;
         root.with_part(menus::at, window, cx, |m, wcx| m.zoom_wheel(delta, wcx));
     });
-    div().flex_none().on_scroll_wheel(wheel).child(zoom_reset_face(states, p, cx)).into_any_element()
+    div().flex_none().on_scroll(wheel).child(zoom_reset_face(states, p, cx)).into_any_element()
 }
 
 /// The zoom button itself: the level in percent or the command's icon.
