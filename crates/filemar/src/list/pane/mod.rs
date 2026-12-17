@@ -105,7 +105,10 @@ impl Render for ListPane {
         }
         if let Some((rect, input, problem)) = rename {
             let field: AnyElement = widgets::text_field(&input, p, window, cx).size_full().into_any_element();
-            root = root.child(overlay(rect, origin).child(field));
+            // A press on the field or its frame is the rename's: the list under it neither ends the rename nor
+            // takes the keyboard.
+            let field = overlay(rect, origin).on_any_mouse_down(|_, _, cx| cx.stop_propagation()).child(field);
+            root = root.child(field);
             if let Some(problem) = problem {
                 let tip = div()
                     .absolute()

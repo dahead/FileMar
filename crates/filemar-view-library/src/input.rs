@@ -16,7 +16,7 @@ use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
-use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
+use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
     App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
 };
@@ -165,11 +165,6 @@ impl Library {
 }
 
 impl ViewMouse for Library {
-    /// A press on the rename field is the field's.
-    fn press_to(&mut self, _: &mut ViewMut<'_>, _: &MouseDownEvent, _: &mut App) -> PressTo {
-        PressTo::ViewOutsideField
-    }
-
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut Window, _: &mut App) {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;

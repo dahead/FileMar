@@ -1,8 +1,8 @@
-//! A text field for GPUI, one line or several: typing through the
-//! platform's input handler (input methods, dead keys), selection by mouse and keyboard, clipboard, word moves
-//! (Ctrl+Left / Right), undo and redo. Editing keys are handled by the field and stop propagating; Enter and Esc
-//! are reported as [`InputEvent`]s to the owner. What it needs from the application – colors, the context menu, the
-//! scroll bar of several lines, moving a field focused by keyboard into view – comes from the [`FieldHost`].
+//! A text field for GPUI, one line or several: typing through the platform's input handler (input methods, dead
+//! keys), selection by mouse and keyboard, clipboard, word moves (Ctrl+Left / Right), undo and redo. Editing keys
+//! and presses of the mouse are handled by the field and stop propagating; Enter and Esc are reported as
+//! [`InputEvent`]s to the owner. What it needs from the application – colors, the context menu, the scroll bar of
+//! several lines, moving a field focused by keyboard into view – comes from the [`FieldHost`].
 //!
 //! Parts: the text model `buffer` (text, `selection`, the input method's marked text, the undo `history`), what the
 //! last paint left behind (`painted`), the field's `shape` (one line, or several with the multi-line state `area`

@@ -268,12 +268,16 @@ impl TextInput {
             .index_at(&self.buffer, &self.painted, position, window)
     }
 
+    /// A left press: the caret goes there (a double press selects the word). The press is the field's alone: what
+    /// lies under the field hears nothing of it, so nothing there takes the keyboard from the field or acts on a
+    /// press meant to place the caret.
     pub(super) fn mouse_down(
         &mut self,
         e: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        cx.stop_propagation();
         window.focus(&self.focus, cx);
         let at = self.index_at(e.position, window);
         if e.click_count >= 2 {

@@ -10,7 +10,7 @@ use filemar_core::settings::{ClassicMode, ColumnId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
 use filemar_fs::path::{FileName, NameShape};
-use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_roles::RenameAt;
 use gpui::{Context, Focusable as _, Window};
@@ -85,25 +85,12 @@ impl FileList {
         cx.notify();
     }
 
-    /// A press in the list: the list takes the focus and a running rename ends, committed. Returns false for a press
-    /// at `at` on the rename field itself, which the field handles alone: the list leaves the focus with it, else the
-    /// field would lose the keyboard to the click meant to place its caret.
-    pub(super) fn press_ends_rename(
-        &mut self,
-        views: &ViewStates,
-        at: Option<V2>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let on_field =
-            self.rename.is_open() && at.is_some_and(|p| self.rename_rect(views).is_some_and(|r| r.contains(p)));
-        if on_field {
-            return false;
-        }
+    /// A press in the list: the list takes the focus and a running rename ends, committed. A press on the rename
+    /// field and its frame never gets here: the field keeps it.
+    pub(super) fn press_ends_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The list has the keyboard before the rename ends, so an invalid name ends it too instead of staying open.
         window.focus(self.core.focus(), cx);
         self.finish_rename(true, window, cx);
-        true
     }
 
     /// Ends the rename: `commit` renames (unless the name is invalid – then Enter keeps editing), else cancels.

@@ -23,7 +23,7 @@ use filemar_ui_base::keys::Pressed;
 use filemar_view::core::ItemRef;
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ListRequest, ViewMut};
-use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
+use filemar_view::view_mouse::{RowsMove, ViewMouse};
 use gpui::{
     App, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollWheelEvent, Window,
 };
@@ -174,11 +174,6 @@ impl Scape {
 }
 
 impl ViewMouse for Scape {
-    /// A press on the rename field is the field's.
-    fn press_to(&mut self, _: &mut ViewMut<'_>, _: &MouseDownEvent, _: &mut App) -> PressTo {
-        PressTo::ViewOutsideField
-    }
-
     fn captures(&self, button: MouseButton) -> bool {
         matches!(button, MouseButton::Left | MouseButton::Right)
     }

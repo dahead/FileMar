@@ -1,7 +1,7 @@
 # maynard
 filemar's fork of GPUI, the UI framework of [Zed](https://github.com/zed-industries/zed), under the
 Apache License 2.0. These are the 25 crates filemar builds on, copied unchanged from maynard
-commit `c2922f2ea225` by `make sync-maynard`. maynard keeps Zed's full history: changes are
+commit `744450494a21` by `make sync-maynard`. maynard keeps Zed's full history: changes are
 made and committed there, then copied here again, never edited in this folder.
 The `Cargo.toml` here is a small workspace of its own (excluded from filemar's), so the crates'
 shared `workspace = true` settings resolve as in Zed.

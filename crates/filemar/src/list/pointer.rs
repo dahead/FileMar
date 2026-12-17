@@ -31,10 +31,7 @@ impl FileList {
     ) {
         let (button, mods, clicks) = (e.button, e.modifiers, e.click_count);
         self.core.pointer_mut().pos = p;
-        // Clicking elsewhere ends the rename; the field handles its own clicks.
-        if !self.press_ends_rename(views, Some(p), window, cx) {
-            return;
-        }
+        self.press_ends_rename(window, cx);
         let command = mods.control || mods.platform;
         let mode = if command { SelectMode::Add } else { SelectMode::Replace };
         match button {

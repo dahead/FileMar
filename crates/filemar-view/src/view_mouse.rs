@@ -10,10 +10,9 @@ use gpui::{
 
 /// Where a press over the view goes ([`ListView::press_to`](ViewMouse::press_to)).
 pub enum PressTo {
-    /// To the view's `mouse_down`, after an open rename ended (the list takes the keyboard).
+    /// To the view's `mouse_down`, after an open rename ended (the list takes the keyboard). A press on the rename
+    /// field never gets here: the field keeps it.
     View,
-    /// As [`PressTo::View`], but a press on the rename field is left to the field (the view gets nothing).
-    ViewOutsideField,
     /// To the view's `mouse_down` as it is: the view takes the keyboard itself, an open rename stays.
     ViewAlone,
     /// To the list's own rows.

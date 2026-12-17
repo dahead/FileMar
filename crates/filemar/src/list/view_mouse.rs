@@ -62,10 +62,9 @@ impl FileList {
             }
             PressTo::Taken => false,
             PressTo::View => {
-                self.press_ends_rename(views, None, window, cx);
+                self.press_ends_rename(window, cx);
                 true
             }
-            PressTo::ViewOutsideField => self.press_ends_rename(views, Some(p), window, cx),
             PressTo::ViewAlone => true,
         };
         if to_view {
