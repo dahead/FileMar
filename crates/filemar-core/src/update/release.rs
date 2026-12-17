@@ -5,26 +5,66 @@ use filemar_fs::usage::{Digest, HashAlgorithm};
 use serde::Deserialize;
 use std::fmt;
 
-/// "major.minor.patch"; "0.9" equals "0.9.0", a leading "v" is ignored.
+/// How far a version is: a pre-release on the way to its number, or the release itself. A development build after a
+/// release carries the next number as a pre-release, so the release of that number counts as newer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version(pub [u32; 3]);
+pub(crate) enum Stage {
+    Alpha,
+    Beta,
+    #[default]
+    Release,
+}
+
+impl Stage {
+    /// The stage a version's pre-release suffix names (`None`: the suffix is none of them).
+    fn parse(suffix: Option<&str>) -> Option<Stage> {
+        match suffix {
+            None => Some(Stage::Release),
+            Some("alpha") => Some(Stage::Alpha),
+            Some("beta") => Some(Stage::Beta),
+            Some(_) => None,
+        }
+    }
+}
+
+impl fmt::Display for Stage {
+    /// The version's suffix: "-alpha", "-beta", nothing for a release.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Stage::Alpha => f.write_str("-alpha"),
+            Stage::Beta => f.write_str("-beta"),
+            Stage::Release => Ok(()),
+        }
+    }
+}
+
+/// "major.minor.patch", for a pre-release followed by "-alpha" or "-beta"; "0.9" equals "0.9.0", a leading "v" and
+/// build metadata ("+abc") are ignored. Versions compare by number, then by stage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version {
+    number: [u32; 3],
+    stage: Stage,
+}
 
 impl Version {
     pub fn parse(text: &str) -> Option<Version> {
         let text = text.trim();
         let text = text.strip_prefix(['v', 'V']).unwrap_or(text);
-        // Build metadata and pre-release suffixes ("0.2.0+abc", "0.2.0-beta") do not count.
-        let core = text.split(['+', '-']).next()?;
-        let mut parts = [0u32; 3];
+        let text = text.split('+').next()?;
+        let (core, suffix) = match text.split_once('-') {
+            Some((core, suffix)) => (core, Some(suffix)),
+            None => (text, None),
+        };
+        let mut number = [0u32; 3];
         let mut count = 0;
         for part in core.split('.') {
             if count == 3 {
                 return None;
             }
-            parts[count] = part.parse().ok()?;
+            number[count] = part.parse().ok()?;
             count += 1;
         }
-        (count >= 2).then_some(Version(parts))
+        (count >= 2).then_some(Version { number, stage: Stage::parse(suffix)? })
     }
 
     /// The version of this build.
@@ -47,8 +87,8 @@ impl std::str::FromStr for Version {
 
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [a, b, c] = self.0;
-        write!(f, "{a}.{b}.{c}")
+        let [a, b, c] = self.number;
+        write!(f, "{a}.{b}.{c}{}", self.stage)
     }
 }
 

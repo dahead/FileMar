@@ -6,17 +6,20 @@
 #   make check                  rustfmt, clippy and the translation check
 #   make fmt | make i18n        format the code | re-extract the message ids into the catalogs
 #   make icons                  render the program icon's PNGs and Windows ICO from assets/icon/*.svg (resvg, python3)
-#   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, bumps the version first
+#   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, sets the release version first
 #   make install                install publish/filemar (or target/release/filemar) with menu entry and icon
 #   make uninstall              remove it again, with its autostart entry and folder association
 #   make package                pack the public build into dist/: tarball, AppImage, .deb, update manifest
-#   make publish                sign the update manifests and publish dist/ as a GitHub release (or SHARE=dir)
+#   make publish                sign the update manifests and publish dist/ as a GitHub release (or SHARE=dir);
+#                               after a GitHub release Cargo.toml goes on to the next version as a pre-release
 #   make release [REF=...]      source ZIP and program ZIP of a commit or tag, built from a clean export
 #   make sync-maynard           copy GPUI's crates from a maynard checkout into 3rdparty/GPUI/maynard
 #   make clean                  delete every build output (target/, publish/, dist/, *.pdb)
 #
 # Variables:
-#   BUMP=patch|minor|none       dist: which part of the version to raise (default patch)
+#   BUMP=patch|minor|none       dist: which part of the version to raise (default patch); from a pre-release
+#                               (0.1.23-alpha) patch releases its number (0.1.23), minor the next minor (0.2.0)
+#   PRE=alpha|beta              publish: the pre-release suffix of the version after the release (default alpha)
 #   SYSTEM=1                    install/uninstall for all users under /usr/local (default when run as root)
 #   PREFIX=<dir>                install/uninstall below <dir> (bin/, share/applications/, share/icons/)
 #   BIN=<file>                  install: the program to install
@@ -34,8 +37,10 @@
 #   MAYNARD=<dir> REV=<commit>  sync-maynard: the maynard checkout (default ../maynard) and commit (default HEAD)
 #   DRY_RUN=1                   publish, clean: only print what would happen
 #
+# Versions: a release is "major.minor.patch"; between two releases Cargo.toml holds the next number as a
+# pre-release ("0.1.23-alpha"), so a build after a release does not pass for it.
 # A release: `make dist`, commit Cargo.toml and Cargo.lock, `git tag v<version>` and push the tag, then
-# `make package NOTES="..."` and `make publish`.
+# `make package NOTES="..."` and `make publish`, then commit the pre-release version it sets.
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
@@ -44,6 +49,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 BUMP ?= patch
+PRE ?= alpha
 REPO ?= dahead/FileMar
 REF ?= HEAD
 MAYNARD ?= ../maynard
@@ -58,9 +64,20 @@ DIST := $(ROOT)/dist
 define LIB
 root="$(ROOT)"
 die() { echo "$$*" >&2; exit 1; }
-# The version in [workspace.package] of the Cargo.toml on stdin.
-version_of() { awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}'; }
+# The version in [workspace.package] of the Cargo.toml on stdin ("0.1.22", or a pre-release "0.1.23-alpha").
+version_of() { awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{sub(/^version *= *"/, ""); sub(/".*$$/, ""); print; exit}'; }
 workspace_version() { version_of < "$$root/Cargo.toml"; }
+# Whether $$1 is a release version ("major.minor.patch", no pre-release suffix).
+is_release() { [[ "$$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]]; }
+# Writes version $$1 into [workspace.package] of Cargo.toml.
+set_version() {
+    awk -v v="$$1" '
+        /^\[workspace\.package\]/ {p=1; print; next}
+        /^\[/ {p=0}
+        p && /^version *=/ && !done {print "version = \"" v "\""; done=1; next}
+        {print}' "$$root/Cargo.toml" > "$$root/Cargo.toml.tmp"
+    mv "$$root/Cargo.toml.tmp" "$$root/Cargo.toml"
+}
 target_dir() { cargo metadata --format-version 1 --no-deps | jq -r .target_directory; }
 machine_arch() { case "$$(uname -m)" in amd64) echo x86_64 ;; arm64) echo aarch64 ;; *) uname -m ;; esac; }
 sha() { sha256sum "$$1" | cut -d' ' -f1; }
@@ -137,10 +154,15 @@ _build:
 	@$(LIB)
 	case "$(BUMP)" in patch | minor | none) ;; *) die "BUMP must be patch, minor or none" ;; esac
 	current="$$(workspace_version)"
-	[[ "$$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$$ ]] || die "no version in [workspace.package] of Cargo.toml"
-	major="$${BASH_REMATCH[1]}"; minor="$${BASH_REMATCH[2]}"; patch="$${BASH_REMATCH[3]}"
-	case "$(BUMP)" in minor) minor=$$((minor + 1)); patch=0 ;; patch) patch=$$((patch + 1)) ;; esac
+	[[ "$$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-(alpha|beta))?$$ ]] || die "no version in [workspace.package] of Cargo.toml"
+	major="$${BASH_REMATCH[1]}"; minor="$${BASH_REMATCH[2]}"; patch="$${BASH_REMATCH[3]}"; pre="$${BASH_REMATCH[5]}"
+	# A pre-release already carries the next number: patch releases it, minor raises it unless it is a .0 already.
+	case "$(BUMP)" in
+	    minor) [[ -n "$$pre" && "$$patch" == 0 ]] || { minor=$$((minor + 1)); patch=0; } ;;
+	    patch) [[ -n "$$pre" ]] || patch=$$((patch + 1)) ;;
+	esac
 	version="$$major.$$minor.$$patch"
+	[[ "$(BUMP)" != none ]] || version="$$current"
 	saved=""; done_ok=0
 	restore() {
 	    if [[ "$$done_ok" != 1 && -n "$$saved" ]]; then
@@ -156,12 +178,7 @@ _build:
 	    saved="$$(mktemp -d)"
 	    cp "$$root/Cargo.toml" "$$saved/"
 	    [[ ! -f "$$root/Cargo.lock" ]] || cp "$$root/Cargo.lock" "$$saved/"
-	    awk -v v="$$version" '
-	        /^\[workspace\.package\]/ {p=1; print; next}
-	        /^\[/ {p=0}
-	        p && /^version *=/ && !done {print "version = \"" v "\""; done=1; next}
-	        {print}' "$$root/Cargo.toml" > "$$root/Cargo.toml.tmp"
-	    mv "$$root/Cargo.toml.tmp" "$$root/Cargo.toml"
+	    set_version "$$version"
 	fi
 	echo "Building filemar $$version ($(PROFILE)) ..."
 	cargo build --profile "$(PROFILE)" -p filemar
@@ -310,7 +327,8 @@ package:
 	[[ "$$(cat "$(PUBLISH)/.profile" 2> /dev/null)" == dist ]] || die "publish/ is not a public build: run make dist first"
 	# The package carries the version of the program it holds, which must be the one in Cargo.toml.
 	version="$$(cat "$(PUBLISH)/.version" 2> /dev/null || true)"
-	[[ "$$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || die "publish/ names no version: run make dist first"
+	[[ -n "$$version" ]] || die "publish/ names no version: run make dist first"
+	is_release "$$version" || die "publish/filemar is the pre-release $$version, not a release: run make dist first"
 	declared="$$(workspace_version)"
 	[[ "$$declared" == "$$version" ]] || die "publish/filemar is version $$version, Cargo.toml says $$declared: make dist BUMP=none"
 	arch="$$(machine_arch)"; target="linux-$$arch"
@@ -387,6 +405,8 @@ publish:
 	command -v jq > /dev/null || die "jq is not installed"
 	command -v ssh-keygen > /dev/null || die "ssh-keygen is not installed (OpenSSH)"
 	version="$$(workspace_version)"
+	is_release "$$version" || die "Cargo.toml is at the pre-release $$version, not a release: publish only a release (make dist, make package)"
+	case "$(PRE)" in alpha | beta) ;; *) die "PRE must be alpha or beta" ;; esac
 	dist="$(DIST)"
 	keys_file="$$root/assets/update-key.pub"
 	key="$${FILEMAR_SIGN_KEY:-$$HOME/.ssh/filemar-release}"
@@ -521,6 +541,15 @@ publish:
 	    upload "$$m"
 	done
 	echo "done: $$(jq -r '.html_url // ""' <<< "$$release")"
+	# The release is out: Cargo.toml goes on to the next number as a pre-release, so a build from now on does not
+	# pass for this release.
+	IFS=. read -r major minor patch <<< "$$version"
+	next="$$major.$$minor.$$((patch + 1))-$(PRE)"
+	echo "Cargo.toml goes on to $$next"
+	dry && exit 0
+	set_version "$$next"
+	cargo update --workspace --offline --quiet
+	echo "Commit the version $$next (Cargo.toml, Cargo.lock)."
 
 # ---- Release ZIPs ---------------------------------------------------------------------------------------------
 
@@ -536,7 +565,8 @@ release:
 	    die "the working tree has uncommitted changes – commit them first (the release is built from the commit)"
 	fi
 	version="$$(git show "$$commit:Cargo.toml" | version_of)"
-	[[ "$$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || die "no version in [workspace.package] of $$ref"
+	[[ -n "$$version" ]] || die "no version in [workspace.package] of $$ref"
+	is_release "$$version" || die "$$ref is at the pre-release $$version, not a release"
 	echo "filemar $$version from $$ref ($$(git rev-parse --short "$$commit"))"
 	if [[ "$(TAG)" == 1 ]]; then
 	    name="v$$version"

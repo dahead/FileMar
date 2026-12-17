@@ -38,13 +38,19 @@ env -u DISPLAY WAYLAND_DISPLAY=wayland-2 grim <tmp>/shot.png  # screenshot; inpu
 Build, install and release go through the `Makefile` (Linux; `make help` lists targets and variables):
 `make start` (starts `target/debug/filemar` as it is, without building – so after a change run `cargo build -j4`
 once it is clippy-clean, and the user can start it right away),
-`make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; bumps the version in
-`[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package` (tarball,
-AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key and
-uploads to GitHub, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`, `make icons`
+`make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; sets the release
+version in `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package`
+(tarball, AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key
+and uploads to GitHub, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`, `make icons`
 (renders the program icon's PNG and ICO from the two SVGs in `assets/icon/`; needs `resvg`). Do not run
 version-bumping or publishing targets unless asked. Update manifests must be signed with a key from
 `assets/update-key.pub`, otherwise filemar refuses the update.
+
+Versions: a release is `major.minor.patch`. Between two releases `[workspace.package]` holds the next number as a
+pre-release (`0.1.23-alpha`), so a build after a release does not pass for it: after a GitHub release `make publish`
+sets it (`PRE=alpha|beta`, default `alpha`) and it is committed; `make dist` removes the suffix again for the release
+(`BUMP=patch`), or goes on to the next minor version (`BUMP=minor`). The update check counts a pre-release as older
+than the release of its number.
 
 ## Architecture
 
