@@ -10,9 +10,9 @@ use std::{
 };
 
 use gpui::{
-    AbsoluteLength, App, Context, DefiniteLength, ElementId, Global, Hsla, Menu, SharedString,
-    TextStyle, TitlebarOptions, Window, WindowBounds, WindowOptions, bounds, colors::DefaultColors,
-    div, point, prelude::*, px, relative, rgb, size,
+    AbsoluteLength, App, Context, DefiniteLength, ElementId, Global, Hsla, Menu, SharedString, TextStyle,
+    TitlebarOptions, Window, WindowBounds, WindowOptions, bounds, colors::DefaultColors, div, point, prelude::*, px,
+    relative, rgb, size,
 };
 use gpui_platform::application;
 use std::iter;
@@ -26,11 +26,7 @@ pub struct TextContext {
 
 impl Default for TextContext {
     fn default() -> Self {
-        TextContext {
-            font_size: 16.0,
-            line_height: 1.3,
-            type_scale: 1.33,
-        }
+        TextContext { font_size: 16.0, line_height: 1.3, type_scale: 1.33 }
     }
 }
 
@@ -77,19 +73,13 @@ pub struct SpecimenTheme {
 
 impl Default for SpecimenTheme {
     fn default() -> Self {
-        Self {
-            bg: gpui::white(),
-            fg: gpui::black(),
-        }
+        Self { bg: gpui::white(), fg: gpui::black() }
     }
 }
 
 impl SpecimenTheme {
     pub fn invert(&self) -> Self {
-        Self {
-            bg: self.fg,
-            fg: self.bg,
-        }
+        Self { bg: self.fg, fg: self.bg }
     }
 }
 
@@ -107,13 +97,7 @@ impl Specimen {
         let string = SharedString::new_static("The quick brown fox jumps over the lazy dog");
         let id_string = format!("specimen-{}", id);
         let id = ElementId::Name(id_string.into());
-        Self {
-            id,
-            scale: 1.0,
-            text_style: None,
-            string,
-            invert: false,
-        }
+        Self { id, scale: 1.0, text_style: None, string, invert: false }
     }
 
     fn invert(mut self) -> Self {
@@ -175,11 +159,7 @@ struct CharacterGrid {
 
 impl CharacterGrid {
     fn new() -> Self {
-        Self {
-            scale: 1.0,
-            invert: false,
-            text_style: None,
-        }
+        Self { scale: 1.0, invert: false, text_style: None }
     }
 
     fn scale(mut self, scale: f32) -> Self {
@@ -197,15 +177,14 @@ impl RenderOnce for CharacterGrid {
         }
 
         let characters = vec![
-            "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "B", "C", "D", "E", "F", "G",
-            "H", "I", "J", "K", "L", "M", "N", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y",
-            "Z", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "p", "q",
-            "r", "s", "t", "u", "v", "w", "x", "y", "z", "ẞ", "ſ", "ß", "ð", "Þ", "þ", "α", "β",
-            "Γ", "γ", "Δ", "δ", "η", "θ", "ι", "κ", "Λ", "λ", "μ", "ν", "ξ", "π", "τ", "υ", "φ",
-            "χ", "ψ", "∂", "а", "в", "Ж", "ж", "З", "з", "К", "к", "л", "м", "Н", "н", "Р", "р",
-            "У", "у", "ф", "ч", "ь", "ы", "Э", "э", "Я", "я", "ij", "öẋ", ".,", "⣝⣑", "~", "*",
-            "_", "^", "`", "'", "(", "{", "«", "#", "&", "@", "$", "¢", "%", "|", "?", "¶", "µ",
-            "❮", "<=", "!=", "==", "--", "++", "=>", "->", "🏀", "🎊", "😍", "❤️", "👍", "👎",
+            "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K",
+            "L", "M", "N", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "a", "b", "c", "d", "e", "f", "g",
+            "h", "i", "j", "k", "l", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "ẞ", "ſ", "ß",
+            "ð", "Þ", "þ", "α", "β", "Γ", "γ", "Δ", "δ", "η", "θ", "ι", "κ", "Λ", "λ", "μ", "ν", "ξ", "π", "τ", "υ",
+            "φ", "χ", "ψ", "∂", "а", "в", "Ж", "ж", "З", "з", "К", "к", "л", "м", "Н", "н", "Р", "р", "У", "у", "ф",
+            "ч", "ь", "ы", "Э", "э", "Я", "я", "ij", "öẋ", ".,", "⣝⣑", "~", "*", "_", "^", "`", "'", "(", "{", "«",
+            "#", "&", "@", "$", "¢", "%", "|", "?", "¶", "µ", "❮", "<=", "!=", "==", "--", "++", "=>", "->", "🏀",
+            "🎊", "😍", "❤️", "👍", "👎",
         ];
 
         let columns = 20;
@@ -230,9 +209,7 @@ impl RenderOnce for CharacterGrid {
                         .child(characters[i])
                 }))
                 .when(end_idx - start_idx < columns, |d| {
-                    d.children(
-                        iter::repeat_with(|| div().flex_1()).take(columns - (end_idx - start_idx)),
-                    )
+                    d.children(iter::repeat_with(|| div().flex_1()).take(columns - (end_idx - start_idx)))
                 })
         });
 
@@ -293,24 +270,20 @@ impl Render for TextExample {
         div()
             .font_family(self.font_family.clone())
             .size_full()
-            .child(
-                div()
-                    .bg(gpui::white())
-                    .border_b_1()
-                    .border_color(gpui::black())
-                    .p_3()
-                    .flex()
-                    .child(Self::button(&self.font_family, cx, |this, cx| {
-                        let new_family = FONT_FAMILIES
-                            .iter()
-                            .position(|f| *f == this.font_family.as_str())
-                            .map(|idx| FONT_FAMILIES[(idx + 1) % FONT_FAMILIES.len()])
-                            .unwrap_or(FONT_FAMILIES[0]);
+            .child(div().bg(gpui::white()).border_b_1().border_color(gpui::black()).p_3().flex().child(Self::button(
+                &self.font_family,
+                cx,
+                |this, cx| {
+                    let new_family = FONT_FAMILIES
+                        .iter()
+                        .position(|f| *f == this.font_family.as_str())
+                        .map(|idx| FONT_FAMILIES[(idx + 1) % FONT_FAMILIES.len()])
+                        .unwrap_or(FONT_FAMILIES[0]);
 
-                        this.font_family = SharedString::new(new_family);
-                        cx.notify();
-                    })),
-            )
+                    this.font_family = SharedString::new(new_family);
+                    cx.notify();
+                },
+            )))
             .child(
                 div()
                     .id("text-example")
@@ -327,9 +300,7 @@ impl Render for TextExample {
                             .line_height(relative(line_height))
                             .children([
                                 div().child("CJK: 中文「日本語」한글"),
-                                div().child(
-                                    "Kana: が / か\u{3099}; Hangul: 각 / \u{1100}\u{1161}\u{11a8}",
-                                ),
+                                div().child("Kana: が / か\u{3099}; Hangul: 각 / \u{1100}\u{1161}\u{11a8}"),
                                 div().child("Emoji: 😀 ❤️ ❤\u{fe0e} 👍🏽 🇯🇵 1\u{fe0f}\u{20e3} 👩‍💻 👨‍👩‍👧‍👦"),
                             ]),
                     )
@@ -365,18 +336,12 @@ fn run_example() {
         if !example_support::load_fonts(cx) {
             return;
         }
-        cx.set_menus(vec![Menu {
-            name: "GPUI Typography".into(),
-            disabled: false,
-            items: vec![],
-        }]);
+        cx.set_menus(vec![Menu { name: "GPUI Typography".into(), disabled: false, items: vec![] }]);
 
-        let fonts = [include_bytes!(
-            "../../../assets/fonts/lilex/Lilex-Regular.ttf"
-        )]
-        .iter()
-        .map(|b| Cow::Borrowed(&b[..]))
-        .collect();
+        let fonts = [include_bytes!("../../../assets/fonts/lilex/Lilex-Regular.ttf")]
+            .iter()
+            .map(|b| Cow::Borrowed(&b[..]))
+            .collect();
 
         _ = cx.text_system().add_fonts(fonts);
 
@@ -385,22 +350,11 @@ fn run_example() {
 
         let opening = cx.open_window(
             WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some("GPUI Typography".into()),
-                    ..Default::default()
-                }),
-                window_bounds: Some(WindowBounds::Windowed(bounds(
-                    point(px(0.0), px(0.0)),
-                    size(px(920.), px(720.)),
-                ))),
+                titlebar: Some(TitlebarOptions { title: Some("GPUI Typography".into()), ..Default::default() }),
+                window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.0), px(0.0)), size(px(920.), px(720.))))),
                 ..Default::default()
             },
-            |_window, cx| {
-                cx.new(|_cx| TextExample {
-                    next_id: 0,
-                    font_family: "Lilex".into(),
-                })
-            },
+            |_window, cx| cx.new(|_cx| TextExample { next_id: 0, font_family: "Lilex".into() }),
         );
 
         cx.spawn(async move |cx| {

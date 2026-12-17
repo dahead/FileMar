@@ -114,11 +114,7 @@ pub(super) fn bin(curves: &[PathCurve], even_odd: bool, scale: f32) -> PathTiles
         binner.fill_cells();
         let (tiles, curves) = binner.merge_cells(&grid, even_odd);
         let device = |p: Point<f32>| point(ScaledPixels(p.x), ScaledPixels(p.y));
-        PathTiles {
-            bounds: Bounds::from_corners(device(min), device(max)),
-            tiles,
-            curves,
-        }
+        PathTiles { bounds: Bounds::from_corners(device(min), device(max)), tiles, curves }
     })
 }
 
@@ -149,9 +145,7 @@ fn cell_size(curves: f32, length: f32, size: Point<f32>) -> f32 {
     // empty cells, as when most curves crowd into a few cells of a large path.
     const MAX_GRID_CELLS: f32 = 4096.0;
 
-    let grid_cells = |cell_size: f32| {
-        ((size.x / cell_size).floor() + 1.0) * ((size.y / cell_size).floor() + 1.0)
-    };
+    let grid_cells = |cell_size: f32| ((size.x / cell_size).floor() + 1.0) * ((size.y / cell_size).floor() + 1.0);
     let extent = size.x.fast_max(size.y);
     let mut cell_size = MIN_CELL_SIZE;
     while grid_cells(cell_size) > MAX_GRID_CELLS {
@@ -179,11 +173,7 @@ fn cell_size(curves: f32, length: f32, size: Point<f32>) -> f32 {
 }
 
 fn fills(winding: i32, even_odd: bool) -> bool {
-    if even_odd {
-        winding % 2 != 0
-    } else {
-        winding != 0
-    }
+    if even_odd { winding % 2 != 0 } else { winding != 0 }
 }
 
 #[derive(Default)]
@@ -256,11 +246,7 @@ impl Binner {
                 let cell = row * grid.columns + first;
                 let count = last + 1 - first;
                 self.spans.push(Span { cell, count, key });
-                for listings in self
-                    .cell_ends
-                    .get_mut(cell..cell + count)
-                    .unwrap_or_default()
-                {
+                for listings in self.cell_ends.get_mut(cell..cell + count).unwrap_or_default() {
                     *listings += 1;
                 }
 
@@ -286,11 +272,7 @@ impl Binner {
         self.keys.clear();
         self.keys.resize(total, 0);
         for span in &self.spans {
-            for cursor in self
-                .cell_ends
-                .get_mut(span.cell..span.cell + span.count)
-                .unwrap_or_default()
-            {
+            for cursor in self.cell_ends.get_mut(span.cell..span.cell + span.count).unwrap_or_default() {
                 if let Some(key) = self.keys.get_mut(*cursor) {
                     *key = span.key;
                 }
@@ -299,24 +281,13 @@ impl Binner {
         }
         let mut start = 0;
         for &end in &self.cell_ends {
-            self.keys
-                .get_mut(start..end)
-                .unwrap_or_default()
-                .sort_unstable();
+            self.keys.get_mut(start..end).unwrap_or_default().sort_unstable();
             start = end;
         }
     }
 
     fn merge_cells(&mut self, grid: &Grid, even_odd: bool) -> (Vec<PathTile>, Vec<PathCurve>) {
-        let Binner {
-            input,
-            steps,
-            cell_ends,
-            keys,
-            runs,
-            above,
-            ..
-        } = self;
+        let Binner { input, steps, cell_ends, keys, runs, above, .. } = self;
         let mut tiles: Vec<PathTile> = Vec::new();
         // Each listing is copied at most once.
         let mut curves = Vec::with_capacity(keys.len());
@@ -345,15 +316,7 @@ impl Binner {
                 let Some((top_left, bottom_right)) = quad else {
                     continue;
                 };
-                let run = Run {
-                    start: column,
-                    end: column + 1,
-                    backdrop,
-                    list,
-                    top_left,
-                    bottom_right,
-                    tile: 0,
-                };
+                let run = Run { start: column, end: column + 1, backdrop, list, top_left, bottom_right, tile: 0 };
                 match runs.last_mut() {
                     Some(last) if last.end == run.start && last.shades_like(&run, keys) => {
                         last.end = run.end;
@@ -366,13 +329,9 @@ impl Binner {
             // Both rows' runs are in column order.
             let mut above_runs = above.iter().peekable();
             for run in runs.iter_mut() {
-                while above_runs
-                    .next_if(|other| other.start < run.start)
-                    .is_some()
-                {}
-                let matching = above_runs.next_if(|other| {
-                    other.start == run.start && other.end == run.end && other.shades_like(run, keys)
-                });
+                while above_runs.next_if(|other| other.start < run.start).is_some() {}
+                let matching = above_runs
+                    .next_if(|other| other.start == run.start && other.end == run.end && other.shades_like(run, keys));
                 run.tile = match matching {
                     Some(above_run) => {
                         if let Some(tile) = tiles.get_mut(above_run.tile) {
@@ -393,13 +352,10 @@ impl Binner {
                             // the box by more than the largest snapping error to prevent this.
                             const BOX_MARGIN: f32 = MARGIN + 1.0 / 16.0;
 
-                            curves_top_left.x =
-                                curves_top_left.x.fast_min(curve.min_x() - BOX_MARGIN);
+                            curves_top_left.x = curves_top_left.x.fast_min(curve.min_x() - BOX_MARGIN);
                             curves_top_left.y = curves_top_left.y.fast_min(curve.p0.y - BOX_MARGIN);
-                            curves_bottom_right.x =
-                                curves_bottom_right.x.fast_max(curve.max_x() + BOX_MARGIN);
-                            curves_bottom_right.y =
-                                curves_bottom_right.y.fast_max(curve.p1.y + BOX_MARGIN);
+                            curves_bottom_right.x = curves_bottom_right.x.fast_max(curve.max_x() + BOX_MARGIN);
+                            curves_bottom_right.y = curves_bottom_right.y.fast_max(curve.p1.y + BOX_MARGIN);
                             curves.push(*curve);
                         }
                         tiles.push(PathTile {
@@ -426,11 +382,7 @@ impl Binner {
 /// Maps finite floats to integers in the same order.
 fn ordered_bits(x: f32) -> u32 {
     let bits = x.to_bits();
-    if bits >> 31 == 1 {
-        !bits
-    } else {
-        bits | 1 << 31
-    }
+    if bits >> 31 == 1 { !bits } else { bits | 1 << 31 }
 }
 
 /// Consecutive cells in a row, over columns `start..end`, that would be
@@ -450,8 +402,7 @@ struct Run {
 impl Run {
     /// Whether the two have the same backdrop and list the same curves.
     fn shades_like(&self, other: &Run, keys: &[u64]) -> bool {
-        self.backdrop == other.backdrop
-            && keys.get(self.list.0..self.list.1) == keys.get(other.list.0..other.list.1)
+        self.backdrop == other.backdrop && keys.get(self.list.0..self.list.1) == keys.get(other.list.0..other.list.1)
     }
 }
 
@@ -464,15 +415,8 @@ fn extend_quad(top_left: &mut Point<f32>, bottom_right: &mut Point<f32>, run: &R
 }
 
 /// The curves in a range of `keys`.
-fn listed<'a>(
-    keys: &'a [u64],
-    input: &'a [PathCurve],
-    list: (usize, usize),
-) -> impl Iterator<Item = &'a PathCurve> {
-    keys.get(list.0..list.1)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(move |&key| input.get(key as u32 as usize))
+fn listed<'a>(keys: &'a [u64], input: &'a [PathCurve], list: (usize, usize)) -> impl Iterator<Item = &'a PathCurve> {
+    keys.get(list.0..list.1).unwrap_or_default().iter().filter_map(move |&key| input.get(key as u32 as usize))
 }
 
 struct Grid {
@@ -520,12 +464,7 @@ impl Grid {
     }
 
     fn cell(&self, column: usize, row: usize) -> Cell {
-        Cell {
-            left: self.x(column),
-            top: self.y(row),
-            right: self.x(column + 1),
-            bottom: self.y(row + 1),
-        }
+        Cell { left: self.x(column), top: self.y(row), right: self.x(column + 1), bottom: self.y(row + 1) }
     }
 }
 
@@ -599,26 +538,10 @@ impl Measure {
         let clamp_x = |x: f32| x.fast_clamp(cell.left, cell.right);
         let clamp_y = |y: f32| y.fast_clamp(cell.top, cell.bottom);
         let unfilled = !fills(self.backdrop, even_odd);
-        let left = if unfilled {
-            clamp_x(self.min.x - MARGIN)
-        } else {
-            cell.left
-        };
-        let top = if unfilled {
-            clamp_y(self.min.y - MARGIN)
-        } else {
-            cell.top
-        };
-        let right = if fills(self.right_winding, even_odd) {
-            cell.right
-        } else {
-            clamp_x(self.max.x + MARGIN)
-        };
-        let bottom = if fills(self.bottom_winding, even_odd) {
-            cell.bottom
-        } else {
-            clamp_y(self.max.y + MARGIN)
-        };
+        let left = if unfilled { clamp_x(self.min.x - MARGIN) } else { cell.left };
+        let top = if unfilled { clamp_y(self.min.y - MARGIN) } else { cell.top };
+        let right = if fills(self.right_winding, even_odd) { cell.right } else { clamp_x(self.max.x + MARGIN) };
+        let bottom = if fills(self.bottom_winding, even_odd) { cell.bottom } else { clamp_y(self.max.y + MARGIN) };
         (left < right && top < bottom).then(|| (point(left, top), point(right, bottom)))
     }
 }
@@ -663,21 +586,10 @@ impl PathCurve {
     fn x_range(&self, top: f32, bottom: f32) -> (f32, f32) {
         let top = top.fast_max(self.p0.y);
         let bottom = bottom.fast_min(self.p1.y);
-        let x_top = if top <= self.p0.y {
-            self.p0.x
-        } else {
-            self.x_at_y(top)
-        };
-        let x_bottom = if bottom >= self.p1.y {
-            self.p1.x
-        } else {
-            self.x_at_y(bottom)
-        };
+        let x_top = if top <= self.p0.y { self.p0.x } else { self.x_at_y(top) };
+        let x_bottom = if bottom >= self.p1.y { self.p1.x } else { self.x_at_y(bottom) };
         // Clamped so rounding can't carry the range past the curve's extent.
-        (
-            x_top.fast_min(x_bottom).fast_max(self.min_x()),
-            x_top.fast_max(x_bottom).fast_min(self.max_x()),
-        )
+        (x_top.fast_min(x_bottom).fast_max(self.min_x()), x_top.fast_max(x_bottom).fast_min(self.max_x()))
     }
 
     fn x_at_y(&self, y: f32) -> f32 {
@@ -706,9 +618,7 @@ fn monotone_quadratic_root(a: f32, b: f32, c: f32, direction: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ContentMask, PaintedPath, Path, PathBuilder, Pixels, Scene, black, path::Outline, px, size,
-    };
+    use crate::{ContentMask, PaintedPath, Path, PathBuilder, Pixels, Scene, black, path::Outline, px, size};
     use gpui_util::collections::FxHashMap;
 
     /// A rectangle spanning many cells is four edge strips, four corners and
@@ -727,17 +637,9 @@ mod tests {
         let tile_count = path.bin(1.5).tiles().len();
         assert!(tile_count < 10_000, "{tile_count} tiles");
 
-        let mask = Bounds {
-            origin: point(px(300.), px(200.)),
-            size: size(px(120.), px(90.)),
-        };
+        let mask = Bounds { origin: point(px(300.), px(200.)), size: size(px(120.), px(90.)) };
         let mut scene = Scene::default();
-        scene.insert_primitive(PaintedPath::new(
-            path,
-            1.5,
-            ContentMask { bounds: mask },
-            black().into(),
-        ));
+        scene.insert_primitive(PaintedPath::new(path, 1.5, ContentMask { bounds: mask }, black().into()));
         scene.finish();
         let painted: usize = scene.paths.iter().map(PaintedPath::tile_count).sum();
         assert!(painted > 0 && painted < 20, "{painted} tiles");
@@ -779,45 +681,23 @@ mod tests {
         let mut curved_fill = PathBuilder::fill();
         curved_fill.move_to(point(px(450.3), px(280.7)));
         curved_fill.curve_to(point(px(530.3), px(230.7)), point(px(450.3), px(230.7)));
-        curved_fill.arc_to(
-            point(px(30.), px(30.)),
-            px(0.),
-            false,
-            false,
-            point(px(590.3), px(230.7)),
-        );
+        curved_fill.arc_to(point(px(30.), px(30.)), px(0.), false, false, point(px(590.3), px(230.7)));
         curved_fill.close();
 
         let mut stroke = PathBuilder::stroke(px(2.));
         stroke.move_to(point(px(80.3), px(500.7)));
-        stroke.cubic_bezier_to(
-            point(px(900.), px(250.)),
-            point(px(300.), px(50.)),
-            point(px(700.), px(800.)),
-        );
+        stroke.cubic_bezier_to(point(px(900.), px(250.)), point(px(300.), px(50.)), point(px(700.), px(800.)));
 
         let mut dashed = PathBuilder::stroke(px(3.)).dash_array(&[px(9.), px(4.)]);
         dashed.move_to(point(px(50.3), px(10.7)));
-        dashed.arc_to(
-            point(px(40.), px(40.)),
-            px(0.),
-            false,
-            true,
-            point(px(90.3), px(50.7)),
-        );
+        dashed.arc_to(point(px(40.), px(40.)), px(0.), false, true, point(px(90.3), px(50.7)));
 
-        for (name, builder) in [
-            ("curved fill", curved_fill),
-            ("stroke", stroke),
-            ("dashed stroke", dashed),
-        ] {
+        for (name, builder) in [("curved fill", curved_fill), ("stroke", stroke), ("dashed stroke", dashed)] {
             let (curves, _) = builder.outline().unwrap();
             let mut balance = FxHashMap::<(u32, u32), i32>::default();
             for curve in &curves {
                 for (endpoint, step) in curve.endpoints() {
-                    *balance
-                        .entry((endpoint.x.to_bits(), endpoint.y.to_bits()))
-                        .or_default() += step;
+                    *balance.entry((endpoint.x.to_bits(), endpoint.y.to_bits())).or_default() += step;
                 }
             }
             assert!(!balance.is_empty(), "{name} produced no curves");
@@ -836,8 +716,7 @@ mod tests {
     fn square(left: f32, top: f32, right: f32, bottom: f32) -> Path {
         let mut builder = PathBuilder::fill();
         let corners = [(left, top), (right, top), (right, bottom), (left, bottom)];
-        let points: Vec<Point<Pixels>> =
-            corners.iter().map(|&(x, y)| point(px(x), px(y))).collect();
+        let points: Vec<Point<Pixels>> = corners.iter().map(|&(x, y)| point(px(x), px(y))).collect();
         builder.add_polygon(&points, true);
         builder.build().unwrap()
     }

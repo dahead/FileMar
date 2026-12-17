@@ -45,10 +45,7 @@ impl Pick {
 pub(crate) fn pick_screen_color() -> oneshot::Receiver<Result<Option<Rgba>>> {
     let (tx, rx) = oneshot::channel();
     register_picker_class();
-    let pick = Box::into_raw(Box::new(Pick {
-        answer: Some(tx),
-        pressed: None,
-    }));
+    let pick = Box::into_raw(Box::new(Pick { answer: Some(tx), pressed: None }));
     let created = unsafe {
         CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
@@ -79,9 +76,7 @@ pub(crate) fn pick_screen_color() -> oneshot::Receiver<Result<Option<Rgba>>> {
             // The window never took the pick: it is still ours.
             let mut pick = unsafe { Box::from_raw(pick) };
             if let Some(answer) = pick.answer.take() {
-                answer
-                    .send(Err(anyhow!("no window to pick a color with: {error}")))
-                    .ok();
+                answer.send(Err(anyhow!("no window to pick a color with: {error}"))).ok();
             }
         }
     }
@@ -103,12 +98,7 @@ fn register_picker_class() {
     });
 }
 
-unsafe extern "system" fn picker_procedure(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
+unsafe extern "system" fn picker_procedure(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCCREATE {
         let params = unsafe { &*(lparam.0 as *const CREATESTRUCTW) };
         unsafe { set_window_long(hwnd, GWLP_USERDATA, params.lpCreateParams as isize) };
@@ -182,12 +172,7 @@ fn screen_pixel() -> Option<Rgba> {
         ReleaseDC(None, screen);
         (copied && color.0 != CLR_INVALID).then(|| {
             let channel = |shift: u32| ((color.0 >> shift) & 0xFF) as f32 / 255.0;
-            Rgba {
-                r: channel(0),
-                g: channel(8),
-                b: channel(16),
-                a: 1.0,
-            }
+            Rgba { r: channel(0), g: channel(8), b: channel(16), a: 1.0 }
         })
     }
 }

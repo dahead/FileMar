@@ -55,13 +55,8 @@ struct TabStopNode {
 
 impl Ord for TabStopNode {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        let Self {
-            path,
-            node_insertion_index,
-            tab_stop: _,
-        } = self;
-        path.cmp(&other.path)
-            .then(node_insertion_index.cmp(&other.node_insertion_index))
+        let Self { path, node_insertion_index, tab_stop: _ } = self;
+        path.cmp(&other.path).then(node_insertion_index.cmp(&other.node_insertion_index))
     }
 }
 
@@ -90,13 +85,11 @@ impl TabStopMap {
             tab_stop: focus_handle.tab_stop,
             path,
         });
-        self.insertion_history
-            .push(TabStopOperation::Insert(focus_handle));
+        self.insertion_history.push(TabStopOperation::Insert(focus_handle));
     }
 
     pub(super) fn begin_group(&mut self, tab_index: isize) {
-        self.insertion_history
-            .push(TabStopOperation::Group(tab_index));
+        self.insertion_history.push(TabStopOperation::Group(tab_index));
         self.current_path.0.push(tab_index);
     }
 
@@ -115,26 +108,15 @@ impl TabStopMap {
 
     pub(super) fn next(&mut self, focused_id: Option<&FocusId>) -> Option<FocusHandle> {
         self.ensure_sorted();
-        let start = focused_id
-            .and_then(|id| self.by_id.get(id))
-            .map_or(0, |position| position + 1);
-        let node = self.nodes[start..]
-            .iter()
-            .chain(&self.nodes[..start])
-            .find(|node| node.tab_stop)?;
+        let start = focused_id.and_then(|id| self.by_id.get(id)).map_or(0, |position| position + 1);
+        let node = self.nodes[start..].iter().chain(&self.nodes[..start]).find(|node| node.tab_stop)?;
         self.focus_handle_for_order(node)
     }
 
     pub(super) fn prev(&mut self, focused_id: Option<&FocusId>) -> Option<FocusHandle> {
         self.ensure_sorted();
-        let end = focused_id
-            .and_then(|id| self.by_id.get(id).copied())
-            .unwrap_or(self.nodes.len());
-        let node = self.nodes[..end]
-            .iter()
-            .rev()
-            .chain(self.nodes[end..].iter().rev())
-            .find(|node| node.tab_stop)?;
+        let end = focused_id.and_then(|id| self.by_id.get(id).copied()).unwrap_or(self.nodes.len());
+        let node = self.nodes[..end].iter().rev().chain(self.nodes[end..].iter().rev()).find(|node| node.tab_stop)?;
         self.focus_handle_for_order(node)
     }
 
@@ -147,10 +129,8 @@ impl TabStopMap {
         self.nodes.sort_unstable();
         self.by_id.clear();
         for (position, node) in self.nodes.iter().enumerate() {
-            let Some(focus_handle) = self
-                .insertion_history
-                .get(node.node_insertion_index)
-                .and_then(TabStopOperation::focus_handle)
+            let Some(focus_handle) =
+                self.insertion_history.get(node.node_insertion_index).and_then(TabStopOperation::focus_handle)
             else {
                 continue;
             };
@@ -177,34 +157,23 @@ impl TabStopMap {
     }
 
     pub(super) fn tab_stop_count(&self) -> usize {
-        self.by_id
-            .values()
-            .filter(|index| self.nodes.get(**index).is_some_and(|node| node.tab_stop))
-            .count()
+        self.by_id.values().filter(|index| self.nodes.get(**index).is_some_and(|node| node.tab_stop)).count()
     }
 
     fn focus_handle_for_order(&self, order: &TabStopNode) -> Option<FocusHandle> {
         let handle = self.insertion_history[order.node_insertion_index].focus_handle();
-        debug_assert!(
-            handle.is_some(),
-            "The order node did not correspond to an element, this is a GPUI bug"
-        );
+        debug_assert!(handle.is_some(), "The order node did not correspond to an element, this is a GPUI bug");
         handle.cloned()
     }
 
     #[cfg(test)]
-    pub(super) fn snapshot(
-        &self,
-        focus_index: impl Fn(FocusId) -> Option<usize>,
-    ) -> Vec<TabStopSnapshot> {
+    pub(super) fn snapshot(&self, focus_index: impl Fn(FocusId) -> Option<usize>) -> Vec<TabStopSnapshot> {
         self.insertion_history
             .iter()
             .map(|op| match op {
-                TabStopOperation::Insert(handle) => TabStopSnapshot::Insert(
-                    focus_index(handle.id),
-                    handle.tab_index,
-                    handle.tab_stop,
-                ),
+                TabStopOperation::Insert(handle) => {
+                    TabStopSnapshot::Insert(focus_index(handle.id), handle.tab_index, handle.tab_stop)
+                }
                 TabStopOperation::Group(index) => TabStopSnapshot::Group(*index),
                 TabStopOperation::GroupEnd => TabStopSnapshot::End,
             })
@@ -261,59 +230,26 @@ mod tests {
             found.push(handle.id);
         }
 
-        assert_eq!(
-            found,
-            expected.iter().map(|handle| handle.id).collect::<Vec<_>>()
-        );
+        assert_eq!(found, expected.iter().map(|handle| handle.id).collect::<Vec<_>>());
 
         // Select first tab index if no handle is currently focused.
         assert_eq!(tab_index_map.next(None), Some(expected[0].clone()));
         // Select last tab index if no handle is currently focused.
         assert_eq!(tab_index_map.prev(None), expected.last().cloned(),);
 
-        assert_eq!(
-            tab_index_map.next(Some(&expected[0].id)),
-            Some(expected[1].clone())
-        );
-        assert_eq!(
-            tab_index_map.next(Some(&expected[1].id)),
-            Some(expected[2].clone())
-        );
-        assert_eq!(
-            tab_index_map.next(Some(&expected[2].id)),
-            Some(expected[3].clone())
-        );
-        assert_eq!(
-            tab_index_map.next(Some(&expected[3].id)),
-            Some(expected[4].clone())
-        );
-        assert_eq!(
-            tab_index_map.next(Some(&expected[4].id)),
-            Some(expected[0].clone())
-        );
+        assert_eq!(tab_index_map.next(Some(&expected[0].id)), Some(expected[1].clone()));
+        assert_eq!(tab_index_map.next(Some(&expected[1].id)), Some(expected[2].clone()));
+        assert_eq!(tab_index_map.next(Some(&expected[2].id)), Some(expected[3].clone()));
+        assert_eq!(tab_index_map.next(Some(&expected[3].id)), Some(expected[4].clone()));
+        assert_eq!(tab_index_map.next(Some(&expected[4].id)), Some(expected[0].clone()));
 
         // prev
         assert_eq!(tab_index_map.prev(None), Some(expected[4].clone()));
-        assert_eq!(
-            tab_index_map.prev(Some(&expected[0].id)),
-            Some(expected[4].clone())
-        );
-        assert_eq!(
-            tab_index_map.prev(Some(&expected[1].id)),
-            Some(expected[0].clone())
-        );
-        assert_eq!(
-            tab_index_map.prev(Some(&expected[2].id)),
-            Some(expected[1].clone())
-        );
-        assert_eq!(
-            tab_index_map.prev(Some(&expected[3].id)),
-            Some(expected[2].clone())
-        );
-        assert_eq!(
-            tab_index_map.prev(Some(&expected[4].id)),
-            Some(expected[3].clone())
-        );
+        assert_eq!(tab_index_map.prev(Some(&expected[0].id)), Some(expected[4].clone()));
+        assert_eq!(tab_index_map.prev(Some(&expected[1].id)), Some(expected[0].clone()));
+        assert_eq!(tab_index_map.prev(Some(&expected[2].id)), Some(expected[1].clone()));
+        assert_eq!(tab_index_map.prev(Some(&expected[3].id)), Some(expected[2].clone()));
+        assert_eq!(tab_index_map.prev(Some(&expected[4].id)), Some(expected[3].clone()));
     }
 
     #[test]
@@ -348,11 +284,7 @@ mod tests {
     impl TabStopMapTest {
         #[must_use]
         fn new() -> Self {
-            Self {
-                tab_map: TabStopMap::default(),
-                focus_map: FocusRegistry::default(),
-                expected: Vec::default(),
-            }
+            Self { tab_map: TabStopMap::default(), focus_map: FocusRegistry::default(), expected: Vec::default() }
         }
 
         #[must_use]
@@ -401,12 +333,7 @@ mod tests {
             assert_eq!(forward_found, expected);
 
             // Test overflow. Last to first
-            assert_eq!(
-                self.tab_map
-                    .next(forward_found.last())
-                    .map(|handle| handle.id),
-                expected.first().cloned()
-            );
+            assert_eq!(self.tab_map.next(forward_found.last()).map(|handle| handle.id), expected.first().cloned());
 
             // Check previous order
             let reversed_found = self.traverse_tab_map(|tab_map, prev| tab_map.prev(prev));
@@ -414,12 +341,7 @@ mod tests {
             assert_eq!(reversed_found, expected);
 
             // Test overflow. First to last
-            assert_eq!(
-                self.tab_map
-                    .prev(reversed_found.last())
-                    .map(|handle| handle.id),
-                expected.first().cloned(),
-            );
+            assert_eq!(self.tab_map.prev(reversed_found.last()).map(|handle| handle.id), expected.first().cloned(),);
         }
     }
 
@@ -430,10 +352,7 @@ mod tests {
             node_insertion_index: 0,
             tab_stop: true,
         };
-        let non_tab_stop = super::TabStopNode {
-            tab_stop: false,
-            ..tab_stop.clone()
-        };
+        let non_tab_stop = super::TabStopNode { tab_stop: false, ..tab_stop.clone() };
 
         assert_eq!(tab_stop.cmp(&non_tab_stop), std::cmp::Ordering::Equal);
         assert_eq!(tab_stop, non_tab_stop);
@@ -457,23 +376,12 @@ mod tests {
 
     #[test]
     fn test_with_disabled_tab_stop() {
-        TabStopMapTest::new()
-            .tab_stop(0, 0)
-            .tab_non_stop(1)
-            .tab_stop(2, 1)
-            .tab_stop(3, 2)
-            .assert();
+        TabStopMapTest::new().tab_stop(0, 0).tab_non_stop(1).tab_stop(2, 1).tab_stop(3, 2).assert();
     }
 
     #[test]
     fn test_with_multiple_disabled_tab_stops() {
-        TabStopMapTest::new()
-            .tab_non_stop(0)
-            .tab_stop(1, 0)
-            .tab_non_stop(3)
-            .tab_stop(3, 1)
-            .tab_non_stop(4)
-            .assert();
+        TabStopMapTest::new().tab_non_stop(0).tab_stop(1, 0).tab_non_stop(3).tab_stop(3, 1).tab_non_stop(4).assert();
     }
 
     #[test]
@@ -506,10 +414,7 @@ mod tests {
         TabStopMapTest::new()
             .tab_stop(0, 0)
             .tab_stop(1, 1)
-            .tab_group(2, |t| {
-                t.tab_group(0, |t| t.tab_stop(0, 2).tab_stop(1, 3))
-                    .tab_stop(1, 4)
-            })
+            .tab_group(2, |t| t.tab_group(0, |t| t.tab_stop(0, 2).tab_stop(1, 3)).tab_stop(1, 4))
             .tab_stop(3, 5)
             .tab_stop(4, 6)
             .assert();

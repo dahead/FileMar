@@ -7,10 +7,7 @@ use gpui_util::ResultExt;
 
 use std::{mem::MaybeUninit, thread, time::Duration};
 
-use gpui::{
-    PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant,
-    profiler,
-};
+use gpui::{PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant, profiler};
 
 struct TimerAfter {
     duration: Duration,
@@ -30,8 +27,7 @@ const MIN_THREADS: usize = 2;
 impl LinuxDispatcher {
     pub(crate) fn new(main_sender: PriorityQueueCalloopSender<RunnableVariant>) -> Self {
         let (background_sender, background_receiver) = PriorityQueueReceiver::new();
-        let thread_count =
-            std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
+        let thread_count = std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
 
         let mut background_threads = (0..thread_count)
             .map(|i| {
@@ -55,8 +51,7 @@ impl LinuxDispatcher {
         let timer_thread = std::thread::Builder::new()
             .name("Timer".to_owned())
             .spawn(move || {
-                let mut event_loop: EventLoop<()> =
-                    EventLoop::try_new().expect("Failed to initialize timer loop!");
+                let mut event_loop: EventLoop<()> = EventLoop::try_new().expect("Failed to initialize timer loop!");
 
                 let handle = event_loop.handle();
                 let timer_handle = event_loop.handle();
@@ -71,19 +66,16 @@ impl LinuxDispatcher {
                         if let channel::Event::Msg(timer) = e {
                             let mut runnable = Some(timer.runnable);
                             timer_handle
-                                .insert_source(
-                                    calloop::timer::Timer::from_duration(timer.duration),
-                                    move |_, _, _| {
-                                        if let Some(runnable) = runnable.take() {
-                                            let location = runnable.metadata().location;
-                                            let spawned = runnable.metadata().spawned;
-                                            profiler::update_running_task(spawned, location);
-                                            runnable.run();
-                                            profiler::save_task_timing();
-                                        }
-                                        TimeoutAction::Drop
-                                    },
-                                )
+                                .insert_source(calloop::timer::Timer::from_duration(timer.duration), move |_, _, _| {
+                                    if let Some(runnable) = runnable.take() {
+                                        let location = runnable.metadata().location;
+                                        let spawned = runnable.metadata().spawned;
+                                        profiler::update_running_task(spawned, location);
+                                        runnable.run();
+                                        profiler::save_task_timing();
+                                    }
+                                    TimeoutAction::Drop
+                                })
                                 .expect("Failed to start timer");
                         }
                     })
@@ -117,19 +109,17 @@ impl PlatformDispatcher for LinuxDispatcher {
     }
 
     fn dispatch_on_main_thread(&self, runnable: RunnableVariant, priority: Priority) {
-        self.main_sender
-            .send(priority, runnable)
-            .unwrap_or_else(|runnable| {
-                // NOTE: Runnable may wrap a Future that is !Send.
-                //
-                // This is usually safe because we only poll it on the main thread.
-                // However if the send fails, we know that:
-                // 1. main_receiver has been dropped (which implies the app is shutting down)
-                // 2. we are on a background thread.
-                // It is not safe to drop something !Send on the wrong thread, and
-                // the app will exit soon anyway, so we must forget the runnable.
-                std::mem::forget(runnable);
-            });
+        self.main_sender.send(priority, runnable).unwrap_or_else(|runnable| {
+            // NOTE: Runnable may wrap a Future that is !Send.
+            //
+            // This is usually safe because we only poll it on the main thread.
+            // However if the send fails, we know that:
+            // 1. main_receiver has been dropped (which implies the app is shutting down)
+            // 2. we are on a background thread.
+            // It is not safe to drop something !Send on the wrong thread, and
+            // the app will exit soon anyway, so we must forget the runnable.
+            std::mem::forget(runnable);
+        });
     }
 
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant) {
@@ -150,8 +140,7 @@ impl PlatformDispatcher for LinuxDispatcher {
             let sched_priority = 65;
 
             // SAFETY: all sched_param members are valid when initialized to zero.
-            let mut sched_param =
-                unsafe { MaybeUninit::<libc::sched_param>::zeroed().assume_init() };
+            let mut sched_param = unsafe { MaybeUninit::<libc::sched_param>::zeroed().assume_init() };
             sched_param.sched_priority = sched_priority;
             // SAFETY: sched_param is a valid initialized structure
             let result = unsafe { libc::pthread_setschedparam(thread_id, policy, &sched_param) };
@@ -201,14 +190,7 @@ impl<T> PriorityQueueCalloopReceiver<T> {
 
         let (tx, rx) = PriorityQueueReceiver::new();
 
-        (
-            PriorityQueueCalloopSender::new(tx, ping.clone()),
-            Self {
-                receiver: rx,
-                source,
-                ping,
-            },
-        )
+        (PriorityQueueCalloopSender::new(tx, ping.clone()), Self { receiver: rx, source, ping })
     }
 }
 
@@ -286,11 +268,7 @@ impl<T> calloop::EventSource for PriorityQueueCalloopReceiver<T> {
         }
     }
 
-    fn register(
-        &mut self,
-        poll: &mut calloop::Poll,
-        token_factory: &mut calloop::TokenFactory,
-    ) -> calloop::Result<()> {
+    fn register(&mut self, poll: &mut calloop::Poll, token_factory: &mut calloop::TokenFactory) -> calloop::Result<()> {
         self.source.register(poll, token_factory)
     }
 
@@ -323,10 +301,7 @@ mod tests {
             got_closed: bool,
         }
 
-        let mut data = Data {
-            got_msg: false,
-            got_closed: false,
-        };
+        let mut data = Data { got_msg: false, got_closed: false };
 
         let _channel_token = handle
             .insert_source(rx, move |evt, &mut (), data: &mut Data| match evt {
@@ -341,27 +316,21 @@ mod tests {
             .unwrap();
 
         // nothing is sent, nothing is received
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
+        event_loop.dispatch(Some(::std::time::Duration::ZERO), &mut data).unwrap();
 
         assert!(!data.got_msg);
         assert!(!data.got_closed);
         // a message is send
 
         tx.send(Priority::Medium, ()).unwrap();
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
+        event_loop.dispatch(Some(::std::time::Duration::ZERO), &mut data).unwrap();
 
         assert!(data.got_msg);
         assert!(!data.got_closed);
 
         // the sender is dropped
         drop(tx);
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
+        event_loop.dispatch(Some(::std::time::Duration::ZERO), &mut data).unwrap();
 
         assert!(data.got_msg);
         assert!(data.got_closed);

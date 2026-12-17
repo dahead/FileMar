@@ -8,10 +8,9 @@
 //! If all of your elements are the same height, see [`crate::UniformList`] for a simpler API
 
 use crate::{
-    Along as _, AnyElement, App, AvailableSpace, Axis, Bounds, ContentMask, DispatchPhase, Edges,
-    Element, EntityId, FocusHandle, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
-    Overflow, Pixels, Point, ScrollDelta, ScrollEvent, Size, Style, StyleRefinement, Styled,
-    Window, point, px, size,
+    Along as _, AnyElement, App, AvailableSpace, Axis, Bounds, ContentMask, DispatchPhase, Edges, Element, EntityId,
+    FocusHandle, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, Overflow, Pixels, Point, ScrollDelta,
+    ScrollEvent, Size, Style, StyleRefinement, Styled, Window, point, px, size,
 };
 use refineable::Refineable as _;
 use std::{cell::RefCell, collections::VecDeque, ops::Range, rc::Rc};
@@ -20,10 +19,7 @@ use sum_tree::{Bias, SumTree};
 type RenderItemFn = dyn FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static;
 
 /// Construct a new list element
-pub fn list(
-    state: ListState,
-    render_item: impl FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static,
-) -> List {
+pub fn list(state: ListState, render_item: impl FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static) -> List {
     List {
         state,
         render_item: Box::new(render_item),
@@ -118,19 +114,14 @@ impl FollowState {
     }
 
     fn start_following(&mut self) {
-        if let FollowState::Tail {
-            is_following: false,
-        } = self
-        {
+        if let FollowState::Tail { is_following: false } = self {
             *self = FollowState::Tail { is_following: true };
         }
     }
 
     fn stop_following(&mut self) {
         if let FollowState::Tail { is_following: true } = self {
-            *self = FollowState::Tail {
-                is_following: false,
-            };
+            *self = FollowState::Tail { is_following: false };
         }
     }
 }
@@ -226,37 +217,21 @@ pub struct ListPrepaintState {
 
 #[derive(Clone)]
 enum ListItem {
-    Unmeasured {
-        size_hint: Option<Size<Pixels>>,
-        focus_handle: Option<FocusHandle>,
-    },
-    Measured {
-        size: Size<Pixels>,
-        focus_handle: Option<FocusHandle>,
-    },
+    Unmeasured { size_hint: Option<Size<Pixels>>, focus_handle: Option<FocusHandle> },
+    Measured { size: Size<Pixels>, focus_handle: Option<FocusHandle> },
 }
 
 impl ListItem {
     fn with_measurement(&self, size: Size<Pixels>, ready: bool) -> Self {
         if ready {
-            Self::Measured {
-                size,
-                focus_handle: self.focus_handle(),
-            }
+            Self::Measured { size, focus_handle: self.focus_handle() }
         } else {
-            Self::Unmeasured {
-                size_hint: Some(size),
-                focus_handle: self.focus_handle(),
-            }
+            Self::Unmeasured { size_hint: Some(size), focus_handle: self.focus_handle() }
         }
     }
 
     fn size(&self) -> Option<Size<Pixels>> {
-        if let ListItem::Measured { size, .. } = self {
-            Some(*size)
-        } else {
-            None
-        }
+        if let ListItem::Measured { size, .. } = self { Some(*size) } else { None }
     }
 
     fn size_hint(&self) -> Option<Size<Pixels>> {
@@ -268,18 +243,14 @@ impl ListItem {
 
     fn focus_handle(&self) -> Option<FocusHandle> {
         match self {
-            ListItem::Unmeasured { focus_handle, .. } | ListItem::Measured { focus_handle, .. } => {
-                focus_handle.clone()
-            }
+            ListItem::Unmeasured { focus_handle, .. } | ListItem::Measured { focus_handle, .. } => focus_handle.clone(),
         }
     }
 
     fn contains_focused(&self, window: &Window, cx: &App) -> bool {
         match self {
             ListItem::Unmeasured { focus_handle, .. } | ListItem::Measured { focus_handle, .. } => {
-                focus_handle
-                    .as_ref()
-                    .is_some_and(|handle| handle.contains_focused(window, cx))
+                focus_handle.as_ref().is_some_and(|handle| handle.contains_focused(window, cx))
             }
         }
     }
@@ -324,13 +295,7 @@ impl ListState {
     }
 
     fn unmeasured_items(count: usize, size_hint: Option<Size<Pixels>>) -> SumTree<ListItem> {
-        SumTree::from_iter(
-            (0..count).map(|_| ListItem::Unmeasured {
-                size_hint,
-                focus_handle: None,
-            }),
-            (),
-        )
+        SumTree::from_iter((0..count).map(|_| ListItem::Unmeasured { size_hint, focus_handle: None }), ())
     }
 
     /// Set the list to measure all items in the list in the first layout phase.
@@ -412,15 +377,9 @@ impl ListState {
             && range.contains(&anchor.position.item_ix)
         {
             anchor.pending = match mode {
-                ScrollAnchorMode::Absolute => {
-                    Some(PendingScroll::Absolute(anchor.position.offset_in_item))
-                }
+                ScrollAnchorMode::Absolute => Some(PendingScroll::Absolute(anchor.position.offset_in_item)),
                 ScrollAnchorMode::Proportional => {
-                    let (_, _, item) = state.items.find::<Count, _>(
-                        (),
-                        &Count(anchor.position.item_ix),
-                        Bias::Right,
-                    );
+                    let (_, _, item) = state.items.find::<Count, _>((), &Count(anchor.position.item_ix), Bias::Right);
                     item.and_then(|item| item.size())
                         .map(|size| {
                             let fraction = if size.height > px(0.) {
@@ -499,10 +458,7 @@ impl ListState {
         let mut spliced_count = 0;
         let replacements = focus_handles.into_iter().map(|focus_handle| {
             spliced_count += 1;
-            ListItem::Unmeasured {
-                size_hint: None,
-                focus_handle,
-            }
+            ListItem::Unmeasured { size_hint: None, focus_handle }
         });
         state.items = replace_item_range(&state.items, old_range.clone(), replacements);
 
@@ -512,10 +468,7 @@ impl ListState {
                 anchor.pending = None;
             }
             if old_range.contains(&anchor.position.item_ix) {
-                anchor.position = ListOffset {
-                    item_ix: old_range.start,
-                    offset_in_item: px(0.),
-                };
+                anchor.position = ListOffset { item_ix: old_range.start, offset_in_item: px(0.) };
                 anchor.pending = None;
             } else if old_range.end <= anchor.position.item_ix {
                 anchor.position.item_ix = anchor.position.item_ix - old_range.len() + spliced_count;
@@ -524,10 +477,7 @@ impl ListState {
     }
 
     /// Set a handler that will be called when the list is scrolled.
-    pub fn set_scroll_handler(
-        &self,
-        handler: impl FnMut(&ListScrollEvent, &mut Window, &mut App) + 'static,
-    ) {
+    pub fn set_scroll_handler(&self, handler: impl FnMut(&ListScrollEvent, &mut Window, &mut App) + 'static) {
         self.0.borrow_mut().scroll_handler = Some(Box::new(handler))
     }
 
@@ -560,10 +510,8 @@ impl ListState {
             cursor.seek(&Height(new_pixel_offset), Bias::Right);
         }
 
-        let scroll_top = ListOffset {
-            item_ix: cursor.start().count,
-            offset_in_item: new_pixel_offset - cursor.start().height,
-        };
+        let scroll_top =
+            ListOffset { item_ix: cursor.start().count, offset_in_item: new_pixel_offset - cursor.start().height };
         drop(cursor);
         state.set_scroll_anchor(Some(scroll_top));
     }
@@ -577,10 +525,7 @@ impl ListState {
     pub fn scroll_to_end(&self) {
         let state = &mut *self.0.borrow_mut();
         let item_count = state.items.summary().count;
-        state.set_scroll_anchor(Some(ListOffset {
-            item_ix: item_count,
-            offset_in_item: px(0.),
-        }));
+        state.set_scroll_anchor(Some(ListOffset { item_ix: item_count, offset_in_item: px(0.) }));
     }
 
     /// Set the follow mode for the list. In `Tail` mode, the list
@@ -601,10 +546,7 @@ impl ListState {
                 state.follow_state = FollowState::Tail { is_following: true };
                 if matches!(mode, FollowMode::Tail) {
                     let item_count = state.items.summary().count;
-                    state.set_scroll_anchor(Some(ListOffset {
-                        item_ix: item_count,
-                        offset_in_item: px(0.),
-                    }));
+                    state.set_scroll_anchor(Some(ListOffset { item_ix: item_count, offset_in_item: px(0.) }));
                 }
             }
         }
@@ -639,10 +581,7 @@ impl ListState {
     /// Returns whether the list is currently actively following the
     /// tail (snapping to the end on each layout).
     pub fn is_following_tail(&self) -> bool {
-        matches!(
-            self.0.borrow().follow_state,
-            FollowState::Tail { is_following: true }
-        )
+        matches!(self.0.borrow().follow_state, FollowState::Tail { is_following: true })
     }
 
     /// Scroll the list to the given offset
@@ -656,24 +595,17 @@ impl ListState {
 
         let item_count = state.items.summary().count;
         if ix >= item_count {
-            state.set_scroll_anchor(Some(ListOffset {
-                item_ix: item_count,
-                offset_in_item: px(0.),
-            }));
+            state.set_scroll_anchor(Some(ListOffset { item_ix: item_count, offset_in_item: px(0.) }));
             return;
         }
         state.follow_state.stop_following();
         let scroll_top = state.logical_scroll_top();
         if scroll_top.item_ix == ix
-            && let Some(PendingScroll::Reveal { .. }) =
-                state.scroll_anchor.and_then(|anchor| anchor.pending)
+            && let Some(PendingScroll::Reveal { .. }) = state.scroll_anchor.and_then(|anchor| anchor.pending)
         {
             return;
         }
-        let mut position = ListOffset {
-            item_ix: ix,
-            offset_in_item: px(0.),
-        };
+        let mut position = ListOffset { item_ix: ix, offset_in_item: px(0.) };
         let mut space_above = Some(px(0.));
         if ix > scroll_top.item_ix
             && let Some(bounds) = state.last_layout_bounds
@@ -702,10 +634,7 @@ impl ListState {
                 let goal_offset = goal_top - start_item_top;
                 position = scroll_top;
                 if (start_ix, goal_offset) > (scroll_top.item_ix, scroll_top.offset_in_item) {
-                    position = ListOffset {
-                        item_ix: start_ix,
-                        offset_in_item: goal_offset,
-                    };
+                    position = ListOffset { item_ix: start_ix, offset_in_item: goal_offset };
                 }
                 space_above = None;
             } else if !span_summary.has_unknown_height {
@@ -865,17 +794,11 @@ fn replace_item_range(
 impl StateInner {
     fn max_scroll_offset(&self) -> Pixels {
         let bounds = self.last_layout_bounds.unwrap_or_default();
-        let height = self
-            .scrollbar_drag_start_height
-            .unwrap_or_else(|| self.items.summary().height);
+        let height = self.scrollbar_drag_start_height.unwrap_or_else(|| self.items.summary().height);
         (height - bounds.size.height).max(px(0.))
     }
 
-    fn visible_range(
-        items: &SumTree<ListItem>,
-        height: Pixels,
-        scroll_top: &ListOffset,
-    ) -> Range<usize> {
+    fn visible_range(items: &SumTree<ListItem>, height: Pixels, scroll_top: &ListOffset) -> Range<usize> {
         let mut cursor = items.cursor::<ListItemSummary>(());
         cursor.seek(&Count(scroll_top.item_ix), Bias::Right);
         let start_y = cursor.start().height + scroll_top.offset_in_item;
@@ -899,11 +822,8 @@ impl StateInner {
         }
 
         let padding = self.last_padding.unwrap_or_default();
-        let scroll_max =
-            (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
-        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
-            .max(px(0.))
-            .min(scroll_max);
+        let scroll_max = (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
+        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y).max(px(0.)).min(scroll_max);
 
         if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
             self.set_scroll_anchor(None);
@@ -922,10 +842,7 @@ impl StateInner {
                     visible_range,
                     count: self.items.summary().count,
                     is_scrolled: self.scroll_anchor.is_some(),
-                    is_following_tail: matches!(
-                        self.follow_state,
-                        FollowState::Tail { is_following: true }
-                    ),
+                    is_following_tail: matches!(self.follow_state, FollowState::Tail { is_following: true }),
                 },
                 window,
                 cx,
@@ -936,43 +853,24 @@ impl StateInner {
     }
 
     fn logical_scroll_top(&self) -> ListOffset {
-        self.scroll_anchor
-            .map(|anchor| anchor.position)
-            .unwrap_or_else(|| match self.alignment {
-                ListAlignment::Top => ListOffset {
-                    item_ix: 0,
-                    offset_in_item: px(0.),
-                },
-                ListAlignment::Bottom => ListOffset {
-                    item_ix: self.items.summary().count,
-                    offset_in_item: px(0.),
-                },
-            })
+        self.scroll_anchor.map(|anchor| anchor.position).unwrap_or_else(|| match self.alignment {
+            ListAlignment::Top => ListOffset { item_ix: 0, offset_in_item: px(0.) },
+            ListAlignment::Bottom => ListOffset { item_ix: self.items.summary().count, offset_in_item: px(0.) },
+        })
     }
 
     fn scroll_top(&self, logical_scroll_top: &ListOffset) -> Pixels {
-        let (start, ..) = self.items.find::<ListItemSummary, _>(
-            (),
-            &Count(logical_scroll_top.item_ix),
-            Bias::Right,
-        );
+        let (start, ..) = self.items.find::<ListItemSummary, _>((), &Count(logical_scroll_top.item_ix), Bias::Right);
         start.height + logical_scroll_top.offset_in_item
     }
 
     fn list_offset_at_y(&self, y: Pixels) -> ListOffset {
-        let (start, ..) = self
-            .items
-            .find::<ListItemSummary, _>((), &Height(y), Bias::Right);
-        ListOffset {
-            item_ix: start.count,
-            offset_in_item: y - start.height,
-        }
+        let (start, ..) = self.items.find::<ListItemSummary, _>((), &Height(y), Bias::Right);
+        ListOffset { item_ix: start.count, offset_in_item: y - start.height }
     }
 
     fn is_item_ready(&self, index: usize, cx: &App) -> bool {
-        self.item_measurement_ready
-            .as_ref()
-            .is_none_or(|ready| ready(index, cx))
+        self.item_measurement_ready.as_ref().is_none_or(|ready| ready(index, cx))
     }
 
     fn is_provisional(&self) -> bool {
@@ -1005,23 +903,13 @@ impl StateInner {
                     Some(PendingScroll::Absolute(position.offset_in_item))
                 }
                 (PendingScroll::Proportional(_), false) => {
-                    let (_, _, item) =
-                        self.items
-                            .find::<Count, _>((), &Count(position.item_ix), Bias::Right);
+                    let (_, _, item) = self.items.find::<Count, _>((), &Count(position.item_ix), Bias::Right);
                     item.and_then(|item| item.size_hint())
                         .filter(|size| size.height > px(0.))
-                        .map(|size| {
-                            PendingScroll::Proportional(
-                                (position.offset_in_item / size.height).clamp(0., 1.),
-                            )
-                        })
+                        .map(|size| PendingScroll::Proportional((position.offset_in_item / size.height).clamp(0., 1.)))
                 }
             });
-        self.scroll_anchor = Some(ScrollAnchor {
-            position,
-            pending,
-            ..Default::default()
-        });
+        self.scroll_anchor = Some(ScrollAnchor { position, pending, ..Default::default() });
     }
 
     fn layout_all_items(
@@ -1043,10 +931,7 @@ impl StateInner {
             }
         }
 
-        let available_item_space = size(
-            AvailableSpace::Definite(available_width),
-            AvailableSpace::MinContent,
-        );
+        let available_item_space = size(AvailableSpace::Definite(available_width), AvailableSpace::MinContent);
 
         let mut all_ready = true;
         let measured_items = self.items.iter().enumerate().map(|(ix, item)| {
@@ -1083,14 +968,8 @@ impl StateInner {
         let mut scroll_top = self.logical_scroll_top();
 
         if follow_state.is_following() || scroll_anchor.is_some_and(|anchor| anchor.pending_end) {
-            scroll_top = ListOffset {
-                item_ix: self.items.summary().count,
-                offset_in_item: px(0.),
-            };
-            scroll_anchor = Some(ScrollAnchor {
-                position: scroll_top,
-                ..Default::default()
-            });
+            scroll_top = ListOffset { item_ix: self.items.summary().count, offset_in_item: px(0.) };
+            scroll_anchor = Some(ScrollAnchor { position: scroll_top, ..Default::default() });
         }
 
         let preserve_anchor = scroll_top.item_ix < self.items.summary().count;
@@ -1098,9 +977,7 @@ impl StateInner {
         let mut rendered_focused_item = false;
 
         let available_item_space = size(
-            available_width.map_or(AvailableSpace::MaxContent, |width| {
-                AvailableSpace::Definite(width)
-            }),
+            available_width.map_or(AvailableSpace::MaxContent, |width| AvailableSpace::Definite(width)),
             AvailableSpace::MinContent,
         );
 
@@ -1127,16 +1004,14 @@ impl StateInner {
                     && ready
                     && let Some(anchor) = scroll_anchor.as_mut()
                     && let Some(pending) = anchor.pending
-                    && (available_width.is_some()
-                        || !matches!(pending, PendingScroll::Reveal { .. }))
+                    && (available_width.is_some() || !matches!(pending, PendingScroll::Reveal { .. }))
                 {
                     anchor.pending = None;
                     scroll_top.offset_in_item = match pending {
                         PendingScroll::Absolute(offset) => offset.min(element_size.height),
                         PendingScroll::Proportional(fraction) => element_size.height * fraction,
                         PendingScroll::Reveal { space_above } => {
-                            let offset =
-                                reveal_offset(element_size.height, available_height, padding);
+                            let offset = reveal_offset(element_size.height, available_height, padding);
                             reveal_space = (-offset).max(px(0.)).min(space_above);
                             offset.max(px(0.))
                         }
@@ -1145,11 +1020,7 @@ impl StateInner {
                 }
 
                 if visible_height < available_height {
-                    item_layouts.push_back(ItemLayout {
-                        index: item_index,
-                        element,
-                        size: element_size,
-                    });
+                    item_layouts.push_back(ItemLayout { index: item_index, element, size: element_size });
                     if item.contains_focused(window, cx) {
                         rendered_focused_item = true;
                     }
@@ -1167,9 +1038,8 @@ impl StateInner {
         }
         rendered_height += padding.bottom;
         let reached_end = scroll_top.item_ix + item_layouts.len() == self.items.summary().count;
-        let at_bottom = reached_end
-            && rendered_height + reveal_space - scroll_top.offset_in_item
-                <= available_height + px(1.);
+        let at_bottom =
+            reached_end && rendered_height + reveal_space - scroll_top.offset_in_item <= available_height + px(1.);
 
         // Prepare to start walking upward from the item at the scroll top.
         cursor.seek(&Count(scroll_top.item_ix), Bias::Right);
@@ -1193,11 +1063,7 @@ impl StateInner {
                     provisional |= !ready;
                     backfill -= element_size.height;
                     measured_items.push_front(item.with_measurement(element_size, ready));
-                    item_layouts.push_front(ItemLayout {
-                        index: item_index,
-                        element,
-                        size: element_size,
-                    });
+                    item_layouts.push_front(ItemLayout { index: item_index, element, size: element_size });
                     if item.contains_focused(window, cx) {
                         rendered_focused_item = true;
                     }
@@ -1213,18 +1079,12 @@ impl StateInner {
                 item_layouts.drain(..item_layouts.len() - forward_layout_count);
                 rendered_focused_item = forward_focused;
             } else {
-                scroll_top = ListOffset {
-                    item_ix: cursor.start().0,
-                    offset_in_item: -backfill,
-                };
+                scroll_top = ListOffset { item_ix: cursor.start().0, offset_in_item: -backfill };
 
                 match (self.alignment, reached_end) {
                     (ListAlignment::Top, _) | (ListAlignment::Bottom, false) => {
                         scroll_top.offset_in_item = scroll_top.offset_in_item.max(px(0.));
-                        scroll_anchor = Some(ScrollAnchor {
-                            position: scroll_top,
-                            ..Default::default()
-                        });
+                        scroll_anchor = Some(ScrollAnchor { position: scroll_top, ..Default::default() });
                     }
                     (ListAlignment::Bottom, true) => {
                         scroll_anchor = None;
@@ -1280,11 +1140,7 @@ impl StateInner {
                     let item_index = cursor.start().0;
                     let mut element = render_item(cursor.start().0, window, cx);
                     let size = element.layout_as_root(available_item_space, window, cx);
-                    item_layouts.push_back(ItemLayout {
-                        index: item_index,
-                        element,
-                        size,
-                    });
+                    item_layouts.push_back(ItemLayout { index: item_index, element, size });
                     break;
                 }
                 cursor.next();
@@ -1296,10 +1152,7 @@ impl StateInner {
             items,
             scroll_anchor,
             follow_state,
-            layout: ListLayout {
-                scroll_top,
-                item_layouts,
-            },
+            layout: ListLayout { scroll_top, item_layouts },
         }
     }
 
@@ -1321,20 +1174,8 @@ impl StateInner {
                 ListMeasuringBehavior::Measure(true) | ListMeasuringBehavior::Visible => {}
             }
 
-            let LayoutItemsResponse {
-                max_item_width: _,
-                items,
-                scroll_anchor,
-                follow_state,
-                mut layout,
-            } = self.layout_items(
-                Some(item_width),
-                bounds.size.height,
-                &padding,
-                render_item,
-                window,
-                cx,
-            );
+            let LayoutItemsResponse { max_item_width: _, items, scroll_anchor, follow_state, mut layout } =
+                self.layout_items(Some(item_width), bounds.size.height, &padding, render_item, window, cx);
 
             self.scroll_anchor = scroll_anchor;
 
@@ -1372,8 +1213,7 @@ impl StateInner {
                                     };
                                     let size = prev_item.size().unwrap_or_else(|| {
                                         let mut element = render_item(cursor.start().0, window, cx);
-                                        let item_available_size =
-                                            size(item_width.into(), AvailableSpace::MinContent);
+                                        let item_available_size = size(item_width.into(), AvailableSpace::MinContent);
                                         element.layout_as_root(item_available_size, window, cx)
                                     });
                                     item_ix = cursor.start().0;
@@ -1381,10 +1221,7 @@ impl StateInner {
                                 }
                             }
 
-                            return Err(ListOffset {
-                                item_ix,
-                                offset_in_item,
-                            });
+                            return Err(ListOffset { item_ix, offset_in_item });
                         } else if autoscroll_bounds.bottom() > bounds.bottom() {
                             let mut cursor = items.cursor::<Count>(());
                             cursor.seek(&Count(item.index), Bias::Right);
@@ -1400,8 +1237,7 @@ impl StateInner {
 
                                 let size = item.size().unwrap_or_else(|| {
                                     let mut item = render_item(cursor.start().0, window, cx);
-                                    let item_available_size =
-                                        size(item_width.into(), AvailableSpace::MinContent);
+                                    let item_available_size = size(item_width.into(), AvailableSpace::MinContent);
                                     item.layout_as_root(item_available_size, window, cx)
                                 });
                                 height -= size.height;
@@ -1409,11 +1245,7 @@ impl StateInner {
 
                             return Err(ListOffset {
                                 item_ix: cursor.start().0,
-                                offset_in_item: if height < Pixels::ZERO {
-                                    -height
-                                } else {
-                                    Pixels::ZERO
-                                },
+                                offset_in_item: if height < Pixels::ZERO { -height } else { Pixels::ZERO },
                             });
                         }
                     }
@@ -1441,23 +1273,17 @@ impl StateInner {
         let padding = self.last_padding.unwrap_or_default();
         // Scrollbar drag positions are computed from the content height
         // captured at drag start, so map them back using the same height.
-        let content_height = self
-            .scrollbar_drag_start_height
-            .unwrap_or_else(|| self.items.summary().height);
+        let content_height = self.scrollbar_drag_start_height.unwrap_or_else(|| self.items.summary().height);
         let scroll_max = (content_height + padding.top + padding.bottom - height).max(px(0.));
         let new_scroll_top = (-point.y).max(px(0.)).min(scroll_max);
 
         // If content grew during the drag, the frozen bottom is below the
         // live bottom. Treat dragging to the frozen end as resuming tail follow.
-        let dragged_to_end =
-            scroll_max > px(0.) && new_scroll_top >= (scroll_max - px(1.0)).max(px(0.));
+        let dragged_to_end = scroll_max > px(0.) && new_scroll_top >= (scroll_max - px(1.0)).max(px(0.));
         if dragged_to_end && matches!(self.follow_state, FollowState::Tail { .. }) {
             self.follow_state = FollowState::Tail { is_following: true };
             let item_count = self.items.summary().count;
-            self.set_scroll_anchor(Some(ListOffset {
-                item_ix: item_count,
-                offset_in_item: px(0.),
-            }));
+            self.set_scroll_anchor(Some(ListOffset { item_ix: item_count, offset_in_item: px(0.) }));
             return;
         }
 
@@ -1524,20 +1350,11 @@ impl Element for List {
                         // we might just use the overdraw value as the available height to layout enough items.
                         state.overdraw
                     };
-                    let padding = content_insets(
-                        &style,
-                        state.last_layout_bounds.unwrap_or_default().size,
-                        window.rem_size(),
-                    );
+                    let padding =
+                        content_insets(&style, state.last_layout_bounds.unwrap_or_default().size, window.rem_size());
 
-                    let layout_response = state.layout_items(
-                        None,
-                        available_height,
-                        &padding,
-                        &mut self.render_item,
-                        window,
-                        cx,
-                    );
+                    let layout_response =
+                        state.layout_items(None, available_height, &padding, &mut self.render_item, window, cx);
                     let max_element_width = layout_response.max_item_width;
 
                     let total_height = layout_response.items.summary().height;
@@ -1546,20 +1363,13 @@ impl Element for List {
                         style,
                         (max_element_width, total_height),
                         move |known_dimensions, available_space, _window, _cx| {
-                            let width =
-                                known_dimensions
-                                    .width
-                                    .unwrap_or(match available_space.width {
-                                        AvailableSpace::Definite(x) => x,
-                                        AvailableSpace::MinContent | AvailableSpace::MaxContent => {
-                                            max_element_width
-                                        }
-                                    });
+                            let width = known_dimensions.width.unwrap_or(match available_space.width {
+                                AvailableSpace::Definite(x) => x,
+                                AvailableSpace::MinContent | AvailableSpace::MaxContent => max_element_width,
+                            });
                             let height = match available_space.height {
                                 AvailableSpace::Definite(height) => total_height.min(height),
-                                AvailableSpace::MinContent | AvailableSpace::MaxContent => {
-                                    total_height
-                                }
+                                AvailableSpace::MinContent | AvailableSpace::MaxContent => total_height,
                             };
                             size(width, height)
                         },
@@ -1569,9 +1379,7 @@ impl Element for List {
             ListSizingBehavior::Auto => {
                 let mut style = Style::default();
                 style.refine(&self.style);
-                window.with_text_style(style.text_style().cloned(), |window| {
-                    window.request_layout(style, None, cx)
-                })
+                window.with_text_style(style.text_style().cloned(), |window| window.request_layout(style, None, cx))
             }
         };
         (layout_id, ())
@@ -1598,21 +1406,16 @@ impl Element for List {
 
         // If the width of the list or the list content insets have changed,
         // invalidate all cached item heights
-        let last_item_width =
-            state
-                .last_layout_bounds
-                .zip(state.last_padding)
-                .map(|(last_bounds, last_padding)| {
-                    last_bounds.size.width - last_padding.along(Axis::Horizontal)
-                });
-        if last_item_width
-            .is_none_or(|width| width != bounds.size.width - padding.along(Axis::Horizontal))
-        {
+        let last_item_width = state
+            .last_layout_bounds
+            .zip(state.last_padding)
+            .map(|(last_bounds, last_padding)| last_bounds.size.width - last_padding.along(Axis::Horizontal));
+        if last_item_width.is_none_or(|width| width != bounds.size.width - padding.along(Axis::Horizontal)) {
             let new_items = SumTree::from_iter(
-                state.items.iter().map(|item| ListItem::Unmeasured {
-                    size_hint: None,
-                    focus_handle: item.focus_handle(),
-                }),
+                state
+                    .items
+                    .iter()
+                    .map(|item| ListItem::Unmeasured { size_hint: None, focus_handle: item.focus_handle() }),
                 (),
             );
 
@@ -1622,14 +1425,7 @@ impl Element for List {
 
         let mut autoscroll = true;
         let layout = loop {
-            match state.prepaint_items(
-                bounds,
-                padding,
-                autoscroll,
-                &mut self.render_item,
-                window,
-                cx,
-            ) {
+            match state.prepaint_items(bounds, padding, autoscroll, &mut self.render_item, window, cx) {
                 Ok(layout) => break layout,
                 Err(autoscroll_request) => {
                     state.scroll_to(autoscroll_request);
@@ -1669,14 +1465,7 @@ impl Element for List {
             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
-                list_state.0.borrow_mut().scroll(
-                    &scroll_top,
-                    height,
-                    pixel_delta,
-                    current_view,
-                    window,
-                    cx,
-                )
+                list_state.0.borrow_mut().scroll(&scroll_top, height, pixel_delta, current_view, window, cx)
             }
         });
 
@@ -1712,22 +1501,13 @@ impl sum_tree::Item for ListItem {
 
     fn summary(&self, _: ()) -> Self::Summary {
         match self {
-            ListItem::Unmeasured {
-                size_hint,
-                focus_handle,
-            } => ListItemSummary {
+            ListItem::Unmeasured { size_hint, focus_handle } => ListItemSummary {
                 count: 1,
-                height: if let Some(size) = size_hint {
-                    size.height
-                } else {
-                    px(0.)
-                },
+                height: if let Some(size) = size_hint { size.height } else { px(0.) },
                 has_focus_handles: focus_handle.is_some(),
                 has_unknown_height: size_hint.is_none(),
             },
-            ListItem::Measured {
-                size, focus_handle, ..
-            } => ListItemSummary {
+            ListItem::Measured { size, focus_handle, .. } => ListItemSummary {
                 count: 1,
                 height: size.height,
                 has_focus_handles: focus_handle.is_some(),
@@ -1781,10 +1561,9 @@ mod test {
     use std::rc::Rc;
 
     use crate::{
-        self as gpui, AnyElement, AppContext, Bounds, Context, Element, FollowMode,
-        InteractiveElement, IntoElement, ListOffset, ListSizingBehavior, ListState, ParentElement,
-        Pixels, Render, Styled, TestAppContext, VisualTestContext, Window, canvas, div, list,
-        point, px, size,
+        self as gpui, AnyElement, AppContext, Bounds, Context, Element, FollowMode, InteractiveElement, IntoElement,
+        ListOffset, ListSizingBehavior, ListState, ParentElement, Pixels, Render, Styled, TestAppContext,
+        VisualTestContext, Window, canvas, div, list, point, px, size,
     };
 
     #[gpui::test]
@@ -1812,12 +1591,7 @@ mod test {
         impl Render for WrappingList {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 list(self.0.clone(), |_, _, _| {
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .child(div().size(px(100.)))
-                        .child(div().size(px(100.)))
-                        .into_any()
+                    div().flex().flex_wrap().child(div().size(px(100.))).child(div().size(px(100.))).into_any()
                 })
                 .with_sizing_behavior(ListSizingBehavior::Infer)
                 .size_full()
@@ -1912,10 +1686,7 @@ mod test {
         let cx = cx.add_empty_window();
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.));
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
 
         struct TestView(ListState);
         impl Render for TestView {
@@ -1972,50 +1743,34 @@ mod test {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let focus_handle = self.focus_handle.clone();
                 let action_positions = self.action_positions.clone();
-                div()
-                    .id("container")
-                    .role(Role::List)
-                    .w(px(100.))
-                    .h(px(60.))
-                    .child(
-                        list(self.state.clone(), move |ix, _, _| {
-                            let item = div()
-                                .id(("item", ix))
-                                .role(Role::ListItem)
-                                .h(px(20.))
-                                .w_full();
-                            if ix != 2 {
-                                return item.into_any();
-                            }
-                            let action_positions = action_positions.clone();
-                            item.track_focus(&focus_handle)
-                                .child(
-                                    canvas(
-                                        move |bounds, window, _| {
-                                            let id = window
-                                                .element_id_stack
-                                                .global_id()
-                                                .accesskit_node_id();
-                                            window.on_a11y_action(
-                                                id,
-                                                accesskit::Action::Increment,
-                                                move |_, _, _| {
-                                                    action_positions.borrow_mut().push(bounds.top())
-                                                },
-                                            );
-                                            window.request_autoscroll(Bounds::from_corners(
-                                                point(bounds.left(), bounds.top() - px(30.)),
-                                                point(bounds.right(), bounds.top() + px(5.)),
-                                            ));
-                                        },
-                                        |_, _, _, _| {},
-                                    )
-                                    .size_full(),
+                div().id("container").role(Role::List).w(px(100.)).h(px(60.)).child(
+                    list(self.state.clone(), move |ix, _, _| {
+                        let item = div().id(("item", ix)).role(Role::ListItem).h(px(20.)).w_full();
+                        if ix != 2 {
+                            return item.into_any();
+                        }
+                        let action_positions = action_positions.clone();
+                        item.track_focus(&focus_handle)
+                            .child(
+                                canvas(
+                                    move |bounds, window, _| {
+                                        let id = window.element_id_stack.global_id().accesskit_node_id();
+                                        window.on_a11y_action(id, accesskit::Action::Increment, move |_, _, _| {
+                                            action_positions.borrow_mut().push(bounds.top())
+                                        });
+                                        window.request_autoscroll(Bounds::from_corners(
+                                            point(bounds.left(), bounds.top() - px(30.)),
+                                            point(bounds.right(), bounds.top() + px(5.)),
+                                        ));
+                                    },
+                                    |_, _, _, _| {},
                                 )
-                                .into_any()
-                        })
-                        .size_full(),
-                    )
+                                .size_full(),
+                            )
+                            .into_any()
+                    })
+                    .size_full(),
+                )
             }
         }
 
@@ -2024,30 +1779,20 @@ mod test {
         let (_, cx) = cx.add_window_view(|window, cx| {
             let focus_handle = cx.focus_handle();
             window.focus(&focus_handle, cx);
-            TestView {
-                state: state.clone(),
-                focus_handle,
-                action_positions: action_positions.clone(),
-            }
+            TestView { state: state.clone(), focus_handle, action_positions: action_positions.clone() }
         });
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| {
             // Starting at item 2 puts its autoscroll request above the viewport.
             // Inspect the retry in this frame, before a later draw can mask stale nodes.
-            state.scroll_to(ListOffset {
-                item_ix: 2,
-                offset_in_item: px(0.),
-            });
+            state.scroll_to(ListOffset { item_ix: 2, offset_in_item: px(0.) });
             window.draw(cx).clear(cx);
 
             let update = window.last_a11y_tree_update().unwrap();
             let nodes: gpui_util::collections::FxHashMap<_, _> =
                 update.nodes.iter().map(|(id, node)| (*id, node)).collect();
             assert_eq!(nodes.len(), update.nodes.len());
-            let list = nodes
-                .values()
-                .find(|node| node.role() == Role::List)
-                .unwrap();
+            let list = nodes.values().find(|node| node.role() == Role::List).unwrap();
             let children = list.children();
             assert_eq!(children.len(), 4);
             assert_eq!(update.focus, children[2]);
@@ -2058,10 +1803,7 @@ mod test {
                 let item = nodes[id];
                 assert_eq!(item.role(), Role::ListItem);
                 assert_eq!(window.a11y.node_bounds[id].top(), px(top));
-                assert_eq!(
-                    item.bounds().unwrap().y0,
-                    (top * window.scale_factor()) as f64
-                );
+                assert_eq!(item.bounds().unwrap().y0, (top * window.scale_factor()) as f64);
             }
 
             #[cfg(not(target_family = "wasm"))]
@@ -2087,19 +1829,12 @@ mod test {
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.));
 
         // Ensure that the list is scrolled to the top
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 0,
-            offset_in_item: px(0.0),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: px(0.0) });
 
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(10.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(10.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -2132,11 +1867,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(20.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(20.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -2199,11 +1930,7 @@ mod test {
         }
 
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                child_saw_event: child_saw_event.clone(),
-            })
-            .into_any_element()
+            cx.new(|_| TestView { state: state.clone(), child_saw_event: child_saw_event.clone() }).into_any_element()
         });
 
         cx.simulate_event(ScrollEvent {
@@ -2212,10 +1939,7 @@ mod test {
             ..Default::default()
         });
 
-        assert!(
-            child_saw_event.get(),
-            "the child's scroll-wheel handler should run"
-        );
+        assert!(child_saw_event.get(), "the child's scroll-wheel handler should run");
         // The child stopped propagation, so the list must not have scrolled.
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 0);
@@ -2236,10 +1960,7 @@ mod test {
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.)).measure_all();
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(20.)), |_, cx| {
             cx.new(|_| TestListView(state.clone())).into_any_element()
         });
@@ -2254,10 +1975,7 @@ mod test {
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.)).measure_all();
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(20.)), |_, cx| {
             cx.new(|_| TestListView(state.clone())).into_any_element()
         });
@@ -2272,10 +1990,7 @@ mod test {
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.)).measure_all();
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(20.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(20.) });
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(20.)), |_, cx| {
             cx.new(|_| TestListView(state.clone())).into_any_element()
         });
@@ -2290,10 +2005,7 @@ mod test {
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.)).measure_all();
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(20.)), |_, cx| {
             cx.new(|_| TestListView(state.clone())).into_any_element()
         });
@@ -2308,10 +2020,7 @@ mod test {
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(10.)).measure_all();
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(20.)), |_, cx| {
             cx.new(|_| TestListView(state.clone())).into_any_element()
         });
@@ -2359,11 +2068,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -2371,17 +2076,13 @@ mod test {
 
         // First draw at width 100: all 10 items measured (total 500px).
         // Viewport is 200px, so max scroll offset should be 300px.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert_eq!(state.max_offset_for_scrollbar().y, px(300.));
 
         // Second draw at a different width: items get invalidated.
         // Without the fix, max_offset would drop because unmeasured items
         // contribute 0 height.
-        cx.draw(point(px(0.), px(0.)), size(px(200.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(200.), px(200.)), |_, _| view.into_any_element());
         assert_eq!(state.max_offset_for_scrollbar().y, px(300.));
     }
 
@@ -2403,33 +2104,21 @@ mod test {
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let height = self.item_height.get();
-                list(self.state.clone(), move |_, _, _| {
-                    div().h(px(height as f32)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.state.clone(), move |_, _, _| div().h(px(height as f32)).w_full().into_any())
+                    .w_full()
+                    .h_full()
             }
         }
 
         let state_clone = state.clone();
         let item_height_clone = item_height.clone();
-        let view = cx.update(|_, cx| {
-            cx.new(|_| TestView {
-                state: state_clone,
-                item_height: item_height_clone,
-            })
-        });
+        let view = cx.update(|_, cx| cx.new(|_| TestView { state: state_clone, item_height: item_height_clone }));
 
         // Simulate scrolling 40px inside the element with index 2. Since the
         // original item height is 100px, this equates to 40% inside the item.
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(40.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(40.) });
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 2);
@@ -2442,9 +2131,7 @@ mod test {
         item_height.set(50);
         state.remeasure();
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 2);
@@ -2477,28 +2164,16 @@ mod test {
 
         let state_clone = state.clone();
         let item_height_clone = item_height.clone();
-        let view = cx.update(|_, cx| {
-            cx.new(|_| TestView {
-                state: state_clone,
-                item_height: item_height_clone,
-            })
-        });
+        let view = cx.update(|_, cx| cx.new(|_| TestView { state: state_clone, item_height: item_height_clone }));
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 5,
-            offset_in_item: px(40.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 5, offset_in_item: px(40.) });
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         item_height.set(200);
         state.remeasure_items(5..6);
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 5);
@@ -2534,18 +2209,11 @@ mod test {
             );
             assert_eq!(state.logical_scroll_top(), list_offset(10, 40.));
             assert!(!state.is_following_tail());
-            assert_eq!(
-                first_rendered.get(),
-                Some(if measurement_ready { 9 } else { 10 })
-            );
+            assert_eq!(first_rendered.get(), Some(if measurement_ready { 9 } else { 10 }));
             if height > 0. {
                 assert_eq!(
                     painted.borrow().as_slice(),
-                    &[
-                        (10, px(-40.), px(60.)),
-                        (11, px(60.), px(160.)),
-                        (12, px(160.), px(260.)),
-                    ]
+                    &[(10, px(-40.), px(60.)), (11, px(60.), px(160.)), (12, px(160.), px(260.)),]
                 );
             }
         }
@@ -2570,9 +2238,7 @@ mod test {
                 draw_list(
                     &state,
                     200.,
-                    move |index| {
-                        painted_item(index, if index == 5 { height } else { 100. }, &painted)
-                    },
+                    move |index| painted_item(index, if index == 5 { height } else { 100. }, &painted),
                     cx,
                 );
             };
@@ -2607,38 +2273,13 @@ mod test {
         let cx = cx.add_empty_window();
         for measured in [false, true] {
             let navigations: [(&str, fn(&ListState), usize, f32); 7] = [
-                (
-                    "scroll_to",
-                    |state| state.scroll_to(list_offset(12, 0.)),
-                    12,
-                    0.,
-                ),
+                ("scroll_to", |state| state.scroll_to(list_offset(12, 0.)), 12, 0.),
                 ("end", ListState::scroll_to_end, 19, 150.),
                 ("down", |state| state.scroll_by(px(5000.)), 19, 150.),
-                (
-                    "up",
-                    |state| state.scroll_by(px(-5000.)),
-                    if measured { 0 } else { 6 },
-                    0.,
-                ),
-                (
-                    "reveal_below",
-                    |state| state.scroll_to_reveal_item(10),
-                    10,
-                    150.,
-                ),
-                (
-                    "reveal_above",
-                    |state| state.scroll_to_reveal_item(0),
-                    0,
-                    0.,
-                ),
-                (
-                    "follow_tail",
-                    |state| state.set_follow_mode(FollowMode::Tail),
-                    19,
-                    150.,
-                ),
+                ("up", |state| state.scroll_by(px(-5000.)), if measured { 0 } else { 6 }, 0.),
+                ("reveal_below", |state| state.scroll_to_reveal_item(10), 10, 150.),
+                ("reveal_above", |state| state.scroll_to_reveal_item(0), 0, 0.),
+                ("follow_tail", |state| state.set_follow_mode(FollowMode::Tail), 19, 150.),
             ];
             for (name, navigate, destination, top) in navigations {
                 let state = ListState::new(20, crate::ListAlignment::Top, px(0.));
@@ -2650,9 +2291,7 @@ mod test {
                     draw_list(
                         &state,
                         200.,
-                        move |index| {
-                            painted_item(index, if index == 5 { 0. } else { 50. }, &painted)
-                        },
+                        move |index| painted_item(index, if index == 5 { 0. } else { 50. }, &painted),
                         cx,
                     );
                 };
@@ -2666,11 +2305,7 @@ mod test {
                 draw(cx);
                 assert!(!state.0.borrow().is_provisional(), "{name}");
                 assert_eq!(
-                    painted
-                        .borrow()
-                        .iter()
-                        .find(|(index, _, _)| *index == destination)
-                        .copied(),
+                    painted.borrow().iter().find(|(index, _, _)| *index == destination).copied(),
                     Some((destination, px(top), px(top + 50.))),
                     "{name}, measured={measured}",
                 );
@@ -2680,16 +2315,10 @@ mod test {
         let navigations: [(&str, fn(&ListState)); 6] = [
             ("end_sentinel", |state| state.scroll_to(list_offset(3, 0.))),
             ("scroll_to_end", ListState::scroll_to_end),
-            ("follow_tail", |state| {
-                state.set_follow_mode(FollowMode::Tail)
-            }),
+            ("follow_tail", |state| state.set_follow_mode(FollowMode::Tail)),
             ("horizontal", ListState::scroll_to_end),
-            ("pause_tail", |state| {
-                state.set_follow_mode(FollowMode::Tail)
-            }),
-            ("disable_tail", |state| {
-                state.set_follow_mode(FollowMode::Tail)
-            }),
+            ("pause_tail", |state| state.set_follow_mode(FollowMode::Tail)),
+            ("disable_tail", |state| state.set_follow_mode(FollowMode::Tail)),
         ];
         for (name, navigate) in navigations {
             let state = ListState::new(3, crate::ListAlignment::Top, px(0.)).measure_all();
@@ -2698,25 +2327,12 @@ mod test {
             let draw = |height, cx: &mut VisualTestContext| {
                 painted.borrow_mut().clear();
                 let painted = painted.clone();
-                draw_list(
-                    &state,
-                    200.,
-                    move |index| painted_item(index, height, &painted),
-                    cx,
-                );
+                draw_list(&state, 200., move |index| painted_item(index, height, &painted), cx);
             };
             navigate(&state);
             for (height, measurement_ready, expected) in [
-                (
-                    100.,
-                    false,
-                    [(1, px(0.), px(100.)), (2, px(100.), px(200.))],
-                ),
-                (
-                    150.,
-                    true,
-                    [(1, px(-100.), px(50.)), (2, px(50.), px(200.))],
-                ),
+                (100., false, [(1, px(0.), px(100.)), (2, px(100.), px(200.))]),
+                (150., true, [(1, px(-100.), px(50.)), (2, px(50.), px(200.))]),
             ] {
                 if measurement_ready {
                     match name {
@@ -2733,11 +2349,7 @@ mod test {
                 ready.set(measurement_ready);
                 draw(height, cx);
                 if !measurement_ready {
-                    assert_eq!(
-                        state.scroll_px_offset_for_scrollbar().y,
-                        px(-100.),
-                        "{name}"
-                    );
+                    assert_eq!(state.scroll_px_offset_for_scrollbar().y, px(-100.), "{name}");
                     assert_eq!(state.logical_scroll_top(), list_offset(1, 0.), "{name}");
                     assert_eq!(state.item_is_above_viewport(2), None, "{name}");
                 }
@@ -2761,20 +2373,14 @@ mod test {
             draw(150., cx);
             assert_eq!(state.logical_scroll_top(), list_offset(1, 80.), "{name}");
             assert!(!state.is_following_tail(), "{name}");
-            assert_eq!(
-                painted.borrow().as_slice(),
-                &[(1, px(-80.), px(70.)), (2, px(70.), px(220.)),],
-                "{name}"
-            );
+            assert_eq!(painted.borrow().as_slice(), &[(1, px(-80.), px(70.)), (2, px(70.), px(220.)),], "{name}");
         }
     }
 
     #[gpui::test]
     fn test_unready_overdraw_and_backfill_preserve_scroll_anchor(cx: &mut TestAppContext) {
         let cx = cx.add_empty_window();
-        for (overdraw, anchor, unready_item) in
-            [(100., list_offset(0, 0.), 2), (0., list_offset(2, 40.), 1)]
-        {
+        for (overdraw, anchor, unready_item) in [(100., list_offset(0, 0.), 2), (0., list_offset(2, 40.), 1)] {
             let state = ListState::new(3, crate::ListAlignment::Top, px(overdraw));
             let ready = Rc::new(Cell::new(false));
             state.set_item_measurement_readiness({
@@ -2814,17 +2420,11 @@ mod test {
                 assert_eq!(state.logical_scroll_top(), anchor);
                 assert!(!state.is_following_tail());
                 assert_eq!(state.max_offset_for_scrollbar().y, px(500.));
-                assert_eq!(
-                    painted.borrow().as_slice(),
-                    &[(0, px(0.), px(100.)), (1, px(100.), px(200.))]
-                );
+                assert_eq!(painted.borrow().as_slice(), &[(0, px(0.), px(100.)), (1, px(100.), px(200.))]);
             } else {
                 assert_eq!(state.logical_scroll_top(), list_offset(1, 400.));
                 assert!(state.is_following_tail());
-                assert_eq!(
-                    painted.borrow().as_slice(),
-                    &[(1, px(-400.), px(100.)), (2, px(100.), px(200.))]
-                );
+                assert_eq!(painted.borrow().as_slice(), &[(1, px(-400.), px(100.)), (2, px(100.), px(200.))]);
             }
         }
     }
@@ -2848,12 +2448,7 @@ mod test {
             let expected_frames = if anchor == 0 {
                 [vec![0, 1, 2], vec![0, 1, 2], vec![0, 1, 2], vec![0, 1]]
             } else {
-                [
-                    vec![10, 11, 12, 9],
-                    vec![10, 11, 9],
-                    vec![10, 11, 9],
-                    vec![10, 11],
-                ]
+                [vec![10, 11, 12, 9], vec![10, 11, 9], vec![10, 11, 9], vec![10, 11]]
             };
             for (frame, expected_rendered) in expected_frames.into_iter().enumerate() {
                 let measurement_ready = frame >= 2;
@@ -2868,11 +2463,7 @@ mod test {
                         let painted = painted.clone();
                         move |index| {
                             rendered.borrow_mut().push(index);
-                            let height = if initially_ready(index) || measurement_ready {
-                                100.
-                            } else {
-                                0.
-                            };
+                            let height = if initially_ready(index) || measurement_ready { 100. } else { 0. };
                             painted_item(index, height, &painted)
                         }
                     },
@@ -2897,12 +2488,7 @@ mod test {
         let draw = |cx: &mut VisualTestContext| {
             painted.borrow_mut().clear();
             let painted = painted.clone();
-            draw_list(
-                &state,
-                200.,
-                move |index| painted_item(index, if index == 5 { 0. } else { 50. }, &painted),
-                cx,
-            );
+            draw_list(&state, 200., move |index| painted_item(index, if index == 5 { 0. } else { 50. }, &painted), cx);
         };
         state.set_item_measurement_readiness(|index, _| index != 5);
         assert!(!state.0.borrow().is_provisional());
@@ -2921,10 +2507,7 @@ mod test {
             state.scrollbar_drag_ended();
             assert!(!state.is_scrollbar_dragging());
             draw(cx);
-            assert_eq!(
-                painted.borrow().last().copied(),
-                Some((19, px(150.), px(200.)))
-            );
+            assert_eq!(painted.borrow().last().copied(), Some((19, px(150.), px(200.))));
             assert!(!state.0.borrow().is_provisional());
             state.scroll_to(list_offset(5, 20.));
             assert!(!state.0.borrow().is_provisional());
@@ -2938,10 +2521,7 @@ mod test {
         draw(cx);
         assert!(!state.0.borrow().is_provisional());
         assert_eq!(state.logical_scroll_top(), ListOffset::default());
-        assert_eq!(
-            painted.borrow().first().copied(),
-            Some((0, px(0.), px(50.)))
-        );
+        assert_eq!(painted.borrow().first().copied(), Some((0, px(0.), px(50.))));
     }
 
     #[gpui::test]
@@ -2951,12 +2531,7 @@ mod test {
         let draw = |state: &ListState, height, cx: &mut VisualTestContext| {
             painted.borrow_mut().clear();
             let painted = painted.clone();
-            draw_list(
-                state,
-                200.,
-                move |index| painted_item(index, height, &painted),
-                cx,
-            );
+            draw_list(state, 200., move |index| painted_item(index, height, &painted), cx);
         };
         for (provisional, replacement_count) in [(true, 0), (false, 1)] {
             let state = ListState::new(20, crate::ListAlignment::Top, px(0.));
@@ -2971,10 +2546,7 @@ mod test {
             ready.set(true);
             draw(&state, 100., cx);
             assert_eq!(state.logical_scroll_top(), list_offset(8, 0.));
-            assert_eq!(
-                painted.borrow().first().copied(),
-                Some((8, px(0.), px(100.)))
-            );
+            assert_eq!(painted.borrow().first().copied(), Some((8, px(0.), px(100.))));
         }
         let state = ListState::new(20, crate::ListAlignment::Top, px(0.)).measure_all();
         state.scroll_to(list_offset(8, 50.));
@@ -2983,10 +2555,7 @@ mod test {
         state.splice(0..2, 0);
         draw(&state, 80., cx);
         assert_eq!(state.logical_scroll_top(), list_offset(6, 40.));
-        assert_eq!(
-            painted.borrow().first().copied(),
-            Some((6, px(-40.), px(40.)))
-        );
+        assert_eq!(painted.borrow().first().copied(), Some((6, px(-40.), px(40.))));
         let ready = item_readiness(&state, false);
         state.remeasure_items(6..7);
         state.splice(8..10, 3);
@@ -3001,10 +2570,7 @@ mod test {
         ready.set(true);
         draw(&state, 100., cx);
         assert_eq!(state.logical_scroll_top(), list_offset(8, 40.));
-        assert_eq!(
-            painted.borrow().first().copied(),
-            Some((8, px(-40.), px(60.)))
-        );
+        assert_eq!(painted.borrow().first().copied(), Some((8, px(-40.), px(60.))));
     }
 
     #[gpui::test]
@@ -3042,9 +2608,7 @@ mod test {
                                 }
                             },
                             move |bounds, _, _, _| {
-                                painted
-                                    .borrow_mut()
-                                    .push((index, bounds.top(), bounds.bottom()));
+                                painted.borrow_mut().push((index, bounds.top(), bounds.bottom()));
                             },
                         )
                         .h(px(100.))
@@ -3064,22 +2628,14 @@ mod test {
                 assert_eq!(state.logical_scroll_top(), expected);
                 assert_eq!(
                     painted.borrow().first().copied(),
-                    Some((
-                        expected.item_ix,
-                        -expected.offset_in_item,
-                        px(100.) - expected.offset_in_item,
-                    ))
+                    Some((expected.item_ix, -expected.offset_in_item, px(100.) - expected.offset_in_item,))
                 );
             }
             ready.set(true);
             draw(cx);
             assert!(!state.0.borrow().is_provisional());
             assert_eq!(state.logical_scroll_top(), released);
-            let visible_count = if released.offset_in_item == px(0.) {
-                2
-            } else {
-                3
-            };
+            let visible_count = if released.offset_in_item == px(0.) { 2 } else { 3 };
             assert_eq!(
                 painted.borrow().as_slice(),
                 (0..visible_count)
@@ -3102,11 +2658,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(100.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(100.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3115,14 +2667,9 @@ mod test {
             cx.update(|_, cx| cx.new(|_| TestView(state)))
         };
 
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 5,
-            offset_in_item: px(40.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 5, offset_in_item: px(40.) });
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         state.remeasure_items(5..6);
 
@@ -3136,9 +2683,7 @@ mod test {
         assert_eq!(offset.item_ix, 5);
         assert_eq!(offset.offset_in_item, px(70.));
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 5);
@@ -3161,9 +2706,7 @@ mod test {
                 draw_list(
                     &state,
                     200.,
-                    move |index| {
-                        painted_item(index, if index == 5 { height } else { 100. }, &painted)
-                    },
+                    move |index| painted_item(index, if index == 5 { height } else { 100. }, &painted),
                     cx,
                 );
             };
@@ -3186,11 +2729,7 @@ mod test {
                 draw(50., cx);
                 assert_eq!(state.logical_scroll_top(), list_offset(5, 50.));
                 assert_eq!(
-                    painted
-                        .borrow()
-                        .iter()
-                        .find(|(index, _, _)| *index == 6)
-                        .copied(),
+                    painted.borrow().iter().find(|(index, _, _)| *index == 6).copied(),
                     Some((6, px(0.), px(100.)))
                 );
             }
@@ -3213,30 +2752,21 @@ mod test {
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let height = self.item_height.get();
-                list(self.state.clone(), move |_, _, _| {
-                    div().h(px(height as f32)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.state.clone(), move |_, _, _| div().h(px(height as f32)).w_full().into_any())
+                    .w_full()
+                    .h_full()
             }
         }
 
         let state_clone = state.clone();
         let item_height_clone = item_height.clone();
-        let view = cx.update(|_, cx| {
-            cx.new(|_| TestView {
-                state: state_clone,
-                item_height: item_height_clone,
-            })
-        });
+        let view = cx.update(|_, cx| cx.new(|_| TestView { state: state_clone, item_height: item_height_clone }));
 
         state.set_follow_mode(FollowMode::Tail);
 
         // First paint — items are 50px, total 500px, viewport 200px.
         // Follow-tail should anchor to the end.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         // The scroll should be at the bottom: the last visible items fill the
         // 200px viewport from the end of 500px of content (offset 300px).
@@ -3250,9 +2780,7 @@ mod test {
         item_height.set(80);
         state.remeasure();
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         // After growth, follow-tail should have re-anchored to the new end.
         // 800px total − 200px viewport = 600px offset → item 7 at offset 40px,
@@ -3276,20 +2804,14 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
         let view = cx.update(|_, cx| cx.new(|_| TestView(state.clone())));
         state.set_follow_mode(FollowMode::Tail);
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         // Pausing while the view is still at the bottom (e.g. a no-op zoom)
@@ -3298,13 +2820,8 @@ mod test {
         state.pause_following_tail();
         assert!(!state.is_following_tail());
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
-        assert!(
-            state.is_following_tail(),
-            "pausing while at the bottom must re-engage follow-tail on the next layout"
-        );
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
+        assert!(state.is_following_tail(), "pausing while at the bottom must re-engage follow-tail on the next layout");
     }
 
     #[gpui::test]
@@ -3323,26 +2840,17 @@ mod test {
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let height = self.item_height.get();
-                list(self.state.clone(), move |_, _, _| {
-                    div().h(px(height as f32)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.state.clone(), move |_, _, _| div().h(px(height as f32)).w_full().into_any())
+                    .w_full()
+                    .h_full()
             }
         }
 
-        let view = cx.update(|_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                item_height: item_height.clone(),
-            })
-        });
+        let view = cx.update(|_, cx| cx.new(|_| TestView { state: state.clone(), item_height: item_height.clone() }));
         state.set_follow_mode(FollowMode::Tail);
 
         // At the bottom: 500px content, 200px viewport → top at item 6.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert_eq!(state.logical_scroll_top().item_ix, 6);
         assert!(state.is_following_tail());
 
@@ -3352,28 +2860,18 @@ mod test {
         state.pause_following_tail();
         item_height.set(80);
         state.remeasure();
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 6);
         assert_eq!(offset.offset_in_item, px(0.));
-        assert!(
-            !state.is_following_tail(),
-            "a paused list must not re-engage while the frozen top is off the bottom"
-        );
+        assert!(!state.is_following_tail(), "a paused list must not re-engage while the frozen top is off the bottom");
 
         // Shrink back (zoom-out) so the frozen top once again reaches the
         // bottom: follow-tail must re-engage on its own.
         item_height.set(50);
         state.remeasure();
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
-        assert!(
-            state.is_following_tail(),
-            "returning to the bottom must restore follow-tail"
-        );
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
+        assert!(state.is_following_tail(), "returning to the bottom must restore follow-tail");
     }
 
     #[gpui::test]
@@ -3386,11 +2884,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3410,10 +2904,7 @@ mod test {
             ..Default::default()
         });
 
-        assert!(
-            !state.is_following_tail(),
-            "follow-tail should disengage when the user scrolls toward the start"
-        );
+        assert!(!state.is_following_tail(), "follow-tail should disengage when the user scrolls toward the start");
     }
 
     #[gpui::test]
@@ -3426,11 +2917,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3439,9 +2926,7 @@ mod test {
         state.set_follow_mode(FollowMode::Tail);
 
         // Paint with follow-tail — scroll anchored to the bottom.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         // Simulate the scrollbar moving the viewport to the middle.
@@ -3457,9 +2942,7 @@ mod test {
 
         // A subsequent draw should preserve the user's manual position instead
         // of snapping back to the end.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 3);
@@ -3481,11 +2964,7 @@ mod test {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let last_item_height = self.last_item_height.clone();
                 list(self.state.clone(), move |index, _, _| {
-                    let height = if index == 9 {
-                        last_item_height.get()
-                    } else {
-                        50
-                    };
+                    let height = if index == 9 { last_item_height.get() } else { 50 };
                     div().h(px(height as f32)).w_full().into_any()
                 })
                 .w_full()
@@ -3493,16 +2972,10 @@ mod test {
             }
         }
 
-        let view = cx.update(|_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                last_item_height: last_item_height.clone(),
-            })
-        });
+        let view = cx
+            .update(|_, cx| cx.new(|_| TestView { state: state.clone(), last_item_height: last_item_height.clone() }));
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         state.scrollbar_drag_started();
 
@@ -3515,15 +2988,10 @@ mod test {
 
         last_item_height.set(550);
         state.remeasure_items(9..10);
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         assert_eq!(state.max_offset_for_scrollbar().y, px(300.));
-        assert_eq!(
-            state.scroll_px_offset_for_scrollbar(),
-            scrollbar_offset_before_growth
-        );
+        assert_eq!(state.scroll_px_offset_for_scrollbar(), scrollbar_offset_before_growth);
 
         state.set_offset_from_scrollbar(point(px(0.), px(-150.)));
         let offset = state.logical_scroll_top();
@@ -3541,25 +3009,16 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
         let view = cx.update(|_, cx| cx.new(|_| TestView(state.clone())));
 
         // Scroll to the middle of the list (item 3).
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 3,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 3, offset_in_item: px(0.) });
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         let offset = state.logical_scroll_top();
         assert_eq!(offset.item_ix, 3);
@@ -3570,9 +3029,7 @@ mod test {
         // to the end, like the user just sent a prompt.
         state.set_follow_mode(FollowMode::Tail);
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         // After paint, scroll should be at the bottom.
         // 500px total − 200px viewport = 300px offset → item 6, offset 0.
@@ -3589,20 +3046,12 @@ mod test {
         const ITEMS: usize = 10;
         const ITEM_SIZE: f32 = 50.0;
 
-        let state = ListState::new(
-            ITEMS,
-            crate::ListAlignment::Bottom,
-            px(ITEMS as f32 * ITEM_SIZE),
-        );
+        let state = ListState::new(ITEMS, crate::ListAlignment::Bottom, px(ITEMS as f32 * ITEM_SIZE));
 
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(ITEM_SIZE)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(ITEM_SIZE)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3637,11 +3086,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3649,9 +3094,7 @@ mod test {
 
         state.set_follow_mode(FollowMode::Tail);
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         // Scroll up — follow_tail should suspend (not fully disengage).
@@ -3671,13 +3114,8 @@ mod test {
 
         // After a paint, follow_tail should re-engage because the
         // layout confirmed we're at the true bottom.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
-        assert!(
-            state.is_following_tail(),
-            "follow_tail should re-engage after scrolling back to the bottom"
-        );
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
+        assert!(state.is_following_tail(), "follow_tail should re-engage after scrolling back to the bottom");
     }
 
     /// When an item is spliced to unmeasured (0px) while follow_tail
@@ -3694,11 +3132,7 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
@@ -3706,9 +3140,7 @@ mod test {
 
         state.set_follow_mode(FollowMode::Tail);
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         // Scroll up a meaningful amount — suspends follow_tail.
@@ -3731,9 +3163,7 @@ mod test {
         // Since we scrolled 200px up from the 800px max, we're at
         // ~600px — NOT at the bottom, so follow_tail should NOT
         // re-engage.
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(
             !state.is_following_tail(),
             "follow_tail should not falsely re-engage due to an unmeasured item \
@@ -3751,20 +3181,14 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
         let view = cx.update(|_, cx| cx.new(|_| TestView(state.clone())));
 
         state.set_follow_mode(FollowMode::Tail);
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         // Drag the scrollbar up to the middle — follow_tail should suspend.
@@ -3774,9 +3198,7 @@ mod test {
         // Drag the scrollbar back to the bottom — follow_tail should re-engage
         // on the next paint.
         state.set_offset_from_scrollbar(point(px(0.), px(-300.)));
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
         assert!(
             state.is_following_tail(),
             "follow_tail should re-engage after scrolling back to the bottom via the scrollbar"
@@ -3784,9 +3206,7 @@ mod test {
     }
 
     #[gpui::test]
-    fn test_follow_tail_reengages_after_scrollbar_drag_to_bottom_while_growing(
-        cx: &mut TestAppContext,
-    ) {
+    fn test_follow_tail_reengages_after_scrollbar_drag_to_bottom_while_growing(cx: &mut TestAppContext) {
         let cx = cx.add_empty_window();
 
         let state = ListState::new(10, crate::ListAlignment::Top, px(0.)).measure_all();
@@ -3794,35 +3214,25 @@ mod test {
         struct TestView(ListState);
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.0.clone(), |_, _, _| {
-                    div().h(px(50.)).w_full().into_any()
-                })
-                .w_full()
-                .h_full()
+                list(self.0.clone(), |_, _, _| div().h(px(50.)).w_full().into_any()).w_full().h_full()
             }
         }
 
         let view = cx.update(|_, cx| cx.new(|_| TestView(state.clone())));
 
         state.set_follow_mode(FollowMode::Tail);
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
         assert!(state.is_following_tail());
 
         state.scrollbar_drag_started();
 
         state.splice(10..10, 10);
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.clone().into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.clone().into_any_element());
 
         state.set_offset_from_scrollbar(point(px(0.), px(-300.)));
         state.scrollbar_drag_ended();
 
-        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| {
-            view.into_any_element()
-        });
+        cx.draw(point(px(0.), px(0.)), size(px(100.), px(200.)), |_, _| view.into_any_element());
 
         assert!(
             state.is_following_tail(),
@@ -3848,13 +3258,10 @@ mod test {
                 let item_bounds = self.item_bounds.clone();
                 list(self.state.clone(), move |_, _, _| {
                     let item_bounds = item_bounds.clone();
-                    canvas(
-                        move |bounds, _, _| item_bounds.borrow_mut().push(bounds),
-                        |_, _, _, _| {},
-                    )
-                    .w_full()
-                    .aspect_ratio(2.)
-                    .into_any()
+                    canvas(move |bounds, _, _| item_bounds.borrow_mut().push(bounds), |_, _, _, _| {})
+                        .w_full()
+                        .aspect_ratio(2.)
+                        .into_any()
                 })
                 .pl(px(10.))
                 .pr(px(30.))
@@ -3864,11 +3271,7 @@ mod test {
         }
 
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                item_bounds: item_bounds.clone(),
-            })
-            .into_any_element()
+            cx.new(|_| TestView { state: state.clone(), item_bounds: item_bounds.clone() }).into_any_element()
         });
 
         for bounds in item_bounds.borrow().iter() {
@@ -3900,9 +3303,7 @@ mod test {
                         } else {
                             let full_width_item_bounds = full_width_item_bounds.clone();
                             canvas(
-                                move |bounds, _, _| {
-                                    *full_width_item_bounds.borrow_mut() = Some(bounds)
-                                },
+                                move |bounds, _, _| *full_width_item_bounds.borrow_mut() = Some(bounds),
                                 |_, _, _, _| {},
                             )
                             .h(px(20.))
@@ -3919,16 +3320,11 @@ mod test {
         }
 
         cx.draw(point(px(0.), px(0.)), size(px(200.), px(100.)), |_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                full_width_item_bounds: full_width_item_bounds.clone(),
-            })
-            .into_any_element()
+            cx.new(|_| TestView { state: state.clone(), full_width_item_bounds: full_width_item_bounds.clone() })
+                .into_any_element()
         });
 
-        let bounds = full_width_item_bounds
-            .borrow()
-            .expect("item 1 was not painted");
+        let bounds = full_width_item_bounds.borrow().expect("item 1 was not painted");
         assert_eq!(bounds.origin.x, px(10.));
         assert_eq!(bounds.size.width, px(50.));
     }
@@ -3938,10 +3334,7 @@ mod test {
         let cx = cx.add_empty_window();
 
         let state = ListState::new(5, crate::ListAlignment::Top, px(0.));
-        state.scroll_to(gpui::ListOffset {
-            item_ix: 2,
-            offset_in_item: px(0.),
-        });
+        state.scroll_to(gpui::ListOffset { item_ix: 2, offset_in_item: px(0.) });
 
         struct TestView(ListState);
         impl Render for TestView {
@@ -3993,13 +3386,11 @@ mod test {
         }
         impl Render for TestView {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                list(self.state.clone(), |_, _, _| {
-                    div().w_full().aspect_ratio(2.).into_any()
-                })
-                .pl(px(10.))
-                .pr(self.padding_right)
-                .w_full()
-                .h_full()
+                list(self.state.clone(), |_, _, _| div().w_full().aspect_ratio(2.).into_any())
+                    .pl(px(10.))
+                    .pr(self.padding_right)
+                    .w_full()
+                    .h_full()
             }
         }
 
@@ -4007,11 +3398,7 @@ mod test {
         // from 60px wide (30px tall) to 80px wide (40px tall).
         for (padding_right, expected_max_offset) in [(px(30.), px(200.)), (px(10.), px(300.))] {
             cx.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, cx| {
-                cx.new(|_| TestView {
-                    state: state.clone(),
-                    padding_right,
-                })
-                .into_any_element()
+                cx.new(|_| TestView { state: state.clone(), padding_right }).into_any_element()
             });
             assert_eq!(state.max_offset_for_scrollbar().y, expected_max_offset);
         }
@@ -4033,13 +3420,10 @@ mod test {
                 let item_bounds = self.item_bounds.clone();
                 list(self.state.clone(), move |_, _, _| {
                     let item_bounds = item_bounds.clone();
-                    canvas(
-                        move |bounds, _, _| item_bounds.borrow_mut().push(bounds),
-                        |_, _, _, _| {},
-                    )
-                    .w_full()
-                    .aspect_ratio(2.)
-                    .into_any()
+                    canvas(move |bounds, _, _| item_bounds.borrow_mut().push(bounds), |_, _, _, _| {})
+                        .w_full()
+                        .aspect_ratio(2.)
+                        .into_any()
                 })
                 .border_l_4()
                 .pl(px(6.))
@@ -4051,11 +3435,7 @@ mod test {
         }
 
         cx.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, cx| {
-            cx.new(|_| TestView {
-                state: state.clone(),
-                item_bounds: item_bounds.clone(),
-            })
-            .into_any_element()
+            cx.new(|_| TestView { state: state.clone(), item_bounds: item_bounds.clone() }).into_any_element()
         });
 
         let painted_bounds = item_bounds.borrow();
@@ -4071,10 +3451,7 @@ mod test {
         assert_eq!(reported_bounds.size.width, px(60.));
     }
 
-    fn draw_variable_list(
-        state: &ListState,
-        cx: &mut VisualTestContext,
-    ) -> Vec<(usize, Pixels, Pixels)> {
+    fn draw_variable_list(state: &ListState, cx: &mut VisualTestContext) -> Vec<(usize, Pixels, Pixels)> {
         draw_painted_list(state, [0.; 2], |ix| 20. + (ix % 5) as f32 * 10., cx)
     }
 
@@ -4088,9 +3465,7 @@ mod test {
             state.scroll_to_reveal_item(ix);
             let painted = draw_variable_list(&state, cx);
             assert!(
-                painted.iter().any(|&(index, top, bottom)| {
-                    index == ix && top >= px(0.) && bottom <= px(100.)
-                }),
+                painted.iter().any(|&(index, top, bottom)| { index == ix && top >= px(0.) && bottom <= px(100.) }),
                 "expected item {ix} fully visible, painted {painted:?}"
             );
         }
@@ -4109,17 +3484,7 @@ mod test {
 
         // The draw measures item 64 in overdraw while leaving an earlier
         // item with no known height.
-        assert!(
-            state
-                .0
-                .borrow()
-                .items
-                .iter()
-                .nth(30)
-                .unwrap()
-                .size_hint()
-                .is_none()
-        );
+        assert!(state.0.borrow().items.iter().nth(30).unwrap().size_hint().is_none());
         for (ix, top) in [(64, 40.), (65, 80.)] {
             assert!(state.bounds_for_item(ix).is_some());
             state.scroll_to_reveal_item(ix);
@@ -4240,26 +3605,16 @@ mod test {
         render_item: impl Fn(usize) -> AnyElement + 'static,
         cx: &mut VisualTestContext,
     ) {
-        TestView {
-            state: state.clone(),
-            padding: [0.; 2],
-            render_item: Rc::new(render_item),
-        }
-        .draw(viewport_height, cx);
+        TestView { state: state.clone(), padding: [0.; 2], render_item: Rc::new(render_item) }
+            .draw(viewport_height, cx);
     }
 
-    fn painted_item(
-        index: usize,
-        height: f32,
-        painted: &Rc<RefCell<Vec<(usize, Pixels, Pixels)>>>,
-    ) -> AnyElement {
+    fn painted_item(index: usize, height: f32, painted: &Rc<RefCell<Vec<(usize, Pixels, Pixels)>>>) -> AnyElement {
         let painted = painted.clone();
         canvas(
             |_, _, _| {},
             move |bounds, _, _, _| {
-                painted
-                    .borrow_mut()
-                    .push((index, bounds.top(), bounds.bottom()));
+                painted.borrow_mut().push((index, bounds.top(), bounds.bottom()));
             },
         )
         .h(px(height))
@@ -4277,10 +3632,7 @@ mod test {
     }
 
     fn list_offset(item_ix: usize, offset: f32) -> ListOffset {
-        ListOffset {
-            item_ix,
-            offset_in_item: px(offset),
-        }
+        ListOffset { item_ix, offset_in_item: px(offset) }
     }
 
     struct TestView {
@@ -4291,11 +3643,9 @@ mod test {
 
     impl TestView {
         fn draw(self, viewport_height: f32, cx: &mut VisualTestContext) {
-            cx.draw(
-                point(px(0.), px(0.)),
-                size(px(100.), px(viewport_height)),
-                |_, cx| cx.new(|_| self).into_any_element(),
-            );
+            cx.draw(point(px(0.), px(0.)), size(px(100.), px(viewport_height)), |_, cx| {
+                cx.new(|_| self).into_any_element()
+            });
         }
     }
 
@@ -4303,21 +3653,14 @@ mod test {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let render_item = self.render_item.clone();
             let [top, bottom] = self.padding;
-            list(self.state.clone(), move |index, _, _| render_item(index))
-                .pt(px(top))
-                .pb(px(bottom))
-                .size_full()
+            list(self.state.clone(), move |index, _, _| render_item(index)).pt(px(top)).pb(px(bottom)).size_full()
         }
     }
 
     struct TestListView(ListState);
     impl Render for TestListView {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            list(self.0.clone(), |_, _, _| {
-                div().h(px(20.)).w_full().into_any()
-            })
-            .w_full()
-            .h_full()
+            list(self.0.clone(), |_, _, _| div().h(px(20.)).w_full().into_any()).w_full().h_full()
         }
     }
 }

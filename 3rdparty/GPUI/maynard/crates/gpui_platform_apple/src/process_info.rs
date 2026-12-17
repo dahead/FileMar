@@ -26,29 +26,15 @@ pub fn power_mode() -> PowerMode {
     }
 }
 
-pub fn observe_thermal_state(
-    executor: &ForegroundExecutor,
-    callback: Box<dyn FnMut()>,
-) -> ProcessInfoObserver {
+pub fn observe_thermal_state(executor: &ForegroundExecutor, callback: Box<dyn FnMut()>) -> ProcessInfoObserver {
     // Foundation requires reading thermalState before registering for changes.
     // https://developer.apple.com/documentation/foundation/processinfo/thermalstatedidchangenotification
     thermal_state();
-    ProcessInfoObserver::new(
-        unsafe { NSProcessInfoThermalStateDidChangeNotification },
-        executor,
-        callback,
-    )
+    ProcessInfoObserver::new(unsafe { NSProcessInfoThermalStateDidChangeNotification }, executor, callback)
 }
 
-pub fn observe_power_mode(
-    executor: &ForegroundExecutor,
-    callback: Box<dyn FnMut()>,
-) -> ProcessInfoObserver {
-    ProcessInfoObserver::new(
-        unsafe { NSProcessInfoPowerStateDidChangeNotification },
-        executor,
-        callback,
-    )
+pub fn observe_power_mode(executor: &ForegroundExecutor, callback: Box<dyn FnMut()>) -> ProcessInfoObserver {
+    ProcessInfoObserver::new(unsafe { NSProcessInfoPowerStateDidChangeNotification }, executor, callback)
 }
 
 pub struct ProcessInfoObserver {
@@ -58,17 +44,8 @@ pub struct ProcessInfoObserver {
 }
 
 impl ProcessInfoObserver {
-    fn new(
-        name: &NSNotificationName,
-        executor: &ForegroundExecutor,
-        callback: Box<dyn FnMut()>,
-    ) -> Self {
-        Self::with_center(
-            NSNotificationCenter::defaultCenter(),
-            name,
-            executor,
-            callback,
-        )
+    fn new(name: &NSNotificationName, executor: &ForegroundExecutor, callback: Box<dyn FnMut()>) -> Self {
+        Self::with_center(NSNotificationCenter::defaultCenter(), name, executor, callback)
     }
 
     fn with_center(
@@ -98,11 +75,7 @@ impl ProcessInfoObserver {
                 callback();
             }
         });
-        Self {
-            center,
-            observer,
-            _task: task,
-        }
+        Self { center, observer, _task: task }
     }
 }
 
@@ -127,20 +100,14 @@ mod tests {
 
     #[gpui::test]
     fn notifications_are_deferred_and_cancelled_on_drop(cx: &mut gpui::TestAppContext) {
-        for name in unsafe {
-            [
-                NSProcessInfoPowerStateDidChangeNotification,
-                NSProcessInfoThermalStateDidChangeNotification,
-            ]
-        } {
+        for name in
+            unsafe { [NSProcessInfoPowerStateDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification] }
+        {
             check_notification_lifecycle(cx, name);
         }
     }
 
-    fn check_notification_lifecycle(
-        cx: &mut gpui::TestAppContext,
-        name: &'static NSNotificationName,
-    ) {
+    fn check_notification_lifecycle(cx: &mut gpui::TestAppContext, name: &'static NSNotificationName) {
         // Tests cannot share the default center because they run concurrently.
         let center = NSNotificationCenter::new();
         let calls = Rc::new(Cell::new(0));
@@ -162,9 +129,7 @@ mod tests {
             .spawn({
                 let center = center.clone();
                 let name = name.to_string();
-                async move {
-                    post_notification(&center, &objc2_foundation::NSString::from_str(&name))
-                }
+                async move { post_notification(&center, &objc2_foundation::NSString::from_str(&name)) }
             })
             .detach();
         assert_eq!(calls.get(), 1);

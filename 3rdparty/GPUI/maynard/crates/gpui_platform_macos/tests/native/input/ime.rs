@@ -3,19 +3,14 @@
 use super::{driver, input_window, test};
 use futures::{StreamExt, channel::mpsc};
 use gpui::{
-    App, AsyncApp, Bounds, FocusHandle, InputHandler, Pixels, Point, UTF16Selection, Window,
-    canvas, div, prelude::*,
+    App, AsyncApp, Bounds, FocusHandle, InputHandler, Pixels, Point, UTF16Selection, Window, canvas, div, prelude::*,
 };
 
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Edit {
-    Mark {
-        replacement: Option<Range<usize>>,
-        text: String,
-        selection: Option<Range<usize>>,
-    },
+    Mark { replacement: Option<Range<usize>>, text: String, selection: Option<Range<usize>> },
     Commit(Option<Range<usize>>, String),
     Unmark,
 }
@@ -27,16 +22,8 @@ struct Client {
 }
 
 impl InputHandler for Client {
-    fn selected_text_range(
-        &mut self,
-        _: bool,
-        _: &mut Window,
-        _: &mut App,
-    ) -> Option<UTF16Selection> {
-        Some(UTF16Selection {
-            range: 0..0,
-            reversed: false,
-        })
+    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut App) -> Option<UTF16Selection> {
+        Some(UTF16Selection { range: 0..0, reversed: false })
     }
 
     fn marked_text_range(&mut self, _: &mut Window, _: &mut App) -> Option<Range<usize>> {
@@ -52,22 +39,11 @@ impl InputHandler for Client {
         _: &mut App,
     ) {
         let start = replacement.as_ref().map_or(0, |range| range.start);
-        self.marked
-            .replace(Some(start..start + text.encode_utf16().count()));
-        let _ = self.edits.unbounded_send(Edit::Mark {
-            replacement,
-            text: text.into(),
-            selection,
-        });
+        self.marked.replace(Some(start..start + text.encode_utf16().count()));
+        let _ = self.edits.unbounded_send(Edit::Mark { replacement, text: text.into(), selection });
     }
 
-    fn replace_text_in_range(
-        &mut self,
-        range: Option<Range<usize>>,
-        text: &str,
-        _: &mut Window,
-        _: &mut App,
-    ) {
+    fn replace_text_in_range(&mut self, range: Option<Range<usize>>, text: &str, _: &mut Window, _: &mut App) {
         self.marked.take();
         let _ = self.edits.unbounded_send(Edit::Commit(range, text.into()));
     }
@@ -87,21 +63,11 @@ impl InputHandler for Client {
         None
     }
 
-    fn bounds_for_range(
-        &mut self,
-        _: Range<usize>,
-        _: &mut Window,
-        _: &mut App,
-    ) -> Option<Bounds<Pixels>> {
+    fn bounds_for_range(&mut self, _: Range<usize>, _: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
         None
     }
 
-    fn character_index_for_point(
-        &mut self,
-        _: Point<Pixels>,
-        _: &mut Window,
-        _: &mut App,
-    ) -> Option<usize> {
+    fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
         None
     }
 }
@@ -127,18 +93,10 @@ impl Render for TextField {
     }
 }
 
-pub(crate) async fn field(
-    cx: &mut AsyncApp,
-) -> (gpui::WindowHandle<TextField>, mpsc::UnboundedReceiver<Edit>) {
+pub(crate) async fn field(cx: &mut AsyncApp) -> (gpui::WindowHandle<TextField>, mpsc::UnboundedReceiver<Edit>) {
     let (edits, received) = mpsc::unbounded();
-    let handle = input_window(cx, move |focus| TextField {
-        focus,
-        client: Client {
-            edits,
-            marked: Rc::default(),
-        },
-    })
-    .await;
+    let handle =
+        input_window(cx, move |focus| TextField { focus, client: Client { edits, marked: Rc::default() } }).await;
     (handle, received)
 }
 
@@ -148,20 +106,11 @@ async fn composed_character_reaches_the_focused_text_client(cx: &mut AsyncApp) {
     driver::compose_acute_e(handle, cx).await;
     {
         let edit = edits.next().await.unwrap();
-        let Edit::Mark {
-            text,
-            replacement: None,
-            ..
-        } = edit
-        else {
+        let Edit::Mark { text, replacement: None, .. } = edit else {
             panic!("expected an acute accent preedit, got {edit:?}");
         };
         assert_eq!(text, "´");
     }
     assert_eq!(edits.next().await, Some(Edit::Commit(None, "é".into())));
-    assert!(
-        handle
-            .update(cx, |field, _, _| field.client.marked.borrow().is_none())
-            .unwrap()
-    );
+    assert!(handle.update(cx, |field, _, _| field.client.marked.borrow().is_none()).unwrap());
 }

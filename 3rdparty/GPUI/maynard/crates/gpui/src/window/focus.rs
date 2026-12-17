@@ -1,7 +1,4 @@
-use crate::{
-    Action, App, Entity, FocusHandle, FocusId, Subscription, WeakFocusHandle, Window,
-    window::AnyObserver,
-};
+use crate::{Action, App, Entity, FocusHandle, FocusId, Subscription, WeakFocusHandle, Window, window::AnyObserver};
 use smallvec::SmallVec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,8 +12,7 @@ impl FocusGeneration {
     }
 }
 
-pub(super) type AnyWindowFocusListener =
-    Box<dyn FnMut(&WindowFocusEvent, &mut Window, &mut App) -> bool + 'static>;
+pub(super) type AnyWindowFocusListener = Box<dyn FnMut(&WindowFocusEvent, &mut Window, &mut App) -> bool + 'static>;
 
 pub(crate) struct WindowFocusEvent {
     previous_focus_path: SmallVec<[FocusId; 8]>,
@@ -40,9 +36,7 @@ impl WindowFocusEvent {
         if !self.previous_focus_path.contains(&id) || self.current_focus_path.contains(&id) {
             return None;
         }
-        Some(FocusOutEvent {
-            blurred: cx.weak_focus_handle(*self.previous_focus_path.last()?),
-        })
+        Some(FocusOutEvent { blurred: cx.weak_focus_handle(*self.previous_focus_path.last()?) })
     }
 }
 
@@ -61,9 +55,7 @@ impl FocusId {
     /// Obtains whether the element associated with this handle contains the focused
     /// element or is itself focused.
     pub fn contains_focused(&self, window: &Window, cx: &App) -> bool {
-        window
-            .focused(cx)
-            .is_some_and(|focused| self.contains(focused.id, window))
+        window.focused(cx).is_some_and(|focused| self.contains(focused.id, window))
     }
 
     /// Obtains whether the element associated with this handle is contained within the
@@ -75,10 +67,7 @@ impl FocusId {
 
     /// Obtains whether this handle contains the given handle in the most recently rendered frame.
     pub(crate) fn contains(&self, other: Self, window: &Window) -> bool {
-        window
-            .rendered_frame
-            .dispatch_tree
-            .focus_contains(*self, other)
+        window.rendered_frame.dispatch_tree.focus_contains(*self, other)
     }
 }
 
@@ -112,20 +101,12 @@ impl FocusHandle {
 
     /// Obtains whether the element associated with this handle is part of the most recently rendered frame.
     pub fn is_rendered(&self, window: &Window) -> bool {
-        window
-            .rendered_frame
-            .dispatch_tree
-            .focusable_node_id(self.id)
-            .is_some()
+        window.rendered_frame.dispatch_tree.focusable_node_id(self.id).is_some()
     }
 
     /// Dispatch an action on the element that rendered this focus handle
     pub fn dispatch_action(&self, action: &dyn Action, window: &mut Window, cx: &mut App) {
-        if let Some(node_id) = window
-            .rendered_frame
-            .dispatch_tree
-            .focusable_node_id(self.id)
-        {
+        if let Some(node_id) = window.rendered_frame.dispatch_tree.focusable_node_id(self.id) {
             window.dispatch_action_on_node(node_id, action, cx)
         }
     }
@@ -153,17 +134,11 @@ impl Window {
         self.focus_generation
     }
 
-    pub(crate) fn new_focus_lost_listener(
-        &self,
-        listener: AnyObserver,
-    ) -> (Subscription, impl FnOnce() + use<>) {
+    pub(crate) fn new_focus_lost_listener(&self, listener: AnyObserver) -> (Subscription, impl FnOnce() + use<>) {
         self.focus_lost_listeners.insert_pending(listener)
     }
 
-    pub(crate) fn new_focus_listener(
-        &self,
-        value: AnyWindowFocusListener,
-    ) -> (Subscription, impl FnOnce() + use<>) {
+    pub(crate) fn new_focus_listener(&self, value: AnyWindowFocusListener) -> (Subscription, impl FnOnce() + use<>) {
         self.focus_listeners.insert_pending(value)
     }
 
@@ -252,13 +227,12 @@ impl Window {
         mut listener: impl FnMut(&mut Window, &mut App) + 'static,
     ) -> Subscription {
         let focus_id = handle.id;
-        let (subscription, activate) =
-            self.new_focus_listener(Box::new(move |event, window, cx| {
-                if event.is_focus_in(focus_id) {
-                    listener(window, cx);
-                }
-                true
-            }));
+        let (subscription, activate) = self.new_focus_listener(Box::new(move |event, window, cx| {
+            if event.is_focus_in(focus_id) {
+                listener(window, cx);
+            }
+            true
+        }));
         cx.defer(move |_| activate());
         subscription
     }
@@ -272,13 +246,12 @@ impl Window {
         mut listener: impl FnMut(FocusOutEvent, &mut Window, &mut App) + 'static,
     ) -> Subscription {
         let focus_id = handle.id;
-        let (subscription, activate) =
-            self.new_focus_listener(Box::new(move |event, window, cx| {
-                if let Some(event) = event.focus_out(focus_id, cx) {
-                    listener(event, window, cx)
-                }
-                true
-            }));
+        let (subscription, activate) = self.new_focus_listener(Box::new(move |event, window, cx| {
+            if let Some(event) = event.focus_out(focus_id, cx) {
+                listener(event, window, cx)
+            }
+            true
+        }));
         cx.defer(move |_| activate());
         subscription
     }
@@ -293,14 +266,10 @@ impl Window {
         let current_window_active = self.rendered_frame.window_active;
         let mut focus_before_listeners = self.focus;
 
-        if previous_focus_path != current_focus_path
-            || previous_window_active != current_window_active
-        {
+        if previous_focus_path != current_focus_path || previous_window_active != current_window_active {
             if !previous_focus_path.is_empty() && current_focus_path.is_empty() {
                 self.focus_lost_path = previous_focus_path.clone();
-                self.focus_lost_listeners
-                    .clone()
-                    .retain(|listener| listener(self, cx));
+                self.focus_lost_listeners.clone().retain(|listener| listener(self, cx));
                 self.focus_lost_path = SmallVec::new();
                 // The focus-lost fallback (e.g. a workspace refocusing itself) may target
                 // an element that isn't part of the element tree, in which case scheduling
@@ -310,20 +279,10 @@ impl Window {
             }
 
             let event = WindowFocusEvent {
-                previous_focus_path: if previous_window_active {
-                    previous_focus_path
-                } else {
-                    Default::default()
-                },
-                current_focus_path: if current_window_active {
-                    current_focus_path
-                } else {
-                    Default::default()
-                },
+                previous_focus_path: if previous_window_active { previous_focus_path } else { Default::default() },
+                current_focus_path: if current_window_active { current_focus_path } else { Default::default() },
             };
-            self.focus_listeners
-                .clone()
-                .retain(|listener| listener(&event, self, cx));
+            self.focus_listeners.clone().retain(|listener| listener(&event, self, cx));
         }
         focus_before_listeners
     }

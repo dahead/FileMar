@@ -1,7 +1,6 @@
 use crate::{
-    AnyElement, AnyEntity, AnyWeakEntity, App, Bounds, Context, Element, ElementId, Entity,
-    EntityId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels, Render,
-    RenderOnce, Style, StyleRefinement, WeakEntity,
+    AnyElement, AnyEntity, AnyWeakEntity, App, Bounds, Context, Element, ElementId, Entity, EntityId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Render, RenderOnce, Style, StyleRefinement, WeakEntity,
 };
 use crate::{Empty, Window};
 use anyhow::Result;
@@ -25,11 +24,7 @@ pub struct AnyView {
 
 impl<V: Render> From<Entity<V>> for AnyView {
     fn from(value: Entity<V>) -> Self {
-        AnyView {
-            entity: value.into_any(),
-            render: any_view::render::<V>,
-            view_type_name: type_name::<V>(),
-        }
+        AnyView { entity: value.into_any(), render: any_view::render::<V>, view_type_name: type_name::<V>() }
     }
 }
 
@@ -45,11 +40,7 @@ impl AnyView {
 
     /// Convert this to a weak handle.
     pub fn downgrade(&self) -> AnyWeakView {
-        AnyWeakView {
-            entity: self.entity.downgrade(),
-            render: self.render,
-            view_type_name: self.view_type_name,
-        }
+        AnyWeakView { entity: self.entity.downgrade(), render: self.render, view_type_name: self.view_type_name }
     }
 
     /// Convert this to a [Entity] of a specific type.
@@ -57,11 +48,7 @@ impl AnyView {
     pub fn downcast<T: 'static>(self) -> Result<Entity<T>, Self> {
         match self.entity.downcast() {
             Ok(entity) => Ok(entity),
-            Err(entity) => Err(Self {
-                entity,
-                render: self.render,
-                view_type_name: self.view_type_name,
-            }),
+            Err(entity) => Err(Self { entity, render: self.render, view_type_name: self.view_type_name }),
         }
     }
 
@@ -138,21 +125,13 @@ impl AnyWeakView {
     /// Upgrade to a strong `AnyView` handle, if the view is still alive.
     pub fn upgrade(&self) -> Option<AnyView> {
         let entity = self.entity.upgrade()?;
-        Some(AnyView {
-            entity,
-            render: self.render,
-            view_type_name: self.view_type_name,
-        })
+        Some(AnyView { entity, render: self.render, view_type_name: self.view_type_name })
     }
 }
 
 impl<V: 'static + Render> From<WeakEntity<V>> for AnyWeakView {
     fn from(view: WeakEntity<V>) -> Self {
-        AnyWeakView {
-            entity: view.into(),
-            render: any_view::render::<V>,
-            view_type_name: type_name::<V>(),
-        }
+        AnyWeakView { entity: view.into(), render: any_view::render::<V>, view_type_name: type_name::<V>() }
     }
 }
 
@@ -164,20 +143,14 @@ impl PartialEq for AnyWeakView {
 
 impl std::fmt::Debug for AnyWeakView {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("AnyWeakView")
-            .field("entity_id", &self.entity.entity_id)
-            .finish_non_exhaustive()
+        f.debug_struct("AnyWeakView").field("entity_id", &self.entity.entity_id).finish_non_exhaustive()
     }
 }
 
 mod any_view {
     use crate::{AnyElement, AnyView, App, IntoElement, Render, Window};
 
-    pub(crate) fn render<V: 'static + Render>(
-        view: &AnyView,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
+    pub(crate) fn render<V: 'static + Render>(view: &AnyView, window: &mut Window, cx: &mut App) -> AnyElement {
         let view = view.clone().downcast::<V>().unwrap();
         #[cfg(debug_assertions)]
         window.record_a11y_view_type(view.entity_id(), std::any::type_name::<V>());
@@ -231,9 +204,7 @@ impl<T: Render> View for Entity<T> {
 
     #[inline]
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        self.update(cx, |this, cx| {
-            Render::render(this, window, cx).into_any_element()
-        })
+        self.update(cx, |this, cx| Render::render(this, window, cx).into_any_element())
     }
 }
 
@@ -349,19 +320,11 @@ impl<V: View> Element for ViewElement<V> {
             #[cfg(feature = "profiler")]
             let start = window.begin_view_profile();
             let view = &mut self.view;
-            let layout = request_layout_view(
-                entity_id,
-                self.cached_style.as_ref(),
-                window,
-                cx,
-                &mut |window, cx| render_view(view.take().unwrap(), window, cx),
-            );
+            let layout = request_layout_view(entity_id, self.cached_style.as_ref(), window, cx, &mut |window, cx| {
+                render_view(view.take().unwrap(), window, cx)
+            });
             #[cfg(feature = "profiler")]
-            window.end_view_profile(
-                start,
-                self.view_type_name,
-                crate::profiler::ViewPhase::RequestLayout,
-            );
+            window.end_view_profile(start, self.view_type_name, crate::profiler::ViewPhase::RequestLayout);
             layout
         } else {
             // Stateless path: isolate subtree via type name (no entity identity).
@@ -384,20 +347,11 @@ impl<V: View> Element for ViewElement<V> {
             // Stateful path.
             #[cfg(feature = "profiler")]
             let start = window.begin_view_profile();
-            let prepainted = window.prepaint_view(
-                entity_id,
-                global_id,
-                bounds,
-                element,
-                cx,
-                &mut |window, cx| render_view(self.view.take().unwrap(), window, cx),
-            );
+            let prepainted = window.prepaint_view(entity_id, global_id, bounds, element, cx, &mut |window, cx| {
+                render_view(self.view.take().unwrap(), window, cx)
+            });
             #[cfg(feature = "profiler")]
-            window.end_view_profile(
-                start,
-                self.view_type_name,
-                crate::profiler::ViewPhase::Prepaint,
-            );
+            window.end_view_profile(start, self.view_type_name, crate::profiler::ViewPhase::Prepaint);
             prepainted
         } else {
             // Stateless path: just prepaint the element.
@@ -419,19 +373,9 @@ impl<V: View> Element for ViewElement<V> {
             // Stateful path.
             #[cfg(feature = "profiler")]
             let start = window.begin_view_profile();
-            window.paint_view(
-                entity_id,
-                self.cached_style.is_some(),
-                global_id,
-                element,
-                cx,
-            );
+            window.paint_view(entity_id, self.cached_style.is_some(), global_id, element, cx);
             #[cfg(feature = "profiler")]
-            window.end_view_profile(
-                start,
-                self.view_type_name,
-                crate::profiler::ViewPhase::Paint,
-            );
+            window.end_view_profile(start, self.view_type_name, crate::profiler::ViewPhase::Paint);
         } else {
             // Stateless path: just paint the element.
             paint_component(std::any::type_name::<V>(), element, window, cx);
@@ -502,12 +446,7 @@ fn prepaint_component(
 }
 
 #[inline(never)]
-fn paint_component(
-    name: &'static str,
-    element: &mut Option<AnyElement>,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn paint_component(name: &'static str, element: &mut Option<AnyElement>, window: &mut Window, cx: &mut App) {
     window.with_id(ElementId::Name(name.into()), |window| {
         element.as_mut().unwrap().paint(window, cx);
     });

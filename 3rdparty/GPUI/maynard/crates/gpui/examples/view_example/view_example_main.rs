@@ -28,15 +28,12 @@ use example_input::Input;
 use example_text_area::TextArea;
 
 use gpui::{
-    App, Bounds, Context, Div, Entity, IntoElement, KeyBinding, Render, SharedString, Window,
-    WindowBounds, WindowOptions, actions, div, hsla, prelude::*, px, rgb, size,
+    App, Bounds, Context, Div, Entity, IntoElement, KeyBinding, Render, SharedString, Window, WindowBounds,
+    WindowOptions, actions, div, hsla, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
-actions!(
-    view_example,
-    [Backspace, Delete, Left, Right, Home, End, Enter, Quit]
-);
+actions!(view_example, [Backspace, Delete, Left, Right, Home, End, Enter, Quit]);
 
 /// A tiny stateless view that reads an editor's cursor and is composed *beside*
 /// the thing editing it — two views over one entity, zero wiring.
@@ -54,10 +51,7 @@ impl CursorReadout {
 impl gpui::RenderOnce for CursorReadout {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let cursor = self.editor.read(cx).cursor;
-        div()
-            .text_sm()
-            .text_color(hsla(0., 0., 0.45, 1.))
-            .child(SharedString::from(format!("cursor @ {cursor}")))
+        div().text_sm().text_color(hsla(0., 0., 0.45, 1.)).child(SharedString::from(format!("cursor @ {cursor}")))
     }
 }
 
@@ -89,11 +83,7 @@ impl Render for ViewExample {
             .child(
                 section("Inputs — from a String (cursor stays internal)")
                     .child(Input::new(name).width(px(320.)))
-                    .child(
-                        Input::new(email)
-                            .width(px(320.))
-                            .color(hsla(0., 0., 0.3, 1.)),
-                    ),
+                    .child(Input::new(email).width(px(320.)).color(hsla(0., 0., 0.3, 1.))),
             )
             .child(
                 section("Input — from an Editor (read its cursor beside it)").child(
@@ -106,33 +96,25 @@ impl Render for ViewExample {
                 ),
             )
             .child(
-                section("Text areas — from a String, or from an Editor")
-                    .child(TextArea::new(bio, 3))
-                    .child(
-                        div()
-                            .flex()
-                            .items_start()
-                            .gap(px(12.))
-                            .child(TextArea::editor(notes.clone(), 3).color(hsla(
-                                250. / 360.,
-                                0.7,
-                                0.4,
-                                1.,
-                            )))
-                            .child(CursorReadout::new(notes)),
-                    ),
+                section("Text areas — from a String, or from an Editor").child(TextArea::new(bio, 3)).child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(12.))
+                        .child(TextArea::editor(notes.clone(), 3).color(hsla(250. / 360., 0.7, 0.4, 1.)))
+                        .child(CursorReadout::new(notes)),
+                ),
             )
     }
 }
 
 /// A labeled vertical section.
 fn section(title: &str) -> Div {
-    div().flex().flex_col().gap(px(8.)).child(
-        div()
-            .text_sm()
-            .text_color(hsla(0., 0., 0.3, 1.))
-            .child(SharedString::from(title.to_string())),
-    )
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(div().text_sm().text_color(hsla(0., 0., 0.3, 1.)).child(SharedString::from(title.to_string())))
 }
 
 fn run_example() {
@@ -153,10 +135,7 @@ fn run_example() {
         ]);
 
         cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |_, cx| cx.new(|_| ViewExample::new()),
         )
         .detach_and_log_err(cx);

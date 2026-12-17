@@ -52,24 +52,12 @@ impl Cursor {
             return;
         }
         let result = if let Some(theme_name) = theme_name.as_ref() {
-            CursorTheme::load_from_name(
-                &self.connection,
-                self.shm.clone(),
-                theme_name,
-                self.scaled_size,
-            )
+            CursorTheme::load_from_name(&self.connection, self.shm.clone(), theme_name, self.scaled_size)
         } else {
             CursorTheme::load(&self.connection, self.shm.clone(), self.scaled_size)
         };
-        if let Some(theme) = result
-            .context("Wayland: Failed to load cursor theme")
-            .log_err()
-        {
-            self.loaded_theme = Some(LoadedTheme {
-                theme,
-                name: theme_name,
-                scaled_size: self.scaled_size,
-            });
+        if let Some(theme) = result.context("Wayland: Failed to load cursor theme").log_err() {
+            self.loaded_theme = Some(LoadedTheme { theme, name: theme_name, scaled_size: self.scaled_size });
         }
     }
 
@@ -79,10 +67,7 @@ impl Cursor {
 
     fn set_scaled_size(&mut self, scaled_size: u32) {
         self.scaled_size = scaled_size;
-        let theme_name = self
-            .loaded_theme
-            .as_ref()
-            .and_then(|loaded_theme| loaded_theme.name.clone());
+        let theme_name = self.loaded_theme.as_ref().and_then(|loaded_theme| loaded_theme.name.clone());
         self.set_theme_internal(theme_name);
     }
 
@@ -91,13 +76,7 @@ impl Cursor {
         self.set_scaled_size(size);
     }
 
-    pub(super) fn set_icon(
-        &mut self,
-        wl_pointer: &WlPointer,
-        serial_id: u32,
-        cursor_icon_names: &[&str],
-        scale: i32,
-    ) {
+    pub(super) fn set_icon(&mut self, wl_pointer: &WlPointer, serial_id: u32, cursor_icon_names: &[&str], scale: i32) {
         self.set_scaled_size(self.size * scale as u32);
 
         let Some(loaded_theme) = &mut self.loaded_theme else {
@@ -138,12 +117,7 @@ impl Cursor {
 
         self.surface.set_buffer_scale(scale);
 
-        wl_pointer.set_cursor(
-            serial_id,
-            Some(&self.surface),
-            hot_x as i32 / scale,
-            hot_y as i32 / scale,
-        );
+        wl_pointer.set_cursor(serial_id, Some(&self.surface), hot_x as i32 / scale, hot_y as i32 / scale);
 
         self.surface.attach(Some(buffer), 0, 0);
         self.surface.damage(0, 0, width as i32, height as i32);

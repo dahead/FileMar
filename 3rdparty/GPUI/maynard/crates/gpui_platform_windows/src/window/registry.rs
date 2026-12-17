@@ -33,10 +33,7 @@ impl WindowRegistry {
     pub(crate) fn new(validation_number: usize) -> Rc<Self> {
         Rc::new(Self {
             windows: RefCell::default(),
-            vsync: Arc::new(VsyncWindows {
-                windows: RwLock::default(),
-                validation_number,
-            }),
+            vsync: Arc::new(VsyncWindows { windows: RwLock::default(), validation_number }),
         })
     }
 
@@ -70,23 +67,15 @@ impl WindowRegistry {
     }
 
     pub(crate) fn get(&self, hwnd: HWND) -> Option<Rc<WindowsWindowInner>> {
-        self.windows
-            .borrow()
-            .iter()
-            .find(|(handle, _)| *handle == hwnd)
-            .and_then(|(_, window)| window.upgrade())
+        self.windows.borrow().iter().find(|(handle, _)| *handle == hwnd).and_then(|(_, window)| window.upgrade())
     }
 
     /// Dispatch can re-enter teardown. Release the borrow before the first
     /// callback and skip HWNDs destroyed and possibly reused since the snapshot.
     #[cfg(any(feature = "d3d11", test))]
     pub(crate) fn for_each_live_window(&self, mut visit: impl FnMut(HWND)) {
-        let windows: SmallVec<[_; 4]> = self
-            .windows
-            .borrow()
-            .iter()
-            .filter_map(|(_, window)| window.upgrade())
-            .collect();
+        let windows: SmallVec<[_; 4]> =
+            self.windows.borrow().iter().filter_map(|(_, window)| window.upgrade()).collect();
         for window in windows {
             if !window.destroyed.get() {
                 visit(window.hwnd);
@@ -115,10 +104,7 @@ struct VsyncWindow {
 impl VsyncWindows {
     #[cfg(test)]
     pub(crate) fn contains(&self, hwnd: HWND) -> bool {
-        self.windows
-            .read()
-            .iter()
-            .any(|window| window.handle.as_raw() == hwnd)
+        self.windows.read().iter().any(|window| window.handle.as_raw() == hwnd)
     }
 
     /// Return whether any window needs the compositor clock. A visible,
@@ -143,12 +129,7 @@ impl VsyncWindows {
             if window.presentable.swap(presentable, Ordering::Relaxed) != presentable {
                 // SAFETY: The read lock keeps the HWND registered. The message carries no pointers.
                 unsafe {
-                    PostMessageW(
-                        Some(hwnd),
-                        WM_GPUI_PRESENTABILITY_CHANGED,
-                        WPARAM(self.validation_number),
-                        LPARAM(0),
-                    )
+                    PostMessageW(Some(hwnd), WM_GPUI_PRESENTABILITY_CHANGED, WPARAM(self.validation_number), LPARAM(0))
                 }
                 .log_err();
             }
@@ -160,9 +141,7 @@ impl VsyncWindows {
                 window.frame_signal.record(signal_at, signal_source);
             }
             // SAFETY: The HWND remains registered and invalidation does not force synchronous paint.
-            unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE) }
-                .ok()
-                .log_err();
+            unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE) }.ok().log_err();
         }
         needs_vsync
     }

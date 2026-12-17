@@ -1,0 +1,19 @@
+[package]
+name = "gpui_scroll_area"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "Scroll areas for GPUI: an overlay scroll bar, and moving what the keyboard focus reached into view through every area around it; no platform code."
+
+[lib]
+path = "src/gpui_scroll_area.rs"
+
+[dependencies]
+gpui.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

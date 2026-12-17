@@ -29,8 +29,7 @@ use crate::messages::{
 };
 use crate::util::{HiLoWord, configure_dwm_dark_mode, logical_point, system_appearance};
 use crate::window::{
-    CaptionButton, CaptionButtonPress, WindowsWindowInner, WindowsWindowState,
-    is_window_presentable, start_file_drag,
+    CaptionButton, CaptionButtonPress, WindowsWindowInner, WindowsWindowState, is_window_presentable, start_file_drag,
 };
 use gpui::*;
 
@@ -53,13 +52,7 @@ fn should_suppress_syscommand(wparam: WPARAM, lparam: LPARAM) -> bool {
 }
 
 impl WindowsWindowInner {
-    pub(super) fn handle_msg(
-        self: &Rc<Self>,
-        handle: HWND,
-        msg: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    pub(super) fn handle_msg(self: &Rc<Self>, handle: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         match msg {
             // `DefWindowProc` answers `MA_NOACTIVATE` for a left click on `HTCAPTION`.
             // The activation is only triggered when `DefWindowProc` handles the following `WM_NCLBUTTONDOWN`.
@@ -79,13 +72,9 @@ impl WindowsWindowInner {
             WM_NCCALCSIZE => self.handle_calc_client_size(handle, wparam, lparam),
             WM_DPICHANGED => self.handle_dpi_changed_msg(handle, wparam, lparam),
             WM_DISPLAYCHANGE => self.handle_display_change_msg(handle),
-            WM_NCHITTEST => self.hit_test(
-                handle,
-                POINT {
-                    x: lparam.signed_loword().into(),
-                    y: lparam.signed_hiword().into(),
-                },
-            ),
+            WM_NCHITTEST => {
+                self.hit_test(handle, POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() })
+            }
             WM_THEMECHANGED => self.handle_theme_changed_msg(),
             WM_CAPTURECHANGED => self.handle_capture_changed_msg(handle, lparam),
             WM_PAINT => self.handle_paint_msg(handle),
@@ -106,33 +95,19 @@ impl WindowsWindowInner {
             WM_NCLBUTTONDBLCLK | WM_NCLBUTTONDOWN => {
                 self.handle_nc_mouse_down_msg(handle, MouseButton::Left, wparam, lparam)
             }
-            WM_NCRBUTTONDOWN => {
-                self.handle_nc_mouse_down_msg(handle, MouseButton::Right, wparam, lparam)
-            }
-            WM_NCMBUTTONDOWN => {
-                self.handle_nc_mouse_down_msg(handle, MouseButton::Middle, wparam, lparam)
-            }
-            WM_NCLBUTTONUP => {
-                self.handle_nc_mouse_up_msg(handle, MouseButton::Left, wparam, lparam)
-            }
-            WM_NCRBUTTONUP => {
-                self.handle_nc_mouse_up_msg(handle, MouseButton::Right, wparam, lparam)
-            }
-            WM_NCMBUTTONUP => {
-                self.handle_nc_mouse_up_msg(handle, MouseButton::Middle, wparam, lparam)
-            }
+            WM_NCRBUTTONDOWN => self.handle_nc_mouse_down_msg(handle, MouseButton::Right, wparam, lparam),
+            WM_NCMBUTTONDOWN => self.handle_nc_mouse_down_msg(handle, MouseButton::Middle, wparam, lparam),
+            WM_NCLBUTTONUP => self.handle_nc_mouse_up_msg(handle, MouseButton::Left, wparam, lparam),
+            WM_NCRBUTTONUP => self.handle_nc_mouse_up_msg(handle, MouseButton::Right, wparam, lparam),
+            WM_NCMBUTTONUP => self.handle_nc_mouse_up_msg(handle, MouseButton::Middle, wparam, lparam),
             WM_LBUTTONDOWN => self.handle_mouse_down_msg(handle, MouseButton::Left, lparam),
             WM_RBUTTONDOWN => self.handle_mouse_down_msg(handle, MouseButton::Right, lparam),
             WM_MBUTTONDOWN => self.handle_mouse_down_msg(handle, MouseButton::Middle, lparam),
-            WM_XBUTTONDOWN => {
-                self.handle_xbutton_msg(handle, wparam, lparam, Self::handle_mouse_down_msg)
-            }
+            WM_XBUTTONDOWN => self.handle_xbutton_msg(handle, wparam, lparam, Self::handle_mouse_down_msg),
             WM_LBUTTONUP => self.handle_mouse_up_msg(handle, MouseButton::Left, lparam),
             WM_RBUTTONUP => self.handle_mouse_up_msg(handle, MouseButton::Right, lparam),
             WM_MBUTTONUP => self.handle_mouse_up_msg(handle, MouseButton::Middle, lparam),
-            WM_XBUTTONUP => {
-                self.handle_xbutton_msg(handle, wparam, lparam, Self::handle_mouse_up_msg)
-            }
+            WM_XBUTTONUP => self.handle_xbutton_msg(handle, wparam, lparam, Self::handle_mouse_up_msg),
             WM_MOUSEWHEEL => self.handle_mouse_wheel_msg(handle, wparam, lparam),
             WM_MOUSEHWHEEL => self.handle_mouse_horizontal_wheel_msg(handle, wparam, lparam),
             WM_SYSKEYUP => self.handle_syskeyup_msg(wparam, lparam),
@@ -150,9 +125,9 @@ impl WindowsWindowInner {
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
-            WM_GPUI_FORCE_UPDATE_WINDOW
-            | WM_GPUI_SHOW_WINDOW_MENU
-            | WM_GPUI_START_EXTERNAL_DRAG => self.handle_gpui_events(handle, msg, wparam, lparam),
+            WM_GPUI_FORCE_UPDATE_WINDOW | WM_GPUI_SHOW_WINDOW_MENU | WM_GPUI_START_EXTERNAL_DRAG => {
+                self.handle_gpui_events(handle, msg, wparam, lparam)
+            }
             #[cfg(feature = "d3d11")]
             WM_GPUI_GPU_DEVICE_LOST => self.handle_gpui_events(handle, msg, wparam, lparam),
             _ => None,
@@ -165,9 +140,7 @@ impl WindowsWindowInner {
         // SAFETY: This is the live HWND receiving WM_MOVE.
         let monitor = unsafe { MonitorFromWindow(handle, MONITOR_DEFAULTTONULL) };
         if !monitor.is_invalid() && self.state.display.get().handle != monitor {
-            self.set_display(WindowsDisplay::new(
-                WindowsDisplay::display_id_for_monitor(monitor),
-            )?);
+            self.set_display(WindowsDisplay::new(WindowsDisplay::display_id_for_monitor(monitor))?);
         }
         self.state.notify_moved();
         Some(0)
@@ -180,10 +153,10 @@ impl WindowsWindowInner {
 
         unsafe {
             let minmax_info = &mut *(lparam.0 as *mut MINMAXINFO);
-            minmax_info.ptMinTrackSize.x = min_size.width.scale(scale_factor).as_f32() as i32
-                + boarder_offset.width_offset.get();
-            minmax_info.ptMinTrackSize.y = min_size.height.scale(scale_factor).as_f32() as i32
-                + boarder_offset.height_offset.get();
+            minmax_info.ptMinTrackSize.x =
+                min_size.width.scale(scale_factor).as_f32() as i32 + boarder_offset.width_offset.get();
+            minmax_info.ptMinTrackSize.y =
+                min_size.height.scale(scale_factor).as_f32() as i32 + boarder_offset.height_offset.get();
         }
         Some(0)
     }
@@ -196,19 +169,14 @@ impl WindowsWindowInner {
         // Don't resize the renderer when the window is minimized, but record that it was minimized so
         // that on restore the swap chain can be recreated via `update_drawable_size_even_if_unchanged`.
         if wparam.0 == SIZE_MINIMIZED as usize {
-            self.state
-                .restore_from_minimized
-                .set(self.state.callbacks.request_frame.take());
+            self.state.restore_from_minimized.set(self.state.callbacks.request_frame.take());
             return Some(0);
         }
 
         let restore = self.state.restore_from_minimized.take();
         let should_resize_renderer = restore.is_none();
         if let Some(restore_from_minimized) = restore {
-            self.state
-                .callbacks
-                .request_frame
-                .set(Some(restore_from_minimized));
+            self.state.callbacks.request_frame.set(Some(restore_from_minimized));
         }
 
         self.handle_size_change(should_resize_renderer);
@@ -230,17 +198,9 @@ impl WindowsWindowInner {
 
     fn handle_size_move_loop(&self, handle: HWND) -> Option<isize> {
         unsafe {
-            let ret = SetTimer(
-                Some(handle),
-                SIZE_MOVE_LOOP_TIMER_ID,
-                USER_TIMER_MINIMUM,
-                None,
-            );
+            let ret = SetTimer(Some(handle), SIZE_MOVE_LOOP_TIMER_ID, USER_TIMER_MINIMUM, None);
             if ret == 0 {
-                log::error!(
-                    "unable to create timer: {}",
-                    std::io::Error::last_os_error()
-                );
+                log::error!("unable to create timer: {}", std::io::Error::last_os_error());
             }
         }
         None
@@ -321,12 +281,8 @@ impl WindowsWindowInner {
             flags if flags.contains(MK_LBUTTON) => Some(MouseButton::Left),
             flags if flags.contains(MK_RBUTTON) => Some(MouseButton::Right),
             flags if flags.contains(MK_MBUTTON) => Some(MouseButton::Middle),
-            flags if flags.contains(MK_XBUTTON1) => {
-                Some(MouseButton::Navigate(NavigationDirection::Back))
-            }
-            flags if flags.contains(MK_XBUTTON2) => {
-                Some(MouseButton::Navigate(NavigationDirection::Forward))
-            }
+            flags if flags.contains(MK_XBUTTON1) => Some(MouseButton::Navigate(NavigationDirection::Back)),
+            flags if flags.contains(MK_XBUTTON2) => Some(MouseButton::Navigate(NavigationDirection::Forward)),
             _ => None,
         };
 
@@ -359,9 +315,7 @@ impl WindowsWindowInner {
         // WM_MOUSELEAVE is sent when the mouse moves between the client and non-client area.
         // GPUI handles input in both, so it shouldn't count as leaving the window.
         let mut cursor = POINT::default();
-        if unsafe { GetCursorPos(&mut cursor) }.is_ok()
-            && unsafe { WindowFromPoint(cursor) } == handle
-        {
+        if unsafe { GetCursorPos(&mut cursor) }.is_ok() && unsafe { WindowFromPoint(cursor) } == handle {
             return Some(0);
         }
         self.state.hovered.set(false);
@@ -372,10 +326,7 @@ impl WindowsWindowInner {
         }
         if let Some(mut callback) = self.state.callbacks.hovered_status_change.take() {
             callback(false);
-            self.state
-                .callbacks
-                .hovered_status_change
-                .set(Some(callback));
+            self.state.callbacks.hovered_status_change.set(Some(callback));
         }
         if let Some(mut func) = self.state.callbacks.input.take() {
             func(PlatformInput::MouseExited(MouseExitEvent {
@@ -412,18 +363,13 @@ impl WindowsWindowInner {
     // It's a known bug that you can't trigger `ctrl-shift-0`. See:
     // https://superuser.com/questions/1455762/ctrl-shift-number-key-combination-has-stopped-working-for-a-few-numbers
     pub(crate) fn handle_keydown_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
-        let Some(input) = handle_key_event(
-            wparam,
-            lparam,
-            &self.state,
-            |keystroke, prefer_character_input| {
-                PlatformInput::KeyDown(KeyDownEvent {
-                    keystroke,
-                    is_held: lparam.0 & (0x1 << 30) > 0,
-                    prefer_character_input,
-                })
-            },
-        ) else {
+        let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, prefer_character_input| {
+            PlatformInput::KeyDown(KeyDownEvent {
+                keystroke,
+                is_held: lparam.0 & (0x1 << 30) > 0,
+                prefer_character_input,
+            })
+        }) else {
             return Some(1);
         };
 
@@ -483,9 +429,7 @@ impl WindowsWindowInner {
             .spawn(async move {
                 let Some(this) = this.upgrade() else { return };
                 this.with_input_handler(|handler| {
-                    if handler.focus_id() == Some(focus_id)
-                        && handler.query_accepts_focused_text_input()
-                    {
+                    if handler.focus_id() == Some(focus_id) && handler.query_accepts_focused_text_input() {
                         handler.paste(item);
                     }
                 });
@@ -494,12 +438,7 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    fn handle_mouse_down_msg(
-        &self,
-        handle: HWND,
-        button: MouseButton,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_mouse_down_msg(&self, handle: HWND, button: MouseButton, lparam: LPARAM) -> Option<isize> {
         self.state.pending_caption_cancel.set(None);
         // SAFETY: The receiving HWND belongs to this UI thread.
         unsafe { SetCapture(handle) };
@@ -526,12 +465,7 @@ impl WindowsWindowInner {
         if handled { Some(0) } else { Some(1) }
     }
 
-    fn handle_mouse_up_msg(
-        &self,
-        handle: HWND,
-        button: MouseButton,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_mouse_up_msg(&self, handle: HWND, button: MouseButton, lparam: LPARAM) -> Option<isize> {
         // Client presses take the capture too; keep it while a caption press
         // still owns it.
         if !self.state.caption_button_press.get().is_held() {
@@ -539,10 +473,7 @@ impl WindowsWindowInner {
             unsafe { ReleaseCapture().log_err() };
         }
 
-        let position = POINT {
-            x: lparam.signed_loword().into(),
-            y: lparam.signed_hiword().into(),
-        };
+        let position = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
         self.mouse_up(handle, button, position, None)
     }
 
@@ -551,13 +482,7 @@ impl WindowsWindowInner {
     ///
     /// `position` is in client coordinates and `nc_hit` is the non-client hit
     /// test for a release that arrived as `WM_NC*BUTTONUP`.
-    fn mouse_up(
-        &self,
-        handle: HWND,
-        button: MouseButton,
-        position: POINT,
-        nc_hit: Option<u32>,
-    ) -> Option<isize> {
+    fn mouse_up(&self, handle: HWND, button: MouseButton, position: POINT, nc_hit: Option<u32>) -> Option<isize> {
         let press = if button == MouseButton::Left {
             self.state.pending_caption_cancel.set(None);
             self.state.caption_button_press.take()
@@ -569,11 +494,7 @@ impl WindowsWindowInner {
             Some(_) => 1,
             None => self.state.click_state.current_count.get(),
         };
-        let logical_position = logical_point(
-            position.x as f32,
-            position.y as f32,
-            self.state.scale_factor.get(),
-        );
+        let logical_position = logical_point(position.x as f32, position.y as f32, self.state.scale_factor.get());
         let result = self.dispatch_mouse_up(button, logical_position, click_count);
         if !press.is_held() {
             return if result.is_some_and(|result| !result.propagate) {
@@ -643,12 +564,7 @@ impl WindowsWindowInner {
         handler(self, handle, MouseButton::Navigate(nav_dir), lparam)
     }
 
-    fn handle_mouse_wheel_msg(
-        &self,
-        handle: HWND,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_mouse_wheel_msg(&self, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         let modifiers = current_modifiers();
 
         let Some(mut func) = self.state.callbacks.input.take() else {
@@ -656,36 +572,18 @@ impl WindowsWindowInner {
         };
         let scale_factor = self.state.scale_factor.get();
         let wheel_scroll_amount = match modifiers.shift {
-            true => self
-                .system_settings()
-                .mouse_wheel_settings
-                .wheel_scroll_chars
-                .get(),
-            false => self
-                .system_settings()
-                .mouse_wheel_settings
-                .wheel_scroll_lines
-                .get(),
+            true => self.system_settings().mouse_wheel_settings.wheel_scroll_chars.get(),
+            false => self.system_settings().mouse_wheel_settings.wheel_scroll_lines.get(),
         };
 
-        let wheel_distance =
-            (wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_amount as f32;
-        let mut cursor_point = POINT {
-            x: lparam.signed_loword().into(),
-            y: lparam.signed_hiword().into(),
-        };
+        let wheel_distance = (wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_amount as f32;
+        let mut cursor_point = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
         unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
         let input = PlatformInput::Scroll(ScrollEvent {
             position: logical_point(cursor_point.x as f32, cursor_point.y as f32, scale_factor),
             delta: ScrollDelta::Lines(match modifiers.shift {
-                true => Point {
-                    x: wheel_distance,
-                    y: 0.0,
-                },
-                false => Point {
-                    y: wheel_distance,
-                    x: 0.0,
-                },
+                true => Point { x: wheel_distance, y: 0.0 },
+                false => Point { y: wheel_distance, x: 0.0 },
             }),
             modifiers,
             touch_phase: TouchPhase::Moved,
@@ -697,35 +595,19 @@ impl WindowsWindowInner {
         if handled { Some(0) } else { Some(1) }
     }
 
-    fn handle_mouse_horizontal_wheel_msg(
-        &self,
-        handle: HWND,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_mouse_horizontal_wheel_msg(&self, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         let Some(mut func) = self.state.callbacks.input.take() else {
             return Some(1);
         };
         let scale_factor = self.state.scale_factor.get();
-        let wheel_scroll_chars = self
-            .system_settings()
-            .mouse_wheel_settings
-            .wheel_scroll_chars
-            .get();
+        let wheel_scroll_chars = self.system_settings().mouse_wheel_settings.wheel_scroll_chars.get();
 
-        let wheel_distance =
-            (-wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_chars as f32;
-        let mut cursor_point = POINT {
-            x: lparam.signed_loword().into(),
-            y: lparam.signed_hiword().into(),
-        };
+        let wheel_distance = (-wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_chars as f32;
+        let mut cursor_point = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
         unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
         let event = PlatformInput::Scroll(ScrollEvent {
             position: logical_point(cursor_point.x as f32, cursor_point.y as f32, scale_factor),
-            delta: ScrollDelta::Lines(Point {
-                x: wheel_distance,
-                y: 0.0,
-            }),
+            delta: ScrollDelta::Lines(Point { x: wheel_distance, y: 0.0 }),
             modifiers: current_modifiers(),
             touch_phase: TouchPhase::Moved,
             source: ScrollSource::Pointer,
@@ -763,22 +645,14 @@ impl WindowsWindowInner {
         unsafe {
             ImmSetCompositionWindow(
                 *ctx,
-                &COMPOSITIONFORM {
-                    dwStyle: CFS_POINT,
-                    ptCurrentPos: caret_position,
-                    ..Default::default()
-                },
+                &COMPOSITIONFORM { dwStyle: CFS_POINT, ptCurrentPos: caret_position, ..Default::default() },
             )
             .ok()
             .log_err();
 
             ImmSetCandidateWindow(
                 *ctx,
-                &CANDIDATEFORM {
-                    dwStyle: CFS_CANDIDATEPOS,
-                    ptCurrentPos: caret_position,
-                    ..Default::default()
-                },
+                &CANDIDATEFORM { dwStyle: CFS_CANDIDATEPOS, ptCurrentPos: caret_position, ..Default::default() },
             )
             .ok()
             .log_err();
@@ -786,31 +660,24 @@ impl WindowsWindowInner {
     }
 
     fn update_ime_enabled(&self, handle: HWND) {
-        let ime_enabled = self
-            .with_input_handler(|input_handler| input_handler.query_accepts_text_input())
-            .unwrap_or(false);
+        let ime_enabled =
+            self.with_input_handler(|input_handler| input_handler.query_accepts_text_input()).unwrap_or(false);
         if ime_enabled == self.state.ime_enabled.get() {
             return;
         }
         self.state.ime_enabled.set(ime_enabled);
         unsafe {
             if ime_enabled {
-                ImmAssociateContextEx(handle, HIMC::default(), IACE_DEFAULT)
-                    .ok()
-                    .log_err();
+                ImmAssociateContextEx(handle, HIMC::default(), IACE_DEFAULT).ok().log_err();
             } else {
                 // The IME context is per-thread, so without this check a change in this
                 // window's text input state could commit an IME composition happening in another window.
                 if GetFocus() == handle
                     && let Some(ctx) = ImeContext::get(handle)
                 {
-                    ImmNotifyIME(*ctx, NI_COMPOSITIONSTR, CPS_COMPLETE, 0)
-                        .ok()
-                        .log_err();
+                    ImmNotifyIME(*ctx, NI_COMPOSITIONSTR, CPS_COMPLETE, 0).ok().log_err();
                 }
-                ImmAssociateContextEx(handle, HIMC::default(), 0)
-                    .ok()
-                    .log_err();
+                ImmAssociateContextEx(handle, HIMC::default(), 0).ok().log_err();
             }
         }
     }
@@ -833,22 +700,17 @@ impl WindowsWindowInner {
             if lparam & GCS_RESULTSTR.0 > 0 {
                 let comp_result = parse_ime_composition_string(ctx, GCS_RESULTSTR)?;
                 self.with_input_handler(|input_handler| {
-                    input_handler
-                        .replace_text_in_range(None, &String::from_utf16_lossy(&comp_result));
+                    input_handler.replace_text_in_range(None, &String::from_utf16_lossy(&comp_result));
                 })?;
             }
             if lparam & GCS_COMPSTR.0 > 0 {
                 let comp_string = parse_ime_composition_string(ctx, GCS_COMPSTR)?;
-                let caret_pos =
-                    (!comp_string.is_empty() && lparam & GCS_CURSORPOS.0 > 0).then(|| {
-                        let cursor_pos = retrieve_composition_cursor_position(ctx);
-                        let pos = if should_use_ime_cursor_position(ctx, cursor_pos) {
-                            cursor_pos
-                        } else {
-                            comp_string.len()
-                        };
-                        pos..pos
-                    });
+                let caret_pos = (!comp_string.is_empty() && lparam & GCS_CURSORPOS.0 > 0).then(|| {
+                    let cursor_pos = retrieve_composition_cursor_position(ctx);
+                    let pos =
+                        if should_use_ime_cursor_position(ctx, cursor_pos) { cursor_pos } else { comp_string.len() };
+                    pos..pos
+                });
                 self.with_input_handler(|input_handler| {
                     input_handler.replace_and_mark_text_in_range(
                         None,
@@ -866,12 +728,7 @@ impl WindowsWindowInner {
         }
     }
 
-    fn handle_calc_client_size(
-        &self,
-        handle: HWND,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_calc_client_size(&self, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         if !self.hide_title_bar || self.state.is_fullscreen() {
             return None;
         }
@@ -975,41 +832,27 @@ impl WindowsWindowInner {
         }
     }
 
-    fn handle_dpi_changed_msg(
-        self: &Rc<Self>,
-        handle: HWND,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_dpi_changed_msg(self: &Rc<Self>, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         self.state.window_theme.take();
         let new_dpi = wparam.loword() as f32;
 
         let is_maximized = self.state.is_maximized();
         let new_scale_factor = new_dpi / USER_DEFAULT_SCREEN_DPI as f32;
         self.state.scale_factor.set(new_scale_factor);
-        self.state
-            .border_offset
-            .update(handle, new_dpi as u32, self.hide_title_bar)
-            .log_err();
+        self.state.border_offset.update(handle, new_dpi as u32, self.hide_title_bar).log_err();
 
-        self.state
-            .direct_manipulation
-            .set_scale_factor(new_scale_factor);
+        self.state.direct_manipulation.set_scale_factor(new_scale_factor);
 
         if is_maximized {
             // SAFETY: This is the live HWND receiving WM_DPICHANGED.
             let monitor = unsafe { MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST) };
             self.state.place_maximized(monitor).log_err();
         } else if let Some(frame) = self.state.pending_dpi_change_frame.take() {
-            self.state
-                .place_rect(self.state.window_rect_for_frame(frame), SWP_FRAMECHANGED)
-                .log_err();
+            self.state.place_rect(self.state.window_rect_for_frame(frame), SWP_FRAMECHANGED).log_err();
         } else {
             // SAFETY: WM_DPICHANGED supplies a RECT valid for the duration of this message.
             let rect = unsafe { *(lparam.0 as *const RECT) };
-            self.state
-                .place_rect(rect, SET_WINDOW_POS_FLAGS::default())
-                .log_err();
+            self.state.place_rect(rect, SET_WINDOW_POS_FLAGS::default()).log_err();
         }
 
         // `WM_SIZE` and `WM_MOVE` only arrive if the client area's device-pixel
@@ -1030,9 +873,7 @@ impl WindowsWindowInner {
         if monitor.is_invalid() {
             return;
         }
-        let Some(new_display) =
-            WindowsDisplay::new(WindowsDisplay::display_id_for_monitor(monitor))
-        else {
+        let Some(new_display) = WindowsDisplay::new(WindowsDisplay::display_id_for_monitor(monitor)) else {
             return;
         };
         let current = self.state.display.get();
@@ -1086,9 +927,7 @@ impl WindowsWindowInner {
             Some(WindowControlArea::Close) => Some(HTCLOSE as isize),
             Some(WindowControlArea::Max) if self.is_resizable => Some(HTMAXBUTTON as isize),
             Some(WindowControlArea::Min) if self.is_minimizable => Some(HTMINBUTTON as isize),
-            Some(WindowControlArea::Drag | WindowControlArea::Max | WindowControlArea::Min)
-                if self.is_movable =>
-            {
+            Some(WindowControlArea::Drag | WindowControlArea::Max | WindowControlArea::Min) if self.is_movable => {
                 Some(HTCAPTION as isize)
             }
             Some(WindowControlArea::Max | WindowControlArea::Min) => Some(HTNOWHERE as isize),
@@ -1124,25 +963,13 @@ impl WindowsWindowInner {
         let mut window = RECT::default();
         unsafe { GetWindowRect(handle, &mut window) }.log_err()?;
         let width = window.right - window.left;
-        let point = POINT {
-            x: screen.x - window.left,
-            y: screen.y - window.top,
-        };
+        let point = POINT { x: screen.x - window.left, y: screen.y - window.top };
         let mut theme = self.state.window_theme.borrow_mut();
         let theme = theme.get_or_insert_with(|| unsafe {
-            Owned::new(OpenThemeDataForDpi(
-                Some(handle),
-                w!("WINDOW"),
-                GetDpiForWindow(handle),
-            ))
+            Owned::new(OpenThemeDataForDpi(Some(handle), w!("WINDOW"), GetDpiForWindow(handle)))
         });
         if !theme.is_invalid() {
-            let caption = RECT {
-                left: 0,
-                top: 0,
-                right: width,
-                bottom: self.state.border_offset.caption_height(),
-            };
+            let caption = RECT { left: 0, top: 0, right: width, bottom: self.state.border_offset.caption_height() };
             let hit = unsafe {
                 HitTestThemeBackground(
                     **theme,
@@ -1186,10 +1013,7 @@ impl WindowsWindowInner {
         let mut func = self.state.callbacks.input.take()?;
         let scale_factor = self.state.scale_factor.get();
 
-        let mut cursor_point = POINT {
-            x: lparam.signed_loword().into(),
-            y: lparam.signed_hiword().into(),
-        };
+        let mut cursor_point = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
         unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
         let input = PlatformInput::MouseMove(MouseMoveEvent {
             position: logical_point(cursor_point.x as f32, cursor_point.y as f32, scale_factor),
@@ -1220,10 +1044,7 @@ impl WindowsWindowInner {
             }
             CaptionButton::Close => {
                 // SAFETY: WM_CLOSE carries no borrowed data to the receiving window.
-                unsafe {
-                    PostMessageW(Some(handle), WM_CLOSE, WPARAM::default(), LPARAM::default())
-                        .log_err()
-                };
+                unsafe { PostMessageW(Some(handle), WM_CLOSE, WPARAM::default(), LPARAM::default()).log_err() };
             }
             CaptionButton::Minimize | CaptionButton::Maximize => {}
         }
@@ -1280,9 +1101,7 @@ impl WindowsWindowInner {
             // `DefWindowProc` instead of holding one that no release can end.
             // SAFETY: GetCapture queries this UI thread's capture.
             if unsafe { GetCapture() } == handle {
-                self.state
-                    .caption_button_press
-                    .set(CaptionButtonPress::Held(control));
+                self.state.caption_button_press.set(CaptionButtonPress::Held(control));
                 true
             } else {
                 false
@@ -1293,10 +1112,7 @@ impl WindowsWindowInner {
 
         if let Some(mut func) = self.state.callbacks.input.take() {
             let scale_factor = self.state.scale_factor.get();
-            let mut cursor_point = POINT {
-                x: lparam.signed_loword().into(),
-                y: lparam.signed_hiword().into(),
-            };
+            let mut cursor_point = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
             // SAFETY: The receiving HWND is live and cursor_point is writable.
             unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
             let physical_point = point(DevicePixels(cursor_point.x), DevicePixels(cursor_point.y));
@@ -1317,9 +1133,7 @@ impl WindowsWindowInner {
                 // still returns the release to this window, but the platform
                 // does not act on it.
                 if captured && self.state.caption_button_press.get().is_held() {
-                    self.state
-                        .caption_button_press
-                        .set(CaptionButtonPress::AppHandled);
+                    self.state.caption_button_press.set(CaptionButtonPress::AppHandled);
                 }
                 return Some(0);
             }
@@ -1335,18 +1149,11 @@ impl WindowsWindowInner {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> Option<isize> {
-        let mut position = POINT {
-            x: lparam.signed_loword().into(),
-            y: lparam.signed_hiword().into(),
-        };
+        let mut position = POINT { x: lparam.signed_loword().into(), y: lparam.signed_hiword().into() };
         // SAFETY: The receiving HWND is live and position is writable.
         unsafe { ScreenToClient(handle, &mut position).ok().log_err() };
         if button == MouseButton::Right && self.hide_title_bar && wparam.0 == HTCAPTION as usize {
-            let position = logical_point(
-                position.x as f32,
-                position.y as f32,
-                self.state.scale_factor.get(),
-            );
+            let position = logical_point(position.x as f32, position.y as f32, self.state.scale_factor.get());
             if self
                 .dispatch_mouse_up(button, position, 1)
                 .is_none_or(|result| result.propagate && !result.default_prevented)
@@ -1361,36 +1168,16 @@ impl WindowsWindowInner {
     fn handle_set_cursor(&self, lparam: LPARAM) -> Option<isize> {
         let resizing = matches!(
             lparam.loword() as u32,
-            HTLEFT
-                | HTRIGHT
-                | HTTOP
-                | HTTOPLEFT
-                | HTTOPRIGHT
-                | HTBOTTOM
-                | HTBOTTOMLEFT
-                | HTBOTTOMRIGHT
+            HTLEFT | HTRIGHT | HTTOP | HTTOPLEFT | HTTOPRIGHT | HTBOTTOM | HTBOTTOMLEFT | HTBOTTOMRIGHT
         );
         self.state.resizing_cursor.set(resizing);
-        self.apply_cursor(self.resources.platform.upgrade()?.cursor_handle())
-            .then_some(1)
+        self.apply_cursor(self.resources.platform.upgrade()?.cursor_handle()).then_some(1)
     }
 
-    fn handle_system_settings_changed(
-        &self,
-        handle: HWND,
-        wparam: WPARAM,
-        lparam: LPARAM,
-    ) -> Option<isize> {
+    fn handle_system_settings_changed(&self, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
         if wparam.0 != 0 {
             self.state.click_state.system_update(wparam.0);
-            self.state
-                .border_offset
-                .update(
-                    handle,
-                    unsafe { GetDpiForWindow(handle) },
-                    self.hide_title_bar,
-                )
-                .log_err();
+            self.state.border_offset.update(handle, unsafe { GetDpiForWindow(handle) }, self.hide_title_bar).log_err();
             // system settings may emit a window message which wants to take the refcell self.state, so drop it
 
             self.system_settings().update(wparam.0);
@@ -1416,11 +1203,7 @@ impl WindowsWindowInner {
 
                 if new_appearance != self.state.appearance.get() {
                     self.state.appearance.set(new_appearance);
-                    configure_dwm_dark_mode(
-                        handle,
-                        new_appearance,
-                        self.resources.windows_build_number,
-                    );
+                    configure_dwm_dark_mode(handle, new_appearance, self.resources.windows_build_number);
                     if let Some(mut callback) = self.state.callbacks.appearance_changed.take() {
                         callback();
                         self.state.callbacks.appearance_changed.set(Some(callback));
@@ -1444,11 +1227,7 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    fn handle_window_visibility_changed(
-        self: &Rc<Self>,
-        handle: HWND,
-        wparam: WPARAM,
-    ) -> Option<isize> {
+    fn handle_window_visibility_changed(self: &Rc<Self>, handle: HWND, wparam: WPARAM) -> Option<isize> {
         self.report_visibility();
         if wparam.0 == 1 {
             self.draw_window(handle, false);
@@ -1534,11 +1313,7 @@ impl WindowsWindowInner {
                 (SC_MINIMIZE, self.is_minimizable),
                 (SC_MAXIMIZE, self.is_resizable && !maximized),
             ] {
-                let state = if enabled {
-                    MF_ENABLED
-                } else {
-                    MF_GRAYED | MF_DISABLED
-                };
+                let state = if enabled { MF_ENABLED } else { MF_GRAYED | MF_DISABLED };
                 let _ = EnableMenuItem(menu, command, MF_BYCOMMAND | state);
             }
             SetMenuDefaultItem(menu, SC_CLOSE, 0).log_err();
@@ -1552,13 +1327,7 @@ impl WindowsWindowInner {
                 None,
             );
             if command.0 != 0 && !self.destroyed.get() {
-                PostMessageW(
-                    Some(handle),
-                    WM_SYSCOMMAND,
-                    WPARAM(command.0 as usize),
-                    LPARAM(0),
-                )
-                .log_err();
+                PostMessageW(Some(handle), WM_SYSCOMMAND, WPARAM(command.0 as usize), LPARAM(0)).log_err();
             }
         }
     }
@@ -1654,16 +1423,12 @@ impl WindowsWindowInner {
             // will rebuild the scene with fresh atlas textures.
             self.state.renderer.borrow_mut().mark_drawable();
         }
-        let (signal_at, signal_source) = self.state.frame_signal.take().map_or(
-            (None, FrameRequestSource::NativeCallback),
-            |(at, source)| (Some(at), source),
-        );
-        request_frame(RequestFrameOptions {
-            require_presentation: false,
-            force_render,
-            signal_at,
-            signal_source,
-        });
+        let (signal_at, signal_source) = self
+            .state
+            .frame_signal
+            .take()
+            .map_or((None, FrameRequestSource::NativeCallback), |(at, source)| (Some(at), source));
+        request_frame(RequestFrameOptions { require_presentation: false, force_render, signal_at, signal_source });
 
         self.state.callbacks.request_frame.set(Some(request_frame));
         self.update_ime_enabled(handle);
@@ -1689,17 +1454,13 @@ impl WindowsWindowInner {
                     String::from_utf16(&[high_surrogate, code_point]).ok()
                 } else {
                     // Invalid low surrogate without a preceding high surrogate
-                    log::warn!(
-                        "Received low surrogate without a preceding high surrogate: {code_point:x}"
-                    );
+                    log::warn!("Received low surrogate without a preceding high surrogate: {code_point:x}");
                     None
                 }
             }
             _ => {
                 self.state.pending_surrogate.set(None);
-                char::from_u32(code_point as u32)
-                    .filter(|c| !c.is_control())
-                    .map(|c| c.to_string())
+                char::from_u32(code_point as u32).filter(|c| !c.is_control()).map(|c| c.to_string())
             }
         }
     }
@@ -1728,10 +1489,7 @@ impl WindowsWindowInner {
         if !self.state.hovered.replace(true) {
             if let Some(mut callback) = self.state.callbacks.hovered_status_change.take() {
                 callback(true);
-                self.state
-                    .callbacks
-                    .hovered_status_change
-                    .set(Some(callback));
+                self.state.callbacks.hovered_status_change.set(Some(callback));
             }
         }
     }
@@ -1789,12 +1547,7 @@ impl Drop for ImeContext {
     }
 }
 
-fn handle_key_event<F>(
-    wparam: WPARAM,
-    lparam: LPARAM,
-    state: &WindowsWindowState,
-    f: F,
-) -> Option<PlatformInput>
+fn handle_key_event<F>(wparam: WPARAM, lparam: LPARAM, state: &WindowsWindowState, f: F) -> Option<PlatformInput>
 where
     F: FnOnce(Keystroke, bool) -> PlatformInput,
 {
@@ -1803,34 +1556,20 @@ where
 
     match virtual_key {
         VK_SHIFT | VK_CONTROL | VK_MENU | VK_LMENU | VK_RMENU | VK_LWIN | VK_RWIN => {
-            if state
-                .last_reported_modifiers
-                .get()
-                .is_some_and(|prev_modifiers| prev_modifiers == modifiers)
-            {
+            if state.last_reported_modifiers.get().is_some_and(|prev_modifiers| prev_modifiers == modifiers) {
                 return None;
             }
             state.last_reported_modifiers.set(Some(modifiers));
-            Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
-                modifiers,
-                capslock: current_capslock(),
-            }))
+            Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent { modifiers, capslock: current_capslock() }))
         }
         VK_PACKET => None,
         VK_CAPITAL => {
             let capslock = current_capslock();
-            if state
-                .last_reported_capslock
-                .get()
-                .is_some_and(|prev_capslock| prev_capslock == capslock)
-            {
+            if state.last_reported_capslock.get().is_some_and(|prev_capslock| prev_capslock == capslock) {
                 return None;
             }
             state.last_reported_capslock.set(Some(capslock));
-            Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
-                modifiers,
-                capslock,
-            }))
+            Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent { modifiers, capslock }))
         }
         vkey => {
             let keystroke = parse_normal_key(vkey, lparam, modifiers)?;
@@ -1844,16 +1583,8 @@ fn parse_ime_composition_string(ctx: HIMC, comp_type: IME_COMPOSITION_STRING) ->
         let string_len = ImmGetCompositionStringW(ctx, comp_type, None, 0);
         if string_len >= 0 {
             let mut buffer = vec![0u8; string_len as usize + 2];
-            ImmGetCompositionStringW(
-                ctx,
-                comp_type,
-                Some(buffer.as_mut_ptr() as _),
-                string_len as _,
-            );
-            let wstring = std::slice::from_raw_parts::<u16>(
-                buffer.as_mut_ptr().cast::<u16>(),
-                string_len as usize / 2,
-            );
+            ImmGetCompositionStringW(ctx, comp_type, Some(buffer.as_mut_ptr() as _), string_len as _);
+            let wstring = std::slice::from_raw_parts::<u16>(buffer.as_mut_ptr().cast::<u16>(), string_len as usize / 2);
             Some(wstring.to_vec())
         } else {
             None
@@ -1873,14 +1604,8 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
     }
 
     let mut attrs = vec![0u8; attrs_size];
-    let result = unsafe {
-        ImmGetCompositionStringW(
-            ctx,
-            GCS_COMPATTR,
-            Some(attrs.as_mut_ptr() as *mut _),
-            attrs_size as u32,
-        )
-    };
+    let result =
+        unsafe { ImmGetCompositionStringW(ctx, GCS_COMPATTR, Some(attrs.as_mut_ptr() as *mut _), attrs_size as u32) };
     if result <= 0 {
         return false;
     }
@@ -1888,19 +1613,14 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
     // Keep the cursor adjacent to the inserted text by only using the suggested position
     // if it's adjacent to unconverted text.
     let at_cursor_is_input = cursor_pos < attrs.len() && attrs[cursor_pos] == (ATTR_INPUT as u8);
-    let before_cursor_is_input = cursor_pos > 0
-        && (cursor_pos - 1) < attrs.len()
-        && attrs[cursor_pos - 1] == (ATTR_INPUT as u8);
+    let before_cursor_is_input =
+        cursor_pos > 0 && (cursor_pos - 1) < attrs.len() && attrs[cursor_pos - 1] == (ATTR_INPUT as u8);
 
     at_cursor_is_input || before_cursor_is_input
 }
 
 fn hidden_titlebar_getobject_result(hide_title_bar: bool, lparam: LPARAM) -> Option<isize> {
-    if hide_title_bar && (lparam.0 as i32) == OBJID_TITLEBAR.0 {
-        Some(E_NOINTERFACE.0 as isize)
-    } else {
-        None
-    }
+    if hide_title_bar && (lparam.0 as i32) == OBJID_TITLEBAR.0 { Some(E_NOINTERFACE.0 as isize) } else { None }
 }
 
 pub(super) fn notify_frame_changed(handle: HWND) {
@@ -1937,18 +1657,12 @@ mod tests {
     #[test]
     fn test_hidden_titlebar_suppresses_native_titlebar_getobject() {
         let sign_extended = LPARAM(OBJID_TITLEBAR.0 as isize);
-        assert_eq!(
-            hidden_titlebar_getobject_result(true, sign_extended),
-            Some(E_NOINTERFACE.0 as isize)
-        );
+        assert_eq!(hidden_titlebar_getobject_result(true, sign_extended), Some(E_NOINTERFACE.0 as isize));
         assert!(hidden_titlebar_getobject_result(true, sign_extended).unwrap() < 0);
 
         // Some callers zero-extend the 32-bit object ID into LPARAM on 64-bit Windows.
         let zero_extended = LPARAM(OBJID_TITLEBAR.0 as u32 as isize);
-        assert_eq!(
-            hidden_titlebar_getobject_result(true, zero_extended),
-            Some(E_NOINTERFACE.0 as isize)
-        );
+        assert_eq!(hidden_titlebar_getobject_result(true, zero_extended), Some(E_NOINTERFACE.0 as isize));
 
         // Native titlebar windows keep the system TitleBar UIA proxy.
         assert_eq!(hidden_titlebar_getobject_result(false, sign_extended), None);

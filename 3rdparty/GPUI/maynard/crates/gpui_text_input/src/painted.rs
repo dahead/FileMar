@@ -1,6 +1,6 @@
 //! What the last paint of a field left behind for the pointer and the input method: the field's bounds, how far
 //! the text is moved sideways to keep the caret in view, and whether the field had the focus ([`Painted`]); for a
-//! one-line field also its shaped line ([`PaintedLine`]). Also the arithmetic of keeping the caret in view.
+//! one-line field also its shaped line ([`PaintedLine`]). Also the arithmetic of keeping the caret in view sideways.
 
 use super::buffer::EditBuffer;
 use gpui::{Bounds, Pixels, Point, ShapedLine, Window, point};
@@ -15,24 +15,6 @@ pub(super) const CARET: f32 = 1.5;
 pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
     let scroll = scroll.min(caret).max(caret + CARET - field);
     scroll.min(line + CARET - field).max(0.0)
-}
-
-/// Room kept between a target scrolled into view and the edge of the area around it.
-const REVEAL_MARGIN: f32 = 8.0;
-
-/// The scroll offset (0 or below, as GPUI counts it) that shows a target `top` below the area's top edge (at the
-/// current `offset`) and `height` tall in an area `view` tall: the smallest move, with a margin; a target taller
-/// than the area shows its top.
-pub fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
-    let margin = REVEAL_MARGIN.min((view - height).max(0.0) / 2.0);
-    let moved = if top < margin || height > view {
-        offset - top + margin
-    } else if top + height > view - margin {
-        offset - (top + height - view + margin)
-    } else {
-        offset
-    };
-    moved.clamp(-max.max(0.0), 0.0)
 }
 
 #[derive(Default)]
@@ -83,12 +65,7 @@ impl PaintedLine {
     }
 
     /// The text offset under the pointer.
-    pub(super) fn index_at(
-        &self,
-        buffer: &EditBuffer,
-        painted: &Painted,
-        position: Point<Pixels>,
-    ) -> usize {
+    pub(super) fn index_at(&self, buffer: &EditBuffer, painted: &Painted, position: Point<Pixels>) -> usize {
         let (Some(bounds), Some(line)) = (painted.bounds.as_ref(), self.0.as_ref()) else {
             return 0;
         };
@@ -119,12 +96,7 @@ impl PaintedLine {
     }
 
     /// The text offset of the character at window point `p`, if `p` is on it.
-    pub(super) fn character_at(
-        &self,
-        buffer: &EditBuffer,
-        painted: &Painted,
-        p: Point<Pixels>,
-    ) -> Option<usize> {
+    pub(super) fn character_at(&self, buffer: &EditBuffer, painted: &Painted, p: Point<Pixels>) -> Option<usize> {
         let local = painted.bounds?.localize(&p)?;
         let index = self.0.as_ref()?.index_for_x(local.x + painted.scroll_x)?;
         Some(buffer.char_floor(index))

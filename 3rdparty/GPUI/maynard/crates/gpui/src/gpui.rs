@@ -1,12 +1,6 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
-#![cfg_attr(
-    test,
-    expect(
-        unreachable_pub,
-        reason = "actions! generates public actions in private test modules"
-    )
-)]
+#![cfg_attr(test, expect(unreachable_pub, reason = "actions! generates public actions in private test modules"))]
 #![allow(clippy::type_complexity)] // Not useful, GPUI makes heavy use of callbacks
 
 pub extern crate accesskit;
@@ -16,12 +10,7 @@ pub extern crate proptest;
 /// Subsecond entry points for hot-patching callbacks outside GPUI's render boundaries.
 #[cfg(all(
     feature = "hot-reload",
-    any(
-        target_os = "macos",
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "ios"
-    )
+    any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "ios")
 ))]
 pub extern crate subsecond;
 
@@ -93,9 +82,7 @@ pub use seeds::calculate_seeds;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test;
 #[cfg(any(test, feature = "test-support"))]
-pub use test::{
-    Observation, apply_seed_to_proptest_config, observe, run_test, run_test_once, seed_strategy,
-};
+pub use test::{Observation, apply_seed_to_proptest_config, observe, run_test, run_test_once, seed_strategy};
 
 /// Do not touch, here be dragons for use by gpui_macros and such.
 #[doc(hidden)]
@@ -114,8 +101,7 @@ pub use queue::{PriorityQueueReceiver, PriorityQueueSender};
 
 pub use accesskit::{Action as AccessibleAction, Orientation, Role, Toggled};
 pub use action::{
-    Action, ActionBuildError, NoAction, Unbind, generate_list_of_all_registered_actions,
-    is_no_action, is_unbind,
+    Action, ActionBuildError, NoAction, Unbind, generate_list_of_all_registered_actions, is_no_action, is_unbind,
 };
 #[doc(hidden)]
 pub use action::{MacroActionBuilder, MacroActionData};
@@ -125,76 +111,64 @@ pub use app::LeakDetectorSnapshot;
 #[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
 pub use app::VisualTestAppContext;
 pub use app::{
-    AnyDrag, AnyEntity, AnyTooltip, AnyWeakEntity, App, Application, ApplicationHandle, AsyncApp,
-    AsyncWindowContext, Context, CursorHideMode, Entity, EntityId, ExternalDragPayloadSource,
-    GpuiBorrow, InputPreference, KeystrokeEvent, QuitMode, SHUTDOWN_TIMEOUT,
-    SystemWindowTabController, WeakEntity,
+    AnyDrag, AnyEntity, AnyTooltip, AnyWeakEntity, App, Application, ApplicationHandle, AsyncApp, AsyncWindowContext,
+    Context, CursorHideMode, Entity, EntityId, ExternalDragPayloadSource, GpuiBorrow, InputPreference, KeystrokeEvent,
+    QuitMode, SHUTDOWN_TIMEOUT, SystemWindowTabController, WeakEntity,
 };
 #[doc(hidden)]
 pub use app::{AppCell, AppRef, AppRefMut, SystemWindowTab};
 #[cfg(feature = "bench-support")]
 pub use app::{
-    BenchAppContext, BenchMeasurement, BenchReport, BenchWindowContext, CountingAllocator,
-    MetricReport, bench_platform,
+    BenchAppContext, BenchMeasurement, BenchReport, BenchWindowContext, CountingAllocator, MetricReport, bench_platform,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use app::{HeadlessAppContext, TestApp, TestAppContext, TestAppWindow, VisualTestContext};
 pub use asset_cache::{Asset, AssetLogger, Resource, hash};
 pub use assets::{
-    AnyImageCache, AssetSource, BgraImage, DefaultImageDecoder, Image, ImageAssetLoader,
-    ImageCache, ImageCacheError, ImageCacheItem, ImageCacheProvider, ImageDecodeLimits,
-    ImageDecoder, ImageFrame, ImageId, ImageSource, ImgResourceLoader, RenderImage,
-    RenderImageParams, RetainAllImageCache, RetainAllImageCacheProvider, retain_all,
+    AnyImageCache, AssetSource, BgraImage, DefaultImageDecoder, Image, ImageAssetLoader, ImageCache, ImageCacheError,
+    ImageCacheItem, ImageCacheProvider, ImageDecodeLimits, ImageDecoder, ImageFrame, ImageId, ImageSource,
+    ImgResourceLoader, RenderImage, RenderImageParams, RetainAllImageCache, RetainAllImageCacheProvider, retain_all,
 };
 pub use atlas::{AtlasTextureId, AtlasTextureKind, AtlasTile, TileId};
 pub use color::{
-    Background, ColorSpace, Hsla, LinearColorStop, Rgba, black, blue, checkerboard, green, hsla,
-    linear_color_stop, linear_gradient, opaque_grey, pattern_slash, red, rgb, rgba,
-    solid_background, swap_rgba_pa_to_bgra, transparent_black, transparent_white, white, yellow,
+    Background, ColorSpace, Hsla, LinearColorStop, Rgba, black, blue, checkerboard, green, hsla, linear_color_stop,
+    linear_gradient, opaque_grey, pattern_slash, red, rgb, rgba, solid_background, swap_rgba_pa_to_bgra,
+    transparent_black, transparent_white, white, yellow,
 };
-pub use easing::{
-    bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, quadratic,
-};
+pub use easing::{bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, quadratic};
 pub use element::{
-    AnyElement, Drawable, Element, Empty, GlobalElementId, IntoElement, ParentElement, Render,
-    RenderOnce,
+    AnyElement, Drawable, Element, Empty, GlobalElementId, IntoElement, ParentElement, Render, RenderOnce,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use elements::surface;
 #[doc(hidden)]
 pub use elements::{__hash_text_macro_location_unstable_do_not_use, InteractiveTextState};
 pub use elements::{
-    Anchored, AnchoredFitMode, AnchoredPositionMode, AnchoredState, Animation, AnimationElement,
-    AnimationExt, Canvas, ContainerQuery, Deferred, DeferredScrollToItem, Div, DivFrameState,
-    DivInspectorState, DragMoveEvent, ElementClickedState, ElementHoverState, FollowMode,
-    GroupStyle, HoverListenerMode, ImageCacheElement, ImageStyle, Img, ImgLayoutState,
-    InteractiveElement, InteractiveElementState, InteractiveText, Interactivity, ItemSize,
-    LOADING_DELAY, List, ListAlignment, ListHorizontalSizingBehavior, ListMeasuringBehavior,
-    ListOffset, ListPrepaintState, ListScrollEvent, ListSizingBehavior, ListState, ScrollAnchor,
-    ScrollHandle, ScrollStrategy, SpringAnimationElement, Stateful, StatefulInteractiveElement,
-    StyledImage, StyledText, Surface, SurfaceSource, Svg, Text, TextLayout, UniformList,
-    UniformListDecoration, UniformListFrameState, UniformListScrollHandle, UniformListScrollState,
-    anchored, canvas, container_query, deferred, div, image_cache, img, list, svg, uniform_list,
+    Anchored, AnchoredFitMode, AnchoredPositionMode, AnchoredState, Animation, AnimationElement, AnimationExt, Canvas,
+    ContainerQuery, Deferred, DeferredScrollToItem, Div, DivFrameState, DivInspectorState, DragMoveEvent,
+    ElementClickedState, ElementHoverState, FollowMode, GroupStyle, HoverListenerMode, ImageCacheElement, ImageStyle,
+    Img, ImgLayoutState, InteractiveElement, InteractiveElementState, InteractiveText, Interactivity, ItemSize,
+    LOADING_DELAY, List, ListAlignment, ListHorizontalSizingBehavior, ListMeasuringBehavior, ListOffset,
+    ListPrepaintState, ListScrollEvent, ListSizingBehavior, ListState, ScrollAnchor, ScrollHandle, ScrollStrategy,
+    SpringAnimationElement, Stateful, StatefulInteractiveElement, StyledImage, StyledText, Surface, SurfaceSource, Svg,
+    Text, TextLayout, UniformList, UniformListDecoration, UniformListFrameState, UniformListScrollHandle,
+    UniformListScrollState, anchored, canvas, container_query, deferred, div, image_cache, img, list, svg,
+    uniform_list,
 };
 pub use executor::{
-    BackgroundExecutor, DedicatedBuilder, DedicatedExecutor, FallibleTask, ForegroundExecutor,
-    Instant, Priority, SchedulerLocalExecutor, SendForegroundExecutor, Task, TaskExt, Timer,
+    BackgroundExecutor, DedicatedBuilder, DedicatedExecutor, FallibleTask, ForegroundExecutor, Instant, Priority,
+    SchedulerLocalExecutor, SendForegroundExecutor, Task, TaskExt, Timer,
 };
 pub use focus::{FocusHandle, FocusId, WeakFocusHandle};
 pub use geometry::{
-    AbsoluteLength, Along, Anchor, Axis, Bounds, BoundsRefinement, Corners, CornersRefinement,
-    DefiniteLength, DevicePixels, Edges, EdgesRefinement, GridLocation, GridPlacement, Half,
-    IsZero, Length, Percentage, Pixels, Point, PointRefinement, Radians, Rems, ScaledPixels, Size,
-    SizeRefinement, auto, bounds, percentage, phi, point, px, radians, relative, rems, size,
+    AbsoluteLength, Along, Anchor, Axis, Bounds, BoundsRefinement, Corners, CornersRefinement, DefiniteLength,
+    DevicePixels, Edges, EdgesRefinement, GridLocation, GridPlacement, Half, IsZero, Length, Percentage, Pixels, Point,
+    PointRefinement, Radians, Rems, ScaledPixels, Size, SizeRefinement, auto, bounds, percentage, phi, point, px,
+    radians, relative, rems, size,
 };
-pub use gestures::{
-    GestureKinds, GestureTuning, NullPlatformGestures, OngoingScroll, PlatformGestures,
-    ScrollPhysics,
-};
+pub use gestures::{GestureKinds, GestureTuning, NullPlatformGestures, OngoingScroll, PlatformGestures, ScrollPhysics};
 pub use global::{Global, ReadGlobal, UpdateGlobal};
-pub use gpui_macros::{
-    AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
-};
+pub use gpui_macros::{AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test};
 pub use gpui_shared_string::SharedString;
 pub use gpui_util::arc_cow::ArcCow;
 pub use image_format::{ClipboardImagePreferences, ImageFormat, ImageFormatIter};
@@ -205,21 +179,20 @@ pub use inspector::{Inspector, InspectorElementPath, InspectorRenderer, inspecto
 #[expect(deprecated)]
 pub use interactive::ScrollWheelEvent;
 pub use interactive::{
-    BackGestureEvent, BackGesturePhase, ClickEvent, ExternalDragPayload, ExternalPaths,
-    FileDragPaths, FileDropEvent, GestureEvent, InputEvent, KeyDownEvent, KeyEvent, KeyUpEvent,
-    KeyboardButton, KeyboardClickEvent, LongPressEvent, ModifiersChangedEvent, MouseButton,
-    MouseClickEvent, MouseDownEvent, MouseEvent, MouseExitEvent, MouseMoveEvent,
-    MousePressureEvent, MouseUpEvent, NavigationDirection, PinchEvent, PlatformInput,
-    PointerMotionEvent, PressureStage, ScrollDelta, ScrollEvent, ScrollSource, TouchClickEvent,
-    TouchDragEvent, TouchEvent, TouchId, TouchPhase,
+    BackGestureEvent, BackGesturePhase, ClickEvent, ExternalDragPayload, ExternalPaths, FileDragPaths, FileDropEvent,
+    GestureEvent, InputEvent, KeyDownEvent, KeyEvent, KeyUpEvent, KeyboardButton, KeyboardClickEvent, LongPressEvent,
+    ModifiersChangedEvent, MouseButton, MouseClickEvent, MouseDownEvent, MouseEvent, MouseExitEvent, MouseMoveEvent,
+    MousePressureEvent, MouseUpEvent, NavigationDirection, PinchEvent, PlatformInput, PointerMotionEvent,
+    PressureStage, ScrollDelta, ScrollEvent, ScrollSource, TouchClickEvent, TouchDragEvent, TouchEvent, TouchId,
+    TouchPhase,
 };
 pub use keymap::{
-    BindingIndex, ContextEntry, KeyBinding, KeyBindingContextPredicate, KeyBindingMetaIndex,
-    KeyContext, Keymap, KeymapVersion,
+    BindingIndex, ContextEntry, KeyBinding, KeyBindingContextPredicate, KeyBindingMetaIndex, KeyContext, Keymap,
+    KeymapVersion,
 };
 pub use path::{
-    FillOptions, FillRule, LineCap, LineJoin, Path, PathBuilder, PathCurve, PathStyle, PathTile,
-    StrokeOptions, Transform,
+    FillOptions, FillRule, LineCap, LineJoin, Path, PathBuilder, PathCurve, PathStyle, PathTile, StrokeOptions,
+    Transform,
 };
 #[cfg(any(test, feature = "headless-renderer"))]
 pub use platform::PlatformHeadlessRenderer;
@@ -234,28 +207,24 @@ pub use platform::WindowingModes;
 #[cfg(all(any(target_os = "linux", target_os = "freebsd"), feature = "wayland"))]
 pub use platform::layer_shell;
 pub use platform::{
-    A11yCallbacks, ActivationPolicy, ActivityGuard, AppLifecyclePhase, AsKeystroke, AtlasEntry,
-    AtlasKey, Autocapitalize, Capslock, ClipboardEntry, ClipboardItem, ClipboardReadError,
-    ClipboardString, CursorStyle, CursorStyleIter, Decorations, DisplayChanges, DisplayEvent,
-    DisplayId, DrawOutcome, DummyKeyboardMapper, FontData, FrameRequestSource, GenericFontFamily,
-    GraphicalEnvironment, HeadlessAtlas, InputHandler, InvalidKeystrokeError,
-    KEYSTROKE_PARSE_EXPECTED_MESSAGE, KeybindingKeystroke, Keystroke, KeystrokeDisplay,
-    MAX_BUTTONS_PER_SIDE, Menu, MenuItem, Modifiers, NoopTextSystem, OperatingSystem, OsAction,
-    OsMenu, PathPromptOptions, Platform, PlatformAtlas, PlatformDisplay, PlatformFrameSignal,
-    PlatformInfo, PlatformInputHandler, PlatformKeyboardLayout, PlatformKeyboardMapper,
-    PlatformTarget, PlatformTextSystem, PlatformWindow, PowerMode, PromptButton, PromptLevel,
-    RequestFrameOptions, ResizeEdge, RunnableMeta, SystemMenuType, SystemNotification,
-    SystemNotificationAction, SystemNotificationResponse, TextInputAction, TextInputConfiguration,
-    TextInputStateChange, TextRenderingMode, ThermalState, Tiling, TitlebarOptions, UTF16Selection,
-    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowButton, WindowButtonLayout,
-    WindowControls, WindowDecorations, WindowInsets, WindowKind, WindowOptions, WindowParams,
-    WindowVisibility, WindowingRequest, get_gamma_correction_ratios, popup,
-    refresh_interval_from_hz,
+    A11yCallbacks, ActivationPolicy, ActivityGuard, AppLifecyclePhase, AsKeystroke, AtlasEntry, AtlasKey,
+    Autocapitalize, Capslock, ClipboardEntry, ClipboardItem, ClipboardReadError, ClipboardString, CursorStyle,
+    CursorStyleIter, Decorations, DisplayChanges, DisplayEvent, DisplayId, DrawOutcome, DummyKeyboardMapper, FontData,
+    FrameRequestSource, GenericFontFamily, GraphicalEnvironment, HeadlessAtlas, InputHandler, InvalidKeystrokeError,
+    KEYSTROKE_PARSE_EXPECTED_MESSAGE, KeybindingKeystroke, Keystroke, KeystrokeDisplay, MAX_BUTTONS_PER_SIDE, Menu,
+    MenuItem, Modifiers, NoopTextSystem, OperatingSystem, OsAction, OsMenu, PathPromptOptions, Platform, PlatformAtlas,
+    PlatformDisplay, PlatformFrameSignal, PlatformInfo, PlatformInputHandler, PlatformKeyboardLayout,
+    PlatformKeyboardMapper, PlatformTarget, PlatformTextSystem, PlatformWindow, PowerMode, PromptButton, PromptLevel,
+    RequestFrameOptions, ResizeEdge, RunnableMeta, SystemMenuType, SystemNotification, SystemNotificationAction,
+    SystemNotificationResponse, TextInputAction, TextInputConfiguration, TextInputStateChange, TextRenderingMode,
+    ThermalState, Tiling, TitlebarOptions, UTF16Selection, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
+    WindowButton, WindowButtonLayout, WindowControls, WindowDecorations, WindowInsets, WindowKind, WindowOptions,
+    WindowParams, WindowVisibility, WindowingRequest, get_gamma_correction_ratios, popup, refresh_interval_from_hz,
 };
 #[doc(hidden)]
 pub use platform::{
-    AtlasBackend, AtlasInvalidationFlag, AtlasState, AtlasTextureList, HeadlessAtlasBackend,
-    PlatformDispatcher, TasksIncluded,
+    AtlasBackend, AtlasInvalidationFlag, AtlasState, AtlasTextureList, HeadlessAtlasBackend, PlatformDispatcher,
+    TasksIncluded,
 };
 #[cfg(feature = "bench-support")]
 pub use platform::{GpuStats, GpuStatsUnsupported};
@@ -264,63 +233,56 @@ pub use platform::{OwnedMenu, OwnedMenuItem, OwnedOsMenu};
 #[doc(inline)]
 pub use platform::{RunnableVariant, TimerResolutionGuard};
 pub use profiler::{
-    ActionStatistics, ActionTiming, ActiveTiming, GLOBAL_THREAD_TIMINGS, GlobalThreadTimings,
-    GuardedTaskTimings, ProfilingCollector, SerializedLocation, SerializedTaskTiming,
-    SerializedThreadTaskTimings, TaskStatistics, TaskTiming, ThreadTaskStatistics,
-    ThreadTaskTimings, ThreadTimings, ThreadTimingsDelta, YieldTime, get_all_timings,
-    get_current_thread_task_timings, get_current_thread_timings, save_task_timing,
-    set_trace_enabled, take_action_stats, take_all_stats, trace_enabled, update_running_task,
+    ActionStatistics, ActionTiming, ActiveTiming, GLOBAL_THREAD_TIMINGS, GlobalThreadTimings, GuardedTaskTimings,
+    ProfilingCollector, SerializedLocation, SerializedTaskTiming, SerializedThreadTaskTimings, TaskStatistics,
+    TaskTiming, ThreadTaskStatistics, ThreadTaskTimings, ThreadTimings, ThreadTimingsDelta, YieldTime, get_all_timings,
+    get_current_thread_task_timings, get_current_thread_timings, save_task_timing, set_trace_enabled,
+    take_action_stats, take_all_stats, trace_enabled, update_running_task,
 };
 #[cfg(feature = "profiler")]
 pub use profiler::{
-    DrawPhases, FRAME_BUDGET_FLOOR, FRAME_DURATION_BUCKETS_MS, FRAME_WORK_BUCKETS_PERCENT,
-    FrameDurationSnapshot, FrameEvent, FrameTiming, FrameTimingCollector, InputLatencySnapshot,
-    PresentTiming, RefreshIntervalFrames, UNKNOWN_REFRESH_FRAME_BUDGET, VIEW_TIMING_FLOOR,
-    ViewPhase, ViewTiming, WindowProfiler, hang, histogram_bucket_counts, journal,
-    record_frame_event,
+    DrawPhases, FRAME_BUDGET_FLOOR, FRAME_DURATION_BUCKETS_MS, FRAME_WORK_BUCKETS_PERCENT, FrameDurationSnapshot,
+    FrameEvent, FrameTiming, FrameTimingCollector, InputLatencySnapshot, PresentTiming, RefreshIntervalFrames,
+    UNKNOWN_REFRESH_FRAME_BUDGET, VIEW_TIMING_FLOOR, ViewPhase, ViewTiming, WindowProfiler, hang,
+    histogram_bucket_counts, journal, record_frame_event,
 };
 pub use refineable::{Cascade, CascadeSlot, IsEmpty, Refineable};
 pub use scene::{
-    BorderStyle, ContentMask, DrawOrder, HitboxId, MonochromeSprite, NativeViewId, PaddedBool32,
-    PaintNativeView, PaintSurface, PaintedPath, PathPaint, PolychromeSprite, Primitive,
-    PrimitiveBatch, Quad, Scene, Shadow, SpriteAnimationId, SubpixelSprite, Underline, quad_depth,
-    quad_depth_scale,
+    BorderStyle, ContentMask, DrawOrder, HitboxId, MonochromeSprite, NativeViewId, PaddedBool32, PaintNativeView,
+    PaintSurface, PaintedPath, PathPaint, PolychromeSprite, Primitive, PrimitiveBatch, Quad, Scene, Shadow,
+    SpriteAnimationId, SubpixelSprite, Underline, quad_depth, quad_depth_scale,
 };
 pub use shared_uri::SharedUri;
 pub use spring::{
-    AnimationPhase, Interpolate, SpringAnimation, SpringConfig, SpringPlayback, SpringState,
-    SpringTarget, sampled_easing,
+    AnimationPhase, Interpolate, SpringAnimation, SpringConfig, SpringPlayback, SpringState, SpringTarget,
+    sampled_easing,
 };
 pub use style::{
-    AlignContent, AlignItems, AlignSelf, BoxShadow, Display, Fill, FlexDirection, FlexWrap,
-    GridTemplate, GridTemplateMinSize, GridTemplateRefinement, HighlightStyle, JustifyContent,
-    JustifyItems, JustifySelf, ObjectFit, Overflow, Position, Style, StyleRefinement, TextOverflow,
-    TextStyle, TextStyleRefinement, Visibility, WhiteSpace, combine_highlights,
+    AlignContent, AlignItems, AlignSelf, BoxShadow, Display, Fill, FlexDirection, FlexWrap, GridTemplate,
+    GridTemplateMinSize, GridTemplateRefinement, HighlightStyle, JustifyContent, JustifyItems, JustifySelf, ObjectFit,
+    Overflow, Position, Style, StyleRefinement, TextOverflow, TextStyle, TextStyleRefinement, Visibility, WhiteSpace,
+    combine_highlights,
 };
 #[cfg(all(any(feature = "inspector", debug_assertions), not(rust_analyzer)))]
 pub use styled::styled_reflection;
 pub use styled::{
-    Styled, border_style_methods, box_shadow_style_methods, cursor_style_methods,
-    margin_style_methods, overflow_style_methods, padding_style_methods, position_style_methods,
-    visibility_style_methods,
+    Styled, border_style_methods, box_shadow_style_methods, cursor_style_methods, margin_style_methods,
+    overflow_style_methods, padding_style_methods, position_style_methods, visibility_style_methods,
 };
 pub use subscription::Subscription;
 pub use svg_renderer::{
-    ParsedSvg, RenderSvgParams, SMOOTH_SVG_SCALE_FACTOR, SvgAlphaMask, SvgRenderer, SvgSize,
-    SvgTextFont,
+    ParsedSvg, RenderSvgParams, SMOOTH_SVG_SCALE_FACTOR, SvgAlphaMask, SvgRenderer, SvgSize, SvgTextFont,
 };
 pub use taffy::{AvailableSpace, LayoutId};
 pub use text_system::{
-    Boundary, ColorBitmapSupport, ColorGlyphSupport, ColrSupport, DecorationRun, FallbackFontClass,
-    Font, FontFaceInfo, FontFallbacks, FontFamilyId, FontFeatureTag, FontFeatures, FontId,
-    FontMetrics, FontRun, FontStyle, FontWeight, GlyphId, GlyphRasterData, IndentAdjustment,
-    InvalidFontFeatureTag, LineFragment, LineLayout, LineWrapper, LineWrapperHandle, MissingGlyph,
-    MissingGlyphSink, PlacedLine, RenderGlyphParams, SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y,
-    ShapedGlyph, ShapedGlyphs, ShapedLine, ShapedLineCursor, ShapedRun, StrikethroughStyle,
+    Boundary, ColorBitmapSupport, ColorGlyphSupport, ColrSupport, DecorationRun, FallbackFontClass, Font, FontFaceInfo,
+    FontFallbacks, FontFamilyId, FontFeatureTag, FontFeatures, FontId, FontMetrics, FontRun, FontStyle, FontWeight,
+    GlyphId, GlyphRasterData, IndentAdjustment, InvalidFontFeatureTag, LineFragment, LineLayout, LineWrapper,
+    LineWrapperHandle, MissingGlyph, MissingGlyphSink, PlacedLine, RenderGlyphParams, SUBPIXEL_VARIANTS_X,
+    SUBPIXEL_VARIANTS_Y, ShapedGlyph, ShapedGlyphs, ShapedLine, ShapedLineCursor, ShapedRun, StrikethroughStyle,
     StrikethroughStyleRefinement, TextAlign, TextRun, TextSystem, TruncateFrom, UnderlineStyle,
-    UnderlineStyleRefinement, VisualRow, WindowTextSystem, WrapAffinity, WrapBoundary, WrappedLine,
-    WrappedLineLayout, font, font_name_with_fallbacks, font_name_with_fallbacks_shared,
-    underline_y_offset,
+    UnderlineStyleRefinement, VisualRow, WindowTextSystem, WrapAffinity, WrapBoundary, WrappedLine, WrappedLineLayout,
+    font, font_name_with_fallbacks, font_name_with_fallbacks_shared, underline_y_offset,
 };
 pub use transformation::{Easing, TimedTransformation, Transformation, TransformationMatrix};
 pub use util::{FutureExt, Timeout};
@@ -330,12 +292,11 @@ pub use view::{AnyView, AnyWeakView, EmptyView, View};
 #[cfg(debug_assertions)]
 pub use window::DebugBelow;
 pub use window::{
-    A11ySubtreeBuilder, AnyWindowHandle, ArenaClearNeeded, DEFAULT_ADDITIONAL_WINDOW_SIZE,
-    DEFAULT_WINDOW_SIZE, DismissEvent, DispatchEventResult, DispatchPhase, ElementId,
-    FallbackPromptRenderer, FocusOutEvent, Focusable, Hitbox, HitboxBehavior, ManagedView,
-    NativeView, PaintQuad, PendingInputStatus, PendingInputTimeoutStatus, Prompt, PromptHandle,
-    PromptResponse, RenderablePromptHandle, TooltipId, Window, WindowControlArea, WindowHandle,
-    WindowId, fallback_prompt_renderer, fill, outline, quad,
+    A11ySubtreeBuilder, AnyWindowHandle, ArenaClearNeeded, DEFAULT_ADDITIONAL_WINDOW_SIZE, DEFAULT_WINDOW_SIZE,
+    DismissEvent, DispatchEventResult, DispatchPhase, ElementId, FallbackPromptRenderer, FocusOutEvent, Focusable,
+    Hitbox, HitboxBehavior, ManagedView, NativeView, PaintQuad, PendingInputStatus, PendingInputTimeoutStatus, Prompt,
+    PromptHandle, PromptResponse, RenderablePromptHandle, TooltipId, Window, WindowControlArea, WindowHandle, WindowId,
+    fallback_prompt_renderer, fill, outline, quad,
 };
 
 #[cfg(not(target_family = "wasm"))]
@@ -353,10 +314,7 @@ mod seal {
 /// interchangeably for certain operations.
 pub trait AppContext {
     /// Create a new entity in the app context.
-    #[expect(
-        clippy::wrong_self_convention,
-        reason = "`App::new` is an ubiquitous function for creating entities"
-    )]
+    #[expect(clippy::wrong_self_convention, reason = "`App::new` is an ubiquitous function for creating entities")]
     fn new<T: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T) -> Entity<T>;
 
     /// Reserve a slot for a entity to be inserted later.
@@ -374,11 +332,7 @@ pub trait AppContext {
 
     /// Update a entity in the app context.
     #[track_caller]
-    fn update_entity<T, R>(
-        &mut self,
-        handle: &Entity<T>,
-        update: impl FnOnce(&mut T, &mut Context<T>) -> R,
-    ) -> R
+    fn update_entity<T, R>(&mut self, handle: &Entity<T>, update: impl FnOnce(&mut T, &mut Context<T>) -> R) -> R
     where
         T: 'static;
 
@@ -402,18 +356,10 @@ pub trait AppContext {
     /// rendered window that referenced the entity. Returns `None` if the
     /// entity has no current window or that window is unavailable. See
     /// [`App::with_window`] for the underlying lookup.
-    fn with_window<R>(
-        &mut self,
-        entity_id: EntityId,
-        f: impl FnOnce(&mut Window, &mut App) -> R,
-    ) -> Option<R>;
+    fn with_window<R>(&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R) -> Option<R>;
 
     /// Read a window off of the application context.
-    fn read_window<T, R>(
-        &self,
-        window: &WindowHandle<T>,
-        read: impl FnOnce(Entity<T>, &App) -> R,
-    ) -> Result<R>
+    fn read_window<T, R>(&self, window: &WindowHandle<T>, read: impl FnOnce(Entity<T>, &App) -> R) -> Result<R>
     where
         T: 'static;
 

@@ -2,8 +2,8 @@ use crate::{PlatformDispatcher, RunnableMeta};
 use async_task::Runnable;
 use futures::channel::oneshot;
 use gpui_scheduler::{
-    Clock, DedicatedOptions, LocalExecutor, Priority, Scheduler, SessionId, Task, TestScheduler,
-    Timer, spawn_dedicated_thread_with,
+    Clock, DedicatedOptions, LocalExecutor, Priority, Scheduler, SessionId, Task, TestScheduler, Timer,
+    spawn_dedicated_thread_with,
 };
 use gpui_scheduler::{Instant, SystemTime};
 #[cfg(not(target_family = "wasm"))]
@@ -51,9 +51,7 @@ impl PlatformScheduler {
     }
 
     #[cfg(feature = "profiler")]
-    pub(crate) fn foreground_runnable_counter(
-        &self,
-    ) -> crate::profiler::journal::ForegroundRunnableCounter {
+    pub(crate) fn foreground_runnable_counter(&self) -> crate::profiler::journal::ForegroundRunnableCounter {
         self.foreground_runnables.clone()
     }
 }
@@ -102,15 +100,10 @@ impl Scheduler for PlatformScheduler {
     fn schedule_local(&self, _session_id: SessionId, runnable: Runnable<RunnableMeta>) {
         #[cfg(feature = "profiler")]
         self.foreground_runnables.queued();
-        self.dispatcher
-            .dispatch_on_main_thread(runnable, Priority::default());
+        self.dispatcher.dispatch_on_main_thread(runnable, Priority::default());
     }
 
-    fn schedule_background_with_priority(
-        &self,
-        runnable: Runnable<RunnableMeta>,
-        priority: Priority,
-    ) {
+    fn schedule_background_with_priority(&self, runnable: Runnable<RunnableMeta>, priority: Priority) {
         self.dispatcher.dispatch(runnable, priority);
     }
 
@@ -126,10 +119,7 @@ impl Scheduler for PlatformScheduler {
         // Create a runnable that will send the completion signal
         let location = std::panic::Location::caller();
         let (runnable, _task) = async_task::Builder::new()
-            .metadata(RunnableMeta {
-                location,
-                spawned: gpui_scheduler::SpawnTime(Instant::now()),
-            })
+            .metadata(RunnableMeta { location, spawned: gpui_scheduler::SpawnTime(Instant::now()) })
             .spawn(
                 move |_| async move {
                     let _ = tx.send(());
@@ -150,10 +140,7 @@ impl Scheduler for PlatformScheduler {
     fn spawn_dedicated(
         self: Arc<Self>,
         f: Box<
-            dyn FnOnce(
-                    LocalExecutor,
-                )
-                    -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
+            dyn FnOnce(LocalExecutor) -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
                 + Send
                 + 'static,
         >,
@@ -165,10 +152,7 @@ impl Scheduler for PlatformScheduler {
         self: Arc<Self>,
         options: DedicatedOptions,
         f: Box<
-            dyn FnOnce(
-                    LocalExecutor,
-                )
-                    -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
+            dyn FnOnce(LocalExecutor) -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
                 + Send
                 + 'static,
         >,
@@ -229,10 +213,7 @@ mod tests {
     fn platform_executors_share_scheduler() {
         let foreground = crate::ForegroundExecutor::new(Arc::new(SmokeDispatcher));
         let background = foreground.background_executor();
-        assert!(Arc::ptr_eq(
-            foreground.as_ref().scheduler(),
-            background.as_ref().scheduler(),
-        ));
+        assert!(Arc::ptr_eq(foreground.as_ref().scheduler(), background.as_ref().scheduler(),));
     }
 
     #[test]
@@ -247,17 +228,12 @@ mod tests {
         let second = futures::executor::block_on(second);
 
         assert_eq!(first, second, "tasks must share the dedicated thread");
-        assert_ne!(
-            first,
-            std::thread::current().id(),
-            "dedicated tasks must not run on the spawning thread"
-        );
+        assert_ne!(first, std::thread::current().id(), "dedicated tasks must not run on the spawning thread");
     }
 
     #[test]
     fn spawn_dedicated_runs_on_a_real_separate_thread() {
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
         let task = background.spawn_dedicated(|_executor| async move {
             let thread_id_before = std::thread::current().id();
             futures::future::ready(()).await;
@@ -267,17 +243,12 @@ mod tests {
         });
         let (dedicated_thread_id, message) = futures::executor::block_on(task);
         assert_eq!(message, "ran");
-        assert_ne!(
-            dedicated_thread_id,
-            std::thread::current().id(),
-            "dedicated future ran on the test thread"
-        );
+        assert_ne!(dedicated_thread_id, std::thread::current().id(), "dedicated future ran on the test thread");
     }
 
     #[test]
     fn dedicated_builder_names_the_thread() {
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
         let task = background
             .dedicated()
             .name("named-dedicated")
@@ -294,8 +265,7 @@ mod tests {
         use std::cell::RefCell;
         use std::rc::Rc;
 
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
         let task = background.spawn_dedicated(|_executor| async move {
             let state = Rc::new(RefCell::new(0_i32));
             for _ in 0..3 {
@@ -312,8 +282,7 @@ mod tests {
         use parking_lot::Mutex;
         use std::sync::mpsc;
 
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
 
         let (started_tx, started_rx) = mpsc::channel::<()>();
         let (after_park_tx, after_park_rx) = mpsc::channel::<()>();
@@ -323,23 +292,17 @@ mod tests {
             let observed_post_await_write = observed_post_await_write.clone();
             background.spawn_dedicated(move |_executor| async move {
                 // Announce that the future is live on the dedicated thread.
-                started_tx
-                    .send(())
-                    .expect("started signal must be received");
+                started_tx.send(()).expect("started signal must be received");
                 // Park forever. Dropping the `Task` must cancel us here so
                 // the code below this `await` never runs.
                 futures::future::pending::<()>().await;
                 *observed_post_await_write.lock() = true;
-                after_park_tx
-                    .send(())
-                    .expect("after-park signal must be received");
+                after_park_tx.send(()).expect("after-park signal must be received");
             })
         };
 
         // Wait until the dedicated future is actually parked at the await.
-        started_rx
-            .recv_timeout(Duration::from_secs(2))
-            .expect("dedicated future failed to start");
+        started_rx.recv_timeout(Duration::from_secs(2)).expect("dedicated future failed to start");
 
         // Drop the root Task: this must cancel the future.
         drop(task);
@@ -347,15 +310,10 @@ mod tests {
         // If cancellation works, the future never advances past `pending`,
         // so this recv must time out.
         assert!(
-            after_park_rx
-                .recv_timeout(Duration::from_millis(100))
-                .is_err(),
+            after_park_rx.recv_timeout(Duration::from_millis(100)).is_err(),
             "dedicated future advanced past the await after its Task was dropped"
         );
-        assert!(
-            !*observed_post_await_write.lock(),
-            "dedicated future ran code past the cancellation point"
-        );
+        assert!(!*observed_post_await_write.lock(), "dedicated future ran code past the cancellation point");
     }
 
     #[test]
@@ -375,8 +333,7 @@ mod tests {
             }
         }
 
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
         let (started_tx, started_rx) = mpsc::channel::<std::thread::ThreadId>();
         let (drop_tx, drop_rx) = mpsc::channel::<std::thread::ThreadId>();
 
@@ -385,21 +342,14 @@ mod tests {
             // its state is dropped on the dedicated thread, this guard's
             // `Drop` fires and reports the thread id it ran on.
             let _guard = DropSignal { tx: Some(drop_tx) };
-            started_tx
-                .send(std::thread::current().id())
-                .expect("started signal must be received");
+            started_tx.send(std::thread::current().id()).expect("started signal must be received");
             // Future returns immediately. The dedicated thread should then
             // drop the future (firing _guard), exit the recv loop, and exit.
         });
 
-        let dedicated_thread_id = started_rx
-            .recv_timeout(Duration::from_secs(2))
-            .expect("dedicated future failed to start");
-        assert_ne!(
-            dedicated_thread_id,
-            std::thread::current().id(),
-            "dedicated future ran on the test thread"
-        );
+        let dedicated_thread_id =
+            started_rx.recv_timeout(Duration::from_secs(2)).expect("dedicated future failed to start");
+        assert_ne!(dedicated_thread_id, std::thread::current().id(), "dedicated future ran on the test thread");
 
         // Drive the root task to completion so its body finishes.
         futures::executor::block_on(task);
@@ -420,8 +370,7 @@ mod tests {
     fn spawn_dedicated_detached_child_outlives_root() {
         use std::sync::mpsc;
 
-        let background =
-            BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
+        let background = BackgroundExecutor::new(Arc::new(PlatformScheduler::new(Arc::new(SmokeDispatcher))));
 
         // `gate_rx` lets the detached child park until the test explicitly
         // releases it — after we've already observed the root completing.
@@ -436,12 +385,8 @@ mod tests {
                     // this session, so blocking the only future on it is
                     // fine — this is the property `spawn_dedicated` is
                     // designed to provide.
-                    gate_rx
-                        .recv()
-                        .expect("gate sender dropped before child resumed");
-                    child_done_tx
-                        .send(std::thread::current().id())
-                        .expect("child_done receiver dropped");
+                    gate_rx.recv().expect("gate sender dropped before child resumed");
+                    child_done_tx.send(std::thread::current().id()).expect("child_done receiver dropped");
                 })
                 .detach();
             // Root finishes here. The detached child must keep the
@@ -453,9 +398,7 @@ mod tests {
         // Negative assertion: the child has not finished, because the gate
         // hasn't been released yet.
         assert!(
-            child_done_rx
-                .recv_timeout(Duration::from_millis(50))
-                .is_err(),
+            child_done_rx.recv_timeout(Duration::from_millis(50)).is_err(),
             "detached child finished before being released"
         );
 

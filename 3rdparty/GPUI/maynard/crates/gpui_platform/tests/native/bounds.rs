@@ -5,8 +5,8 @@ use crate::{
 };
 use futures::channel::oneshot;
 use gpui::{
-    AppContext, AsyncApp, Bounds, EmptyView, Pixels, Size, TitlebarOptions, Window, WindowBounds,
-    WindowHandle, WindowOptions, point, px, size,
+    AppContext, AsyncApp, Bounds, EmptyView, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    WindowOptions, point, px, size,
 };
 
 #[test]
@@ -24,24 +24,14 @@ async fn explicit_size_applies_to_the_initial_frame(cx: &mut AsyncApp) {
     .await
     .unwrap();
     let (actual, scale) = initial.await.unwrap();
-    assert_eq!(
-        actual.to_device_pixels(scale),
-        requested.to_device_pixels(scale)
-    );
+    assert_eq!(actual.to_device_pixels(scale), requested.to_device_pixels(scale));
 }
 
 #[test]
 async fn windowed_bounds_describe_the_open_frame(cx: &mut AsyncApp) {
     let handle = open_window(cx).await;
-    let (frame, restore, viewport) = handle
-        .update(cx, |_, window, _| {
-            (
-                window.bounds(),
-                window.window_bounds(),
-                window.viewport_size(),
-            )
-        })
-        .unwrap();
+    let (frame, restore, viewport) =
+        handle.update(cx, |_, window, _| (window.bounds(), window.window_bounds(), window.viewport_size())).unwrap();
     // The compositor controls placement, and the frame may include native decorations.
     assert_eq!(restore, WindowBounds::Windowed(frame));
     assert!(viewport.width > px(0.) && viewport.height > px(0.));
@@ -52,18 +42,12 @@ async fn windowed_bounds_describe_the_open_frame(cx: &mut AsyncApp) {
 async fn small_frame_uses_the_platform_viewport(cx: &mut AsyncApp) {
     // Leave room for a native titlebar even on platforms that don't clamp the frame.
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-            point(px(40.), px(40.)),
-            size(px(320.), px(64.)),
-        ))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(40.), px(40.)), size(px(320.), px(64.))))),
         ..window_options()
     };
     let handle = open_with_options(options, cx).await;
-    let (viewport, native) = handle
-        .update(cx, |_, window, _| {
-            (window.viewport_size(), window.visual_viewport_bounds().size)
-        })
-        .unwrap();
+    let (viewport, native) =
+        handle.update(cx, |_, window, _| (window.viewport_size(), window.visual_viewport_bounds().size)).unwrap();
     assert_eq!(viewport, native);
     assert!(viewport.width > px(0.) && viewport.height > px(0.));
 }
@@ -89,38 +73,17 @@ async fn change_size(
     .await;
     assert_eq!(restore, WindowBounds::Windowed(frame));
     // A later notification in the same dispatch must not restore a stale size.
-    let (actual, scale) = handle
-        .update(cx, |_, window, _| (measure(window), window.scale_factor()))
-        .unwrap();
-    assert_eq!(
-        actual.to_device_pixels(scale),
-        requested.to_device_pixels(scale)
-    );
+    let (actual, scale) = handle.update(cx, |_, window, _| (measure(window), window.scale_factor())).unwrap();
+    assert_eq!(actual.to_device_pixels(scale), requested.to_device_pixels(scale));
 }
 
 #[test]
 async fn resize_updates_viewport_with_and_without_a_titlebar(cx: &mut AsyncApp) {
     for titlebar in [None, Some(TitlebarOptions::default())] {
-        let handle = open_with_options(
-            WindowOptions {
-                titlebar,
-                ..window_options()
-            },
-            cx,
-        )
-        .await;
+        let handle = open_with_options(WindowOptions { titlebar, ..window_options() }, cx).await;
         let requested = size(px(480.), px(320.));
-        change_size(
-            handle,
-            requested,
-            Window::viewport_size,
-            |window| window.resize(requested),
-            cx,
-        )
-        .await;
-        handle
-            .update(cx, |_, window, _| window.remove_window())
-            .unwrap();
+        change_size(handle, requested, Window::viewport_size, |window| window.resize(requested), cx).await;
+        handle.update(cx, |_, window, _| window.remove_window()).unwrap();
     }
 }
 
@@ -129,11 +92,7 @@ async fn successive_resize_bursts_apply_the_last_request(cx: &mut AsyncApp) {
     let handle = open_window(cx).await;
     // Backends can coalesce intermediate sizes. Wait for each burst to finish
     // before reversing direction on the same window.
-    let mut sizes = [
-        size(px(400.), px(280.)),
-        size(px(480.), px(320.)),
-        size(px(560.), px(400.)),
-    ];
+    let mut sizes = [size(px(400.), px(280.)), size(px(480.), px(320.)), size(px(560.), px(400.))];
     for _ in 0..2 {
         change_size(
             handle,
@@ -155,52 +114,25 @@ async fn successive_resize_bursts_apply_the_last_request(cx: &mut AsyncApp) {
 async fn set_bounds_round_trips_through_reopening(cx: &mut AsyncApp) {
     let handle = open_window(cx).await;
     let requested = Bounds::new(point(px(80.), px(80.)), size(px(520.), px(360.)));
-    change_size(
-        handle,
-        requested.size,
-        |window| window.bounds().size,
-        |window| window.set_bounds(requested, None),
-        cx,
-    )
-    .await;
+    change_size(handle, requested.size, |window| window.bounds().size, |window| window.set_bounds(requested, None), cx)
+        .await;
     let (frame, saved, display_id, scale) = handle
         .update(cx, |_, window, cx| {
             let display_id = window.display(cx).map(|display| display.id());
             window.remove_window();
-            (
-                window.bounds(),
-                window.window_bounds(),
-                display_id,
-                window.scale_factor(),
-            )
+            (window.bounds(), window.window_bounds(), display_id, window.scale_factor())
         })
         .unwrap();
     assert_eq!(saved, WindowBounds::Windowed(frame));
-    let reopened = open_with_options(
-        WindowOptions {
-            window_bounds: Some(saved),
-            display_id,
-            ..window_options()
-        },
-        cx,
-    )
-    .await;
+    let reopened =
+        open_with_options(WindowOptions { window_bounds: Some(saved), display_id, ..window_options() }, cx).await;
     let restored = reopened.update(cx, |_, window, _| window.bounds()).unwrap();
     // Wayland owns placement and X11 window managers can override it.
-    assert_eq!(
-        restored.size.to_device_pixels(scale),
-        frame.size.to_device_pixels(scale)
-    );
+    assert_eq!(restored.size.to_device_pixels(scale), frame.size.to_device_pixels(scale));
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
-        assert_eq!(
-            frame.to_device_pixels(scale),
-            requested.to_device_pixels(scale)
-        );
-        assert_eq!(
-            restored.to_device_pixels(scale),
-            frame.to_device_pixels(scale)
-        );
+        assert_eq!(frame.to_device_pixels(scale), requested.to_device_pixels(scale));
+        assert_eq!(restored.to_device_pixels(scale), frame.to_device_pixels(scale));
     }
 }
 
@@ -211,14 +143,8 @@ async fn mapped_window_accepts_a_new_frame_size(cx: &mut AsyncApp) {
     let mut requested = initial;
     requested.size = size(px(480.), px(320.));
     for frame in [requested, initial] {
-        change_size(
-            handle,
-            frame.size,
-            |window| window.bounds().size,
-            |window| window.set_bounds(frame, None),
-            cx,
-        )
-        .await;
+        change_size(handle, frame.size, |window| window.bounds().size, |window| window.set_bounds(frame, None), cx)
+            .await;
     }
 }
 
@@ -237,8 +163,5 @@ async fn disconnected_display_does_not_change_bounds(cx: &mut AsyncApp) {
         .unwrap();
     // Both backends queue placement on the foreground executor.
     cx.foreground_executor().spawn(async {}).await;
-    assert_eq!(
-        handle.update(cx, |_, window, _| window.bounds()).unwrap(),
-        before
-    );
+    assert_eq!(handle.update(cx, |_, window, _| window.bounds()).unwrap(), before);
 }

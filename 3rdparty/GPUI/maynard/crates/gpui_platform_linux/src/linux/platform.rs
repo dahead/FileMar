@@ -25,14 +25,13 @@ use gpui_util::{ResultExt as _, new_std_command};
 use xkbcommon::xkb::{self, Keycode, Keysym, State};
 
 use crate::linux::{
-    Backend, DisplayConnection, HeadlessConnection, LinuxDispatcher, PriorityQueueCalloopReceiver,
-    select_backend,
+    Backend, DisplayConnection, HeadlessConnection, LinuxDispatcher, PriorityQueueCalloopReceiver, select_backend,
 };
 use gpui::{
-    ActivityGuard, AnyWindowHandle, ClipboardImagePreferences, ClipboardItem, CursorStyle,
-    ForegroundExecutor, GraphicalEnvironment, PathPromptOptions, Platform, PlatformDisplay,
-    PlatformKeyboardLayout, PlatformTextSystem, PlatformWindow, PowerMode, Result, RunnableVariant,
-    Task, WindowAppearance, WindowButtonLayout, WindowParams, WindowingModes, WindowingRequest,
+    ActivityGuard, AnyWindowHandle, ClipboardImagePreferences, ClipboardItem, CursorStyle, ForegroundExecutor,
+    GraphicalEnvironment, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformTextSystem,
+    PlatformWindow, PowerMode, Result, RunnableVariant, Task, WindowAppearance, WindowButtonLayout, WindowParams,
+    WindowingModes, WindowingRequest,
 };
 #[cfg(any(feature = "wayland", feature = "x11"))]
 use gpui::{BackgroundExecutor, Pixels, Point, px};
@@ -49,8 +48,7 @@ pub(crate) const DOUBLE_CLICK_DISTANCE: Pixels = px(5.0);
 pub(crate) const KEYRING_LABEL: &str = "zed-github-account";
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
-const FILE_PICKER_PORTAL_MISSING: &str =
-    "Couldn't open file picker due to missing xdg-desktop-portal implementation.";
+const FILE_PICKER_PORTAL_MISSING: &str = "Couldn't open file picker due to missing xdg-desktop-portal implementation.";
 
 #[derive(Default)]
 pub(crate) struct PlatformHandlers {
@@ -67,10 +65,7 @@ pub(crate) struct PlatformHandlers {
 
 /// A system power change, forwarded from D-Bus to the client's event loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(all(target_os = "linux", any(feature = "wayland", feature = "x11"))),
-    allow(dead_code)
-)]
+#[cfg_attr(not(all(target_os = "linux", any(feature = "wayland", feature = "x11"))), allow(dead_code))]
 pub(crate) enum SystemPowerEvent {
     Sleep,
     Wake,
@@ -93,10 +88,7 @@ pub(crate) struct LinuxCommon {
     pub(crate) signal: LoopSignal,
     app_name: Option<String>,
     system_notifications: crate::linux::system_notifications::SystemNotificationState,
-    #[cfg_attr(
-        not(all(target_os = "linux", any(feature = "wayland", feature = "x11"))),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(all(target_os = "linux", any(feature = "wayland", feature = "x11"))), allow(dead_code))]
     power_sender: Sender<SystemPowerEvent>,
     /// Listens for logind's sleep and wake signals once a sleep or wake callback is registered.
     #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
@@ -114,11 +106,7 @@ pub(crate) struct LinuxCommon {
 impl LinuxCommon {
     pub(crate) fn new(
         signal: LoopSignal,
-    ) -> (
-        Self,
-        PriorityQueueCalloopReceiver<RunnableVariant>,
-        calloop::channel::Channel<SystemPowerEvent>,
-    ) {
+    ) -> (Self, PriorityQueueCalloopReceiver<RunnableVariant>, calloop::channel::Channel<SystemPowerEvent>) {
         let (main_sender, main_receiver) = PriorityQueueCalloopReceiver::new();
         let (power_sender, power_receiver) = calloop::channel::channel();
 
@@ -143,8 +131,7 @@ impl LinuxCommon {
             callbacks,
             signal,
             app_name: None,
-            system_notifications: crate::linux::system_notifications::SystemNotificationState::new(
-            ),
+            system_notifications: crate::linux::system_notifications::SystemNotificationState::new(),
             power_sender,
             #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
             power_event_listener: None,
@@ -225,10 +212,7 @@ impl LinuxCommon {
             }
             common.power_mode = mode;
         }
-        fn slot(
-            callbacks: &mut PlatformHandlers,
-            event: SystemPowerEvent,
-        ) -> &mut Option<Box<dyn FnMut()>> {
+        fn slot(callbacks: &mut PlatformHandlers, event: SystemPowerEvent) -> &mut Option<Box<dyn FnMut()>> {
             match event {
                 SystemPowerEvent::Sleep => &mut callbacks.system_sleep,
                 SystemPowerEvent::Wake => &mut callbacks.system_wake,
@@ -249,9 +233,7 @@ impl LinuxCommon {
 }
 
 #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
-async fn listen_for_system_power_events(
-    power_sender: Sender<SystemPowerEvent>,
-) -> anyhow::Result<()> {
+async fn listen_for_system_power_events(power_sender: Sender<SystemPowerEvent>) -> anyhow::Result<()> {
     use futures::StreamExt as _;
 
     let connection = ashpd::zbus::Connection::system().await?;
@@ -265,11 +247,8 @@ async fn listen_for_system_power_events(
     let mut sleep_events = proxy.receive_signal("PrepareForSleep").await?;
 
     while let Some(message) = sleep_events.next().await {
-        let event = if message.body().deserialize::<bool>()? {
-            SystemPowerEvent::Sleep
-        } else {
-            SystemPowerEvent::Wake
-        };
+        let event =
+            if message.body().deserialize::<bool>()? { SystemPowerEvent::Sleep } else { SystemPowerEvent::Wake };
         power_sender.send(event).ok();
     }
 
@@ -356,23 +335,17 @@ impl LinuxPlatform {
             .take()
             .unwrap_or_else(|| WindowingRequest::Windowed(GraphicalEnvironment::detect()));
         // Dropped unused when starting headless, closing any inherited `WAYLAND_SOCKET`.
-        let startup = self
-            .startup_environment
-            .borrow_mut()
-            .take()
-            .unwrap_or_default();
+        let startup = self.startup_environment.borrow_mut().take().unwrap_or_default();
         let backend = match &request {
             WindowingRequest::Headless => None,
             WindowingRequest::Windowed(environment) => {
-                select_backend(self.allowed_modes, environment)
-                    .map(|backend| (backend, environment))
+                select_backend(self.allowed_modes, environment).map(|backend| (backend, environment))
             }
         };
         match backend {
             Some((backend, environment)) => {
-                let connection = self
-                    .connect(backend, environment, startup)
-                    .unwrap_or_else(|error| panic!("{error:#}"));
+                let connection =
+                    self.connect(backend, environment, startup).unwrap_or_else(|error| panic!("{error:#}"));
                 self.replace_connection(connection);
             }
             None => assert!(
@@ -409,26 +382,19 @@ impl LinuxPlatform {
         match backend {
             #[cfg(feature = "wayland")]
             Backend::Wayland => {
-                let activation_token = environment
-                    .activation_token
-                    .clone()
-                    .or(startup.activation_token);
-                Ok(DisplayConnection::Wayland(
-                    crate::linux::WaylandConnection::attach(
-                        loop_handle,
-                        common,
-                        environment,
-                        startup.wayland_socket,
-                        activation_token,
-                    )?,
-                ))
+                let activation_token = environment.activation_token.clone().or(startup.activation_token);
+                Ok(DisplayConnection::Wayland(crate::linux::WaylandConnection::attach(
+                    loop_handle,
+                    common,
+                    environment,
+                    startup.wayland_socket,
+                    activation_token,
+                )?))
             }
             #[cfg(feature = "x11")]
-            Backend::X11 => Ok(DisplayConnection::X11(crate::linux::X11Connection::attach(
-                loop_handle,
-                common,
-                environment,
-            )?)),
+            Backend::X11 => {
+                Ok(DisplayConnection::X11(crate::linux::X11Connection::attach(loop_handle, common, environment)?))
+            }
         }
     }
 
@@ -439,12 +405,7 @@ impl LinuxPlatform {
         drop(previous);
         // The app caches the keyboard layout and the displays, which belong to
         // the connection.
-        let callback = self
-            .common
-            .borrow_mut()
-            .callbacks
-            .keyboard_layout_change
-            .take();
+        let callback = self.common.borrow_mut().callbacks.keyboard_layout_change.take();
         if let Some(mut callback) = callback {
             callback();
             let mut common = self.common.borrow_mut();
@@ -456,11 +417,7 @@ impl LinuxPlatform {
         let callback = self.common.borrow_mut().callbacks.displays_changed.take();
         if let Some(mut callback) = callback {
             callback();
-            self.common
-                .borrow_mut()
-                .callbacks
-                .displays_changed
-                .get_or_insert(callback);
+            self.common.borrow_mut().callbacks.displays_changed.get_or_insert(callback);
         }
     }
 
@@ -481,14 +438,10 @@ impl LinuxPlatform {
                     self.replace_connection(DisplayConnection::Headless(HeadlessConnection::new()));
                     Ok(())
                 }
-                WindowingRequest::Windowed(environment) => {
-                    select_backend(self.allowed_modes, &environment)
-                        .context("the environment names no allowed Wayland or X11 display server")
-                        .and_then(|backend| {
-                            self.connect(backend, &environment, StartupEnvironment::default())
-                        })
-                        .map(|connection| self.replace_connection(connection))
-                }
+                WindowingRequest::Windowed(environment) => select_backend(self.allowed_modes, &environment)
+                    .context("the environment names no allowed Wayland or X11 display server")
+                    .and_then(|backend| self.connect(backend, &environment, StartupEnvironment::default()))
+                    .map(|connection| self.replace_connection(connection)),
             }
         };
         self.pending_mode.borrow_mut().take();
@@ -500,19 +453,12 @@ impl LinuxPlatform {
     /// Validates a requested switch, then leaves it for the event loop to apply.
     fn request_mode(&self, mode: WindowingRequest) -> Task<anyhow::Result<()>> {
         if self.pending_mode.borrow().is_some() {
-            return Task::ready(Err(anyhow!(
-                "a display mode transition is already in progress"
-            )));
+            return Task::ready(Err(anyhow!("a display mode transition is already in progress")));
         }
         let is_headless = self.connection.borrow().is_headless();
         match &mode {
-            WindowingRequest::Headless
-                if !self.allowed_modes.contains(WindowingModes::HEADLESS) =>
-            {
-                return Task::ready(Err(anyhow!(
-                    "{:?} does not allow headless mode",
-                    self.allowed_modes
-                )));
+            WindowingRequest::Headless if !self.allowed_modes.contains(WindowingModes::HEADLESS) => {
+                return Task::ready(Err(anyhow!("{:?} does not allow headless mode", self.allowed_modes)));
             }
             WindowingRequest::Headless if is_headless => {
                 return Task::ready(Err(anyhow!("already headless")));
@@ -540,10 +486,7 @@ impl LinuxPlatform {
         // applied after its first iteration.
         self.common.borrow().signal.wakeup();
         self.common.borrow().foreground_executor.spawn(async move {
-            receiver
-                .await
-                .map_err(|_| anyhow!("display mode transition was canceled"))
-                .and_then(|result| result)
+            receiver.await.map_err(|_| anyhow!("display mode transition was canceled")).and_then(|result| result)
         })
     }
 }
@@ -559,11 +502,7 @@ impl Drop for LinuxPlatform {
 impl Platform for LinuxPlatform {
     fn platform_info(&self) -> gpui::PlatformInfo {
         gpui::PlatformInfo {
-            os: if cfg!(target_os = "freebsd") {
-                gpui::OperatingSystem::FreeBsd
-            } else {
-                gpui::OperatingSystem::Linux
-            },
+            os: if cfg!(target_os = "freebsd") { gpui::OperatingSystem::FreeBsd } else { gpui::OperatingSystem::Linux },
             target: gpui::PlatformTarget::Native,
         }
     }
@@ -615,9 +554,7 @@ impl Platform for LinuxPlatform {
 
     #[cfg(not(any(feature = "wayland", feature = "x11")))]
     fn prevent_idle_sleep(&self, reason: &str) -> Task<Result<ActivityGuard>> {
-        Task::ready(Err(anyhow!(
-            "Idle sleep prevention for {reason:?} requires a Linux windowing backend"
-        )))
+        Task::ready(Err(anyhow!("Idle sleep prevention for {reason:?} requires a Linux windowing backend")))
     }
 
     #[cfg(any(feature = "wayland", feature = "x11"))]
@@ -629,29 +566,19 @@ impl Platform for LinuxPlatform {
                 let executor = executor.clone();
                 let reason = reason.to_owned();
                 async move {
-                    guard_tx
-                        .send(inhibit_idle_sleep(reason, executor).await)
-                        .ok();
+                    guard_tx.send(inhibit_idle_sleep(reason, executor).await).ok();
                 }
             })
             .detach();
-        executor
-            .clone()
-            .spawn(async move { await_idle_sleep_prevention(guard_rx, &executor).await })
+        executor.clone().spawn(async move { await_idle_sleep_prevention(guard_rx, &executor).await })
     }
 
     fn run(&self, on_finish_launching: Box<dyn FnOnce()>) {
         self.connect_initially();
         on_finish_launching();
 
-        let mut event_loop = self
-            .event_loop
-            .borrow_mut()
-            .take()
-            .expect("App is already running");
-        event_loop
-            .run(None, &mut (), |_| self.apply_pending_mode())
-            .log_err();
+        let mut event_loop = self.event_loop.borrow_mut().take().expect("App is already running");
+        event_loop.run(None, &mut (), |_| self.apply_pending_mode()).log_err();
 
         let quit = self.with_common(|common| common.callbacks.quit.take());
         if let Some(mut fun) = quit {
@@ -713,10 +640,7 @@ impl Platform for LinuxPlatform {
             "$app_path" "$@"
             "#;
 
-        #[allow(
-            clippy::disallowed_methods,
-            reason = "We are restarting ourselves, using std command thus is fine"
-        )]
+        #[allow(clippy::disallowed_methods, reason = "We are restarting ourselves, using std command thus is fine")]
         let restart_process = new_std_command("/usr/bin/env")
             .arg("bash")
             .arg("-c")
@@ -761,11 +685,7 @@ impl Platform for LinuxPlatform {
         self.connection.borrow().window_stack()
     }
 
-    fn open_window(
-        &self,
-        handle: AnyWindowHandle,
-        options: WindowParams,
-    ) -> anyhow::Result<Box<dyn PlatformWindow>> {
+    fn open_window(&self, handle: AnyWindowHandle, options: WindowParams) -> anyhow::Result<Box<dyn PlatformWindow>> {
         let window_bounds = options.window_bounds;
         let window = self.connection.borrow().open_window(handle, options)?;
         match window_bounds {
@@ -784,10 +704,7 @@ impl Platform for LinuxPlatform {
         self.with_common(|common| common.callbacks.open_urls = Some(callback));
     }
 
-    fn prompt_for_paths(
-        &self,
-        options: PathPromptOptions,
-    ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
+    fn prompt_for_paths(&self, options: PathPromptOptions) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
         let (done_tx, done_rx) = oneshot::channel();
 
         #[cfg(not(any(feature = "wayland", feature = "x11")))]
@@ -799,11 +716,7 @@ impl Platform for LinuxPlatform {
         #[cfg(any(feature = "wayland", feature = "x11"))]
         self.foreground_executor()
             .spawn(async move {
-                let title = if options.directories {
-                    "Open Folder"
-                } else {
-                    "Open File"
-                };
+                let title = if options.directories { "Open Folder" } else { "Open File" };
 
                 let request = match ashpd::desktop::file_chooser::OpenFileRequest::default()
                     .identifier(identifier.await)
@@ -864,13 +777,12 @@ impl Platform for LinuxPlatform {
                 let suggested_name = suggested_name.map(|s| s.to_owned());
 
                 async move {
-                    let mut request_builder =
-                        ashpd::desktop::file_chooser::SaveFileRequest::default()
-                            .identifier(identifier.await)
-                            .modal(true)
-                            .title("Save File")
-                            .current_folder(directory)
-                            .expect("pathbuf should not be nul terminated");
+                    let mut request_builder = ashpd::desktop::file_chooser::SaveFileRequest::default()
+                        .identifier(identifier.await)
+                        .modal(true)
+                        .title("Save File")
+                        .current_folder(directory)
+                        .expect("pathbuf should not be nul terminated");
 
                     if let Some(suggested_name) = suggested_name {
                         request_builder = request_builder.current_name(suggested_name.as_str());
@@ -948,10 +860,7 @@ impl Platform for LinuxPlatform {
         #[cfg(any(feature = "wayland", feature = "x11"))]
         self.foreground_executor()
             .spawn(async move {
-                let request = ashpd::desktop::Color::pick()
-                    .identifier(identifier.await)
-                    .send()
-                    .await;
+                let request = ashpd::desktop::Color::pick().identifier(identifier.await).send().await;
                 let result = match request.and_then(|request| request.response()) {
                     Ok(color) => Ok(Some(gpui::Rgba {
                         r: color.red() as f32,
@@ -983,10 +892,7 @@ impl Platform for LinuxPlatform {
                 if let Some(environment) = environment {
                     environment.apply_to(&mut command);
                 }
-                #[allow(
-                    clippy::disallowed_methods,
-                    reason = "running on a background thread, so blocking is fine"
-                )]
+                #[allow(clippy::disallowed_methods, reason = "running on a background thread, so blocking is fine")]
                 command.status().context("invoking xdg-open").log_err();
             })
             .detach();
@@ -1037,10 +943,7 @@ impl Platform for LinuxPlatform {
         Task::ready(())
     }
 
-    fn on_system_notification_response(
-        &self,
-        callback: Box<dyn FnMut(gpui::SystemNotificationResponse)>,
-    ) {
+    fn on_system_notification_response(&self, callback: Box<dyn FnMut(gpui::SystemNotificationResponse)>) {
         self.with_common(|common| {
             let executor = common.foreground_executor.clone();
             common.system_notifications.on_response(&executor, callback)
@@ -1054,9 +957,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn path_for_auxiliary_executable(&self, _name: &str) -> Result<PathBuf> {
-        Err(anyhow::Error::msg(
-            "Platform<LinuxPlatform>::path_for_auxiliary_executable is not implemented yet",
-        ))
+        Err(anyhow::Error::msg("Platform<LinuxPlatform>::path_for_auxiliary_executable is not implemented yet"))
     }
 
     fn set_cursor_style(&self, style: CursorStyle) {
@@ -1083,14 +984,7 @@ impl Platform for LinuxPlatform {
         executor.spawn(async move {
             let keyring = oo7::Keyring::new().await?;
             keyring.unlock().await?;
-            keyring
-                .create_item(
-                    KEYRING_LABEL,
-                    &vec![("url", &url), ("username", &username)],
-                    password,
-                    true,
-                )
-                .await?;
+            keyring.create_item(KEYRING_LABEL, &vec![("url", &url), ("username", &username)], password, true).await?;
             Ok(())
         })
     }
@@ -1107,9 +1001,7 @@ impl Platform for LinuxPlatform {
             for item in items.into_iter() {
                 if item.label().await.is_ok_and(|label| label == KEYRING_LABEL) {
                     let attributes = item.attributes().await?;
-                    let username = attributes
-                        .get("username")
-                        .context("Cannot find username in stored credentials")?;
+                    let username = attributes.get("username").context("Cannot find username in stored credentials")?;
                     item.unlock().await?;
                     let secret = item.secret().await?;
 
@@ -1181,15 +1073,11 @@ impl Platform for LinuxPlatform {
     }
 
     fn read_from_primary(&self) -> Option<ClipboardItem> {
-        self.connection
-            .borrow()
-            .read_from_primary(&self.clipboard_image_preferences.borrow())
+        self.connection.borrow().read_from_primary(&self.clipboard_image_preferences.borrow())
     }
 
     fn read_from_clipboard(&self) -> Option<ClipboardItem> {
-        self.connection
-            .borrow()
-            .read_from_clipboard(&self.clipboard_image_preferences.borrow())
+        self.connection.borrow().read_from_clipboard(&self.clipboard_image_preferences.borrow())
     }
 
     fn add_recent_document(&self, _path: &Path) {}
@@ -1231,12 +1119,7 @@ pub(super) fn open_uri_internal(
     if let Some(uri) = ashpd::Uri::parse(uri).log_err() {
         executor
             .spawn(async move {
-                let opened = run_open_commands(
-                    uri.as_str().as_ref(),
-                    activation_token.as_deref(),
-                    &environment,
-                )
-                .await;
+                let opened = run_open_commands(uri.as_str().as_ref(), activation_token.as_deref(), &environment).await;
                 if !opened {
                     match ashpd::desktop::open_uri::OpenFileRequest::default()
                         .activation_token(activation_token.map(ashpd::ActivationToken::from))
@@ -1274,17 +1157,8 @@ pub(super) fn reveal_path_internal(
                     Ok(_) => return,
                     Err(e) => log::error!("Failed to open with dbus: {}", e),
                 }
-                let directory = if path.is_dir() {
-                    path.as_path()
-                } else {
-                    path.parent().unwrap_or(Path::new(""))
-                };
-                run_open_commands(
-                    directory.as_os_str(),
-                    activation_token.as_deref(),
-                    &environment,
-                )
-                .await;
+                let directory = if path.is_dir() { path.as_path() } else { path.parent().unwrap_or(Path::new("")) };
+                run_open_commands(directory.as_os_str(), activation_token.as_deref(), &environment).await;
             }
         })
         .detach();
@@ -1307,10 +1181,7 @@ pub(super) fn new_xkb_context() -> anyhow::Result<xkb::Context> {
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
 fn validate_xkb_context(context: xkb::Context) -> anyhow::Result<xkb::Context> {
-    ensure!(
-        !context.get_raw_ptr().is_null(),
-        "libxkbcommon failed to create an XKB context"
-    );
+    ensure!(!context.get_raw_ptr().is_null(), "libxkbcommon failed to create an XKB context");
     Ok(context)
 }
 
@@ -1323,13 +1194,8 @@ pub(super) fn get_xkb_compose_state(cx: &xkb::Context) -> Option<xkb::compose::S
     locales.push(OsString::from("C"));
     let mut state: Option<xkb::compose::State> = None;
     for locale in locales {
-        if let Ok(table) =
-            xkb::compose::Table::new_from_locale(cx, &locale, xkb::compose::COMPILE_NO_FLAGS)
-        {
-            state = Some(xkb::compose::State::new(
-                &table,
-                xkb::compose::STATE_NO_FLAGS,
-            ));
+        if let Ok(table) = xkb::compose::Table::new_from_locale(cx, &locale, xkb::compose::COMPILE_NO_FLAGS) {
+            state = Some(xkb::compose::State::new(&table, xkb::compose::STATE_NO_FLAGS));
             break;
         }
     }
@@ -1348,24 +1214,15 @@ pub(super) fn clipboard_image(item: &ClipboardItem) -> Option<&gpui::Image> {
 pub(super) const PIPE_READ_TIMEOUT: Duration = Duration::from_secs(4);
 
 #[cfg(feature = "wayland")]
-pub(super) fn read_fd_with_timeout(
-    mut fd: filedescriptor::FileDescriptor,
-    timeout: Duration,
-) -> Result<Vec<u8>> {
+pub(super) fn read_fd_with_timeout(mut fd: filedescriptor::FileDescriptor, timeout: Duration) -> Result<Vec<u8>> {
     fd.set_non_blocking(true)?;
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 8192];
     loop {
-        let mut poll_fds = [filedescriptor::pollfd {
-            fd: fd.as_raw_fd(),
-            events: filedescriptor::POLLIN,
-            revents: 0,
-        }];
+        let mut poll_fds = [filedescriptor::pollfd { fd: fd.as_raw_fd(), events: filedescriptor::POLLIN, revents: 0 }];
         let ready = match filedescriptor::poll(&mut poll_fds, Some(timeout)) {
             Ok(ready) => ready,
-            Err(filedescriptor::Error::Poll(err))
-                if err.kind() == std::io::ErrorKind::Interrupted =>
-            {
+            Err(filedescriptor::Error::Poll(err)) if err.kind() == std::io::ErrorKind::Interrupted => {
                 continue;
             }
             Err(err) => return Err(err.into()),
@@ -1377,8 +1234,7 @@ pub(super) fn read_fd_with_timeout(
             Ok(0) => return Ok(buffer),
             Ok(len) => buffer.extend_from_slice(&chunk[..len]),
             Err(err)
-                if err.kind() == std::io::ErrorKind::WouldBlock
-                    || err.kind() == std::io::ErrorKind::Interrupted => {}
+                if err.kind() == std::io::ErrorKind::WouldBlock || err.kind() == std::io::ErrorKind::Interrupted => {}
             Err(err) => return Err(err.into()),
         }
     }
@@ -1485,11 +1341,7 @@ fn guess_ascii(keycode: Keycode, shift: bool) -> Option<char> {
 }
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
-pub(super) fn keystroke_from_xkb(
-    state: &State,
-    mut modifiers: gpui::Modifiers,
-    keycode: Keycode,
-) -> gpui::Keystroke {
+pub(super) fn keystroke_from_xkb(state: &State, mut modifiers: gpui::Modifiers, keycode: Keycode) -> gpui::Keystroke {
     let key_utf32 = state.key_get_utf32(keycode);
     let key_utf8 = state.key_get_utf8(keycode);
     let key_sym = state.key_get_one_sym(keycode);
@@ -1572,12 +1424,8 @@ pub(super) fn keystroke_from_xkb(
                 // map ctrl-a to `a`
                 // ctrl-0..9 may emit control codes like ctrl-[, but
                 // we don't want to map them to `[`
-                } else if key_utf32 <= 0x1f
-                    && !name.chars().next().is_some_and(|c| c.is_ascii_digit())
-                {
-                    ((key_utf32 as u8 + 0x40) as char)
-                        .to_ascii_lowercase()
-                        .to_string()
+                } else if key_utf32 <= 0x1f && !name.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                    ((key_utf32 as u8 + 0x40) as char).to_ascii_lowercase().to_string()
                 } else {
                     name
                 }
@@ -1599,14 +1447,9 @@ pub(super) fn keystroke_from_xkb(
     }
 
     // Ignore control characters (and DEL) for the purposes of key_char
-    let key_char =
-        (key_utf32 >= 32 && key_utf32 != 127 && !key_utf8.is_empty()).then_some(key_utf8);
+    let key_char = (key_utf32 >= 32 && key_utf32 != 127 && !key_utf8.is_empty()).then_some(key_utf8);
 
-    gpui::Keystroke {
-        modifiers,
-        key,
-        key_char,
-    }
+    gpui::Keystroke { modifiers, key, key_char }
 }
 
 /**
@@ -1674,13 +1517,7 @@ pub(super) fn modifiers_from_xkb(keymap_state: &State) -> gpui::Modifiers {
     let alt = keymap_state.mod_name_is_active(xkb::MOD_NAME_ALT, xkb::STATE_MODS_EFFECTIVE);
     let control = keymap_state.mod_name_is_active(xkb::MOD_NAME_CTRL, xkb::STATE_MODS_EFFECTIVE);
     let platform = keymap_state.mod_name_is_active(xkb::MOD_NAME_LOGO, xkb::STATE_MODS_EFFECTIVE);
-    gpui::Modifiers {
-        shift,
-        alt,
-        control,
-        platform,
-        function: false,
-    }
+    gpui::Modifiers { shift, alt, control, platform, function: false }
 }
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
@@ -1693,9 +1530,7 @@ pub(super) fn capslock_from_xkb(keymap_state: &State) -> gpui::Capslock {
 /// [`CompositorGpuHint`] that the GPU adapter selection code can use to
 /// prioritize the compositor's rendering device.
 #[cfg(any(feature = "wayland", feature = "x11"))]
-pub(super) fn compositor_gpu_hint_from_dev_t(
-    dev: u64,
-) -> Option<gpui_renderer_wgpu::CompositorGpuHint> {
+pub(super) fn compositor_gpu_hint_from_dev_t(dev: u64) -> Option<gpui_renderer_wgpu::CompositorGpuHint> {
     fn dev_major(dev: u64) -> u32 {
         ((dev >> 8) & 0xfff) as u32 | (((dev >> 32) & !0xfff) as u32)
     }
@@ -1719,34 +1554,19 @@ pub(super) fn compositor_gpu_hint_from_dev_t(
     let vendor_id = read_sysfs_hex_id(&vendor_path)?;
     let device_id = read_sysfs_hex_id(&device_path)?;
 
-    log::info!(
-        "Compositor GPU hint: vendor={:#06x}, device={:#06x} (from dev {major}:{minor})",
-        vendor_id,
-        device_id,
-    );
+    log::info!("Compositor GPU hint: vendor={:#06x}, device={:#06x} (from dev {major}:{minor})", vendor_id, device_id,);
 
-    Some(gpui_renderer_wgpu::CompositorGpuHint {
-        vendor_id,
-        device_id,
-    })
+    Some(gpui_renderer_wgpu::CompositorGpuHint { vendor_id, device_id })
 }
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
 async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Result<ActivityGuard> {
-    let proxy = InhibitProxy::new()
-        .await
-        .context("Idle sleep prevention portal is unavailable")?;
+    let proxy = InhibitProxy::new().await.context("Idle sleep prevention portal is unavailable")?;
     let request = proxy
-        .inhibit(
-            None,
-            InhibitFlags::SUSPEND,
-            InhibitOptions::default().set_reason(reason.as_str()),
-        )
+        .inhibit(None, InhibitFlags::SUSPEND, InhibitOptions::default().set_reason(reason.as_str()))
         .await
         .context("Failed to request idle sleep prevention")?;
-    request
-        .response()
-        .context("Idle sleep prevention request was rejected")?;
+    request.response().context("Idle sleep prevention request was rejected")?;
     Ok(release_on_drop(request, executor))
 }
 
@@ -1755,11 +1575,7 @@ fn release_on_drop(request: Request<()>, executor: BackgroundExecutor) -> Activi
     ActivityGuard::new(move || {
         executor
             .spawn(async move {
-                request
-                    .close()
-                    .await
-                    .context("Failed to release idle sleep prevention")
-                    .log_err();
+                request.close().await.context("Failed to release idle sleep prevention").log_err();
             })
             .detach();
     })
@@ -1772,12 +1588,10 @@ async fn await_idle_sleep_prevention(
 ) -> Result<ActivityGuard> {
     match futures::future::select(guard_rx, executor.timer(Duration::from_secs(10))).await {
         futures::future::Either::Left((Ok(result), _)) => result,
-        futures::future::Either::Left((Err(_), _)) => {
-            Err(anyhow!("Idle sleep prevention request was abandoned"))
+        futures::future::Either::Left((Err(_), _)) => Err(anyhow!("Idle sleep prevention request was abandoned")),
+        futures::future::Either::Right(_) => {
+            Err(anyhow!("Idle sleep prevention acquisition timed out after 10 seconds"))
         }
-        futures::future::Either::Right(_) => Err(anyhow!(
-            "Idle sleep prevention acquisition timed out after 10 seconds"
-        )),
     }
 }
 
@@ -1809,17 +1623,10 @@ mod tests {
             }
         }));
         // Repeated reports of the same mode must not invoke the callback again.
-        for mode in [
-            PowerMode::LowPower,
-            PowerMode::LowPower,
-            PowerMode::Balanced,
-        ] {
+        for mode in [PowerMode::LowPower, PowerMode::LowPower, PowerMode::Balanced] {
             LinuxCommon::handle_system_power_event(&common, SystemPowerEvent::ModeChanged(mode));
         }
-        assert_eq!(
-            *calls.borrow(),
-            [(PowerMode::LowPower, false), (PowerMode::Balanced, true)]
-        );
+        assert_eq!(*calls.borrow(), [(PowerMode::LowPower, false), (PowerMode::Balanced, true)]);
         Ok(())
     }
 
@@ -1830,32 +1637,18 @@ mod tests {
             // libxkbcommon permits unref on null, matching the value returned by Context::new on failure.
             xkb::Context::from_raw_ptr(std::ptr::null_mut())
         };
-        let error = validate_xkb_context(context)
-            .err()
-            .expect("null XKB context should be rejected");
+        let error = validate_xkb_context(context).err().expect("null XKB context should be rejected");
 
-        assert_eq!(
-            error.to_string(),
-            "libxkbcommon failed to create an XKB context"
-        );
+        assert_eq!(error.to_string(), "libxkbcommon failed to create an XKB context");
     }
 
     #[test]
     fn test_is_within_click_distance() {
         let zero = Point::new(px(0.0), px(0.0));
         assert!(is_within_click_distance(zero, Point::new(px(5.0), px(5.0))));
-        assert!(is_within_click_distance(
-            zero,
-            Point::new(px(-4.9), px(5.0))
-        ));
-        assert!(is_within_click_distance(
-            Point::new(px(3.0), px(2.0)),
-            Point::new(px(-2.0), px(-2.0))
-        ));
-        assert!(!is_within_click_distance(
-            zero,
-            Point::new(px(5.0), px(5.1))
-        ),);
+        assert!(is_within_click_distance(zero, Point::new(px(-4.9), px(5.0))));
+        assert!(is_within_click_distance(Point::new(px(3.0), px(2.0)), Point::new(px(-2.0), px(-2.0))));
+        assert!(!is_within_click_distance(zero, Point::new(px(5.0), px(5.1))),);
     }
 
     #[cfg(any(feature = "wayland", feature = "x11"))]
@@ -1928,10 +1721,7 @@ mod tests {
             assert!(!guard_tx.is_canceled());
             cx.executor().advance_clock(Duration::from_secs(1));
             assert_eq!(
-                task.await
-                    .err()
-                    .expect("acquisition should time out")
-                    .to_string(),
+                task.await.err().expect("acquisition should time out").to_string(),
                 "Idle sleep prevention acquisition timed out after 10 seconds"
             );
 
@@ -1981,10 +1771,7 @@ mod tests {
             let _open_writer = pipe.write;
 
             let err = read_fd_with_timeout(pipe.read, Duration::from_millis(50)).unwrap_err();
-            assert!(
-                err.to_string().contains("timed out"),
-                "unexpected error: {err}"
-            );
+            assert!(err.to_string().contains("timed out"), "unexpected error: {err}");
         }
 
         #[test]
@@ -1994,10 +1781,7 @@ mod tests {
             let _open_writer = pipe.write;
 
             let err = read_fd_with_timeout(pipe.read, Duration::from_millis(50)).unwrap_err();
-            assert!(
-                err.to_string().contains("timed out"),
-                "unexpected error: {err}"
-            );
+            assert!(err.to_string().contains("timed out"), "unexpected error: {err}");
         }
 
         #[test]
@@ -2061,111 +1845,72 @@ mod display_mode_tests {
     #[cfg(feature = "wayland")]
     #[test]
     fn failed_wayland_attach_preserves_headless_app_and_allows_retry() {
-        run_scenario(
-            "failed_wayland_attach_preserves_headless_app_and_allows_retry",
-            WindowingModes::all(),
-            |cx| {
-                Box::pin(async move {
-                    let entity = cx.new(|_| 1usize);
-                    let (release_task, wait_for_release) = oneshot::channel();
-                    let queued_task_ran = Rc::new(Cell::new(false));
-                    let queued_task = cx.spawn({
-                        let queued_task_ran = queued_task_ran.clone();
-                        async move |_| {
-                            wait_for_release
-                                .await
-                                .expect("queued task release sender remains alive");
-                            queued_task_ran.set(true);
-                        }
-                    });
+        run_scenario("failed_wayland_attach_preserves_headless_app_and_allows_retry", WindowingModes::all(), |cx| {
+            Box::pin(async move {
+                let entity = cx.new(|_| 1usize);
+                let (release_task, wait_for_release) = oneshot::channel();
+                let queued_task_ran = Rc::new(Cell::new(false));
+                let queued_task = cx.spawn({
+                    let queued_task_ran = queued_task_ran.clone();
+                    async move |_| {
+                        wait_for_release.await.expect("queued task release sender remains alive");
+                        queued_task_ran.set(true);
+                    }
+                });
 
-                    let first_attach = cx.update(|cx| {
-                        cx.request_windowing(WindowingRequest::Windowed(
-                            GraphicalEnvironment::detect(),
-                        ))
-                    });
-                    assert_error_contains(
-                        first_attach.await,
-                        "failed to connect to Wayland compositor",
-                    );
-                    entity.update(cx, |value, _| *value += 1);
-                    release_task
-                        .send(())
-                        .expect("queued task remains attached to the executor");
-                    queued_task.await;
-                    assert!(queued_task_ran.get());
+                let first_attach =
+                    cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect())));
+                assert_error_contains(first_attach.await, "failed to connect to Wayland compositor");
+                entity.update(cx, |value, _| *value += 1);
+                release_task.send(()).expect("queued task remains attached to the executor");
+                queued_task.await;
+                assert!(queued_task_ran.get());
 
-                    let second_attach = cx.update(|cx| {
-                        cx.request_windowing(WindowingRequest::Windowed(
-                            GraphicalEnvironment::detect(),
-                        ))
-                    });
-                    assert_error_contains(
-                        second_attach.await,
-                        "failed to connect to Wayland compositor",
-                    );
-                    entity.update(cx, |value, _| *value += 1);
-                    assert_eq!(entity.read_with(cx, |value, _| *value), 3);
-                })
-            },
-        );
+                let second_attach =
+                    cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect())));
+                assert_error_contains(second_attach.await, "failed to connect to Wayland compositor");
+                entity.update(cx, |value, _| *value += 1);
+                assert_eq!(entity.read_with(cx, |value, _| *value), 3);
+            })
+        });
     }
 
     #[cfg(feature = "wayland")]
     #[test]
     fn headless_windows_block_switching_to_a_display_server() {
-        run_scenario(
-            "headless_windows_block_switching_to_a_display_server",
-            WindowingModes::all(),
-            |cx| {
-                Box::pin(async move {
-                    let window = cx
-                        .update(|cx| {
-                            cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank))
-                        })
-                        .await
-                        .expect("headless mode opens headless windows");
-                    let attach = cx.update(|cx| {
-                        cx.request_windowing(WindowingRequest::Windowed(
-                            GraphicalEnvironment::detect(),
-                        ))
-                    });
-                    assert_error_contains(attach.await, "while windows are open");
+        run_scenario("headless_windows_block_switching_to_a_display_server", WindowingModes::all(), |cx| {
+            Box::pin(async move {
+                let window = cx
+                    .update(|cx| cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Blank)))
+                    .await
+                    .expect("headless mode opens headless windows");
+                let attach =
+                    cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect())));
+                assert_error_contains(attach.await, "while windows are open");
 
-                    cx.update(|cx| window.update(cx, |_, window, _| window.remove_window()))
-                        .expect("close the headless window");
-                    let attach = cx.update(|cx| {
-                        cx.request_windowing(WindowingRequest::Windowed(
-                            GraphicalEnvironment::detect(),
-                        ))
-                    });
-                    assert_error_contains(attach.await, "failed to connect to Wayland compositor");
-                })
-            },
-        );
+                cx.update(|cx| window.update(cx, |_, window, _| window.remove_window()))
+                    .expect("close the headless window");
+                let attach =
+                    cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect())));
+                assert_error_contains(attach.await, "failed to connect to Wayland compositor");
+            })
+        });
     }
 
     #[test]
     fn display_modes_limit_switching() {
-        run_scenario(
-            "display_modes_limit_switching",
-            WindowingModes::HEADLESS,
-            |cx| {
-                Box::pin(async move {
-                    let attach = cx.update(|cx| {
-                        cx.request_windowing(WindowingRequest::Windowed(
-                            GraphicalEnvironment::detect(),
-                        ))
-                    });
-                    assert_error_contains(attach.await, "names no display server that");
-                    assert_eq!(cx.update(|cx| cx.compositor_name()), "headless");
-                    assert!(cx.update(|cx| cx.graphical_environment()).is_none());
+        run_scenario("display_modes_limit_switching", WindowingModes::HEADLESS, |cx| {
+            Box::pin(async move {
+                let attach =
+                    cx.update(|cx| cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect())));
+                assert_error_contains(attach.await, "names no display server that");
+                assert_eq!(cx.update(|cx| cx.compositor_name()), "headless");
+                assert!(cx.update(|cx| cx.graphical_environment()).is_none());
 
-                    let detach = cx.update(|cx| cx.request_windowing(WindowingRequest::Headless));
-                    assert_error_contains(detach.await, "already headless");
-                })
-            },
-        );
+                let detach = cx.update(|cx| cx.request_windowing(WindowingRequest::Headless));
+                assert_error_contains(detach.await, "already headless");
+            })
+        });
     }
 
     #[cfg(feature = "wayland")]
@@ -2182,19 +1927,17 @@ mod display_mode_tests {
 
     pub(super) fn run_app(platform: Rc<LinuxPlatform>, scenario: Scenario) {
         let completed = Rc::new(Cell::new(false));
-        Application::with_platform(platform)
-            .with_quit_mode(QuitMode::Explicit)
-            .run({
-                let completed = completed.clone();
-                move |cx| {
-                    cx.spawn(async move |cx| {
-                        scenario(cx).await;
-                        completed.set(true);
-                        cx.update(|cx| cx.quit());
-                    })
-                    .detach();
-                }
-            });
+        Application::with_platform(platform).with_quit_mode(QuitMode::Explicit).run({
+            let completed = completed.clone();
+            move |cx| {
+                cx.spawn(async move |cx| {
+                    scenario(cx).await;
+                    completed.set(true);
+                    cx.update(|cx| cx.quit());
+                })
+                .detach();
+            }
+        });
         assert!(completed.get(), "scenario did not complete");
     }
 
@@ -2209,14 +1952,9 @@ mod display_mode_tests {
         }
 
         // Test names don't include the crate's name.
-        let module = module_path!()
-            .split_once("::")
-            .map_or(module_path!(), |(_, module)| module);
+        let module = module_path!().split_once("::").map_or(module_path!(), |(_, module)| module);
         let test_name = format!("{module}::{name}");
-        #[allow(
-            clippy::disallowed_methods,
-            reason = "the test thread has nothing else to do while the child runs"
-        )]
+        #[allow(clippy::disallowed_methods, reason = "the test thread has nothing else to do while the child runs")]
         let output = Command::new(std::env::current_exe().expect("current test executable"))
             .args(["--exact", &test_name, "--nocapture"])
             .env(SCENARIO_ENV, name)
@@ -2234,9 +1972,6 @@ mod display_mode_tests {
 
     fn assert_error_contains(result: anyhow::Result<()>, expected: &str) {
         let error = result.expect_err("the transition fails");
-        assert!(
-            format!("{error:#}").contains(expected),
-            "expected an error containing {expected:?}, got: {error:#}"
-        );
+        assert!(format!("{error:#}").contains(expected), "expected an error containing {expected:?}, got: {error:#}");
     }
 }

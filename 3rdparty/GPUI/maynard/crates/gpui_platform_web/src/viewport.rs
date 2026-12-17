@@ -43,20 +43,16 @@ const KEYBOARD_CLOSE_TIMEOUT_MS: f64 = 1000.;
 
 impl WebViewport {
     pub(crate) fn new(document: &web_sys::Document) -> anyhow::Result<Self> {
-        let [top, right, bottom, left] =
-            ["top", "right", "bottom", "left"].map(|edge| safe_area_probe(document, edge));
+        let [top, right, bottom, left] = ["top", "right", "bottom", "left"].map(|edge| safe_area_probe(document, edge));
         let viewport = Self {
             safe_area_probes: [top?, right?, bottom?, left?],
             visible_bounds: Bounds::default(),
             insets: WindowInsets::default(),
             held_layout: None,
         };
-        let body = document
-            .body()
-            .ok_or_else(|| anyhow::anyhow!("Missing document body"))?;
+        let body = document.body().ok_or_else(|| anyhow::anyhow!("Missing document body"))?;
         for probe in &viewport.safe_area_probes {
-            body.append_child(probe)
-                .map_err(|error| anyhow::anyhow!("Failed to attach safe-area probe: {error:?}"))?;
+            body.append_child(probe).map_err(|error| anyhow::anyhow!("Failed to attach safe-area probe: {error:?}"))?;
         }
         Ok(viewport)
     }
@@ -74,12 +70,8 @@ impl WebViewport {
         window: &web_sys::Window,
         canvas: &web_sys::HtmlCanvasElement,
     ) -> anyhow::Result<bool> {
-        let document = window
-            .document()
-            .ok_or_else(|| anyhow::anyhow!("Missing document"))?;
-        let root = document
-            .document_element()
-            .ok_or_else(|| anyhow::anyhow!("Missing root"))?;
+        let document = window.document().ok_or_else(|| anyhow::anyhow!("Missing document"))?;
+        let root = document.document_element().ok_or_else(|| anyhow::anyhow!("Missing root"))?;
         let layout_width = root.client_width() as f64;
         let mut layout_height = root.client_height() as f64;
         if let Some(held) = &self.held_layout {
@@ -92,9 +84,10 @@ impl WebViewport {
                 if !releasing {
                     self.hold_canvas_height(window, canvas);
                 }
-            } else if held.release_deadline.is_some_and(|deadline| {
-                layout_height >= held.height || js_sys::Date::now() >= deadline
-            }) {
+            } else if held
+                .release_deadline
+                .is_some_and(|deadline| layout_height >= held.height || js_sys::Date::now() >= deadline)
+            {
                 self.restore_canvas_height(canvas);
             } else {
                 layout_height = held.height;
@@ -102,12 +95,7 @@ impl WebViewport {
         }
         let canvas_bounds = canvas.get_bounding_client_rect();
         let (left, top, width, height) = match window.visual_viewport() {
-            Some(viewport) => (
-                viewport.offset_left(),
-                viewport.offset_top(),
-                viewport.width(),
-                viewport.height(),
-            ),
+            Some(viewport) => (viewport.offset_left(), viewport.offset_top(), viewport.width(), viewport.height()),
             None => (0., 0., layout_width, layout_height),
         };
         // VisualViewport offsets and getBoundingClientRect share layout CSS
@@ -117,25 +105,18 @@ impl WebViewport {
         let y = (top - canvas_bounds.top()).clamp(0., canvas_bounds.height());
         let right = (left + width - canvas_bounds.left()).clamp(x, canvas_bounds.width());
         let bottom = (top + height - canvas_bounds.top()).clamp(y, canvas_bounds.height());
-        let visible_bounds = Bounds::new(
-            point(px(x as f32), px(y as f32)),
-            size(px((right - x) as f32), px((bottom - y) as f32)),
-        );
+        let visible_bounds =
+            Bounds::new(point(px(x as f32), px(y as f32)), size(px((right - x) as f32), px((bottom - y) as f32)));
 
-        let [top, right, bottom, left] = self
-            .safe_area_probes
-            .each_ref()
-            .map(|probe| probe.get_bounding_client_rect().height());
+        let [top, right, bottom, left] =
+            self.safe_area_probes.each_ref().map(|probe| probe.get_bounding_client_rect().height());
         let safe_area = Edges {
             top: px((top - canvas_bounds.top()).max(0.) as f32),
             right: px((canvas_bounds.right() - layout_width + right).max(0.) as f32),
             bottom: px((canvas_bounds.bottom() - layout_height + bottom).max(0.) as f32),
             left: px((left - canvas_bounds.left()).max(0.) as f32),
         };
-        let insets = WindowInsets {
-            safe_area,
-            ..WindowInsets::default()
-        };
+        let insets = WindowInsets { safe_area, ..WindowInsets::default() };
         let changed = self.visible_bounds != visible_bounds || self.insets != insets;
         self.visible_bounds = visible_bounds;
         self.insets = insets;
@@ -144,11 +125,7 @@ impl WebViewport {
 
     /// Keeps the canvas at its current height while a software keyboard may
     /// be open, until [`Self::release_canvas_height`].
-    pub(crate) fn hold_canvas_height(
-        &mut self,
-        window: &web_sys::Window,
-        canvas: &web_sys::HtmlCanvasElement,
-    ) {
+    pub(crate) fn hold_canvas_height(&mut self, window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement) {
         if let Some(held) = &mut self.held_layout {
             match held.release_deadline.take() {
                 Some(deadline) if js_sys::Date::now() >= deadline => {
@@ -159,10 +136,7 @@ impl WebViewport {
                 _ => return,
             }
         }
-        let Some(root) = window
-            .document()
-            .and_then(|document| document.document_element())
-        else {
+        let Some(root) = window.document().and_then(|document| document.document_element()) else {
             return;
         };
         let style = canvas.style();
@@ -187,8 +161,7 @@ impl WebViewport {
     /// would measure that page as keyboard-free.
     pub(crate) fn release_canvas_height(&mut self) {
         if let Some(held) = &mut self.held_layout {
-            held.release_deadline
-                .get_or_insert_with(|| js_sys::Date::now() + KEYBOARD_CLOSE_TIMEOUT_MS);
+            held.release_deadline.get_or_insert_with(|| js_sys::Date::now() + KEYBOARD_CLOSE_TIMEOUT_MS);
         }
     }
 
@@ -237,10 +210,7 @@ impl Drop for WebViewport {
     }
 }
 
-fn safe_area_probe(
-    document: &web_sys::Document,
-    edge: &str,
-) -> anyhow::Result<web_sys::HtmlElement> {
+fn safe_area_probe(document: &web_sys::Document, edge: &str) -> anyhow::Result<web_sys::HtmlElement> {
     let probe = document
         .create_element("div")
         .map_err(|error| anyhow::anyhow!("Failed to create safe-area probe: {error:?}"))?
@@ -260,9 +230,9 @@ fn safe_area_probe(
         ("pointer-events", "none"),
         ("height", height.as_str()),
     ] {
-        style.set_property(property, value).map_err(|error| {
-            anyhow::anyhow!("Failed to set safe-area probe {property} style: {error:?}")
-        })?;
+        style
+            .set_property(property, value)
+            .map_err(|error| anyhow::anyhow!("Failed to set safe-area probe {property} style: {error:?}"))?;
     }
     Ok(probe)
 }

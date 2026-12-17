@@ -104,11 +104,7 @@ impl Ord for TimerEntry {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         // Reversed so that the entry with the earliest due time (breaking ties
         // by insertion order) is at the top of the max-heap.
-        let Self {
-            due,
-            seq,
-            runnable: _,
-        } = self;
+        let Self { due, seq, runnable: _ } = self;
         other.due.cmp(due).then_with(|| other.seq.cmp(seq))
     }
 }
@@ -129,8 +125,7 @@ impl ThreadedDispatcher {
         let (main_sender, main_receiver) = PriorityQueueReceiver::new();
         let idle = Arc::new(IdleTracker::default());
 
-        let thread_count =
-            thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
+        let thread_count = thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
         for i in 0..thread_count {
             let mut receiver: PriorityQueueReceiver<RunnableVariant> = background_receiver.clone();
             let idle = idle.clone();
@@ -151,10 +146,7 @@ impl ThreadedDispatcher {
         drop(background_receiver);
 
         let timers = Arc::new(TimerQueue {
-            state: Mutex::new(TimerQueueState {
-                heap: BinaryHeap::new(),
-                next_seq: 0,
-            }),
+            state: Mutex::new(TimerQueueState { heap: BinaryHeap::new(), next_seq: 0 }),
             condvar: Condvar::new(),
         });
         {
@@ -224,10 +216,7 @@ impl ThreadedDispatcher {
     }
 
     pub(crate) fn run_until_idle_with(&self, mut run_turn: impl FnMut() -> bool) {
-        assert!(
-            self.is_main_thread(),
-            "run_until_idle must be called on the threaded dispatcher's main thread"
-        );
+        assert!(self.is_main_thread(), "run_until_idle must be called on the threaded dispatcher's main thread");
         loop {
             if run_turn() {
                 continue;
@@ -239,9 +228,7 @@ impl ThreadedDispatcher {
                 // Poll briefly: a firing timer leaves the heap just before it
                 // registers as in-flight.
                 let mut inflight = self.idle.inflight.lock();
-                self.idle
-                    .condvar
-                    .wait_for(&mut inflight, Duration::from_millis(1));
+                self.idle.condvar.wait_for(&mut inflight, Duration::from_millis(1));
                 continue;
             }
 
@@ -284,10 +271,7 @@ impl ThreadedDispatcher {
     /// Stepping tasks individually lets callers check completion between polls
     /// even when work continually re-queues itself.
     fn run_one_main_task(&self) -> bool {
-        assert!(
-            self.is_main_thread(),
-            "main tasks must run on the main thread"
-        );
+        assert!(self.is_main_thread(), "main tasks must run on the main thread");
         let runnable = self.main_receiver.lock().try_pop();
         match runnable {
             Ok(Some(runnable)) => {
@@ -317,10 +301,7 @@ impl ThreadedDispatcher {
         mut should_continue: impl FnMut() -> bool,
         mut after_poll: impl FnMut(),
     ) -> bool {
-        assert!(
-            self.is_main_thread(),
-            "run_ready_main_tasks must be called on the threaded dispatcher's main thread"
-        );
+        assert!(self.is_main_thread(), "run_ready_main_tasks must be called on the threaded dispatcher's main thread");
         let pending = self.main_receiver.lock().len();
         let mut ran_any = false;
         for _ in 0..pending {
@@ -339,10 +320,7 @@ impl ThreadedDispatcher {
         mut ready: impl FnMut() -> Option<R>,
         mut dispatch_frames: impl FnMut() -> bool,
     ) -> R {
-        assert!(
-            self.is_main_thread(),
-            "main tasks must run on the main thread"
-        );
+        assert!(self.is_main_thread(), "main tasks must run on the main thread");
         loop {
             if let Some(result) = ready() {
                 return result;
@@ -406,10 +384,7 @@ impl ThreadedDispatcher {
 
     fn has_due_timer(&self) -> bool {
         let state = self.timers.state.lock();
-        state
-            .heap
-            .peek()
-            .is_some_and(|entry| entry.due <= Instant::now())
+        state.heap.peek().is_some_and(|entry| entry.due <= Instant::now())
     }
 
     fn main_queue_has_work(&self) -> bool {
@@ -466,11 +441,7 @@ impl PlatformDispatcher for ThreadedDispatcher {
         let mut state = self.timers.state.lock();
         let seq = state.next_seq;
         state.next_seq += 1;
-        state.heap.push(TimerEntry {
-            due: Instant::now() + duration,
-            seq,
-            runnable,
-        });
+        state.heap.push(TimerEntry { due: Instant::now() + duration, seq, runnable });
         self.timers.condvar.notify_one();
     }
 
@@ -509,10 +480,7 @@ mod tests {
 
         let background = foreground.background_executor();
         let timer = background.timer(Duration::from_secs(60));
-        assert!(
-            dispatcher.is_idle(),
-            "a timer that is not due yet should not count as pending work"
-        );
+        assert!(dispatcher.is_idle(), "a timer that is not due yet should not count as pending work");
         drop(timer);
         dispatcher.cancel_pending_timers();
         dispatcher.run_until_idle();
@@ -598,9 +566,7 @@ mod tests {
         let (release, released) = std::sync::mpsc::channel::<()>();
         let sender_thread = thread::spawn(move || {
             released.recv().ok();
-            sender
-                .send(())
-                .expect("foreground receiver should remain alive");
+            sender.send(()).expect("foreground receiver should remain alive");
         });
 
         let completed = Arc::new(AtomicBool::new(false));
@@ -609,9 +575,7 @@ mod tests {
                 let completed = completed.clone();
                 async move {
                     release.send(()).ok();
-                    receiver
-                        .await
-                        .expect("external sender should deliver its wake");
+                    receiver.await.expect("external sender should deliver its wake");
                     completed.store(true, Ordering::SeqCst);
                 }
             })
@@ -718,9 +682,7 @@ mod tests {
             })
             .detach();
 
-        fired_receiver
-            .recv_timeout(Duration::from_secs(10))
-            .expect("the timer should fire");
+        fired_receiver.recv_timeout(Duration::from_secs(10)).expect("the timer should fire");
     }
 
     #[test]

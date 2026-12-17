@@ -1833,6 +1833,7 @@ dependencies = [
  "gpui_platform",
  "gpui_popup",
  "gpui_popup_menu",
+ "gpui_scroll_area",
  "gpui_text_input",
  "image",
  "libmimalloc-sys",
@@ -2994,6 +2995,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui_scroll_area"
+version = "0.3.0"
+dependencies = [
+ "gpui",
+]
+
+[[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
 dependencies = [
@@ -3017,6 +3025,7 @@ dependencies = [
  "gpui",
  "gpui_popup",
  "gpui_popup_menu",
+ "gpui_scroll_area",
  "unicode-segmentation",
 ]
 

@@ -4,8 +4,7 @@ use gpui_renderer_wgpu::CosmicTextSystem;
 use std::borrow::Cow;
 
 const LILEX: &[u8] = include_bytes!("../../../assets/fonts/lilex/Lilex-Regular.ttf");
-const IBM_PLEX: &[u8] =
-    include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf");
+const IBM_PLEX: &[u8] = include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf");
 
 // ~4 000 chars of typical ASCII code text, as a single display line.
 //
@@ -48,9 +47,7 @@ fn code_text() -> String {
 
 fn bench_layout_line(c: &mut Criterion) {
     let system = CosmicTextSystem::new_without_system_fonts("Lilex");
-    system
-        .add_fonts(vec![Cow::Borrowed(LILEX), Cow::Borrowed(IBM_PLEX)])
-        .unwrap();
+    system.add_fonts(vec![Cow::Borrowed(LILEX), Cow::Borrowed(IBM_PLEX)]).unwrap();
 
     let font_id_no_fallback = system.font_id(&font("Lilex")).unwrap();
 
@@ -65,33 +62,18 @@ fn bench_layout_line(c: &mut Criterion) {
     // Same text, but with a bidi paragraph separator (U+001C) and RTL content
     // forcing the per-paragraph shaping path.
     let text_mixed_direction = text.clone() + "\u{001c}\u{05d0}\u{05d1}";
-    assert!(
-        !text.contains('\n'),
-        "fast-path corpus must contain no separator"
-    );
+    assert!(!text.contains('\n'), "fast-path corpus must contain no separator");
 
-    let runs_no_fallback = vec![FontRun {
-        len: text.len(),
-        font_id: font_id_no_fallback,
-    }];
-    let runs_with_fallback = vec![FontRun {
-        len: text.len(),
-        font_id: font_id_with_fallback,
-    }];
-    let runs_mixed_direction = vec![FontRun {
-        len: text_mixed_direction.len(),
-        font_id: font_id_no_fallback,
-    }];
+    let runs_no_fallback = vec![FontRun { len: text.len(), font_id: font_id_no_fallback }];
+    let runs_with_fallback = vec![FontRun { len: text.len(), font_id: font_id_with_fallback }];
+    let runs_mixed_direction = vec![FontRun { len: text_mixed_direction.len(), font_id: font_id_no_fallback }];
 
     let mut group = c.benchmark_group("layout_line");
 
-    group.bench_function("no_fallback", |b| {
-        b.iter(|| system.layout_line(&text, px(14.0), &runs_no_fallback))
-    });
+    group.bench_function("no_fallback", |b| b.iter(|| system.layout_line(&text, px(14.0), &runs_no_fallback)));
 
-    group.bench_function("with_fallback_ascii", |b| {
-        b.iter(|| system.layout_line(&text, px(14.0), &runs_with_fallback))
-    });
+    group
+        .bench_function("with_fallback_ascii", |b| b.iter(|| system.layout_line(&text, px(14.0), &runs_with_fallback)));
 
     group.bench_function("mixed_direction_paragraphs", |b| {
         b.iter(|| system.layout_line(&text_mixed_direction, px(14.0), &runs_mixed_direction))

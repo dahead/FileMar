@@ -25,10 +25,9 @@
 //! ```
 
 use crate::{
-    AnyWindowHandle, App, AppCell, AppContext, AsyncApp, BackgroundExecutor, BorrowAppContext,
-    Bounds, ClipboardItem, Context, Entity, ForegroundExecutor, Global, InputEvent, Keystroke,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Platform,
-    PlatformTextSystem, Point, Render, Size, Task, TestDispatcher, TextSystem, Window,
+    AnyWindowHandle, App, AppCell, AppContext, AsyncApp, BackgroundExecutor, BorrowAppContext, Bounds, ClipboardItem,
+    Context, Entity, ForegroundExecutor, Global, InputEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Platform, PlatformTextSystem, Point, Render, Size, Task, TestDispatcher, TextSystem, Window,
     WindowBounds, WindowHandle, WindowOptions, app::GpuiMode, platform::TestPlatform,
 };
 use std::{future::Future, rc::Rc, sync::Arc, time::Duration};
@@ -84,21 +83,13 @@ impl TestApp {
             None => TestPlatform::new(foreground_executor.clone()),
         };
         let http_client = http_client::FakeHttpClient::with_404_response();
-        let text_system = Arc::new(TextSystem::new(
-            platform_text_system.unwrap_or_else(|| platform.text_system.clone()),
-        ));
+        let text_system =
+            Arc::new(TextSystem::new(platform_text_system.unwrap_or_else(|| platform.text_system.clone())));
 
         let app = App::new_app(platform.clone(), asset_source, http_client);
         app.borrow_mut().mode = GpuiMode::test();
 
-        Self {
-            app,
-            platform,
-            background_executor,
-            foreground_executor,
-            dispatcher,
-            text_system,
-        }
+        Self { app, platform, background_executor, foreground_executor, dispatcher, text_system }
     }
 
     /// Run a closure with mutable access to the App context.
@@ -119,10 +110,7 @@ impl TestApp {
     }
 
     /// Create a new entity in the app.
-    pub fn new_entity<T: 'static>(
-        &mut self,
-        build: impl FnOnce(&mut Context<T>) -> T,
-    ) -> Entity<T> {
+    pub fn new_entity<T: 'static>(&mut self, build: impl FnOnce(&mut Context<T>) -> T) -> Entity<T> {
         self.update(|cx| cx.new(build))
     }
 
@@ -136,11 +124,7 @@ impl TestApp {
     }
 
     /// Read an entity.
-    pub fn read_entity<T: 'static, R>(
-        &self,
-        entity: &Entity<T>,
-        f: impl FnOnce(&T, &App) -> R,
-    ) -> R {
+    pub fn read_entity<T: 'static, R>(&self, entity: &Entity<T>, f: impl FnOnce(&T, &App) -> R) -> R {
         self.read(|cx| f(entity.read(cx), cx))
     }
 
@@ -152,10 +136,7 @@ impl TestApp {
         let bounds = self.read(|cx| Bounds::maximized(None, cx));
         let handle = self.update(|cx| {
             cx.open_window_sync(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    ..Default::default()
-                },
+                WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
                 |window, cx| cx.new(|cx| build_view(window, cx)),
             )
             .unwrap()
@@ -175,10 +156,8 @@ impl TestApp {
         options: WindowOptions,
         build_view: impl FnOnce(&mut Window, &mut Context<V>) -> V,
     ) -> TestAppWindow<V> {
-        let handle = self.update(|cx| {
-            cx.open_window_sync(options, |window, cx| cx.new(|cx| build_view(window, cx)))
-                .unwrap()
-        });
+        let handle =
+            self.update(|cx| cx.open_window_sync(options, |window, cx| cx.new(|cx| build_view(window, cx))).unwrap());
 
         TestAppWindow {
             handle,
@@ -287,10 +266,7 @@ impl TestApp {
     }
 
     /// Simulate answering a path selection dialog.
-    pub fn simulate_new_path_selection(
-        &self,
-        select: impl FnOnce(&std::path::Path) -> Option<std::path::PathBuf>,
-    ) {
+    pub fn simulate_new_path_selection(&self, select: impl FnOnce(&std::path::Path) -> Option<std::path::PathBuf>) {
         self.platform.simulate_new_path_selection(select);
     }
 
@@ -334,10 +310,8 @@ impl<V: 'static + Render> TestAppWindow<V> {
     pub fn root(&self) -> Entity<V> {
         let mut app = self.app.borrow_mut();
         let any_handle: AnyWindowHandle = self.handle.into();
-        app.update_window(any_handle, |root_view, _, _| {
-            root_view.downcast::<V>().expect("root view type mismatch")
-        })
-        .expect("window not found")
+        app.update_window(any_handle, |root_view, _, _| root_view.downcast::<V>().expect("root view type mismatch"))
+            .expect("window not found")
     }
 
     /// Update the root view.
@@ -411,11 +385,7 @@ impl<V: 'static + Render> TestAppWindow<V> {
 
     /// Simulate a mouse move.
     pub fn simulate_mouse_move(&mut self, position: Point<Pixels>) {
-        self.simulate_event(MouseMoveEvent {
-            position,
-            modifiers: Default::default(),
-            pressed_button: None,
-        });
+        self.simulate_event(MouseMoveEvent { position, modifiers: Default::default(), pressed_button: None });
     }
 
     /// Simulate a mouse down event.
@@ -431,12 +401,7 @@ impl<V: 'static + Render> TestAppWindow<V> {
 
     /// Simulate a mouse up event.
     pub fn simulate_mouse_up(&mut self, position: Point<Pixels>, button: MouseButton) {
-        self.simulate_event(MouseUpEvent {
-            position,
-            button,
-            modifiers: Default::default(),
-            click_count: 1,
-        });
+        self.simulate_event(MouseUpEvent { position, button, modifiers: Default::default(), click_count: 1 });
     }
 
     /// Simulate a click at the given position.
@@ -536,10 +501,7 @@ mod tests {
     impl Counter {
         fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
             let focus_handle = cx.focus_handle();
-            Self {
-                count: 0,
-                focus_handle,
-            }
+            Self { count: 0, focus_handle }
         }
 
         fn increment(&mut self, _cx: &mut Context<Self>) {
@@ -601,10 +563,7 @@ mod tests {
     fn test_entity_creation() {
         let mut app = TestApp::new();
 
-        let entity = app.new_entity(|cx| Counter {
-            count: 42,
-            focus_handle: cx.focus_handle(),
-        });
+        let entity = app.new_entity(|cx| Counter { count: 42, focus_handle: cx.focus_handle() });
 
         app.read_entity(&entity, |counter, _| {
             assert_eq!(counter.count, 42);

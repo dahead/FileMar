@@ -6,12 +6,8 @@ fn main() {
 
     // `gpui_renderer_metal` generates its Metal shader header from this
     // crate's sources and reads this directory as `DEP_GPUI_ROOT`.
-    let manifest_dir =
-        std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
-    println!(
-        "cargo::metadata=root={}",
-        std::path::Path::new(&manifest_dir).display()
-    );
+    let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
+    println!("cargo::metadata=root={}", std::path::Path::new(&manifest_dir).display());
 
     // Leak detection does bookkeeping on every entity handle, so `test-support`
     // does not enable it: that feature must stay cheap enough to compile into
@@ -19,8 +15,7 @@ fn main() {
     // turns it on explicitly.
     println!("cargo::rustc-check-cfg=cfg(gpui_leak_detection)");
     println!("cargo::rerun-if-env-changed=GPUI_LEAK_DETECTION");
-    let requested_by_environment =
-        std::env::var_os("GPUI_LEAK_DETECTION").is_some_and(|value| !value.is_empty());
+    let requested_by_environment = std::env::var_os("GPUI_LEAK_DETECTION").is_some_and(|value| !value.is_empty());
     if requested_by_environment || std::env::var_os("CARGO_FEATURE_LEAK_DETECTION").is_some() {
         println!("cargo::rustc-cfg=gpui_leak_detection");
     }

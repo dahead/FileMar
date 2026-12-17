@@ -14,10 +14,10 @@
 use std::{fmt, rc::Rc, time::Duration};
 
 use gpui::{
-    App, AtlasTextureId, AtlasTextureKind, AtlasTile, Background, BenchAppContext, Bounds,
-    BoxShadow, ContentMask, Context, Corners, DevicePixels, Hsla, IntoElement, PaintedPath, Path,
-    PathBuilder, Pixels, Render, Scene, SharedString, Styled, TextAlign, TextRun, TileId,
-    TransformationMatrix, UnderlineStyle, Window, canvas, fill, hsla, point,
+    App, AtlasTextureId, AtlasTextureKind, AtlasTile, Background, BenchAppContext, Bounds, BoxShadow, ContentMask,
+    Context, Corners, DevicePixels, Hsla, IntoElement, PaintedPath, Path, PathBuilder, Pixels, Render, Scene,
+    SharedString, Styled, TextAlign, TextRun, TileId, TransformationMatrix, UnderlineStyle, Window, canvas, fill, hsla,
+    point,
     private::rand::{Rng as _, SeedableRng as _, rngs::StdRng},
     px, size,
 };
@@ -131,12 +131,7 @@ fn random_rectangles(seed: u64, count: usize, extent: f32) -> Rc<[Rectangle]> {
                     Kind::Text("Ag3 Wq7 fixture"[..length].to_string().into())
                 }
             };
-            Rectangle {
-                bounds,
-                background: color.into(),
-                color,
-                kind,
-            }
+            Rectangle { bounds, background: color.into(), color, kind }
         })
         .collect::<Vec<_>>()
         .into()
@@ -180,36 +175,15 @@ fn editor_rectangles(count: usize, extent: f32) -> Rc<[Rectangle]> {
     for row in 0..rows {
         let runs = text_budget / rows + usize::from(row < text_budget % rows);
         let y = row as f32 * line;
-        push(
-            0.,
-            y,
-            extent,
-            line,
-            if row == 7 { 0x354465 } else { 0x21252b },
-            Kind::Quad,
-        );
-        push(
-            4.,
-            y,
-            24.,
-            line,
-            0x798392,
-            Kind::Text(format!("{row:02}").into()),
-        );
+        push(0., y, extent, line, if row == 7 { 0x354465 } else { 0x21252b }, Kind::Quad);
+        push(4., y, 24., line, 0x798392, Kind::Text(format!("{row:02}").into()));
         let text_runs = runs.min(32);
         let width = (extent - 48.) / text_runs as f32;
         // The largest case also models a minimap: many small highlight blocks
         // above the row background, without overprinting extra glyphs.
         for block in 0..runs - text_runs {
             let x = 36. + (block % 31) as f32 * 12.;
-            push(
-                x,
-                y + 1. + (block / 31) as f32 * 4.,
-                9.,
-                2.,
-                0x343945,
-                Kind::Quad,
-            );
+            push(x, y + 1. + (block / 31) as f32 * 4., 9., 2., 0x343945, Kind::Quad);
         }
         for run in 0..text_runs {
             let x = 36. + run as f32 * width;
@@ -220,23 +194,14 @@ fn editor_rectangles(count: usize, extent: f32) -> Rc<[Rectangle]> {
                 _ => ("42;", 0xd19a66),
             };
             let len = ((width / 8.).floor() as usize).clamp(1, token.len());
-            push(
-                x,
-                y,
-                width,
-                12.,
-                color,
-                Kind::Text(token[..len].to_owned().into()),
-            );
+            push(x, y, width, 12., color, Kind::Text(token[..len].to_owned().into()));
         }
         if row < rows / 2 {
             push(36., y + line - 2., 54., 1., 0xed727c, Kind::Underline);
         }
     }
-    for (layer, label) in ["completion_item", "Documentation", "Go to definition"]
-        .into_iter()
-        .take(overlays)
-        .enumerate()
+    for (layer, label) in
+        ["completion_item", "Documentation", "Go to definition"].into_iter().take(overlays).enumerate()
     {
         // Each shadow crosses text in the preceding layer. This forces a new
         // ordering boundary rather than just adding more glyphs to one batch.
@@ -246,14 +211,7 @@ fn editor_rectangles(count: usize, extent: f32) -> Rc<[Rectangle]> {
         push(left, top, 220., 160., 0x343945, Kind::Quad);
         for row in 0..7 {
             let y = top + 4. + row as f32 * 21.;
-            push(
-                left + 4.,
-                y,
-                212.,
-                21.,
-                if row == 2 { 0x415b80 } else { 0x343945 },
-                Kind::Quad,
-            );
+            push(left + 4., y, 212., 21., if row == 2 { 0x415b80 } else { 0x343945 }, Kind::Quad);
             push(left + 14., y, 180., 14., 0xe2e7eb, Kind::Text(label.into()));
         }
     }
@@ -273,19 +231,14 @@ fn rectangles(case: &Case, extent: f32) -> Rc<[Rectangle]> {
     let stripe_count = (extent / 4.).floor() as usize;
     (0..case.count)
         .map(|index| {
-            let grid_origin = point(
-                px(32. + (index % columns) as f32 * cell),
-                px(32. + (index / columns) as f32 * cell),
-            );
+            let grid_origin =
+                point(px(32. + (index % columns) as f32 * cell), px(32. + (index / columns) as f32 * cell));
             let bounds = match case.pattern {
                 Pattern::Grid => Bounds::new(grid_origin, size(px(cell * 0.4), px(cell * 0.4))),
-                Pattern::Stripes => Bounds::new(
-                    point(px(32.), px(32. + (index % stripe_count) as f32 * 4.)),
-                    size(px(extent), px(2.)),
-                ),
-                Pattern::Overlap => {
-                    Bounds::new(point(px(32.), px(32.)), size(px(extent), px(extent)))
+                Pattern::Stripes => {
+                    Bounds::new(point(px(32.), px(32. + (index % stripe_count) as f32 * 4.)), size(px(extent), px(2.)))
                 }
+                Pattern::Overlap => Bounds::new(point(px(32.), px(32.)), size(px(extent), px(extent))),
                 Pattern::Nested => {
                     let inset = extent * 0.3 * index as f32 / case.count as f32;
                     Bounds::new(
@@ -295,10 +248,7 @@ fn rectangles(case: &Case, extent: f32) -> Rc<[Rectangle]> {
                 }
                 Pattern::Clusters => {
                     let origin = 32. + (index % 2) as f32 * extent * 0.55;
-                    Bounds::new(
-                        point(px(origin), px(origin)),
-                        size(px(extent * 0.4), px(extent * 0.4)),
-                    )
+                    Bounds::new(point(px(origin), px(origin)), size(px(extent * 0.4), px(extent * 0.4)))
                 }
                 Pattern::Overlay if index % 64 == 0 => {
                     Bounds::new(point(px(32.), px(32.)), size(px(extent), px(extent)))
@@ -309,12 +259,7 @@ fn rectangles(case: &Case, extent: f32) -> Rc<[Rectangle]> {
                 }
             };
             let color = hsla(index as f32 / case.count as f32, 1., 0.5, 1.);
-            Rectangle {
-                bounds,
-                background: color.into(),
-                color,
-                kind: Kind::Quad,
-            }
+            Rectangle { bounds, background: color.into(), color, kind: Kind::Quad }
         })
         .collect::<Vec<_>>()
         .into()
@@ -375,18 +320,9 @@ fn paint(rectangle: &Rectangle, window: &mut Window, cx: &mut App) {
                 underline: None,
                 strikethrough: None,
             };
-            let line = window
-                .text_system()
-                .shape_line(text.clone(), font_size, &[run], None);
-            line.paint(
-                rectangle.bounds.origin,
-                font_size,
-                TextAlign::Left,
-                None,
-                window,
-                cx,
-            )
-            .expect("benchmark text must paint");
+            let line = window.text_system().shape_line(text.clone(), font_size, &[run], None);
+            line.paint(rectangle.bounds.origin, font_size, TextAlign::Left, None, window, cx)
+                .expect("benchmark text must paint");
         }
     }
 }
@@ -395,23 +331,15 @@ fn paint(rectangle: &Rectangle, window: &mut Window, cx: &mut App) {
 /// different sizes and fonts are, so batching by texture is exercised.
 fn glyph_tile(index: usize) -> AtlasTile {
     AtlasTile {
-        texture_id: AtlasTextureId {
-            index: (index % 3) as u32,
-            kind: AtlasTextureKind::Monochrome,
-        },
+        texture_id: AtlasTextureId { index: (index % 3) as u32, kind: AtlasTextureKind::Monochrome },
         tile_id: TileId(index as u32),
         padding: 0,
-        bounds: Bounds::new(
-            point(DevicePixels(0), DevicePixels(0)),
-            size(DevicePixels(16), DevicePixels(16)),
-        ),
+        bounds: Bounds::new(point(DevicePixels(0), DevicePixels(0)), size(DevicePixels(16), DevicePixels(16))),
     }
 }
 
 fn scene_content_mask() -> ContentMask<Pixels> {
-    ContentMask {
-        bounds: Bounds::new(point(px(0.), px(0.)), size(px(1_024.), px(1_024.))),
-    }
+    ContentMask { bounds: Bounds::new(point(px(0.), px(0.)), size(px(1_024.), px(1_024.))) }
 }
 
 fn build_scene(scene: &mut Scene, rectangles: &[Rectangle]) {
@@ -460,8 +388,7 @@ fn insert_primitives(scene: &mut Scene, rectangles: &[Rectangle]) {
             Kind::Text(text) => {
                 let glyph_size = bounds.size.height.min(gpui::ScaledPixels(32.));
                 for glyph in 0..text.len() {
-                    let origin = bounds.origin
-                        + point(glyph_size * (glyph as f32 * 0.6), gpui::ScaledPixels(0.));
+                    let origin = bounds.origin + point(glyph_size * (glyph as f32 * 0.6), gpui::ScaledPixels(0.));
                     scene.insert_primitive(gpui::MonochromeSprite {
                         order: 0,
                         animation: gpui::SpriteAnimationId::NONE,
@@ -505,8 +432,7 @@ fn scene_ordering(criterion: &mut criterion::Criterion<gpui::BenchMeasurement>) 
         group.bench_function(case.to_string(), |bencher| {
             // Criterion invokes this closure only for selected cases. In particular,
             // --list and a paint-only filter must not build every scene.
-            let (rectangles, scene) =
-                fixture.get_or_insert_with(|| (rectangles(&case, 512.), Scene::default()));
+            let (rectangles, scene) = fixture.get_or_insert_with(|| (rectangles(&case, 512.), Scene::default()));
             report.iter(bencher, || {
                 build_scene(scene, rectangles);
                 std::hint::black_box(&*scene);
@@ -533,11 +459,8 @@ fn insert_lines(scene: &mut Scene, lines: usize) {
                 order: 0,
                 animation: gpui::SpriteAnimationId::NONE,
                 tile,
-                bounds: Bounds::new(
-                    point(px(column as f32 * 8.), px(row as f32 * 16.)),
-                    size(px(8.), px(15.)),
-                )
-                .scale(1.),
+                bounds: Bounds::new(point(px(column as f32 * 8.), px(row as f32 * 16.)), size(px(8.), px(15.)))
+                    .scale(1.),
                 content_mask,
                 color: Hsla::default(),
                 transformation: TransformationMatrix::unit(),
@@ -590,8 +513,7 @@ fn paint_rectangles(case: &Case, cx: &mut BenchAppContext) {
         (viewport.width.as_f32().min(viewport.height.as_f32()) - 64.).min(512.)
     });
     let rectangles = rectangles(case, extent);
-    let root =
-        window.update(|window, cx| window.replace_root(cx, |_, _| OrderingView { rectangles }));
+    let root = window.update(|window, cx| window.replace_root(cx, |_, _| OrderingView { rectangles }));
     cx.run_until_idle();
     window.update(|window, _| window.refresh());
     cx.run_until_idle();
@@ -610,8 +532,7 @@ fn paint_rectangles(case: &Case, cx: &mut BenchAppContext) {
             // including the first popup over the editor. Don't fix a batch count.
             assert!(
                 scene.shadows.windows(2).all(|pair| {
-                    pair[0].shape_bounds.intersects(&pair[1].shape_bounds)
-                        && pair[0].order < pair[1].order
+                    pair[0].shape_bounds.intersects(&pair[1].shape_bounds) && pair[0].order < pair[1].order
                 }),
                 "editor overlays must overlap across draw orders"
             );
@@ -623,23 +544,15 @@ fn paint_rectangles(case: &Case, cx: &mut BenchAppContext) {
                         && shadow.shape_bounds.intersects(bounds)
                 };
                 assert!(
-                    scene
-                        .monochrome_sprites
-                        .iter()
-                        .any(|s| covers(s.order, &s.bounds))
-                        || scene
-                            .subpixel_sprites
-                            .iter()
-                            .any(|s| covers(s.order, &s.bounds)),
+                    scene.monochrome_sprites.iter().any(|s| covers(s.order, &s.bounds))
+                        || scene.subpixel_sprites.iter().any(|s| covers(s.order, &s.bounds)),
                     "{case}: overlay at order {} does not cover preceding text",
                     shadow.order
                 );
                 previous = Some(shadow.order);
             }
         }
-        window
-            .rendered_scene()
-            .report_scene_stats(format_args!("Primitives/paint/{case}"));
+        window.rendered_scene().report_scene_stats(format_args!("Primitives/paint/{case}"));
     });
     window.update(|window, _| window.remove_window());
     cx.run_until_idle();

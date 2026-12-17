@@ -1,8 +1,8 @@
 use anyhow::{Context as _, Result};
 use etagere::{AtlasAllocator, size2};
 use gpui::{
-    AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
-    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
+    AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind, AtlasTextureList,
+    AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
 };
 use gpui_util::collections::FxHashMap;
 use parking_lot::Mutex;
@@ -15,10 +15,7 @@ use std::{
 
 use crate::WgpuContext;
 
-const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
-    width: DevicePixels(1024),
-    height: DevicePixels(1024),
-};
+const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size { width: DevicePixels(1024), height: DevicePixels(1024) };
 
 const DEDICATED_TEXTURE_THRESHOLD: i32 = 512;
 const MAX_PACKED_TILES_PER_TEXTURE: u32 = 16_384;
@@ -32,10 +29,7 @@ fn device_size_to_etagere(size: Size<DevicePixels>) -> etagere::Size {
 }
 
 fn etagere_point_to_device(point: etagere::Point) -> Point<DevicePixels> {
-    Point {
-        x: DevicePixels(point.x),
-        y: DevicePixels(point.y),
-    }
+    Point { x: DevicePixels(point.x), y: DevicePixels(point.y) }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -84,11 +78,7 @@ pub struct WgpuTextureInfo {
 }
 
 impl WgpuAtlas {
-    pub fn new(
-        device: Arc<wgpu::Device>,
-        queue: Arc<wgpu::Queue>,
-        color_texture_format: wgpu::TextureFormat,
-    ) -> Self {
+    pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>, color_texture_format: wgpu::TextureFormat) -> Self {
         let max_texture_size = device.limits().max_texture_dimension_2d;
         let state = AtlasState::new(WgpuAtlasTextures {
             device,
@@ -104,18 +94,11 @@ impl WgpuAtlas {
             reclaim_poll: Arc::new(Mutex::new(ReclaimPollState::default())),
         });
         let glyphs_invalidated = state.glyphs_invalidated_flag();
-        WgpuAtlas {
-            state: Mutex::new(state),
-            glyphs_invalidated,
-        }
+        WgpuAtlas { state: Mutex::new(state), glyphs_invalidated }
     }
 
     pub fn from_context(context: &WgpuContext) -> Self {
-        Self::new(
-            context.device.clone(),
-            context.queue.clone(),
-            context.color_texture_format(),
-        )
+        Self::new(context.device.clone(), context.queue.clone(), context.color_texture_format())
     }
 
     pub fn before_frame(&self) {
@@ -130,11 +113,7 @@ impl WgpuAtlas {
     pub fn schedule_reclaim_poll(&self) {
         let (device, queue, reclaim_poll) = {
             let lock = self.state.lock();
-            (
-                Arc::clone(&lock.backend.device),
-                Arc::clone(&lock.backend.queue),
-                Arc::clone(&lock.backend.reclaim_poll),
-            )
+            (Arc::clone(&lock.backend.device), Arc::clone(&lock.backend.queue), Arc::clone(&lock.backend.reclaim_poll))
         };
         Self::schedule_reclaim_poll_with(device, queue, reclaim_poll);
     }
@@ -164,66 +143,63 @@ impl WgpuAtlas {
         state.running = true;
         drop(state);
 
-        if let Err(error) = std::thread::Builder::new()
-            .name("wgpu-atlas-reclaim".to_owned())
-            .spawn({
-                let reclaim_poll = Arc::clone(&reclaim_poll);
-                move || {
+        if let Err(error) = std::thread::Builder::new().name("wgpu-atlas-reclaim".to_owned()).spawn({
+            let reclaim_poll = Arc::clone(&reclaim_poll);
+            move || {
+                loop {
+                    let mut target_done = {
+                        let mut state = reclaim_poll.lock();
+                        if state.stopped {
+                            state.running = false;
+                            break;
+                        }
+                        let Some(done) = state.pending.take() else {
+                            state.running = false;
+                            break;
+                        };
+                        done
+                    };
+                    let mut delay_ms = 16u64;
                     loop {
-                        let mut target_done = {
+                        if target_done.load(Ordering::Acquire) {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(delay_ms));
+                        {
                             let mut state = reclaim_poll.lock();
                             if state.stopped {
                                 state.running = false;
-                                break;
+                                return;
                             }
-                            let Some(done) = state.pending.take() else {
-                                state.running = false;
-                                break;
-                            };
-                            done
-                        };
-                        let mut delay_ms = 16u64;
-                        loop {
-                            if target_done.load(Ordering::Acquire) {
-                                break;
-                            }
-                            std::thread::sleep(Duration::from_millis(delay_ms));
-                            {
+                        }
+                        match device.poll(wgpu::PollType::Poll) {
+                            Ok(wgpu::PollStatus::QueueEmpty) => break,
+                            Ok(_) => {
+                                if target_done.load(Ordering::Acquire) {
+                                    break;
+                                }
                                 let mut state = reclaim_poll.lock();
                                 if state.stopped {
                                     state.running = false;
                                     return;
                                 }
+                                if let Some(newer_done) = state.pending.take() {
+                                    target_done = newer_done;
+                                    delay_ms = 16;
+                                } else {
+                                    delay_ms = (delay_ms * 2).min(250);
+                                }
                             }
-                            match device.poll(wgpu::PollType::Poll) {
-                                Ok(wgpu::PollStatus::QueueEmpty) => break,
-                                Ok(_) => {
-                                    if target_done.load(Ordering::Acquire) {
-                                        break;
-                                    }
-                                    let mut state = reclaim_poll.lock();
-                                    if state.stopped {
-                                        state.running = false;
-                                        return;
-                                    }
-                                    if let Some(newer_done) = state.pending.take() {
-                                        target_done = newer_done;
-                                        delay_ms = 16;
-                                    } else {
-                                        delay_ms = (delay_ms * 2).min(250);
-                                    }
-                                }
-                                Err(error) => {
-                                    log::debug!("wgpu atlas reclaim poll stopped: {error}");
-                                    reclaim_poll.lock().running = false;
-                                    return;
-                                }
+                            Err(error) => {
+                                log::debug!("wgpu atlas reclaim poll stopped: {error}");
+                                reclaim_poll.lock().running = false;
+                                return;
                             }
                         }
                     }
                 }
-            })
-        {
+            }
+        }) {
             log::warn!("failed to spawn wgpu atlas reclaim thread: {error}");
             reclaim_poll.lock().running = false;
         }
@@ -236,10 +212,7 @@ impl WgpuAtlas {
     pub fn get_texture_info(&self, id: AtlasTextureId) -> Option<WgpuTextureInfo> {
         let lock = self.state.lock();
         let texture = lock.backend.storage.get(id)?;
-        Some(WgpuTextureInfo {
-            view: texture.view.clone(),
-            generation: texture.generation,
-        })
+        Some(WgpuTextureInfo { view: texture.view.clone(), generation: texture.generation })
     }
 
     /// Clears all cached textures and tiles, forcing them to be recreated.
@@ -362,9 +335,7 @@ impl AtlasBackend for WgpuAtlasTextures {
         size: Size<DevicePixels>,
         bytes: &[u8],
     ) -> Result<AtlasTile> {
-        let tile = self
-            .allocate(size, kind, is_image)
-            .context("failed to allocate")?;
+        let tile = self.allocate(size, kind, is_image).context("failed to allocate")?;
         self.upload_texture(tile.texture_id, tile.tile_id, tile.bounds, bytes);
         Ok(tile)
     }
@@ -382,9 +353,7 @@ impl AtlasBackend for WgpuAtlasTextures {
             if texture.is_unreferenced() {
                 self.dropped_textures = true;
                 self.dropped_texture_count = self.dropped_texture_count.wrapping_add(1);
-                self.storage[id.kind]
-                    .free_list
-                    .push(texture.id.index as usize);
+                self.storage[id.kind].free_list.push(texture.id.index as usize);
             } else {
                 *texture_slot = Some(texture);
             }
@@ -392,9 +361,7 @@ impl AtlasBackend for WgpuAtlasTextures {
     }
 
     fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize {
-        self.storage
-            .get(texture_id)
-            .map_or(0, |texture| texture.byte_size)
+        self.storage.get(texture_id).map_or(0, |texture| texture.byte_size)
     }
 }
 
@@ -439,16 +406,9 @@ impl WgpuAtlasTextures {
         is_image: bool,
     ) -> &mut WgpuAtlasTexture {
         let max_texture_size = self.max_texture_size as i32;
-        let max_atlas_size = Size {
-            width: DevicePixels(max_texture_size),
-            height: DevicePixels(max_texture_size),
-        };
+        let max_atlas_size = Size { width: DevicePixels(max_texture_size), height: DevicePixels(max_texture_size) };
 
-        let size = if dedicated {
-            min_size.min(&max_atlas_size)
-        } else {
-            DEFAULT_ATLAS_SIZE.min(&max_atlas_size)
-        };
+        let size = if dedicated { min_size.min(&max_atlas_size) } else { DEFAULT_ATLAS_SIZE.min(&max_atlas_size) };
         let format = match kind {
             AtlasTextureKind::Monochrome => wgpu::TextureFormat::R8Unorm,
             AtlasTextureKind::Subpixel | AtlasTextureKind::Polychrome => self.color_texture_format,
@@ -457,17 +417,11 @@ impl WgpuAtlasTextures {
             wgpu::TextureFormat::R8Unorm => 1usize,
             _ => 4usize,
         };
-        let byte_size = (size.width.0 as usize)
-            .saturating_mul(size.height.0 as usize)
-            .saturating_mul(bytes_per_pixel);
+        let byte_size = (size.width.0 as usize).saturating_mul(size.height.0 as usize).saturating_mul(bytes_per_pixel);
 
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("atlas"),
-            size: wgpu::Extent3d {
-                width: size.width.0 as u32,
-                height: size.height.0 as u32,
-                depth_or_array_layers: 1,
-            },
+            size: wgpu::Extent3d { width: size.width.0 as u32, height: size.height.0 as u32, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -485,10 +439,7 @@ impl WgpuAtlasTextures {
         self.next_texture_generation = self.next_texture_generation.wrapping_add(1);
 
         let atlas_texture = WgpuAtlasTexture {
-            id: AtlasTextureId {
-                index: index.unwrap_or(texture_list.textures.len()) as u32,
-                kind,
-            },
+            id: AtlasTextureId { index: index.unwrap_or(texture_list.textures.len()) as u32, kind },
             generation,
             dedicated,
             is_image,
@@ -502,36 +453,21 @@ impl WgpuAtlasTextures {
 
         if let Some(ix) = index {
             texture_list.textures[ix] = Some(atlas_texture);
-            texture_list
-                .textures
-                .get_mut(ix)
-                .and_then(|t| t.as_mut())
-                .expect("texture must exist")
+            texture_list.textures.get_mut(ix).and_then(|t| t.as_mut()).expect("texture must exist")
         } else {
             texture_list.textures.push(Some(atlas_texture));
-            texture_list
-                .textures
-                .last_mut()
-                .and_then(|t| t.as_mut())
-                .expect("texture must exist")
+            texture_list.textures.last_mut().and_then(|t| t.as_mut()).expect("texture must exist")
         }
     }
 
-    fn upload_texture(
-        &mut self,
-        id: AtlasTextureId,
-        tile_id: TileId,
-        bounds: Bounds<DevicePixels>,
-        bytes: &[u8],
-    ) {
+    fn upload_texture(&mut self, id: AtlasTextureId, tile_id: TileId, bounds: Bounds<DevicePixels>, bytes: &[u8]) {
         let data = self
             .storage
             .get(id)
             .map(|texture| swizzle_upload_data(bytes, texture.format).into_owned())
             .unwrap_or_else(|| bytes.to_vec());
 
-        self.pending_uploads
-            .insert((id, tile_id.0), PendingUpload { bounds, data });
+        self.pending_uploads.insert((id, tile_id.0), PendingUpload { bounds, data });
     }
 
     fn flush_uploads(&mut self) {
@@ -598,23 +534,13 @@ impl ops::IndexMut<AtlasTextureKind> for WgpuAtlasStorage {
 
 impl WgpuAtlasStorage {
     fn get(&self, id: AtlasTextureId) -> Option<&WgpuAtlasTexture> {
-        self[id.kind]
-            .textures
-            .get(id.index as usize)
-            .and_then(|t| t.as_ref())
+        self[id.kind].textures.get(id.index as usize).and_then(|t| t.as_ref())
     }
 
     fn has_live_textures(&self) -> bool {
-        self.monochrome_textures
-            .textures
-            .iter()
-            .any(Option::is_some)
+        self.monochrome_textures.textures.iter().any(Option::is_some)
             || self.subpixel_textures.textures.iter().any(Option::is_some)
-            || self
-                .polychrome_textures
-                .textures
-                .iter()
-                .any(Option::is_some)
+            || self.polychrome_textures.textures.iter().any(Option::is_some)
     }
 }
 
@@ -641,10 +567,7 @@ impl WgpuAtlasTexture {
             texture_id: self.id,
             tile_id: allocation.id.into(),
             padding: 0,
-            bounds: Bounds {
-                origin: etagere_point_to_device(allocation.rectangle.min),
-                size,
-            },
+            bounds: Bounds { origin: etagere_point_to_device(allocation.rectangle.min), size },
         };
         self.live_atlas_keys += 1;
         Some(tile)
@@ -712,9 +635,8 @@ mod tests {
                 })
                 .await
                 .map_err(|error| anyhow::anyhow!("failed to request adapter: {error}"))?;
-            let mut required_limits = wgpu::Limits::downlevel_defaults()
-                .using_resolution(adapter.limits())
-                .using_alignment(adapter.limits());
+            let mut required_limits =
+                wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()).using_alignment(adapter.limits());
             if let Some(limit) = max_texture_size {
                 required_limits.max_texture_dimension_2d = limit;
             }
@@ -750,19 +672,9 @@ mod tests {
         let small = context(1024)?;
         let large = context(2048)?;
         let atlas = WgpuAtlas::from_context(&small);
-        let key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(1),
-            frame_index: 0,
-        });
-        let size = Size {
-            width: DevicePixels(1025),
-            height: DevicePixels(1),
-        };
-        let insert = || {
-            atlas.get_or_insert_with(key.clone(), &mut || {
-                Ok(Some((size, Cow::Owned(vec![0; 1025 * 4]))))
-            })
-        };
+        let key = AtlasKey::Image(RenderImageParams { image_id: ImageId(1), frame_index: 0 });
+        let size = Size { width: DevicePixels(1025), height: DevicePixels(1) };
+        let insert = || atlas.get_or_insert_with(key.clone(), &mut || Ok(Some((size, Cow::Owned(vec![0; 1025 * 4])))));
 
         assert!(insert().is_err());
         atlas.handle_device_lost(&large);
@@ -777,20 +689,12 @@ mod tests {
         let (device, queue) = test_device_and_queue()?;
 
         let atlas = WgpuAtlas::new(device, queue, wgpu::TextureFormat::Bgra8Unorm);
-        let key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(1),
-            frame_index: 0,
-        });
-        let size = Size {
-            width: DevicePixels(1),
-            height: DevicePixels(1),
-        };
+        let key = AtlasKey::Image(RenderImageParams { image_id: ImageId(1), frame_index: 0 });
+        let size = Size { width: DevicePixels(1), height: DevicePixels(1) };
         let mut build = || Ok(Some((size, Cow::Owned(vec![0, 0, 0, 255]))));
 
         // Regression test: before the fix, this panicked in flush_uploads
-        atlas
-            .get_or_insert_with(key.clone(), &mut build)?
-            .expect("tile should be created");
+        atlas.get_or_insert_with(key.clone(), &mut build)?.expect("tile should be created");
         atlas.remove(&key);
         atlas.before_frame();
         Ok(())
@@ -800,23 +704,12 @@ mod tests {
     fn reused_texture_id_has_new_generation() -> anyhow::Result<()> {
         let (device, queue) = test_device_and_queue()?;
         let atlas = WgpuAtlas::new(device, queue, wgpu::TextureFormat::Bgra8Unorm);
-        let size = Size {
-            width: DevicePixels(700),
-            height: DevicePixels(700),
-        };
-        let make_key = |image_id| {
-            AtlasKey::Image(RenderImageParams {
-                image_id: ImageId(image_id),
-                frame_index: 0,
-            })
-        };
+        let size = Size { width: DevicePixels(700), height: DevicePixels(700) };
+        let make_key = |image_id| AtlasKey::Image(RenderImageParams { image_id: ImageId(image_id), frame_index: 0 });
         let insert = |key: AtlasKey| {
             atlas
                 .get_or_insert_with(key, &mut || {
-                    Ok(Some((
-                        size,
-                        Cow::Owned(vec![0; size.width.0 as usize * size.height.0 as usize * 4]),
-                    )))
+                    Ok(Some((size, Cow::Owned(vec![0; size.width.0 as usize * size.height.0 as usize * 4]))))
                 })
                 .expect("allocation should succeed")
                 .expect("callback returns Some")
@@ -824,18 +717,14 @@ mod tests {
 
         let first_key = make_key(1);
         let first_tile = insert(first_key.clone());
-        let first_generation = atlas
-            .get_texture_info(first_tile.texture_id)
-            .context("first texture should exist")?
-            .generation;
+        let first_generation =
+            atlas.get_texture_info(first_tile.texture_id).context("first texture should exist")?.generation;
         atlas.remove(&first_key);
         assert!(atlas.get_texture_info(first_tile.texture_id).is_none());
 
         let second_tile = insert(make_key(2));
-        let second_generation = atlas
-            .get_texture_info(second_tile.texture_id)
-            .context("second texture should exist")?
-            .generation;
+        let second_generation =
+            atlas.get_texture_info(second_tile.texture_id).context("second texture should exist")?.generation;
 
         assert_eq!(second_tile.texture_id, first_tile.texture_id);
         assert_ne!(second_generation, first_generation);
@@ -845,10 +734,7 @@ mod tests {
     #[test]
     fn swizzle_upload_data_preserves_bgra_uploads() {
         let input = vec![0x10, 0x20, 0x30, 0x40];
-        assert_eq!(
-            swizzle_upload_data(&input, wgpu::TextureFormat::Bgra8Unorm).as_ref(),
-            input.as_slice()
-        );
+        assert_eq!(swizzle_upload_data(&input, wgpu::TextureFormat::Bgra8Unorm).as_ref(), input.as_slice());
     }
 
     #[test]
@@ -865,43 +751,23 @@ mod tests {
         let (device, queue) = test_device_and_queue()?;
         let atlas = WgpuAtlas::new(device, queue, wgpu::TextureFormat::Bgra8Unorm);
 
-        let wide = Size {
-            width: DevicePixels(1400),
-            height: DevicePixels(300),
-        };
-        let small = Size {
-            width: DevicePixels(32),
-            height: DevicePixels(32),
-        };
+        let wide = Size { width: DevicePixels(1400), height: DevicePixels(300) };
+        let small = Size { width: DevicePixels(32), height: DevicePixels(32) };
 
-        let wide_key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(1),
-            frame_index: 0,
-        });
-        let small_key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(2),
-            frame_index: 0,
-        });
+        let wide_key = AtlasKey::Image(RenderImageParams { image_id: ImageId(1), frame_index: 0 });
+        let small_key = AtlasKey::Image(RenderImageParams { image_id: ImageId(2), frame_index: 0 });
 
         let wide_tile = atlas
-            .get_or_insert_with(wide_key.clone(), &mut || {
-                Ok(Some((wide, Cow::Owned(vec![0u8; 1400 * 300 * 4]))))
-            })?
+            .get_or_insert_with(wide_key.clone(), &mut || Ok(Some((wide, Cow::Owned(vec![0u8; 1400 * 300 * 4])))))?
             .context("wide tile should be allocated")?;
         let small_tile = atlas
-            .get_or_insert_with(small_key, &mut || {
-                Ok(Some((small, Cow::Owned(vec![0u8; 32 * 32 * 4]))))
-            })?
+            .get_or_insert_with(small_key, &mut || Ok(Some((small, Cow::Owned(vec![0u8; 32 * 32 * 4])))))?
             .context("small tile should be allocated")?;
 
         assert_ne!(wide_tile.texture_id, small_tile.texture_id);
         {
             let lock = atlas.state.lock();
-            let wide_texture = lock
-                .backend
-                .storage
-                .get(wide_tile.texture_id)
-                .context("wide texture should exist")?;
+            let wide_texture = lock.backend.storage.get(wide_tile.texture_id).context("wide texture should exist")?;
             assert_eq!(wide_texture.texture.width(), 1400);
             assert_eq!(wide_texture.texture.height(), 300);
         }
@@ -920,31 +786,19 @@ mod tests {
         let (device, queue) = test_device_and_queue()?;
         let atlas = WgpuAtlas::new(device, queue, wgpu::TextureFormat::Bgra8Unorm);
 
-        let make_key = |image_id: usize| {
-            AtlasKey::Image(RenderImageParams {
-                image_id: ImageId(image_id),
-                frame_index: 0,
-            })
-        };
+        let make_key =
+            |image_id: usize| AtlasKey::Image(RenderImageParams { image_id: ImageId(image_id), frame_index: 0 });
         let insert = |key: AtlasKey, size: Size<DevicePixels>| {
             let byte_count = (size.width.0 as usize) * (size.height.0 as usize) * 4;
             atlas
-                .get_or_insert_with(key, &mut || {
-                    Ok(Some((size, Cow::Owned(vec![0u8; byte_count]))))
-                })
+                .get_or_insert_with(key, &mut || Ok(Some((size, Cow::Owned(vec![0u8; byte_count])))))
                 .expect("allocation should succeed")
                 .expect("callback returns Some")
         };
 
         for (base_id, transient_side) in [(0usize, 1000i32), (100usize, 500i32)] {
-            let transient_size = Size {
-                width: DevicePixels(transient_side),
-                height: DevicePixels(transient_side),
-            };
-            let keeper_size = Size {
-                width: DevicePixels(8),
-                height: DevicePixels(8),
-            };
+            let transient_size = Size { width: DevicePixels(transient_side), height: DevicePixels(transient_side) };
+            let keeper_size = Size { width: DevicePixels(8), height: DevicePixels(8) };
             for step in 0..17 {
                 let transient_key = make_key(base_id + step * 2);
                 let keeper_key = make_key(base_id + step * 2 + 1);
@@ -973,28 +827,15 @@ mod tests {
         let (device, queue) = test_device_and_queue()?;
         let atlas = WgpuAtlas::new(device, queue, wgpu::TextureFormat::Bgra8Unorm);
 
-        let keeper_key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(1),
-            frame_index: 0,
-        });
-        let transient_key = AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(2),
-            frame_index: 0,
-        });
-        let small = Size {
-            width: DevicePixels(32),
-            height: DevicePixels(32),
-        };
+        let keeper_key = AtlasKey::Image(RenderImageParams { image_id: ImageId(1), frame_index: 0 });
+        let transient_key = AtlasKey::Image(RenderImageParams { image_id: ImageId(2), frame_index: 0 });
+        let small = Size { width: DevicePixels(32), height: DevicePixels(32) };
 
         let keeper_tile = atlas
-            .get_or_insert_with(keeper_key, &mut || {
-                Ok(Some((small, Cow::Owned(vec![0u8; 32 * 32 * 4]))))
-            })?
+            .get_or_insert_with(keeper_key, &mut || Ok(Some((small, Cow::Owned(vec![0u8; 32 * 32 * 4])))))?
             .context("keeper tile should be allocated")?;
         let transient_tile = atlas
-            .get_or_insert_with(transient_key.clone(), &mut || {
-                Ok(Some((small, Cow::Owned(vec![1u8; 32 * 32 * 4]))))
-            })?
+            .get_or_insert_with(transient_key.clone(), &mut || Ok(Some((small, Cow::Owned(vec![1u8; 32 * 32 * 4])))))?
             .context("transient tile should be allocated")?;
         assert_eq!(keeper_tile.texture_id, transient_tile.texture_id);
 

@@ -11,10 +11,7 @@ pub(super) fn line_at(text: &str, offset: usize) -> Range<usize> {
 
 /// Number of the line that holds `offset`.
 pub(super) fn row_of(text: &str, offset: usize) -> usize {
-    text.as_bytes()[..offset]
-        .iter()
-        .filter(|&&b| b == b'\n')
-        .count()
+    text.as_bytes()[..offset].iter().filter(|&&b| b == b'\n').count()
 }
 
 /// Byte range of line `row`; past the end the last line.

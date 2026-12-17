@@ -54,11 +54,7 @@ impl D3D11Session {
     }
 
     /// Creates the renderer for a window with the platform's font preferences.
-    pub fn create_renderer(
-        &self,
-        hwnd: HWND,
-        font_params: FontRenderingParams,
-    ) -> Result<D3D11Renderer> {
+    pub fn create_renderer(&self, hwnd: HWND, font_params: FontRenderingParams) -> Result<D3D11Renderer> {
         D3D11Renderer::new(
             hwnd,
             &self.devices,
@@ -97,8 +93,7 @@ impl D3D11Session {
             // Recreating the device too soon after loss can leave windows blank.
             std::thread::sleep(Duration::from_millis(350));
             graphics.devices = try_to_recover_from_device_lost(|| {
-                DirectXDevices::new()
-                    .context("Failed to recreate new DirectX devices after device lost")
+                DirectXDevices::new().context("Failed to recreate new DirectX devices after device lost")
             })?;
             log::info!("DirectX devices successfully recreated.");
 

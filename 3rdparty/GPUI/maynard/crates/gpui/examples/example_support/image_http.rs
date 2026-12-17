@@ -9,26 +9,10 @@ pub(crate) fn with_client(app: Application) -> Application {
 
 #[cfg(not(target_family = "wasm"))]
 const IMAGES: &[(&str, &str, &[u8])] = &[
-    (
-        "icon.png",
-        "image/png",
-        include_bytes!("../image/app-icon.png"),
-    ),
-    (
-        "colors.svg",
-        "image/svg+xml",
-        include_bytes!("../image/color.svg"),
-    ),
-    (
-        "arrow.svg",
-        "image/svg+xml",
-        include_bytes!("../image/arrow_circle.svg"),
-    ),
-    (
-        "oriented.jpg",
-        "image/jpeg",
-        include_bytes!("../image/exif-orientation-rotate-180.jpg"),
-    ),
+    ("icon.png", "image/png", include_bytes!("../image/app-icon.png")),
+    ("colors.svg", "image/svg+xml", include_bytes!("../image/color.svg")),
+    ("arrow.svg", "image/svg+xml", include_bytes!("../image/arrow_circle.svg")),
+    ("oriented.jpg", "image/jpeg", include_bytes!("../image/exif-orientation-rotate-180.jpg")),
 ];
 
 #[cfg(not(target_family = "wasm"))]
@@ -45,17 +29,12 @@ fn fixture_client() -> Arc<dyn http_client::HttpClient> {
     FakeHttpClient::create(|request| async move {
         let uri = request.uri();
         if uri.host() == Some("images.example")
-            && let Some((_, content_type, bytes)) = IMAGES
-                .iter()
-                .find(|(name, _, _)| uri.path().strip_prefix('/') == Some(*name))
+            && let Some((_, content_type, bytes)) =
+                IMAGES.iter().find(|(name, _, _)| uri.path().strip_prefix('/') == Some(*name))
         {
-            return Ok(Response::builder()
-                .header("content-type", *content_type)
-                .body(AsyncBody::from(*bytes))?);
+            return Ok(Response::builder().header("content-type", *content_type).body(AsyncBody::from(*bytes))?);
         }
-        Ok(Response::builder()
-            .status(StatusCode::NOT_FOUND)
-            .body(AsyncBody::empty())?)
+        Ok(Response::builder().status(StatusCode::NOT_FOUND).body(AsyncBody::empty())?)
     })
 }
 
@@ -81,9 +60,7 @@ fn fixture_urls_are_distinct_cache_keys_for_bundled_images() -> anyhow::Result<(
             response.body_mut().read_to_end(&mut bytes).await?;
             assert_eq!(bytes.as_slice(), *expected);
         }
-        let missing = client
-            .get("https://images.example/missing", ().into(), true)
-            .await?;
+        let missing = client.get("https://images.example/missing", ().into(), true).await?;
         assert_eq!(missing.status(), http_client::StatusCode::NOT_FOUND);
         Ok(())
     })

@@ -15,10 +15,10 @@ use windows::Win32::{
     Foundation::{FILETIME, HWND, LPARAM, WPARAM},
     Media::{timeBeginPeriod, timeEndPeriod},
     System::Threading::{
-        CloseThreadpoolTimer, CreateThreadpoolTimer, GetCurrentThread, PTP_CALLBACK_INSTANCE,
-        PTP_TIMER, SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL,
-        TP_CALLBACK_ENVIRON_V3, TP_CALLBACK_PRIORITY, TP_CALLBACK_PRIORITY_HIGH,
-        TP_CALLBACK_PRIORITY_LOW, TP_CALLBACK_PRIORITY_NORMAL, TrySubmitThreadpoolCallback,
+        CloseThreadpoolTimer, CreateThreadpoolTimer, GetCurrentThread, PTP_CALLBACK_INSTANCE, PTP_TIMER,
+        SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL, TP_CALLBACK_ENVIRON_V3,
+        TP_CALLBACK_PRIORITY, TP_CALLBACK_PRIORITY_HIGH, TP_CALLBACK_PRIORITY_LOW, TP_CALLBACK_PRIORITY_NORMAL,
+        TrySubmitThreadpoolCallback,
     },
     UI::WindowsAndMessaging::PostMessageW,
 };
@@ -26,8 +26,8 @@ use windows::Win32::{
 use crate::messages::WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD;
 use crate::wrapper::SafeHwnd;
 use gpui::{
-    ForegroundExecutor, PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender,
-    RunnableVariant, TimerResolutionGuard,
+    ForegroundExecutor, PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant,
+    TimerResolutionGuard,
 };
 
 /// UI-thread consumer of the dispatcher's foreground tasks.
@@ -143,8 +143,7 @@ impl WindowsDispatcher {
         let context = runnable.into_raw().as_ptr() as *mut c_void;
 
         unsafe {
-            TrySubmitThreadpoolCallback(Some(run_work_callback), Some(context), Some(&environ))
-                .log_err();
+            TrySubmitThreadpoolCallback(Some(run_work_callback), Some(context), Some(&environ)).log_err();
         }
     }
 
@@ -152,15 +151,11 @@ impl WindowsDispatcher {
         let context = runnable.into_raw().as_ptr() as *mut c_void;
 
         unsafe {
-            if let Ok(timer) = CreateThreadpoolTimer(Some(run_timer_callback), Some(context), None)
-            {
+            if let Ok(timer) = CreateThreadpoolTimer(Some(run_timer_callback), Some(context), None) {
                 // Negative FILETIME expresses a relative delay in 100ns ticks
                 let ticks = (duration.as_nanos() / 100).min(i64::MAX as u128) as i64;
                 let due = (-ticks) as u64;
-                let due_time = FILETIME {
-                    dwLowDateTime: due as u32,
-                    dwHighDateTime: (due >> 32) as u32,
-                };
+                let due_time = FILETIME { dwLowDateTime: due as u32, dwHighDateTime: (due >> 32) as u32 };
                 SetThreadpoolTimer(timer, Some(&due_time), 0, None);
             }
         }
@@ -242,19 +237,12 @@ impl PlatformDispatcher for WindowsDispatcher {
     }
 }
 
-unsafe extern "system" fn run_work_callback(
-    _instance: PTP_CALLBACK_INSTANCE,
-    context: *mut c_void,
-) {
+unsafe extern "system" fn run_work_callback(_instance: PTP_CALLBACK_INSTANCE, context: *mut c_void) {
     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
     WindowsDispatcher::execute_runnable(runnable);
 }
 
-unsafe extern "system" fn run_timer_callback(
-    _instance: PTP_CALLBACK_INSTANCE,
-    context: *mut c_void,
-    timer: PTP_TIMER,
-) {
+unsafe extern "system" fn run_timer_callback(_instance: PTP_CALLBACK_INSTANCE, context: *mut c_void, timer: PTP_TIMER) {
     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
     WindowsDispatcher::execute_runnable(runnable);
     unsafe { CloseThreadpoolTimer(timer) };

@@ -16,9 +16,7 @@ use windows::{
 };
 
 use crate::util::logical_point;
-use gpui::{
-    Bounds, DevicePixels, DisplayId, Pixels, PlatformDisplay, point, refresh_interval_from_hz, size,
-};
+use gpui::{Bounds, DevicePixels, DisplayId, Pixels, PlatformDisplay, point, refresh_interval_from_hz, size};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct WindowsDisplay {
@@ -43,21 +41,15 @@ impl WindowsDisplay {
         let work_area = info.monitorInfo.rcWork;
         let uuid = generate_uuid(&info.szDevice);
         let scale_factor = get_scale_factor_for_monitor(handle).log_err()?;
-        let physical_size = size(
-            (monitor_size.right - monitor_size.left).into(),
-            (monitor_size.bottom - monitor_size.top).into(),
-        );
+        let physical_size =
+            size((monitor_size.right - monitor_size.left).into(), (monitor_size.bottom - monitor_size.top).into());
 
         Some(WindowsDisplay {
             handle,
             display_id,
             scale_factor,
             bounds: Bounds {
-                origin: logical_point(
-                    monitor_size.left as f32,
-                    monitor_size.top as f32,
-                    scale_factor,
-                ),
+                origin: logical_point(monitor_size.left as f32, monitor_size.top as f32, scale_factor),
                 size: physical_size.to_pixels(scale_factor),
             },
             visible_bounds: Bounds {
@@ -85,10 +77,7 @@ impl WindowsDisplay {
         const POINT_ZERO: POINT = POINT { x: 0, y: 0 };
         let monitor = unsafe { MonitorFromPoint(POINT_ZERO, MONITOR_DEFAULTTOPRIMARY) };
         if monitor.is_invalid() {
-            log::error!(
-                "can not find the primary monitor: {}",
-                std::io::Error::last_os_error()
-            );
+            log::error!("can not find the primary monitor: {}", std::io::Error::last_os_error());
             return None;
         }
         WindowsDisplay::new(Self::display_id_for_monitor(monitor))
@@ -110,12 +99,8 @@ impl WindowsDisplay {
     /// `MonitorFromWindow`, which determines the display of a live window.
     pub(crate) fn check_given_bounds(&self, bounds: Bounds<Pixels>) -> bool {
         let bounds = bounds.to_device_pixels(self.scale_factor);
-        let rect = RECT {
-            left: bounds.left().0,
-            top: bounds.top().0,
-            right: bounds.right().0,
-            bottom: bounds.bottom().0,
-        };
+        let rect =
+            RECT { left: bounds.left().0, top: bounds.top().0, right: bounds.right().0, bottom: bounds.bottom().0 };
         let monitor = unsafe { MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) };
         !monitor.is_invalid() && Self::display_id_for_monitor(monitor) == self.display_id
     }
@@ -124,10 +109,7 @@ impl WindowsDisplay {
         available_monitors()
             .into_iter()
             .filter_map(|handle| {
-                Some(
-                    Rc::new(WindowsDisplay::new(Self::display_id_for_monitor(handle))?)
-                        as Rc<dyn PlatformDisplay>,
-                )
+                Some(Rc::new(WindowsDisplay::new(Self::display_id_for_monitor(handle))?) as Rc<dyn PlatformDisplay>)
             })
             .collect()
     }
@@ -155,28 +137,17 @@ impl PlatformDisplay for WindowsDisplay {
     }
 
     fn refresh_interval(&self) -> Option<std::time::Duration> {
-        get_monitor_info(self.handle)
-            .log_err()
-            .and_then(|info| refresh_interval_for_device(&info.szDevice))
+        get_monitor_info(self.handle).log_err().and_then(|info| refresh_interval_for_device(&info.szDevice))
     }
 }
 
 /// The refresh rate of the monitor's current mode. With variable refresh
 /// rate, the mode's rate is the maximum.
 fn refresh_interval_for_device(device_name: &[u16; 32]) -> Option<std::time::Duration> {
-    let mut mode = DEVMODEW {
-        dmSize: std::mem::size_of::<DEVMODEW>() as u16,
-        ..Default::default()
-    };
+    let mut mode = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
     // SAFETY: `device_name` is the null-terminated `szDevice` from
     // `GetMonitorInfoW`, and `mode.dmSize` is initialized.
-    let found = unsafe {
-        EnumDisplaySettingsW(
-            PCWSTR(device_name.as_ptr()),
-            ENUM_CURRENT_SETTINGS,
-            &mut mode,
-        )
-    };
+    let found = unsafe { EnumDisplaySettingsW(PCWSTR(device_name.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode) };
     if !found.as_bool() {
         return None;
     }
@@ -190,24 +161,12 @@ fn refresh_interval_for_device(device_name: &[u16; 32]) -> Option<std::time::Dur
 pub(crate) fn available_monitors() -> SmallVec<[HMONITOR; 4]> {
     let mut monitors: SmallVec<[HMONITOR; 4]> = SmallVec::new();
     unsafe {
-        EnumDisplayMonitors(
-            None,
-            None,
-            Some(monitor_enum_proc),
-            LPARAM(&mut monitors as *mut _ as _),
-        )
-        .ok()
-        .log_err();
+        EnumDisplayMonitors(None, None, Some(monitor_enum_proc), LPARAM(&mut monitors as *mut _ as _)).ok().log_err();
     }
     monitors
 }
 
-unsafe extern "system" fn monitor_enum_proc(
-    hmonitor: HMONITOR,
-    _hdc: HDC,
-    _place: *mut RECT,
-    data: LPARAM,
-) -> BOOL {
+unsafe extern "system" fn monitor_enum_proc(hmonitor: HMONITOR, _hdc: HDC, _place: *mut RECT, data: LPARAM) -> BOOL {
     let monitors = data.0 as *mut SmallVec<[HMONITOR; 4]>;
     unsafe { (*monitors).push(hmonitor) };
     BOOL(1)
@@ -216,24 +175,12 @@ unsafe extern "system" fn monitor_enum_proc(
 pub(crate) fn get_monitor_info(hmonitor: HMONITOR) -> anyhow::Result<MONITORINFOEXW> {
     let mut monitor_info: MONITORINFOEXW = unsafe { std::mem::zeroed() };
     monitor_info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
-    let status = unsafe {
-        GetMonitorInfoW(
-            hmonitor,
-            &mut monitor_info as *mut MONITORINFOEXW as *mut MONITORINFO,
-        )
-    };
-    if status.as_bool() {
-        Ok(monitor_info)
-    } else {
-        Err(anyhow::anyhow!(std::io::Error::last_os_error()))
-    }
+    let status = unsafe { GetMonitorInfoW(hmonitor, &mut monitor_info as *mut MONITORINFOEXW as *mut MONITORINFO) };
+    if status.as_bool() { Ok(monitor_info) } else { Err(anyhow::anyhow!(std::io::Error::last_os_error())) }
 }
 
 fn generate_uuid(device_name: &[u16]) -> Uuid {
-    let name = device_name
-        .iter()
-        .flat_map(|&a| a.to_be_bytes())
-        .collect_vec();
+    let name = device_name.iter().flat_map(|&a| a.to_be_bytes()).collect_vec();
     Uuid::new_v5(&Uuid::NAMESPACE_DNS, &name)
 }
 

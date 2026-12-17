@@ -20,10 +20,7 @@ impl std::fmt::Debug for ActionStatistics {
         f.debug_struct("ActionStatistics")
             .field("runtime_to_beat", &self.runtime_to_beat)
             .field("longest_runtimes", &self.longest_runtimes)
-            .field(
-                "running",
-                &self.running.map(|(id, started)| (id, started.elapsed())),
-            )
+            .field("running", &self.running.map(|(id, started)| (id, started.elapsed())))
             .finish()
     }
 }
@@ -31,11 +28,7 @@ impl std::fmt::Debug for ActionStatistics {
 impl std::fmt::Display for ActionStatistics {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Actions that blocked the longest\n")?;
-        for action in self
-            .longest_runtimes(true)
-            .sorted_by_key(|action| action.runtime())
-            .rev()
-        {
+        for action in self.longest_runtimes(true).sorted_by_key(|action| action.runtime()).rev() {
             f.write_fmt(format_args!(
                 "{:<20} - {}",
                 format!("{:?}", action.runtime()), // impl dbg does not support alignment
@@ -94,35 +87,23 @@ impl ActionStatistics {
             return;
         };
 
-        let timing = ActionTiming {
-            name: action,
-            start: started,
-            end: now,
-        };
+        let timing = ActionTiming { name: action, start: started, end: now };
 
         let runtime = now.duration_since(started);
         if runtime >= self.runtime_to_beat {
             std::hint::cold_path(); // most actions are not the worst, optimize for that
 
             if self.longest_runtimes.is_full()
-                && let Some(to_replace) = self
-                    .longest_runtimes
-                    .iter_mut()
-                    .min_by_key(|action| runtime >= action.runtime())
+                && let Some(to_replace) =
+                    self.longest_runtimes.iter_mut().min_by_key(|action| runtime >= action.runtime())
             {
                 *to_replace = timing;
             } else {
-                self.longest_runtimes
-                    .push(timing)
-                    .expect("just checked it is not full");
+                self.longest_runtimes.push(timing).expect("just checked it is not full");
             };
 
-            self.runtime_to_beat = self
-                .longest_runtimes
-                .iter()
-                .map(|action| action.runtime())
-                .min()
-                .expect("never empty");
+            self.runtime_to_beat =
+                self.longest_runtimes.iter().map(|action| action.runtime()).min().expect("never empty");
         }
     }
     #[cfg(not(feature = "profiler"))]
@@ -130,14 +111,11 @@ impl ActionStatistics {
 
     pub fn longest_runtimes(&self, include_running: bool) -> impl Iterator<Item = ActionTiming> {
         self.longest_runtimes.iter().copied().chain(
-            self.running
-                .into_iter()
-                .filter(move |_| include_running)
-                .map(|(name, start)| ActionTiming {
-                    name,
-                    start,
-                    end: Instant::now(),
-                }),
+            self.running.into_iter().filter(move |_| include_running).map(|(name, start)| ActionTiming {
+                name,
+                start,
+                end: Instant::now(),
+            }),
         )
     }
 }
@@ -153,10 +131,7 @@ pub struct ActionTiming {
 
 impl core::fmt::Debug for ActionTiming {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ActionTiming")
-            .field("name", &self.name)
-            .field("runtime", &self.runtime())
-            .finish()
+        f.debug_struct("ActionTiming").field("name", &self.name).field("runtime", &self.runtime()).finish()
     }
 }
 
@@ -176,8 +151,7 @@ impl ActionTiming {
 // The profiler is careful to never block when the lock is held, therefore a
 // spinlock is optimal.
 #[cfg(feature = "profiler")]
-static ACTION_STATISTICS: spin::Mutex<ActionStatistics> =
-    const { spin::Mutex::new(ActionStatistics::new()) };
+static ACTION_STATISTICS: spin::Mutex<ActionStatistics> = const { spin::Mutex::new(ActionStatistics::new()) };
 
 #[doc(hidden)]
 #[cfg(feature = "profiler")]
@@ -188,9 +162,7 @@ pub(crate) fn update_running_action(
 ) -> &'static str {
     let action = action.type_id();
     let action = cx.actions.try_resolve_action(&action).unwrap_or("un-named");
-    ACTION_STATISTICS
-        .lock()
-        .update_running_action(action, started);
+    ACTION_STATISTICS.lock().update_running_action(action, started);
     action
 }
 

@@ -11,10 +11,7 @@ use gpui::PowerMode;
 // https://upower.pages.freedesktop.org/power-profiles-daemon/gdbus-org.freedesktop.UPower.PowerProfiles.html
 // https://gitlab.freedesktop.org/upower/power-profiles-daemon/-/releases/0.20
 const POWER_PROFILES_SERVICES: [(&str, &str); 2] = [
-    (
-        "org.freedesktop.UPower.PowerProfiles",
-        "/org/freedesktop/UPower/PowerProfiles",
-    ),
+    ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"),
     ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
 ];
 
@@ -41,18 +38,8 @@ pub(super) async fn monitor_power_mode(
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        let properties = PropertiesProxy::builder(connection)
-            .destination(service)
-            .path(path)
-            .build()
-            .await?;
-        changes.push(
-            properties
-                .receive_properties_changed()
-                .await?
-                .map(|_| ())
-                .boxed(),
-        );
+        let properties = PropertiesProxy::builder(connection).destination(service).path(path).build().await?;
+        changes.push(properties.receive_properties_changed().await?.map(|_| ()).boxed());
         changes.push(proxy.receive_owner_changed().await?.map(|_| ()).boxed());
         proxies.push(proxy);
     }
@@ -68,10 +55,7 @@ pub(super) async fn monitor_power_mode(
                     mode = power_mode(&profile);
                     break;
                 }
-                Err(error) => log::debug!(
-                    "could not query power profile from {}: {error}",
-                    proxy.destination()
-                ),
+                Err(error) => log::debug!("could not query power profile from {}: {error}", proxy.destination()),
             }
         }
         if previous_mode != Some(mode) {
@@ -104,21 +88,14 @@ mod tests {
     struct TestBus(Child);
 
     impl TestBus {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "this integration test owns and reaps a real D-Bus daemon"
-        )]
+        #[expect(clippy::disallowed_methods, reason = "this integration test owns and reaps a real D-Bus daemon")]
         fn start() -> anyhow::Result<(Self, String)> {
             let child = gpui_util::new_std_command("dbus-daemon")
                 .args(["--session", "--nofork", "--print-address=1"])
                 .stdout(Stdio::piped())
                 .spawn()?;
             let mut bus = Self(child);
-            let stdout = bus
-                .0
-                .stdout
-                .take()
-                .context("missing D-Bus address output")?;
+            let stdout = bus.0.stdout.take().context("missing D-Bus address output")?;
             let mut address = String::new();
             BufReader::new(stdout).read_line(&mut address)?;
             Ok((bus, address.trim().to_owned()))
@@ -188,19 +165,11 @@ mod tests {
         let modern_profile = Arc::new(parking_lot::Mutex::new("balanced".to_owned()));
         let legacy_profile = Arc::new(parking_lot::Mutex::new("balanced".to_owned()));
         let server = ashpd::zbus::connection::Builder::address(address.as_str())
-            .serve_at(
-                POWER_PROFILES_SERVICES[0].1,
-                ModernProfiles(modern_profile.clone()),
-            )
-            .serve_at(
-                POWER_PROFILES_SERVICES[1].1,
-                LegacyProfiles(legacy_profile.clone()),
-            )
+            .serve_at(POWER_PROFILES_SERVICES[0].1, ModernProfiles(modern_profile.clone()))
+            .serve_at(POWER_PROFILES_SERVICES[1].1, LegacyProfiles(legacy_profile.clone()))
             .build()
             .await?;
-        let connection = ashpd::zbus::connection::Builder::address(address.as_str())
-            .build()
-            .await?;
+        let connection = ashpd::zbus::connection::Builder::address(address.as_str()).build().await?;
         let (sender, mut receiver) = mpsc::unbounded();
         let monitor = pin!(monitor_power_mode(&connection, |mode| {
             sender.unbounded_send(mode)?;
@@ -209,9 +178,8 @@ mod tests {
         let assertions = pin!(async {
             assert_eq!(receiver.next().await, Some(PowerMode::Unknown));
 
-            for ((service, path), active_profile) in POWER_PROFILES_SERVICES
-                .into_iter()
-                .zip([&modern_profile, &legacy_profile])
+            for ((service, path), active_profile) in
+                POWER_PROFILES_SERVICES.into_iter().zip([&modern_profile, &legacy_profile])
             {
                 server.request_name(service).await?;
                 assert_eq!(receiver.next().await, Some(PowerMode::Balanced));

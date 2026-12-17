@@ -222,9 +222,7 @@ pub struct PresentedFrame {
 impl PresentedFrame {
     /// Time from the frame's first invalidation through platform submission.
     pub fn dirty_to_present_duration(&self) -> Option<Duration> {
-        self.frame
-            .dirty_at
-            .map(|dirty_at| self.presentation.present_end.duration_since(dirty_at))
+        self.frame.dirty_at.map(|dirty_at| self.presentation.present_end.duration_since(dirty_at))
     }
 }
 
@@ -450,11 +448,7 @@ impl ForegroundRunnableCounter {
     }
 
     fn finished(&self) {
-        let _ = self
-            .0
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_sub(1)
-            });
+        let _ = self.0.try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_sub(1));
     }
 
     fn has_runnables(&self) -> bool {
@@ -472,11 +466,7 @@ struct WindowFrameState {
 
 impl WindowFrameState {
     fn new(visibility: WindowVisibility) -> Self {
-        Self {
-            visibility,
-            dirty_at: None,
-            visibility_changed_at: None,
-        }
+        Self { visibility, dirty_at: None, visibility_changed_at: None }
     }
 }
 
@@ -549,25 +539,16 @@ impl ForegroundJournalWriter {
             return;
         }
 
-        self.record_entry(ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
-            ended_at,
-        }));
+        self.record_entry(ForegroundJournalEntry::Boundary(IntervalBoundary::Idle { ended_at }));
     }
 
     fn has_unexpired_pending_frame(&mut self, now: Instant) -> bool {
         for window in self.windows.values_mut() {
-            if window
-                .dirty_at
-                .is_some_and(|at| now.saturating_duration_since(at) >= FRAME_DEADLINE)
-            {
+            if window.dirty_at.is_some_and(|at| now.saturating_duration_since(at) >= FRAME_DEADLINE) {
                 window.dirty_at = None;
             }
         }
-        self.power == PowerState::Awake
-            && self
-                .windows
-                .values()
-                .any(|window| window.dirty_at.is_some())
+        self.power == PowerState::Awake && self.windows.values().any(|window| window.dirty_at.is_some())
     }
 
     fn power_transition(&mut self, power: PowerState, at: Instant) {
@@ -596,9 +577,7 @@ impl ForegroundJournalWriter {
             return;
         };
         let previous = self.suspended_time.replace(suspended_time);
-        if previous
-            .is_some_and(|previous| suspended_time.saturating_sub(previous) >= MIN_DETECTED_SUSPEND)
-        {
+        if previous.is_some_and(|previous| suspended_time.saturating_sub(previous) >= MIN_DETECTED_SUSPEND) {
             self.interrupt_measurements(at);
         }
     }
@@ -606,9 +585,7 @@ impl ForegroundJournalWriter {
     /// Seals the open interval and invalidates all measurements in progress
     /// at `at`, since they may span a suspend.
     fn interrupt_measurements(&mut self, at: Instant) {
-        self.record_entry(ForegroundJournalEntry::Boundary(
-            IntervalBoundary::PowerTransition { ended_at: at },
-        ));
+        self.record_entry(ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { ended_at: at }));
         self.power_changed_at = Some(at);
         for window in self.windows.values_mut() {
             window.dirty_at = None;
@@ -622,10 +599,7 @@ impl ForegroundJournalWriter {
     }
 
     fn set_visibility(&mut self, id: WindowId, visibility: WindowVisibility, at: Instant) {
-        let window = self
-            .windows
-            .entry(id)
-            .or_insert_with(|| WindowFrameState::new(visibility));
+        let window = self.windows.entry(id).or_insert_with(|| WindowFrameState::new(visibility));
         if window.visibility != visibility {
             window.visibility = visibility;
             window.visibility_changed_at = Some(at);
@@ -655,12 +629,8 @@ impl ForegroundJournalWriter {
     }
 
     fn record_entry(&mut self, entry: ForegroundJournalEntry) {
-        let small_polls = self
-            .take_small_polls()
-            .map(ForegroundEvent::SmallPolls)
-            .map(ForegroundJournalEntry::Event);
-        self.publisher
-            .publish([small_polls, Some(entry)].into_iter().flatten());
+        let small_polls = self.take_small_polls().map(ForegroundEvent::SmallPolls).map(ForegroundJournalEntry::Event);
+        self.publisher.publish([small_polls, Some(entry)].into_iter().flatten());
         if matches!(entry, ForegroundJournalEntry::Boundary(_)) {
             self.retained_since_boundary = false;
         }
@@ -691,30 +661,20 @@ impl ForegroundJournalWriter {
         }
         // Even a no-render callback can schedule or invalidate the next frame.
         // Skipping does not establish that the window's pending demand is met.
-        self.record_entry(ForegroundJournalEntry::Boundary(
-            IntervalBoundary::FrameSkipped(skipped),
-        ));
+        self.record_entry(ForegroundJournalEntry::Boundary(IntervalBoundary::FrameSkipped(skipped)));
     }
 
     fn record_frame_pending(&mut self, window_id: WindowId, dirty_at: Instant) {
-        let window = self
-            .windows
-            .entry(window_id)
-            .or_insert_with(|| WindowFrameState::new(WindowVisibility::Visible));
+        let window = self.windows.entry(window_id).or_insert_with(|| WindowFrameState::new(WindowVisibility::Visible));
         if self.power == PowerState::Suspended
             || !window.visibility.is_visible()
-            || window
-                .dirty_at
-                .is_some_and(|at| dirty_at.saturating_duration_since(at) < FRAME_DEADLINE)
+            || window.dirty_at.is_some_and(|at| dirty_at.saturating_duration_since(at) < FRAME_DEADLINE)
         {
             return;
         }
 
         window.dirty_at = Some(dirty_at);
-        self.record_frame_state(FrameStateChange::Pending {
-            window_id,
-            dirty_at,
-        });
+        self.record_frame_state(FrameStateChange::Pending { window_id, dirty_at });
     }
 
     fn record_window_closed(&mut self, window_id: WindowId, at: Instant) {
@@ -731,12 +691,10 @@ impl ForegroundJournalWriter {
         }
         match frame {
             Some(frame) => {
-                self.record_entry(ForegroundJournalEntry::Boundary(
-                    IntervalBoundary::Presented(PresentedFrame {
-                        frame,
-                        presentation: timing,
-                    }),
-                ));
+                self.record_entry(ForegroundJournalEntry::Boundary(IntervalBoundary::Presented(PresentedFrame {
+                    frame,
+                    presentation: timing,
+                })));
             }
             None => {
                 self.record_event(ForegroundEvent::Present(timing));
@@ -764,23 +722,13 @@ pub(crate) fn install_foreground_journal(executor: &BackgroundExecutor) -> Foreg
     FOREGROUND_JOURNAL.with(|journal| {
         let mut journal = journal.borrow_mut();
         if let Some(journal) = journal.as_ref() {
-            return ForegroundJournal {
-                ring: Arc::clone(&journal.publisher.ring),
-                executor: journal.executor.clone(),
-            };
+            return ForegroundJournal { ring: Arc::clone(&journal.publisher.ring), executor: journal.executor.clone() };
         }
 
         let executor = gpui_scheduler::BackgroundExecutor::from(executor);
-        let (handle, publisher) = ForegroundJournal::new(
-            MAX_JOURNAL_ENTRIES,
-            MAX_PENDING_JOURNAL_ENTRIES,
-            executor.clone(),
-        );
-        *journal = Some(ForegroundJournalWriter::new(
-            foreground_runnables,
-            publisher,
-            executor,
-        ));
+        let (handle, publisher) =
+            ForegroundJournal::new(MAX_JOURNAL_ENTRIES, MAX_PENDING_JOURNAL_ENTRIES, executor.clone());
+        *journal = Some(ForegroundJournalWriter::new(foreground_runnables, publisher, executor));
         handle
     })
 }
@@ -818,27 +766,17 @@ pub(crate) fn install_test_foreground_journal(
     let foreground_runnables = foreground_runnable_counter();
     let (handle, publisher) = ForegroundJournal::new(capacity, pending_capacity, executor.clone());
     let previous = FOREGROUND_JOURNAL.with(|journal| {
-        journal.borrow_mut().replace(
-            ForegroundJournalWriter::new(foreground_runnables, publisher, executor)
-                .with_test_suspend_clock(),
-        )
+        journal
+            .borrow_mut()
+            .replace(ForegroundJournalWriter::new(foreground_runnables, publisher, executor).with_test_suspend_clock())
     });
-    (
-        handle,
-        TestForegroundJournalGuard {
-            previous,
-            _not_send: std::marker::PhantomData,
-        },
-    )
+    (handle, TestForegroundJournalGuard { previous, _not_send: std::marker::PhantomData })
 }
 
 /// An executor on a fresh test scheduler, for tests without an app, with the
 /// scheduler's clock, which only moves when the test advances it.
 #[cfg(test)]
-pub(crate) fn test_executor() -> (
-    gpui_scheduler::BackgroundExecutor,
-    Arc<gpui_scheduler::TestClock>,
-) {
+pub(crate) fn test_executor() -> (gpui_scheduler::BackgroundExecutor, Arc<gpui_scheduler::TestClock>) {
     let scheduler = Arc::new(gpui_scheduler::TestScheduler::new(Default::default()));
     let clock = scheduler.clock();
     (gpui_scheduler::BackgroundExecutor::new(scheduler), clock)
@@ -892,9 +830,7 @@ pub(crate) fn observe_power(cx: &App) {
         cx.spawn(async |cx| {
             cx.update(|cx| {
                 for handle in cx.windows() {
-                    handle
-                        .update(cx, |_, window, cx| window.refresh_visibility(cx))
-                        .log_err();
+                    handle.update(cx, |_, window, cx| window.refresh_visibility(cx)).log_err();
                 }
             });
         })
@@ -975,18 +911,12 @@ fn system_suspended_time() -> Option<Duration> {
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn read_clock(clock: libc::clockid_t) -> Option<Duration> {
-    let mut time = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: `time` is a valid, writable timespec.
     if unsafe { libc::clock_gettime(clock, &mut time) } != 0 {
         return None;
     }
-    Some(Duration::new(
-        u64::try_from(time.tv_sec).ok()?,
-        u32::try_from(time.tv_nsec).ok()?,
-    ))
+    Some(Duration::new(u64::try_from(time.tv_sec).ok()?, u32::try_from(time.tv_nsec).ok()?))
 }
 
 pub(crate) fn record_power_transition(state: PowerState) {
@@ -1016,8 +946,7 @@ pub(crate) fn frame_sample_is_valid(id: WindowId, start: Instant) -> bool {
         journal.detect_suspend(journal.clock.now());
         valid = !journal.power_interrupted_since(start)
             && journal.windows.get(&id).is_none_or(|window| {
-                window.visibility.is_visible()
-                    && window.visibility_changed_at.is_none_or(|at| start > at)
+                window.visibility.is_visible() && window.visibility_changed_at.is_none_or(|at| start > at)
             });
     });
     valid
@@ -1110,13 +1039,7 @@ pub(crate) fn record_presentation_deferred(window_id: WindowId, at: Instant) {
 }
 
 pub(crate) fn record_frame_skipped(window_id: WindowId, at: Instant, reason: FrameSkipReason) {
-    with_journal(|journal| {
-        journal.record_frame_skipped(FrameSkipped {
-            window_id,
-            at,
-            reason,
-        })
-    });
+    with_journal(|journal| journal.record_frame_skipped(FrameSkipped { window_id, at, reason }));
 }
 
 pub(crate) fn record_frame_pending(window_id: WindowId, dirty_at: Instant) {
@@ -1151,11 +1074,7 @@ impl JournalSlot {
     }
 
     fn try_publish(&self, sequence: u64, entry: ForegroundJournalEntry) -> bool {
-        if self
-            .users
-            .compare_exchange(0, SLOT_WRITER, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
+        if self.users.compare_exchange(0, SLOT_WRITER, Ordering::Acquire, Ordering::Relaxed).is_err() {
             return false;
         }
 
@@ -1187,12 +1106,7 @@ impl JournalSlot {
             if users & SLOT_WRITER != 0 || users == SLOT_READER_MASK {
                 return false;
             }
-            match self.users.compare_exchange_weak(
-                users,
-                users + 1,
-                Ordering::Acquire,
-                Ordering::Relaxed,
-            ) {
+            match self.users.compare_exchange_weak(users, users + 1, Ordering::Acquire, Ordering::Relaxed) {
                 Ok(_) => return true,
                 Err(updated_users) => users = updated_users,
             }
@@ -1201,10 +1115,7 @@ impl JournalSlot {
 
     fn remove_reader(&self) {
         let previous = self.users.fetch_sub(1, Ordering::Release);
-        debug_assert!(
-            previous > 0 && previous & SLOT_WRITER == 0,
-            "invalid slot reader state: {previous:#x}"
-        );
+        debug_assert!(previous > 0 && previous & SLOT_WRITER == 0, "invalid slot reader state: {previous:#x}");
     }
 }
 
@@ -1214,11 +1125,7 @@ struct JournalSlotReadGuard<'a> {
 
 impl<'a> JournalSlotReadGuard<'a> {
     fn try_new(slot: &'a JournalSlot) -> Option<Self> {
-        if slot.try_add_reader() {
-            Some(Self { slot })
-        } else {
-            None
-        }
+        if slot.try_add_reader() { Some(Self { slot }) } else { None }
     }
 }
 
@@ -1294,14 +1201,11 @@ impl JournalPublisher {
     fn publish_one(&mut self, entry: ForegroundJournalEntry) {
         let sequence = self.next_sequence;
         self.next_sequence += 1;
-        self.ring
-            .offered
-            .store(self.next_sequence, Ordering::Release);
+        self.ring.offered.store(self.next_sequence, Ordering::Release);
 
         if !self.pending.is_empty() || self.dropped_after_pending > 0 {
             if self.dropped_after_pending == 0 && self.pending.len() < self.pending_capacity {
-                self.pending
-                    .push_back(PendingJournalEntry { sequence, entry });
+                self.pending.push_back(PendingJournalEntry { sequence, entry });
             } else {
                 self.dropped_after_pending += 1;
             }
@@ -1311,8 +1215,7 @@ impl JournalPublisher {
         if self.ring.try_publish(sequence, entry) {
             self.ring.finalized.store(sequence + 1, Ordering::Release);
         } else if self.pending_capacity > 0 {
-            self.pending
-                .push_back(PendingJournalEntry { sequence, entry });
+            self.pending.push_back(PendingJournalEntry { sequence, entry });
         } else {
             self.dropped_after_pending = 1;
         }
@@ -1329,9 +1232,7 @@ impl JournalPublisher {
         }
 
         if self.dropped_after_pending > 0 {
-            self.ring
-                .finalized
-                .store(self.next_sequence, Ordering::Release);
+            self.ring.finalized.store(self.next_sequence, Ordering::Release);
             self.dropped_after_pending = 0;
         }
     }
@@ -1357,13 +1258,7 @@ impl ForegroundJournal {
         executor: gpui_scheduler::BackgroundExecutor,
     ) -> (Self, JournalPublisher) {
         let ring = Arc::new(JournalRing::new(capacity));
-        (
-            Self {
-                ring: Arc::clone(&ring),
-                executor,
-            },
-            JournalPublisher::new(ring, pending_capacity),
-        )
+        (Self { ring: Arc::clone(&ring), executor }, JournalPublisher::new(ring, pending_capacity))
     }
 
     /// The executor whose scheduler's clock timestamps this journal.
@@ -1374,10 +1269,7 @@ impl ForegroundJournal {
     /// Creates an independent collector that observes entries offered after
     /// this call.
     pub fn collector(&self) -> ForegroundJournalCollector {
-        ForegroundJournalCollector {
-            cursor: self.ring.offered.load(Ordering::Acquire),
-            ring: Arc::clone(&self.ring),
-        }
+        ForegroundJournalCollector { cursor: self.ring.offered.load(Ordering::Acquire), ring: Arc::clone(&self.ring) }
     }
 }
 
@@ -1475,10 +1367,7 @@ impl IntervalSealer {
     /// Processes a batch of drained entries, returning the snapshots completed
     /// by explicit boundaries. Work without a following boundary is carried
     /// over to subsequent calls.
-    pub fn push_entries(
-        &mut self,
-        entries: impl IntoIterator<Item = ForegroundJournalEntry>,
-    ) -> Vec<FrameSnapshot> {
+    pub fn push_entries(&mut self, entries: impl IntoIterator<Item = ForegroundJournalEntry>) -> Vec<FrameSnapshot> {
         let mut snapshots = Vec::new();
         for entry in entries {
             match entry {
@@ -1494,9 +1383,7 @@ impl IntervalSealer {
                 ForegroundJournalEntry::Boundary(boundary) => {
                     if let IntervalBoundary::Presented(presented) = boundary {
                         if self.is_empty() {
-                            self.interval_start = self
-                                .interval_start
-                                .max(presented.presentation.present_start);
+                            self.interval_start = self.interval_start.max(presented.presentation.present_start);
                         }
                         self.push_event(ForegroundEvent::Present(presented.presentation));
                     }
@@ -1520,10 +1407,7 @@ impl IntervalSealer {
     }
 
     fn is_empty(&self) -> bool {
-        self.events.is_empty()
-            && self.small_polls.is_empty()
-            && self.dropped_events == 0
-            && !self.journal_discontinuous
+        self.events.is_empty() && self.small_polls.is_empty() && self.dropped_events == 0 && !self.journal_discontinuous
     }
 
     fn push_event(&mut self, event: ForegroundEvent) {
@@ -1574,16 +1458,12 @@ mod tests {
 
     #[test]
     fn platform_signals_are_journaled_without_sealing_or_occupying_time() {
-        let (journal, _guard) =
-            install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
+        let (journal, _guard) = install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
         let start = Instant::now();
         let mut sealer = IntervalSealer::new(start);
         let window_id = WindowId::from(1);
-        for source in [
-            crate::FrameRequestSource::NativeCallback,
-            crate::FrameRequestSource::LocalSchedule,
-        ] {
+        for source in [crate::FrameRequestSource::NativeCallback, crate::FrameRequestSource::LocalSchedule] {
             for signal_at in [None, Some(start + Duration::from_secs(5))] {
                 record_platform_signal(PlatformSignal {
                     window_id,
@@ -1636,21 +1516,15 @@ mod tests {
                 end: start + Duration::from_millis(2),
                 caused_invalidation: false,
             }));
-            writer.record_frame_skipped(FrameSkipped {
-                window_id,
-                at,
-                reason,
-            });
+            writer.record_frame_skipped(FrameSkipped { window_id, at, reason });
 
             let mut sealer = IntervalSealer::new(start);
             let snapshots = sealer.push_entries(collector.collect_unseen().entries);
             let [snapshot] = snapshots.as_slice() else {
                 panic!("expected a completed skip, got {snapshots:?}");
             };
-            assert!(
-                matches!(snapshot.boundary, IntervalBoundary::FrameSkipped(skipped)
-                if skipped.window_id == window_id && skipped.at == at && skipped.reason == reason)
-            );
+            assert!(matches!(snapshot.boundary, IntervalBoundary::FrameSkipped(skipped)
+                if skipped.window_id == window_id && skipped.at == at && skipped.reason == reason));
             assert_eq!(snapshot.interval_end(), at);
             assert_eq!(snapshot.boundary.dirty_at(), None);
             assert_eq!(snapshot.occupancy(), Duration::from_millis(2));
@@ -1691,19 +1565,13 @@ mod tests {
                 handled_at: at,
                 source: crate::FrameRequestSource::NativeCallback,
             });
-            writer.record_frame_skipped(FrameSkipped {
-                window_id,
-                at,
-                reason: FrameSkipReason::NoRenderNeeded,
-            });
+            writer.record_frame_skipped(FrameSkipped { window_id, at, reason: FrameSkipReason::NoRenderNeeded });
             writer.end_turn(at + Duration::from_micros(60));
         }
 
         let entries = collector.collect_unseen().entries;
         assert!(
-            entries
-                .iter()
-                .all(|entry| matches!(entry, ForegroundJournalEntry::PlatformSignal(_))),
+            entries.iter().all(|entry| matches!(entry, ForegroundJournalEntry::PlatformSignal(_))),
             "expected only platform signals, got {entries:?}"
         );
         assert!(IntervalSealer::new(start).push_entries(entries).is_empty());
@@ -1711,8 +1579,7 @@ mod tests {
 
     #[test]
     fn reentrant_skip_does_not_seal_the_enclosing_draw() {
-        let (journal, _guard) =
-            install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
+        let (journal, _guard) = install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
         let start = Instant::now();
         let window_id = WindowId::from(1);
@@ -1765,18 +1632,10 @@ mod tests {
         let platform = cx.test_window(handle.into());
         platform.on_visibility_change(Box::new(|_| {}));
         platform.simulate_visibility_change(WindowVisibility::Hidden);
-        handle
-            .update(cx, |_, window, _| assert!(window.is_visible()))
-            .expect("window");
-        cx.update(|cx| {
-            cx.system_wake_observers
-                .clone()
-                .retain(|callback| callback(cx))
-        });
+        handle.update(cx, |_, window, _| assert!(window.is_visible())).expect("window");
+        cx.update(|cx| cx.system_wake_observers.clone().retain(|callback| callback(cx)));
         cx.run_until_parked();
-        handle
-            .update(cx, |_, window, _| assert!(!window.is_visible()))
-            .expect("window");
+        handle.update(cx, |_, window, _| assert!(!window.is_visible())).expect("window");
     }
 
     #[test]
@@ -1791,14 +1650,10 @@ mod tests {
         assert!(power_interrupted_since(start));
         record_task_poll(task_timing(start, start + Duration::from_micros(10)));
         assert!(
-            collector
-                .collect_unseen()
-                .entries
-                .iter()
-                .all(|entry| matches!(
-                    entry,
-                    ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
-                ))
+            collector.collect_unseen().entries.iter().all(|entry| matches!(
+                entry,
+                ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
+            ))
         );
         with_journal(|writer| assert!(writer.small_polls.is_none()));
         clock.advance(Duration::from_micros(1));
@@ -1811,17 +1666,13 @@ mod tests {
                 .collect_unseen()
                 .entries
                 .iter()
-                .any(|entry| matches!(
-                    entry,
-                    ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))
-                ))
+                .any(|entry| matches!(entry, ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))))
         );
     }
 
     #[test]
     fn a_poll_spanning_an_unnotified_suspend_is_dropped() {
-        let (journal, _guard) =
-            install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
+        let (journal, _guard) = install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
         let window = WindowId::from(1);
         record_frame_pending(window, Instant::now());
@@ -1830,34 +1681,35 @@ mod tests {
         advance_test_suspended_time(Duration::from_secs(2));
         record_task_poll(task_timing(start, Instant::now()));
         let entries = collector.collect_unseen().entries;
-        assert!(entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
-        )));
-        assert!(!entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))
-        )));
+        assert!(
+            entries.iter().any(|entry| matches!(
+                entry,
+                ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
+            ))
+        );
+        assert!(
+            !entries.iter().any(|entry| matches!(entry, ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))))
+        );
         with_journal(|writer| assert_eq!(writer.windows[&window].dirty_at, None));
 
         begin_foreground_turn();
         let start = Instant::now();
         record_task_poll(task_timing(start, start + TASK_POLL_FLOOR));
         let entries = collector.collect_unseen().entries;
-        assert!(entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))
-        )));
-        assert!(!entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
-        )));
+        assert!(
+            entries.iter().any(|entry| matches!(entry, ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))))
+        );
+        assert!(
+            !entries.iter().any(|entry| matches!(
+                entry,
+                ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
+            ))
+        );
     }
 
     #[test]
     fn suspend_clock_ignores_jitter_and_notified_suspends() {
-        let (journal, _guard) =
-            install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
+        let (journal, _guard) = install_test_foreground_journal(32, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
         record_power_transition(PowerState::Suspended);
         advance_test_suspended_time(Duration::from_secs(60));
@@ -1869,18 +1721,12 @@ mod tests {
         let entries = collector.collect_unseen().entries;
         let power_transitions = entries
             .iter()
-            .filter(|entry| {
-                matches!(
-                    entry,
-                    ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })
-                )
-            })
+            .filter(|entry| matches!(entry, ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. })))
             .count();
         assert_eq!(power_transitions, 2, "only the two notifications");
-        assert!(entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))
-        )));
+        assert!(
+            entries.iter().any(|entry| matches!(entry, ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(_))))
+        );
     }
 
     #[test]
@@ -1948,12 +1794,11 @@ mod tests {
         ]);
         assert!(snapshots.is_empty());
 
-        let snapshots = sealer.push_entries([ForegroundJournalEntry::Boundary(
-            IntervalBoundary::Presented(PresentedFrame {
+        let snapshots =
+            sealer.push_entries([ForegroundJournalEntry::Boundary(IntervalBoundary::Presented(PresentedFrame {
                 frame,
                 presentation,
-            }),
-        )]);
+            }))]);
         let [snapshot] = snapshots.as_slice() else {
             panic!("expected one presentation-sealed snapshot, got {snapshots:?}");
         };
@@ -1995,10 +1840,7 @@ mod tests {
                 start: start + Duration::from_millis(2),
                 end: start + Duration::from_millis(3),
             }),
-            ForegroundEvent::TaskPoll(task_timing(
-                start + Duration::from_millis(4),
-                start + Duration::from_millis(5),
-            )),
+            ForegroundEvent::TaskPoll(task_timing(start + Duration::from_millis(4), start + Duration::from_millis(5))),
         ];
 
         for event in events {
@@ -2023,11 +1865,8 @@ mod tests {
     fn nested_turns_only_seal_after_the_outermost_turn() {
         let start = Instant::now();
         let (mut journal, mut collector) = test_journal(ForegroundRunnableCounter::new());
-        let action = ForegroundEvent::Action(ActionTiming {
-            name: "test.action",
-            start,
-            end: start + Duration::from_millis(1),
-        });
+        let action =
+            ForegroundEvent::Action(ActionTiming { name: "test.action", start, end: start + Duration::from_millis(1) });
         let input = ForegroundEvent::Input(InputTiming {
             kind: "test",
             start,
@@ -2039,10 +1878,7 @@ mod tests {
         journal.begin_turn();
         journal.record_event(action);
         journal.end_turn(action.end_time());
-        assert!(!has_boundary_at(
-            &collector.collect_unseen().entries,
-            action.end_time()
-        ));
+        assert!(!has_boundary_at(&collector.collect_unseen().entries, action.end_time()));
 
         journal.record_event(input);
         journal.end_turn(input.end_time());
@@ -2068,15 +1904,10 @@ mod tests {
         journal.record_event(first);
         counter.finished();
         journal.end_turn(first.end_time());
-        assert!(!has_boundary_at(
-            &collector.collect_unseen().entries,
-            first.end_time()
-        ));
+        assert!(!has_boundary_at(&collector.collect_unseen().entries, first.end_time()));
 
-        let second = ForegroundEvent::TaskPoll(task_timing(
-            start + Duration::from_millis(2),
-            start + Duration::from_millis(3),
-        ));
+        let second =
+            ForegroundEvent::TaskPoll(task_timing(start + Duration::from_millis(2), start + Duration::from_millis(3)));
         journal.begin_turn();
         journal.record_event(second);
         counter.finished();
@@ -2105,10 +1936,7 @@ mod tests {
         }));
         let input_end = start + Duration::from_millis(1);
         journal.end_turn(input_end);
-        assert!(!has_boundary_at(
-            &collector.collect_unseen().entries,
-            input_end
-        ));
+        assert!(!has_boundary_at(&collector.collect_unseen().entries, input_end));
 
         let frame = frame_timing(window_id, start, start + Duration::from_millis(2));
         let presentation = presentation_timing(window_id, start + Duration::from_millis(3));
@@ -2191,10 +2019,7 @@ mod tests {
             caused_invalidation: true,
         }));
         journal.end_turn(blocked_end);
-        assert!(!has_boundary_at(
-            &collector.collect_unseen().entries,
-            blocked_end
-        ));
+        assert!(!has_boundary_at(&collector.collect_unseen().entries, blocked_end));
 
         let unblocked_end = start + FRAME_DEADLINE + Duration::from_millis(1);
         journal.begin_turn();
@@ -2205,10 +2030,7 @@ mod tests {
             caused_invalidation: false,
         }));
         journal.end_turn(unblocked_end);
-        assert!(has_boundary_at(
-            &collector.collect_unseen().entries,
-            unblocked_end
-        ));
+        assert!(has_boundary_at(&collector.collect_unseen().entries, unblocked_end));
     }
 
     /// Closing a window clears its pending frame, so idle boundaries resume
@@ -2230,10 +2052,7 @@ mod tests {
             caused_invalidation: false,
         }));
         journal.end_turn(event_end);
-        assert!(has_boundary_at(
-            &collector.collect_unseen().entries,
-            event_end
-        ));
+        assert!(has_boundary_at(&collector.collect_unseen().entries, event_end));
     }
 
     /// One window presenting must not unblock idle boundaries while another
@@ -2248,11 +2067,7 @@ mod tests {
         journal.record_frame_pending(second_window, start + Duration::from_millis(100));
         journal.record_present(
             presentation_timing(first_window, start + Duration::from_millis(500)),
-            Some(frame_timing(
-                first_window,
-                start,
-                start + Duration::from_millis(500),
-            )),
+            Some(frame_timing(first_window, start, start + Duration::from_millis(500))),
         );
 
         let event_end = start + Duration::from_millis(620);
@@ -2279,14 +2094,10 @@ mod tests {
     #[test]
     fn small_polls_are_flushed_immediately_before_a_retained_event() {
         let start = Instant::now();
-        let first = task_timing(
-            start + Duration::from_millis(1),
-            start + Duration::from_millis(1) + Duration::from_micros(20),
-        );
-        let second = task_timing(
-            start + Duration::from_millis(3),
-            start + Duration::from_millis(3) + Duration::from_micros(30),
-        );
+        let first =
+            task_timing(start + Duration::from_millis(1), start + Duration::from_millis(1) + Duration::from_micros(20));
+        let second =
+            task_timing(start + Duration::from_millis(3), start + Duration::from_millis(3) + Duration::from_micros(30));
         let input = InputTiming {
             kind: "test",
             start: start + Duration::from_millis(5),
@@ -2311,9 +2122,8 @@ mod tests {
                 )
             })
             .expect("input event should be retained");
-        let Some(ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(flush))) = input_index
-            .checked_sub(1)
-            .and_then(|index| drained.entries.get(index))
+        let Some(ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(flush))) =
+            input_index.checked_sub(1).and_then(|index| drained.entries.get(index))
         else {
             panic!("small-poll summary should immediately precede the input event");
         };
@@ -2384,10 +2194,9 @@ mod tests {
         journal.end_turn(retained.end_time());
         let entries = collector.collect_unseen().entries;
         assert!(has_boundary_at(&entries, retained.end_time()));
-        assert!(!entries.iter().any(|entry| matches!(
-            entry,
-            ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(_))
-        )));
+        assert!(
+            !entries.iter().any(|entry| matches!(entry, ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(_))))
+        );
     }
 
     #[test]
@@ -2398,16 +2207,9 @@ mod tests {
 
         let snapshots = sealer.push_entries([
             input_entry(start, start + Duration::from_millis(1)),
-            ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
-                ended_at: start + Duration::from_millis(1),
-            }),
-            input_entry(
-                start + Duration::from_millis(2),
-                start + Duration::from_millis(3),
-            ),
-            ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
-                ended_at: start + Duration::from_millis(3),
-            }),
+            ForegroundJournalEntry::Boundary(IntervalBoundary::Idle { ended_at: start + Duration::from_millis(1) }),
+            input_entry(start + Duration::from_millis(2), start + Duration::from_millis(3)),
+            ForegroundJournalEntry::Boundary(IntervalBoundary::Idle { ended_at: start + Duration::from_millis(3) }),
         ]);
 
         assert_eq!(snapshots.len(), 2);
@@ -2424,10 +2226,9 @@ mod tests {
         let mut sealer = IntervalSealer::new(start);
         sealer.note_lost(3);
 
-        let snapshots =
-            sealer.push_entries([ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
-                ended_at: start + Duration::from_millis(1),
-            })]);
+        let snapshots = sealer.push_entries([ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
+            ended_at: start + Duration::from_millis(1),
+        })]);
 
         assert_eq!(snapshots.len(), 1);
         assert_eq!(snapshots[0].dropped_events, 3);
@@ -2440,12 +2241,7 @@ mod tests {
         let mut sealer = IntervalSealer::new(start);
         let overflow = 5;
         let mut entries: Vec<ForegroundJournalEntry> = (0..(MAX_INTERVAL_EVENTS + overflow) as u64)
-            .map(|i| {
-                input_entry(
-                    start + Duration::from_micros(i),
-                    start + Duration::from_micros(i + 1),
-                )
-            })
+            .map(|i| input_entry(start + Duration::from_micros(i), start + Duration::from_micros(i + 1)))
             .collect();
         entries.push(ForegroundJournalEntry::Boundary(IntervalBoundary::Idle {
             ended_at: start + Duration::from_micros((MAX_INTERVAL_EVENTS + overflow) as u64 + 1),
@@ -2461,12 +2257,9 @@ mod tests {
     #[test]
     fn collect_unseen_returns_each_entry_once_in_order() {
         let start = Instant::now();
-        let (journal, mut publisher) =
-            ForegroundJournal::new(32, 4, crate::profiler::journal::test_executor().0);
+        let (journal, mut publisher) = ForegroundJournal::new(32, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
-        let timestamps: Vec<Instant> = (0..19)
-            .map(|i| start + Duration::from_micros(i as u64 + 1))
-            .collect();
+        let timestamps: Vec<Instant> = (0..19).map(|i| start + Duration::from_micros(i as u64 + 1)).collect();
         publisher.publish(timestamps.iter().map(|&at| input_entry(at, at)));
 
         let ours = |entries: &[ForegroundJournalEntry]| -> Vec<Instant> {
@@ -2497,8 +2290,7 @@ mod tests {
         const ENTRY_COUNT: u64 = 20_000;
 
         let origin = Instant::now();
-        let (journal, mut publisher) =
-            ForegroundJournal::new(8, 4, crate::profiler::journal::test_executor().0);
+        let (journal, mut publisher) = ForegroundJournal::new(8, 4, crate::profiler::journal::test_executor().0);
         let mut collector = journal.collector();
         let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let collector_done = Arc::clone(&done);
@@ -2521,14 +2313,9 @@ mod tests {
         }
         done.store(true, Ordering::Release);
 
-        let (mut collector, mut observed) = collector_task
-            .join()
-            .expect("collector thread should not panic");
+        let (mut collector, mut observed) = collector_task.join().expect("collector thread should not panic");
         publisher.flush_pending();
-        observed.extend(normalize_ring_drain(
-            origin,
-            collector.collect_unseen().entries,
-        ));
+        observed.extend(normalize_ring_drain(origin, collector.collect_unseen().entries));
 
         let mut expected_sequence = 0;
         for entry in observed {
@@ -2541,10 +2328,7 @@ mod tests {
             }
         }
         assert_eq!(expected_sequence, ENTRY_COUNT);
-        assert_eq!(
-            publisher.ring.finalized.load(Ordering::Acquire),
-            ENTRY_COUNT
-        );
+        assert_eq!(publisher.ring.finalized.load(Ordering::Acquire), ENTRY_COUNT);
     }
 
     #[derive(Clone, Debug)]
@@ -2672,19 +2456,14 @@ mod tests {
         input_entry(at, at)
     }
 
-    fn normalize_ring_drain(
-        origin: Instant,
-        entries: Vec<ForegroundJournalEntry>,
-    ) -> Vec<ModelDrainEntry> {
+    fn normalize_ring_drain(origin: Instant, entries: Vec<ForegroundJournalEntry>) -> Vec<ModelDrainEntry> {
         entries
             .into_iter()
             .map(|entry| match entry {
                 ForegroundJournalEntry::Event(ForegroundEvent::Input(timing)) => {
                     ModelDrainEntry::Entry(timing.start.duration_since(origin).as_micros() as u64)
                 }
-                ForegroundJournalEntry::Discontinuity { lost } => {
-                    ModelDrainEntry::Discontinuity(lost)
-                }
+                ForegroundJournalEntry::Discontinuity { lost } => ModelDrainEntry::Discontinuity(lost),
                 other => panic!("ring property observed an unexpected entry: {other:?}"),
             })
             .collect()
@@ -2725,10 +2504,7 @@ mod tests {
         journal_discontinuous: bool,
     }
 
-    fn completion_order_entries(
-        origin: Instant,
-        specifications: &[(u8, u8, u8)],
-    ) -> Vec<ForegroundJournalEntry> {
+    fn completion_order_entries(origin: Instant, specifications: &[(u8, u8, u8)]) -> Vec<ForegroundJournalEntry> {
         let mut completed_at_micros = 1u64;
         specifications
             .iter()
@@ -2744,19 +2520,15 @@ mod tests {
                         start,
                         end,
                     })),
-                    2 => ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(task_timing(
-                        start, end,
-                    ))),
-                    3 => {
-                        ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(SmallPollFlush {
-                            summary: PollSummary {
-                                count: u64::from(*span % 5) + 1,
-                                total: Duration::from_micros(u64::from(*span)),
-                            },
-                            since: start,
-                            until: end,
-                        }))
-                    }
+                    2 => ForegroundJournalEntry::Event(ForegroundEvent::TaskPoll(task_timing(start, end))),
+                    3 => ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(SmallPollFlush {
+                        summary: PollSummary {
+                            count: u64::from(*span % 5) + 1,
+                            total: Duration::from_micros(u64::from(*span)),
+                        },
+                        since: start,
+                        until: end,
+                    })),
                     4 => pending_frame(WindowId::from(completed_at_micros), start),
                     5 => ForegroundJournalEntry::Boundary(IntervalBoundary::Idle { ended_at: end }),
                     _ => ForegroundJournalEntry::Boundary(presented_boundary(
@@ -2805,12 +2577,7 @@ mod tests {
                 IntervalBoundary::FrameSkipped(_) => 3,
             },
             interval_end: snapshot.interval_end().duration_since(origin).as_micros() as u64,
-            events: snapshot
-                .events
-                .iter()
-                .copied()
-                .map(|event| normalize_event(origin, event))
-                .collect(),
+            events: snapshot.events.iter().copied().map(|event| normalize_event(origin, event)).collect(),
             small_polls: snapshot
                 .small_polls
                 .iter()
@@ -2825,18 +2592,8 @@ mod tests {
     fn normalize_tail(origin: Instant, sealer: &IntervalSealer) -> NormalizedSealerTail {
         NormalizedSealerTail {
             interval_start: sealer.interval_start.duration_since(origin).as_micros() as u64,
-            events: sealer
-                .events
-                .iter()
-                .copied()
-                .map(|event| normalize_event(origin, event))
-                .collect(),
-            small_polls: sealer
-                .small_polls
-                .iter()
-                .copied()
-                .map(|flush| normalize_small_polls(origin, flush))
-                .collect(),
+            events: sealer.events.iter().copied().map(|event| normalize_event(origin, event)).collect(),
+            small_polls: sealer.small_polls.iter().copied().map(|flush| normalize_small_polls(origin, flush)).collect(),
             dropped_events: sealer.dropped_events,
             journal_discontinuous: sealer.journal_discontinuous,
         }
@@ -2857,11 +2614,7 @@ mod tests {
             match *entry {
                 ForegroundJournalEntry::Event(event) => {
                     let event_start = event.start_time().duration_since(origin).as_micros() as u64;
-                    if events.is_empty()
-                        && small_polls.is_empty()
-                        && dropped_events == 0
-                        && !journal_discontinuous
-                    {
+                    if events.is_empty() && small_polls.is_empty() && dropped_events == 0 && !journal_discontinuous {
                         interval_start = interval_start.max(event_start);
                     }
                     match event {
@@ -2874,26 +2627,16 @@ mod tests {
                 ForegroundJournalEntry::Boundary(boundary) => {
                     if let IntervalBoundary::Presented(presented) = boundary {
                         let present = ForegroundEvent::Present(presented.presentation);
-                        if events.is_empty()
-                            && small_polls.is_empty()
-                            && dropped_events == 0
-                            && !journal_discontinuous
+                        if events.is_empty() && small_polls.is_empty() && dropped_events == 0 && !journal_discontinuous
                         {
                             interval_start =
-                                interval_start
-                                    .max(present.start_time().duration_since(origin).as_micros()
-                                        as u64);
+                                interval_start.max(present.start_time().duration_since(origin).as_micros() as u64);
                         }
                         events.push(normalize_event(origin, present));
                     }
 
-                    let interval_end =
-                        boundary.end_time().duration_since(origin).as_micros() as u64;
-                    if events.is_empty()
-                        && small_polls.is_empty()
-                        && dropped_events == 0
-                        && !journal_discontinuous
-                    {
+                    let interval_end = boundary.end_time().duration_since(origin).as_micros() as u64;
+                    if events.is_empty() && small_polls.is_empty() && dropped_events == 0 && !journal_discontinuous {
                         interval_start = interval_start.max(interval_end);
                     } else {
                         snapshots.push(NormalizedSnapshot {
@@ -2924,16 +2667,7 @@ mod tests {
             }
         }
 
-        (
-            snapshots,
-            NormalizedSealerTail {
-                interval_start,
-                events,
-                small_polls,
-                dropped_events,
-                journal_discontinuous,
-            },
-        )
+        (snapshots, NormalizedSealerTail { interval_start, events, small_polls, dropped_events, journal_discontinuous })
     }
 
     fn reference_occupancy_micros(
@@ -2967,11 +2701,7 @@ mod tests {
                     let since = first.min(second);
                     let until = first.max(second);
                     if since == until {
-                        if since >= window_start && since <= window_end {
-                            u64::from(factor)
-                        } else {
-                            0
-                        }
+                        if since >= window_start && since <= window_end { u64::from(factor) } else { 0 }
                     } else {
                         let overlap_start = since.max(window_start);
                         let overlap_end = until.min(window_end).max(overlap_start);
@@ -2991,28 +2721,11 @@ mod tests {
     #[derive(Debug, Clone, PartialEq, Eq)]
     enum WriterEntry {
         Input(u64),
-        SmallPolls {
-            count: u64,
-            total_micros: u64,
-            since: u64,
-            until: u64,
-        },
-        Pending {
-            window: u64,
-            at: u64,
-        },
-        Closed {
-            window: u64,
-            at: u64,
-        },
-        Present {
-            window: u64,
-            at: u64,
-        },
-        Presented {
-            window: u64,
-            at: u64,
-        },
+        SmallPolls { count: u64, total_micros: u64, since: u64, until: u64 },
+        Pending { window: u64, at: u64 },
+        Closed { window: u64, at: u64 },
+        Present { window: u64, at: u64 },
+        Presented { window: u64, at: u64 },
         Idle(u64),
     }
 
@@ -3057,11 +2770,8 @@ mod tests {
         }
 
         fn fold_small_poll(&mut self, since: u64, until: u64) {
-            let small_polls = self.small_polls.get_or_insert(ModelSmallPolls {
-                since,
-                until,
-                ..ModelSmallPolls::default()
-            });
+            let small_polls =
+                self.small_polls.get_or_insert(ModelSmallPolls { since, until, ..ModelSmallPolls::default() });
             small_polls.count += 1;
             small_polls.total_micros += until - since;
             small_polls.since = small_polls.since.min(since);
@@ -3069,10 +2779,8 @@ mod tests {
         }
 
         fn record_pending(&mut self, window: u64, at: u64) {
-            let should_record = self
-                .pending_frames
-                .get(&window)
-                .is_none_or(|previous| at.saturating_sub(*previous) >= 1_000_000);
+            let should_record =
+                self.pending_frames.get(&window).is_none_or(|previous| at.saturating_sub(*previous) >= 1_000_000);
             if should_record {
                 self.pending_frames.insert(window, at);
                 self.record_entry(WriterEntry::Pending { window, at });
@@ -3103,8 +2811,7 @@ mod tests {
             if self.turn_depth > 0 || self.runnables > 0 {
                 return;
             }
-            self.pending_frames
-                .retain(|_, dirty_at| at.saturating_sub(*dirty_at) < 1_000_000);
+            self.pending_frames.retain(|_, dirty_at| at.saturating_sub(*dirty_at) < 1_000_000);
             if !self.pending_frames.is_empty() {
                 return;
             }
@@ -3116,51 +2823,31 @@ mod tests {
         }
     }
 
-    fn normalize_writer_entries(
-        origin: Instant,
-        entries: Vec<ForegroundJournalEntry>,
-    ) -> Vec<WriterEntry> {
+    fn normalize_writer_entries(origin: Instant, entries: Vec<ForegroundJournalEntry>) -> Vec<WriterEntry> {
         let at = |instant: Instant| instant.duration_since(origin).as_micros() as u64;
         entries
             .into_iter()
             .map(|entry| match entry {
-                ForegroundJournalEntry::Event(ForegroundEvent::Input(timing)) => {
-                    WriterEntry::Input(at(timing.end))
-                }
-                ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(flush)) => {
-                    WriterEntry::SmallPolls {
-                        count: flush.summary.count,
-                        total_micros: flush.summary.total.as_micros() as u64,
-                        since: at(flush.since),
-                        until: at(flush.until),
-                    }
-                }
+                ForegroundJournalEntry::Event(ForegroundEvent::Input(timing)) => WriterEntry::Input(at(timing.end)),
+                ForegroundJournalEntry::Event(ForegroundEvent::SmallPolls(flush)) => WriterEntry::SmallPolls {
+                    count: flush.summary.count,
+                    total_micros: flush.summary.total.as_micros() as u64,
+                    since: at(flush.since),
+                    until: at(flush.until),
+                },
                 ForegroundJournalEntry::Event(ForegroundEvent::Present(timing)) => {
-                    WriterEntry::Present {
-                        window: timing.window_id.as_u64(),
-                        at: at(timing.present_end),
-                    }
+                    WriterEntry::Present { window: timing.window_id.as_u64(), at: at(timing.present_end) }
                 }
-                ForegroundJournalEntry::FrameState(FrameStateChange::Pending {
-                    window_id,
-                    dirty_at,
-                }) => WriterEntry::Pending {
-                    window: window_id.as_u64(),
-                    at: at(dirty_at),
-                },
-                ForegroundJournalEntry::FrameState(FrameStateChange::Closed {
-                    window_id,
-                    at: closed_at,
-                }) => WriterEntry::Closed {
-                    window: window_id.as_u64(),
-                    at: at(closed_at),
-                },
-                ForegroundJournalEntry::Boundary(IntervalBoundary::Presented(presented)) => {
-                    WriterEntry::Presented {
-                        window: presented.frame.window_id.as_u64(),
-                        at: at(presented.presentation.present_end),
-                    }
+                ForegroundJournalEntry::FrameState(FrameStateChange::Pending { window_id, dirty_at }) => {
+                    WriterEntry::Pending { window: window_id.as_u64(), at: at(dirty_at) }
                 }
+                ForegroundJournalEntry::FrameState(FrameStateChange::Closed { window_id, at: closed_at }) => {
+                    WriterEntry::Closed { window: window_id.as_u64(), at: at(closed_at) }
+                }
+                ForegroundJournalEntry::Boundary(IntervalBoundary::Presented(presented)) => WriterEntry::Presented {
+                    window: presented.frame.window_id.as_u64(),
+                    at: at(presented.presentation.present_end),
+                },
                 ForegroundJournalEntry::Boundary(IntervalBoundary::Idle { ended_at }) => {
                     WriterEntry::Idle(at(ended_at))
                 }
@@ -3532,24 +3219,19 @@ mod tests {
     fn test_journal(
         foreground_runnables: ForegroundRunnableCounter,
     ) -> (ForegroundJournalWriter, ForegroundJournalCollector) {
-        let (journal, publisher) =
-            ForegroundJournal::new(256, 8, crate::profiler::journal::test_executor().0);
+        let (journal, publisher) = ForegroundJournal::new(256, 8, crate::profiler::journal::test_executor().0);
         let collector = journal.collector();
         (
-            ForegroundJournalWriter::new(
-                foreground_runnables,
-                publisher,
-                crate::profiler::journal::test_executor().0,
-            )
-            .with_test_suspend_clock(),
+            ForegroundJournalWriter::new(foreground_runnables, publisher, crate::profiler::journal::test_executor().0)
+                .with_test_suspend_clock(),
             collector,
         )
     }
 
     fn has_boundary_at(entries: &[ForegroundJournalEntry], at: Instant) -> bool {
-        entries.iter().any(|entry| {
-            matches!(entry, ForegroundJournalEntry::Boundary(boundary) if boundary.end_time() == at)
-        })
+        entries
+            .iter()
+            .any(|entry| matches!(entry, ForegroundJournalEntry::Boundary(boundary) if boundary.end_time() == at))
     }
 
     fn input_entry(start: Instant, end: Instant) -> ForegroundJournalEntry {
@@ -3562,10 +3244,7 @@ mod tests {
     }
 
     fn pending_frame(window_id: WindowId, dirty_at: Instant) -> ForegroundJournalEntry {
-        ForegroundJournalEntry::FrameState(FrameStateChange::Pending {
-            window_id,
-            dirty_at,
-        })
+        ForegroundJournalEntry::FrameState(FrameStateChange::Pending { window_id, dirty_at })
     }
 
     fn frame_timing(window_id: WindowId, dirty_at: Instant, draw_end: Instant) -> FrameTiming {
@@ -3582,19 +3261,10 @@ mod tests {
     }
 
     fn presentation_timing(window_id: WindowId, present_end: Instant) -> PresentTiming {
-        PresentTiming {
-            window_id,
-            present_start: present_end,
-            present_end,
-            animation_interval: None,
-        }
+        PresentTiming { window_id, present_start: present_end, present_end, animation_interval: None }
     }
 
-    fn presented_boundary(
-        window_id: WindowId,
-        dirty_at: Instant,
-        present_end: Instant,
-    ) -> IntervalBoundary {
+    fn presented_boundary(window_id: WindowId, dirty_at: Instant, present_end: Instant) -> IntervalBoundary {
         IntervalBoundary::Presented(PresentedFrame {
             frame: frame_timing(window_id, dirty_at, present_end),
             presentation: presentation_timing(window_id, present_end),
@@ -3602,11 +3272,6 @@ mod tests {
     }
 
     fn task_timing(start: Instant, end: Instant) -> TaskTiming {
-        TaskTiming {
-            location: std::panic::Location::caller(),
-            spawned: SpawnTime(start),
-            start,
-            end: YieldTime(end),
-        }
+        TaskTiming { location: std::panic::Location::caller(), spawned: SpawnTime(start), start, end: YieldTime(end) }
     }
 }

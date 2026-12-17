@@ -31,10 +31,7 @@ impl PlatformDisplay for WaylandDisplay {
     }
 
     fn uuid(&self) -> anyhow::Result<Uuid> {
-        let name = self
-            .name
-            .as_ref()
-            .context("Wayland display does not have a name")?;
+        let name = self.name.as_ref().context("Wayland display does not have a name")?;
         Ok(Uuid::new_v5(&Uuid::NAMESPACE_DNS, name.as_bytes()))
     }
 
@@ -59,18 +56,9 @@ mod tests {
 
     #[test]
     fn test_refresh_interval_from_millihertz() {
-        assert_eq!(
-            refresh_interval_from_millihertz(60_000).map(|interval| interval.as_micros()),
-            Some(16_666)
-        );
-        assert_eq!(
-            refresh_interval_from_millihertz(59_940).map(|interval| interval.as_micros()),
-            Some(16683)
-        );
-        assert_eq!(
-            refresh_interval_from_millihertz(143_998).map(|interval| interval.as_micros()),
-            Some(6944)
-        );
+        assert_eq!(refresh_interval_from_millihertz(60_000).map(|interval| interval.as_micros()), Some(16_666));
+        assert_eq!(refresh_interval_from_millihertz(59_940).map(|interval| interval.as_micros()), Some(16683));
+        assert_eq!(refresh_interval_from_millihertz(143_998).map(|interval| interval.as_micros()), Some(6944));
         assert_eq!(refresh_interval_from_millihertz(0), None);
         assert_eq!(refresh_interval_from_millihertz(-1), None);
     }

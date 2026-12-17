@@ -98,13 +98,9 @@ impl ValueFormatter for CountFormatter {
     ) -> &'static str {
         let (units, per) = match throughput {
             criterion::Throughput::Bits(units) => (*units, "/bit"),
-            criterion::Throughput::Bytes(units) | criterion::Throughput::BytesDecimal(units) => {
-                (*units, "/byte")
-            }
+            criterion::Throughput::Bytes(units) | criterion::Throughput::BytesDecimal(units) => (*units, "/byte"),
             criterion::Throughput::Elements(units)
-            | criterion::Throughput::ElementsAndBytes {
-                elements: units, ..
-            } => (*units, "/element"),
+            | criterion::Throughput::ElementsAndBytes { elements: units, .. } => (*units, "/element"),
         };
         for value in values {
             *value /= units as f64;
@@ -125,10 +121,7 @@ fn intern(first: &str, second: &str) -> &'static str {
 
     static INTERNED: OnceLock<Mutex<Vec<&'static str>>> = OnceLock::new();
     let combined = format!("{first}{second}");
-    let mut interned = INTERNED
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut interned = INTERNED.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(existing) = interned.iter().find(|existing| **existing == combined) {
         return existing;
     }
@@ -214,12 +207,7 @@ impl HardwareCounter {
     /// Opens a counter for `event` over `scope`.
     pub fn new(event: HardwareEvent, scope: MetricScope) -> Result<Self> {
         let backend = backend::Counter::open(event, scope)?;
-        let this = Self {
-            event,
-            scope,
-            backend,
-            formatter: CountFormatter::new(event.unit()),
-        };
+        let this = Self { event, scope, backend, formatter: CountFormatter::new(event.unit()) };
         this.verify_counting()?;
         Ok(this)
     }
@@ -384,12 +372,7 @@ pub mod perf {
             let mut counters = Vec::new();
             match scope {
                 MetricScope::CallingThread => {
-                    Self::open_target(
-                        event,
-                        CounterTarget::CallingThread,
-                        &hybrid_events,
-                        &mut counters,
-                    )?;
+                    Self::open_target(event, CounterTarget::CallingThread, &hybrid_events, &mut counters)?;
                 }
                 MetricScope::Process => {
                     for thread_id in perf::process_thread_ids()? {
@@ -410,16 +393,9 @@ pub mod perf {
                 ));
             }
             for counter in &mut counters {
-                counter
-                    .counter
-                    .enable()
-                    .map_err(|error| Self::operation_error(event, "enable", error))?;
+                counter.counter.enable().map_err(|error| Self::operation_error(event, "enable", error))?;
             }
-            Ok(Self {
-                event,
-                counters: RefCell::new(counters),
-                multiplexing_reported: Cell::new(false),
-            })
+            Ok(Self { event, counters: RefCell::new(counters), multiplexing_reported: Cell::new(false) })
         }
 
         fn open_target(
@@ -428,29 +404,24 @@ pub mod perf {
             hybrid_events: &[(u32, u64)],
             counters: &mut Vec<PerfCounter>,
         ) -> Result<()> {
-            let opened: Vec<(std::io::Result<perf_event::Counter>, bool)> =
-                if hybrid_events.is_empty() {
-                    let mut builder = perf_event::Builder::new(generic_event(event));
-                    target.configure(&mut builder);
-                    vec![(builder.build(), true)]
-                } else {
-                    hybrid_events
-                        .iter()
-                        .map(|&(pmu_type, config)| {
-                            let mut builder =
-                                perf_event::Builder::new(perf_event::events::Raw::new(config));
-                            builder.attrs_mut().type_ = pmu_type;
-                            target.configure(&mut builder);
-                            (builder.build(), false)
-                        })
-                        .collect()
-                };
+            let opened: Vec<(std::io::Result<perf_event::Counter>, bool)> = if hybrid_events.is_empty() {
+                let mut builder = perf_event::Builder::new(generic_event(event));
+                target.configure(&mut builder);
+                vec![(builder.build(), true)]
+            } else {
+                hybrid_events
+                    .iter()
+                    .map(|&(pmu_type, config)| {
+                        let mut builder = perf_event::Builder::new(perf_event::events::Raw::new(config));
+                        builder.attrs_mut().type_ = pmu_type;
+                        target.configure(&mut builder);
+                        (builder.build(), false)
+                    })
+                    .collect()
+            };
             for (result, scale_for_multiplexing) in opened {
                 match result {
-                    Ok(counter) => counters.push(PerfCounter {
-                        counter,
-                        scale_for_multiplexing,
-                    }),
+                    Ok(counter) => counters.push(PerfCounter { counter, scale_for_multiplexing }),
                     // The thread exited between enumeration and open.
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                     Err(error) => return Err(Self::open_error(event, target, error)),
@@ -459,11 +430,7 @@ pub mod perf {
             Ok(())
         }
 
-        fn open_error(
-            event: HardwareEvent,
-            target: CounterTarget,
-            error: std::io::Error,
-        ) -> anyhow::Error {
+        fn open_error(event: HardwareEvent, target: CounterTarget, error: std::io::Error) -> anyhow::Error {
             anyhow!(
                 "failed to open Linux {} counter for {target}: {error}. Grant this benchmark \
                  CAP_PERFMON or adjust /proc/sys/kernel/perf_event_paranoid according to your CI \
@@ -472,11 +439,7 @@ pub mod perf {
             )
         }
 
-        fn operation_error(
-            event: HardwareEvent,
-            operation: &str,
-            error: std::io::Error,
-        ) -> anyhow::Error {
+        fn operation_error(event: HardwareEvent, operation: &str, error: std::io::Error) -> anyhow::Error {
             anyhow!("Linux {} counter {operation} failed: {error}", event.name())
         }
 
@@ -486,17 +449,14 @@ pub mod perf {
                     .borrow_mut()
                     .iter_mut()
                     .map(|counter| {
-                        let data = counter.counter.read_full().unwrap_or_else(|error| {
-                            panic!("{}", Self::operation_error(self.event, "read", error))
-                        });
+                        let data = counter
+                            .counter
+                            .read_full()
+                            .unwrap_or_else(|error| panic!("{}", Self::operation_error(self.event, "read", error)));
                         CounterState {
                             count: data.count(),
-                            time_enabled: data
-                                .time_enabled()
-                                .expect("time-enabled counter data was requested"),
-                            time_running: data
-                                .time_running()
-                                .expect("time-running counter data was requested"),
+                            time_enabled: data.time_enabled().expect("time-enabled counter data was requested"),
+                            time_running: data.time_running().expect("time-running counter data was requested"),
                         }
                     })
                     .collect(),
@@ -504,11 +464,7 @@ pub mod perf {
         }
 
         pub(super) fn advanced(&self, before: &Snapshot, after: &Snapshot) -> bool {
-            before
-                .0
-                .iter()
-                .zip(&after.0)
-                .any(|(before, after)| after.time_running > before.time_running)
+            before.0.iter().zip(&after.0).any(|(before, after)| after.time_running > before.time_running)
         }
 
         pub(super) fn delta(&self, start: &Snapshot, end: &Snapshot) -> f64 {
@@ -575,9 +531,7 @@ pub mod perf {
 
             match self {
                 Self::CallingThread => builder.observe_self().inherit(false),
-                Self::ThreadAndDescendants(thread_id) => {
-                    builder.observe_pid(thread_id).inherit(true)
-                }
+                Self::ThreadAndDescendants(thread_id) => builder.observe_pid(thread_id).inherit(true),
             };
             builder.read_format(ReadFormat::TOTAL_TIME_ENABLED | ReadFormat::TOTAL_TIME_RUNNING);
         }
@@ -597,14 +551,8 @@ pub mod perf {
         for entry in std::fs::read_dir("/proc/self/task")
             .map_err(|error| anyhow!("failed to enumerate benchmark process threads: {error}"))?
         {
-            let entry = entry.map_err(|error| {
-                anyhow!("failed to enumerate a benchmark process thread: {error}")
-            })?;
-            if let Some(thread_id) = entry
-                .file_name()
-                .to_str()
-                .and_then(|thread_id| thread_id.parse().ok())
-            {
+            let entry = entry.map_err(|error| anyhow!("failed to enumerate a benchmark process thread: {error}"))?;
+            if let Some(thread_id) = entry.file_name().to_str().and_then(|thread_id| thread_id.parse().ok()) {
                 thread_ids.push(thread_id);
             }
         }
@@ -648,17 +596,13 @@ pub mod perf {
                 let value = value
                     .strip_prefix("0x")
                     .map_or_else(|| value.parse::<u64>(), |hex| u64::from_str_radix(hex, 16))
-                    .with_context(|| {
-                        format!("invalid Linux {pmu} {} event term {term:?}", event.name())
-                    })?;
+                    .with_context(|| format!("invalid Linux {pmu} {} event term {term:?}", event.name()))?;
                 let layout = std::fs::read_to_string(pmu_path.join("format").join(name))
                     .with_context(|| format!("failed to read Linux {pmu} format for {name:?}"))?;
-                let bits = layout.trim().strip_prefix("config:").ok_or_else(|| {
-                    anyhow!(
-                        "unsupported Linux {pmu} format {:?} for {name:?}",
-                        layout.trim()
-                    )
-                })?;
+                let bits = layout
+                    .trim()
+                    .strip_prefix("config:")
+                    .ok_or_else(|| anyhow!("unsupported Linux {pmu} format {:?} for {name:?}", layout.trim()))?;
                 let (low, high) = match bits.split_once('-') {
                     Some((low, high)) => (low.parse::<u32>()?, high.parse::<u32>()?),
                     None => {
@@ -667,11 +611,7 @@ pub mod perf {
                     }
                 };
                 let width = high - low + 1;
-                let mask = if width >= 64 {
-                    u64::MAX
-                } else {
-                    (1_u64 << width) - 1
-                };
+                let mask = if width >= 64 { u64::MAX } else { (1_u64 << width) - 1 };
                 config |= (value & mask) << low;
             }
             events.push((pmu_type, config));
@@ -773,16 +713,8 @@ pub mod darwin {
     struct RusageInfoV4Buffer([u8; RUSAGE_INFO_V4_SIZE]);
 
     unsafe extern "C" {
-        fn proc_pid_rusage(
-            pid: libc::c_int,
-            flavor: libc::c_int,
-            buffer: *mut RusageInfoV4Buffer,
-        ) -> libc::c_int;
-        fn thread_selfcounts(
-            kind: libc::c_int,
-            buffer: *mut u64,
-            size: libc::size_t,
-        ) -> libc::c_int;
+        fn proc_pid_rusage(pid: libc::c_int, flavor: libc::c_int, buffer: *mut RusageInfoV4Buffer) -> libc::c_int;
+        fn thread_selfcounts(kind: libc::c_int, buffer: *mut u64, size: libc::size_t) -> libc::c_int;
     }
 
     impl Counter {
@@ -810,18 +742,10 @@ pub mod darwin {
                     let mut buffer = RusageInfoV4Buffer([0; RUSAGE_INFO_V4_SIZE]);
                     // SAFETY: the buffer is the flavor's full size and aligned
                     // for its `u64` fields; the kernel fills it on success.
-                    let status = unsafe {
-                        proc_pid_rusage(
-                            std::process::id() as libc::c_int,
-                            RUSAGE_INFO_V4,
-                            &mut buffer,
-                        )
-                    };
+                    let status =
+                        unsafe { proc_pid_rusage(std::process::id() as libc::c_int, RUSAGE_INFO_V4, &mut buffer) };
                     if status != 0 {
-                        return Err(anyhow!(
-                            "proc_pid_rusage failed: {}",
-                            std::io::Error::last_os_error()
-                        ));
+                        return Err(anyhow!("proc_pid_rusage failed: {}", std::io::Error::last_os_error()));
                     }
                     // SAFETY: the buffer is at least as large and as aligned as
                     // the prefix struct, and every field is a plain integer.
@@ -832,17 +756,10 @@ pub mod darwin {
                     let mut counts = [0_u64; 2];
                     // SAFETY: `counts` holds the two `u64`s the CPI flavor writes.
                     let status = unsafe {
-                        thread_selfcounts(
-                            THREAD_SELFCOUNTS_CPI,
-                            counts.as_mut_ptr(),
-                            std::mem::size_of_val(&counts),
-                        )
+                        thread_selfcounts(THREAD_SELFCOUNTS_CPI, counts.as_mut_ptr(), std::mem::size_of_val(&counts))
                     };
                     if status != 0 {
-                        return Err(anyhow!(
-                            "thread_selfcounts failed: {}",
-                            std::io::Error::last_os_error()
-                        ));
+                        return Err(anyhow!("thread_selfcounts failed: {}", std::io::Error::last_os_error()));
                     }
                     Ok(counts)
                 }
@@ -916,14 +833,10 @@ pub mod win32 {
             unsafe {
                 match self.scope {
                     MetricScope::Process => QueryProcessCycleTime(GetCurrentProcess(), &mut cycles),
-                    MetricScope::CallingThread => {
-                        QueryThreadCycleTime(GetCurrentThread(), &mut cycles)
-                    }
+                    MetricScope::CallingThread => QueryThreadCycleTime(GetCurrentThread(), &mut cycles),
                 }
             }
-            .map_err(|error| {
-                anyhow!("reading cycles for {} failed: {error}", self.scope.label())
-            })?;
+            .map_err(|error| anyhow!("reading cycles for {} failed: {error}", self.scope.label()))?;
             Ok(cycles)
         }
 
@@ -991,11 +904,7 @@ pub struct ResourceCounter {
 impl ResourceCounter {
     /// Creates a counter for `metric` over `scope`.
     pub fn new(metric: ResourceMetric, scope: MetricScope) -> Result<Self> {
-        let this = Self {
-            metric,
-            scope,
-            formatter: CountFormatter::new(metric.unit()),
-        };
+        let this = Self { metric, scope, formatter: CountFormatter::new(metric.unit()) };
         this.read()?;
         Ok(this)
     }
@@ -1029,20 +938,14 @@ impl ResourceCounter {
         let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
         let status = unsafe { libc::getrusage(who, &mut usage) };
         if status != 0 {
-            return Err(anyhow!(
-                "getrusage failed: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(anyhow!("getrusage failed: {}", std::io::Error::last_os_error()));
         }
         Ok(self.metric.read(&usage))
     }
 
     #[cfg(not(unix))]
     fn read(&self) -> Result<u64> {
-        Err(anyhow!(
-            "getrusage statistics for {} are unavailable on this platform",
-            self.scope.label()
-        ))
+        Err(anyhow!("getrusage statistics for {} are unavailable on this platform", self.scope.label()))
     }
 }
 
@@ -1135,12 +1038,7 @@ unsafe impl<A: std::alloc::GlobalAlloc> std::alloc::GlobalAlloc for CountingAllo
         allocation_counts::record_free(layout.size());
     }
 
-    unsafe fn realloc(
-        &self,
-        pointer: *mut u8,
-        layout: std::alloc::Layout,
-        new_size: usize,
-    ) -> *mut u8 {
+    unsafe fn realloc(&self, pointer: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
         // SAFETY: the caller upholds `GlobalAlloc::realloc`'s contract.
         let new_pointer = unsafe { self.inner.realloc(pointer, layout, new_size) };
         // A reallocation is counted as a new allocation replacing the old one,
@@ -1200,11 +1098,7 @@ mod allocation_counts {
     }
 
     static SHARDS: [Shard; SHARD_COUNT] = [const {
-        Shard {
-            allocations: AtomicU64::new(0),
-            allocated_bytes: AtomicU64::new(0),
-            freed_bytes: AtomicU64::new(0),
-        }
+        Shard { allocations: AtomicU64::new(0), allocated_bytes: AtomicU64::new(0), freed_bytes: AtomicU64::new(0) }
     }; SHARD_COUNT];
     static INSTALLED: AtomicBool = AtomicBool::new(false);
     static NEXT_SHARD: AtomicUsize = AtomicUsize::new(0);
@@ -1239,22 +1133,14 @@ mod allocation_counts {
         }
         let shard = shard();
         shard.allocations.fetch_add(1, Ordering::Relaxed);
-        shard
-            .allocated_bytes
-            .fetch_add(size as u64, Ordering::Relaxed);
+        shard.allocated_bytes.fetch_add(size as u64, Ordering::Relaxed);
         // Fails only while the thread is exiting, when nothing reads its counts.
-        THREAD_ALLOCATIONS
-            .try_with(|count| count.set(count.get() + 1))
-            .ok();
-        THREAD_ALLOCATED_BYTES
-            .try_with(|bytes| bytes.set(bytes.get() + size as u64))
-            .ok();
+        THREAD_ALLOCATIONS.try_with(|count| count.set(count.get() + 1)).ok();
+        THREAD_ALLOCATED_BYTES.try_with(|bytes| bytes.set(bytes.get() + size as u64)).ok();
     }
 
     pub(super) fn record_free(size: usize) {
-        shard()
-            .freed_bytes
-            .fetch_add(size as u64, Ordering::Relaxed);
+        shard().freed_bytes.fetch_add(size as u64, Ordering::Relaxed);
     }
 
     pub(super) fn installed() -> bool {
@@ -1272,14 +1158,11 @@ mod allocation_counts {
     }
 
     pub(super) fn read() -> AllocationStats {
-        SHARDS
-            .iter()
-            .fold(AllocationStats::default(), |total, shard| AllocationStats {
-                allocations: total.allocations + shard.allocations.load(Ordering::Relaxed),
-                allocated_bytes: total.allocated_bytes
-                    + shard.allocated_bytes.load(Ordering::Relaxed),
-                freed_bytes: total.freed_bytes + shard.freed_bytes.load(Ordering::Relaxed),
-            })
+        SHARDS.iter().fold(AllocationStats::default(), |total, shard| AllocationStats {
+            allocations: total.allocations + shard.allocations.load(Ordering::Relaxed),
+            allocated_bytes: total.allocated_bytes + shard.allocated_bytes.load(Ordering::Relaxed),
+            freed_bytes: total.freed_bytes + shard.freed_bytes.load(Ordering::Relaxed),
+        })
     }
 }
 
@@ -1334,11 +1217,7 @@ impl AllocationCounter {
                  `allocator = none`)"
             ));
         }
-        Ok(Self {
-            metric,
-            scope,
-            formatter: CountFormatter::new(metric.unit()),
-        })
+        Ok(Self { metric, scope, formatter: CountFormatter::new(metric.unit()) })
     }
 
     /// The counted statistic.
@@ -1423,10 +1302,7 @@ impl BenchMeasurement {
     {
         Self {
             primary: Box::new(ErasedMeasurementCell::new(primary)),
-            secondaries: Rc::new(SecondaryMeasurements {
-                primary_name: PRIMARY_METRIC_NAME,
-                ..Default::default()
-            }),
+            secondaries: Rc::new(SecondaryMeasurements { primary_name: PRIMARY_METRIC_NAME, ..Default::default() }),
         }
     }
 
@@ -1448,13 +1324,11 @@ impl BenchMeasurement {
         M: Measurement + 'static,
         M::Intermediate: 'static,
     {
-        self.secondaries_mut()
-            .metrics
-            .push(Rc::new(SecondaryMetric {
-                name,
-                measurement: Box::new(ErasedMeasurementCell::new(measurement)),
-                total: Cell::new(0.0),
-            }));
+        self.secondaries_mut().metrics.push(Rc::new(SecondaryMetric {
+            name,
+            measurement: Box::new(ErasedMeasurementCell::new(measurement)),
+            total: Cell::new(0.0),
+        }));
         self
     }
 
@@ -1462,23 +1336,13 @@ impl BenchMeasurement {
     /// each sample, e.g. `with_ratio("IPC", "instructions", "cycles")`.
     /// Unknown names are reported as unavailable rather than failing, so a
     /// ratio can be declared even when one input was skipped on this machine.
-    pub fn with_ratio(
-        mut self,
-        name: &'static str,
-        numerator: &'static str,
-        denominator: &'static str,
-    ) -> Self {
-        self.secondaries_mut().ratios.push(RatioMetric {
-            name,
-            numerator,
-            denominator,
-        });
+    pub fn with_ratio(mut self, name: &'static str, numerator: &'static str, denominator: &'static str) -> Self {
+        self.secondaries_mut().ratios.push(RatioMetric { name, numerator, denominator });
         self
     }
 
     fn secondaries_mut(&mut self) -> &mut SecondaryMeasurements {
-        Rc::get_mut(&mut self.secondaries)
-            .expect("secondaries are only shared once measurement starts")
+        Rc::get_mut(&mut self.secondaries).expect("secondaries are only shared once measurement starts")
     }
 
     /// Returns the measurement configured by [`BENCH_MEASUREMENT_ENV_VAR`].
@@ -1514,30 +1378,20 @@ impl BenchMeasurement {
                 Ok(measurement.with_default_secondaries(Primary::WallTime))
             }
             Ok("wall-time") => Ok(Self::new(criterion::measurement::WallTime)),
-            Ok("instructions") => {
-                Self::with_hardware_primary(HardwareEvent::Instructions, MetricScope::Process)
-            }
+            Ok("instructions") => Self::with_hardware_primary(HardwareEvent::Instructions, MetricScope::Process),
             Ok("foreground-instructions") => {
                 Self::with_hardware_primary(HardwareEvent::Instructions, MetricScope::CallingThread)
             }
-            Ok("cycles") => {
-                Self::with_hardware_primary(HardwareEvent::Cycles, MetricScope::Process)
-            }
-            Ok("foreground-cycles") => {
-                Self::with_hardware_primary(HardwareEvent::Cycles, MetricScope::CallingThread)
-            }
+            Ok("cycles") => Self::with_hardware_primary(HardwareEvent::Cycles, MetricScope::Process),
+            Ok("foreground-cycles") => Self::with_hardware_primary(HardwareEvent::Cycles, MetricScope::CallingThread),
             Ok("allocations") => Self::with_allocations_primary(MetricScope::Process),
-            Ok("foreground-allocations") => {
-                Self::with_allocations_primary(MetricScope::CallingThread)
-            }
+            Ok("foreground-allocations") => Self::with_allocations_primary(MetricScope::CallingThread),
             Ok(value) => Err(anyhow!(
                 "unsupported {BENCH_MEASUREMENT_ENV_VAR} value {value:?}; expected \"wall-time\", \
                  \"instructions\", \"foreground-instructions\", \"cycles\", \"foreground-cycles\", \
                  \"allocations\", or \"foreground-allocations\""
             )),
-            Err(error) => Err(anyhow!(
-                "{BENCH_MEASUREMENT_ENV_VAR} is not valid Unicode: {error}"
-            )),
+            Err(error) => Err(anyhow!("{BENCH_MEASUREMENT_ENV_VAR} is not valid Unicode: {error}")),
         }
     }
 
@@ -1623,36 +1477,20 @@ impl BenchMeasurement {
             ResourceMetric::VoluntaryContextSwitches,
             MetricScope::CallingThread,
         );
-        self = resource(
-            self,
-            "page faults",
-            ResourceMetric::MinorPageFaults,
-            MetricScope::Process,
-        );
-        let allocation =
-            |this: Self, name, metric, scope| match AllocationCounter::new(metric, scope) {
-                Ok(counter) => this.with_secondary(name, counter),
-                Err(error) => {
-                    note_unavailable("heap allocations", &error);
-                    this
-                }
-            };
+        self = resource(self, "page faults", ResourceMetric::MinorPageFaults, MetricScope::Process);
+        let allocation = |this: Self, name, metric, scope| match AllocationCounter::new(metric, scope) {
+            Ok(counter) => this.with_secondary(name, counter),
+            Err(error) => {
+                note_unavailable("heap allocations", &error);
+                this
+            }
+        };
         for scope in [MetricScope::Process, MetricScope::CallingThread] {
             if primary != Primary::Allocations(scope) {
-                self = allocation(
-                    self,
-                    allocations_name(scope),
-                    AllocationMetric::Allocations,
-                    scope,
-                );
+                self = allocation(self, allocations_name(scope), AllocationMetric::Allocations, scope);
             }
         }
-        allocation(
-            self,
-            "allocated bytes",
-            AllocationMetric::AllocatedBytes,
-            MetricScope::Process,
-        )
+        allocation(self, "allocated bytes", AllocationMetric::AllocatedBytes, MetricScope::Process)
     }
 }
 
@@ -1676,9 +1514,7 @@ fn hardware_name(event: HardwareEvent, scope: MetricScope) -> &'static str {
         (HardwareEvent::CacheMisses, MetricScope::Process) => "cache misses",
         (HardwareEvent::CacheMisses, MetricScope::CallingThread) => "foreground cache misses",
         (HardwareEvent::CacheReferences, MetricScope::Process) => "cache references",
-        (HardwareEvent::CacheReferences, MetricScope::CallingThread) => {
-            "foreground cache references"
-        }
+        (HardwareEvent::CacheReferences, MetricScope::CallingThread) => "foreground cache references",
     }
 }
 
@@ -1695,10 +1531,7 @@ fn note_unavailable(name: &str, error: &anyhow::Error) {
     use std::sync::{Mutex, OnceLock};
 
     static NOTED: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
-    let mut noted = NOTED
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut noted = NOTED.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if noted.iter().any(|noted| noted == name) {
         return;
     }
@@ -1725,23 +1558,14 @@ struct ErasedMeasurementCell<M: Measurement> {
 
 impl<M: Measurement> ErasedMeasurementCell<M> {
     fn new(measurement: M) -> Self {
-        Self {
-            measurement,
-            intermediate: RefCell::new(None),
-        }
+        Self { measurement, intermediate: RefCell::new(None) }
     }
 }
 
 impl<M: Measurement> ErasedMeasurement for ErasedMeasurementCell<M> {
     fn start(&self) {
-        let previous = self
-            .intermediate
-            .borrow_mut()
-            .replace(self.measurement.start());
-        assert!(
-            previous.is_none(),
-            "Measurement::start called again before Measurement::end"
-        );
+        let previous = self.intermediate.borrow_mut().replace(self.measurement.start());
+        assert!(previous.is_none(), "Measurement::start called again before Measurement::end");
     }
 
     fn end(&self) -> f64 {
@@ -1784,10 +1608,7 @@ struct SecondaryMeasurements {
 impl SecondaryMeasurements {
     /// Returns each metric's total since the previous call and resets it.
     fn take_totals(&self) -> Vec<(Rc<SecondaryMetric>, f64)> {
-        self.metrics
-            .iter()
-            .map(|metric| (metric.clone(), metric.total.replace(0.0)))
-            .collect()
+        self.metrics.iter().map(|metric| (metric.clone(), metric.total.replace(0.0))).collect()
     }
 
     fn take_primary_total(&self) -> (&'static str, f64) {
@@ -1822,13 +1643,9 @@ impl Measurement for BenchMeasurement {
 
     fn end(&self, (): Self::Intermediate) -> Self::Value {
         let value = self.primary.end();
-        self.secondaries
-            .primary_total
-            .set(self.secondaries.primary_total.get() + value);
+        self.secondaries.primary_total.set(self.secondaries.primary_total.get() + value);
         for metric in self.secondaries.metrics.iter().rev() {
-            metric
-                .total
-                .set(metric.total.get() + metric.measurement.end());
+            metric.total.set(metric.total.get() + metric.measurement.end());
         }
         value
     }
@@ -1882,11 +1699,7 @@ impl MetricReport {
     /// Returns every recorded per-iteration value (or ratio) for `name`, in
     /// sample order, for programmatic checks on top of the printed summary.
     pub fn values(&self, name: &str) -> Option<Vec<f64>> {
-        self.samples
-            .borrow()
-            .iter()
-            .find(|samples| samples.name == name)
-            .map(|samples| samples.values.clone())
+        self.samples.borrow().iter().find(|samples| samples.name == name).map(|samples| samples.values.clone())
     }
 
     /// Records the per-iteration value of every active secondary metric for
@@ -1907,25 +1720,16 @@ impl MetricReport {
         }
         let mut samples = self.samples.borrow_mut();
         for (metric, total) in &totals {
-            Self::push(
-                &mut samples,
-                metric.name,
-                Some(metric),
-                total / iterations as f64,
-            );
+            Self::push(&mut samples, metric.name, Some(metric), total / iterations as f64);
         }
         for ratio in &secondaries.ratios {
             let total_named = |name| {
                 if name == primary_name {
                     return Some(primary_total);
                 }
-                totals
-                    .iter()
-                    .find(|(metric, _)| metric.name == name)
-                    .map(|(_, total)| *total)
+                totals.iter().find(|(metric, _)| metric.name == name).map(|(_, total)| *total)
             };
-            if let (Some(numerator), Some(denominator)) =
-                (total_named(ratio.numerator), total_named(ratio.denominator))
+            if let (Some(numerator), Some(denominator)) = (total_named(ratio.numerator), total_named(ratio.denominator))
                 && denominator > 0.0
             {
                 Self::push(&mut samples, ratio.name, None, numerator / denominator);
@@ -1933,19 +1737,10 @@ impl MetricReport {
         }
     }
 
-    fn push(
-        samples: &mut Vec<MetricSamples>,
-        name: &'static str,
-        metric: Option<&Rc<SecondaryMetric>>,
-        value: f64,
-    ) {
+    fn push(samples: &mut Vec<MetricSamples>, name: &'static str, metric: Option<&Rc<SecondaryMetric>>, value: f64) {
         match samples.iter_mut().find(|samples| samples.name == name) {
             Some(samples) => samples.values.push(value),
-            None => samples.push(MetricSamples {
-                name,
-                formatter: metric.cloned(),
-                values: vec![value],
-            }),
+            None => samples.push(MetricSamples { name, formatter: metric.cloned(), values: vec![value] }),
         }
     }
 
@@ -1960,11 +1755,7 @@ impl MetricReport {
 
     /// `Bencher::iter` for plain Criterion benchmarks: runs `routine` under
     /// Criterion's loop and records this sample's secondary metrics.
-    pub fn iter<O>(
-        &self,
-        bencher: &mut criterion::Bencher<'_, BenchMeasurement>,
-        mut routine: impl FnMut() -> O,
-    ) {
+    pub fn iter<O>(&self, bencher: &mut criterion::Bencher<'_, BenchMeasurement>, mut routine: impl FnMut() -> O) {
         self.discard_pending();
         let mut iterations = 0;
         bencher.iter(|| {
@@ -1986,10 +1777,7 @@ impl MetricReport {
             match &samples.formatter {
                 Some(metric) => {
                     let mut scaled = [median, min, max];
-                    let unit = metric
-                        .measurement
-                        .formatter()
-                        .scale_values(median, &mut scaled);
+                    let unit = metric.measurement.formatter().scale_values(median, &mut scaled);
                     let [median, min, max] = scaled;
                     eprintln!(
                         "{indent}{} per iteration: median {median:.3} {unit} (min {min:.3}, max \
@@ -2020,10 +1808,7 @@ pub struct FakeCounter {
 impl FakeCounter {
     /// Creates a measurement reading `counter`.
     pub fn new(counter: std::sync::Arc<std::sync::atomic::AtomicU64>) -> Self {
-        Self {
-            counter,
-            formatter: CountFormatter::new("ticks"),
-        }
+        Self { counter, formatter: CountFormatter::new("ticks") }
     }
 }
 
@@ -2073,9 +1858,8 @@ mod tests {
     fn counting_allocator_counts_allocations_bytes_and_frees() {
         // Other tests allocate concurrently and the counts are process-wide, so
         // these assert lower bounds.
-        let allocations =
-            AllocationCounter::new(AllocationMetric::Allocations, MetricScope::Process)
-                .expect("this test binary installs CountingAllocator");
+        let allocations = AllocationCounter::new(AllocationMetric::Allocations, MetricScope::Process)
+            .expect("this test binary installs CountingAllocator");
         let bytes = AllocationCounter::new(AllocationMetric::AllocatedBytes, MetricScope::Process)
             .expect("this test binary installs CountingAllocator");
         let before = allocation_stats().expect("CountingAllocator is installed");
@@ -2099,21 +1883,16 @@ mod tests {
     #[test]
     #[ignore = "bench infrastructure; run by hand with --ignored"]
     fn calling_thread_allocations_are_exact_and_exclude_other_threads() {
-        let allocations =
-            AllocationCounter::new(AllocationMetric::Allocations, MetricScope::CallingThread)
-                .expect("this test binary installs CountingAllocator");
-        let bytes =
-            AllocationCounter::new(AllocationMetric::AllocatedBytes, MetricScope::CallingThread)
-                .expect("this test binary installs CountingAllocator");
+        let allocations = AllocationCounter::new(AllocationMetric::Allocations, MetricScope::CallingThread)
+            .expect("this test binary installs CountingAllocator");
+        let bytes = AllocationCounter::new(AllocationMetric::AllocatedBytes, MetricScope::CallingThread)
+            .expect("this test binary installs CountingAllocator");
         let allocations_start = allocations.start();
         let bytes_start = bytes.start();
         let buffers: Vec<Vec<u8>> = (0..10).map(|_| vec![0_u8; 100]).collect();
         std::hint::black_box(&buffers);
         assert_eq!(allocations.end(allocations_start), 11.0);
-        assert_eq!(
-            bytes.end(bytes_start),
-            (10 * 100 + 10 * std::mem::size_of::<Vec<u8>>()) as f64
-        );
+        assert_eq!(bytes.end(bytes_start), (10 * 100 + 10 * std::mem::size_of::<Vec<u8>>()) as f64);
 
         let start = allocations.start();
         std::thread::spawn(|| std::hint::black_box(vec![vec![0_u8; 100]; 1000]))
@@ -2178,12 +1957,8 @@ mod tests {
         });
 
         let samples = report.samples.borrow();
-        let values = |name: &str| {
-            samples
-                .iter()
-                .find(|samples| samples.name == name)
-                .map(|samples| samples.values.clone())
-        };
+        let values =
+            |name: &str| samples.iter().find(|samples| samples.name == name).map(|samples| samples.values.clone());
         let ticks = values("ticks").expect("ticks were recorded");
         assert!(!ticks.is_empty());
         assert!(
@@ -2191,12 +1966,8 @@ mod tests {
             "each sample's total should be divided by its iteration count: {ticks:?}"
         );
         let ratio = values("tick ratio").expect("ratio was recorded");
-        assert!(
-            ratio.iter().all(|value| *value == 1.0),
-            "ratio of identical counters should be 1: {ratio:?}"
-        );
-        let per_primary =
-            values("ticks per primary").expect("ratio against the primary was recorded");
+        assert!(ratio.iter().all(|value| *value == 1.0), "ratio of identical counters should be 1: {ratio:?}");
+        let per_primary = values("ticks per primary").expect("ratio against the primary was recorded");
         assert!(
             per_primary.iter().all(|value| *value == 11.0),
             "secondary 11 per iteration over primary 1 per iteration: {per_primary:?}"
@@ -2230,11 +2001,8 @@ mod tests {
 
         #[cfg(target_os = "linux")]
         {
-            let switches = ResourceCounter::new(
-                ResourceMetric::VoluntaryContextSwitches,
-                MetricScope::CallingThread,
-            )
-            .expect("RUSAGE_THREAD is available on Linux");
+            let switches = ResourceCounter::new(ResourceMetric::VoluntaryContextSwitches, MetricScope::CallingThread)
+                .expect("RUSAGE_THREAD is available on Linux");
             let start = switches.start();
             for _ in 0..5 {
                 std::thread::sleep(std::time::Duration::from_micros(100));
@@ -2304,11 +2072,7 @@ mod tests {
             // worker's spin, so take the quietest of a few runs and leave a
             // margin far below the worker's own count of at least one cycle
             // and instruction per iteration.
-            let quietest = |iterations| {
-                (0..3)
-                    .map(|_| measure(iterations))
-                    .fold(f64::INFINITY, f64::min)
-            };
+            let quietest = |iterations| (0..3).map(|_| measure(iterations)).fold(f64::INFINITY, f64::min);
             let idle = quietest(0);
             let busy = quietest(10_000_000);
             assert!(

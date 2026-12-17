@@ -46,9 +46,8 @@ use gpui::{
     BenchAppContext, Context, Entity, Window,
     private::rand::{Rng as _, SeedableRng as _, rngs::StdRng},
     randomized_element_tree::{
-        ChangeLocality, RandomizedElementTree, RandomizedElementTreeBounds,
-        RandomizedElementTreeConfig, RandomizedElementTreeMutation,
-        RandomizedElementTreeMutationKind, RandomizedElementTreeTopology,
+        ChangeLocality, RandomizedElementTree, RandomizedElementTreeBounds, RandomizedElementTreeConfig,
+        RandomizedElementTreeMutation, RandomizedElementTreeMutationKind, RandomizedElementTreeTopology,
     },
 };
 
@@ -75,14 +74,9 @@ impl TreeFamily {
         let name_hash = self
             .name
             .bytes()
-            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-                (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-            });
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3));
         let mut family_rng = StdRng::seed_from_u64(rng.random::<u64>() ^ name_hash);
-        TreeInput {
-            family: self.name,
-            config: self.bounds.sample(&mut family_rng),
-        }
+        TreeInput { family: self.name, config: self.bounds.sample(&mut family_rng) }
     }
 }
 
@@ -152,11 +146,7 @@ fn families() -> Vec<TreeFamily> {
             name: "tall",
             mixed_changes: 512,
             bounds: RandomizedElementTreeBounds::new(32..=TALL_MAX_ELEMENTS)
-                .with_topologies(
-                    RandomizedElementTreeTopology::ALL
-                        .into_iter()
-                        .filter(|topology| topology.is_tall()),
-                )
+                .with_topologies(RandomizedElementTreeTopology::ALL.into_iter().filter(|topology| topology.is_tall()))
                 .with_entity_density(MIN_ENTITY_DENSITY..=0.25)
                 .with_handler_density(handlers.clone()),
         },
@@ -172,10 +162,7 @@ fn families() -> Vec<TreeFamily> {
             name: "dense-entities",
             mixed_changes: 64,
             bounds: RandomizedElementTreeBounds::new(128..=1024)
-                .with_topologies([
-                    RandomizedElementTreeTopology::Wide,
-                    RandomizedElementTreeTopology::Mixed,
-                ])
+                .with_topologies([RandomizedElementTreeTopology::Wide, RandomizedElementTreeTopology::Mixed])
                 .with_entity_density(0.75..=1.0)
                 .with_handler_density(handlers),
         },
@@ -199,13 +186,7 @@ fn measure_in_window(
     cx: &mut BenchAppContext,
     mut mutate: impl FnMut(&mut RandomizedElementTree, &mut Window, &mut Context<RandomizedElementTree>),
 ) {
-    measure_prepared(
-        group,
-        input,
-        cx,
-        |_, _| (),
-        |_, tree, window, cx| mutate(tree, window, cx),
-    );
+    measure_prepared(group, input, cx, |_, _| (), |_, tree, window, cx| mutate(tree, window, cx));
 }
 
 /// Like [`measure_in_window`], with `prepare` reading the warm window once before timing
@@ -215,21 +196,13 @@ fn measure_prepared<State>(
     input: &TreeInput,
     cx: &mut BenchAppContext,
     prepare: impl FnOnce(&mut RandomizedElementTree, &Window) -> State,
-    mut mutate: impl FnMut(
-        &mut State,
-        &mut RandomizedElementTree,
-        &mut Window,
-        &mut Context<RandomizedElementTree>,
-    ),
+    mut mutate: impl FnMut(&mut State, &mut RandomizedElementTree, &mut Window, &mut Context<RandomizedElementTree>),
 ) {
     let config = input.config;
     let before_window = bench_metrics::allocation_stats();
     let mut window = cx.add_empty_window();
-    let tree = window.update(|window, cx| {
-        window.replace_root(cx, |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        })
-    });
+    let tree =
+        window.update(|window, cx| window.replace_root(cx, |_, cx| RandomizedElementTree::new_with_config(config, cx)));
     cx.run_until_idle();
     // Warm both frame buffers and their scratch allocations. A short sample can
     // otherwise measure only the cheaper first buffer after mounting the tree.
@@ -261,9 +234,7 @@ fn measure_prepared<State>(
 }
 
 fn report_scene_stats(group: &str, input: &str, window: &Window) {
-    window
-        .rendered_scene()
-        .report_scene_stats(format_args!("{group}/{input}"));
+    window.rendered_scene().report_scene_stats(format_args!("{group}/{input}"));
 }
 
 thread_local! {
@@ -279,8 +250,7 @@ fn describe_once(
     before_window: Option<bench_metrics::AllocationStats>,
     after_first_frame: Option<bench_metrics::AllocationStats>,
 ) {
-    let is_new =
-        LAST_DESCRIBED.with(|last| last.borrow_mut().replace(input.config)) != Some(input.config);
+    let is_new = LAST_DESCRIBED.with(|last| last.borrow_mut().replace(input.config)) != Some(input.config);
     if !is_new {
         return;
     }
@@ -302,11 +272,7 @@ struct SeedTotals {
 }
 
 /// Totals per group and family, each holding one entry per tree (seed), in run order.
-type SummaryTotals = Vec<(
-    String,
-    &'static str,
-    Vec<(RandomizedElementTreeConfig, SeedTotals)>,
-)>;
+type SummaryTotals = Vec<(String, &'static str, Vec<(RandomizedElementTreeConfig, SeedTotals)>)>;
 
 thread_local! {
     static SUMMARY: RefCell<SummaryTotals> = const { RefCell::new(Vec::new()) };
@@ -315,9 +281,10 @@ thread_local! {
 fn record_for_summary(group: &str, input: &TreeInput, totals: SeedTotals) {
     SUMMARY.with(|summary| {
         let mut summary = summary.borrow_mut();
-        let index = match summary.iter().position(|(existing_group, family, _)| {
-            existing_group == group && *family == input.family
-        }) {
+        let index = match summary
+            .iter()
+            .position(|(existing_group, family, _)| existing_group == group && *family == input.family)
+        {
             Some(index) => index,
             None => {
                 summary.push((group.to_owned(), input.family, Vec::new()));
@@ -339,9 +306,7 @@ fn record_for_summary(group: &str, input: &TreeInput, totals: SeedTotals) {
 fn geometric_mean(values: impl IntoIterator<Item = f64>) -> f64 {
     let (log_sum, count) = values
         .into_iter()
-        .fold((0.0, 0_u32), |(sum, count), value| {
-            (sum + value.max(f64::MIN_POSITIVE).ln(), count + 1)
-        });
+        .fold((0.0, 0_u32), |(sum, count), value| (sum + value.max(f64::MIN_POSITIVE).ln(), count + 1));
     (log_sum / f64::from(count.max(1))).exp()
 }
 
@@ -354,22 +319,13 @@ fn family_summary(_: &mut criterion::Criterion<gpui::BenchMeasurement>) {
     if summary.is_empty() {
         return;
     }
-    eprintln!(
-        "\nRandomizedTree family summary (geometric mean across seeds; includes Criterion warm-up)"
-    );
-    eprintln!(
-        "  {:<34} {:<15} {:>5} {:>14} {:>14}",
-        "group", "family", "seeds", "time/iter", "allocs/iter"
-    );
+    eprintln!("\nRandomizedTree family summary (geometric mean across seeds; includes Criterion warm-up)");
+    eprintln!("  {:<34} {:<15} {:>5} {:>14} {:>14}", "group", "family", "seeds", "time/iter", "allocs/iter");
     for (group, family, seeds) in summary {
         // A routine call measures from one iteration's start to the next, so a run with a
         // single iteration per call, such as `--test`, has nothing to summarize.
         if seeds.iter().all(|(_, totals)| totals.iterations == 0) {
-            eprintln!(
-                "  {group:<34} {family:<15} {:>5} {:>14}",
-                seeds.len(),
-                "unavailable"
-            );
+            eprintln!("  {group:<34} {family:<15} {:>5} {:>14}", seeds.len(), "unavailable");
             continue;
         }
         let per_iteration = |value: fn(&SeedTotals) -> f64| {
@@ -382,11 +338,7 @@ fn family_summary(_: &mut criterion::Criterion<gpui::BenchMeasurement>) {
         };
         let time = per_iteration(|totals| totals.elapsed.as_secs_f64());
         let allocations = per_iteration(|totals| totals.allocations as f64);
-        eprintln!(
-            "  {group:<34} {family:<15} {:>5} {:>11.1} µs {allocations:>14.0}",
-            seeds.len(),
-            time * 1e6
-        );
+        eprintln!("  {group:<34} {family:<15} {:>5} {:>11.1} µs {allocations:>14.0}", seeds.len(), time * 1e6);
     }
 }
 
@@ -425,9 +377,7 @@ fn sample_without_paths(family: &TreeFamily, rng: &mut StdRng) -> TreeInput {
 #[gpui::bench(inputs = families(), input_name = "tree", iterations = 2, group = "PathlessTree/full refresh", fps = 120)]
 fn pathless_full_refresh(family: &TreeFamily, mut rng: StdRng, cx: &mut BenchAppContext) {
     let input = &sample_without_paths(family, &mut rng);
-    measure_in_window("pathless full refresh", input, cx, |_, window, _| {
-        window.refresh()
-    });
+    measure_in_window("pathless full refresh", input, cx, |_, window, _| window.refresh());
 }
 
 /// [`element_style`] on trees that paint no paths.
@@ -459,9 +409,7 @@ fn pathless_root_layout(family: &TreeFamily, mut rng: StdRng, cx: &mut BenchAppC
 #[gpui::bench(inputs = families(), input_name = "tree", iterations = 2, group = "PathlessTree/id churn", fps = 120)]
 fn pathless_id_churn(family: &TreeFamily, mut rng: StdRng, cx: &mut BenchAppContext) {
     let input = &sample_without_paths(family, &mut rng);
-    measure("pathless id churn", input, cx, |tree, cx| {
-        tree.churn_element_ids(cx)
-    });
+    measure("pathless id churn", input, cx, |tree, cx| tree.churn_element_ids(cx));
 }
 
 /// A frame in which the root is notified but nothing in the tree changed. On a renderer
@@ -559,17 +507,12 @@ fn hover_targets(window: &Window) -> Vec<gpui::Point<gpui::Pixels>> {
             continue;
         }
         let center = visible.center();
-        let target = gpui::point(
-            gpui::px(center.x.0 / scale_factor),
-            gpui::px(center.y.0 / scale_factor),
-        );
+        let target = gpui::point(gpui::px(center.x.0 / scale_factor), gpui::px(center.y.0 / scale_factor));
         targets.push(target);
     }
     // Sorted by position so a change to scene order, which is renderer output, doesn't
     // change where the pointer goes.
-    targets.sort_by(|a, b| {
-        (a.y.as_f32().total_cmp(&b.y.as_f32())).then(a.x.as_f32().total_cmp(&b.x.as_f32()))
-    });
+    targets.sort_by(|a, b| (a.y.as_f32().total_cmp(&b.y.as_f32())).then(a.x.as_f32().total_cmp(&b.x.as_f32())));
     targets.dedup();
     targets
 }
@@ -658,10 +601,9 @@ impl MixedWorkload {
     ) {
         match tree.apply_mutation(kind, cx) {
             RandomizedElementTreeMutation::Inserted { .. } => self.size += 1,
-            RandomizedElementTreeMutation::Removed {
-                removed_element_count,
-                ..
-            } => self.size = self.size.saturating_sub(removed_element_count),
+            RandomizedElementTreeMutation::Removed { removed_element_count, .. } => {
+                self.size = self.size.saturating_sub(removed_element_count)
+            }
             _ => {}
         }
     }
@@ -761,45 +703,29 @@ impl Drop for MixedRun<'_, '_> {
     }
 }
 
-fn measure_mixed(
-    family: &TreeFamily,
-    input: &TreeInput,
-    cached_views: bool,
-    cx: &mut BenchAppContext,
-) {
-    let config = input
-        .config
-        .with_cached_views(cached_views)
-        .with_hover_styles(true)
-        .with_animation_density(0.15);
+fn measure_mixed(family: &TreeFamily, input: &TreeInput, cached_views: bool, cx: &mut BenchAppContext) {
+    let config = input.config.with_cached_views(cached_views).with_hover_styles(true).with_animation_density(0.15);
     // Every iteration starts from the same freshly built tree and RNG state, so every
     // iteration applies exactly the same changes, however many Criterion runs.
     cx.bench_batched_task(
         |cx| {
             let mut window = cx.add_empty_window();
             let tree = window.update(|window, cx| {
-                window.replace_root(cx, |_, cx| {
-                    RandomizedElementTree::new_with_config(config, cx)
-                })
+                window.replace_root(cx, |_, cx| RandomizedElementTree::new_with_config(config, cx))
             });
             cx.run_until_idle();
             window.update(|window, _| window.refresh());
             cx.run_until_idle();
             let initial_size = tree.read_with(cx, |tree, _| tree.snapshot().descendant_count());
-            MixedRun {
-                window,
-                tree,
-                workload: MixedWorkload::new(config.seed(), initial_size, cached_views),
-            }
+            MixedRun { window, tree, workload: MixedWorkload::new(config.seed(), initial_size, cached_views) }
         },
         |run, cx| {
             // A change that leaves the window clean draws nothing, as in a real window, so
             // this counts changes, not frames. Animated entities make most changes draw.
             for _ in 0..family.mixed_changes {
-                let resize = run.window.update(|window, cx| {
-                    run.tree
-                        .update(cx, |tree, cx| run.workload.change(tree, window, cx))
-                });
+                let resize = run
+                    .window
+                    .update(|window, cx| run.tree.update(cx, |tree, cx| run.workload.change(tree, window, cx)));
                 if let Some(size) = resize {
                     run.window.simulate_resize(size);
                 }
@@ -823,28 +749,18 @@ fn mixed(family: &TreeFamily, mut rng: StdRng, cx: &mut BenchAppContext) {
 // Read the existing window histograms outside Criterion's timed loop. Don't
 // instrument Window::draw or the per-view paint path to validate a workload.
 fn draw_count(window: &Window) -> u64 {
-    window
-        .frame_duration_snapshot()
-        .draw_duration_histogram
-        .len()
+    window.frame_duration_snapshot().draw_duration_histogram.len()
 }
 
 fn warm_tree<'a, 'm>(
     config: RandomizedElementTreeConfig,
     cycle: Cycle,
     cx: &mut BenchAppContext<'a, 'm>,
-) -> (
-    gpui::BenchWindowContext<'a, 'm>,
-    Entity<RandomizedElementTree>,
-    u64,
-) {
+) -> (gpui::BenchWindowContext<'a, 'm>, Entity<RandomizedElementTree>, u64) {
     let mut window = cx.add_empty_window();
     window.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
-    let root = window.update(|window, cx| {
-        window.replace_root(cx, |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        })
-    });
+    let root =
+        window.update(|window, cx| window.replace_root(cx, |_, cx| RandomizedElementTree::new_with_config(config, cx)));
     cx.run_until_idle();
     window.update(|window, _| window.refresh());
     cx.run_until_idle();
@@ -858,10 +774,7 @@ fn warm_tree<'a, 'm>(
             );
         } else {
             assert!(
-                counts.quads > 50
-                    && counts.paths > 0
-                    && counts.polychrome_sprites > 0
-                    && glyphs > 100,
+                counts.quads > 50 && counts.paths > 0 && counts.polychrome_sprites > 0 && glyphs > 100,
                 "missing visible content for {config:?}: {counts:?}"
             );
         }
@@ -887,9 +800,7 @@ fn controls(
     window.update(|window, _| {
         let draws = draw_count(window) - before;
         assert_eq!(draws, step as u64, "draws for {scenario}/{count}");
-        window
-            .rendered_scene()
-            .report_scene_stats(format_args!("Controls/{scenario}/{count}"));
+        window.rendered_scene().report_scene_stats(format_args!("Controls/{scenario}/{count}"));
         window.remove_window();
     });
 }
@@ -924,15 +835,8 @@ impl Drop for CycleRun<'_, '_> {
         self.window.update(|window, _| {
             if !std::thread::panicking() {
                 let draws = draw_count(window) - self.before;
-                assert_eq!(
-                    draws,
-                    self.cycle.steps(),
-                    "draws for {:?} cycle",
-                    self.cycle
-                );
-                window
-                    .rendered_scene()
-                    .report_scene_stats(format_args!("{:?} cycle", self.cycle));
+                assert_eq!(draws, self.cycle.steps(), "draws for {:?} cycle", self.cycle);
+                window.rendered_scene().report_scene_stats(format_args!("{:?} cycle", self.cycle));
             }
             window.remove_window();
         });
@@ -948,26 +852,12 @@ fn measure_cycle(config: RandomizedElementTreeConfig, cycle: Cycle, cx: &mut Ben
             let (window, tree, before) = warm_tree(config, cycle, cx);
             let handle = window.window_handle();
             let stop = Arc::new(AtomicBool::new(false));
-            (
-                CycleRun {
-                    window,
-                    tree,
-                    before,
-                    stop: stop.clone(),
-                    cycle,
-                },
-                handle,
-                stop,
-            )
+            (CycleRun { window, tree, before, stop: stop.clone(), cycle }, handle, stop)
         },
         |run, step, window, cx| {
             match cycle {
-                Cycle::Input => {
-                    RandomizedElementTree::control_update(&run.tree, step as usize, window, cx)
-                }
-                Cycle::Workspace => {
-                    RandomizedElementTree::workspace_update(&run.tree, step as usize, window, cx)
-                }
+                Cycle::Input => RandomizedElementTree::control_update(&run.tree, step as usize, window, cx),
+                Cycle::Workspace => RandomizedElementTree::workspace_update(&run.tree, step as usize, window, cx),
             }
             if step + 1 == cycle.steps() {
                 run.stop.store(true, Ordering::Release);
@@ -1008,9 +898,7 @@ fn controls_shared(count: &usize, rng: StdRng, cx: &mut BenchAppContext) {
 
 #[gpui::bench(inputs = CONTROL_COUNTS, input_name = "elements", iterations = 2, group = "Controls/refresh", fps = 120)]
 fn controls_refresh(count: &usize, rng: StdRng, cx: &mut BenchAppContext) {
-    controls(*count, rng, cx, "refresh", |_, _, window, _| {
-        window.refresh()
-    });
+    controls(*count, rng, cx, "refresh", |_, _, window, _| window.refresh());
 }
 
 struct SpinnerPane {
@@ -1025,14 +913,9 @@ impl Render for SpinnerPane {
             .flex()
             .flex_col()
             .child(gpui::div().flex().children((0..self.count).map(|_| {
-                gpui::svg()
-                    .data(SPINNER)
-                    .size(gpui::px(16.))
-                    .text_color(gpui::rgb(0xffffff))
-                    .with_timed_transformation(gpui::TimedTransformation::rotation(
-                        Duration::from_secs(1),
-                        gpui::Transformation::default(),
-                    ))
+                gpui::svg().data(SPINNER).size(gpui::px(16.)).text_color(gpui::rgb(0xffffff)).with_timed_transformation(
+                    gpui::TimedTransformation::rotation(Duration::from_secs(1), gpui::Transformation::default()),
+                )
             })))
             .child(self.controls.clone())
     }
@@ -1042,12 +925,8 @@ fn spinner_frames(count: usize, redraw: bool, cx: &mut BenchAppContext) {
     let mut window = cx.add_empty_window();
     window.update(|window, cx| {
         window.replace_root(cx, |_, cx| {
-            let controls = cx.new(|cx| {
-                RandomizedElementTree::new_with_config(
-                    RandomizedElementTreeConfig::controls(0, 1000),
-                    cx,
-                )
-            });
+            let controls =
+                cx.new(|cx| RandomizedElementTree::new_with_config(RandomizedElementTreeConfig::controls(0, 1000), cx));
             SpinnerPane { controls, count }
         })
     });
@@ -1070,11 +949,7 @@ fn spinner_frames(count: usize, redraw: bool, cx: &mut BenchAppContext) {
         }
     });
     window.update(|window, _| {
-        assert_eq!(
-            draw_count(window) > before.0,
-            redraw,
-            "unexpected draw activity"
-        );
+        assert_eq!(draw_count(window) > before.0, redraw, "unexpected draw activity");
         assert_ne!(before.1, spinner_pose(window), "spinner did not advance");
         window.remove_window();
     });
@@ -1105,11 +980,7 @@ fn spinner_redraw(count: &usize, cx: &mut BenchAppContext) {
 /// while keeping the viewport fixed. One iteration is eight changes.
 #[gpui::bench(inputs = [64usize, 256, 1024], input_name = "controls", iterations = 2, group = "WorkspaceTree/update cycle", fps = 120)]
 fn workspace_updates(count: &usize, mut rng: StdRng, cx: &mut BenchAppContext) {
-    measure_cycle(
-        RandomizedElementTreeConfig::workspace(rng.random(), *count),
-        Cycle::Workspace,
-        cx,
-    );
+    measure_cycle(RandomizedElementTreeConfig::workspace(rng.random(), *count), Cycle::Workspace, cx);
 }
 
 /// The same tree with every entity boundary wrapped in a definite-size `.cached()` view,
@@ -1123,9 +994,7 @@ fn cached_input(family: &TreeFamily, rng: &mut StdRng) -> TreeInput {
 #[gpui::bench(inputs = families(), input_name = "tree", iterations = 2, group = "CachedTree/full refresh", fps = 120)]
 fn cached_full_refresh(family: &TreeFamily, mut rng: StdRng, cx: &mut BenchAppContext) {
     let input = cached_input(family, &mut rng);
-    measure_in_window("cached full refresh", &input, cx, |_, window, _| {
-        window.refresh()
-    });
+    measure_in_window("cached full refresh", &input, cx, |_, window, _| window.refresh());
 }
 
 #[gpui::bench(inputs = families(), input_name = "tree", iterations = 2, group = "CachedTree/element style", fps = 120)]
@@ -1199,11 +1068,7 @@ impl ChangingShareInput {
 impl fmt::Display for ChangingShareInput {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let locality = self.locality_name();
-        write!(
-            formatter,
-            "{}-f{}-{locality}",
-            self.family, self.share_percent
-        )
+        write!(formatter, "{}-f{}-{locality}", self.family, self.share_percent)
     }
 }
 
@@ -1243,16 +1108,9 @@ fn changing_share_inputs() -> Vec<ChangingShareInput> {
 fn changing_share(input: &ChangingShareInput, mut rng: StdRng, cx: &mut BenchAppContext) {
     let tree = &input.family.sample(&mut rng);
     let element_count = tree.config.element_count();
-    let per_frame = if input.share_percent == 0 {
-        0
-    } else {
-        (input.share_percent * element_count).div_ceil(100).max(1)
-    };
-    let group = format!(
-        "changing share f{}-{}",
-        input.share_percent,
-        input.locality_name()
-    );
+    let per_frame =
+        if input.share_percent == 0 { 0 } else { (input.share_percent * element_count).div_ceil(100).max(1) };
+    let group = format!("changing share f{}-{}", input.share_percent, input.locality_name());
     measure(&group, tree, cx, |tree, cx| {
         if per_frame == 0 {
             cx.notify();
@@ -1271,10 +1129,7 @@ impl Render for TextPanel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let value = self.value;
         gpui::div()
-            .id(gpui::ElementId::NamedInteger(
-                "text-panel".into(),
-                self.index as u64,
-            ))
+            .id(gpui::ElementId::NamedInteger("text-panel".into(), self.index as u64))
             .flex()
             .flex_col()
             .w(gpui::px(220.))
@@ -1282,10 +1137,7 @@ impl Render for TextPanel {
             .bg(gpui::rgb(0x181818))
             .overflow_hidden()
             .children((0..64).map(|label| {
-                gpui::div()
-                    .flex_shrink_0()
-                    .h(gpui::px(16.))
-                    .child(format!("Metric {label:02}: {value:06}"))
+                gpui::div().flex_shrink_0().h(gpui::px(16.)).child(format!("Metric {label:02}: {value:06}"))
             }))
     }
 }
@@ -1298,9 +1150,7 @@ struct TextPanelRoot {
 impl TextPanelRoot {
     fn new(panel_count: usize, font_family: &'static str, cx: &mut Context<Self>) -> Self {
         Self {
-            panels: (0..panel_count)
-                .map(|index| cx.new(|_| TextPanel { index, value: 0 }))
-                .collect(),
+            panels: (0..panel_count).map(|index| cx.new(|_| TextPanel { index, value: 0 })).collect(),
             font_family: font_family.into(),
         }
     }
@@ -1323,10 +1173,7 @@ impl Render for TextPanelRoot {
 /// Whether this build shapes and rasterizes text with the platform's real text system.
 /// Without it, text workloads paint no glyphs, so they are skipped rather than measured.
 fn text_shaping_available() -> bool {
-    if cfg!(all(
-        target_os = "linux",
-        not(any(feature = "x11", feature = "wayland"))
-    )) {
+    if cfg!(all(target_os = "linux", not(any(feature = "x11", feature = "wayland")))) {
         eprintln!("text benchmarks require x11 or wayland on Linux for production text shaping");
         false
     } else if cfg!(all(target_os = "macos", not(feature = "font-kit"))) {
@@ -1338,11 +1185,7 @@ fn text_shaping_available() -> bool {
 }
 
 fn text_panel_counts() -> Vec<usize> {
-    if text_shaping_available() {
-        vec![8, 32, 96]
-    } else {
-        Vec::new()
-    }
+    if text_shaping_available() { vec![8, 32, 96] } else { Vec::new() }
 }
 
 #[gpui::bench(inputs = text_panel_counts(), input_name = "panels", group = "TextPanels/two updates", fps = 120)]
@@ -1379,15 +1222,10 @@ fn installed_font_panel_updates(panel_count: &usize, cx: &mut BenchAppContext) {
 }
 
 /// Two panels' text changes each frame; the other panels are unchanged.
-fn measure_text_panel_updates(
-    panel_count: usize,
-    font_family: &'static str,
-    cx: &mut BenchAppContext,
-) {
+fn measure_text_panel_updates(panel_count: usize, font_family: &'static str, cx: &mut BenchAppContext) {
     let mut window = cx.add_empty_window();
-    let root = window.update(|window, cx| {
-        window.replace_root(cx, |_, cx| TextPanelRoot::new(panel_count, font_family, cx))
-    });
+    let root =
+        window.update(|window, cx| window.replace_root(cx, |_, cx| TextPanelRoot::new(panel_count, font_family, cx)));
     cx.run_until_idle();
     window.update(|window, _| window.refresh());
     cx.run_until_idle();
@@ -1418,9 +1256,7 @@ impl Drop for PopulatedWindow {
 }
 
 fn populate(window: &mut Window, cx: &mut gpui::App, panel_count: usize) -> PopulatedWindow {
-    window.replace_root(cx, |_, cx| {
-        TextPanelRoot::new(panel_count, INSTALLED_FONT, cx)
-    });
+    window.replace_root(cx, |_, cx| TextPanelRoot::new(panel_count, INSTALLED_FONT, cx));
     PopulatedWindow(window.to_async(cx))
 }
 
@@ -1462,11 +1298,7 @@ fn first_populated_text_panels(panel_count: &usize, cx: &mut BenchAppContext) {
             None => eprintln!("first populated panels: {panel_count}, family {INSTALLED_FONT}"),
         }
         window.update(|window, _| {
-            report_scene_stats(
-                "TextPanels first populated",
-                &panel_count.to_string(),
-                window,
-            );
+            report_scene_stats("TextPanels first populated", &panel_count.to_string(), window);
         });
         drop(populated);
         cx.run_until_idle();
@@ -1510,27 +1342,12 @@ struct ChurnPanel {
 
 impl Render for ChurnPanel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let id = if self.workload == Churn::Id {
-            self.frame * 96 + self.index
-        } else {
-            self.index
-        };
+        let id = if self.workload == Churn::Id { self.frame * 96 + self.index } else { self.index };
         // Checkpoints are multiples of ten, so their live shapes are identical.
-        let labels = if self.workload == Churn::Id {
-            56 + self.frame % 10
-        } else {
-            64
-        };
-        let value = if self.workload == Churn::Id {
-            0
-        } else {
-            self.frame % 1_000_000
-        };
+        let labels = if self.workload == Churn::Id { 56 + self.frame % 10 } else { 64 };
+        let value = if self.workload == Churn::Id { 0 } else { self.frame % 1_000_000 };
         gpui::div()
-            .id(gpui::ElementId::NamedInteger(
-                "churn-panel".into(),
-                id as u64,
-            ))
+            .id(gpui::ElementId::NamedInteger("churn-panel".into(), id as u64))
             .flex()
             .flex_col()
             .w(gpui::px(220.))
@@ -1538,10 +1355,7 @@ impl Render for ChurnPanel {
             .bg(gpui::rgb(0x181818))
             .overflow_hidden()
             .children((0..labels).map(|label| {
-                gpui::div()
-                    .flex_shrink_0()
-                    .h(gpui::px(16.))
-                    .child(format!("Metric {label:02}: {value:06}"))
+                gpui::div().flex_shrink_0().h(gpui::px(16.)).child(format!("Metric {label:02}: {value:06}"))
             }))
     }
 }
@@ -1555,26 +1369,14 @@ struct ChurnRoot {
 impl ChurnRoot {
     fn new(workload: Churn, cx: &mut Context<Self>) -> Self {
         Self {
-            panels: (0..96)
-                .map(|index| {
-                    cx.new(|_| ChurnPanel {
-                        index,
-                        frame: 0,
-                        workload,
-                    })
-                })
-                .collect(),
+            panels: (0..96).map(|index| cx.new(|_| ChurnPanel { index, frame: 0, workload })).collect(),
             workload,
             frame: 0,
         }
     }
 
     fn visible_panels(&self) -> usize {
-        if self.workload == Churn::Remount && self.frame % 2 == 1 {
-            48
-        } else {
-            96
-        }
+        if self.workload == Churn::Remount && self.frame % 2 == 1 { 48 } else { 96 }
     }
 
     fn advance(&mut self, cx: &mut Context<Self>) {
@@ -1583,11 +1385,7 @@ impl ChurnRoot {
             Churn::Replace => {
                 for offset in 0..8 {
                     let index = ((self.frame - 1) * 8 + offset) % 96;
-                    let replacement = cx.new(|_| ChurnPanel {
-                        index,
-                        frame: self.frame,
-                        workload: self.workload,
-                    });
+                    let replacement = cx.new(|_| ChurnPanel { index, frame: self.frame, workload: self.workload });
                     if let Some(panel) = self.panels.get_mut(index) {
                         *panel = replacement;
                     }
@@ -1622,11 +1420,7 @@ impl Render for ChurnRoot {
 }
 
 fn churn_workloads() -> Vec<Churn> {
-    if text_shaping_available() {
-        vec![Churn::Replace, Churn::Remount, Churn::Id, Churn::Text]
-    } else {
-        Vec::new()
-    }
+    if text_shaping_available() { vec![Churn::Replace, Churn::Remount, Churn::Id, Churn::Text] } else { Vec::new() }
 }
 
 thread_local! {
@@ -1651,8 +1445,7 @@ fn report_churn_heap(workload: Churn, cx: &mut BenchAppContext) {
     }
     let before_window = bench_metrics::allocation_stats();
     let mut window = cx.add_empty_window();
-    let root =
-        window.update(|window, cx| window.replace_root(cx, |_, cx| ChurnRoot::new(workload, cx)));
+    let root = window.update(|window, cx| window.replace_root(cx, |_, cx| ChurnRoot::new(workload, cx)));
     cx.run_until_idle();
     let mut checkpoints = Vec::with_capacity(4);
     checkpoints.push((0, bench_metrics::allocation_stats()));
@@ -1684,8 +1477,7 @@ fn layout_churn(workload: &Churn, cx: &mut BenchAppContext) {
     require_installed_font(cx);
     report_churn_heap(*workload, cx);
     let mut window = cx.add_empty_window();
-    let root =
-        window.update(|window, cx| window.replace_root(cx, |_, cx| ChurnRoot::new(*workload, cx)));
+    let root = window.update(|window, cx| window.replace_root(cx, |_, cx| ChurnRoot::new(*workload, cx)));
     cx.run_until_idle();
     cx.bench_renderer(root, |root, _, cx| root.advance(cx));
     window.update(|window, _| window.remove_window());
@@ -1726,8 +1518,7 @@ impl ScrollPane {
             self.direction = 1.0;
         }
         self.distance += self.direction * 12.0;
-        self.handle
-            .set_offset(gpui::point(gpui::px(0.0), gpui::px(-self.distance)));
+        self.handle.set_offset(gpui::point(gpui::px(0.0), gpui::px(-self.distance)));
         cx.notify();
     }
 
@@ -1736,42 +1527,24 @@ impl ScrollPane {
             .flex()
             .h(gpui::px(22.0))
             .flex_shrink_0()
-            .child(
-                gpui::div()
-                    .w(gpui::px(64.0))
-                    .text_color(gpui::rgb(0x858585))
-                    .child(format!("{index:5}")),
-            )
+            .child(gpui::div().w(gpui::px(64.0)).text_color(gpui::rgb(0x858585)).child(format!("{index:5}")))
             .child(gpui::div().text_color(gpui::rgb(0xc586c0)).child("let "))
-            .child(
-                gpui::div()
-                    .text_color(gpui::rgb(0x9cdcfe))
-                    .child(format!("line_{index}")),
-            )
-            .child(
-                gpui::div()
-                    .text_color(gpui::rgb(0xd4d4d4))
-                    .child(" = document.visible_lines(viewport);"),
-            )
+            .child(gpui::div().text_color(gpui::rgb(0x9cdcfe)).child(format!("line_{index}")))
+            .child(gpui::div().text_color(gpui::rgb(0xd4d4d4)).child(" = document.visible_lines(viewport);"))
     }
 }
 
 impl Render for ScrollPane {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let container = gpui::div()
-            .size_full()
-            .font_family(INSTALLED_FONT)
-            .text_size(gpui::px(14.0))
-            .bg(gpui::rgb(0x202020));
+        let container =
+            gpui::div().size_full().font_family(INSTALLED_FONT).text_size(gpui::px(14.0)).bg(gpui::rgb(0x202020));
         if self.workload == ScrollWorkload::Virtual {
             container
                 .child(
                     gpui::uniform_list(
                         "scroll-rows",
                         5000,
-                        cx.processor(|_, range: std::ops::Range<usize>, _, _| {
-                            range.map(Self::row).collect()
-                        }),
+                        cx.processor(|_, range: std::ops::Range<usize>, _, _| range.map(Self::row).collect()),
                     )
                     .size_full()
                     .track_scroll(&self.list_handle),
@@ -1794,16 +1567,11 @@ struct ScrollStaticPanel {
 
 impl Render for ScrollStaticPanel {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::div()
-            .size_full()
-            .bg(gpui::rgb(0x303030))
-            .text_color(gpui::rgb(0xcccccc))
-            .children((0..if self.status { 1 } else { 40 }).map(|index| {
-                gpui::div().h(gpui::px(22.0)).child(format!(
-                    "{} {index}",
-                    if self.status { "Status" } else { "File" }
-                ))
-            }))
+        gpui::div().size_full().bg(gpui::rgb(0x303030)).text_color(gpui::rgb(0xcccccc)).children(
+            (0..if self.status { 1 } else { 40 }).map(|index| {
+                gpui::div().h(gpui::px(22.0)).child(format!("{} {index}", if self.status { "Status" } else { "File" }))
+            }),
+        )
     }
 }
 
@@ -1826,35 +1594,17 @@ impl Render for ScrollRoot {
                     .flex_1()
                     .min_h_0()
                     .when(self.nested, |element| {
-                        element.child(
-                            gpui::div()
-                                .w(gpui::px(220.0))
-                                .h_full()
-                                .child(self.sidebar.clone()),
-                        )
+                        element.child(gpui::div().w(gpui::px(220.0)).h_full().child(self.sidebar.clone()))
                     })
-                    .child(
-                        gpui::div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .overflow_hidden()
-                            .child(self.pane.clone()),
-                    ),
+                    .child(gpui::div().flex_1().min_w_0().h_full().overflow_hidden().child(self.pane.clone())),
             )
-            .when(self.nested, |element| {
-                element.child(gpui::div().h(gpui::px(28.0)).child(self.status.clone()))
-            })
+            .when(self.nested, |element| element.child(gpui::div().h(gpui::px(28.0)).child(self.status.clone())))
     }
 }
 
 fn scroll_workloads() -> Vec<ScrollWorkload> {
     if text_shaping_available() {
-        vec![
-            ScrollWorkload::Text,
-            ScrollWorkload::Virtual,
-            ScrollWorkload::Nested,
-        ]
+        vec![ScrollWorkload::Text, ScrollWorkload::Virtual, ScrollWorkload::Nested]
     } else {
         Vec::new()
     }
@@ -1873,13 +1623,7 @@ fn scroll(workload: &ScrollWorkload, cx: &mut BenchAppContext) {
             } else {
                 gpui::ScrollHandle::new()
             };
-            ScrollPane {
-                workload: *workload,
-                handle,
-                list_handle,
-                distance: 600.0,
-                direction: 1.0,
-            }
+            ScrollPane { workload: *workload, handle, list_handle, distance: 600.0, direction: 1.0 }
         });
         window.replace_root(cx, |_, cx| ScrollRoot {
             pane: pane.clone(),

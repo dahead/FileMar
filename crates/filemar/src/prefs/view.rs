@@ -33,7 +33,11 @@ impl Render for SettingsDialog {
         let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
         let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
         let (column, hits) = page_column(self, p, window, cx);
-        let content = scroll::scroll_area("settings-page", self.scroll(), column, m::SETTINGS_SPACE_L, p);
+        let content = scroll::scroll_y("settings-page", self.scroll(), p)
+            .flex_1()
+            .min_h_0()
+            .pr(px(m::SETTINGS_SPACE_L))
+            .children(column);
         modal::dialog_frame(width, p)
             .id("settings")
             .h(px(height))

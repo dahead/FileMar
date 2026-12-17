@@ -65,9 +65,6 @@ mod tests {
         assert_eq!(keystroke_modifiers("a", shift), shift);
         assert_eq!(keystroke_modifiers("tab", shift), shift);
         let control_shift = Modifiers::control_shift();
-        assert_eq!(
-            keystroke_modifiers("!", control_shift),
-            Modifiers::control()
-        );
+        assert_eq!(keystroke_modifiers("!", control_shift), Modifiers::control());
     }
 }

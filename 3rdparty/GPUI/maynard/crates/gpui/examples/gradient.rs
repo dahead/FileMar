@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, ColorSpace, Context, Half, Render, Window, WindowOptions, canvas, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px, size,
+    App, Bounds, ColorSpace, Context, Half, Render, Window, WindowOptions, canvas, div, linear_color_stop,
+    linear_gradient, point, prelude::*, px, size,
 };
 use gpui_platform::application;
 
@@ -15,9 +15,7 @@ struct GradientViewer {
 
 impl GradientViewer {
     fn new() -> Self {
-        Self {
-            color_space: ColorSpace::default(),
-        }
+        Self { color_space: ColorSpace::default() }
     }
 }
 
@@ -33,33 +31,27 @@ impl Render for GradientViewer {
             .flex_col()
             .gap_3()
             .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .justify_between()
-                    .items_center()
-                    .child("Gradient Examples")
-                    .child(
-                        div().flex().gap_2().items_center().child(
-                            div()
-                                .id("method")
-                                .flex()
-                                .px_3()
-                                .py_1()
-                                .text_sm()
-                                .bg(gpui::black())
-                                .text_color(gpui::white())
-                                .child(format!("{}", color_space))
-                                .active(|this| this.opacity(0.8))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.color_space = match this.color_space {
-                                        ColorSpace::Oklab => ColorSpace::Srgb,
-                                        ColorSpace::Srgb => ColorSpace::Oklab,
-                                    };
-                                    cx.notify();
-                                })),
-                        ),
+                div().flex().gap_2().justify_between().items_center().child("Gradient Examples").child(
+                    div().flex().gap_2().items_center().child(
+                        div()
+                            .id("method")
+                            .flex()
+                            .px_3()
+                            .py_1()
+                            .text_sm()
+                            .bg(gpui::black())
+                            .text_color(gpui::white())
+                            .child(format!("{}", color_space))
+                            .active(|this| this.opacity(0.8))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.color_space = match this.color_space {
+                                    ColorSpace::Oklab => ColorSpace::Srgb,
+                                    ColorSpace::Srgb => ColorSpace::Oklab,
+                                };
+                                cx.notify();
+                            })),
                     ),
+                ),
             )
             .child(
                 div()
@@ -213,35 +205,23 @@ impl Render for GradientViewer {
                 move |_, _, _| {},
                 move |bounds, _, window, _| {
                     let size = size(bounds.size.width * 0.8, px(80.));
-                    let square_bounds = Bounds {
-                        origin: point(
-                            bounds.size.width.half() - size.width.half(),
-                            bounds.origin.y,
-                        ),
-                        size,
-                    };
+                    let square_bounds =
+                        Bounds { origin: point(bounds.size.width.half() - size.width.half(), bounds.origin.y), size };
                     let height = square_bounds.size.height;
                     let horizontal_offset = height;
                     let vertical_offset = px(30.);
                     let mut builder = gpui::PathBuilder::fill();
                     builder.move_to(square_bounds.bottom_left());
-                    builder
-                        .line_to(square_bounds.origin + point(horizontal_offset, vertical_offset));
-                    builder.line_to(
-                        square_bounds.top_right() + point(-horizontal_offset, vertical_offset),
-                    );
+                    builder.line_to(square_bounds.origin + point(horizontal_offset, vertical_offset));
+                    builder.line_to(square_bounds.top_right() + point(-horizontal_offset, vertical_offset));
 
                     builder.line_to(square_bounds.bottom_right());
                     builder.line_to(square_bounds.bottom_left());
                     let path = builder.build().unwrap();
                     window.paint_path(
                         path,
-                        linear_gradient(
-                            180.,
-                            linear_color_stop(gpui::red(), 0.),
-                            linear_color_stop(gpui::blue(), 1.),
-                        )
-                        .color_space(color_space),
+                        linear_gradient(180., linear_color_stop(gpui::red(), 0.), linear_color_stop(gpui::blue(), 1.))
+                            .color_space(color_space),
                     );
                 },
             )))
@@ -253,14 +233,8 @@ fn run_example() {
         if !example_support::load_fonts(cx) {
             return;
         }
-        cx.open_window(
-            WindowOptions {
-                focus: true,
-                ..Default::default()
-            },
-            |_, cx| cx.new(|_| GradientViewer::new()),
-        )
-        .detach_and_log_err(cx);
+        cx.open_window(WindowOptions { focus: true, ..Default::default() }, |_, cx| cx.new(|_| GradientViewer::new()))
+            .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

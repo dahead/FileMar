@@ -1,9 +1,8 @@
 use crate::{Action, KeyBinding, KeyDownEvent, PlatformInput};
 use crate::{
-    AnyWindowHandle, App, Bounds, Element, ElementId, FocusHandle, FocusId, Focusable,
-    GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, InteractiveElement,
-    IntoElement, LayoutId, NativeViewId, PaintNativeView, ParentElement, Pixels, Point, Style,
-    Styled, Window, div,
+    AnyWindowHandle, App, Bounds, Element, ElementId, FocusHandle, FocusId, Focusable, GlobalElementId, Hitbox,
+    HitboxBehavior, Hsla, InspectorElementId, InteractiveElement, IntoElement, LayoutId, NativeViewId, PaintNativeView,
+    ParentElement, Pixels, Point, Style, Styled, Window, div,
 };
 use anyhow::{Context as _, Result};
 use gpui_util::collections::FxHashSet;
@@ -138,10 +137,7 @@ impl NativeView {
     /// The view never sees a key that such a binding starts with, even when the
     /// rest of the binding's keys don't follow.
     pub fn reserve_action<A: Action>(&self) {
-        self.0
-            .reserved_actions
-            .borrow_mut()
-            .insert(TypeId::of::<A>());
+        self.0.reserved_actions.borrow_mut().insert(TypeId::of::<A>());
     }
 }
 
@@ -155,10 +151,7 @@ impl IntoElement for NativeView {
     type Element = crate::Div;
 
     fn into_element(self) -> Self::Element {
-        div()
-            .track_focus(&self.0.focus_handle)
-            .size_full()
-            .child(NativeViewElement(self))
+        div().track_focus(&self.0.focus_handle).size_full().child(NativeViewElement(self))
     }
 }
 
@@ -210,10 +203,7 @@ impl Element for NativeViewElement {
         let hitbox_index = window.next_frame.hitboxes.len();
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         if is_visible {
-            window
-                .next_frame
-                .native_view_hitboxes
-                .push((state.id, hitbox_index));
+            window.next_frame.native_view_hitboxes.push((state.id, hitbox_index));
         }
         Some(hitbox)
     }
@@ -252,9 +242,7 @@ impl Window {
         if self.native_views.is_empty() {
             return;
         }
-        let focused = self
-            .focus
-            .and_then(|focus| self.native_view_for_focus(focus));
+        let focused = self.focus.and_then(|focus| self.native_view_for_focus(focus));
         self.platform_window.set_focused_native_view(focused);
     }
 
@@ -265,11 +253,7 @@ impl Window {
     /// that request needs the app, which is already borrowed when focus is moved
     /// from inside an update. The entity being updated may also be the one that
     /// holds the composition, so this waits for the update to end.
-    pub(super) fn end_composition_before_focusing_native_view(
-        &mut self,
-        focus: FocusId,
-        cx: &mut App,
-    ) {
+    pub(super) fn end_composition_before_focusing_native_view(&mut self, focus: FocusId, cx: &mut App) {
         if self.native_view_for_focus(focus).is_none() {
             return;
         }
@@ -304,16 +288,9 @@ impl Window {
 
     /// Dispatches a key press that the focused native view has not seen yet, if
     /// it continues a pending binding or is bound to an action the view reserved.
-    pub(super) fn dispatch_key_down_before_native_view(
-        &mut self,
-        event: KeyDownEvent,
-        cx: &mut App,
-    ) -> bool {
-        let Some(view) = self
-            .native_views
-            .iter()
-            .filter_map(Weak::upgrade)
-            .find(|view| Some(view.focus_handle.id) == self.focus)
+    pub(super) fn dispatch_key_down_before_native_view(&mut self, event: KeyDownEvent, cx: &mut App) -> bool {
+        let Some(view) =
+            self.native_views.iter().filter_map(Weak::upgrade).find(|view| Some(view.focus_handle.id) == self.focus)
         else {
             return false;
         };
@@ -325,25 +302,18 @@ impl Window {
         let continues_pending = pending.is_some_and(|pending| {
             let mut input = pending.to_vec();
             input.push(event.keystroke.clone());
-            let (bindings, is_pending, _) =
-                dispatch_tree.bindings_for_input(&input, &dispatch_path);
+            let (bindings, is_pending, _) = dispatch_tree.bindings_for_input(&input, &dispatch_path);
             is_pending || !bindings.is_empty()
         });
         let is_reserved = !continues_pending && {
             let input = std::slice::from_ref(&event.keystroke);
-            let (bindings, _, context_stack) =
-                dispatch_tree.bindings_for_input(input, &dispatch_path);
+            let (bindings, _, context_stack) = dispatch_tree.bindings_for_input(input, &dispatch_path);
             let reserved_actions = view.reserved_actions.borrow();
-            let is_reserved = |binding: &KeyBinding| {
-                reserved_actions.contains(&binding.action.as_any().type_id())
-            };
+            let is_reserved = |binding: &KeyBinding| reserved_actions.contains(&binding.action.as_any().type_id());
             // The first key of a longer binding is reserved too, or the view
             // could keep that key and the binding would never begin.
             bindings.first().is_some_and(is_reserved)
-                || dispatch_tree
-                    .possible_next_bindings_for_input(input, &context_stack)
-                    .iter()
-                    .any(is_reserved)
+                || dispatch_tree.possible_next_bindings_for_input(input, &context_stack).iter().any(is_reserved)
         };
         if is_pending && !continues_pending {
             // The pending binding ends here, as it would in the window's own
@@ -364,11 +334,7 @@ impl Window {
 
     /// Focuses the handle of a native view that the platform gave keyboard input to.
     pub(super) fn focus_native_view(&mut self, id: NativeViewId, cx: &mut App) {
-        let view = self
-            .native_views
-            .iter()
-            .filter_map(Weak::upgrade)
-            .find(|view| view.id == id);
+        let view = self.native_views.iter().filter_map(Weak::upgrade).find(|view| view.id == id);
         if let Some(view) = view {
             self.focus(&view.focus_handle, cx);
         }
@@ -379,9 +345,9 @@ impl Window {
 mod tests {
     use super::*;
     use crate::{
-        Context, Entity, FocusHandle, InputHandler, KeyBinding, Keystroke, Modifiers, MouseButton,
-        Render, ScaledPixels, TestAppContext, UTF16Selection, VisualTestContext, WindowHandle,
-        canvas, point, prelude::*, px, rgb,
+        Context, Entity, FocusHandle, InputHandler, KeyBinding, Keystroke, Modifiers, MouseButton, Render,
+        ScaledPixels, TestAppContext, UTF16Selection, VisualTestContext, WindowHandle, canvas, point, prelude::*, px,
+        rgb,
     };
     use std::ops::Range;
 
@@ -398,9 +364,7 @@ mod tests {
             .unwrap();
         assert_eq!(platform_window.focused_native_view(), Some(id));
 
-        window
-            .update(cx, |view, window, cx| window.focus(&view.other_focus, cx))
-            .unwrap();
+        window.update(cx, |view, window, cx| window.focus(&view.other_focus, cx)).unwrap();
         assert_eq!(platform_window.focused_native_view(), None);
 
         window
@@ -457,11 +421,8 @@ mod tests {
             is_held: false,
             prefer_character_input: false,
         };
-        let actions = |cx: &mut TestAppContext| {
-            window
-                .update(cx, |view, _, _| std::mem::take(&mut view.actions))
-                .unwrap()
-        };
+        let actions =
+            |cx: &mut TestAppContext| window.update(cx, |view, _, _| std::mem::take(&mut view.actions)).unwrap();
 
         assert!(platform_window.simulate_key_down_before_native_view(press("cmd-r")));
         assert_eq!(actions(cx), ["reserved"]);
@@ -478,16 +439,8 @@ mod tests {
         // view's to see first, and isn't dispatched here, which would dispatch
         // it twice if the view then left it.
         assert!(!platform_window.simulate_key_down_before_native_view(press("x")));
-        assert!(
-            !window
-                .update(cx, |_, window, _| window.has_pending_keystrokes())
-                .unwrap()
-        );
-        let keys = |cx: &mut TestAppContext| {
-            window
-                .update(cx, |view, _, _| std::mem::take(&mut view.keys))
-                .unwrap()
-        };
+        assert!(!window.update(cx, |_, window, _| window.has_pending_keystrokes()).unwrap());
+        let keys = |cx: &mut TestAppContext| window.update(cx, |view, _, _| std::mem::take(&mut view.keys)).unwrap();
         // The binding's first key is dispatched on its own, as it is when
         // the binding times out.
         assert_eq!(keys(cx), ["k"]);
@@ -505,9 +458,7 @@ mod tests {
         assert_eq!(actions(cx), ["reserved"]);
 
         // Nothing applies ahead of the window's own content.
-        window
-            .update(cx, |view, window, cx| window.focus(&view.other_focus, cx))
-            .unwrap();
+        window.update(cx, |view, window, cx| window.focus(&view.other_focus, cx)).unwrap();
         assert!(!platform_window.simulate_key_down_before_native_view(press("cmd-r")));
     }
 
@@ -515,9 +466,7 @@ mod tests {
     fn mouse_reaches_a_native_view_only_where_nothing_blocks_it(cx: &mut TestAppContext) {
         let window = open_window(cx);
         let platform_window = cx.test_window(window.into());
-        let id = window
-            .update(cx, |view, _, _| view.native_view.0.id)
-            .unwrap();
+        let id = window.update(cx, |view, _, _| view.native_view.0.id).unwrap();
         cx.run_until_parked();
 
         let uncovered = point(px(75.), px(75.));
@@ -533,10 +482,7 @@ mod tests {
         let watched = point(px(60.), px(10.));
         let blocked_except_scroll = point(px(90.), px(90.));
         assert_eq!(platform_window.hit_test_native_view(watched), Some(id));
-        assert_eq!(
-            platform_window.hit_test_native_view(blocked_except_scroll),
-            None
-        );
+        assert_eq!(platform_window.hit_test_native_view(blocked_except_scroll), None);
     }
 
     #[gpui::test]
@@ -546,15 +492,9 @@ mod tests {
         let mut cx = VisualTestContext::from_window(window.into(), cx);
 
         // The platform passes on a press that it gives to the view.
-        cx.simulate_mouse_down(
-            point(px(75.), px(75.)),
-            MouseButton::Left,
-            Modifiers::default(),
-        );
+        cx.simulate_mouse_down(point(px(75.), px(75.)), MouseButton::Left, Modifiers::default());
 
-        let presses = window
-            .update(&mut cx, |view, _, _| std::mem::take(&mut view.presses))
-            .unwrap();
+        let presses = window.update(&mut cx, |view, _, _| std::mem::take(&mut view.presses)).unwrap();
         assert_eq!(presses, ["outside cover"]);
     }
 
@@ -610,22 +550,15 @@ mod tests {
 
         // Where the view was painted again, it isn't shown and takes no mouse
         // input, so what is behind it there gets the press.
-        let id = window
-            .update(cx, |view, _, _| view.native_view.0.id)
-            .unwrap();
+        let id = window.update(cx, |view, _, _| view.native_view.0.id).unwrap();
         let platform_window = cx.test_window(window.into());
         let painted_first = point(px(75.), px(75.));
         let painted_again = point(px(250.), px(50.));
-        assert_eq!(
-            platform_window.hit_test_native_view(painted_first),
-            Some(id)
-        );
+        assert_eq!(platform_window.hit_test_native_view(painted_first), Some(id));
         assert_eq!(platform_window.hit_test_native_view(painted_again), None);
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.simulate_mouse_down(painted_again, MouseButton::Left, Modifiers::default());
-        let presses = window
-            .update(&mut cx, |view, _, _| std::mem::take(&mut view.presses))
-            .unwrap();
+        let presses = window.update(&mut cx, |view, _, _| std::mem::take(&mut view.presses)).unwrap();
         assert_eq!(presses, ["outside cover", "behind second occurrence"]);
     }
 
@@ -638,32 +571,18 @@ mod tests {
 
         impl Render for Duplicate {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                let tile = || {
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size(px(100.))
-                        .child(self.view.clone())
-                };
+                let tile = || div().absolute().top_0().left_0().size(px(100.)).child(self.view.clone());
                 div()
                     .size_full()
-                    .child(crate::deferred(
-                        div().size_full().child(crate::deferred(tile()).priority(1)),
-                    ))
+                    .child(crate::deferred(div().size_full().child(crate::deferred(tile()).priority(1))))
                     .child(crate::deferred(tile()).priority(20))
                     .when(self.cover, |this| {
-                        this.child(
-                            crate::deferred(div().absolute().inset_0().occlude()).priority(30),
-                        )
+                        this.child(crate::deferred(div().absolute().inset_0().occlude()).priority(30))
                     })
             }
         }
 
-        let window = cx.add_window(|window, cx| Duplicate {
-            view: new_native_view(window, cx),
-            cover: false,
-        });
+        let window = cx.add_window(|window, cx| Duplicate { view: new_native_view(window, cx), cover: false });
         cx.run_until_parked();
         let id = window
             .update(cx, |v, w, _| {
@@ -672,10 +591,7 @@ mod tests {
             })
             .unwrap();
         let platform = cx.test_window(window.into());
-        assert_eq!(
-            platform.hit_test_native_view(point(px(40.), px(40.))),
-            Some(id)
-        );
+        assert_eq!(platform.hit_test_native_view(point(px(40.), px(40.))), Some(id));
 
         window
             .update(cx, |v, _, cx| {
@@ -693,22 +609,11 @@ mod tests {
 
         impl Render for Pair {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-                let tile = |x| {
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left(px(x))
-                        .size(px(100.))
-                        .child(self.0.clone())
-                };
+                let tile = |x| div().absolute().top_0().left(px(x)).size(px(100.)).child(self.0.clone());
                 div()
                     .size_full()
                     .on_mouse_down(MouseButton::Left, cx.listener(|v, _, _, _| v.1 += 1))
-                    .child(crate::deferred(
-                        div()
-                            .size_full()
-                            .child(crate::deferred(tile(0.).invisible()).priority(1)),
-                    ))
+                    .child(crate::deferred(div().size_full().child(crate::deferred(tile(0.).invisible()).priority(1))))
                     .child(crate::deferred(tile(200.)).priority(20))
             }
         }
@@ -732,15 +637,8 @@ mod tests {
         impl Render for CachedTile {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 self.renders.set(self.renders.get() + 1);
-                let tile = div()
-                    .absolute()
-                    .top_0()
-                    .left(px(200.))
-                    .size(px(100.))
-                    .child(self.view.clone());
-                div().size_full().child(crate::deferred(
-                    div().size_full().child(crate::deferred(tile).priority(1)),
-                ))
+                let tile = div().absolute().top_0().left(px(200.)).size(px(100.)).child(self.view.clone());
+                div().size_full().child(crate::deferred(div().size_full().child(crate::deferred(tile).priority(1))))
             }
         }
 
@@ -757,29 +655,16 @@ mod tests {
                 div()
                     .size_full()
                     .on_mouse_down(MouseButton::Left, cx.listener(|v, _, _, _| v.presses += 1))
-                    .child(div().children((0..self.extra_hitboxes).map(|_| {
-                        div()
-                            .absolute()
-                            .top(px(200.))
-                            .left_0()
-                            .size(px(10.))
-                            .occlude()
-                    })))
-                    .child(div().when(self.show_early, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left_0()
-                                .size(px(100.))
-                                .child(self.view.clone()),
-                        )
-                    }))
                     .child(
-                        self.cached
-                            .clone()
-                            .cached(crate::StyleRefinement::default().size_full()),
+                        div().children(
+                            (0..self.extra_hitboxes)
+                                .map(|_| div().absolute().top(px(200.)).left_0().size(px(10.)).occlude()),
+                        ),
                     )
+                    .child(div().when(self.show_early, |this| {
+                        this.child(div().absolute().top_0().left_0().size(px(100.)).child(self.view.clone()))
+                    }))
+                    .child(self.cached.clone().cached(crate::StyleRefinement::default().size_full()))
             }
         }
 
@@ -792,13 +677,7 @@ mod tests {
                     let view = view.clone();
                     move |_| CachedTile { view, renders }
                 });
-                Host {
-                    view,
-                    cached,
-                    show_early: true,
-                    extra_hitboxes: 0,
-                    presses: 0,
-                }
+                Host { view, cached, show_early: true, extra_hitboxes: 0, presses: 0 }
             }
         });
         cx.run_until_parked();
@@ -841,12 +720,7 @@ mod tests {
         // painted after it covers it.
         window
             .update(cx, |_, window, _| {
-                let labels = window
-                    .rendered_frame
-                    .scene
-                    .batches()
-                    .map(|batch| batch.label())
-                    .collect::<Vec<_>>();
+                let labels = window.rendered_frame.scene.batches().map(|batch| batch.label()).collect::<Vec<_>>();
                 assert_eq!(labels, ["quads (1)", "native views (1)", "quads (1)"]);
             })
             .unwrap();
@@ -856,9 +730,7 @@ mod tests {
     fn native_view_stays_attached_until_its_last_handle_is_dropped(cx: &mut TestAppContext) {
         let window = open_window(cx);
         let platform_window = cx.test_window(window.into());
-        let other_handle = window
-            .update(cx, |view, _, _| view.native_view.clone())
-            .unwrap();
+        let other_handle = window.update(cx, |view, _, _| view.native_view.clone()).unwrap();
         assert_eq!(platform_window.attached_native_view_count(), 1);
 
         window
@@ -875,9 +747,7 @@ mod tests {
     #[gpui::test]
     fn native_view_shows_nothing_in_another_window(cx: &mut TestAppContext) {
         let window = open_window(cx);
-        let native_view = window
-            .update(cx, |view, _, _| view.native_view.clone())
-            .unwrap();
+        let native_view = window.update(cx, |view, _, _| view.native_view.clone()).unwrap();
         let other_window = cx.add_window(|_, cx| TestView {
             native_view,
             other_focus: cx.focus_handle(),
@@ -904,9 +774,7 @@ mod tests {
     #[gpui::test]
     fn focusing_a_native_view_ends_a_composition(cx: &mut TestAppContext) {
         let window = open_window(cx);
-        window
-            .update(cx, |view, window, cx| window.focus(&view.other_focus, cx))
-            .unwrap();
+        window.update(cx, |view, window, cx| window.focus(&view.other_focus, cx)).unwrap();
         cx.run_until_parked();
 
         // The view that holds the composition moves focus from inside its own
@@ -941,9 +809,9 @@ mod tests {
                 .size_full()
                 .on_action(cx.listener(|this, _: &Reserved, _, _| this.actions.push("reserved")))
                 .on_action(cx.listener(|this, _: &Ordinary, _, _| this.actions.push("ordinary")))
-                .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, _| {
-                    this.keys.push(event.keystroke.key.clone())
-                }))
+                .on_key_down(
+                    cx.listener(|this, event: &KeyDownEvent, _, _| this.keys.push(event.keystroke.key.clone())),
+                )
                 .child(
                     div()
                         .absolute()
@@ -951,10 +819,7 @@ mod tests {
                         .left_0()
                         .size(px(100.))
                         .bg(rgb(0xff0000))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, _| this.presses.push("behind view")),
-                        )
+                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.presses.push("behind view")))
                         .child(self.native_view.clone()),
                 )
                 .when(self.paints_native_view_twice, |this| {
@@ -966,30 +831,13 @@ mod tests {
                             .size(px(100.))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(|this, _, _, _| {
-                                    this.presses.push("behind second occurrence")
-                                }),
+                                cx.listener(|this, _, _, _| this.presses.push("behind second occurrence")),
                             )
                             .child(self.native_view.clone()),
                     )
                 })
-                .child(
-                    div()
-                        .id("watcher")
-                        .absolute()
-                        .top_0()
-                        .left(px(50.))
-                        .size(px(20.))
-                        .on_hover(|_, _, _| {}),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(80.))
-                        .left(px(80.))
-                        .size(px(20.))
-                        .block_mouse_except_scroll(),
-                )
+                .child(div().id("watcher").absolute().top_0().left(px(50.)).size(px(20.)).on_hover(|_, _, _| {}))
+                .child(div().absolute().top(px(80.)).left(px(80.)).size(px(20.)).block_mouse_except_scroll())
                 .child(
                     div()
                         .id("cover")
@@ -1000,9 +848,7 @@ mod tests {
                         .size(px(50.))
                         .occlude()
                         .bg(rgb(0x0000ff))
-                        .on_mouse_down_out(
-                            cx.listener(|this, _, _, _| this.presses.push("outside cover")),
-                        )
+                        .on_mouse_down_out(cx.listener(|this, _, _, _| this.presses.push("outside cover")))
                         .child({
                             let focus = self.other_focus.clone();
                             let view = cx.entity();
@@ -1024,12 +870,7 @@ mod tests {
     }
 
     impl InputHandler for TestInput {
-        fn selected_text_range(
-            &mut self,
-            _: bool,
-            _: &mut Window,
-            _: &mut App,
-        ) -> Option<UTF16Selection> {
+        fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut App) -> Option<UTF16Selection> {
             None
         }
 
@@ -1047,14 +888,7 @@ mod tests {
             None
         }
 
-        fn replace_text_in_range(
-            &mut self,
-            _: Option<Range<usize>>,
-            _: &str,
-            _: &mut Window,
-            _: &mut App,
-        ) {
-        }
+        fn replace_text_in_range(&mut self, _: Option<Range<usize>>, _: &str, _: &mut Window, _: &mut App) {}
 
         fn replace_and_mark_text_in_range(
             &mut self,
@@ -1070,21 +904,11 @@ mod tests {
             self.view.update(cx, |view, _| view.unmark_count += 1);
         }
 
-        fn bounds_for_range(
-            &mut self,
-            _: Range<usize>,
-            _: &mut Window,
-            _: &mut App,
-        ) -> Option<Bounds<Pixels>> {
+        fn bounds_for_range(&mut self, _: Range<usize>, _: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
             None
         }
 
-        fn character_index_for_point(
-            &mut self,
-            _: Point<Pixels>,
-            _: &mut Window,
-            _: &mut App,
-        ) -> Option<usize> {
+        fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
             None
         }
     }
@@ -1103,7 +927,6 @@ mod tests {
 
     fn new_native_view(window: &mut Window, cx: &mut App) -> NativeView {
         // SAFETY: The test platform never reads the view it is given.
-        unsafe { NativeView::new(NonNull::dangling(), window, cx) }
-            .expect("the test platform attaches native views")
+        unsafe { NativeView::new(NonNull::dangling(), window, cx) }.expect("the test platform attaches native views")
     }
 }

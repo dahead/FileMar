@@ -41,10 +41,7 @@ mod conditional {
 
     impl Clone for InspectorElementPath {
         fn clone(&self) -> Self {
-            Self {
-                global_id: self.global_id.clone(),
-                source_location: self.source_location,
-            }
+            Self { global_id: self.global_id.clone(), source_location: self.source_location }
         }
     }
 
@@ -55,8 +52,7 @@ mod conditional {
     }
 
     /// Function set on `App` to render the inspector UI.
-    pub type InspectorRenderer =
-        Box<dyn Fn(&mut Inspector, &mut Window, &mut Context<Inspector>) -> AnyElement>;
+    pub type InspectorRenderer = Box<dyn Fn(&mut Inspector, &mut Window, &mut Context<Inspector>) -> AnyElement>;
 
     /// Manages inspector state - which element is currently selected and whether the inspector is
     /// in picking mode.
@@ -73,20 +69,13 @@ mod conditional {
 
     impl InspectedElement {
         fn new(id: InspectorElementId) -> Self {
-            InspectedElement {
-                id,
-                states: Default::default(),
-            }
+            InspectedElement { id, states: Default::default() }
         }
     }
 
     impl Inspector {
         pub(crate) fn new() -> Self {
-            Self {
-                active_element: None,
-                pick_depth: Some(0.0),
-                renderers: TypeIdHashMap::default(),
-            }
+            Self { active_element: None, pick_depth: Some(0.0), renderers: TypeIdHashMap::default() }
         }
 
         pub(crate) fn select(&mut self, id: InspectorElementId, window: &mut Window) {
@@ -103,11 +92,7 @@ mod conditional {
             }
         }
 
-        pub(crate) fn set_active_element_id(
-            &mut self,
-            id: InspectorElementId,
-            window: &mut Window,
-        ) -> bool {
+        pub(crate) fn set_active_element_id(&mut self, id: InspectorElementId, window: &mut Window) -> bool {
             let changed = Some(&id) != self.active_element_id();
             if changed {
                 self.active_element = Some(InspectedElement::new(id));
@@ -131,17 +116,12 @@ mod conditional {
             };
 
             let type_id = TypeId::of::<T>();
-            let mut inspector_state = active_element
-                .states
-                .remove(&type_id)
-                .map(|state| *state.downcast().unwrap());
+            let mut inspector_state = active_element.states.remove(&type_id).map(|state| *state.downcast().unwrap());
 
             let result = f(&mut inspector_state, window);
 
             if let Some(inspector_state) = inspector_state {
-                active_element
-                    .states
-                    .insert(type_id, Box::new(inspector_state));
+                active_element.states.insert(type_id, Box::new(inspector_state));
             }
 
             result
@@ -158,37 +138,23 @@ mod conditional {
         }
 
         /// Renders elements for all registered inspector states of the active inspector element.
-        pub fn render_inspector_states(
-            &mut self,
-            window: &mut Window,
-            cx: &mut Context<Self>,
-        ) -> Vec<AnyElement> {
+        pub fn render_inspector_states(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
             let mut elements = Vec::new();
             if let Some(active_element) = self.active_element.take() {
                 for (type_id, state) in &active_element.states {
                     let renderer = match self.renderers.entry(*type_id) {
                         Entry::Occupied(entry) => entry.into_mut(),
                         Entry::Vacant(entry) => {
-                            let Some(factory) = cx
-                                .inspector_element_registry
-                                .factories_by_type_id
-                                .remove(type_id)
+                            let Some(factory) = cx.inspector_element_registry.factories_by_type_id.remove(type_id)
                             else {
                                 continue;
                             };
                             let renderer = factory(window, cx);
-                            cx.inspector_element_registry
-                                .factories_by_type_id
-                                .insert(*type_id, factory);
+                            cx.inspector_element_registry.factories_by_type_id.insert(*type_id, factory);
                             entry.insert(renderer)
                         }
                     };
-                    elements.push(renderer(
-                        active_element.id.clone(),
-                        state.as_ref(),
-                        window,
-                        cx,
-                    ));
+                    elements.push(renderer(active_element.id.clone(), state.as_ref(), window, cx));
                 }
 
                 self.active_element = Some(active_element);
@@ -212,8 +178,7 @@ mod conditional {
 
     #[derive(Default)]
     pub(crate) struct InspectorElementRegistry {
-        factories_by_type_id:
-            FxHashMap<TypeId, Box<dyn Fn(&mut Window, &mut App) -> InspectorElementRenderer>>,
+        factories_by_type_id: FxHashMap<TypeId, Box<dyn Fn(&mut Window, &mut App) -> InspectorElementRenderer>>,
     }
 
     impl InspectorElementRegistry {
@@ -228,9 +193,7 @@ mod conditional {
                 Box::new(move |window, cx| {
                     let mut renderer = factory(window, cx);
                     Box::new(move |id, value, window, cx| {
-                        let value = value
-                            .downcast_ref()
-                            .expect("registered inspector state type");
+                        let value = value.downcast_ref().expect("registered inspector state type");
                         renderer(id, value, window, cx).into_any_element()
                     })
                 }),
@@ -238,8 +201,7 @@ mod conditional {
         }
     }
 
-    type InspectorElementRenderer =
-        Box<dyn FnMut(InspectorElementId, &dyn Any, &mut Window, &mut App) -> AnyElement>;
+    type InspectorElementRenderer = Box<dyn FnMut(InspectorElementId, &dyn Any, &mut Window, &mut App) -> AnyElement>;
 }
 
 /// Provides definitions used by `#[derive_inspector_reflection]`.
@@ -266,9 +228,7 @@ pub mod inspector_reflection {
         pub fn invoke(&self, value: T) -> T {
             let boxed = Box::new(value) as Box<dyn Any>;
             let result = (self.function)(boxed);
-            *result
-                .downcast::<T>()
-                .expect("Type mismatch in reflection invoke")
+            *result.downcast::<T>().expect("Type mismatch in reflection invoke")
         }
     }
 }

@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, ListAlignment, ListState, Render, Window, WindowBounds, WindowOptions,
-    div, list, prelude::*, px, rgb, size,
+    App, Bounds, Context, ListAlignment, ListState, Render, Window, WindowBounds, WindowOptions, div, list, prelude::*,
+    px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -18,9 +18,7 @@ struct BottomListDemo {
 
 impl BottomListDemo {
     fn new() -> Self {
-        Self {
-            list_state: ListState::new(ITEM_COUNT, ListAlignment::Bottom, px(500.)).measure_all(),
-        }
+        Self { list_state: ListState::new(ITEM_COUNT, ListAlignment::Bottom, px(500.)).measure_all() }
     }
 }
 
@@ -31,16 +29,11 @@ impl Render for BottomListDemo {
 
         let viewport_height = self.list_state.viewport_bounds().size.height;
 
-        let raw_fraction = if max_offset > px(0.) {
-            current_offset / max_offset
-        } else {
-            0.
-        };
+        let raw_fraction = if max_offset > px(0.) { current_offset / max_offset } else { 0. };
 
         let total_height = viewport_height + max_offset;
         let thumb_height = if total_height > px(0.) {
-            px(viewport_height.as_f32() * viewport_height.as_f32() / total_height.as_f32())
-                .max(px(30.))
+            px(viewport_height.as_f32() * viewport_height.as_f32() / total_height.as_f32()).max(px(30.))
         } else {
             px(30.)
         };
@@ -69,22 +62,13 @@ impl Render for BottomListDemo {
                         max_offset.as_f32(),
                         raw_fraction,
                     ))
-                    .child(
-                        div()
-                            .text_color(if bug_detected {
-                                rgb(0xCC0000)
-                            } else {
-                                rgb(0x008800)
-                            })
-                            .child(if bug_detected {
-                                format!(
-                                    "BUG: fraction is {:.3} (> 1.0) — thumb is off-track!",
-                                    raw_fraction
-                                )
-                            } else {
-                                "OK: fraction <= 1.0 — thumb is within track.".to_string()
-                            }),
-                    ),
+                    .child(div().text_color(if bug_detected { rgb(0xCC0000) } else { rgb(0x008800) }).child(
+                        if bug_detected {
+                            format!("BUG: fraction is {:.3} (> 1.0) — thumb is off-track!", raw_fraction)
+                        } else {
+                            "OK: fraction <= 1.0 — thumb is within track.".to_string()
+                        },
+                    )),
             )
             .child(
                 div()
@@ -106,11 +90,7 @@ impl Render for BottomListDemo {
                                 .px_3()
                                 .border_b_1()
                                 .border_color(rgb(0xEEEEEE))
-                                .bg(if index % 2 == 0 {
-                                    rgb(0xFAFAFA)
-                                } else {
-                                    rgb(0xFFFFFF)
-                                })
+                                .bg(if index % 2 == 0 { rgb(0xFAFAFA) } else { rgb(0xFFFFFF) })
                                 .text_sm()
                                 .child(format!("Item {index}"))
                                 .into_any()
@@ -119,26 +99,16 @@ impl Render for BottomListDemo {
                     )
                     // Scrollbar track
                     .child(
-                        div()
-                            .w(px(SCROLLBAR_WIDTH))
-                            .h_full()
-                            .flex_shrink_0()
-                            .bg(rgb(0xE0E0E0))
-                            .relative()
-                            .child(
-                                // Thumb — position is unclamped to expose the bug
-                                div()
-                                    .absolute()
-                                    .top(thumb_top)
-                                    .w_full()
-                                    .h(thumb_height)
-                                    .bg(if bug_detected {
-                                        rgb(0xCC0000)
-                                    } else {
-                                        rgb(0x888888)
-                                    })
-                                    .rounded_sm(),
-                            ),
+                        div().w(px(SCROLLBAR_WIDTH)).h_full().flex_shrink_0().bg(rgb(0xE0E0E0)).relative().child(
+                            // Thumb — position is unclamped to expose the bug
+                            div()
+                                .absolute()
+                                .top(thumb_top)
+                                .w_full()
+                                .h(thumb_height)
+                                .bg(if bug_detected { rgb(0xCC0000) } else { rgb(0x888888) })
+                                .rounded_sm(),
+                        ),
                     ),
             )
     }
@@ -151,11 +121,7 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(400.), px(500.)), cx);
         cx.open_window(
-            WindowOptions {
-                focus: true,
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { focus: true, window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |_, cx| cx.new(|_| BottomListDemo::new()),
         )
         .detach_and_log_err(cx);

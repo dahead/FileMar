@@ -34,9 +34,9 @@
 #[cfg(any(feature = "inspector", debug_assertions))]
 use crate::InspectorElementPath;
 use crate::{
-    A11ySubtreeBuilder, App, AvailableSpace, Bounds, Context, ElementId, FocusHandle,
-    InspectorElementId, LayoutId, Pixels, Point, Size, Style, Window, arena::ArenaBox,
-    key_dispatch::DispatchNodeId, util::FluentBuilder, window::with_element_arena,
+    A11ySubtreeBuilder, App, AvailableSpace, Bounds, Context, ElementId, FocusHandle, InspectorElementId, LayoutId,
+    Pixels, Point, Size, Style, Window, arena::ArenaBox, key_dispatch::DispatchNodeId, util::FluentBuilder,
+    window::with_element_arena,
 };
 use gpui_util::collections::FxHasher;
 use std::{
@@ -130,12 +130,7 @@ pub trait Element: 'static + Sized {
     ///
     /// See [Synthetic children](https://gpui.rs/docs/app/accessibility/#synthetic-children) in
     /// the accessibility guide for more detail.
-    fn a11y_synthetic_children(
-        &mut self,
-        _prepaint: &mut Self::PrepaintState,
-        _builder: &mut A11ySubtreeBuilder,
-    ) {
-    }
+    fn a11y_synthetic_children(&mut self, _prepaint: &mut Self::PrepaintState, _builder: &mut A11ySubtreeBuilder) {}
 
     /// Convert this element into a dynamically-typed [`AnyElement`].
     fn into_any(self) -> AnyElement {
@@ -259,10 +254,7 @@ impl GlobalElementId {
     /// `ids` with its hash already known, as the window's id stack keeps it.
     pub(crate) fn with_hash(ids: &[ElementId], hash: PathHash) -> Self {
         debug_assert_eq!(hash, ids.iter().fold(PathHash::EMPTY, PathHash::extend));
-        Self {
-            ids: Arc::from(ids),
-            hash,
-        }
+        Self { ids: Arc::from(ids), hash }
     }
 
     pub(crate) fn accesskit_node_id(&self) -> accesskit::NodeId {
@@ -367,27 +359,19 @@ enum ElementDrawPhase<RequestLayoutState, PrepaintState> {
 /// A wrapper around an implementer of [`Element`] that allows it to be drawn in a window.
 impl<E: Element> Drawable<E> {
     pub(crate) fn new(element: E) -> Self {
-        Drawable {
-            element,
-            phase: ElementDrawPhase::Start,
-        }
+        Drawable { element, phase: ElementDrawPhase::Start }
     }
 
     fn request_layout(&mut self, window: &mut Window, cx: &mut App) -> LayoutId {
         match mem::take(&mut self.phase) {
             ElementDrawPhase::Start => {
-                let global_id = self
-                    .element
-                    .id()
-                    .map(|element_id| prepare_element_id(element_id, window));
+                let global_id = self.element.id().map(|element_id| prepare_element_id(element_id, window));
 
                 let inspector_id;
                 #[cfg(any(feature = "inspector", debug_assertions))]
                 {
                     inspector_id = if window.inspector_enabled() {
-                        self.element
-                            .source_location()
-                            .map(|source| prepare_inspector_id(source, window))
+                        self.element.source_location().map(|source| prepare_inspector_id(source, window))
                     } else {
                         None
                     };
@@ -397,23 +381,14 @@ impl<E: Element> Drawable<E> {
                     inspector_id = None;
                 }
 
-                let (layout_id, request_layout) = self.element.request_layout(
-                    global_id.as_ref(),
-                    inspector_id.as_ref(),
-                    window,
-                    cx,
-                );
+                let (layout_id, request_layout) =
+                    self.element.request_layout(global_id.as_ref(), inspector_id.as_ref(), window, cx);
 
                 if global_id.is_some() {
                     window.element_id_stack.pop();
                 }
 
-                self.phase = ElementDrawPhase::RequestLayout {
-                    layout_id,
-                    global_id,
-                    inspector_id,
-                    request_layout,
-                };
+                self.phase = ElementDrawPhase::RequestLayout { layout_id, global_id, inspector_id, request_layout };
                 layout_id
             }
             ElementDrawPhase::RequestLayout { .. }
@@ -425,19 +400,8 @@ impl<E: Element> Drawable<E> {
 
     pub(crate) fn prepaint(&mut self, window: &mut Window, cx: &mut App) {
         match mem::take(&mut self.phase) {
-            ElementDrawPhase::RequestLayout {
-                layout_id,
-                global_id,
-                inspector_id,
-                mut request_layout,
-            }
-            | ElementDrawPhase::LayoutComputed {
-                layout_id,
-                global_id,
-                inspector_id,
-                mut request_layout,
-                ..
-            } => {
+            ElementDrawPhase::RequestLayout { layout_id, global_id, inspector_id, mut request_layout }
+            | ElementDrawPhase::LayoutComputed { layout_id, global_id, inspector_id, mut request_layout, .. } => {
                 if let Some(element_id) = self.element.id() {
                     window.element_id_stack.push(element_id);
                     debug_assert_eq!(&**global_id.as_ref().unwrap(), &*window.element_id_stack);
@@ -461,11 +425,7 @@ impl<E: Element> Drawable<E> {
                             pushed_a11y_node = window.a11y.push_node(node_id, node, bounds);
                             #[cfg(debug_assertions)]
                             if pushed_a11y_node {
-                                let view = window
-                                    .a11y
-                                    .view_type_names
-                                    .get(&window.current_view())
-                                    .copied();
+                                let view = window.a11y.view_type_names.get(&window.current_view()).copied();
                                 let source_location = self.element.source_location();
                                 window.a11y.nodes.record_node_info(
                                     node_id,
@@ -496,24 +456,17 @@ impl<E: Element> Drawable<E> {
                     if let Some(global_id) = global_id.as_ref() {
                         #[cfg(debug_assertions)]
                         let creator = crate::window::a11y::debug::NodeCreator {
-                            view: window
-                                .a11y
-                                .view_type_names
-                                .get(&window.current_view())
-                                .copied(),
+                            view: window.a11y.view_type_names.get(&window.current_view()).copied(),
                             element_id: global_id.last().map(|id| format!("{id:?}")),
                             source_location: self.element.source_location(),
                         };
-                        let mut builder = A11ySubtreeBuilder::new(
-                            global_id.accesskit_node_id(),
-                            &mut window.a11y.nodes,
-                        );
+                        let mut builder =
+                            A11ySubtreeBuilder::new(global_id.accesskit_node_id(), &mut window.a11y.nodes);
                         #[cfg(debug_assertions)]
                         {
                             builder = builder.with_creator(creator);
                         }
-                        self.element
-                            .a11y_synthetic_children(&mut prepaint, &mut builder);
+                        self.element.a11y_synthetic_children(&mut prepaint, &mut builder);
                     }
                     window.a11y.nodes.pop();
                 }
@@ -522,26 +475,16 @@ impl<E: Element> Drawable<E> {
                     window.element_id_stack.pop();
                 }
 
-                self.phase = ElementDrawPhase::Prepaint {
-                    node_id,
-                    global_id,
-                    inspector_id,
-                    bounds,
-                    request_layout,
-                    prepaint,
-                };
+                self.phase =
+                    ElementDrawPhase::Prepaint { node_id, global_id, inspector_id, bounds, request_layout, prepaint };
             }
-            ElementDrawPhase::Start
-            | ElementDrawPhase::Prepaint { .. }
-            | ElementDrawPhase::Painted => panic!("must call request_layout before prepaint"),
+            ElementDrawPhase::Start | ElementDrawPhase::Prepaint { .. } | ElementDrawPhase::Painted => {
+                panic!("must call request_layout before prepaint")
+            }
         }
     }
 
-    pub(crate) fn paint(
-        &mut self,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (E::RequestLayoutState, E::PrepaintState) {
+    pub(crate) fn paint(&mut self, window: &mut Window, cx: &mut App) -> (E::RequestLayoutState, E::PrepaintState) {
         match mem::take(&mut self.phase) {
             ElementDrawPhase::Prepaint {
                 node_id,
@@ -594,12 +537,7 @@ impl<E: Element> Drawable<E> {
         }
 
         let layout_id = match mem::take(&mut self.phase) {
-            ElementDrawPhase::RequestLayout {
-                layout_id,
-                global_id,
-                inspector_id,
-                request_layout,
-            } => {
+            ElementDrawPhase::RequestLayout { layout_id, global_id, inspector_id, request_layout } => {
                 window.compute_layout(layout_id, available_space, cx);
                 self.phase = ElementDrawPhase::LayoutComputed {
                     layout_id,
@@ -629,9 +567,9 @@ impl<E: Element> Drawable<E> {
                 };
                 layout_id
             }
-            ElementDrawPhase::Start
-            | ElementDrawPhase::Prepaint { .. }
-            | ElementDrawPhase::Painted => panic!("cannot measure after painting"),
+            ElementDrawPhase::Start | ElementDrawPhase::Prepaint { .. } | ElementDrawPhase::Painted => {
+                panic!("cannot measure after painting")
+            }
         };
 
         window.layout_bounds(layout_id).size
@@ -726,12 +664,7 @@ impl AnyElement {
 
     /// Prepaints this element at the given absolute origin.
     /// If any element in the subtree beneath this element is focused, its FocusHandle is returned.
-    pub fn prepaint_at(
-        &mut self,
-        origin: Point<Pixels>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Option<FocusHandle> {
+    pub fn prepaint_at(&mut self, origin: Point<Pixels>, window: &mut Window, cx: &mut App) -> Option<FocusHandle> {
         window.with_absolute_element_offset(origin, |window| self.prepaint(window, cx))
     }
 
@@ -824,17 +757,7 @@ impl Element for Empty {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        (
-            window.request_layout(
-                Style {
-                    display: crate::Display::None,
-                    ..Default::default()
-                },
-                None,
-                cx,
-            ),
-            (),
-        )
+        (window.request_layout(Style { display: crate::Display::None, ..Default::default() }, None, cx), ())
     }
 
     fn prepaint(
@@ -869,14 +792,8 @@ fn prepare_element_id(element_id: ElementId, window: &mut Window) -> GlobalEleme
 
 #[cfg(any(feature = "inspector", debug_assertions))]
 #[inline(never)]
-fn prepare_inspector_id(
-    source: &'static panic::Location<'static>,
-    window: &mut Window,
-) -> InspectorElementId {
-    let path = InspectorElementPath {
-        global_id: window.element_id_stack.global_id(),
-        source_location: source,
-    };
+fn prepare_inspector_id(source: &'static panic::Location<'static>, window: &mut Window) -> InspectorElementId {
+    let path = InspectorElementPath { global_id: window.element_id_stack.global_id(), source_location: source };
     window.build_inspector_element_id(path)
 }
 
@@ -886,9 +803,8 @@ mod global_element_id_tests {
     use std::hash::{Hash, Hasher};
 
     fn path(depth: usize, leaf: u64) -> Vec<ElementId> {
-        let mut ids: Vec<ElementId> = (0..depth as u64)
-            .map(|level| ElementId::NamedInteger("some-container-element".into(), level))
-            .collect();
+        let mut ids: Vec<ElementId> =
+            (0..depth as u64).map(|level| ElementId::NamedInteger("some-container-element".into(), level)).collect();
         ids.push(ElementId::NamedInteger("leaf".into(), leaf));
         ids
     }
@@ -927,19 +843,13 @@ mod global_element_id_tests {
         fn render(&mut self, _: &mut Window, _: &mut crate::Context<Self>) -> impl IntoElement {
             use crate::{InteractiveElement as _, ParentElement as _, Styled as _, div, px};
             let depth = self.depth;
-            div()
-                .flex()
-                .flex_wrap()
-                .size_full()
-                .children((0..self.items).map(move |item| {
-                    let mut element = div().id(("leaf", item as u64)).size(px(2.));
-                    for level in (0..depth).rev() {
-                        element = div()
-                            .id(("some-container-element", level as u64))
-                            .child(element);
-                    }
-                    element.id(("item", item as u64)).size(px(4.))
-                }))
+            div().flex().flex_wrap().size_full().children((0..self.items).map(move |item| {
+                let mut element = div().id(("leaf", item as u64)).size(px(2.));
+                for level in (0..depth).rev() {
+                    element = div().id(("some-container-element", level as u64)).child(element);
+                }
+                element.id(("item", item as u64)).size(px(4.))
+            }))
         }
     }
 

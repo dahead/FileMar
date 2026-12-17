@@ -3,8 +3,8 @@
 //! infinitely triggering new frames).
 
 use crate::{
-    BorderStyle, Bounds, ContentMask, Corners, Edges, Hsla, Pixels, Quad, ScaledPixels, Scene,
-    Size, point, rgba, size, transparent_black,
+    BorderStyle, Bounds, ContentMask, Corners, Edges, Hsla, Pixels, Quad, ScaledPixels, Scene, Size, point, rgba, size,
+    transparent_black,
 };
 use std::{collections::VecDeque, time::Duration};
 
@@ -59,11 +59,7 @@ pub(crate) struct DebugFrameOverlay {
 
 impl DebugFrameOverlay {
     pub(crate) fn new() -> Self {
-        Self {
-            mode: DebugFrameOverlayMode::default(),
-            draw_durations: VecDeque::new(),
-            total_frame_count: 0,
-        }
+        Self { mode: DebugFrameOverlayMode::default(), draw_durations: VecDeque::new(), total_frame_count: 0 }
     }
 
     pub(crate) fn mode(&self) -> DebugFrameOverlayMode {
@@ -109,12 +105,8 @@ impl DebugFrameOverlay {
         let panel_left = viewport.width.0 - panel_width - cell * PANEL_MARGIN;
         let panel_top = cell * PANEL_MARGIN;
 
-        let content_mask = ContentMask {
-            bounds: Bounds {
-                origin: point(ScaledPixels(0.), ScaledPixels(0.)),
-                size: viewport,
-            },
-        };
+        let content_mask =
+            ContentMask { bounds: Bounds { origin: point(ScaledPixels(0.), ScaledPixels(0.)), size: viewport } };
 
         scene.insert_primitive(solid_quad(
             scaled_bounds(panel_left, panel_top, panel_width, panel_height),
@@ -129,8 +121,7 @@ impl DebugFrameOverlay {
                 let Some(rows) = glyph(character) else {
                     continue;
                 };
-                let glyph_left =
-                    panel_left + cell * (PANEL_PADDING + char_index as f32 * CHAR_ADVANCE);
+                let glyph_left = panel_left + cell * (PANEL_PADDING + char_index as f32 * CHAR_ADVANCE);
                 for (row_index, row) in rows.iter().enumerate() {
                     let row_top = line_top + cell * row_index as f32;
                     // Merge horizontal runs of lit cells into single quads.
@@ -168,9 +159,8 @@ impl DebugFrameOverlay {
             DebugFrameOverlayMode::Full => {
                 let mut sorted: Vec<Duration> = self.draw_durations.iter().copied().collect();
                 sorted.sort_unstable();
-                let percentile = |numerator: usize| {
-                    (!sorted.is_empty()).then(|| sorted[(sorted.len() - 1) * numerator / 100])
-                };
+                let percentile =
+                    |numerator: usize| (!sorted.is_empty()).then(|| sorted[(sorted.len() - 1) * numerator / 100]);
                 // Past five digits the count would break the column
                 // alignment, so it saturates instead.
                 let frame_count = if self.total_frame_count > 99_999 {
@@ -211,11 +201,7 @@ fn scaled_bounds(left: f32, top: f32, width: f32, height: f32) -> Bounds<ScaledP
     }
 }
 
-fn solid_quad(
-    bounds: Bounds<ScaledPixels>,
-    content_mask: &ContentMask<ScaledPixels>,
-    color: Hsla,
-) -> Quad {
+fn solid_quad(bounds: Bounds<ScaledPixels>, content_mask: &ContentMask<ScaledPixels>, color: Hsla) -> Quad {
     Quad {
         order: 0,
         border_style: BorderStyle::Solid,
@@ -233,84 +219,32 @@ fn solid_quad(
 /// used by the overlay's readouts are defined.
 fn glyph(character: char) -> Option<[u8; GLYPH_HEIGHT]> {
     Some(match character {
-        '0' => [
-            0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110,
-        ],
-        '1' => [
-            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
-        ],
-        '2' => [
-            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
-        ],
-        '3' => [
-            0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110,
-        ],
-        '4' => [
-            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
-        ],
-        '5' => [
-            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
-        ],
-        '6' => [
-            0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
-        ],
-        '7' => [
-            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
-        ],
-        '8' => [
-            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
-        ],
-        '9' => [
-            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100,
-        ],
-        '.' => [
-            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100,
-        ],
-        '-' => [
-            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
-        ],
-        '%' => [
-            0b11001, 0b11001, 0b00010, 0b00100, 0b01000, 0b10011, 0b10011,
-        ],
-        'A' => [
-            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
-        ],
-        'C' => [
-            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
-        ],
-        'E' => [
-            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
-        ],
-        'F' => [
-            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
-        ],
-        'L' => [
-            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
-        ],
-        'M' => [
-            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
-        ],
-        'N' => [
-            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
-        ],
-        'O' => [
-            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ],
-        'R' => [
-            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
-        ],
-        'S' => [
-            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
-        ],
-        'T' => [
-            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
-        ],
-        'U' => [
-            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ],
-        'X' => [
-            0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001,
-        ],
+        '0' => [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        '2' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
+        '3' => [0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110],
+        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        '6' => [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
+        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
+        '%' => [0b11001, 0b11001, 0b00010, 0b00100, 0b01000, 0b10011, 0b10011],
+        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
+        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
+        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
+        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
+        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
+        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
         _ => return None,
     })
 }
@@ -348,10 +282,7 @@ mod tests {
 
         for line in lines {
             for character in line.chars() {
-                assert!(
-                    character == ' ' || glyph(character).is_some(),
-                    "no glyph for {character:?} in line {line:?}"
-                );
+                assert!(character == ' ' || glyph(character).is_some(), "no glyph for {character:?} in line {line:?}");
             }
         }
     }

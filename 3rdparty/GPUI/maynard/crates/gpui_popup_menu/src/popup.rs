@@ -5,8 +5,8 @@ use super::cursor::{Move, Rows, page_rows};
 use super::entry::{MenuEntry, SubmenuKey, prune};
 use super::host::host;
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
-    Keystroke, Pixels, ScrollHandle, Task, Window,
+    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Keystroke, Pixels,
+    ScrollHandle, Task, Window,
 };
 use gpui_popup::{Layer, Placement, Popup, popup};
 use std::rc::Rc;
@@ -115,10 +115,7 @@ pub struct MenuSize {
 impl MenuSize {
     /// At least `width` wide, as high as the entries.
     pub fn wide(width: Pixels) -> MenuSize {
-        MenuSize {
-            width,
-            max_height: None,
-        }
+        MenuSize { width, max_height: None }
     }
 }
 
@@ -182,12 +179,7 @@ impl PopupMenu {
     }
 
     /// Creates a menu with `entries`, opened from something on layer `opener`, and gives it the keyboard focus.
-    pub fn open(
-        entries: Vec<MenuEntry>,
-        opener: Layer,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Entity<PopupMenu> {
+    pub fn open(entries: Vec<MenuEntry>, opener: Layer, window: &mut Window, cx: &mut App) -> Entity<PopupMenu> {
         let menu = cx.new(|cx| PopupMenu::new(entries, opener.popup(), MenuRole::Popup, cx));
         let focus = menu.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -232,16 +224,9 @@ impl PopupMenu {
 
     /// The submenu named `key` gets `entries` (pruned like the menu's own), also in its open menu; a menu without
     /// that submenu stays as it is.
-    pub fn replace_submenu(
-        &mut self,
-        key: SubmenuKey,
-        entries: Vec<MenuEntry>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(index) = self
-            .entries
-            .iter()
-            .position(|e| matches!(e, MenuEntry::Submenu(submenu) if submenu.key == Some(key)))
+    pub fn replace_submenu(&mut self, key: SubmenuKey, entries: Vec<MenuEntry>, cx: &mut Context<Self>) {
+        let Some(index) =
+            self.entries.iter().position(|e| matches!(e, MenuEntry::Submenu(submenu) if submenu.key == Some(key)))
         else {
             return;
         };
@@ -257,9 +242,7 @@ impl PopupMenu {
 
     /// Shows `entries` instead of the menu's; the highlight stays on its row while there is one.
     fn set_entries(&mut self, entries: Vec<MenuEntry>, cx: &mut Context<Self>) {
-        self.hovered = self
-            .hovered
-            .filter(|&i| entries.get(i).is_some_and(MenuEntry::selectable));
+        self.hovered = self.hovered.filter(|&i| entries.get(i).is_some_and(MenuEntry::selectable));
         self.choice = 0;
         self.sub = None;
         self.hover_task = None;
@@ -312,12 +295,7 @@ impl PopupMenu {
     }
 
     /// A middle click on entry `index`: an item's middle action runs and the menu closes.
-    pub(crate) fn middle_click(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn middle_click(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(MenuEntry::Item(item)) = self.entries.get(index)
             && let Some(middle) = item.middle.clone()
         {
@@ -327,25 +305,13 @@ impl PopupMenu {
     }
 
     /// The pointer is over choice `choice` of the row of choices `index`.
-    pub(crate) fn hover_choice(
-        &mut self,
-        index: usize,
-        choice: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn hover_choice(&mut self, index: usize, choice: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.hover(index, window, cx);
         self.choice = choice;
     }
 
     /// A click on choice `choice` of the row of choices `index`.
-    pub(crate) fn choose_choice(
-        &mut self,
-        index: usize,
-        choice: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn choose_choice(&mut self, index: usize, choice: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.hovered = Some(index);
         self.choice = choice;
         self.choose(index, window, cx);
@@ -354,16 +320,12 @@ impl PopupMenu {
     /// Left or Right in a row of choices: the highlight goes to the next choice that way that can be chosen;
     /// `false` when the highlighted entry is no such row or has no further choice that way.
     fn step_choice(&mut self, direction: Direction, cx: &mut Context<Self>) -> bool {
-        let Some(MenuEntry::Choices { choices, .. }) =
-            self.hovered.and_then(|i| self.entries.get(i))
-        else {
+        let Some(MenuEntry::Choices { choices, .. }) = self.hovered.and_then(|i| self.entries.get(i)) else {
             return false;
         };
         let next = match direction {
             Direction::Next => (self.choice + 1..choices.len()).find(|&j| choices[j].enabled),
-            Direction::Previous => (0..self.choice.min(choices.len()))
-                .rev()
-                .find(|&j| choices[j].enabled),
+            Direction::Previous => (0..self.choice.min(choices.len())).rev().find(|&j| choices[j].enabled),
         };
         let Some(next) = next else { return false };
         self.choice = next;
@@ -401,10 +363,7 @@ impl PopupMenu {
             }
         })
         .detach();
-        self.sub = Some(OpenSubmenu {
-            entry: index,
-            menu: sub,
-        });
+        self.sub = Some(OpenSubmenu { entry: index, menu: sub });
         cx.notify();
     }
 
@@ -422,19 +381,11 @@ impl PopupMenu {
         let delay = host(cx).metrics().hover_delay;
         self.hover_task = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.hover_rested(index, opens, window, cx)
-            });
+            let _ = this.update_in(cx, |this, window, cx| this.hover_rested(index, opens, window, cx));
         }));
     }
 
-    fn hover_rested(
-        &mut self,
-        index: usize,
-        opens: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn hover_rested(&mut self, index: usize, opens: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.hover_task = None;
         if self.hovered != Some(index) {
             return;
@@ -460,10 +411,7 @@ impl PopupMenu {
         // The keyboard moves on: a submenu the pointer opened closes.
         self.hover_task = None;
         self.sub = None;
-        let page = page_rows(
-            self.scroll.bounds().size.height,
-            host(cx).metrics().row_height,
-        );
+        let page = page_rows(self.scroll.bounds().size.height, host(cx).metrics().row_height);
         let rows = Rows::wrapping(self.entries.len(), page);
         if let Some(i) = rows.target(self.hovered, mv, |i| self.entries[i].selectable()) {
             self.highlight(i);
@@ -471,20 +419,13 @@ impl PopupMenu {
         cx.notify();
     }
 
-    pub(crate) fn key_down(
-        &mut self,
-        e: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
             self.step(mv, cx);
             cx.stop_propagation();
             return;
         }
-        let submenu = self
-            .hovered
-            .filter(|&i| matches!(self.entries[i], MenuEntry::Submenu(_)));
+        let submenu = self.hovered.filter(|&i| matches!(self.entries[i], MenuEntry::Submenu(_)));
         match MenuKey::of(&e.keystroke) {
             Some(MenuKey::Enter | MenuKey::Space) => {
                 if let Some(i) = self.hovered {

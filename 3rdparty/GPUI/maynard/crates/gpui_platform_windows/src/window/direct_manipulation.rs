@@ -53,12 +53,7 @@ impl DirectManipulationHandler {
                     | DIRECTMANIPULATION_VIEWPORT_OPTIONS_DISABLEPIXELSNAPPING,
             )?;
 
-            let mut rect = RECT {
-                left: 0,
-                top: 0,
-                right: DEFAULT_VIEWPORT_SIZE,
-                bottom: DEFAULT_VIEWPORT_SIZE,
-            };
+            let mut rect = RECT { left: 0, top: 0, right: DEFAULT_VIEWPORT_SIZE, bottom: DEFAULT_VIEWPORT_SIZE };
             viewport.SetViewportRect(&mut rect)?;
 
             manager.Activate(window)?;
@@ -68,12 +63,8 @@ impl DirectManipulationHandler {
             let pending_events = Rc::new(RefCell::new(Vec::new()));
 
             let event_handler: IDirectManipulationViewportEventHandler =
-                DirectManipulationEventHandler::new(
-                    window,
-                    Rc::clone(&scale_factor),
-                    Rc::clone(&pending_events),
-                )
-                .into();
+                DirectManipulationEventHandler::new(window, Rc::clone(&scale_factor), Rc::clone(&pending_events))
+                    .into();
 
             let handler_cookie = viewport.AddEventHandler(Some(window), &event_handler)?;
 
@@ -99,8 +90,7 @@ impl DirectManipulationHandler {
         unsafe {
             let pointer_id = wparam.loword() as u32;
             let mut pointer_type = POINTER_INPUT_TYPE::default();
-            if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
-            {
+            if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD {
                 self.viewport.SetContact(pointer_id).log_err();
             }
         }
@@ -147,11 +137,7 @@ struct DirectManipulationEventHandler {
 }
 
 impl DirectManipulationEventHandler {
-    fn new(
-        window: HWND,
-        scale_factor: Rc<Cell<f32>>,
-        pending_events: Rc<RefCell<Vec<PlatformInput>>>,
-    ) -> Self {
+    fn new(window: HWND, scale_factor: Rc<Cell<f32>>, pending_events: Rc<RefCell<Vec<PlatformInput>>>) -> Self {
         Self {
             window,
             scale_factor,
@@ -169,25 +155,21 @@ impl DirectManipulationEventHandler {
         let modifiers = current_modifiers();
         match self.gesture_kind.get() {
             GestureKind::Scroll => {
-                self.pending_events
-                    .borrow_mut()
-                    .push(PlatformInput::Scroll(ScrollEvent {
-                        position,
-                        delta: ScrollDelta::Pixels(point(px(0.0), px(0.0))),
-                        modifiers,
-                        touch_phase: TouchPhase::Ended,
-                        source: ScrollSource::Pointer,
-                    }));
+                self.pending_events.borrow_mut().push(PlatformInput::Scroll(ScrollEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(0.0))),
+                    modifiers,
+                    touch_phase: TouchPhase::Ended,
+                    source: ScrollSource::Pointer,
+                }));
             }
             GestureKind::Pinch => {
-                self.pending_events
-                    .borrow_mut()
-                    .push(PlatformInput::Pinch(PinchEvent {
-                        position,
-                        delta: 0.0,
-                        modifiers,
-                        phase: TouchPhase::Ended,
-                    }));
+                self.pending_events.borrow_mut().push(PlatformInput::Pinch(PinchEvent {
+                    position,
+                    delta: 0.0,
+                    modifiers,
+                    phase: TouchPhase::Ended,
+                }));
             }
             GestureKind::None => {}
         }
@@ -226,20 +208,11 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
 
             // Reset the content transform so the viewport is ready for the next gesture.
             // ZoomToRect triggers a second RUNNING -> READY cycle, so prevent an infinite loop here.
-            if self.last_scale.get() != 1.0
-                || self.last_x_offset.get() != 0.0
-                || self.last_y_offset.get() != 0.0
-            {
+            if self.last_scale.get() != 1.0 || self.last_x_offset.get() != 0.0 || self.last_y_offset.get() != 0.0 {
                 if let Some(viewport) = viewport.as_ref() {
                     unsafe {
                         viewport
-                            .ZoomToRect(
-                                0.0,
-                                0.0,
-                                DEFAULT_VIEWPORT_SIZE as f32,
-                                DEFAULT_VIEWPORT_SIZE as f32,
-                                false,
-                            )
+                            .ZoomToRect(0.0, 0.0, DEFAULT_VIEWPORT_SIZE as f32, DEFAULT_VIEWPORT_SIZE as f32, false)
                             .log_err();
                     }
                 }
@@ -286,10 +259,7 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
         let last_x = self.last_x_offset.get();
         let last_y = self.last_y_offset.get();
 
-        if float_equals(scale, last_scale)
-            && float_equals(x_offset, last_x)
-            && float_equals(y_offset, last_y)
-        {
+        if float_equals(scale, last_scale) && float_equals(x_offset, last_x) && float_equals(y_offset, last_y) {
             return Ok(());
         }
 
@@ -304,14 +274,12 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
             if self.gesture_kind.get() != GestureKind::Pinch {
                 self.end_gesture();
                 self.gesture_kind.set(GestureKind::Pinch);
-                self.pending_events
-                    .borrow_mut()
-                    .push(PlatformInput::Pinch(PinchEvent {
-                        position,
-                        delta: 0.0,
-                        modifiers,
-                        phase: TouchPhase::Started,
-                    }));
+                self.pending_events.borrow_mut().push(PlatformInput::Pinch(PinchEvent {
+                    position,
+                    delta: 0.0,
+                    modifiers,
+                    phase: TouchPhase::Started,
+                }));
             }
         } else if self.gesture_kind.get() == GestureKind::None {
             self.gesture_kind.set(GestureKind::Scroll);
@@ -324,26 +292,22 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
                 let dy = y_offset - last_y;
                 let touch_phase = self.scroll_phase.get();
                 self.scroll_phase.set(TouchPhase::Moved);
-                self.pending_events
-                    .borrow_mut()
-                    .push(PlatformInput::Scroll(ScrollEvent {
-                        position,
-                        delta: ScrollDelta::Pixels(point(px(dx), px(dy))),
-                        modifiers,
-                        touch_phase,
-                        source: ScrollSource::Pointer,
-                    }));
+                self.pending_events.borrow_mut().push(PlatformInput::Scroll(ScrollEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(point(px(dx), px(dy))),
+                    modifiers,
+                    touch_phase,
+                    source: ScrollSource::Pointer,
+                }));
             }
             GestureKind::Pinch => {
                 let scale_delta = scale / last_scale;
-                self.pending_events
-                    .borrow_mut()
-                    .push(PlatformInput::Pinch(PinchEvent {
-                        position,
-                        delta: scale_delta - 1.0,
-                        modifiers,
-                        phase: TouchPhase::Moved,
-                    }));
+                self.pending_events.borrow_mut().push(PlatformInput::Pinch(PinchEvent {
+                    position,
+                    delta: scale_delta - 1.0,
+                    modifiers,
+                    phase: TouchPhase::Moved,
+                }));
             }
             GestureKind::None => {}
         }

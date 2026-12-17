@@ -4,8 +4,7 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, Hsla, Window, WindowBounds, WindowOptions, container_query, div,
-    prelude::*, px, rgb, size,
+    App, Bounds, Context, Hsla, Window, WindowBounds, WindowOptions, container_query, div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -34,9 +33,7 @@ impl Render for HolyGrailExample {
             let table_of_contents = block(gpui::red()).child("Table of contents");
             let content = block(gpui::green()).child("Content");
             let ad = block(gpui::blue()).child("AD :(").text_color(gpui::white());
-            let footer = block(gpui::black())
-                .text_color(gpui::white())
-                .child("Footer");
+            let footer = block(gpui::black()).text_color(gpui::white()).child("Footer");
 
             let container = div().gap_1().bg(rgb(0x505050)).shadow_lg().size_full();
 
@@ -71,10 +68,7 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(500.), px(500.0)), cx);
         cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |_, cx| cx.new(|_| HolyGrailExample {}),
         )
         .detach_and_log_err(cx);

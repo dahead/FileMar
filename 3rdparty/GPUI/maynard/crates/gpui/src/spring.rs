@@ -22,11 +22,7 @@ pub struct SpringConfig {
 impl SpringConfig {
     /// Creates a spring from its physical parameters.
     pub const fn new(stiffness: f32, damping: f32, mass: f32) -> Self {
-        Self {
-            stiffness,
-            damping,
-            mass,
-        }
+        Self { stiffness, damping, mass }
     }
 
     /// Returns the natural angular frequency and damping ratio $(\omega_0, \zeta)$.
@@ -54,13 +50,7 @@ impl SpringConfig {
     ///
     /// A first-order hold avoids the frame-rate-dependent lag introduced by
     /// treating a dragged target as stationary between frames.
-    pub fn step_ramp(
-        &self,
-        state: SpringState,
-        target: f32,
-        target_velocity: f32,
-        delta_time: f32,
-    ) -> SpringState {
+    pub fn step_ramp(&self, state: SpringState, target: f32, target_velocity: f32, delta_time: f32) -> SpringState {
         let (natural_frequency, damping_ratio) = self.canonical();
         let steady_state_lag = -2.0 * damping_ratio * target_velocity / natural_frequency;
         let displacement = state.position - target - steady_state_lag;
@@ -69,13 +59,8 @@ impl SpringConfig {
         let target = target + target_velocity * delta_time;
 
         SpringState {
-            position: target
-                + steady_state_lag
-                + propagator[0][0] * displacement
-                + propagator[0][1] * velocity,
-            velocity: target_velocity
-                + propagator[1][0] * displacement
-                + propagator[1][1] * velocity,
+            position: target + steady_state_lag + propagator[0][0] * displacement + propagator[0][1] * velocity,
+            velocity: target_velocity + propagator[1][0] * displacement + propagator[1][1] * velocity,
         }
     }
 
@@ -95,10 +80,7 @@ impl SpringConfig {
             let sine_over_frequency = sine / damped_frequency;
 
             [
-                [
-                    exponential * (cosine + decay * sine_over_frequency),
-                    exponential * sine_over_frequency,
-                ],
+                [exponential * (cosine + decay * sine_over_frequency), exponential * sine_over_frequency],
                 [
                     -exponential * natural_frequency * natural_frequency * sine_over_frequency,
                     exponential * (cosine - decay * sine_over_frequency),
@@ -127,10 +109,7 @@ impl SpringConfig {
             let exponential = (-natural_frequency * delta_time).exp();
 
             [
-                [
-                    exponential * (1.0 + natural_frequency * delta_time),
-                    exponential * delta_time,
-                ],
+                [exponential * (1.0 + natural_frequency * delta_time), exponential * delta_time],
                 [
                     -exponential * natural_frequency * natural_frequency * delta_time,
                     exponential * (1.0 - natural_frequency * delta_time),
@@ -183,19 +162,10 @@ impl SpringConfig {
             let velocity_sine = -damped_frequency * displacement - decay * sine_coefficient;
             let velocity_envelope = velocity_cosine.hypot(velocity_sine);
 
-            find_settle_time(
-                epsilon,
-                velocity_threshold,
-                0.0,
-                natural_frequency,
-                move |time| {
-                    let exponential = (-decay * time).exp();
-                    (
-                        position_envelope * exponential,
-                        velocity_envelope * exponential,
-                    )
-                },
-            )
+            find_settle_time(epsilon, velocity_threshold, 0.0, natural_frequency, move |time| {
+                let exponential = (-decay * time).exp();
+                (position_envelope * exponential, velocity_envelope * exponential)
+            })
         } else if damping_ratio > 1.0 + CRITICAL_DAMPING_TOLERANCE {
             let root = (damping_ratio * damping_ratio - 1.0).sqrt();
             let root_sum = damping_ratio + root;
@@ -205,30 +175,19 @@ impl SpringConfig {
             let slow_coefficient = (state.velocity - fast_root * displacement) / denominator;
             let fast_coefficient = (slow_root * displacement - state.velocity) / denominator;
 
-            find_settle_time(
-                epsilon,
-                velocity_threshold,
-                0.0,
-                natural_frequency,
-                move |time| {
-                    let slow_term = slow_coefficient.abs() * (slow_root * time).exp();
-                    let fast_term = fast_coefficient.abs() * (fast_root * time).exp();
-                    (
-                        slow_term + fast_term,
-                        slow_root.abs() * slow_term + fast_root.abs() * fast_term,
-                    )
-                },
-            )
+            find_settle_time(epsilon, velocity_threshold, 0.0, natural_frequency, move |time| {
+                let slow_term = slow_coefficient.abs() * (slow_root * time).exp();
+                let fast_term = fast_coefficient.abs() * (fast_root * time).exp();
+                (slow_term + fast_term, slow_root.abs() * slow_term + fast_root.abs() * fast_term)
+            })
         } else {
             let linear_coefficient = state.velocity + natural_frequency * displacement;
             let position_constant = displacement.abs();
             let position_linear = linear_coefficient.abs();
             let velocity_constant = (linear_coefficient - natural_frequency * displacement).abs();
             let velocity_linear = natural_frequency * linear_coefficient.abs();
-            let position_decay_start =
-                envelope_decay_start(position_constant, position_linear, natural_frequency);
-            let velocity_decay_start =
-                envelope_decay_start(velocity_constant, velocity_linear, natural_frequency);
+            let position_decay_start = envelope_decay_start(position_constant, position_linear, natural_frequency);
+            let velocity_decay_start = envelope_decay_start(velocity_constant, velocity_linear, natural_frequency);
 
             find_settle_time(
                 epsilon,
@@ -348,28 +307,15 @@ impl AnimationPhase {
     }
 
     /// Interpolates between values assigned to arbitrary phase coordinates.
-    pub fn interpolate_between<T: Interpolate>(
-        self,
-        range: RangeInclusive<f32>,
-        from: T,
-        to: T,
-    ) -> T {
+    pub fn interpolate_between<T: Interpolate>(self, range: RangeInclusive<f32>, from: T, to: T) -> T {
         let (start, end) = range.into_inner();
-        let phase = if start == end {
-            if self.0 < start { 0.0 } else { 1.0 }
-        } else {
-            (self.0 - start) / (end - start)
-        };
+        let phase =
+            if start == end { if self.0 < start { 0.0 } else { 1.0 } } else { (self.0 - start) / (end - start) };
         T::interpolate(from, to, phase)
     }
 
     /// Interpolates over arbitrary phase coordinates without extrapolating.
-    pub fn interpolate_between_clamped<T: Interpolate>(
-        self,
-        range: RangeInclusive<f32>,
-        from: T,
-        to: T,
-    ) -> T {
+    pub fn interpolate_between_clamped<T: Interpolate>(self, range: RangeInclusive<f32>, from: T, to: T) -> T {
         let (start, end) = range.into_inner();
         let phase = if start == end {
             if self.0 < start { 0.0 } else { 1.0 }
@@ -480,31 +426,13 @@ pub struct SpringAnimation<T = ()> {
 impl SpringAnimation<()> {
     /// Creates a spring animation builder.
     pub fn new(config: SpringConfig) -> Self {
-        Self {
-            config,
-            target: (),
-            epsilon: DEFAULT_SPRING_EPSILON,
-            initial: None,
-            playback: SpringPlayback::Running,
-        }
+        Self { config, target: (), epsilon: DEFAULT_SPRING_EPSILON, initial: None, playback: SpringPlayback::Running }
     }
 
     /// Sets the value or path targeted by this spring.
     pub fn to<T: SpringTarget>(self, target: T) -> SpringAnimation<T> {
-        let SpringAnimation {
-            config,
-            target: (),
-            epsilon,
-            initial,
-            playback,
-        } = self;
-        SpringAnimation {
-            config,
-            target,
-            epsilon,
-            initial,
-            playback,
-        }
+        let SpringAnimation { config, target: (), epsilon, initial, playback } = self;
+        SpringAnimation { config, target, epsilon, initial, playback }
     }
 }
 
@@ -536,10 +464,7 @@ impl<T: SpringTarget> SpringAnimation<T> {
 /// this duration-based form restarts the spring; use [`SpringConfig::step`] when
 /// preserving velocity matters.
 pub fn sampled_easing(config: SpringConfig, epsilon: f32) -> (Duration, impl Fn(f32) -> f32) {
-    let initial_state = SpringState {
-        position: 0.0,
-        velocity: 0.0,
-    };
+    let initial_state = SpringState { position: 0.0, velocity: 0.0 };
     let duration = config.settle_time(initial_state, 1.0, epsilon);
     let duration_seconds = duration.as_secs_f32();
 
@@ -549,19 +474,13 @@ pub fn sampled_easing(config: SpringConfig, epsilon: f32) -> (Duration, impl Fn(
         } else if progress >= 1.0 {
             1.0
         } else {
-            config
-                .step(initial_state, 1.0, progress * duration_seconds)
-                .position
+            config.step(initial_state, 1.0, progress * duration_seconds).position
         }
     })
 }
 
 fn envelope_decay_start(constant: f32, linear: f32, decay: f32) -> f32 {
-    if linear == 0.0 {
-        0.0
-    } else {
-        (1.0 / decay - constant / linear).max(0.0)
-    }
+    if linear == 0.0 { 0.0 } else { (1.0 / decay - constant / linear).max(0.0) }
 }
 
 fn find_settle_time(
@@ -633,30 +552,14 @@ mod tests {
     fn animation_phases_interpolate_over_arbitrary_ranges() {
         let phase = AnimationPhase(1.5);
         assert_eq!(phase.interpolate_between(1.0..=2.0, 10.0, 20.0), 15.0);
-        assert_eq!(
-            phase.interpolate_between_clamped(2.0..=3.0, 10.0, 20.0),
-            10.0
-        );
-        assert_eq!(
-            AnimationPhase(3.5).interpolate_between(2.0..=3.0, 10.0, 20.0),
-            25.0
-        );
+        assert_eq!(phase.interpolate_between_clamped(2.0..=3.0, 10.0, 20.0), 10.0);
+        assert_eq!(AnimationPhase(3.5).interpolate_between(2.0..=3.0, 10.0, 20.0), 25.0);
     }
 
     #[test]
     fn hsla_interpolation_takes_the_shortest_hue_path() {
-        let from = Hsla {
-            h: 0.9,
-            s: 0.5,
-            l: 0.5,
-            a: 1.0,
-        };
-        let to = Hsla {
-            h: 0.1,
-            s: 1.0,
-            l: 0.75,
-            a: 0.5,
-        };
+        let from = Hsla { h: 0.9, s: 0.5, l: 0.5, a: 1.0 };
+        let to = Hsla { h: 0.1, s: 1.0, l: 0.75, a: 0.5 };
         let result = AnimationPhase(0.5).interpolate(from, to);
 
         assert!(result.h < EPSILON || (1.0 - result.h) < EPSILON);
@@ -669,11 +572,8 @@ mod tests {
     fn propagators_compose_and_have_expected_determinant() {
         for damping_ratio in [0.4, 1.0, 1.5] {
             let natural_frequency = 12.0;
-            let config = SpringConfig::new(
-                natural_frequency * natural_frequency,
-                2.0 * damping_ratio * natural_frequency,
-                1.0,
-            );
+            let config =
+                SpringConfig::new(natural_frequency * natural_frequency, 2.0 * damping_ratio * natural_frequency, 1.0);
             let first = config.propagator(0.013);
             let second = config.propagator(0.021);
             let combined = multiply(second, first);
@@ -696,10 +596,7 @@ mod tests {
 
     #[test]
     fn step_preserves_semigroup_for_every_damping_regime() {
-        let state = SpringState {
-            position: -3.0,
-            velocity: 5.0,
-        };
+        let state = SpringState { position: -3.0, velocity: 5.0 };
         for damping in [4.0, 20.0, 40.0] {
             let config = SpringConfig::new(100.0, damping, 1.0);
             let stepped = config.step(config.step(state, 7.0, 0.013), 7.0, 0.021);
@@ -715,16 +612,10 @@ mod tests {
         let natural_frequency = 10.0;
         let damping_ratio = 0.8;
         let target_velocity = 3.0;
-        let config = SpringConfig::new(
-            natural_frequency * natural_frequency,
-            2.0 * damping_ratio * natural_frequency,
-            1.0,
-        );
+        let config =
+            SpringConfig::new(natural_frequency * natural_frequency, 2.0 * damping_ratio * natural_frequency, 1.0);
         let lag = -2.0 * damping_ratio * target_velocity / natural_frequency;
-        let state = SpringState {
-            position: lag,
-            velocity: target_velocity,
-        };
+        let state = SpringState { position: lag, velocity: target_velocity };
         let next = config.step_ramp(state, 0.0, target_velocity, 0.25);
 
         assert!((next.position - (target_velocity * 0.25 + lag)).abs() < EPSILON);
@@ -734,42 +625,21 @@ mod tests {
     #[test]
     fn settling_requires_low_velocity() {
         let config = SpringConfig::new(100.0, 10.0, 1.0);
-        assert!(!config.is_settled(
-            SpringState {
-                position: 1.0,
-                velocity: 1.0,
-            },
-            1.0,
-            0.01,
-        ));
-        assert!(config.is_settled(
-            SpringState {
-                position: 1.005,
-                velocity: 0.05,
-            },
-            1.0,
-            0.01,
-        ));
+        assert!(!config.is_settled(SpringState { position: 1.0, velocity: 1.0 }, 1.0, 0.01,));
+        assert!(config.is_settled(SpringState { position: 1.005, velocity: 0.05 }, 1.0, 0.01,));
     }
 
     #[test]
     fn settle_time_is_conservative_for_every_damping_regime() {
-        let initial_state = SpringState {
-            position: -2.0,
-            velocity: 4.0,
-        };
+        let initial_state = SpringState { position: -2.0, velocity: 4.0 };
         for damping in [4.0, 20.0, 40.0] {
             let config = SpringConfig::new(100.0, damping, 1.0);
             let duration = config.settle_time(initial_state, 3.0, 0.001);
             assert_ne!(duration, Duration::MAX);
 
             for additional_time in [0.0, 0.1, 1.0] {
-                let state =
-                    config.step(initial_state, 3.0, duration.as_secs_f32() + additional_time);
-                assert!(
-                    config.is_settled(state, 3.0, 0.001),
-                    "{damping}: {duration:?} produced {state:?}"
-                );
+                let state = config.step(initial_state, 3.0, duration.as_secs_f32() + additional_time);
+                assert!(config.is_settled(state, 3.0, 0.001), "{damping}: {duration:?} produced {state:?}");
             }
         }
     }
@@ -777,10 +647,7 @@ mod tests {
     #[test]
     fn settle_time_accounts_for_motion_outside_an_instantaneous_tolerance() {
         let config = SpringConfig::new(100.0, 2.0, 1.0);
-        let state = SpringState {
-            position: 1.125,
-            velocity: 1.25,
-        };
+        let state = SpringState { position: 1.125, velocity: 1.25 };
         assert!(config.is_settled(state, 1.0, 0.125));
 
         let duration = config.settle_time(state, 1.0, 0.125);
@@ -791,17 +658,7 @@ mod tests {
     #[test]
     fn undamped_spring_never_settles() {
         let config = SpringConfig::new(100.0, 0.0, 1.0);
-        assert_eq!(
-            config.settle_time(
-                SpringState {
-                    position: 0.0,
-                    velocity: 0.0,
-                },
-                1.0,
-                0.001,
-            ),
-            Duration::MAX
-        );
+        assert_eq!(config.settle_time(SpringState { position: 0.0, velocity: 0.0 }, 1.0, 0.001,), Duration::MAX);
     }
 
     #[test]
@@ -817,14 +674,8 @@ mod tests {
 
     fn multiply(left: [[f32; 2]; 2], right: [[f32; 2]; 2]) -> [[f32; 2]; 2] {
         [
-            [
-                left[0][0] * right[0][0] + left[0][1] * right[1][0],
-                left[0][0] * right[0][1] + left[0][1] * right[1][1],
-            ],
-            [
-                left[1][0] * right[0][0] + left[1][1] * right[1][0],
-                left[1][0] * right[0][1] + left[1][1] * right[1][1],
-            ],
+            [left[0][0] * right[0][0] + left[0][1] * right[1][0], left[0][0] * right[0][1] + left[0][1] * right[1][1]],
+            [left[1][0] * right[0][0] + left[1][1] * right[1][0], left[1][0] * right[0][1] + left[1][1] * right[1][1]],
         ]
     }
 }

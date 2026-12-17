@@ -11,6 +11,7 @@ use filemar_i18n::t;
 use filemar_platform::{Ace, FileDetails, Signature};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
+use gpui::ScrollHandle;
 use gpui::{
     App, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, px,
@@ -23,6 +24,7 @@ pub(super) fn view(
     details: &FileDetails,
     error: Option<&ModeError>,
     (selection, cx): (&Entity<Selectable<PropertyField>>, &App),
+    access_scroll: &ScrollHandle,
     p: &Palette,
     on_mode: impl Fn(Who, Right, &mut App) + 'static,
 ) -> Div {
@@ -69,7 +71,7 @@ pub(super) fn view(
     }
     if !details.access.is_empty() {
         out = out.child(div().mt(px(4.0)).text_color(p.text_secondary).child(t("props.access")));
-        let mut list = div().id("access").flex().flex_col().gap(px(4.0)).max_h(px(140.0)).overflow_y_scroll();
+        let mut list = crate::widgets::scroll::scroll_y("access", access_scroll, p).gap(px(4.0)).max_h(px(140.0));
         for (i, entry) in details.access.iter().enumerate() {
             let rights = div().w(px(130.0)).flex_none().child(entry.rights.label());
             let rights = match entry.ace {

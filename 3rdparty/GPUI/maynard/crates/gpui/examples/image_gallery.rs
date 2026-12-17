@@ -6,10 +6,9 @@ mod example_support;
 mod image_http;
 
 use gpui::{
-    App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity, ImageCache,
-    ImageCacheProvider, KeyBinding, Menu, MenuItem, RetainAllImageCache, SharedString,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, actions, div, hash, image_cache, img,
-    prelude::*, px, rgb, size,
+    App, AppContext, Bounds, ClickEvent, Context, ElementId, Entity, ImageCache, ImageCacheProvider, KeyBinding, Menu,
+    MenuItem, RetainAllImageCache, SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions, actions, div,
+    hash, image_cache, img, prelude::*, px, rgb, size,
 };
 use gpui_util::collections::FxHashMap;
 use std::sync::Arc;
@@ -24,8 +23,7 @@ struct ImageGallery {
 
 impl ImageGallery {
     fn on_next_image(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
-        self.image_cache
-            .update(cx, |image_cache, cx| image_cache.clear(window, cx));
+        self.image_cache.update(cx, |image_cache, cx| image_cache.clear(window, cx));
 
         self.total_count += self.items_count;
         cx.notify();
@@ -94,50 +92,41 @@ impl Render for ImageGallery {
                             .gap_x_4()
                             .gap_y_2()
                             .justify_around()
-                            .children(
-                                (0..self.items_count)
-                                    .map(gallery_image),
-                            ),
+                            .children((0..self.items_count).map(gallery_image)),
                     ),
             )
+            .child("Automatically managed image cache:")
             .child(
-                "Automatically managed image cache:"
+                image_cache(simple_lru_cache("lru-cache", IMAGES_IN_GALLERY)).child(
+                    div()
+                        .id("main")
+                        .bg(rgb(0xE9E9E9))
+                        .text_color(gpui::black())
+                        .overflow_y_scroll()
+                        .p_4()
+                        .size_full()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id("image-gallery")
+                                .flex()
+                                .flex_row()
+                                .flex_wrap()
+                                .gap_x_4()
+                                .gap_y_2()
+                                .justify_around()
+                                .children((0..self.items_count).map(gallery_image)),
+                        ),
+                ),
             )
-            .child(image_cache(simple_lru_cache("lru-cache", IMAGES_IN_GALLERY)).child(
-                div()
-                    .id("main")
-                    .bg(rgb(0xE9E9E9))
-                    .text_color(gpui::black())
-                    .overflow_y_scroll()
-                    .p_4()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .id("image-gallery")
-                            .flex()
-                            .flex_row()
-                            .flex_wrap()
-                            .gap_x_4()
-                            .gap_y_2()
-                            .justify_around()
-                            .children(
-                                (0..self.items_count)
-                                    .map(gallery_image),
-                            ),
-                    )
-            ))
     }
 }
 
 fn simple_lru_cache(id: impl Into<ElementId>, max_items: usize) -> SimpleLruCacheProvider {
-    SimpleLruCacheProvider {
-        id: id.into(),
-        max_items,
-    }
+    SimpleLruCacheProvider { id: id.into(), max_items }
 }
 
 struct SimpleLruCacheProvider {
@@ -149,18 +138,14 @@ impl ImageCacheProvider for SimpleLruCacheProvider {
     fn provide(&mut self, window: &mut Window, cx: &mut App) -> gpui::AnyImageCache {
         window
             .with_global_id(self.id.clone(), |global_id, window| {
-                window.with_element_state::<Entity<SimpleLruCache>, _>(
-                    global_id,
-                    |lru_cache, _window| {
-                        let mut lru_cache = lru_cache.unwrap_or_else(|| {
-                            cx.new(|cx| SimpleLruCache::new(self.max_items, cx))
-                        });
-                        if lru_cache.read(cx).max_items != self.max_items {
-                            lru_cache = cx.new(|cx| SimpleLruCache::new(self.max_items, cx));
-                        }
-                        (lru_cache.clone(), lru_cache)
-                    },
-                )
+                window.with_element_state::<Entity<SimpleLruCache>, _>(global_id, |lru_cache, _window| {
+                    let mut lru_cache =
+                        lru_cache.unwrap_or_else(|| cx.new(|cx| SimpleLruCache::new(self.max_items, cx)));
+                    if lru_cache.read(cx).max_items != self.max_items {
+                        lru_cache = cx.new(|cx| SimpleLruCache::new(self.max_items, cx));
+                    }
+                    (lru_cache.clone(), lru_cache)
+                })
             })
             .into()
     }
@@ -204,11 +189,8 @@ impl ImageCache for SimpleLruCache {
         let hash = hash(resource);
 
         if let Some(item) = self.cache.get_mut(&hash) {
-            let current_ix = self
-                .usages
-                .iter()
-                .position(|item| *item == hash)
-                .expect("cache and usages must stay in sync");
+            let current_ix =
+                self.usages.iter().position(|item| *item == hash).expect("cache and usages must stay in sync");
             self.usages.remove(current_ix);
             self.usages.insert(0, hash);
 
@@ -217,10 +199,7 @@ impl ImageCache for SimpleLruCache {
 
         if self.usages.len() == self.max_items {
             let oldest = self.usages.pop().unwrap();
-            let image = self
-                .cache
-                .remove(&oldest)
-                .expect("cache and usages must be in sync");
+            let image = self.cache.remove(&oldest).expect("cache and usages must be in sync");
             if let Some(Ok(image)) = image.get() {
                 cx.drop_image(image, Some(window));
             }
@@ -258,11 +237,7 @@ fn run_example() {
                 ..Default::default()
             }),
 
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(1100.), px(860.)),
-                cx,
-            ))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1100.), px(860.)), cx))),
 
             ..Default::default()
         };

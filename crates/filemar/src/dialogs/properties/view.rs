@@ -41,7 +41,14 @@ impl Render for Properties {
             let entity = cx.entity();
             let on_mode =
                 move |who, right, cx: &mut gpui::App| entity.update(cx, |d, cx| d.toggle_mode(who, right, cx));
-            body = body.child(super::details::view(details, page.mode_error(), (self.selection(), cx), p, on_mode));
+            body = body.child(super::details::view(
+                details,
+                page.mode_error(),
+                (self.selection(), cx),
+                self.access_scroll(),
+                p,
+                on_mode,
+            ));
         }
         if self.page_is_file() {
             body = body.child(hash_row(self, p, window, cx));

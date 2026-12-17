@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use crate::{
-    Action, AsKeystroke, DummyKeyboardMapper, InvalidKeystrokeError, KeyBindingContextPredicate,
-    KeybindingKeystroke, Keystroke, PlatformKeyboardMapper, SharedString,
+    Action, AsKeystroke, DummyKeyboardMapper, InvalidKeystrokeError, KeyBindingContextPredicate, KeybindingKeystroke,
+    Keystroke, PlatformKeyboardMapper, SharedString,
 };
 use smallvec::SmallVec;
 
@@ -33,8 +33,7 @@ impl KeyBinding {
     ///
     /// Use [`Self::load`] for dynamic input or to resolve `secondary-` using the host OS.
     pub fn new<A: Action>(keystrokes: &'static str, action: A, context: Option<&str>) -> Self {
-        let context_predicate =
-            context.map(|context| KeyBindingContextPredicate::parse(context).unwrap().into());
+        let context_predicate = context.map(|context| KeyBindingContextPredicate::parse(context).unwrap().into());
         Self::load_internal(
             keystrokes,
             Box::new(action),
@@ -80,21 +79,11 @@ impl KeyBinding {
             .split_whitespace()
             .map(|source| {
                 let keystroke = parse_keystroke(source)?;
-                Ok(KeybindingKeystroke::new_with_mapper(
-                    keystroke,
-                    use_key_equivalents,
-                    keyboard_mapper,
-                ))
+                Ok(KeybindingKeystroke::new_with_mapper(keystroke, use_key_equivalents, keyboard_mapper))
             })
             .collect::<std::result::Result<_, _>>()?;
 
-        Ok(Self {
-            keystrokes,
-            action,
-            context_predicate,
-            meta: None,
-            action_input,
-        })
+        Ok(Self { keystrokes, action, context_predicate, meta: None, action_input })
     }
 
     /// Set the metadata for this binding.

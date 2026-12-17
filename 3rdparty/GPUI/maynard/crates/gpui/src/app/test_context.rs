@@ -1,10 +1,9 @@
 use crate::{
-    Action, AnyView, AnyWindowHandle, App, AppCell, AppContext, AsyncApp, AvailableSpace,
-    BackgroundExecutor, BorrowAppContext, Bounds, Capslock, ClipboardItem, Decorations, DisplayId,
-    Drawable, Element, Empty, EntityId, EventEmitter, ForegroundExecutor, Global, InputEvent,
-    Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Platform, PlatformTextSystem, Point, Render, Result, SharedString, Size,
-    SystemNotification, SystemNotificationResponse, Task, TestDispatcher, TextSystem,
+    Action, AnyView, AnyWindowHandle, App, AppCell, AppContext, AsyncApp, AvailableSpace, BackgroundExecutor,
+    BorrowAppContext, Bounds, Capslock, ClipboardItem, Decorations, DisplayId, Drawable, Element, Empty, EntityId,
+    EventEmitter, ForegroundExecutor, Global, InputEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Platform, PlatformTextSystem, Point, Render, Result,
+    SharedString, Size, SystemNotification, SystemNotificationResponse, Task, TestDispatcher, TextSystem,
     VisualContext, Window, WindowBounds, WindowHandle, WindowOptions, WindowVisibility,
     app::GpuiMode,
     platform::{TestPlatform, TestWindow},
@@ -13,9 +12,7 @@ use crate::{
 use anyhow::{anyhow, bail};
 use futures::{Stream, StreamExt, channel::oneshot};
 
-use std::{
-    cell::RefCell, future::Future, ops::Deref, path::PathBuf, rc::Rc, sync::Arc, time::Duration,
-};
+use std::{cell::RefCell, future::Future, ops::Deref, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
 pub(crate) fn test_window(app: &AppCell, window: AnyWindowHandle) -> TestWindow {
     app.borrow_mut()
@@ -100,20 +97,12 @@ impl AppContext for TestAppContext {
         lock.update_window(window, f)
     }
 
-    fn with_window<R>(
-        &mut self,
-        entity_id: EntityId,
-        f: impl FnOnce(&mut Window, &mut App) -> R,
-    ) -> Option<R> {
+    fn with_window<R>(&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R) -> Option<R> {
         let mut lock = self.app.borrow_mut();
         lock.with_window(entity_id, f)
     }
 
-    fn read_window<T, R>(
-        &self,
-        window: &WindowHandle<T>,
-        read: impl FnOnce(Entity<T>, &App) -> R,
-    ) -> Result<R>
+    fn read_window<T, R>(&self, window: &WindowHandle<T>, read: impl FnOnce(Entity<T>, &App) -> R) -> Result<R>
     where
         T: 'static,
     {
@@ -297,10 +286,7 @@ impl TestAppContext {
         // Some tests rely on the window size matching the bounds of the test display
         let bounds = Bounds::maximized(None, &cx);
         cx.open_window_sync(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |window, cx| cx.new(|cx| build_window(window, cx)),
         )
         .unwrap()
@@ -310,11 +296,7 @@ impl TestAppContext {
     ///
     /// Unlike `add_window` which uses maximized bounds, this allows controlling
     /// the window dimensions, which is important for layout-sensitive tests.
-    pub fn open_window<F, V>(
-        &mut self,
-        window_size: Size<Pixels>,
-        build_window: F,
-    ) -> WindowHandle<V>
+    pub fn open_window<F, V>(&mut self, window_size: Size<Pixels>, build_window: F) -> WindowHandle<V>
     where
         F: FnOnce(&mut Window, &mut Context<V>) -> V,
         V: 'static + Render,
@@ -322,10 +304,7 @@ impl TestAppContext {
         let mut cx = self.app.borrow_mut();
         cx.open_window_sync(
             WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds {
-                    origin: Point::default(),
-                    size: window_size,
-                })),
+                window_bounds: Some(WindowBounds::Windowed(Bounds { origin: Point::default(), size: window_size })),
                 ..Default::default()
             },
             |window, cx| cx.new(|cx| build_window(window, cx)),
@@ -339,10 +318,7 @@ impl TestAppContext {
         let bounds = Bounds::maximized(None, &cx);
         let window = cx
             .open_window_sync(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    ..Default::default()
-                },
+                WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
                 |_, cx| cx.new(|_| Empty),
             )
             .unwrap();
@@ -355,10 +331,7 @@ impl TestAppContext {
     /// Adds a new window, and returns its root view and a `VisualTestContext` which can be used
     /// as a `Window` and `App` for the rest of the test. Typically you would shadow this context with
     /// the returned one. `let (view, cx) = cx.add_window_view(...);`
-    pub fn add_window_view<F, V>(
-        &mut self,
-        build_root_view: F,
-    ) -> (Entity<V>, &mut VisualTestContext)
+    pub fn add_window_view<F, V>(&mut self, build_root_view: F) -> (Entity<V>, &mut VisualTestContext)
     where
         F: FnOnce(&mut Window, &mut Context<V>) -> V,
         V: 'static + Render,
@@ -367,10 +340,7 @@ impl TestAppContext {
         let bounds = Bounds::maximized(None, &cx);
         let window = cx
             .open_window_sync(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    ..Default::default()
-                },
+                WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
                 |window, cx| cx.new(|cx| build_root_view(window, cx)),
             )
             .unwrap();
@@ -412,8 +382,7 @@ impl TestAppContext {
         &self,
         select_paths: impl FnOnce(&crate::PathPromptOptions) -> Option<Vec<std::path::PathBuf>>,
     ) {
-        self.test_platform
-            .simulate_path_prompt_response(select_paths);
+        self.test_platform.simulate_path_prompt_response(select_paths);
     }
 
     /// Returns true if there's a path selection dialog pending.
@@ -469,8 +438,7 @@ impl TestAppContext {
 
     /// Simulates the user activating a system notification.
     pub fn simulate_system_notification_response(&self, response: SystemNotificationResponse) {
-        self.test_platform
-            .simulate_system_notification_response(response);
+        self.test_platform.simulate_system_notification_response(response);
     }
 
     /// Simulates the user resizing the window to the new size.
@@ -479,33 +447,18 @@ impl TestAppContext {
     }
 
     /// Simulates a change in whether the platform is presenting the window.
-    pub fn simulate_window_visibility_change(
-        &self,
-        window_handle: AnyWindowHandle,
-        visibility: WindowVisibility,
-    ) {
-        self.test_window(window_handle)
-            .simulate_visibility_change(visibility);
+    pub fn simulate_window_visibility_change(&self, window_handle: AnyWindowHandle, visibility: WindowVisibility) {
+        self.test_window(window_handle).simulate_visibility_change(visibility);
     }
 
     /// Simulates the platform changing how the window is decorated.
-    pub fn simulate_window_decorations_change(
-        &self,
-        window_handle: AnyWindowHandle,
-        decorations: Decorations,
-    ) {
-        self.test_window(window_handle)
-            .simulate_decorations_change(decorations);
+    pub fn simulate_window_decorations_change(&self, window_handle: AnyWindowHandle, decorations: Decorations) {
+        self.test_window(window_handle).simulate_decorations_change(decorations);
     }
 
     /// Simulates connecting a display.
-    pub fn simulate_display_added(
-        &self,
-        display_id: DisplayId,
-        refresh_interval: Option<std::time::Duration>,
-    ) {
-        self.test_platform
-            .simulate_display_added(display_id, refresh_interval);
+    pub fn simulate_display_added(&self, display_id: DisplayId, refresh_interval: Option<std::time::Duration>) {
+        self.test_platform.simulate_display_added(display_id, refresh_interval);
     }
 
     #[cfg(test)]
@@ -524,28 +477,17 @@ impl TestAppContext {
         display_id: DisplayId,
         refresh_interval: Option<std::time::Duration>,
     ) {
-        self.test_platform
-            .simulate_display_refresh_interval_change(display_id, refresh_interval);
+        self.test_platform.simulate_display_refresh_interval_change(display_id, refresh_interval);
     }
 
     /// Simulates visible viewport changes without resizing the window's layout area.
-    pub fn simulate_window_visual_viewport_change(
-        &self,
-        window_handle: AnyWindowHandle,
-        bounds: Bounds<Pixels>,
-    ) {
-        self.test_window(window_handle)
-            .simulate_visual_viewport_change(bounds);
+    pub fn simulate_window_visual_viewport_change(&self, window_handle: AnyWindowHandle, bounds: Bounds<Pixels>) {
+        self.test_window(window_handle).simulate_visual_viewport_change(bounds);
     }
 
     /// Simulates the window moving to a display with a different scale factor.
-    pub fn simulate_window_scale_factor_change(
-        &self,
-        window_handle: AnyWindowHandle,
-        scale_factor: f32,
-    ) {
-        self.test_window(window_handle)
-            .simulate_scale_factor_change(scale_factor);
+    pub fn simulate_window_scale_factor_change(&self, window_handle: AnyWindowHandle, scale_factor: f32) {
+        self.test_window(window_handle).simulate_scale_factor_change(scale_factor);
     }
 
     /// Returns true if there's an alert dialog open.
@@ -621,11 +563,7 @@ impl TestAppContext {
     where
         A: Action,
     {
-        window
-            .update(self, |_, window, cx| {
-                window.dispatch_action(action.boxed_clone(), cx)
-            })
-            .unwrap();
+        window.update(self, |_, window, cx| window.dispatch_action(action.boxed_clone(), cx)).unwrap();
 
         self.background_executor.run_until_parked()
     }
@@ -636,11 +574,7 @@ impl TestAppContext {
     /// This will also run the background executor until it's parked.
     pub fn simulate_keystrokes(&mut self, window: AnyWindowHandle, keystrokes: &str) {
         let os = self.read(|cx| cx.platform_info().os);
-        for keystroke in keystrokes
-            .split(' ')
-            .map(|source| Keystroke::parse_with_os(source, os))
-            .map(Result::unwrap)
-        {
+        for keystroke in keystrokes.split(' ').map(|source| Keystroke::parse_with_os(source, os)).map(Result::unwrap) {
             self.dispatch_keystroke(window, keystroke);
         }
 
@@ -653,11 +587,7 @@ impl TestAppContext {
     /// This will also run the background executor until it's parked.
     pub fn simulate_input(&mut self, window: AnyWindowHandle, input: &str) {
         let os = self.read(|cx| cx.platform_info().os);
-        for keystroke in input
-            .split("")
-            .map(|source| Keystroke::parse_with_os(source, os))
-            .map(Result::unwrap)
-        {
+        for keystroke in input.split("").map(|source| Keystroke::parse_with_os(source, os)).map(Result::unwrap) {
             self.dispatch_keystroke(window, keystroke);
         }
 
@@ -666,10 +596,7 @@ impl TestAppContext {
 
     /// dispatches a single Keystroke (see also `simulate_keystrokes` and `simulate_input`)
     pub fn dispatch_keystroke(&mut self, window: AnyWindowHandle, keystroke: Keystroke) {
-        self.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(keystroke, cx)
-        })
-        .unwrap();
+        self.update_window(window, |_, window, cx| window.dispatch_keystroke(keystroke, cx)).unwrap();
     }
 
     /// Returns the `TestWindow` backing the given handle.
@@ -678,10 +605,7 @@ impl TestAppContext {
     }
 
     /// Returns a stream of notifications whenever the Entity is updated.
-    pub fn notifications<T: 'static>(
-        &mut self,
-        entity: &Entity<T>,
-    ) -> impl Stream<Item = ()> + use<T> {
+    pub fn notifications<T: 'static>(&mut self, entity: &Entity<T>) -> impl Stream<Item = ()> + use<T> {
         let (tx, rx) = futures::channel::mpsc::unbounded();
         self.update(|cx| {
             cx.observe(entity, {
@@ -691,8 +615,7 @@ impl TestAppContext {
                 }
             })
             .detach();
-            cx.observe_release(entity, move |_, _| tx.close_channel())
-                .detach()
+            cx.observe_release(entity, move |_, _| tx.close_channel()).detach()
         });
         rx
     }
@@ -782,11 +705,7 @@ impl<T: 'static> Entity<T> {
 
 impl<V: 'static> Entity<V> {
     /// Returns a future that resolves when the view is next updated.
-    pub fn next_notification(
-        &self,
-        advance_clock_by: Duration,
-        cx: &TestAppContext,
-    ) -> impl Future<Output = ()> {
+    pub fn next_notification(&self, advance_clock_by: Duration, cx: &TestAppContext) -> impl Future<Output = ()> {
         use postage::prelude::{Sink as _, Stream as _};
 
         let (mut tx, mut rx) = postage::mpsc::channel(1);
@@ -797,9 +716,7 @@ impl<V: 'static> Entity<V> {
         cx.executor().advance_clock(advance_clock_by);
 
         async move {
-            rx.recv()
-                .await
-                .expect("entity dropped while test was waiting for its next notification");
+            rx.recv().await.expect("entity dropped while test was waiting for its next notification");
             drop(subscription);
         }
     }
@@ -844,20 +761,12 @@ impl<V> Entity<V> {
                 {
                     let cx = cx.borrow();
                     let cx = &*cx;
-                    if predicate(
-                        handle
-                            .upgrade()
-                            .expect("view dropped with pending condition")
-                            .read(cx),
-                        cx,
-                    ) {
+                    if predicate(handle.upgrade().expect("view dropped with pending condition").read(cx), cx) {
                         break;
                     }
                 }
 
-                rx.recv()
-                    .await
-                    .expect("view dropped with pending condition");
+                rx.recv().await.expect("view dropped with pending condition");
             }
             drop(subscriptions);
         }
@@ -881,19 +790,14 @@ pub struct VisualTestContext {
 impl VisualTestContext {
     /// Provides a `Window` and `App` for the duration of the closure.
     pub fn update<R>(&mut self, f: impl FnOnce(&mut Window, &mut App) -> R) -> R {
-        self.cx
-            .update_window(self.window, |_, window, cx| f(window, cx))
-            .unwrap()
+        self.cx.update_window(self.window, |_, window, cx| f(window, cx)).unwrap()
     }
 
     /// Creates a new VisualTestContext. You would typically shadow the passed in
     /// TestAppContext with this, as this is typically more useful.
     /// `let cx = VisualTestContext::from_window(window, cx);`
     pub fn from_window(window: AnyWindowHandle, cx: &TestAppContext) -> Self {
-        Self {
-            cx: cx.clone(),
-            window,
-        }
+        Self { cx: cx.clone(), window }
     }
 
     /// Wait until there are no more pending tasks.
@@ -916,25 +820,13 @@ impl VisualTestContext {
 
     /// Read the document path off the window (set by `Window#set_document_path`)
     pub fn document_path(&mut self) -> Option<std::path::PathBuf> {
-        self.cx
-            .test_window(self.window)
-            .0
-            .lock()
-            .document_path
-            .clone()
+        self.cx.test_window(self.window).0.lock().document_path.clone()
     }
 
     /// Read the last previewed file and its dismiss keystrokes off the window
     /// (set by `Window#preview_file`)
-    pub fn previewed_file(
-        &mut self,
-    ) -> Option<(std::path::PathBuf, Vec<crate::KeybindingKeystroke>)> {
-        self.cx
-            .test_window(self.window)
-            .0
-            .lock()
-            .previewed_file
-            .clone()
+    pub fn previewed_file(&mut self) -> Option<(std::path::PathBuf, Vec<crate::KeybindingKeystroke>)> {
+        self.cx.test_window(self.window).0.lock().previewed_file.clone()
     }
 
     /// Simulate a sequence of keystrokes `cx.simulate_keystrokes("cmd-p escape")`
@@ -956,42 +848,17 @@ impl VisualTestContext {
         button: impl Into<Option<MouseButton>>,
         modifiers: Modifiers,
     ) {
-        self.simulate_event(MouseMoveEvent {
-            position,
-            modifiers,
-            pressed_button: button.into(),
-        })
+        self.simulate_event(MouseMoveEvent { position, modifiers, pressed_button: button.into() })
     }
 
     /// Simulate a mouse down event to the given point
-    pub fn simulate_mouse_down(
-        &mut self,
-        position: Point<Pixels>,
-        button: MouseButton,
-        modifiers: Modifiers,
-    ) {
-        self.simulate_event(MouseDownEvent {
-            position,
-            modifiers,
-            button,
-            click_count: 1,
-            first_mouse: false,
-        })
+    pub fn simulate_mouse_down(&mut self, position: Point<Pixels>, button: MouseButton, modifiers: Modifiers) {
+        self.simulate_event(MouseDownEvent { position, modifiers, button, click_count: 1, first_mouse: false })
     }
 
     /// Simulate a mouse up event to the given point
-    pub fn simulate_mouse_up(
-        &mut self,
-        position: Point<Pixels>,
-        button: MouseButton,
-        modifiers: Modifiers,
-    ) {
-        self.simulate_event(MouseUpEvent {
-            position,
-            modifiers,
-            button,
-            click_count: 1,
-        })
+    pub fn simulate_mouse_up(&mut self, position: Point<Pixels>, button: MouseButton, modifiers: Modifiers) {
+        self.simulate_event(MouseUpEvent { position, modifiers, button, click_count: 1 })
     }
 
     /// Simulate a primary mouse click at the given point
@@ -1003,28 +870,17 @@ impl VisualTestContext {
             click_count: 1,
             first_mouse: false,
         });
-        self.simulate_event(MouseUpEvent {
-            position,
-            modifiers,
-            button: MouseButton::Left,
-            click_count: 1,
-        });
+        self.simulate_event(MouseUpEvent { position, modifiers, button: MouseButton::Left, click_count: 1 });
     }
 
     /// Simulate a modifiers changed event
     pub fn simulate_modifiers_change(&mut self, modifiers: Modifiers) {
-        self.simulate_event(ModifiersChangedEvent {
-            modifiers,
-            capslock: Capslock { on: false },
-        })
+        self.simulate_event(ModifiersChangedEvent { modifiers, capslock: Capslock { on: false } })
     }
 
     /// Simulate a capslock changed event
     pub fn simulate_capslock_change(&mut self, on: bool) {
-        self.simulate_event(ModifiersChangedEvent {
-            modifiers: Modifiers::none(),
-            capslock: Capslock { on },
-        })
+        self.simulate_event(ModifiersChangedEvent { modifiers: Modifiers::none(), capslock: Capslock { on } })
     }
 
     /// Simulates the user resizing the window to the new size.
@@ -1052,8 +908,7 @@ impl VisualTestContext {
 
     /// Simulates a screen reader connecting to this window.
     pub fn simulate_accessibility_activation(&mut self) {
-        self.test_window(self.window)
-            .simulate_accessibility_activation();
+        self.test_window(self.window).simulate_accessibility_activation();
         self.background_executor.run_until_parked();
     }
 
@@ -1091,8 +946,7 @@ impl VisualTestContext {
     /// Simulate an event from the platform, e.g. a ScrollEvent
     /// Make sure you've called [VisualTestContext::draw] first!
     pub fn simulate_event<E: InputEvent>(&mut self, event: E) {
-        self.test_window(self.window)
-            .simulate_input(event.to_platform_input());
+        self.test_window(self.window).simulate_input(event.to_platform_input());
         self.background_executor.run_until_parked();
     }
 
@@ -1110,14 +964,7 @@ impl VisualTestContext {
         let handler = self
             .cx
             .update_window(self.window, |_, window, _| {
-                window
-                    .platform_window
-                    .as_test()
-                    .unwrap()
-                    .0
-                    .lock()
-                    .should_close_handler
-                    .take()
+                window.platform_window.as_test().unwrap().0.lock().should_close_handler.take()
             })
             .unwrap();
         if let Some(mut handler) = handler {
@@ -1152,9 +999,7 @@ impl VisualTestContext {
 
 impl AppContext for VisualTestContext {
     fn new<T: 'static>(&mut self, build_entity: impl FnOnce(&mut Context<T>) -> T) -> Entity<T> {
-        self.window
-            .update(&mut self.cx, |_, _, cx| cx.new(build_entity))
-            .expect("window was unexpectedly closed")
+        self.window.update(&mut self.cx, |_, _, cx| cx.new(build_entity)).expect("window was unexpectedly closed")
     }
 
     fn reserve_entity<T: 'static>(&mut self) -> crate::Reservation<T> {
@@ -1167,17 +1012,11 @@ impl AppContext for VisualTestContext {
         build_entity: impl FnOnce(&mut Context<T>) -> T,
     ) -> Entity<T> {
         self.window
-            .update(&mut self.cx, |_, _, cx| {
-                cx.insert_entity(reservation, build_entity)
-            })
+            .update(&mut self.cx, |_, _, cx| cx.insert_entity(reservation, build_entity))
             .expect("window was unexpectedly closed")
     }
 
-    fn update_entity<T, R>(
-        &mut self,
-        handle: &Entity<T>,
-        update: impl FnOnce(&mut T, &mut Context<T>) -> R,
-    ) -> R
+    fn update_entity<T, R>(&mut self, handle: &Entity<T>, update: impl FnOnce(&mut T, &mut Context<T>) -> R) -> R
     where
         T: 'static,
     {
@@ -1205,19 +1044,11 @@ impl AppContext for VisualTestContext {
         self.cx.update_window(window, f)
     }
 
-    fn with_window<R>(
-        &mut self,
-        entity_id: EntityId,
-        f: impl FnOnce(&mut Window, &mut App) -> R,
-    ) -> Option<R> {
+    fn with_window<R>(&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R) -> Option<R> {
         self.cx.with_window(entity_id, f)
     }
 
-    fn read_window<T, R>(
-        &self,
-        window: &WindowHandle<T>,
-        read: impl FnOnce(Entity<T>, &App) -> R,
-    ) -> Result<R>
+    fn read_window<T, R>(&self, window: &WindowHandle<T>, read: impl FnOnce(Entity<T>, &App) -> R) -> Result<R>
     where
         T: 'static,
     {
@@ -1252,9 +1083,7 @@ impl VisualContext for VisualTestContext {
         build_entity: impl FnOnce(&mut Window, &mut Context<T>) -> T,
     ) -> Entity<T> {
         self.window
-            .update(&mut self.cx, |_, window, cx| {
-                cx.new(|cx| build_entity(window, cx))
-            })
+            .update(&mut self.cx, |_, window, cx| cx.new(|cx| build_entity(window, cx)))
             .expect("window was unexpectedly closed")
     }
 
@@ -1267,31 +1096,22 @@ impl VisualContext for VisualTestContext {
         self.cx
             .app
             .borrow_mut()
-            .with_window(view.entity_id(), |window, app| {
-                view.update(app, |v, cx| update(v, window, cx))
-            })
+            .with_window(view.entity_id(), |window, app| view.update(app, |v, cx| update(v, window, cx)))
             .expect("entity has no current window; use `update` instead of `update_in`")
     }
 
-    fn replace_root_view<V>(
-        &mut self,
-        build_view: impl FnOnce(&mut Window, &mut Context<V>) -> V,
-    ) -> Entity<V>
+    fn replace_root_view<V>(&mut self, build_view: impl FnOnce(&mut Window, &mut Context<V>) -> V) -> Entity<V>
     where
         V: 'static + Render,
     {
         self.window
-            .update(&mut self.cx, |_, window, cx| {
-                window.replace_root(cx, build_view)
-            })
+            .update(&mut self.cx, |_, window, cx| window.replace_root(cx, build_view))
             .expect("window was unexpectedly closed")
     }
 
     fn focus<V: crate::Focusable>(&mut self, view: &Entity<V>) {
         self.window
-            .update(&mut self.cx, |_, window, cx| {
-                view.read(cx).focus_handle(cx).focus(window, cx)
-            })
+            .update(&mut self.cx, |_, window, cx| view.read(cx).focus_handle(cx).focus(window, cx))
             .expect("window was unexpectedly closed")
     }
 }
@@ -1303,16 +1123,15 @@ impl AnyWindowHandle {
         cx: &mut TestAppContext,
         build_view: impl FnOnce(&mut Window, &mut Context<V>) -> V,
     ) -> Entity<V> {
-        self.update(cx, |_, window, cx| cx.new(|cx| build_view(window, cx)))
-            .unwrap()
+        self.update(cx, |_, window, cx| cx.new(|cx| build_view(window, cx))).unwrap()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::{
-        App, PathPromptOptions, SystemNotification, SystemNotificationAction,
-        SystemNotificationResponse, TestAppContext,
+        App, PathPromptOptions, SystemNotification, SystemNotificationAction, SystemNotificationResponse,
+        TestAppContext,
     };
     use std::cell::{Cell, RefCell};
     use std::mem::DropGuard;
@@ -1321,10 +1140,7 @@ mod tests {
 
     fn expect_shutdown(app: &App, check_cleanup: impl Fn() + 'static) {
         let completed = Rc::new(DropGuard::new(Cell::new(false), |completed| {
-            assert!(
-                completed.get() || std::thread::panicking(),
-                "quit future was not polled"
-            );
+            assert!(completed.get() || std::thread::panicking(), "quit future was not polled");
         }));
         app.on_app_quit(move |_| {
             check_cleanup();
@@ -1340,10 +1156,7 @@ mod tests {
         cx.on_quit(move || flag.set(true));
         cx.read(|app| {
             expect_shutdown(app, move || {
-                assert!(
-                    cleanup_ran.get(),
-                    "test cleanup must run before app shutdown"
-                );
+                assert!(cleanup_ran.get(), "test cleanup must run before app shutdown");
             })
         });
     }
@@ -1409,10 +1222,7 @@ mod tests {
             callback(phase);
         }
         assert_eq!(phases.borrow().len(), 5);
-        assert_eq!(
-            phases.borrow().last(),
-            Some(&AppLifecyclePhase::Disconnected)
-        );
+        assert_eq!(phases.borrow().last(), Some(&AppLifecyclePhase::Disconnected));
         cx.update(|cx| assert!(cx.has_global::<LifecycleObserved>()));
         drop(subscription);
         callback(AppLifecyclePhase::Foreground);
@@ -1443,9 +1253,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn test_system_notifications_require_identity_and_replace_matching_tags(
-        cx: &mut TestAppContext,
-    ) {
+    async fn test_system_notifications_require_identity_and_replace_matching_tags(cx: &mut TestAppContext) {
         cx.update(|cx| {
             cx.show_system_notification(SystemNotification {
                 tag: "thread-1".into(),
@@ -1469,17 +1277,11 @@ mod tests {
                 tag: "thread-1".into(),
                 title: "Task finished".into(),
                 body: "All tests passed".into(),
-                actions: vec![SystemNotificationAction {
-                    id: "open".into(),
-                    label: "Open".into(),
-                }],
+                actions: vec![SystemNotificationAction { id: "open".into(), label: "Open".into() }],
             });
         });
 
-        assert_eq!(
-            cx.app_identity(),
-            Some(("com.example.tasks".into(), "Tasks".into()))
-        );
+        assert_eq!(cx.app_identity(), Some(("com.example.tasks".into(), "Tasks".into())));
         assert_eq!(cx.shown_system_notifications().len(), 2);
         assert_eq!(
             cx.delivered_system_notifications(),
@@ -1487,10 +1289,7 @@ mod tests {
                 tag: "thread-1".into(),
                 title: "Task finished".into(),
                 body: "All tests passed".into(),
-                actions: vec![SystemNotificationAction {
-                    id: "open".into(),
-                    label: "Open".into(),
-                }],
+                actions: vec![SystemNotificationAction { id: "open".into(), label: "Open".into() }],
             }]
         );
 
@@ -1521,14 +1320,8 @@ mod tests {
         assert_eq!(
             responses.borrow().as_slice(),
             &[
-                SystemNotificationResponse {
-                    tag: "thread-1".into(),
-                    action_id: None,
-                },
-                SystemNotificationResponse {
-                    tag: "thread-1".into(),
-                    action_id: Some("default".into()),
-                },
+                SystemNotificationResponse { tag: "thread-1".into(), action_id: None },
+                SystemNotificationResponse { tag: "thread-1".into(), action_id: Some("default".into()) },
             ]
         );
     }
@@ -1548,10 +1341,7 @@ mod tests {
             });
         });
 
-        let response = SystemNotificationResponse {
-            tag: "thread-1".into(),
-            action_id: None,
-        };
+        let response = SystemNotificationResponse { tag: "thread-1".into(), action_id: None };
         cx.simulate_system_notification_response(response.clone());
 
         assert!(first_responses.borrow().is_empty());
@@ -1587,12 +1377,7 @@ mod tests {
         assert!(!cx.did_prompt_for_paths());
 
         let receiver = cx.update(|cx| {
-            cx.prompt_for_paths(PathPromptOptions {
-                files: false,
-                directories: true,
-                multiple: true,
-                prompt: None,
-            })
+            cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: true, prompt: None })
         });
         assert!(cx.did_prompt_for_paths());
 
@@ -1613,12 +1398,7 @@ mod tests {
     #[gpui::test]
     async fn test_simulate_path_prompt_cancellation(cx: &mut TestAppContext) {
         let receiver = cx.update(|cx| {
-            cx.prompt_for_paths(PathPromptOptions {
-                files: true,
-                directories: false,
-                multiple: false,
-                prompt: None,
-            })
+            cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None })
         });
 
         cx.simulate_path_prompt_response(|_options| None);

@@ -6,9 +6,8 @@ use windows::Win32::{
     Foundation::{HANDLE, HGLOBAL},
     System::{
         DataExchange::{
-            CloseClipboard, CountClipboardFormats, EmptyClipboard, EnumClipboardFormats,
-            GetClipboardData, GetClipboardFormatNameW, OpenClipboard, RegisterClipboardFormatW,
-            SetClipboardData,
+            CloseClipboard, CountClipboardFormats, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+            GetClipboardFormatNameW, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
         },
         Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
         Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT},
@@ -18,8 +17,8 @@ use windows::Win32::{
 use windows::core::{Owned, PCWSTR};
 
 use gpui::{
-    ClipboardEntry, ClipboardImagePreferences, ClipboardItem, ClipboardString, ExternalPaths,
-    Image, ImageDecodeLimits, ImageFormat,
+    ClipboardEntry, ClipboardImagePreferences, ClipboardItem, ClipboardString, ExternalPaths, Image, ImageDecodeLimits,
+    ImageFormat,
 };
 
 const DRAGDROP_GET_FILES_COUNT: u32 = 0xFFFFFFFF;
@@ -28,13 +27,10 @@ static CLIPBOARD_HASH_FORMAT: LazyLock<u32> =
     LazyLock::new(|| register_clipboard_format(windows::core::w!("GPUI internal text hash")));
 static CLIPBOARD_METADATA_FORMAT: LazyLock<u32> =
     LazyLock::new(|| register_clipboard_format(windows::core::w!("GPUI internal metadata")));
-static CLIPBOARD_PNG_FORMAT: LazyLock<u32> =
-    LazyLock::new(|| register_clipboard_format(windows::core::w!("PNG")));
+static CLIPBOARD_PNG_FORMAT: LazyLock<u32> = LazyLock::new(|| register_clipboard_format(windows::core::w!("PNG")));
 
-static CLIPBOARD_GIF_FORMAT: LazyLock<u32> =
-    LazyLock::new(|| register_clipboard_format(windows::core::w!("GIF")));
-static CLIPBOARD_JPEG_FORMAT: LazyLock<u32> =
-    LazyLock::new(|| register_clipboard_format(windows::core::w!("JFIF")));
+static CLIPBOARD_GIF_FORMAT: LazyLock<u32> = LazyLock::new(|| register_clipboard_format(windows::core::w!("GIF")));
+static CLIPBOARD_JPEG_FORMAT: LazyLock<u32> = LazyLock::new(|| register_clipboard_format(windows::core::w!("JFIF")));
 
 fn image_format_id(format: &ImageFormat) -> Result<u32> {
     match format.mime_type() {
@@ -77,16 +73,9 @@ fn image_format(id: u32) -> Option<ImageFormat> {
 fn register_clipboard_format(format: PCWSTR) -> u32 {
     let ret = unsafe { RegisterClipboardFormatW(format) };
     if ret == 0 {
-        panic!(
-            "Error when registering clipboard format: {}",
-            std::io::Error::last_os_error()
-        );
+        panic!("Error when registering clipboard format: {}", std::io::Error::last_os_error());
     }
-    log::debug!(
-        "Registered clipboard format {} as {}",
-        unsafe { format.display() },
-        ret
-    );
+    log::debug!("Registered clipboard format {} as {}", unsafe { format.display() }, ret);
     ret
 }
 
@@ -96,9 +85,11 @@ fn get_clipboard_data(format: u32) -> Option<LockedGlobal> {
 }
 
 fn png_fallback(item: &ClipboardItem) -> Option<Vec<u8>> {
-    if item.entries().iter().any(
-        |entry| matches!(entry, ClipboardEntry::Image(image) if image.format == ImageFormat::PNG),
-    ) {
+    if item
+        .entries()
+        .iter()
+        .any(|entry| matches!(entry, ClipboardEntry::Image(image) if image.format == ImageFormat::PNG))
+    {
         return None;
     }
 
@@ -110,12 +101,7 @@ fn png_fallback(item: &ClipboardItem) -> Option<Vec<u8>> {
             return None;
         }
         crate::wic::convert_to_png(image.bytes(), ImageDecodeLimits::default())
-            .map_err(|error| {
-                log::debug!(
-                    "No clipboard PNG fallback for {:?}: {error:#}",
-                    image.format
-                )
-            })
+            .map_err(|error| log::debug!("No clipboard PNG fallback for {:?}: {error:#}", image.format))
             .ok()
     })
 }
@@ -148,9 +134,7 @@ pub(crate) fn write_to_clipboard(item: ClipboardItem) {
     }
 }
 
-pub(crate) fn read_from_clipboard(
-    preferences: Option<&ClipboardImagePreferences>,
-) -> Option<ClipboardItem> {
+pub(crate) fn read_from_clipboard(preferences: Option<&ClipboardImagePreferences>) -> Option<ClipboardItem> {
     let _clip = ClipboardGuard::open()?;
 
     let mut entries = Vec::new();
@@ -183,10 +167,7 @@ pub(crate) fn read_from_clipboard(
     }
 
     order_images(&mut images, preferences);
-    if let Some(entry) = images
-        .into_iter()
-        .find_map(|(id, format)| read_image(id, format))
-    {
+    if let Some(entry) = images.into_iter().find_map(|(id, format)| read_image(id, format)) {
         entries.insert(image_index, entry);
     }
 
@@ -197,15 +178,11 @@ pub(crate) fn read_from_clipboard(
     Some(ClipboardItem { entries })
 }
 
-fn order_images(
-    images: &mut [(u32, ImageFormat)],
-    preferences: Option<&ClipboardImagePreferences>,
-) {
+fn order_images(images: &mut [(u32, ImageFormat)], preferences: Option<&ClipboardImagePreferences>) {
     if let Some(preferences) = preferences {
         images.sort_by_key(|(_, format)| preferences.rank(format));
     } else {
-        static BUILT_INS: LazyLock<ClipboardImagePreferences> =
-            LazyLock::new(ClipboardImagePreferences::default);
+        static BUILT_INS: LazyLock<ClipboardImagePreferences> = LazyLock::new(ClipboardImagePreferences::default);
         images.sort_by_key(|(_, format)| !BUILT_INS.formats().contains(format));
     }
 }
@@ -260,11 +237,7 @@ fn write_string(item: &ClipboardString) -> Result<()> {
     // CF_UNICODETEXT is null-terminated, so replace embedded NUL characters with spaces.
     let text = item.text.replace('\0', " ").replace("\r\n", "\n");
     // Windows applications expect CRLF line endings in CF_UNICODETEXT.
-    let wide: Vec<u16> = text
-        .replace('\n', "\r\n")
-        .encode_utf16()
-        .chain(Some(0))
-        .collect_vec();
+    let wide: Vec<u16> = text.replace('\n', "\r\n").encode_utf16().chain(Some(0)).collect_vec();
     set_clipboard_bytes(&wide, CF_UNICODETEXT.0 as u32)?;
 
     if let Some(metadata) = item.metadata.as_ref() {
@@ -299,11 +272,7 @@ fn read_image(id: u32, format: ImageFormat) -> Option<ClipboardEntry> {
     if locked.as_bytes().is_empty() {
         return None;
     }
-    let bytes = if id == CF_DIB.0 as u32 {
-        convert_dib_to_bmp(locked.as_bytes())?
-    } else {
-        locked.as_bytes().to_vec()
-    };
+    let bytes = if id == CF_DIB.0 as u32 { convert_dib_to_bmp(locked.as_bytes())? } else { locked.as_bytes().to_vec() };
     Some(ClipboardEntry::Image(Image::from_bytes(format, bytes)))
 }
 
@@ -312,9 +281,7 @@ fn read_files() -> Option<ClipboardEntry> {
     let hdrop = HDROP(locked.ptr as *mut _);
     let mut filenames = Vec::new();
     with_file_names(hdrop, |name| filenames.push(std::path::PathBuf::from(name)));
-    Some(ClipboardEntry::ExternalPaths(ExternalPaths(
-        filenames.into(),
-    )))
+    Some(ClipboardEntry::ExternalPaths(ExternalPaths(filenames.into())))
 }
 
 /// DIB is BMP without the 14-byte BITMAPFILEHEADER. Prepend one.
@@ -329,11 +296,7 @@ fn convert_dib_to_bmp(dib: &[u8]) -> Option<Vec<u8>> {
 
     let color_table_size = if bit_count <= 8 {
         let colors_used = u32::from_le_bytes(dib[32..36].try_into().ok()?);
-        (if colors_used == 0 {
-            1u32 << bit_count
-        } else {
-            colors_used
-        }) * 4
+        (if colors_used == 0 { 1u32 << bit_count } else { colors_used }) * 4
     } else if compression == 3 {
         12 // BI_BITFIELDS
     } else {
@@ -360,11 +323,7 @@ fn log_unsupported_clipboard_formats() {
         let mut buffer = [0u16; 64];
         unsafe { GetClipboardFormatNameW(format, &mut buffer) };
         let format_name = String::from_utf16_lossy(&buffer);
-        log::warn!(
-            "Try to paste with unsupported clipboard format: {}, {}.",
-            format,
-            format_name
-        );
+        log::warn!("Try to paste with unsupported clipboard format: {}, {}.", format, format_name);
     }
 }
 
@@ -403,11 +362,7 @@ impl LockedGlobal {
         if ptr.is_null() {
             return None;
         }
-        Some(Self {
-            global,
-            ptr: ptr as *const u8,
-            size,
-        })
+        Some(Self { global, ptr: ptr as *const u8, size })
     }
 
     fn as_bytes(&self) -> &[u8] {
@@ -430,10 +385,7 @@ mod tests {
     #[test]
     #[ignore = "writes to the disposable GitHub-hosted desktop clipboard"]
     fn isolated_clipboard_round_trips() {
-        assert_eq!(
-            std::env::var("GPUI_TEST_RUNNER").as_deref(),
-            Ok("github-hosted")
-        );
+        assert_eq!(std::env::var("GPUI_TEST_RUNNER").as_deref(), Ok("github-hosted"));
         assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(), Ok("true"));
         let _desktop = crate::WindowsPlatform::lock_desktop_for_test();
         let _com = ComApartment::new(COINIT_APARTMENTTHREADED).unwrap();
@@ -442,8 +394,7 @@ mod tests {
             ("a\nb\nc", "a\r\nb\r\nc", "a\nb\nc"),
             ("a\r\nb\nc\rd", "a\r\nb\r\nc\rd", "a\nb\nc\rd"),
         ] {
-            let item =
-                |value: &str| ClipboardItem::new_string_with_json_metadata(value.into(), vec![5]);
+            let item = |value: &str| ClipboardItem::new_string_with_json_metadata(value.into(), vec![5]);
             write_to_clipboard(item(text));
             assert_eq!(
                 {
@@ -466,10 +417,8 @@ mod tests {
             write_to_clipboard(item.clone());
             assert_eq!(read_from_clipboard(None), Some(item));
         }
-        let image = Image::from_bytes(
-            ImageFormat::PNG,
-            include_bytes!("../../gpui/examples/image/app-icon.png").to_vec(),
-        );
+        let image =
+            Image::from_bytes(ImageFormat::PNG, include_bytes!("../../gpui/examples/image/app-icon.png").to_vec());
         write_to_clipboard(ClipboardItem::new_string("before".into()));
         write_to_clipboard(ClipboardItem::new_image(&image));
         let result = read_from_clipboard(None).expect("missing clipboard image");
@@ -490,10 +439,7 @@ mod tests {
     #[test]
     fn clipboard_png_checks_the_logical_canvas_before_encoding() {
         let _com = ComApartment::new(COINIT_APARTMENTTHREADED).unwrap();
-        let mut limits = ImageDecodeLimits {
-            max_frame_bytes: 16,
-            ..ImageDecodeLimits::default()
-        };
+        let mut limits = ImageDecodeLimits { max_frame_bytes: 16, ..ImageDecodeLimits::default() };
         crate::wic::convert_to_png(GIF, limits).unwrap();
         limits.max_frame_bytes = 15;
         let error = crate::wic::convert_to_png(GIF, limits).unwrap_err();
@@ -519,9 +465,7 @@ mod tests {
         );
         item.entries.push(image.into());
         let png = png_fallback(&item).unwrap();
-        let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-            .unwrap()
-            .into_rgba8();
+        let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap().into_rgba8();
         assert_eq!(pixels.as_raw(), &[10, 20, 30, 255]);
         assert_eq!(item.entries[0], ClipboardEntry::Image(bad));
     }
@@ -531,9 +475,7 @@ mod tests {
         let _com = ComApartment::new(COINIT_APARTMENTTHREADED).unwrap();
         let item = ClipboardItem::from(Image::from_bytes(ImageFormat::GIF, GIF.to_vec()));
         let png = png_fallback(&item).expect("expected a PNG representation");
-        let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-            .unwrap()
-            .into_rgba8();
+        let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap().into_rgba8();
         assert_eq!(pixels.dimensions(), (2, 2));
         assert_eq!(pixels.get_pixel(0, 0).0, [0, 0, 0, 0]);
         assert_eq!(pixels.get_pixel(1, 1).0, [255, 0, 0, 255]);
@@ -554,11 +496,7 @@ mod tests {
     #[test]
     fn custom_images_yield_to_native_order_unless_preferred() {
         let jxl = ImageFormat::from_mime_type("image/jxl").unwrap();
-        let mut images = [
-            (1, jxl.clone()),
-            (2, ImageFormat::JPEG),
-            (3, ImageFormat::PNG),
-        ];
+        let mut images = [(1, jxl.clone()), (2, ImageFormat::JPEG), (3, ImageFormat::PNG)];
         order_images(&mut images, None);
         assert_eq!(images.each_ref().map(|(id, _)| *id), [2, 3, 1]);
         let preferences = ClipboardImagePreferences::new(&[jxl]);
@@ -569,12 +507,7 @@ mod tests {
     #[test]
     fn image_format_registration_round_trips_native_and_custom_types() {
         let custom = ImageFormat::from_mime_type("image/x-gpui-test").unwrap();
-        for format in [
-            ImageFormat::PNG,
-            ImageFormat::JPEG,
-            ImageFormat::GIF,
-            custom,
-        ] {
+        for format in [ImageFormat::PNG, ImageFormat::JPEG, ImageFormat::GIF, custom] {
             let id = image_format_id(&format).unwrap();
             assert_eq!(image_format(id), Some(format));
         }

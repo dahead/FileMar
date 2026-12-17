@@ -81,9 +81,7 @@ impl A11yDebug {
         self.last_active_descendant = active_descendant;
         self.frame_number += 1;
         self.last_frame = Some(CapturedFrame {
-            rendered_at: jiff::ZonedDateTime::now()
-                .strftime("%Y-%m-%dT%H:%M:%S%.3f%:z")
-                .to_string(),
+            rendered_at: jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%.3f%:z").to_string(),
             frame_number: self.frame_number,
             window_title: window_title.cloned(),
             node_count: update.nodes.len(),
@@ -110,10 +108,7 @@ impl A11yDebug {
 
         let mut nodes = serde_json::Map::new();
         for (id, node) in &update.nodes {
-            let key = ephemeral
-                .get(id)
-                .cloned()
-                .unwrap_or_else(|| id.0.to_string());
+            let key = ephemeral.get(id).cloned().unwrap_or_else(|| id.0.to_string());
             #[cfg(debug_assertions)]
             let provenance = self
                 .last_node_info
@@ -148,11 +143,7 @@ impl A11yDebug {
             })
         });
 
-        let root = update
-            .tree
-            .as_ref()
-            .map(|tree| tree.root)
-            .and_then(|id| ephemeral.get(&id).cloned());
+        let root = update.tree.as_ref().map(|tree| tree.root).and_then(|id| ephemeral.get(&id).cloned());
 
         let value = serde_json::json!({
             "root": root,
@@ -187,12 +178,7 @@ fn node_to_json(
     let children: Vec<String> = node
         .children()
         .iter()
-        .map(|child| {
-            ephemeral
-                .get(child)
-                .cloned()
-                .unwrap_or_else(|| child.0.to_string())
-        })
+        .map(|child| ephemeral.get(child).cloned().unwrap_or_else(|| child.0.to_string()))
         .collect();
     if !children.is_empty() {
         map.insert("children".into(), json!(children));

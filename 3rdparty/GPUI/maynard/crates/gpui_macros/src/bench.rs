@@ -1,9 +1,6 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{
-    Expr, FnArg, ItemFn, LitInt, LitStr, Token, Type, parse::Parser, punctuated::Punctuated,
-    spanned::Spanned,
-};
+use syn::{Expr, FnArg, ItemFn, LitInt, LitStr, Token, Type, parse::Parser, punctuated::Punctuated, spanned::Spanned};
 
 pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
     let mut fps: Option<u64> = None;
@@ -17,24 +14,16 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
         let parser = syn::meta::parser(|meta| {
             if meta.path.is_ident("seed") || meta.path.is_ident("seeds") {
                 if explicit_seeds.is_some() {
-                    return Err(meta
-                        .error("#[gpui::bench] accepts one of `seed = N` or `seeds(...)`, once"));
+                    return Err(meta.error("#[gpui::bench] accepts one of `seed = N` or `seeds(...)`, once"));
                 }
                 let seeds = if meta.path.is_ident("seed") {
                     vec![meta.value()?.parse::<LitInt>()?]
                 } else {
                     let content;
                     syn::parenthesized!(content in meta.input);
-                    Punctuated::<LitInt, Token![,]>::parse_terminated(&content)?
-                        .into_iter()
-                        .collect()
+                    Punctuated::<LitInt, Token![,]>::parse_terminated(&content)?.into_iter().collect()
                 };
-                explicit_seeds = Some(
-                    seeds
-                        .iter()
-                        .map(|seed| seed.base10_parse::<u64>())
-                        .collect::<syn::Result<_>>()?,
-                );
+                explicit_seeds = Some(seeds.iter().map(|seed| seed.base10_parse::<u64>()).collect::<syn::Result<_>>()?);
                 Ok(())
             } else if meta.path.is_ident("iterations") {
                 let value: LitInt = meta.value()?.parse()?;
@@ -65,9 +54,7 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
                 let value: syn::LitInt = meta.value()?.parse()?;
                 let value = value.base10_parse::<usize>()?;
                 if value == 0 {
-                    return Err(
-                        meta.error("#[gpui::bench] `sample_size` must be greater than zero")
-                    );
+                    return Err(meta.error("#[gpui::bench] `sample_size` must be greater than zero"));
                 }
                 sample_size = Some(value);
                 Ok(())
@@ -107,27 +94,18 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
 
     // A `StdRng` parameter may appear anywhere; the others are, in order, the input
     // (when `inputs` is given) and the benchmark context.
-    let expected_signature = if inputs.is_some() {
-        "`(input: &Input, cx: &mut BenchAppContext)`"
-    } else {
-        "`(cx: &mut BenchAppContext)`"
-    };
+    let expected_signature =
+        if inputs.is_some() { "`(input: &Input, cx: &mut BenchAppContext)`" } else { "`(cx: &mut BenchAppContext)`" };
     let mut call_arguments = Vec::new();
     let mut takes_rng = false;
     let mut positional_count = 0;
     for argument in &inner_fn.sig.inputs {
         let FnArg::Typed(argument) = argument else {
-            return error_to_stream(syn::Error::new(
-                argument.span(),
-                "#[gpui::bench] functions cannot take `self`",
-            ));
+            return error_to_stream(syn::Error::new(argument.span(), "#[gpui::bench] functions cannot take `self`"));
         };
         if is_std_rng(&argument.ty) {
             if takes_rng {
-                return error_to_stream(syn::Error::new(
-                    argument.span(),
-                    "#[gpui::bench] provides one `StdRng`",
-                ));
+                return error_to_stream(syn::Error::new(argument.span(), "#[gpui::bench] provides one `StdRng`"));
             }
             takes_rng = true;
             call_arguments.push(quote! { rng });
@@ -147,9 +125,7 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
             _ => {
                 return error_to_stream(syn::Error::new(
                     argument.span(),
-                    format!(
-                        "#[gpui::bench] expected {expected_signature}, optionally with a `StdRng`"
-                    ),
+                    format!("#[gpui::bench] expected {expected_signature}, optionally with a `StdRng`"),
                 ));
             }
         });
@@ -170,8 +146,7 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
 
     // Criterion calls the routine several times (warm-up, then each sample), so the
     // context and the RNG are rebuilt on every call: each one measures the same seed.
-    let rng = takes_rng
-        .then(|| quote! { let rng = ::gpui::private::rand::SeedableRng::seed_from_u64(seed); });
+    let rng = takes_rng.then(|| quote! { let rng = ::gpui::private::rand::SeedableRng::seed_from_u64(seed); });
     let routine = quote! {
         #rng
         let mut cx = ::gpui::BenchAppContext::new_with_platform_and_report(
@@ -213,8 +188,7 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
             Some(group_name) => quote! { #group_name },
             None => quote! { stringify!(#outer_fn_name) },
         };
-        let sample_size =
-            sample_size.map(|sample_size| quote! { group.sample_size(#sample_size); });
+        let sample_size = sample_size.map(|sample_size| quote! { group.sample_size(#sample_size); });
         let parameter = if takes_rng {
             quote! { format!("{}/seed-{}", input, seed) }
         } else {
@@ -250,10 +224,7 @@ pub(crate) fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
             ));
         }
         if let Some(group_name) = group_name {
-            return error_to_stream(syn::Error::new(
-                group_name.span(),
-                "#[gpui::bench] `group` requires `inputs`",
-            ));
+            return error_to_stream(syn::Error::new(group_name.span(), "#[gpui::bench] `group` requires `inputs`"));
         }
         if sample_size.is_some() {
             return error_to_stream(syn::Error::new(
@@ -293,10 +264,7 @@ fn is_std_rng(ty: &Type) -> bool {
     let Type::Path(path) = ty else {
         return false;
     };
-    path.path
-        .segments
-        .last()
-        .is_some_and(|segment| segment.ident == "StdRng")
+    path.path.segments.last().is_some_and(|segment| segment.ident == "StdRng")
 }
 
 fn error_to_stream(error: syn::Error) -> TokenStream {

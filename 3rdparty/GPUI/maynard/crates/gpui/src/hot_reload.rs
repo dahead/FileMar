@@ -16,10 +16,9 @@ pub(crate) fn init(cx: &mut App) {
     if cx.has_global::<HotReload>() {
         return;
     }
-    let (Some(address), Some(endpoint)) = (
-        dioxus_cli_config::devserver_raw_addr(),
-        dioxus_cli_config::devserver_ws_endpoint(),
-    ) else {
+    let (Some(address), Some(endpoint)) =
+        (dioxus_cli_config::devserver_raw_addr(), dioxus_cli_config::devserver_ws_endpoint())
+    else {
         log::warn!(
             "GPUI hot reload is enabled, but no dx development server was found. \
              Launch the app with `dx serve --hot-patch` to enable hot reloading."
@@ -31,8 +30,7 @@ pub(crate) fn init(cx: &mut App) {
     let process_id = std::process::id();
     // Resolve the executable anchor on the foreground thread before any patch can load.
     let reference = subsecond::aslr_reference();
-    let endpoint =
-        format!("{endpoint}?aslr_reference={reference}&build_id={build_id}&pid={process_id}");
+    let endpoint = format!("{endpoint}?aslr_reference={reference}&build_id={build_id}&pid={process_id}");
     let (sender, receiver) = async_channel::bounded(16);
     let connection = cx.background_spawn(async move {
         if let Err(error) = receive_patches(address, endpoint, build_id, process_id, sender).await {
@@ -68,16 +66,15 @@ async fn receive_patches(
     let stream = async_io::Async::<std::net::TcpStream>::connect(address)
         .await
         .context("connecting to the dx development server")?;
-    let (mut websocket, _) = async_tungstenite::client_async(endpoint, stream)
-        .await
-        .context("opening the dx development websocket")?;
+    let (mut websocket, _) =
+        async_tungstenite::client_async(endpoint, stream).await.context("opening the dx development websocket")?;
     log::info!("GPUI hot reload connected");
 
     while let Some(message) = websocket.next().await {
         match message.context("reading the dx development websocket")? {
             Message::Text(text) => {
-                let message = serde_json::from_str::<DevserverMsg>(&text)
-                    .context("decoding a dx development message")?;
+                let message =
+                    serde_json::from_str::<DevserverMsg>(&text).context("decoding a dx development message")?;
                 if let Some(table) = patch_for_process(message, build_id, process_id) {
                     if sender.send(table).await.is_err() {
                         return Ok(());
@@ -111,8 +108,8 @@ fn patch_for_process(message: DevserverMsg, build_id: u64, process_id: u32) -> O
 mod tests {
     use super::*;
     use crate::{
-        AnyView, Context, Entity, IntoElement, Render, RenderOnce, StyleRefinement, TestAppContext,
-        ViewElement, Window, div, prelude::*,
+        AnyView, Context, Entity, IntoElement, Render, RenderOnce, StyleRefinement, TestAppContext, ViewElement,
+        Window, div, prelude::*,
     };
     use dioxus_devtools_types::HotReloadMsg;
     use std::{cell::Cell, rc::Rc};
@@ -150,21 +147,13 @@ mod tests {
                     message(Some(1), None),
                     message(Some(1), Some(2)),
                 ] {
-                    websocket
-                        .send(Message::Text(serde_json::to_string(&message)?.into()))
-                        .await?;
+                    websocket.send(Message::Text(serde_json::to_string(&message)?.into())).await?;
                 }
                 websocket.close(None).await?;
                 anyhow::Ok(())
             };
-            futures::try_join!(
-                server,
-                receive_patches(address, format!("ws://{address}/_dioxus"), 1, 2, sender)
-            )?;
-            assert_eq!(
-                receiver.recv().await?.lib,
-                std::path::Path::new("unused-test-patch")
-            );
+            futures::try_join!(server, receive_patches(address, format!("ws://{address}/_dioxus"), 1, 2, sender))?;
+            assert_eq!(receiver.recv().await?.lib, std::path::Path::new("unused-test-patch"));
             assert!(receiver.recv().await.is_err());
             Ok(())
         })
@@ -221,25 +210,20 @@ mod tests {
         for erased in [false, true] {
             let renders = Rc::new(Cell::new(0));
             let component_renders = Rc::new(Cell::new(0));
-            let child = cx.new(|_| Child {
-                count: 7,
-                renders: renders.clone(),
-            });
+            let child = cx.new(|_| Child { count: 7, renders: renders.clone() });
             let window = cx.add_window(|_, _| Root {
                 child: child.clone(),
                 erased,
                 component_renders: component_renders.clone(),
             });
-            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx))
-                .unwrap();
+            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
             let initial_renders = renders.get();
             let initial_component_renders = component_renders.get();
             assert!(initial_renders > 0);
             assert!(initial_component_renders > 0);
 
             cx.update(|cx| cx.refresh_windows());
-            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx))
-                .unwrap();
+            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
             assert!(renders.get() > initial_renders);
             assert!(component_renders.get() > initial_component_renders);
             assert_eq!(child.read_with(cx, |child, _| child.count), 7);

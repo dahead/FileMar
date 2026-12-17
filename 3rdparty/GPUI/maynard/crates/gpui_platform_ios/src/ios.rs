@@ -16,10 +16,7 @@ pub(super) struct CallbackSlot<T> {
 
 impl<T> Default for CallbackSlot<T> {
     fn default() -> Self {
-        Self {
-            value: RefCell::new(None),
-            generation: Cell::new(0),
-        }
+        Self { value: RefCell::new(None), generation: Cell::new(0) }
     }
 }
 

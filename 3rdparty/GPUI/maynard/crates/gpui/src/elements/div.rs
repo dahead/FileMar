@@ -16,9 +16,9 @@
 //! constructed by combining these two systems into an all-in-one element.
 
 use crate::{
-    AnyElement, App, Bounds, Display, Element, ElementId, GlobalElementId, Hitbox,
-    ImageCacheProvider, InspectorElementId, InteractiveElement, Interactivity, LayoutId,
-    ParentElement, Pixels, Point, StyleRefinement, Styled, Window, point,
+    AnyElement, App, Bounds, Display, Element, ElementId, GlobalElementId, Hitbox, ImageCacheProvider,
+    InspectorElementId, InteractiveElement, Interactivity, LayoutId, ParentElement, Pixels, Point, StyleRefinement,
+    Styled, Window, point,
 };
 use smallvec::SmallVec;
 
@@ -58,9 +58,7 @@ impl InteractivityBox {
     #[inline]
     fn new() -> Self {
         if crate::window::draw_in_progress() {
-            Self::Arena(crate::window::with_element_arena(|arena| {
-                arena.alloc(Interactivity::default)
-            }))
+            Self::Arena(crate::window::with_element_arena(|arena| arena.alloc(Interactivity::default)))
         } else {
             Self::Heap(Box::default())
         }
@@ -159,8 +157,7 @@ impl InteractiveElement for Div {
 impl ParentElement for Div {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
         #[cfg(feature = "stacker")]
-        self.children
-            .extend(elements.into_iter().map(StackSafe::new));
+        self.children.extend(elements.into_iter().map(StackSafe::new));
         #[cfg(not(feature = "stacker"))]
         self.children.extend(elements);
     }
@@ -181,9 +178,7 @@ impl Element for Div {
     fn a11y_role(&self) -> Option<accesskit::Role> {
         // Nodes with `GenericContainer` should never be reported to accesskit.
         // Equivalent to an HTML div with no role.
-        self.interactivity
-            .override_role
-            .filter(|role| *role != accesskit::Role::GenericContainer)
+        self.interactivity.override_role.filter(|role| *role != accesskit::Role::GenericContainer)
     }
 
     fn write_a11y_info(&self, node: &mut accesskit::Node) {
@@ -209,28 +204,16 @@ impl Element for Div {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let mut child_layout_ids = SmallVec::new();
-        let image_cache = self
-            .image_cache
-            .as_mut()
-            .map(|provider| provider.provide(window, cx));
+        let image_cache = self.image_cache.as_mut().map(|provider| provider.provide(window, cx));
 
         let layout_id = window.with_image_cache(image_cache, |window| {
-            self.interactivity.request_layout(
-                global_id,
-                inspector_id,
-                window,
-                cx,
-                |style, window, cx| {
-                    window.with_text_style(style.text_style().cloned(), |window| {
-                        child_layout_ids = self
-                            .children
-                            .iter_mut()
-                            .map(|child| child.request_layout(window, cx))
-                            .collect::<SmallVec<_>>();
-                        window.request_layout(style, child_layout_ids.iter().copied(), cx)
-                    })
-                },
-            )
+            self.interactivity.request_layout(global_id, inspector_id, window, cx, |style, window, cx| {
+                window.with_text_style(style.text_style().cloned(), |window| {
+                    child_layout_ids =
+                        self.children.iter_mut().map(|child| child.request_layout(window, cx)).collect::<SmallVec<_>>();
+                    window.request_layout(style, child_layout_ids.iter().copied(), cx)
+                })
+            })
         });
 
         (layout_id, DivFrameState { child_layout_ids })
@@ -246,22 +229,15 @@ impl Element for Div {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Hitbox> {
-        let image_cache = self
-            .image_cache
-            .as_mut()
-            .map(|provider| provider.provide(window, cx));
+        let image_cache = self.image_cache.as_mut().map(|provider| provider.provide(window, cx));
 
         let has_prepaint_listener = self.prepaint_listener.is_some();
-        let mut children_bounds = Vec::with_capacity(if has_prepaint_listener {
-            request_layout.child_layout_ids.len()
-        } else {
-            0
-        });
+        let mut children_bounds =
+            Vec::with_capacity(if has_prepaint_listener { request_layout.child_layout_ids.len() } else { 0 });
 
         let mut child_min = point(Pixels::MAX, Pixels::MAX);
         let mut child_max = Point::default();
-        self.interactivity
-            .update_scroll_anchor(bounds.origin, window);
+        self.interactivity.update_scroll_anchor(bounds.origin, window);
         let content_size = if request_layout.child_layout_ids.is_empty() {
             if let Some(handle) = &self.interactivity.tracked_scroll_handle {
                 handle.set_children(Vec::new());
@@ -340,10 +316,7 @@ impl Element for Div {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let image_cache = self
-            .image_cache
-            .as_mut()
-            .map(|provider| provider.provide(window, cx));
+        let image_cache = self.image_cache.as_mut().map(|provider| provider.provide(window, cx));
 
         window.with_image_cache(image_cache, |window| {
             self.interactivity.paint(

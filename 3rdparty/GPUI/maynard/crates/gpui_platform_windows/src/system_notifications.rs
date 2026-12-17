@@ -16,15 +16,12 @@ use std::rc::Rc;
 use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
 use gpui::{
-    BackgroundExecutor, ForegroundExecutor, SharedString, SystemNotification,
-    SystemNotificationResponse, Task,
+    BackgroundExecutor, ForegroundExecutor, SharedString, SystemNotification, SystemNotificationResponse, Task,
 };
 use gpui_util::ResultExt as _;
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::TypedEventHandler;
-use windows::UI::Notifications::{
-    ToastActivatedEventArgs, ToastNotification, ToastNotificationManager, ToastNotifier,
-};
+use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager, ToastNotifier};
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 use windows::core::{IInspectable, Interface as _, h};
 
@@ -44,15 +41,8 @@ pub(crate) struct SystemNotificationState {
 }
 
 enum ToastCommand {
-    Show {
-        has_package_identity: bool,
-        app_identity: Option<(String, String)>,
-        notification: SystemNotification,
-    },
-    Dismiss {
-        tag: SharedString,
-        dismissed: oneshot::Sender<()>,
-    },
+    Show { has_package_identity: bool, app_identity: Option<(String, String)>, notification: SystemNotification },
+    Dismiss { tag: SharedString, dismissed: oneshot::Sender<()> },
 }
 
 struct Toasts {
@@ -80,19 +70,12 @@ impl SystemNotificationState {
         app_identity: Option<(String, String)>,
         notification: SystemNotification,
     ) {
-        self.send(ToastCommand::Show {
-            has_package_identity,
-            app_identity,
-            notification,
-        });
+        self.send(ToastCommand::Show { has_package_identity, app_identity, notification });
     }
 
     pub(crate) fn dismiss(&mut self, executor: &ForegroundExecutor, tag: &str) -> Task<()> {
         let (dismissed_sender, dismissed) = oneshot::channel();
-        self.send(ToastCommand::Dismiss {
-            tag: SharedString::from(tag.to_owned()),
-            dismissed: dismissed_sender,
-        });
+        self.send(ToastCommand::Dismiss { tag: SharedString::from(tag.to_owned()), dismissed: dismissed_sender });
         executor.spawn(async move {
             dismissed.await.ok();
         })
@@ -155,16 +138,10 @@ impl Toasts {
         };
         while let Some(command) = commands.next().await {
             match command {
-                ToastCommand::Show {
-                    has_package_identity,
-                    app_identity,
-                    notification,
-                } => {
-                    let app_identity = app_identity
-                        .as_ref()
-                        .map(|(identifier, name)| (identifier.as_str(), name.as_str()));
-                    self.show(has_package_identity, app_identity, notification)
-                        .log_err();
+                ToastCommand::Show { has_package_identity, app_identity, notification } => {
+                    let app_identity =
+                        app_identity.as_ref().map(|(identifier, name)| (identifier.as_str(), name.as_str()));
+                    self.show(has_package_identity, app_identity, notification).log_err();
                 }
                 ToastCommand::Dismiss { tag, dismissed } => {
                     self.dismiss(&tag);
@@ -199,23 +176,16 @@ impl Toasts {
 
         let sender = self.response_sender.clone();
         let response_tag = notification.tag.clone();
-        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
-            move |_sender, arguments| {
-                let action_id = arguments
-                    .as_ref()
-                    .and_then(|arguments| arguments.cast::<ToastActivatedEventArgs>().ok())
-                    .and_then(|arguments| arguments.Arguments().ok())
-                    .filter(|arguments| !arguments.is_empty())
-                    .map(|arguments| SharedString::from(arguments.to_string()));
-                sender
-                    .unbounded_send(SystemNotificationResponse {
-                        tag: response_tag.clone(),
-                        action_id,
-                    })
-                    .ok();
-                Ok(())
-            },
-        ))?;
+        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(move |_sender, arguments| {
+            let action_id = arguments
+                .as_ref()
+                .and_then(|arguments| arguments.cast::<ToastActivatedEventArgs>().ok())
+                .and_then(|arguments| arguments.Arguments().ok())
+                .filter(|arguments| !arguments.is_empty())
+                .map(|arguments| SharedString::from(arguments.to_string()));
+            sender.unbounded_send(SystemNotificationResponse { tag: response_tag.clone(), action_id }).ok();
+            Ok(())
+        }))?;
 
         if let Some(previous) = self.active_toasts.remove(&notification.tag) {
             notifier.Hide(&previous)?;

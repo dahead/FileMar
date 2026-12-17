@@ -42,37 +42,18 @@ impl Parse for Args {
             };
 
             match (&meta, ident.as_str()) {
-                (Meta::NameValue(meta), "retries") => {
-                    max_retries = parse_usize_from_expr(&meta.value)?
-                }
-                (Meta::NameValue(meta), "iterations") => {
-                    max_iterations = parse_usize_from_expr(&meta.value)?
-                }
+                (Meta::NameValue(meta), "retries") => max_retries = parse_usize_from_expr(&meta.value)?,
+                (Meta::NameValue(meta), "iterations") => max_iterations = parse_usize_from_expr(&meta.value)?,
                 (Meta::NameValue(meta), "on_failure") => {
-                    let Expr::Lit(ExprLit {
-                        lit: Lit::Str(name),
-                        ..
-                    }) = &meta.value
-                    else {
-                        return Err(syn::Error::new(
-                            meta.value.span(),
-                            "on_failure argument must be a string",
-                        ));
+                    let Expr::Lit(ExprLit { lit: Lit::Str(name), .. }) = &meta.value else {
+                        return Err(syn::Error::new(meta.value.span(), "on_failure argument must be a string"));
                     };
-                    let segments = name
-                        .value()
-                        .split("::")
-                        .map(|part| PathSegment::from(Ident::new(part, name.span())))
-                        .collect();
-                    let path = syn::Path {
-                        leading_colon: None,
-                        segments,
-                    };
+                    let segments =
+                        name.value().split("::").map(|part| PathSegment::from(Ident::new(part, name.span()))).collect();
+                    let path = syn::Path { leading_colon: None, segments };
                     on_failure_fn_name = quote!(Some(#path));
                 }
-                (Meta::NameValue(meta), "seed") => {
-                    seeds = vec![parse_usize_from_expr(&meta.value)? as u64]
-                }
+                (Meta::NameValue(meta), "seed") => seeds = vec![parse_usize_from_expr(&meta.value)? as u64],
                 (Meta::List(list), "seeds") => seeds = parse_u64_array(list)?,
                 (Meta::Path(_), _) => {
                     return Err(syn::Error::new(meta.span(), "invalid path argument"));
@@ -83,12 +64,7 @@ impl Parse for Args {
             }
         }
 
-        Ok(Args {
-            seeds,
-            max_retries,
-            max_iterations,
-            on_failure_fn_name,
-        })
+        Ok(Args { seeds, max_retries, max_iterations, on_failure_fn_name })
     }
 }
 
@@ -103,13 +79,7 @@ pub(crate) fn test(args: TokenStream, function: TokenStream) -> TokenStream {
     let inner_fn_name = format_ident!("__{}", inner_fn.sig.ident);
     let outer_fn_name = mem::replace(&mut inner_fn.sig.ident, inner_fn_name.clone());
 
-    let result = generate_test_function(
-        args,
-        inner_fn,
-        inner_fn_attributes,
-        inner_fn_name,
-        outer_fn_name,
-    );
+    let result = generate_test_function(args, inner_fn, inner_fn_attributes, inner_fn_name, outer_fn_name);
     match result {
         Ok(tokens) => tokens,
         Err(tokens) => tokens,
@@ -141,8 +111,7 @@ impl TestHarness {
         let argument = match kind {
             ContextKind::App => {
                 let lock = format_ident!("cx_{ix}_lock");
-                self.setup
-                    .extend(quote!(let mut #lock = #cx.app.borrow_mut();));
+                self.setup.extend(quote!(let mut #lock = #cx.app.borrow_mut();));
                 self.teardown.extend(quote!(drop(#lock);));
                 quote!(&mut #lock)
             }
@@ -163,20 +132,13 @@ impl TestHarness {
         quote!(foreground_executor.background_executor())
     }
 
-    pub(crate) fn run(
-        self,
-        asyncness: Option<Token![async]>,
-        call: Tokens,
-        result: Option<Ident>,
-    ) -> Tokens {
-        let Self {
-            setup,
-            teardown,
-            needs_executor,
-        } = self;
+    pub(crate) fn run(self, asyncness: Option<Token![async]>, call: Tokens, result: Option<Ident>) -> Tokens {
+        let Self { setup, teardown, needs_executor } = self;
         let needs_executor = needs_executor || asyncness.is_some();
-        let executor = needs_executor.then(|| quote! {
-            let foreground_executor = ::gpui::ForegroundExecutor::new(std::sync::Arc::new(dispatcher.clone()));
+        let executor = needs_executor.then(|| {
+            quote! {
+                let foreground_executor = ::gpui::ForegroundExecutor::new(std::sync::Arc::new(dispatcher.clone()));
+            }
         });
         let call = match asyncness {
             Some(_) => quote!(foreground_executor.block_test(#call)),
@@ -271,14 +233,10 @@ fn generate_test_function(
 }
 
 fn parse_usize_from_expr(expr: &Expr) -> Result<usize, syn::Error> {
-    let Expr::Lit(ExprLit {
-        lit: Lit::Int(int), ..
-    }) = expr
-    else {
+    let Expr::Lit(ExprLit { lit: Lit::Int(int), .. }) = expr else {
         return Err(syn::Error::new(expr.span(), "expected an integer"));
     };
-    int.base10_parse()
-        .map_err(|_| syn::Error::new(int.span(), "failed to parse integer"))
+    int.base10_parse().map_err(|_| syn::Error::new(int.span(), "failed to parse integer"))
 }
 
 fn parse_u64_array(meta_list: &MetaList) -> Result<Vec<u64>, syn::Error> {
@@ -287,10 +245,7 @@ fn parse_u64_array(meta_list: &MetaList) -> Result<Vec<u64>, syn::Error> {
     let parser = |input: ParseStream| {
         let exprs = Punctuated::<Expr, Token![,]>::parse_terminated(input)?;
         for expr in exprs {
-            if let Expr::Lit(ExprLit {
-                lit: Lit::Int(int), ..
-            }) = expr
-            {
+            if let Expr::Lit(ExprLit { lit: Lit::Int(int), .. }) = expr {
                 let value: usize = int.base10_parse()?;
                 result.push(value as u64);
             } else {

@@ -4,9 +4,8 @@
 mod example_support;
 
 use gpui::{
-    Background, Bounds, ColorSpace, Context, Path, PathBuilder, Pixels, Render, TitlebarOptions,
-    Window, WindowBounds, WindowOptions, canvas, div, linear_color_stop, linear_gradient, point,
-    prelude::*, px, rgb, size,
+    Background, Bounds, ColorSpace, Context, Path, PathBuilder, Pixels, Render, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -40,19 +39,12 @@ impl PaintingViewer {
             let path = builder.build().unwrap();
             lines.push((
                 path,
-                linear_gradient(
-                    180.,
-                    linear_color_stop(rgb(0xFACC15), 0.7),
-                    linear_color_stop(rgb(0xD56D0C), 1.),
-                )
-                .color_space(ColorSpace::Oklab),
+                linear_gradient(180., linear_color_stop(rgb(0xFACC15), 0.7), linear_color_stop(rgb(0xD56D0C), 1.))
+                    .color_space(ColorSpace::Oklab),
             ));
         }
 
-        Self {
-            default_lines: lines,
-            _painting: false,
-        }
+        Self { default_lines: lines, _painting: false }
     }
 }
 
@@ -81,10 +73,7 @@ fn run_example() {
         }
         cx.open_window(
             WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Vulkan".into()),
-                    ..Default::default()
-                }),
+                titlebar: Some(TitlebarOptions { title: Some("Vulkan".into()), ..Default::default() }),
                 focus: true,
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,

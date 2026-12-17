@@ -30,8 +30,8 @@ use x11rb::{
     protocol::xinput::ConnectionExt,
     protocol::xkb::ConnectionExt as _,
     protocol::xproto::{
-        AtomEnum, ChangeWindowAttributesAux, ClientMessageData, ClientMessageEvent,
-        ConnectionExt as _, EventMask, Visibility,
+        AtomEnum, ChangeWindowAttributesAux, ClientMessageData, ClientMessageEvent, ConnectionExt as _, EventMask,
+        Visibility,
     },
     protocol::{Event, dri3, randr, render, xinput, xkb, xproto},
     resource_manager::Database,
@@ -43,17 +43,17 @@ use xkbc::x11::ffi::{XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSIO
 use xkbcommon::xkb::{self as xkbc, STATE_LAYOUT_EFFECTIVE};
 
 use super::{
-    ButtonOrScroll, PointerLock, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms,
-    XimCallbackEvent, XimHandler, button_or_scroll_from_event_detail, check_reply,
+    ButtonOrScroll, PointerLock, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms, XimCallbackEvent,
+    XimHandler, button_or_scroll_from_event_detail, check_reply,
     clipboard::{self, Clipboard},
-    get_reply, get_valuator_axis_index, handle_connection_error, modifiers_from_state,
-    pressed_button_from_mask, xcb_flush,
+    get_reply, get_valuator_axis_index, handle_connection_error, modifiers_from_state, pressed_button_from_mask,
+    xcb_flush,
 };
 
 use crate::linux::{
     DEFAULT_CURSOR_ICON_NAME, capslock_from_xkb, cursor_style_to_icon_names, get_xkb_compose_state,
-    is_within_click_distance, keystroke_from_xkb, keystroke_underlying_dead_key,
-    log_cursor_icon_warning, modifiers_from_xkb, new_xkb_context, open_uri_internal,
+    is_within_click_distance, keystroke_from_xkb, keystroke_underlying_dead_key, log_cursor_icon_warning,
+    modifiers_from_xkb, new_xkb_context, open_uri_internal,
     platform::{DOUBLE_CLICK_INTERVAL, SCROLL_LINES},
     reveal_path_internal,
     xdg_desktop_portal::{Event as XDPEvent, XDPEventSource},
@@ -61,11 +61,10 @@ use crate::linux::{
 use crate::linux::{LinuxCommon, LinuxKeyboardLayout, X11Window, modifiers_from_xinput_info};
 
 use gpui::{
-    AnyWindowHandle, Bounds, ClipboardItem, CursorStyle, FileDropEvent, FrameRequestSource,
-    Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, Pixels, PlatformDisplay,
-    PlatformFrameSignal, PlatformInput, PlatformKeyboardLayout, PlatformWindow, Point,
-    RequestFrameOptions, ScrollDelta, Size, TouchPhase, WindowButtonLayout, WindowParams,
-    WindowVisibility, point, px,
+    AnyWindowHandle, Bounds, ClipboardItem, CursorStyle, FileDropEvent, FrameRequestSource, Keystroke, Modifiers,
+    ModifiersChangedEvent, MouseButton, Pixels, PlatformDisplay, PlatformFrameSignal, PlatformInput,
+    PlatformKeyboardLayout, PlatformWindow, Point, RequestFrameOptions, ScrollDelta, Size, TouchPhase,
+    WindowButtonLayout, WindowParams, WindowVisibility, point, px,
 };
 use gpui_renderer_wgpu::{CompositorGpuHint, GpuContext};
 
@@ -114,13 +113,8 @@ impl Deref for WindowRef {
 }
 
 enum RefreshState {
-    Hidden {
-        refresh_rate: Duration,
-    },
-    PeriodicRefresh {
-        refresh_rate: Duration,
-        event_loop_token: RegistrationToken,
-    },
+    Hidden { refresh_rate: Duration },
+    PeriodicRefresh { refresh_rate: Duration, event_loop_token: RegistrationToken },
 }
 
 #[derive(Debug)]
@@ -262,9 +256,7 @@ impl X11ClientStatePtr {
         let mut state = client.0.borrow_mut();
 
         if let Some(window_ref) = state.windows.remove(&x_window)
-            && let Some(RefreshState::PeriodicRefresh {
-                event_loop_token, ..
-            }) = window_ref.refresh_state
+            && let Some(RefreshState::PeriodicRefresh { event_loop_token, .. }) = window_ref.refresh_state
         {
             state.loop_handle.remove(event_loop_token);
         }
@@ -277,11 +269,7 @@ impl X11ClientStatePtr {
         if state.cursor_hidden_window == Some(x_window) {
             state.cursor_hidden_window = None;
         }
-        if state
-            .pointer_lock
-            .as_ref()
-            .is_some_and(|lock| lock.window == x_window)
-        {
+        if state.pointer_lock.as_ref().is_some_and(|lock| lock.window == x_window) {
             state.unlock_pointer();
         }
         state.cursor_styles.remove(&x_window);
@@ -308,10 +296,7 @@ impl X11ClientStatePtr {
         let scaled_bounds = bounds.scale(state.scale_factor);
         let ic_attributes = ximc
             .build_ic_attributes()
-            .push(
-                xim::AttributeName::InputStyle,
-                xim::InputStyle::PREEDIT_CALLBACKS,
-            )
+            .push(xim::AttributeName::InputStyle, xim::InputStyle::PREEDIT_CALLBACKS)
             .push(xim::AttributeName::ClientWindow, xim_handler.window)
             .push(xim::AttributeName::FocusWindow, xim_handler.window)
             .nested_list(xim::AttributeName::PreeditAttributes, |b| {
@@ -324,9 +309,7 @@ impl X11ClientStatePtr {
                 );
             })
             .build();
-        let _ = ximc
-            .set_ic_values(xim_handler.im_id, xim_handler.ic_id, ic_attributes)
-            .log_err();
+        let _ = ximc.set_ic_values(xim_handler.im_id, xim_handler.ic_id, ic_attributes).log_err();
         state.ximc = Some(ximc);
         state.xim_handler = Some(xim_handler);
     }
@@ -357,9 +340,7 @@ impl Drop for X11Connection {
             .windows
             .values_mut()
             .filter_map(|window| match window.refresh_state.take() {
-                Some(RefreshState::PeriodicRefresh {
-                    event_loop_token, ..
-                }) => Some(event_loop_token),
+                Some(RefreshState::PeriodicRefresh { event_loop_token, .. }) => Some(event_loop_token),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -390,8 +371,7 @@ impl X11Connection {
             .context("DISPLAY is not set")?
             .to_str()
             .context("DISPLAY is not valid UTF-8")?;
-        let display_name =
-            std::ffi::CString::new(display).context("X display name contains a NUL byte")?;
+        let display_name = std::ffi::CString::new(display).context("X display name contains a NUL byte")?;
         let (xcb_connection, x_root_index) = XCBConnection::connect(Some(&display_name))
             .with_context(|| format!("failed to connect to X server {display:?}"))?;
         xcb_connection.prefetch_extension_information(xkb::X11_EXTENSION_NAME)?;
@@ -403,14 +383,9 @@ impl X11Connection {
         // Version 2.4 is needed for gesture events (GesturePinchBegin/Update/End).
         // The server responds with the highest version it supports; if < 2.4,
         // we must not request gesture event masks in XISelectEvents.
-        let xinput_version = get_reply(
-            || "XInput XiQueryVersion failed",
-            xcb_connection.xinput_xi_query_version(2, 4),
-        )?;
-        anyhow::ensure!(
-            xinput_version.major_version >= 2,
-            "XInput version >= 2 required."
-        );
+        let xinput_version =
+            get_reply(|| "XInput XiQueryVersion failed", xcb_connection.xinput_xi_query_version(2, 4))?;
+        anyhow::ensure!(xinput_version.major_version >= 2, "XInput version >= 2 required.");
         let supports_xinput_gestures = xinput_version.major_version > 2
             || (xinput_version.major_version == 2 && xinput_version.minor_version >= 4);
         log::info!(
@@ -442,8 +417,7 @@ impl X11Connection {
                 if index == 0 {
                     supported_atoms.contains(&atoms._NET_MOVERESIZE_WINDOW)
                 } else {
-                    read_net_supported(&xcb_connection, &atoms, screen.root)
-                        .contains(&atoms._NET_MOVERESIZE_WINDOW)
+                    read_net_supported(&xcb_connection, &atoms, screen.root).contains(&atoms._NET_MOVERESIZE_WINDOW)
                 }
             })
             .collect();
@@ -456,14 +430,11 @@ impl X11Connection {
 
         let xkb = get_reply(
             || "Failed to initialize XKB extension",
-            xcb_connection
-                .xkb_use_extension(XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION),
+            xcb_connection.xkb_use_extension(XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION),
         )?;
         anyhow::ensure!(xkb.supported, "X server does not support XKB");
 
-        let events = xkb::EventType::STATE_NOTIFY
-            | xkb::EventType::MAP_NOTIFY
-            | xkb::EventType::NEW_KEYBOARD_NOTIFY;
+        let events = xkb::EventType::STATE_NOTIFY | xkb::EventType::MAP_NOTIFY | xkb::EventType::NEW_KEYBOARD_NOTIFY;
         let map_notify_parts = xkb::MapPart::KEY_TYPES
             | xkb::MapPart::KEY_SYMS
             | xkb::MapPart::MODIFIER_MAP
@@ -497,14 +468,11 @@ impl X11Connection {
         };
         let compose_state = get_xkb_compose_state(&xkb_context);
         let layout_idx = xkb_state.serialize_layout(STATE_LAYOUT_EFFECTIVE);
-        let layout_name = xkb_state
-            .get_keymap()
-            .layout_get_name(layout_idx)
-            .to_string();
+        let layout_name = xkb_state.get_keymap().layout_get_name(layout_idx).to_string();
         let keyboard_layout = LinuxKeyboardLayout::new(layout_name.into());
 
-        let resource_database = x11rb::resource_manager::new_from_default(&xcb_connection)
-            .context("Failed to create resource database")?;
+        let resource_database =
+            x11rb::resource_manager::new_from_default(&xcb_connection).context("Failed to create resource database")?;
         let scale_factor = get_scale_factor(&xcb_connection, &resource_database, x_root_index);
         let cursor_handle = cursor::Handle::new(&xcb_connection, x_root_index, &resource_database)
             .context("Failed to initialize cursor theme handler")?
@@ -519,21 +487,14 @@ impl X11Connection {
         let xcb_connection = Rc::new(xcb_connection);
 
         let ximc = X11rbClient::init(Rc::clone(&xcb_connection), x_root_index, None).ok();
-        let xim_handler = if ximc.is_some() {
-            Some(XimHandler::new())
-        } else {
-            None
-        };
+        let xim_handler = if ximc.is_some() { Some(XimHandler::new()) } else { None };
 
         let background_executor = common.borrow().foreground_executor.background_executor();
         let connection = X11Connection(X11Client(Rc::new_cyclic(|this| {
             RefCell::new(X11ClientState {
                 this: X11ClientStatePtr(this.clone()),
                 registrations: Vec::new(),
-                graphical_environment: GraphicalEnvironment {
-                    activation_token: None,
-                    ..environment.clone()
-                },
+                graphical_environment: GraphicalEnvironment { activation_token: None, ..environment.clone() },
                 modifiers: Modifiers::default(),
                 capslock: Capslock::default(),
                 last_modifiers_changed_event: Modifiers::default(),
@@ -610,11 +571,7 @@ impl X11Client {
         let fd = unsafe { FdWrapper::new(Rc::clone(&xcb_connection)) };
         let token = handle
             .insert_source(
-                Generic::new_with_error::<EventHandlerError>(
-                    fd,
-                    calloop::Interest::READ,
-                    calloop::Mode::Level,
-                ),
+                Generic::new_with_error::<EventHandlerError>(fd, calloop::Interest::READ, calloop::Mode::Level),
                 {
                     let this = this.clone();
                     let xcb_connection = xcb_connection.clone();
@@ -656,9 +613,7 @@ impl X11Client {
                             // noop, X11 manages this for us.
                         }
                         XDPEvent::TextRenderingMode(mode) => {
-                            if client.with_common(|common| {
-                                common.text_system.set_system_rendering_mode(mode)
-                            }) {
+                            if client.with_common(|common| common.text_system.set_system_rendering_mode(mode)) {
                                 for window in client.0.borrow().windows.values() {
                                     window.window.request_redraw();
                                 }
@@ -711,9 +666,7 @@ impl X11Client {
                                 windows_to_refresh.insert(expose_event.window);
                             }
                             Event::KeyRelease(_) => {
-                                if let Some(last_keymap_change_event) =
-                                    last_keymap_change_event.take()
-                                {
+                                if let Some(last_keymap_change_event) = last_keymap_change_event.take() {
                                     if let Some(last_key_release) = last_key_release.take() {
                                         events.push(last_key_release);
                                     }
@@ -723,18 +676,14 @@ impl X11Client {
                                 last_key_release = Some(event);
                             }
                             Event::KeyPress(key_press) => {
-                                if let Some(last_keymap_change_event) =
-                                    last_keymap_change_event.take()
-                                {
+                                if let Some(last_keymap_change_event) = last_keymap_change_event.take() {
                                     if let Some(last_key_release) = last_key_release.take() {
                                         events.push(last_key_release);
                                     }
                                     events.push(last_keymap_change_event);
                                 }
 
-                                if let Some(Event::KeyRelease(key_release)) =
-                                    last_key_release.take()
-                                {
+                                if let Some(Event::KeyRelease(key_release)) = last_key_release.take() {
                                     // We ignore that last KeyRelease if it's too close to this KeyPress,
                                     // suggesting that it's auto-generated by X11 as a key-repeat event.
                                     if key_release.detail != key_press.detail
@@ -880,20 +829,18 @@ impl X11Client {
                 return;
             };
             if let Some(scaled_area) = window.get_ime_area() {
-                ic_attributes =
-                    ic_attributes.nested_list(xim::AttributeName::PreeditAttributes, |b| {
-                        b.push(
-                            xim::AttributeName::SpotLocation,
-                            xim::Point {
-                                x: u32::from(scaled_area.origin.x + scaled_area.size.width) as i16,
-                                y: u32::from(scaled_area.origin.y + scaled_area.size.height) as i16,
-                            },
-                        );
-                    });
+                ic_attributes = ic_attributes.nested_list(xim::AttributeName::PreeditAttributes, |b| {
+                    b.push(
+                        xim::AttributeName::SpotLocation,
+                        xim::Point {
+                            x: u32::from(scaled_area.origin.x + scaled_area.size.width) as i16,
+                            y: u32::from(scaled_area.origin.y + scaled_area.size.height) as i16,
+                        },
+                    );
+                });
             }
         }
-        ximc.create_ic(xim_handler.im_id, ic_attributes.build())
-            .ok();
+        ximc.create_ic(xim_handler.im_id, ic_attributes.build()).ok();
         let mut state = self.0.borrow_mut();
         state.restore_xim(ximc, xim_handler);
     }
@@ -913,10 +860,7 @@ impl X11Client {
 
     pub(crate) fn get_window(&self, win: xproto::Window) -> Option<X11WindowStatePtr> {
         let state = self.0.borrow();
-        state
-            .windows
-            .get(&win)
-            .map(|window_reference| window_reference.window.clone())
+        state.windows.get(&win).map(|window_reference| window_reference.window.clone())
     }
 
     fn handle_event(&self, event: Event) -> Option<()> {
@@ -959,22 +903,14 @@ impl X11Client {
                 let mut state = self.0.borrow_mut();
                 if atom == state.atoms._NET_WM_SYNC_REQUEST {
                     window.state.borrow_mut().last_sync_counter =
-                        Some(x11rb::protocol::sync::Int64 {
-                            lo: arg2,
-                            hi: arg3 as i32,
-                        })
+                        Some(x11rb::protocol::sync::Int64 { lo: arg2, hi: arg3 as i32 })
                 }
 
                 if event.type_ == state.atoms.XdndEnter {
                     state.xdnd_state.other_window = atom;
                     let atoms = &state.atoms;
-                    let supported_text = [
-                        atoms.TEXT_PLAIN_UTF8,
-                        atoms.TEXT_PLAIN,
-                        atoms.UTF8_STRING,
-                        atoms.TEXT,
-                        atoms.STRING,
-                    ];
+                    let supported_text =
+                        [atoms.TEXT_PLAIN_UTF8, atoms.TEXT_PLAIN, atoms.UTF8_STRING, atoms.TEXT, atoms.STRING];
                     state.xdnd_state.drag_type =
                         xdnd_enter_atom(event.data, atoms.TextUriList, &supported_text, |source| {
                             get_reply(
@@ -993,8 +929,7 @@ impl X11Client {
                 } else if event.type_ == state.atoms.XdndLeave {
                     let position = state.xdnd_state.position;
                     drop(state);
-                    window
-                        .handle_input(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
+                    window.handle_input(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
                     window.handle_input(PlatformInput::FileDrop(FileDropEvent::Exited {}));
                     self.0.borrow_mut().xdnd_state = Xdnd::default();
                 } else if event.type_ == state.atoms.XdndPosition {
@@ -1029,8 +964,7 @@ impl X11Client {
                     );
                     let position = state.xdnd_state.position;
                     drop(state);
-                    window
-                        .handle_input(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
+                    window.handle_input(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
                 } else if event.type_ == state.atoms.XdndDrop {
                     xdnd_send_finished(
                         &state.xcb_connection,
@@ -1040,8 +974,7 @@ impl X11Client {
                     );
                     let position = state.xdnd_state.position;
                     drop(state);
-                    window
-                        .handle_input(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
+                    window.handle_input(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
                     self.0.borrow_mut().xdnd_state = Xdnd::default();
                 }
             }
@@ -1086,28 +1019,16 @@ impl X11Client {
             }
             Event::ConfigureNotify(event) => {
                 let bounds = Bounds {
-                    origin: Point {
-                        x: event.x.into(),
-                        y: event.y.into(),
-                    },
-                    size: Size {
-                        width: event.width.into(),
-                        height: event.height.into(),
-                    },
+                    origin: Point { x: event.x.into(), y: event.y.into() },
+                    size: Size { width: event.width.into(), height: event.height.into() },
                 };
                 let window = self.get_window(event.window)?;
                 let is_synthetic = (event.response_type & 0x80) != 0;
-                window
-                    .set_bounds(bounds, is_synthetic)
-                    .context("X11: Failed to set window bounds")
-                    .log_err();
+                window.set_bounds(bounds, is_synthetic).context("X11: Failed to set window bounds").log_err();
             }
             Event::PropertyNotify(event) => {
                 let window = self.get_window(event.window)?;
-                window
-                    .property_notify(event)
-                    .context("X11: Failed to handle property notify")
-                    .log_err();
+                window.property_notify(event).context("X11: Failed to handle property notify").log_err();
             }
             Event::FocusIn(event) => {
                 let window = self.get_window(event.event)?;
@@ -1147,11 +1068,7 @@ impl X11Client {
                         state.xkb_device_id,
                         xkbc::KEYMAP_COMPILE_NO_FLAGS,
                     );
-                    xkbc::x11::state_new_from_device(
-                        &xkb_keymap,
-                        &state.xcb_connection,
-                        state.xkb_device_id,
-                    )
+                    xkbc::x11::state_new_from_device(&xkb_keymap, &state.xcb_connection, state.xkb_device_id)
                 };
                 state.xkb = xkb_state;
                 drop(state);
@@ -1171,9 +1088,7 @@ impl X11Client {
                 );
                 let modifiers = modifiers_from_xkb(&state.xkb);
                 let capslock = capslock_from_xkb(&state.xkb);
-                if state.last_modifiers_changed_event == modifiers
-                    && state.last_capslock_changed_event == capslock
-                {
+                if state.last_modifiers_changed_event == modifiers && state.last_capslock_changed_event == capslock {
                     drop(state);
                 } else {
                     let focused_window_id = state.keyboard_focused_window?;
@@ -1184,12 +1099,8 @@ impl X11Client {
                     drop(state);
 
                     let focused_window = self.get_window(focused_window_id)?;
-                    focused_window.handle_input(PlatformInput::ModifiersChanged(
-                        ModifiersChangedEvent {
-                            modifiers,
-                            capslock,
-                        },
-                    ));
+                    focused_window
+                        .handle_input(PlatformInput::ModifiersChanged(ModifiersChangedEvent { modifiers, capslock }));
                 }
 
                 if new_layout != old_layout {
@@ -1226,11 +1137,8 @@ impl X11Client {
                             }
                             xkbc::Status::Composing => {
                                 keystroke.key_char = None;
-                                state.pre_edit_text = compose_state
-                                    .utf8()
-                                    .or(keystroke_underlying_dead_key(keysym));
-                                let pre_edit =
-                                    state.pre_edit_text.clone().unwrap_or(String::default());
+                                state.pre_edit_text = compose_state.utf8().or(keystroke_underlying_dead_key(keysym));
+                                let pre_edit = state.pre_edit_text.clone().unwrap_or(String::default());
                                 drop(state);
                                 window.handle_ime_preedit(pre_edit);
                                 state = self.0.borrow_mut();
@@ -1311,9 +1219,7 @@ impl X11Client {
                     Some(ButtonOrScroll::Button(button)) => {
                         let click_elapsed = state.last_click.elapsed();
                         if click_elapsed < DOUBLE_CLICK_INTERVAL
-                            && state
-                                .last_mouse_button
-                                .is_some_and(|prev_button| prev_button == button)
+                            && state.last_mouse_button.is_some_and(|prev_button| prev_button == button)
                             && is_within_click_distance(state.last_location, position)
                         {
                             state.current_count += 1;
@@ -1339,10 +1245,7 @@ impl X11Client {
                         drop(state);
                         // Emulated scroll button presses are sent simultaneously with smooth scrolling XinputMotion events.
                         // Since handling those events does the scrolling, they are skipped here.
-                        if !event
-                            .flags
-                            .contains(xinput::PointerEventFlags::POINTER_EMULATED)
-                        {
+                        if !event.flags.contains(xinput::PointerEventFlags::POINTER_EMULATED) {
                             let scroll_delta = match direction {
                                 ScrollDirection::Up => Point::new(0.0, SCROLL_LINES),
                                 ScrollDirection::Down => Point::new(0.0, -SCROLL_LINES),
@@ -1395,10 +1298,7 @@ impl X11Client {
                     // when the window is blocked
                     let style = CursorStyle::Arrow;
 
-                    let current_style = state
-                        .cursor_styles
-                        .get(&window.x_window)
-                        .unwrap_or(&CursorStyle::Arrow);
+                    let current_style = state.cursor_styles.get(&window.x_window).unwrap_or(&CursorStyle::Arrow);
                     if *current_style != style
                         && let Some(cursor) = state.get_cursor_icon(style)
                     {
@@ -1407,10 +1307,7 @@ impl X11Client {
                             || "Failed to set cursor style",
                             state.xcb_connection.change_window_attributes(
                                 window.x_window,
-                                &ChangeWindowAttributesAux {
-                                    cursor: Some(cursor),
-                                    ..Default::default()
-                                },
+                                &ChangeWindowAttributesAux { cursor: Some(cursor), ..Default::default() },
                             ),
                         )
                         .log_err();
@@ -1496,10 +1393,9 @@ impl X11Client {
                         state.pointer_device_states.remove(&info.deviceid);
                     }
                 }
-                if let Some(pointer_device_states) = current_pointer_device_states(
-                    &state.xcb_connection,
-                    &state.pointer_device_states,
-                ) {
+                if let Some(pointer_device_states) =
+                    current_pointer_device_states(&state.xcb_connection, &state.pointer_device_states)
+                {
                     state.pointer_device_states = pointer_device_states;
                 }
             }
@@ -1591,22 +1487,13 @@ impl X11Client {
         match event {
             Event::KeyPress(event) | Event::KeyRelease(event) => {
                 let mut state = self.0.borrow_mut();
-                state.pre_key_char_down = Some(keystroke_from_xkb(
-                    &state.xkb,
-                    state.modifiers,
-                    event.detail.into(),
-                ));
+                state.pre_key_char_down = Some(keystroke_from_xkb(&state.xkb, state.modifiers, event.detail.into()));
                 let (mut ximc, mut xim_handler) = state.take_xim()?;
                 drop(state);
                 xim_handler.window = event.event;
-                ximc.forward_event(
-                    xim_handler.im_id,
-                    xim_handler.ic_id,
-                    xim::ForwardEventFlag::empty(),
-                    &event,
-                )
-                .context("X11: Failed to forward XIM event")
-                .log_err();
+                ximc.forward_event(xim_handler.im_id, xim_handler.ic_id, xim::ForwardEventFlag::empty(), &event)
+                    .context("X11: Failed to forward XIM event")
+                    .log_err();
                 let mut state = self.0.borrow_mut();
                 state.restore_xim(ximc, xim_handler);
                 drop(state);
@@ -1645,10 +1532,7 @@ impl X11Client {
         if let Some(scaled_area) = window.get_ime_area() {
             let ic_attributes = ximc
                 .build_ic_attributes()
-                .push(
-                    xim::AttributeName::InputStyle,
-                    xim::InputStyle::PREEDIT_CALLBACKS,
-                )
+                .push(xim::AttributeName::InputStyle, xim::InputStyle::PREEDIT_CALLBACKS)
                 .push(xim::AttributeName::ClientWindow, xim_handler.window)
                 .push(xim::AttributeName::FocusWindow, xim_handler.window)
                 .nested_list(xim::AttributeName::PreeditAttributes, |b| {
@@ -1661,8 +1545,7 @@ impl X11Client {
                     );
                 })
                 .build();
-            ximc.set_ic_values(xim_handler.im_id, xim_handler.ic_id, ic_attributes)
-                .ok();
+            ximc.set_ic_values(xim_handler.im_id, xim_handler.ic_id, ic_attributes).ok();
         }
         let mut state = self.0.borrow_mut();
         state.restore_xim(ximc, xim_handler);
@@ -1677,12 +1560,7 @@ impl X11Client {
         let layout_name = keymap.layout_get_name(layout_idx);
         if layout_name != state.keyboard_layout.name() {
             state.keyboard_layout = LinuxKeyboardLayout::new(layout_name.to_string().into());
-            let callback = state
-                .common
-                .borrow_mut()
-                .callbacks
-                .keyboard_layout_change
-                .take();
+            let callback = state.common.borrow_mut().callbacks.keyboard_layout_change.take();
             if let Some(mut callback) = callback {
                 drop(state);
                 callback();
@@ -1716,22 +1594,17 @@ impl X11Client {
             .iter()
             .enumerate()
             .filter_map(|(root_id, _)| {
-                Some(Rc::new(
-                    X11Display::new(&state.xcb_connection, state.scale_factor, root_id).ok()?,
-                ) as Rc<dyn PlatformDisplay>)
+                Some(Rc::new(X11Display::new(&state.xcb_connection, state.scale_factor, root_id).ok()?)
+                    as Rc<dyn PlatformDisplay>)
             })
             .collect()
     }
 
     pub(crate) fn primary_display(&self) -> Option<Rc<dyn PlatformDisplay>> {
         let state = self.0.borrow();
-        X11Display::new(
-            &state.xcb_connection,
-            state.scale_factor,
-            state.x_root_index,
-        )
-        .log_err()
-        .map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>)
+        X11Display::new(&state.xcb_connection, state.scale_factor, state.x_root_index)
+            .log_err()
+            .map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>)
     }
 
     pub(crate) fn open_window(
@@ -1744,10 +1617,7 @@ impl X11Client {
             .keyboard_focused_window
             .and_then(|focused_window| state.windows.get(&focused_window))
             .map(|w| w.window.clone());
-        let x_window = state
-            .xcb_connection
-            .generate_id()
-            .context("X11: Failed to generate window ID")?;
+        let x_window = state.xcb_connection.generate_id().context("X11: Failed to generate window ID")?;
 
         let xcb_connection = state.xcb_connection.clone();
         let client_side_decorations_supported = state.client_side_decorations_supported;
@@ -1758,10 +1628,8 @@ impl X11Client {
         let appearance = state.common.borrow().appearance;
         let compositor_gpu = state.compositor_gpu.take();
         let supports_xinput_gestures = state.supports_xinput_gestures;
-        let is_bgr = state
-            .resource_database
-            .get_string("Xft.rgba", "Xft.Rgba")
-            .is_some_and(|v| v.eq_ignore_ascii_case("bgr"));
+        let is_bgr =
+            state.resource_database.get_string("Xft.rgba", "Xft.Rgba").is_some_and(|v| v.eq_ignore_ascii_case("bgr"));
         let window = X11Window::new(
             handle,
             X11ClientStatePtr(Rc::downgrade(&self.0)),
@@ -1810,17 +1678,11 @@ impl X11Client {
         let Some(focused_window) = state.mouse_focused_window else {
             return;
         };
-        let current_style = state
-            .cursor_styles
-            .get(&focused_window)
-            .unwrap_or(&CursorStyle::Arrow);
+        let current_style = state.cursor_styles.get(&focused_window).unwrap_or(&CursorStyle::Arrow);
 
-        let window = state
-            .mouse_focused_window
-            .and_then(|w| state.windows.get(&w));
+        let window = state.mouse_focused_window.and_then(|w| state.windows.get(&w));
 
-        let should_change = *current_style != style
-            && (window.is_none() || window.is_some_and(|w| !w.is_blocked()));
+        let should_change = *current_style != style && (window.is_none() || window.is_some_and(|w| !w.is_blocked()));
 
         if !should_change {
             return;
@@ -1841,10 +1703,7 @@ impl X11Client {
             || "Failed to set cursor style",
             state.xcb_connection.change_window_attributes(
                 focused_window,
-                &ChangeWindowAttributesAux {
-                    cursor: Some(cursor),
-                    ..Default::default()
-                },
+                &ChangeWindowAttributesAux { cursor: Some(cursor), ..Default::default() },
             ),
         )
         .log_err();
@@ -1881,11 +1740,7 @@ impl X11Client {
         let state = self.0.borrow_mut();
         state
             .clipboard
-            .set(
-                &item,
-                clipboard::ClipboardKind::Primary,
-                clipboard::WaitConfig::None,
-            )
+            .set(&item, clipboard::ClipboardKind::Primary, clipboard::WaitConfig::None)
             .context("X11 Failed to write to clipboard (primary)")
             .log_with_level(log::Level::Debug);
     }
@@ -1894,11 +1749,7 @@ impl X11Client {
         let mut state = self.0.borrow_mut();
         state
             .clipboard
-            .set(
-                &item,
-                clipboard::ClipboardKind::Clipboard,
-                clipboard::WaitConfig::None,
-            )
+            .set(&item, clipboard::ClipboardKind::Clipboard, clipboard::WaitConfig::None)
             .context("X11: Failed to write to clipboard (clipboard)")
             .log_with_level(log::Level::Debug);
         state.clipboard_item.replace(item);
@@ -1923,10 +1774,7 @@ impl X11Client {
         let state = self.0.borrow_mut();
         // if the last copy was from this app, return our cached item
         // which has metadata attached.
-        if state
-            .clipboard
-            .is_owner(clipboard::ClipboardKind::Clipboard)
-        {
+        if state.clipboard.is_owner(clipboard::ClipboardKind::Clipboard) {
             return state.clipboard_item.clone();
         }
         state
@@ -1938,12 +1786,9 @@ impl X11Client {
 
     pub(crate) fn active_window(&self) -> Option<AnyWindowHandle> {
         let state = self.0.borrow();
-        state.keyboard_focused_window.and_then(|focused_window| {
-            state
-                .windows
-                .get(&focused_window)
-                .map(|window| window.handle())
-        })
+        state
+            .keyboard_focused_window
+            .and_then(|focused_window| state.windows.get(&focused_window).map(|window| window.handle()))
     }
 
     pub(crate) fn window_stack(&self) -> Option<Vec<AnyWindowHandle>> {
@@ -1952,14 +1797,7 @@ impl X11Client {
 
         let reply = state
             .xcb_connection
-            .get_property(
-                false,
-                root,
-                state.atoms._NET_CLIENT_LIST_STACKING,
-                xproto::AtomEnum::WINDOW,
-                0,
-                u32::MAX,
-            )
+            .get_property(false, root, state.atoms._NET_CLIENT_LIST_STACKING, xproto::AtomEnum::WINDOW, 0, u32::MAX)
             .ok()?
             .reply()
             .ok()?;
@@ -1975,20 +1813,14 @@ impl X11Client {
         // We need to reverse, since _NET_CLIENT_LIST_STACKING has
         // a back-to-front order.
         // See: https://specifications.freedesktop.org/wm-spec/1.3/ar01s03.html
-        for window_ref in window_ids
-            .iter()
-            .rev()
-            .filter_map(|&win| state.windows.get(&win))
-        {
+        for window_ref in window_ids.iter().rev().filter_map(|&win| state.windows.get(&win)) {
             handles.push(window_ref.handle());
         }
 
         Some(handles)
     }
 
-    pub(crate) fn window_identifier(
-        &self,
-    ) -> impl Future<Output = Option<WindowIdentifier>> + Send + 'static {
+    pub(crate) fn window_identifier(&self) -> impl Future<Output = Option<WindowIdentifier>> + Send + 'static {
         let state = self.0.borrow();
         state
             .keyboard_focused_window
@@ -2005,11 +1837,7 @@ impl X11ClientState {
     }
 
     fn take_xim(&mut self) -> Option<(X11rbClient<Rc<XCBConnection>>, XimHandler)> {
-        let ximc = self
-            .ximc
-            .take()
-            .ok_or(anyhow!("bug: XIM connection not set"))
-            .log_err()?;
+        let ximc = self.ximc.take().ok_or(anyhow!("bug: XIM connection not set")).log_err()?;
         if let Some(xim_handler) = self.xim_handler.take() {
             Some((ximc, xim_handler))
         } else {
@@ -2035,13 +1863,7 @@ impl X11ClientState {
             | (true, refresh_state @ Some(RefreshState::PeriodicRefresh { .. })) => {
                 window_ref.refresh_state = refresh_state;
             }
-            (
-                false,
-                Some(RefreshState::PeriodicRefresh {
-                    refresh_rate,
-                    event_loop_token,
-                }),
-            ) => {
+            (false, Some(RefreshState::PeriodicRefresh { refresh_rate, event_loop_token })) => {
                 self.loop_handle.remove(event_loop_token);
                 window_ref.refresh_state = Some(RefreshState::Hidden { refresh_rate });
             }
@@ -2050,16 +1872,12 @@ impl X11ClientState {
                 let Some(window_ref) = self.windows.get_mut(&x_window) else {
                     return;
                 };
-                window_ref.refresh_state = Some(RefreshState::PeriodicRefresh {
-                    refresh_rate,
-                    event_loop_token,
-                });
+                window_ref.refresh_state = Some(RefreshState::PeriodicRefresh { refresh_rate, event_loop_token });
             }
             (true, None) => {
                 let Some(screen_resources) = get_reply(
                     || "Failed to get screen resources",
-                    self.xcb_connection
-                        .randr_get_screen_resources_current(x_window),
+                    self.xcb_connection.randr_get_screen_resources_current(x_window),
                 )
                 .log_err() else {
                     return;
@@ -2069,17 +1887,10 @@ impl X11ClientState {
                 // doesn't seem to be an efficient / straightforward way to do this. Should also be
                 // updated when screen configurations change.
                 let mode_info = screen_resources.crtcs.iter().find_map(|crtc| {
-                    let crtc_info = self
-                        .xcb_connection
-                        .randr_get_crtc_info(*crtc, x11rb::CURRENT_TIME)
-                        .ok()?
-                        .reply()
-                        .ok()?;
+                    let crtc_info =
+                        self.xcb_connection.randr_get_crtc_info(*crtc, x11rb::CURRENT_TIME).ok()?.reply().ok()?;
 
-                    screen_resources
-                        .modes
-                        .iter()
-                        .find(|m| m.id == crtc_info.mode)
+                    screen_resources.modes.iter().find(|m| m.id == crtc_info.mode)
                 });
                 let refresh_rate = match mode_info {
                     Some(mode_info) => mode_refresh_rate(mode_info),
@@ -2096,20 +1907,13 @@ impl X11ClientState {
                 let Some(window_ref) = self.windows.get_mut(&x_window) else {
                     return;
                 };
-                window_ref.refresh_state = Some(RefreshState::PeriodicRefresh {
-                    refresh_rate,
-                    event_loop_token,
-                });
+                window_ref.refresh_state = Some(RefreshState::PeriodicRefresh { refresh_rate, event_loop_token });
             }
         }
     }
 
     #[must_use]
-    fn start_refresh_loop(
-        &self,
-        x_window: xproto::Window,
-        refresh_rate: Duration,
-    ) -> RegistrationToken {
+    fn start_refresh_loop(&self, x_window: xproto::Window, refresh_rate: Duration) -> RegistrationToken {
         self.loop_handle
             .insert_source(calloop::timer::Timer::immediate(), {
                 let this = self.this.clone();
@@ -2154,10 +1958,7 @@ impl X11ClientState {
             let mut errors = String::new();
             let cursor_icon_names = cursor_style_to_icon_names(style);
             for cursor_icon_name in cursor_icon_names {
-                match self
-                    .cursor_handle
-                    .load_cursor(&self.xcb_connection, cursor_icon_name)
-                {
+                match self.cursor_handle.load_cursor(&self.xcb_connection, cursor_icon_name) {
                     Ok(loaded_cursor) => {
                         if loaded_cursor != x11rb::NONE {
                             break 'outer Ok(loaded_cursor);
@@ -2170,23 +1971,16 @@ impl X11ClientState {
                 }
             }
             if errors.is_empty() {
-                Err(anyhow!(
-                    "errors while loading cursor icons {:?}:\n{}",
-                    cursor_icon_names,
-                    errors
-                ))
+                Err(anyhow!("errors while loading cursor icons {:?}:\n{}", cursor_icon_names, errors))
             } else {
                 Err(anyhow!("did not find cursor icons {:?}", cursor_icon_names))
             }
         };
 
-        let cursor = match result {
-            Ok(cursor) => Some(cursor),
-            Err(err) => {
-                match self
-                    .cursor_handle
-                    .load_cursor(&self.xcb_connection, DEFAULT_CURSOR_ICON_NAME)
-                {
+        let cursor =
+            match result {
+                Ok(cursor) => Some(cursor),
+                Err(err) => match self.cursor_handle.load_cursor(&self.xcb_connection, DEFAULT_CURSOR_ICON_NAME) {
                     Ok(default) => {
                         log_cursor_icon_warning(err.context(format!(
                             "X11: error loading cursor icon, falling back on default icon '{}'",
@@ -2201,9 +1995,8 @@ impl X11ClientState {
                         )));
                         None
                     }
-                }
-            }
-        };
+                },
+            };
 
         self.cursor_cache.insert(style, cursor);
         cursor
@@ -2235,10 +2028,7 @@ impl X11ClientState {
             || "Failed to hide cursor",
             self.xcb_connection.change_window_attributes(
                 focused_window,
-                &ChangeWindowAttributesAux {
-                    cursor: Some(invisible_cursor),
-                    ..Default::default()
-                },
+                &ChangeWindowAttributesAux { cursor: Some(invisible_cursor), ..Default::default() },
             ),
         )
         .log_err();
@@ -2250,26 +2040,16 @@ impl X11ClientState {
         let Some(hidden_window) = self.cursor_hidden_window.take() else {
             return;
         };
-        let style = self
-            .cursor_styles
-            .get(&hidden_window)
-            .copied()
-            .unwrap_or(CursorStyle::Arrow);
+        let style = self.cursor_styles.get(&hidden_window).copied().unwrap_or(CursorStyle::Arrow);
         let Some(cursor) = self.get_cursor_icon(style) else {
-            log::warn!(
-                "X11: no cursor icon available to restore {:?} after hide; cursor may stay invisible",
-                style
-            );
+            log::warn!("X11: no cursor icon available to restore {:?} after hide; cursor may stay invisible", style);
             return;
         };
         check_reply(
             || "Failed to restore cursor style after hide",
             self.xcb_connection.change_window_attributes(
                 hidden_window,
-                &ChangeWindowAttributesAux {
-                    cursor: Some(cursor),
-                    ..Default::default()
-                },
+                &ChangeWindowAttributesAux { cursor: Some(cursor), ..Default::default() },
             ),
         )
         .log_err();
@@ -2310,21 +2090,13 @@ fn fp3232_to_f32(value: xinput::Fp3232) -> f32 {
     value.integral as f32 + value.frac as f32 / u32::MAX as f32
 }
 
-fn detect_compositor_gpu(
-    xcb_connection: &XCBConnection,
-    screen: &xproto::Screen,
-) -> Option<CompositorGpuHint> {
+fn detect_compositor_gpu(xcb_connection: &XCBConnection, screen: &xproto::Screen) -> Option<CompositorGpuHint> {
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::MetadataExt;
 
-    xcb_connection
-        .extension_information(dri3::X11_EXTENSION_NAME)
-        .ok()??;
+    xcb_connection.extension_information(dri3::X11_EXTENSION_NAME).ok()??;
 
-    let reply = dri3::open(xcb_connection, screen.root, 0)
-        .ok()?
-        .reply()
-        .ok()?;
+    let reply = dri3::open(xcb_connection, screen.root, 0).ok()?.reply().ok()?;
     let fd = reply.device_fd;
 
     let path = format!("/proc/self/fd/{}", fd.as_raw_fd());
@@ -2336,30 +2108,23 @@ fn detect_compositor_gpu(
 fn check_compositor_present(xcb_connection: &XCBConnection, root: xproto::Window) -> bool {
     // Method 1: Check for _NET_WM_CM_S{root}
     let atom_name = format!("_NET_WM_CM_S{}", root);
-    let atom1 = get_reply(
-        || format!("Failed to intern {atom_name}"),
-        xcb_connection.intern_atom(false, atom_name.as_bytes()),
-    );
+    let atom1 =
+        get_reply(|| format!("Failed to intern {atom_name}"), xcb_connection.intern_atom(false, atom_name.as_bytes()));
     let method1 = match atom1.log_with_level(Level::Debug) {
         Some(reply) if reply.atom != x11rb::NONE => {
             let atom = reply.atom;
-            get_reply(
-                || format!("Failed to get {atom_name} owner"),
-                xcb_connection.get_selection_owner(atom),
-            )
-            .map(|reply| reply.owner != 0)
-            .log_with_level(Level::Debug)
-            .unwrap_or(false)
+            get_reply(|| format!("Failed to get {atom_name} owner"), xcb_connection.get_selection_owner(atom))
+                .map(|reply| reply.owner != 0)
+                .log_with_level(Level::Debug)
+                .unwrap_or(false)
         }
         _ => false,
     };
 
     // Method 2: Check for _NET_WM_CM_OWNER
     let atom_name = "_NET_WM_CM_OWNER";
-    let atom2 = get_reply(
-        || format!("Failed to intern {atom_name}"),
-        xcb_connection.intern_atom(false, atom_name.as_bytes()),
-    );
+    let atom2 =
+        get_reply(|| format!("Failed to intern {atom_name}"), xcb_connection.intern_atom(false, atom_name.as_bytes()));
     let method2 = match atom2.log_with_level(Level::Debug) {
         Some(reply) if reply.atom != x11rb::NONE => {
             let atom = reply.atom;
@@ -2375,10 +2140,8 @@ fn check_compositor_present(xcb_connection: &XCBConnection, root: xproto::Window
 
     // Method 3: Check for _NET_SUPPORTING_WM_CHECK
     let atom_name = "_NET_SUPPORTING_WM_CHECK";
-    let atom3 = get_reply(
-        || format!("Failed to intern {atom_name}"),
-        xcb_connection.intern_atom(false, atom_name.as_bytes()),
-    );
+    let atom3 =
+        get_reply(|| format!("Failed to intern {atom_name}"), xcb_connection.intern_atom(false, atom_name.as_bytes()));
     let method3 = match atom3.log_with_level(Level::Debug) {
         Some(reply) if reply.atom != x11rb::NONE => {
             let atom = reply.atom;
@@ -2402,31 +2165,16 @@ fn check_compositor_present(xcb_connection: &XCBConnection, root: xproto::Window
     method1 || method2 || method3
 }
 
-fn read_net_supported(
-    xcb_connection: &XCBConnection,
-    atoms: &XcbAtoms,
-    root: xproto::Window,
-) -> Vec<u32> {
+fn read_net_supported(xcb_connection: &XCBConnection, atoms: &XcbAtoms, root: xproto::Window) -> Vec<u32> {
     let Some(supported_atoms) = get_reply(
         || "Failed to get _NET_SUPPORTED",
-        xcb_connection.get_property(
-            false,
-            root,
-            atoms._NET_SUPPORTED,
-            xproto::AtomEnum::ATOM,
-            0,
-            1024,
-        ),
+        xcb_connection.get_property(false, root, atoms._NET_SUPPORTED, xproto::AtomEnum::ATOM, 0, 1024),
     )
     .log_with_level(Level::Debug) else {
         return Vec::new();
     };
 
-    supported_atoms
-        .value
-        .chunks_exact(4)
-        .filter_map(|chunk| chunk.try_into().ok().map(u32::from_ne_bytes))
-        .collect()
+    supported_atoms.value.chunks_exact(4).filter_map(|chunk| chunk.try_into().ok().map(u32::from_ne_bytes)).collect()
 }
 
 fn xdnd_enter_atom(
@@ -2514,49 +2262,38 @@ fn current_pointer_device_states(
     xcb_connection: &XCBConnection,
     scroll_values_to_preserve: &BTreeMap<xinput::DeviceId, PointerDeviceState>,
 ) -> Option<BTreeMap<xinput::DeviceId, PointerDeviceState>> {
-    let devices_query_result = get_reply(
-        || "Failed to query XInput devices",
-        xcb_connection.xinput_xi_query_device(XINPUT_ALL_DEVICES),
-    )
-    .log_err()?;
+    let devices_query_result =
+        get_reply(|| "Failed to query XInput devices", xcb_connection.xinput_xi_query_device(XINPUT_ALL_DEVICES))
+            .log_err()?;
 
     let mut pointer_device_states = BTreeMap::new();
     pointer_device_states.extend(
-        devices_query_result
-            .infos
-            .iter()
-            .filter(|info| is_pointer_device(info.type_))
-            .filter_map(|info| {
-                let scroll_data = info
-                    .classes
-                    .iter()
-                    .filter_map(|class| class.data.as_scroll())
-                    .copied()
-                    .rev()
-                    .collect::<Vec<_>>();
-                let old_state = scroll_values_to_preserve.get(&info.deviceid);
-                let old_horizontal = old_state.map(|state| &state.horizontal);
-                let old_vertical = old_state.map(|state| &state.vertical);
-                let horizontal = scroll_data
-                    .iter()
-                    .find(|data| data.scroll_type == xinput::ScrollType::HORIZONTAL)
-                    .map(|data| scroll_data_to_axis_state(data, old_horizontal));
-                let vertical = scroll_data
-                    .iter()
-                    .find(|data| data.scroll_type == xinput::ScrollType::VERTICAL)
-                    .map(|data| scroll_data_to_axis_state(data, old_vertical));
-                if horizontal.is_none() && vertical.is_none() {
-                    None
-                } else {
-                    Some((
-                        info.deviceid,
-                        PointerDeviceState {
-                            horizontal: horizontal.unwrap_or_else(Default::default),
-                            vertical: vertical.unwrap_or_else(Default::default),
-                        },
-                    ))
-                }
-            }),
+        devices_query_result.infos.iter().filter(|info| is_pointer_device(info.type_)).filter_map(|info| {
+            let scroll_data =
+                info.classes.iter().filter_map(|class| class.data.as_scroll()).copied().rev().collect::<Vec<_>>();
+            let old_state = scroll_values_to_preserve.get(&info.deviceid);
+            let old_horizontal = old_state.map(|state| &state.horizontal);
+            let old_vertical = old_state.map(|state| &state.vertical);
+            let horizontal = scroll_data
+                .iter()
+                .find(|data| data.scroll_type == xinput::ScrollType::HORIZONTAL)
+                .map(|data| scroll_data_to_axis_state(data, old_horizontal));
+            let vertical = scroll_data
+                .iter()
+                .find(|data| data.scroll_type == xinput::ScrollType::VERTICAL)
+                .map(|data| scroll_data_to_axis_state(data, old_vertical));
+            if horizontal.is_none() && vertical.is_none() {
+                None
+            } else {
+                Some((
+                    info.deviceid,
+                    PointerDeviceState {
+                        horizontal: horizontal.unwrap_or_else(Default::default),
+                        vertical: vertical.unwrap_or_else(Default::default),
+                    },
+                ))
+            }
+        }),
     );
     if pointer_device_states.is_empty() {
         log::error!("Found no xinput mouse pointers.");
@@ -2583,9 +2320,7 @@ fn scroll_data_to_axis_state(
 fn reset_all_pointer_device_scroll_positions(
     pointer_device_states: &mut BTreeMap<xinput::DeviceId, PointerDeviceState>,
 ) {
-    pointer_device_states
-        .iter_mut()
-        .for_each(|(_, device_state)| reset_pointer_device_scroll_positions(device_state));
+    pointer_device_states.iter_mut().for_each(|(_, device_state)| reset_pointer_device_scroll_positions(device_state));
 }
 
 fn reset_pointer_device_scroll_positions(pointer: &mut PointerDeviceState) {
@@ -2607,16 +2342,11 @@ fn get_scroll_delta_and_update_state(
     }
 }
 
-fn get_axis_scroll_delta_and_update_state(
-    event: &xinput::MotionEvent,
-    axis: &mut ScrollAxisState,
-) -> Option<f32> {
+fn get_axis_scroll_delta_and_update_state(event: &xinput::MotionEvent, axis: &mut ScrollAxisState) -> Option<f32> {
     let axis_index = get_valuator_axis_index(&event.valuator_mask, axis.valuator_number?)?;
     if let Some(axis_value) = event.axisvalues.get(axis_index) {
         let new_scroll = fp3232_to_f32(*axis_value);
-        let delta_scroll = axis
-            .scroll_value
-            .map(|old_scroll| (old_scroll - new_scroll) * axis.multiplier);
+        let delta_scroll = axis.scroll_value.map(|old_scroll| (old_scroll - new_scroll) * axis.multiplier);
         axis.scroll_value = Some(new_scroll);
         delta_scroll
     } else {
@@ -2631,14 +2361,7 @@ fn make_scroll_wheel_event(
     modifiers: Modifiers,
 ) -> gpui::ScrollEvent {
     // When shift is held down, vertical scrolling turns into horizontal scrolling.
-    let delta = if modifiers.shift {
-        Point {
-            x: scroll_delta.y,
-            y: 0.0,
-        }
-    } else {
-        scroll_delta
-    };
+    let delta = if modifiers.shift { Point { x: scroll_delta.y, y: 0.0 } } else { scroll_delta };
     gpui::ScrollEvent {
         position,
         delta: ScrollDelta::Lines(delta),
@@ -2648,9 +2371,7 @@ fn make_scroll_wheel_event(
     }
 }
 
-fn create_invisible_cursor(
-    connection: &XCBConnection,
-) -> anyhow::Result<crate::linux::x11::client::xproto::Cursor> {
+fn create_invisible_cursor(connection: &XCBConnection) -> anyhow::Result<crate::linux::x11::client::xproto::Cursor> {
     let empty_pixmap = connection.generate_id()?;
     let root = connection.setup().roots[0].root;
     connection.create_pixmap(1, empty_pixmap, root, 1, 1)?;
@@ -2670,11 +2391,7 @@ enum DpiMode {
     NotSet,
 }
 
-fn get_scale_factor(
-    connection: &XCBConnection,
-    resource_database: &Database,
-    screen_index: usize,
-) -> f32 {
+fn get_scale_factor(connection: &XCBConnection, resource_database: &Database, screen_index: usize) -> f32 {
     let env_dpi = std::env::var(GPUI_X11_SCALE_FACTOR_ENV)
         .ok()
         .map(|var| {
@@ -2692,30 +2409,19 @@ fn get_scale_factor(
             } else if var.is_empty() {
                 DpiMode::NotSet
             } else {
-                panic!(
-                    "`{}` must be a positive number or `randr`. Got `{}`",
-                    GPUI_X11_SCALE_FACTOR_ENV, var
-                );
+                panic!("`{}` must be a positive number or `randr`. Got `{}`", GPUI_X11_SCALE_FACTOR_ENV, var);
             }
         })
         .unwrap_or(DpiMode::NotSet);
 
     match env_dpi {
         DpiMode::Scale(scale) => {
-            log::info!(
-                "Using scale factor from {}: {}",
-                GPUI_X11_SCALE_FACTOR_ENV,
-                scale
-            );
+            log::info!("Using scale factor from {}: {}", GPUI_X11_SCALE_FACTOR_ENV, scale);
             return scale;
         }
         DpiMode::Randr => {
             if let Some(scale) = get_randr_scale_factor(connection, screen_index) {
-                log::info!(
-                    "Using RandR scale factor from {}=randr: {}",
-                    GPUI_X11_SCALE_FACTOR_ENV,
-                    scale
-                );
+                log::info!("Using RandR scale factor from {}=randr: {}", GPUI_X11_SCALE_FACTOR_ENV, scale);
                 return scale;
             }
             log::warn!("Failed to calculate RandR scale factor, falling back to default");
@@ -2726,11 +2432,7 @@ fn get_scale_factor(
 
     // TODO: Use scale factor from XSettings here
 
-    if let Some(dpi) = resource_database
-        .get_value::<f32>("Xft.dpi", "Xft.dpi")
-        .ok()
-        .flatten()
-    {
+    if let Some(dpi) = resource_database.get_value::<f32>("Xft.dpi", "Xft.dpi").ok().flatten() {
         let scale = dpi / 96.0; // base dpi
         log::info!("Using scale factor from Xft.dpi: {}", scale);
         return scale;
@@ -2750,9 +2452,7 @@ fn get_randr_scale_factor(connection: &XCBConnection, screen_index: usize) -> Op
 
     let version_cookie = connection.randr_query_version(1, 6).ok()?;
     let version_reply = version_cookie.reply().ok()?;
-    if version_reply.major_version < 1
-        || (version_reply.major_version == 1 && version_reply.minor_version < 5)
-    {
+    if version_reply.major_version < 1 || (version_reply.major_version == 1 && version_reply.minor_version < 5) {
         return legacy_get_randr_scale_factor(connection, root); // for randr <1.5
     }
 
@@ -2766,10 +2466,7 @@ fn get_randr_scale_factor(connection: &XCBConnection, screen_index: usize) -> Op
         }
         let scale_factor = get_dpi_factor(
             (monitor.width as u32, monitor.height as u32),
-            (
-                monitor.width_in_millimeters as u64,
-                monitor.height_in_millimeters as u64,
-            ),
+            (monitor.width_in_millimeters as u64, monitor.height_in_millimeters as u64),
         );
         if monitor.primary {
             return Some(scale_factor);
@@ -2786,9 +2483,7 @@ fn legacy_get_randr_scale_factor(connection: &XCBConnection, root: u32) -> Optio
     let primary_reply = primary_cookie.reply().ok()?;
     let primary_output = primary_reply.output;
 
-    let primary_output_cookie = connection
-        .randr_get_output_info(primary_output, x11rb::CURRENT_TIME)
-        .ok()?;
+    let primary_output_cookie = connection.randr_get_output_info(primary_output, x11rb::CURRENT_TIME).ok()?;
     let primary_output_info = primary_output_cookie.reply().ok()?;
 
     // try primary
@@ -2797,18 +2492,13 @@ fn legacy_get_randr_scale_factor(connection: &XCBConnection, root: u32) -> Optio
         && primary_output_info.mm_height > 0
         && primary_output_info.crtc != 0
     {
-        let crtc_cookie = connection
-            .randr_get_crtc_info(primary_output_info.crtc, x11rb::CURRENT_TIME)
-            .ok()?;
+        let crtc_cookie = connection.randr_get_crtc_info(primary_output_info.crtc, x11rb::CURRENT_TIME).ok()?;
         let crtc_info = crtc_cookie.reply().ok()?;
 
         if crtc_info.width > 0 && crtc_info.height > 0 {
             let scale_factor = get_dpi_factor(
                 (crtc_info.width as u32, crtc_info.height as u32),
-                (
-                    primary_output_info.mm_width as u64,
-                    primary_output_info.mm_height as u64,
-                ),
+                (primary_output_info.mm_width as u64, primary_output_info.mm_height as u64),
             );
             return Some(scale_factor);
         }
@@ -2848,8 +2538,7 @@ fn legacy_get_randr_scale_factor(connection: &XCBConnection, root: u32) -> Optio
             output_cookies.push((output, cookie));
         }
     }
-    let mut output_infos: FxHashMap<randr::Output, randr::GetOutputInfoReply> =
-        FxHashMap::default();
+    let mut output_infos: FxHashMap<randr::Output, randr::GetOutputInfoReply> = FxHashMap::default();
     for (output, cookie) in output_cookies {
         if let Ok(reply) = cookie.reply() {
             output_infos.insert(output, reply);
@@ -2892,22 +2581,14 @@ fn get_dpi_factor((width_px, height_px): (u32, u32), (width_mm, height_mm): (u64
     const MIN_SCALE: f64 = 1.0;
     const MAX_SCALE: f64 = 20.0;
 
-    let dpi_factor =
-        ((ppmm * (QUANTIZE_STEP * MM_PER_INCH / BASE_DPI)).round() / QUANTIZE_STEP).max(MIN_SCALE);
+    let dpi_factor = ((ppmm * (QUANTIZE_STEP * MM_PER_INCH / BASE_DPI)).round() / QUANTIZE_STEP).max(MIN_SCALE);
 
-    let validated_factor = if dpi_factor <= MAX_SCALE {
-        dpi_factor
-    } else {
-        MIN_SCALE
-    };
+    let validated_factor = if dpi_factor <= MAX_SCALE { dpi_factor } else { MIN_SCALE };
 
     if valid_scale_factor(validated_factor as f32) {
         validated_factor as f32
     } else {
-        log::warn!(
-            "Calculated DPI factor {} is invalid, using 1.0",
-            validated_factor
-        );
+        log::warn!("Calculated DPI factor {} is invalid, using 1.0", validated_factor);
         1.0
     }
 }
@@ -2965,23 +2646,14 @@ mod tests {
         let extra: xproto::Atom = 13;
         let supported_text = [plain_utf8, plain];
 
-        let inline = ClientMessageEvent::new(
-            32,
-            destination,
-            enter,
-            [source, 5 << 24, plain, plain_utf8, uri_list],
-        );
-        let property =
-            ClientMessageEvent::new(32, destination, enter, [source, (5 << 24) | 1, 0, 0, 0]);
+        let inline = ClientMessageEvent::new(32, destination, enter, [source, 5 << 24, plain, plain_utf8, uri_list]);
+        let property = ClientMessageEvent::new(32, destination, enter, [source, (5 << 24) | 1, 0, 0, 0]);
 
         let reply = xproto::GetPropertyReply {
             format: 32,
             type_: AtomEnum::ATOM.into(),
             value_len: 4,
-            value: [plain, plain_utf8, uri_list, extra]
-                .into_iter()
-                .flat_map(u32::to_ne_bytes)
-                .collect(),
+            value: [plain, plain_utf8, uri_list, extra].into_iter().flat_map(u32::to_ne_bytes).collect(),
             ..Default::default()
         };
 
@@ -3002,15 +2674,11 @@ mod tests {
         let uri_list = 12;
         let unsupported = 20;
         let supported_text = [plain_utf8, plain];
-        for ([first, second, third], expected) in [
-            ([unsupported, plain, plain_utf8], plain),
-            ([unsupported, 0, 0], x11rb::NONE),
-        ] {
+        for ([first, second, third], expected) in
+            [([unsupported, plain, plain_utf8], plain), ([unsupported, 0, 0], x11rb::NONE)]
+        {
             let data = ClientMessageData::from([100, 5 << 24, first, second, third]);
-            assert_eq!(
-                xdnd_enter_atom(data, uri_list, &supported_text, |_| None),
-                expected
-            );
+            assert_eq!(xdnd_enter_atom(data, uri_list, &supported_text, |_| None), expected);
         }
     }
 
@@ -3022,16 +2690,8 @@ mod tests {
         // These fixtures compile layout names from local files, unlike server keymaps.
         let context = xkbc::Context::new(xkbc::CONTEXT_NO_FLAGS);
         assert!(!context.get_raw_ptr().is_null());
-        xkbc::Keymap::new_from_names(
-            &context,
-            "",
-            "pc105",
-            layouts,
-            variant,
-            None,
-            xkbc::COMPILE_NO_FLAGS,
-        )
-        .expect("test keymap should compile")
+        xkbc::Keymap::new_from_names(&context, "", "pc105", layouts, variant, None, xkbc::COMPILE_NO_FLAGS)
+            .expect("test keymap should compile")
     }
 
     // Returns a state where the second layout is active via a temporary
@@ -3057,17 +2717,11 @@ mod tests {
         let keymap = test_keymap("us");
         let server_state = xkbc::State::new(&keymap);
         // The "9" key on a US keyboard.
-        let keycode = keymap
-            .key_by_name("AE09")
-            .expect("test key should exist in the keymap");
+        let keycode = keymap.key_by_name("AE09").expect("test key should exist in the keymap");
 
         // Simulate pressing Shift+9 (which should produce "(").
         let key_event_state = xkb_state_for_key_event(&server_state, xproto::KeyButMask::SHIFT);
-        let keystroke = keystroke_from_xkb(
-            &key_event_state,
-            modifiers_from_state(xproto::KeyButMask::SHIFT),
-            keycode,
-        );
+        let keystroke = keystroke_from_xkb(&key_event_state, modifiers_from_state(xproto::KeyButMask::SHIFT), keycode);
 
         // Assert Shift+9 produces "(" on US layout.
         assert_eq!(keystroke.key, "(");
@@ -3081,17 +2735,13 @@ mod tests {
         let keymap = test_keymap("us");
         let server_state = xkbc::State::new(&keymap);
         // The "9" key on a US keyboard.
-        let keycode = keymap
-            .key_by_name("AE09")
-            .expect("test key should exist in the keymap");
+        let keycode = keymap.key_by_name("AE09").expect("test key should exist in the keymap");
 
         // Simulate Shift held down.
         let shifted_state = xkb_state_for_key_event(&server_state, xproto::KeyButMask::SHIFT);
         // Simulate Shift held down while also clicking the left mouse button.
-        let shifted_with_button_state = xkb_state_for_key_event(
-            &server_state,
-            xproto::KeyButMask::SHIFT | xproto::KeyButMask::BUTTON1,
-        );
+        let shifted_with_button_state =
+            xkb_state_for_key_event(&server_state, xproto::KeyButMask::SHIFT | xproto::KeyButMask::BUTTON1);
 
         // Assert the mouse button has no effect on modifier state.
         assert_eq!(
@@ -3099,10 +2749,7 @@ mod tests {
             shifted_state.serialize_mods(xkbc::STATE_MODS_EFFECTIVE)
         );
         // Assert both cases produce the same character.
-        assert_eq!(
-            shifted_with_button_state.key_get_utf8(keycode),
-            shifted_state.key_get_utf8(keycode)
-        );
+        assert_eq!(shifted_with_button_state.key_get_utf8(keycode), shifted_state.key_get_utf8(keycode));
     }
 
     #[test]
@@ -3113,9 +2760,7 @@ mod tests {
         // switch (holding a key), not a permanent toggle.
         let server_state = state_with_non_locked_layout(&keymap);
         // The "Q" key position, which produces a Cyrillic character in Russian layout.
-        let keycode = keymap
-            .key_by_name("AD01")
-            .expect("test key should exist in the keymap");
+        let keycode = keymap.key_by_name("AD01").expect("test key should exist in the keymap");
 
         let expected_text = server_state.key_get_utf8(keycode);
         let key_event_state = xkb_state_for_key_event(&server_state, xproto::KeyButMask::default());
@@ -3136,9 +2781,7 @@ mod tests {
         let keymap = test_keymap("us");
         let mut server_state = xkbc::State::new(&keymap);
         // The "A" key position on a US keyboard.
-        let keycode = keymap
-            .key_by_name("AC01")
-            .expect("'a' key should exist in the keymap");
+        let keycode = keymap.key_by_name("AC01").expect("'a' key should exist in the keymap");
 
         // Simulate the user having toggled CapsLock on (it's now permanently
         // active until pressed again).
@@ -3151,10 +2794,7 @@ mod tests {
         // Assert CapsLock is treated as a toggle (locked), not as a held key
         // (depressed). This distinction matters because XKB only applies
         // capitalization when CapsLock is in the "locked" state.
-        assert_eq!(
-            key_event_state.serialize_mods(xkbc::STATE_MODS_LOCKED) & lock_mod,
-            lock_mod,
-        );
+        assert_eq!(key_event_state.serialize_mods(xkbc::STATE_MODS_LOCKED) & lock_mod, lock_mod,);
         // Assert typing "a" with CapsLock on produces "A".
         assert_eq!(key_event_state.key_get_utf8(keycode), "A");
     }
@@ -3167,9 +2807,7 @@ mod tests {
         let keymap = test_keymap_with_variant("de", "neo");
         let server_state = xkbc::State::new(&keymap);
         // The key in the "Q" position, which produces "x" on Neo 2 base layer.
-        let keycode = keymap
-            .key_by_name("AD01")
-            .expect("test key should exist in the keymap");
+        let keycode = keymap.key_by_name("AD01").expect("test key should exist in the keymap");
 
         // Simulate holding CapsLock, which in Neo 2 activates the "level 3"
         // layer (mapped to the Mod5 modifier internally).
@@ -3187,9 +2825,7 @@ mod tests {
         // which activates it for only the next keypress and then deactivates.
         let keymap = test_keymap_with_variant("de", "neo");
         let mut server_state = xkbc::State::new(&keymap);
-        let keycode = keymap
-            .key_by_name("AD01")
-            .expect("test key should exist in the keymap");
+        let keycode = keymap.key_by_name("AD01").expect("test key should exist in the keymap");
 
         // Simulate the level 3 modifier being latched (one-shot active).
         let mod5 = u16::from(xproto::KeyButMask::MOD5) as xkbc::ModMask;
@@ -3200,10 +2836,7 @@ mod tests {
         // Assert the modifier stays classified as "latched" (one-shot) rather
         // than being reclassified as "depressed" (held down). This matters
         // because latched modifiers auto-deactivate after one keypress.
-        assert_eq!(
-            key_event_state.serialize_mods(xkbc::STATE_MODS_LATCHED) & mod5,
-            mod5,
-        );
+        assert_eq!(key_event_state.serialize_mods(xkbc::STATE_MODS_LATCHED) & mod5, mod5,);
         // Assert the latched level 3 still produces the ellipsis character.
         assert_eq!(key_event_state.key_get_utf8(keycode), "\u{2026}");
     }
@@ -3215,9 +2848,7 @@ mod tests {
         let keymap = test_keymap("de");
         let server_state = xkbc::State::new(&keymap);
         // The "7" key on the number row.
-        let keycode = keymap
-            .key_by_name("AE07")
-            .expect("'7' key should exist in the keymap");
+        let keycode = keymap.key_by_name("AE07").expect("'7' key should exist in the keymap");
 
         let key_event_state = xkb_state_for_key_event(&server_state, xproto::KeyButMask::default());
 
@@ -3232,9 +2863,7 @@ mod tests {
         // US + Russian dual-layout keyboard.
         let keymap = test_keymap("us,ru");
         let mut server_state = xkbc::State::new(&keymap);
-        let space = keymap
-            .key_by_name("SPCE")
-            .expect("space key should exist in the keymap");
+        let space = keymap.key_by_name("SPCE").expect("space key should exist in the keymap");
 
         // Simulate the user having switched to the Russian layout
         // (e.g. via a keyboard shortcut like Super+Space).
@@ -3255,9 +2884,7 @@ mod tests {
         let keymap = test_keymap("us");
         let server_state = xkbc::State::new(&keymap);
         // The "]" key on a US keyboard.
-        let bracket = keymap
-            .key_by_name("AD12")
-            .expect("']' key should exist in the keymap");
+        let bracket = keymap.key_by_name("AD12").expect("']' key should exist in the keymap");
 
         // Simulate a keyboard macro (e.g. from a ZMK/QMK firmware keyboard)
         // that sends Shift + "]" very rapidly. The modifier state notification
@@ -3279,21 +2906,12 @@ mod tests {
 
         // Simulate typing "a s d" with spaces in between, all without any
         // modifier keys held.
-        let keys: &[(&str, &str)] = &[
-            ("AC01", "a"),
-            ("SPCE", " "),
-            ("AC02", "s"),
-            ("SPCE", " "),
-            ("AC03", "d"),
-        ];
+        let keys: &[(&str, &str)] = &[("AC01", "a"), ("SPCE", " "), ("AC02", "s"), ("SPCE", " "), ("AC03", "d")];
 
         for &(key_name, expected_utf8) in keys {
-            let keycode = keymap
-                .key_by_name(key_name)
-                .expect("test key should exist in the keymap");
+            let keycode = keymap.key_by_name(key_name).expect("test key should exist in the keymap");
 
-            let key_event_state =
-                xkb_state_for_key_event(&server_state, xproto::KeyButMask::default());
+            let key_event_state = xkb_state_for_key_event(&server_state, xproto::KeyButMask::default());
 
             // Assert each key in the sequence produces the expected character
             // (no dropped or garbled input from state corruption).
@@ -3316,9 +2934,7 @@ mod tests {
         // US + Czech dual-layout keyboard.
         let keymap = test_keymap("us,cz");
         let mut server_state = xkbc::State::new(&keymap);
-        let space = keymap
-            .key_by_name("SPCE")
-            .expect("space key should exist in the keymap");
+        let space = keymap.key_by_name("SPCE").expect("space key should exist in the keymap");
 
         // Simulate the user having switched to the Czech layout.
         server_state.update_mask(0, 0, 0, 0, 0, 1);

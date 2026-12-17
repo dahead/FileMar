@@ -21,9 +21,8 @@ mod example_support;
 mod example {
     use futures::{StreamExt as _, channel::mpsc};
     use gpui::{
-        App, Context, FocusHandle, KeyBinding, KeyDownEvent, MouseButton, MouseMoveEvent,
-        NativeView, Pixels, Rgba, Task, TaskExt as _, Window, WindowOptions, actions, anchored,
-        deferred, div, point, prelude::*, px, rgb,
+        App, Context, FocusHandle, KeyBinding, KeyDownEvent, MouseButton, MouseMoveEvent, NativeView, Pixels, Rgba,
+        Task, TaskExt as _, Window, WindowOptions, actions, anchored, deferred, div, point, prelude::*, px, rgb,
     };
     use objc2::{
         class, msg_send,
@@ -155,8 +154,7 @@ mod example {
                 let web_view: Retained<AnyObject> = msg_send![web_view, init];
 
                 let configuration: Retained<AnyObject> = msg_send![&*web_view, configuration];
-                let content_controller: Retained<AnyObject> =
-                    msg_send![&*configuration, userContentController];
+                let content_controller: Retained<AnyObject> = msg_send![&*configuration, userContentController];
                 const AT_DOCUMENT_END: isize = 1;
                 let script: Allocated<AnyObject> = msg_send![class!(WKUserScript), alloc];
                 let script: Retained<AnyObject> = msg_send![
@@ -175,8 +173,7 @@ mod example {
                 // A web view fills the area its page has not painted yet with the
                 // system's text background, which shows as a sliver while it grows.
                 // Without it, the window's native view background shows there instead.
-                let draws_background: Retained<AnyObject> =
-                    msg_send![class!(NSNumber), numberWithBool: false];
+                let draws_background: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithBool: false];
                 let _: () = msg_send![
                     &*web_view,
                     setValue: &*draws_background,
@@ -221,31 +218,17 @@ mod example {
             }
         }
 
-        fn toggle_palette(
-            &mut self,
-            _: &TogglePalette,
-            window: &mut Window,
-            cx: &mut Context<Self>,
-        ) {
+        fn toggle_palette(&mut self, _: &TogglePalette, window: &mut Window, cx: &mut Context<Self>) {
             if self.focus_before_palette.is_some() {
                 self.dismiss_palette(&DismissPalette, window, cx);
                 return;
             }
-            self.focus_before_palette = Some(
-                window
-                    .focused(cx)
-                    .unwrap_or_else(|| self.text_box_focus.clone()),
-            );
+            self.focus_before_palette = Some(window.focused(cx).unwrap_or_else(|| self.text_box_focus.clone()));
             window.focus(&self.palette_focus, cx);
             cx.notify();
         }
 
-        fn dismiss_palette(
-            &mut self,
-            _: &DismissPalette,
-            window: &mut Window,
-            cx: &mut Context<Self>,
-        ) {
+        fn dismiss_palette(&mut self, _: &DismissPalette, window: &mut Window, cx: &mut Context<Self>) {
             if let Some(previous_focus) = self.focus_before_palette.take() {
                 window.focus(&previous_focus, cx);
                 cx.notify();
@@ -279,11 +262,7 @@ mod example {
                         .text_color(gpui::white())
                         .child("A GPUI palette over the page")
                         .child(
-                            div()
-                                .p_2()
-                                .rounded_md()
-                                .bg(rgb(0x323f4b))
-                                .child(format!("Typed: {}", self.palette_text)),
+                            div().p_2().rounded_md().bg(rgb(0x323f4b)).child(format!("Typed: {}", self.palette_text)),
                         )
                         .child(
                             div()
@@ -316,8 +295,7 @@ mod example {
                 .on_action(cx.listener(Self::dismiss_palette))
                 .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     if gpui::Focusable::focus_handle(&this.web_view, cx).is_focused(window) {
-                        this.keys_left_by_page
-                            .push(event.keystroke.unparse(gpui::OperatingSystem::Mac));
+                        this.keys_left_by_page.push(event.keystroke.unparse(gpui::OperatingSystem::Mac));
                         let excess = this.keys_left_by_page.len().saturating_sub(8);
                         this.keys_left_by_page.drain(..excess);
                         cx.notify();
@@ -349,11 +327,7 @@ mod example {
                                 .p_2()
                                 .rounded_md()
                                 .border_1()
-                                .border_color(if text_box_focused {
-                                    rgb(0x3e7bfa)
-                                } else {
-                                    rgb(0x9aa5b1)
-                                })
+                                .border_color(if text_box_focused { rgb(0x3e7bfa) } else { rgb(0x9aa5b1) })
                                 .bg(gpui::white())
                                 .child(format!("Click, then type: {}", self.text_box_text)),
                         )
@@ -364,11 +338,7 @@ mod example {
                                 .rounded_md()
                                 .bg(rgb(0xd9e2ec))
                                 .cursor_pointer()
-                                .child(if self.web_view_visible {
-                                    "Hide the web view"
-                                } else {
-                                    "Show the web view"
-                                })
+                                .child(if self.web_view_visible { "Hide the web view" } else { "Show the web view" })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.web_view_visible = !this.web_view_visible;
                                     cx.notify();
@@ -384,21 +354,14 @@ mod example {
                                 .child("Load the other page")
                                 .on_click(cx.listener(|this, _, _, _| {
                                     this.showing_other_page = !this.showing_other_page;
-                                    let page = if this.showing_other_page {
-                                        OTHER_PAGE
-                                    } else {
-                                        PAGE
-                                    };
+                                    let page = if this.showing_other_page { OTHER_PAGE } else { PAGE };
                                     // SAFETY: The web view is live, and listeners run on
                                     // the main thread.
                                     unsafe { load_page(&this.web_view_object, page) };
                                 })),
                         )
                         .child("cmd-shift-p toggles the palette, escape dismisses it.")
-                        .child(format!(
-                            "Keys the page left for GPUI: {}",
-                            self.keys_left_by_page.join(" ")
-                        )),
+                        .child(format!("Keys the page left for GPUI: {}", self.keys_left_by_page.join(" "))),
                 )
                 .child(
                     div()
@@ -421,13 +384,9 @@ mod example {
                         .flex_1()
                         .min_w_0()
                         .h_full()
-                        .when(self.web_view_visible, |this| {
-                            this.child(self.web_view.clone())
-                        }),
+                        .when(self.web_view_visible, |this| this.child(self.web_view.clone())),
                 )
-                .when(self.focus_before_palette.is_some(), |this| {
-                    this.child(self.render_palette(cx))
-                })
+                .when(self.focus_before_palette.is_some(), |this| this.child(self.render_palette(cx)))
                 // The web view blocks the mouse from everything behind it, so the
                 // drag is followed by an element in front of it.
                 .when(self.resizing_sidebar, |this| {
@@ -475,12 +434,7 @@ mod example {
     fn background_reporter(sender: mpsc::UnboundedSender<String>) -> Retained<AnyObject> {
         const SENDER: &CStr = c"sender";
 
-        extern "C" fn received(
-            this: &AnyObject,
-            _: Sel,
-            _: *mut AnyObject,
-            message: *mut AnyObject,
-        ) {
+        extern "C" fn received(this: &AnyObject, _: Sel, _: *mut AnyObject, message: *mut AnyObject) {
             let Some(sender) = this.class().instance_variable(SENDER) else {
                 return;
             };
@@ -501,9 +455,8 @@ mod example {
 
         static CLASS: OnceLock<&'static AnyClass> = OnceLock::new();
         let class = CLASS.get_or_init(|| {
-            let mut builder =
-                ClassBuilder::new(c"NativeViewExampleBackgroundReporter", class!(NSObject))
-                    .expect("the class is only registered here");
+            let mut builder = ClassBuilder::new(c"NativeViewExampleBackgroundReporter", class!(NSObject))
+                .expect("the class is only registered here");
             builder.add_ivar::<*mut c_void>(SENDER);
             // SAFETY: The function matches the signature of
             // `-userContentController:didReceiveScriptMessage:`.
@@ -521,8 +474,7 @@ mod example {
             let reporter: Allocated<AnyObject> = msg_send![*class, alloc];
             let reporter: Retained<AnyObject> = msg_send![reporter, init];
             if let Some(ivar) = class.instance_variable(SENDER) {
-                ivar.load_ptr::<*mut c_void>(&reporter)
-                    .write(Box::into_raw(Box::new(sender)).cast());
+                ivar.load_ptr::<*mut c_void>(&reporter).write(Box::into_raw(Box::new(sender)).cast());
             }
             reporter
         }
@@ -531,9 +483,7 @@ mod example {
     /// Parses the `rgb(r, g, b)` and `rgba(r, g, b, a)` forms that computed styles use.
     fn parse_css_color(text: &str) -> Option<Rgba> {
         let components = text.split_once('(')?.1.strip_suffix(')')?;
-        let mut components = components
-            .split(',')
-            .map(|component| component.trim().parse::<f32>().ok());
+        let mut components = components.split(',').map(|component| component.trim().parse::<f32>().ok());
         Some(Rgba {
             r: components.next()?? / 255.,
             g: components.next()?? / 255.,
@@ -551,10 +501,8 @@ mod example {
                 KeyBinding::new("cmd-shift-p", TogglePalette, None),
                 KeyBinding::new("escape", DismissPalette, None),
             ]);
-            cx.open_window(WindowOptions::default(), |window, cx| {
-                cx.new(|cx| Example::new(window, cx))
-            })
-            .detach_and_log_err(cx);
+            cx.open_window(WindowOptions::default(), |window, cx| cx.new(|cx| Example::new(window, cx)))
+                .detach_and_log_err(cx);
             cx.activate(true);
         });
     }

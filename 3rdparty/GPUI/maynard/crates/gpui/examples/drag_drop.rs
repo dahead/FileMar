@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, Half, Hsla, Pixels, Point, Window, WindowBounds, WindowOptions, div,
-    prelude::*, px, rgb, size,
+    App, Bounds, Context, Half, Hsla, Pixels, Point, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
+    size,
 };
 use gpui_platform::application;
 
@@ -18,11 +18,7 @@ struct DragInfo {
 
 impl DragInfo {
     fn new(ix: usize, color: Hsla) -> Self {
-        Self {
-            ix,
-            color,
-            position: Point::default(),
-        }
+        Self { ix, color, position: Point::default() }
     }
 
     fn position(mut self, pos: Point<Pixels>) -> Self {
@@ -35,22 +31,19 @@ impl Render for DragInfo {
     fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
         let size = gpui::size(px(120.), px(50.));
 
-        div()
-            .pl(self.position.x - size.width.half())
-            .pt(self.position.y - size.height.half())
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .items_center()
-                    .w(size.width)
-                    .h(size.height)
-                    .bg(self.color.opacity(0.5))
-                    .text_color(gpui::white())
-                    .text_xs()
-                    .shadow_md()
-                    .child(format!("Item {}", self.ix)),
-            )
+        div().pl(self.position.x - size.width.half()).pt(self.position.y - size.height.half()).child(
+            div()
+                .flex()
+                .justify_center()
+                .items_center()
+                .w(size.width)
+                .h(size.height)
+                .bg(self.color.opacity(0.5))
+                .text_color(gpui::white())
+                .text_xs()
+                .shadow_md()
+                .child(format!("Item {}", self.ix)),
+        )
     }
 }
 
@@ -78,35 +71,25 @@ impl Render for DragDrop {
             .items_center()
             .text_color(rgb(0x333333))
             .child(div().text_xl().text_center().child("Drop & Drop"))
-            .child(
-                div()
-                    .w_full()
-                    .mb_10()
-                    .justify_center()
-                    .flex()
-                    .flex_row()
-                    .gap_4()
-                    .items_center()
-                    .children(items.into_iter().enumerate().map(|(ix, color)| {
-                        let drag_info = DragInfo::new(ix, color);
+            .child(div().w_full().mb_10().justify_center().flex().flex_row().gap_4().items_center().children(
+                items.into_iter().enumerate().map(|(ix, color)| {
+                    let drag_info = DragInfo::new(ix, color);
 
-                        div()
-                            .id(("item", ix))
-                            .size_32()
-                            .flex()
-                            .justify_center()
-                            .items_center()
-                            .border_2()
-                            .border_color(color)
-                            .text_color(color)
-                            .cursor_move()
-                            .hover(|this| this.bg(color.opacity(0.2)))
-                            .child(format!("Item ({})", ix))
-                            .on_drag(drag_info, |info: &DragInfo, position, _, cx| {
-                                cx.new(|_| info.position(position))
-                            })
-                    })),
-            )
+                    div()
+                        .id(("item", ix))
+                        .size_32()
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .border_2()
+                        .border_color(color)
+                        .text_color(color)
+                        .cursor_move()
+                        .hover(|this| this.bg(color.opacity(0.2)))
+                        .child(format!("Item ({})", ix))
+                        .on_drag(drag_info, |info: &DragInfo, position, _, cx| cx.new(|_| info.position(position)))
+                }),
+            ))
             .child(
                 div()
                     .id("drop-target")
@@ -133,10 +116,7 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(800.), px(600.0)), cx);
         cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |_, cx| cx.new(|_| DragDrop::new()),
         )
         .detach_and_log_err(cx);

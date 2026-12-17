@@ -33,9 +33,7 @@ impl ImageFormat {
         if !kind.eq_ignore_ascii_case("image")
             || subtype.len() > 127
             || !subtype.as_bytes().first()?.is_ascii_alphanumeric()
-            || !subtype
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"!#$&-^_.+".contains(&byte))
+            || !subtype.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"!#$&-^_.+".contains(&byte))
         {
             return None;
         }
@@ -153,10 +151,7 @@ impl ClipboardImagePreferences {
 
     /// Lower ranks are preferred. Unlisted formats share the last rank.
     pub fn rank(&self, format: &ImageFormat) -> usize {
-        self.0
-            .iter()
-            .position(|candidate| candidate == format)
-            .unwrap_or(self.0.len())
+        self.0.iter().position(|candidate| candidate == format).unwrap_or(self.0.len())
     }
 }
 
@@ -175,35 +170,12 @@ mod tests {
     fn image_mime_types_are_canonical_and_open_ended() {
         let format = ImageFormat::from_mime_type("IMAGE/vnd.Example+Raster; version=1").unwrap();
         assert_eq!(format.mime_type(), "image/vnd.example+raster");
-        assert_eq!(
-            ImageFormat::from_mime_type("image/JPG"),
-            Some(ImageFormat::JPEG)
-        );
-        assert_eq!(
-            ImageFormat::from_mime_type("image/tif"),
-            Some(ImageFormat::TIFF)
-        );
-        assert_eq!(
-            ImageFormat::from_mime_type("image/x-icon"),
-            Some(ImageFormat::ICO)
-        );
-        assert_eq!(
-            ImageFormat::from_mime_type("image/svg+xml;charset=utf-8"),
-            Some(ImageFormat::SVG)
-        );
-        for invalid in [
-            "text/plain",
-            "image/*",
-            "image/",
-            "image/.bad",
-            "image/a/b",
-            "image/a b",
-            "image/a\0b",
-        ] {
-            assert!(
-                ImageFormat::from_mime_type(invalid).is_none(),
-                "{invalid:?}"
-            );
+        assert_eq!(ImageFormat::from_mime_type("image/JPG"), Some(ImageFormat::JPEG));
+        assert_eq!(ImageFormat::from_mime_type("image/tif"), Some(ImageFormat::TIFF));
+        assert_eq!(ImageFormat::from_mime_type("image/x-icon"), Some(ImageFormat::ICO));
+        assert_eq!(ImageFormat::from_mime_type("image/svg+xml;charset=utf-8"), Some(ImageFormat::SVG));
+        for invalid in ["text/plain", "image/*", "image/", "image/.bad", "image/a/b", "image/a b", "image/a\0b"] {
+            assert!(ImageFormat::from_mime_type(invalid).is_none(), "{invalid:?}");
         }
     }
 
@@ -219,10 +191,7 @@ mod tests {
     fn clipboard_preferences_rank_but_do_not_filter_formats() {
         let jxl = ImageFormat::from_mime_type("image/jxl").unwrap();
         let prefs = ClipboardImagePreferences::new(&[jxl.clone(), ImageFormat::TIFF, jxl.clone()]);
-        assert_eq!(
-            &prefs.formats()[..3],
-            &[jxl, ImageFormat::TIFF, ImageFormat::PNG]
-        );
+        assert_eq!(&prefs.formats()[..3], &[jxl, ImageFormat::TIFF, ImageFormat::PNG]);
         assert_eq!(prefs.formats().len(), BUILT_INS.len() + 1);
         let unlisted = ImageFormat::from_mime_type("image/custom").unwrap();
         assert!(prefs.rank(&ImageFormat::PNG) < prefs.rank(&unlisted));

@@ -17,9 +17,9 @@ use futures::{
     channel::{mpsc, oneshot},
 };
 use gpui::{
-    AnyWindowHandle, AppLifecyclePhase, ClipboardItem, CursorStyle, ForegroundExecutor,
-    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformTextSystem,
-    PlatformWindow, PowerMode, Result, Task, ThermalState, WindowAppearance, WindowParams,
+    AnyWindowHandle, AppLifecyclePhase, ClipboardItem, CursorStyle, ForegroundExecutor, PathPromptOptions, Platform,
+    PlatformDisplay, PlatformKeyboardLayout, PlatformTextSystem, PlatformWindow, PowerMode, Result, Task, ThermalState,
+    WindowAppearance, WindowParams,
 };
 use gpui_platform_apple::{
     AppleDispatcher, keychain, main_thread_marker,
@@ -30,8 +30,8 @@ use objc2_foundation::{
     NSBundle, NSDictionary, NSNotification, NSNotificationCenter, NSObjectProtocol, NSString, NSURL,
 };
 use objc2_ui_kit::{
-    UIApplication, UIPasteboard, UIScreenModeDidChangeNotification, UITraitEnvironment,
-    UIUserInterfaceStyle, UIViewController,
+    UIApplication, UIPasteboard, UIScreenModeDidChangeNotification, UITraitEnvironment, UIUserInterfaceStyle,
+    UIViewController,
 };
 #[allow(deprecated)]
 // Match UIScreen enumeration, including displays without a connected scene.
@@ -66,8 +66,7 @@ impl IosPlatform {
     pub fn new() -> Self {
         let foreground_executor = ForegroundExecutor::new(Arc::new(AppleDispatcher::new()));
 
-        let text_system: Arc<dyn PlatformTextSystem> =
-            Arc::new(gpui_platform_apple::AppleTextSystem::new());
+        let text_system: Arc<dyn PlatformTextSystem> = Arc::new(gpui_platform_apple::AppleTextSystem::new());
 
         let state = Rc::new(IosPlatformState {
             application: IosApplicationState::default(),
@@ -89,13 +88,15 @@ impl IosPlatform {
         // current native callback has unwound, as with thermal notifications.
         #[allow(deprecated)] // Screen enumeration is independent of our single connected scene.
         unsafe {
-            for name in [
-                UIScreenDidConnectNotification,
-                UIScreenDidDisconnectNotification,
-                UIScreenModeDidChangeNotification,
-            ] {
-                let observer = NSNotificationCenter::defaultCenter()
-                    .addObserverForName_object_queue_usingBlock(Some(name), None, None, &block);
+            for name in
+                [UIScreenDidConnectNotification, UIScreenDidDisconnectNotification, UIScreenModeDidChangeNotification]
+            {
+                let observer = NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+                    Some(name),
+                    None,
+                    None,
+                    &block,
+                );
                 state.display_observers.borrow_mut().push(observer);
             }
         }
@@ -114,17 +115,11 @@ impl IosPlatform {
     fn root_view_controller(&self) -> Option<Retained<UIViewController>> {
         let window = if let Some(scene) = self.0.application.window_scene() {
             let windows = scene.windows();
-            windows
-                .iter()
-                .find(|window| window.isKeyWindow())
-                .or_else(|| windows.firstObject())
+            windows.iter().find(|window| window.isKeyWindow()).or_else(|| windows.firstObject())
         } else {
             // Legacy hosts can create a GPUI window without supplying a scene.
             #[allow(deprecated)]
-            UIApplication::sharedApplication(
-                main_thread_marker().expect("UIKit requires the main thread"),
-            )
-            .keyWindow()
+            UIApplication::sharedApplication(main_thread_marker().expect("UIKit requires the main thread")).keyWindow()
         }?;
         window.rootViewController()
     }
@@ -159,9 +154,7 @@ impl IosPlatform {
 
     fn open_url_with_system(url: &NSURL) {
         unsafe {
-            let app = UIApplication::sharedApplication(
-                main_thread_marker().expect("UIKit requires the main thread"),
-            );
+            let app = UIApplication::sharedApplication(main_thread_marker().expect("UIKit requires the main thread"));
             app.openURL_options_completionHandler(url, &NSDictionary::new(), None);
         }
     }
@@ -182,10 +175,7 @@ impl PlatformKeyboardLayout for IosKeyboardLayout {
 
 impl Platform for IosPlatform {
     fn platform_info(&self) -> gpui::PlatformInfo {
-        gpui::PlatformInfo {
-            os: gpui::OperatingSystem::Ios,
-            target: gpui::PlatformTarget::Native,
-        }
+        gpui::PlatformInfo { os: gpui::OperatingSystem::Ios, target: gpui::PlatformTarget::Native }
     }
 
     fn on_displays_changed(&self, callback: Box<dyn FnMut()>) {
@@ -224,9 +214,7 @@ impl Platform for IosPlatform {
     }
 
     fn displays(&self) -> Vec<Rc<dyn PlatformDisplay>> {
-        IosDisplay::all()
-            .map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>)
-            .collect()
+        IosDisplay::all().map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>).collect()
     }
 
     fn primary_display(&self) -> Option<Rc<dyn PlatformDisplay>> {
@@ -239,11 +227,7 @@ impl Platform for IosPlatform {
         None
     }
 
-    fn open_window(
-        &self,
-        handle: AnyWindowHandle,
-        options: WindowParams,
-    ) -> anyhow::Result<Box<dyn PlatformWindow>> {
+    fn open_window(&self, handle: AnyWindowHandle, options: WindowParams) -> anyhow::Result<Box<dyn PlatformWindow>> {
         let window_bounds = options.window_bounds;
         let window = Box::new(IosWindow::new(handle, options, &self.0)?);
         window.register();
@@ -298,15 +282,9 @@ impl Platform for IosPlatform {
         Task::ready(Ok(()))
     }
 
-    fn prompt_for_paths(
-        &self,
-        _options: PathPromptOptions,
-    ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
+    fn prompt_for_paths(&self, _options: PathPromptOptions) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
         let (tx, rx) = oneshot::channel();
-        if tx
-            .send(Err(anyhow!("File picker not yet implemented for iOS")))
-            .is_err()
-        {
+        if tx.send(Err(anyhow!("File picker not yet implemented for iOS"))).is_err() {
             log::debug!("GPUI iOS: File picker receiver was dropped");
         }
         rx
@@ -318,10 +296,7 @@ impl Platform for IosPlatform {
         _suggested_name: Option<&str>,
     ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
         let (tx, rx) = oneshot::channel();
-        if tx
-            .send(Err(anyhow!("Save dialog not yet implemented for iOS")))
-            .is_err()
-        {
+        if tx.send(Err(anyhow!("Save dialog not yet implemented for iOS"))).is_err() {
             log::debug!("GPUI iOS: Save dialog receiver was dropped");
         }
         rx
@@ -347,9 +322,7 @@ impl Platform for IosPlatform {
     }
 
     fn prevent_idle_sleep(&self, _reason: &str) -> Task<Result<gpui::ActivityGuard>> {
-        Task::ready(Err(anyhow!(
-            "Idle sleep prevention is not implemented for iOS"
-        )))
+        Task::ready(Err(anyhow!("Idle sleep prevention is not implemented for iOS")))
     }
 
     fn on_app_lifecycle(&self, callback: Box<dyn FnMut(AppLifecyclePhase)>) {
@@ -361,9 +334,7 @@ impl Platform for IosPlatform {
     }
 
     fn app_path(&self) -> Result<PathBuf> {
-        Ok(PathBuf::from(
-            NSBundle::mainBundle().bundlePath().to_string(),
-        ))
+        Ok(PathBuf::from(NSBundle::mainBundle().bundlePath().to_string()))
     }
 
     fn path_for_auxiliary_executable(&self, name: &str) -> Result<PathBuf> {
@@ -394,9 +365,7 @@ impl Platform for IosPlatform {
 
     fn read_from_clipboard(&self) -> Option<ClipboardItem> {
         let pasteboard = UIPasteboard::generalPasteboard();
-        Some(ClipboardItem::new_string(
-            unsafe { pasteboard.string() }?.to_string(),
-        ))
+        Some(ClipboardItem::new_string(unsafe { pasteboard.string() }?.to_string()))
     }
 
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>> {
@@ -411,18 +380,12 @@ impl Platform for IosPlatform {
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
         let url = url.to_string();
-        self.0
-            .foreground_executor
-            .background_executor()
-            .spawn(async move { Ok(keychain::read_credentials(&url)?) })
+        self.0.foreground_executor.background_executor().spawn(async move { Ok(keychain::read_credentials(&url)?) })
     }
 
     fn delete_credentials(&self, url: &str) -> Task<Result<()>> {
         let url = url.to_string();
-        self.0
-            .foreground_executor
-            .background_executor()
-            .spawn(async move { Ok(keychain::delete_credentials(&url)?) })
+        self.0.foreground_executor.background_executor().spawn(async move { Ok(keychain::delete_credentials(&url)?) })
     }
 
     fn on_keyboard_layout_change(&self, _callback: Box<dyn FnMut()>) {
@@ -466,11 +429,7 @@ impl Drop for IosPlatformState {
 unsafe extern "C" {}
 
 objc2::extern_class!(
-    #[unsafe(super(
-        UIViewController,
-        objc2_ui_kit::UIResponder,
-        objc2_foundation::NSObject
-    ))]
+    #[unsafe(super(UIViewController, objc2_ui_kit::UIResponder, objc2_foundation::NSObject))]
     #[thread_kind = MainThreadOnly]
     struct SFSafariViewController;
 );

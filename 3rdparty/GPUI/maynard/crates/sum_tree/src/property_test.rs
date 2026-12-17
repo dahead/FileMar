@@ -13,9 +13,7 @@ where
     type Strategy = BoxedStrategy<Self>;
 
     fn arbitrary_with((): Self::Parameters) -> Self::Strategy {
-        any::<Vec<T>>()
-            .prop_map(|vec| SumTree::from_iter(vec, ()))
-            .boxed()
+        any::<Vec<T>>().prop_map(|vec| SumTree::from_iter(vec, ())).boxed()
     }
 }
 

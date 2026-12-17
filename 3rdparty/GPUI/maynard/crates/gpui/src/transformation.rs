@@ -1,6 +1,6 @@
 use crate::{
-    Bounds, Pixels, Point, Radians, ScaledPixels, Size, ease_in_out, ease_out_quint, heartbeat,
-    linear, point, px, quadratic, radians, size,
+    Bounds, Pixels, Point, Radians, ScaledPixels, Size, ease_in_out, ease_out_quint, heartbeat, linear, point, px,
+    quadratic, radians, size,
 };
 use gpui_util::canonical_float_bits;
 use std::{f32::consts::TAU, time::Duration};
@@ -18,14 +18,9 @@ pub struct TransformationMatrix {
 
 impl PartialEq for TransformationMatrix {
     fn eq(&self, other: &Self) -> bool {
-        let Self {
-            rotation_scale,
-            translation,
-        } = self;
+        let Self { rotation_scale, translation } = self;
         rotation_scale.map(|row| row.map(canonical_float_bits))
-            == other
-                .rotation_scale
-                .map(|row| row.map(canonical_float_bits))
+            == other.rotation_scale.map(|row| row.map(canonical_float_bits))
             && translation.map(canonical_float_bits) == other.translation.map(canonical_float_bits)
     }
 }
@@ -35,37 +30,25 @@ impl Eq for TransformationMatrix {}
 impl TransformationMatrix {
     /// The unit matrix, has no effect.
     pub fn unit() -> Self {
-        Self {
-            rotation_scale: [[1.0, 0.0], [0.0, 1.0]],
-            translation: [0.0, 0.0],
-        }
+        Self { rotation_scale: [[1.0, 0.0], [0.0, 1.0]], translation: [0.0, 0.0] }
     }
 
     /// Move the origin by a given point
     pub fn translate(self, point: Point<ScaledPixels>) -> Self {
-        self.compose(Self {
-            rotation_scale: [[1.0, 0.0], [0.0, 1.0]],
-            translation: [point.x.0, point.y.0],
-        })
+        self.compose(Self { rotation_scale: [[1.0, 0.0], [0.0, 1.0]], translation: [point.x.0, point.y.0] })
     }
 
     /// Clockwise rotation in radians around the origin
     pub fn rotate(self, angle: Radians) -> Self {
         self.compose(Self {
-            rotation_scale: [
-                [angle.0.cos(), -angle.0.sin()],
-                [angle.0.sin(), angle.0.cos()],
-            ],
+            rotation_scale: [[angle.0.cos(), -angle.0.sin()], [angle.0.sin(), angle.0.cos()]],
             translation: [0.0, 0.0],
         })
     }
 
     /// Scale around the origin
     pub fn scale(self, size: Size<f32>) -> Self {
-        self.compose(Self {
-            rotation_scale: [[size.width, 0.0], [0.0, size.height]],
-            translation: [0.0, 0.0],
-        })
+        self.compose(Self { rotation_scale: [[size.width, 0.0], [0.0, size.height]], translation: [0.0, 0.0] })
     }
 
     /// Perform matrix multiplication with another transformation
@@ -110,13 +93,7 @@ impl TransformationMatrix {
         }
         let [[xx, xy], [yx, yy]] = self.rotation_scale;
         let [translate_x, translate_y] = self.translation;
-        let corners = [
-            bounds.origin,
-            bounds.top_right(),
-            bounds.bottom_left(),
-            bounds.bottom_right(),
-        ]
-        .map(|corner| {
+        let corners = [bounds.origin, bounds.top_right(), bounds.bottom_left(), bounds.bottom_right()].map(|corner| {
             Point::new(
                 ScaledPixels(xx * corner.x.0 + xy * corner.y.0 + translate_x),
                 ScaledPixels(yx * corner.x.0 + yy * corner.y.0 + translate_y),
@@ -158,47 +135,30 @@ pub struct Transformation {
 
 impl Default for Transformation {
     fn default() -> Self {
-        Self {
-            scale: size(1.0, 1.0),
-            translate: point(px(0.0), px(0.0)),
-            rotate: radians(0.0),
-            alpha: 1.0,
-        }
+        Self { scale: size(1.0, 1.0), translate: point(px(0.0), px(0.0)), rotate: radians(0.0), alpha: 1.0 }
     }
 }
 
 impl Transformation {
     /// Create a new Transformation with the specified scale along each axis.
     pub fn scale(scale: Size<f32>) -> Self {
-        Self {
-            scale,
-            ..Self::default()
-        }
+        Self { scale, ..Self::default() }
     }
 
     /// Create a new Transformation with the specified translation.
     pub fn translate(translate: Point<Pixels>) -> Self {
-        Self {
-            translate,
-            ..Self::default()
-        }
+        Self { translate, ..Self::default() }
     }
 
     /// Create a new Transformation with the specified rotation in radians.
     pub fn rotate(rotate: impl Into<Radians>) -> Self {
         let rotate = rotate.into();
-        Self {
-            rotate,
-            ..Self::default()
-        }
+        Self { rotate, ..Self::default() }
     }
 
     /// Create a new Transformation that multiplies the SVG's alpha by `alpha`.
     pub fn alpha(alpha: f32) -> Self {
-        Self {
-            alpha,
-            ..Self::default()
-        }
+        Self { alpha, ..Self::default() }
     }
 
     /// Update the alpha factor of this transformation. Unlike an element's
@@ -230,11 +190,7 @@ impl Transformation {
         self
     }
 
-    pub(crate) fn into_matrix(
-        self,
-        center: Point<Pixels>,
-        scale_factor: f32,
-    ) -> TransformationMatrix {
+    pub(crate) fn into_matrix(self, center: Point<Pixels>, scale_factor: f32) -> TransformationMatrix {
         //Note: if you read this as a sequence of matrix multiplications, start from the bottom
         TransformationMatrix::unit()
             .translate(center.scale(scale_factor) + self.translate.scale(scale_factor))
@@ -312,9 +268,7 @@ impl TimedTransformation {
     /// Create a timed transformation that turns `from` clockwise, one full
     /// turn per `period`.
     pub fn rotation(period: Duration, from: Transformation) -> Self {
-        Self::new(period)
-            .from(from)
-            .to(from.with_rotation(radians(from.rotate.0 + TAU)))
+        Self::new(period).from(from).to(from.with_rotation(radians(from.rotate.0 + TAU)))
     }
 
     pub(crate) fn initial(&self) -> Transformation {
@@ -397,15 +351,13 @@ impl TimedTransformation {
         if period_nanos == 0 {
             return self.from;
         }
-        let mut delta = Duration::from_nanos((elapsed.as_nanos() % period_nanos) as u64)
-            .as_secs_f32()
-            / self.period.as_secs_f32();
+        let mut delta =
+            Duration::from_nanos((elapsed.as_nanos() % period_nanos) as u64).as_secs_f32() / self.period.as_secs_f32();
         if self.alternate {
             delta = 1.0 - (2.0 * delta - 1.0).abs();
         }
 
-        let interpolate =
-            |from: f32, to: f32, easing: Easing| from + (to - from) * easing.apply(delta);
+        let interpolate = |from: f32, to: f32, easing: Easing| from + (to - from) * easing.apply(delta);
         let (from, to) = (self.from, self.to);
         Transformation {
             scale: size(
@@ -413,22 +365,10 @@ impl TimedTransformation {
                 interpolate(from.scale.height, to.scale.height, self.scale_easing),
             ),
             translate: point(
-                px(interpolate(
-                    from.translate.x.0,
-                    to.translate.x.0,
-                    self.translation_easing,
-                )),
-                px(interpolate(
-                    from.translate.y.0,
-                    to.translate.y.0,
-                    self.translation_easing,
-                )),
+                px(interpolate(from.translate.x.0, to.translate.x.0, self.translation_easing)),
+                px(interpolate(from.translate.y.0, to.translate.y.0, self.translation_easing)),
             ),
-            rotate: radians(interpolate(
-                from.rotate.0,
-                to.rotate.0,
-                self.rotation_easing,
-            )),
+            rotate: radians(interpolate(from.rotate.0, to.rotate.0, self.rotation_easing)),
             alpha: interpolate(from.alpha, to.alpha, self.alpha_easing),
         }
     }
@@ -437,8 +377,6 @@ impl TimedTransformation {
 impl From<Transformation> for TimedTransformation {
     /// A timed transformation that stays at `transformation`.
     fn from(transformation: Transformation) -> Self {
-        Self::new(Duration::ZERO)
-            .from(transformation)
-            .to(transformation)
+        Self::new(Duration::ZERO).from(transformation).to(transformation)
     }
 }

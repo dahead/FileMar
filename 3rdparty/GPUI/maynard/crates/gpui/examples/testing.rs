@@ -12,8 +12,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, FocusHandle, Focusable, Render, Task, Window, WindowBounds,
-    WindowOptions, actions, div, prelude::*, px, rgb, size,
+    App, Bounds, Context, FocusHandle, Focusable, Render, Task, Window, WindowBounds, WindowOptions, actions, div,
+    prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -36,11 +36,7 @@ impl Counter {
             this.count = 999;
         });
 
-        Self {
-            count: 0,
-            focus_handle: cx.focus_handle(),
-            _subscription: subscription,
-        }
+        Self { count: 0, focus_handle: cx.focus_handle(), _subscription: subscription }
     }
 
     fn increment(&mut self, _: &Increment, _window: &mut Window, cx: &mut Context<Self>) {
@@ -98,12 +94,7 @@ impl Render for Counter {
             .size_full()
             .justify_center()
             .items_center()
-            .child(
-                div()
-                    .text_3xl()
-                    .text_color(rgb(0xcdd6f4))
-                    .child(format!("{}", self.count)),
-            )
+            .child(div().text_3xl().text_color(rgb(0xcdd6f4)).child(format!("{}", self.count)))
             .child(
                 div()
                     .flex()
@@ -118,9 +109,7 @@ impl Render for Counter {
                             .rounded_md()
                             .cursor_pointer()
                             .text_color(rgb(0xcdd6f4))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.decrement(&Decrement, window, cx)
-                            }))
+                            .on_click(cx.listener(|this, _, window, cx| this.decrement(&Decrement, window, cx)))
                             .child("−"),
                     )
                     .child(
@@ -133,9 +122,7 @@ impl Render for Counter {
                             .rounded_md()
                             .cursor_pointer()
                             .text_color(rgb(0xcdd6f4))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.increment(&Increment, window, cx)
-                            }))
+                            .on_click(cx.listener(|this, _, window, cx| this.increment(&Increment, window, cx)))
                             .child("+"),
                     ),
             )
@@ -174,12 +161,7 @@ impl Render for Counter {
                             .child("Reload"),
                     ),
             )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(rgb(0x6c7086))
-                    .child("Press ↑/↓ or click buttons"),
-            )
+            .child(div().text_sm().text_color(rgb(0x6c7086)).child("Press ↑/↓ or click buttons"))
     }
 }
 
@@ -195,10 +177,7 @@ fn run_example() {
 
         let bounds = Bounds::centered(None, size(px(300.), px(200.)), cx);
         cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
+            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
             |window, cx| {
                 let counter = cx.new(|cx| Counter::new(cx));
                 counter.focus_handle(cx).focus(window, cx);
@@ -248,10 +227,7 @@ mod tests {
         });
 
         let count_after_update = counter.read_with(cx, |counter, _| counter.count);
-        assert_eq!(
-            count_after_update, 999,
-            "Side effects should run after update completes"
-        );
+        assert_eq!(count_after_update, 999, "Side effects should run after update completes");
     }
 
     /// Tests which involve the window require you to construct a VisualTestContext.
@@ -259,10 +235,7 @@ mod tests {
     /// call, so you can test render-dependent behavior.
     #[gpui::test]
     async fn test_counter_in_window(cx: &mut TestAppContext) {
-        let window = cx
-            .update(|cx| cx.open_window(Default::default(), |_, cx| cx.new(Counter::new)))
-            .await
-            .unwrap();
+        let window = cx.update(|cx| cx.open_window(Default::default(), |_, cx| cx.new(Counter::new))).await.unwrap();
 
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         let counter = window.root(&mut cx).unwrap();
@@ -275,10 +248,7 @@ mod tests {
         });
 
         let count_after = counter.read_with(&cx, |counter, _| counter.count);
-        assert_eq!(
-            count_after, 1,
-            "Action dispatched via focus handle should increment"
-        );
+        assert_eq!(count_after, 1, "Action dispatched via focus handle should increment");
     }
 
     /// GPUI tests can also be async, simply add the async keyword before the test.
@@ -334,10 +304,7 @@ mod tests {
     /// GPUI also provides support for property testing, via the iterations flag
     #[gpui::test(iterations = 10)]
     async fn test_counter_random_operations(cx: &mut TestAppContext, mut rng: StdRng) {
-        let window = cx
-            .update(|cx| cx.open_window(Default::default(), |_, cx| cx.new(Counter::new)))
-            .await
-            .unwrap();
+        let window = cx.update(|cx| cx.open_window(Default::default(), |_, cx| cx.new(Counter::new))).await.unwrap();
         let mut cx = VisualTestContext::from_window(window.into(), cx);
 
         let counter = cx.new(|cx| Counter::new(cx));
@@ -347,22 +314,15 @@ mod tests {
         for _ in 0..100 {
             if rng.random_bool(0.5) {
                 expected += 1;
-                counter.update_in(&mut cx, |counter, window, cx| {
-                    counter.increment(&Increment, window, cx)
-                });
+                counter.update_in(&mut cx, |counter, window, cx| counter.increment(&Increment, window, cx));
             } else {
                 expected -= 1;
-                counter.update_in(&mut cx, |counter, window, cx| {
-                    counter.decrement(&Decrement, window, cx)
-                });
+                counter.update_in(&mut cx, |counter, window, cx| counter.decrement(&Decrement, window, cx));
             }
         }
 
         let actual = counter.read_with(&cx, |counter, _| counter.count);
-        assert_eq!(
-            actual, expected,
-            "Counter should match expected after random ops"
-        );
+        assert_eq!(actual, expected, "Counter should match expected after random ops");
     }
 
     /// Now, all of those tests are good, but GPUI also provides strong support for testing distributed systems.
@@ -395,17 +355,11 @@ mod tests {
             }
 
             fn a_client(&self) -> NetworkClient {
-                NetworkClient {
-                    network: self.clone(),
-                    is_a: true,
-                }
+                NetworkClient { network: self.clone(), is_a: true }
             }
 
             fn b_client(&self) -> NetworkClient {
-                NetworkClient {
-                    network: self.clone(),
-                    is_a: false,
-                }
+                NetworkClient { network: self.clone(), is_a: false }
             }
         }
 
@@ -430,11 +384,7 @@ mod tests {
 
             fn receive_all(&self) -> Vec<i32> {
                 let mut network = self.network.state.lock().unwrap();
-                if self.is_a {
-                    network.a_to_b.drain(..).collect()
-                } else {
-                    network.b_to_a.drain(..).collect()
-                }
+                if self.is_a { network.a_to_b.drain(..).collect() } else { network.b_to_a.drain(..).collect() }
             }
         }
 
@@ -500,11 +450,7 @@ mod tests {
         /// pick which app's tasks to run next. This allows you to test that your distributed code
         /// is robust to different execution orderings.
         #[gpui::test(iterations = 10)]
-        fn test_random_interleaving(
-            cx_a: &mut TestAppContext,
-            cx_b: &mut TestAppContext,
-            mut rng: StdRng,
-        ) {
+        fn test_random_interleaving(cx_a: &mut TestAppContext, cx_b: &mut TestAppContext, mut rng: StdRng) {
             let network = MockNetwork::new();
 
             // Track execution order
@@ -545,13 +491,7 @@ mod tests {
             let diff: Vec<_> = original_order
                 .iter()
                 .zip(actual.iter())
-                .map(|(o, a)| {
-                    if o == a {
-                        " ".to_string()
-                    } else {
-                        "^".to_string()
-                    }
-                })
+                .map(|(o, a)| if o == a { " ".to_string() } else { "^".to_string() })
                 .collect();
             println!("spawned: [{}]", spawned.join(", "));
             println!("ran:     [{}]", ran.join(", "));

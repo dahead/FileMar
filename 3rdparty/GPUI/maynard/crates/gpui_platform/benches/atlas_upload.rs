@@ -4,10 +4,10 @@ use anyhow::{Context as _, Result};
 use bench_metrics::MetricReport;
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput};
 use gpui::{
-    AtlasKey, AtlasTextureId, AtlasTextureKind, AtlasTile, BenchMeasurement, Bounds, ContentMask,
-    Corners, DevicePixels, Hsla, ImageId, MonochromeSprite, PaddedBool32, PlatformAtlas,
-    PlatformHeadlessRenderer, Point, PolychromeSprite, RenderImageParams, RenderSvgParams,
-    ScaledPixels, Scene, SharedString, Size, TransformationMatrix, size,
+    AtlasKey, AtlasTextureId, AtlasTextureKind, AtlasTile, BenchMeasurement, Bounds, ContentMask, Corners,
+    DevicePixels, Hsla, ImageId, MonochromeSprite, PaddedBool32, PlatformAtlas, PlatformHeadlessRenderer, Point,
+    PolychromeSprite, RenderImageParams, RenderSvgParams, ScaledPixels, Scene, SharedString, Size,
+    TransformationMatrix, size,
 };
 
 struct Entry {
@@ -35,10 +35,7 @@ fn atlas_upload(criterion: &mut Criterion<BenchMeasurement>) {
     assert!(cfg!(target_os = "macos"), "this benchmark requires Metal");
     assert!(!cfg!(debug_assertions), "use --profile release-fast");
     let mut group = criterion.benchmark_group("atlas_upload");
-    for (kind, format) in [
-        (AtlasTextureKind::Monochrome, "a8"),
-        (AtlasTextureKind::Polychrome, "bgra8"),
-    ] {
+    for (kind, format) in [(AtlasTextureKind::Monochrome, "a8"), (AtlasTextureKind::Polychrome, "bgra8")] {
         for (width, height, count) in [(1, 1, 128), (3, 2, 128), (16, 16, 128), (256, 256, 8)] {
             let dimensions = size(DevicePixels(width), DevicePixels(height));
             let mut fixture = Fixture::new(kind, dimensions, count).expect("create Metal fixture");
@@ -46,10 +43,7 @@ fn atlas_upload(criterion: &mut Criterion<BenchMeasurement>) {
             group.throughput(Throughput::Elements(count as u64));
             for (misses, mode) in [(true, "miss"), (false, "hit")] {
                 let report = MetricReport::new();
-                let id = BenchmarkId::new(
-                    format!("{mode}_{format}"),
-                    format!("{width}x{height}_{count}"),
-                );
+                let id = BenchmarkId::new(format!("{mode}_{format}"), format!("{width}x{height}_{count}"));
                 group.bench_function(id, |bencher| {
                     let mut iterations = 0;
                     report.discard_pending();
@@ -80,9 +74,7 @@ impl Fixture {
             atlas,
             dimensions,
             seed: make_entry(kind, dimensions, count),
-            entries: (0..count)
-                .map(|index| make_entry(kind, dimensions, index))
-                .collect(),
+            entries: (0..count).map(|index| make_entry(kind, dimensions, index)).collect(),
         })
     }
 
@@ -90,10 +82,7 @@ impl Fixture {
         self.atlas
             .get_or_insert_with(black_box(entry.key.clone()), &mut || {
                 *builder_calls += 1;
-                Ok(Some((
-                    black_box(self.dimensions),
-                    Cow::Borrowed(black_box(&entry.bytes)),
-                )))
+                Ok(Some((black_box(self.dimensions), Cow::Borrowed(black_box(&entry.bytes)))))
             })?
             .context("missing atlas tile")
     }
@@ -130,16 +119,10 @@ impl Fixture {
         };
         for (entry, tile) in self.entries.iter().zip(tiles) {
             let scene = tile_scene(tile);
-            let image = self
-                .renderer
-                .render_scene_to_image(&scene, self.dimensions)?;
+            let image = self.renderer.render_scene_to_image(&scene, self.dimensions)?;
             match tile.texture_id.kind {
                 AtlasTextureKind::Monochrome => assert!(
-                    image
-                        .pixels()
-                        .iter()
-                        .copied()
-                        .eq(entry.bytes.iter().map(|&alpha| [alpha, alpha, alpha, 255]))
+                    image.pixels().iter().copied().eq(entry.bytes.iter().map(|&alpha| [alpha, alpha, alpha, 255]))
                 ),
                 AtlasTextureKind::Polychrome => assert_eq!(image.as_bytes(), entry.bytes),
                 AtlasTextureKind::Subpixel => unreachable!(),
@@ -154,8 +137,7 @@ impl Fixture {
 impl Batch<'_> {
     fn run(&mut self) -> Result<()> {
         for entry in &self.fixture.entries {
-            self.tiles
-                .push(self.fixture.insert(entry, &mut self.builder_calls)?);
+            self.tiles.push(self.fixture.insert(entry, &mut self.builder_calls)?);
         }
         black_box(&self.tiles);
         Ok(())
@@ -183,10 +165,7 @@ fn make_entry(kind: AtlasTextureKind, dimensions: Size<DevicePixels>, index: usi
             path: SharedString::from(format!("atlas-upload-{index}")),
             size: dimensions,
         }),
-        AtlasTextureKind::Polychrome => AtlasKey::Image(RenderImageParams {
-            image_id: ImageId(index),
-            frame_index: 0,
-        }),
+        AtlasTextureKind::Polychrome => AtlasKey::Image(RenderImageParams { image_id: ImageId(index), frame_index: 0 }),
         AtlasTextureKind::Subpixel => unreachable!(),
     };
     let mut bytes = Vec::new();
@@ -211,10 +190,7 @@ fn make_entry(kind: AtlasTextureKind, dimensions: Size<DevicePixels>, index: usi
 fn tile_scene(tile: AtlasTile) -> Scene {
     let bounds = Bounds {
         origin: Point::default(),
-        size: size(
-            ScaledPixels(tile.bounds.size.width.0 as f32),
-            ScaledPixels(tile.bounds.size.height.0 as f32),
-        ),
+        size: size(ScaledPixels(tile.bounds.size.width.0 as f32), ScaledPixels(tile.bounds.size.height.0 as f32)),
     };
     let content_mask = ContentMask { bounds };
     let mut scene = Scene::default();
@@ -225,12 +201,7 @@ fn tile_scene(tile: AtlasTile) -> Scene {
             tile,
             bounds,
             content_mask,
-            color: Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: 1.0,
-                a: 1.0,
-            },
+            color: Hsla { h: 0.0, s: 0.0, l: 1.0, a: 1.0 },
             transformation: TransformationMatrix::default(),
         }),
         AtlasTextureKind::Polychrome => scene.insert_primitive(PolychromeSprite {

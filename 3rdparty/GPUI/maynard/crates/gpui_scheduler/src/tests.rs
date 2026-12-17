@@ -22,11 +22,8 @@ use std::{
 #[test]
 fn realtime_priority_bypasses_the_background_queue() {
     let scheduler = Arc::new(TestScheduler::new(TestSchedulerConfig::default()));
-    let task = scheduler
-        .background()
-        .spawn_with_priority(Priority::RealtimeAudio, async {
-            std::thread::current().id()
-        });
+    let task =
+        scheduler.background().spawn_with_priority(Priority::RealtimeAudio, async { std::thread::current().id() });
     assert_eq!(scheduler.pending_task_counts(), (0, 0));
     assert_ne!(block_on(task), std::thread::current().id());
 }
@@ -46,9 +43,7 @@ fn test_send_local_executor_worker_submission_and_wakeup() {
     let dispatch_thread = std::thread::current().id();
     let (runnable_sender, runnable_receiver) = flume::unbounded();
     let executor = LocalExecutor::new(SessionId::new(0), scheduler, move |runnable| {
-        runnable_sender
-            .send(runnable)
-            .expect("dispatch receiver dropped");
+        runnable_sender.send(runnable).expect("dispatch receiver dropped");
     });
     let executor = Arc::new(executor.to_send());
     let (waker_sender, waker_receiver) = flume::bounded::<Waker>(1);
@@ -63,37 +58,22 @@ fn test_send_local_executor_worker_submission_and_wakeup() {
                 assert_eq!(std::thread::current().id(), dispatch_thread);
                 polls += 1;
                 if polls == 1 {
-                    waker_sender
-                        .send(cx.waker().clone())
-                        .expect("worker dropped");
+                    waker_sender.send(cx.waker().clone()).expect("worker dropped");
                     Poll::Pending
                 } else {
                     assert_eq!(polls, 2);
                     Poll::Ready(std::cell::Cell::new(42))
                 }
             }));
-            waker_receiver
-                .recv_timeout(timeout)
-                .expect("task was not polled")
-                .wake();
-            result_sender
-                .send(block_on(task).get())
-                .expect("result receiver dropped");
+            waker_receiver.recv_timeout(timeout).expect("task was not polled").wake();
+            result_sender.send(block_on(task).get()).expect("result receiver dropped");
         }
     });
 
     for _ in 0..2 {
-        runnable_receiver
-            .recv_timeout(timeout)
-            .expect("task was not dispatched")
-            .run();
+        runnable_receiver.recv_timeout(timeout).expect("task was not dispatched").run();
     }
-    assert_eq!(
-        result_receiver
-            .recv_timeout(timeout)
-            .expect("task did not complete"),
-        42
-    );
+    assert_eq!(result_receiver.recv_timeout(timeout).expect("task did not complete"), 42);
     worker.join().expect("worker panicked");
 }
 
@@ -187,10 +167,7 @@ fn test_scheduler_drops_with_never_polled_dedicated_task() {
     let scheduler = Arc::new(TestScheduler::new(TestSchedulerConfig::default()));
     let weak_scheduler = Arc::downgrade(&scheduler);
 
-    scheduler
-        .background()
-        .spawn_dedicated(|_executor| async move {})
-        .detach();
+    scheduler.background().spawn_dedicated(|_executor| async move {}).detach();
 
     drop(scheduler);
     assert!(weak_scheduler.upgrade().is_none());
@@ -236,21 +213,11 @@ fn test_foreground_ordering() {
         scheduler.run();
 
         assert_eq!(
-            trace
-                .borrow()
-                .iter()
-                .filter(|entry| entry.session == 0)
-                .map(|entry| entry.task)
-                .collect::<Vec<_>>(),
+            trace.borrow().iter().filter(|entry| entry.session == 0).map(|entry| entry.task).collect::<Vec<_>>(),
             (0..10).collect::<Vec<_>>()
         );
         assert_eq!(
-            trace
-                .borrow()
-                .iter()
-                .filter(|entry| entry.session == 1)
-                .map(|entry| entry.task)
-                .collect::<Vec<_>>(),
+            trace.borrow().iter().filter(|entry| entry.session == 1).map(|entry| entry.task).collect::<Vec<_>>(),
             (0..10).collect::<Vec<_>>()
         );
 
@@ -263,14 +230,8 @@ fn test_foreground_ordering() {
 #[test]
 fn zero_duration_timers_are_ready_without_scheduling() {
     let scheduler = Arc::new(TestScheduler::new(TestSchedulerConfig::default()));
-    assert_eq!(
-        scheduler.background().timer(Duration::ZERO).now_or_never(),
-        Some(())
-    );
-    assert_eq!(
-        scheduler.foreground().timer(Duration::ZERO).now_or_never(),
-        Some(())
-    );
+    assert_eq!(scheduler.background().timer(Duration::ZERO).now_or_never(), Some(()));
+    assert_eq!(scheduler.foreground().timer(Duration::ZERO).now_or_never(), Some(()));
     assert!(!scheduler.has_pending_tasks());
 }
 
@@ -347,22 +308,14 @@ fn test_randomize_order() {
     // Test deterministic mode: different seeds should produce same execution order
     let mut deterministic_results = HashSet::new();
     for seed in 0..10 {
-        let config = TestSchedulerConfig {
-            seed,
-            randomize_order: false,
-            ..Default::default()
-        };
+        let config = TestSchedulerConfig { seed, randomize_order: false, ..Default::default() };
         let order = block_on(capture_execution_order(config));
         assert_eq!(order.len(), 6);
         deterministic_results.insert(order);
     }
 
     // All deterministic runs should produce the same result
-    assert_eq!(
-        deterministic_results.len(),
-        1,
-        "Deterministic mode should always produce same execution order"
-    );
+    assert_eq!(deterministic_results.len(), 1, "Deterministic mode should always produce same execution order");
 
     // Test randomized mode: different seeds can produce different execution orders
     let mut randomized_results = HashSet::new();
@@ -374,10 +327,7 @@ fn test_randomize_order() {
     }
 
     // Randomized mode should produce multiple different execution orders
-    assert!(
-        randomized_results.len() > 1,
-        "Randomized mode should produce multiple different orders"
-    );
+    assert!(randomized_results.len() > 1, "Randomized mode should produce multiple different orders");
 }
 
 async fn capture_execution_order(config: TestSchedulerConfig) -> Vec<String> {
@@ -434,10 +384,7 @@ fn test_block() {
 #[test]
 #[should_panic(expected = "Parking forbidden.")]
 fn test_parking_panics() {
-    let config = TestSchedulerConfig {
-        capture_pending_traces: true,
-        ..Default::default()
-    };
+    let config = TestSchedulerConfig { capture_pending_traces: true, ..Default::default() };
     let scheduler = Arc::new(TestScheduler::new(config));
     scheduler.foreground().block_on(async {
         let (_tx, rx) = oneshot::channel::<()>();
@@ -447,10 +394,7 @@ fn test_parking_panics() {
 
 #[test]
 fn test_block_with_parking() {
-    let config = TestSchedulerConfig {
-        allow_parking: true,
-        ..Default::default()
-    };
+    let config = TestSchedulerConfig { allow_parking: true, ..Default::default() };
     let scheduler = Arc::new(TestScheduler::new(config));
     let (tx, rx) = oneshot::channel();
 
@@ -491,13 +435,9 @@ fn test_many_with_arbitrary_seed() {
         let iterations = 3usize;
 
         for current_seed in seed..seed + iterations as u64 {
-            let scheduler = Arc::new(TestScheduler::new(TestSchedulerConfig::with_seed(
-                current_seed,
-            )));
+            let scheduler = Arc::new(TestScheduler::new(TestSchedulerConfig::with_seed(current_seed)));
             let captured_seed = current_seed;
-            scheduler
-                .foreground()
-                .block_on(async { seeds_seen.push(captured_seed) });
+            scheduler.foreground().block_on(async { seeds_seen.push(captured_seed) });
             scheduler.run();
         }
 
@@ -541,19 +481,10 @@ fn test_block_with_timeout() {
             Yield { polls: 10 }.await;
             42
         });
-        let output = scheduler
-            .foreground()
-            .block_with_timeout(Duration::from_millis(50), task);
+        let output = scheduler.foreground().block_with_timeout(Duration::from_millis(50), task);
         results.insert(output.ok());
     });
-    assert_eq!(
-        results.into_iter().collect::<Vec<_>>(),
-        if cfg!(miri) {
-            vec![Some(42)]
-        } else {
-            vec![None, Some(42)]
-        }
-    );
+    assert_eq!(results.into_iter().collect::<Vec<_>>(), if cfg!(miri) { vec![Some(42)] } else { vec![None, Some(42)] });
 
     // Regression test:
     // A timed-out future must not be cancelled. The returned future should still be
@@ -576,13 +507,8 @@ fn test_block_with_timeout() {
         });
 
         // This should time out before we advance time enough for the timer to fire.
-        let timed_out = scheduler
-            .foreground()
-            .block_with_timeout(Duration::from_millis(50), task);
-        assert!(
-            timed_out.is_err(),
-            "expected timeout before advancing the clock enough for the timer"
-        );
+        let timed_out = scheduler.foreground().block_with_timeout(Duration::from_millis(50), task);
+        assert!(timed_out.is_err(), "expected timeout before advancing the clock enough for the timer");
 
         // Now explicitly advance time and ensure the returned future can complete.
         let mut task = timed_out.err().unwrap();
@@ -628,9 +554,7 @@ fn test_block_with_timeout_does_not_deadlock_with_off_thread_scheduling() {
 
         start.wait();
         while !spawner_finished.load(SeqCst) {
-            let timed_out = foreground
-                .block_with_timeout(Duration::ZERO, future::pending::<()>())
-                .is_err();
+            let timed_out = foreground.block_with_timeout(Duration::ZERO, future::pending::<()>()).is_err();
             assert!(timed_out);
         }
         spawner.join().expect("spawner thread panicked");
@@ -696,10 +620,7 @@ impl Future for Yield {
 
 #[test]
 fn test_nondeterministic_wake_detection() {
-    let config = TestSchedulerConfig {
-        allow_parking: false,
-        ..Default::default()
-    };
+    let config = TestSchedulerConfig { allow_parking: false, ..Default::default() };
     let scheduler = Arc::new(TestScheduler::new(config));
 
     // A future that captures its waker and sends it to an external thread
@@ -721,9 +642,7 @@ fn test_nondeterministic_wake_detection() {
     let (waker_tx, waker_rx) = std::sync::mpsc::channel::<Waker>();
 
     // Get a waker by running a future that sends it
-    scheduler.foreground().block_on(SendWakerToThread {
-        waker_tx: Some(waker_tx),
-    });
+    scheduler.foreground().block_on(SendWakerToThread { waker_tx: Some(waker_tx) });
 
     // Spawn a real OS thread that will call wake() on the waker
     let handle = std::thread::spawn(move || {
@@ -756,10 +675,7 @@ fn test_nondeterministic_wake_detection() {
 
 #[test]
 fn test_nondeterministic_wake_allowed_with_parking() {
-    let config = TestSchedulerConfig {
-        allow_parking: true,
-        ..Default::default()
-    };
+    let config = TestSchedulerConfig { allow_parking: true, ..Default::default() };
     let scheduler = Arc::new(TestScheduler::new(config));
 
     // A future that captures its waker and sends it to an external thread
@@ -795,18 +711,12 @@ fn test_nondeterministic_wake_allowed_with_parking() {
     });
 
     // This should complete without panicking
-    scheduler.foreground().block_on(WakeFromExternalThread {
-        waker_sent: false,
-        waker_tx: Some(waker_tx),
-    });
+    scheduler.foreground().block_on(WakeFromExternalThread { waker_sent: false, waker_tx: Some(waker_tx) });
 }
 
 #[test]
 fn test_nondeterministic_waker_drop_detection() {
-    let config = TestSchedulerConfig {
-        allow_parking: false,
-        ..Default::default()
-    };
+    let config = TestSchedulerConfig { allow_parking: false, ..Default::default() };
     let scheduler = Arc::new(TestScheduler::new(config));
 
     // A future that captures its waker and sends it to an external thread
@@ -828,9 +738,7 @@ fn test_nondeterministic_waker_drop_detection() {
     let (waker_tx, waker_rx) = std::sync::mpsc::channel::<Waker>();
 
     // Get a waker by running a future that sends it
-    scheduler.foreground().block_on(SendWakerToThread {
-        waker_tx: Some(waker_tx),
-    });
+    scheduler.foreground().block_on(SendWakerToThread { waker_tx: Some(waker_tx) });
 
     // Spawn a real OS thread that will drop the waker without calling wake
     let handle = std::thread::spawn(move || {
@@ -900,11 +808,7 @@ fn test_background_priority_scheduling() {
 
         // Count how many high priority tasks ran in the first half
         let order = execution_order.lock();
-        let high_in_first_half = order
-            .iter()
-            .take(3)
-            .filter(|s| s.starts_with("high"))
-            .count();
+        let high_in_first_half = order.iter().take(3).filter(|s| s.starts_with("high")).count();
 
         if high_in_first_half >= 2 {
             high_before_low_count += 1;
@@ -924,24 +828,15 @@ fn test_background_priority_scheduling() {
 
 #[test]
 fn test_spawn_dedicated_basic_round_trip() {
-    let result = TestScheduler::once(async |scheduler| {
-        scheduler
-            .background()
-            .spawn_dedicated(|_executor| async { 42 })
-            .await
-    });
+    let result =
+        TestScheduler::once(async |scheduler| scheduler.background().spawn_dedicated(|_executor| async { 42 }).await);
     assert_eq!(result, 42);
 }
 
 #[test]
 fn test_dedicated_builder_runs_named_work_on_the_test_loop() {
     let result = TestScheduler::once(async |scheduler| {
-        scheduler
-            .background()
-            .dedicated()
-            .name("named-dedicated")
-            .spawn(|_executor| async { 42 })
-            .await
+        scheduler.background().dedicated().name("named-dedicated").spawn(|_executor| async { 42 }).await
     });
     assert_eq!(result, 42);
 }
@@ -1066,23 +961,14 @@ fn test_spawn_dedicated_determinism_under_many() {
         (trace.lock().clone(), outputs)
     });
 
-    assert_eq!(
-        outcomes, outcomes_replay,
-        "per-seed outcomes should be reproducible"
-    );
+    assert_eq!(outcomes, outcomes_replay, "per-seed outcomes should be reproducible");
 
     // Sanity: at least one seed produced a non-monotonic trace,
     // demonstrating that dedicated tasks really do interleave under the
     // scheduler's randomization.
-    let any_interleaved = outcomes.iter().any(|(trace, _)| {
-        trace
-            .windows(2)
-            .any(|window| window[0] / 100 != window[1] / 100)
-    });
-    assert!(
-        any_interleaved,
-        "expected at least one seed to interleave dedicated tasks"
-    );
+    let any_interleaved =
+        outcomes.iter().any(|(trace, _)| trace.windows(2).any(|window| window[0] / 100 != window[1] / 100));
+    assert!(any_interleaved, "expected at least one seed to interleave dedicated tasks");
 }
 
 #[test]
@@ -1095,16 +981,14 @@ fn test_spawn_dedicated_dropping_task_cancels_future() {
 
         let task = {
             let counter = counter.clone();
-            scheduler
-                .background()
-                .spawn_dedicated(move |_executor| async move {
-                    *counter.lock() = 1;
-                    // Park here until the test resumes us. If the task is
-                    // dropped before this resolves, the second assignment
-                    // below must never happen.
-                    let _ = resume_rx.await;
-                    *counter.lock() = 2;
-                })
+            scheduler.background().spawn_dedicated(move |_executor| async move {
+                *counter.lock() = 1;
+                // Park here until the test resumes us. If the task is
+                // dropped before this resolves, the second assignment
+                // below must never happen.
+                let _ = resume_rx.await;
+                *counter.lock() = 2;
+            })
         };
 
         // Let the dedicated future make its first observable step.
@@ -1120,10 +1004,7 @@ fn test_spawn_dedicated_dropping_task_cancels_future() {
         *counter.lock()
     });
 
-    assert_eq!(
-        counter_after, 1,
-        "dropping the dedicated task must cancel the root future before its second write"
-    );
+    assert_eq!(counter_after, 1, "dropping the dedicated task must cancel the root future before its second write");
 }
 
 #[test]
@@ -1135,17 +1016,15 @@ fn test_spawn_dedicated_detached_child_runs_after_root_completes() {
 
         let task = {
             let child_ran = child_ran.clone();
-            scheduler
-                .background()
-                .spawn_dedicated(move |executor| async move {
-                    executor
-                        .spawn(async move {
-                            *child_ran.lock() = true;
-                        })
-                        .detach();
-                    // Root returns immediately, before the child has had a
-                    // chance to run.
-                })
+            scheduler.background().spawn_dedicated(move |executor| async move {
+                executor
+                    .spawn(async move {
+                        *child_ran.lock() = true;
+                    })
+                    .detach();
+                // Root returns immediately, before the child has had a
+                // chance to run.
+            })
         };
 
         task.await;
@@ -1156,10 +1035,7 @@ fn test_spawn_dedicated_detached_child_runs_after_root_completes() {
         *child_ran.lock()
     });
 
-    assert!(
-        child_ran,
-        "detached child must complete after the root, not be cancelled with it"
-    );
+    assert!(child_ran, "detached child must complete after the root, not be cancelled with it");
 }
 
 // The production smoke test for `spawn_dedicated` lives in the `gpui` crate

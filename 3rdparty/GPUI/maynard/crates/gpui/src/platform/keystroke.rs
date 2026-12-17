@@ -57,11 +57,7 @@ impl Error for InvalidKeystrokeError {}
 
 impl Display for InvalidKeystrokeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "Invalid keystroke \"{}\". {}",
-            self.keystroke, KEYSTROKE_PARSE_EXPECTED_MESSAGE
-        )
+        write!(f, "Invalid keystroke \"{}\". {}", self.keystroke, KEYSTROKE_PARSE_EXPECTED_MESSAGE)
     }
 }
 
@@ -81,16 +77,9 @@ impl Keystroke {
     /// both possibilities for self against the target.
     pub fn should_match(&self, target: &KeybindingKeystroke) -> bool {
         #[cfg(not(target_os = "windows"))]
-        if let Some(key_char) = self
-            .key_char
-            .as_ref()
-            .filter(|key_char| key_char != &&self.key)
-        {
-            let ime_modifiers = Modifiers {
-                control: self.modifiers.control,
-                platform: self.modifiers.platform,
-                ..Default::default()
-            };
+        if let Some(key_char) = self.key_char.as_ref().filter(|key_char| key_char != &&self.key) {
+            let ime_modifiers =
+                Modifiers { control: self.modifiers.control, platform: self.modifiers.platform, ..Default::default() };
 
             if &target.inner.key == key_char && target.inner.modifiers == ime_modifiers {
                 return true;
@@ -98,11 +87,7 @@ impl Keystroke {
         }
 
         #[cfg(target_os = "windows")]
-        if let Some(key_char) = self
-            .key_char
-            .as_ref()
-            .filter(|key_char| key_char != &&self.key)
-        {
+        if let Some(key_char) = self.key_char.as_ref().filter(|key_char| key_char != &&self.key) {
             // On Windows, if key_char is set, then the typed keystroke produced the key_char
             if &target.inner.key == key_char && target.inner.modifiers == Modifiers::none() {
                 return true;
@@ -122,17 +107,11 @@ impl Keystroke {
     }
 
     /// Parses a keystroke, resolving `secondary-` using the supplied host OS.
-    pub fn parse_with_os(
-        source: &str,
-        os: OperatingSystem,
-    ) -> std::result::Result<Self, InvalidKeystrokeError> {
+    pub fn parse_with_os(source: &str, os: OperatingSystem) -> std::result::Result<Self, InvalidKeystrokeError> {
         Self::parse_internal(source, Some(os))
     }
 
-    fn parse_internal(
-        source: &str,
-        os: Option<OperatingSystem>,
-    ) -> std::result::Result<Self, InvalidKeystrokeError> {
+    fn parse_internal(source: &str, os: Option<OperatingSystem>) -> std::result::Result<Self, InvalidKeystrokeError> {
         let mut modifiers = Modifiers::none();
         let mut key = None;
         let mut key_char = None;
@@ -156,9 +135,7 @@ impl Keystroke {
                 continue;
             }
             if component.eq_ignore_ascii_case("secondary") {
-                let os = os.ok_or_else(|| InvalidKeystrokeError {
-                    keystroke: source.to_owned(),
-                })?;
+                let os = os.ok_or_else(|| InvalidKeystrokeError { keystroke: source.to_owned() })?;
                 if os == OperatingSystem::Mac {
                     modifiers.platform = true;
                 } else {
@@ -187,9 +164,7 @@ impl Keystroke {
                     key_char = Some(String::from(&next[1..]));
                     components.next();
                 } else {
-                    return Err(InvalidKeystrokeError {
-                        keystroke: source.to_owned(),
-                    });
+                    return Err(InvalidKeystrokeError { keystroke: source.to_owned() });
                 }
                 continue;
             }
@@ -226,15 +201,9 @@ impl Keystroke {
             }
         });
 
-        let key = key.ok_or_else(|| InvalidKeystrokeError {
-            keystroke: source.to_owned(),
-        })?;
+        let key = key.ok_or_else(|| InvalidKeystrokeError { keystroke: source.to_owned() })?;
 
-        Ok(Keystroke {
-            modifiers,
-            key,
-            key_char,
-        })
+        Ok(Keystroke { modifiers, key, key_char })
     }
 
     /// Serializes this keystroke with the supplied host OS's modifier spelling.
@@ -244,11 +213,7 @@ impl Keystroke {
 
     /// Formats this keystroke using the supplied host OS's key labels.
     pub fn display(&self, os: OperatingSystem) -> KeystrokeDisplay<'_> {
-        KeystrokeDisplay {
-            modifiers: &self.modifiers,
-            key: &self.key,
-            os,
-        }
+        KeystrokeDisplay { modifiers: &self.modifiers, key: &self.key, os }
     }
 
     /// Returns true if this keystroke left
@@ -256,10 +221,7 @@ impl Keystroke {
     pub fn is_ime_in_progress(&self) -> bool {
         self.key_char.is_none()
             && (is_printable_key(&self.key) || self.key.is_empty())
-            && !(self.modifiers.platform
-                || self.modifiers.control
-                || self.modifiers.function
-                || self.modifiers.alt)
+            && !(self.modifiers.platform || self.modifiers.control || self.modifiers.function || self.modifiers.alt)
     }
 
     /// Returns a new keystroke with the key_char filled.
@@ -291,31 +253,20 @@ impl Keystroke {
 
     /// Returns whether the key itself is a modifier
     pub fn is_modifier_key(&self) -> bool {
-        matches!(
-            self.key.as_str(),
-            "shift" | "control" | "alt" | "platform" | "function"
-        )
+        matches!(self.key.as_str(), "shift" | "control" | "alt" | "platform" | "function")
     }
 }
 
 impl KeybindingKeystroke {
     /// Formats this binding using the supplied host OS's key labels.
     pub fn display(&self, os: OperatingSystem) -> KeystrokeDisplay<'_> {
-        KeystrokeDisplay {
-            modifiers: self.modifiers(),
-            key: self.key(),
-            os,
-        }
+        KeystrokeDisplay { modifiers: self.modifiers(), key: self.key(), os }
     }
 
     #[cfg(target_os = "windows")]
     #[expect(missing_docs)]
     pub fn new(inner: Keystroke, display_modifiers: Modifiers, display_key: String) -> Self {
-        KeybindingKeystroke {
-            inner,
-            display_modifiers,
-            display_key,
-        }
+        KeybindingKeystroke { inner, display_modifiers, display_key }
     }
 
     /// Create a new keybinding keystroke from the given keystroke using the given keyboard mapper.
@@ -333,11 +284,7 @@ impl KeybindingKeystroke {
         {
             let key = keystroke.key.clone();
             let modifiers = keystroke.modifiers;
-            KeybindingKeystroke {
-                inner: keystroke,
-                display_modifiers: modifiers,
-                display_key: key,
-            }
+            KeybindingKeystroke { inner: keystroke, display_modifiers: modifiers, display_key: key }
         }
         #[cfg(not(target_os = "windows"))]
         {
@@ -525,20 +472,12 @@ impl Modifiers {
     /// On macOS, this is the command key.
     /// On Linux and Windows, this is the control key.
     pub fn secondary(&self, cx: &crate::App) -> bool {
-        if cx.platform_info().is_mac() {
-            self.platform
-        } else {
-            self.control
-        }
+        if cx.platform_info().is_mac() { self.platform } else { self.control }
     }
 
     /// Returns how many modifier keys are pressed.
     pub fn number_of_modifiers(&self) -> u8 {
-        self.control as u8
-            + self.alt as u8
-            + self.shift as u8
-            + self.platform as u8
-            + self.function as u8
+        self.control as u8 + self.alt as u8 + self.shift as u8 + self.platform as u8 + self.function as u8
     }
 
     /// Returns [`Modifiers`] with no modifiers.
@@ -548,91 +487,56 @@ impl Modifiers {
 
     /// Returns [`Modifiers`] with just the command key.
     pub fn command() -> Modifiers {
-        Modifiers {
-            platform: true,
-            ..Default::default()
-        }
+        Modifiers { platform: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just the secondary key pressed.
     pub fn secondary_key(cx: &crate::App) -> Modifiers {
         if cx.platform_info().is_mac() {
-            Modifiers {
-                platform: true,
-                ..Default::default()
-            }
+            Modifiers { platform: true, ..Default::default() }
         } else {
-            Modifiers {
-                control: true,
-                ..Default::default()
-            }
+            Modifiers { control: true, ..Default::default() }
         }
     }
 
     /// Returns [`Modifiers`] with just the windows key.
     pub fn windows() -> Modifiers {
-        Modifiers {
-            platform: true,
-            ..Default::default()
-        }
+        Modifiers { platform: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just the super key.
     pub fn super_key() -> Modifiers {
-        Modifiers {
-            platform: true,
-            ..Default::default()
-        }
+        Modifiers { platform: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just control.
     pub fn control() -> Modifiers {
-        Modifiers {
-            control: true,
-            ..Default::default()
-        }
+        Modifiers { control: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just alt.
     pub fn alt() -> Modifiers {
-        Modifiers {
-            alt: true,
-            ..Default::default()
-        }
+        Modifiers { alt: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just shift.
     pub fn shift() -> Modifiers {
-        Modifiers {
-            shift: true,
-            ..Default::default()
-        }
+        Modifiers { shift: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with just function.
     pub fn function() -> Modifiers {
-        Modifiers {
-            function: true,
-            ..Default::default()
-        }
+        Modifiers { function: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with command + shift.
     pub fn command_shift() -> Modifiers {
-        Modifiers {
-            shift: true,
-            platform: true,
-            ..Default::default()
-        }
+        Modifiers { shift: true, platform: true, ..Default::default() }
     }
 
     /// Returns [`Modifiers`] with command + shift.
     pub fn control_shift() -> Modifiers {
-        Modifiers {
-            shift: true,
-            control: true,
-            ..Default::default()
-        }
+        Modifiers { shift: true, control: true, ..Default::default() }
     }
 
     /// Checks if this [`Modifiers`] is a subset of another [`Modifiers`].
@@ -722,24 +626,12 @@ impl<T: AsKeystroke + ?Sized> AsKeystroke for &T {
     }
 }
 
-fn display_modifiers(
-    modifiers: &Modifiers,
-    os: OperatingSystem,
-    f: &mut std::fmt::Formatter<'_>,
-) -> std::fmt::Result {
+fn display_modifiers(modifiers: &Modifiers, os: OperatingSystem, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     if modifiers.control {
-        f.write_str(if os == OperatingSystem::Mac {
-            "^"
-        } else {
-            "ctrl-"
-        })?;
+        f.write_str(if os == OperatingSystem::Mac { "^" } else { "ctrl-" })?;
     }
     if modifiers.alt {
-        f.write_str(if os == OperatingSystem::Mac {
-            "⌥"
-        } else {
-            "alt-"
-        })?;
+        f.write_str(if os == OperatingSystem::Mac { "⌥" } else { "alt-" })?;
     }
     if modifiers.platform {
         f.write_str(match os {
@@ -750,20 +642,12 @@ fn display_modifiers(
         })?;
     }
     if modifiers.shift {
-        f.write_str(if os == OperatingSystem::Mac {
-            "⇧"
-        } else {
-            "shift-"
-        })?;
+        f.write_str(if os == OperatingSystem::Mac { "⇧" } else { "shift-" })?;
     }
     Ok(())
 }
 
-fn display_key(
-    key: &str,
-    os: OperatingSystem,
-    f: &mut std::fmt::Formatter<'_>,
-) -> std::fmt::Result {
+fn display_key(key: &str, os: OperatingSystem, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     let key = match key {
         "backspace" if os == OperatingSystem::Mac => '⌫',
         "up" if os == OperatingSystem::Mac => '↑',
@@ -798,10 +682,9 @@ fn unparse(modifiers: &Modifiers, key: &str, os: OperatingSystem) -> String {
     if modifiers.platform {
         result.push_str(match os {
             OperatingSystem::Windows => "win-",
-            OperatingSystem::Linux
-            | OperatingSystem::FreeBsd
-            | OperatingSystem::Android
-            | OperatingSystem::Unknown => "super-",
+            OperatingSystem::Linux | OperatingSystem::FreeBsd | OperatingSystem::Android | OperatingSystem::Unknown => {
+                "super-"
+            }
             OperatingSystem::Mac | OperatingSystem::Ios => "cmd-",
         });
     }

@@ -2,9 +2,8 @@ use gpui_scheduler::Instant;
 use std::{num::NonZeroUsize, rc::Rc, time::Duration};
 
 use crate::{
-    AnyElement, App, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    ParentElement, SpringAnimation, SpringConfig, SpringPlayback, SpringState, SpringTarget, Task,
-    Window, linear,
+    AnyElement, App, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, ParentElement,
+    SpringAnimation, SpringConfig, SpringPlayback, SpringState, SpringTarget, Task, Window, linear,
 };
 
 use smallvec::SmallVec;
@@ -33,14 +32,7 @@ impl Animation {
     /// Create a new animation with the given duration.
     /// By default the animation will only run once and will use a linear easing function.
     pub fn new(duration: Duration) -> Self {
-        Self {
-            duration,
-            oneshot: true,
-            synced: false,
-            easing: Rc::new(linear),
-            max_fps: None,
-            steps: None,
-        }
+        Self { duration, oneshot: true, synced: false, easing: Rc::new(linear), max_fps: None, steps: None }
     }
 
     /// Set the animation to loop when it finishes.
@@ -145,13 +137,7 @@ pub trait AnimationExt {
         T: SpringTarget,
         T::Output: 'static,
     {
-        let SpringAnimation {
-            config,
-            target,
-            epsilon,
-            initial,
-            playback,
-        } = animation;
+        let SpringAnimation { config, target, epsilon, initial, playback } = animation;
         let scalar_target = target.target();
         SpringAnimationElement {
             id: id.into(),
@@ -161,9 +147,7 @@ pub trait AnimationExt {
             epsilon,
             initial,
             playback,
-            animator: Some(Box::new(move |this, value| {
-                animator(this, target.resolve(value))
-            })),
+            animator: Some(Box::new(move |this, value| animator(this, target.resolve(value)))),
         }
     }
 }
@@ -295,10 +279,7 @@ impl<E: IntoElement + 'static> Element for SpringAnimationElement<E> {
             let now = cx.background_executor().now();
             let initial = self.initial.unwrap_or(self.target);
             let mut state = state.unwrap_or_else(|| SpringElementState {
-                spring: SpringState {
-                    position: initial,
-                    velocity: 0.0,
-                },
+                spring: SpringState { position: initial, velocity: 0.0 },
                 target: self.target,
                 config: self.config,
                 initial,
@@ -323,21 +304,12 @@ impl<E: IntoElement + 'static> Element for SpringAnimationElement<E> {
             let done = match self.playback {
                 SpringPlayback::Running => {
                     if cx.reduce_motion() {
-                        state.spring = SpringState {
-                            position: state.target,
-                            velocity: 0.0,
-                        };
+                        state.spring = SpringState { position: state.target, velocity: 0.0 };
                         true
                     } else {
-                        let done =
-                            state
-                                .config
-                                .is_settled(state.spring, state.target, self.epsilon);
+                        let done = state.config.is_settled(state.spring, state.target, self.epsilon);
                         if done {
-                            state.spring = SpringState {
-                                position: state.target,
-                                velocity: 0.0,
-                            };
+                            state.spring = SpringState { position: state.target, velocity: 0.0 };
                         }
                         done
                     }
@@ -348,17 +320,11 @@ impl<E: IntoElement + 'static> Element for SpringAnimationElement<E> {
                     true
                 }
                 SpringPlayback::Completed => {
-                    state.spring = SpringState {
-                        position: state.target,
-                        velocity: 0.0,
-                    };
+                    state.spring = SpringState { position: state.target, velocity: 0.0 };
                     true
                 }
                 SpringPlayback::Cancelled => {
-                    state.spring = SpringState {
-                        position: state.initial,
-                        velocity: 0.0,
-                    };
+                    state.spring = SpringState { position: state.initial, velocity: 0.0 };
                     true
                 }
             };
@@ -424,18 +390,10 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
     ) -> (crate::LayoutId, Self::RequestLayoutState) {
         window.with_element_state(global_id.unwrap(), |state, window| {
             let now = cx.background_executor().now();
-            let mut state = state.unwrap_or_else(|| AnimationState {
-                start: now,
-                animation_ix: 0,
-                wake: None,
-            });
+            let mut state = state.unwrap_or_else(|| AnimationState { start: now, animation_ix: 0, wake: None });
             let (animation_ix, delta, done, next_step) = if cx.reduce_motion() {
                 let animation_ix = self.animations.len() - 1;
-                let delta = if self.animations[animation_ix].oneshot {
-                    1.0
-                } else {
-                    0.0
-                };
+                let delta = if self.animations[animation_ix].oneshot { 1.0 } else { 0.0 };
                 (animation_ix, delta, true, None)
             } else {
                 // The chain can be shorter than on the render that handed off to this index.
@@ -542,8 +500,8 @@ mod tests {
     use std::{cell::RefCell, rc::Rc, time::Duration};
 
     use crate::{
-        Animation, Context, InteractiveElement, Pixels, Render, SpringAnimation, SpringConfig,
-        TestAppContext, WindowHandle, div, prelude::*, px, size,
+        Animation, Context, InteractiveElement, Pixels, Render, SpringAnimation, SpringConfig, TestAppContext,
+        WindowHandle, div, prelude::*, px, size,
     };
 
     use super::*;
@@ -622,9 +580,7 @@ mod tests {
         }
     }
 
-    fn open_test_window(
-        cx: &mut TestAppContext,
-    ) -> (Rc<RefCell<Vec<f32>>>, WindowHandle<AnimationTestView>) {
+    fn open_test_window(cx: &mut TestAppContext) -> (Rc<RefCell<Vec<f32>>>, WindowHandle<AnimationTestView>) {
         open_test_window_with_animations(cx, vec![one_second().repeat()])
     }
 
@@ -639,19 +595,14 @@ mod tests {
         let rendered_deltas = Rc::new(RefCell::new(Vec::new()));
         let window = cx.open_window(size(px(100.), px(100.)), {
             let rendered_deltas = rendered_deltas.clone();
-            move |_, _| AnimationTestView {
-                rendered_deltas,
-                animations,
-            }
+            move |_, _| AnimationTestView { rendered_deltas, animations }
         });
         cx.run_until_parked();
         (rendered_deltas, window)
     }
 
     fn simulate_next_frame<V: Render>(window: &WindowHandle<V>, cx: &mut TestAppContext) -> usize {
-        let callback_count = window
-            .update(cx, |_, window, cx| window.simulate_next_frame(cx))
-            .unwrap();
+        let callback_count = window.update(cx, |_, window, cx| window.simulate_next_frame(cx)).unwrap();
         cx.run_until_parked();
         callback_count
     }
@@ -663,14 +614,10 @@ mod tests {
         div()
             .id("id")
             //
-            .with_animation(
-                "animation",
-                Animation::new(Duration::from_secs(1)),
-                |el, _t| {
-                    //
-                    el
-                },
-            )
+            .with_animation("animation", Animation::new(Duration::from_secs(1)), |el, _t| {
+                //
+                el
+            })
             .child(
                 //
                 div(),
@@ -683,9 +630,7 @@ mod tests {
             .id("id")
             .with_spring(
                 "spring-animation",
-                SpringAnimation::new(SpringConfig::new(100.0, 10.0, 1.0))
-                    .to(px(10.0))
-                    .from(px(0.0)),
+                SpringAnimation::new(SpringConfig::new(100.0, 10.0, 1.0)).to(px(10.0)).from(px(0.0)),
                 |element, value| element.left(value),
             )
             .child(div());
@@ -920,10 +865,7 @@ mod tests {
             let actual = rendered_deltas.borrow();
             assert_eq!(actual.len(), expected.len(), "deltas: {actual:?}");
             for (actual, expected) in actual.iter().zip(expected) {
-                assert!(
-                    (actual - expected).abs() < 1e-2,
-                    "expected {expected}, got {actual}"
-                );
+                assert!((actual - expected).abs() < 1e-2, "expected {expected}, got {actual}");
             }
         };
 
@@ -964,9 +906,7 @@ mod tests {
 
         // Four renders a second from 250 ms on must not wait for the ten-second one.
         cx.executor().advance_clock(Duration::from_millis(250));
-        window
-            .update(cx, |view, _, _| view.animations = capped(4.0))
-            .unwrap();
+        window.update(cx, |view, _, _| view.animations = capped(4.0)).unwrap();
         window.update(cx, |_, _, cx| cx.notify()).unwrap();
         cx.executor().advance_clock(Duration::from_millis(125));
         // Rendering again before the next capped render neither moves it nor adds another.
@@ -1060,11 +1000,7 @@ mod tests {
         let window = cx.open_window(size(px(100.), px(100.)), {
             let first_deltas = first_deltas.clone();
             let second_deltas = second_deltas.clone();
-            move |_, _| SyncedAnimationTestView {
-                show_second: false,
-                first_deltas,
-                second_deltas,
-            }
+            move |_, _| SyncedAnimationTestView { show_second: false, first_deltas, second_deltas }
         });
         cx.run_until_parked();
 
@@ -1087,10 +1023,7 @@ mod tests {
         simulate_next_frame(&window, cx);
 
         assert_eq!(*second_deltas.borrow().last().unwrap(), 0.5);
-        assert_eq!(
-            *first_deltas.borrow().last().unwrap(),
-            *second_deltas.borrow().last().unwrap()
-        );
+        assert_eq!(*first_deltas.borrow().last().unwrap(), *second_deltas.borrow().last().unwrap());
         assert!(second_deltas.borrow().iter().all(|delta| *delta > 0.0));
 
         // The phase wraps around each full cycle.
@@ -1100,8 +1033,7 @@ mod tests {
 
         // Sub-second precision survives months of uptime: converting the raw
         // elapsed time to f32 would round 0.25 away entirely.
-        cx.executor()
-            .advance_clock(Duration::from_secs(300 * 24 * 60 * 60) + Duration::from_millis(500));
+        cx.executor().advance_clock(Duration::from_secs(300 * 24 * 60 * 60) + Duration::from_millis(500));
         simulate_next_frame(&window, cx);
         assert_eq!(*first_deltas.borrow().last().unwrap(), 0.25);
     }

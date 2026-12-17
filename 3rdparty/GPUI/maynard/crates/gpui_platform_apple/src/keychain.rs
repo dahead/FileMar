@@ -1,8 +1,8 @@
 use objc2_core_foundation::{CFData, CFDictionary, CFRetained, CFString, CFType, kCFBooleanTrue};
 use objc2_security::{
-    SecItemAdd, SecItemCopyMatching, SecItemDelete, SecItemUpdate, errSecDuplicateItem,
-    errSecItemNotFound, errSecSuccess, errSecUserCanceled, kSecAttrAccount, kSecAttrServer,
-    kSecClass, kSecClassInternetPassword, kSecReturnAttributes, kSecReturnData, kSecValueData,
+    SecItemAdd, SecItemCopyMatching, SecItemDelete, SecItemUpdate, errSecDuplicateItem, errSecItemNotFound,
+    errSecSuccess, errSecUserCanceled, kSecAttrAccount, kSecAttrServer, kSecClass, kSecClassInternetPassword,
+    kSecReturnAttributes, kSecReturnData, kSecValueData,
 };
 use std::ptr;
 
@@ -19,40 +19,20 @@ pub enum KeychainError {
     #[error("Keychain access was cancelled.")]
     UserCanceled { operation: KeychainOperation },
     #[error("keychain {operation:?} failed with OSStatus {status}")]
-    Security {
-        operation: KeychainOperation,
-        status: i32,
-    },
+    Security { operation: KeychainOperation, status: i32 },
     #[error("invalid keychain response: {0}")]
     InvalidResponse(&'static str),
 }
 
-pub fn write_credentials(
-    server: &str,
-    account: &str,
-    password: &[u8],
-) -> Result<(), KeychainError> {
+pub fn write_credentials(server: &str, account: &str, password: &[u8]) -> Result<(), KeychainError> {
     let server = CFString::from_str(server);
     let account = CFString::from_str(account);
     let password = CFData::from_bytes(password);
     // SAFETY: Reading immutable constants exported by the Security framework.
-    let (class_key, server_key, account_key, data_key, internet_password) = unsafe {
-        (
-            kSecClass,
-            kSecAttrServer,
-            kSecAttrAccount,
-            kSecValueData,
-            kSecClassInternetPassword,
-        )
-    };
-    let query = CFDictionary::<CFString, CFType>::from_slices(
-        &[class_key, server_key],
-        &[internet_password, &server],
-    );
-    let attributes = CFDictionary::<CFString, CFType>::from_slices(
-        &[account_key, data_key],
-        &[&account, &password],
-    );
+    let (class_key, server_key, account_key, data_key, internet_password) =
+        unsafe { (kSecClass, kSecAttrServer, kSecAttrAccount, kSecValueData, kSecClassInternetPassword) };
+    let query = CFDictionary::<CFString, CFType>::from_slices(&[class_key, server_key], &[internet_password, &server]);
+    let attributes = CFDictionary::<CFString, CFType>::from_slices(&[account_key, data_key], &[&account, &password]);
     let mut operation = KeychainOperation::Update;
     // SAFETY: Both dictionaries map Security attribute keys to CF values.
     let mut status = unsafe { SecItemUpdate(query.as_opaque(), attributes.as_opaque()) };
@@ -67,11 +47,7 @@ pub fn write_credentials(
 ///
 /// Returns `false` if the item exists, leaving its secret unchanged. Items for the
 /// same server under a different account are not conflicts.
-pub fn write_credentials_if_not_exists(
-    server: &str,
-    account: &str,
-    password: &[u8],
-) -> Result<bool, KeychainError> {
+pub fn write_credentials_if_not_exists(server: &str, account: &str, password: &[u8]) -> Result<bool, KeychainError> {
     let server = CFString::from_str(server);
     let account = CFString::from_str(account);
     let password = CFData::from_bytes(password);
@@ -80,15 +56,8 @@ pub fn write_credentials_if_not_exists(
 
 fn add_credentials(server: &CFString, account: &CFString, password: &CFData) -> i32 {
     // SAFETY: Reading immutable constants exported by the Security framework.
-    let (class_key, server_key, account_key, data_key, internet_password) = unsafe {
-        (
-            kSecClass,
-            kSecAttrServer,
-            kSecAttrAccount,
-            kSecValueData,
-            kSecClassInternetPassword,
-        )
-    };
+    let (class_key, server_key, account_key, data_key, internet_password) =
+        unsafe { (kSecClass, kSecAttrServer, kSecAttrAccount, kSecValueData, kSecClassInternetPassword) };
     let attributes = CFDictionary::<CFString, CFType>::from_slices(
         &[class_key, server_key, account_key, data_key],
         &[internet_password, server, account, password],
@@ -102,33 +71,12 @@ fn add_credentials(server: &CFString, account: &CFString, password: &CFData) -> 
 pub fn read_credentials(server: &str) -> Result<Option<(String, Vec<u8>)>, KeychainError> {
     let server = CFString::from_str(server);
     // SAFETY: Reading immutable constants exported by Core Foundation and Security.
-    let (
-        true_value,
-        class_key,
-        server_key,
-        return_attributes_key,
-        return_data_key,
-        internet_password,
-    ) = unsafe {
-        (
-            kCFBooleanTrue,
-            kSecClass,
-            kSecAttrServer,
-            kSecReturnAttributes,
-            kSecReturnData,
-            kSecClassInternetPassword,
-        )
+    let (true_value, class_key, server_key, return_attributes_key, return_data_key, internet_password) = unsafe {
+        (kCFBooleanTrue, kSecClass, kSecAttrServer, kSecReturnAttributes, kSecReturnData, kSecClassInternetPassword)
     };
-    let true_value = true_value.ok_or(KeychainError::InvalidResponse(
-        "Core Foundation true value unavailable",
-    ))?;
+    let true_value = true_value.ok_or(KeychainError::InvalidResponse("Core Foundation true value unavailable"))?;
     let query = CFDictionary::<CFString, CFType>::from_slices(
-        &[
-            class_key,
-            server_key,
-            return_attributes_key,
-            return_data_key,
-        ],
+        &[class_key, server_key, return_attributes_key, return_data_key],
         &[internet_password, &server, true_value, true_value],
     );
     let mut result = ptr::null();
@@ -138,8 +86,8 @@ pub fn read_credentials(server: &str) -> Result<Option<(String, Vec<u8>)>, Keych
     if !read_status(status)? {
         return Ok(None);
     }
-    let result = ptr::NonNull::new(result.cast_mut())
-        .ok_or(KeychainError::InvalidResponse("keychain returned no item"))?;
+    let result =
+        ptr::NonNull::new(result.cast_mut()).ok_or(KeychainError::InvalidResponse("keychain returned no item"))?;
     // SAFETY: SecItemCopyMatching follows the Create rule, so we own this reference.
     let result = unsafe { CFRetained::from_raw(result) }
         .downcast::<CFDictionary>()
@@ -150,16 +98,12 @@ pub fn read_credentials(server: &str) -> Result<Option<(String, Vec<u8>)>, Keych
     let (account_key, data_key) = unsafe { (kSecAttrAccount, kSecValueData) };
     let account = result
         .get(account_key)
-        .ok_or(KeychainError::InvalidResponse(
-            "account was missing from keychain item",
-        ))?
+        .ok_or(KeychainError::InvalidResponse("account was missing from keychain item"))?
         .downcast::<CFString>()
         .map_err(|_| KeychainError::InvalidResponse("account was not a string"))?;
     let password = result
         .get(data_key)
-        .ok_or(KeychainError::InvalidResponse(
-            "password was missing from keychain item",
-        ))?
+        .ok_or(KeychainError::InvalidResponse("password was missing from keychain item"))?
         .downcast::<CFData>()
         .map_err(|_| KeychainError::InvalidResponse("password was not data"))?;
     Ok(Some((account.to_string(), password.to_vec())))
@@ -168,12 +112,8 @@ pub fn read_credentials(server: &str) -> Result<Option<(String, Vec<u8>)>, Keych
 pub fn delete_credentials(server: &str) -> Result<(), KeychainError> {
     let server = CFString::from_str(server);
     // SAFETY: Reading immutable constants exported by the Security framework.
-    let (class_key, server_key, internet_password) =
-        unsafe { (kSecClass, kSecAttrServer, kSecClassInternetPassword) };
-    let query = CFDictionary::<CFString, CFType>::from_slices(
-        &[class_key, server_key],
-        &[internet_password, &server],
-    );
+    let (class_key, server_key, internet_password) = unsafe { (kSecClass, kSecAttrServer, kSecClassInternetPassword) };
+    let query = CFDictionary::<CFString, CFType>::from_slices(&[class_key, server_key], &[internet_password, &server]);
     // SAFETY: The query maps Security attribute keys to CF values.
     let status = unsafe { SecItemDelete(query.as_opaque()) };
     check_status(KeychainOperation::Delete, status)
@@ -218,53 +158,35 @@ mod tests {
         assert!(!read_status(errSecItemNotFound).unwrap());
         assert_eq!(
             read_status(errSecUserCanceled),
-            Err(KeychainError::UserCanceled {
-                operation: KeychainOperation::Read,
-            })
+            Err(KeychainError::UserCanceled { operation: KeychainOperation::Read })
         );
         assert_eq!(
             read_status(errSecAuthFailed),
-            Err(KeychainError::Security {
-                operation: KeychainOperation::Read,
-                status: errSecAuthFailed,
-            })
+            Err(KeychainError::Security { operation: KeychainOperation::Read, status: errSecAuthFailed })
         );
     }
 
     #[test]
     fn platform_error_keeps_native_operation_and_status() {
-        let error: anyhow::Error = check_status(KeychainOperation::Update, errSecAuthFailed)
-            .unwrap_err()
-            .into();
+        let error: anyhow::Error = check_status(KeychainOperation::Update, errSecAuthFailed).unwrap_err().into();
         assert_eq!(
             error.downcast_ref::<KeychainError>(),
-            Some(&KeychainError::Security {
-                operation: KeychainOperation::Update,
-                status: errSecAuthFailed,
-            })
+            Some(&KeychainError::Security { operation: KeychainOperation::Update, status: errSecAuthFailed })
         );
     }
 
     #[test]
     fn delete_preserves_macos_missing_item_error() {
-        assert_eq!(
-            check_status(KeychainOperation::Delete, errSecSuccess),
-            Ok(())
-        );
+        assert_eq!(check_status(KeychainOperation::Delete, errSecSuccess), Ok(()));
         for status in [errSecItemNotFound, errSecAuthFailed] {
             assert_eq!(
                 check_status(KeychainOperation::Delete, status),
-                Err(KeychainError::Security {
-                    operation: KeychainOperation::Delete,
-                    status,
-                })
+                Err(KeychainError::Security { operation: KeychainOperation::Delete, status })
             );
         }
         assert_eq!(
             check_status(KeychainOperation::Delete, errSecUserCanceled),
-            Err(KeychainError::UserCanceled {
-                operation: KeychainOperation::Delete,
-            })
+            Err(KeychainError::UserCanceled { operation: KeychainOperation::Delete })
         );
     }
 
@@ -274,10 +196,7 @@ mod tests {
         assert_eq!(create_status(errSecDuplicateItem), Ok(false));
         assert_eq!(
             create_status(errSecItemNotFound),
-            Err(KeychainError::Security {
-                operation: KeychainOperation::Create,
-                status: errSecItemNotFound,
-            })
+            Err(KeychainError::Security { operation: KeychainOperation::Create, status: errSecItemNotFound })
         );
     }
 }

@@ -70,32 +70,18 @@ pub(crate) enum ShaderModules {
     /// One module with every entry point, translated by wgpu (naga) from WGSL.
     Wgsl(wgpu::ShaderModule),
     /// One precompiled module per entry point.
-    SpirV {
-        device: wgpu::Device,
-        modules: Vec<SpirVModule>,
-    },
+    SpirV { device: wgpu::Device, modules: Vec<SpirVModule> },
 }
 
 impl ShaderModules {
     pub(crate) fn new(device: &wgpu::Device, label: &str, variant: Variant) -> Self {
         let spirv = variant.spirv();
-        if device
-            .features()
-            .contains(wgpu::Features::PASSTHROUGH_SHADERS)
-            && !spirv.is_empty()
-        {
+        if device.features().contains(wgpu::Features::PASSTHROUGH_SHADERS) && !spirv.is_empty() {
             let modules = spirv
                 .into_iter()
-                .map(|(entry_point, bytes)| SpirVModule {
-                    entry_point,
-                    bytes,
-                    module: OnceCell::new(),
-                })
+                .map(|(entry_point, bytes)| SpirVModule { entry_point, bytes, module: OnceCell::new() })
                 .collect();
-            return ShaderModules::SpirV {
-                device: device.clone(),
-                modules,
-            };
+            return ShaderModules::SpirV { device: device.clone(), modules };
         }
         ShaderModules::Wgsl(device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
@@ -111,9 +97,7 @@ impl ShaderModules {
                 let spirv = modules
                     .iter()
                     .find(|module| module.entry_point == entry_point)
-                    .unwrap_or_else(|| {
-                        panic!("no precompiled SPIR-V for shader entry point {entry_point}")
-                    });
+                    .unwrap_or_else(|| panic!("no precompiled SPIR-V for shader entry point {entry_point}"));
                 spirv.module.get_or_init(|| {
                     let entry_points = [wgpu::PassthroughShaderEntryPoint {
                         name: spirv.entry_point.into(),

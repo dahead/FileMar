@@ -11,8 +11,8 @@
 //! any number of inputs.
 
 use gpui::{
-    App, BoxShadow, CursorStyle, Entity, EntityId, Hsla, IntoElement, Pixels, StyleRefinement,
-    Window, div, hsla, point, prelude::*, px, white,
+    App, BoxShadow, CursorStyle, Entity, EntityId, Hsla, IntoElement, Pixels, StyleRefinement, Window, div, hsla,
+    point, prelude::*, px, white,
 };
 
 use crate::example_editor::{Editor, standard_actions};
@@ -32,20 +32,12 @@ pub(super) struct Input {
 impl Input {
     /// Backed by a bare string; the editor is allocated internally.
     pub(super) fn new(value: Entity<String>) -> Self {
-        Self {
-            source: Source::Value(value),
-            width: None,
-            color: None,
-        }
+        Self { source: Source::Value(value), width: None, color: None }
     }
 
     /// Backed by an editor you own (so you can read/drive its cursor).
     pub(super) fn editor(editor: Entity<Editor>) -> Self {
-        Self {
-            source: Source::Editor(editor),
-            width: None,
-            color: None,
-        }
+        Self { source: Source::Editor(editor), width: None, color: None }
     }
 
     pub(super) fn width(mut self, width: Pixels) -> Self {
@@ -71,9 +63,7 @@ impl gpui::View for Input {
         // Get the editor: use the one we were handed, or allocate it under our
         // own (string-derived) identity so it persists and never collides.
         let editor = match self.source {
-            Source::Value(value) => {
-                window.use_state(cx, move |window, cx| Editor::over(value, window, cx))
-            }
+            Source::Value(value) => window.use_state(cx, move |window, cx| Editor::over(value, window, cx)),
             Source::Editor(editor) => editor,
         };
 
@@ -82,11 +72,7 @@ impl gpui::View for Input {
         let text_color = self.color.unwrap_or(hsla(0., 0., 0.1, 1.));
         let box_width = self.width.unwrap_or(px(300.));
 
-        let border = if is_focused {
-            hsla(220. / 360., 0.8, 0.5, 1.)
-        } else {
-            hsla(0., 0., 0.75, 1.)
-        };
+        let border = if is_focused { hsla(220. / 360., 0.8, 0.5, 1.) } else { hsla(0., 0., 0.75, 1.) };
 
         div()
             .id("input")

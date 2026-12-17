@@ -174,9 +174,7 @@ pub trait Action: Any + Send {
 
 impl std::fmt::Debug for dyn Action {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("dyn Action")
-            .field("name", &self.name())
-            .finish()
+        f.debug_struct("dyn Action").field("name", &self.name()).finish()
     }
 }
 
@@ -236,7 +234,7 @@ pub(crate) struct ActionRegistry {
     all_names: Vec<&'static str>, // So we can return a static slice.
     deprecated_aliases: FxHashMap<&'static str, &'static str>, // deprecated name -> preferred name
     deprecation_messages: FxHashMap<&'static str, &'static str>, // action name -> deprecation message
-    documentation: FxHashMap<&'static str, &'static str>,        // action name -> documentation
+    documentation: FxHashMap<&'static str, &'static str>, // action name -> documentation
 }
 
 impl Default for ActionRegistry {
@@ -298,13 +296,7 @@ impl ActionRegistry {
                 (might be registered in `#[action(deprecated_aliases = [...])]`."
             );
         }
-        self.by_name.insert(
-            name,
-            ActionData {
-                build: action.build,
-                json_schema: action.json_schema,
-            },
-        );
+        self.by_name.insert(name, ActionData { build: action.build, json_schema: action.json_schema });
         for &alias in action.deprecated_aliases {
             if self.by_name.contains_key(alias) {
                 panic!(
@@ -312,13 +304,7 @@ impl ActionRegistry {
                     `{alias}` is specified in `#[action(deprecated_aliases = [...])]` for action `{name}`."
                 );
             }
-            self.by_name.insert(
-                alias,
-                ActionData {
-                    build: action.build,
-                    json_schema: action.json_schema,
-                },
-            );
+            self.by_name.insert(alias, ActionData { build: action.build, json_schema: action.json_schema });
             self.deprecated_aliases.insert(alias, name);
             self.all_names.push(alias);
         }
@@ -334,10 +320,8 @@ impl ActionRegistry {
 
     /// Construct an action based on its name and optional JSON parameters sourced from the keymap.
     pub(crate) fn build_action_type(&self, type_id: &TypeId) -> Result<Box<dyn Action>> {
-        let name = self
-            .names_by_type_id
-            .get(type_id)
-            .with_context(|| format!("no action type registered for {type_id:?}"))?;
+        let name =
+            self.names_by_type_id.get(type_id).with_context(|| format!("no action type registered for {type_id:?}"))?;
 
         Ok(self.build_action(name, None)?)
     }
@@ -353,17 +337,10 @@ impl ActionRegistry {
         name: &str,
         params: Option<serde_json::Value>,
     ) -> std::result::Result<Box<dyn Action>, ActionBuildError> {
-        let build_action = self
-            .by_name
-            .get(name)
-            .ok_or_else(|| ActionBuildError::NotFound { name: name.into() })?
-            .build;
-        (build_action)(params.unwrap_or_else(|| json!({}))).map_err(|e| {
-            ActionBuildError::BuildError {
-                name: name.into(),
-                error: e,
-            }
-        })
+        let build_action =
+            self.by_name.get(name).ok_or_else(|| ActionBuildError::NotFound { name: name.into() })?.build;
+        (build_action)(params.unwrap_or_else(|| json!({})))
+            .map_err(|e| ActionBuildError::BuildError { name: name.into(), error: e })
     }
 
     pub(crate) fn all_action_names(&self) -> &[&'static str] {
@@ -378,10 +355,7 @@ impl ActionRegistry {
         self.all_names
             .iter()
             .map(|name| {
-                let action_data = self
-                    .by_name
-                    .get(name)
-                    .expect("All actions in all_names should be registered");
+                let action_data = self.by_name.get(name).expect("All actions in all_names should be registered");
                 (*name, (action_data.json_schema)(generator))
             })
             .collect::<Vec<_>>()
@@ -392,9 +366,7 @@ impl ActionRegistry {
         name: &str,
         generator: &mut schemars::SchemaGenerator,
     ) -> Option<Option<schemars::Schema>> {
-        self.by_name
-            .get(name)
-            .map(|action_data| (action_data.json_schema)(generator))
+        self.by_name.get(name).map(|action_data| (action_data.json_schema)(generator))
     }
 
     pub(crate) fn deprecated_aliases(&self) -> &FxHashMap<&'static str, &'static str> {
@@ -415,9 +387,7 @@ impl ActionRegistry {
 /// format suited for static analysis such as in validating keymaps, or
 /// generating documentation.
 pub fn generate_list_of_all_registered_actions() -> impl Iterator<Item = MacroActionData> {
-    inventory::iter::<MacroActionBuilder>
-        .into_iter()
-        .map(|builder| builder.0())
+    inventory::iter::<MacroActionBuilder>.into_iter().map(|builder| builder.0())
 }
 
 mod no_action {

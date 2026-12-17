@@ -6,9 +6,9 @@ mod example_support;
 use std::{ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
-    App, Bounds, Context, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render,
-    SharedString, UniformListScrollHandle, Window, WindowBounds, WindowOptions, canvas, div, point,
-    prelude::*, px, rgb, size, uniform_list,
+    App, Bounds, Context, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, SharedString,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, canvas, div, point, prelude::*, px, rgb, size,
+    uniform_list,
 };
 use gpui_platform::application;
 
@@ -58,27 +58,14 @@ impl Quote {
         let symbol = {
             let mut ticker = String::new();
             if rng.random_bool(0.5) {
-                ticker.push_str(&format!(
-                    "{:03}.{}",
-                    rng.random_range(100..1000),
-                    rng.random_range(0..10)
-                ));
+                ticker.push_str(&format!("{:03}.{}", rng.random_range(100..1000), rng.random_range(0..10)));
             } else {
-                ticker.push_str(&format!(
-                    "{}{}",
-                    rng.random_range('A'..='Z'),
-                    rng.random_range('A'..='Z')
-                ));
+                ticker.push_str(&format!("{}{}", rng.random_range('A'..='Z'), rng.random_range('A'..='Z')));
             }
             ticker.push_str(&format!(".{}", rng.random_range('A'..='Z')));
             ticker
         };
-        let name = format!(
-            "{} {} - #{}",
-            symbol,
-            rng.random_range(1..100),
-            rng.random_range(10000..100000)
-        );
+        let name = format!("{} {} - #{}", symbol, rng.random_range(1..100), rng.random_range(10000..100000));
         let ttm = rng.random_range(0.0..10.0);
         let market_cap = rng.random_range(1_000_000.0..10_000_000.0);
         let float_cap = market_cap + rng.random_range(1_000.0..10_000.0);
@@ -128,11 +115,7 @@ impl Quote {
     }
 
     fn change_color(&self) -> gpui::Hsla {
-        if self.change() > 0.0 {
-            gpui::green()
-        } else {
-            gpui::red()
-        }
+        if self.change() > 0.0 { gpui::green() } else { gpui::red() }
     }
 
     fn turnover_ratio(&self) -> f64 {
@@ -151,61 +134,34 @@ impl TableRow {
     }
 
     fn render_cell(&self, key: &str, width: Pixels, color: gpui::Hsla) -> impl IntoElement {
-        div()
-            .whitespace_nowrap()
-            .truncate()
-            .w(width)
-            .px_1()
-            .child(match key {
-                "id" => div().child(format!("{}", self.ix)),
-                "symbol" => div().child(self.quote.symbol.clone()),
-                "name" => div().child(self.quote.name.clone()),
-                "last_done" => div()
-                    .text_color(color)
-                    .child(format!("{:.3}", self.quote.last_done)),
-                "prev_close" => div()
-                    .text_color(color)
-                    .child(format!("{:.3}", self.quote.prev_close)),
-                "change" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}%", self.quote.change())),
-                "timestamp" => div()
-                    .text_color(color)
-                    .child(format!("{:?}", self.quote.timestamp.as_secs())),
-                "open" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}", self.quote.open)),
-                "low" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}", self.quote.low)),
-                "high" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}", self.quote.high)),
-                "ttm" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}", self.quote.ttm)),
-                "eps" => div()
-                    .text_color(color)
-                    .child(format!("{:.2}", self.quote.eps)),
-                "market_cap" => {
-                    div().child(format!("{:.2} M", self.quote.market_cap / 1_000_000.0))
-                }
-                "float_cap" => div().child(format!("{:.2} M", self.quote.float_cap / 1_000_000.0)),
-                "turnover" => div().child(format!("{:.2} M", self.quote.turnover / 1_000_000.0)),
-                "volume" => div().child(format!("{:.2} M", self.quote.volume as f64 / 1_000_000.0)),
-                "turnover_ratio" => div().child(format!("{:.2}%", self.quote.turnover_ratio())),
-                "pe" => div().child(format!("{:.2}", self.quote.pe)),
-                "pb" => div().child(format!("{:.2}", self.quote.pb)),
-                "shares" => div().child(format!("{:.2}", self.quote.shares)),
-                "dividend" => div().child(format!("{:.2}", self.quote.dividend)),
-                "yield" => div().child(format!("{:.2}%", self.quote.dividend_yield)),
-                "dividend_per_share" => {
-                    div().child(format!("{:.2}", self.quote.dividend_per_share))
-                }
-                "dividend_date" => div().child(format!("{}", self.quote.dividend_date)),
-                "dividend_payment" => div().child(format!("{:.2}", self.quote.dividend_payment)),
-                _ => div().child("--"),
-            })
+        div().whitespace_nowrap().truncate().w(width).px_1().child(match key {
+            "id" => div().child(format!("{}", self.ix)),
+            "symbol" => div().child(self.quote.symbol.clone()),
+            "name" => div().child(self.quote.name.clone()),
+            "last_done" => div().text_color(color).child(format!("{:.3}", self.quote.last_done)),
+            "prev_close" => div().text_color(color).child(format!("{:.3}", self.quote.prev_close)),
+            "change" => div().text_color(color).child(format!("{:.2}%", self.quote.change())),
+            "timestamp" => div().text_color(color).child(format!("{:?}", self.quote.timestamp.as_secs())),
+            "open" => div().text_color(color).child(format!("{:.2}", self.quote.open)),
+            "low" => div().text_color(color).child(format!("{:.2}", self.quote.low)),
+            "high" => div().text_color(color).child(format!("{:.2}", self.quote.high)),
+            "ttm" => div().text_color(color).child(format!("{:.2}", self.quote.ttm)),
+            "eps" => div().text_color(color).child(format!("{:.2}", self.quote.eps)),
+            "market_cap" => div().child(format!("{:.2} M", self.quote.market_cap / 1_000_000.0)),
+            "float_cap" => div().child(format!("{:.2} M", self.quote.float_cap / 1_000_000.0)),
+            "turnover" => div().child(format!("{:.2} M", self.quote.turnover / 1_000_000.0)),
+            "volume" => div().child(format!("{:.2} M", self.quote.volume as f64 / 1_000_000.0)),
+            "turnover_ratio" => div().child(format!("{:.2}%", self.quote.turnover_ratio())),
+            "pe" => div().child(format!("{:.2}", self.quote.pe)),
+            "pb" => div().child(format!("{:.2}", self.quote.pb)),
+            "shares" => div().child(format!("{:.2}", self.quote.shares)),
+            "dividend" => div().child(format!("{:.2}", self.quote.dividend)),
+            "yield" => div().child(format!("{:.2}%", self.quote.dividend_yield)),
+            "dividend_per_share" => div().child(format!("{:.2}", self.quote.dividend_per_share)),
+            "dividend_date" => div().child(format!("{}", self.quote.dividend_date)),
+            "dividend_payment" => div().child(format!("{:.2}", self.quote.dividend_payment)),
+            _ => div().child("--"),
+        })
     }
 }
 
@@ -244,11 +200,7 @@ impl RenderOnce for TableRow {
             .flex_row()
             .border_b_1()
             .border_color(rgb(0xE0E0E0))
-            .bg(if self.ix.is_multiple_of(2) {
-                rgb(0xFFFFFF)
-            } else {
-                rgb(0xFAFAFA)
-            })
+            .bg(if self.ix.is_multiple_of(2) { rgb(0xFFFFFF) } else { rgb(0xFAFAFA) })
             .py_0p5()
             .px_2()
             .children(FIELDS.map(|(key, width)| self.render_cell(key, px(width), color)))
@@ -287,13 +239,7 @@ impl DataTable {
     }
 
     fn scroll_height(&self) -> Pixels {
-        self.scroll_handle
-            .0
-            .borrow()
-            .last_item_size
-            .unwrap_or_default()
-            .contents
-            .height
+        self.scroll_handle.0.borrow().last_item_size.unwrap_or_default().contents.height
     }
 
     fn render_scrollbar(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -305,10 +251,8 @@ impl DataTable {
         }
 
         let percentage = -self.scroll_top() / scroll_height;
-        let offset_top = (table_height * percentage).clamp(
-            px(4.),
-            (table_height - SCROLLBAR_THUMB_HEIGHT - px(4.)).max(px(4.)),
-        );
+        let offset_top =
+            (table_height * percentage).clamp(px(4.), (table_height - SCROLLBAR_THUMB_HEIGHT - px(4.)).max(px(4.)));
         let entity = cx.entity();
         let scroll_handle = self.scroll_handle.0.borrow().base_handle.clone();
 
@@ -334,9 +278,7 @@ impl DataTable {
                                 }
 
                                 entity.update(cx, |this, _| {
-                                    this.drag_position = Some(
-                                        ev.position - thumb_bounds.origin - table_bounds.origin,
-                                    );
+                                    this.drag_position = Some(ev.position - thumb_bounds.origin - table_bounds.origin);
                                 })
                             }
                         });
@@ -359,13 +301,11 @@ impl DataTable {
                             };
 
                             let inside_offset = drag_pos.y;
-                            let percentage = ((ev.position.y - table_bounds.origin.y
-                                + inside_offset)
+                            let percentage = ((ev.position.y - table_bounds.origin.y + inside_offset)
                                 / (table_bounds.size.height))
                                 .clamp(0., 1.);
 
-                            let offset_y = ((scroll_height - table_bounds.size.height)
-                                * percentage)
+                            let offset_y = ((scroll_height - table_bounds.size.height) * percentage)
                                 .clamp(px(0.), scroll_height - SCROLLBAR_THUMB_HEIGHT);
                             scroll_handle.set_offset(point(px(0.), -offset_y));
                             cx.notify(entity.entity_id());
@@ -387,11 +327,7 @@ impl Render for DataTable {
             .gap_2()
             .flex()
             .flex_col()
-            .child(format!(
-                "Total {} items, visible range: {:?}",
-                self.quotes.len(),
-                self.visible_range
-            ))
+            .child(format!("Total {} items, visible range: {:?}", self.quotes.len(), self.visible_range))
             .child(
                 div()
                     .flex()
@@ -460,11 +396,7 @@ fn run_example() {
         cx.open_window(
             WindowOptions {
                 focus: true,
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1280.0), px(1000.0)),
-                    cx,
-                ))),
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1280.0), px(1000.0)), cx))),
                 ..Default::default()
             },
             |_, cx| {

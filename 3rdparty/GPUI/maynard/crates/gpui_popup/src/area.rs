@@ -33,12 +33,8 @@ impl PopupArea {
     fn within(viewport: Size<Pixels>, frame: Edges<Pixels>) -> PopupArea {
         let window = Bounds::new(Point::default(), viewport);
         let inside = Bounds::from_corners(
-            window.origin
-                + Point::new(frame.left, frame.top)
-                + Point::new(EDGE_MARGIN, EDGE_MARGIN),
-            window.bottom_right()
-                - Point::new(frame.right, frame.bottom)
-                - Point::new(EDGE_MARGIN, EDGE_MARGIN),
+            window.origin + Point::new(frame.left, frame.top) + Point::new(EDGE_MARGIN, EDGE_MARGIN),
+            window.bottom_right() - Point::new(frame.right, frame.bottom) - Point::new(EDGE_MARGIN, EDGE_MARGIN),
         );
         PopupArea(inside)
     }
@@ -62,24 +58,13 @@ mod tests {
     #[test]
     fn the_area_keeps_the_margin_from_every_edge() {
         let area = PopupArea::within(size(px(800.), px(600.)), Edges::default());
-        assert_eq!(
-            area.bounds(),
-            Bounds::from_corners(point(px(8.), px(8.)), point(px(792.), px(592.)))
-        );
+        assert_eq!(area.bounds(), Bounds::from_corners(point(px(8.), px(8.)), point(px(792.), px(592.))));
     }
 
     #[test]
     fn the_frame_a_window_draws_itself_is_left_out() {
-        let frame = Edges {
-            top: px(10.),
-            right: Pixels::ZERO,
-            bottom: px(10.),
-            left: Pixels::ZERO,
-        };
+        let frame = Edges { top: px(10.), right: Pixels::ZERO, bottom: px(10.), left: Pixels::ZERO };
         let area = PopupArea::within(size(px(800.), px(600.)), frame);
-        assert_eq!(
-            area.bounds(),
-            Bounds::from_corners(point(px(8.), px(18.)), point(px(792.), px(582.)))
-        );
+        assert_eq!(area.bounds(), Bounds::from_corners(point(px(8.), px(18.)), point(px(792.), px(582.))));
     }
 }

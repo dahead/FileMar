@@ -15,16 +15,12 @@ mod example_support;
 use std::{cell::Cell, time::Duration};
 
 use gpui::{
-    Animation, AnimationExt as _, App, Bounds, Context, Easing, TaskExt as _, TimedTransformation,
-    Transformation, Window, WindowBounds, WindowOptions, div, ease_out_quint, percentage,
-    prelude::*, px, rgb, size, svg,
+    Animation, AnimationExt as _, App, Bounds, Context, Easing, TaskExt as _, TimedTransformation, Transformation,
+    Window, WindowBounds, WindowOptions, div, ease_out_quint, percentage, prelude::*, px, rgb, size, svg,
 };
 use gpui_platform::application;
 
-const ARROW_CIRCLE_SVG: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/examples/image/arrow_circle.svg"
-);
+const ARROW_CIRCLE_SVG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/image/arrow_circle.svg");
 
 const RING_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="black" stroke-width="1.5"/></svg>"#;
 
@@ -67,17 +63,10 @@ impl SvgAnimationExample {
                 )
                 .into_any_element(),
             Mode::Rerender => ring
-                .with_animation(
-                    ("pulse", index),
-                    Animation::new(PULSE_PERIOD).repeat_synced(),
-                    |svg, delta| {
-                        let scale = 1. + 0.5 * ease_out_quint()(delta);
-                        svg.with_transformation(
-                            Transformation::scale(size(scale, scale))
-                                .with_alpha(0.6 * (1. - delta)),
-                        )
-                    },
-                )
+                .with_animation(("pulse", index), Animation::new(PULSE_PERIOD).repeat_synced(), |svg, delta| {
+                    let scale = 1. + 0.5 * ease_out_quint()(delta);
+                    svg.with_transformation(Transformation::scale(size(scale, scale)).with_alpha(0.6 * (1. - delta)))
+                })
                 .into_any_element(),
         };
         div()
@@ -90,23 +79,17 @@ impl SvgAnimationExample {
     }
 
     fn spinner(&self, index: usize) -> impl IntoElement {
-        let spinner = svg()
-            .size_6()
-            .external_path(ARROW_CIRCLE_SVG)
-            .text_color(rgb(0x3b82f6));
+        let spinner = svg().size_6().external_path(ARROW_CIRCLE_SVG).text_color(rgb(0x3b82f6));
         match self.mode {
             Mode::RetainedScene => spinner
-                .with_timed_transformation(self.timed(TimedTransformation::rotation(
-                    SPIN_PERIOD,
-                    Transformation::default(),
-                )))
+                .with_timed_transformation(
+                    self.timed(TimedTransformation::rotation(SPIN_PERIOD, Transformation::default())),
+                )
                 .into_any_element(),
             Mode::Rerender => spinner
-                .with_animation(
-                    ("spinner", index),
-                    Animation::new(SPIN_PERIOD).repeat_synced(),
-                    |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
-                )
+                .with_animation(("spinner", index), Animation::new(SPIN_PERIOD).repeat_synced(), |svg, delta| {
+                    svg.with_transformation(Transformation::rotate(percentage(delta)))
+                })
                 .into_any_element(),
         }
     }
@@ -163,12 +146,7 @@ impl Render for SvgAnimationExample {
                     .children((0..SPINNER_COUNT).map(|index| self.spinner(index))),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .gap_2()
-                    .children((0..PULSE_COUNT).map(|index| self.pulse(index))),
+                div().flex().flex_row().flex_wrap().gap_2().children((0..PULSE_COUNT).map(|index| self.pulse(index))),
             )
     }
 }
@@ -179,31 +157,20 @@ fn run_example() {
             return;
         }
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(720.), px(480.)),
-                cx,
-            ))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(720.), px(480.)), cx))),
             ..Default::default()
         };
         cx.open_window(options, |_, cx| {
             cx.activate(false);
-            let mode = if std::env::args().any(|arg| arg == "--rerender") {
-                Mode::Rerender
-            } else {
-                Mode::RetainedScene
-            };
+            let mode =
+                if std::env::args().any(|arg| arg == "--rerender") { Mode::Rerender } else { Mode::RetainedScene };
             let mut arguments = std::env::args();
             let max_fps = arguments
                 .by_ref()
                 .find(|argument| argument == "--max-fps")
                 .and_then(|_| arguments.next())
                 .and_then(|max_fps| max_fps.parse().ok());
-            cx.new(|_| SvgAnimationExample {
-                mode,
-                max_fps,
-                render_count: Cell::new(0),
-            })
+            cx.new(|_| SvgAnimationExample { mode, max_fps, render_count: Cell::new(0) })
         })
         .detach_and_log_err(cx);
     });

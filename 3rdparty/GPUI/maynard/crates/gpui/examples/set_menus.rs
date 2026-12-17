@@ -4,8 +4,7 @@
 mod example_support;
 
 use gpui::{
-    App, Context, Global, Menu, MenuItem, SharedString, SystemMenuType, Window, WindowOptions,
-    actions, div, prelude::*,
+    App, Context, Global, Menu, MenuItem, SharedString, SystemMenuType, Window, WindowOptions, actions, div, prelude::*,
 };
 use gpui_platform::application;
 
@@ -40,8 +39,7 @@ fn run_example() {
         cx.on_action(toggle_check);
         // Add menu items
         set_app_menus(cx);
-        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| SetMenus {}))
-            .detach_and_log_err(cx);
+        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| SetMenus {})).detach_and_log_err(cx);
     });
 }
 
@@ -88,9 +86,7 @@ struct AppState {
 
 impl AppState {
     fn new() -> Self {
-        Self {
-            view_mode: ViewMode::List,
-        }
+        Self { view_mode: ViewMode::List }
     }
 }
 
@@ -105,14 +101,10 @@ fn set_app_menus(cx: &mut App) {
         MenuItem::submenu(Menu::new("Disabled Submenu").disabled(true)),
         MenuItem::separator(),
         MenuItem::action("List Mode", ToggleCheck).checked(app_state.view_mode == ViewMode::List),
-        MenuItem::submenu(
-            Menu::new("Mode").items([
-                MenuItem::action(ViewMode::List, ToggleCheck)
-                    .checked(app_state.view_mode == ViewMode::List),
-                MenuItem::action(ViewMode::Grid, ToggleCheck)
-                    .checked(app_state.view_mode == ViewMode::Grid),
-            ]),
-        ),
+        MenuItem::submenu(Menu::new("Mode").items([
+            MenuItem::action(ViewMode::List, ToggleCheck).checked(app_state.view_mode == ViewMode::List),
+            MenuItem::action(ViewMode::Grid, ToggleCheck).checked(app_state.view_mode == ViewMode::Grid),
+        ])),
         MenuItem::separator(),
         MenuItem::action("Quit", Quit),
     ])]);

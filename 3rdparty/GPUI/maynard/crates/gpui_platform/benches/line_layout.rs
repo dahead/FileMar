@@ -1,7 +1,7 @@
 //! Text layout cache hits, paragraph reflow, warm text frames and coordinate queries.
 use gpui::{
-    BenchAppContext, Context, IntoElement, Render, SharedString, Styled, TextAlign, TextRun,
-    UnderlineStyle, Window, WindowTextSystem, WrappedLine, canvas, font, point, px, rgb, size,
+    BenchAppContext, Context, IntoElement, Render, SharedString, Styled, TextAlign, TextRun, UnderlineStyle, Window,
+    WindowTextSystem, WrappedLine, canvas, font, point, px, rgb, size,
 };
 use std::{fmt, hint::black_box, rc::Rc, sync::Arc};
 
@@ -9,22 +9,14 @@ use std::{fmt, hint::black_box, rc::Rc, sync::Arc};
 fn cache_hits(case: &&str, cx: &mut BenchAppContext) {
     let system = cx.read(|app| app.text_system().clone());
     let text = SharedString::new("Repeated label");
-    let runs = [TextRun {
-        len: text.len(),
-        font: font("Menlo"),
-        ..Default::default()
-    }];
+    let runs = [TextRun { len: text.len(), font: font("Menlo"), ..Default::default() }];
     let wrapped = *case == "wrapped";
     let batch = || {
         // Bound the lifetime of the per-frame use lists, including their teardown.
         let window = WindowTextSystem::new(system.clone());
         let line = window.layout_line(&text, px(12.), &runs, None);
         if wrapped {
-            let shape = || {
-                window
-                    .shape_text(text.clone(), px(12.), &runs, Some(px(60.)), None)
-                    .unwrap()
-            };
+            let shape = || window.shape_text(text.clone(), px(12.), &runs, Some(px(60.)), None).unwrap();
             let first = shape();
             for _ in 0..1024 {
                 black_box(shape());
@@ -35,10 +27,7 @@ fn cache_hits(case: &&str, cx: &mut BenchAppContext) {
             for _ in 0..1024 {
                 black_box(window.layout_line(&text, px(12.), &runs, None));
             }
-            assert!(Arc::ptr_eq(
-                &line,
-                &window.layout_line(&text, px(12.), &runs, None)
-            ));
+            assert!(Arc::ptr_eq(&line, &window.layout_line(&text, px(12.), &runs, None)));
         }
     };
     batch();
@@ -58,17 +47,11 @@ fn reflow(case: &&str, cx: &mut BenchAppContext) {
         _ => unreachable!(),
     };
     let text = SharedString::from(word.repeat(if *case == "cold-label" { 1 } else { 256 }));
-    let runs = [TextRun {
-        len: text.len(),
-        font: font("Menlo"),
-        ..Default::default()
-    }];
+    let runs = [TextRun { len: text.len(), font: font("Menlo"), ..Default::default() }];
     let batch = || {
         let window = WindowTextSystem::new(system.clone());
         if cold {
-            let lines = window
-                .shape_text(text.clone(), px(12.), &runs, Some(px(320.)), None)
-                .unwrap();
+            let lines = window.shape_text(text.clone(), px(12.), &runs, Some(px(320.)), None).unwrap();
             assert_eq!(lines[0].len(), text.len());
             assert_eq!(lines[0].wrap_boundaries().is_empty(), *case == "cold-label");
             black_box(lines);
@@ -78,9 +61,7 @@ fn reflow(case: &&str, cx: &mut BenchAppContext) {
         let mut previous = usize::MAX;
         for i in 0..32 {
             let width = px(320. + i as f32 * 16.);
-            let lines = window
-                .shape_text(text.clone(), px(12.), &runs, Some(width), None)
-                .unwrap();
+            let lines = window.shape_text(text.clone(), px(12.), &runs, Some(width), None).unwrap();
             assert_eq!(lines.len(), 1);
             assert!(Arc::ptr_eq(&line, &lines[0].unwrapped_layout));
             let breaks = lines[0].wrap_boundaries().len();
@@ -93,12 +74,7 @@ fn reflow(case: &&str, cx: &mut BenchAppContext) {
     cx.bench_iter(|_| batch());
 }
 
-fn shape(
-    window: &Window,
-    len: usize,
-    decorated: bool,
-    wrap_width: Option<gpui::Pixels>,
-) -> WrappedLine {
+fn shape(window: &Window, len: usize, decorated: bool, wrap_width: Option<gpui::Pixels>) -> WrappedLine {
     let text = "abcdefgh".repeat(len / 8);
     let run = TextRun {
         len: if decorated { 8 } else { len },
@@ -113,10 +89,7 @@ fn shape(
                     TextRun {
                         color: rgb(0x2244aa).into(),
                         background_color: Some(rgb(0xeeeeff).into()),
-                        underline: Some(UnderlineStyle {
-                            thickness: px(1.),
-                            ..Default::default()
-                        }),
+                        underline: Some(UnderlineStyle { thickness: px(1.), ..Default::default() }),
                         ..run.clone()
                     }
                 } else {
@@ -127,15 +100,8 @@ fn shape(
     } else {
         vec![run]
     };
-    let line = window
-        .text_system()
-        .shape_text(text.into(), px(12.), &runs, wrap_width, None)
-        .unwrap()
-        .remove(0);
-    assert_eq!(
-        line.runs().iter().map(|r| r.glyphs.len()).sum::<usize>(),
-        len
-    );
+    let line = window.text_system().shape_text(text.into(), px(12.), &runs, wrap_width, None).unwrap().remove(0);
+    assert_eq!(line.runs().iter().map(|r| r.glyphs.len()).sum::<usize>(), len);
     assert_eq!(line.wrap_boundaries().is_empty(), wrap_width.is_none());
     line
 }
@@ -154,10 +120,8 @@ impl Render for TextFrame {
             move |_, _, window, cx| {
                 for i in 0..if line.len() == 16 { 400 } else { 1 } {
                     let origin = point(px((i % 10) as f32 * 128.), px((i / 10) as f32 * 18.));
-                    line.paint_background(origin, px(18.), TextAlign::Left, None, window, cx)
-                        .unwrap();
-                    line.paint(origin, px(18.), TextAlign::Left, None, window, cx)
-                        .unwrap();
+                    line.paint_background(origin, px(18.), TextAlign::Left, None, window, cx).unwrap();
+                    line.paint(origin, px(18.), TextAlign::Left, None, window, cx).unwrap();
                 }
             },
         )
@@ -241,10 +205,7 @@ impl fmt::Display for Case {
 fn cases() -> Vec<Case> {
     [16, 1024, 10240]
         .into_iter()
-        .flat_map(|len| {
-            [Query::Position, Query::Hit, Query::Closest, Query::Combined]
-                .map(|kind| Case(kind, len))
-        })
+        .flat_map(|len| [Query::Position, Query::Hit, Query::Closest, Query::Combined].map(|kind| Case(kind, len)))
         .collect()
 }
 
@@ -303,29 +264,20 @@ fn glyph_bounds(case: &&str, cx: &mut BenchAppContext) {
         .unwrap();
     let font_id = system.font_id(&font("IBM Plex Sans")).unwrap();
     let text = "The quick brown fox jumps over the lazy dog. ".repeat(4);
-    let runs = [gpui::FontRun {
-        font_id,
-        len: text.len(),
-    }];
+    let runs = [gpui::FontRun { font_id, len: text.len() }];
     let layout = Arc::new(move |system: &dyn gpui::PlatformTextSystem| {
         let line = system.layout_line(&text, px(16.), &runs);
         assert_eq!(line.len, text.len());
         black_box(line);
     });
     layout(system.as_ref());
-    let glyphs: Vec<_> = ('!'..='~')
-        .map(|ch| system.glyph_for_char(font_id, ch).unwrap())
-        .collect();
+    let glyphs: Vec<_> = ('!'..='~').map(|ch| system.glyph_for_char(font_id, ch).unwrap()).collect();
     let measure = || {
         for i in 0..512 {
             let params = gpui::RenderGlyphParams {
                 font_id,
                 glyph_id: glyphs[i % glyphs.len()],
-                font_size: px(if *case == "changing-size" {
-                    16. + i as f32 / 64.
-                } else {
-                    16.
-                }),
+                font_size: px(if *case == "changing-size" { 16. + i as f32 / 64. } else { 16. }),
                 scale_factor: 2.,
                 subpixel_variant: Default::default(),
                 is_emoji: false,

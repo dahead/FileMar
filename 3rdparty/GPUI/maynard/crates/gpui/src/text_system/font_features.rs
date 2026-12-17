@@ -66,11 +66,7 @@ pub struct InvalidFontFeatureTag(String);
 
 impl fmt::Display for InvalidFontFeatureTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{:?} is not an OpenType feature tag of four ASCII letters or digits",
-            self.0
-        )
+        write!(f, "{:?} is not an OpenType feature tag of four ASCII letters or digits", self.0)
     }
 }
 
@@ -80,11 +76,7 @@ impl FromStr for FontFeatureTag {
     type Err = InvalidFontFeatureTag;
 
     fn from_str(tag: &str) -> Result<Self, Self::Err> {
-        tag.as_bytes()
-            .try_into()
-            .ok()
-            .and_then(Self::new)
-            .ok_or_else(|| InvalidFontFeatureTag(tag.to_owned()))
+        tag.as_bytes().try_into().ok().and_then(Self::new).ok_or_else(|| InvalidFontFeatureTag(tag.to_owned()))
     }
 }
 
@@ -95,8 +87,7 @@ pub struct FontFeatures(Arc<[(FontFeatureTag, u32)]>);
 impl Default for FontFeatures {
     /// Shares one empty list, since a default `TextStyle` is built many times per frame.
     fn default() -> Self {
-        static EMPTY: std::sync::LazyLock<Arc<[(FontFeatureTag, u32)]>> =
-            std::sync::LazyLock::new(|| Arc::new([]));
+        static EMPTY: std::sync::LazyLock<Arc<[(FontFeatureTag, u32)]>> = std::sync::LazyLock::new(|| Arc::new([]));
         Self(EMPTY.clone())
     }
 }
@@ -122,10 +113,7 @@ impl FontFeatures {
     ///
     /// Returns `None` if the feature is not present.
     pub fn is_calt_enabled(&self) -> Option<bool> {
-        self.0
-            .iter()
-            .find(|(feature, _)| *feature == FontFeatureTag::CALT)
-            .map(|(_, value)| *value == 1)
+        self.0.iter().find(|(feature, _)| *feature == FontFeatureTag::CALT).map(|(_, value)| *value == 1)
     }
 }
 
@@ -169,9 +157,7 @@ impl<'de> serde::Deserialize<'de> for FontFeatures {
             {
                 let mut feature_list = Vec::new();
 
-                while let Some((key, value)) =
-                    access.next_entry::<String, Option<FeatureValue>>()?
-                {
+                while let Some((key, value)) = access.next_entry::<String, Option<FeatureValue>>()? {
                     let tag = match key.parse::<FontFeatureTag>() {
                         Ok(tag) => tag,
                         Err(error) => {
@@ -184,9 +170,7 @@ impl<'de> serde::Deserialize<'de> for FontFeatures {
                         FeatureValue::Bool(enable) => feature_list.push((tag, u32::from(enable))),
                         FeatureValue::Number(value) => {
                             let Some(value) = value.as_u64() else {
-                                log::error!(
-                                    "Incorrect font feature value {value} for feature tag {tag}"
-                                );
+                                log::error!("Incorrect font feature value {value} for feature tag {tag}");
                                 continue;
                             };
                             feature_list.push((tag, value as u32));
@@ -254,15 +238,8 @@ mod tests {
 
     #[test]
     fn deserializing_skips_invalid_tags() {
-        let features: FontFeatures =
-            serde_json::from_str(r#"{"calt": false, "cal-": true, "ss01": 2}"#).unwrap();
-        assert_eq!(
-            features.tag_value_list(),
-            [(FontFeatureTag::CALT, 0), (FontFeatureTag(*b"ss01"), 2)]
-        );
-        assert_eq!(
-            serde_json::to_string(&features).unwrap(),
-            r#"{"calt":0,"ss01":2}"#
-        );
+        let features: FontFeatures = serde_json::from_str(r#"{"calt": false, "cal-": true, "ss01": 2}"#).unwrap();
+        assert_eq!(features.tag_value_list(), [(FontFeatureTag::CALT, 0), (FontFeatureTag(*b"ss01"), 2)]);
+        assert_eq!(serde_json::to_string(&features).unwrap(), r#"{"calt":0,"ss01":2}"#);
     }
 }

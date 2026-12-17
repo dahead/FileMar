@@ -2,15 +2,14 @@ use super::{CallbackSlot, platform::IosPlatformState, window::IosWindowState};
 use gpui::{AppLifecyclePhase, WindowVisibility};
 use gpui_platform_apple::main_thread_marker;
 use objc2::{
-    ClassType, DefinedClass, MainThreadOnly, Message, define_class, extern_class, extern_methods,
-    msg_send,
+    ClassType, DefinedClass, MainThreadOnly, Message, define_class, extern_class, extern_methods, msg_send,
     rc::{Allocated, Retained},
     runtime::AnyObject,
     sel,
 };
 use objc2_foundation::{
-    NSDictionary, NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString,
-    NSUserActivity, NSUserActivityTypeBrowsingWeb,
+    NSDictionary, NSObject, NSObjectProtocol, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSUserActivity,
+    NSUserActivityTypeBrowsingWeb,
 };
 use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
@@ -50,20 +49,11 @@ pub(super) fn current_platform() -> Option<Rc<IosPlatformState>> {
 pub(super) fn run(platform: &Rc<IosPlatformState>, on_finish_launching: Box<dyn FnOnce()>) {
     let main_thread = main_thread_marker().expect("UIKit requires the main thread");
     CURRENT_PLATFORM.with_borrow_mut(|current| {
-        assert!(
-            current.upgrade().is_none(),
-            "the iOS application is already running"
-        );
+        assert!(current.upgrade().is_none(), "the iOS application is already running");
         *current = Rc::downgrade(platform);
     });
-    assert!(
-        !platform.application.running.replace(true),
-        "the iOS application is already running"
-    );
-    platform
-        .application
-        .finish_launching
-        .set(on_finish_launching);
+    assert!(!platform.application.running.replace(true), "the iOS application is already running");
+    platform.application.finish_launching.set(on_finish_launching);
     // UIKit can restore a scene delegate by class name without asking for a new configuration.
     SceneDelegate::class();
     let delegate_class = NSString::from_class(AppDelegate::class());
@@ -95,9 +85,7 @@ impl IosApplicationState {
 
     pub(super) fn unregister_window(&self, window: &Rc<IosWindowState>) {
         let window = Rc::downgrade(window);
-        self.windows
-            .borrow_mut()
-            .retain(|entry| !entry.ptr_eq(&window));
+        self.windows.borrow_mut().retain(|entry| !entry.ptr_eq(&window));
     }
 
     pub(super) fn with_windows(&self, mut callback: impl FnMut(&IosWindowState)) {
@@ -105,12 +93,7 @@ impl IosApplicationState {
         // across them, and skip snapshot entries that have since been unregistered.
         let windows = self.windows.borrow().clone();
         for window in windows {
-            if self
-                .windows
-                .borrow()
-                .iter()
-                .any(|entry| entry.ptr_eq(&window))
-            {
+            if self.windows.borrow().iter().any(|entry| entry.ptr_eq(&window)) {
                 // The snapshot's Weak keeps its allocation identity from being reused.
                 // The strong guard survives synchronous closure of this window.
                 if let Some(window) = window.upgrade() {
@@ -145,9 +128,7 @@ impl IosApplicationState {
             AppLifecyclePhase::Background | AppLifecyclePhase::Disconnected => {
                 self.with_windows(|window| window.notify_active_status_change(false));
                 // An activation observer may have closed a window; revisit the registry.
-                self.with_windows(|window| {
-                    window.notify_visibility_change(WindowVisibility::Hidden)
-                });
+                self.with_windows(|window| window.notify_visibility_change(WindowVisibility::Hidden));
             }
         }
         self.app_lifecycle.with(|callback| callback(phase));
@@ -157,10 +138,8 @@ impl IosApplicationState {
         if contexts.is_empty() {
             return;
         }
-        let urls = contexts
-            .iter()
-            .filter_map(|context| context.URL().absoluteString().map(|url| url.to_string()))
-            .collect();
+        let urls =
+            contexts.iter().filter_map(|context| context.URL().absoluteString().map(|url| url.to_string())).collect();
         self.open_urls.with(|callback| callback(urls));
     }
 
@@ -171,8 +150,7 @@ impl IosApplicationState {
         let Some(url) = activity.webpageURL().and_then(|url| url.absoluteString()) else {
             return;
         };
-        self.open_urls
-            .with(|callback| callback(vec![url.to_string()]));
+        self.open_urls.with(|callback| callback(vec![url.to_string()]));
     }
 }
 
@@ -400,10 +378,8 @@ define_class!(
 impl SceneDelegate {
     fn platform_for_scene(&self, scene: &UIScene) -> Option<Rc<IosPlatformState>> {
         let platform = self.ivars().upgrade()?;
-        let owns_scene = platform
-            .application
-            .window_scene()
-            .is_some_and(|current| std::ptr::eq::<UIScene>(&**current, scene));
+        let owns_scene =
+            platform.application.window_scene().is_some_and(|current| std::ptr::eq::<UIScene>(&**current, scene));
         owns_scene.then_some(platform)
     }
 }
@@ -426,9 +402,8 @@ mod tests {
         }));
         let url_string = "https://example.com/thread/123?source=link#selection";
         let url = NSURL::URLWithString(&NSString::from_str(url_string)).expect("test URL is valid");
-        let activity = NSUserActivity::initWithActivityType(NSUserActivity::alloc(), unsafe {
-            NSUserActivityTypeBrowsingWeb
-        });
+        let activity =
+            NSUserActivity::initWithActivityType(NSUserActivity::alloc(), unsafe { NSUserActivityTypeBrowsingWeb });
         state.continue_user_activity(&activity);
         assert!(received.borrow().is_empty());
 
@@ -436,10 +411,8 @@ mod tests {
         state.continue_user_activity(&activity);
         assert_eq!(*received.borrow(), vec![url_string.to_string()]);
 
-        let unrelated = NSUserActivity::initWithActivityType(
-            NSUserActivity::alloc(),
-            &NSString::from_str("com.example.edit"),
-        );
+        let unrelated =
+            NSUserActivity::initWithActivityType(NSUserActivity::alloc(), &NSString::from_str("com.example.edit"));
         unrelated.setWebpageURL(Some(&url));
         state.continue_user_activity(&unrelated);
         assert_eq!(*received.borrow(), vec![url_string.to_string()]);
@@ -480,13 +453,7 @@ mod tests {
         }));
         state.notify_app_lifecycle(AppLifecyclePhase::Foreground);
         state.notify_app_lifecycle(AppLifecyclePhase::Active);
-        assert_eq!(
-            *events.borrow(),
-            [
-                (0, AppLifecyclePhase::Foreground),
-                (1, AppLifecyclePhase::Active)
-            ]
-        );
+        assert_eq!(*events.borrow(), [(0, AppLifecyclePhase::Foreground), (1, AppLifecyclePhase::Active)]);
     }
 
     #[test]

@@ -1,11 +1,11 @@
-//! What a field needs from the application around it ([`FieldHost`]): the colors it paints with, the texts of its
-//! context menu, the scroll bar of a field of several lines, and moving a field that got the focus by keyboard into
-//! view. The application sets its host once ([`set_field_host`]); without one a field paints in plain colors, its
-//! context menu speaks English and it has no scroll bar. The menu itself looks as the application's
-//! `gpui_popup_menu::MenuHost` says.
+//! What a field needs from the application around it ([`FieldHost`]): the colors it paints with, the scroll bar's
+//! of a field of several lines too, and the texts of its context menu. The application sets its host once
+//! ([`set_field_host`]); without one a field paints in plain colors and its context menu speaks English. The menu
+//! itself looks as the application's `gpui_popup_menu::MenuHost` says.
 
 use super::menu::FieldTexts;
-use gpui::{AnyElement, App, Bounds, Global, Hsla, Pixels, ScrollHandle, Window, hsla};
+use gpui::{App, Global, Hsla, Window, hsla};
+use gpui_scroll_area::ScrollbarColors;
 use std::rc::Rc;
 
 /// The colors a field paints with; the text itself takes the color of the text style around it.
@@ -16,6 +16,8 @@ pub struct FieldColors {
     pub caret: Hsla,
     /// Behind the selected text.
     pub selection: Hsla,
+    /// The thumb of a field of several lines.
+    pub scrollbar: ScrollbarColors,
 }
 
 impl Default for FieldColors {
@@ -24,6 +26,7 @@ impl Default for FieldColors {
             placeholder: hsla(0., 0., 0.5, 1.),
             caret: hsla(0., 0., 0.9, 1.),
             selection: hsla(0.58, 0.6, 0.5, 0.35),
+            scrollbar: ScrollbarColors::default(),
         }
     }
 }
@@ -35,12 +38,6 @@ pub trait FieldHost: 'static {
 
     /// The texts of the context menu.
     fn texts(&self) -> FieldTexts;
-
-    /// The overlay scroll bar of a field of several lines scrolled by `scroll`, when the lines need one.
-    fn scrollbar(&self, scroll: &ScrollHandle, window: &Window, cx: &App) -> Option<AnyElement>;
-
-    /// A field that got the focus by keyboard lies at `target`: a scroll area around it moves it into view.
-    fn reveal(&self, target: Bounds<Pixels>, window: &Window);
 }
 
 struct HostGlobal(Rc<dyn FieldHost>);

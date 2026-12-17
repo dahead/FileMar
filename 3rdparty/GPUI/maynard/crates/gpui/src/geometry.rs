@@ -151,10 +151,7 @@ impl<T: Clone + Debug + Default + PartialEq> Point<T> {
     /// ```
     #[must_use]
     pub fn map<U: Clone + Debug + Default + PartialEq>(&self, f: impl Fn(T) -> U) -> Point<U> {
-        Point {
-            x: f(self.x.clone()),
-            y: f(self.y.clone()),
-        }
+        Point { x: f(self.x.clone()), y: f(self.y.clone()) }
     }
 }
 
@@ -170,14 +167,8 @@ impl<T: Clone + Debug + Default + PartialEq> Along for Point<T> {
 
     fn apply_along(&self, axis: Axis, f: impl Fn(T) -> T) -> Point<T> {
         match axis {
-            Axis::Horizontal => Point {
-                x: f(self.x.clone()),
-                y: self.y.clone(),
-            },
-            Axis::Vertical => Point {
-                x: self.x.clone(),
-                y: f(self.y.clone()),
-            },
+            Axis::Horizontal => Point { x: f(self.x.clone()), y: self.y.clone() },
+            Axis::Vertical => Point { x: self.x.clone(), y: f(self.y.clone()) },
         }
     }
 }
@@ -199,10 +190,7 @@ impl Point<Pixels> {
     /// assert_eq!(scaled_p, Point { x: ScaledPixels::from(15.0), y: ScaledPixels::from(30.0) });
     /// ```
     pub fn scale(&self, factor: f32) -> Point<ScaledPixels> {
-        Point {
-            x: self.x.scale(factor),
-            y: self.y.scale(factor),
-        }
+        Point { x: self.x.scale(factor), y: self.y.scale(factor) }
     }
 
     /// Calculates the Euclidean distance from the origin (0, 0) to this point.
@@ -225,10 +213,7 @@ where
 {
     /// Get the position of this point, relative to the given origin
     pub fn relative_to(&self, origin: &Point<T>) -> Point<T> {
-        point(
-            self.x.clone() - origin.x.clone(),
-            self.y.clone() - origin.y.clone(),
-        )
+        point(self.x.clone() - origin.x.clone(), self.y.clone() - origin.y.clone())
     }
 }
 
@@ -240,10 +225,7 @@ where
     type Output = Point<T>;
 
     fn mul(self, rhs: Rhs) -> Self::Output {
-        Point {
-            x: self.x * rhs.clone(),
-            y: self.y * rhs,
-        }
+        Point { x: self.x * rhs.clone(), y: self.y * rhs }
     }
 }
 
@@ -266,10 +248,7 @@ where
     type Output = Self;
 
     fn div(self, rhs: S) -> Self::Output {
-        Self {
-            x: self.x / rhs.clone(),
-            y: self.y / rhs,
-        }
+        Self { x: self.x / rhs.clone(), y: self.y / rhs }
     }
 }
 
@@ -294,16 +273,8 @@ where
     /// ```
     pub fn max(&self, other: &Self) -> Self {
         Point {
-            x: if self.x > other.x {
-                self.x.clone()
-            } else {
-                other.x.clone()
-            },
-            y: if self.y > other.y {
-                self.y.clone()
-            } else {
-                other.y.clone()
-            },
+            x: if self.x > other.x { self.x.clone() } else { other.x.clone() },
+            y: if self.y > other.y { self.y.clone() } else { other.y.clone() },
         }
     }
 
@@ -324,16 +295,8 @@ where
     /// ```
     pub fn min(&self, other: &Self) -> Self {
         Point {
-            x: if self.x <= other.x {
-                self.x.clone()
-            } else {
-                other.x.clone()
-            },
-            y: if self.y <= other.y {
-                self.y.clone()
-            } else {
-                other.y.clone()
-            },
+            x: if self.x <= other.x { self.x.clone() } else { other.x.clone() },
+            y: if self.y <= other.y { self.y.clone() } else { other.y.clone() },
         }
     }
 
@@ -370,10 +333,7 @@ where
 
 impl<T: Clone + Debug + Default + PartialEq> Clone for Point<T> {
     fn clone(&self) -> Self {
-        Self {
-            x: self.x.clone(),
-            y: self.y.clone(),
-        }
+        Self { x: self.x.clone(), y: self.y.clone() }
     }
 }
 
@@ -387,9 +347,7 @@ impl<T: Clone + Debug + Default + PartialEq + Display> Display for Point<T> {
 ///
 /// This struct is generic over the type `T`, which can be any type that implements `Clone`, `Default`, and `Debug`.
 /// It is commonly used to specify dimensions for elements in a UI, such as a window or element.
-#[derive(
-    Add, Clone, Copy, Default, Deserialize, Div, Hash, Neg, PartialEq, Refineable, Serialize, Sub,
-)]
+#[derive(Add, Clone, Copy, Default, Deserialize, Div, Hash, Neg, PartialEq, Refineable, Serialize, Sub)]
 #[refineable(Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[repr(C)]
 pub struct Size<T: Clone + Debug + Default + PartialEq> {
@@ -454,10 +412,7 @@ where
     where
         U: Clone + Debug + Default + PartialEq,
     {
-        Size {
-            width: f(self.width.clone()),
-            height: f(self.height.clone()),
-        }
+        Size { width: f(self.width.clone()), height: f(self.height.clone()) }
     }
 }
 
@@ -467,10 +422,7 @@ where
 {
     /// Compute the center point of the size.g
     pub fn center(&self) -> Point<T> {
-        Point {
-            x: self.width.half(),
-            y: self.height.half(),
-        }
+        Point { x: self.width.half(), y: self.height.half() }
     }
 }
 
@@ -494,10 +446,7 @@ impl Size<Pixels> {
     /// assert_eq!(scaled_size, Size { width: ScaledPixels::from(200.0), height: ScaledPixels::from(100.0) });
     /// ```
     pub fn scale(&self, factor: f32) -> Size<ScaledPixels> {
-        Size {
-            width: self.width.scale(factor),
-            height: self.height.scale(factor),
-        }
+        Size { width: self.width.scale(factor), height: self.height.scale(factor) }
     }
 }
 
@@ -517,14 +466,8 @@ where
     /// Returns the value of this size along the given axis.
     fn apply_along(&self, axis: Axis, f: impl Fn(T) -> T) -> Self {
         match axis {
-            Axis::Horizontal => Size {
-                width: f(self.width.clone()),
-                height: self.height.clone(),
-            },
-            Axis::Vertical => Size {
-                width: self.width.clone(),
-                height: f(self.height.clone()),
-            },
+            Axis::Horizontal => Size { width: f(self.width.clone()), height: self.height.clone() },
+            Axis::Vertical => Size { width: self.width.clone(), height: f(self.height.clone()) },
         }
     }
 }
@@ -550,16 +493,8 @@ where
     /// ```
     pub fn max(&self, other: &Self) -> Self {
         Size {
-            width: if self.width >= other.width {
-                self.width.clone()
-            } else {
-                other.width.clone()
-            },
-            height: if self.height >= other.height {
-                self.height.clone()
-            } else {
-                other.height.clone()
-            },
+            width: if self.width >= other.width { self.width.clone() } else { other.width.clone() },
+            height: if self.height >= other.height { self.height.clone() } else { other.height.clone() },
         }
     }
 
@@ -580,16 +515,8 @@ where
     /// ```
     pub fn min(&self, other: &Self) -> Self {
         Size {
-            width: if self.width >= other.width {
-                other.width.clone()
-            } else {
-                self.width.clone()
-            },
-            height: if self.height >= other.height {
-                other.height.clone()
-            } else {
-                self.height.clone()
-            },
+            width: if self.width >= other.width { other.width.clone() } else { self.width.clone() },
+            height: if self.height >= other.height { other.height.clone() } else { self.height.clone() },
         }
     }
 }
@@ -602,10 +529,7 @@ where
     type Output = Size<Rhs>;
 
     fn mul(self, rhs: Rhs) -> Self::Output {
-        Size {
-            width: self.width * rhs.clone(),
-            height: self.height * rhs,
-        }
+        Size { width: self.width * rhs.clone(), height: self.height * rhs }
     }
 }
 
@@ -639,28 +563,19 @@ impl<T: Clone + Debug + Default + PartialEq + Display> Display for Size<T> {
 
 impl<T: Clone + Debug + Default + PartialEq> From<Point<T>> for Size<T> {
     fn from(point: Point<T>) -> Self {
-        Self {
-            width: point.x,
-            height: point.y,
-        }
+        Self { width: point.x, height: point.y }
     }
 }
 
 impl From<Size<Pixels>> for Size<DefiniteLength> {
     fn from(size: Size<Pixels>) -> Self {
-        Size {
-            width: size.width.into(),
-            height: size.height.into(),
-        }
+        Size { width: size.width.into(), height: size.height.into() }
     }
 }
 
 impl From<Size<Pixels>> for Size<AbsoluteLength> {
     fn from(size: Size<Pixels>) -> Self {
-        Size {
-            width: size.width.into(),
-            height: size.height.into(),
-        }
+        Size { width: size.width.into(), height: size.height.into() }
     }
 }
 
@@ -674,10 +589,7 @@ impl Size<Length> {
     ///
     /// A `Size<Length>` that will fill the available space when used in a layout.
     pub fn full() -> Self {
-        Self {
-            width: relative(1.).into(),
-            height: relative(1.).into(),
-        }
+        Self { width: relative(1.).into(), height: relative(1.).into() }
     }
 }
 
@@ -692,10 +604,7 @@ impl Size<Length> {
     ///
     /// A `Size<Length>` with width and height set to `Length::Auto`.
     pub fn auto() -> Self {
-        Self {
-            width: Length::Auto,
-            height: Length::Auto,
-        }
+        Self { width: Length::Auto, height: Length::Auto }
     }
 }
 
@@ -727,10 +636,7 @@ pub struct Bounds<T: Clone + Debug + Default + PartialEq> {
 }
 
 /// Create a bounds with the given origin and size
-pub fn bounds<T: Clone + Debug + Default + PartialEq>(
-    origin: Point<T>,
-    size: Size<T>,
-) -> Bounds<T> {
+pub fn bounds<T: Clone + Debug + Default + PartialEq>(origin: Point<T>, size: Size<T>) -> Bounds<T> {
     Bounds { origin, size }
 }
 
@@ -785,14 +691,8 @@ where
     /// assert_eq!(bounds.size.height, 10);
     /// ```
     pub fn from_corners(top_left: Point<T>, bottom_right: Point<T>) -> Self {
-        let origin = Point {
-            x: top_left.x.clone(),
-            y: top_left.y.clone(),
-        };
-        let size = Size {
-            width: bottom_right.x - top_left.x,
-            height: bottom_right.y - top_left.y,
-        };
+        let origin = Point { x: top_left.x.clone(), y: top_left.y.clone() };
+        let size = Size { width: bottom_right.x - top_left.x, height: bottom_right.y - top_left.y };
         Bounds { origin, size }
     }
 }
@@ -806,34 +706,13 @@ where
     pub fn from_anchor_and_size(corner: Anchor, origin: Point<T>, size: Size<T>) -> Bounds<T> {
         let origin = match corner {
             Anchor::TopLeft => origin,
-            Anchor::TopRight => Point {
-                x: origin.x - size.width.clone(),
-                y: origin.y,
-            },
-            Anchor::BottomLeft => Point {
-                x: origin.x,
-                y: origin.y - size.height.clone(),
-            },
-            Anchor::BottomRight => Point {
-                x: origin.x - size.width.clone(),
-                y: origin.y - size.height.clone(),
-            },
-            Anchor::TopCenter => Point {
-                x: origin.x - size.width.half(),
-                y: origin.y,
-            },
-            Anchor::BottomCenter => Point {
-                x: origin.x - size.width.half(),
-                y: origin.y - size.height.clone(),
-            },
-            Anchor::LeftCenter => Point {
-                x: origin.x,
-                y: origin.y - size.height.half(),
-            },
-            Anchor::RightCenter => Point {
-                x: origin.x - size.width.clone(),
-                y: origin.y - size.height.half(),
-            },
+            Anchor::TopRight => Point { x: origin.x - size.width.clone(), y: origin.y },
+            Anchor::BottomLeft => Point { x: origin.x, y: origin.y - size.height.clone() },
+            Anchor::BottomRight => Point { x: origin.x - size.width.clone(), y: origin.y - size.height.clone() },
+            Anchor::TopCenter => Point { x: origin.x - size.width.half(), y: origin.y },
+            Anchor::BottomCenter => Point { x: origin.x - size.width.half(), y: origin.y - size.height.clone() },
+            Anchor::LeftCenter => Point { x: origin.x, y: origin.y - size.height.half() },
+            Anchor::RightCenter => Point { x: origin.x - size.width.clone(), y: origin.y - size.height.half() },
         };
 
         Bounds { origin, size }
@@ -846,10 +725,7 @@ where
 {
     /// Creates a new bounds centered at the given point.
     pub fn centered_at(center: Point<T>, size: Size<T>) -> Self {
-        let origin = Point {
-            x: center.x - size.width.half(),
-            y: center.y - size.height.half(),
-        };
+        let origin = Point { x: center.x - size.width.half(), y: center.y - size.height.half() };
         Self::new(origin, size)
     }
 }
@@ -860,34 +736,22 @@ where
 {
     /// Returns the top center point of the bounds.
     pub fn top_center(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone() + self.size.width.half(),
-            y: self.origin.y.clone(),
-        }
+        Point { x: self.origin.x.clone() + self.size.width.half(), y: self.origin.y.clone() }
     }
 
     /// Returns the bottom center point of the bounds.
     pub fn bottom_center(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone() + self.size.width.half(),
-            y: self.origin.y.clone() + self.size.height.clone(),
-        }
+        Point { x: self.origin.x.clone() + self.size.width.half(), y: self.origin.y.clone() + self.size.height.clone() }
     }
 
     /// Returns the left center point of the bounds.
     pub fn left_center(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone(),
-            y: self.origin.y.clone() + self.size.height.half(),
-        }
+        Point { x: self.origin.x.clone(), y: self.origin.y.clone() + self.size.height.half() }
     }
 
     /// Returns the right center point of the bounds.
     pub fn right_center(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone() + self.size.width.clone(),
-            y: self.origin.y.clone() + self.size.height.half(),
-        }
+        Point { x: self.origin.x.clone() + self.size.width.clone(), y: self.origin.y.clone() + self.size.height.half() }
     }
 }
 
@@ -1044,23 +908,14 @@ where
         Bounds {
             origin: self.origin.clone() - point(amount.left.clone(), amount.top.clone()),
             size: self.size.clone()
-                + size(
-                    amount.left.clone() + amount.right.clone(),
-                    amount.top.clone() + amount.bottom,
-                ),
+                + size(amount.left.clone() + amount.right.clone(), amount.top.clone() + amount.bottom),
         }
     }
 }
 
 impl<T> Bounds<T>
 where
-    T: Add<T, Output = T>
-        + Sub<T, Output = T>
-        + Neg<Output = T>
-        + Clone
-        + Debug
-        + Default
-        + PartialEq,
+    T: Add<T, Output = T> + Sub<T, Output = T> + Neg<Output = T> + Clone + Debug + Default + PartialEq,
 {
     /// Inset the bounds by a specified amount. Equivalent to `dilate` with the amount negated.
     ///
@@ -1070,9 +925,7 @@ where
     }
 }
 
-impl<T: PartialOrd + Add<T, Output = T> + Sub<Output = T> + Clone + Debug + Default + PartialEq>
-    Bounds<T>
-{
+impl<T: PartialOrd + Add<T, Output = T> + Sub<Output = T> + Clone + Debug + Default + PartialEq> Bounds<T> {
     /// Calculates the intersection of two `Bounds` objects.
     ///
     /// This method computes the overlapping region of two `Bounds`. If the bounds do not intersect,
@@ -1108,10 +961,7 @@ impl<T: PartialOrd + Add<T, Output = T> + Sub<Output = T> + Clone + Debug + Defa
     /// ```
     pub fn intersect(&self, other: &Self) -> Self {
         let upper_left = self.origin.max(&other.origin);
-        let bottom_right = self
-            .bottom_right()
-            .min(&other.bottom_right())
-            .max(&upper_left);
+        let bottom_right = self.bottom_right().min(&other.bottom_right()).max(&upper_left);
         Self::from_corners(upper_left, bottom_right)
     }
 
@@ -1210,10 +1060,7 @@ where
     type Output = Bounds<Rhs>;
 
     fn mul(self, rhs: Rhs) -> Self::Output {
-        Bounds {
-            origin: self.origin * rhs.clone(),
-            size: self.size * rhs,
-        }
+        Bounds { origin: self.origin * rhs.clone(), size: self.size * rhs }
     }
 }
 
@@ -1237,10 +1084,7 @@ where
     type Output = Self;
 
     fn div(self, rhs: S) -> Self {
-        Self {
-            origin: self.origin / rhs.clone(),
-            size: self.size / rhs,
-        }
+        Self { origin: self.origin / rhs.clone(), size: self.size / rhs }
     }
 }
 
@@ -1251,10 +1095,7 @@ where
     type Output = Self;
 
     fn add(self, rhs: Point<T>) -> Self {
-        Self {
-            origin: self.origin + rhs,
-            size: self.size,
-        }
+        Self { origin: self.origin + rhs, size: self.size }
     }
 }
 
@@ -1265,19 +1106,13 @@ where
     type Output = Self;
 
     fn sub(self, rhs: Point<T>) -> Self {
-        Self {
-            origin: self.origin - rhs,
-            size: self.size,
-        }
+        Self { origin: self.origin - rhs, size: self.size }
     }
 }
 
 impl<T: Clone + Debug + Default + PartialEq> From<Size<T>> for Point<T> {
     fn from(size: Size<T>) -> Self {
-        Self {
-            x: size.width,
-            y: size.height,
-        }
+        Self { x: size.width, y: size.height }
     }
 }
 
@@ -1339,10 +1174,7 @@ where
     /// assert_eq!(top_right, Point { x: 10, y: 0 });
     /// ```
     pub fn top_right(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone() + self.size.width.clone(),
-            y: self.origin.y.clone(),
-        }
+        Point { x: self.origin.x.clone() + self.size.width.clone(), y: self.origin.y.clone() }
     }
 
     /// Returns the bottom right corner point of the bounds.
@@ -1387,10 +1219,7 @@ where
     /// assert_eq!(bottom_left, Point { x: 0, y: 20 });
     /// ```
     pub fn bottom_left(&self) -> Point<T> {
-        Point {
-            x: self.origin.x.clone(),
-            y: self.origin.y.clone() + self.size.height.clone(),
-        }
+        Point { x: self.origin.x.clone(), y: self.origin.y.clone() + self.size.height.clone() }
     }
 }
 
@@ -1540,10 +1369,7 @@ where
     where
         U: Clone + Debug + Default + PartialEq,
     {
-        Bounds {
-            origin: self.origin.map(&f),
-            size: self.size.map(f),
-        }
+        Bounds { origin: self.origin.map(&f), size: self.size.map(f) }
     }
 
     /// Applies a function to the origin  of the bounds, producing a new `Bounds` with the new origin
@@ -1564,10 +1390,7 @@ where
     /// });
     /// ```
     pub fn map_origin(self, f: impl Fn(T) -> T) -> Bounds<T> {
-        Bounds {
-            origin: self.origin.map(f),
-            size: self.size,
-        }
+        Bounds { origin: self.origin.map(f), size: self.size }
     }
 
     /// Applies a function to the origin  of the bounds, producing a new `Bounds` with the new origin
@@ -1588,10 +1411,7 @@ where
     /// });
     /// ```
     pub fn map_size(self, f: impl Fn(T) -> T) -> Bounds<T> {
-        Bounds {
-            origin: self.origin,
-            size: self.size.map(f),
-        }
+        Bounds { origin: self.origin, size: self.size.map(f) }
     }
 }
 
@@ -1601,8 +1421,7 @@ where
 {
     /// Convert a point to the coordinate space defined by this Bounds
     pub fn localize(&self, point: &Point<T>) -> Option<Point<T>> {
-        self.contains(point)
-            .then(|| point.relative_to(&self.origin))
+        self.contains(point).then(|| point.relative_to(&self.origin))
     }
 }
 
@@ -1625,23 +1444,14 @@ impl<T: PartialOrd + Clone + Debug + Default + PartialEq> Bounds<T> {
 
 impl<T: Clone + Debug + Default + PartialEq + Display + Add<T, Output = T>> Display for Bounds<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} - {} (size {})",
-            self.origin,
-            self.bottom_right(),
-            self.size
-        )
+        write!(f, "{} - {} (size {})", self.origin, self.bottom_right(), self.size)
     }
 }
 
 impl Size<DevicePixels> {
     /// Converts the size from physical to logical pixels.
     pub fn to_pixels(self, scale_factor: f32) -> Size<Pixels> {
-        size(
-            px(self.width.0 as f32 / scale_factor),
-            px(self.height.0 as f32 / scale_factor),
-        )
+        size(px(self.width.0 as f32 / scale_factor), px(self.height.0 as f32 / scale_factor))
     }
 }
 
@@ -1693,10 +1503,7 @@ impl Bounds<Pixels> {
     /// });
     /// ```
     pub fn scale(&self, factor: f32) -> Bounds<ScaledPixels> {
-        Bounds {
-            origin: self.origin.scale(factor),
-            size: self.size.scale(factor),
-        }
+        Bounds { origin: self.origin.scale(factor), size: self.size.scale(factor) }
     }
 
     /// Convert the bounds from logical pixels to physical pixels
@@ -1715,10 +1522,7 @@ impl Bounds<DevicePixels> {
     /// Convert the bounds from physical pixels to logical pixels
     pub fn to_pixels(self, scale_factor: f32) -> Bounds<Pixels> {
         Bounds {
-            origin: point(
-                px(self.origin.x.0 as f32 / scale_factor),
-                px(self.origin.y.0 as f32 / scale_factor),
-            ),
+            origin: point(px(self.origin.x.0 as f32 / scale_factor), px(self.origin.y.0 as f32 / scale_factor)),
             size: self.size.to_pixels(scale_factor),
         }
     }
@@ -1831,12 +1635,7 @@ impl<T: Clone + Debug + Default + PartialEq> Edges<T> {
     /// assert_eq!(uniform_edges.left, 10.0);
     /// ```
     pub fn all(value: T) -> Self {
-        Self {
-            top: value.clone(),
-            right: value.clone(),
-            bottom: value.clone(),
-            left: value,
-        }
+        Self { top: value.clone(), right: value.clone(), bottom: value.clone(), left: value }
     }
 
     /// Applies a function to each field of the `Edges`, producing a new `Edges<U>`.
@@ -1865,12 +1664,7 @@ impl<T: Clone + Debug + Default + PartialEq> Edges<T> {
     where
         U: Clone + Debug + Default + PartialEq,
     {
-        Edges {
-            top: f(&self.top),
-            right: f(&self.right),
-            bottom: f(&self.bottom),
-            left: f(&self.left),
-        }
+        Edges { top: f(&self.top), right: f(&self.right), bottom: f(&self.bottom), left: f(&self.left) }
     }
 
     /// Checks if any of the edges satisfy a given predicate.
@@ -1901,10 +1695,7 @@ impl<T: Clone + Debug + Default + PartialEq> Edges<T> {
     /// assert!(!edges.any(|value| *value > 10));
     /// ```
     pub fn any<F: Fn(&T) -> bool>(&self, predicate: F) -> bool {
-        predicate(&self.top)
-            || predicate(&self.right)
-            || predicate(&self.bottom)
-            || predicate(&self.left)
+        predicate(&self.top) || predicate(&self.right) || predicate(&self.bottom) || predicate(&self.left)
     }
 }
 
@@ -1928,12 +1719,7 @@ impl Edges<Length> {
     /// assert_eq!(auto_edges.left, Length::Auto);
     /// ```
     pub fn auto() -> Self {
-        Self {
-            top: Length::Auto,
-            right: Length::Auto,
-            bottom: Length::Auto,
-            left: Length::Auto,
-        }
+        Self { top: Length::Auto, right: Length::Auto, bottom: Length::Auto, left: Length::Auto }
     }
 
     /// Sets the edges of the `Edges` struct to zero, which means no size or thickness.
@@ -1956,12 +1742,7 @@ impl Edges<Length> {
     /// assert_eq!(no_edges.left, Length::Definite(DefiniteLength::from(Pixels::ZERO)));
     /// ```
     pub fn zero() -> Self {
-        Self {
-            top: px(0.).into(),
-            right: px(0.).into(),
-            bottom: px(0.).into(),
-            left: px(0.).into(),
-        }
+        Self { top: px(0.).into(), right: px(0.).into(), bottom: px(0.).into(), left: px(0.).into() }
     }
 }
 
@@ -1986,12 +1767,7 @@ impl Edges<DefiniteLength> {
     /// assert_eq!(no_edges.left, DefiniteLength::from(px(0.)));
     /// ```
     pub fn zero() -> Self {
-        Self {
-            top: px(0.).into(),
-            right: px(0.).into(),
-            bottom: px(0.).into(),
-            left: px(0.).into(),
-        }
+        Self { top: px(0.).into(), right: px(0.).into(), bottom: px(0.).into(), left: px(0.).into() }
     }
 
     /// Converts the `DefiniteLength` to `Pixels` based on the parent size and the REM size.
@@ -2061,12 +1837,7 @@ impl Edges<AbsoluteLength> {
     /// assert_eq!(no_edges.left, AbsoluteLength::Pixels(Pixels::ZERO));
     /// ```
     pub fn zero() -> Self {
-        Self {
-            top: px(0.).into(),
-            right: px(0.).into(),
-            bottom: px(0.).into(),
-            left: px(0.).into(),
-        }
+        Self { top: px(0.).into(), right: px(0.).into(), bottom: px(0.).into(), left: px(0.).into() }
     }
 
     /// Converts the `AbsoluteLength` to `Pixels` based on the `rem_size`.
@@ -2198,12 +1969,7 @@ impl From<f32> for Edges<Pixels> {
 
 impl From<Pixels> for Edges<Pixels> {
     fn from(val: Pixels) -> Self {
-        Edges {
-            top: val,
-            right: val,
-            bottom: val,
-            left: val,
-        }
+        Edges { top: val, right: val, bottom: val, left: val }
     }
 }
 
@@ -2289,19 +2055,13 @@ impl Anchor {
     /// Returns whether the anchor is center-positioned.
     #[inline]
     pub fn is_center(&self) -> bool {
-        matches!(
-            self,
-            Self::TopCenter | Self::BottomCenter | Self::LeftCenter | Self::RightCenter
-        )
+        matches!(self, Self::TopCenter | Self::BottomCenter | Self::LeftCenter | Self::RightCenter)
     }
 
     /// Returns whether the anchor is bottom-positioned.
     #[inline]
     pub fn is_bottom(&self) -> bool {
-        matches!(
-            self,
-            Self::BottomCenter | Self::BottomLeft | Self::BottomRight
-        )
+        matches!(self, Self::BottomCenter | Self::BottomLeft | Self::BottomRight)
     }
 }
 
@@ -2351,12 +2111,7 @@ where
     /// assert_eq!(uniform_corners.bottom_left, 5.0);
     /// ```
     pub fn all(value: T) -> Self {
-        Self {
-            top_left: value.clone(),
-            top_right: value.clone(),
-            bottom_right: value.clone(),
-            bottom_left: value,
-        }
+        Self { top_left: value.clone(), top_right: value.clone(), bottom_right: value.clone(), bottom_left: value }
     }
 
     /// Returns the requested corner value, supporting all eight corner positions.
@@ -2502,10 +2257,7 @@ impl Corners<Pixels> {
     /// The maximum `Pixels` value among all four corners.
     #[must_use]
     pub fn max(&self) -> Pixels {
-        self.top_left
-            .max(self.top_right)
-            .max(self.bottom_right)
-            .max(self.bottom_left)
+        self.top_left.max(self.top_right).max(self.bottom_right).max(self.bottom_left)
     }
 }
 
@@ -2611,42 +2363,19 @@ impl<T> Copy for Corners<T> where T: Copy + Clone + Debug + Default + PartialEq 
 
 impl From<f32> for Corners<Pixels> {
     fn from(val: f32) -> Self {
-        Corners {
-            top_left: val.into(),
-            top_right: val.into(),
-            bottom_right: val.into(),
-            bottom_left: val.into(),
-        }
+        Corners { top_left: val.into(), top_right: val.into(), bottom_right: val.into(), bottom_left: val.into() }
     }
 }
 
 impl From<Pixels> for Corners<Pixels> {
     fn from(val: Pixels) -> Self {
-        Corners {
-            top_left: val,
-            top_right: val,
-            bottom_right: val,
-            bottom_left: val,
-        }
+        Corners { top_left: val, top_right: val, bottom_right: val, bottom_left: val }
     }
 }
 
 /// Represents an angle in Radians
 #[derive(
-    Clone,
-    Copy,
-    Default,
-    Add,
-    AddAssign,
-    Sub,
-    SubAssign,
-    Neg,
-    Div,
-    DivAssign,
-    PartialEq,
-    Serialize,
-    Deserialize,
-    Debug,
+    Clone, Copy, Default, Add, AddAssign, Sub, SubAssign, Neg, Div, DivAssign, PartialEq, Serialize, Deserialize, Debug,
 )]
 #[repr(transparent)]
 pub struct Radians(pub f32);
@@ -2658,30 +2387,14 @@ pub fn radians(value: f32) -> Radians {
 
 /// A type representing a percentage value.
 #[derive(
-    Clone,
-    Copy,
-    Default,
-    Add,
-    AddAssign,
-    Sub,
-    SubAssign,
-    Neg,
-    Div,
-    DivAssign,
-    PartialEq,
-    Serialize,
-    Deserialize,
-    Debug,
+    Clone, Copy, Default, Add, AddAssign, Sub, SubAssign, Neg, Div, DivAssign, PartialEq, Serialize, Deserialize, Debug,
 )]
 #[repr(transparent)]
 pub struct Percentage(pub f32);
 
 /// Generate a `Radian` from a percentage of a full circle.
 pub fn percentage(value: f32) -> Percentage {
-    debug_assert!(
-        (0.0..=1.0).contains(&value),
-        "Percentage must be between 0 and 1"
-    );
+    debug_assert!((0.0..=1.0).contains(&value), "Percentage must be between 0 and 1");
     Percentage(value)
 }
 
@@ -2714,19 +2427,7 @@ impl From<Percentage> for Radians {
 /// assert_eq!(scaled_length, ScaledPixels::from(20.0));
 /// ```
 #[derive(
-    Clone,
-    Copy,
-    Default,
-    Add,
-    AddAssign,
-    Sub,
-    SubAssign,
-    Neg,
-    Div,
-    DivAssign,
-    Serialize,
-    Deserialize,
-    JsonSchema,
+    Clone, Copy, Default, Add, AddAssign, Sub, SubAssign, Neg, Div, DivAssign, Serialize, Deserialize, JsonSchema,
 )]
 #[repr(transparent)]
 pub struct Pixels(pub(crate) f32);
@@ -2875,11 +2576,7 @@ impl TryFrom<&'_ str> for Pixels {
     type Error = anyhow::Error;
 
     fn try_from(value: &'_ str) -> Result<Self, Self::Error> {
-        value
-            .strip_suffix("px")
-            .context("expected 'px' suffix")
-            .and_then(|number| Ok(number.parse()?))
-            .map(Self)
+        value.strip_suffix("px").context("expected 'px' suffix").and_then(|number| Ok(number.parse()?)).map(Self)
     }
 }
 
@@ -3418,11 +3115,7 @@ impl TryFrom<&'_ str> for Rems {
     type Error = anyhow::Error;
 
     fn try_from(value: &'_ str) -> Result<Self, Self::Error> {
-        value
-            .strip_suffix("rem")
-            .context("expected 'rem' suffix")
-            .and_then(|number| Ok(number.parse()?))
-            .map(Self)
+        value.strip_suffix("rem").context("expected 'rem' suffix").and_then(|number| Ok(number.parse()?)).map(Self)
     }
 }
 
@@ -3540,9 +3233,7 @@ impl TryFrom<&'_ str> for AbsoluteLength {
         } else if let Ok(rems) = value.try_into() {
             Ok(Self::Rems(rems))
         } else {
-            Err(anyhow!(
-                "invalid AbsoluteLength '{value}', expected {EXPECTED_ABSOLUTE_LENGTH}"
-            ))
+            Err(anyhow!("invalid AbsoluteLength '{value}', expected {EXPECTED_ABSOLUTE_LENGTH}"))
         }
     }
 }
@@ -3664,16 +3355,14 @@ impl TryFrom<&'_ str> for DefiniteLength {
 
     fn try_from(value: &'_ str) -> Result<Self, Self::Error> {
         if let Some(percentage) = value.strip_suffix('%') {
-            let fraction: f32 = percentage.parse::<f32>().with_context(|| {
-                format!("invalid DefiniteLength '{value}', expected {EXPECTED_DEFINITE_LENGTH}")
-            })?;
+            let fraction: f32 = percentage
+                .parse::<f32>()
+                .with_context(|| format!("invalid DefiniteLength '{value}', expected {EXPECTED_DEFINITE_LENGTH}"))?;
             Ok(DefiniteLength::Fraction(fraction / 100.0))
         } else if let Ok(absolute_length) = value.try_into() {
             Ok(DefiniteLength::Absolute(absolute_length))
         } else {
-            Err(anyhow!(
-                "invalid DefiniteLength '{value}', expected {EXPECTED_DEFINITE_LENGTH}"
-            ))
+            Err(anyhow!("invalid DefiniteLength '{value}', expected {EXPECTED_DEFINITE_LENGTH}"))
         }
     }
 }
@@ -3779,9 +3468,7 @@ impl TryFrom<&'_ str> for Length {
         } else if let Ok(definite_length) = value.try_into() {
             Ok(Length::Definite(definite_length))
         } else {
-            Err(anyhow!(
-                "invalid Length '{value}', expected {EXPECTED_LENGTH}"
-            ))
+            Err(anyhow!("invalid Length '{value}', expected {EXPECTED_LENGTH}"))
         }
     }
 }
@@ -4099,10 +3786,7 @@ where
     T: IsZero + Clone + Debug + Default + PartialEq,
 {
     fn is_zero(&self) -> bool {
-        self.top_left.is_zero()
-            && self.top_right.is_zero()
-            && self.bottom_right.is_zero()
-            && self.bottom_left.is_zero()
+        self.top_left.is_zero() && self.top_right.is_zero() && self.bottom_right.is_zero() && self.bottom_left.is_zero()
     }
 }
 
@@ -4127,29 +3811,11 @@ mod tests {
 
     #[test]
     fn test_bounds_join() {
-        let bounds = Bounds {
-            origin: Point { x: 5.0, y: 5.0 },
-            size: Size {
-                width: 5.0,
-                height: 5.0,
-            },
-        };
-        let other = Bounds {
-            origin: Point { x: 20.0, y: 0.0 },
-            size: Size {
-                width: 5.0,
-                height: 5.0,
-            },
-        };
+        let bounds = Bounds { origin: Point { x: 5.0, y: 5.0 }, size: Size { width: 5.0, height: 5.0 } };
+        let other = Bounds { origin: Point { x: 20.0, y: 0.0 }, size: Size { width: 5.0, height: 5.0 } };
         assert_eq!(bounds.join(&other), bounds.union(&other));
 
-        let empty = Bounds {
-            origin: Point { x: 0.0, y: 0.0 },
-            size: Size {
-                width: 0.0,
-                height: 10.0,
-            },
-        };
+        let empty = Bounds { origin: Point { x: 0.0, y: 0.0 }, size: Size { width: 0.0, height: 10.0 } };
         assert_eq!(bounds.join(&empty), bounds);
         assert_eq!(empty.join(&bounds), bounds);
         assert_eq!(Bounds::default().join(&bounds), bounds);
@@ -4158,27 +3824,9 @@ mod tests {
 
     #[test]
     fn test_bounds_intersects() {
-        let bounds1 = Bounds {
-            origin: Point { x: 0.0, y: 0.0 },
-            size: Size {
-                width: 5.0,
-                height: 5.0,
-            },
-        };
-        let bounds2 = Bounds {
-            origin: Point { x: 4.0, y: 4.0 },
-            size: Size {
-                width: 5.0,
-                height: 5.0,
-            },
-        };
-        let bounds3 = Bounds {
-            origin: Point { x: 10.0, y: 10.0 },
-            size: Size {
-                width: 5.0,
-                height: 5.0,
-            },
-        };
+        let bounds1 = Bounds { origin: Point { x: 0.0, y: 0.0 }, size: Size { width: 5.0, height: 5.0 } };
+        let bounds2 = Bounds { origin: Point { x: 4.0, y: 4.0 }, size: Size { width: 5.0, height: 5.0 } };
+        let bounds3 = Bounds { origin: Point { x: 10.0, y: 10.0 }, size: Size { width: 5.0, height: 5.0 } };
 
         // Test Case 1: Intersecting bounds
         assert!(bounds1.intersects(&bounds2));

@@ -54,13 +54,8 @@ pub fn seed_strategy() -> impl Strategy<Value = u64> {
 ///
 /// Note: this function is not intended to be used directly. Rather, it is
 /// public so that it can be used from the `property_test` macro.
-pub fn apply_seed_to_proptest_config(
-    mut config: proptest::test_runner::Config,
-) -> proptest::test_runner::Config {
-    let seed = env::var("SEED")
-        .ok()
-        .and_then(|val| val.parse::<u64>().ok())
-        .unwrap_or(0);
+pub fn apply_seed_to_proptest_config(mut config: proptest::test_runner::Config) -> proptest::test_runner::Config {
+    let seed = env::var("SEED").ok().and_then(|val| val.parse::<u64>().ok()).unwrap_or(0);
     config.rng_seed = proptest::test_runner::RngSeed::Fixed(seed);
     config
 }
@@ -78,10 +73,7 @@ fn init_logger() {
 ///
 /// Doesn't support many features of [`run_test`], since these are provided by
 /// proptest.
-pub fn run_test_once<R>(
-    seed: u64,
-    test_fn: Box<dyn UnwindSafe + FnOnce(TestDispatcher) -> R>,
-) -> R {
+pub fn run_test_once<R>(seed: u64, test_fn: Box<dyn UnwindSafe + FnOnce(TestDispatcher) -> R>) -> R {
     init_logger();
     let result = panic::catch_unwind(|| {
         let dispatcher = TestDispatcher::new(seed);

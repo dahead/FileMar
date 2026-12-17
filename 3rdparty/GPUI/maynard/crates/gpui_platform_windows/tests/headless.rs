@@ -9,13 +9,8 @@ use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 
 #[test]
 fn test_platform_runs_headless_without_d3d11() -> anyhow::Result<()> {
-    let error = WindowsPlatform::new(false)
-        .err()
-        .context("non-headless construction should fail without d3d11")?;
-    assert_eq!(
-        error.to_string(),
-        "Windows windowing requires the `d3d11` feature"
-    );
+    let error = WindowsPlatform::new(false).err().context("non-headless construction should fail without d3d11")?;
+    assert_eq!(error.to_string(), "Windows windowing requires the `d3d11` feature");
     let platform = Rc::new(WindowsPlatform::new(true)?);
     let environment = GraphicalEnvironment::detect();
     let outcome = Rc::new(RefCell::new(None));
@@ -43,11 +38,6 @@ fn test_platform_runs_headless_without_d3d11() -> anyhow::Result<()> {
         windowing.expect_err("windowing should fail").to_string(),
         "a platform created headless can't switch windowing modes",
     );
-    assert_eq!(
-        window
-            .expect_err("opening a window should fail")
-            .to_string(),
-        "cannot open windows while headless",
-    );
+    assert_eq!(window.expect_err("opening a window should fail").to_string(), "cannot open windows while headless",);
     Ok(())
 }

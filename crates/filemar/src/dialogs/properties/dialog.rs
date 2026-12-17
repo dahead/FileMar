@@ -19,6 +19,7 @@ use filemar_fs::listing::{Right, UnixMode, Who};
 use filemar_fs::path::ItemLocation;
 use filemar_fs::usage::HashAlgorithm;
 use futures::channel::mpsc::UnboundedSender;
+use gpui::ScrollHandle;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Task, Window};
 use std::time::{Duration, Instant};
 
@@ -37,6 +38,8 @@ pub(crate) struct Properties {
     hash_algorithm: HashAlgorithm,
     /// The open drop-down.
     menus: DropdownSlot<PropertiesMenu>,
+    /// The scroll area of the access list.
+    access_scroll: ScrollHandle,
 }
 
 /// The drop-downs of the properties dialog.
@@ -90,6 +93,7 @@ impl Properties {
             selection: cx.new(Selectable::new),
             hash_algorithm,
             menus: Default::default(),
+            access_scroll: ScrollHandle::new(),
         };
         if single {
             this.show(Some(0), cx);
@@ -127,6 +131,10 @@ impl Properties {
 
     pub(super) fn selection(&self) -> &Entity<Selectable<PropertyField>> {
         &self.selection
+    }
+
+    pub(super) fn access_scroll(&self) -> &ScrollHandle {
+        &self.access_scroll
     }
 
     pub(super) fn hash_algorithm(&self) -> HashAlgorithm {

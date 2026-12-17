@@ -17,8 +17,7 @@ use block2::RcBlock;
 use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
 use gpui::{
-    ForegroundExecutor, SharedString, SystemNotification, SystemNotificationAction,
-    SystemNotificationResponse, Task,
+    ForegroundExecutor, SharedString, SystemNotification, SystemNotificationAction, SystemNotificationResponse, Task,
 };
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{Bool, ProtocolObject};
@@ -27,9 +26,8 @@ use objc2_foundation::{NSArray, NSBundle, NSError, NSObject, NSObjectProtocol, N
 use objc2_user_notifications::{
     UNAuthorizationOptions, UNMutableNotificationContent, UNNotification, UNNotificationAction,
     UNNotificationActionOptions, UNNotificationCategory, UNNotificationCategoryOptions,
-    UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions,
-    UNNotificationRequest, UNNotificationResponse, UNUserNotificationCenter,
-    UNUserNotificationCenterDelegate,
+    UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions, UNNotificationRequest,
+    UNNotificationResponse, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
 };
 
 type ResponseCallback = Rc<RefCell<Option<Box<dyn FnMut(SystemNotificationResponse)>>>>;
@@ -61,11 +59,7 @@ impl SystemNotificationState {
         }
     }
 
-    pub(crate) fn send(
-        &mut self,
-        foreground_executor: &ForegroundExecutor,
-        command: NotificationCommand,
-    ) -> Task<()> {
+    pub(crate) fn send(&mut self, foreground_executor: &ForegroundExecutor, command: NotificationCommand) -> Task<()> {
         self.initialize(foreground_executor);
         let Some(commands) = &self.commands else {
             return Task::ready(());
@@ -77,9 +71,7 @@ impl SystemNotificationState {
         }
         foreground_executor.background_executor().spawn(async move {
             if let Err(error) = completion.await {
-                log::error!(
-                    "system notification worker stopped before completing a command: {error}"
-                );
+                log::error!("system notification worker stopped before completing a command: {error}");
             }
         })
     }
@@ -119,8 +111,7 @@ impl SystemNotificationState {
         });
         self._delegate = Some(delegate);
 
-        let (commands, mut pending_commands) =
-            mpsc::unbounded::<(NotificationCommand, oneshot::Sender<()>)>();
+        let (commands, mut pending_commands) = mpsc::unbounded::<(NotificationCommand, oneshot::Sender<()>)>();
         // The task ends once this state drops its command sender.
         executor
             .background_executor()
@@ -163,8 +154,7 @@ struct NotificationCenter {
     /// The union of every action set registered so far. Categories are shared
     /// by notifications with identical actions because macOS replaces the
     /// entire registered set whenever a category is added.
-    categories:
-        FxHashMap<Vec<SystemNotificationAction>, (SharedString, Retained<UNNotificationCategory>)>,
+    categories: FxHashMap<Vec<SystemNotificationAction>, (SharedString, Retained<UNNotificationCategory>)>,
     authorization_requested: bool,
 }
 
@@ -186,19 +176,15 @@ impl NotificationCenter {
             // SAFETY: when non-null, `error` is a valid `NSError` for the
             // duration of the callback.
             if let Some(error) = unsafe { error.as_ref() } {
-                log::warn!(
-                    "system notification authorization failed: {}",
-                    error.localizedDescription()
-                );
+                log::warn!("system notification authorization failed: {}", error.localizedDescription());
             } else if !granted.as_bool() {
                 log::info!("system notification authorization denied");
             }
         });
-        self.center
-            .requestAuthorizationWithOptions_completionHandler(
-                UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
-                &completion,
-            );
+        self.center.requestAuthorizationWithOptions_completionHandler(
+            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+            &completion,
+        );
     }
 
     fn show(&mut self, notification: SystemNotification) {
@@ -224,14 +210,10 @@ impl NotificationCenter {
             // SAFETY: when non-null, `error` is a valid `NSError` for the
             // duration of the callback.
             if let Some(error) = unsafe { error.as_ref() } {
-                log::warn!(
-                    "failed to deliver system notification: {}",
-                    error.localizedDescription()
-                );
+                log::warn!("failed to deliver system notification: {}", error.localizedDescription());
             }
         });
-        self.center
-            .addNotificationRequest_withCompletionHandler(&request, Some(&completion));
+        self.center.addNotificationRequest_withCompletionHandler(&request, Some(&completion));
     }
 
     fn register_category(&mut self, actions: &[SystemNotificationAction]) -> SharedString {
@@ -239,10 +221,7 @@ impl NotificationCenter {
             return identifier.clone();
         }
 
-        let identifier = SharedString::from(format!(
-            "gpui-system-notification-{}",
-            self.categories.len()
-        ));
+        let identifier = SharedString::from(format!("gpui-system-notification-{}", self.categories.len()));
         let platform_actions: Vec<Retained<UNNotificationAction>> = actions
             .iter()
             .map(|action| {
@@ -253,32 +232,24 @@ impl NotificationCenter {
                 )
             })
             .collect();
-        let category =
-            UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
-                &NSString::from_str(&identifier),
-                &NSArray::from_retained_slice(&platform_actions),
-                &NSArray::new(),
-                UNNotificationCategoryOptions::empty(),
-            );
+        let category = UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
+            &NSString::from_str(&identifier),
+            &NSArray::from_retained_slice(&platform_actions),
+            &NSArray::new(),
+            UNNotificationCategoryOptions::empty(),
+        );
 
-        self.categories
-            .insert(actions.to_vec(), (identifier.clone(), category));
-        let all: Vec<Retained<UNNotificationCategory>> = self
-            .categories
-            .values()
-            .map(|(_identifier, category)| category.clone())
-            .collect();
-        self.center
-            .setNotificationCategories(&NSSet::from_retained_slice(&all));
+        self.categories.insert(actions.to_vec(), (identifier.clone(), category));
+        let all: Vec<Retained<UNNotificationCategory>> =
+            self.categories.values().map(|(_identifier, category)| category.clone()).collect();
+        self.center.setNotificationCategories(&NSSet::from_retained_slice(&all));
         identifier
     }
 
     fn dismiss(&self, tag: &str) {
         let identifiers = NSArray::from_retained_slice(&[NSString::from_str(tag)]);
-        self.center
-            .removePendingNotificationRequestsWithIdentifiers(&identifiers);
-        self.center
-            .removeDeliveredNotificationsWithIdentifiers(&identifiers);
+        self.center.removePendingNotificationRequestsWithIdentifiers(&identifiers);
+        self.center.removeDeliveredNotificationsWithIdentifiers(&identifiers);
     }
 }
 
@@ -318,10 +289,7 @@ define_class!(
             };
             self.ivars()
                 .sender
-                .unbounded_send(SystemNotificationResponse {
-                    tag: SharedString::from(tag),
-                    action_id,
-                })
+                .unbounded_send(SystemNotificationResponse { tag: SharedString::from(tag), action_id })
                 .ok();
             completion_handler.call(());
         }
@@ -337,8 +305,7 @@ define_class!(
             completion_handler: &block2::DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
         ) {
             completion_handler
-                .call((UNNotificationPresentationOptions::Banner
-                    | UNNotificationPresentationOptions::List,));
+                .call((UNNotificationPresentationOptions::Banner | UNNotificationPresentationOptions::List,));
         }
     }
 );
@@ -359,11 +326,8 @@ mod tests {
     #[gpui::test]
     async fn test_notification_commands_do_not_wait_for_the_service(cx: &mut gpui::TestAppContext) {
         let (sender, mut receiver) = mpsc::unbounded();
-        let mut state = SystemNotificationState {
-            initialized: true,
-            commands: Some(sender),
-            ..SystemNotificationState::new()
-        };
+        let mut state =
+            SystemNotificationState { initialized: true, commands: Some(sender), ..SystemNotificationState::new() };
         let notification = SystemNotification {
             tag: "thread".into(),
             title: "Finished".into(),
@@ -373,25 +337,15 @@ mod tests {
 
         // No service consumes commands until after every UI call has returned.
         let mut tasks = [
-            state.send(
-                &cx.foreground_executor,
-                NotificationCommand::Show(notification.clone()),
-            ),
-            state.send(
-                &cx.foreground_executor,
-                NotificationCommand::Dismiss("thread".into()),
-            ),
-            state.send(
-                &cx.foreground_executor,
-                NotificationCommand::Show(notification.clone()),
-            ),
+            state.send(&cx.foreground_executor, NotificationCommand::Show(notification.clone())),
+            state.send(&cx.foreground_executor, NotificationCommand::Dismiss("thread".into())),
+            state.send(&cx.foreground_executor, NotificationCommand::Show(notification.clone())),
         ];
         for task in &mut tasks {
             assert!(task.now_or_never().is_none());
         }
 
-        let (commands, completions): (Vec<_>, Vec<_>) =
-            std::iter::from_fn(|| receiver.try_recv().ok()).unzip();
+        let (commands, completions): (Vec<_>, Vec<_>) = std::iter::from_fn(|| receiver.try_recv().ok()).unzip();
         assert_eq!(
             commands,
             vec![
@@ -401,9 +355,7 @@ mod tests {
             ]
         );
         for completed in completions {
-            completed
-                .send(())
-                .expect("caller is waiting for completion");
+            completed.send(()).expect("caller is waiting for completion");
         }
         for task in tasks {
             task.await;

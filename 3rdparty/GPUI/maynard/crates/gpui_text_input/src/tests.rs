@@ -2,9 +2,8 @@
 
 use super::{InputEvent, TextInput};
 use gpui::{
-    AppContext as _, Context, Entity, Focusable as _, IntoElement, Modifiers, MouseButton,
-    ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point,
-    px, size,
+    AppContext as _, Context, Entity, Focusable as _, IntoElement, Modifiers, MouseButton, ParentElement as _, Render,
+    Styled as _, TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
 use gpui_popup::Layer;
 
@@ -16,13 +15,7 @@ struct Form {
 
 impl Render for Form {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(
-            div()
-                .flex()
-                .w(px(300.))
-                .h(px(24.))
-                .child(self.field.clone()),
-        )
+        div().size_full().child(div().flex().w(px(300.)).h(px(24.)).child(self.field.clone()))
     }
 }
 
@@ -35,14 +28,8 @@ fn form(text: &str, layer: Layer, cx: &mut TestAppContext) -> (Entity<Form>, Vis
             field.set_text(text, cx);
             field
         });
-        cx.subscribe(&field, |form: &mut Form, _, e: &InputEvent, _| {
-            form.events.push(e.clone())
-        })
-        .detach();
-        Form {
-            field,
-            events: Vec::new(),
-        }
+        cx.subscribe(&field, |form: &mut Form, _, e: &InputEvent, _| form.events.push(e.clone())).detach();
+        Form { field, events: Vec::new() }
     });
     let form = window.root(cx).expect("the window's view");
     let cx = VisualTestContext::from_window(window.into(), cx);
@@ -80,10 +67,7 @@ fn esc_closes_the_menu_and_the_field_keeps_the_keyboard(cx: &mut TestAppContext)
         assert!(field.focus_handle(cx).is_focused(window));
     });
     form.read_with(&cx, |form, _| {
-        assert!(
-            !form.events.iter().any(|e| matches!(e, InputEvent::Blur)),
-            "the field was never left"
-        );
+        assert!(!form.events.iter().any(|e| matches!(e, InputEvent::Blur)), "the field was never left");
     });
 }
 

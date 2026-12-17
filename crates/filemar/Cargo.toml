@@ -38,6 +38,7 @@ gpui_color_dialog.workspace = true
 gpui_platform.workspace = true
 gpui_popup.workspace = true
 gpui_popup_menu.workspace = true
+gpui_scroll_area.workspace = true
 gpui_text_input.workspace = true
 mimalloc = { workspace = true, optional = true }
 # mimalloc's options and statistics; the version mimalloc itself uses.

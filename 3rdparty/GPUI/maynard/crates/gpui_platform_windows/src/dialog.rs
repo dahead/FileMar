@@ -22,14 +22,14 @@ use windows::{
         System::{Com::*, Threading::GetCurrentThreadId},
         UI::{
             Controls::{
-                TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TD_ERROR_ICON,
-                TD_INFORMATION_ICON, TD_WARNING_ICON, TDF_ALLOW_DIALOG_CANCELLATION,
-                TDF_SIZE_TO_CONTENT, TDN_BUTTON_CLICKED, TaskDialogIndirect,
+                TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TD_ERROR_ICON, TD_INFORMATION_ICON,
+                TD_WARNING_ICON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TDN_BUTTON_CLICKED,
+                TaskDialogIndirect,
             },
             Shell::{
-                Common::COMDLG_FILTERSPEC, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST,
-                FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog,
-                IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+                Common::COMDLG_FILTERSPEC, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
+                FileSaveDialog, IFileOpenDialog, IFileSaveDialog, IShellItem, SHCreateItemFromParsingName,
+                SIGDN_FILESYSPATH,
             },
             WindowsAndMessaging::*,
         },
@@ -48,11 +48,7 @@ pub(crate) struct DialogOwner {
 
 impl DialogOwner {
     pub(crate) fn new(hwnd: HWND) -> Rc<Self> {
-        Rc::new(Self {
-            hwnd,
-            closed: Arc::new(AtomicBool::new(false)),
-            serialization: Mutex::new(()),
-        })
+        Rc::new(Self { hwnd, closed: Arc::new(AtomicBool::new(false)), serialization: Mutex::new(()) })
     }
 
     pub(crate) fn prompt(
@@ -73,10 +69,8 @@ impl DialogOwner {
         executor
             .spawn(async move {
                 if let Either::Left((result, _)) = select(dialog, done_tx.cancellation()).await
-                    && let Some(Some(clicked)) = result
-                        .context("native dialog thread stopped")
-                        .and_then(|result| result)
-                        .log_err()
+                    && let Some(Some(clicked)) =
+                        result.context("native dialog thread stopped").and_then(|result| result).log_err()
                 {
                     done_tx.send(clicked).ok();
                 }
@@ -105,18 +99,12 @@ struct Cancellation {
 
 impl Cancellation {
     fn new(owner: Option<&DialogOwner>) -> Self {
-        Self {
-            owner_closed: owner.map(|owner| owner.closed.clone()),
-            ..Self::default()
-        }
+        Self { owner_closed: owner.map(|owner| owner.closed.clone()), ..Self::default() }
     }
 
     fn is_requested(&self) -> bool {
         self.requested.load(Ordering::Acquire)
-            || self
-                .owner_closed
-                .as_ref()
-                .is_some_and(|closed| closed.load(Ordering::Acquire))
+            || self.owner_closed.as_ref().is_some_and(|closed| closed.load(Ordering::Acquire))
     }
 }
 
@@ -136,10 +124,7 @@ pub(crate) fn show_dialog<T: Send + 'static>(
         return receiver;
     }
     let hwnd = owner.as_ref().map(|owner| SafeHwnd::from(owner.hwnd));
-    let dedicated = executor
-        .background_executor()
-        .dedicated()
-        .name("windows-native-dialog");
+    let dedicated = executor.background_executor().dedicated().name("windows-native-dialog");
     executor
         .spawn(async move {
             // Let Windows manage enabling and activating the owner. Overlapping
@@ -186,9 +171,7 @@ pub(crate) fn show_dialog<T: Send + 'static>(
             // Neither launch another dialog nor destroy the owner until the
             // native loop exits, even if the caller no longer wants its result.
             drop(serialization);
-            sender
-                .send(result.unwrap_or_else(|error| Err(error.into())))
-                .ok();
+            sender.send(result.unwrap_or_else(|error| Err(error.into()))).ok();
         })
         .detach();
     receiver
@@ -204,8 +187,7 @@ impl CancellationTimer {
     fn new(cancellation: Cancellation) -> Result<Self> {
         let timer = unsafe { SetTimer(None, 0, 100, Some(cancel_dialog)) };
         if timer == 0 {
-            return Err(windows::core::Error::from_thread())
-                .context("starting native dialog cancellation timer");
+            return Err(windows::core::Error::from_thread()).context("starting native dialog cancellation timer");
         }
         CANCELLATION.with(|slot| slot.replace(Some(cancellation)));
         Ok(Self(timer))
@@ -222,19 +204,13 @@ impl Drop for CancellationTimer {
 unsafe extern "system" fn cancel_dialog(_: HWND, _: u32, _: usize, _: u32) {
     if cancellation_requested() {
         unsafe {
-            EnumThreadWindows(GetCurrentThreadId(), Some(close_dialog), LPARAM(0))
-                .ok()
-                .log_err();
+            EnumThreadWindows(GetCurrentThreadId(), Some(close_dialog), LPARAM(0)).ok().log_err();
         };
     }
 }
 
 fn cancellation_requested() -> bool {
-    CANCELLATION.with(|slot| {
-        slot.borrow()
-            .as_ref()
-            .is_some_and(Cancellation::is_requested)
-    })
+    CANCELLATION.with(|slot| slot.borrow().as_ref().is_some_and(Cancellation::is_requested))
 }
 
 pub(crate) fn prompt_for_paths(
@@ -242,9 +218,7 @@ pub(crate) fn prompt_for_paths(
     executor: &ForegroundExecutor,
     options: PathPromptOptions,
 ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
-    show_dialog(owner, executor, move |window| {
-        file_open_dialog(options, window)
-    })
+    show_dialog(owner, executor, move |window| file_open_dialog(options, window))
 }
 
 pub(crate) fn prompt_for_new_path(
@@ -255,15 +229,12 @@ pub(crate) fn prompt_for_new_path(
 ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
     let directory = directory.to_owned();
     let suggested_name = suggested_name.map(str::to_owned);
-    show_dialog(owner, executor, move |window| {
-        file_save_dialog(directory, suggested_name, window)
-    })
+    show_dialog(owner, executor, move |window| file_save_dialog(directory, suggested_name, window))
 }
 
 fn file_open_dialog(options: PathPromptOptions, window: HWND) -> Result<Option<Vec<PathBuf>>> {
     // SAFETY: show_dialog initialized the dialog thread's COM apartment.
-    let folder_dialog: IFileOpenDialog =
-        unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)? };
+    let folder_dialog: IFileOpenDialog = unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)? };
 
     let mut dialog_options = FOS_FILEMUSTEXIST;
     if options.multiple {
@@ -310,47 +281,26 @@ fn file_open_dialog(options: PathPromptOptions, window: HWND) -> Result<Option<V
     Ok(Some(paths))
 }
 
-fn file_save_dialog(
-    directory: PathBuf,
-    suggested_name: Option<String>,
-    window: HWND,
-) -> Result<Option<PathBuf>> {
+fn file_save_dialog(directory: PathBuf, suggested_name: Option<String>, window: HWND) -> Result<Option<PathBuf>> {
     // SAFETY: show_dialog initialized the dialog thread's COM apartment.
     let dialog: IFileSaveDialog = unsafe { CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL)? };
     if !directory.to_string_lossy().is_empty()
-        && let Some(full_path) = directory
-            .canonicalize()
-            .context("failed to canonicalize directory")
-            .log_err()
+        && let Some(full_path) = directory.canonicalize().context("failed to canonicalize directory").log_err()
     {
         let full_path = dunce::simplified(&full_path);
         let full_path_string = full_path.display().to_string();
         // SAFETY: The path is null-terminated and lives through the synchronous parsing call.
-        let path_item: IShellItem =
-            unsafe { SHCreateItemFromParsingName(&HSTRING::from(full_path_string), None)? };
+        let path_item: IShellItem = unsafe { SHCreateItemFromParsingName(&HSTRING::from(full_path_string), None)? };
         // SAFETY: Both COM objects belong to this dialog thread.
-        unsafe {
-            dialog
-                .SetFolder(&path_item)
-                .context("failed to set dialog folder")
-                .log_err()
-        };
+        unsafe { dialog.SetFolder(&path_item).context("failed to set dialog folder").log_err() };
     }
 
     if let Some(suggested_name) = suggested_name {
         // SAFETY: SetFileName copies the supplied null-terminated string.
-        unsafe {
-            dialog
-                .SetFileName(&HSTRING::from(suggested_name))
-                .context("failed to set file name")
-                .log_err()
-        };
+        unsafe { dialog.SetFileName(&HSTRING::from(suggested_name)).context("failed to set file name").log_err() };
     }
 
-    let filters = [COMDLG_FILTERSPEC {
-        pszName: w!("All files"),
-        pszSpec: w!("*.*"),
-    }];
+    let filters = [COMDLG_FILTERSPEC { pszName: w!("All files"), pszSpec: w!("*.*") }];
     // SAFETY: The filters and owner live through Show. GetResult follows a successful Show.
     let item = unsafe {
         dialog.SetFileTypes(&filters)?;
@@ -402,10 +352,7 @@ fn task_dialog(
             // Win32 reserves low positive IDs for standard buttons.
             PromptButton::Other(_) => -(index as i32) - 1,
         };
-        buttons.push(TASKDIALOG_BUTTON {
-            nButtonID: id,
-            pszButtonText: PCWSTR::from_raw(label.as_ptr()),
-        });
+        buttons.push(TASKDIALOG_BUTTON { nButtonID: id, pszButtonText: PCWSTR::from_raw(label.as_ptr()) });
         labels.push(label);
     }
     let mut config = TASKDIALOGCONFIG {
@@ -426,11 +373,8 @@ fn task_dialog(
     }
     let mut clicked = 0;
     // SAFETY: The owner, strings, labels and button array outlive the synchronous modal call.
-    unsafe { TaskDialogIndirect(&config, Some(&mut clicked), None, None) }
-        .context("unable to create task dialog")?;
-    Ok(buttons
-        .iter()
-        .position(|button| button.nButtonID == clicked))
+    unsafe { TaskDialogIndirect(&config, Some(&mut clicked), None, None) }.context("unable to create task dialog")?;
+    Ok(buttons.iter().position(|button| button.nButtonID == clicked))
 }
 
 unsafe extern "system" fn task_dialog_callback(
@@ -475,9 +419,7 @@ mod tests {
         let cancellation = Cancellation::default();
         CANCELLATION.with(|slot| slot.replace(Some(cancellation.clone())));
         for internally_cancelled in [false, true] {
-            cancellation
-                .requested
-                .store(internally_cancelled, Ordering::Release);
+            cancellation.requested.store(internally_cancelled, Ordering::Release);
             for has_cancel_button in [false, true] {
                 for button in [IDCANCEL.0, IDOK.0, -1] {
                     let result = unsafe {
@@ -489,8 +431,7 @@ mod tests {
                             has_cancel_button as isize,
                         )
                     };
-                    let should_veto =
-                        button == IDCANCEL.0 && !has_cancel_button && !internally_cancelled;
+                    let should_veto = button == IDCANCEL.0 && !has_cancel_button && !internally_cancelled;
                     assert_eq!(result, if should_veto { S_FALSE } else { S_OK });
                 }
             }

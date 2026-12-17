@@ -34,8 +34,8 @@
 mod example_support;
 
 use gpui::{
-    AccessibleAction, App, Bounds, Context, FocusHandle, KeyBinding, Role, SharedString, Toggled,
-    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, rgb, size, text,
+    AccessibleAction, App, Bounds, Context, FocusHandle, KeyBinding, Role, SharedString, Toggled, Window, WindowBounds,
+    WindowOptions, actions, div, prelude::*, px, rgb, size, text,
 };
 use gpui_platform::application;
 
@@ -51,11 +51,7 @@ impl A11yDemo {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
-        Self {
-            focus_handle,
-            count: 0,
-            enabled: false,
-        }
+        Self { focus_handle, count: 0, enabled: false }
     }
 }
 
@@ -167,11 +163,7 @@ impl Render for A11yDemo {
                             .tab_stop(true)
                             .role(Role::Switch)
                             .aria_label("Enable feature")
-                            .aria_toggled(if self.enabled {
-                                Toggled::True
-                            } else {
-                                Toggled::False
-                            })
+                            .aria_toggled(if self.enabled { Toggled::True } else { Toggled::False })
                             .w(px(44.))
                             .h(px(24.))
                             .rounded_full()
@@ -204,25 +196,20 @@ impl Render for A11yDemo {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .children(
-                        ["Write code", "Run tests", "Ship it"]
-                            .iter()
-                            .enumerate()
-                            .map(|(i, label)| {
-                                div()
-                                    .id(("task", i))
-                                    .role(Role::ListItem)
-                                    .aria_label(SharedString::from(*label))
-                                    .aria_position_in_set(i + 1)
-                                    .py_1()
-                                    .px_2()
-                                    // Note: even though this `text!` macro
-                                    // produces multiple elements, it doesn't
-                                    // need its own unique ID because the parent
-                                    // div has different IDs for each string.
-                                    .child(text!(format!("{}. {}", i + 1, label)))
-                            }),
-                    ),
+                    .children(["Write code", "Run tests", "Ship it"].iter().enumerate().map(|(i, label)| {
+                        div()
+                            .id(("task", i))
+                            .role(Role::ListItem)
+                            .aria_label(SharedString::from(*label))
+                            .aria_position_in_set(i + 1)
+                            .py_1()
+                            .px_2()
+                            // Note: even though this `text!` macro
+                            // produces multiple elements, it doesn't
+                            // need its own unique ID because the parent
+                            // div has different IDs for each string.
+                            .child(text!(format!("{}. {}", i + 1, label)))
+                    })),
             )
     }
 }
@@ -232,10 +219,7 @@ fn run_example() {
         if !example_support::load_fonts(cx) {
             return;
         }
-        cx.bind_keys([
-            KeyBinding::new("tab", Tab, None),
-            KeyBinding::new("shift-tab", TabPrev, None),
-        ]);
+        cx.bind_keys([KeyBinding::new("tab", Tab, None), KeyBinding::new("shift-tab", TabPrev, None)]);
 
         let bounds = Bounds::centered(None, size(px(500.), px(400.0)), cx);
         cx.open_window(
@@ -257,10 +241,7 @@ fn run_example() {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
-    env_logger::builder()
-        .filter_level(log::LevelFilter::Warn)
-        .filter_module("gpui", log::LevelFilter::Info)
-        .init();
+    env_logger::builder().filter_level(log::LevelFilter::Warn).filter_module("gpui", log::LevelFilter::Info).init();
     run_example();
 }
 

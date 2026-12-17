@@ -23,11 +23,12 @@ use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, AppContext as _, Context, CursorStyle, Div, FontWeight, HighlightStyle, InteractiveElement as _,
+    AnyElement, AppContext as _, Axis, Context, CursorStyle, Div, FontWeight, HighlightStyle, InteractiveElement as _,
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Render, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, prelude::FluentBuilder as _, px,
     uniform_list,
 };
+use gpui_scroll_area::Scrollbar;
 use std::ops::Range;
 
 const LABEL_WIDTH: f32 = 100.0;
@@ -392,7 +393,12 @@ fn preview_table(
     let widths = dialog.layout().columns();
     let rows = dialog.plan().previews().len();
     let scroll = dialog.preview_scroll().clone();
-    let bar = crate::widgets::scroll::scrollbar(&scroll.0.borrow().base_handle, p);
+    let bar = Scrollbar::new(
+        "rename-preview-scrollbar",
+        &scroll.0.borrow().base_handle,
+        Axis::Vertical,
+        crate::widgets::scroll::colors(p),
+    );
     let all = match dialog.plan().coverage() {
         Coverage::All => CheckState::On,
         Coverage::Some => CheckState::Partial,
@@ -439,7 +445,7 @@ fn preview_table(
         .border_color(if focused { p.accent } else { p.content })
         .child(header)
         .child(
-            div().relative().flex().flex_col().flex_1().min_h_0().children(bar).child(
+            div().relative().flex().flex_col().flex_1().min_h_0().child(bar).child(
                 uniform_list(
                     "rename-preview",
                     rows,

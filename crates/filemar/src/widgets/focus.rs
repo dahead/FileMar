@@ -3,8 +3,8 @@
 //! keyboard input. A push button is clicked by Enter or Space (GPUI turns the key's release into a click); a check
 //! box or radio button by Space only – Enter there is the dialog's default button, as in Windows dialogs
 //! ([`dialog_keys`]). Tab and Shift+Tab move through the controls and text fields of the open dialog and never
-//! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
-//! ([`reveal_listener`]).
+//! leave it. A control or text field that gets the focus by keyboard is scrolled into view by the scroll areas
+//! around it ([`reveal_on_focus`]).
 
 use super::key_context::KeyContext;
 use filemar_core::keys::Key;
@@ -13,11 +13,10 @@ use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, BorderStyle, Bounds, Div, ElementId, FocusHandle, GlobalElementId, Hsla, InspectorElementId,
-    InteractiveElement, Interactivity, IntoElement, KeyDownEvent, LayoutId, ParentElement, Pixels, ScrollHandle,
-    Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Window, point, px,
+    InteractiveElement, Interactivity, IntoElement, KeyDownEvent, LayoutId, ParentElement, Pixels, Stateful,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, px,
 };
-use gpui_text_input::scrolled_into_view;
-use std::cell::Cell;
+use gpui_scroll_area::RevealTarget;
 
 /// Width of the focus ring and its distance from the control.
 const RING: f32 = 2.0;
@@ -156,7 +155,7 @@ impl gpui::Element for Control {
         let focused = focus.is_focused(window);
         window.with_element_state(id, |state: Option<State>, window| {
             let mut state = state.unwrap_or_else(|| State { focus: focus.clone(), was_focused: false });
-            reveal_on_focus(focused, &mut state.was_focused, bounds, window);
+            reveal_on_focus(focused, &mut state.was_focused, bounds, window, cx);
             ((), state)
         });
     }
@@ -187,59 +186,19 @@ impl gpui::Element for Control {
     }
 }
 
-/// A control or text field that got the focus by keyboard, waiting for its scroll area to reveal it: its bounds
-/// and the content mask it was drawn in (which tells the scroll area it belongs to).
-#[derive(Clone, Copy)]
-struct Reveal {
-    target: Bounds<Pixels>,
-    mask: Bounds<Pixels>,
-}
-
-thread_local! {
-    // Set and taken on the UI thread by the focus moves; thread-local because only that thread draws.
-    static REVEAL: Cell<Option<Reveal>> = const { Cell::new(None) };
-}
-
 /// Call while prepainting a focusable element at `bounds`: when it has just got the focus by keyboard, the scroll
-/// area around it moves it into view (once; the user may scroll it away again).
-pub(crate) fn reveal_on_focus(focused: bool, was_focused: &mut bool, bounds: Bounds<Pixels>, window: &Window) {
+/// areas around it move it into view (once; the user may scroll it away again).
+pub(crate) fn reveal_on_focus(
+    focused: bool,
+    was_focused: &mut bool,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     if focused && !*was_focused && window.last_input_was_keyboard() {
-        reveal(bounds, window);
+        RevealTarget::drawn_at(bounds, window).reveal(window, cx);
     }
     *was_focused = focused;
-}
-
-/// Call while prepainting an element at `target` that has just got the focus by keyboard: the scroll area around it
-/// moves it into view.
-pub(crate) fn reveal(target: Bounds<Pixels>, window: &Window) {
-    REVEAL.set(Some(Reveal { target, mask: window.content_mask().bounds }));
-}
-
-/// For `Div::on_children_prepainted` of a scroll area tracked by `handle`: scrolls a control inside it that has
-/// just got the focus by keyboard into view.
-pub(crate) fn reveal_listener(handle: ScrollHandle) -> impl Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static {
-    move |_, window, cx| {
-        let Some(reveal) = REVEAL.get() else { return };
-        let view = handle.bounds();
-        // The control was clipped by this area (its mask lies inside it): it is this area's to reveal.
-        let inside = reveal.mask.top() >= view.top() - px(1.0) && reveal.mask.bottom() <= view.bottom() + px(1.0);
-        if !inside || view.size.height <= px(0.0) {
-            return;
-        }
-        REVEAL.set(None);
-        let offset = handle.offset();
-        let y = scrolled_into_view(
-            f32::from(offset.y),
-            f32::from(reveal.target.top() - view.top()),
-            f32::from(reveal.target.size.height),
-            f32::from(view.size.height),
-            f32::from(handle.max_offset().y),
-        );
-        if y != f32::from(offset.y) {
-            handle.set_offset(point(offset.x, px(y)));
-            filemar_ui_base::anim::request_frame(window, cx);
-        }
-    }
 }
 
 /// A modal dialog's keys, for its outermost element: Tab and Shift+Tab move the focus through its controls and text

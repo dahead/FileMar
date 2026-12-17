@@ -7,10 +7,9 @@ use std::borrow::Cow;
 
 use anyhow::{Context as _, Result};
 use gpui::{
-    AtlasKey, AtlasTile, BorderStyle, Bounds, ColorSpace, ContentMask, Corners, DevicePixels,
-    Edges, Hsla, ImageId, MonochromeSprite, PlatformAtlas, PlatformHeadlessRenderer, Point,
-    PolychromeSprite, Quad, RenderImageParams, RenderSvgParams, ScaledPixels, Scene, SharedString,
-    Size, TransformationMatrix, linear_color_stop, linear_gradient,
+    AtlasKey, AtlasTile, BorderStyle, Bounds, ColorSpace, ContentMask, Corners, DevicePixels, Edges, Hsla, ImageId,
+    MonochromeSprite, PlatformAtlas, PlatformHeadlessRenderer, Point, PolychromeSprite, Quad, RenderImageParams,
+    RenderSvgParams, ScaledPixels, Scene, SharedString, Size, TransformationMatrix, linear_color_stop, linear_gradient,
 };
 
 /// Channels may differ by this much from the expected value, so the assertions hold across
@@ -38,10 +37,7 @@ fn gradient_midpoint(
     let (width, height) = (65, 4);
     let bounds = Bounds {
         origin: Point::default(),
-        size: Size {
-            width: (width as f32).into(),
-            height: (height as f32).into(),
-        },
+        size: Size { width: (width as f32).into(), height: (height as f32).into() },
     };
     let mut scene = Scene::default();
     scene.insert_primitive(Quad {
@@ -56,27 +52,18 @@ fn gradient_midpoint(
         border_widths: Edges::default(),
     });
     scene.finish();
-    let size = Size {
-        width: DevicePixels(width),
-        height: DevicePixels(height),
-    };
+    let size = Size { width: DevicePixels(width), height: DevicePixels(height) };
     let image = renderer.render_scene_to_image(&scene, size)?;
     Ok(rgba_pixel(&image, width as usize / 2, height as usize / 2))
 }
 
 #[track_caller]
 fn assert_color(actual: [u8; 4], expected: [u8; 4]) {
-    assert!(
-        colors_match(actual, expected),
-        "pixel was {actual:?}, expected {expected:?}"
-    );
+    assert!(colors_match(actual, expected), "pixel was {actual:?}, expected {expected:?}");
 }
 
 fn colors_match(actual: [u8; 4], expected: [u8; 4]) -> bool {
-    actual
-        .iter()
-        .zip(expected)
-        .all(|(actual, expected)| actual.abs_diff(expected) <= TOLERANCE)
+    actual.iter().zip(expected).all(|(actual, expected)| actual.abs_diff(expected) <= TOLERANCE)
 }
 
 #[test]
@@ -151,30 +138,16 @@ fn invalid_sizes_are_rejected() -> Result<()> {
     // Larger than any GPU's texture size limit.
     let too_large = 1 << 16;
 
-    for size in [
-        device_size(0, 8),
-        device_size(8, 0),
-        device_size(-1, 8),
-        device_size(too_large, 8),
-    ] {
+    for size in [device_size(0, 8), device_size(8, 0), device_size(-1, 8), device_size(too_large, 8)] {
+        assert!(renderer.render_scene(&Scene::default(), size).is_err(), "render_scene should reject {size:?}");
         assert!(
-            renderer.render_scene(&Scene::default(), size).is_err(),
-            "render_scene should reject {size:?}"
-        );
-        assert!(
-            renderer
-                .render_scene_to_image(&Scene::default(), size)
-                .is_err(),
+            renderer.render_scene_to_image(&Scene::default(), size).is_err(),
             "render_scene_to_image should reject {size:?}"
         );
     }
 
     let image = renderer.render_scene_to_image(&Scene::default(), device_size(4, 4))?;
-    assert_eq!(
-        image.size(),
-        device_size(4, 4),
-        "a rejected size leaves the renderer usable"
-    );
+    assert_eq!(image.size(), device_size(4, 4), "a rejected size leaves the renderer usable");
     Ok(())
 }
 
@@ -201,18 +174,11 @@ fn images_sample_only_inside_their_tile() -> Result<()> {
 fn svg_dimensions_follow_the_atlas_tile() -> Result<()> {
     let renderer = headless_renderer()?;
     let atlas = renderer.sprite_atlas();
-    let key = RenderSvgParams {
-        path: "fractional".into(),
-        size: device_size(20, 20),
-    };
+    let key = RenderSvgParams { path: "fractional".into(), size: device_size(20, 20) };
     for intrinsic_size in [Size::new(3., 1.), Size::new(3.1, 1.)] {
         let entry = atlas
             .get_or_insert_svg_with(key.clone(), &mut || {
-                Ok(Some(gpui::SvgAlphaMask {
-                    intrinsic_size,
-                    size: device_size(20, 6),
-                    bytes: vec![255; 120],
-                }))
+                Ok(Some(gpui::SvgAlphaMask { intrinsic_size, size: device_size(20, 6), bytes: vec![255; 120] }))
             })?
             .context("missing SVG tile")?;
         assert_eq!(entry.svg_size, Some(intrinsic_size));
@@ -345,24 +311,14 @@ fn tiny_tile_churn_does_not_overlap_a_live_tile() -> Result<()> {
         atlas.remove(&image_key(id));
     }
     let replacement = insert_image(&*atlas, total + 1, tiny, &bgra(RED))?;
-    assert_ne!(
-        (replacement.texture_id, replacement.bounds.origin),
-        (keeper.texture_id, keeper.bounds.origin)
-    );
+    assert_ne!((replacement.texture_id, replacement.bounds.origin), (keeper.texture_id, keeper.bounds.origin));
 
     let mono_size = device_size(1, 8);
     let mono_bytes = [255; 8];
-    let svg_key = |name: String| {
-        AtlasKey::Svg(RenderSvgParams {
-            path: SharedString::from(name),
-            size: mono_size,
-        })
-    };
+    let svg_key = |name: String| AtlasKey::Svg(RenderSvgParams { path: SharedString::from(name), size: mono_size });
     let insert_svg = |name: String| -> Result<AtlasTile> {
         atlas
-            .get_or_insert_with(svg_key(name), &mut || {
-                Ok(Some((mono_size, Cow::Borrowed(&mono_bytes))))
-            })?
+            .get_or_insert_with(svg_key(name), &mut || Ok(Some((mono_size, Cow::Borrowed(&mono_bytes)))))?
             .context("the glyph wasn't added to the atlas")
     };
     let mut keeper = None;
@@ -374,30 +330,18 @@ fn tiny_tile_churn_does_not_overlap_a_live_tile() -> Result<()> {
         atlas.remove(&svg_key(format!("g{index}")));
     }
     let replacement = insert_svg("replacement".to_string())?;
-    assert_ne!(
-        (replacement.texture_id, replacement.bounds.origin),
-        (keeper.texture_id, keeper.bounds.origin)
-    );
+    assert_ne!((replacement.texture_id, replacement.bounds.origin), (keeper.texture_id, keeper.bounds.origin));
     Ok(())
 }
 
 fn device_size(width: i32, height: i32) -> Size<DevicePixels> {
-    Size {
-        width: DevicePixels(width),
-        height: DevicePixels(height),
-    }
+    Size { width: DevicePixels(width), height: DevicePixels(height) }
 }
 
 fn solid_quad(x: f32, y: f32, width: f32, height: f32, color: Hsla) -> Quad {
     let bounds = Bounds {
-        origin: Point {
-            x: x.into(),
-            y: y.into(),
-        },
-        size: Size {
-            width: width.into(),
-            height: height.into(),
-        },
+        origin: Point { x: x.into(), y: y.into() },
+        size: Size { width: width.into(), height: height.into() },
     };
     Quad {
         order: 0,
@@ -413,13 +357,8 @@ fn solid_quad(x: f32, y: f32, width: f32, height: f32, color: Hsla) -> Quad {
 
 /// A scene drawing `tile` as a square `side` pixels wide at the origin.
 fn sprite_scene(tile: AtlasTile, side: f32) -> Scene {
-    let bounds = Bounds {
-        origin: Point::default(),
-        size: Size {
-            width: ScaledPixels(side),
-            height: ScaledPixels(side),
-        },
-    };
+    let bounds =
+        Bounds { origin: Point::default(), size: Size { width: ScaledPixels(side), height: ScaledPixels(side) } };
     let mut scene = Scene::default();
     scene.insert_primitive(PolychromeSprite {
         order: 0,
@@ -441,22 +380,12 @@ fn bgra([red, green, blue, alpha]: [u8; 4]) -> [u8; 4] {
 }
 
 fn image_key(id: usize) -> AtlasKey {
-    AtlasKey::Image(RenderImageParams {
-        image_id: ImageId(id),
-        frame_index: 0,
-    })
+    AtlasKey::Image(RenderImageParams { image_id: ImageId(id), frame_index: 0 })
 }
 
-fn insert_image(
-    atlas: &dyn PlatformAtlas,
-    id: usize,
-    size: Size<DevicePixels>,
-    bytes: &[u8],
-) -> Result<AtlasTile> {
+fn insert_image(atlas: &dyn PlatformAtlas, id: usize, size: Size<DevicePixels>, bytes: &[u8]) -> Result<AtlasTile> {
     atlas
-        .get_or_insert_with(image_key(id), &mut || {
-            Ok(Some((size, Cow::Borrowed(bytes))))
-        })?
+        .get_or_insert_with(image_key(id), &mut || Ok(Some((size, Cow::Borrowed(bytes)))))?
         .context("the image wasn't added to the atlas")
 }
 
@@ -467,20 +396,13 @@ fn insert_svg(
     size: Size<DevicePixels>,
     coverage: &[u8],
 ) -> Result<AtlasTile> {
-    let key = AtlasKey::Svg(RenderSvgParams {
-        path: SharedString::from(path),
-        size,
-    });
+    let key = AtlasKey::Svg(RenderSvgParams { path: SharedString::from(path), size });
     atlas
         .get_or_insert_with(key, &mut || Ok(Some((size, Cow::Borrowed(coverage)))))?
         .context("the SVG wasn't added to the atlas")
 }
 
-fn insert_blank_image(
-    atlas: &dyn PlatformAtlas,
-    id: usize,
-    size: Size<DevicePixels>,
-) -> Result<AtlasTile> {
+fn insert_blank_image(atlas: &dyn PlatformAtlas, id: usize, size: Size<DevicePixels>) -> Result<AtlasTile> {
     let bytes = vec![0; size.width.0 as usize * size.height.0 as usize * 4];
     insert_image(atlas, id, size, &bytes)
 }
@@ -493,8 +415,5 @@ fn rgba_pixel(image: &gpui::BgraImage, x: usize, y: usize) -> [u8; 4] {
 #[track_caller]
 fn assert_pixel(image: &gpui::BgraImage, x: usize, y: usize, expected: [u8; 4]) {
     let actual = rgba_pixel(image, x, y);
-    assert!(
-        colors_match(actual, expected),
-        "pixel ({x}, {y}) was {actual:?}, expected {expected:?}"
-    );
+    assert!(colors_match(actual, expected), "pixel ({x}, {y}) was {actual:?}, expected {expected:?}");
 }

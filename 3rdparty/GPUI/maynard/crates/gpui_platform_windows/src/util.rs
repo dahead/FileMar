@@ -77,11 +77,7 @@ pub(crate) fn get_window_long(hwnd: HWND, nindex: WINDOW_LONG_PTR_INDEX) -> isiz
     }
 }
 
-pub(crate) unsafe fn set_window_long(
-    hwnd: HWND,
-    nindex: WINDOW_LONG_PTR_INDEX,
-    dwnewlong: isize,
-) -> isize {
+pub(crate) unsafe fn set_window_long(hwnd: HWND, nindex: WINDOW_LONG_PTR_INDEX, dwnewlong: isize) -> isize {
     #[cfg(target_pointer_width = "64")]
     unsafe {
         SetWindowLongPtrW(hwnd, nindex, dwnewlong)
@@ -110,10 +106,9 @@ pub(crate) fn load_cursor(style: CursorStyle) -> windows::core::Result<HCURSOR> 
         | CursorStyle::ResizeRight
         | CursorStyle::ResizeLeftRight
         | CursorStyle::ResizeColumn => IDC_SIZEWE,
-        CursorStyle::ResizeUp
-        | CursorStyle::ResizeDown
-        | CursorStyle::ResizeUpDown
-        | CursorStyle::ResizeRow => IDC_SIZENS,
+        CursorStyle::ResizeUp | CursorStyle::ResizeDown | CursorStyle::ResizeUpDown | CursorStyle::ResizeRow => {
+            IDC_SIZENS
+        }
         CursorStyle::ResizeUpLeftDownRight => IDC_SIZENWSE,
         CursorStyle::ResizeUpRightDownLeft => IDC_SIZENESW,
         CursorStyle::OperationNotAllowed => IDC_NO,
@@ -123,21 +118,12 @@ pub(crate) fn load_cursor(style: CursorStyle) -> windows::core::Result<HCURSOR> 
 }
 
 /// Configures dark mode for the built-in title bar.
-pub(crate) fn configure_dwm_dark_mode(
-    hwnd: HWND,
-    appearance: WindowAppearance,
-    windows_build_number: u32,
-) {
+pub(crate) fn configure_dwm_dark_mode(hwnd: HWND, appearance: WindowAppearance, windows_build_number: u32) {
     apply_dark_mode(windows_build_number, appearance, |attribute, enabled| {
         // SAFETY: DWM reads one BOOL for the duration of the call.
         unsafe {
-            DwmSetWindowAttribute(
-                hwnd,
-                attribute,
-                (&raw const enabled).cast(),
-                std::mem::size_of_val(&enabled) as u32,
-            )
-            .log_err();
+            DwmSetWindowAttribute(hwnd, attribute, (&raw const enabled).cast(), std::mem::size_of_val(&enabled) as u32)
+                .log_err();
         }
     });
 }
@@ -163,10 +149,7 @@ fn apply_dark_mode(
 
 #[inline]
 pub(crate) fn logical_point(x: f32, y: f32, scale_factor: f32) -> Point<Pixels> {
-    Point {
-        x: px(x / scale_factor),
-        y: px(y / scale_factor),
-    }
+    Point { x: px(x / scale_factor), y: px(y / scale_factor) }
 }
 
 // https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/apply-windows-themes
@@ -176,11 +159,7 @@ pub(crate) fn system_appearance() -> Result<WindowAppearance> {
     let foreground_color = ui_settings.GetColorValue(UIColorType::Foreground)?;
     // If the foreground is light, then is_color_light will evaluate to true,
     // meaning Dark mode is enabled.
-    if is_color_light(&foreground_color) {
-        Ok(WindowAppearance::Dark)
-    } else {
-        Ok(WindowAppearance::Light)
-    }
+    if is_color_light(&foreground_color) { Ok(WindowAppearance::Dark) } else { Ok(WindowAppearance::Light) }
 }
 
 #[inline(always)]
@@ -190,10 +169,8 @@ fn is_color_light(color: &Color) -> bool {
 
 /// Returns the build number of the running Windows OS, or 0 if it can't be determined.
 pub(crate) fn windows_build_number() -> u32 {
-    let mut version = OSVERSIONINFOW {
-        dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
-        ..Default::default()
-    };
+    let mut version =
+        OSVERSIONINFOW { dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
     // `RtlGetVersion` is used over `GetVersionEx`, which lies about the version for
     // applications that aren't manifested for it.
     let status = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };

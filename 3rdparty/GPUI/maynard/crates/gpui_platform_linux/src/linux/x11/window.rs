@@ -3,12 +3,11 @@ use x11rb::connection::RequestConnection;
 
 use crate::linux::X11ClientStatePtr;
 use gpui::{
-    AnyWindowHandle, Bounds, Decorations, DevicePixels, DisplayId, ForegroundExecutor, GpuSpecs,
-    Modifiers, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler,
-    PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions, ResizeEdge,
-    ScaledPixels, Scene, Size, Tiling, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
-    WindowControlArea, WindowDecorations, WindowKind, WindowParams, WindowVisibility,
-    popup::PopupNotSupportedError, px,
+    AnyWindowHandle, Bounds, Decorations, DevicePixels, DisplayId, ForegroundExecutor, GpuSpecs, Modifiers, Pixels,
+    PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton,
+    PromptLevel, RequestFrameOptions, ResizeEdge, ScaledPixels, Scene, Size, Tiling, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowKind, WindowParams,
+    WindowVisibility, popup::PopupNotSupportedError, px,
 };
 use gpui_renderer_wgpu::{CompositorGpuHint, WgpuRenderer, WgpuSurfaceConfig};
 
@@ -28,9 +27,7 @@ use x11rb::{
     xcb_ffi::XCBConnection,
 };
 
-use std::{
-    cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
-};
+use std::{cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc};
 
 use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES};
 
@@ -87,15 +84,9 @@ x11rb::atom_manager! {
     }
 }
 
-fn query_render_extent(
-    xcb: &Rc<XCBConnection>,
-    x_window: xproto::Window,
-) -> anyhow::Result<Size<DevicePixels>> {
+fn query_render_extent(xcb: &Rc<XCBConnection>, x_window: xproto::Window) -> anyhow::Result<Size<DevicePixels>> {
     let reply = get_reply(|| "X11 GetGeometry failed.", xcb.get_geometry(x_window))?;
-    Ok(Size {
-        width: DevicePixels(reply.width as i32),
-        height: DevicePixels(reply.height as i32),
-    })
+    Ok(Size { width: DevicePixels(reply.width as i32), height: DevicePixels(reply.height as i32) })
 }
 
 // WM_NORMAL_HINTS are in device pixels, while `window_min_size` is logical.
@@ -151,12 +142,7 @@ impl EdgeConstraints {
     }
 
     fn to_tiling(&self) -> Tiling {
-        Tiling {
-            top: self.top_tiled,
-            right: self.right_tiled,
-            bottom: self.bottom_tiled,
-            left: self.left_tiled,
-        }
+        Tiling { top: self.top_tiled, right: self.right_tiled, bottom: self.bottom_tiled, left: self.left_tiled }
     }
 }
 
@@ -178,11 +164,7 @@ struct VisualSet {
 fn find_visuals(xcb: &XCBConnection, screen_index: usize) -> VisualSet {
     let screen = &xcb.setup().roots[screen_index];
     let mut set = VisualSet {
-        inherit: Visual {
-            id: screen.root_visual,
-            colormap: screen.default_colormap,
-            depth: screen.root_depth,
-        },
+        inherit: Visual { id: screen.root_visual, colormap: screen.default_colormap, depth: screen.root_depth },
         opaque: None,
         transparent: None,
         root: screen.root,
@@ -191,11 +173,7 @@ fn find_visuals(xcb: &XCBConnection, screen_index: usize) -> VisualSet {
 
     for depth_info in screen.allowed_depths.iter() {
         for visual_type in depth_info.visuals.iter() {
-            let visual = Visual {
-                id: visual_type.visual_id,
-                colormap: 0,
-                depth: depth_info.depth,
-            };
+            let visual = Visual { id: visual_type.visual_id, colormap: 0, depth: depth_info.depth };
             log::debug!(
                 "Visual id: {}, class: {:?}, depth: {}, bits_per_value: {}, masks: 0x{:x} 0x{:x} 0x{:x}",
                 visual_type.visual_id,
@@ -207,12 +185,7 @@ fn find_visuals(xcb: &XCBConnection, screen_index: usize) -> VisualSet {
                 visual_type.blue_mask,
             );
 
-            if (
-                visual_type.red_mask,
-                visual_type.green_mask,
-                visual_type.blue_mask,
-            ) != (0xFF0000, 0xFF00, 0xFF)
-            {
+            if (visual_type.red_mask, visual_type.green_mask, visual_type.blue_mask) != (0xFF0000, 0xFF00, 0xFF) {
                 continue;
             }
             let color_mask = visual_type.red_mask | visual_type.green_mask | visual_type.blue_mask;
@@ -390,9 +363,7 @@ impl rwh::HasWindowHandle for X11Window {
 
 impl rwh::HasDisplayHandle for X11Window {
     fn display_handle(&self) -> Result<rwh::DisplayHandle<'_>, rwh::HandleError> {
-        let connection =
-            as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(&*self.0.xcb)
-                as *mut _;
+        let connection = as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(&*self.0.xcb) as *mut _;
         let Some(non_zero) = NonNull::new(connection) else {
             return Err(rwh::HandleError::Unavailable);
         };
@@ -406,10 +377,7 @@ impl rwh::HasDisplayHandle for X11Window {
 }
 
 pub(crate) fn xcb_flush(xcb: &XCBConnection) {
-    xcb.flush()
-        .map_err(handle_connection_error)
-        .context("X11 flush failed")
-        .log_err();
+    xcb.flush().map_err(handle_connection_error).context("X11 flush failed").log_err();
 }
 
 pub(crate) fn check_reply<E, F, C>(
@@ -468,11 +436,7 @@ fn set_wm_hints_urgency(xcb: &XCBConnection, x_window: xproto::Window, urgent: b
     }
 
     hints.urgent = urgent;
-    check_reply(
-        || "X11 ChangeProperty for WM_HINTS urgency failed.",
-        hints.set(xcb, x_window),
-    )
-    .log_err();
+    check_reply(|| "X11 ChangeProperty for WM_HINTS urgency failed.", hints.set(xcb, x_window)).log_err();
     xcb_flush(xcb);
 }
 
@@ -487,9 +451,7 @@ pub(crate) fn handle_connection_error(err: ConnectionError) -> anyhow::Error {
         ConnectionError::FdPassingFailed => {
             panic!("X11 connection: File descriptor passing failed")
         }
-        ConnectionError::ParseError(parse_error) => {
-            anyhow!(parse_error).context("Parse error in X11 response")
-        }
+        ConnectionError::ParseError(parse_error) => anyhow!(parse_error).context("Parse error in X11 response"),
         ConnectionError::InsufficientMemory => panic!("X11 connection: Insufficient memory"),
         ConnectionError::IoError(err) => anyhow!(err).context("X11 connection: IOError"),
         _ => anyhow!(err),
@@ -522,9 +484,7 @@ impl X11WindowState {
             return Err(PopupNotSupportedError.into());
         }
 
-        let x_screen_index = params
-            .display_id
-            .map_or(x_main_screen_index, |did| u64::from(did) as usize);
+        let x_screen_index = params.display_id.map_or(x_main_screen_index, |did| u64::from(did) as usize);
 
         let visual_set = find_visuals(xcb, x_screen_index);
 
@@ -564,10 +524,7 @@ impl X11WindowState {
                     | xproto::EventMask::VISIBILITY_CHANGE,
             );
 
-        let mut bounds = params
-            .window_bounds
-            .get_bounds()
-            .to_device_pixels(scale_factor);
+        let mut bounds = params.window_bounds.get_bounds().to_device_pixels(scale_factor);
         if bounds.size.width.0 == 0 || bounds.size.height.0 == 0 {
             log::warn!(
                 "Window bounds contain a zero value. height={}, width={}. Falling back to defaults.",
@@ -727,10 +684,7 @@ impl X11WindowState {
                 ),
             )?;
 
-            get_reply(
-                || "X11 sync protocol initialize failed.",
-                sync::initialize(xcb, 3, 1),
-            )?;
+            get_reply(|| "X11 sync protocol initialize failed.", sync::initialize(xcb, 3, 1))?;
             let sync_request_counter = xcb.generate_id()?;
             check_reply(
                 || "X11 sync CreateCounter failed.",
@@ -757,19 +711,15 @@ impl X11WindowState {
                 // x11rb 0.13 doesn't define XIEventMask constants for gesture
                 // events, so we construct them from the event opcodes (each
                 // XInput event type N maps to mask bit N).
-                xi_event_mask |=
-                    xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_BEGIN_EVENT)
-                        | xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_UPDATE_EVENT)
-                        | xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_END_EVENT);
+                xi_event_mask |= xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_BEGIN_EVENT)
+                    | xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_UPDATE_EVENT)
+                    | xinput::XIEventMask::from(1u32 << xinput::GESTURE_PINCH_END_EVENT);
             }
             check_reply(
                 || "X11 XiSelectEvents failed.",
                 xcb.xinput_xi_select_events(
                     x_window,
-                    &[xinput::EventMask {
-                        deviceid: XINPUT_ALL_DEVICE_GROUPS,
-                        mask: vec![xi_event_mask],
-                    }],
+                    &[xinput::EventMask { deviceid: XINPUT_ALL_DEVICE_GROUPS, mask: vec![xi_event_mask] }],
                 ),
             )?;
 
@@ -779,9 +729,7 @@ impl X11WindowState {
                     x_window,
                     &[xinput::EventMask {
                         deviceid: XINPUT_ALL_DEVICES,
-                        mask: vec![
-                            xinput::XIEventMask::HIERARCHY | xinput::XIEventMask::DEVICE_CHANGED,
-                        ],
+                        mask: vec![xinput::XIEventMask::HIERARCHY | xinput::XIEventMask::DEVICE_CHANGED],
                     }],
                 ),
             )?;
@@ -790,9 +738,7 @@ impl X11WindowState {
 
             let mut renderer = {
                 let raw_window = RawWindow {
-                    connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
-                        xcb,
-                    ) as *mut _,
+                    connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(xcb) as *mut _,
                     screen_id: x_screen_index,
                     window_id: x_window,
                     visual_id: visual.id,
@@ -828,12 +774,7 @@ impl X11WindowState {
                 size_hints.max_size = fixed;
             }
             check_reply(
-                || {
-                    format!(
-                        "X11 change of WM_SIZE_HINTS failed. max_size: {:?}",
-                        max_texture_size
-                    )
-                },
+                || format!("X11 change of WM_SIZE_HINTS failed. max_size: {:?}", max_texture_size),
                 size_hints.set_normal_hints(xcb, x_window),
             )?;
 
@@ -859,10 +800,7 @@ impl X11WindowState {
 
             let display = Rc::new(X11Display::new(xcb, scale_factor, x_screen_index)?);
             let supports_net_moveresize_window = params.kind != WindowKind::PopUp
-                && net_moveresize_supported_by_screen
-                    .get(x_screen_index)
-                    .copied()
-                    .unwrap_or(false);
+                && net_moveresize_supported_by_screen.get(x_screen_index).copied().unwrap_or(false);
 
             Ok(Self {
                 parent,
@@ -930,10 +868,7 @@ impl Drop for X11Window {
         state.renderer.take();
 
         maybe!({
-            check_reply(
-                || "X11 DestroyWindow failure.",
-                self.0.xcb.destroy_window(self.0.x_window),
-            )?;
+            check_reply(|| "X11 DestroyWindow failure.", self.0.xcb.destroy_window(self.0.x_window))?;
             xcb_flush(&self.0.xcb);
 
             anyhow::Ok(())
@@ -1033,10 +968,7 @@ impl X11Window {
         Ok(())
     }
 
-    fn get_root_position(
-        &self,
-        position: Point<Pixels>,
-    ) -> anyhow::Result<TranslateCoordinatesReply> {
+    fn get_root_position(&self, position: Point<Pixels>) -> anyhow::Result<TranslateCoordinatesReply> {
         let state = self.0.state.borrow();
         get_reply(
             || "X11 TranslateCoordinates failed.",
@@ -1114,10 +1046,7 @@ impl X11WindowStatePtr {
         Ok(())
     }
 
-    fn set_edge_constraints(
-        &self,
-        mut state: std::cell::RefMut<X11WindowState>,
-    ) -> anyhow::Result<()> {
+    fn set_edge_constraints(&self, mut state: std::cell::RefMut<X11WindowState>) -> anyhow::Result<()> {
         let reply = get_reply(
             || "X11 GetProperty for _GTK_EDGE_CONSTRAINTS failed.",
             self.xcb.get_property(
@@ -1143,26 +1072,14 @@ impl X11WindowStatePtr {
         Ok(())
     }
 
-    fn set_wm_properties(
-        &self,
-        mut state: std::cell::RefMut<X11WindowState>,
-    ) -> anyhow::Result<()> {
+    fn set_wm_properties(&self, mut state: std::cell::RefMut<X11WindowState>) -> anyhow::Result<()> {
         let reply = get_reply(
             || "X11 GetProperty for _NET_WM_STATE failed.",
-            self.xcb.get_property(
-                false,
-                self.x_window,
-                state.atoms._NET_WM_STATE,
-                xproto::AtomEnum::ATOM,
-                0,
-                u32::MAX,
-            ),
+            self.xcb.get_property(false, self.x_window, state.atoms._NET_WM_STATE, xproto::AtomEnum::ATOM, 0, u32::MAX),
         )?;
 
-        let atoms = reply
-            .value
-            .chunks_exact(4)
-            .map(|chunk| u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+        let atoms =
+            reply.value.chunks_exact(4).map(|chunk| u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
 
         let was_active = state.wm_state.active;
         let was_maximized = state.wm_state.is_maximized();
@@ -1228,8 +1145,7 @@ impl X11WindowStatePtr {
             // Expose events can present a frame before the refresh timer runs, so every frame
             // request must honor a pending redraw: after device recovery, when the renderer needs
             // one, or after a setting that changes what text paints.
-            request_frame_options.force_render |=
-                std::mem::take(&mut self.state.borrow_mut().redraw_requested);
+            request_frame_options.force_render |= std::mem::take(&mut self.state.borrow_mut().redraw_requested);
             fun(request_frame_options);
             self.callbacks.borrow_mut().request_frame = Some(fun);
         }
@@ -1337,8 +1253,8 @@ impl X11WindowStatePtr {
             let mut state = self.state.borrow_mut();
             let bounds = bounds.map(|f| px(f as f32 / state.scale_factor));
 
-            let is_resize = bounds.size.width != state.bounds.size.width
-                || bounds.size.height != state.bounds.size.height;
+            let is_resize =
+                bounds.size.width != state.bounds.size.width || bounds.size.height != state.bounds.size.height;
             let previous_origin = state.bounds.origin;
 
             if is_synthetic {
@@ -1350,8 +1266,7 @@ impl X11WindowStatePtr {
                 // under a reparenting WM), so translate `(0, 0)` to root coordinates.
                 match get_reply(
                     || "X11 TranslateCoordinates failed.",
-                    self.xcb
-                        .translate_coordinates(self.x_window, state.x_root_window, 0, 0),
+                    self.xcb.translate_coordinates(self.x_window, state.x_root_window, 0, 0),
                 ) {
                     Ok(reply) => {
                         state.bounds.origin = Point::new(
@@ -1372,17 +1287,9 @@ impl X11WindowStatePtr {
             if let Some(renderer) = &mut state.renderer {
                 renderer.update_drawable_size(gpu_size);
             }
-            let result = (
-                did_move,
-                is_resize,
-                state.content_size(),
-                state.scale_factor,
-            );
+            let result = (did_move, is_resize, state.content_size(), state.scale_factor);
             if let Some(value) = state.last_sync_counter.take() {
-                check_reply(
-                    || "X11 sync SetCounter failed.",
-                    sync::set_counter(&self.xcb, state.counter_id, value),
-                )?;
+                check_reply(|| "X11 sync SetCounter failed.", sync::set_counter(&self.xcb, state.counter_id, value))?;
             }
             result
         };
@@ -1540,18 +1447,10 @@ impl PlatformWindow for X11Window {
         }
 
         check_reply(
-            || {
-                format!(
-                    "X11 ConfigureWindow failed. width: {}, height: {}",
-                    width, height
-                )
-            },
-            self.0.xcb.configure_window(
-                self.0.x_window,
-                &xproto::ConfigureWindowAux::new()
-                    .width(width)
-                    .height(height),
-            ),
+            || format!("X11 ConfigureWindow failed. width: {}, height: {}", width, height),
+            self.0
+                .xcb
+                .configure_window(self.0.x_window, &xproto::ConfigureWindowAux::new().width(width).height(height)),
         )
         .log_err();
         xcb_flush(&self.0.xcb);
@@ -1589,8 +1488,7 @@ impl PlatformWindow for X11Window {
             const FLAG_WIDTH: u32 = 1 << 10;
             const FLAG_HEIGHT: u32 = 1 << 11;
             const SOURCE_APPLICATION: u32 = 1 << 12;
-            let flags =
-                STATIC_GRAVITY | FLAG_X | FLAG_Y | FLAG_WIDTH | FLAG_HEIGHT | SOURCE_APPLICATION;
+            let flags = STATIC_GRAVITY | FLAG_X | FLAG_Y | FLAG_WIDTH | FLAG_HEIGHT | SOURCE_APPLICATION;
             let message = ClientMessageEvent::new(
                 32,
                 self.0.x_window,
@@ -1608,17 +1506,12 @@ impl PlatformWindow for X11Window {
                 );
                 return;
             }
-        } else if let Err(error) = self.0.xcb.configure_window(
-            self.0.x_window,
-            &xproto::ConfigureWindowAux::new()
-                .x(x)
-                .y(y)
-                .width(width)
-                .height(height),
-        ) {
-            log::error!(
-                "X11 ConfigureWindow failed. x: {x}, y: {y}, width: {width}, height: {height}: {error}"
-            );
+        } else if let Err(error) = self
+            .0
+            .xcb
+            .configure_window(self.0.x_window, &xproto::ConfigureWindowAux::new().x(x).y(y).width(width).height(height))
+        {
+            log::error!("X11 ConfigureWindow failed. x: {x}, y: {y}, width: {width}, height: {height}: {error}");
             return;
         }
         xcb_flush(&self.0.xcb);
@@ -1637,40 +1530,21 @@ impl PlatformWindow for X11Window {
     }
 
     fn mouse_position(&self) -> Point<Pixels> {
-        get_reply(
-            || "X11 QueryPointer failed.",
-            self.0.xcb.query_pointer(self.0.x_window),
+        get_reply(|| "X11 QueryPointer failed.", self.0.xcb.query_pointer(self.0.x_window)).log_err().map_or(
+            Point::new(Pixels::ZERO, Pixels::ZERO),
+            |reply| {
+                let scale_factor = self.0.state.borrow().scale_factor;
+                Point::new(px(reply.win_x as f32 / scale_factor), px(reply.win_y as f32 / scale_factor))
+            },
         )
-        .log_err()
-        .map_or(Point::new(Pixels::ZERO, Pixels::ZERO), |reply| {
-            let scale_factor = self.0.state.borrow().scale_factor;
-            Point::new(
-                px(reply.win_x as f32 / scale_factor),
-                px(reply.win_y as f32 / scale_factor),
-            )
-        })
     }
 
     fn modifiers(&self) -> Modifiers {
-        self.0
-            .state
-            .borrow()
-            .client
-            .0
-            .upgrade()
-            .map(|ref_cell| ref_cell.borrow().modifiers)
-            .unwrap_or_default()
+        self.0.state.borrow().client.0.upgrade().map(|ref_cell| ref_cell.borrow().modifiers).unwrap_or_default()
     }
 
     fn capslock(&self) -> gpui::Capslock {
-        self.0
-            .state
-            .borrow()
-            .client
-            .0
-            .upgrade()
-            .map(|ref_cell| ref_cell.borrow().capslock)
-            .unwrap_or_default()
+        self.0.state.borrow().client.0.upgrade().map(|ref_cell| ref_cell.borrow().capslock).unwrap_or_default()
     }
 
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler) {
@@ -1693,12 +1567,8 @@ impl PlatformWindow for X11Window {
 
     fn activate(&self) {
         let data = [1, xproto::Time::CURRENT_TIME.into(), 0, 0, 0];
-        let message = xproto::ClientMessageEvent::new(
-            32,
-            self.0.x_window,
-            self.0.state.borrow().atoms._NET_ACTIVE_WINDOW,
-            data,
-        );
+        let message =
+            xproto::ClientMessageEvent::new(32, self.0.x_window, self.0.state.borrow().atoms._NET_ACTIVE_WINDOW, data);
         self.0
             .xcb
             .send_event(
@@ -1779,10 +1649,7 @@ impl PlatformWindow for X11Window {
     }
 
     fn map_window(&mut self) -> anyhow::Result<()> {
-        check_reply(
-            || "X11 MapWindow failed.",
-            self.0.xcb.map_window(self.0.x_window),
-        )?;
+        check_reply(|| "X11 MapWindow failed.", self.0.xcb.map_window(self.0.x_window))?;
         Ok(())
     }
 
@@ -1805,11 +1672,7 @@ impl PlatformWindow for X11Window {
             .upgrade()
             .map(|ref_cell| {
                 let state = ref_cell.borrow();
-                state
-                    .gpu_context
-                    .borrow()
-                    .as_ref()
-                    .is_some_and(|ctx| ctx.supports_dual_source_blending())
+                state.gpu_context.borrow().as_ref().is_some_and(|ctx| ctx.supports_dual_source_blending())
             })
             .unwrap_or_default()
     }
@@ -1901,8 +1764,7 @@ impl PlatformWindow for X11Window {
         self.0.callbacks.borrow_mut().close = Some(callback);
     }
 
-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
-    }
+    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {}
 
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>) {
         self.0.callbacks.borrow_mut().appearance_changed = Some(callback);
@@ -1921,9 +1783,7 @@ impl PlatformWindow for X11Window {
 
         if renderer.device_lost() {
             let raw_window = RawWindow {
-                connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
-                    &*self.0.xcb,
-                ) as *mut _,
+                connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(&*self.0.xcb) as *mut _,
                 screen_id: inner.x_screen_index,
                 window_id: self.0.x_window,
                 visual_id: inner.visual_id,
@@ -1961,11 +1821,7 @@ impl PlatformWindow for X11Window {
     fn show_window_menu(&self, position: Point<Pixels>) {
         let state = self.0.state.borrow();
 
-        check_reply(
-            || "X11 UngrabPointer failed.",
-            self.0.xcb.ungrab_pointer(x11rb::CURRENT_TIME),
-        )
-        .log_err();
+        check_reply(|| "X11 UngrabPointer failed.", self.0.xcb.ungrab_pointer(x11rb::CURRENT_TIME)).log_err();
 
         let Some(coords) = self.get_root_position(position).log_err() else {
             return;
@@ -1974,13 +1830,7 @@ impl PlatformWindow for X11Window {
             32,
             self.0.x_window,
             state.atoms._GTK_SHOW_WINDOW_MENU,
-            [
-                XINPUT_ALL_DEVICE_GROUPS as u32,
-                coords.dst_x as u32,
-                coords.dst_y as u32,
-                0,
-                0,
-            ],
+            [XINPUT_ALL_DEVICE_GROUPS as u32, coords.dst_x as u32, coords.dst_y as u32, 0, 0],
         );
         check_reply(
             || "X11 SendEvent to show window menu failed.",
@@ -2003,11 +1853,7 @@ impl PlatformWindow for X11Window {
         let client = self.0.state.borrow().client.get_client();
         if let Some(client) = client {
             let mut state = client.0.borrow_mut();
-            if state
-                .pointer_lock
-                .as_ref()
-                .is_some_and(|lock| lock.window == self.0.x_window)
-            {
+            if state.pointer_lock.as_ref().is_some_and(|lock| lock.window == self.0.x_window) {
                 state.unlock_pointer();
             }
         }
@@ -2016,12 +1862,7 @@ impl PlatformWindow for X11Window {
     fn is_pointer_locked(&self) -> bool {
         let client = self.0.state.borrow().client.get_client();
         client.is_some_and(|client| {
-            client
-                .0
-                .borrow()
-                .pointer_lock
-                .as_ref()
-                .is_some_and(|lock| lock.window == self.0.x_window)
+            client.0.borrow().pointer_lock.as_ref().is_some_and(|lock| lock.window == self.0.x_window)
         })
     }
 
@@ -2031,8 +1872,7 @@ impl PlatformWindow for X11Window {
     }
 
     fn start_window_resize(&self, edge: ResizeEdge) {
-        self.send_moveresize(resize_edge_to_moveresize(edge))
-            .log_err();
+        self.send_moveresize(resize_edge_to_moveresize(edge)).log_err();
     }
 
     fn window_decorations(&self) -> gpui::Decorations {
@@ -2079,16 +1919,8 @@ impl PlatformWindow for X11Window {
 
             [left, right, top, bottom]
         } else {
-            let (left, right) = if state.wm_state.maximized_horizontal {
-                (0, 0)
-            } else {
-                (dp, dp)
-            };
-            let (top, bottom) = if state.wm_state.maximized_vertical {
-                (0, 0)
-            } else {
-                (dp, dp)
-            };
+            let (left, right) = if state.wm_state.maximized_horizontal { (0, 0) } else { (dp, dp) };
+            let (top, bottom) = if state.wm_state.maximized_vertical { (0, 0) } else { (dp, dp) };
             [left, right, top, bottom]
         };
 
@@ -2114,12 +1946,8 @@ impl PlatformWindow for X11Window {
     fn request_decorations(&self, mut decorations: gpui::WindowDecorations) {
         let mut state = self.0.state.borrow_mut();
 
-        if matches!(decorations, gpui::WindowDecorations::Client)
-            && !state.client_side_decorations_supported
-        {
-            log::info!(
-                "x11: no compositor present, falling back to server-side window decorations"
-            );
+        if matches!(decorations, gpui::WindowDecorations::Client) && !state.client_side_decorations_supported {
+            log::info!("x11: no compositor present, falling back to server-side window decorations");
             decorations = gpui::WindowDecorations::Server;
         }
 
@@ -2182,16 +2010,11 @@ impl PlatformWindow for X11Window {
     }
 
     fn a11y_init(&self, callbacks: gpui::A11yCallbacks) {
-        let activation_handler = TrivialActivationHandler {
-            callback: callbacks.activation,
-        };
+        let activation_handler = TrivialActivationHandler { callback: callbacks.activation };
         let action_handler = TrivialActionHandler(callbacks.action);
-        let deactivation_handler = TrivialDeactivationHandler {
-            callback: callbacks.deactivation,
-        };
+        let deactivation_handler = TrivialDeactivationHandler { callback: callbacks.deactivation };
 
-        let adapter =
-            accesskit_unix::Adapter::new(activation_handler, action_handler, deactivation_handler);
+        let adapter = accesskit_unix::Adapter::new(activation_handler, action_handler, deactivation_handler);
 
         self.0.state.borrow_mut().accesskit_adapter = Some(adapter);
     }
@@ -2279,11 +2102,7 @@ mod tests {
     fn minimizing_preserves_maximization() {
         // Example atom ID the window manager uses for _NET_WM_STATE_HIDDEN.
         const HIDDEN: xproto::Atom = 3;
-        let atoms = XcbAtoms {
-            _NET_WM_STATE_MAXIMIZED_VERT: 1,
-            _NET_WM_STATE_MAXIMIZED_HORZ: 2,
-            ..Default::default()
-        };
+        let atoms = XcbAtoms { _NET_WM_STATE_MAXIMIZED_VERT: 1, _NET_WM_STATE_MAXIMIZED_HORZ: 2, ..Default::default() };
         let vertical = atoms._NET_WM_STATE_MAXIMIZED_VERT;
         let horizontal = atoms._NET_WM_STATE_MAXIMIZED_HORZ;
 
@@ -2296,11 +2115,7 @@ mod tests {
             ("maximized vertically only", &[vertical], false),
             ("maximized horizontally only", &[horizontal], false),
         ] {
-            assert_eq!(
-                WmState::from_atoms(&atoms, values.iter().copied()).is_maximized(),
-                maximized,
-                "{stage}"
-            );
+            assert_eq!(WmState::from_atoms(&atoms, values.iter().copied()).is_maximized(), maximized, "{stage}");
         }
     }
 }

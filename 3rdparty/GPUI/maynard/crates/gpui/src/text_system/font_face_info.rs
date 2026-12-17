@@ -65,10 +65,7 @@ impl FontFaceInfo {
         let Ok(face) = FontRef::from_index(data, face_index) else {
             return Self::default();
         };
-        Self::from_tables(
-            |tag| face.table_data(Tag::new(&tag)).map(|data| data.as_bytes()),
-            support,
-        )
+        Self::from_tables(|tag| face.table_data(Tag::new(&tag)).map(|data| data.as_bytes()), support)
     }
 
     /// Reads a face from its individual tables, for text systems that expose tables rather
@@ -78,24 +75,19 @@ impl FontFaceInfo {
         support: ColorGlyphSupport,
     ) -> Self {
         let ColorGlyphSupport { colr, bitmaps } = support;
-        let (Some(head), Some(hhea), Some(maxp)) =
-            (table(*b"head"), table(*b"hhea"), table(*b"maxp"))
-        else {
+        let (Some(head), Some(hhea), Some(maxp)) = (table(*b"head"), table(*b"hhea"), table(*b"maxp")) else {
             return Self::default();
         };
-        let (Ok(head), Ok(_), Ok(maxp)) = (
-            Head::read((&*head).into()),
-            Hhea::read((&*hhea).into()),
-            Maxp::read((&*maxp).into()),
-        ) else {
+        let (Ok(head), Ok(_), Ok(maxp)) =
+            (Head::read((&*head).into()), Hhea::read((&*hhea).into()), Maxp::read((&*maxp).into()))
+        else {
             return Self::default();
         };
         let count = maxp.num_glyphs();
         if count == 0 || !(16..=16384).contains(&head.units_per_em()) {
             return Self::default();
         }
-        let fallback_class = if read::<Post>(table(*b"post").as_deref())
-            .is_some_and(|post| post.is_fixed_pitch() != 0)
+        let fallback_class = if read::<Post>(table(*b"post").as_deref()).is_some_and(|post| post.is_fixed_pitch() != 0)
         {
             FallbackFontClass::Monospace
         } else {
@@ -121,10 +113,7 @@ impl FontFaceInfo {
             .and_then(|data| Sbix::read(data.into(), count.into()).ok())
             .and_then(|sbix| sbix.strikes().iter().flatten().max_by_key(Strike::ppem));
         if layers.is_none() && strike.is_none() && cbdt.is_none() {
-            return Self {
-                fallback_class,
-                color_glyphs: Box::default(),
-            };
+            return Self { fallback_class, color_glyphs: Box::default() };
         }
 
         let color_glyphs = (0..count)
@@ -132,28 +121,22 @@ impl FontFaceInfo {
                 let glyph = skrifa::GlyphId::from(id);
                 let in_colr = layers.as_ref().is_some_and(|layers| {
                     layers.v0_base_glyph(glyph).is_some()
-                        || (colr == ColrSupport::LayersAndPaintGraphs
-                            && layers.v1_base_glyph(glyph).is_some())
+                        || (colr == ColrSupport::LayersAndPaintGraphs && layers.v1_base_glyph(glyph).is_some())
                 });
                 in_colr
                     || if let Some(strike) = &strike {
                         has_sbix_image(strike, glyph)
                     } else {
-                        cbdt.as_ref()
-                            .is_some_and(|(data, locations)| has_cbdt_image(data, locations, glyph))
+                        cbdt.as_ref().is_some_and(|(data, locations)| has_cbdt_image(data, locations, glyph))
                     }
             })
             .collect();
-        Self {
-            color_glyphs,
-            fallback_class,
-        }
+        Self { color_glyphs, fallback_class }
     }
 
     /// Returns whether the rasterizer draws `glyph_id` in color.
     pub fn is_color_glyph(&self, glyph_id: GlyphId) -> bool {
-        u16::try_from(glyph_id.0)
-            .is_ok_and(|glyph_id| self.color_glyphs.binary_search(&glyph_id).is_ok())
+        u16::try_from(glyph_id.0).is_ok_and(|glyph_id| self.color_glyphs.binary_search(&glyph_id).is_ok())
     }
 
     /// Returns the class of fallback font that stands in for this face, from the `isFixedPitch`
@@ -178,9 +161,7 @@ fn has_palettes(cpal: Cpal<'_>) -> bool {
         && entries > 0
         && !indices.is_empty()
         && indices.len() == usize::from(cpal.num_palettes())
-        && indices
-            .iter()
-            .all(|index| usize::from(index.get()) + entries <= records.len())
+        && indices.iter().all(|index| usize::from(index.get()) + entries <= records.len())
 }
 
 fn has_sbix_image(strike: &Strike, mut glyph: skrifa::GlyphId) -> bool {
@@ -206,10 +187,7 @@ fn has_cbdt_image(data: &Cbdt, locations: &Cblc, glyph: skrifa::GlyphId) -> bool
     let Some(size) = locations
         .bitmap_sizes()
         .iter()
-        .filter(|size| {
-            (size.start_glyph_index().to_u32()..=size.end_glyph_index().to_u32())
-                .contains(&glyph.to_u32())
-        })
+        .filter(|size| (size.start_glyph_index().to_u32()..=size.end_glyph_index().to_u32()).contains(&glyph.to_u32()))
         .max_by_key(|size| size.ppem_x())
     else {
         return false;
@@ -240,14 +218,10 @@ mod tests {
     const COLOR_V1_FONT: &[u8] = include_bytes!("../../test_fonts/GpuiTestColorV1.ttf");
     const LILEX: &[u8] = include_bytes!("../../../../assets/fonts/lilex/Lilex-Regular.ttf");
 
-    const LAYERS: ColorGlyphSupport = ColorGlyphSupport {
-        colr: ColrSupport::Layers,
-        bitmaps: ColorBitmapSupport::Drawn,
-    };
-    const PAINT_GRAPHS: ColorGlyphSupport = ColorGlyphSupport {
-        colr: ColrSupport::LayersAndPaintGraphs,
-        bitmaps: ColorBitmapSupport::Drawn,
-    };
+    const LAYERS: ColorGlyphSupport =
+        ColorGlyphSupport { colr: ColrSupport::Layers, bitmaps: ColorBitmapSupport::Drawn };
+    const PAINT_GRAPHS: ColorGlyphSupport =
+        ColorGlyphSupport { colr: ColrSupport::LayersAndPaintGraphs, bitmaps: ColorBitmapSupport::Drawn };
 
     fn glyph(data: &[u8], character: char) -> GlyphId {
         let face = FontRef::new(data).unwrap();
@@ -256,21 +230,12 @@ mod tests {
 
     fn from_tables(data: &[u8], support: ColorGlyphSupport) -> FontFaceInfo {
         let face = FontRef::new(data).unwrap();
-        FontFaceInfo::from_tables(
-            |tag| {
-                face.table_data(Tag::new(&tag))
-                    .map(|data| data.as_bytes().to_vec())
-            },
-            support,
-        )
+        FontFaceInfo::from_tables(|tag| face.table_data(Tag::new(&tag)).map(|data| data.as_bytes().to_vec()), support)
     }
 
     #[test]
     fn colr_layer_glyphs_are_color_glyphs() {
-        for info in [
-            FontFaceInfo::from_font_data(COLOR_FONT, 0, LAYERS),
-            from_tables(COLOR_FONT, LAYERS),
-        ] {
+        for info in [FontFaceInfo::from_font_data(COLOR_FONT, 0, LAYERS), from_tables(COLOR_FONT, LAYERS)] {
             assert!(info.is_color_glyph(glyph(COLOR_FONT, 'A')));
             assert!(!info.is_color_glyph(glyph(COLOR_FONT, 'm')));
         }
@@ -280,15 +245,8 @@ mod tests {
     fn colr_paint_graphs_are_color_glyphs_only_where_drawn() {
         let paint_graph = glyph(COLOR_V1_FONT, 'A');
         for (support, is_color_glyph) in [(LAYERS, false), (PAINT_GRAPHS, true)] {
-            for info in [
-                FontFaceInfo::from_font_data(COLOR_V1_FONT, 0, support),
-                from_tables(COLOR_V1_FONT, support),
-            ] {
-                assert_eq!(
-                    info.is_color_glyph(paint_graph),
-                    is_color_glyph,
-                    "{support:?}"
-                );
+            for info in [FontFaceInfo::from_font_data(COLOR_V1_FONT, 0, support), from_tables(COLOR_V1_FONT, support)] {
+                assert_eq!(info.is_color_glyph(paint_graph), is_color_glyph, "{support:?}");
             }
         }
     }
@@ -342,10 +300,7 @@ mod tests {
                 b"CBDT" | b"CBLC" | b"sbix" => panic!("bitmap lookup is disabled"),
                 _ => face.table_data(Tag::new(&tag)).map(|data| data.as_bytes()),
             },
-            ColorGlyphSupport {
-                bitmaps: ColorBitmapSupport::NotDrawn,
-                ..LAYERS
-            },
+            ColorGlyphSupport { bitmaps: ColorBitmapSupport::NotDrawn, ..LAYERS },
         );
         assert!(!info.is_color_glyph(glyph(COLOR_FONT, 'A')));
     }
@@ -379,14 +334,10 @@ mod tests {
 
     #[test]
     fn fallback_class_follows_fixed_pitch() {
-        for (data, fallback_class) in [
-            (LILEX, FallbackFontClass::Monospace),
-            (COLOR_FONT, FallbackFontClass::Proportional),
-        ] {
-            assert_eq!(
-                FontFaceInfo::from_font_data(data, 0, LAYERS).fallback_class(),
-                fallback_class
-            );
+        for (data, fallback_class) in
+            [(LILEX, FallbackFontClass::Monospace), (COLOR_FONT, FallbackFontClass::Proportional)]
+        {
+            assert_eq!(FontFaceInfo::from_font_data(data, 0, LAYERS).fallback_class(), fallback_class);
             assert_eq!(from_tables(data, LAYERS).fallback_class(), fallback_class);
         }
     }

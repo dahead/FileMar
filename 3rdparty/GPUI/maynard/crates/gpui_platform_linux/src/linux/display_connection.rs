@@ -1,8 +1,8 @@
 use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
-    AnyWindowHandle, ClipboardImagePreferences, ClipboardItem, CursorStyle, GraphicalEnvironment,
-    PlatformDisplay, PlatformKeyboardLayout, PlatformWindow, WindowParams, WindowingModes,
+    AnyWindowHandle, ClipboardImagePreferences, ClipboardItem, CursorStyle, GraphicalEnvironment, PlatformDisplay,
+    PlatformKeyboardLayout, PlatformWindow, WindowParams, WindowingModes,
 };
 
 #[cfg(feature = "wayland")]
@@ -15,17 +15,10 @@ use super::{HeadlessConnection, LinuxKeyboardLayout};
 /// Wayland, then X11.
 #[cfg_attr(
     not(any(feature = "wayland", feature = "x11")),
-    allow(
-        unused_variables,
-        reason = "no windowed modes without a display backend"
-    )
+    allow(unused_variables, reason = "no windowed modes without a display backend")
 )]
-pub(crate) fn select_backend(
-    modes: WindowingModes,
-    environment: &GraphicalEnvironment,
-) -> Option<Backend> {
-    let is_set =
-        |value: &Option<std::ffi::OsString>| value.as_ref().is_some_and(|value| !value.is_empty());
+pub(crate) fn select_backend(modes: WindowingModes, environment: &GraphicalEnvironment) -> Option<Backend> {
+    let is_set = |value: &Option<std::ffi::OsString>| value.as_ref().is_some_and(|value| !value.is_empty());
     #[cfg(feature = "wayland")]
     if modes.contains(WindowingModes::WAYLAND) && is_set(&environment.wayland_display) {
         return Some(Backend::Wayland);
@@ -90,10 +83,7 @@ macro_rules! dispatch {
 
 #[cfg_attr(
     not(any(feature = "wayland", feature = "x11")),
-    allow(
-        unused_variables,
-        reason = "only headless mode exists without a display backend"
-    )
+    allow(unused_variables, reason = "only headless mode exists without a display backend")
 )]
 impl DisplayConnection {
     pub(crate) fn is_headless(&self) -> bool {
@@ -182,24 +172,16 @@ impl DisplayConnection {
         dispatch!(self, connection => connection.write_to_clipboard(item), headless => ())
     }
 
-    pub(crate) fn read_from_primary(
-        &self,
-        preferences: &ClipboardImagePreferences,
-    ) -> Option<ClipboardItem> {
+    pub(crate) fn read_from_primary(&self, preferences: &ClipboardImagePreferences) -> Option<ClipboardItem> {
         dispatch!(self, connection => connection.read_from_primary(preferences), headless => None)
     }
 
-    pub(crate) fn read_from_clipboard(
-        &self,
-        preferences: &ClipboardImagePreferences,
-    ) -> Option<ClipboardItem> {
+    pub(crate) fn read_from_clipboard(&self, preferences: &ClipboardImagePreferences) -> Option<ClipboardItem> {
         dispatch!(self, connection => connection.read_from_clipboard(preferences), headless => None)
     }
 
     #[cfg(any(feature = "wayland", feature = "x11"))]
-    pub(crate) fn window_identifier(
-        &self,
-    ) -> futures::future::BoxFuture<'static, Option<ashpd::WindowIdentifier>> {
+    pub(crate) fn window_identifier(&self) -> futures::future::BoxFuture<'static, Option<ashpd::WindowIdentifier>> {
         dispatch!(
             self,
             connection => Box::pin(connection.window_identifier()),

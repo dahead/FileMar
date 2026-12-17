@@ -11,9 +11,7 @@ use std::ops::Range;
 /// `text` (one line) shaped in the window's text style.
 pub(super) fn shape(text: &str, runs: &[TextRun], window: &Window) -> ShapedLine {
     let size = window.text_style().font_size.to_pixels(window.rem_size());
-    window
-        .text_system()
-        .shape_line(SharedString::from(text.to_owned()), size, runs, None)
+    window.text_system().shape_line(SharedString::from(text.to_owned()), size, runs, None)
 }
 
 /// `text` shaped for measuring (keys, pointer, input method).
@@ -50,12 +48,7 @@ pub(super) struct Revealed {
 
 impl Area {
     pub(super) fn new(rows: usize) -> Area {
-        Area {
-            rows: rows.max(1),
-            scroll: ScrollHandle::new(),
-            goal_x: None,
-            revealed: None,
-        }
+        Area { rows: rows.max(1), scroll: ScrollHandle::new(), goal_x: None, revealed: None }
     }
 
     pub(super) fn rows(&self) -> usize {
@@ -86,12 +79,7 @@ impl Area {
 
     /// Where a move by `by` lines from the caret lands, aiming at the column the caret had before the first move;
     /// with that column (the goal of the next move).
-    pub(super) fn line_move(
-        &self,
-        buffer: &EditBuffer,
-        by: isize,
-        window: &Window,
-    ) -> (usize, Pixels) {
+    pub(super) fn line_move(&self, buffer: &EditBuffer, by: isize, window: &Window) -> (usize, Pixels) {
         let text = buffer.text();
         let c = buffer.caret();
         let row = row_of(text, c);
@@ -127,14 +115,10 @@ impl Area {
             return 0;
         };
         let text = buffer.text();
-        let row = (f32::from(position.y - bounds.top()) / f32::from(window.line_height()))
-            .floor()
-            .max(0.0);
+        let row = (f32::from(position.y - bounds.top()) / f32::from(window.line_height())).floor().max(0.0);
         let range = line_range(text, row as usize);
         let line = measure(&text[range.clone()], window);
-        buffer.char_floor(
-            range.start + line.closest_index_for_x(position.x - bounds.left() + painted.scroll_x()),
-        )
+        buffer.char_floor(range.start + line.closest_index_for_x(position.x - bounds.left() + painted.scroll_x()))
     }
 
     /// Where `range` (bytes) is drawn, for the input method's candidate window: its part on the first line it

@@ -1,6 +1,6 @@
 use crate::{
-    BgraImage, DefaultImageDecoder, ImageCacheError, ImageDecodeLimits, ImageDecoder, ImageFormat,
-    ImageFrame, RenderImage, size,
+    BgraImage, DefaultImageDecoder, ImageCacheError, ImageDecodeLimits, ImageDecoder, ImageFormat, ImageFrame,
+    RenderImage, size,
 };
 use anyhow::{Context as _, Result};
 use image::codecs::{gif::GifDecoder, webp::WebPDecoder};
@@ -24,10 +24,7 @@ impl BgraImage {
 impl ImageFrame {
     /// Converts an owned RGBA image to a frame in place.
     pub fn from_rgba(buffer: RgbaImage, delay: Duration) -> Result<Self> {
-        Ok(Self {
-            image: BgraImage::from_rgba(buffer)?,
-            delay,
-        })
+        Ok(Self { image: BgraImage::from_rgba(buffer)?, delay })
     }
 }
 
@@ -40,13 +37,7 @@ impl RenderImage {
             let (width, height) = buffer.dimensions();
             let mut pixels = buffer.into_raw();
             pixels.truncate(width as usize * height as usize * 4);
-            ImageFrame {
-                image: BgraImage {
-                    size: size(width.into(), height.into()),
-                    pixels,
-                },
-                delay,
-            }
+            ImageFrame { image: BgraImage { size: size(width.into(), height.into()), pixels }, delay }
         }))
     }
 
@@ -64,15 +55,10 @@ impl From<image::ImageError> for ImageCacheError {
 }
 
 /// Distinguishes a missing reader from an error inside a supported format.
-fn static_decoder(
-    bytes: &[u8],
-    format: image::ImageFormat,
-) -> Result<Option<impl image::ImageDecoder + '_>> {
+fn static_decoder(bytes: &[u8], format: image::ImageFormat) -> Result<Option<impl image::ImageDecoder + '_>> {
     match image::ImageReader::with_format(Cursor::new(bytes), format).into_decoder() {
         Ok(decoder) => Ok(Some(decoder)),
-        Err(image::ImageError::Unsupported(error))
-            if matches!(error.kind(), UnsupportedErrorKind::Format(_)) =>
-        {
+        Err(image::ImageError::Unsupported(error)) if matches!(error.kind(), UnsupportedErrorKind::Format(_)) => {
             Ok(None)
         }
         Err(error) => Err(error).context("creating image decoder"),
@@ -86,9 +72,7 @@ fn readable_formats() -> impl Iterator<Item = image::ImageFormat> {
     static FORMATS: LazyLock<Vec<image::ImageFormat>> = LazyLock::new(|| {
         image::ImageFormat::all()
             .filter(|format| match format {
-                image::ImageFormat::Dds | image::ImageFormat::Avif => {
-                    !matches!(static_decoder(&[], *format), Ok(None))
-                }
+                image::ImageFormat::Dds | image::ImageFormat::Avif => !matches!(static_decoder(&[], *format), Ok(None)),
                 other => other.reading_enabled(),
             })
             .collect()
@@ -101,26 +85,13 @@ impl ImageDecoder for DefaultImageDecoder {
         static FORMATS: LazyLock<Vec<ImageFormat>> = LazyLock::new(|| {
             let mut formats = readable_formats()
                 .filter_map(|format| {
-                    let mime = if format == image::ImageFormat::Farbfeld {
-                        "image/x-farbfeld"
-                    } else {
-                        format.to_mime_type()
-                    };
+                    let mime =
+                        if format == image::ImageFormat::Farbfeld { "image/x-farbfeld" } else { format.to_mime_type() };
                     ImageFormat::from_mime_type(mime)
                 })
                 .collect::<Vec<_>>();
-            let preferred = [
-                ImageFormat::PNG,
-                ImageFormat::JPEG,
-                ImageFormat::WEBP,
-                ImageFormat::GIF,
-            ];
-            formats.sort_by_key(|format| {
-                preferred
-                    .iter()
-                    .position(|f| f == format)
-                    .unwrap_or(preferred.len())
-            });
+            let preferred = [ImageFormat::PNG, ImageFormat::JPEG, ImageFormat::WEBP, ImageFormat::GIF];
+            formats.sort_by_key(|format| preferred.iter().position(|f| f == format).unwrap_or(preferred.len()));
             formats
         });
         &FORMATS
@@ -152,10 +123,7 @@ impl ImageDecoder for DefaultImageDecoder {
         let Some(format) = format else {
             return Ok(None);
         };
-        let ImageDecodeLimits {
-            max_image_bytes,
-            max_frame_bytes,
-        } = limits;
+        let ImageDecodeLimits { max_image_bytes, max_frame_bytes } = limits;
         let image = match format {
             image::ImageFormat::Gif => decode_gif_image(bytes, max_frame_bytes)?,
             image::ImageFormat::WebP => {
@@ -195,14 +163,9 @@ fn check_decoded_size(decoder: &impl image::ImageDecoder, max_decoded_bytes: u64
     Ok(())
 }
 
-fn decode_static_image(
-    mut decoder: impl image::ImageDecoder,
-    max_decoded_bytes: u64,
-) -> Result<RenderImage> {
+fn decode_static_image(mut decoder: impl image::ImageDecoder, max_decoded_bytes: u64) -> Result<RenderImage> {
     check_decoded_size(&decoder, max_decoded_bytes)?;
-    let orientation = decoder
-        .orientation()
-        .context("reading decoder's orientation")?;
+    let orientation = decoder.orientation().context("reading decoder's orientation")?;
     let mut image = DynamicImage::from_decoder(decoder).context("decoding image")?;
     image.apply_orientation(orientation);
 
@@ -249,9 +212,7 @@ fn decode_gif_image(bytes: &[u8], max_frame_bytes: u64) -> Result<RenderImage> {
     // It holds the frame and up to two canvases at once.
     let (width, height) = decoder.dimensions();
     let canvas_bytes = rgba_bytes(width, height);
-    let decoder_budget = canvas_bytes
-        .saturating_mul(2)
-        .saturating_add(max_frame_bytes);
+    let decoder_budget = canvas_bytes.saturating_mul(2).saturating_add(max_frame_bytes);
     let mut limits = image::Limits::no_limits();
     limits.max_alloc = Some(decoder_budget);
     decoder.set_limits(limits)?;
@@ -279,10 +240,7 @@ mod tests {
 
         let format = ImageFormat::from_mime_type("image/vnd-ms.dds").unwrap();
         for declared in [None, Some(&format)] {
-            let image = DefaultImageDecoder
-                .decode(&dds, declared, ImageDecodeLimits::default())
-                .unwrap()
-                .unwrap();
+            let image = DefaultImageDecoder.decode(&dds, declared, ImageDecodeLimits::default()).unwrap().unwrap();
             assert_eq!(image.as_bytes(0).unwrap(), [0, 0, 255, 255].repeat(16));
         }
         assert!(DefaultImageDecoder.formats().contains(&format));
@@ -293,17 +251,11 @@ mod tests {
     fn avif_support_matches_the_linked_decoder() {
         let bytes = include_bytes!("red.avif");
         let format = ImageFormat::from_mime_type("image/avif").unwrap();
-        let available =
-            image::load_from_memory_with_format(bytes, image::ImageFormat::Avif).is_ok();
+        let available = image::load_from_memory_with_format(bytes, image::ImageFormat::Avif).is_ok();
         assert_eq!(DefaultImageDecoder.formats().contains(&format), available);
-        assert_eq!(
-            DefaultImageDecoder.extensions().contains(&"avif"),
-            available
-        );
+        assert_eq!(DefaultImageDecoder.extensions().contains(&"avif"), available);
         for declared in [None, Some(&format)] {
-            let image = DefaultImageDecoder
-                .decode(bytes, declared, ImageDecodeLimits::default())
-                .unwrap();
+            let image = DefaultImageDecoder.decode(bytes, declared, ImageDecodeLimits::default()).unwrap();
             assert_eq!(image.is_some(), available);
         }
     }
@@ -316,25 +268,11 @@ mod tests {
         assert!(decoder.formats().contains(&qoi));
         assert!(!decoder.formats().contains(&ImageFormat::SVG));
         let mut bytes = Cursor::new(Vec::new());
-        RgbaImage::from_pixel(1, 1, Rgba([1, 2, 3, 255]))
-            .write_to(&mut bytes, image::ImageFormat::Qoi)
-            .unwrap();
-        let decoded = decoder
-            .decode(bytes.get_ref(), Some(&qoi), ImageDecodeLimits::default())
-            .unwrap()
-            .unwrap();
+        RgbaImage::from_pixel(1, 1, Rgba([1, 2, 3, 255])).write_to(&mut bytes, image::ImageFormat::Qoi).unwrap();
+        let decoded = decoder.decode(bytes.get_ref(), Some(&qoi), ImageDecodeLimits::default()).unwrap().unwrap();
         assert_eq!(decoded.as_bytes(0).unwrap(), [3, 2, 1, 255]);
         let unknown = ImageFormat::from_mime_type("image/x-unknown").unwrap();
-        assert!(
-            decoder
-                .decode(
-                    bytes.get_ref(),
-                    Some(&unknown),
-                    ImageDecodeLimits::default()
-                )
-                .unwrap()
-                .is_none()
-        );
+        assert!(decoder.decode(bytes.get_ref(), Some(&unknown), ImageDecodeLimits::default()).unwrap().is_none());
     }
 
     #[test]

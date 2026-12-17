@@ -6,8 +6,8 @@ use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
 use syn::{
-    Attribute, Expr, FnArg, Ident, Item, ItemTrait, Lit, Meta, Path, ReturnType, TraitItem, Type,
-    parse_macro_input, parse_quote,
+    Attribute, Expr, FnArg, Ident, Item, ItemTrait, Lit, Meta, Path, ReturnType, TraitItem, Type, parse_macro_input,
+    parse_quote,
     visit_mut::{self, VisitMut},
 };
 
@@ -57,11 +57,8 @@ fn generate_reflected_trait(trait_item: ItemTrait) -> TokenStream {
             let method_name = &method.sig.ident;
 
             // Check if method has self or mut self receiver
-            let has_valid_self_receiver = method
-                .sig
-                .inputs
-                .iter()
-                .any(|arg| matches!(arg, FnArg::Receiver(r) if r.reference.is_none()));
+            let has_valid_self_receiver =
+                method.sig.inputs.iter().any(|arg| matches!(arg, FnArg::Receiver(r) if r.reference.is_none()));
 
             // Check if method returns Self
             let returns_self = match &method.sig.output {
@@ -86,18 +83,13 @@ fn generate_reflected_trait(trait_item: ItemTrait) -> TokenStream {
     }
 
     // Generate the reflection module name
-    let reflection_mod_name = Ident::new(
-        &format!("{}_reflection", trait_name.to_string().to_snake_case()),
-        trait_name.span(),
-    );
+    let reflection_mod_name =
+        Ident::new(&format!("{}_reflection", trait_name.to_string().to_snake_case()), trait_name.span());
 
     // Generate wrapper functions for each method
     // These wrappers use type erasure to allow runtime invocation
     let wrapper_functions = method_infos.iter().map(|(method_name, _doc, cfg_attrs)| {
-        let wrapper_name = Ident::new(
-            &format!("__wrapper_{}", method_name),
-            method_name.span(),
-        );
+        let wrapper_name = Ident::new(&format!("__wrapper_{}", method_name), method_name.span());
         quote! {
             #(#cfg_attrs)*
             fn #wrapper_name<T: #trait_name + 'static>(value: Box<dyn std::any::Any>) -> Box<dyn std::any::Any> {
@@ -171,19 +163,11 @@ fn extract_doc_comment(attrs: &[Attribute]) -> Option<String> {
         }
     }
 
-    if doc_lines.is_empty() {
-        None
-    } else {
-        Some(doc_lines.join("\n"))
-    }
+    if doc_lines.is_empty() { None } else { Some(doc_lines.join("\n")) }
 }
 
 fn extract_cfg_attributes(attrs: &[Attribute]) -> Vec<Attribute> {
-    attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("cfg"))
-        .cloned()
-        .collect()
+    attrs.iter().filter(|attr| attr.path().is_ident("cfg")).cloned().collect()
 }
 
 fn is_called_from_gpui_crate(_span: Span) -> bool {
@@ -283,11 +267,7 @@ fn try_expand_macro(macro_item: &syn::TraitItemMacro) -> Option<Vec<TraitItem>> 
 }
 
 fn path_to_string(path: &Path) -> String {
-    path.segments
-        .iter()
-        .map(|seg| seg.ident.to_string())
-        .collect::<Vec<_>>()
-        .join("::")
+    path.segments.iter().map(|seg| seg.ident.to_string()).collect::<Vec<_>>().join("::")
 }
 
 fn parse_expanded_items(expanded: TokenStream) -> Option<Vec<TraitItem>> {

@@ -15,6 +15,7 @@ use filemar_i18n::tf;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
+use gpui::ScrollHandle;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _,
@@ -90,6 +91,8 @@ pub(crate) struct TabSessions {
     replace: ReplaceCheck,
     menus: DropdownSlot<SessionMenu>,
     focus: FocusHandle,
+    /// The scroll area of the saved sessions.
+    scroll: ScrollHandle,
     _sub: Subscription,
 }
 
@@ -120,6 +123,7 @@ impl TabSessions {
             replace: ReplaceCheck::NotAsked,
             menus: DropdownSlot::default(),
             focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
             _sub: sub,
         }
     }
@@ -324,7 +328,7 @@ impl Render for TabSessions {
                     .child(t("sessions.session_name_exists_will")),
             );
         }
-        let mut list = div().id("sessions").flex().flex_col().mt(px(12.0)).max_h(px(360.0)).overflow_y_scroll();
+        let mut list = crate::widgets::scroll::scroll_y("sessions", &self.scroll, p).mt(px(12.0)).max_h(px(360.0));
         if sessions.is_empty() {
             list = list.child(div().text_color(p.text_secondary).child(t("sessions.no_saved_tab_sessions")));
         }

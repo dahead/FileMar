@@ -1,6 +1,4 @@
-use gpui::{
-    PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant,
-};
+use gpui::{PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant};
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::AtomicI32;
@@ -36,14 +34,8 @@ fn wait_async_supported() -> bool {
 
 enum MainThreadItem {
     Runnable(RunnableVariant),
-    Delayed {
-        runnable: RunnableVariant,
-        millis: i32,
-    },
-    Idle {
-        runnable: RunnableVariant,
-        timeout: Option<Duration>,
-    },
+    Delayed { runnable: RunnableVariant, millis: i32 },
+    Idle { runnable: RunnableVariant, timeout: Option<Duration> },
     // TODO-Wasm: Shouldn't these run on their own dedicated thread?
     RealtimeFunction(Box<dyn FnOnce() + Send>),
 }
@@ -57,11 +49,7 @@ struct MainThreadMailbox {
 impl MainThreadMailbox {
     fn new() -> Self {
         let (sender, receiver) = PriorityQueueReceiver::new();
-        Self {
-            sender,
-            receiver: std::sync::Mutex::new(receiver),
-            signal: AtomicI32::new(0),
-        }
+        Self { sender, receiver: std::sync::Mutex::new(receiver), signal: AtomicI32::new(0) }
     }
 
     fn post(&self, priority: Priority, item: MainThreadItem) {
@@ -77,10 +65,7 @@ impl MainThreadMailbox {
 
     fn drain(&self, window: &web_sys::Window) {
         // Only the main thread accesses this receiver; never park if that changes.
-        let mut receiver = self
-            .receiver
-            .try_lock()
-            .expect("main-thread mailbox receiver must not be locked");
+        let mut receiver = self.receiver.try_lock().expect("main-thread mailbox receiver must not be locked");
         loop {
             // We need these `spin` variants because we can't acquire a lock on the main thread.
             // TODO-WASM: Should we do something different?
@@ -132,10 +117,9 @@ impl MainThreadMailbox {
                 // the wait ("not-equal"): work has already arrived, so skip
                 // waiting and drain immediately.
                 if is_async {
-                    let promise: js_sys::Promise =
-                        js_sys::Reflect::get(&result, &JsValue::from_str("value"))
-                            .expect("waitAsync result missing 'value'")
-                            .unchecked_into();
+                    let promise: js_sys::Promise = js_sys::Reflect::get(&result, &JsValue::from_str("value"))
+                        .expect("waitAsync result missing 'value'")
+                        .unchecked_into();
 
                     let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
                 }
@@ -164,10 +148,8 @@ impl WebDispatcher {
 
         let main_thread_mailbox = Arc::new(MainThreadMailbox::new());
 
-        let supports_threads = cfg!(feature = "multithreaded")
-            && allow_threads
-            && shared_memory_supported()
-            && wait_async_supported();
+        let supports_threads =
+            cfg!(feature = "multithreaded") && allow_threads && shared_memory_supported() && wait_async_supported();
 
         if supports_threads {
             main_thread_mailbox.run_waker_loop(browser_window.clone());
@@ -179,10 +161,8 @@ impl WebDispatcher {
 
         #[cfg(feature = "multithreaded")]
         let background_threads = if supports_threads {
-            let thread_count = browser_window
-                .navigator()
-                .hardware_concurrency()
-                .max(MIN_BACKGROUND_THREADS as f64) as usize;
+            let thread_count =
+                browser_window.navigator().hardware_concurrency().max(MIN_BACKGROUND_THREADS as f64) as usize;
 
             // TODO-Wasm: Is it bad to have web workers blocking for a long time like this?
             (0..thread_count)
@@ -195,9 +175,7 @@ impl WebDispatcher {
                                 let runnable: RunnableVariant = match receiver.pop() {
                                     Ok(runnable) => runnable,
                                     Err(_) => {
-                                        log::info!(
-                                            "background-worker-{i}: channel disconnected, exiting"
-                                        );
+                                        log::info!("background-worker-{i}: channel disconnected, exiting");
                                         break;
                                     }
                                 };
@@ -253,8 +231,7 @@ impl PlatformDispatcher for WebDispatcher {
         if self.on_main_thread() {
             schedule_runnable(&browser_window(), runnable, priority);
         } else {
-            self.main_thread_mailbox
-                .post(priority, MainThreadItem::Runnable(runnable));
+            self.main_thread_mailbox.post(priority, MainThreadItem::Runnable(runnable));
         }
     }
 
@@ -265,14 +242,10 @@ impl PlatformDispatcher for WebDispatcher {
                 runnable.run();
             });
             browser_window()
-                .set_timeout_with_callback_and_timeout_and_arguments_0(
-                    callback.unchecked_ref(),
-                    millis,
-                )
+                .set_timeout_with_callback_and_timeout_and_arguments_0(callback.unchecked_ref(), millis)
                 .ok();
         } else {
-            self.main_thread_mailbox
-                .post(Priority::High, MainThreadItem::Delayed { runnable, millis });
+            self.main_thread_mailbox.post(Priority::High, MainThreadItem::Delayed { runnable, millis });
         }
     }
 
@@ -283,21 +256,15 @@ impl PlatformDispatcher for WebDispatcher {
             });
             browser_window().queue_microtask(callback.unchecked_ref());
         } else {
-            self.main_thread_mailbox
-                .post(Priority::High, MainThreadItem::RealtimeFunction(function));
+            self.main_thread_mailbox.post(Priority::High, MainThreadItem::RealtimeFunction(function));
         }
     }
 
-    fn dispatch_on_main_thread_when_idle(
-        &self,
-        runnable: RunnableVariant,
-        timeout: Option<Duration>,
-    ) {
+    fn dispatch_on_main_thread_when_idle(&self, runnable: RunnableVariant, timeout: Option<Duration>) {
         if self.on_main_thread() {
             schedule_idle_runnable(&browser_window(), runnable, timeout);
         } else {
-            self.main_thread_mailbox
-                .post(Priority::Low, MainThreadItem::Idle { runnable, timeout });
+            self.main_thread_mailbox.post(Priority::Low, MainThreadItem::Idle { runnable, timeout });
         }
     }
 
@@ -306,10 +273,7 @@ impl PlatformDispatcher for WebDispatcher {
             return None;
         }
         IDLE_DEADLINE.with(|deadline| {
-            deadline
-                .borrow()
-                .as_ref()
-                .map(|deadline| Duration::from_secs_f64(deadline.time_remaining() / 1000.0))
+            deadline.borrow().as_ref().map(|deadline| Duration::from_secs_f64(deadline.time_remaining() / 1000.0))
         })
     }
 
@@ -334,12 +298,7 @@ fn execute_on_main_thread(window: &web_sys::Window, item: MainThreadItem) {
             let callback = Closure::once_into_js(move || {
                 runnable.run();
             });
-            window
-                .set_timeout_with_callback_and_timeout_and_arguments_0(
-                    callback.unchecked_ref(),
-                    millis,
-                )
-                .ok();
+            window.set_timeout_with_callback_and_timeout_and_arguments_0(callback.unchecked_ref(), millis).ok();
         }
         MainThreadItem::RealtimeFunction(function) => {
             function();
@@ -362,11 +321,7 @@ thread_local! {
 /// callbacks run in registration order, an idle period drains as many as its
 /// deadline allows, and a callback whose `timeout` expires is posted as an
 /// ordinary task instead.
-fn schedule_idle_runnable(
-    window: &web_sys::Window,
-    runnable: RunnableVariant,
-    timeout: Option<Duration>,
-) {
+fn schedule_idle_runnable(window: &web_sys::Window, runnable: RunnableVariant, timeout: Option<Duration>) {
     if !idle_callback_supported(window) {
         // Safari: run idle work as ordinary macrotasks. With no metered
         // deadline, `idle_time_remaining` stays `None` and idle tasks bound
@@ -397,9 +352,7 @@ fn idle_callback_supported(window: &web_sys::Window) -> bool {
         if let Some(supported) = supported.get() {
             return supported;
         }
-        let probed =
-            js_sys::Reflect::has(window.as_ref(), &JsValue::from_str("requestIdleCallback"))
-                .unwrap_or(false);
+        let probed = js_sys::Reflect::has(window.as_ref(), &JsValue::from_str("requestIdleCallback")).unwrap_or(false);
         supported.set(Some(probed));
         probed
     })
@@ -417,9 +370,7 @@ fn schedule_runnable(window: &web_sys::Window, runnable: RunnableVariant, priori
         }
         _ => {
             // TODO-Wasm: this ought to enqueue so we can dequeue with proper priority
-            window
-                .set_timeout_with_callback_and_timeout_and_arguments_0(callback, 0)
-                .ok();
+            window.set_timeout_with_callback_and_timeout_and_arguments_0(callback, 0).ok();
         }
     }
 }

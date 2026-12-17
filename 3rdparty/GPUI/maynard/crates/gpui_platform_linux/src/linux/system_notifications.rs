@@ -8,8 +8,7 @@ use std::rc::Rc;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui::{
-    BackgroundExecutor, ForegroundExecutor, SharedString, SystemNotification,
-    SystemNotificationResponse, Task,
+    BackgroundExecutor, ForegroundExecutor, SharedString, SystemNotification, SystemNotificationResponse, Task,
 };
 
 /// The XDG action key invoked when the user activates the notification body
@@ -36,20 +35,12 @@ impl SystemNotificationState {
         }
     }
 
-    pub(crate) fn show(
-        &self,
-        executor: &BackgroundExecutor,
-        app_name: Option<&str>,
-        notification: SystemNotification,
-    ) {
+    pub(crate) fn show(&self, executor: &BackgroundExecutor, app_name: Option<&str>, notification: SystemNotification) {
         let mut builder = notify_rust::Notification::new();
         if let Some(app_name) = app_name {
             builder.appname(app_name);
         }
-        builder
-            .summary(&notification.title)
-            .body(&notification.body)
-            .action(DEFAULT_ACTION, DEFAULT_ACTION);
+        builder.summary(&notification.title).body(&notification.body).action(DEFAULT_ACTION, DEFAULT_ACTION);
         let mut action_ids = FxHashMap::default();
         for (index, action) in notification.actions.iter().enumerate() {
             let transport_id = format!("gpui-action-{index}");
@@ -67,27 +58,22 @@ impl SystemNotificationState {
             .name("system-notification")
             .spawn(move |_| async move {
                 match built.show() {
-                Ok(handle) => handle.wait_for_action(|action| {
-                    let action_id = match action {
-                        // Sent by `notify-rust` when the notification closes
-                        // without being activated.
-                        "__closed" => return,
-                        transport_id => {
-                            let Some(action_id) = response_action_id(transport_id, &action_ids)
-                            else {
-                                log::warn!(
-                                    "system notification returned unknown action {transport_id:?}"
-                                );
-                                return;
-                            };
-                            action_id
-                        }
-                    };
-                    sender
-                        .unbounded_send(SystemNotificationResponse { tag, action_id })
-                        .ok();
-                }),
-                Err(error) => log::warn!("failed to show system notification: {error}"),
+                    Ok(handle) => handle.wait_for_action(|action| {
+                        let action_id = match action {
+                            // Sent by `notify-rust` when the notification closes
+                            // without being activated.
+                            "__closed" => return,
+                            transport_id => {
+                                let Some(action_id) = response_action_id(transport_id, &action_ids) else {
+                                    log::warn!("system notification returned unknown action {transport_id:?}");
+                                    return;
+                                };
+                                action_id
+                            }
+                        };
+                        sender.unbounded_send(SystemNotificationResponse { tag, action_id }).ok();
+                    }),
+                    Err(error) => log::warn!("failed to show system notification: {error}"),
                 }
             })
             .detach();
@@ -129,11 +115,7 @@ fn response_action_id(
     transport_id: &str,
     action_ids: &FxHashMap<String, SharedString>,
 ) -> Option<Option<SharedString>> {
-    if transport_id == DEFAULT_ACTION {
-        Some(None)
-    } else {
-        action_ids.get(transport_id).cloned().map(Some)
-    }
+    if transport_id == DEFAULT_ACTION { Some(None) } else { action_ids.get(transport_id).cloned().map(Some) }
 }
 
 #[cfg(test)]
@@ -148,14 +130,8 @@ mod tests {
         ]);
 
         assert_eq!(response_action_id(DEFAULT_ACTION, &action_ids), Some(None));
-        assert_eq!(
-            response_action_id("gpui-action-0", &action_ids),
-            Some(Some("default".into()))
-        );
-        assert_eq!(
-            response_action_id("gpui-action-1", &action_ids),
-            Some(Some("__closed".into()))
-        );
+        assert_eq!(response_action_id("gpui-action-0", &action_ids), Some(Some("default".into())));
+        assert_eq!(response_action_id("gpui-action-1", &action_ids), Some(Some("__closed".into())));
         assert_eq!(response_action_id("unknown", &action_ids), None);
     }
 }

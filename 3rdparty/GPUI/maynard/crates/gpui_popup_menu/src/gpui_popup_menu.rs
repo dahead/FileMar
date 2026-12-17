@@ -28,8 +28,7 @@ mod tests;
 
 pub use cursor::{Move, Rows, page_rows};
 pub use entry::{
-    Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem,
-    Submenu, SubmenuKey, prune,
+    Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem, Submenu, SubmenuKey, prune,
 };
 pub use host::{MenuColors, MenuHost, MenuMetrics, set_menu_host};
 pub use popup::{Direction, MenuEvent, MenuSize, PopupMenu};

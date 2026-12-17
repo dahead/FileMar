@@ -38,12 +38,7 @@ pub struct StrokeOptions {
 
 impl Default for StrokeOptions {
     fn default() -> Self {
-        Self {
-            line_width: 1.0,
-            line_cap: LineCap::Butt,
-            line_join: LineJoin::Miter,
-            miter_limit: 4.0,
-        }
+        Self { line_width: 1.0, line_cap: LineCap::Butt, line_join: LineJoin::Miter, miter_limit: 4.0 }
     }
 }
 
@@ -56,9 +51,7 @@ pub struct FillOptions {
 
 impl Default for FillOptions {
     fn default() -> Self {
-        Self {
-            fill_rule: FillRule::EvenOdd,
-        }
+        Self { fill_rule: FillRule::EvenOdd }
     }
 }
 
@@ -73,19 +66,13 @@ pub struct PathBuilder {
 
 impl From<lyon_path::Builder> for PathBuilder {
     fn from(builder: lyon_path::Builder) -> Self {
-        Self {
-            raw: builder.with_svg(),
-            ..Default::default()
-        }
+        Self { raw: builder.with_svg(), ..Default::default() }
     }
 }
 
 impl From<lyon_path::builder::WithSvg<lyon_path::BuilderImpl>> for PathBuilder {
     fn from(raw: lyon_path::builder::WithSvg<lyon_path::BuilderImpl>) -> Self {
-        Self {
-            raw,
-            ..Default::default()
-        }
+        Self { raw, ..Default::default() }
     }
 }
 
@@ -128,10 +115,7 @@ impl PathBuilder {
     /// Creates a new [`PathBuilder`] to build a Stroke path.
     pub fn stroke(width: Pixels) -> Self {
         Self {
-            style: PathStyle::Stroke(StrokeOptions {
-                line_width: width.0,
-                ..Default::default()
-            }),
+            style: PathStyle::Stroke(StrokeOptions { line_width: width.0, ..Default::default() }),
             ..Self::default()
         }
     }
@@ -185,14 +169,8 @@ impl PathBuilder {
     /// Adds a cubic Bézier to the [`Path`] given its two control points
     /// and its end point.
     #[inline]
-    pub fn cubic_bezier_to(
-        &mut self,
-        to: Point<Pixels>,
-        control_a: Point<Pixels>,
-        control_b: Point<Pixels>,
-    ) {
-        self.raw
-            .cubic_bezier_to(control_a.into(), control_b.into(), to.into());
+    pub fn cubic_bezier_to(&mut self, to: Point<Pixels>, control_a: Point<Pixels>, control_b: Point<Pixels>) {
+        self.raw.cubic_bezier_to(control_a.into(), control_b.into(), to.into());
     }
 
     /// Adds an elliptical arc.
@@ -204,12 +182,7 @@ impl PathBuilder {
         sweep: bool,
         to: Point<Pixels>,
     ) {
-        self.raw.arc_to(
-            radii.into(),
-            Angle::degrees(x_rotation.into()),
-            ArcFlags { large_arc, sweep },
-            to.into(),
-        );
+        self.raw.arc_to(radii.into(), Angle::degrees(x_rotation.into()), ArcFlags { large_arc, sweep }, to.into());
     }
 
     /// Equivalent to `arc_to` in relative coordinates.
@@ -232,10 +205,7 @@ impl PathBuilder {
     /// Adds a polygon.
     pub fn add_polygon(&mut self, points: &[Point<Pixels>], closed: bool) {
         let points = points.iter().copied().map(|p| p.into()).collect::<Vec<_>>();
-        self.raw.add_polygon(Polygon {
-            points: points.as_ref(),
-            closed,
-        });
+        self.raw.add_polygon(Polygon { points: points.as_ref(), closed });
     }
 
     /// Close the current sub-path.
@@ -298,10 +268,9 @@ impl PathBuilder {
         };
 
         Ok(match self.style {
-            PathStyle::Stroke(options) => (
-                Self::stroke_outline(&path, &options, self.dash_array.as_deref())?,
-                FillRule::NonZero,
-            ),
+            PathStyle::Stroke(options) => {
+                (Self::stroke_outline(&path, &options, self.dash_array.as_deref())?, FillRule::NonZero)
+            }
             PathStyle::Fill(options) => (Self::fill_outline(&path)?, options.fill_rule),
         })
     }
@@ -316,9 +285,7 @@ impl PathBuilder {
                 Some(dash_array) => {
                     let array = dash_array.iter().map(|length| length.0).collect();
                     match tiny_skia_path::StrokeDash::new(array, 0.0) {
-                        Some(dash) => skia_path
-                            .dash(&dash, STROKE_RESOLUTION_SCALE)
-                            .unwrap_or(skia_path),
+                        Some(dash) => skia_path.dash(&dash, STROKE_RESOLUTION_SCALE).unwrap_or(skia_path),
                         // An invalid dash array strokes undashed, as in SVG.
                         None => skia_path,
                     }
@@ -357,9 +324,7 @@ impl PathBuilder {
                 tiny_skia_path::PathSegment::MoveTo(p) => output.move_to(at(p)),
                 tiny_skia_path::PathSegment::LineTo(p) => output.line_to(at(p)),
                 tiny_skia_path::PathSegment::QuadTo(ctrl, p) => output.curve_to(at(p), at(ctrl)),
-                tiny_skia_path::PathSegment::CubicTo(ctrl1, ctrl2, p) => {
-                    output.cubic_to(at(p), at(ctrl1), at(ctrl2))
-                }
+                tiny_skia_path::PathSegment::CubicTo(ctrl1, ctrl2, p) => output.cubic_to(at(p), at(ctrl1), at(ctrl2)),
                 tiny_skia_path::PathSegment::Close => output.close(),
             }
         }
@@ -375,9 +340,7 @@ impl PathBuilder {
                 Event::Begin { at: p } => output.move_to(at(p)),
                 Event::Line { to, .. } => output.line_to(at(to)),
                 Event::Quadratic { ctrl, to, .. } => output.curve_to(at(to), at(ctrl)),
-                Event::Cubic {
-                    ctrl1, ctrl2, to, ..
-                } => output.cubic_to(at(to), at(ctrl1), at(ctrl2)),
+                Event::Cubic { ctrl1, ctrl2, to, .. } => output.cubic_to(at(to), at(ctrl1), at(ctrl2)),
                 Event::End { .. } => output.close(),
             }
         }
@@ -422,10 +385,7 @@ pub struct Path {
 
 impl Path {
     fn from_curves(curves: Vec<PathCurve>, fill_rule: FillRule) -> Self {
-        Self {
-            curves: curves.into(),
-            even_odd: matches!(fill_rule, FillRule::EvenOdd),
-        }
+        Self { curves: curves.into(), even_odd: matches!(fill_rule, FillRule::EvenOdd) }
     }
 
     pub(crate) fn even_odd(&self) -> bool {
@@ -451,9 +411,7 @@ struct Outline {
 impl Outline {
     /// Whether segments through these points can be added.
     fn accepts(&mut self, points: &[Point<f32>]) -> bool {
-        self.non_finite |= !points
-            .iter()
-            .all(|point| point.x.is_finite() && point.y.is_finite());
+        self.non_finite |= !points.iter().all(|point| point.x.is_finite() && point.y.is_finite());
         !self.non_finite
     }
 
@@ -496,10 +454,7 @@ impl Outline {
             to: lyon_point(to),
         };
         cubic.for_each_quadratic_bezier(TOLERANCE, &mut |quadratic| {
-            self.curve_to(
-                point(quadratic.to.x, quadratic.to.y),
-                point(quadratic.ctrl.x, quadratic.ctrl.y),
-            );
+            self.curve_to(point(quadratic.to.x, quadratic.to.y), point(quadratic.ctrl.x, quadratic.ctrl.y));
         });
     }
 
@@ -534,14 +489,7 @@ impl PathCurve {
     /// A line, with exactly zero quadratic terms.
     fn line(from: Point<f32>, to: Point<f32>) -> Self {
         let (p0, p1, sign) = downward(from, to);
-        Self {
-            p0,
-            p1,
-            a: point(0.0, 0.0),
-            b: point(p1.x - p0.x, p1.y - p0.y),
-            sign,
-            pad: 0,
-        }
+        Self { p0, p1, a: point(0.0, 0.0), b: point(p1.x - p0.x, p1.y - p0.y), sign, pad: 0 }
     }
 
     /// Split a quadratic segment at its extrema into xy-monotone curves.
@@ -561,21 +509,14 @@ impl PathCurve {
             }
             // Horizontal curves are kept: upward rays cross them.
             let (p0, p1, sign) = downward(from, to);
-            let ctrl = point(
-                monotone.ctrl.x.clamp(p0.x.min(p1.x), p0.x.max(p1.x)),
-                monotone.ctrl.y.clamp(p0.y, p1.y),
-            );
+            let ctrl = point(monotone.ctrl.x.clamp(p0.x.min(p1.x), p0.x.max(p1.x)), monotone.ctrl.y.clamp(p0.y, p1.y));
             curves.push(Self::new(p0, ctrl, p1, sign));
         });
     }
 }
 
 fn downward(from: Point<f32>, to: Point<f32>) -> (Point<f32>, Point<f32>, f32) {
-    if from.y > to.y {
-        (to, from, -1.0)
-    } else {
-        (from, to, 1.0)
-    }
+    if from.y > to.y { (to, from, -1.0) } else { (from, to, 1.0) }
 }
 
 /// Strokes are expanded in logical pixels. tiny-skia keeps offset curves
@@ -593,9 +534,7 @@ fn skia_path(path: &lyon_path::Path) -> Option<tiny_skia_path::Path> {
             Event::Begin { at } => builder.move_to(at.x, at.y),
             Event::Line { to, .. } => builder.line_to(to.x, to.y),
             Event::Quadratic { ctrl, to, .. } => builder.quad_to(ctrl.x, ctrl.y, to.x, to.y),
-            Event::Cubic {
-                ctrl1, ctrl2, to, ..
-            } => builder.cubic_to(ctrl1.x, ctrl1.y, ctrl2.x, ctrl2.y, to.x, to.y),
+            Event::Cubic { ctrl1, ctrl2, to, .. } => builder.cubic_to(ctrl1.x, ctrl1.y, ctrl2.x, ctrl2.y, to.x, to.y),
             Event::End { close, .. } => {
                 if close {
                     builder.close();

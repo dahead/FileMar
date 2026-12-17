@@ -40,11 +40,7 @@ pub(crate) fn run() {
         .collect::<Vec<_>>();
 
     // Discovery and headless test runs don't need a display connection.
-    if args.list
-        || trials
-            .iter()
-            .all(|trial| args.is_filtered_out(trial) || args.is_ignored(trial))
-    {
+    if args.list || trials.iter().all(|trial| args.is_filtered_out(trial) || args.is_ignored(trial)) {
         libtest_mimic::run(&args, trials).exit();
     }
 
@@ -56,9 +52,7 @@ pub(crate) fn run() {
     // Keep the policy stable while AppKit finishes transitions between cases.
     #[cfg(target_os = "macos")]
     let app = if managed || args.ignored || args.include_ignored {
-        app.with_windowing(gpui::WindowingRequest::Windowed(
-            gpui::GraphicalEnvironment::detect(),
-        ))
+        app.with_windowing(gpui::WindowingRequest::Windowed(gpui::GraphicalEnvironment::detect()))
     } else {
         app
     };

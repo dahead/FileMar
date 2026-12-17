@@ -11,9 +11,9 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{
-    App, Bounds, Context, ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable,
-    InteractiveElement, LayoutId, PaintQuad, Pixels, ShapedLine, SharedString, Subscription, Task,
-    TextRun, UTF16Selection, Window, fill, hsla, point, prelude::*, px, relative, size,
+    App, Bounds, Context, ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, InteractiveElement,
+    LayoutId, PaintQuad, Pixels, ShapedLine, SharedString, Subscription, Task, TextRun, UTF16Selection, Window, fill,
+    hsla, point, prelude::*, px, relative, size,
 };
 use unicode_segmentation::*;
 
@@ -31,11 +31,7 @@ pub(super) struct Editor {
 impl Editor {
     /// An editor that owns its own string internally, seeded with `text`.
     /// Nothing to allocate or wire up at the call site.
-    pub(super) fn new(
-        text: impl Into<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub(super) fn new(text: impl Into<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let value = cx.new(|_| text.into());
         Self::over(value, window, cx)
     }
@@ -95,9 +91,7 @@ impl Editor {
     fn spawn_blink_task(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(500))
-                    .await;
+                cx.background_executor().timer(Duration::from_millis(500)).await;
                 let result = this.update(cx, |editor, cx| {
                     editor.cursor_visible = !editor.cursor_visible;
                     cx.notify();
@@ -186,18 +180,11 @@ impl Editor {
 }
 
 fn previous_boundary(content: &str, offset: usize) -> usize {
-    content
-        .grapheme_indices(true)
-        .rev()
-        .find_map(|(idx, _)| (idx < offset).then_some(idx))
-        .unwrap_or(0)
+    content.grapheme_indices(true).rev().find_map(|(idx, _)| (idx < offset).then_some(idx)).unwrap_or(0)
 }
 
 fn next_boundary(content: &str, offset: usize) -> usize {
-    content
-        .grapheme_indices(true)
-        .find_map(|(idx, _)| (idx > offset).then_some(idx))
-        .unwrap_or(content.len())
+    content.grapheme_indices(true).find_map(|(idx, _)| (idx > offset).then_some(idx)).unwrap_or(content.len())
 }
 
 fn offset_from_utf16(content: &str, offset: usize) -> usize {
@@ -262,17 +249,10 @@ impl EntityInputHandler for Editor {
     ) -> Option<UTF16Selection> {
         let content = self.text(cx);
         let utf16_cursor = offset_to_utf16(&content, self.cursor);
-        Some(UTF16Selection {
-            range: utf16_cursor..utf16_cursor,
-            reversed: false,
-        })
+        Some(UTF16Selection { range: utf16_cursor..utf16_cursor, reversed: false })
     }
 
-    fn marked_text_range(
-        &self,
-        _window: &mut Window,
-        _cx: &mut Context<Self>,
-    ) -> Option<Range<usize>> {
+    fn marked_text_range(&self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<Range<usize>> {
         None
     }
 
@@ -286,10 +266,7 @@ impl EntityInputHandler for Editor {
         cx: &mut Context<Self>,
     ) {
         let content = self.text(cx);
-        let range = range_utf16
-            .as_ref()
-            .map(|r| range_from_utf16(&content, r))
-            .unwrap_or(self.cursor..self.cursor);
+        let range = range_utf16.as_ref().map(|r| range_from_utf16(&content, r)).unwrap_or(self.cursor..self.cursor);
 
         let new_content = content[..range.start].to_owned() + new_text + &content[range.end..];
         self.cursor = range.start + new_text.len();
@@ -334,9 +311,7 @@ impl EntityInputHandler for Editor {
 
 impl gpui::Render for Editor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Editor>) -> impl IntoElement {
-        EditorText {
-            editor: cx.entity(),
-        }
+        EditorText { editor: cx.entity() }
     }
 }
 
@@ -414,11 +389,7 @@ impl Element for EditorText {
                 underline: None,
                 strikethrough: None,
             };
-            vec![
-                window
-                    .text_system()
-                    .shape_line(placeholder, font_size, &[run], None),
-            ]
+            vec![window.text_system().shape_line(placeholder, font_size, &[run], None)]
         } else {
             content
                 .split('\n')
@@ -432,9 +403,7 @@ impl Element for EditorText {
                         underline: None,
                         strikethrough: None,
                     };
-                    window
-                        .text_system()
-                        .shape_line(text, font_size, &[run], None)
+                    window.text_system().shape_line(text, font_size, &[run], None)
                 })
                 .collect()
         };
@@ -445,22 +414,13 @@ impl Element for EditorText {
             let cursor_x = lines[cursor_line].x_for_index(offset_in_line);
             Some(fill(
                 Bounds::new(
-                    point(
-                        bounds.left() + cursor_x,
-                        bounds.top() + line_height * cursor_line as f32,
-                    ),
+                    point(bounds.left() + cursor_x, bounds.top() + line_height * cursor_line as f32),
                     size(px(1.5), line_height),
                 ),
                 text_color,
             ))
         } else if is_focused && cursor_visible && is_placeholder {
-            Some(fill(
-                Bounds::new(
-                    point(bounds.left(), bounds.top()),
-                    size(px(1.5), line_height),
-                ),
-                text_color,
-            ))
+            Some(fill(Bounds::new(point(bounds.left(), bounds.top()), size(px(1.5), line_height)), text_color))
         } else {
             None
         };
@@ -479,17 +439,12 @@ impl Element for EditorText {
         cx: &mut App,
     ) {
         let focus_handle = self.editor.read(cx).focus_handle.clone();
-        window.handle_input(
-            &focus_handle,
-            ElementInputHandler::new(bounds, self.editor.clone()),
-            cx,
-        );
+        window.handle_input(&focus_handle, ElementInputHandler::new(bounds, self.editor.clone()), cx);
 
         let line_height = window.line_height();
         for (i, line) in prepaint.lines.iter().enumerate() {
             let origin = point(bounds.left(), bounds.top() + line_height * i as f32);
-            line.paint(origin, line_height, gpui::TextAlign::Left, None, window, cx)
-                .unwrap();
+            line.paint(origin, line_height, gpui::TextAlign::Left, None, window, cx).unwrap();
         }
 
         if let Some(cursor) = prepaint.cursor.take() {
@@ -513,9 +468,7 @@ fn cursor_line_and_offset(content: &str, cursor: usize) -> (usize, usize) {
     (line_index, cursor - line_start)
 }
 
-pub(super) fn standard_actions<E: InteractiveElement>(
-    editor: Entity<Editor>,
-) -> impl FnOnce(E) -> E {
+pub(super) fn standard_actions<E: InteractiveElement>(editor: Entity<Editor>) -> impl FnOnce(E) -> E {
     move |element| {
         element
             .on_action({
@@ -536,12 +489,8 @@ pub(super) fn standard_actions<E: InteractiveElement>(
             })
             .on_action({
                 let editor = editor.clone();
-                move |a: &Backspace, window, cx| {
-                    editor.update(cx, |e, cx| e.backspace(a, window, cx))
-                }
+                move |a: &Backspace, window, cx| editor.update(cx, |e, cx| e.backspace(a, window, cx))
             })
-            .on_action(move |a: &Delete, window, cx| {
-                editor.update(cx, |e, cx| e.delete(a, window, cx))
-            })
+            .on_action(move |a: &Delete, window, cx| editor.update(cx, |e, cx| e.delete(a, window, cx)))
     }
 }

@@ -21,8 +21,8 @@ mod image_source;
 
 pub use image::Image;
 pub use image_cache::{
-    AnyImageCache, ImageCache, ImageCacheItem, ImageCacheProvider, RetainAllImageCache,
-    RetainAllImageCacheProvider, retain_all,
+    AnyImageCache, ImageCache, ImageCacheItem, ImageCacheProvider, RetainAllImageCache, RetainAllImageCacheProvider,
+    retain_all,
 };
 pub use image_loader::{ImageAssetLoader, ImageCacheError, ImgResourceLoader};
 pub use image_source::ImageSource;
@@ -38,10 +38,7 @@ pub struct ImageDecodeLimits {
 
 impl Default for ImageDecodeLimits {
     fn default() -> Self {
-        Self {
-            max_image_bytes: 512 * 1024 * 1024,
-            max_frame_bytes: 128 * 1024 * 1024,
-        }
+        Self { max_image_bytes: 512 * 1024 * 1024, max_frame_bytes: 128 * 1024 * 1024 }
     }
 }
 
@@ -74,12 +71,7 @@ pub struct DefaultImageDecoder;
 
 #[cfg(not(feature = "image"))]
 impl ImageDecoder for DefaultImageDecoder {
-    fn decode(
-        &self,
-        _: &[u8],
-        _: Option<&ImageFormat>,
-        _: ImageDecodeLimits,
-    ) -> Result<Option<RenderImage>> {
+    fn decode(&self, _: &[u8], _: Option<&ImageFormat>, _: ImageDecodeLimits) -> Result<Option<RenderImage>> {
         Ok(None)
     }
 }
@@ -163,17 +155,10 @@ impl BgraImage {
         anyhow::ensure!(
             width > 0
                 && height > 0
-                && (u64::from(width) * u64::from(height)).checked_mul(4)
-                    == Some(pixels.len() as u64),
+                && (u64::from(width) * u64::from(height)).checked_mul(4) == Some(pixels.len() as u64),
             "invalid BGRA buffer for {width}x{height} frame"
         );
-        Ok(Self {
-            size: size(
-                DevicePixels(width.try_into()?),
-                DevicePixels(height.try_into()?),
-            ),
-            pixels,
-        })
+        Ok(Self { size: size(DevicePixels(width.try_into()?), DevicePixels(height.try_into()?)), pixels })
     }
 }
 
@@ -189,10 +174,7 @@ pub struct ImageFrame {
 impl ImageFrame {
     /// Takes ownership of a tightly packed BGRA8 frame.
     pub fn from_bgra(width: u32, height: u32, pixels: Vec<u8>, delay: Duration) -> Result<Self> {
-        Ok(Self {
-            image: BgraImage::from_bgra(width, height, pixels)?,
-            delay,
-        })
+        Ok(Self { image: BgraImage::from_bgra(width, height, pixels)?, delay })
     }
 
     /// Dimensions in device pixels.
@@ -220,12 +202,7 @@ pub struct RenderImage {
 
 impl PartialEq for RenderImage {
     fn eq(&self, other: &Self) -> bool {
-        let Self {
-            id,
-            scale_factor: _,
-            svg: _,
-            data: _,
-        } = self;
+        let Self { id, scale_factor: _, svg: _, data: _ } = self;
         *id == other.id
     }
 }
@@ -239,12 +216,7 @@ impl RenderImage {
     }
 
     fn from_frame_data(data: SmallVec<[ImageFrame; 1]>) -> Self {
-        Self {
-            id: ImageId::next(),
-            scale_factor: 1.0,
-            svg: None,
-            data,
-        }
+        Self { id: ImageId::next(), scale_factor: 1.0, svg: None, data }
     }
 
     #[cfg(test)]
@@ -261,24 +233,17 @@ impl RenderImage {
 
     /// Get the size of this image, in pixels.
     pub fn size(&self, frame_index: usize) -> Size<DevicePixels> {
-        self.data
-            .get(frame_index)
-            .map(ImageFrame::size)
-            .unwrap_or_default()
+        self.data.get(frame_index).map(ImageFrame::size).unwrap_or_default()
     }
 
     /// Get the size of this image, in pixels for display, adjusted for the scale factor.
     pub(crate) fn render_size(&self, frame_index: usize) -> Size<Pixels> {
-        self.size(frame_index)
-            .map(|v| (v.0 as f32 / self.scale_factor).into())
+        self.size(frame_index).map(|v| (v.0 as f32 / self.scale_factor).into())
     }
 
     /// Get the delay of this frame from the previous
     pub fn frame_duration(&self, frame_index: usize) -> Duration {
-        self.data
-            .get(frame_index)
-            .map(|frame| frame.delay)
-            .unwrap_or(Duration::from_millis(100))
+        self.data.get(frame_index).map(|frame| frame.delay).unwrap_or(Duration::from_millis(100))
     }
 
     /// Get the number of frames for this image.

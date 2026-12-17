@@ -18,11 +18,7 @@ pub struct Image {
 
 impl Hash for Image {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        let Self {
-            format: _,
-            bytes: _,
-            id,
-        } = self;
+        let Self { format: _, bytes: _, id } = self;
         state.write_u64(*id);
     }
 }
@@ -35,11 +31,7 @@ impl Image {
 
     /// Create an image from a format and bytes
     pub fn from_bytes(format: ImageFormat, bytes: Vec<u8>) -> Self {
-        Self {
-            id: hash(&(&format, &bytes)),
-            format,
-            bytes,
-        }
+        Self { id: hash(&(&format, &bytes)), format, bytes }
     }
 
     /// Get this image's ID
@@ -62,11 +54,7 @@ impl Image {
             return Ok(svg_renderer.render_single_frame(&self.bytes, 1.0)?);
         }
         decoder
-            .decode(
-                &self.bytes,
-                Some(&self.format),
-                crate::ImageDecodeLimits::default(),
-            )?
+            .decode(&self.bytes, Some(&self.format), crate::ImageDecodeLimits::default())?
             .map(Arc::new)
             .ok_or_else(|| anyhow::anyhow!("unsupported image format: {:?}", self.format))
     }
@@ -94,10 +82,7 @@ mod image_tests {
     use std::time::Duration;
 
     fn svg_renderer() -> SvgRenderer {
-        SvgRenderer::new(
-            Arc::new(()),
-            Arc::new(crate::TextSystem::new(Arc::new(NoopTextSystem))),
-        )
+        SvgRenderer::new(Arc::new(()), Arc::new(crate::TextSystem::new(Arc::new(NoopTextSystem))))
     }
 
     #[test]
@@ -136,15 +121,13 @@ mod image_tests {
 
     /// 1x1 2-frame animated WebP (frame 0: red, frame 1: blue, 100ms delay each).
     const ANIMATED_WEBP: &[u8] = &[
-        82, 73, 70, 70, 192, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 88, 10, 0, 0, 0, 2, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 65, 78, 73, 77, 6, 0, 0, 0, 255, 255, 255, 255, 0, 0, 65, 78, 77, 70, 72, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 2, 86, 80, 56, 32, 48, 0, 0, 0, 208,
-        1, 0, 157, 1, 42, 1, 0, 1, 0, 2, 0, 52, 37, 160, 2, 116, 186, 1, 248, 0, 3, 176, 0, 254,
-        240, 196, 11, 255, 32, 185, 97, 117, 200, 215, 255, 32, 63, 228, 7, 252, 128, 255, 248,
-        242, 0, 0, 0, 65, 78, 77, 70, 68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0,
-        0, 86, 80, 56, 32, 44, 0, 0, 0, 148, 1, 0, 157, 1, 42, 1, 0, 1, 0, 0, 0, 52, 37, 160, 2,
-        116, 186, 0, 3, 152, 0, 254, 249, 147, 111, 255, 144, 31, 255, 144, 31, 255, 144, 31, 255,
-        32, 63, 226, 23, 123, 32, 48, 0,
+        82, 73, 70, 70, 192, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 88, 10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65,
+        78, 73, 77, 6, 0, 0, 0, 255, 255, 255, 255, 0, 0, 65, 78, 77, 70, 72, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 100, 0, 0, 2, 86, 80, 56, 32, 48, 0, 0, 0, 208, 1, 0, 157, 1, 42, 1, 0, 1, 0, 2, 0, 52, 37, 160, 2, 116,
+        186, 1, 248, 0, 3, 176, 0, 254, 240, 196, 11, 255, 32, 185, 97, 117, 200, 215, 255, 32, 63, 228, 7, 252, 128,
+        255, 248, 242, 0, 0, 0, 65, 78, 77, 70, 68, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 86, 80,
+        56, 32, 44, 0, 0, 0, 148, 1, 0, 157, 1, 42, 1, 0, 1, 0, 0, 0, 52, 37, 160, 2, 116, 186, 0, 3, 152, 0, 254, 249,
+        147, 111, 255, 144, 31, 255, 144, 31, 255, 144, 31, 255, 32, 63, 226, 23, 123, 32, 48, 0,
     ];
 
     /// A GIF whose canvas has the given size and whose single frame is 1x1.
@@ -165,9 +148,7 @@ mod image_tests {
 
     fn encode_image(image: DynamicImage, format: image::ImageFormat) -> Vec<u8> {
         let mut bytes = Vec::new();
-        image
-            .write_to(&mut Cursor::new(&mut bytes), format)
-            .expect("image should encode");
+        image.write_to(&mut Cursor::new(&mut bytes), format).expect("image should encode");
         bytes
     }
 
@@ -179,13 +160,8 @@ mod image_tests {
     }
 
     fn decode(bytes: &[u8], max_image_bytes: u64, max_frame_bytes: u64) -> Result<RenderImage> {
-        let limits = ImageDecodeLimits {
-            max_image_bytes,
-            max_frame_bytes,
-        };
-        DefaultImageDecoder
-            .decode(bytes, None, limits)?
-            .context("unrecognized test image")
+        let limits = ImageDecodeLimits { max_image_bytes, max_frame_bytes };
+        DefaultImageDecoder.decode(bytes, None, limits)?.context("unrecognized test image")
     }
 
     #[test]
@@ -201,10 +177,7 @@ mod image_tests {
     #[test]
     fn test_limit_applies_to_decoder_output() {
         // 2x2 16-bit RGBA: the decoder's output needs 32 bytes and the RGBA copy 16.
-        let bytes = encode_image(
-            DynamicImage::ImageRgba16(image::ImageBuffer::new(2, 2)),
-            image::ImageFormat::Png,
-        );
+        let bytes = encode_image(DynamicImage::ImageRgba16(image::ImageBuffer::new(2, 2)), image::ImageFormat::Png);
 
         decode(&bytes, 32, 0).expect("image at the limit should decode");
         assert_too_large(decode(&bytes, 31, 0));
@@ -212,10 +185,7 @@ mod image_tests {
 
     #[test]
     fn test_static_webp_over_limit_is_rejected() {
-        let bytes = encode_image(
-            DynamicImage::ImageRgba8(RgbaImage::new(2, 2)),
-            image::ImageFormat::WebP,
-        );
+        let bytes = encode_image(DynamicImage::ImageRgba8(RgbaImage::new(2, 2)), image::ImageFormat::WebP);
 
         // A still image ignores the frame limit, whatever its value.
         let image = decode(&bytes, 16, 0).expect("image at the limit should decode");
@@ -248,10 +218,7 @@ mod image_tests {
 
     #[test]
     fn test_gif_frame_larger_than_canvas_is_limited() {
-        let mut bytes = encode_image(
-            DynamicImage::ImageRgba8(RgbaImage::new(3, 3)),
-            image::ImageFormat::Gif,
-        );
+        let mut bytes = encode_image(DynamicImage::ImageRgba8(RgbaImage::new(3, 3)), image::ImageFormat::Gif);
         // Shrink the canvas in the header to 1x1 and leave the 3x3 frame as it is.
         bytes[6..10].copy_from_slice(&[1, 0, 1, 0]);
 
@@ -282,13 +249,9 @@ mod image_tests {
 
         assert_eq!(render_image.frame_count(), 2);
         assert_eq!(render_image.size(0), size(1.into(), 1.into()));
-        let [blue, _, red, _] = render_image.as_bytes(0).unwrap() else {
-            panic!("expected one pixel")
-        };
+        let [blue, _, red, _] = render_image.as_bytes(0).unwrap() else { panic!("expected one pixel") };
         assert!(red > blue);
-        let [blue, _, red, _] = render_image.as_bytes(1).unwrap() else {
-            panic!("expected one pixel")
-        };
+        let [blue, _, red, _] = render_image.as_bytes(1).unwrap() else { panic!("expected one pixel") };
         assert!(blue > red);
         assert_eq!(render_image.frame_duration(0), Duration::from_millis(100));
         assert_eq!(render_image.frame_duration(1), Duration::from_millis(100));

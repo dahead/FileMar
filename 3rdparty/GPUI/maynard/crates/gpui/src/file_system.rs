@@ -38,9 +38,7 @@ impl FileSystem for LocalFileSystem {
     fn read<'a>(&'a self, path: &'a Path, limit: ReadLimit) -> BoxFuture<'a, io::Result<Vec<u8>>> {
         Box::pin(async move {
             let path = path.to_owned();
-            self.executor
-                .spawn(async move { read_file(&path, limit) })
-                .await
+            self.executor.spawn(async move { read_file(&path, limit) }).await
         })
     }
 }
@@ -49,10 +47,7 @@ fn read_file(path: &Path, limit: ReadLimit) -> io::Result<Vec<u8>> {
     // Opening a named pipe can block forever, so check the file type first.
     let metadata = fs::metadata(path)?;
     if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{} is not a regular file", path.display()),
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{} is not a regular file", path.display())));
     }
     let ReadLimit::Bytes(max_bytes) = limit else {
         return fs::read(path);
@@ -71,15 +66,9 @@ fn read_file(path: &Path, limit: ReadLimit) -> io::Result<Vec<u8>> {
     read_at_most(fs::File::open(path)?, max_bytes, metadata.len() as usize)?.ok_or_else(too_large)
 }
 
-fn read_at_most(
-    reader: impl io::Read,
-    max_bytes: u64,
-    capacity: usize,
-) -> io::Result<Option<Vec<u8>>> {
+fn read_at_most(reader: impl io::Read, max_bytes: u64, capacity: usize) -> io::Result<Option<Vec<u8>>> {
     let mut bytes = Vec::with_capacity(capacity);
-    reader
-        .take(max_bytes.saturating_add(1))
-        .read_to_end(&mut bytes)?;
+    reader.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes)?;
     Ok((bytes.len() as u64 <= max_bytes).then_some(bytes))
 }
 
@@ -94,36 +83,20 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let expected = fs::read(&path).unwrap();
         let length = expected.len() as u64;
-        assert_eq!(
-            fs.read(&path, ReadLimit::Unlimited).await.unwrap(),
-            expected
-        );
-        assert_eq!(
-            fs.read(&path, ReadLimit::Bytes(length)).await.unwrap(),
-            expected
-        );
-        assert_eq!(
-            fs.read(&path, ReadLimit::Bytes(length - 1))
-                .await
-                .unwrap_err()
-                .kind(),
-            io::ErrorKind::FileTooLarge
-        );
+        assert_eq!(fs.read(&path, ReadLimit::Unlimited).await.unwrap(), expected);
+        assert_eq!(fs.read(&path, ReadLimit::Bytes(length)).await.unwrap(), expected);
+        assert_eq!(fs.read(&path, ReadLimit::Bytes(length - 1)).await.unwrap_err().kind(), io::ErrorKind::FileTooLarge);
     }
 
     #[test]
     fn local_file_must_be_a_regular_file() {
         assert_eq!(
-            read_file(Path::new(env!("CARGO_MANIFEST_DIR")), ReadLimit::Unlimited)
-                .unwrap_err()
-                .kind(),
+            read_file(Path::new(env!("CARGO_MANIFEST_DIR")), ReadLimit::Unlimited).unwrap_err().kind(),
             io::ErrorKind::InvalidInput
         );
         #[cfg(unix)]
         assert_eq!(
-            read_file(Path::new("/dev/zero"), ReadLimit::Bytes(16))
-                .unwrap_err()
-                .kind(),
+            read_file(Path::new("/dev/zero"), ReadLimit::Bytes(16)).unwrap_err().kind(),
             io::ErrorKind::InvalidInput
         );
     }

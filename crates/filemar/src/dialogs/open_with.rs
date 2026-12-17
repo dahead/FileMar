@@ -114,8 +114,7 @@ impl Render for OpenWith {
                 div().text_color(p.text_secondary).child(t("common.no_application_file_type"))
             }
             Some(apps) => {
-                let mut list =
-                    div().id("apps").flex().flex_col().max_h(px(320.0)).overflow_y_scroll().track_scroll(&self.scroll);
+                let mut list = crate::widgets::scroll::scroll_y("apps", &self.scroll, p).max_h(px(320.0));
                 for (i, app) in apps.iter().enumerate() {
                     let selected = i == self.selected;
                     let label = if app.is_default { tf!("common.default", app.name) } else { app.name.clone() };

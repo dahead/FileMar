@@ -38,6 +38,7 @@ gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, f
 gpui_color_dialog = { path = "3rdparty/GPUI/maynard/crates/gpui_color_dialog" }
 gpui_popup = { path = "3rdparty/GPUI/maynard/crates/gpui_popup" }
 gpui_popup_menu = { path = "3rdparty/GPUI/maynard/crates/gpui_popup_menu" }
+gpui_scroll_area = { path = "3rdparty/GPUI/maynard/crates/gpui_scroll_area" }
 gpui_text_input = { path = "3rdparty/GPUI/maynard/crates/gpui_text_input" }
 gpui_platform = { path = "3rdparty/GPUI/maynard/crates/gpui_platform", default-features = false, features = ["font-kit", "image", "wayland", "x11"] }
 mimalloc = "0.1"

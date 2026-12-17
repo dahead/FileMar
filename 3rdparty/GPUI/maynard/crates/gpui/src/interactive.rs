@@ -173,11 +173,7 @@ pub struct LongPressEvent {
 
 impl Default for LongPressEvent {
     fn default() -> Self {
-        Self {
-            phase: TouchPhase::Started,
-            start_position: Point::default(),
-            position: Point::default(),
-        }
+        Self { phase: TouchPhase::Started, start_position: Point::default(), position: Point::default() }
     }
 }
 
@@ -503,9 +499,7 @@ impl ClickEvent {
     pub fn standard_click(&self) -> bool {
         match self {
             ClickEvent::Keyboard(_) => true,
-            ClickEvent::Mouse(event) => {
-                event.down.button == MouseButton::Left && event.up.button == MouseButton::Left
-            }
+            ClickEvent::Mouse(event) => event.down.button == MouseButton::Left && event.up.button == MouseButton::Left,
             ClickEvent::Touch(event) => !event.long_press,
         }
     }
@@ -774,33 +768,17 @@ impl ScrollDelta {
     pub fn coalesce(self, other: ScrollDelta) -> ScrollDelta {
         match (self, other) {
             (ScrollDelta::Pixels(a), ScrollDelta::Pixels(b)) => {
-                let x = if a.x.signum() == b.x.signum() {
-                    a.x + b.x
-                } else {
-                    b.x
-                };
+                let x = if a.x.signum() == b.x.signum() { a.x + b.x } else { b.x };
 
-                let y = if a.y.signum() == b.y.signum() {
-                    a.y + b.y
-                } else {
-                    b.y
-                };
+                let y = if a.y.signum() == b.y.signum() { a.y + b.y } else { b.y };
 
                 ScrollDelta::Pixels(point(x, y))
             }
 
             (ScrollDelta::Lines(a), ScrollDelta::Lines(b)) => {
-                let x = if a.x.signum() == b.x.signum() {
-                    a.x + b.x
-                } else {
-                    b.x
-                };
+                let x = if a.x.signum() == b.x.signum() { a.x + b.x } else { b.x };
 
-                let y = if a.y.signum() == b.y.signum() {
-                    a.y + b.y
-                } else {
-                    b.y
-                };
+                let y = if a.y.signum() == b.y.signum() { a.y + b.y } else { b.y };
 
                 ScrollDelta::Lines(point(x, y))
             }
@@ -1059,8 +1037,8 @@ impl PlatformInput {
 mod test {
 
     use crate::{
-        self as gpui, AppContext as _, Context, FocusHandle, InteractiveElement, IntoElement,
-        KeyBinding, Keystroke, Modifiers, ParentElement, Render, TestAppContext, Window, div,
+        self as gpui, AppContext as _, Context, FocusHandle, InteractiveElement, IntoElement, KeyBinding, Keystroke,
+        Modifiers, ParentElement, Render, TestAppContext, Window, div,
     };
 
     struct TestView {
@@ -1080,15 +1058,8 @@ mod test {
                         cx.stop_propagation();
                         this.saw_key_down = true
                     }))
-                    .on_action(cx.listener(|this: &mut TestView, _: &TestAction, _, _| {
-                        this.saw_action = true
-                    }))
-                    .child(
-                        div()
-                            .key_context("nested")
-                            .track_focus(&self.focus_handle)
-                            .into_element(),
-                    ),
+                    .on_action(cx.listener(|this: &mut TestView, _: &TestAction, _, _| this.saw_action = true))
+                    .child(div().key_context("nested").track_focus(&self.focus_handle).into_element()),
             )
         }
     }
@@ -1097,11 +1068,7 @@ mod test {
     fn test_on_events(cx: &mut TestAppContext) {
         let window = cx.update(|cx| {
             cx.open_window_sync(Default::default(), |_, cx| {
-                cx.new(|cx| TestView {
-                    saw_key_down: false,
-                    saw_action: false,
-                    focus_handle: cx.focus_handle(),
-                })
+                cx.new(|cx| TestView { saw_key_down: false, saw_action: false, focus_handle: cx.focus_handle() })
             })
             .unwrap()
         });
@@ -1110,11 +1077,7 @@ mod test {
             cx.bind_keys(vec![KeyBinding::new("ctrl-g", TestAction, Some("parent"))]);
         });
 
-        window
-            .update(cx, |test_view, window, cx| {
-                window.focus(&test_view.focus_handle, cx)
-            })
-            .unwrap();
+        window.update(cx, |test_view, window, cx| window.focus(&test_view.focus_handle, cx)).unwrap();
 
         cx.dispatch_keystroke(*window, Keystroke::parse("a").unwrap());
         cx.dispatch_keystroke(*window, Keystroke::parse("ctrl-g").unwrap());
@@ -1129,9 +1092,7 @@ mod test {
     }
 
     #[gpui::test]
-    fn test_multi_modifier_gesture_does_not_dispatch_standalone_modifier_binding(
-        cx: &mut TestAppContext,
-    ) {
+    fn test_multi_modifier_gesture_does_not_dispatch_standalone_modifier_binding(cx: &mut TestAppContext) {
         let (test_view, cx) = cx.add_window_view(|_, cx| TestView {
             saw_key_down: false,
             saw_action: false,

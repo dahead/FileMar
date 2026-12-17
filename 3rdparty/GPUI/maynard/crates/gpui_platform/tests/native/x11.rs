@@ -12,10 +12,7 @@ async fn popup_keeps_requested_origin_after_resize(cx: &mut AsyncApp) -> Complet
         return Completion::ignored_with("requires X11 override-redirect windows");
     }
 
-    let options = WindowOptions {
-        kind: WindowKind::PopUp,
-        ..window_options()
-    };
+    let options = WindowOptions { kind: WindowKind::PopUp, ..window_options() };
     let requested = options.window_bounds.unwrap().get_bounds();
     let handle = open_with_options(options, cx).await;
     let resized = size(px(480.), px(320.));

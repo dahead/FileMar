@@ -37,9 +37,7 @@ fn final_drops_with_windows(window_count: &usize, cx: &mut BenchAppContext) {
 fn measure(handle_count: usize, final_drops: bool, window_count: usize, cx: &mut BenchAppContext) {
     assert!(!cfg!(debug_assertions), "use --profile release-fast");
     assert!(window_count <= handle_count);
-    let windows = (0..window_count)
-        .map(|_| cx.add_empty_window().window_handle())
-        .collect::<Vec<_>>();
+    let windows = (0..window_count).map(|_| cx.add_empty_window().window_handle()).collect::<Vec<_>>();
     let observed = Rc::new(RefCell::new(Vec::with_capacity(ENTITY_COUNT)));
     let _subscription = cx.update(|cx| {
         cx.observe_new::<CreatedEntity>({
@@ -49,9 +47,7 @@ fn measure(handle_count: usize, final_drops: bool, window_count: usize, cx: &mut
     });
     let prepare = |cx: &mut BenchAppContext| {
         cx.update(|cx| {
-            let handles = (0..handle_count)
-                .map(|_| cx.focus_handle())
-                .collect::<Vec<_>>();
+            let handles = (0..handle_count).map(|_| cx.focus_handle()).collect::<Vec<_>>();
             for (window, handle) in windows.iter().zip(&handles) {
                 window
                     .update(cx, |_, window, cx| {
@@ -70,15 +66,9 @@ fn measure(handle_count: usize, final_drops: bool, window_count: usize, cx: &mut
                 let dropped = handles.iter().map(FocusHandle::downgrade).collect();
                 let entities = cx.update(|cx| {
                     drop(handles);
-                    (0..ENTITY_COUNT)
-                        .map(|_| cx.new(|_| CreatedEntity))
-                        .collect::<Vec<_>>()
+                    (0..ENTITY_COUNT).map(|_| cx.new(|_| CreatedEntity)).collect::<Vec<_>>()
                 });
-                CompletedBatch {
-                    entities,
-                    observed,
-                    dropped,
-                }
+                CompletedBatch { entities, observed, dropped }
             })
         })
     };
@@ -111,21 +101,9 @@ struct CompletedBatch {
 impl Drop for CompletedBatch {
     fn drop(&mut self) {
         assert_eq!(self.entities.len(), ENTITY_COUNT);
-        assert_eq!(
-            *self.observed.borrow(),
-            self.entities
-                .iter()
-                .map(Entity::entity_id)
-                .collect::<Vec<_>>()
-        );
+        assert_eq!(*self.observed.borrow(), self.entities.iter().map(Entity::entity_id).collect::<Vec<_>>());
         self.observed.borrow_mut().clear();
-        assert_eq!(
-            self.dropped
-                .iter()
-                .filter(|handle| handle.upgrade().is_some())
-                .count(),
-            0
-        );
+        assert_eq!(self.dropped.iter().filter(|handle| handle.upgrade().is_some()).count(), 0);
     }
 }
 

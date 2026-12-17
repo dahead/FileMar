@@ -8,13 +8,12 @@
 //! Scene equality isn't pixel equality: the test platform doesn't rasterize glyphs,
 //! and tile allocation IDs are not comparable across windows.
 use crate::{
-    AlignContent, AlignItems, AlignSelf, AnimationExt as _, AnyElement, App, AppContext as _,
-    AvailableSpace, Bounds, Context, Element, ElementId, Entity, GlobalElementId, HighlightStyle,
-    Hsla, InspectorElementId, InteractiveElement, InteractiveText, IntoElement, JustifyContent,
-    LayoutId, ListAlignment, ListOffset, ListSizingBehavior, ListState, ParentElement, Pixels,
-    Render, Size, StatefulInteractiveElement, StrikethroughStyle, Style, Styled, StyledText,
-    TextAlign, TextOverflow, UnderlineStyle, UniformListScrollHandle, WhiteSpace, Window, anchored,
-    deferred, div, fill, list, point, px, relative, rems, size, uniform_list, util::FluentBuilder,
+    AlignContent, AlignItems, AlignSelf, AnimationExt as _, AnyElement, App, AppContext as _, AvailableSpace, Bounds,
+    Context, Element, ElementId, Entity, GlobalElementId, HighlightStyle, Hsla, InspectorElementId, InteractiveElement,
+    InteractiveText, IntoElement, JustifyContent, LayoutId, ListAlignment, ListOffset, ListSizingBehavior, ListState,
+    ParentElement, Pixels, Render, Size, StatefulInteractiveElement, StrikethroughStyle, Style, Styled, StyledText,
+    TextAlign, TextOverflow, UnderlineStyle, UniformListScrollHandle, WhiteSpace, Window, anchored, deferred, div,
+    fill, list, point, px, relative, rems, size, uniform_list, util::FluentBuilder,
 };
 use gpui_util::collections::{FxHashMap, FxHashSet};
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
@@ -246,11 +245,7 @@ impl RandomizedElementTreeConfig {
     /// frames that draw them, so turning them off isolates layout and the rest of the
     /// frame; elements keep the canvas that would have painted them, so layout is the same.
     pub fn with_paths(self, paths: bool) -> Self {
-        self.with_paint(if paths {
-            TreePaint::PathStress
-        } else {
-            TreePaint::Pathless
-        })
+        self.with_paint(if paths { TreePaint::PathStress } else { TreePaint::Pathless })
     }
 
     /// Selects a workload without changing the sequence of random choices.
@@ -328,10 +323,7 @@ impl RandomizedElementTreeBounds {
     }
 
     /// Restricts the topologies a seed may pick. An empty list keeps them all.
-    pub fn with_topologies(
-        mut self,
-        topologies: impl IntoIterator<Item = RandomizedElementTreeTopology>,
-    ) -> Self {
+    pub fn with_topologies(mut self, topologies: impl IntoIterator<Item = RandomizedElementTreeTopology>) -> Self {
         let topologies: Vec<_> = topologies.into_iter().collect();
         if !topologies.is_empty() {
             self.topologies = topologies;
@@ -341,15 +333,13 @@ impl RandomizedElementTreeBounds {
 
     /// The range a seed draws the share of entity-backed elements from.
     pub fn with_entity_density(mut self, density: RangeInclusive<f64>) -> Self {
-        self.entity_density =
-            normalized_density(*density.start())..=normalized_density(*density.end());
+        self.entity_density = normalized_density(*density.start())..=normalized_density(*density.end());
         self
     }
 
     /// The range a seed draws the per-feature handler probability from.
     pub fn with_handler_density(mut self, density: RangeInclusive<f64>) -> Self {
-        self.handler_density =
-            normalized_density(*density.start())..=normalized_density(*density.end());
+        self.handler_density = normalized_density(*density.start())..=normalized_density(*density.end());
         self
     }
 
@@ -367,11 +357,7 @@ impl RandomizedElementTreeBounds {
 }
 
 fn sample_range(range: &RangeInclusive<f64>, rng: &mut StdRng) -> f64 {
-    if range.start() >= range.end() {
-        *range.start()
-    } else {
-        rng.random_range(range.clone())
-    }
+    if range.start() >= range.end() { *range.start() } else { rng.random_range(range.clone()) }
 }
 
 /// Work performed while converting randomized entities and elements into an element tree.
@@ -480,11 +466,7 @@ impl RandomizedElementTreeSnapshot {
     /// A snapshot with no descendants has depth zero.
     pub fn max_depth(&self) -> usize {
         let mut max_depth = 0;
-        let mut stack = self
-            .children
-            .iter()
-            .map(|node| (node, 1))
-            .collect::<Vec<_>>();
+        let mut stack = self.children.iter().map(|node| (node, 1)).collect::<Vec<_>>();
         while let Some((node, depth)) = stack.pop() {
             max_depth = max_depth.max(depth);
             stack.extend(node.children.iter().map(|child| (child, depth + 1)));
@@ -787,23 +769,16 @@ impl RandomizedElementTree {
     /// Flip a shared preference observed by every control entity. The real
     /// observer callbacks, rather than the benchmark, fan out the notifications.
     pub fn toggle_shared_style(&self, cx: &mut Context<Self>) {
-        self.shared_style
-            .as_ref()
-            .expect("controls profile")
-            .update(cx, |value, cx| {
-                *value = !*value;
-                cx.notify();
-            });
+        self.shared_style.as_ref().expect("controls profile").update(cx, |value, cx| {
+            *value = !*value;
+            cx.notify();
+        });
     }
 
     /// Resize the first deep view without searching the tree during measurement.
     pub fn resize_control(&mut self, cx: &mut Context<Self>) {
         let mut model = self.snapshot.borrow_mut();
-        let RandomizedElementTreeSnapshot {
-            children,
-            paths_by_element_id,
-            ..
-        } = &mut *model;
+        let RandomizedElementTreeSnapshot { children, paths_by_element_id, .. } = &mut *model;
         let node = node_at_path_mut(children, &paths_by_element_id[&1]).unwrap();
         node.style.width = if node.style.width == 154. { 180. } else { 154. };
         drop(model);
@@ -821,10 +796,7 @@ impl RandomizedElementTree {
                 root.update(cx, |tree, cx| tree.alternate_element_color(1, cx));
                 return;
             }
-            1 => PlatformInput::MouseMove(crate::MouseMoveEvent {
-                position: source,
-                ..Default::default()
-            }),
+            1 => PlatformInput::MouseMove(crate::MouseMoveEvent { position: source, ..Default::default() }),
             2 => PlatformInput::MouseDown(crate::MouseDownEvent {
                 button: MouseButton::Left,
                 click_count: 1,
@@ -832,11 +804,7 @@ impl RandomizedElementTree {
                 ..Default::default()
             }),
             3 | 4 => PlatformInput::MouseMove(crate::MouseMoveEvent {
-                position: if step % 12 == 3 {
-                    point(px(90.), px(16.))
-                } else {
-                    target
-                },
+                position: if step % 12 == 3 { point(px(90.), px(16.)) } else { target },
                 pressed_button: Some(MouseButton::Left),
                 ..Default::default()
             }),
@@ -859,10 +827,7 @@ impl RandomizedElementTree {
             }),
             8 | 10 => PlatformInput::Scroll(crate::ScrollEvent {
                 position: target,
-                delta: crate::ScrollDelta::Pixels(point(
-                    px(0.),
-                    px(if step % 12 == 8 { -72. } else { 72. }),
-                )),
+                delta: crate::ScrollDelta::Pixels(point(px(0.), px(if step % 12 == 8 { -72. } else { 72. }))),
                 ..Default::default()
             }),
             9 => {
@@ -878,10 +843,7 @@ impl RandomizedElementTree {
     }
 
     fn workspace_position(target: usize) -> crate::Point<Pixels> {
-        point(
-            px(50. + (target % 5) as f32 * 128.),
-            px(30. + (target / 5 % 4) as f32 * 28.),
-        )
+        point(px(50. + (target % 5) as f32 * 128.), px(30. + (target / 5 % 4) as f32 * 28.))
     }
 
     /// One step of the workspace benchmark, also replayed by the forced-refresh
@@ -896,11 +858,7 @@ impl RandomizedElementTree {
                 // Alternate entering and leaving the workspace group. Moving
                 // between arbitrary controls can hit empty space twice and
                 // measure a no-op instead of a hover transition.
-                let position = if step % 8 == 2 {
-                    Self::workspace_position(step / 8)
-                } else {
-                    point(px(-1.), px(-1.))
-                };
+                let position = if step % 8 == 2 { Self::workspace_position(step / 8) } else { point(px(-1.), px(-1.)) };
                 window.dispatch_event(
                     crate::PlatformInput::MouseMove(crate::MouseMoveEvent {
                         position,
@@ -1032,10 +990,7 @@ impl RandomizedElementTree {
     }
 
     /// Reconstructs a snapshot while preserving its randomized entity boundaries.
-    pub fn from_snapshot_with_entities(
-        snapshot: RandomizedElementTreeSnapshot,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn from_snapshot_with_entities(snapshot: RandomizedElementTreeSnapshot, cx: &mut Context<Self>) -> Self {
         let mut tree = Self::from_snapshot(snapshot);
         tree.synchronize_entities(cx);
         tree
@@ -1063,20 +1018,15 @@ impl RandomizedElementTree {
     /// This does not notify persistent child entities. Entity-aware callers should use
     /// [`Self::apply_random_mutation`] from an entity update instead.
     pub fn mutate(&mut self) -> RandomizedElementTreeMutation {
-        let kind = RandomizedElementTreeMutationKind::ALL[self
-            .rng
-            .random_range(0..RandomizedElementTreeMutationKind::ALL.len())];
+        let kind = RandomizedElementTreeMutationKind::ALL
+            [self.rng.random_range(0..RandomizedElementTreeMutationKind::ALL.len())];
         self.apply_mutation_without_notification(kind).mutation
     }
 
     /// Applies one seeded random mutation and notifies its nearest persistent entity boundary.
-    pub fn apply_random_mutation(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> RandomizedElementTreeMutation {
-        let kind = RandomizedElementTreeMutationKind::ALL[self
-            .rng
-            .random_range(0..RandomizedElementTreeMutationKind::ALL.len())];
+    pub fn apply_random_mutation(&mut self, cx: &mut Context<Self>) -> RandomizedElementTreeMutation {
+        let kind = RandomizedElementTreeMutationKind::ALL
+            [self.rng.random_range(0..RandomizedElementTreeMutationKind::ALL.len())];
         self.apply_mutation(kind, cx)
     }
 
@@ -1116,11 +1066,7 @@ impl RandomizedElementTree {
             };
             let first = crate::hsla(0., 1., 0.5, 1.);
             let second = crate::hsla(0.5, 1., 0.5, 1.);
-            node.style.background = if node.style.background == first {
-                second
-            } else {
-                first
-            };
+            node.style.background = if node.style.background == first { second } else { first };
             owner
         };
         self.notify_owner(owner, cx);
@@ -1148,8 +1094,7 @@ impl RandomizedElementTree {
     /// This does not synchronize or notify persistent child entities. Entity-aware callers should
     /// use [`Self::apply_mutation`] with [`RandomizedElementTreeMutationKind::Remove`].
     pub fn remove_child(&mut self) -> Option<RandomizedElementTreeMutation> {
-        self.remove_child_internal(false)
-            .map(|applied| applied.mutation)
+        self.remove_child_internal(false).map(|applied| applied.mutation)
     }
 
     fn apply_mutation_without_notification(
@@ -1163,101 +1108,69 @@ impl RandomizedElementTree {
             }
             RandomizedElementTreeMutationKind::RootOpacity => {
                 self.snapshot.borrow_mut().root.opacity = random_opacity(&mut self.rng);
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootOpacity,
-                )
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootOpacity)
             }
             RandomizedElementTreeMutationKind::RootBorder => {
-                self.snapshot
-                    .borrow_mut()
-                    .root
-                    .randomize_border(&mut self.rng);
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootBorder,
-                )
+                self.snapshot.borrow_mut().root.randomize_border(&mut self.rng);
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootBorder)
             }
             RandomizedElementTreeMutationKind::RootBounds => {
                 let mut snapshot = self.snapshot.borrow_mut();
                 snapshot.root.width = self.rng.random_range(520.0..980.0);
                 snapshot.root.height = self.rng.random_range(360.0..760.0);
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootBounds,
-                )
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootBounds)
             }
             RandomizedElementTreeMutationKind::RootClipping => {
                 let mut snapshot = self.snapshot.borrow_mut();
                 snapshot.root.clipped = !snapshot.root.clipped;
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootClipping,
-                )
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootClipping)
             }
             RandomizedElementTreeMutationKind::RootVisibility => {
                 let mut snapshot = self.snapshot.borrow_mut();
                 snapshot.root.visible = !snapshot.root.visible;
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootVisibility,
-                )
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootVisibility)
             }
             RandomizedElementTreeMutationKind::RootTextStyle => {
-                self.snapshot
-                    .borrow_mut()
-                    .root
-                    .rich
-                    .text
-                    .mutate(&mut self.rng);
-                AppliedRandomizedElementTreeMutation::root(
-                    RandomizedElementTreeMutation::RootTextStyle,
-                )
+                self.snapshot.borrow_mut().root.rich.text.mutate(&mut self.rng);
+                AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootTextStyle)
             }
             RandomizedElementTreeMutationKind::RootScope => {
                 let mut snapshot = self.snapshot.borrow_mut();
                 snapshot.render_options.root_scope = (snapshot.render_options.root_scope + 1) % 3;
                 AppliedRandomizedElementTreeMutation::root(RandomizedElementTreeMutation::RootScope)
             }
-            RandomizedElementTreeMutationKind::ChildColor => {
-                self.mutate_random_child(RandomizedChildMutation::Color)
-            }
+            RandomizedElementTreeMutationKind::ChildColor => self.mutate_random_child(RandomizedChildMutation::Color),
             RandomizedElementTreeMutationKind::ChildOpacity => {
                 self.mutate_random_child(RandomizedChildMutation::Opacity)
             }
-            RandomizedElementTreeMutationKind::ChildBorder => {
-                self.mutate_random_child(RandomizedChildMutation::Border)
-            }
-            RandomizedElementTreeMutationKind::ChildBounds => {
-                self.mutate_random_child(RandomizedChildMutation::Bounds)
-            }
+            RandomizedElementTreeMutationKind::ChildBorder => self.mutate_random_child(RandomizedChildMutation::Border),
+            RandomizedElementTreeMutationKind::ChildBounds => self.mutate_random_child(RandomizedChildMutation::Bounds),
             RandomizedElementTreeMutationKind::ChildClipping => {
                 self.mutate_random_child(RandomizedChildMutation::Clipping)
             }
             RandomizedElementTreeMutationKind::ChildVisibility => {
                 self.mutate_random_child(RandomizedChildMutation::Visibility)
             }
-            RandomizedElementTreeMutationKind::ChildText => {
-                self.mutate_random_child(RandomizedChildMutation::Text)
-            }
+            RandomizedElementTreeMutationKind::ChildText => self.mutate_random_child(RandomizedChildMutation::Text),
             RandomizedElementTreeMutationKind::ChildDisplay => {
                 self.mutate_random_child(RandomizedChildMutation::Display)
             }
-            RandomizedElementTreeMutationKind::ChildLayout => {
-                self.mutate_random_child(RandomizedChildMutation::Layout)
-            }
+            RandomizedElementTreeMutationKind::ChildLayout => self.mutate_random_child(RandomizedChildMutation::Layout),
             RandomizedElementTreeMutationKind::ChildTextStyle => {
                 self.mutate_random_child(RandomizedChildMutation::TextStyle)
             }
             RandomizedElementTreeMutationKind::ChildMeasuredContent => {
                 self.mutate_random_child(RandomizedChildMutation::MeasuredContent)
             }
-            RandomizedElementTreeMutationKind::ChildPopup => {
-                self.mutate_random_child(RandomizedChildMutation::Popup)
-            }
+            RandomizedElementTreeMutationKind::ChildPopup => self.mutate_random_child(RandomizedChildMutation::Popup),
             RandomizedElementTreeMutationKind::Reorder => self.reorder_child(),
             RandomizedElementTreeMutationKind::Insert => self.insert_child_internal(),
-            RandomizedElementTreeMutationKind::Remove => self
-                .remove_child_internal(false)
-                .unwrap_or_else(|| self.insert_child_internal()),
-            RandomizedElementTreeMutationKind::RemoveLeaf => self
-                .remove_child_internal(true)
-                .unwrap_or_else(|| self.insert_child_internal()),
+            RandomizedElementTreeMutationKind::Remove => {
+                self.remove_child_internal(false).unwrap_or_else(|| self.insert_child_internal())
+            }
+            RandomizedElementTreeMutationKind::RemoveLeaf => {
+                self.remove_child_internal(true).unwrap_or_else(|| self.insert_child_internal())
+            }
         }
     }
 
@@ -1273,20 +1186,13 @@ impl RandomizedElementTree {
         snapshot.rebuild_element_paths();
 
         AppliedRandomizedElementTreeMutation {
-            mutation: RandomizedElementTreeMutation::Inserted {
-                element_id,
-                parent_id,
-                index,
-            },
+            mutation: RandomizedElementTreeMutation::Inserted { element_id, parent_id, index },
             owner_entity_id,
             synchronize_entities: true,
         }
     }
 
-    fn remove_child_internal(
-        &mut self,
-        leaves_only: bool,
-    ) -> Option<AppliedRandomizedElementTreeMutation> {
+    fn remove_child_internal(&mut self, leaves_only: bool) -> Option<AppliedRandomizedElementTreeMutation> {
         let mut snapshot = self.snapshot.borrow_mut();
         let path = if leaves_only {
             random_leaf_path(&snapshot.children, &mut self.rng)?
@@ -1346,18 +1252,14 @@ impl RandomizedElementTree {
                 // stays inside that entity unless there is more of it than the subtree.
                 let entity_paths: Vec<_> = paths
                     .iter()
-                    .filter(|path| {
-                        node_at_path(&snapshot.children, path).is_some_and(|node| node.is_entity)
-                    })
+                    .filter(|path| node_at_path(&snapshot.children, path).is_some_and(|node| node.is_entity))
                     .cloned()
                     .collect();
-                if let Some(entity_path) = entity_paths
-                    .get(self.rng.random_range(0..entity_paths.len().max(1)))
-                    .cloned()
+                if let Some(entity_path) =
+                    entity_paths.get(self.rng.random_range(0..entity_paths.len().max(1))).cloned()
                 {
-                    let (inside, outside): (Vec<_>, Vec<_>) = paths
-                        .into_iter()
-                        .partition(|path| path.starts_with(&entity_path));
+                    let (inside, outside): (Vec<_>, Vec<_>) =
+                        paths.into_iter().partition(|path| path.starts_with(&entity_path));
                     paths = inside;
                     paths.extend(outside);
                 }
@@ -1386,16 +1288,10 @@ impl RandomizedElementTree {
         for owner in owners {
             self.notify_owner(owner, cx);
         }
-        RecoloredChildren {
-            recolored,
-            notified,
-        }
+        RecoloredChildren { recolored, notified }
     }
 
-    fn mutate_random_child(
-        &mut self,
-        mutation: RandomizedChildMutation,
-    ) -> AppliedRandomizedElementTreeMutation {
+    fn mutate_random_child(&mut self, mutation: RandomizedChildMutation) -> AppliedRandomizedElementTreeMutation {
         let mut snapshot = self.snapshot.borrow_mut();
         let Some(path) = random_node_path(&snapshot.children, &mut self.rng) else {
             drop(snapshot);
@@ -1425,16 +1321,8 @@ impl RandomizedElementTree {
             }
             RandomizedChildMutation::Bounds => {
                 // Occasionally collapse an axis to exercise empty bounds.
-                node.style.width = if self.rng.random_bool(0.02) {
-                    0.0
-                } else {
-                    self.rng.random_range(36.0..220.0)
-                };
-                node.style.height = if self.rng.random_bool(0.02) {
-                    0.0
-                } else {
-                    self.rng.random_range(28.0..180.0)
-                };
+                node.style.width = if self.rng.random_bool(0.02) { 0.0 } else { self.rng.random_range(36.0..220.0) };
+                node.style.height = if self.rng.random_bool(0.02) { 0.0 } else { self.rng.random_range(28.0..180.0) };
                 RandomizedElementTreeMutation::ChildBounds { element_id }
             }
             RandomizedChildMutation::Clipping => {
@@ -1446,8 +1334,7 @@ impl RandomizedElementTree {
                 RandomizedElementTreeMutation::ChildVisibility { element_id }
             }
             RandomizedChildMutation::Text => {
-                node.style.label =
-                    (node.style.label + self.rng.random_range(1..LABELS.len())) % LABELS.len();
+                node.style.label = (node.style.label + self.rng.random_range(1..LABELS.len())) % LABELS.len();
                 RandomizedElementTreeMutation::ChildText { element_id }
             }
             RandomizedChildMutation::Display => {
@@ -1472,11 +1359,7 @@ impl RandomizedElementTree {
                 RandomizedElementTreeMutation::ChildPopup { element_id }
             }
         };
-        AppliedRandomizedElementTreeMutation {
-            mutation,
-            owner_entity_id,
-            synchronize_entities: false,
-        }
+        AppliedRandomizedElementTreeMutation { mutation, owner_entity_id, synchronize_entities: false }
     }
 
     fn reorder_child(&mut self) -> AppliedRandomizedElementTreeMutation {
@@ -1494,8 +1377,7 @@ impl RandomizedElementTree {
         };
         let parent_id = node_at_path(&snapshot.children, parent_path).map(|node| node.id);
         let owner_entity_id = nearest_entity_id(&snapshot.children, parent_path);
-        let Some(child_count) =
-            children_at_path(&snapshot.children, parent_path).map(<[RandomizedElementNode]>::len)
+        let Some(child_count) = children_at_path(&snapshot.children, parent_path).map(<[RandomizedElementNode]>::len)
         else {
             drop(snapshot);
             return self.insert_child_internal();
@@ -1520,12 +1402,7 @@ impl RandomizedElementTree {
         siblings.insert(new_index, child);
         snapshot.rebuild_element_paths();
         AppliedRandomizedElementTreeMutation {
-            mutation: RandomizedElementTreeMutation::Reordered {
-                element_id,
-                parent_id,
-                old_index,
-                new_index,
-            },
+            mutation: RandomizedElementTreeMutation::Reordered { element_id, parent_id, old_index, new_index },
             owner_entity_id,
             synchronize_entities: false,
         }
@@ -1541,25 +1418,16 @@ impl RandomizedElementTree {
             snapshot
                 .element_ids()
                 .into_iter()
-                .filter(|element_id| {
-                    snapshot
-                        .node(*element_id)
-                        .is_some_and(|node| node.is_entity)
-                })
+                .filter(|element_id| snapshot.node(*element_id).is_some_and(|node| node.is_entity))
                 .collect::<Vec<_>>()
         };
         let entity_id_set = entity_ids.iter().copied().collect::<FxHashSet<_>>();
 
-        self.entities
-            .borrow_mut()
-            .retain(|element_id, _| entity_id_set.contains(element_id));
+        self.entities.borrow_mut().retain(|element_id, _| entity_id_set.contains(element_id));
 
         let missing_entity_ids = {
             let entities = self.entities.borrow();
-            entity_ids
-                .into_iter()
-                .filter(|element_id| !entities.contains_key(element_id))
-                .collect::<Vec<_>>()
+            entity_ids.into_iter().filter(|element_id| !entities.contains_key(element_id)).collect::<Vec<_>>()
         };
 
         let weak_entities = Rc::downgrade(&self.entities);
@@ -1583,8 +1451,7 @@ impl RandomizedElementTree {
     }
 
     fn notify_owner(&self, owner_entity_id: Option<u64>, cx: &mut Context<Self>) {
-        let owner =
-            owner_entity_id.and_then(|element_id| self.entities.borrow().get(&element_id).cloned());
+        let owner = owner_entity_id.and_then(|element_id| self.entities.borrow().get(&element_id).cloned());
         if let Some(owner) = owner {
             owner.update(cx, |_, cx| cx.notify());
         } else {
@@ -1640,9 +1507,7 @@ impl Render for RandomizedElementTree {
 
         let mut root_div = div()
             .flex()
-            .when(snapshot.render_options.hover_styles, |element| {
-                element.group("randomized-tree-root")
-            })
+            .when(snapshot.render_options.hover_styles, |element| element.group("randomized-tree-root"))
             .p(px(root.padding))
             .w(px(root.width))
             .h(px(root.height))
@@ -1661,12 +1526,7 @@ impl Render for RandomizedElementTree {
         if snapshot.render_options.paint == TreePaint::Controls {
             let mut handles = self.scroll_handles.borrow_mut();
             let scroll = handles.entry(u64::MAX).or_default();
-            root_div
-                .id("controls-pane")
-                .flex_col()
-                .overflow_y_scroll()
-                .track_scroll(scroll)
-                .into_any_element()
+            root_div.id("controls-pane").flex_col().overflow_y_scroll().track_scroll(scroll).into_any_element()
         } else {
             root_div.into_any_element()
         }
@@ -1725,10 +1585,7 @@ impl Render for RandomizedElementEntity {
             .unwrap_or_else(|| div().into_any_element());
         let body = if let Some((style, _)) = &self.shared_style {
             let color = if *style.read(cx) { 0x9dbced } else { 0xe0e4ec };
-            div()
-                .text_color(crate::rgb(color))
-                .child(body)
-                .into_any_element()
+            div().text_color(crate::rgb(color)).child(body).into_any_element()
         } else {
             body
         };
@@ -1757,11 +1614,7 @@ struct AppliedRandomizedElementTreeMutation {
 
 impl AppliedRandomizedElementTreeMutation {
     fn root(mutation: RandomizedElementTreeMutation) -> Self {
-        Self {
-            mutation,
-            owner_entity_id: None,
-            synchronize_entities: false,
-        }
+        Self { mutation, owner_entity_id: None, synchronize_entities: false }
     }
 }
 
@@ -1776,10 +1629,7 @@ struct RandomizedElementNode {
 
 /// Build rows directly instead of walking all prior paths for every insertion.
 /// The first row sits in nested panes; the rest form a wide, non-virtualized list.
-fn control_groups(
-    config: &RandomizedElementTreeConfig,
-    rng: &mut StdRng,
-) -> Vec<RandomizedElementNode> {
+fn control_groups(config: &RandomizedElementTreeConfig, rng: &mut StdRng) -> Vec<RandomizedElementNode> {
     let mut groups = Vec::new();
     let mut id = 0;
     while id < config.element_count {
@@ -1826,9 +1676,7 @@ impl RandomizedElementNode {
         let is_entity = rng.random_bool(config.entity_density);
         let mut features = RandomizedElementFeatures::random(config.handler_density, rng);
         // Drawn only when enabled, so trees without animations keep the same RNG stream.
-        features.animated = is_entity
-            && config.animation_density > 0.0
-            && rng.random_bool(config.animation_density);
+        features.animated = is_entity && config.animation_density > 0.0 && rng.random_bool(config.animation_density);
         if rng.random_bool(0.35) {
             style.rich = RandomizedRichLayout::random(rng);
         }
@@ -1860,13 +1708,7 @@ impl RandomizedElementNode {
             style.background = crate::rgb(0x303540).into();
             style.border_color = crate::rgb(0x536478).into();
         }
-        Self {
-            id,
-            style,
-            is_entity,
-            features,
-            children: Vec::new(),
-        }
+        Self { id, style, is_entity, features, children: Vec::new() }
     }
 
     fn element_count(&self) -> usize {
@@ -2037,10 +1879,7 @@ impl RandomizedPopup {
 
 impl RandomizedRichLayout {
     fn random(rng: &mut StdRng) -> Self {
-        let mut rich = Self {
-            display_none: rng.random_bool(0.06),
-            ..Self::default()
-        };
+        let mut rich = Self { display_none: rng.random_bool(0.06), ..Self::default() };
         rich.randomize_layout(rng);
         if rng.random_bool(0.5) {
             rich.text_override = true;
@@ -2056,15 +1895,9 @@ impl RandomizedRichLayout {
     }
 
     fn randomize_layout(&mut self, rng: &mut StdRng) {
-        self.grid = rng
-            .random_bool(0.18)
-            .then(|| (rng.random_range(1..=3), rng.random_range(1..=3)));
-        self.grid_span = rng
-            .random_bool(0.15)
-            .then(|| (rng.random_range(1..=2), rng.random_range(1..=2)));
-        self.absolute_inset = rng
-            .random_bool(0.12)
-            .then(|| (rng.random_range(0.0..24.0), rng.random_range(0.0..24.0)));
+        self.grid = rng.random_bool(0.18).then(|| (rng.random_range(1..=3), rng.random_range(1..=3)));
+        self.grid_span = rng.random_bool(0.15).then(|| (rng.random_range(1..=2), rng.random_range(1..=2)));
+        self.absolute_inset = rng.random_bool(0.12).then(|| (rng.random_range(0.0..24.0), rng.random_range(0.0..24.0)));
         self.auto_width = rng.random_bool(0.45);
         self.auto_height = rng.random_bool(0.45);
         self.min_width = rng.random_bool(0.2).then(|| rng.random_range(0.0..60.0));
@@ -2073,11 +1906,7 @@ impl RandomizedRichLayout {
         self.max_height = rng.random_bool(0.2).then(|| rng.random_range(50.0..200.0));
         self.rem_sized = rng.random_bool(0.35);
         self.rem_size_override = rng.random_bool(0.15).then(|| rng.random_range(10.0..22.0));
-        self.margin = if rng.random_bool(0.4) {
-            rng.random_range(0.0..8.0)
-        } else {
-            0.0
-        };
+        self.margin = if rng.random_bool(0.4) { rng.random_range(0.0..8.0) } else { 0.0 };
         self.flex_basis = rng.random_bool(0.2).then(|| rng.random_range(16.0..120.0));
         self.flex_grow = if rng.random_bool(0.25) { 1.0 } else { 0.0 };
         self.flex_shrink = if rng.random_bool(0.5) { 1.0 } else { 0.0 };
@@ -2096,11 +1925,7 @@ impl RandomizedRichLayout {
             1 => self.auto_height = !self.auto_height,
             2 => self.rem_sized = !self.rem_sized,
             3 => {
-                self.margin = if self.margin == 0.0 || rng.random_bool(0.7) {
-                    rng.random_range(0.0..8.0)
-                } else {
-                    0.0
-                };
+                self.margin = if self.margin == 0.0 || rng.random_bool(0.7) { rng.random_range(0.0..8.0) } else { 0.0 };
             }
             4 => self.flex_grow = if self.flex_grow == 0.0 { 1.0 } else { 0.0 },
             5 => self.flex_shrink = if self.flex_shrink == 0.0 { 1.0 } else { 0.0 },
@@ -2164,8 +1989,7 @@ impl RandomizedRichLayout {
                 };
             }
             17 => {
-                self.rem_size_override = if self.rem_size_override.is_some() && rng.random_bool(0.5)
-                {
+                self.rem_size_override = if self.rem_size_override.is_some() && rng.random_bool(0.5) {
                     None
                 } else {
                     Some(rng.random_range(10.0..22.0))
@@ -2208,20 +2032,13 @@ impl RandomizedRichLayout {
                 item_count: rng.random_range(0..=6),
                 item_width: rng.random_range(24.0..80.0),
                 item_height: rng.random_range(10.0..24.0),
-                scroll_offset: if rng.random_bool(0.5) {
-                    rng.random_range(0.0..48.0)
-                } else {
-                    0.0
-                },
+                scroll_offset: if rng.random_bool(0.5) { rng.random_range(0.0..48.0) } else { 0.0 },
                 color,
             },
             3 => {
                 let item_count = rng.random_range(0..=6);
-                let scroll_index = if item_count > 0 && rng.random_bool(0.5) {
-                    rng.random_range(0..item_count)
-                } else {
-                    0
-                };
+                let scroll_index =
+                    if item_count > 0 && rng.random_bool(0.5) { rng.random_range(0..item_count) } else { 0 };
                 RandomizedMeasuredContent::List {
                     item_count,
                     item_width: rng.random_range(24.0..80.0),
@@ -2242,66 +2059,46 @@ impl RandomizedRichLayout {
         }
         match &mut self.measured {
             RandomizedMeasuredContent::None => {}
-            RandomizedMeasuredContent::KeyedLeaf {
-                width,
-                height,
-                color,
-            }
-            | RandomizedMeasuredContent::UnkeyedLeaf {
-                width,
-                height,
-                color,
-            } => match rng.random_range(0..3) {
+            RandomizedMeasuredContent::KeyedLeaf { width, height, color }
+            | RandomizedMeasuredContent::UnkeyedLeaf { width, height, color } => match rng.random_range(0..3) {
                 0 => *width = rng.random_range(12.0..96.0),
                 1 => *height = rng.random_range(10.0..48.0),
                 _ => *color = random_color(rng),
             },
-            RandomizedMeasuredContent::UniformList {
-                item_count,
-                item_width,
-                item_height,
-                scroll_offset,
-                color,
-            } => match rng.random_range(0..5) {
-                0 => *item_count = rng.random_range(0..=6),
-                1 => *item_width = rng.random_range(24.0..80.0),
-                2 => *item_height = rng.random_range(10.0..24.0),
-                3 => {
-                    *scroll_offset = rng.random_range(0.0..48.0);
-                    self.list_version += 1;
+            RandomizedMeasuredContent::UniformList { item_count, item_width, item_height, scroll_offset, color } => {
+                match rng.random_range(0..5) {
+                    0 => *item_count = rng.random_range(0..=6),
+                    1 => *item_width = rng.random_range(24.0..80.0),
+                    2 => *item_height = rng.random_range(10.0..24.0),
+                    3 => {
+                        *scroll_offset = rng.random_range(0.0..48.0);
+                        self.list_version += 1;
+                    }
+                    _ => *color = random_color(rng),
                 }
-                _ => *color = random_color(rng),
-            },
-            RandomizedMeasuredContent::List {
-                item_count,
-                item_width,
-                item_height,
-                scroll_index,
-                color,
-            } => match rng.random_range(0..5) {
-                0 => {
-                    *item_count = rng.random_range(0..=6);
-                    *scroll_index = (*scroll_index).min(item_count.saturating_sub(1));
-                    self.list_version += 1;
+            }
+            RandomizedMeasuredContent::List { item_count, item_width, item_height, scroll_index, color } => {
+                match rng.random_range(0..5) {
+                    0 => {
+                        *item_count = rng.random_range(0..=6);
+                        *scroll_index = (*scroll_index).min(item_count.saturating_sub(1));
+                        self.list_version += 1;
+                    }
+                    1 => {
+                        *item_width = rng.random_range(24.0..80.0);
+                        self.list_version += 1;
+                    }
+                    2 => {
+                        *item_height = rng.random_range(10.0..24.0);
+                        self.list_version += 1;
+                    }
+                    3 => {
+                        *scroll_index = if *item_count > 0 { rng.random_range(0..*item_count) } else { 0 };
+                        self.list_version += 1;
+                    }
+                    _ => *color = random_color(rng),
                 }
-                1 => {
-                    *item_width = rng.random_range(24.0..80.0);
-                    self.list_version += 1;
-                }
-                2 => {
-                    *item_height = rng.random_range(10.0..24.0);
-                    self.list_version += 1;
-                }
-                3 => {
-                    *scroll_index = if *item_count > 0 {
-                        rng.random_range(0..*item_count)
-                    } else {
-                        0
-                    };
-                    self.list_version += 1;
-                }
-                _ => *color = random_color(rng),
-            },
+            }
         }
     }
 
@@ -2395,22 +2192,11 @@ impl RandomizedTextStyle {
         self.highlight_color = random_color(rng);
         self.highlight_bg = random_color(rng);
         self.size_in_rems = rng.random_bool(0.5);
-        self.font_size = if self.size_in_rems {
-            rng.random_range(0.75..1.5)
-        } else {
-            rng.random_range(10.0..22.0)
-        };
+        self.font_size = if self.size_in_rems { rng.random_range(0.75..1.5) } else { rng.random_range(10.0..22.0) };
         self.line_height_relative = rng.random_bool(0.5);
-        self.line_height = if self.line_height_relative {
-            rng.random_range(1.1..1.8)
-        } else {
-            rng.random_range(0.9..2.0)
-        };
-        self.white_space = if rng.random_bool(0.35) {
-            WhiteSpace::Nowrap
-        } else {
-            WhiteSpace::Normal
-        };
+        self.line_height =
+            if self.line_height_relative { rng.random_range(1.1..1.8) } else { rng.random_range(0.9..2.0) };
+        self.white_space = if rng.random_bool(0.35) { WhiteSpace::Nowrap } else { WhiteSpace::Normal };
         self.text_overflow = random_text_overflow(rng);
         self.line_clamp = random_line_clamp(rng);
         self.text_align = random_text_align(rng);
@@ -2430,19 +2216,13 @@ impl RandomizedTextStyle {
             }
             2 => {
                 self.size_in_rems = rng.random_bool(0.5);
-                self.font_size = if self.size_in_rems {
-                    rng.random_range(0.75..1.5)
-                } else {
-                    rng.random_range(10.0..22.0)
-                };
+                self.font_size =
+                    if self.size_in_rems { rng.random_range(0.75..1.5) } else { rng.random_range(10.0..22.0) };
             }
             3 => {
                 self.line_height_relative = rng.random_bool(0.5);
-                self.line_height = if self.line_height_relative {
-                    rng.random_range(1.1..1.8)
-                } else {
-                    rng.random_range(0.9..2.0)
-                };
+                self.line_height =
+                    if self.line_height_relative { rng.random_range(1.1..1.8) } else { rng.random_range(0.9..2.0) };
             }
             4 => {
                 self.white_space = match self.white_space {
@@ -2494,16 +2274,10 @@ fn random_text_kind(rng: &mut StdRng) -> RandomizedTextKind {
 fn apply_text_style(element: &mut crate::Div, text: &RandomizedTextStyle) {
     let text_refinement = element.text_style();
     text_refinement.color = Some(text.color);
-    text_refinement.font_size = Some(if text.size_in_rems {
-        rems(text.font_size).into()
-    } else {
-        px(text.font_size).into()
-    });
-    text_refinement.line_height = Some(if text.line_height_relative {
-        relative(text.line_height)
-    } else {
-        rems(text.line_height).into()
-    });
+    text_refinement.font_size =
+        Some(if text.size_in_rems { rems(text.font_size).into() } else { px(text.font_size).into() });
+    text_refinement.line_height =
+        Some(if text.line_height_relative { relative(text.line_height) } else { rems(text.line_height).into() });
     text_refinement.white_space = Some(text.white_space);
     text_refinement.text_overflow = text.text_overflow.clone();
     text_refinement.line_clamp = text.line_clamp;
@@ -2520,30 +2294,10 @@ enum RandomizedTextKind {
 #[derive(Clone, Debug, PartialEq)]
 enum RandomizedMeasuredContent {
     None,
-    KeyedLeaf {
-        width: f32,
-        height: f32,
-        color: Hsla,
-    },
-    UnkeyedLeaf {
-        width: f32,
-        height: f32,
-        color: Hsla,
-    },
-    UniformList {
-        item_count: usize,
-        item_width: f32,
-        item_height: f32,
-        scroll_offset: f32,
-        color: Hsla,
-    },
-    List {
-        item_count: usize,
-        item_width: f32,
-        item_height: f32,
-        scroll_index: usize,
-        color: Hsla,
-    },
+    KeyedLeaf { width: f32, height: f32, color: Hsla },
+    UnkeyedLeaf { width: f32, height: f32, color: Hsla },
+    UniformList { item_count: usize, item_width: f32, item_height: f32, scroll_offset: f32, color: Hsla },
+    List { item_count: usize, item_width: f32, item_height: f32, scroll_index: usize, color: Hsla },
 }
 
 struct RemSizeScope {
@@ -2570,9 +2324,7 @@ impl Element for RemSizeScope {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let layout_id = window.with_rem_size(Some(self.rem_size), |window| {
-            self.child.request_layout(window, cx)
-        });
+        let layout_id = window.with_rem_size(Some(self.rem_size), |window| self.child.request_layout(window, cx));
         (layout_id, ())
     }
 
@@ -2637,19 +2389,15 @@ impl Element for RandomizedMeasuredLeaf {
                             available_space: Size<AvailableSpace>,
                             _: &mut Window,
                             _: &mut App| {
-            let width = known_dimensions
-                .width
-                .unwrap_or(match available_space.width {
-                    AvailableSpace::Definite(available) => intrinsic.width.min(available),
-                    AvailableSpace::MinContent => intrinsic.width * 0.5,
-                    AvailableSpace::MaxContent => intrinsic.width,
-                });
-            let height = known_dimensions
-                .height
-                .unwrap_or(match available_space.height {
-                    AvailableSpace::Definite(available) => intrinsic.height.min(available),
-                    AvailableSpace::MinContent | AvailableSpace::MaxContent => intrinsic.height,
-                });
+            let width = known_dimensions.width.unwrap_or(match available_space.width {
+                AvailableSpace::Definite(available) => intrinsic.width.min(available),
+                AvailableSpace::MinContent => intrinsic.width * 0.5,
+                AvailableSpace::MaxContent => intrinsic.width,
+            });
+            let height = known_dimensions.height.unwrap_or(match available_space.height {
+                AvailableSpace::Definite(available) => intrinsic.height.min(available),
+                AvailableSpace::MinContent | AvailableSpace::MaxContent => intrinsic.height,
+            });
             size(width, height)
         };
         let layout_id = if self.keyed {
@@ -2830,10 +2578,7 @@ fn render_rich_text(
                         color: Some(text_style.highlight_color),
                         wavy: false,
                     }),
-                    strikethrough: Some(StrikethroughStyle {
-                        thickness: px(1.0),
-                        color: Some(text_style.color),
-                    }),
+                    strikethrough: Some(StrikethroughStyle { thickness: px(1.0), color: Some(text_style.color) }),
                     ..Default::default()
                 },
             ));
@@ -2970,9 +2715,7 @@ fn render_node_body(
         }
     }
     if rich.rem_sized {
-        base = base
-            .gap(rems(style.gap / 16.0))
-            .p(rems(style.padding / 16.0));
+        base = base.gap(rems(style.gap / 16.0)).p(rems(style.padding / 16.0));
     } else {
         base = base.gap(px(style.gap)).p(px(style.padding));
     }
@@ -3000,64 +2743,44 @@ fn render_node_body(
         .bg(style.background)
         .when(controls, |element| element.flex_shrink_0().items_center())
         .when(control, |element| {
-            element
-                .hover(|hover| hover.bg(style.border_color))
-                .on_drop(|_: &ControlDrag, window, _| window.refresh())
+            element.hover(|hover| hover.bg(style.border_color)).on_drop(|_: &ControlDrag, window, _| window.refresh())
         })
         .when(options.hover_styles && !controls, |element| {
             element
                 .hover(|element| {
                     let element = element.bg(style.border_color);
-                    if workspace {
-                        element
-                    } else {
-                        element.border(px(style.border_width + 1.0))
-                    }
+                    if workspace { element } else { element.border(px(style.border_width + 1.0)) }
                 })
                 .group_hover("randomized-tree-root", |element| element.opacity(0.65))
         })
         .border(px(style.border_width))
         .border_color(style.border_color)
         .rounded(px(style.corner_radius))
-        .when(
-            node.id
-                .is_multiple_of(if workspace || controls { 32 } else { 2 }),
-            |element| {
-                element.shadow(vec![
-                    crate::BoxShadow::new(px(-style.gap), px(style.gap), style.border_color)
-                        .blur_radius(px(style.corner_radius)),
-                ])
-            },
-        )
+        .when(node.id.is_multiple_of(if workspace || controls { 32 } else { 2 }), |element| {
+            element.shadow(vec![
+                crate::BoxShadow::new(px(-style.gap), px(style.gap), style.border_color)
+                    .blur_radius(px(style.corner_radius)),
+            ])
+        })
         .opacity(style.opacity)
         .when(style.clipped, |element| element.overflow_hidden())
         .when(!style.visible, |element| element.invisible())
         .when(node.features.action_handler, |element| {
             element.on_action(|_: &RandomizedElementTreeAction, _window, _cx| {})
         })
-        .when(
-            node.features.key_context || (control && node.id == 2),
-            |element| {
-                element
-                    .key_context("RandomizedElementTree")
-                    .tab_index((node.id % 5) as isize)
-                    .tab_stop(!node.id.is_multiple_of(7))
-            },
-        )
+        .when(node.features.key_context || (control && node.id == 2), |element| {
+            element
+                .key_context("RandomizedElementTree")
+                .tab_index((node.id % 5) as isize)
+                .tab_stop(!node.id.is_multiple_of(7))
+        })
         .when(node.id.is_multiple_of(5), |element| element.tab_group())
         .when(node.features.animated, |element| {
-            element.child(
-                div()
-                    .size(px(10.))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .bg(style.border_color)
-                    .with_animation(
-                        ElementId::NamedInteger("randomized-spinner".into(), node.id),
-                        crate::Animation::new(std::time::Duration::from_millis(800)).repeat(),
-                        |element, delta| element.opacity(0.25 + 0.75 * delta),
-                    ),
-            )
+            element.child(div().size(px(10.)).flex_shrink_0().rounded_full().bg(style.border_color).with_animation(
+                ElementId::NamedInteger("randomized-spinner".into(), node.id),
+                crate::Animation::new(std::time::Duration::from_millis(800)).repeat(),
+                |element, delta| element.opacity(0.25 + 0.75 * delta),
+            ))
         })
         .when(control, |element| {
             let label = if style.label == 0 {
@@ -3074,90 +2797,46 @@ fn render_node_body(
             element
                 .text_sm()
                 .when(node.id % 5 == 3, |el| el.pl(px(18.)))
-                .when(node.id % 5 == 2, |el| {
-                    el.border_b_2().border_color(crate::rgb(0x629bea))
-                })
+                .when(node.id % 5 == 2, |el| el.border_b_2().border_color(crate::rgb(0x629bea)))
                 .when(paint_icon, |el| el.pl(px(18.)))
                 .child(div().truncate().child(label))
         })
         .when(
-            !controls
-                && (node.id % 4 == 1
-                    || style.label != 0
-                    || (workspace && node.children.is_empty())),
+            !controls && (node.id % 4 == 1 || style.label != 0 || (workspace && node.children.is_empty())),
             |element| {
                 let label = if workspace && style.label == 0 {
-                    const NAMES: [&str; 6] = [
-                        "window.rs",
-                        "Open recent",
-                        "src",
-                        "Cargo.toml",
-                        "42 changes",
-                        "Search files…",
-                    ];
+                    const NAMES: [&str; 6] =
+                        ["window.rs", "Open recent", "src", "Cargo.toml", "42 changes", "Search files…"];
                     NAMES[node.id as usize % NAMES.len()]
                 } else {
                     LABELS[style.label % LABELS.len()]
                 };
-                element
-                    .when(!workspace || node.id.is_multiple_of(16), |el| {
-                        el.underline()
-                    })
-                    .child(render_rich_text(
-                        node.id,
-                        label,
-                        &rich.text,
-                        options.id_generation,
-                    ))
+                element.when(!workspace || node.id.is_multiple_of(16), |el| el.underline()).child(render_rich_text(
+                    node.id,
+                    label,
+                    &rich.text,
+                    options.id_generation,
+                ))
             },
         )
         .map(|element| match rich.measured {
             RandomizedMeasuredContent::None => element,
-            RandomizedMeasuredContent::KeyedLeaf {
-                width,
-                height,
-                color,
-            } => element.child(RandomizedMeasuredLeaf {
-                width,
-                height,
-                color,
-                keyed: true,
-            }),
-            RandomizedMeasuredContent::UnkeyedLeaf {
-                width,
-                height,
-                color,
-            } => element.child(RandomizedMeasuredLeaf {
-                width,
-                height,
-                color,
-                keyed: false,
-            }),
-            RandomizedMeasuredContent::UniformList {
-                item_count,
-                item_width,
-                item_height,
-                scroll_offset,
-                color,
-            } => {
+            RandomizedMeasuredContent::KeyedLeaf { width, height, color } => {
+                element.child(RandomizedMeasuredLeaf { width, height, color, keyed: true })
+            }
+            RandomizedMeasuredContent::UnkeyedLeaf { width, height, color } => {
+                element.child(RandomizedMeasuredLeaf { width, height, color, keyed: false })
+            }
+            RandomizedMeasuredContent::UniformList { item_count, item_width, item_height, scroll_offset, color } => {
                 let scroll_handle = {
                     let mut handles = uniform_list_scroll_handles.borrow_mut();
                     let entry = handles.entry(node.id).or_insert_with(|| {
                         let handle = UniformListScrollHandle::new();
-                        handle
-                            .0
-                            .borrow()
-                            .base_handle
-                            .set_offset(point(px(0.0), px(-scroll_offset)));
+                        handle.0.borrow().base_handle.set_offset(point(px(0.0), px(-scroll_offset)));
                         (handle, rich.list_version)
                     });
                     if entry.1 != rich.list_version {
-                        entry
-                            .0
-                            .0
-                            .borrow()
-                            .base_handle
-                            .set_offset(point(px(0.0), px(-scroll_offset)));
+                        entry.0.0.borrow().base_handle.set_offset(point(px(0.0), px(-scroll_offset)));
                         entry.1 = rich.list_version;
                     }
                     entry.0.clone()
@@ -3170,9 +2849,7 @@ fn render_node_body(
                         ),
                         item_count,
                         move |range, _, _| {
-                            range
-                                .map(|_| div().w(px(item_width)).h(px(item_height)).bg(color))
-                                .collect()
+                            range.map(|_| div().w(px(item_width)).h(px(item_height)).bg(color)).collect()
                         },
                     )
                     .with_sizing_behavior(ListSizingBehavior::Infer)
@@ -3180,13 +2857,7 @@ fn render_node_body(
                     .when(scroll_offset > 0.0, |list| list.max_h(px(32.0))),
                 )
             }
-            RandomizedMeasuredContent::List {
-                item_count,
-                item_width,
-                item_height,
-                scroll_index,
-                color,
-            } => {
+            RandomizedMeasuredContent::List { item_count, item_width, item_height, scroll_index, color } => {
                 let list_state = {
                     let mut states = list_states.borrow_mut();
                     let entry = states.entry(node.id).or_insert_with(|| {
@@ -3213,11 +2884,7 @@ fn render_node_body(
                 };
                 element.child(
                     list(list_state, move |_, _, _| {
-                        div()
-                            .w(px(item_width))
-                            .h(px(item_height))
-                            .bg(color)
-                            .into_any_element()
+                        div().w(px(item_width)).h(px(item_height)).bg(color).into_any_element()
                     })
                     .with_sizing_behavior(ListSizingBehavior::Infer)
                     .when(scroll_index > 0, |list| list.max_h(px(32.0))),
@@ -3227,61 +2894,51 @@ fn render_node_body(
         .when_some(rich.popup.as_ref(), |element, popup| {
             element.child(
                 deferred(
-                    anchored()
-                        .position(point(px(popup.offset_x), px(popup.offset_y)))
-                        .snap_to_window()
-                        .child(
-                            div()
-                                .w(px(popup.width))
-                                .h(px(popup.height))
-                                .bg(popup.color)
-                                .child(LABELS[popup.label % LABELS.len()]),
-                        ),
+                    anchored().position(point(px(popup.offset_x), px(popup.offset_y))).snap_to_window().child(
+                        div()
+                            .w(px(popup.width))
+                            .h(px(popup.height))
+                            .bg(popup.color)
+                            .child(LABELS[popup.label % LABELS.len()]),
+                    ),
                 )
                 .with_priority(popup.priority),
             )
         })
-        .when(
-            paint_icon || path_count != 0 || options.paint == TreePaint::Pathless,
-            |element| {
-                element.child({
-                    let color = style.border_color;
-                    let width = style.border_width;
-                    let bend = style.corner_radius;
-                    let grayscale = style.clipped;
-                    crate::canvas(
-                        |_, _, _| (),
-                        move |bounds, (), window, cx| {
-                            if paint_icon {
-                                paint_icons(bounds.origin, color, grayscale, window, cx);
-                            }
-                            for index in 0..path_count {
-                                let mut path = if index % 2 == 0 {
-                                    crate::PathBuilder::fill()
-                                } else {
-                                    crate::PathBuilder::stroke(px(width + 0.5))
-                                };
-                                let origin = bounds.origin
-                                    + crate::point(px(index as f32 * 3.0 - 8.0), px(-4.0));
-                                path.move_to(origin);
-                                path.curve_to(
-                                    origin + crate::point(bounds.size.width, bounds.size.height),
-                                    origin + crate::point(px(bend), px(-bend)),
-                                );
-                                path.line_to(origin + crate::point(px(-bend), bounds.size.height));
-                                path.close();
-                                window.paint_path(
-                                    path.build().expect("generated path must tessellate"),
-                                    color,
-                                );
-                            }
-                        },
-                    )
-                    .absolute()
-                    .size_full()
-                })
-            },
-        )
+        .when(paint_icon || path_count != 0 || options.paint == TreePaint::Pathless, |element| {
+            element.child({
+                let color = style.border_color;
+                let width = style.border_width;
+                let bend = style.corner_radius;
+                let grayscale = style.clipped;
+                crate::canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, cx| {
+                        if paint_icon {
+                            paint_icons(bounds.origin, color, grayscale, window, cx);
+                        }
+                        for index in 0..path_count {
+                            let mut path = if index % 2 == 0 {
+                                crate::PathBuilder::fill()
+                            } else {
+                                crate::PathBuilder::stroke(px(width + 0.5))
+                            };
+                            let origin = bounds.origin + crate::point(px(index as f32 * 3.0 - 8.0), px(-4.0));
+                            path.move_to(origin);
+                            path.curve_to(
+                                origin + crate::point(bounds.size.width, bounds.size.height),
+                                origin + crate::point(px(bend), px(-bend)),
+                            );
+                            path.line_to(origin + crate::point(px(-bend), bounds.size.height));
+                            path.close();
+                            window.paint_path(path.build().expect("generated path must tessellate"), color);
+                        }
+                    },
+                )
+                .absolute()
+                .size_full()
+            })
+        })
         .children(node.children.iter().map(|child| {
             let body = if let Some(entities) = entities {
                 render_node(
@@ -3309,10 +2966,7 @@ fn render_node_body(
             if options.deferred_views
                 && rich.popup.is_some()
                 && child.is_entity
-                && node
-                    .children
-                    .first()
-                    .is_some_and(|first| first.id == child.id)
+                && node.children.first().is_some_and(|first| first.id == child.id)
             {
                 deferred(body).into_any_element()
             } else {
@@ -3327,9 +2981,7 @@ fn render_node_body(
         ))
         .when(is_scroll, |element| {
             let mut handles = scroll_handles.borrow_mut();
-            let handle = handles
-                .entry(node.id)
-                .or_insert_with(crate::ScrollHandle::new);
+            let handle = handles.entry(node.id).or_insert_with(crate::ScrollHandle::new);
             element.overflow_scroll().track_scroll(handle)
         })
         .when(control && node.id % 5 == 1, |element| {
@@ -3339,20 +2991,14 @@ fn render_node_body(
             let element = element.tooltip(|_, cx| cx.new(|_| ControlPreview).into());
             element.on_drag(ControlDrag, |_, _, _, cx| cx.new(|_| ControlPreview))
         })
-        .when(node.features.click_handler, |element| {
-            element.cursor_pointer().on_click(|_event, _window, _cx| {})
-        })
+        .when(node.features.click_handler, |element| element.cursor_pointer().on_click(|_event, _window, _cx| {}))
         .into_any_element()
     } else {
         base.into_any_element()
     };
 
     if let Some(rem_size) = rich.rem_size_override {
-        RemSizeScope {
-            rem_size: px(rem_size),
-            child: element,
-        }
-        .into_any_element()
+        RemSizeScope { rem_size: px(rem_size), child: element }.into_any_element()
     } else {
         element
     }
@@ -3369,13 +3015,7 @@ impl Render for ControlPreview {
 
 // Keep one immutable asset, as a real UI does. Even with the test platform's
 // no-op glyph rasterizer this exercises both sprite lanes and atlas reuse.
-fn paint_icons(
-    origin: crate::Point<Pixels>,
-    color: Hsla,
-    grayscale: bool,
-    window: &mut Window,
-    cx: &App,
-) {
+fn paint_icons(origin: crate::Point<Pixels>, color: Hsla, grayscale: bool, window: &mut Window, cx: &App) {
     use std::sync::{Arc, OnceLock};
     static IMAGE: OnceLock<Arc<crate::RenderImage>> = OnceLock::new();
     let image = IMAGE.get_or_init(|| {
@@ -3422,33 +3062,17 @@ fn random_parent_path(root_children: &[RandomizedElementNode], rng: &mut StdRng)
     paths.get(index).cloned().unwrap_or_default()
 }
 
-fn random_node_path(
-    root_children: &[RandomizedElementNode],
-    rng: &mut StdRng,
-) -> Option<Vec<usize>> {
+fn random_node_path(root_children: &[RandomizedElementNode], rng: &mut StdRng) -> Option<Vec<usize>> {
     let paths = node_paths(root_children);
-    if paths.is_empty() {
-        None
-    } else {
-        paths.get(rng.random_range(0..paths.len())).cloned()
-    }
+    if paths.is_empty() { None } else { paths.get(rng.random_range(0..paths.len())).cloned() }
 }
 
-fn random_leaf_path(
-    root_children: &[RandomizedElementNode],
-    rng: &mut StdRng,
-) -> Option<Vec<usize>> {
+fn random_leaf_path(root_children: &[RandomizedElementNode], rng: &mut StdRng) -> Option<Vec<usize>> {
     let leaves = node_paths(root_children)
         .into_iter()
-        .filter(|path| {
-            node_at_path(root_children, path).is_some_and(|node| node.children.is_empty())
-        })
+        .filter(|path| node_at_path(root_children, path).is_some_and(|node| node.children.is_empty()))
         .collect::<Vec<_>>();
-    if leaves.is_empty() {
-        None
-    } else {
-        leaves.get(rng.random_range(0..leaves.len())).cloned()
-    }
+    if leaves.is_empty() { None } else { leaves.get(rng.random_range(0..leaves.len())).cloned() }
 }
 
 fn parent_paths_with_multiple_children(root_children: &[RandomizedElementNode]) -> Vec<Vec<usize>> {
@@ -3456,20 +3080,17 @@ fn parent_paths_with_multiple_children(root_children: &[RandomizedElementNode]) 
     if root_children.len() >= 2 {
         parent_paths.push(Vec::new());
     }
-    parent_paths.extend(node_paths(root_children).into_iter().filter(|path| {
-        node_at_path(root_children, path).is_some_and(|node| node.children.len() >= 2)
-    }));
+    parent_paths.extend(
+        node_paths(root_children)
+            .into_iter()
+            .filter(|path| node_at_path(root_children, path).is_some_and(|node| node.children.len() >= 2)),
+    );
     parent_paths
 }
 
 fn node_paths(root_children: &[RandomizedElementNode]) -> Vec<Vec<usize>> {
     let mut paths = Vec::new();
-    let mut stack = root_children
-        .iter()
-        .enumerate()
-        .rev()
-        .map(|(index, node)| (vec![index], node))
-        .collect::<Vec<_>>();
+    let mut stack = root_children.iter().enumerate().rev().map(|(index, node)| (vec![index], node)).collect::<Vec<_>>();
 
     while let Some((path, node)) = stack.pop() {
         for (index, child) in node.children.iter().enumerate().rev() {
@@ -3482,10 +3103,7 @@ fn node_paths(root_children: &[RandomizedElementNode]) -> Vec<Vec<usize>> {
     paths
 }
 
-fn node_at_path<'a>(
-    root_children: &'a [RandomizedElementNode],
-    path: &[usize],
-) -> Option<&'a RandomizedElementNode> {
+fn node_at_path<'a>(root_children: &'a [RandomizedElementNode], path: &[usize]) -> Option<&'a RandomizedElementNode> {
     let (index, parent_path) = path.split_last()?;
     children_at_path(root_children, parent_path)?.get(*index)
 }
@@ -3532,20 +3150,11 @@ fn nearest_entity_id(root_children: &[RandomizedElementNode], path: &[usize]) ->
 }
 
 fn normalized_density(density: f64) -> f64 {
-    if density.is_nan() {
-        0.0
-    } else {
-        density.clamp(0.0, 1.0)
-    }
+    if density.is_nan() { 0.0 } else { density.clamp(0.0, 1.0) }
 }
 
 fn random_color(rng: &mut StdRng) -> Hsla {
-    Hsla {
-        h: rng.random_range(0.0..1.0),
-        s: rng.random_range(0.25..0.9),
-        l: rng.random_range(0.18..0.82),
-        a: 1.0,
-    }
+    Hsla { h: rng.random_range(0.0..1.0), s: rng.random_range(0.25..0.9), l: rng.random_range(0.18..0.82), a: 1.0 }
 }
 
 fn random_opacity(rng: &mut StdRng) -> f32 {
@@ -3557,10 +3166,7 @@ mod tests {
     mod lifecycle;
 
     use super::*;
-    use crate::{
-        AnyWindowHandle, Bounds, ContentMask, Corners, Pixels, ScaledPixels, Size, TestAppContext,
-        size,
-    };
+    use crate::{AnyWindowHandle, Bounds, ContentMask, Corners, Pixels, ScaledPixels, Size, TestAppContext, size};
     use proptest::prelude::*;
     use std::collections::BTreeSet;
 
@@ -3642,8 +3248,7 @@ mod tests {
                         let ElementId::NamedInteger(name, element_id) = global_id.last()? else {
                             return None;
                         };
-                        (name.as_ref() == "randomized-element")
-                            .then_some(element_id & ((1 << ID_GENERATION_SHIFT) - 1))
+                        (name.as_ref() == "randomized-element").then_some(element_id & ((1 << ID_GENERATION_SHIFT) - 1))
                     })
                     .collect(),
             }
@@ -3661,13 +3266,7 @@ mod tests {
             crate::TransformationMatrix,
             crate::SpriteAnimationId,
         ),
-        Subpixel(
-            u32,
-            Bounds<ScaledPixels>,
-            ContentMask<ScaledPixels>,
-            Hsla,
-            crate::TransformationMatrix,
-        ),
+        Subpixel(u32, Bounds<ScaledPixels>, ContentMask<ScaledPixels>, Hsla, crate::TransformationMatrix),
         Polychrome(
             u32,
             Bounds<ScaledPixels>,
@@ -3679,18 +3278,14 @@ mod tests {
     }
 
     #[gpui::test]
-    fn localized_recoloring_notifies_one_entity_until_its_subtree_is_exhausted(
-        cx: &mut TestAppContext,
-    ) {
+    fn localized_recoloring_notifies_one_entity_until_its_subtree_is_exhausted(cx: &mut TestAppContext) {
         // Wide: every element is a root child, so every entity's subtree is exactly one
         // element and localized change of k elements must touch k boundaries only when it
         // spills; a mixed tree has larger subtrees to stay inside.
         let config = RandomizedElementTreeConfig::new(11, 200)
             .with_topology(RandomizedElementTreeTopology::Mixed)
             .with_entity_density(0.1);
-        let window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
+        let window = cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::new_with_config(config, cx));
         let root = window.root(cx).expect("window has a root");
         let (localized, spread) = root.update(cx, |tree, cx| {
             let localized = tree.recolor_children(20, ChangeLocality::Localized, cx);
@@ -3709,10 +3304,7 @@ mod tests {
     #[test]
     fn bounds_sample_within_range_and_reproduce_from_the_seed() {
         let bounds = RandomizedElementTreeBounds::new(32..=256)
-            .with_topologies([
-                RandomizedElementTreeTopology::Deep,
-                RandomizedElementTreeTopology::Narrow,
-            ])
+            .with_topologies([RandomizedElementTreeTopology::Deep, RandomizedElementTreeTopology::Narrow])
             .with_entity_density(0.1..=0.5)
             .with_handler_density(0.25..=0.25);
         let mut topologies = BTreeSet::new();
@@ -3754,10 +3346,7 @@ mod tests {
         let mut tree = RandomizedElementTree::new(0, ELEMENT_COUNT);
         let initial_ids = tree.snapshot().element_ids();
         assert_eq!(initial_ids.len(), ELEMENT_COUNT);
-        assert_eq!(
-            initial_ids.iter().copied().collect::<BTreeSet<_>>().len(),
-            ELEMENT_COUNT
-        );
+        assert_eq!(initial_ids.iter().copied().collect::<BTreeSet<_>>().len(), ELEMENT_COUNT);
 
         for mutation in [
             RandomizedChildMutation::Color,
@@ -3774,10 +3363,7 @@ mod tests {
 
         tree.reorder_child();
         let reordered_ids = tree.snapshot().element_ids();
-        assert_eq!(
-            reordered_ids.iter().copied().collect::<BTreeSet<_>>(),
-            initial_ids.iter().copied().collect()
-        );
+        assert_eq!(reordered_ids.iter().copied().collect::<BTreeSet<_>>(), initial_ids.iter().copied().collect());
 
         tree.insert_child();
         let inserted_ids = tree.snapshot().element_ids();
@@ -3787,27 +3373,18 @@ mod tests {
 
         tree.remove_child();
         let remaining_ids = tree.snapshot().element_ids();
-        assert_eq!(
-            remaining_ids.iter().copied().collect::<BTreeSet<_>>().len(),
-            remaining_ids.len()
-        );
+        assert_eq!(remaining_ids.iter().copied().collect::<BTreeSet<_>>().len(), remaining_ids.len());
         assert!(remaining_ids.iter().all(|id| inserted_id_set.contains(id)));
     }
 
     #[gpui::test]
-    fn randomized_entities_and_work_counters_support_incremental_benchmarks(
-        cx: &mut TestAppContext,
-    ) {
+    fn randomized_entities_and_work_counters_support_incremental_benchmarks(cx: &mut TestAppContext) {
         let config = RandomizedElementTreeConfig::new(0, 16)
             .with_topology(RandomizedElementTreeTopology::Wide)
             .with_entity_density(1.0)
             .with_handler_density(1.0);
-        let window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
-        let root = window
-            .root(cx)
-            .expect("randomized tree window should have a root");
+        let window = cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::new_with_config(config, cx));
+        let root = window.root(cx).expect("randomized tree window should have a root");
         let window = AnyWindowHandle::from(window);
 
         draw_window(window, cx);
@@ -3831,11 +3408,7 @@ mod tests {
         assert!(incremental_counters.entity_render_count() >= 1);
         assert!(incremental_counters.element_render_count() >= 1);
         assert!(incremental_counters.handler_registration_count() >= 2);
-        assert!(
-            incremental_counters
-                .rendered_entity_ids()
-                .contains(&element_id)
-        );
+        assert!(incremental_counters.rendered_entity_ids().contains(&element_id));
 
         cx.update_window(window, |_, window, _| window.remove_window())
             .expect("randomized tree window should remain open until the case completes");
@@ -3855,19 +3428,14 @@ mod tests {
         }
         run_render_equivalence_case(
             cx,
-            RandomizedElementTreeConfig::new(seed, 0)
-                .with_entity_density(0.2)
-                .with_handler_density(0.2),
+            RandomizedElementTreeConfig::new(seed, 0).with_entity_density(0.2).with_handler_density(0.2),
         );
     }
 
     fn run_render_equivalence_case(cx: &mut TestAppContext, config: RandomizedElementTreeConfig) {
-        let persistent_window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
-        let persistent_root = persistent_window
-            .root(cx)
-            .expect("randomized tree window should have a root");
+        let persistent_window =
+            cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::new_with_config(config, cx));
+        let persistent_root = persistent_window.root(cx).expect("randomized tree window should have a root");
         let persistent_window = AnyWindowHandle::from(persistent_window);
 
         assert_matches_reference(&persistent_root, persistent_window, cx, config, None);
@@ -3879,13 +3447,7 @@ mod tests {
                 _ => tree.apply_random_mutation(cx),
             });
 
-            assert_matches_reference(
-                &persistent_root,
-                persistent_window,
-                cx,
-                config,
-                Some((mutation_index, mutation)),
-            );
+            assert_matches_reference(&persistent_root, persistent_window, cx, config, Some((mutation_index, mutation)));
         }
 
         cx.update_window(persistent_window, |_, window, _| window.remove_window())
@@ -3900,10 +3462,7 @@ mod tests {
         mutation: Option<(usize, RandomizedElementTreeMutation)>,
     ) {
         let snapshot = persistent_root.read_with(cx, |tree, _| tree.snapshot());
-        let expected_element_ids = snapshot
-            .keyed_element_ids()
-            .into_iter()
-            .collect::<BTreeSet<_>>();
+        let expected_element_ids = snapshot.keyed_element_ids().into_iter().collect::<BTreeSet<_>>();
         let persistent_scene = draw_window(persistent_window, cx);
         assert_eq!(
             persistent_scene.element_ids, expected_element_ids,
@@ -3918,13 +3477,9 @@ mod tests {
         );
     }
 
-    fn draw_fresh_reference(
-        snapshot: RandomizedElementTreeSnapshot,
-        cx: &mut TestAppContext,
-    ) -> SceneSnapshot {
-        let reference_window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-            RandomizedElementTree::from_snapshot_with_entities(snapshot, cx)
-        });
+    fn draw_fresh_reference(snapshot: RandomizedElementTreeSnapshot, cx: &mut TestAppContext) -> SceneSnapshot {
+        let reference_window =
+            cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::from_snapshot_with_entities(snapshot, cx));
         let reference_window = AnyWindowHandle::from(reference_window);
         let scene = draw_window(reference_window, cx);
         cx.update_window(reference_window, |_, window, _| window.remove_window())
@@ -3937,15 +3492,10 @@ mod tests {
         let config = RandomizedElementTreeConfig::oracle(0)
             .with_topology(RandomizedElementTreeTopology::Wide)
             .with_hover_styles(false);
-        let window = cx.open_window(WINDOW_SIZE, |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
+        let window = cx.open_window(WINDOW_SIZE, |_, cx| RandomizedElementTree::new_with_config(config, cx));
         let root = window.root(cx).unwrap();
         let window = AnyWindowHandle::from(window);
-        for (step, kind) in RandomizedElementTreeMutationKind::ALL
-            .into_iter()
-            .enumerate()
-        {
+        for (step, kind) in RandomizedElementTreeMutationKind::ALL.into_iter().enumerate() {
             let mutation = root.update(cx, |tree, cx| tree.apply_mutation(kind, cx));
             assert_matches_reference(&root, window, cx, config, Some((step, mutation)));
             // Don't leave the rest of the coverage pass behind an invisible root.
@@ -3954,23 +3504,18 @@ mod tests {
                 draw_window(window, cx);
             }
         }
-        cx.update_window(window, |_, window, _| window.remove_window())
-            .unwrap();
+        cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
     }
 
     #[gpui::test]
     fn controls_exercise_input_and_paint(cx: &mut TestAppContext) {
         let config = RandomizedElementTreeConfig::controls(0, 256);
-        let window = cx.open_window(WINDOW_SIZE, |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
+        let window = cx.open_window(WINDOW_SIZE, |_, cx| RandomizedElementTree::new_with_config(config, cx));
         let root = window.root(cx).unwrap();
         let window = AnyWindowHandle::from(window);
         let initial = draw_window(window, cx);
         assert!(
-            initial.counts.paths > 0
-                && initial.counts.monochrome_sprites > 0
-                && initial.counts.polychrome_sprites > 0
+            initial.counts.paths > 0 && initial.counts.monochrome_sprites > 0 && initial.counts.polychrome_sprites > 0
         );
         assert!(!initial.frame.tabs.is_empty());
         assert!(!initial.frame.dispatch.is_empty());
@@ -3984,8 +3529,7 @@ mod tests {
             match step {
                 1 => {
                     cx.run_until_parked();
-                    cx.dispatcher
-                        .advance_clock(std::time::Duration::from_millis(600));
+                    cx.dispatcher.advance_clock(std::time::Duration::from_millis(600));
                     cx.run_until_parked();
                     let hovered = draw_window(window, cx);
                     assert!(!hovered.frame.tooltips.is_empty());
@@ -3997,9 +3541,9 @@ mod tests {
                     assert!(focus.is_some());
                 }
                 7 => assert_ne!(frame.frame.focus, focus),
-                8 => assert!(root.read_with(cx, |tree, _| {
-                    tree.scroll_handles.borrow()[&u64::MAX].offset().y < px(0.)
-                })),
+                8 => assert!(
+                    root.read_with(cx, |tree, _| { tree.scroll_handles.borrow()[&u64::MAX].offset().y < px(0.) })
+                ),
                 11 => assert!(frame.frame.tooltips.is_empty()),
                 _ => {}
             }
@@ -4010,8 +3554,7 @@ mod tests {
         });
         draw_window(window, cx);
         assert!(root.read_with(cx, |tree, _| tree.work_counters().entity_render_count() > 1));
-        cx.update_window(window, |_, window, _| window.remove_window())
-            .unwrap();
+        cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
     }
 
     #[gpui::test(iterations = 2)]
@@ -4023,8 +3566,7 @@ mod tests {
     #[gpui::test(iterations = 2)]
     #[ignore = "cached entity replay is not yet reliable"]
     fn cached_controls_match_forced_refresh(mut rng: StdRng, cx: &mut TestAppContext) {
-        let config =
-            RandomizedElementTreeConfig::controls(rng.random(), 128).with_cached_views(true);
+        let config = RandomizedElementTreeConfig::controls(rng.random(), 128).with_cached_views(true);
         compare_frames(config, FrameDriver::WhenDirty, &mut rng, cx);
     }
 
@@ -4035,26 +3577,23 @@ mod tests {
         cx: &mut TestAppContext,
         seed: u64,
         #[strategy = 1usize..33] count: usize,
-        #[strategy = prop::collection::vec(0usize..RandomizedElementTreeMutationKind::ALL.len(), 1..25)]
-        mutations: Vec<usize>,
+        #[strategy = prop::collection::vec(0usize..RandomizedElementTreeMutationKind::ALL.len(), 1..25)] mutations: Vec<
+            usize,
+        >,
     ) {
         let config = RandomizedElementTreeConfig::new(seed, count)
             .with_entity_density(0.6)
             .with_handler_density(0.3)
             .with_paint(TreePaint::Oracle);
-        let window = cx.open_window(WINDOW_SIZE, |_, cx| {
-            RandomizedElementTree::new_with_config(config, cx)
-        });
+        let window = cx.open_window(WINDOW_SIZE, |_, cx| RandomizedElementTree::new_with_config(config, cx));
         let root = window.root(cx).unwrap();
         let window = AnyWindowHandle::from(window);
         for (step, mutation) in mutations.into_iter().enumerate() {
-            let applied = root.update(cx, |tree, cx| {
-                tree.apply_mutation(RandomizedElementTreeMutationKind::ALL[mutation], cx)
-            });
+            let applied =
+                root.update(cx, |tree, cx| tree.apply_mutation(RandomizedElementTreeMutationKind::ALL[mutation], cx));
             assert_matches_reference(&root, window, cx, config, Some((step, applied)));
         }
-        cx.update_window(window, |_, window, _| window.remove_window())
-            .unwrap();
+        cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
     }
 
     /// Keep both windows alive so scroll state survives.
@@ -4088,12 +3627,7 @@ mod tests {
 
     #[gpui::test(iterations = 2, seeds(29))]
     fn workspace_frames_match_forced_refresh(mut rng: StdRng, cx: &mut TestAppContext) {
-        compare_frames(
-            RandomizedElementTreeConfig::workspace(rng.random(), 64),
-            FrameDriver::WhenDirty,
-            &mut rng,
-            cx,
-        );
+        compare_frames(RandomizedElementTreeConfig::workspace(rng.random(), 64), FrameDriver::WhenDirty, &mut rng, cx);
     }
 
     #[gpui::test(seed = 29)]
@@ -4145,9 +3679,7 @@ mod tests {
         let mut apps = [cx, &mut reference];
         let windows = apps.each_mut().map(|cx| {
             explicit_frames(cx);
-            let window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-                RandomizedElementTree::new_with_config(config, cx)
-            });
+            let window = cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::new_with_config(config, cx));
             let root = window.root(*cx).unwrap();
             (AnyWindowHandle::from(window), root)
         });
@@ -4166,12 +3698,9 @@ mod tests {
             // after hover entry, before either window handles the next press.
             if config.paint == TreePaint::Controls && step == 2 {
                 apps[0].run_until_parked();
-                apps[0]
-                    .dispatcher
-                    .advance_clock(std::time::Duration::from_millis(600));
+                apps[0].dispatcher.advance_clock(std::time::Duration::from_millis(600));
                 apps[0].run_until_parked();
-                let [hovered, refreshed] =
-                    [0, 1].map(|index| observe_frame(apps[index], windows[index].0, index == 1));
+                let [hovered, refreshed] = [0, 1].map(|index| observe_frame(apps[index], windows[index].0, index == 1));
                 assert!(hovered.0.frame.tooltips.contains(&true));
                 assert_eq!(hovered, refreshed, "tooltip frame for {config:?}");
             }
@@ -4189,9 +3718,7 @@ mod tests {
                     let kind = kinds[rng.random_range(0..kinds.len())];
                     // The bounded cached-only test isolates ordinary reuse. The
                     // strict test above also exercises visibility and group hover.
-                    if driver == FrameDriver::CachedUpdates
-                        && matches!(kind, RootVisibility | ChildVisibility)
-                    {
+                    if driver == FrameDriver::CachedUpdates && matches!(kind, RootVisibility | ChildVisibility) {
                         Some(ChildColor)
                     } else {
                         Some(kind)
@@ -4274,26 +3801,16 @@ mod tests {
                     actual.0.frame.mouse_listeners,
                     expected.0.frame.mouse_listeners,
                     actual.0.element_ids == expected.0.element_ids,
-                    (
-                        &actual.0.frame.deferred_hitboxes,
-                        &expected.0.frame.deferred_hitboxes,
-                    ),
-                    first_diff(
-                        &actual.0.frame.cursor_styles,
-                        &expected.0.frame.cursor_styles,
-                    ),
+                    (&actual.0.frame.deferred_hitboxes, &expected.0.frame.deferred_hitboxes,),
+                    first_diff(&actual.0.frame.cursor_styles, &expected.0.frame.cursor_styles,),
                     first_diff(&actual.0.frame.tooltips, &expected.0.frame.tooltips),
-                    first_diff(
-                        &actual.0.frame.input_handlers,
-                        &expected.0.frame.input_handlers,
-                    ),
+                    first_diff(&actual.0.frame.input_handlers, &expected.0.frame.input_handlers,),
                     first_diff(&actual.0.frame.images, &expected.0.frame.images)
                 );
             }
         }
         for (cx, (window, _)) in apps.into_iter().zip(windows) {
-            cx.update_window(window, |_, window, _| window.remove_window())
-                .unwrap();
+            cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
         }
         reference.quit();
     }
@@ -4320,12 +3837,8 @@ mod tests {
             .with_handler_density(0.2)
             .with_cached_views(cached_views);
         let [cached, uncached] = [(); 2].map(|()| {
-            let window = cx.open_window(WINDOW_SIZE, move |_, cx| {
-                RandomizedElementTree::new_with_config(config, cx)
-            });
-            let root = window
-                .root(cx)
-                .expect("randomized tree window should have a root");
+            let window = cx.open_window(WINDOW_SIZE, move |_, cx| RandomizedElementTree::new_with_config(config, cx));
+            let root = window.root(cx).expect("randomized tree window should have a root");
             (AnyWindowHandle::from(window), root)
         });
 
@@ -4333,16 +3846,11 @@ mod tests {
         for step in 0..48 {
             let change = rng.random_range(0..100);
             let mutation = mutations[rng.random_range(0..mutations.len())];
-            let window_size = size(
-                px(rng.random_range(200.0..1400.0)),
-                px(rng.random_range(150.0..1000.0)),
-            );
+            let window_size = size(px(rng.random_range(200.0..1400.0)), px(rng.random_range(150.0..1000.0)));
             let rem_size = px(rng.random_range(8.0..24.0));
             let scale_factor = [1.0, 1.25, 1.5, 2.0, 2.5][rng.random_range(0..5)];
-            let mouse_position = point(
-                px(rng.random_range(0.0..WINDOW_SIZE.width.0)),
-                px(rng.random_range(0.0..WINDOW_SIZE.height.0)),
-            );
+            let mouse_position =
+                point(px(rng.random_range(0.0..WINDOW_SIZE.width.0)), px(rng.random_range(0.0..WINDOW_SIZE.height.0)));
             for (window, root) in [&cached, &uncached] {
                 match change {
                     0..60 => {
@@ -4354,9 +3862,7 @@ mod tests {
                         .update_window(*window, |_, window, _| window.set_rem_size(rem_size))
                         .expect("window should remain open"),
                     82..88 => cx
-                        .update_window(*window, |_, window, _| {
-                            window.set_scale_factor(scale_factor)
-                        })
+                        .update_window(*window, |_, window, _| window.set_scale_factor(scale_factor))
                         .expect("window should remain open"),
                     88..94 => {
                         cx.update_window(*window, |_, window, cx| {
@@ -4379,19 +3885,10 @@ mod tests {
             let [cached_frame, uncached_frame] =
                 [&cached, &uncached].map(|(window, _)| draw_window_with_hitboxes(*window, cx));
             if cached_frame != uncached_frame {
-                let first_quad_diff = cached_frame
-                    .0
-                    .quads
-                    .iter()
-                    .zip(&uncached_frame.0.quads)
-                    .enumerate()
-                    .find(|(_, (a, b))| a != b);
-                let first_hitbox_diff = cached_frame
-                    .1
-                    .iter()
-                    .zip(&uncached_frame.1)
-                    .enumerate()
-                    .find(|(_, (a, b))| a != b);
+                let first_quad_diff =
+                    cached_frame.0.quads.iter().zip(&uncached_frame.0.quads).enumerate().find(|(_, (a, b))| a != b);
+                let first_hitbox_diff =
+                    cached_frame.1.iter().zip(&uncached_frame.1).enumerate().find(|(_, (a, b))| a != b);
                 panic!(
                     "cached layout diverged at step {step} (change {change}, mutation {mutation:?}, \
                      scale_factor {scale_factor}, rem_size {rem_size:?}) for {config:?}\n\

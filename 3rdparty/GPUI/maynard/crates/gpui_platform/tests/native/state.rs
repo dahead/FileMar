@@ -25,13 +25,7 @@ async fn fullscreen_restores_windowed_bounds(cx: &mut AsyncApp) {
         )
         .await;
         let (fullscreen, frame, saved) = handle
-            .update(cx, |_, window, _| {
-                (
-                    window.is_fullscreen(),
-                    window.bounds(),
-                    window.window_bounds(),
-                )
-            })
+            .update(cx, |_, window, _| (window.is_fullscreen(), window.bounds(), window.window_bounds()))
             .unwrap();
         assert_eq!(fullscreen, entering);
         if entering {
@@ -48,14 +42,9 @@ async fn fullscreen_restores_windowed_bounds(cx: &mut AsyncApp) {
                 #[cfg(target_os = "windows")]
                 assert_eq!(restore.origin, initial.origin);
             }
-            handle
-                .update(cx, |_, window, _| window.set_bounds(initial, None))
-                .unwrap();
+            handle.update(cx, |_, window, _| window.set_bounds(initial, None)).unwrap();
             cx.foreground_executor().spawn(async {}).await;
-            assert_eq!(
-                handle.update(cx, |_, window, _| window.bounds()).unwrap(),
-                frame
-            );
+            assert_eq!(handle.update(cx, |_, window, _| window.bounds()).unwrap(), frame);
         } else {
             assert_eq!(frame.size, initial.size);
             #[cfg(target_os = "windows")]
@@ -99,9 +88,7 @@ async fn zoom_twice_restores_the_windowed_frame(cx: &mut AsyncApp) -> Completion
     let restored = change_bounds(
         handle,
         |window| window.zoom_window(),
-        move |window| {
-            (!window.is_maximized() && window.bounds() == initial).then(|| window.window_bounds())
-        },
+        move |window| (!window.is_maximized() && window.bounds() == initial).then(|| window.window_bounds()),
         cx,
     )
     .await;
@@ -111,27 +98,20 @@ async fn zoom_twice_restores_the_windowed_frame(cx: &mut AsyncApp) -> Completion
 
 #[cfg(not(target_os = "macos"))]
 mod minimization {
-    use super::{
-        AsyncApp, Completion, EmptyView, WindowHandle, maximize, open_managed_window, test,
-    };
+    use super::{AsyncApp, Completion, EmptyView, WindowHandle, maximize, open_managed_window, test};
     use crate::transition::wait_for_visibility;
     use futures::channel::oneshot;
     use gpui::WindowVisibility;
     async fn minimize(handle: WindowHandle<EmptyView>, cx: &mut AsyncApp) {
-        handle
-            .update(cx, |_, window, _| window.minimize_window())
-            .unwrap();
+        handle.update(cx, |_, window, _| window.minimize_window()).unwrap();
         wait_for_visibility(handle, WindowVisibility::Hidden, cx).await;
     }
 
     async fn minimize_and_reactivate(handle: WindowHandle<EmptyView>, cx: &mut AsyncApp) {
-        let (initial, was_maximized) = handle
-            .update(cx, |_, window, _| (window.bounds(), window.is_maximized()))
-            .unwrap();
+        let (initial, was_maximized) =
+            handle.update(cx, |_, window, _| (window.bounds(), window.is_maximized())).unwrap();
         minimize(handle, cx).await;
-        handle
-            .update(cx, |_, window, _| window.activate_window())
-            .unwrap();
+        handle.update(cx, |_, window, _| window.activate_window()).unwrap();
         // The OS may deny foreground focus. Check presentation, not focus stealing.
         wait_for_visibility(handle, WindowVisibility::Visible, cx).await;
         let (send, frame) = oneshot::channel();
@@ -148,13 +128,9 @@ mod minimization {
     }
 
     #[test(window_manager)]
-    async fn activation_restores_a_minimized_window_and_resumes_frames(
-        cx: &mut AsyncApp,
-    ) -> Completion {
+    async fn activation_restores_a_minimized_window_and_resumes_frames(cx: &mut AsyncApp) -> Completion {
         if cx.update(|cx| cx.compositor_name() == "Wayland") {
-            return Completion::ignored_with(
-                "Wayland has no minimized-state acknowledgement or unminimize request",
-            );
+            return Completion::ignored_with("Wayland has no minimized-state acknowledgement or unminimize request");
         }
         let handle = open_managed_window(cx).await;
         minimize_and_reactivate(handle, cx).await;

@@ -20,10 +20,7 @@ impl TestClock {
         // 2025-07-01T23:59:58Z
         const START_TIME_UNIX_SECS: u64 = 1_751_414_398;
         let utc_now = SystemTime::UNIX_EPOCH + Duration::from_secs(START_TIME_UNIX_SECS);
-        Self(Mutex::new(TestClockState {
-            now: Instant::now(),
-            utc_now,
-        }))
+        Self(Mutex::new(TestClockState { now: Instant::now(), utc_now }))
     }
 
     pub fn set_utc_now(&self, now: SystemTime) {

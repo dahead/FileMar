@@ -1,8 +1,7 @@
 use crate::{
-    AnyElement, AnyImageCache, App, Bounds, DefiniteLength, Element, ElementId, Entity,
-    GlobalElementId, Hitbox, ImageCache, ImageSource, InspectorElementId, InteractiveElement,
-    Interactivity, LayoutId, Length, ObjectFit, Pixels, Stateful, StatefulInteractiveElement,
-    StyleRefinement, Styled, Task, Window, px,
+    AnyElement, AnyImageCache, App, Bounds, DefiniteLength, Element, ElementId, Entity, GlobalElementId, Hitbox,
+    ImageCache, ImageSource, InspectorElementId, InteractiveElement, Interactivity, LayoutId, Length, ObjectFit,
+    Pixels, Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Task, Window, px,
 };
 use gpui_scheduler::Instant;
 use gpui_util::ResultExt;
@@ -24,12 +23,7 @@ pub struct ImageStyle {
 
 impl Default for ImageStyle {
     fn default() -> Self {
-        Self {
-            grayscale: false,
-            object_fit: ObjectFit::Contain,
-            loading: None,
-            fallback: None,
-        }
+        Self { grayscale: false, object_fit: ObjectFit::Contain, loading: None, fallback: None }
     }
 }
 
@@ -88,22 +82,13 @@ pub struct Img {
 /// Create a new image element.
 #[track_caller]
 pub fn img(source: impl Into<ImageSource>) -> Img {
-    Img {
-        interactivity: Interactivity::new(),
-        source: source.into(),
-        style: ImageStyle::default(),
-        image_cache: None,
-    }
+    Img { interactivity: Interactivity::new(), source: source.into(), style: ImageStyle::default(), image_cache: None }
 }
 
 impl Img {
     /// Extensions supported by this application's decoder and SVG renderer.
     pub fn extensions_for(cx: &App) -> impl Iterator<Item = &'static str> {
-        cx.image_decoder()
-            .extensions()
-            .iter()
-            .copied()
-            .chain(std::iter::once("svg"))
+        cx.image_decoder().extensions().iter().copied().chain(std::iter::once("svg"))
     }
 
     /// Legacy extension list for the built-in decoder.
@@ -129,10 +114,7 @@ impl Img {
     /// while ensuring a default behavior when no cache is explicitly specified.
     #[inline]
     pub fn image_cache<I: ImageCache>(self, image_cache: &Entity<I>) -> Self {
-        Self {
-            image_cache: Some(image_cache.clone().into()),
-            ..self
-        }
+        Self { image_cache: Some(image_cache.clone().into()), ..self }
     }
 }
 
@@ -182,28 +164,17 @@ impl Element for Img {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let mut layout_state = ImgLayoutState {
-            frame_index: 0,
-            replacement: None,
-        };
+        let mut layout_state = ImgLayoutState { frame_index: 0, replacement: None };
 
         window.with_optional_element_state(global_id, |state, window| {
             let mut state = state.map(|state| {
-                state.unwrap_or(ImgState {
-                    frame_index: 0,
-                    last_frame_time: None,
-                    started_loading: None,
-                })
+                state.unwrap_or(ImgState { frame_index: 0, last_frame_time: None, started_loading: None })
             });
 
             let mut frame_index = state.as_ref().map(|state| state.frame_index).unwrap_or(0);
 
-            let layout_id = self.interactivity.request_layout(
-                global_id,
-                inspector_id,
-                window,
-                cx,
-                |mut style, window, cx| {
+            let layout_id =
+                self.interactivity.request_layout(global_id, inspector_id, window, cx, |mut style, window, cx| {
                     let mut replacement_id = None;
 
                     let cache = window.resolve_image_cache(self.image_cache.as_ref());
@@ -219,14 +190,11 @@ impl Element for Img {
                                         let current_time = Instant::now();
                                         if let Some(last_frame_time) = state.last_frame_time {
                                             let elapsed = current_time - last_frame_time;
-                                            let frame_duration =
-                                                data.frame_duration(state.frame_index);
+                                            let frame_duration = data.frame_duration(state.frame_index);
 
                                             if elapsed >= frame_duration {
-                                                state.frame_index =
-                                                    (state.frame_index + 1) % frame_count;
-                                                state.last_frame_time =
-                                                    Some(current_time - (elapsed - frame_duration));
+                                                state.frame_index = (state.frame_index + 1) % frame_count;
+                                                state.last_frame_time = Some(current_time - (elapsed - frame_duration));
                                             }
                                         } else {
                                             state.last_frame_time = Some(current_time);
@@ -246,8 +214,7 @@ impl Element for Img {
                             // With one dimension and an explicit ratio, leave the other
                             // dimension automatic so layout can resolve it against the parent.
                             let use_intrinsic_size = style.aspect_ratio.is_none()
-                                || (style.size.width == Length::Auto
-                                    && style.size.height == Length::Auto);
+                                || (style.size.width == Length::Auto && style.size.height == Length::Auto);
                             if style.aspect_ratio.is_none() {
                                 style.aspect_ratio = Some(image_size.width / image_size.height);
                             }
@@ -257,13 +224,12 @@ impl Element for Img {
                                     Length::Definite(DefiniteLength::Absolute(abs_length)) => {
                                         let height_px = abs_length.to_pixels(window.rem_size());
                                         Length::Definite(
-                                            px(image_size.width.0 * height_px.0
-                                                / image_size.height.0)
-                                            .into(),
+                                            px(image_size.width.0 * height_px.0 / image_size.height.0).into(),
                                         )
                                     }
-                                    Length::Definite(DefiniteLength::Fraction(_))
-                                    | Length::Auto => Length::Definite(image_size.width.into()),
+                                    Length::Definite(DefiniteLength::Fraction(_)) | Length::Auto => {
+                                        Length::Definite(image_size.width.into())
+                                    }
                                 };
                             }
 
@@ -272,13 +238,12 @@ impl Element for Img {
                                     Length::Definite(DefiniteLength::Absolute(abs_length)) => {
                                         let width_px = abs_length.to_pixels(window.rem_size());
                                         Length::Definite(
-                                            px(image_size.height.0 * width_px.0
-                                                / image_size.width.0)
-                                            .into(),
+                                            px(image_size.height.0 * width_px.0 / image_size.width.0).into(),
                                         )
                                     }
-                                    Length::Definite(DefiniteLength::Fraction(_))
-                                    | Length::Auto => Length::Definite(image_size.height.into()),
+                                    Length::Definite(DefiniteLength::Fraction(_)) | Length::Auto => {
+                                        Length::Definite(image_size.height.into())
+                                    }
                                 };
                             }
 
@@ -326,8 +291,7 @@ impl Element for Img {
                     }
 
                     window.request_layout(style, replacement_id, cx)
-                },
-            );
+                });
 
             layout_state.frame_index = frame_index;
 
@@ -372,39 +336,21 @@ impl Element for Img {
         cx: &mut App,
     ) {
         let source = self.source.clone();
-        self.interactivity.paint(
-            global_id,
-            inspector_id,
-            bounds,
-            hitbox.as_ref(),
-            window,
-            cx,
-            |style, window, cx| {
-                let cache = window.resolve_image_cache(self.image_cache.as_ref());
-                if let Some(Ok(data)) = source.use_data(cache, window, cx) {
-                    if data.frame_count() == 0 {
-                        return;
-                    }
-                    let new_bounds = self
-                        .style
-                        .object_fit
-                        .get_bounds(bounds, data.size(layout_state.frame_index));
-                    let corner_radii = style.corner_radii.to_pixels(window.rem_size());
-                    window
-                        .paint_image(
-                            bounds,
-                            new_bounds,
-                            corner_radii,
-                            data,
-                            layout_state.frame_index,
-                            self.style.grayscale,
-                        )
-                        .log_err();
-                } else if let Some(replacement) = &mut layout_state.replacement {
-                    replacement.paint(window, cx);
+        self.interactivity.paint(global_id, inspector_id, bounds, hitbox.as_ref(), window, cx, |style, window, cx| {
+            let cache = window.resolve_image_cache(self.image_cache.as_ref());
+            if let Some(Ok(data)) = source.use_data(cache, window, cx) {
+                if data.frame_count() == 0 {
+                    return;
                 }
-            },
-        )
+                let new_bounds = self.style.object_fit.get_bounds(bounds, data.size(layout_state.frame_index));
+                let corner_radii = style.corner_radii.to_pixels(window.rem_size());
+                window
+                    .paint_image(bounds, new_bounds, corner_radii, data, layout_state.frame_index, self.style.grayscale)
+                    .log_err();
+            } else if let Some(replacement) = &mut layout_state.replacement {
+                replacement.paint(window, cx);
+            }
+        })
     }
 }
 
@@ -427,8 +373,8 @@ mod tests {
     use super::*;
     use crate::RenderImage;
     use crate::{
-        AppContext as _, Context, Corners, DevicePixels, IntoElement, ParentElement as _, Render,
-        Size, TestAppContext, canvas, div, point, px, relative, size,
+        AppContext as _, Context, Corners, DevicePixels, IntoElement, ParentElement as _, Render, Size, TestAppContext,
+        canvas, div, point, px, relative, size,
     };
     use std::sync::Arc;
 
@@ -460,17 +406,14 @@ mod tests {
 
     #[gpui::test]
     fn zero_frame_image_does_not_panic_on_paint(cx: &mut TestAppContext) {
-        cx.add_empty_window()
-            .draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, _| {
-                img(ImageSource::Render(test_image(0))).into_any_element()
-            });
+        cx.add_empty_window().draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, _| {
+            img(ImageSource::Render(test_image(0))).into_any_element()
+        });
     }
 
     fn test_svg_image(cx: &TestAppContext) -> Arc<RenderImage> {
         let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="4" y="4" width="16" height="16" fill="#f00"/></svg>"##;
-        cx.read(App::svg_renderer)
-            .render_single_frame(svg, 1.0)
-            .expect("test SVG should render")
+        cx.read(App::svg_renderer).render_single_frame(svg, 1.0).expect("test SVG should render")
     }
 
     #[gpui::test]
@@ -486,13 +429,8 @@ mod tests {
             </defs><rect width="8" height="8" mask="url(#a)"/>"#
             ),
         ] {
-            let svg = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">{content}</svg>"#
-            );
-            let image = cx
-                .read(App::svg_renderer)
-                .render_single_frame(svg.as_bytes(), 1.)
-                .unwrap();
+            let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">{content}</svg>"#);
+            let image = cx.read(App::svg_renderer).render_single_frame(svg.as_bytes(), 1.).unwrap();
             let window = cx.add_empty_window();
             window.simulate_scale_factor_change(1.);
             window.update(|window, cx| {
@@ -518,10 +456,7 @@ mod tests {
     impl Render for SvgImageView {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div().flex().children(self.sizes.iter().map(|&size| {
-                img(ImageSource::Render(self.image.clone()))
-                    .w(size.width)
-                    .h(size.height)
-                    .object_fit(ObjectFit::Fill)
+                img(ImageSource::Render(self.image.clone())).w(size.width).h(size.height).object_fit(ObjectFit::Fill)
             }))
         }
     }
@@ -532,33 +467,22 @@ mod tests {
         let window = cx.add_empty_window();
         window.simulate_scale_factor_change(4.);
         window.update(|window, cx| {
-            window.replace_root(cx, |_, _| SvgImageView {
-                image,
-                sizes: vec![size(px(1280.), px(1280.))],
-            });
+            window.replace_root(cx, |_, _| SvgImageView { image, sizes: vec![size(px(1280.), px(1280.))] });
             window.draw(cx).clear(cx);
         });
         window.run_until_parked();
         window.update(|window, _| {
             let sprite = window.rendered_frame.scene.polychrome_sprites[0];
-            assert_eq!(
-                sprite.bounds.size.map(DevicePixels::from),
-                size(DevicePixels(5120), DevicePixels(5120))
-            );
-            assert_eq!(
-                sprite.tile.bounds.size,
-                size(DevicePixels(4096), DevicePixels(4096))
-            );
+            assert_eq!(sprite.bounds.size.map(DevicePixels::from), size(DevicePixels(5120), DevicePixels(5120)));
+            assert_eq!(sprite.tile.bounds.size, size(DevicePixels(4096), DevicePixels(4096)));
         });
     }
 
     #[gpui::test]
     fn thin_svg_image_still_paints_when_capped(cx: &mut TestAppContext) {
         let image = test_svg_image(cx);
-        let (_, window) = cx.add_window_view(|_, _| SvgImageView {
-            image: image.clone(),
-            sizes: vec![size(px(1.), px(10_000.))],
-        });
+        let (_, window) =
+            cx.add_window_view(|_, _| SvgImageView { image: image.clone(), sizes: vec![size(px(1.), px(10_000.))] });
         window.run_until_parked();
         window.update(|window, cx| {
             window.draw(cx).clear(cx);
@@ -570,14 +494,9 @@ mod tests {
     #[gpui::test]
     fn svg_image_reuses_nine_sizes_per_window(cx: &mut TestAppContext) {
         let image = test_svg_image(cx);
-        let sizes: Vec<_> = (12..21)
-            .map(|width| size(px(width as f32), px(width as f32)))
-            .collect();
+        let sizes: Vec<_> = (12..21).map(|width| size(px(width as f32), px(width as f32))).collect();
         for scale in [1., 2.] {
-            let (_, window) = cx.add_window_view(|_, _| SvgImageView {
-                image: image.clone(),
-                sizes: sizes.clone(),
-            });
+            let (_, window) = cx.add_window_view(|_, _| SvgImageView { image: image.clone(), sizes: sizes.clone() });
             window.simulate_scale_factor_change(scale);
             window.run_until_parked();
             let mut tiles = || {
@@ -589,10 +508,7 @@ mod tests {
                         .polychrome_sprites
                         .iter()
                         .map(|sprite| {
-                            assert_eq!(
-                                sprite.tile.bounds.size,
-                                sprite.bounds.size.map(DevicePixels::from)
-                            );
+                            assert_eq!(sprite.tile.bounds.size, sprite.bounds.size.map(DevicePixels::from));
                             (sprite.tile.texture_id, sprite.tile.bounds)
                         })
                         .collect::<Vec<_>>()
@@ -607,10 +523,8 @@ mod tests {
     #[gpui::test]
     fn dropping_svg_image_drops_its_painted_rasters(cx: &mut TestAppContext) {
         let image = test_svg_image(cx);
-        let (view, window) = cx.add_window_view(|_, _| SvgImageView {
-            image: image.clone(),
-            sizes: vec![size(px(40.), px(40.))],
-        });
+        let (view, window) =
+            cx.add_window_view(|_, _| SvgImageView { image: image.clone(), sizes: vec![size(px(40.), px(40.))] });
         window.run_until_parked();
         window.update(|window, cx| {
             window.draw(cx).clear(cx);
@@ -649,14 +563,7 @@ mod tests {
                             move |_, _, window, _| {
                                 for clip in [image_bounds, bounds] {
                                     window
-                                        .paint_image(
-                                            clip,
-                                            image_bounds,
-                                            Corners::default(),
-                                            image.clone(),
-                                            0,
-                                            false,
-                                        )
+                                        .paint_image(clip, image_bounds, Corners::default(), image.clone(), 0, false)
                                         .unwrap();
                                 }
                             },
@@ -678,31 +585,20 @@ mod tests {
 
                 let [image_left, image_top, ..] = snap(image_bounds, scale_factor);
                 let [left, top, right, bottom] = snap(bounds, scale_factor);
-                assert_eq!(
-                    clipped.bounds.origin.map(|value| value.0 as i32),
-                    point(left, top),
-                );
+                assert_eq!(clipped.bounds.origin.map(|value| value.0 as i32), point(left, top),);
                 let crop = (
                     clipped.tile.bounds.origin.x.0 - full_tile.origin.x.0,
                     clipped.tile.bounds.origin.y.0 - full_tile.origin.y.0,
                     clipped.tile.bounds.size.width.0,
                     clipped.tile.bounds.size.height.0,
                 );
-                let expected = (
-                    left - image_left,
-                    top - image_top,
-                    right - left,
-                    bottom - top,
-                );
+                let expected = (left - image_left, top - image_top, right - left, bottom - top);
                 if crop != expected {
                     misaligned.push((scale_factor, x, y, width, crop, expected));
                 }
             }
         }
-        assert!(
-            misaligned.is_empty(),
-            "(scale, x, y, width, crop, expected) not texel for texel: {misaligned:?}"
-        );
+        assert!(misaligned.is_empty(), "(scale, x, y, width, crop, expected) not texel for texel: {misaligned:?}");
     }
 
     #[gpui::test]
@@ -710,36 +606,19 @@ mod tests {
         let window = cx.add_empty_window();
         let image = test_image_with_size(200, 100);
         window.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, _| {
-            img(ImageSource::Render(image.clone()))
-                .size_full()
-                .object_fit(ObjectFit::Fill)
-                .into_any_element()
+            img(ImageSource::Render(image.clone())).size_full().object_fit(ObjectFit::Fill).into_any_element()
         });
         let full_tile_bounds = window.update(|window, _| {
-            window
-                .rendered_frame
-                .scene
-                .polychrome_sprites
-                .last()
-                .expect("fill image should paint a sprite")
-                .tile
-                .bounds
+            window.rendered_frame.scene.polychrome_sprites.last().expect("fill image should paint a sprite").tile.bounds
         });
 
         window.draw(point(px(10.), px(20.)), size(px(100.), px(100.)), |_, _| {
-            img(ImageSource::Render(image))
-                .size_full()
-                .object_fit(ObjectFit::Cover)
-                .into_any_element()
+            img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Cover).into_any_element()
         });
 
         let (rendered_bounds, rendered_tile_bounds, scale_factor) = window.update(|window, _| {
-            let sprite = window
-                .rendered_frame
-                .scene
-                .polychrome_sprites
-                .last()
-                .expect("cover image should paint a sprite");
+            let sprite =
+                window.rendered_frame.scene.polychrome_sprites.last().expect("cover image should paint a sprite");
             (sprite.bounds, sprite.tile.bounds, window.scale_factor())
         });
         assert_eq!(
@@ -771,16 +650,9 @@ mod tests {
         });
 
         window.update(|window, _| {
-            let sprite = window
-                .rendered_frame
-                .scene
-                .polychrome_sprites
-                .last()
-                .expect("narrow image should paint a sprite");
-            assert_eq!(
-                sprite.tile.bounds.size,
-                size(DevicePixels(1), DevicePixels(4))
-            );
+            let sprite =
+                window.rendered_frame.scene.polychrome_sprites.last().expect("narrow image should paint a sprite");
+            assert_eq!(sprite.tile.bounds.size, size(DevicePixels(1), DevicePixels(4)));
         });
     }
 
@@ -793,21 +665,9 @@ mod tests {
                 |_, _, _| (),
                 move |bounds, _, window, _| {
                     let image_bounds = Bounds::new(bounds.origin, size(px(16.), px(16.)));
-                    let crop = Bounds::new(
-                        bounds.origin + point(px(14.), px(14.)),
-                        size(px(2.), px(2.)),
-                    );
+                    let crop = Bounds::new(bounds.origin + point(px(14.), px(14.)), size(px(2.), px(2.)));
                     for bounds in [image_bounds, crop] {
-                        window
-                            .paint_image(
-                                bounds,
-                                image_bounds,
-                                Corners::default(),
-                                image.clone(),
-                                0,
-                                false,
-                            )
-                            .unwrap();
+                        window.paint_image(bounds, image_bounds, Corners::default(), image.clone(), 0, false).unwrap();
                     }
                 },
             )
@@ -847,16 +707,9 @@ mod tests {
                     .into_any_element()
             });
             window.update(|window, _| {
-                let sprite = window
-                    .rendered_frame
-                    .scene
-                    .polychrome_sprites
-                    .last()
-                    .expect("loaded image should paint a sprite");
-                assert_eq!(
-                    sprite.bounds.size,
-                    size(px(120.), px(90.)).scale(window.scale_factor())
-                );
+                let sprite =
+                    window.rendered_frame.scene.polychrome_sprites.last().expect("loaded image should paint a sprite");
+                assert_eq!(sprite.bounds.size, size(px(120.), px(90.)).scale(window.scale_factor()));
             });
         }
     }
@@ -880,12 +733,8 @@ mod tests {
         });
 
         let (rendered_bounds, scale_factor) = window.update(|window, _| {
-            let sprite = window
-                .rendered_frame
-                .scene
-                .polychrome_sprites
-                .last()
-                .expect("contained image should paint a sprite");
+            let sprite =
+                window.rendered_frame.scene.polychrome_sprites.last().expect("contained image should paint a sprite");
             (sprite.bounds, window.scale_factor())
         });
 
@@ -912,12 +761,7 @@ mod tests {
 
         let (corner_radius, expected_corner_radius) = window.update(|window, _| {
             (
-                window
-                    .rendered_frame
-                    .scene
-                    .polychrome_sprites
-                    .last()
-                    .map(|sprite| sprite.corner_radii.top_left),
+                window.rendered_frame.scene.polychrome_sprites.last().map(|sprite| sprite.corner_radii.top_left),
                 px(50.).scale(window.scale_factor()),
             )
         });
@@ -934,21 +778,18 @@ mod tests {
         impl Render for RoundedImages {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
                 let sides = [17., 18., 19., 21., 23., 25., 29., 31.];
-                div().size_full().children(
-                    [self.wide.clone(), self.tall.clone()]
-                        .into_iter()
-                        .enumerate()
-                        .flat_map(|(row, image)| {
-                            sides.into_iter().enumerate().map(move |(column, side)| {
-                                img(ImageSource::Render(image.clone()))
-                                    .absolute()
-                                    .left(px(column as f32 * 40.))
-                                    .top(px(row as f32 * 40.))
-                                    .size(px(side))
-                                    .rounded_full()
-                            })
-                        }),
-                )
+                div().size_full().children([self.wide.clone(), self.tall.clone()].into_iter().enumerate().flat_map(
+                    |(row, image)| {
+                        sides.into_iter().enumerate().map(move |(column, side)| {
+                            img(ImageSource::Render(image.clone()))
+                                .absolute()
+                                .left(px(column as f32 * 40.))
+                                .top(px(row as f32 * 40.))
+                                .size(px(side))
+                                .rounded_full()
+                        })
+                    },
+                ))
             }
         }
 
@@ -965,9 +806,7 @@ mod tests {
                 for sprite in sprites {
                     assert_eq!(
                         sprite.corner_radii,
-                        sprite
-                            .corner_radii
-                            .clamp_radii_for_quad_size(sprite.bounds.size),
+                        sprite.corner_radii.clamp_radii_for_quad_size(sprite.bounds.size),
                         "scale={scale_factor}, bounds={:?}",
                         sprite.bounds,
                     );
@@ -991,9 +830,7 @@ mod tests {
                 .into_any_element()
         });
         window.draw(point(px(0.), px(0.)), size(px(100.), px(100.)), |_, _| {
-            img(ImageSource::Render(test_image(1)))
-                .id(TEST_IMG_ID)
-                .into_any_element()
+            img(ImageSource::Render(test_image(1))).id(TEST_IMG_ID).into_any_element()
         });
     }
 }

@@ -1,9 +1,11 @@
 //! A text field for GPUI, one line or several: typing through the platform's input handler (input methods, dead
 //! keys), selection by mouse and keyboard, clipboard, word moves (Ctrl+Left / Right), undo and redo. Editing keys
 //! and presses of the mouse are handled by the field and stop propagating; Enter and Esc are reported as
-//! [`InputEvent`]s to the owner. What it needs from the application – colors, the texts of its context menu, the
-//! scroll bar of several lines, moving a field focused by keyboard into view – comes from the [`FieldHost`]. The
-//! context menu is a `gpui_popup_menu` menu on the layer above the field's ([`TextInput::on_layer`]).
+//! [`InputEvent`]s to the owner. What it needs from the application – colors (the scroll bar's of several lines
+//! too) and the texts of its context menu – comes from the [`FieldHost`]. The context menu is a `gpui_popup_menu`
+//! menu on the layer above the field's ([`TextInput::on_layer`]); a field of several lines scrolls with a
+//! `gpui_scroll_area` scroll bar, and a field that gets the focus by keyboard sends itself out as a
+//! `gpui_scroll_area::RevealTarget`, so the scroll areas around it move it into view.
 //!
 //! Parts: the text model `buffer` (text, `selection`, the input method's marked text, the undo `history`), what the
 //! last paint left behind (`painted`), the field's `shape` (one line, or several with the multi-line state `area`
@@ -37,7 +39,6 @@ pub use event::{ForwardedKey, InputEvent};
 pub use host::{FieldColors, FieldHost, set_field_host};
 pub use input::TextInput;
 pub use menu::FieldTexts;
-pub use painted::scrolled_into_view;
 
 /// The key context of a focused field: plain keys are text there, not commands.
 pub const KEY_CONTEXT: &str = "TextInput";

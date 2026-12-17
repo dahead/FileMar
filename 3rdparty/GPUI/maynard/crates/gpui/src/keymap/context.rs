@@ -72,17 +72,11 @@ impl KeyContext {
             return Ok(());
         }
 
-        let key = source
-            .chars()
-            .take_while(|c| is_identifier_char(*c))
-            .collect::<String>();
+        let key = source.chars().take_while(|c| is_identifier_char(*c)).collect::<String>();
         source = skip_whitespace(&source[key.len()..]);
         if let Some(suffix) = source.strip_prefix('=') {
             source = skip_whitespace(suffix);
-            let value = source
-                .chars()
-                .take_while(|c| is_identifier_char(*c))
-                .collect::<String>();
+            let value = source.chars().take_while(|c| is_identifier_char(*c)).collect::<String>();
             source = skip_whitespace(&source[value.len()..]);
             context.set(key, value);
         } else {
@@ -124,10 +118,7 @@ impl KeyContext {
     pub fn set<S1: Into<SharedString>, S2: Into<SharedString>>(&mut self, key: S1, value: S2) {
         let key = key.into();
         if !self.contains(&key) {
-            self.0.push(ContextEntry {
-                key,
-                value: Some(value.into()),
-            })
+            self.0.push(ContextEntry { key, value: Some(value.into()) })
         }
     }
 
@@ -138,11 +129,7 @@ impl KeyContext {
 
     /// Get the associated value for a given identifier or key.
     pub fn get(&self, key: &str) -> Option<&SharedString> {
-        self.0
-            .iter()
-            .find(|entry| entry.key.as_ref() == key)?
-            .value
-            .as_ref()
+        self.0.iter().find(|entry| entry.key.as_ref() == key)?.value.as_ref()
     }
 }
 
@@ -176,22 +163,13 @@ pub enum KeyBindingContextPredicate {
     NotEqual(SharedString, SharedString),
     /// A predicate that will match a given predicate appearing below another predicate.
     /// in the element tree
-    Descendant(
-        Box<KeyBindingContextPredicate>,
-        Box<KeyBindingContextPredicate>,
-    ),
+    Descendant(Box<KeyBindingContextPredicate>, Box<KeyBindingContextPredicate>),
     /// Predicate that will invert another predicate.
     Not(Box<KeyBindingContextPredicate>),
     /// A predicate that will match if both of its children match.
-    And(
-        Box<KeyBindingContextPredicate>,
-        Box<KeyBindingContextPredicate>,
-    ),
+    And(Box<KeyBindingContextPredicate>, Box<KeyBindingContextPredicate>),
     /// A predicate that will match if either of its children match.
-    Or(
-        Box<KeyBindingContextPredicate>,
-        Box<KeyBindingContextPredicate>,
-    ),
+    Or(Box<KeyBindingContextPredicate>, Box<KeyBindingContextPredicate>),
 }
 
 impl fmt::Display for KeyBindingContextPredicate {
@@ -210,12 +188,8 @@ impl fmt::Display for KeyBindingContextPredicate {
                 | Self::And(..)
                 | Self::Or(..) => write!(f, "!({pred})"),
             },
-            Self::And(..) => self.fmt_joined(f, " && ", LogicalOperator::And, |node| {
-                matches!(node, Self::Or(..))
-            }),
-            Self::Or(..) => self.fmt_joined(f, " || ", LogicalOperator::Or, |node| {
-                matches!(node, Self::And(..))
-            }),
+            Self::And(..) => self.fmt_joined(f, " && ", LogicalOperator::And, |node| matches!(node, Self::Or(..))),
+            Self::Or(..) => self.fmt_joined(f, " || ", LogicalOperator::Or, |node| matches!(node, Self::And(..))),
         }
     }
 }
@@ -282,14 +256,8 @@ impl KeyBindingContextPredicate {
         };
         match self {
             Self::Identifier(name) => context.contains(name),
-            Self::Equal(left, right) => context
-                .get(left)
-                .map(|value| value == right)
-                .unwrap_or(false),
-            Self::NotEqual(left, right) => context
-                .get(left)
-                .map(|value| value != right)
-                .unwrap_or(true),
+            Self::Equal(left, right) => context.get(left).map(|value| value == right).unwrap_or(false),
+            Self::NotEqual(left, right) => context.get(left).map(|value| value != right).unwrap_or(true),
             Self::Not(pred) => {
                 for i in 0..all_contexts.len() {
                     if pred.eval_inner(&all_contexts[..=i], all_contexts) {
@@ -338,9 +306,7 @@ impl KeyBindingContextPredicate {
 
         match other {
             KeyBindingContextPredicate::Descendant(_, child) => self.is_superset(child),
-            KeyBindingContextPredicate::And(left, right) => {
-                self.is_superset(left) || self.is_superset(right)
-            }
+            KeyBindingContextPredicate::And(left, right) => self.is_superset(left) || self.is_superset(right),
             KeyBindingContextPredicate::Identifier(_) => false,
             KeyBindingContextPredicate::Equal(_, _) => false,
             KeyBindingContextPredicate::NotEqual(_, _) => false,
@@ -350,10 +316,7 @@ impl KeyBindingContextPredicate {
     }
 
     fn parse_expr(mut source: &str, min_precedence: u32) -> anyhow::Result<(Self, &str)> {
-        type Op = fn(
-            KeyBindingContextPredicate,
-            KeyBindingContextPredicate,
-        ) -> Result<KeyBindingContextPredicate>;
+        type Op = fn(KeyBindingContextPredicate, KeyBindingContextPredicate) -> Result<KeyBindingContextPredicate>;
 
         let (mut predicate, rest) = Self::parse_primary(source)?;
         source = rest;
@@ -396,23 +359,16 @@ impl KeyBindingContextPredicate {
                 Ok((KeyBindingContextPredicate::Not(Box::new(predicate)), source))
             }
             _ if is_identifier_char(next) => {
-                let len = source
-                    .find(|c: char| !is_identifier_char(c) && !is_vim_operator_char(c))
-                    .unwrap_or(source.len());
+                let len =
+                    source.find(|c: char| !is_identifier_char(c) && !is_vim_operator_char(c)).unwrap_or(source.len());
                 let (identifier, rest) = source.split_at(len);
                 source = skip_whitespace(rest);
-                Ok((
-                    KeyBindingContextPredicate::Identifier(identifier.to_string().into()),
-                    source,
-                ))
+                Ok((KeyBindingContextPredicate::Identifier(identifier.to_string().into()), source))
             }
             _ if is_vim_operator_char(next) => {
                 let (operator, rest) = source.split_at(1);
                 source = skip_whitespace(rest);
-                Ok((
-                    KeyBindingContextPredicate::Identifier(operator.to_string().into()),
-                    source,
-                ))
+                Ok((KeyBindingContextPredicate::Identifier(operator.to_string().into()), source))
             }
             _ => anyhow::bail!("unexpected character '{next:?}'"),
         }
@@ -466,8 +422,7 @@ impl KeyBindingContextPredicate {
         first: &mut bool,
     ) -> fmt::Result {
         match (operator, self) {
-            (LogicalOperator::And, Self::And(left, right))
-            | (LogicalOperator::Or, Self::Or(left, right)) => {
+            (LogicalOperator::And, Self::And(left, right)) | (LogicalOperator::Or, Self::Or(left, right)) => {
                 left.fmt_joined_inner(f, separator, operator, needs_parens, first)?;
                 right.fmt_joined_inner(f, separator, operator, needs_parens, first)
             }
@@ -477,11 +432,7 @@ impl KeyBindingContextPredicate {
                 }
                 *first = false;
 
-                if needs_parens(node) {
-                    write!(f, "({node})")
-                } else {
-                    write!(f, "{node}")
-                }
+                if needs_parens(node) { write!(f, "({node})") } else { write!(f, "{node}") }
             }
         }
     }
@@ -508,9 +459,7 @@ fn is_vim_operator_char(c: char) -> bool {
 }
 
 fn skip_whitespace(source: &str) -> &str {
-    let len = source
-        .find(|c: char| !c.is_whitespace())
-        .unwrap_or(source.len());
+    let len = source.find(|c: char| !c.is_whitespace()).unwrap_or(source.len());
     &source[len..]
 }
 
@@ -544,32 +493,20 @@ mod tests {
         expected.set("foo", "bar");
         assert_eq!(KeyContext::parse("baz foo=bar").unwrap(), expected);
         assert_eq!(KeyContext::parse("baz foo = bar").unwrap(), expected);
-        assert_eq!(
-            KeyContext::parse("  baz foo   =   bar baz").unwrap(),
-            expected
-        );
+        assert_eq!(KeyContext::parse("  baz foo   =   bar baz").unwrap(), expected);
         assert_eq!(KeyContext::parse(" baz foo = bar").unwrap(), expected);
     }
 
     #[test]
     fn test_parse_identifiers() {
         // Identifiers
-        assert_eq!(
-            KeyBindingContextPredicate::parse("abc12").unwrap(),
-            Identifier("abc12".into())
-        );
-        assert_eq!(
-            KeyBindingContextPredicate::parse("_1a").unwrap(),
-            Identifier("_1a".into())
-        );
+        assert_eq!(KeyBindingContextPredicate::parse("abc12").unwrap(), Identifier("abc12".into()));
+        assert_eq!(KeyBindingContextPredicate::parse("_1a").unwrap(), Identifier("_1a".into()));
     }
 
     #[test]
     fn test_parse_negations() {
-        assert_eq!(
-            KeyBindingContextPredicate::parse("!abc").unwrap(),
-            Not(Box::new(Identifier("abc".into())))
-        );
+        assert_eq!(KeyBindingContextPredicate::parse("!abc").unwrap(), Not(Box::new(Identifier("abc".into()))));
         assert_eq!(
             KeyBindingContextPredicate::parse(" ! ! abc").unwrap(),
             Not(Box::new(Not(Box::new(Identifier("abc".into())))))
@@ -578,18 +515,10 @@ mod tests {
 
     #[test]
     fn test_parse_equality_operators() {
+        assert_eq!(KeyBindingContextPredicate::parse("a == b").unwrap(), Equal("a".into(), "b".into()));
+        assert_eq!(KeyBindingContextPredicate::parse("c!=d").unwrap(), NotEqual("c".into(), "d".into()));
         assert_eq!(
-            KeyBindingContextPredicate::parse("a == b").unwrap(),
-            Equal("a".into(), "b".into())
-        );
-        assert_eq!(
-            KeyBindingContextPredicate::parse("c!=d").unwrap(),
-            NotEqual("c".into(), "d".into())
-        );
-        assert_eq!(
-            KeyBindingContextPredicate::parse("c == !d")
-                .unwrap_err()
-                .to_string(),
+            KeyBindingContextPredicate::parse("c == !d").unwrap_err().to_string(),
             "operands of == must be identifiers"
         );
     }
@@ -598,55 +527,34 @@ mod tests {
     fn test_parse_boolean_operators() {
         assert_eq!(
             KeyBindingContextPredicate::parse("a || b").unwrap(),
-            Or(
-                Box::new(Identifier("a".into())),
-                Box::new(Identifier("b".into()))
-            )
+            Or(Box::new(Identifier("a".into())), Box::new(Identifier("b".into())))
         );
         assert_eq!(
             KeyBindingContextPredicate::parse("a || !b && c").unwrap(),
             Or(
                 Box::new(Identifier("a".into())),
-                Box::new(And(
-                    Box::new(Not(Box::new(Identifier("b".into())))),
-                    Box::new(Identifier("c".into()))
-                ))
+                Box::new(And(Box::new(Not(Box::new(Identifier("b".into())))), Box::new(Identifier("c".into()))))
             )
         );
         assert_eq!(
             KeyBindingContextPredicate::parse("a && b || c&&d").unwrap(),
             Or(
-                Box::new(And(
-                    Box::new(Identifier("a".into())),
-                    Box::new(Identifier("b".into()))
-                )),
-                Box::new(And(
-                    Box::new(Identifier("c".into())),
-                    Box::new(Identifier("d".into()))
-                ))
+                Box::new(And(Box::new(Identifier("a".into())), Box::new(Identifier("b".into())))),
+                Box::new(And(Box::new(Identifier("c".into())), Box::new(Identifier("d".into()))))
             )
         );
         assert_eq!(
             KeyBindingContextPredicate::parse("a == b && c || d == e && f").unwrap(),
             Or(
-                Box::new(And(
-                    Box::new(Equal("a".into(), "b".into())),
-                    Box::new(Identifier("c".into()))
-                )),
-                Box::new(And(
-                    Box::new(Equal("d".into(), "e".into())),
-                    Box::new(Identifier("f".into()))
-                ))
+                Box::new(And(Box::new(Equal("a".into(), "b".into())), Box::new(Identifier("c".into())))),
+                Box::new(And(Box::new(Equal("d".into(), "e".into())), Box::new(Identifier("f".into()))))
             )
         );
         assert_eq!(
             KeyBindingContextPredicate::parse("a && b && c && d").unwrap(),
             And(
                 Box::new(And(
-                    Box::new(And(
-                        Box::new(Identifier("a".into())),
-                        Box::new(Identifier("b".into()))
-                    )),
+                    Box::new(And(Box::new(Identifier("a".into())), Box::new(Identifier("b".into())))),
                     Box::new(Identifier("c".into())),
                 )),
                 Box::new(Identifier("d".into()))
@@ -660,18 +568,12 @@ mod tests {
             KeyBindingContextPredicate::parse("a && (b == c || d != e)").unwrap(),
             And(
                 Box::new(Identifier("a".into())),
-                Box::new(Or(
-                    Box::new(Equal("b".into(), "c".into())),
-                    Box::new(NotEqual("d".into(), "e".into())),
-                )),
+                Box::new(Or(Box::new(Equal("b".into(), "c".into())), Box::new(NotEqual("d".into(), "e".into())),)),
             ),
         );
         assert_eq!(
             KeyBindingContextPredicate::parse(" ( a || b ) ").unwrap(),
-            Or(
-                Box::new(Identifier("a".into())),
-                Box::new(Identifier("b".into())),
-            )
+            Or(Box::new(Identifier("a".into())), Box::new(Identifier("b".into())),)
         );
     }
 
@@ -710,11 +612,7 @@ mod tests {
 
         let grandparent_context = KeyContext::try_from("grandparent").unwrap();
 
-        let contexts = vec![
-            grandparent_context,
-            parent_context.clone(),
-            child_context.clone(),
-        ];
+        let contexts = vec![grandparent_context, parent_context.clone(), child_context.clone()];
         assert!(predicate.eval(&contexts));
 
         let other_context = KeyContext::try_from("other").unwrap();
@@ -780,23 +678,17 @@ mod tests {
         let editor_context = KeyContext::try_from("Editor").unwrap();
 
         // Workspace > Pane > Editor
-        let workspace_pane_editor = vec![
-            workspace_context.clone(),
-            pane_context.clone(),
-            editor_context.clone(),
-        ];
+        let workspace_pane_editor = vec![workspace_context.clone(), pane_context.clone(), editor_context.clone()];
 
         // Pane > (Pane > Editor) - should not match
         let pane_pane_editor = KeyBindingContextPredicate::parse("Pane > (Pane > Editor)").unwrap();
         assert!(!pane_pane_editor.eval(&workspace_pane_editor));
 
-        let workspace_pane_editor_predicate =
-            KeyBindingContextPredicate::parse("Workspace > Pane > Editor").unwrap();
+        let workspace_pane_editor_predicate = KeyBindingContextPredicate::parse("Workspace > Pane > Editor").unwrap();
         assert!(workspace_pane_editor_predicate.eval(&workspace_pane_editor));
 
         // (Pane > Pane) > Editor - should not match
-        let pane_pane_then_editor =
-            KeyBindingContextPredicate::parse("(Pane > Pane) > Editor").unwrap();
+        let pane_pane_then_editor = KeyBindingContextPredicate::parse("(Pane > Pane) > Editor").unwrap();
         assert!(!pane_pane_then_editor.eval(&workspace_pane_editor));
 
         // Pane > !Workspace - should match
@@ -863,23 +755,11 @@ mod tests {
             (or(or(ident("a"), ident("b")), ident("c")), "a || b || c"),
             (or(ident("a"), and(ident("b"), ident("c"))), "a || (b && c)"),
             (
-                and(
-                    and(
-                        and(ident("a"), eq("b", "c")),
-                        not(descendant(ident("d"), ident("e"))),
-                    ),
-                    eq("f", "g"),
-                ),
+                and(and(and(ident("a"), eq("b", "c")), not(descendant(ident("d"), ident("e")))), eq("f", "g")),
                 "a && b == c && !(d > e) && f == g",
             ),
-            (
-                and(and(ident("a"), or(ident("b"), ident("c"))), ident("d")),
-                "a && (b || c) && d",
-            ),
-            (
-                or(or(ident("a"), and(ident("b"), ident("c"))), ident("d")),
-                "a || (b && c) || d",
-            ),
+            (and(and(ident("a"), or(ident("b"), ident("c"))), ident("d")), "a && (b || c) && d"),
+            (or(or(ident("a"), and(ident("b"), ident("c"))), ident("d")), "a || (b && c) || d"),
         ];
 
         for (predicate, expected) in test_cases {

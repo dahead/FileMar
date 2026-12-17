@@ -32,11 +32,7 @@ fn main() {
     application().run(|cx: &mut App| {
         cx.open_window(
             WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(200.), px(60.)),
-                    cx,
-                ))),
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(200.), px(60.)), cx))),
                 ..Default::default()
             },
             |_, cx| cx.new(|_| Example),

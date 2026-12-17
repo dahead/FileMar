@@ -3,15 +3,13 @@
 //! never grows taller than the window's free area: beyond that, or its own limit, it scrolls.
 
 use super::KEY_CONTEXT;
-use super::entry::{
-    Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem,
-};
+use super::entry::{Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem};
 use super::host::{MenuColors, MenuHost, MenuMetrics, host};
 use super::popup::{OpenSubmenu, PopupMenu};
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Pixels, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_popup::{Align, Beside, Placement, PopupArea, Side};
 use std::rc::Rc;
@@ -64,16 +62,11 @@ struct Columns {
 
 impl Columns {
     fn of(entries: &[MenuEntry]) -> Columns {
-        let item = |wanted: fn(&MenuItem) -> bool| {
-            entries
-                .iter()
-                .any(|e| matches!(e, MenuEntry::Item(item) if wanted(item)))
-        };
+        let item =
+            |wanted: fn(&MenuItem) -> bool| entries.iter().any(|e| matches!(e, MenuEntry::Item(item) if wanted(item)));
         Columns {
             checks: item(|item| item.check.is_some())
-                || entries
-                    .iter()
-                    .any(|e| matches!(e, MenuEntry::Submenu(submenu) if submenu.checked)),
+                || entries.iter().any(|e| matches!(e, MenuEntry::Submenu(submenu) if submenu.checked)),
             icons: item(|item| item.icon.is_some()),
             dots: item(|item| item.dot.is_some()),
         }
@@ -91,11 +84,8 @@ impl Render for PopupMenu {
         };
         let limit = PopupArea::of(window).height();
         let entries = Rc::clone(&self.entries);
-        let rows: Vec<AnyElement> = entries
-            .iter()
-            .enumerate()
-            .map(|(i, entry)| self.row(i, entry, &look, cx))
-            .collect();
+        let rows: Vec<AnyElement> =
+            entries.iter().enumerate().map(|(i, entry)| self.row(i, entry, &look, cx)).collect();
         div()
             .id("menu")
             .track_focus(&self.focus)
@@ -125,34 +115,17 @@ impl Render for PopupMenu {
 
 impl PopupMenu {
     /// Entry `i` as a row, with the handlers that hover, choose and open submenus.
-    fn row(
-        &self,
-        i: usize,
-        entry: &MenuEntry,
-        look: &Look<'_>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn row(&self, i: usize, entry: &MenuEntry, look: &Look<'_>, cx: &mut Context<Self>) -> AnyElement {
         match entry {
-            MenuEntry::Separator => div()
-                .h(BORDER)
-                .my(PADDING)
-                .mx(PADDING)
-                .bg(look.colors.divider)
-                .into_any_element(),
+            MenuEntry::Separator => div().h(BORDER).my(PADDING).mx(PADDING).bg(look.colors.divider).into_any_element(),
             MenuEntry::Header { label, chip } => header(label.clone(), *chip, i > 0, look),
-            MenuEntry::Choices { label, choices } => {
-                self.choices_row(i, label.clone(), choices, look, cx)
-            }
+            MenuEntry::Choices { label, choices } => self.choices_row(i, label.clone(), choices, look, cx),
             MenuEntry::Item(item) => self.item_row(i, item, look, cx),
             MenuEntry::Submenu(submenu) => {
                 let row = RowLook {
                     label: submenu.label.clone(),
                     hint: Some(SUBMENU_ARROW.into()),
-                    check: Some(if submenu.checked {
-                        Check::On
-                    } else {
-                        Check::Off
-                    }),
+                    check: Some(if submenu.checked { Check::On } else { Check::Off }),
                     enabled: true,
                     icon: None,
                     dot: None,
@@ -176,13 +149,7 @@ impl PopupMenu {
         }
     }
 
-    fn item_row(
-        &self,
-        i: usize,
-        item: &MenuItem,
-        look: &Look<'_>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn item_row(&self, i: usize, item: &MenuItem, look: &Look<'_>, cx: &mut Context<Self>) -> AnyElement {
         let row = RowLook {
             label: item.label.clone(),
             hint: item.hint.as_ref().map(|hint| match hint {
@@ -205,10 +172,7 @@ impl PopupMenu {
             }))
             .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
             // The press that opened the menu held down: its release here chooses (it is no click here).
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(move |this, _, window, cx| this.release(i, window, cx)),
-            )
+            .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
             .when_some(item.tooltip.clone(), |d, tip| {
                 d.tooltip(move |window, cx| host.tooltip(tip.clone(), window, cx))
             })
@@ -232,39 +196,21 @@ impl PopupMenu {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (colors, metrics, columns) = (look.colors, look.metrics, look.columns);
-        let icons = choices
-            .iter()
-            .any(|c| matches!(c.face, ChoiceFace::Icon(_)));
+        let icons = choices.iter().any(|c| matches!(c.face, ChoiceFace::Icon(_)));
         let mut row = div()
             .id(i)
             .flex()
             .items_center()
-            .h(if icons {
-                ICON_ROW_HEIGHT
-            } else {
-                metrics.row_height
-            })
+            .h(if icons { ICON_ROW_HEIGHT } else { metrics.row_height })
             .gap(if icons { px(2.) } else { PADDING })
             .when(!icons, |d| d.pl(ROW_INSET).pr(PADDING));
         if let Some(label) = label {
             // The label starts flush with the other rows' labels.
             row = row
-                .when(columns.checks, |d| {
-                    d.child(div().flex_none().w(CHECK_WIDTH + PADDING))
-                })
-                .when(columns.icons, |d| {
-                    d.child(div().flex_none().w(metrics.icon_size + PADDING))
-                })
-                .when(columns.dots, |d| {
-                    d.child(div().flex_none().w(DOT_SIZE + PADDING))
-                })
-                .child(
-                    div()
-                        .flex_1()
-                        .pr(ROW_INSET + PADDING)
-                        .whitespace_nowrap()
-                        .child(label),
-                );
+                .when(columns.checks, |d| d.child(div().flex_none().w(CHECK_WIDTH + PADDING)))
+                .when(columns.icons, |d| d.child(div().flex_none().w(metrics.icon_size + PADDING)))
+                .when(columns.dots, |d| d.child(div().flex_none().w(DOT_SIZE + PADDING)))
+                .child(div().flex_1().pr(ROW_INSET + PADDING).whitespace_nowrap().child(label));
         }
         for (j, choice) in choices.iter().enumerate() {
             let highlighted = self.hovered == Some(i) && self.choice == j && choice.enabled;
@@ -275,19 +221,11 @@ impl PopupMenu {
                     .h(WORD_HEIGHT)
                     .px(ROW_INSET)
                     .rounded(metrics.row_radius)
-                    .bg(if highlighted {
-                        colors.button_highlight
-                    } else {
-                        colors.button
-                    })
+                    .bg(if highlighted { colors.button_highlight } else { colors.button })
                     .whitespace_nowrap()
                     .child(choice.label.clone()),
                 ChoiceFace::Icon(icon) => {
-                    let color = if choice.enabled {
-                        colors.text
-                    } else {
-                        colors.disabled_text
-                    };
+                    let color = if choice.enabled { colors.text } else { colors.disabled_text };
                     div()
                         .flex_1()
                         .flex()
@@ -306,13 +244,10 @@ impl PopupMenu {
                         .child(choice.label.clone())
                 }
                 ChoiceFace::Swatch(color) => {
-                    let dot = div()
-                        .size(SWATCH_SIZE - SWATCH_RING_GAP * 2.)
-                        .rounded_full()
-                        .map(|d| match color {
-                            Some(c) => d.bg(*c),
-                            None => d.border(BORDER).border_color(colors.secondary_text),
-                        });
+                    let dot = div().size(SWATCH_SIZE - SWATCH_RING_GAP * 2.).rounded_full().map(|d| match color {
+                        Some(c) => d.bg(*c),
+                        None => d.border(BORDER).border_color(colors.secondary_text),
+                    });
                     swatch_ring(dot, highlighted, choice.current, colors)
                 }
                 ChoiceFace::AnyColor => {
@@ -331,26 +266,18 @@ impl PopupMenu {
             };
             let tooltip = choice.face.label_as_tooltip().then(|| choice.label.clone());
             let host = host(cx);
-            row =
-                row.child(
-                    face.id(j)
-                        .on_hover(cx.listener(move |this, over: &bool, window, cx| {
-                            if *over {
-                                this.hover_choice(i, j, window, cx);
-                            }
-                        }))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.choose_choice(i, j, window, cx)
-                        }))
-                        // The press that opened the menu held down: its release here chooses (it is no click here).
-                        .on_mouse_up(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, window, cx| this.release(i, window, cx)),
-                        )
-                        .when_some(tooltip, |d, tip| {
-                            d.tooltip(move |window, cx| host.tooltip(tip.clone(), window, cx))
-                        }),
-                );
+            row = row.child(
+                face.id(j)
+                    .on_hover(cx.listener(move |this, over: &bool, window, cx| {
+                        if *over {
+                            this.hover_choice(i, j, window, cx);
+                        }
+                    }))
+                    .on_click(cx.listener(move |this, _, window, cx| this.choose_choice(i, j, window, cx)))
+                    // The press that opened the menu held down: its release here chooses (it is no click here).
+                    .on_mouse_up(MouseButton::Left, cx.listener(move |this, _, window, cx| this.release(i, window, cx)))
+                    .when_some(tooltip, |d, tip| d.tooltip(move |window, cx| host.tooltip(tip.clone(), window, cx))),
+            );
         }
         row.into_any_element()
     }
@@ -360,18 +287,8 @@ impl PopupMenu {
 /// menu's side and its first row with this one.
 fn submenu_beside_row(open: &OpenSubmenu, cx: &App) -> Div {
     let reach = -(PADDING + BORDER);
-    let beside = Placement::Beside(Beside {
-        side: Side::Right,
-        align: Align::Start,
-        gap: SUBMENU_GAP,
-    });
-    div()
-        .absolute()
-        .top(reach)
-        .bottom(reach)
-        .left(reach)
-        .right(reach)
-        .child(PopupMenu::placed(&open.menu, beside, cx))
+    let beside = Placement::Beside(Beside { side: Side::Right, align: Align::Start, gap: SUBMENU_GAP });
+    div().absolute().top(reach).bottom(reach).left(reach).right(reach).child(PopupMenu::placed(&open.menu, beside, cx))
 }
 
 /// How one item or submenu row is drawn.
@@ -390,23 +307,10 @@ struct RowLook {
 impl RowLook {
     /// The row of entry `i`, `highlighted` under the pointer or the keyboard.
     fn element(self, i: usize, highlighted: bool, look: &Look<'_>) -> gpui::Stateful<Div> {
-        let RowLook {
-            label,
-            hint,
-            check,
-            enabled,
-            icon,
-            dot,
-            emphasis,
-            indent,
-        } = self;
+        let RowLook { label, hint, check, enabled, icon, dot, emphasis, indent } = self;
         let (colors, metrics, columns) = (look.colors, look.metrics, look.columns);
         let current = emphasis == Emphasis::Current;
-        let color = if enabled {
-            colors.text
-        } else {
-            colors.disabled_text
-        };
+        let color = if enabled { colors.text } else { colors.disabled_text };
         div()
             .id(i)
             .relative()
@@ -431,30 +335,14 @@ impl RowLook {
             })
             .when(highlighted && enabled, |d| d.bg(colors.highlight))
             .when(!enabled, |d| d.text_color(colors.disabled_text))
-            .when(columns.checks, |d| {
-                d.child(
-                    div()
-                        .flex_none()
-                        .w(CHECK_WIDTH)
-                        .child(check.map_or("", Check::mark)),
-                )
-            })
+            .when(columns.checks, |d| d.child(div().flex_none().w(CHECK_WIDTH).child(check.map_or("", Check::mark))))
             .when(columns.icons, |d| {
                 d.child(
-                    div()
-                        .flex_none()
-                        .size(metrics.icon_size)
-                        .when_some(icon, |d, icon| d.child(icon.element(color))),
+                    div().flex_none().size(metrics.icon_size).when_some(icon, |d, icon| d.child(icon.element(color))),
                 )
             })
             .when(columns.dots, |d| {
-                d.child(
-                    div()
-                        .flex_none()
-                        .size(DOT_SIZE)
-                        .rounded_full()
-                        .when_some(dot, |d, c| d.bg(c)),
-                )
+                d.child(div().flex_none().size(DOT_SIZE).rounded_full().when_some(dot, |d, c| d.bg(c)))
             })
             .child(
                 div()
@@ -467,12 +355,7 @@ impl RowLook {
                     })
                     .child(label),
             )
-            .children(hint.map(|hint| {
-                div()
-                    .pl(HINT_GAP)
-                    .text_color(colors.secondary_text)
-                    .child(hint)
-            }))
+            .children(hint.map(|hint| div().pl(HINT_GAP).text_color(colors.secondary_text).child(hint)))
     }
 }
 
@@ -529,11 +412,6 @@ fn header(label: SharedString, chip: Option<Chip>, gap: bool, look: &Look<'_>) -
         .h(metrics.row_height)
         .px(PADDING)
         .when(gap, |d| d.mt(PADDING))
-        .child(
-            title
-                .text_size(metrics.small_text_size)
-                .whitespace_nowrap()
-                .child(label),
-        )
+        .child(title.text_size(metrics.small_text_size).whitespace_nowrap().child(label))
         .into_any_element()
 }

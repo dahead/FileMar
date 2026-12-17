@@ -310,8 +310,11 @@ impl Render for ShelfView {
         let content = if self.rows.is_empty() {
             self.empty(p)
         } else {
-            crate::widgets::scroll::scroll_area("shelf-scroll", &self.scroll, body, 0.0, p)
-                .pb(px(4.0))
+            crate::widgets::scroll::scroll_y("shelf-scroll", &self.scroll, p)
+                .flex_1()
+                .min_h_0()
+                .mb(px(4.0))
+                .children(body)
                 .into_any_element()
         };
         div()

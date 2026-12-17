@@ -1,6 +1,6 @@
 use crate::{
-    BackgroundExecutor, Clock, Instant, LocalExecutor, Priority, RunnableMeta, Scheduler,
-    SessionId, Task, TestClock, Timer,
+    BackgroundExecutor, Clock, Instant, LocalExecutor, Priority, RunnableMeta, Scheduler, SessionId, Task, TestClock,
+    Timer,
 };
 use async_task::Runnable;
 use backtrace::{Backtrace, BacktraceFrame};
@@ -45,17 +45,11 @@ impl TestScheduler {
     }
 
     /// Run a test multiple times with sequential seeds (0, 1, 2, ...)
-    pub fn many<R>(
-        default_iterations: usize,
-        mut f: impl AsyncFnMut(Arc<TestScheduler>) -> R,
-    ) -> Vec<R> {
-        let num_iterations = std::env::var("ITERATIONS")
-            .map(|iterations| iterations.parse().unwrap())
-            .unwrap_or(default_iterations);
+    pub fn many<R>(default_iterations: usize, mut f: impl AsyncFnMut(Arc<TestScheduler>) -> R) -> Vec<R> {
+        let num_iterations =
+            std::env::var("ITERATIONS").map(|iterations| iterations.parse().unwrap()).unwrap_or(default_iterations);
 
-        let seed = std::env::var("SEED")
-            .map(|seed| seed.parse().unwrap())
-            .unwrap_or(0);
+        let seed = std::env::var("SEED").map(|seed| seed.parse().unwrap()).unwrap_or(0);
 
         let interactive = !std::env::var("SCHEDULER_NONINTERACTIVE").is_ok();
 
@@ -246,11 +240,7 @@ impl TestScheduler {
 
     pub fn yield_random(&self) -> Yield {
         let rng = &mut *self.rng.lock();
-        if rng.random_bool(0.1) {
-            Yield(rng.random_range(10..20))
-        } else {
-            Yield(rng.random_range(0..2))
-        }
+        if rng.random_bool(0.1) { Yield(rng.random_range(10..20)) } else { Yield(rng.random_range(0..2)) }
     }
 
     pub fn run(&self) {
@@ -289,16 +279,8 @@ impl TestScheduler {
     /// Foreground tasks are those with a session_id, background tasks have none.
     pub fn pending_task_counts(&self) -> (usize, usize) {
         let state = self.state.lock();
-        let foreground = state
-            .runnables
-            .iter()
-            .filter(|r| r.session_id.is_some())
-            .count();
-        let background = state
-            .runnables
-            .iter()
-            .filter(|r| r.session_id.is_none())
-            .count();
+        let foreground = state.runnables.iter().filter(|r| r.session_id.is_some()).count();
+        let background = state.runnables.iter().filter(|r| r.session_id.is_none()).count();
         (foreground, background)
     }
 
@@ -309,9 +291,7 @@ impl TestScheduler {
     fn step_filtered(&self, filter: StepFilter) -> bool {
         let (elapsed_count, runnables_before) = {
             let mut state = self.state.lock();
-            let end_ix = state
-                .timers
-                .partition_point(|timer| timer.expiration <= self.clock.now());
+            let end_ix = state.timers.partition_point(|timer| timer.expiration <= self.clock.now());
             let elapsed: Vec<_> = state.timers.drain(..end_ix).collect();
             let count = elapsed.len();
             let runnables = state.runnables.len();
@@ -373,10 +353,8 @@ impl TestScheduler {
                 None
             } else if state.randomize_order {
                 // Use priority-weighted random selection
-                let weights: Vec<u32> = candidate_indices
-                    .iter()
-                    .map(|&ix| state.runnables[ix].priority.weight())
-                    .collect();
+                let weights: Vec<u32> =
+                    candidate_indices.iter().map(|&ix| state.runnables[ix].priority.weight()).collect();
                 let total_weight: u32 = weights.iter().sum();
 
                 if total_weight == 0 {
@@ -450,10 +428,7 @@ impl TestScheduler {
         let next_now = start + duration;
         if debug {
             let timer_count = self.state.lock().timers.len();
-            eprintln!(
-                "[scheduler] advance_clock({:?}) from {:?}, {} pending timers",
-                duration, start, timer_count
-            );
+            eprintln!("[scheduler] advance_clock({:?}) from {:?}, {} pending timers", duration, start, timer_count);
         }
         loop {
             self.run();
@@ -462,11 +437,7 @@ impl TestScheduler {
             {
                 let advance_to = timer.expiration;
                 if debug {
-                    eprintln!(
-                        "[scheduler] Advancing clock {:?} -> {:?} for timer",
-                        self.clock.now(),
-                        advance_to
-                    );
+                    eprintln!("[scheduler] Advancing clock {:?} -> {:?} for timer", self.clock.now(), advance_to);
                 }
                 self.clock.advance(advance_to - self.clock.now());
             } else {
@@ -475,10 +446,7 @@ impl TestScheduler {
         }
         self.clock.advance(next_now - self.clock.now());
         if debug {
-            eprintln!(
-                "[scheduler] advance_clock done, now at {:?}",
-                self.clock.now()
-            );
+            eprintln!("[scheduler] advance_clock done, now at {:?}", self.clock.now());
         }
     }
 
@@ -489,9 +457,7 @@ impl TestScheduler {
             let hard_deadline = start + Duration::from_secs(15);
 
             // Use the earlier of the provided deadline or the hard timeout deadline
-            let effective_deadline = deadline
-                .map(|d| d.min(hard_deadline))
-                .unwrap_or(hard_deadline);
+            let effective_deadline = deadline.map(|d| d.min(hard_deadline)).unwrap_or(hard_deadline);
 
             // Park in small intervals to allow checking both deadlines
             const PARK_INTERVAL: Duration = Duration::from_millis(100);
@@ -520,13 +486,7 @@ impl TestScheduler {
 
                 // Check if any timers have expired after advancing the clock.
                 // If so, return so the caller can process them.
-                if self
-                    .state
-                    .lock()
-                    .timers
-                    .first()
-                    .map_or(false, |t| t.expiration <= self.clock.now())
-                {
+                if self.state.lock().timers.first().map_or(false, |t| t.expiration <= self.clock.now()) {
                     return true;
                 }
 
@@ -550,9 +510,7 @@ impl TestScheduler {
             }
             panic!("Parking forbidden. Pending traces:\n{}", pending_traces);
         } else {
-            panic!(
-                "Parking forbidden. Re-run with {PENDING_TRACES_VAR_NAME}=1 to show pending traces"
-            );
+            panic!("Parking forbidden. Re-run with {PENDING_TRACES_VAR_NAME}=1 to show pending traces");
         }
     }
 }
@@ -604,35 +562,21 @@ impl Scheduler for TestScheduler {
         assert_correct_thread(&self.thread, &self.state);
         let mut state = self.state.lock();
         let ix = if state.randomize_order {
-            let start_ix = state
-                .runnables
-                .iter()
-                .rposition(|task| task.session_id == Some(session_id))
-                .map_or(0, |ix| ix + 1);
-            self.rng
-                .lock()
-                .random_range(start_ix..=state.runnables.len())
+            let start_ix =
+                state.runnables.iter().rposition(|task| task.session_id == Some(session_id)).map_or(0, |ix| ix + 1);
+            self.rng.lock().random_range(start_ix..=state.runnables.len())
         } else {
             state.runnables.len()
         };
-        state.runnables.insert(
-            ix,
-            ScheduledRunnable {
-                session_id: Some(session_id),
-                priority: Priority::default(),
-                runnable,
-            },
-        );
+        state
+            .runnables
+            .insert(ix, ScheduledRunnable { session_id: Some(session_id), priority: Priority::default(), runnable });
         state.unparked = true;
         drop(state);
         self.thread.unpark();
     }
 
-    fn schedule_background_with_priority(
-        &self,
-        runnable: Runnable<RunnableMeta>,
-        priority: Priority,
-    ) {
+    fn schedule_background_with_priority(&self, runnable: Runnable<RunnableMeta>, priority: Priority) {
         assert_correct_thread(&self.thread, &self.state);
         let mut state = self.state.lock();
         let ix = if state.randomize_order {
@@ -640,14 +584,7 @@ impl Scheduler for TestScheduler {
         } else {
             state.runnables.len()
         };
-        state.runnables.insert(
-            ix,
-            ScheduledRunnable {
-                session_id: None,
-                priority,
-                runnable,
-            },
-        );
+        state.runnables.insert(ix, ScheduledRunnable { session_id: None, priority, runnable });
         state.unparked = true;
         drop(state);
         self.thread.unpark();
@@ -663,10 +600,7 @@ impl Scheduler for TestScheduler {
     fn timer(&self, duration: Duration) -> Timer {
         let (tx, rx) = oneshot::channel();
         let state = &mut *self.state.lock();
-        state.timers.push(ScheduledTimer {
-            expiration: self.clock.now() + duration,
-            _notify: tx,
-        });
+        state.timers.push(ScheduledTimer { expiration: self.clock.now() + duration, _notify: tx });
         state.timers.sort_by_key(|timer| timer.expiration);
         Timer::new(rx)
     }
@@ -682,10 +616,7 @@ impl Scheduler for TestScheduler {
     fn spawn_dedicated(
         self: Arc<Self>,
         f: Box<
-            dyn FnOnce(
-                    LocalExecutor,
-                )
-                    -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
+            dyn FnOnce(LocalExecutor) -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
                 + Send
                 + 'static,
         >,
@@ -725,10 +656,7 @@ pub struct TestSchedulerConfig {
 
 impl TestSchedulerConfig {
     pub fn with_seed(seed: u64) -> Self {
-        Self {
-            seed,
-            ..Default::default()
-        }
+        Self { seed, ..Default::default() }
     }
 }
 
@@ -738,8 +666,7 @@ impl Default for TestSchedulerConfig {
             seed: 0,
             randomize_order: true,
             allow_parking: false,
-            capture_pending_traces: env::var(PENDING_TRACES_VAR_NAME)
-                .map_or(false, |var| var == "1" || var == "true"),
+            capture_pending_traces: env::var(PENDING_TRACES_VAR_NAME).map_or(false, |var| var == "1" || var == "true"),
             timeout_ticks: 1..=1000,
         }
     }
@@ -814,12 +741,7 @@ impl Clone for TracingWaker {
         } else {
             None
         };
-        Self {
-            id,
-            awoken: self.awoken.clone(),
-            thread: self.thread.clone(),
-            state: self.state.clone(),
-        }
+        Self { id, awoken: self.awoken.clone(), thread: self.thread.clone(), state: self.state.clone() }
     }
 }
 
@@ -854,10 +776,7 @@ impl TracingWaker {
     fn clone_raw(waker: *const ()) -> RawWaker {
         let waker = waker as *const TracingWaker;
         let waker = unsafe { &*waker };
-        RawWaker::new(
-            Box::into_raw(Box::new(waker.clone())) as *const (),
-            &WAKER_VTABLE,
-        )
+        RawWaker::new(Box::into_raw(Box::new(waker.clone())) as *const (), &WAKER_VTABLE)
     }
 
     fn wake_raw(waker: *const ()) {
@@ -937,11 +856,10 @@ fn exclude_wakers_from_trace(mut trace: Backtrace) -> Backtrace {
     trace.resolve();
     let mut frames: Vec<BacktraceFrame> = trace.into();
     let waker_clone_frame_ix = frames.iter().position(|frame| {
-        frame.symbols().iter().any(|symbol| {
-            symbol
-                .name()
-                .is_some_and(|name| format!("{name:#?}") == type_name_of_val(&Waker::clone))
-        })
+        frame
+            .symbols()
+            .iter()
+            .any(|symbol| symbol.name().is_some_and(|name| format!("{name:#?}") == type_name_of_val(&Waker::clone)))
     });
 
     if let Some(waker_clone_frame_ix) = waker_clone_frame_ix {

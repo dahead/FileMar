@@ -75,37 +75,31 @@ impl HangMonitor {
     /// # Errors
     ///
     /// Returns an error when the thread can't be spawned.
-    pub(crate) fn spawn<F>(
-        mut detector: HangDetector,
-        interval: Duration,
-        mut on_poll: F,
-    ) -> std::io::Result<Self>
+    pub(crate) fn spawn<F>(mut detector: HangDetector, interval: Duration, mut on_poll: F) -> std::io::Result<Self>
     where
         F: FnMut(HangMonitorPoll) + Send + 'static,
     {
         let (requests, receiver) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("HangDetection".to_string())
-            .spawn(move || {
-                loop {
-                    let (reason, done) = match receiver.recv_timeout(interval) {
-                        Ok(Request::Flush { done }) => (HangMonitorPollReason::Flush, Some(done)),
-                        Err(RecvTimeoutError::Timeout) => (HangMonitorPollReason::Interval, None),
-                        Err(RecvTimeoutError::Disconnected) => break,
-                    };
-                    let incidents = detector.poll();
-                    let active_time = detector.take_active_time(detector.now(), interval * 2);
-                    on_poll(HangMonitorPoll {
-                        incidents,
-                        first_present_at: detector.first_present_at(),
-                        active_time,
-                        reason,
-                    });
-                    if let Some(done) = done {
-                        done.send(()).ok();
-                    }
+        std::thread::Builder::new().name("HangDetection".to_string()).spawn(move || {
+            loop {
+                let (reason, done) = match receiver.recv_timeout(interval) {
+                    Ok(Request::Flush { done }) => (HangMonitorPollReason::Flush, Some(done)),
+                    Err(RecvTimeoutError::Timeout) => (HangMonitorPollReason::Interval, None),
+                    Err(RecvTimeoutError::Disconnected) => break,
+                };
+                let incidents = detector.poll();
+                let active_time = detector.take_active_time(detector.now(), interval * 2);
+                on_poll(HangMonitorPoll {
+                    incidents,
+                    first_present_at: detector.first_present_at(),
+                    active_time,
+                    reason,
+                });
+                if let Some(done) = done {
+                    done.send(()).ok();
                 }
-            })?;
+            }
+        })?;
         Ok(Self { requests })
     }
 
