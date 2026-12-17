@@ -27,7 +27,10 @@ impl Swatch {
     pub fn corners(&self, radius: Pixels) -> [Point<Pixels>; 6] {
         std::array::from_fn(|index| {
             let angle = (-90.0 + 60.0 * index as f32).to_radians();
-            point(self.center.x + radius * angle.cos(), self.center.y + radius * angle.sin())
+            point(
+                self.center.x + radius * angle.cos(),
+                self.center.y + radius * angle.sin(),
+            )
         })
     }
 }
@@ -41,7 +44,10 @@ pub struct Honeycomb {
 impl Honeycomb {
     pub fn new() -> Self {
         let width = 3f32.sqrt();
-        let middle = point(width * CELL_RADIUS * (RINGS as f32 + 0.5), CELL_RADIUS * (1.5 * RINGS as f32 + 1.0));
+        let middle = point(
+            width * CELL_RADIUS * (RINGS as f32 + 0.5),
+            CELL_RADIUS * (1.5 * RINGS as f32 + 1.0),
+        );
         let mut cells = Vec::new();
         for row in -RINGS..=RINGS {
             for column in -RINGS..=RINGS {
@@ -49,8 +55,10 @@ impl Honeycomb {
                 if ring > RINGS {
                     continue;
                 }
-                let offset =
-                    point(width * CELL_RADIUS * (column as f32 + row as f32 / 2.0), 1.5 * CELL_RADIUS * row as f32);
+                let offset = point(
+                    width * CELL_RADIUS * (column as f32 + row as f32 / 2.0),
+                    1.5 * CELL_RADIUS * row as f32,
+                );
                 cells.push(Swatch {
                     center: point(px(middle.x + offset.x), px(middle.y + offset.y)),
                     radius: px(CELL_RADIUS),
@@ -63,7 +71,11 @@ impl Honeycomb {
         // Half a gray's width between the grays and the white and black ends.
         let row_width = 2.0 * width * END_RADIUS + f32::from(GRAYS + 1) * gray_step;
         let start = (middle.x * 2.0 - row_width) / 2.0;
-        let end = |x: f32, color| Swatch { center: point(px(x), px(gray_y)), radius: px(END_RADIUS), color };
+        let end = |x: f32, color| Swatch {
+            center: point(px(x), px(gray_y)),
+            radius: px(END_RADIUS),
+            color,
+        };
         cells.push(end(start + width * END_RADIUS / 2.0, Rgb8::WHITE));
         let first_gray = start + width * END_RADIUS + gray_step;
         for index in 1..=GRAYS {
@@ -75,8 +87,14 @@ impl Honeycomb {
                 color: Rgb8::new(level, level, level),
             });
         }
-        cells.push(end(start + row_width - width * END_RADIUS / 2.0, Rgb8::BLACK));
-        Self { cells, size: size(px(middle.x * 2.0), px(gray_y + END_RADIUS)) }
+        cells.push(end(
+            start + row_width - width * END_RADIUS / 2.0,
+            Rgb8::BLACK,
+        ));
+        Self {
+            cells,
+            size: size(px(middle.x * 2.0), px(gray_y + END_RADIUS)),
+        }
     }
 
     pub fn cells(&self) -> &[Swatch] {
@@ -122,5 +140,10 @@ fn hexagon_color(ring: i32, offset: Point<f32>) -> Rgb8 {
     }
     let angle = offset.y.atan2(offset.x).to_degrees();
     let lightness = 1.0 - ring as f32 / RINGS as f32 * 0.72;
-    Hsl { hue: (330.0 + angle).rem_euclid(360.0), saturation: 1.0, lightness }.to_rgb()
+    Hsl {
+        hue: (330.0 + angle).rem_euclid(360.0),
+        saturation: 1.0,
+        lightness,
+    }
+    .to_rgb()
 }

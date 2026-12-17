@@ -88,7 +88,9 @@ fn test_derive_inspector_reflection() {
     let tripled = find_method::<Number>("triple").unwrap().invoke(num.clone());
     assert_eq!(tripled, Number(15));
 
-    let incremented = find_method::<Number>("increment").unwrap().invoke(num.clone());
+    let incremented = find_method::<Number>("increment")
+        .unwrap()
+        .invoke(num.clone());
     assert_eq!(incremented, Number(6));
 
     let quadrupled = find_method::<Number>("quadruple").unwrap().invoke(num);
@@ -121,7 +123,10 @@ fn test_derive_inspector_reflection() {
     );
 
     let quadruple_method = find_method::<Number>("quadruple").unwrap();
-    assert_eq!(quadruple_method.documentation, Some("Quadruples the value by doubling twice"));
+    assert_eq!(
+        quadruple_method.documentation,
+        Some("Quadruples the value by doubling twice")
+    );
 
     let add_one_method = find_method::<Number>("add_one").unwrap();
     assert_eq!(add_one_method.documentation, Some("Adds one to the value"));

@@ -54,7 +54,11 @@ impl JumpList {
             .unzip();
         self.actions = actions;
         let recent_workspaces = self.recent_workspaces.clone();
-        executor.spawn(async move { update_jump_list(&recent_workspaces, &names).log_err().unwrap_or_default() })
+        executor.spawn(async move {
+            update_jump_list(&recent_workspaces, &names)
+                .log_err()
+                .unwrap_or_default()
+        })
     }
 }
 
@@ -73,10 +77,15 @@ fn update_jump_list(
 
 // Copied from:
 // https://github.com/microsoft/windows-rs/blob/0fc3c2e5a13d4316d242bdeb0a52af611eba8bd4/crates/libs/windows/src/Windows/Win32/Storage/EnhancedStorage/mod.rs#L1881
-const PKEY_TITLE: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9), pid: 2 };
+const PKEY_TITLE: PROPERTYKEY = PROPERTYKEY {
+    fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9),
+    pid: 2,
+};
 
-fn create_destination_list() -> anyhow::Result<(ICustomDestinationList, Vec<SmallVec<[PathBuf; 2]>>)> {
-    let list: ICustomDestinationList = unsafe { CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER) }?;
+fn create_destination_list() -> anyhow::Result<(ICustomDestinationList, Vec<SmallVec<[PathBuf; 2]>>)>
+{
+    let list: ICustomDestinationList =
+        unsafe { CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER) }?;
 
     let mut slots = 0;
     let user_removed: IObjectArray = unsafe { list.BeginList(&mut slots) }?;
@@ -96,7 +105,10 @@ fn create_destination_list() -> anyhow::Result<(ICustomDestinationList, Vec<Smal
             unsafe { shell_link.GetDescription(&mut buffer)? };
             // Counted here rather than with ICU's `u_strlen`, which would make every app need
             // `icuuc.dll` to start, only for this.
-            let len = buffer.iter().position(|&unit| unit == 0).unwrap_or(buffer.len());
+            let len = buffer
+                .iter()
+                .position(|&unit| unit == 0)
+                .unwrap_or(buffer.len());
             String::from_utf16_lossy(&buffer[..len])
         };
         let args = description.split('\n').map(PathBuf::from).collect();
@@ -109,7 +121,8 @@ fn create_destination_list() -> anyhow::Result<(ICustomDestinationList, Vec<Smal
 
 fn add_dock_menu(list: &ICustomDestinationList, dock_menus: &[SharedString]) -> anyhow::Result<()> {
     unsafe {
-        let tasks: IObjectCollection = CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
+        let tasks: IObjectCollection =
+            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
         for (idx, name) in dock_menus.iter().enumerate() {
             let argument = HSTRING::from(format!("--dock-action {idx}"));
             let display = name.as_str();
@@ -131,23 +144,43 @@ fn add_recent_folders(
     removed: &Vec<SmallVec<[PathBuf; 2]>>,
 ) -> anyhow::Result<()> {
     unsafe {
-        let tasks: IObjectCollection = CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
+        let tasks: IObjectCollection =
+            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
 
         for folder_path in entries.iter().filter(|path| !removed.contains(path)) {
-            let argument = HSTRING::from(folder_path.iter().map(|path| format!("\"{}\"", path.display())).join(" "));
+            let argument = HSTRING::from(
+                folder_path
+                    .iter()
+                    .map(|path| format!("\"{}\"", path.display()))
+                    .join(" "),
+            );
 
-            let description =
-                HSTRING::from(folder_path.iter().map(|path| path.to_string_lossy()).collect::<Vec<_>>().join("\n"));
+            let description = HSTRING::from(
+                folder_path
+                    .iter()
+                    .map(|path| path.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
             // simulate folder icon
             // https://github.com/microsoft/vscode/blob/7a5dc239516a8953105da34f84bae152421a8886/src/vs/platform/workspaces/electron-main/workspacesHistoryMainService.ts#L380
             let icon = HSTRING::from("explorer.exe");
 
             let display = folder_path
                 .iter()
-                .map(|p| p.file_name().map(|name| name.to_string_lossy()).unwrap_or_else(|| p.to_string_lossy()))
+                .map(|p| {
+                    p.file_name()
+                        .map(|name| name.to_string_lossy())
+                        .unwrap_or_else(|| p.to_string_lossy())
+                })
                 .join(", ");
 
-            tasks.AddObject(&create_shell_link(argument, description, Some(icon), &display)?)?;
+            tasks.AddObject(&create_shell_link(
+                argument,
+                description,
+                Some(icon),
+                &display,
+            )?)?;
         }
 
         if tasks.GetCount().unwrap_or(0) > 0 {

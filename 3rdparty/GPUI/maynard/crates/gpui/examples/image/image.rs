@@ -11,8 +11,9 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use gpui::{
-    App, AppContext, AssetSource, Bounds, Context, ImageSource, KeyBinding, Menu, MenuItem, Point, SharedString,
-    SharedUri, TitlebarOptions, Window, WindowBounds, WindowOptions, actions, div, img, prelude::*, px, rgb, size,
+    App, AppContext, AssetSource, Bounds, Context, ImageSource, KeyBinding, Menu, MenuItem, Point,
+    SharedString, SharedUri, TitlebarOptions, Window, WindowBounds, WindowOptions, actions, div,
+    img, prelude::*, px, rgb, size,
 };
 
 struct Assets {
@@ -21,7 +22,9 @@ struct Assets {
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        fs::read(self.base.join(path)).map(|data| Some(std::borrow::Cow::Owned(data))).map_err(|e| e.into())
+        fs::read(self.base.join(path))
+            .map(|data| Some(std::borrow::Cow::Owned(data)))
+            .map_err(|e| e.into())
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
@@ -29,7 +32,10 @@ impl AssetSource for Assets {
             .map(|entries| {
                 entries
                     .filter_map(|entry| {
-                        entry.ok().and_then(|entry| entry.file_name().into_string().ok()).map(SharedString::from)
+                        entry
+                            .ok()
+                            .and_then(|entry| entry.file_name().into_string().ok())
+                            .map(SharedString::from)
                     })
                     .collect()
             })
@@ -45,13 +51,23 @@ struct ImageContainer {
 
 impl ImageContainer {
     fn new(text: impl Into<SharedString>, src: impl Into<ImageSource>) -> Self {
-        Self { text: text.into(), src: src.into() }
+        Self {
+            text: text.into(),
+            src: src.into(),
+        }
     }
 }
 
 impl RenderOnce for ImageContainer {
     fn render(self, _window: &mut Window, _: &mut App) -> impl IntoElement {
-        div().child(div().flex_row().size_full().gap_4().child(self.text).child(img(self.src).size(px(256.0))))
+        div().child(
+            div()
+                .flex_row()
+                .size_full()
+                .gap_4()
+                .child(self.text)
+                .child(img(self.src).size(px(256.0))),
+        )
     }
 }
 
@@ -67,60 +83,75 @@ impl Render for ImageShowcase {
         let badge = "https://github.com/zed-industries/zed/actions/workflows/ci.yml/badge.svg";
         #[cfg(not(target_family = "wasm"))]
         let badge = image_http::fixture_url(2);
-        div().id("main").bg(gpui::white()).overflow_y_scroll().p_5().size_full().child(
-            div()
-                .flex()
-                .flex_col()
-                .justify_center()
-                .items_center()
-                .gap_8()
-                .child(img(badge))
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .justify_center()
-                        .items_center()
-                        .gap_8()
-                        .child(ImageContainer::new(
-                            "Image loaded from a local file with EXIF orientation",
-                            self.local_resource.clone(),
-                        ))
-                        .child(ImageContainer::new(
-                            if cfg!(target_family = "wasm") {
-                                "Image loaded from a remote resource"
-                            } else {
-                                "Image loaded from a fixture-backed URL"
-                            },
-                            self.remote_resource.clone(),
-                        ))
-                        .child(ImageContainer::new("Image loaded from an asset", self.asset_resource.clone())),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap_8()
-                        .child(
-                            div().flex_col().child("Auto Width").child(img(self.remote_resource.clone()).h(px(180.))),
-                        )
-                        .child(
-                            div().flex_col().child("Auto Height").child(img(self.remote_resource.clone()).w(px(180.))),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .justify_center()
-                        .items_center()
-                        .w_full()
-                        .border_1()
-                        .border_color(rgb(0xC0C0C0))
-                        .child("image with max width 100%")
-                        .child(img(self.remote_resource.clone()).max_w_full()),
-                ),
-        )
+        div()
+            .id("main")
+            .bg(gpui::white())
+            .overflow_y_scroll()
+            .p_5()
+            .size_full()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .items_center()
+                    .gap_8()
+                    .child(img(badge))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .justify_center()
+                            .items_center()
+                            .gap_8()
+                            .child(ImageContainer::new(
+                                "Image loaded from a local file with EXIF orientation",
+                                self.local_resource.clone(),
+                            ))
+                            .child(ImageContainer::new(
+                                if cfg!(target_family = "wasm") {
+                                    "Image loaded from a remote resource"
+                                } else {
+                                    "Image loaded from a fixture-backed URL"
+                                },
+                                self.remote_resource.clone(),
+                            ))
+                            .child(ImageContainer::new(
+                                "Image loaded from an asset",
+                                self.asset_resource.clone(),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .gap_8()
+                            .child(
+                                div()
+                                    .flex_col()
+                                    .child("Auto Width")
+                                    .child(img(self.remote_resource.clone()).h(px(180.))),
+                            )
+                            .child(
+                                div()
+                                    .flex_col()
+                                    .child("Auto Height")
+                                    .child(img(self.remote_resource.clone()).w(px(180.))),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .items_center()
+                            .w_full()
+                            .border_1()
+                            .border_color(rgb(0xC0C0C0))
+                            .child("image with max width 100%")
+                            .child(img(self.remote_resource.clone()).max_w_full()),
+                    ),
+            )
     }
 }
 
@@ -130,14 +161,21 @@ fn run_example() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
     let app = image_http::with_client(gpui_platform::application());
-    app.with_assets(Assets { base: manifest_dir.join("examples") }).run(move |cx: &mut App| {
+    app.with_assets(Assets {
+        base: manifest_dir.join("examples"),
+    })
+    .run(move |cx: &mut App| {
         if !example_support::load_fonts(cx) {
             return;
         }
         cx.activate(true);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
-        cx.set_menus(vec![Menu { name: "Image".into(), items: vec![MenuItem::action("Quit", Quit)], disabled: false }]);
+        cx.set_menus(vec![Menu {
+            name: "Image".into(),
+            items: vec![MenuItem::action("Quit", Quit)],
+            disabled: false,
+        }]);
 
         let window_options = WindowOptions {
             titlebar: Some(TitlebarOptions {
@@ -157,7 +195,9 @@ fn run_example() {
         cx.open_window(window_options, move |_, cx| {
             cx.new(|_| ImageShowcase {
                 // Relative path to your root project path
-                local_resource: manifest_dir.join("examples/image/exif-orientation-rotate-180.jpg").into(),
+                local_resource: manifest_dir
+                    .join("examples/image/exif-orientation-rotate-180.jpg")
+                    .into(),
                 #[cfg(target_family = "wasm")]
                 remote_resource: "https://picsum.photos/800/400".into(),
                 #[cfg(not(target_family = "wasm"))]

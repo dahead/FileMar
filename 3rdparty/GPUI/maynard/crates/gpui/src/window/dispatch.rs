@@ -5,7 +5,12 @@ use crate::{
 use std::any::Any;
 
 impl Window {
-    pub(super) fn dispatch_action_on_node(&mut self, node_id: DispatchNodeId, action: &dyn Action, cx: &mut App) {
+    pub(super) fn dispatch_action_on_node(
+        &mut self,
+        node_id: DispatchNodeId,
+        action: &dyn Action,
+        cx: &mut App,
+    ) {
         let path = self.rendered_frame.dispatch_tree.dispatch_path(node_id);
         cx.propagate();
         cx.dispatch_global_action_phase(action, DispatchPhase::Capture, Some(self));
@@ -13,7 +18,12 @@ impl Window {
             self.dispatch_action_phase(action, DispatchPhase::Capture, path.iter().copied(), cx);
         }
         if cx.is_propagating() {
-            self.dispatch_action_phase(action, DispatchPhase::Bubble, path.iter().rev().copied(), cx);
+            self.dispatch_action_phase(
+                action,
+                DispatchPhase::Bubble,
+                path.iter().rev().copied(),
+                cx,
+            );
         }
         if cx.is_propagating() {
             cx.dispatch_global_action_phase(action, DispatchPhase::Bubble, Some(self));
@@ -36,7 +46,11 @@ impl Window {
     ) {
         for node_id in path {
             let node = self.rendered_frame.dispatch_tree.node(node_id);
-            for DispatchActionListener { action_type, listener } in node.action_listeners.clone() {
+            for DispatchActionListener {
+                action_type,
+                listener,
+            } in node.action_listeners.clone()
+            {
                 if action_type != action.as_any().type_id() {
                     continue;
                 }

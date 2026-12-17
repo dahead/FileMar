@@ -1,6 +1,6 @@
 use crate::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, ImageCacheProvider, InspectorElementId, LayoutId,
-    ParentElement, Pixels, Style, StyleRefinement, Styled, Window,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, ImageCacheProvider,
+    InspectorElementId, LayoutId, ParentElement, Pixels, Style, StyleRefinement, Styled, Window,
 };
 use refineable::Refineable;
 use smallvec::SmallVec;
@@ -55,8 +55,11 @@ impl Element for ImageCacheElement {
     ) -> (LayoutId, Self::RequestLayoutState) {
         let image_cache = self.image_cache_provider.provide(window, cx);
         window.with_image_cache(Some(image_cache), |window| {
-            let child_layout_ids =
-                self.children.iter_mut().map(|child| child.request_layout(window, cx)).collect::<SmallVec<_>>();
+            let child_layout_ids = self
+                .children
+                .iter_mut()
+                .map(|child| child.request_layout(window, cx))
+                .collect::<SmallVec<_>>();
             let mut style = Style::default();
             style.refine(&self.style);
             let layout_id = window.request_layout(style, child_layout_ids.iter().copied(), cx);

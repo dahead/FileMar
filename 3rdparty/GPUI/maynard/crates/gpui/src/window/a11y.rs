@@ -120,7 +120,8 @@ use std::sync::{
 pub(crate) const ROOT_NODE_ID: NodeId = NodeId(0);
 
 /// A listener for an accessibility action on a specific node.
-pub(crate) type A11yActionListener = Box<dyn FnMut(Option<&accesskit::ActionData>, &mut Window, &mut App) + 'static>;
+pub(crate) type A11yActionListener =
+    Box<dyn FnMut(Option<&accesskit::ActionData>, &mut Window, &mut App) + 'static>;
 
 /// Per-window accessibility state.
 ///
@@ -186,7 +187,11 @@ pub(super) struct A11yCheckpoint {
 }
 
 impl A11y {
-    pub(crate) fn new(active_flag: Arc<AtomicBool>, force_disabled: bool, window_title: Option<SharedString>) -> Self {
+    pub(crate) fn new(
+        active_flag: Arc<AtomicBool>,
+        force_disabled: bool,
+        window_title: Option<SharedString>,
+    ) -> Self {
         Self {
             force_disabled,
             active_flag,
@@ -241,7 +246,12 @@ impl A11y {
         self.active_this_frame
     }
 
-    pub(crate) fn push_node(&mut self, id: NodeId, node: accesskit::Node, bounds: Bounds<Pixels>) -> bool {
+    pub(crate) fn push_node(
+        &mut self,
+        id: NodeId,
+        node: accesskit::Node,
+        bounds: Bounds<Pixels>,
+    ) -> bool {
         if !self.nodes.push(id, node) {
             return false;
         }
@@ -254,12 +264,21 @@ impl A11y {
     pub(crate) fn set_focusable(&mut self, node_id: NodeId, focus_id: FocusId) {
         let previous = self.focus_ids.insert(node_id, focus_id);
         if self.transaction_depth > 0 {
-            self.undo_log.push(A11yUndo::RestoreFocus(node_id, previous));
+            self.undo_log
+                .push(A11yUndo::RestoreFocus(node_id, previous));
         }
     }
 
-    pub(super) fn add_action_listener(&mut self, node_id: NodeId, action: Action, listener: A11yActionListener) {
-        self.action_listeners.entry(node_id).or_default().push((action, listener));
+    pub(super) fn add_action_listener(
+        &mut self,
+        node_id: NodeId,
+        action: Action,
+        listener: A11yActionListener,
+    ) {
+        self.action_listeners
+            .entry(node_id)
+            .or_default()
+            .push((action, listener));
         if self.transaction_depth > 0 {
             self.undo_log.push(A11yUndo::PopListener(node_id));
         }
@@ -269,7 +288,11 @@ impl A11y {
         self.transaction_depth += 1;
         A11yCheckpoint {
             node_count: self.nodes.all_nodes.len(),
-            parent_child_count: self.nodes.nodes_stack.last().map_or(0, |node| node.children().len()),
+            parent_child_count: self
+                .nodes
+                .nodes_stack
+                .last()
+                .map_or(0, |node| node.children().len()),
             stack_depth: self.nodes.ids_stack.len(),
             focus: self.nodes.focus,
             active_descendant: self.nodes.active_descendant,
@@ -383,7 +406,13 @@ impl A11y {
     /// Finalize the tree and produce a [`TreeUpdate`] for the platform adapter.
     pub(super) fn end_frame(&mut self, frame: debug::FrameDebugInfo) -> TreeUpdate {
         let update = self.nodes.finalize();
-        self.debug.capture(&update, self.nodes.focus, self.nodes.active_descendant, self.window_title.as_ref(), frame);
+        self.debug.capture(
+            &update,
+            self.nodes.focus,
+            self.nodes.active_descendant,
+            self.window_title.as_ref(),
+            frame,
+        );
         #[cfg(debug_assertions)]
         self.debug.capture_node_info(&self.nodes.node_info);
         update
@@ -465,7 +494,9 @@ impl<'a> A11ySubtreeBuilder<'a> {
 
     /// A mutable reference to the parent node.
     pub fn parent_node(&mut self) -> &mut accesskit::Node {
-        self.nodes.current_node_mut().expect("A11ySubtreeBuilder exists only while its element's node is on the stack")
+        self.nodes
+            .current_node_mut()
+            .expect("A11ySubtreeBuilder exists only while its element's node is on the stack")
     }
 }
 
@@ -612,7 +643,10 @@ impl A11yNodeBuilder {
     }
 
     pub(crate) fn set_active_descendant(&mut self, id: NodeId) {
-        if self.active_descendant.is_some_and(|existing| existing != id) {
+        if self
+            .active_descendant
+            .is_some_and(|existing| existing != id)
+        {
             if cfg!(debug_assertions) {
                 panic!("active descendant claimed by multiple nodes in one frame");
             } else {
@@ -702,18 +736,27 @@ impl A11yNodeBuilder {
 
         // Every child reference must point to a node in the update.
         for (id, node) in &mut update.nodes {
-            let has_invalid_child = node.children().iter().any(|child_id| !node_ids.contains(child_id));
+            let has_invalid_child = node
+                .children()
+                .iter()
+                .any(|child_id| !node_ids.contains(child_id));
             if has_invalid_child {
                 let children = node.children();
-                let invalid_count = children.iter().filter(|child_id| !node_ids.contains(child_id)).count();
+                let invalid_count = children
+                    .iter()
+                    .filter(|child_id| !node_ids.contains(child_id))
+                    .count();
                 log::error!(
                     "a11y: Node {:?} references {} children not present in the tree. \
                      Stripping invalid child references.",
                     id,
                     invalid_count
                 );
-                let valid: Vec<NodeId> =
-                    children.iter().copied().filter(|child_id| node_ids.contains(child_id)).collect();
+                let valid: Vec<NodeId> = children
+                    .iter()
+                    .copied()
+                    .filter(|child_id| node_ids.contains(child_id))
+                    .collect();
                 node.set_children(valid);
             }
         }
@@ -888,7 +931,10 @@ mod tests {
     // The double-claim guard panics only in debug builds; in release it falls
     // back to last-wins with a warning.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "active descendant claimed by multiple nodes"))]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "active descendant claimed by multiple nodes")
+    )]
     fn multiple_active_descendant_claims_panic_in_debug() {
         let mut builder = new_builder();
         builder.set_active_descendant(NodeId(1));
@@ -898,7 +944,10 @@ mod tests {
     // Setting focus twice in one frame means two elements both claimed window
     // focus; that panics in debug and falls back to last-wins in release.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "set_focus called more than once"))]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "set_focus called more than once")
+    )]
     fn setting_focus_twice_panics_in_debug() {
         let mut builder = new_builder();
         builder.set_focus(NodeId(1));
@@ -908,7 +957,10 @@ mod tests {
     // Focusing a node that was never registered as focusable is a bug: panic in
     // debug, warn in release.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "was not registered with set_focusable"))]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "was not registered with set_focusable")
+    )]
     fn set_focus_without_set_focusable() {
         let mut a11y = new_a11y();
         let node = NodeId(1);
@@ -934,7 +986,10 @@ mod tests {
     // descendant (both pass the focus gate). The second claim is a bug: panic
     // in debug, last-wins + warn in release.
     #[test]
-    #[cfg_attr(debug_assertions, should_panic(expected = "active descendant claimed by multiple nodes"))]
+    #[cfg_attr(
+        debug_assertions,
+        should_panic(expected = "active descendant claimed by multiple nodes")
+    )]
     fn two_siblings_claiming_active_descendant() {
         let mut a11y = new_a11y();
         let container = NodeId(1);
@@ -1061,7 +1116,11 @@ mod tests {
         let original = handles.insert(());
         let replacement = handles.insert(());
         a11y.set_focusable(without_role, original);
-        a11y.add_action_listener(ROOT_NODE_ID, accesskit::Action::Click, Box::new(|_, _, _| {}));
+        a11y.add_action_listener(
+            ROOT_NODE_ID,
+            accesskit::Action::Click,
+            Box::new(|_, _, _| {}),
+        );
 
         let outer = a11y.begin_transaction();
         let _inner = a11y.begin_transaction();
@@ -1070,7 +1129,11 @@ mod tests {
         a11y.set_focus(item);
         a11y.nodes.pop();
         a11y.set_focusable(without_role, replacement);
-        a11y.add_action_listener(ROOT_NODE_ID, accesskit::Action::Focus, Box::new(|_, _, _| {}));
+        a11y.add_action_listener(
+            ROOT_NODE_ID,
+            accesskit::Action::Focus,
+            Box::new(|_, _, _| {}),
+        );
         a11y.add_action_listener(item, accesskit::Action::Click, Box::new(|_, _, _| {}));
         a11y.end_transaction();
 

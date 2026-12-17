@@ -31,8 +31,10 @@ pub(crate) struct VSyncProvider {
 
 impl VSyncProvider {
     pub(crate) fn new() -> Self {
-        let interval =
-            get_dwm_interval().context("Failed to get DWM interval").log_err().unwrap_or(DEFAULT_VSYNC_INTERVAL);
+        let interval = get_dwm_interval()
+            .context("Failed to get DWM interval")
+            .log_err()
+            .unwrap_or(DEFAULT_VSYNC_INTERVAL);
         let f = Box::new(|| unsafe { DwmFlush().is_ok() });
         Self { interval, f }
     }
@@ -59,8 +61,10 @@ impl VSyncProvider {
 }
 
 fn get_dwm_interval() -> Result<Duration> {
-    let mut timing_info =
-        DWM_TIMING_INFO { cbSize: std::mem::size_of::<DWM_TIMING_INFO>() as u32, ..Default::default() };
+    let mut timing_info = DWM_TIMING_INFO {
+        cbSize: std::mem::size_of::<DWM_TIMING_INFO>() as u32,
+        ..Default::default()
+    };
     unsafe { DwmGetCompositionTimingInfo(HWND::default(), &mut timing_info) }?;
     Ok(refresh_interval(&timing_info, *QPC_TICKS_PER_SECOND))
 }
@@ -69,7 +73,12 @@ fn refresh_interval(timing: &DWM_TIMING_INFO, frequency: u64) -> Duration {
     // DWM has reported a qpcRefreshPeriod of 60 ticks. In that case use the
     // refresh rate in frames per second, inverted to seconds per frame.
     retrieve_duration(timing.qpcRefreshPeriod, frequency)
-        .or_else(|| retrieve_duration(timing.rateRefresh.uiDenominator.into(), timing.rateRefresh.uiNumerator.into()))
+        .or_else(|| {
+            retrieve_duration(
+                timing.rateRefresh.uiDenominator.into(),
+                timing.rateRefresh.uiNumerator.into(),
+            )
+        })
         .unwrap_or(DEFAULT_VSYNC_INTERVAL)
 }
 
@@ -89,7 +98,10 @@ mod tests {
     use super::*;
 
     fn timing(period: u64, numerator: u32, denominator: u32) -> DWM_TIMING_INFO {
-        let mut timing = DWM_TIMING_INFO { qpcRefreshPeriod: period, ..Default::default() };
+        let mut timing = DWM_TIMING_INFO {
+            qpcRefreshPeriod: period,
+            ..Default::default()
+        };
         timing.rateRefresh.uiNumerator = numerator;
         timing.rateRefresh.uiDenominator = denominator;
         timing
@@ -97,20 +109,32 @@ mod tests {
 
     #[test]
     fn qpc_frequency_need_not_be_a_whole_number_of_mhz() {
-        assert_eq!(refresh_interval(&timing(240_000, 120, 1), 14_400_000), Duration::from_micros(16_666));
+        assert_eq!(
+            refresh_interval(&timing(240_000, 120, 1), 14_400_000),
+            Duration::from_micros(16_666)
+        );
     }
 
     #[test]
     fn implausible_qpc_period_uses_the_fractional_refresh_rate() {
         for period in [60, 10_000_001] {
-            assert_eq!(refresh_interval(&timing(period, 60_000, 1001), 10_000_000), Duration::from_micros(16_683));
+            assert_eq!(
+                refresh_interval(&timing(period, 60_000, 1001), 10_000_000),
+                Duration::from_micros(16_683)
+            );
         }
     }
 
     #[test]
     fn one_second_is_valid_but_missing_timing_uses_the_default() {
-        assert_eq!(refresh_interval(&timing(10_000_000, 0, 0), 10_000_000), Duration::from_secs(1));
-        assert_eq!(refresh_interval(&timing(0, 0, 0), 0), DEFAULT_VSYNC_INTERVAL);
+        assert_eq!(
+            refresh_interval(&timing(10_000_000, 0, 0), 10_000_000),
+            Duration::from_secs(1)
+        );
+        assert_eq!(
+            refresh_interval(&timing(0, 0, 0), 0),
+            DEFAULT_VSYNC_INTERVAL
+        );
     }
 
     #[test]
@@ -123,7 +147,10 @@ mod tests {
             }),
         };
 
-        assert_eq!(provider.wait_for_vsync(), FrameRequestSource::NativeCallback);
+        assert_eq!(
+            provider.wait_for_vsync(),
+            FrameRequestSource::NativeCallback
+        );
     }
 
     #[test]

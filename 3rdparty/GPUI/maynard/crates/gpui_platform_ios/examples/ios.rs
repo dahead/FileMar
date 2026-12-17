@@ -37,16 +37,25 @@ impl Render for IosExample {
                     }))
                     .child(format!("Taps: {}", self.tap_count)),
             )
-            .child(div().max_w(px(320.)).text_center().child("Rust app, native UIKit loop, GPUI rendering"))
+            .child(
+                div()
+                    .max_w(px(320.))
+                    .text_center()
+                    .child("Rust app, native UIKit loop, GPUI rendering"),
+            )
     }
 }
 
 #[cfg(target_os = "ios")]
 fn main() {
     gpui_platform::application().run(|cx| {
-        gpui_platform_ios::ios::set_status_bar_style(gpui_platform_ios::StatusBarContentStyle::Light);
-        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| IosExample { tap_count: 0 }))
-            .detach_and_log_err(cx);
+        gpui_platform_ios::ios::set_status_bar_style(
+            gpui_platform_ios::StatusBarContentStyle::Light,
+        );
+        cx.open_window(WindowOptions::default(), |_, cx| {
+            cx.new(|_| IosExample { tap_count: 0 })
+        })
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

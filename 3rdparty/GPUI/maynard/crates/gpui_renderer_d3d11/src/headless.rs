@@ -64,9 +64,14 @@ fn headless_font_rendering_params() -> FontRenderingParams {
 }
 
 impl gpui::PlatformHeadlessRenderer for D3D11HeadlessRenderer {
-    fn render_scene_to_image(&mut self, scene: &Scene, size: Size<DevicePixels>) -> Result<gpui::BgraImage> {
+    fn render_scene_to_image(
+        &mut self,
+        scene: &Scene,
+        size: Size<DevicePixels>,
+    ) -> Result<gpui::BgraImage> {
         self.render(scene, size)?;
-        self.renderer.read_render_target(gpui::WindowBackgroundAppearance::Opaque)
+        self.renderer
+            .read_render_target(gpui::WindowBackgroundAppearance::Opaque)
     }
 
     fn render_scene(&mut self, scene: &Scene, size: Size<DevicePixels>) -> Result<()> {
@@ -100,9 +105,10 @@ mod profiler {
     use anyhow::{Context, Result};
     use windows::Win32::Foundation::S_OK;
     use windows::Win32::Graphics::Direct3D11::{
-        D3D11_ASYNC_GETDATA_DONOTFLUSH, D3D11_QUERY_DATA_PIPELINE_STATISTICS, D3D11_QUERY_DATA_TIMESTAMP_DISJOINT,
-        D3D11_QUERY_DESC, D3D11_QUERY_PIPELINE_STATISTICS, D3D11_QUERY_TIMESTAMP, D3D11_QUERY_TIMESTAMP_DISJOINT,
-        ID3D11Asynchronous, ID3D11DeviceContext, ID3D11Query,
+        D3D11_ASYNC_GETDATA_DONOTFLUSH, D3D11_QUERY_DATA_PIPELINE_STATISTICS,
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT, D3D11_QUERY_DESC, D3D11_QUERY_PIPELINE_STATISTICS,
+        D3D11_QUERY_TIMESTAMP, D3D11_QUERY_TIMESTAMP_DISJOINT, ID3D11Asynchronous,
+        ID3D11DeviceContext, ID3D11Query,
     };
     use windows::core::Interface;
 
@@ -141,7 +147,12 @@ mod profiler {
 
     impl GpuFrameProfiler {
         pub(super) fn new(device_context: ID3D11DeviceContext) -> Self {
-            Self { device_context, pending: VecDeque::new(), free: Vec::new(), stats: gpui::GpuStats::default() }
+            Self {
+                device_context,
+                pending: VecDeque::new(),
+                free: Vec::new(),
+                stats: gpui::GpuStats::default(),
+            }
         }
 
         pub(super) fn begin_frame(&mut self) -> Result<FrameQueries> {
@@ -186,7 +197,10 @@ mod profiler {
                     if let Some(stats) = self.read_frame(frame, true)? {
                         break stats;
                     }
-                    anyhow::ensure!(Instant::now() < deadline, "timed out waiting for GPU frame queries");
+                    anyhow::ensure!(
+                        Instant::now() < deadline,
+                        "timed out waiting for GPU frame queries"
+                    );
                     std::thread::yield_now();
                 };
                 self.record(stats);
@@ -198,7 +212,10 @@ mod profiler {
             // SAFETY: every device context belongs to a device.
             let device = unsafe { self.device_context.GetDevice() }?;
             let create = |query| -> Result<ID3D11Query> {
-                let desc = D3D11_QUERY_DESC { Query: query, MiscFlags: 0 };
+                let desc = D3D11_QUERY_DESC {
+                    Query: query,
+                    MiscFlags: 0,
+                };
                 let mut query = None;
                 // SAFETY: `desc` is a valid query description, and `CreateQuery`
                 // writes the new query to `query`.
@@ -218,8 +235,12 @@ mod profiler {
             if let Some(frame_time) = stats.frame_time {
                 self.stats.frame_times.push(frame_time);
             }
-            self.stats.vertex_shader_invocations.push(stats.vertex_shader_invocations);
-            self.stats.fragment_shader_invocations.push(stats.fragment_shader_invocations);
+            self.stats
+                .vertex_shader_invocations
+                .push(stats.vertex_shader_invocations);
+            self.stats
+                .fragment_shader_invocations
+                .push(stats.fragment_shader_invocations);
             let frame = self.pending.pop_front().unwrap();
             self.free.push(frame);
         }
@@ -229,19 +250,24 @@ mod profiler {
         /// waited on can finish.
         fn read_frame(&self, frame: &FrameQueries, flush: bool) -> Result<Option<FrameStats>> {
             // The disjoint query ends last, so once it's ready the others are too.
-            let Some(disjoint) = self.query_data::<D3D11_QUERY_DATA_TIMESTAMP_DISJOINT>(&frame.disjoint, flush)? else {
+            let Some(disjoint) =
+                self.query_data::<D3D11_QUERY_DATA_TIMESTAMP_DISJOINT>(&frame.disjoint, flush)?
+            else {
                 return Ok(None);
             };
             let start = self.query_data::<u64>(&frame.start, flush)?;
             let end = self.query_data::<u64>(&frame.end, flush)?;
-            let statistics = self.query_data::<D3D11_QUERY_DATA_PIPELINE_STATISTICS>(&frame.statistics, flush)?;
+            let statistics =
+                self.query_data::<D3D11_QUERY_DATA_PIPELINE_STATISTICS>(&frame.statistics, flush)?;
             let (Some(start), Some(end), Some(statistics)) = (start, end, statistics) else {
                 return Ok(None);
             };
 
             // A disjoint frame's timestamps aren't comparable, for example because
             // the GPU clock changed, so only its invocation counts are kept.
-            let frame_time = (!disjoint.Disjoint.as_bool() && disjoint.Frequency > 0 && end >= start)
+            let frame_time = (!disjoint.Disjoint.as_bool()
+                && disjoint.Frequency > 0
+                && end >= start)
                 .then(|| Duration::from_secs_f64((end - start) as f64 / disjoint.Frequency as f64));
             Ok(Some(FrameStats {
                 frame_time,
@@ -253,7 +279,11 @@ mod profiler {
         /// Returns a query's result, or `None` while the GPU is still working on it.
         fn query_data<T: Default>(&self, query: &ID3D11Query, flush: bool) -> Result<Option<T>> {
             let mut data = T::default();
-            let flags = if flush { 0 } else { D3D11_ASYNC_GETDATA_DONOTFLUSH.0 as u32 };
+            let flags = if flush {
+                0
+            } else {
+                D3D11_ASYNC_GETDATA_DONOTFLUSH.0 as u32
+            };
             let query: ID3D11Asynchronous = query.cast()?;
             // SAFETY: `data` is a `T`, the result type of this query, and lives
             // for the whole call. The wrapper in `windows` maps `S_FALSE` (not
@@ -281,7 +311,10 @@ mod tests {
     use windows::core::{GUID, IUnknown, Interface};
 
     fn device_size(width: i32, height: i32) -> Size<DevicePixels> {
-        Size { width: DevicePixels(width), height: DevicePixels(height) }
+        Size {
+            width: DevicePixels(width),
+            height: DevicePixels(height),
+        }
     }
 
     #[cfg(feature = "bench-support")]
@@ -289,8 +322,14 @@ mod tests {
         use gpui::{BorderStyle, Bounds, ContentMask, Corners, Edges, Point, Quad};
 
         let bounds = Bounds {
-            origin: Point { x: x.into(), y: y.into() },
-            size: Size { width: width.into(), height: height.into() },
+            origin: Point {
+                x: x.into(),
+                y: y.into(),
+            },
+            size: Size {
+                width: width.into(),
+                height: height.into(),
+            },
         };
         Quad {
             order: 0,
@@ -307,7 +346,8 @@ mod tests {
     #[test]
     fn renderer_restores_rasterizer_after_another_renderer_drops() -> Result<()> {
         let devices = DirectXDevices::new()?;
-        let mut renderer = D3D11Renderer::new_offscreen(&devices, headless_font_rendering_params())?;
+        let mut renderer =
+            D3D11Renderer::new_offscreen(&devices, headless_font_rendering_params())?;
         let mut other = D3D11Renderer::new_offscreen(&devices, headless_font_rendering_params())?;
         let scene = Scene::default();
         renderer.render(&scene, CLEAR_COLOR)?;
@@ -320,7 +360,10 @@ mod tests {
         assert!(rasterizer().is_err(), "expected the default rasterizer");
 
         renderer.render(&scene, CLEAR_COLOR)?;
-        assert_eq!(rasterizer().expect("next frame should rebind the rasterizer"), expected);
+        assert_eq!(
+            rasterizer().expect("next frame should rebind the rasterizer"),
+            expected
+        );
         Ok(())
     }
 
@@ -329,7 +372,8 @@ mod tests {
         const MARKER: GUID = GUID::from_u128(0x6d0f4b0e_39d5_4a53_9d0c_0b7f0f6a3920);
 
         let devices = DirectXDevices::new()?;
-        let mut renderer = D3D11Renderer::new_offscreen(&devices, headless_font_rendering_params())?;
+        let mut renderer =
+            D3D11Renderer::new_offscreen(&devices, headless_font_rendering_params())?;
         renderer.render(&Scene::default(), CLEAR_COLOR)?;
 
         // The view holds a reference to its private data until D3D11 destroys it.
@@ -344,7 +388,9 @@ mod tests {
         // SAFETY: the slice provides one output slot and the view retains the marker.
         unsafe {
             let mut targets = [None];
-            devices.device_context.OMGetRenderTargets(Some(&mut targets), None);
+            devices
+                .device_context
+                .OMGetRenderTargets(Some(&mut targets), None);
             let [target] = targets;
             let target = target.expect("render should bind a target view");
             target.SetPrivateDataInterface(&MARKER, &marker)?;
@@ -388,7 +434,11 @@ mod tests {
 
         let frame_count = 9;
         for frame in 0..frame_count {
-            let scene = if frame % 2 == 0 { &quad_scene } else { &two_quad_scene };
+            let scene = if frame % 2 == 0 {
+                &quad_scene
+            } else {
+                &two_quad_scene
+            };
             renderer.render_scene(scene, device_size(32, 32))?;
         }
         // Readback frames aren't measured.

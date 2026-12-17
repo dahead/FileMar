@@ -5,9 +5,9 @@ use std::{
 };
 
 use crate::{
-    App, Asset, Bounds, Element, GlobalElementId, Hitbox, InspectorElementId, InteractiveElement, Interactivity,
-    LayoutId, ParsedSvg, Pixels, SharedString, StyleRefinement, Styled, TimedTransformation, Transformation, Window,
-    scene::SpriteAnimation, svg_renderer::SvgContent,
+    App, Asset, Bounds, Element, GlobalElementId, Hitbox, InspectorElementId, InteractiveElement,
+    Interactivity, LayoutId, ParsedSvg, Pixels, SharedString, StyleRefinement, Styled,
+    TimedTransformation, Transformation, Window, scene::SpriteAnimation, svg_renderer::SvgContent,
 };
 use gpui_util::ResultExt;
 
@@ -102,9 +102,13 @@ impl Element for Svg {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let layout_id = self.interactivity.request_layout(global_id, inspector_id, window, cx, |style, window, cx| {
-            window.request_layout(style, None, cx)
-        });
+        let layout_id = self.interactivity.request_layout(
+            global_id,
+            inspector_id,
+            window,
+            cx,
+            |style, window, cx| window.request_layout(style, None, cx),
+        );
         (layout_id, ())
     }
 
@@ -117,8 +121,15 @@ impl Element for Svg {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Hitbox> {
-        self.interactivity
-            .prepaint(global_id, inspector_id, bounds, bounds.size, window, cx, |_, _, hitbox, _, _| hitbox)
+        self.interactivity.prepaint(
+            global_id,
+            inspector_id,
+            bounds,
+            bounds.size,
+            window,
+            cx,
+            |_, _, hitbox, _, _| hitbox,
+        )
     }
 
     fn paint(
@@ -133,31 +144,74 @@ impl Element for Svg {
     ) where
         Self: Sized,
     {
-        self.interactivity.paint(global_id, inspector_id, bounds, hitbox.as_ref(), window, cx, |style, window, cx| {
-            let center = bounds.center();
-            let scale_factor = window.scale_factor();
-            let animation = self
-                .transformation
-                .filter(|timed| timed.is_animated() && !cx.reduce_motion())
-                .map(|timed| SpriteAnimation::new(timed, center, scale_factor));
-            // Without an animation, such as with reduced motion, the SVG is
-            // drawn at its starting transformation.
-            let pose = self.transformation.map(|timed| timed.initial());
-            let transformation = pose.map(|pose| pose.into_matrix(center, scale_factor)).unwrap_or_default();
-            // The scene applies an animated sprite's alpha before each present,
-            // on top of the color it is inserted with.
-            let alpha = match animation {
-                Some(_) => 1.,
-                None => pose.map_or(1., |pose| pose.alpha_factor()),
-            };
+        self.interactivity.paint(
+            global_id,
+            inspector_id,
+            bounds,
+            hitbox.as_ref(),
+            window,
+            cx,
+            |style, window, cx| {
+                let center = bounds.center();
+                let scale_factor = window.scale_factor();
+                let animation = self
+                    .transformation
+                    .filter(|timed| timed.is_animated() && !cx.reduce_motion())
+                    .map(|timed| SpriteAnimation::new(timed, center, scale_factor));
+                // Without an animation, such as with reduced motion, the SVG is
+                // drawn at its starting transformation.
+                let pose = self.transformation.map(|timed| timed.initial());
+                let transformation = pose
+                    .map(|pose| pose.into_matrix(center, scale_factor))
+                    .unwrap_or_default();
+                // The scene applies an animated sprite's alpha before each present,
+                // on top of the color it is inserted with.
+                let alpha = match animation {
+                    Some(_) => 1.,
+                    None => pose.map_or(1., |pose| pose.alpha_factor()),
+                };
 
-            if let Some((data, path)) = self.data.as_ref().zip(self.data_path.as_ref()) {
-                if let Some(color) = style.text.color {
+                if let Some((data, path)) = self.data.as_ref().zip(self.data_path.as_ref()) {
+                    if let Some(color) = style.text.color {
+                        window
+                            .paint_animated_svg(
+                                bounds,
+                                path.clone(),
+                                SvgContent::Bytes(data),
+                                transformation,
+                                animation,
+                                color.opacity(alpha),
+                                cx,
+                            )
+                            .log_err();
+                    }
+                } else if let Some((path, color)) =
+                    self.external_path.as_ref().zip(style.text.color)
+                {
+                    let Some(svg) = window
+                        .use_asset::<SvgAsset>(path, cx)
+                        .and_then(|asset| asset.log_err())
+                    else {
+                        return;
+                    };
+
+                    window
+                        .paint_animated_svg(
+                            bounds,
+                            svg.atlas_path.clone(),
+                            SvgContent::Parsed(&svg.document),
+                            transformation,
+                            animation,
+                            color.opacity(alpha),
+                            cx,
+                        )
+                        .log_err();
+                } else if let Some((path, color)) = self.path.as_ref().zip(style.text.color) {
                     window
                         .paint_animated_svg(
                             bounds,
                             path.clone(),
-                            SvgContent::Bytes(data),
+                            SvgContent::Embedded,
                             transformation,
                             animation,
                             color.opacity(alpha),
@@ -165,36 +219,8 @@ impl Element for Svg {
                         )
                         .log_err();
                 }
-            } else if let Some((path, color)) = self.external_path.as_ref().zip(style.text.color) {
-                let Some(svg) = window.use_asset::<SvgAsset>(path, cx).and_then(|asset| asset.log_err()) else {
-                    return;
-                };
-
-                window
-                    .paint_animated_svg(
-                        bounds,
-                        svg.atlas_path.clone(),
-                        SvgContent::Parsed(&svg.document),
-                        transformation,
-                        animation,
-                        color.opacity(alpha),
-                        cx,
-                    )
-                    .log_err();
-            } else if let Some((path, color)) = self.path.as_ref().zip(style.text.color) {
-                window
-                    .paint_animated_svg(
-                        bounds,
-                        path.clone(),
-                        SvgContent::Embedded,
-                        transformation,
-                        animation,
-                        color.opacity(alpha),
-                        cx,
-                    )
-                    .log_err();
-            }
-        })
+            },
+        )
     }
 }
 
@@ -219,12 +245,20 @@ impl Asset for SvgAsset {
     type Source = SharedString;
     type Output = Result<Arc<Self>, Arc<anyhow::Error>>;
 
-    fn load(source: Self::Source, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+    fn load(
+        source: Self::Source,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
         let file_system = cx.file_system().clone();
         let renderer = cx.svg_renderer();
         async move {
-            let document = renderer.load_svg(Path::new(source.as_ref()), &*file_system).await?;
-            Ok(Arc::new(Self { atlas_path: format!("__external_svg__{source}").into(), document }))
+            let document = renderer
+                .load_svg(Path::new(source.as_ref()), &*file_system)
+                .await?;
+            Ok(Arc::new(Self {
+                atlas_path: format!("__external_svg__{source}").into(),
+                document,
+            }))
         }
     }
 }
@@ -233,8 +267,9 @@ impl Asset for SvgAsset {
 mod tests {
     use super::{SvgAsset, SvgContent};
     use crate::{
-        Context, DevicePixels, Easing, ImageAssetLoader, ImageCacheError, IntoElement, Render, Resource,
-        SpriteAnimationId, Styled, TestAppContext, TimedTransformation, Transformation, VisualTestContext, Window, div,
+        Context, DevicePixels, Easing, ImageAssetLoader, ImageCacheError, IntoElement, Render,
+        Resource, SpriteAnimationId, Styled, TestAppContext, TimedTransformation, Transformation,
+        VisualTestContext, Window, div,
         file_system::{FileSystem, ReadLimit},
         prelude::*,
         px, red, size, svg,
@@ -268,7 +303,11 @@ mod tests {
     </svg>"#;
 
     impl FileSystem for VirtualFiles {
-        fn read<'a>(&'a self, path: &'a Path, limit: ReadLimit) -> BoxFuture<'a, io::Result<Vec<u8>>> {
+        fn read<'a>(
+            &'a self,
+            path: &'a Path,
+            limit: ReadLimit,
+        ) -> BoxFuture<'a, io::Result<Vec<u8>>> {
             Box::pin(async move {
                 if path == Path::new("virtual/image.svg") {
                     assert_eq!(limit, ReadLimit::Bytes(128 * 1024 * 1024));
@@ -279,7 +318,10 @@ mod tests {
                     if path == Path::new("virtual/tile.svg") {
                         return Ok(TILE.to_vec());
                     }
-                    assert_eq!(limit, ReadLimit::Bytes(128 * 1024 * 1024 - TILE.len() as u64));
+                    assert_eq!(
+                        limit,
+                        ReadLimit::Bytes(128 * 1024 * 1024 - TILE.len() as u64)
+                    );
                     return Err(io::ErrorKind::NotFound.into());
                 } else {
                     return Err(io::ErrorKind::PermissionDenied.into());
@@ -295,7 +337,9 @@ mod tests {
         cx.set_file_system(files.clone());
         let image = Resource::from(PathBuf::from("virtual/image.svg"));
         let icon = "virtual/icon.svg".into();
-        let denied = Resource::from(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/image/app-icon.png"));
+        let denied = Resource::from(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/image/app-icon.png"),
+        );
         cx.update(|cx| {
             assert!(cx.fetch_asset::<ImageAssetLoader>(&image).is_none());
             assert!(cx.fetch_asset::<SvgAsset>(&icon).is_none());
@@ -323,7 +367,13 @@ mod tests {
         });
         let reads = files.reads.lock();
         assert_eq!(reads.len(), 4);
-        assert_eq!(reads.iter().filter(|path| *path == Path::new("virtual/tile.svg")).count(), 2);
+        assert_eq!(
+            reads
+                .iter()
+                .filter(|path| *path == Path::new("virtual/tile.svg"))
+                .count(),
+            2
+        );
     }
 
     #[crate::test]
@@ -332,7 +382,9 @@ mod tests {
 
         impl Render for LinkedImage {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                crate::img(Path::new("virtual/image.svg")).w(px(96.)).h(px(48.))
+                crate::img(Path::new("virtual/image.svg"))
+                    .w(px(96.))
+                    .h(px(48.))
             }
         }
 
@@ -340,7 +392,10 @@ mod tests {
         let (_, window) = cx.add_window_view(|_, _| LinkedImage);
         window.update(|window, _| {
             let sprite = window.rendered_frame.scene.polychrome_sprites[0];
-            assert_eq!(sprite.tile.bounds.size, sprite.bounds.size.map(DevicePixels::from));
+            assert_eq!(
+                sprite.tile.bounds.size,
+                sprite.bounds.size.map(DevicePixels::from)
+            );
         });
     }
 
@@ -354,7 +409,11 @@ mod tests {
 
         impl Render for Icon {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-                svg().data(self.data).w(px(self.width)).h(px(self.height)).text_color(red())
+                svg()
+                    .data(self.data)
+                    .w(px(self.width))
+                    .h(px(self.height))
+                    .text_color(red())
             }
         }
 
@@ -368,7 +427,10 @@ mod tests {
             width: 10.,
             height: 2.,
         };
-        for (icon, expected) in [(wide, (0., 0., 5000., 100.)), (fractional, (0., -1., 10., 4.))] {
+        for (icon, expected) in [
+            (wide, (0., 0., 5000., 100.)),
+            (fractional, (0., -1., 10., 4.)),
+        ] {
             let (_, window) = cx.add_window_view(move |_, _| icon);
             window.update(|window, cx| {
                 window.set_scale_factor(1.);
@@ -378,7 +440,12 @@ mod tests {
                     let sprite = window.rendered_frame.scene.monochrome_sprites[0];
                     let bounds = sprite.bounds;
                     assert_eq!(
-                        (bounds.origin.x.0, bounds.origin.y.0, bounds.size.width.0, bounds.size.height.0),
+                        (
+                            bounds.origin.x.0,
+                            bounds.origin.y.0,
+                            bounds.size.width.0,
+                            bounds.size.height.0
+                        ),
                         expected
                     );
                     assert_eq!(sprite.tile, *first_tile.get_or_insert(sprite.tile));
@@ -399,7 +466,11 @@ mod tests {
         fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
             self.renders.set(self.renders.get() + 1);
             div().child(
-                svg().data(SQUARE_SVG).size(px(16.)).text_color(red()).with_timed_transformation(self.transformation),
+                svg()
+                    .data(SQUARE_SVG)
+                    .size(px(16.))
+                    .text_color(red())
+                    .with_timed_transformation(self.transformation),
             )
         }
     }
@@ -420,7 +491,10 @@ mod tests {
         let renders = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({
             let renders = renders.clone();
-            move |_, _| AnimatedSvgView { transformation, renders }
+            move |_, _| AnimatedSvgView {
+                transformation,
+                renders,
+            }
         });
         cx.run_until_parked();
         let cx: &mut VisualTestContext = cx;
@@ -454,15 +528,26 @@ mod tests {
 
     #[crate::test]
     fn test_rotation_advances_without_rerendering(cx: &mut TestAppContext) {
-        let (mut pose_after, renders) =
-            animate(TimedTransformation::rotation(Duration::from_secs(1), Transformation::default()), cx);
+        let (mut pose_after, renders) = animate(
+            TimedTransformation::rotation(Duration::from_secs(1), Transformation::default()),
+            cx,
+        );
         let renders_before_frames = renders.get();
 
         for quarter in 0..4 {
-            let pose = pose_after(if quarter == 0 { Duration::ZERO } else { Duration::from_millis(250) });
+            let pose = pose_after(if quarter == 0 {
+                Duration::ZERO
+            } else {
+                Duration::from_millis(250)
+            });
             let (sin, cos) = (quarter as f32 * FRAC_PI_2).sin_cos();
             let expected = [[cos, -sin], [sin, cos]];
-            for (actual, expected) in pose.rotation_scale.as_flattened().iter().zip(expected.as_flattened()) {
+            for (actual, expected) in pose
+                .rotation_scale
+                .as_flattened()
+                .iter()
+                .zip(expected.as_flattened())
+            {
                 assert!((actual - expected).abs() < 1e-5, "quarter {quarter}");
             }
             assert!(pose.center_offset.iter().all(|offset| offset.abs() < 1e-3));
@@ -516,7 +601,10 @@ mod tests {
         let (_, cx) = cx.add_window_view(move |_, _| CappedView { spin });
         cx.run_until_parked();
         cx.update(|window, _| {
-            assert_eq!(window.rendered_frame.scene.animation_frame_interval(), Some(Duration::from_millis(50)));
+            assert_eq!(
+                window.rendered_frame.scene.animation_frame_interval(),
+                Some(Duration::from_millis(50))
+            );
         });
     }
 

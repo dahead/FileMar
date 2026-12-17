@@ -2,8 +2,8 @@
 use crate::{desktop::window_options, driver, test};
 use futures::{StreamExt, channel::mpsc};
 use gpui::{
-    AsyncApp, FocusHandle, MouseButton, Pixels, Point, ScrollDelta, ScrollSource, Window, WindowHandle, div, point,
-    prelude::*, px,
+    AsyncApp, FocusHandle, MouseButton, Pixels, Point, ScrollDelta, ScrollSource, Window,
+    WindowHandle, div, point, prelude::*, px,
 };
 
 mod capture;
@@ -37,11 +37,15 @@ impl Render for Probe {
                 let _ = this.events.unbounded_send(event);
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                let _ = this.events.unbounded_send(Event::KeyDown(event.keystroke.key.clone(), event.is_held));
+                let _ = this
+                    .events
+                    .unbounded_send(Event::KeyDown(event.keystroke.key.clone(), event.is_held));
                 cx.stop_propagation();
             }))
             .on_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, _| {
-                let _ = this.events.unbounded_send(Event::KeyUp(event.keystroke.key.clone()));
+                let _ = this
+                    .events
+                    .unbounded_send(Event::KeyUp(event.keystroke.key.clone()));
             }))
             .on_mouse_down(
                 MouseButton::Left,
@@ -84,7 +88,10 @@ async fn probe(cx: &mut AsyncApp) -> (WindowHandle<Probe>, mpsc::UnboundedReceiv
 async fn native_key_press_reaches_the_focused_view(cx: &mut AsyncApp) {
     let (handle, mut events) = probe(cx).await;
     driver::press_f8(handle, cx).await;
-    assert_eq!(events.next().await, Some(Event::KeyDown("f8".into(), false)));
+    assert_eq!(
+        events.next().await,
+        Some(Event::KeyDown("f8".into(), false))
+    );
     assert_eq!(events.next().await, Some(Event::KeyUp("f8".into())));
 }
 
@@ -99,8 +106,13 @@ async fn native_click_preserves_window_coordinates(cx: &mut AsyncApp) {
             Some(Event::MouseUp(p)) if !pressed => p,
             other => panic!("unexpected input: {other:?}"),
         };
-        let scale = handle.update(cx, |_, window, _| window.scale_factor()).unwrap();
-        assert_eq!(device_point(position_received, scale), device_point(position, scale));
+        let scale = handle
+            .update(cx, |_, window, _| window.scale_factor())
+            .unwrap();
+        assert_eq!(
+            device_point(position_received, scale),
+            device_point(position, scale)
+        );
     }
 }
 
@@ -116,7 +128,9 @@ pub(crate) enum Wheel {
 async fn wheel_preserves_axis_direction_and_position(cx: &mut AsyncApp) {
     let (handle, mut events) = probe(cx).await;
     let position = point(px(64.), px(80.));
-    let scale = handle.update(cx, |_, window, _| window.scale_factor()).unwrap();
+    let scale = handle
+        .update(cx, |_, window, _| window.scale_factor())
+        .unwrap();
     for direction in [Wheel::Up, Wheel::Down, Wheel::Left, Wheel::Right] {
         driver::scroll(handle, position, direction, cx).await;
         let event = events.next().await.unwrap();
@@ -131,7 +145,11 @@ async fn wheel_preserves_axis_direction_and_position(cx: &mut AsyncApp) {
             Wheel::Left => point(1., 0.),
             Wheel::Right => point(-1., 0.),
         };
-        assert_eq!(delta.map(|v| if v == 0. { 0. } else { v.signum() }), expected, "{direction:?}: {delta:?}");
+        assert_eq!(
+            delta.map(|v| if v == 0. { 0. } else { v.signum() }),
+            expected,
+            "{direction:?}: {delta:?}"
+        );
     }
 }
 

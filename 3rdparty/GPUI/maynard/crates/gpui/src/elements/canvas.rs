@@ -1,8 +1,8 @@
 use refineable::Refineable as _;
 
 use crate::{
-    App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, Pixels, Style, StyleRefinement, Styled,
-    Window,
+    App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, Pixels, Style,
+    StyleRefinement, Styled, Window,
 };
 
 /// Construct a canvas element with the given paint callback.
@@ -11,7 +11,11 @@ pub fn canvas<T>(
     prepaint: impl 'static + FnOnce(Bounds<Pixels>, &mut Window, &mut App) -> T,
     paint: impl 'static + FnOnce(Bounds<Pixels>, T, &mut Window, &mut App),
 ) -> Canvas<T> {
-    Canvas { prepaint: Some(Box::new(prepaint)), paint: Some(Box::new(paint)), style: StyleRefinement::default() }
+    Canvas {
+        prepaint: Some(Box::new(prepaint)),
+        paint: Some(Box::new(paint)),
+        style: StyleRefinement::default(),
+    }
 }
 
 /// A canvas element, meant for accessing the low level paint API without defining a whole
@@ -70,7 +74,9 @@ impl<T: 'static> Element for Canvas<T> {
         cx: &mut App,
     ) {
         let prepaint = prepaint.take().unwrap();
-        style.paint(bounds, window, cx, |window, cx| (self.paint.take().unwrap())(bounds, prepaint, window, cx));
+        style.paint(bounds, window, cx, |window, cx| {
+            (self.paint.take().unwrap())(bounds, prepaint, window, cx)
+        });
     }
 }
 

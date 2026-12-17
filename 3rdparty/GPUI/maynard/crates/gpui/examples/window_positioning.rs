@@ -4,8 +4,9 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, DisplayId, Hsla, Pixels, SharedString, Size, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowKind, WindowOptions, div, point, prelude::*, px, rgb,
+    App, Bounds, Context, DisplayId, Hsla, Pixels, SharedString, Size, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, point, prelude::*,
+    px, rgb,
 };
 use gpui_platform::application;
 
@@ -36,7 +37,10 @@ impl Render for WindowContent {
                     .size_full()
                     .child(format!(
                         "origin: {}, {} size: {}, {}",
-                        self.bounds.origin.x, self.bounds.origin.y, self.bounds.size.width, self.bounds.size.height
+                        self.bounds.origin.x,
+                        self.bounds.origin.y,
+                        self.bounds.size.width,
+                        self.bounds.size.height
                     ))
                     .child(format!(
                         "cx.bounds() origin: {}, {} size {}, {}",
@@ -75,30 +79,46 @@ fn run_example() {
             return;
         }
         // Create several new windows, positioned in the top right corner of each screen
-        let size = Size { width: px(350.), height: px(75.) };
+        let size = Size {
+            width: px(350.),
+            height: px(75.),
+        };
         let margin_offset = px(150.);
 
         for screen in cx.displays() {
             let screen_id = screen.id();
-            let bounds = Bounds { origin: screen.bounds().origin + point(margin_offset, margin_offset), size };
-
-            cx.open_window(build_window_options(screen.id(), bounds), move |_, cx| {
-                cx.new(|_| WindowContent { text: format!("Top Left {:?}", screen_id).into(), bg: gpui::red(), bounds })
-            })
-            .detach_and_log_err(cx);
-
             let bounds = Bounds {
-                origin: screen.bounds().top_right() - point(size.width + margin_offset, -margin_offset),
+                origin: screen.bounds().origin + point(margin_offset, margin_offset),
                 size,
             };
 
             cx.open_window(build_window_options(screen.id(), bounds), move |_, cx| {
-                cx.new(|_| WindowContent { text: format!("Top Right {:?}", screen_id).into(), bg: gpui::red(), bounds })
+                cx.new(|_| WindowContent {
+                    text: format!("Top Left {:?}", screen_id).into(),
+                    bg: gpui::red(),
+                    bounds,
+                })
             })
             .detach_and_log_err(cx);
 
             let bounds = Bounds {
-                origin: screen.bounds().bottom_left() - point(-margin_offset, size.height + margin_offset),
+                origin: screen.bounds().top_right()
+                    - point(size.width + margin_offset, -margin_offset),
+                size,
+            };
+
+            cx.open_window(build_window_options(screen.id(), bounds), move |_, cx| {
+                cx.new(|_| WindowContent {
+                    text: format!("Top Right {:?}", screen_id).into(),
+                    bg: gpui::red(),
+                    bounds,
+                })
+            })
+            .detach_and_log_err(cx);
+
+            let bounds = Bounds {
+                origin: screen.bounds().bottom_left()
+                    - point(-margin_offset, size.height + margin_offset),
                 size,
             };
 
@@ -112,7 +132,8 @@ fn run_example() {
             .detach_and_log_err(cx);
 
             let bounds = Bounds {
-                origin: screen.bounds().bottom_right() - point(size.width + margin_offset, size.height + margin_offset),
+                origin: screen.bounds().bottom_right()
+                    - point(size.width + margin_offset, size.height + margin_offset),
                 size,
             };
 
@@ -126,7 +147,10 @@ fn run_example() {
             .detach_and_log_err(cx);
 
             let bounds = Bounds {
-                origin: point(screen.bounds().center().x - size.center().x, screen.bounds().top() + margin_offset),
+                origin: point(
+                    screen.bounds().center().x - size.center().x,
+                    screen.bounds().top() + margin_offset,
+                ),
                 size,
             };
 
@@ -140,7 +164,10 @@ fn run_example() {
             .detach_and_log_err(cx);
 
             let bounds = Bounds {
-                origin: point(screen.bounds().left() + margin_offset, screen.bounds().center().y - size.center().y),
+                origin: point(
+                    screen.bounds().left() + margin_offset,
+                    screen.bounds().center().y - size.center().y,
+                ),
                 size,
             };
 
@@ -162,7 +189,11 @@ fn run_example() {
             };
 
             cx.open_window(build_window_options(screen.id(), bounds), move |_, cx| {
-                cx.new(|_| WindowContent { text: format!("Center {:?}", screen_id).into(), bg: gpui::black(), bounds })
+                cx.new(|_| WindowContent {
+                    text: format!("Center {:?}", screen_id).into(),
+                    bg: gpui::black(),
+                    bounds,
+                })
             })
             .detach_and_log_err(cx);
 

@@ -10,7 +10,8 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSNotificationName}
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 pub(crate) fn native_view(window: &Window) -> objc2::rc::Retained<NSView> {
-    let RawWindowHandle::AppKit(raw) = HasWindowHandle::window_handle(window).unwrap().as_raw() else {
+    let RawWindowHandle::AppKit(raw) = HasWindowHandle::window_handle(window).unwrap().as_raw()
+    else {
         panic!("expected an AppKit view");
     };
     // SAFETY: GPUI owns a live NSView for this update on the main thread.
@@ -36,8 +37,14 @@ async fn change_and_wait(
             let native = view.window().expect("view is attached to its window");
             // SAFETY: The object matches the window notification. The center copies
             // the block, which only sends on a thread-safe channel.
-            let observer =
-                unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), Some(&native), None, &block) };
+            let observer = unsafe {
+                center.addObserverForName_object_queue_usingBlock(
+                    Some(name),
+                    Some(&native),
+                    None,
+                    &block,
+                )
+            };
             change(window);
             observer
         })
@@ -66,8 +73,13 @@ async fn window_title_round_trip(cx: &mut AsyncApp) {
 }
 
 async fn open_window(show: bool, cx: &mut AsyncApp) -> WindowHandle<EmptyView> {
-    let options = WindowOptions { show, ..crate::desktop::window_options() };
-    cx.open_window(options, |_, cx| cx.new(|_| EmptyView)).await.unwrap()
+    let options = WindowOptions {
+        show,
+        ..crate::desktop::window_options()
+    };
+    cx.open_window(options, |_, cx| cx.new(|_| EmptyView))
+        .await
+        .unwrap()
 }
 
 #[test(window_manager)]
@@ -76,7 +88,10 @@ async fn fullscreen_restores_windowed_bounds(cx: &mut AsyncApp) {
     let initial = handle.update(cx, |_, window, _| window.bounds()).unwrap();
     // SAFETY: Both notification names are available on every supported macOS.
     let (enter, exit) = unsafe {
-        (objc2_app_kit::NSWindowDidEnterFullScreenNotification, objc2_app_kit::NSWindowDidExitFullScreenNotification)
+        (
+            objc2_app_kit::NSWindowDidEnterFullScreenNotification,
+            objc2_app_kit::NSWindowDidExitFullScreenNotification,
+        )
     };
     change_and_wait(handle, enter, |window| window.toggle_fullscreen(), cx).await;
     let frame = handle
@@ -90,14 +105,20 @@ async fn fullscreen_restores_windowed_bounds(cx: &mut AsyncApp) {
         })
         .unwrap();
     cx.foreground_executor().spawn(async {}).await;
-    assert_eq!(handle.update(cx, |_, window, _| window.bounds()).unwrap(), frame);
+    assert_eq!(
+        handle.update(cx, |_, window, _| window.bounds()).unwrap(),
+        frame
+    );
     change_and_wait(handle, exit, |window| window.toggle_fullscreen(), cx).await;
     handle
         .update(cx, |_, window, _| {
             assert!(!window.is_fullscreen());
             // AppKit may reposition the restored window against the menu bar.
             assert_eq!(window.bounds().size, initial.size);
-            assert_eq!(window.window_bounds(), WindowBounds::Windowed(window.bounds()));
+            assert_eq!(
+                window.window_bounds(),
+                WindowBounds::Windowed(window.bounds())
+            );
         })
         .unwrap();
 }
@@ -111,7 +132,11 @@ async fn minimize(handle: WindowHandle<EmptyView>, cx: &mut AsyncApp) {
 }
 
 // GPUI can publish the visibility change after the AppKit notification.
-async fn wait_for_visibility(handle: WindowHandle<EmptyView>, expected: WindowVisibility, cx: &mut AsyncApp) {
+async fn wait_for_visibility(
+    handle: WindowHandle<EmptyView>,
+    expected: WindowVisibility,
+    cx: &mut AsyncApp,
+) {
     let (send, changed) = futures::channel::oneshot::channel();
     let subscription = handle
         .update(cx, |_, window, _| {
@@ -201,7 +226,11 @@ enum RestoreState {
     Zoomed,
 }
 
-async fn minimize_and_restore(handle: WindowHandle<EmptyView>, state: RestoreState, cx: &mut AsyncApp) {
+async fn minimize_and_restore(
+    handle: WindowHandle<EmptyView>,
+    state: RestoreState,
+    cx: &mut AsyncApp,
+) {
     let initial = handle.update(cx, |_, window, _| window.bounds()).unwrap();
     minimize(handle, cx).await;
     // SAFETY: This notification is available on every supported macOS.
@@ -234,7 +263,9 @@ async fn appkit_preserves_utf16_ranges_and_unmarks_without_a_commit(cx: &mut Asy
     use objc2_foundation::{NSRange, NSString};
 
     let (handle, mut edits) = field(cx).await;
-    let view = handle.update(cx, |_, window, _| crate::macos::native_view(window)).unwrap();
+    let view = handle
+        .update(cx, |_, window, _| crate::macos::native_view(window))
+        .unwrap();
     let text = NSString::from_str("🦀あ");
     // SAFETY: GPUI's retained view implements these NSTextInputClient methods.
     // The NSString and NSRange values live through the synchronous calls.
@@ -248,8 +279,15 @@ async fn appkit_preserves_utf16_ranges_and_unmarks_without_a_commit(cx: &mut Asy
     }
     assert_eq!(
         edits.next().await,
-        Some(Edit::Mark { replacement: Some(0..0), text: "🦀あ".into(), selection: Some(2..3) })
+        Some(Edit::Mark {
+            replacement: Some(0..0),
+            text: "🦀あ".into(),
+            selection: Some(2..3),
+        })
     );
     assert_eq!(edits.next().await, Some(Edit::Unmark));
-    assert!(edits.try_recv().is_err(), "unmark must not also commit text");
+    assert!(
+        edits.try_recv().is_err(),
+        "unmark must not also commit text"
+    );
 }

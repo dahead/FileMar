@@ -19,7 +19,10 @@ impl GraphicsSession {
         anyhow::bail!(WINDOWING_REQUIRES_D3D11)
     }
 
-    pub(crate) fn device_monitor(&self, _on_recovered: impl Fn(&Self) + Send + 'static) -> fn() -> Result<()> {
+    pub(crate) fn device_monitor(
+        &self,
+        _on_recovered: impl Fn(&Self) + Send + 'static,
+    ) -> fn() -> Result<()> {
         match *self {}
     }
 
@@ -50,7 +53,9 @@ impl WindowGraphics {
             #[cfg(feature = "d3d11")]
             Self::D3D11(ref session) => {
                 let params = crate::direct_write::system_font_rendering_params();
-                Ok(GraphicsRenderer::D3D11(session.create_renderer(_hwnd, params.into())?))
+                Ok(GraphicsRenderer::D3D11(
+                    session.create_renderer(_hwnd, params.into())?,
+                ))
             }
             #[cfg(not(feature = "d3d11"))]
             Self::D3D11(ref session) => match *session {},
@@ -95,7 +100,11 @@ impl GraphicsRenderer {
         }
     }
 
-    pub(crate) fn draw(&mut self, _scene: &Scene, _background: WindowBackgroundAppearance) -> Result<()> {
+    pub(crate) fn draw(
+        &mut self,
+        _scene: &Scene,
+        _background: WindowBackgroundAppearance,
+    ) -> Result<()> {
         match *self {
             #[cfg(feature = "d3d11")]
             Self::D3D11(ref mut renderer) => renderer.draw(_scene, _background),

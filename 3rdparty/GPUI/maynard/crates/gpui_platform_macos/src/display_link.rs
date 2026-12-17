@@ -57,7 +57,9 @@
 use crate::main_thread_marker;
 use anyhow::Result;
 use core_graphics::display::CGDirectDisplayID;
-use dispatch2::{_dispatch_source_type_data_add, DispatchObject, DispatchQueue, DispatchRetained, DispatchSource};
+use dispatch2::{
+    _dispatch_source_type_data_add, DispatchObject, DispatchQueue, DispatchRetained, DispatchSource,
+};
 use gpui::{FrameRequestSource, PlatformFrameSignal};
 use gpui_scheduler::Instant;
 use gpui_util::ResultExt;
@@ -77,7 +79,10 @@ struct Registry {
 
 impl Registry {
     const fn new() -> Self {
-        Registry { displays: BTreeMap::new(), next_subscriber_id: 0 }
+        Registry {
+            displays: BTreeMap::new(),
+            next_subscriber_id: 0,
+        }
     }
 }
 
@@ -134,14 +139,21 @@ unsafe extern "C" fn display_link_output_callback(
         let host_clock_frequency = objc2_core_video::CVGetHostClockFrequency();
         // SAFETY: CoreVideo owns this timestamp for the lifetime of the callback.
         let current_time = unsafe { current_time.as_ref() };
-        frame_request_instant(current_time, current_host_time, host_clock_frequency, received_at)
+        frame_request_instant(
+            current_time,
+            current_host_time,
+            host_clock_frequency,
+            received_at,
+        )
     });
     let display_id = display_id as usize as CGDirectDisplayID;
     let registry = lock_registry();
     if let Some(entry) = registry.displays.get(&display_id) {
         for subscriber in &entry.subscribers {
             if let Some(signal_at) = signal_at {
-                subscriber.signal.record(signal_at, FrameRequestSource::NativeCallback);
+                subscriber
+                    .signal
+                    .record(signal_at, FrameRequestSource::NativeCallback);
             }
             subscriber.frame_requests.merge_data(1);
         }
@@ -158,9 +170,9 @@ fn frame_request_instant(
     host_clock_frequency: f64,
     received_at: Instant,
 ) -> Instant {
-    let Some(timestamp) =
-        timestamp.filter(|timestamp| timestamp.version == 0 && timestamp.flags & sys::kCVTimeStampHostTimeValid != 0)
-    else {
+    let Some(timestamp) = timestamp.filter(|timestamp| {
+        timestamp.version == 0 && timestamp.flags & sys::kCVTimeStampHostTimeValid != 0
+    }) else {
         return received_at;
     };
     if !host_clock_frequency.is_finite() || host_clock_frequency <= 0.0 {
@@ -168,7 +180,9 @@ fn frame_request_instant(
     }
     current_host_time
         .checked_sub(timestamp.host_time)
-        .and_then(|elapsed_ticks| Duration::try_from_secs_f64(elapsed_ticks as f64 / host_clock_frequency).ok())
+        .and_then(|elapsed_ticks| {
+            Duration::try_from_secs_f64(elapsed_ticks as f64 / host_clock_frequency).ok()
+        })
         .and_then(|elapsed| received_at.checked_sub(elapsed))
         .unwrap_or(received_at)
 }
@@ -184,7 +198,11 @@ fn subscribe(
     let new_link = if needs_link {
         // Created outside the registry lock; see the lock ordering note above.
         Some(unsafe {
-            sys::DisplayLink::new(display_id, display_link_output_callback, display_id as usize as *mut c_void)?
+            sys::DisplayLink::new(
+                display_id,
+                display_link_output_callback,
+                display_id as usize as *mut c_void,
+            )?
         })
     } else {
         None
@@ -200,16 +218,22 @@ fn subscribe(
             // is safe: a never-started link has no io thread, so releasing it
             // doesn't race.
             (btree_map::Entry::Occupied(entry), _) => entry.into_mut(),
-            (btree_map::Entry::Vacant(vacant), Some(link)) => {
-                vacant.insert(DisplayEntry { link, running: false, subscribers: Vec::new() })
-            }
+            (btree_map::Entry::Vacant(vacant), Some(link)) => vacant.insert(DisplayEntry {
+                link,
+                running: false,
+                subscribers: Vec::new(),
+            }),
             (btree_map::Entry::Vacant(_), None) => {
                 // Entries are never removed, so an entry observed above cannot
                 // have disappeared while subscriptions stay on the main thread.
                 anyhow::bail!("display link registry entry vanished for display {display_id}");
             }
         };
-        entry.subscribers.push(DisplayLinkSubscriber { id: subscriber_id, frame_requests, signal });
+        entry.subscribers.push(DisplayLinkSubscriber {
+            id: subscriber_id,
+            frame_requests,
+            signal,
+        });
         let link_to_start = if entry.running {
             None
         } else {
@@ -250,7 +274,9 @@ fn unsubscribe(display_id: CGDirectDisplayID, subscriber_id: SubscriberId) {
         let Some(entry) = registry.displays.get_mut(&display_id) else {
             return;
         };
-        entry.subscribers.retain(|subscriber| subscriber.id != subscriber_id);
+        entry
+            .subscribers
+            .retain(|subscriber| subscriber.id != subscriber_id);
         if entry.subscribers.is_empty() && entry.running {
             entry.running = false;
             Some(entry.link.clone())
@@ -291,12 +317,17 @@ impl WindowFrameSource {
             frame_requests.resume();
             frame_requests
         };
-        Self { frame_requests, registration: None, signal: Arc::new(PlatformFrameSignal::new()) }
+        Self {
+            frame_requests,
+            registration: None,
+            signal: Arc::new(PlatformFrameSignal::new()),
+        }
     }
 
     pub(crate) fn start(&mut self, display_id: CGDirectDisplayID) -> Result<()> {
         self.stop();
-        let subscriber_id = subscribe(display_id, self.frame_requests.clone(), self.signal.clone())?;
+        let subscriber_id =
+            subscribe(display_id, self.frame_requests.clone(), self.signal.clone())?;
         self.registration = Some((display_id, subscriber_id));
         Ok(())
     }
@@ -360,7 +391,10 @@ mod sys {
 
     impl Debug for DisplayLink {
         fn fmt(&self, formatter: &mut Formatter) -> fmt::Result {
-            formatter.debug_tuple("DisplayLink").field(&self.as_ptr()).finish()
+            formatter
+                .debug_tuple("DisplayLink")
+                .field(&self.as_ptr())
+                .finish()
         }
     }
 
@@ -387,8 +421,10 @@ mod sys {
     const kCVTimeStampRateScalarValid: CVTimeStampFlags = 1 << 4;
     const kCVTimeStampTopField: CVTimeStampFlags = 1 << 16;
     const kCVTimeStampBottomField: CVTimeStampFlags = 1 << 17;
-    const kCVTimeStampVideoHostTimeValid: CVTimeStampFlags = kCVTimeStampVideoTimeValid | kCVTimeStampHostTimeValid;
-    const kCVTimeStampIsInterlaced: CVTimeStampFlags = kCVTimeStampTopField | kCVTimeStampBottomField;
+    const kCVTimeStampVideoHostTimeValid: CVTimeStampFlags =
+        kCVTimeStampVideoTimeValid | kCVTimeStampHostTimeValid;
+    const kCVTimeStampIsInterlaced: CVTimeStampFlags =
+        kCVTimeStampTopField | kCVTimeStampBottomField;
 
     #[repr(C)]
     #[derive(Clone, Copy, Default)]
@@ -438,8 +474,13 @@ mod sys {
     #[link(name = "CoreVideo", kind = "framework")]
     #[allow(improper_ctypes, unknown_lints, clippy::duplicated_attributes)]
     unsafe extern "C" {
-        fn CVDisplayLinkCreateWithActiveCGDisplays(display_link_out: *mut *mut CVDisplayLink) -> i32;
-        fn CVDisplayLinkSetCurrentCGDisplay(display_link: &mut DisplayLinkRef, display_id: u32) -> i32;
+        fn CVDisplayLinkCreateWithActiveCGDisplays(
+            display_link_out: *mut *mut CVDisplayLink,
+        ) -> i32;
+        fn CVDisplayLinkSetCurrentCGDisplay(
+            display_link: &mut DisplayLinkRef,
+            display_id: u32,
+        ) -> i32;
         fn CVDisplayLinkSetOutputCallback(
             display_link: &mut DisplayLinkRef,
             callback: CVDisplayLinkOutputCallback,
@@ -476,7 +517,11 @@ mod sys {
                 anyhow::ensure!(code == 0, "could not set output callback, code: {}", code);
 
                 let code = CVDisplayLinkSetCurrentCGDisplay(&mut display_link, display_id);
-                anyhow::ensure!(code == 0, "could not assign display to display link, code: {}", code);
+                anyhow::ensure!(
+                    code == 0,
+                    "could not assign display to display link, code: {}",
+                    code
+                );
 
                 Ok(display_link)
             }
@@ -535,15 +580,28 @@ mod tests {
         let mut unknown_version = valid;
         unknown_version.version = 1;
         for timestamp in [None, Some(&missing_host_time), Some(&unknown_version)] {
-            assert_eq!(frame_request_instant(timestamp, 2_000, 1e9, received_at), received_at,);
+            assert_eq!(
+                frame_request_instant(timestamp, 2_000, 1e9, received_at),
+                received_at,
+            );
         }
-        assert_eq!(frame_request_instant(Some(&valid), 999, 1e9, received_at), received_at,);
+        assert_eq!(
+            frame_request_instant(Some(&valid), 999, 1e9, received_at),
+            received_at,
+        );
         for frequency in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MIN_POSITIVE] {
-            assert_eq!(frame_request_instant(Some(&valid), 2_000, frequency, received_at), received_at,);
+            assert_eq!(
+                frame_request_instant(Some(&valid), 2_000, frequency, received_at),
+                received_at,
+            );
         }
     }
 
     fn timestamp(host_time: u64) -> sys::CVTimeStamp {
-        sys::CVTimeStamp { host_time, flags: sys::kCVTimeStampHostTimeValid, ..Default::default() }
+        sys::CVTimeStamp {
+            host_time,
+            flags: sys::kCVTimeStampHostTimeValid,
+            ..Default::default()
+        }
     }
 }

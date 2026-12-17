@@ -27,8 +27,8 @@ pub const MEASUREMENT_VERSION: u32 = 3;
 
 use super::SerializedLocation;
 use super::journal::{
-    ForegroundEvent, ForegroundJournal, ForegroundJournalCollector, ForegroundJournalEntry, FrameSnapshot,
-    IntervalBoundary, IntervalSealer,
+    ForegroundEvent, ForegroundJournal, ForegroundJournalCollector, ForegroundJournalEntry,
+    FrameSnapshot, IntervalBoundary, IntervalSealer,
 };
 
 /// Detects foreground hangs by polling the journal.
@@ -78,8 +78,10 @@ impl ActiveUse {
             {
                 self.recent_inputs.push_back(input.end);
                 self.first_input_since_accounted.get_or_insert(input.start);
-                self.last_input_since_accounted =
-                    Some(self.last_input_since_accounted.map_or(input.end, |last| last.max(input.end)));
+                self.last_input_since_accounted = Some(
+                    self.last_input_since_accounted
+                        .map_or(input.end, |last| last.max(input.end)),
+                );
             }
             ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { .. }) => {
                 self.suspended = true;
@@ -93,14 +95,20 @@ impl ActiveUse {
     /// [`ACTIVE_USE_WINDOW`] before it.
     fn was_active_during(&self, start: Instant, end: Instant) -> bool {
         let since = start.checked_sub(ACTIVE_USE_WINDOW).unwrap_or(start);
-        self.recent_inputs.iter().any(|input| *input >= since && *input <= end)
+        self.recent_inputs
+            .iter()
+            .any(|input| *input >= since && *input <= end)
     }
 
     fn take(&mut self, now: Instant, max_elapsed: Duration) -> Duration {
         // Incidents are judged soon after they end; inputs older than this
         // can't be within the active window of anything still being sealed.
         let retained_since = now.checked_sub(ACTIVE_USE_WINDOW * 10);
-        while self.recent_inputs.front().is_some_and(|input| retained_since.is_some_and(|since| *input < since)) {
+        while self
+            .recent_inputs
+            .front()
+            .is_some_and(|input| retained_since.is_some_and(|since| *input < since))
+        {
             self.recent_inputs.pop_front();
         }
         let since = self.accounted_until.replace(now);
@@ -233,7 +241,8 @@ impl HangDetector {
             .push_entries(drained.entries)
             .into_iter()
             .filter_map(|snapshot| {
-                let mut incident = HangIncident::detect(snapshot, self.threshold, self.frame_budget)?;
+                let mut incident =
+                    HangIncident::detect(snapshot, self.threshold, self.frame_budget)?;
                 let (start, end) = incident.active_window();
                 incident.during_active_use = self.activity.was_active_during(start, end);
                 Some(incident)
@@ -415,14 +424,18 @@ impl SerializedHangIncident {
         max_contributors: usize,
         first_present_at: Option<Instant>,
     ) -> Self {
-        let since_startup = |instant: Instant| as_millis(instant.saturating_duration_since(startup));
+        let since_startup =
+            |instant: Instant| as_millis(instant.saturating_duration_since(startup));
         let snapshot = &incident.snapshot;
         let (active_start, active_end) = incident.active_window();
         let active = active_end.duration_since(active_start);
         let busy_fraction = if active.is_zero() {
             1.0
         } else {
-            snapshot.occupancy_within(active_start, active_end).div_duration_f64(active).min(1.0)
+            snapshot
+                .occupancy_within(active_start, active_end)
+                .div_duration_f64(active)
+                .min(1.0)
         };
         Self {
             phase: match first_present_at {
@@ -434,9 +447,15 @@ impl SerializedHangIncident {
             during_active_use: incident.during_active_use,
             start_ms: since_startup(active_start),
             active_ms: as_millis(active),
-            stall_ms: incident.contributors.first().map(|event| as_millis(event.duration())).unwrap_or(0.0),
+            stall_ms: incident
+                .contributors
+                .first()
+                .map(|event| as_millis(event.duration()))
+                .unwrap_or(0.0),
             dirty_to_present_ms: match snapshot.boundary {
-                IntervalBoundary::Presented(presented) => presented.dirty_to_present_duration().map(as_millis),
+                IntervalBoundary::Presented(presented) => {
+                    presented.dirty_to_present_duration().map(as_millis)
+                }
                 IntervalBoundary::FrameSkipped(_)
                 | IntervalBoundary::Idle { .. }
                 | IntervalBoundary::PowerTransition { .. } => None,
@@ -454,11 +473,19 @@ impl SerializedHangIncident {
             dropped_events: snapshot.dropped_events,
             journal_discontinuous: snapshot.journal_discontinuous,
             contributors: {
-                let mut kept: Vec<&ForegroundEvent> = incident.contributors.iter().take(max_contributors).collect();
+                let mut kept: Vec<&ForegroundEvent> = incident
+                    .contributors
+                    .iter()
+                    .take(max_contributors)
+                    .collect();
                 kept.sort_by_key(|event| event.start_time());
                 kept.into_iter()
                     .map(|event| {
-                        SerializedHangContributor::convert(startup, event, nesting_depth(event, &snapshot.events))
+                        SerializedHangContributor::convert(
+                            startup,
+                            event,
+                            nesting_depth(event, &snapshot.events),
+                        )
                     })
                     .collect()
             },
@@ -483,7 +510,8 @@ fn nesting_depth(event: &ForegroundEvent, events: &[ForegroundEvent]) -> usize {
 
 impl SerializedHangContributor {
     fn convert(startup: Instant, event: &ForegroundEvent, depth: usize) -> Self {
-        let since_startup = |instant: Instant| as_millis(instant.saturating_duration_since(startup));
+        let since_startup =
+            |instant: Instant| as_millis(instant.saturating_duration_since(startup));
         let duration_ms = as_millis(event.duration());
         match event {
             ForegroundEvent::TaskPoll(timing) => Self::TaskPoll {
@@ -492,9 +520,12 @@ impl SerializedHangContributor {
                 duration_ms,
                 depth,
             },
-            ForegroundEvent::Action(timing) => {
-                Self::Action { name: timing.name, start_ms: since_startup(timing.start), duration_ms, depth }
-            }
+            ForegroundEvent::Action(timing) => Self::Action {
+                name: timing.name,
+                start_ms: since_startup(timing.start),
+                duration_ms,
+                depth,
+            },
             ForegroundEvent::Input(timing) => Self::Input {
                 input_kind: timing.kind,
                 start_ms: since_startup(timing.start),
@@ -532,7 +563,11 @@ impl SerializedHangContributor {
                 // can therefore never be one, but serialize defensively as an
                 // unnamed poll spanning the flush rather than panicking.
                 Self::TaskPoll {
-                    location: SerializedLocation { file: "<small poll summary>".into(), line: 0, column: 0 },
+                    location: SerializedLocation {
+                        file: "<small poll summary>".into(),
+                        line: 0,
+                        column: 0,
+                    },
                     start_ms: since_startup(flush.since),
                     duration_ms,
                     depth,
@@ -552,8 +587,16 @@ impl HangIncident {
     pub fn active_window(&self) -> (Instant, Instant) {
         let snapshot = &self.snapshot;
         let dirty_at = snapshot.boundary.dirty_at();
-        let earliest_contributor = self.contributors.iter().map(|event| event.start_time()).min();
-        let start = [dirty_at, earliest_contributor].into_iter().flatten().min().unwrap_or(snapshot.interval_start);
+        let earliest_contributor = self
+            .contributors
+            .iter()
+            .map(|event| event.start_time())
+            .min();
+        let start = [dirty_at, earliest_contributor]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(snapshot.interval_start);
         (start, snapshot.interval_end())
     }
 
@@ -562,22 +605,34 @@ impl HangIncident {
     /// presented a late frame, unless the journal lost events; otherwise, when
     /// no presented frame's work could be measured, when an event blocked the
     /// foreground for `frame_budget` or longer. See [`HangTrigger`].
-    pub fn detect(snapshot: FrameSnapshot, threshold: Duration, frame_budget: Duration) -> Option<Self> {
+    pub fn detect(
+        snapshot: FrameSnapshot,
+        threshold: Duration,
+        frame_budget: Duration,
+    ) -> Option<Self> {
         let events_at_least = |minimum: Duration| -> Vec<ForegroundEvent> {
-            snapshot.events.iter().filter(|event| event.duration() >= minimum).copied().collect()
+            snapshot
+                .events
+                .iter()
+                .filter(|event| event.duration() >= minimum)
+                .copied()
+                .collect()
         };
         let mut contributors = events_at_least(threshold);
         let measured_frame = match &snapshot.boundary {
-            IntervalBoundary::Presented(presented) => {
-                presented.frame.work_start().map(|work_start| (presented, work_start))
-            }
+            IntervalBoundary::Presented(presented) => presented
+                .frame
+                .work_start()
+                .map(|work_start| (presented, work_start)),
             _ => None,
         };
         let trigger = if !contributors.is_empty() {
             HangTrigger::Threshold
         } else if let Some((presented, work_start)) = measured_frame {
             let submitted_at = presented.presentation.present_start;
-            if snapshot.journal_discontinuous || !presented.frame.is_late(submitted_at).unwrap_or(false) {
+            if snapshot.journal_discontinuous
+                || !presented.frame.is_late(submitted_at).unwrap_or(false)
+            {
                 return None;
             }
             contributors = snapshot
@@ -595,7 +650,12 @@ impl HangIncident {
             HangTrigger::BlockingWork
         };
         contributors.sort_by_key(|event| std::cmp::Reverse(event.duration()));
-        Some(Self { snapshot, trigger, contributors, during_active_use: false })
+        Some(Self {
+            snapshot,
+            trigger,
+            contributors,
+            during_active_use: false,
+        })
     }
 }
 
@@ -611,19 +671,24 @@ mod tests {
     use rand::{Rng as _, rngs::StdRng};
 
     use crate::{
-        self as gpui, AnyView, AppContext as _, Context, FocusHandle, InteractiveElement, IntoElement, Modifiers,
-        MouseButton, ParentElement as _, Render, Styled, TestAppContext, VisualTestContext, Window, WindowId, actions,
-        div, point, px,
+        self as gpui, AnyView, AppContext as _, Context, FocusHandle, InteractiveElement,
+        IntoElement, Modifiers, MouseButton, ParentElement as _, Render, Styled, TestAppContext,
+        VisualTestContext, Window, WindowId, actions, div, point, px,
     };
 
-    use crate::profiler::{ActionTiming, FrameTiming, PresentTiming, TaskTiming, ViewPhase, YieldTime};
+    use crate::profiler::{
+        ActionTiming, FrameTiming, PresentTiming, TaskTiming, ViewPhase, YieldTime,
+    };
 
     use super::super::journal::{
-        FRAME_DEADLINE, ForegroundEvent, ForegroundJournalEntry, FrameSkipReason, FrameSkipped, FrameSnapshot,
-        FrameStateChange, InputTiming, IntervalBoundary, IntervalSealer, PlatformSignal, PollSummary, PresentedFrame,
-        SmallPollFlush, install_test_foreground_journal, record_present,
+        FRAME_DEADLINE, ForegroundEvent, ForegroundJournalEntry, FrameSkipReason, FrameSkipped,
+        FrameSnapshot, FrameStateChange, InputTiming, IntervalBoundary, IntervalSealer,
+        PlatformSignal, PollSummary, PresentedFrame, SmallPollFlush,
+        install_test_foreground_journal, record_present,
     };
-    use super::{HangDetector, HangIncident, HangTrigger, SerializedHangContributor, SerializedHangIncident};
+    use super::{
+        HangDetector, HangIncident, HangTrigger, SerializedHangContributor, SerializedHangIncident,
+    };
 
     actions!(hang_test, [HangyAction]);
 
@@ -644,9 +709,9 @@ mod tests {
                 let mut sealer = IntervalSealer::new(startup);
                 let mut entries = Vec::new();
                 match trigger {
-                    HangTrigger::Threshold => {
-                        entries.push(ForegroundJournalEntry::Event(task_poll_event(at(10), at(30))))
-                    }
+                    HangTrigger::Threshold => entries.push(ForegroundJournalEntry::Event(
+                        task_poll_event(at(10), at(30)),
+                    )),
                     _ => entries.extend([
                         ForegroundJournalEntry::Event(task_poll_event(at(10), at(16))),
                         ForegroundJournalEntry::Event(task_poll_event(at(20), at(26))),
@@ -655,11 +720,13 @@ mod tests {
                 if discontinuous {
                     entries.push(ForegroundJournalEntry::Discontinuity { lost: 1 });
                 }
-                entries.push(ForegroundJournalEntry::Boundary(IntervalBoundary::FrameSkipped(FrameSkipped {
-                    window_id,
-                    at: at(60),
-                    reason: FrameSkipReason::NoRenderNeeded,
-                })));
+                entries.push(ForegroundJournalEntry::Boundary(
+                    IntervalBoundary::FrameSkipped(FrameSkipped {
+                        window_id,
+                        at: at(60),
+                        reason: FrameSkipReason::NoRenderNeeded,
+                    }),
+                ));
                 let snapshots = sealer.push_entries(entries);
                 let [snapshot] = snapshots.as_slice() else {
                     panic!("expected one snapshot, got {snapshots:?}");
@@ -703,7 +770,10 @@ mod tests {
                 reason: FrameSkipReason::NoRenderNeeded,
             })),
         ]);
-        assert!(snapshots.is_empty(), "a late signal without work seals nothing, got {snapshots:?}");
+        assert!(
+            snapshots.is_empty(),
+            "a late signal without work seals nothing, got {snapshots:?}"
+        );
     }
 
     /// A hang that outlives the frame deadline stays in one incident with
@@ -721,32 +791,40 @@ mod tests {
         let mut detector = HangDetector::new(journal, HANG_THRESHOLD, FRAME_BUDGET);
 
         let snapshots = detector.sealer.push_entries([
-            ForegroundJournalEntry::FrameState(FrameStateChange::Pending { window_id, dirty_at: start }),
+            ForegroundJournalEntry::FrameState(FrameStateChange::Pending {
+                window_id,
+                dirty_at: start,
+            }),
             ForegroundJournalEntry::Event(task_poll_event(start, hang_end)),
         ]);
         assert!(snapshots.is_empty(), "nothing seals mid-hang");
 
-        let snapshots = detector.sealer.push_entries([ForegroundJournalEntry::Boundary(IntervalBoundary::Presented(
-            PresentedFrame {
-                frame: frame(window_id, presented_at),
-                presentation: PresentTiming {
-                    window_id,
-                    present_start: presented_at - Duration::from_millis(1),
-                    present_end: presented_at,
-                    animation_interval: None,
-                },
-            },
-        ))]);
+        let snapshots = detector
+            .sealer
+            .push_entries([ForegroundJournalEntry::Boundary(
+                IntervalBoundary::Presented(PresentedFrame {
+                    frame: frame(window_id, presented_at),
+                    presentation: PresentTiming {
+                        window_id,
+                        present_start: presented_at - Duration::from_millis(1),
+                        present_end: presented_at,
+                        animation_interval: None,
+                    },
+                }),
+            )]);
         let [snapshot] = snapshots.as_slice() else {
             panic!("expected one presented snapshot, got {snapshots:?}");
         };
-        let incident =
-            HangIncident::detect(snapshot.clone(), HANG_THRESHOLD, FRAME_BUDGET).expect("the hang qualifies");
+        let incident = HangIncident::detect(snapshot.clone(), HANG_THRESHOLD, FRAME_BUDGET)
+            .expect("the hang qualifies");
         assert!(matches!(
             incident.contributors[0],
             ForegroundEvent::TaskPoll(timing) if timing.end.0 == hang_end
         ));
-        assert!(matches!(incident.snapshot.boundary, IntervalBoundary::Presented(_)));
+        assert!(matches!(
+            incident.snapshot.boundary,
+            IntervalBoundary::Presented(_)
+        ));
     }
 
     #[test]
@@ -755,8 +833,12 @@ mod tests {
         let at = |ms: u64| startup + Duration::from_millis(ms);
         let window_id = WindowId::from(0xF1E1D);
 
-        let presentation =
-            PresentTiming { window_id, present_start: at(380), present_end: at(400), animation_interval: None };
+        let presentation = PresentTiming {
+            window_id,
+            present_start: at(380),
+            present_end: at(400),
+            animation_interval: None,
+        };
         let frame = FrameTiming {
             refresh_interval: None,
             signal_at: None,
@@ -769,10 +851,17 @@ mod tests {
         };
         let snapshot = FrameSnapshot {
             interval_start: at(150),
-            boundary: IntervalBoundary::Presented(PresentedFrame { frame, presentation }),
+            boundary: IntervalBoundary::Presented(PresentedFrame {
+                frame,
+                presentation,
+            }),
             events: vec![
                 task_poll_event(at(150), at(300)),
-                ForegroundEvent::Action(ActionTiming { name: "test::SlowAction", start: at(300), end: at(340) }),
+                ForegroundEvent::Action(ActionTiming {
+                    name: "test::SlowAction",
+                    start: at(300),
+                    end: at(340),
+                }),
                 ForegroundEvent::Input(InputTiming {
                     kind: "test",
                     start: at(340),
@@ -782,7 +871,10 @@ mod tests {
                 ForegroundEvent::Present(presentation),
             ],
             small_polls: vec![SmallPollFlush {
-                summary: PollSummary { count: 2, total: Duration::from_millis(1) },
+                summary: PollSummary {
+                    count: 2,
+                    total: Duration::from_millis(1),
+                },
                 since: at(105),
                 until: at(145),
             }],
@@ -790,7 +882,8 @@ mod tests {
             journal_discontinuous: false,
         };
 
-        let incident = HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
+        let incident =
+            HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
         let serialized = SerializedHangIncident::convert(startup, &incident, 1, Some(at(50)));
 
         assert_eq!(serialized.phase, "steady");
@@ -833,19 +926,25 @@ mod tests {
         // monitor's thread has exited and dropped its callback.
         let spawn_monitor = |journal, interval| {
             let (sender, receiver) = std::sync::mpsc::channel();
-            let monitor =
-                HangMonitor::spawn(HangDetector::new(journal, HANG_THRESHOLD, FRAME_BUDGET), interval, move |poll| {
+            let monitor = HangMonitor::spawn(
+                HangDetector::new(journal, HANG_THRESHOLD, FRAME_BUDGET),
+                interval,
+                move |poll| {
                     if !poll.incidents.is_empty() {
                         sender.send((poll.reason, poll.incidents.len())).ok();
                     }
-                })
-                .expect("spawn monitor thread");
+                },
+            )
+            .expect("spawn monitor thread");
             (monitor, receiver)
         };
 
         let (monitor, receiver) = spawn_monitor(journal.clone(), Duration::from_millis(10));
         simulate_blocked_foreground_poll(&clock, HANG_THRESHOLD * 2);
-        assert_eq!(receiver.recv_timeout(Duration::from_secs(10)).ok(), Some((HangMonitorPollReason::Interval, 1)),);
+        assert_eq!(
+            receiver.recv_timeout(Duration::from_secs(10)).ok(),
+            Some((HangMonitorPollReason::Interval, 1)),
+        );
         drop(monitor);
         assert_eq!(
             receiver.recv_timeout(Duration::from_secs(10)),
@@ -857,7 +956,10 @@ mod tests {
         simulate_blocked_foreground_poll(&clock, HANG_THRESHOLD * 2);
         let flushed = monitor.request_flush().expect("monitor thread is running");
         futures::executor::block_on(flushed).expect("flush completes");
-        assert_eq!(receiver.try_recv().ok(), Some((HangMonitorPollReason::Flush, 1)),);
+        assert_eq!(
+            receiver.try_recv().ok(),
+            Some((HangMonitorPollReason::Flush, 1)),
+        );
 
         drop(monitor);
         assert_eq!(
@@ -905,9 +1007,11 @@ mod tests {
             interval: Duration::from_secs(3600),
         };
         cx.update(|cx| {
-            cx.start_hang_monitor(config, |_| {}).expect("start hang monitor");
-            let second =
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cx.start_hang_monitor(config, |_| {})));
+            cx.start_hang_monitor(config, |_| {})
+                .expect("start hang monitor");
+            let second = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                cx.start_hang_monitor(config, |_| {})
+            }));
             // Debug builds also assert, so misuse is caught during development.
             if cfg!(debug_assertions) {
                 assert!(second.is_err());
@@ -933,7 +1037,8 @@ mod tests {
             dropped_events: 0,
             journal_discontinuous: false,
         };
-        let incident = HangIncident::detect(idle, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
+        let incident =
+            HangIncident::detect(idle, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
         let serialized = SerializedHangIncident::convert(startup, &incident, 8, None);
         assert_eq!(serialized.phase, "startup");
         assert_eq!(serialized.sealed_by, "idle");
@@ -957,12 +1062,23 @@ mod tests {
             dropped_events: 0,
             journal_discontinuous: false,
         };
-        let incident = HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
+        let incident =
+            HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
 
-        let phase = |first_present_at| SerializedHangIncident::convert(startup, &incident, 8, first_present_at).phase;
+        let phase = |first_present_at| {
+            SerializedHangIncident::convert(startup, &incident, 8, first_present_at).phase
+        };
         assert_eq!(phase(None), "startup", "nothing has been presented yet");
-        assert_eq!(phase(Some(at(700))), "startup", "the incident began before the first presentation");
-        assert_eq!(phase(Some(at(500))), "steady", "an incident beginning exactly at first presentation is steady");
+        assert_eq!(
+            phase(Some(at(700))),
+            "startup",
+            "the incident began before the first presentation"
+        );
+        assert_eq!(
+            phase(Some(at(500))),
+            "steady",
+            "an incident beginning exactly at first presentation is steady"
+        );
         assert_eq!(phase(Some(at(100))), "steady");
     }
 
@@ -976,14 +1092,22 @@ mod tests {
         let window_id = WindowId::from(0x1A7C4);
 
         let first_present_end = gpui_scheduler::Instant::now();
-        record_present(presentation(window_id, first_present_end), Some(frame(window_id, first_present_end)));
+        record_present(
+            presentation(window_id, first_present_end),
+            Some(frame(window_id, first_present_end)),
+        );
         detector.poll();
-        let latched = detector.first_present_at().expect("a presentation was recorded");
+        let latched = detector
+            .first_present_at()
+            .expect("a presentation was recorded");
         assert_eq!(latched, first_present_end);
 
         record_present(
             presentation(window_id, first_present_end + Duration::from_millis(16)),
-            Some(frame(window_id, first_present_end + Duration::from_millis(16))),
+            Some(frame(
+                window_id,
+                first_present_end + Duration::from_millis(16),
+            )),
         );
         detector.poll();
         assert_eq!(detector.first_present_at(), Some(latched));
@@ -1004,7 +1128,10 @@ mod tests {
             // Folded polls that ran during at(0)..at(800), long before the
             // active window opens at the contributor's start.
             small_polls: vec![SmallPollFlush {
-                summary: PollSummary { count: 500, total: Duration::from_millis(400) },
+                summary: PollSummary {
+                    count: 500,
+                    total: Duration::from_millis(400),
+                },
                 since: at(0),
                 until: at(800),
             }],
@@ -1012,7 +1139,8 @@ mod tests {
             journal_discontinuous: false,
         };
 
-        let incident = HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
+        let incident =
+            HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
         let serialized = SerializedHangIncident::convert(startup, &incident, 8, None);
 
         assert_eq!(serialized.busy_fraction, 0.5);
@@ -1062,7 +1190,10 @@ mod tests {
             .expect("the frame missed the 60 Hz budget used for unknown displays");
         assert_eq!(incident.trigger, HangTrigger::LateFrame);
         assert_eq!(incident.contributors.len(), 3);
-        assert_eq!(incident.contributors[0].duration(), Duration::from_millis(8));
+        assert_eq!(
+            incident.contributors[0].duration(),
+            Duration::from_millis(8)
+        );
         let serialized = SerializedHangIncident::convert(startup, &incident, 8, Some(startup));
         assert_eq!(serialized.trigger, HangTrigger::LateFrame);
         assert_eq!(serialized.stall_ms, 8.0);
@@ -1094,8 +1225,9 @@ mod tests {
         assert_eq!(budget_only.dropped_events, 1);
         assert!(HangIncident::detect(budget_only.clone(), HANG_THRESHOLD, FRAME_BUDGET).is_none());
 
-        let observed_hang = HangIncident::detect(observed_hang.clone(), HANG_THRESHOLD, FRAME_BUDGET)
-            .expect("the directly observed threshold-qualified hang remains valid");
+        let observed_hang =
+            HangIncident::detect(observed_hang.clone(), HANG_THRESHOLD, FRAME_BUDGET)
+                .expect("the directly observed threshold-qualified hang remains valid");
         assert!(observed_hang.snapshot.journal_discontinuous);
         assert_eq!(observed_hang.contributors.len(), 1);
         let serialized = SerializedHangIncident::convert(start, &observed_hang, 8, None);
@@ -1174,7 +1306,9 @@ mod tests {
         assert_eq!(activity.take(at(78), max), Duration::ZERO);
         // A suspend discards the poll it was observed in.
         activity.observe(&input(80));
-        activity.observe(&ForegroundJournalEntry::Boundary(IntervalBoundary::PowerTransition { ended_at: at(81) }));
+        activity.observe(&ForegroundJournalEntry::Boundary(
+            IntervalBoundary::PowerTransition { ended_at: at(81) },
+        ));
         assert_eq!(activity.take(at(84), max), Duration::ZERO);
         assert_eq!(activity.take(at(88), max), Duration::from_secs(4));
         // Time the monitor itself was suspended isn't counted.
@@ -1221,7 +1355,9 @@ mod tests {
         let startup = gpui_scheduler::Instant::now();
         let at = |ms: u64| startup + Duration::from_millis(ms);
         let window_id = WindowId::from(0xB0D6E7);
-        let detect = |refresh_interval: Duration, signal_at: Option<gpui_scheduler::Instant>, submitted_ms: u64| {
+        let detect = |refresh_interval: Duration,
+                      signal_at: Option<gpui_scheduler::Instant>,
+                      submitted_ms: u64| {
             let snapshot = FrameSnapshot {
                 interval_start: at(0),
                 boundary: IntervalBoundary::Presented(PresentedFrame {
@@ -1244,7 +1380,10 @@ mod tests {
                         animation_interval: None,
                     },
                 }),
-                events: vec![task_poll_event(at(1), at(6)), task_poll_event(at(10), at(15))],
+                events: vec![
+                    task_poll_event(at(1), at(6)),
+                    task_poll_event(at(10), at(15)),
+                ],
                 small_polls: Vec::new(),
                 dropped_events: 0,
                 journal_discontinuous: false,
@@ -1303,14 +1442,19 @@ mod tests {
             journal_discontinuous: false,
         };
 
-        let incident = HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
+        let incident =
+            HangIncident::detect(snapshot, HANG_THRESHOLD, FRAME_BUDGET).expect("has contributors");
         let serialized = SerializedHangIncident::convert(startup, &incident, 8, Some(startup));
 
         assert_eq!(serialized.stall_ms, 40.0);
         assert!(matches!(
             serialized.contributors.as_slice(),
             [
-                SerializedHangContributor::Input { input_kind: "mouse_move", depth: 0, .. },
+                SerializedHangContributor::Input {
+                    input_kind: "mouse_move",
+                    depth: 0,
+                    ..
+                },
                 SerializedHangContributor::Draw { depth: 1, .. },
                 SerializedHangContributor::TaskPoll { depth: 0, .. },
             ]
@@ -1471,13 +1615,20 @@ mod tests {
     #[gpui::test(iterations = 5)]
     fn detects_randomly_placed_foreground_hangs(mut rng: StdRng, cx: &mut TestAppContext) {
         let clock = test_clock(cx);
-        let (journal, _journal_guard) = install_test_foreground_journal(1024, 16, cx.executor().into());
+        let (journal, _journal_guard) =
+            install_test_foreground_journal(1024, 16, cx.executor().into());
         let mut detector = HangDetector::new(journal, HANG_THRESHOLD, FRAME_BUDGET);
 
-        let controls =
-            HangControls { clock: clock.clone(), render: Rc::default(), input: Rc::default(), action: Rc::default() };
-        let (view, cx) =
-            cx.add_window_view(|_, cx| HangyView { controls: controls.clone(), focus_handle: cx.focus_handle() });
+        let controls = HangControls {
+            clock: clock.clone(),
+            render: Rc::default(),
+            input: Rc::default(),
+            action: Rc::default(),
+        };
+        let (view, cx) = cx.add_window_view(|_, cx| HangyView {
+            controls: controls.clone(),
+            focus_handle: cx.focus_handle(),
+        });
         view.update_in(cx, |view, window, cx| {
             window.focus(&view.focus_handle, cx);
         });
@@ -1496,7 +1647,11 @@ mod tests {
                 }
                 1 => {
                     controls.input.set(Some(duration));
-                    cx.simulate_mouse_down(point(px(5.), px(5.)), MouseButton::Left, Modifiers::none());
+                    cx.simulate_mouse_down(
+                        point(px(5.), px(5.)),
+                        MouseButton::Left,
+                        Modifiers::none(),
+                    );
                     HangKind::Input
                 }
                 2 => {
@@ -1509,7 +1664,11 @@ mod tests {
                     HangKind::Poll
                 }
             };
-            injections.push(Injection { kind, duration, window: started..clock.now() });
+            injections.push(Injection {
+                kind,
+                duration,
+                window: started..clock.now(),
+            });
 
             // Innocent interleaved activity that must not confuse detection.
             if rng.random_bool(0.5) {
@@ -1524,8 +1683,10 @@ mod tests {
         draw_window(cx);
 
         let incidents = detector.poll();
-        let contributors: Vec<ForegroundEvent> =
-            incidents.iter().flat_map(|incident| incident.contributors.iter().copied()).collect();
+        let contributors: Vec<ForegroundEvent> = incidents
+            .iter()
+            .flat_map(|incident| incident.contributors.iter().copied())
+            .collect();
 
         for injection in &injections {
             assert_detected_once(injection, &contributors);
@@ -1534,7 +1695,8 @@ mod tests {
         for contributor in &contributors {
             assert!(
                 injections.iter().any(|injection| {
-                    injection.window.start <= contributor.start_time() && contributor.end_time() <= injection.window.end
+                    injection.window.start <= contributor.start_time()
+                        && contributor.end_time() <= injection.window.end
                 }),
                 "{contributor:?} was reported outside every injected hang",
             );
@@ -1548,11 +1710,16 @@ mod tests {
     #[gpui::test]
     fn slow_views_are_journaled_with_their_own_time(cx: &mut TestAppContext) {
         let clock = test_clock(cx);
-        let (journal, _journal_guard) = install_test_foreground_journal(1024, 16, cx.executor().into());
+        let (journal, _journal_guard) =
+            install_test_foreground_journal(1024, 16, cx.executor().into());
         let mut collector = journal.collector();
         let (_view, cx) = cx.add_window_view(|_, cx| SlowParent {
             clock: clock.clone(),
-            child: cx.new(|_| SlowChild { clock: clock.clone() }).into(),
+            child: cx
+                .new(|_| SlowChild {
+                    clock: clock.clone(),
+                })
+                .into(),
         });
         draw_window(cx);
 
@@ -1570,7 +1737,9 @@ mod tests {
                 .iter()
                 .rev()
                 .find_map(|event| match event {
-                    ForegroundEvent::View(timing) if timing.name.ends_with(suffix) && timing.phase == phase => {
+                    ForegroundEvent::View(timing)
+                        if timing.name.ends_with(suffix) && timing.phase == phase =>
+                    {
                         Some(*timing)
                     }
                     _ => None,
@@ -1582,7 +1751,10 @@ mod tests {
         assert_eq!(child.self_duration, SLOW_CHILD_RENDER);
         assert_eq!(child.end.duration_since(child.start), SLOW_CHILD_RENDER);
         assert_eq!(parent.self_duration, SLOW_PARENT_RENDER);
-        assert_eq!(parent.end.duration_since(parent.start), SLOW_PARENT_RENDER + SLOW_CHILD_RENDER);
+        assert_eq!(
+            parent.end.duration_since(parent.start),
+            SLOW_PARENT_RENDER + SLOW_CHILD_RENDER
+        );
         assert!(!events.iter().any(|event| matches!(
             event,
             ForegroundEvent::View(timing) if timing.phase != ViewPhase::RequestLayout
@@ -1596,7 +1768,10 @@ mod tests {
                 _ => None,
             })
             .expect("a draw");
-        assert_eq!(draw.phases.request_layout, SLOW_PARENT_RENDER + SLOW_CHILD_RENDER);
+        assert_eq!(
+            draw.phases.request_layout,
+            SLOW_PARENT_RENDER + SLOW_CHILD_RENDER
+        );
         assert_eq!(draw.phases.prepaint, Duration::ZERO);
         assert_eq!(draw.phases.paint, Duration::ZERO);
         assert_eq!(draw.draw_duration(), SLOW_PARENT_RENDER + SLOW_CHILD_RENDER);
@@ -1645,11 +1820,17 @@ mod tests {
     /// injection's window, and it must last exactly as long as the injected
     /// hang, since nothing else advances the test clock.
     fn assert_detected_once(injection: &Injection, contributors: &[ForegroundEvent]) {
-        let Injection { kind, duration, window } = injection;
+        let Injection {
+            kind,
+            duration,
+            window,
+        } = injection;
         let matches: Vec<&ForegroundEvent> = contributors
             .iter()
             .filter(|event| {
-                matches_kind(event, *kind) && window.start <= event.start_time() && event.end_time() <= window.end
+                matches_kind(event, *kind)
+                    && window.start <= event.start_time()
+                    && event.end_time() <= window.end
             })
             .collect();
         assert_eq!(
@@ -1657,7 +1838,10 @@ mod tests {
             1,
             "expected injected {kind:?} hang of {duration:?} to be reported exactly once; \
              observed {:?}",
-            matches.iter().map(|event| event.duration()).collect::<Vec<_>>(),
+            matches
+                .iter()
+                .map(|event| event.duration())
+                .collect::<Vec<_>>(),
         );
         if let Some(event) = matches.first() {
             assert_eq!(
@@ -1673,8 +1857,12 @@ mod tests {
         match (event, kind) {
             (ForegroundEvent::Draw(_), HangKind::Render) => true,
             (ForegroundEvent::Input(_), HangKind::Input) => true,
-            (ForegroundEvent::Action(timing), HangKind::Action) => timing.name.ends_with("HangyAction"),
-            (ForegroundEvent::TaskPoll(timing), HangKind::Poll) => timing.location.file() == file!(),
+            (ForegroundEvent::Action(timing), HangKind::Action) => {
+                timing.name.ends_with("HangyAction")
+            }
+            (ForegroundEvent::TaskPoll(timing), HangKind::Poll) => {
+                timing.location.file() == file!()
+            }
             _ => false,
         }
     }
@@ -1697,7 +1885,10 @@ mod tests {
         crate::profiler::save_task_timing_at(clock.now());
     }
 
-    fn task_poll_event(start: gpui_scheduler::Instant, end: gpui_scheduler::Instant) -> ForegroundEvent {
+    fn task_poll_event(
+        start: gpui_scheduler::Instant,
+        end: gpui_scheduler::Instant,
+    ) -> ForegroundEvent {
         ForegroundEvent::TaskPoll(TaskTiming {
             location: std::panic::Location::caller(),
             spawned: SpawnTime(start),

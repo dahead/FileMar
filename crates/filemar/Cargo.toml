@@ -35,6 +35,7 @@ filemar-audio.workspace = true
 filemar-remote = { path = "../filemar-remote" }
 gpui.workspace = true
 gpui_color_dialog.workspace = true
+gpui_focus.workspace = true
 gpui_platform.workspace = true
 gpui_popup.workspace = true
 gpui_popup_menu.workspace = true

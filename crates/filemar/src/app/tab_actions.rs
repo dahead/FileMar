@@ -19,6 +19,7 @@ use crate::tabs::group_name::{GroupNameDialog, GroupNameEvent};
 use crate::tabs::menu::BarAction;
 use filemar_core::session::GroupId;
 use gpui::{AppContext as _, Context, Window};
+use gpui_focus::PreviousFocus;
 
 impl Root {
     pub(super) fn bar_action(&mut self, action: BarAction, window: &mut Window, cx: &mut Context<Self>) {
@@ -45,7 +46,7 @@ impl Root {
             BarAction::ConfirmClose(ids, group) => {
                 if self.bars.frame().overlay().is_none() {
                     self.with_part(super::frame::at, window, cx, |f, wcx| {
-                        f.open_overlay(Overlay::ConfirmClose(ids, group));
+                        f.open_overlay(Overlay::ConfirmClose(ids, group), PreviousFocus::remember(wcx.window, wcx.cx));
                         wcx.window.focus(f.overlay_focus(), wcx.cx);
                     });
                 } else {
@@ -82,7 +83,7 @@ pub(super) enum CloseAnswer {
 impl Frame {
     /// The answer to "Close 5 tabs?".
     pub(super) fn confirm_close(&mut self, answer: CloseAnswer, wcx: &mut WinCx<'_, '_>) {
-        let Some(Overlay::ConfirmClose(ids, group)) = self.take_overlay() else { return };
+        let Some(Overlay::ConfirmClose(ids, group)) = self.close_overlay(wcx) else { return };
         wcx.later(workspace::at, move |w, wcx| w.close_answered(&ids, group.as_ref(), answer, wcx));
     }
 
@@ -91,6 +92,8 @@ impl Frame {
     fn name_group(&mut self, group: GroupId, mode: DialogMode, wcx: &mut WinCx<'_, '_>) {
         let Some(g) = wcx.read.tabs().strip().groups().get(&group) else { return };
         let (name, color) = (g.name.clone(), g.color);
+        // Before the dialog takes the keyboard.
+        let previous = PreviousFocus::remember(wcx.window, wcx.cx);
         let window = &mut *wcx.window;
         let dialog = wcx.cx.new(|cx| GroupNameDialog::new(group, name.as_ref(), color, mode, window, cx));
         let sub = wcx.cx.subscribe_in(&dialog, wcx.window, |root, _, e: &GroupNameEvent, window, cx| {
@@ -101,11 +104,10 @@ impl Frame {
                 });
             }
             root.with_part(frame::at, window, cx, |f, wcx| {
-                f.take_overlay();
-                wcx.request(WindowRequest::FocusList);
+                f.close_overlay(wcx);
                 wcx.request(WindowRequest::Notify);
             });
         });
-        self.open_overlay(Overlay::GroupName(dialog, sub));
+        self.open_overlay(Overlay::GroupName(dialog, sub), previous);
     }
 }

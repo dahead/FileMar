@@ -11,10 +11,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, Capslock, DispatchEventResult, GpuSpecs, HeadlessAtlas, Modifiers, Pixels, PlatformAtlas, PlatformDisplay,
-    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions, Scene,
-    Size, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowParams,
-    WindowVisibility,
+    Bounds, Capslock, DispatchEventResult, GpuSpecs, HeadlessAtlas, Modifiers, Pixels,
+    PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
+    PromptButton, PromptLevel, RequestFrameOptions, Scene, Size, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowParams, WindowVisibility,
 };
 
 struct HeadlessWindowState {
@@ -29,14 +29,18 @@ struct HeadlessWindowState {
 pub(crate) struct HeadlessWindow(Rc<RefCell<HeadlessWindowState>>);
 
 impl raw_window_handle::HasWindowHandle for HeadlessWindow {
-    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
         // Headless windows are not backed by a native window.
         Err(raw_window_handle::HandleError::NotSupported)
     }
 }
 
 impl raw_window_handle::HasDisplayHandle for HeadlessWindow {
-    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         Err(raw_window_handle::HandleError::NotSupported)
     }
 }
@@ -181,7 +185,8 @@ impl PlatformWindow for HeadlessWindow {
 
     fn on_close(&self, _callback: Box<dyn FnOnce()>) {}
 
-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {}
+    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
+    }
 
     fn on_appearance_changed(&self, _callback: Box<dyn FnMut()>) {}
 

@@ -42,7 +42,10 @@ enum PwshChannel {
 }
 
 #[cfg(target_os = "windows")]
-fn find_pwsh_msix_alias(windows_apps_directory: &std::path::Path, channel: PwshChannel) -> Option<std::path::PathBuf> {
+fn find_pwsh_msix_alias(
+    windows_apps_directory: &std::path::Path,
+    channel: PwshChannel,
+) -> Option<std::path::PathBuf> {
     let executable_name = match channel {
         PwshChannel::Stable => "pwsh.exe",
         PwshChannel::Preview => "pwsh-preview.exe",
@@ -62,7 +65,10 @@ pub fn get_powershell() -> Option<String> {
         Alternate,
     }
 
-    fn find_pwsh_in_programfiles(program_files: ProgramFiles, channel: PwshChannel) -> Option<PathBuf> {
+    fn find_pwsh_in_programfiles(
+        program_files: ProgramFiles,
+        channel: PwshChannel,
+    ) -> Option<PathBuf> {
         let env_var = match program_files {
             ProgramFiles::Native => "ProgramFiles",
             #[cfg(target_pointer_width = "64")]
@@ -93,29 +99,35 @@ pub fn get_powershell() -> Option<String> {
                 };
 
                 let exe_path = entry.path().join("pwsh.exe");
-                if exe_path.is_file() { Some((version, exe_path)) } else { None }
+                if exe_path.is_file() {
+                    Some((version, exe_path))
+                } else {
+                    None
+                }
             })
             .max_by_key(|(version, _)| *version)
             .map(|(_, path)| path)
     }
 
     fn find_pwsh_in_msix(channel: PwshChannel) -> Option<PathBuf> {
-        let msix_app_dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Microsoft\\WindowsApps");
+        let msix_app_dir =
+            PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Microsoft\\WindowsApps");
         find_pwsh_msix_alias(&msix_app_dir, channel)
     }
 
     fn find_pwsh_in_scoop() -> Option<PathBuf> {
         // Scoop can be installed to a custom location; $SCOOP points at the
         // scoop root in that case and defaults to %USERPROFILE%\scoop otherwise.
-        let scoop_dir = std::env::var_os("SCOOP")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("scoop")))?;
+        let scoop_dir = std::env::var_os("SCOOP").map(PathBuf::from).or_else(|| {
+            std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("scoop"))
+        })?;
         let pwsh_exe = scoop_dir.join("shims").join("pwsh.exe");
         pwsh_exe.is_file().then_some(pwsh_exe)
     }
 
     fn find_pwsh_in_dotnet_tools() -> Option<PathBuf> {
-        let pwsh_exe = PathBuf::from(std::env::var_os("USERPROFILE")?).join(".dotnet\\tools\\pwsh.exe");
+        let pwsh_exe =
+            PathBuf::from(std::env::var_os("USERPROFILE")?).join(".dotnet\\tools\\pwsh.exe");
         pwsh_exe.is_file().then_some(pwsh_exe)
     }
 
@@ -155,7 +167,10 @@ pub fn get_windows_system_shell() -> String {
     static CMD: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         log::warn!("Powershell not found, falling back to `cmd`");
         let system_root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-        std::path::PathBuf::from(system_root).join("System32\\cmd.exe").to_string_lossy().into_owned()
+        std::path::PathBuf::from(system_root)
+            .join("System32\\cmd.exe")
+            .to_string_lossy()
+            .into_owned()
     });
     get_powershell().unwrap_or_else(|| (*CMD).clone())
 }
@@ -177,13 +192,19 @@ pub fn post_inc<T: From<u8> + AddAssign<T> + Copy>(value: &mut T) -> T {
 /// `PartialEq` for `f32` treats `0.0` and `-0.0` as equal, so a hash built on
 /// `to_bits` has to collapse them as well or equal keys land in different buckets.
 pub fn canonical_float_bits(value: f32) -> u32 {
-    if value == 0.0 { 0.0f32.to_bits() } else { value.to_bits() }
+    if value == 0.0 {
+        0.0f32.to_bits()
+    } else {
+        value.to_bits()
+    }
 }
 
 pub fn measure<R>(label: &str, f: impl FnOnce() -> R) -> R {
     static GPUI_MEASUREMENTS: OnceLock<bool> = OnceLock::new();
     let gpui_measurements = GPUI_MEASUREMENTS.get_or_init(|| {
-        env::var("GPUI_MEASUREMENTS").map(|measurements| measurements == "1" || measurements == "true").unwrap_or(false)
+        env::var("GPUI_MEASUREMENTS")
+            .map(|measurements| measurements == "1" || measurements == "true")
+            .unwrap_or(false)
     });
 
     if *gpui_measurements {
@@ -321,7 +342,11 @@ where
 }
 
 #[inline(never)]
-fn log_error_with_caller(caller: core::panic::Location<'_>, arguments: fmt::Arguments<'_>, level: log::Level) {
+fn log_error_with_caller(
+    caller: core::panic::Location<'_>,
+    arguments: fmt::Arguments<'_>,
+    level: log::Level,
+) {
     #[cfg(not(windows))]
     let file = caller.file();
     #[cfg(windows)]
@@ -353,7 +378,11 @@ fn log_error_with_caller(caller: core::panic::Location<'_>, arguments: fmt::Argu
 
 #[track_caller]
 pub fn log_err<E: std::fmt::Display>(error: &E) {
-    log_error_with_caller(*Location::caller(), format_args!("{error:#}"), log::Level::Error);
+    log_error_with_caller(
+        *Location::caller(),
+        format_args!("{error:#}"),
+        log::Level::Error,
+    );
 }
 
 // Forces `{:?}` formatting through a `Display`-bounded logging helper so `anyhow::Error` emits a
@@ -506,7 +535,11 @@ where
             Poll::Ready(output) => Poll::Ready(match output {
                 Ok(output) => Some(output),
                 Err(error) => {
-                    log_error_with_caller(location, format_args!("{:#}", DebugAsDisplay(&error)), level);
+                    log_error_with_caller(
+                        location,
+                        format_args!("{:#}", DebugAsDisplay(&error)),
+                        level,
+                    );
                     None
                 }
             }),
@@ -582,7 +615,9 @@ impl std::hash::Hasher for TypeIdHasher {
                 .map(|&array| self.value = u64::from_ne_bytes(array))
                 .unwrap_or_else(|| unreachable!("slice was sliced to 8 bytes"));
         } else {
-            debug_panic!("expected a 64-bit value, did you use this hasher with something other than a TypeId?");
+            debug_panic!(
+                "expected a 64-bit value, did you use this hasher with something other than a TypeId?"
+            );
         }
     }
 
@@ -645,7 +680,9 @@ mod logging_tests {
     #[test]
     fn logging_preserves_diagnostics_and_callers() {
         log::set_logger(&TestLogger).expect("failed to install test logger");
-        let error = anyhow::anyhow!("root failure").context("inner context").context("outer context");
+        let error = anyhow::anyhow!("root failure")
+            .context("inner context")
+            .context("outer context");
         let display = "outer context: inner context: root failure";
         let debug = format!("{error:?}");
         let line = line!() + 1;

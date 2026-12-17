@@ -1,0 +1,20 @@
+[package]
+name = "gpui_focus"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "Keyboard focus for GPUI: controls with a focus ring after keyboard input, focus traps that keep Tab inside a dialog, moving what a navigation key reached into view, and giving the focus back on close; no platform code."
+
+[lib]
+path = "src/gpui_focus.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_scroll_area.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -5,8 +5,9 @@ use mach2::{
     kern_return::KERN_SUCCESS,
     mach_time::mach_timebase_info_data_t,
     thread_policy::{
-        THREAD_EXTENDED_POLICY, THREAD_EXTENDED_POLICY_COUNT, THREAD_PRECEDENCE_POLICY, THREAD_PRECEDENCE_POLICY_COUNT,
-        THREAD_TIME_CONSTRAINT_POLICY, THREAD_TIME_CONSTRAINT_POLICY_COUNT, thread_extended_policy_data_t,
+        THREAD_EXTENDED_POLICY, THREAD_EXTENDED_POLICY_COUNT, THREAD_PRECEDENCE_POLICY,
+        THREAD_PRECEDENCE_POLICY_COUNT, THREAD_TIME_CONSTRAINT_POLICY,
+        THREAD_TIME_CONSTRAINT_POLICY_COUNT, thread_extended_policy_data_t,
         thread_precedence_policy_data_t, thread_time_constraint_policy_data_t,
     },
 };
@@ -56,7 +57,9 @@ impl PlatformDispatcher for AppleDispatcher {
 
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant) {
         let context = runnable.into_raw().as_ptr() as *mut c_void;
-        let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::Priority(DispatchQueueGlobalPriority::High));
+        let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::Priority(
+            DispatchQueueGlobalPriority::High,
+        ));
         let when = DispatchTime::NOW.time(duration.as_nanos() as i64);
         unsafe {
             DispatchQueue::exec_after_f(when, &queue, context, trampoline);
@@ -71,7 +74,10 @@ impl PlatformDispatcher for AppleDispatcher {
     }
 
     fn prevent_app_nap(&self, reason: &str) -> ActivityGuard {
-        AppleActivity::begin(reason, NSActivityOptions::UserInitiatedAllowingIdleSystemSleep)
+        AppleActivity::begin(
+            reason,
+            NSActivityOptions::UserInitiatedAllowingIdleSystemSleep,
+        )
     }
 }
 
@@ -184,7 +190,8 @@ fn set_audio_thread_priority() -> anyhow::Result<()> {
 }
 
 extern "C" fn trampoline(context: *mut c_void) {
-    let runnable = unsafe { Runnable::<RunnableMeta>::from_raw(NonNull::new_unchecked(context as *mut ())) };
+    let runnable =
+        unsafe { Runnable::<RunnableMeta>::from_raw(NonNull::new_unchecked(context as *mut ())) };
 
     let location = runnable.metadata().location;
     let spawned = runnable.metadata().spawned;

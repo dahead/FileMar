@@ -3,14 +3,14 @@
 use std::time::Duration;
 
 use gpui::{
-    BackGestureEvent, BackGesturePhase, Instant, Modifiers, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource,
-    TouchId, TouchPhase, px,
+    BackGestureEvent, BackGesturePhase, Instant, Modifiers, Pixels, Point, ScrollDelta,
+    ScrollEvent, ScrollSource, TouchId, TouchPhase, px,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::NSProcessInfo;
 use objc2_ui_kit::{
-    UIGestureRecognizerState, UIKeyModifierFlags, UIPanGestureRecognizer, UIRectEdge, UIScreenEdgePanGestureRecognizer,
-    UITouch, UITouchPhase, UIView,
+    UIGestureRecognizerState, UIKeyModifierFlags, UIPanGestureRecognizer, UIRectEdge,
+    UIScreenEdgePanGestureRecognizer, UITouch, UITouchPhase, UIView,
 };
 
 /// A release faster than this, in points per second toward going back, commits
@@ -29,24 +29,38 @@ pub(super) fn back_event(
     start_position: Point<Pixels>,
 ) -> Option<BackGestureEvent> {
     // Gestures from the right edge move content leftward toward going back.
-    let direction = if recognizer.edges() == UIRectEdge::Right { -1. } else { 1. };
+    let direction = if recognizer.edges() == UIRectEdge::Right {
+        -1.
+    } else {
+        1.
+    };
     let width = view.bounds().size.width.max(1.);
     let travel = recognizer.translationInView(Some(view)).x * direction;
     let progress = (travel / width).clamp(0., 1.);
     let phase = match recognizer.state() {
-        UIGestureRecognizerState::Began | UIGestureRecognizerState::Changed => BackGesturePhase::Progressed,
+        UIGestureRecognizerState::Began | UIGestureRecognizerState::Changed => {
+            BackGesturePhase::Progressed
+        }
         UIGestureRecognizerState::Ended => {
             let velocity = recognizer.velocityInView(Some(view)).x * direction;
-            if velocity > BACK_COMMIT_VELOCITY || (progress > 0.5 && velocity > -BACK_COMMIT_VELOCITY) {
+            if velocity > BACK_COMMIT_VELOCITY
+                || (progress > 0.5 && velocity > -BACK_COMMIT_VELOCITY)
+            {
                 BackGesturePhase::Committed
             } else {
                 BackGesturePhase::Cancelled
             }
         }
-        UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => BackGesturePhase::Cancelled,
+        UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => {
+            BackGesturePhase::Cancelled
+        }
         _ => return None,
     };
-    Some(BackGestureEvent { phase, start_position, progress: progress as f32 })
+    Some(BackGestureEvent {
+        phase,
+        start_position,
+        progress: progress as f32,
+    })
 }
 
 pub(super) fn touch_location_in_view(touch: &UITouch, view: &UIView) -> Point<Pixels> {
@@ -73,12 +87,17 @@ pub(super) fn touch_id(touch: &UITouch) -> TouchId {
 /// only the movement since the previous one. UIKit reports the translation in
 /// the direction the content should move, which matches GPUI's pixel deltas.
 /// Returns `None` for states that carry no scroll.
-pub(super) fn scroll_event(recognizer: &UIPanGestureRecognizer, view: &UIView) -> Option<ScrollEvent> {
+pub(super) fn scroll_event(
+    recognizer: &UIPanGestureRecognizer,
+    view: &UIView,
+) -> Option<ScrollEvent> {
     let touch_phase = match recognizer.state() {
         UIGestureRecognizerState::Began => TouchPhase::Started,
         UIGestureRecognizerState::Changed => TouchPhase::Moved,
         UIGestureRecognizerState::Ended => TouchPhase::Ended,
-        UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => TouchPhase::Cancelled,
+        UIGestureRecognizerState::Cancelled | UIGestureRecognizerState::Failed => {
+            TouchPhase::Cancelled
+        }
         _ => return None,
     };
     let translation = recognizer.translationInView(Some(view));
@@ -86,7 +105,10 @@ pub(super) fn scroll_event(recognizer: &UIPanGestureRecognizer, view: &UIView) -
     let location = recognizer.locationInView(Some(view));
     Some(ScrollEvent {
         position: Point::new(px(location.x as f32), px(location.y as f32)),
-        delta: ScrollDelta::Pixels(Point::new(px(translation.x as f32), px(translation.y as f32))),
+        delta: ScrollDelta::Pixels(Point::new(
+            px(translation.x as f32),
+            px(translation.y as f32),
+        )),
         modifiers: modifiers(recognizer.modifierFlags()),
         touch_phase,
         source: ScrollSource::Pointer,

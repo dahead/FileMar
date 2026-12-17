@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, MousePressureEvent, PressureStage, Window, WindowBounds, WindowOptions, div, prelude::*, px,
-    rgb, size,
+    App, Bounds, Context, MousePressureEvent, PressureStage, Window, WindowBounds, WindowOptions,
+    div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -36,7 +36,12 @@ impl Render for MousePressureExample {
 }
 
 impl MousePressureExample {
-    fn on_mouse_pressure(&mut self, pressure_event: &MousePressureEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    fn on_mouse_pressure(
+        &mut self,
+        pressure_event: &MousePressureEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.pressure_amount = pressure_event.pressure;
         self.pressure_stage = pressure_event.stage;
 
@@ -52,8 +57,16 @@ fn run_example() {
         let bounds = Bounds::centered(None, size(px(500.), px(500.0)), cx);
 
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
-            |_, cx| cx.new(|_| MousePressureExample { pressure_stage: PressureStage::Zero, pressure_amount: 0.0 }),
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
+            |_, cx| {
+                cx.new(|_| MousePressureExample {
+                    pressure_stage: PressureStage::Zero,
+                    pressure_amount: 0.0,
+                })
+            },
         )
         .detach_and_log_err(cx);
 

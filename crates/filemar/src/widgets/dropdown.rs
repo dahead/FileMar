@@ -11,6 +11,7 @@ use gpui::{
     ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_focus::PreviousFocus;
 use gpui_popup::{Align, Beside, Placement, Side};
 use gpui_popup_menu::{MenuEntry, MenuEvent, MenuItem, PopupMenu};
 use std::rc::Rc;
@@ -43,17 +44,12 @@ impl<K: MenuKey> DropdownSlot<K> {
         window: &mut Window,
         cx: &mut Context<V>,
     ) {
-        let before = window.focused(cx);
+        let previous = PreviousFocus::remember(window, cx);
         let menu = PopupMenu::open(entries, super::modal::layer(), window, cx);
         let sub = cx.subscribe_in(&menu, window, move |this, menu, _: &MenuEvent, window, cx| {
             slot(this).open = None;
             // The keyboard focus goes back where it was, unless the chosen entry moved it elsewhere.
-            let own = menu.read(cx).focus_handle(cx);
-            if let Some(before) = &before
-                && window.focused(cx).is_none_or(|f| f == own)
-            {
-                window.focus(before, cx);
-            }
+            let _ = previous.restore(&menu.read(cx).focus_handle(cx), window, cx);
             cx.notify();
         });
         slot(this).open = Some((key, menu, sub));

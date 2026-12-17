@@ -95,7 +95,10 @@ impl RevealTarget {
     }
 
     fn moved_by(self, by: Point<Pixels>) -> Self {
-        Self::new(Bounds::new(self.bounds.origin + by, self.bounds.size), self.clip)
+        Self::new(
+            Bounds::new(self.bounds.origin + by, self.bounds.size),
+            self.clip,
+        )
     }
 }
 

@@ -3,8 +3,8 @@ use std::{env, rc::Rc, time::Duration};
 use async_process::Command;
 use futures::{FutureExt, channel::oneshot, select};
 use gpui::{
-    AppContext, AsyncApp, Context, IntoElement, QuitMode, Render, Styled, Window, WindowHandle, WindowKind,
-    WindowOptions, div, rgb,
+    AppContext, AsyncApp, Context, IntoElement, QuitMode, Render, Styled, Window, WindowHandle,
+    WindowKind, WindowOptions, div, rgb,
 };
 use libtest_mimic::{Arguments, Failed, Trial};
 
@@ -31,16 +31,24 @@ impl Scenario {
 }
 
 pub(crate) fn run() {
-    let scenarios = [Scenario::QuitWithOpenWindows, Scenario::LastWindowClosed, Scenario::ExplicitQuit];
+    let scenarios = [
+        Scenario::QuitWithOpenWindows,
+        Scenario::LastWindowClosed,
+        Scenario::ExplicitQuit,
+    ];
     if let Some(name) = env::var_os(CHILD) {
-        let scenario = scenarios.into_iter().find(|s| name == s.name()).expect("unknown scenario");
+        let scenario = scenarios
+            .into_iter()
+            .find(|s| name == s.name())
+            .expect("unknown scenario");
         let mode = match scenario {
             Scenario::LastWindowClosed => QuitMode::LastWindowClosed,
             Scenario::QuitWithOpenWindows | Scenario::ExplicitQuit => QuitMode::Explicit,
         };
         desktop::application(mode).run(move |cx| {
             desktop::check_compositor(cx);
-            cx.spawn(async move |cx| exercise(scenario, cx).await).detach();
+            cx.spawn(async move |cx| exercise(scenario, cx).await)
+                .detach();
         });
         return;
     }
@@ -50,8 +58,10 @@ pub(crate) fn run() {
     let trials = scenarios
         .into_iter()
         .map(|scenario| {
-            Trial::test(scenario.name(), move || async_io::block_on(run_child(scenario)))
-                .with_ignored_flag(desktop::skip_without_display())
+            Trial::test(scenario.name(), move || {
+                async_io::block_on(run_child(scenario))
+            })
+            .with_ignored_flag(desktop::skip_without_display())
         })
         .collect();
     libtest_mimic::run(&args, trials).exit();
@@ -94,16 +104,27 @@ impl Render for LifecycleView {
 }
 
 async fn open(cx: &mut AsyncApp, options: WindowOptions) -> WindowHandle<LifecycleView> {
-    cx.open_window(options, |_, cx| cx.new(|_| LifecycleView)).await.unwrap()
+    cx.open_window(options, |_, cx| cx.new(|_| LifecycleView))
+        .await
+        .unwrap()
 }
 
 async fn exercise(scenario: Scenario, cx: &mut AsyncApp) {
-    let hidden = || WindowOptions { show: false, ..desktop::window_options() };
+    let hidden = || WindowOptions {
+        show: false,
+        ..desktop::window_options()
+    };
     let first = open(cx, hidden()).await;
-    let popup = WindowOptions { show: true, kind: WindowKind::PopUp, ..desktop::window_options() };
+    let popup = WindowOptions {
+        show: true,
+        kind: WindowKind::PopUp,
+        ..desktop::window_options()
+    };
     let (second, expected_open) = match scenario {
         Scenario::ExplicitQuit => {
-            first.update(cx, |_, window, _| window.remove_window()).unwrap();
+            first
+                .update(cx, |_, window, _| window.remove_window())
+                .unwrap();
             assert!(cx.update(|cx| cx.windows().is_empty()));
             (open(cx, popup).await, 1)
         }
@@ -115,7 +136,9 @@ async fn exercise(scenario: Scenario, cx: &mut AsyncApp) {
                 _ => WindowOptions { show: true, ..desktop::window_options() },
             };
             let second = open(cx, visible).await;
-            first.update(cx, |_, window, _| window.remove_window()).unwrap();
+            first
+                .update(cx, |_, window, _| window.remove_window())
+                .unwrap();
             assert_eq!(cx.update(|cx| cx.windows()), vec![second.into()]);
             (second, 0)
         }
@@ -136,8 +159,11 @@ async fn exercise(scenario: Scenario, cx: &mut AsyncApp) {
             .unwrap();
         frame.await.unwrap();
     }
-    let (root, text) =
-        second.update(cx, |_, window, cx| (cx.weak_entity(), Rc::downgrade(window.text_system()))).unwrap();
+    let (root, text) = second
+        .update(cx, |_, window, cx| {
+            (cx.weak_entity(), Rc::downgrade(window.text_system()))
+        })
+        .unwrap();
     cx.update(|cx| {
         cx.on_app_quit(move |cx| {
             let count = cx.windows().len();

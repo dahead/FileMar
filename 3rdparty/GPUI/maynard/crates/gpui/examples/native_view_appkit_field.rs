@@ -14,7 +14,8 @@ mod example_support;
 #[cfg(target_os = "macos")]
 mod example {
     use gpui::{
-        App, Context, Focusable as _, NativeView, Task, TaskExt as _, Window, WindowOptions, div, prelude::*, px, rgb,
+        App, Context, Focusable as _, NativeView, Task, TaskExt as _, Window, WindowOptions, div,
+        prelude::*, px, rgb,
     };
     use objc2::{
         class, msg_send,
@@ -74,8 +75,14 @@ mod example {
                 (web_view, field)
             };
             // SAFETY: The pointer is the live web view, which is in no view hierarchy.
-            let web_view = unsafe { NativeView::new(NonNull::from(&*web_view_object).cast::<c_void>(), window, cx) }
-                .expect("this example only runs where native views are composited");
+            let web_view = unsafe {
+                NativeView::new(
+                    NonNull::from(&*web_view_object).cast::<c_void>(),
+                    window,
+                    cx,
+                )
+            }
+            .expect("this example only runs where native views are composited");
             // SAFETY: Attaching the web view put it in the GPUI window, whose
             // content view is live, on the main thread.
             unsafe {
@@ -84,7 +91,11 @@ mod example {
                 let bounds: CGRect = msg_send![content_view, bounds];
                 let is_flipped: bool = msg_send![content_view, isFlipped];
                 let size = CGSize::new(220., 22.);
-                let top = if is_flipped { 8. } else { bounds.size.height - size.height - 8. };
+                let top = if is_flipped {
+                    8.
+                } else {
+                    bounds.size.height - size.height - 8.
+                };
                 let origin = CGPoint::new(bounds.size.width - size.width - 8., top);
                 let _: () = msg_send![&*appkit_field, setFrame: CGRect::new(origin, size)];
                 // Keeps the field in the corner as the window resizes:
@@ -123,7 +134,13 @@ mod example {
                 }
             });
 
-            Self { web_view, web_view_object, appkit_field, keyboard_input: KeyboardInput::Gpui, _watch: watch }
+            Self {
+                web_view,
+                web_view_object,
+                appkit_field,
+                keyboard_input: KeyboardInput::Gpui,
+                _watch: watch,
+            }
         }
 
         fn focus_appkit_field(&self) {
@@ -141,8 +158,11 @@ mod example {
             unsafe {
                 let ns_window: *mut AnyObject = msg_send![&*self.appkit_field, window];
                 let responder: *mut AnyObject = msg_send![ns_window, firstResponder];
-                let is_view: bool = !responder.is_null() && msg_send![responder, isKindOfClass: class!(NSView)];
-                let inside = |view: &AnyObject| -> bool { is_view && msg_send![responder, isDescendantOf: view] };
+                let is_view: bool =
+                    !responder.is_null() && msg_send![responder, isKindOfClass: class!(NSView)];
+                let inside = |view: &AnyObject| -> bool {
+                    is_view && msg_send![responder, isDescendantOf: view]
+                };
                 if inside(&self.appkit_field) {
                     KeyboardInput::AppKitField
                 } else if inside(&self.web_view_object) {
@@ -167,7 +187,11 @@ mod example {
                 .flex_col()
                 .bg(rgb(0x202428))
                 .text_color(rgb(0xdddddd))
-                .child(div().p(px(8.)).child(format!("Keyboard input is with {keyboard_input}.")))
+                .child(
+                    div()
+                        .p(px(8.))
+                        .child(format!("Keyboard input is with {keyboard_input}.")),
+                )
                 .child(div().flex_1().child(self.web_view.clone()))
         }
     }
@@ -182,8 +206,10 @@ mod example {
             if !crate::example_support::load_fonts(cx) {
                 return;
             }
-            cx.open_window(WindowOptions::default(), |window, cx| cx.new(|cx| Example::new(window, cx)))
-                .detach_and_log_err(cx);
+            cx.open_window(WindowOptions::default(), |window, cx| {
+                cx.new(|cx| Example::new(window, cx))
+            })
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
     }

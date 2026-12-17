@@ -152,24 +152,66 @@ pub(super) fn key_action(
     let selected = buffer.selected();
     match key {
         Some(Key::ArrowLeft) => {
-            let to = if word { buffer.word_start(c) } else { buffer.previous_boundary(c) };
-            let to = if !m.shift && !word && buffer.has_selection() { selected.start } else { to };
-            KeyAction::Caret { to, how: CaretMove::of(m) }
+            let to = if word {
+                buffer.word_start(c)
+            } else {
+                buffer.previous_boundary(c)
+            };
+            let to = if !m.shift && !word && buffer.has_selection() {
+                selected.start
+            } else {
+                to
+            };
+            KeyAction::Caret {
+                to,
+                how: CaretMove::of(m),
+            }
         }
         Some(Key::ArrowRight) => {
-            let to = if word { buffer.word_end(c) } else { buffer.next_boundary(c) };
-            let to = if !m.shift && !word && buffer.has_selection() { selected.end } else { to };
-            KeyAction::Caret { to, how: CaretMove::of(m) }
+            let to = if word {
+                buffer.word_end(c)
+            } else {
+                buffer.next_boundary(c)
+            };
+            let to = if !m.shift && !word && buffer.has_selection() {
+                selected.end
+            } else {
+                to
+            };
+            KeyAction::Caret {
+                to,
+                how: CaretMove::of(m),
+            }
         }
-        Some(Key::Home) => KeyAction::Caret { to: 0, how: CaretMove::of(m) },
-        Some(Key::End) => KeyAction::Caret { to: buffer.text().len(), how: CaretMove::of(m) },
+        Some(Key::Home) => KeyAction::Caret {
+            to: 0,
+            how: CaretMove::of(m),
+        },
+        Some(Key::End) => KeyAction::Caret {
+            to: buffer.text().len(),
+            how: CaretMove::of(m),
+        },
         Some(Key::Backspace) => {
-            let to = if word { buffer.word_start(c) } else { buffer.previous_boundary(c) };
-            KeyAction::Delete { to, kind: Edit::Deleting }
+            let to = if word {
+                buffer.word_start(c)
+            } else {
+                buffer.previous_boundary(c)
+            };
+            KeyAction::Delete {
+                to,
+                kind: Edit::Deleting,
+            }
         }
         Some(Key::Delete) => {
-            let to = if word { buffer.word_end(c) } else { buffer.next_boundary(c) };
-            KeyAction::Delete { to, kind: Edit::Deleting }
+            let to = if word {
+                buffer.word_end(c)
+            } else {
+                buffer.next_boundary(c)
+            };
+            KeyAction::Delete {
+                to,
+                kind: Edit::Deleting,
+            }
         }
         Some(Key::A) if ctrl => KeyAction::SelectAll,
         Some(Key::C | Key::Insert) if ctrl => KeyAction::Copy,
@@ -198,7 +240,12 @@ pub(super) fn key_action(
 
 /// The keys of a multi-line field: Enter starts a new line and Ctrl+Enter submits; Up / Down / Page Up / Page Down
 /// move between lines; Home / End go to the ends of the line (with Ctrl, the general keys take the ends of the text).
-fn area_action(key: Option<Key>, m: Modifiers, buffer: &EditBuffer, rows: isize) -> Option<KeyAction> {
+fn area_action(
+    key: Option<Key>,
+    m: Modifiers,
+    buffer: &EditBuffer,
+    rows: isize,
+) -> Option<KeyAction> {
     if m.alt || m.platform {
         return None;
     }
@@ -207,13 +254,32 @@ fn area_action(key: Option<Key>, m: Modifiers, buffer: &EditBuffer, rows: isize)
         Some(Key::Enter) => KeyAction::NewLine,
         Some(Key::Home | Key::End) if !m.control => {
             let line = line_at(buffer.text(), buffer.caret());
-            let to = if key == Some(Key::Home) { line.start } else { line.end };
-            KeyAction::Caret { to, how: CaretMove::of(m) }
+            let to = if key == Some(Key::Home) {
+                line.start
+            } else {
+                line.end
+            };
+            KeyAction::Caret {
+                to,
+                how: CaretMove::of(m),
+            }
         }
-        Some(Key::ArrowUp) if !m.control => KeyAction::Lines { by: -1, how: CaretMove::of(m) },
-        Some(Key::ArrowDown) if !m.control => KeyAction::Lines { by: 1, how: CaretMove::of(m) },
-        Some(Key::PageUp) if !m.control => KeyAction::Lines { by: -rows, how: CaretMove::of(m) },
-        Some(Key::PageDown) if !m.control => KeyAction::Lines { by: rows, how: CaretMove::of(m) },
+        Some(Key::ArrowUp) if !m.control => KeyAction::Lines {
+            by: -1,
+            how: CaretMove::of(m),
+        },
+        Some(Key::ArrowDown) if !m.control => KeyAction::Lines {
+            by: 1,
+            how: CaretMove::of(m),
+        },
+        Some(Key::PageUp) if !m.control => KeyAction::Lines {
+            by: -rows,
+            how: CaretMove::of(m),
+        },
+        Some(Key::PageDown) if !m.control => KeyAction::Lines {
+            by: rows,
+            how: CaretMove::of(m),
+        },
         _ => return None,
     })
 }

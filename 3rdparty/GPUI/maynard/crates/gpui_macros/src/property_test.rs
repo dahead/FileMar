@@ -47,8 +47,11 @@ pub(crate) fn test(args: TokenStream, item: TokenStream) -> TokenStream {
         #proptest_args
     };
 
-    let run_test_body =
-        parsed_args.harness.run(asyncness, quote!(#inner_fn_name(#inner_args)), Some(format_ident!("result")));
+    let run_test_body = parsed_args.harness.run(
+        asyncness,
+        quote!(#inner_fn_name(#inner_args)),
+        Some(format_ident!("result")),
+    );
 
     let fixed_macro_invocation = args.render();
 
@@ -119,7 +122,11 @@ impl Parse for Args {
             }
         }
 
-        Ok(Self { config, remaining_args, errors })
+        Ok(Self {
+            config,
+            remaining_args,
+            errors,
+        })
     }
 }
 
@@ -208,7 +215,10 @@ fn is_test_cx(arg: &FnArg) -> bool {
         return false;
     };
 
-    ty.path.segments.last().is_some_and(|seg| seg.ident == "TestAppContext")
+    ty.path
+        .segments
+        .last()
+        .is_some_and(|seg| seg.ident == "TestAppContext")
 }
 
 fn is_std_rng(arg: &FnArg) -> bool {
@@ -228,5 +238,8 @@ fn is_path_with_last_segment(arg: &FnArg, last_segment: &str) -> bool {
         return false;
     };
 
-    ty.path.segments.last().is_some_and(|seg| seg.ident == last_segment)
+    ty.path
+        .segments
+        .last()
+        .is_some_and(|seg| seg.ident == last_segment)
 }

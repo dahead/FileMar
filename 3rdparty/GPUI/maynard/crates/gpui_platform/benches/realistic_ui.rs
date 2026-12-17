@@ -29,10 +29,11 @@ use std::{borrow::Cow, fmt, ops::Range, sync::LazyLock, time::Duration};
 
 use anyhow::Result;
 use gpui::{
-    AnyElement, AnyView, App, AppContext as _, AssetSource, BenchAppContext, Context, Entity, FontStyle, FontWeight,
-    HighlightStyle, Hsla, InteractiveElement as _, IntoElement, ListAlignment, ListState, Modifiers, MouseMoveEvent,
-    ParentElement as _, PlatformInput, Render, ScrollStrategy, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, StyledText, UniformListScrollHandle, Window, anchored, deferred, div, list, point,
+    AnyElement, AnyView, App, AppContext as _, AssetSource, BenchAppContext, Context, Entity,
+    FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
+    ListAlignment, ListState, Modifiers, MouseMoveEvent, ParentElement as _, PlatformInput, Render,
+    ScrollStrategy, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    StyledText, UniformListScrollHandle, Window, anchored, deferred, div, list, point,
     prelude::FluentBuilder as _, px, rgb, size, svg, uniform_list,
 };
 
@@ -52,7 +53,10 @@ const TABS_PER_PANE: usize = 7;
 
 const ICON_PATHS: &[(&str, &str)] = &[
     ("file_rust", "M3 2h7l3 3v9H3V2zm6 1v3h3M5 9h6M5 11.5h4"),
-    ("file_code", "M3 2h7l3 3v9H3V2zm3 6l-1.5 1.5L6 11m4-3l1.5 1.5L10 11"),
+    (
+        "file_code",
+        "M3 2h7l3 3v9H3V2zm3 6l-1.5 1.5L6 11m4-3l1.5 1.5L10 11",
+    ),
     ("folder", "M2 4h4l1.5 2H14v7H2V4z"),
     ("chevron_right", "M6 4l4 4-4 4"),
     ("chevron_down", "M4 6l4 4 4-4"),
@@ -61,24 +65,39 @@ const ICON_PATHS: &[(&str, &str)] = &[
         "git_branch",
         "M5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5 6v7m0-3c0-1.5 6-1 6-2",
     ),
-    ("magnifying_glass", "M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm3 7l3.5 3.5"),
+    (
+        "magnifying_glass",
+        "M7 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm3 7l3.5 3.5",
+    ),
     (
         "settings",
         "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1m6.4 6.4l1 1m0-8.4l-1 1m-6.4 6.4l-1 1",
     ),
-    ("bell", "M8 2a4 4 0 0 0-4 4v3l-1.5 2h11L12 9V6a4 4 0 0 0-4-4zm-1.5 11a1.5 1.5 0 0 0 3 0"),
+    (
+        "bell",
+        "M8 2a4 4 0 0 0-4 4v3l-1.5 2h11L12 9V6a4 4 0 0 0-4-4zm-1.5 11a1.5 1.5 0 0 0 3 0",
+    ),
     ("ai_zed", "M3 4h10L5 12h8"),
-    ("sparkle", "M8 1.5l1.8 4.7 4.7 1.8-4.7 1.8L8 14.5l-1.8-4.7L1.5 8l4.7-1.8z"),
+    (
+        "sparkle",
+        "M8 1.5l1.8 4.7 4.7 1.8-4.7 1.8L8 14.5l-1.8-4.7L1.5 8l4.7-1.8z",
+    ),
     ("warning", "M8 2.5L14 13H2L8 2.5zM8 6.5v3m0 2v.5"),
     ("arrow_up", "M8 13V3M4 7l4-4 4 4"),
     ("split", "M2.5 3h11v10h-11V3zM8 3v10"),
     ("ellipsis", "M3.5 8h.5M8 8h.5M12.5 8h.5"),
     ("plus", "M8 3v10M3 8h10"),
     ("copy", "M5.5 5.5h7v8h-7v-8zM3.5 10.5V3.5h7"),
-    ("tool_terminal", "M2.5 3h11v10h-11V3zM5 6.5l2 1.5-2 1.5M8.5 10h2.5"),
+    (
+        "tool_terminal",
+        "M2.5 3h11v10h-11V3zM5 6.5l2 1.5-2 1.5M8.5 10h2.5",
+    ),
     ("check", "M3.5 8.5l3 3 6-6.5"),
     ("terminal", "M3 4.5l3.5 3.5L3 11.5M8 11.5h5"),
-    ("debug", "M5 6h6v5a3 3 0 0 1-6 0V6zm1-2.5h4M3 8h2m6 0h2M3.5 11l1.5-.5m6 0l1.5.5"),
+    (
+        "debug",
+        "M5 6h6v5a3 3 0 0 1-6 0V6zm1-2.5h4M3 8h2m6 0h2M3.5 11l1.5-.5m6 0l1.5.5",
+    ),
 ];
 
 fn inline_svg(path_data: &str) -> Vec<u8> {
@@ -89,14 +108,20 @@ fn inline_svg(path_data: &str) -> Vec<u8> {
 }
 
 static ICONS: LazyLock<Vec<(String, Vec<u8>)>> = LazyLock::new(|| {
-    ICON_PATHS.iter().map(|(name, path_data)| (format!("icons/{name}.svg"), inline_svg(path_data))).collect()
+    ICON_PATHS
+        .iter()
+        .map(|(name, path_data)| (format!("icons/{name}.svg"), inline_svg(path_data)))
+        .collect()
 });
 
 struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        Ok(ICONS.iter().find(|(icon_path, _)| icon_path == path).map(|(_, bytes)| Cow::Borrowed(bytes.as_slice())))
+        Ok(ICONS
+            .iter()
+            .find(|(icon_path, _)| icon_path == path)
+            .map(|(_, bytes)| Cow::Borrowed(bytes.as_slice())))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
@@ -291,9 +316,9 @@ const TYPES: &[&str] = &[
     "Task",
 ];
 const WORDS: &[&str] = &[
-    "the", "layout", "cache", "frame", "view", "render", "element", "measure", "text", "this", "should", "because",
-    "when", "pane", "changes", "every", "line", "shaped", "so", "we", "only", "need", "to", "update", "a", "and", "of",
-    "that", "is", "with", "state", "draw", "scene",
+    "the", "layout", "cache", "frame", "view", "render", "element", "measure", "text", "this",
+    "should", "because", "when", "pane", "changes", "every", "line", "shaped", "so", "we", "only",
+    "need", "to", "update", "a", "and", "of", "that", "is", "with", "state", "draw", "scene",
 ];
 
 #[derive(Clone)]
@@ -310,7 +335,10 @@ struct LineBuilder {
 
 impl LineBuilder {
     fn new(indent: usize) -> Self {
-        Self { text: " ".repeat(indent * 4), highlights: Vec::new() }
+        Self {
+            text: " ".repeat(indent * 4),
+            highlights: Vec::new(),
+        }
     }
 
     fn push(&mut self, token: Token, text: &str) {
@@ -326,7 +354,11 @@ impl LineBuilder {
     }
 
     fn finish(self, indent: usize) -> HighlightedLine {
-        HighlightedLine { text: self.text.into(), highlights: self.highlights, indent }
+        HighlightedLine {
+            text: self.text.into(),
+            highlights: self.highlights,
+            indent,
+        }
     }
 }
 
@@ -416,7 +448,11 @@ fn generate_file(seed: u64) -> Vec<HighlightedLine> {
 }
 
 fn icon(path: &'static str) -> gpui::Svg {
-    svg().path(path).size(px(14.)).flex_none().text_color(Theme::icon())
+    svg()
+        .path(path)
+        .size(px(14.))
+        .flex_none()
+        .text_color(Theme::icon())
 }
 
 struct Tooltip(SharedString);
@@ -442,7 +478,11 @@ fn tooltip(label: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + '
 
 /// Shaped like Zed's `IconButton`: an interactive div with hover, active, click and
 /// tooltip state around one icon.
-fn icon_button(id: impl Into<gpui::ElementId>, path: &'static str, label: &'static str) -> AnyElement {
+fn icon_button(
+    id: impl Into<gpui::ElementId>,
+    path: &'static str,
+    label: &'static str,
+) -> AnyElement {
     div()
         .id(id)
         .flex()
@@ -535,7 +575,8 @@ impl ProjectPanel {
     fn select_next(&mut self) {
         self.selected = (self.selected + 1) % self.entries.len();
         self.navigations += 1;
-        self.scroll_handle.scroll_to_item(self.selected, ScrollStrategy::Center);
+        self.scroll_handle
+            .scroll_to_item(self.selected, ScrollStrategy::Center);
     }
 
     fn render_entry(&self, index: usize) -> AnyElement {
@@ -555,7 +596,9 @@ impl ProjectPanel {
             .border_1()
             .border_color(gpui::transparent_black())
             .hover(|style| style.bg(Theme::hover()))
-            .when(is_selected, |this| this.bg(Theme::selected()).border_color(Theme::accent()))
+            .when(is_selected, |this| {
+                this.bg(Theme::selected()).border_color(Theme::accent())
+            })
             .on_click(|_, _, _| {})
             .on_mouse_down(gpui::MouseButton::Right, |_, _, _| {})
             .child(if entry.is_dir {
@@ -563,7 +606,11 @@ impl ProjectPanel {
             } else {
                 div().w(px(14.)).flex_none().into_any_element()
             })
-            .child(icon(if entry.is_dir { "icons/folder.svg" } else { "icons/file_rust.svg" }))
+            .child(icon(if entry.is_dir {
+                "icons/folder.svg"
+            } else {
+                "icons/file_rust.svg"
+            }))
             .child(
                 div()
                     .flex_1()
@@ -574,7 +621,9 @@ impl ProjectPanel {
                     .when_some(entry.git_status, |this, color| this.text_color(color))
                     .child(entry.name.clone()),
             )
-            .when(entry.has_error, |this| this.child(icon("icons/warning.svg").text_color(Theme::error())))
+            .when(entry.has_error, |this| {
+                this.child(icon("icons/warning.svg").text_color(Theme::error()))
+            })
             .into_any_element()
     }
 }
@@ -628,10 +677,26 @@ impl Render for StatusBar {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .child(icon_button("status-project", "icons/folder.svg", "Project Panel"))
-                    .child(icon_button("status-git", "icons/git_branch.svg", "Git Panel"))
-                    .child(icon_button("status-search", "icons/magnifying_glass.svg", "Search"))
-                    .child(icon_button("status-terminal", "icons/terminal.svg", "Terminal"))
+                    .child(icon_button(
+                        "status-project",
+                        "icons/folder.svg",
+                        "Project Panel",
+                    ))
+                    .child(icon_button(
+                        "status-git",
+                        "icons/git_branch.svg",
+                        "Git Panel",
+                    ))
+                    .child(icon_button(
+                        "status-search",
+                        "icons/magnifying_glass.svg",
+                        "Search",
+                    ))
+                    .child(icon_button(
+                        "status-terminal",
+                        "icons/terminal.svg",
+                        "Terminal",
+                    ))
                     .child(icon_button("status-debug", "icons/debug.svg", "Debugger"))
                     .child(
                         div()
@@ -654,11 +719,23 @@ impl Render for StatusBar {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .child(text_button("cursor-position", None, format!("{}:{}", self.cursor.0 + 1, self.cursor.1 + 1)))
+                    .child(text_button(
+                        "cursor-position",
+                        None,
+                        format!("{}:{}", self.cursor.0 + 1, self.cursor.1 + 1),
+                    ))
                     .child(text_button("language", None, "Rust"))
                     .child(text_button("line-ending", None, "LF"))
-                    .child(icon_button("status-agent", "icons/ai_zed.svg", "Agent Panel"))
-                    .child(icon_button("status-bell", "icons/bell.svg", "Notifications")),
+                    .child(icon_button(
+                        "status-agent",
+                        "icons/ai_zed.svg",
+                        "Agent Panel",
+                    ))
+                    .child(icon_button(
+                        "status-bell",
+                        "icons/bell.svg",
+                        "Notifications",
+                    )),
             )
     }
 }
@@ -777,38 +854,43 @@ impl Editor {
             .font_family(BUFFER_FONT)
             .text_size(px(14.))
             .on_mouse_down_out(|_, _, _| {})
-            .children(COMPLETIONS.iter().enumerate().map(|(index, (label, detail))| {
-                let matched = query_len.min(label.len());
-                div()
-                    .id(("completion", index))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .h(px(24.))
-                    .px_2()
-                    .mx_1()
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .hover(|style| style.bg(Theme::hover()))
-                    .when(index == 0, |this| this.bg(Theme::selected()))
-                    .on_click(|_, _, _| {})
-                    .child(StyledText::new(*label).with_highlights([(
-                        0..matched,
-                        HighlightStyle {
-                            color: Some(Theme::accent()),
-                            font_weight: Some(FontWeight::BOLD),
-                            ..HighlightStyle::default()
-                        },
-                    )]))
-                    .child(
+            .children(
+                COMPLETIONS
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (label, detail))| {
+                        let matched = query_len.min(label.len());
                         div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_color(Theme::text_placeholder())
-                            .child(*detail),
-                    )
-            }))
+                            .id(("completion", index))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .h(px(24.))
+                            .px_2()
+                            .mx_1()
+                            .rounded(px(4.))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(Theme::hover()))
+                            .when(index == 0, |this| this.bg(Theme::selected()))
+                            .on_click(|_, _, _| {})
+                            .child(StyledText::new(*label).with_highlights([(
+                                0..matched,
+                                HighlightStyle {
+                                    color: Some(Theme::accent()),
+                                    font_weight: Some(FontWeight::BOLD),
+                                    ..HighlightStyle::default()
+                                },
+                            )]))
+                            .child(
+                                div()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_color(Theme::text_placeholder())
+                                    .child(*detail),
+                            )
+                    }),
+            )
             .into_any_element()
     }
 }
@@ -816,7 +898,8 @@ impl Editor {
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let line_height = self.line_height();
-        let visible = self.scroll_top..(self.scroll_top + self.visible_line_count(window)).min(self.lines.len());
+        let visible = self.scroll_top
+            ..(self.scroll_top + self.visible_line_count(window)).min(self.lines.len());
         let cursor = self.cursor;
         let selection_rows = cursor.0.saturating_sub(2)..cursor.0;
         let scroll_fraction = self.scroll_top as f32 / self.lines.len() as f32;
@@ -839,8 +922,14 @@ impl Render for Editor {
             .on_scroll(|_, _, _| {})
             .on_action(|_: &gpui::NoAction, _, _| {})
             .child(
-                div().flex().flex_col().flex_none().w(px(64.)).pr_3().text_color(Theme::text_placeholder()).children(
-                    visible.clone().map(|row| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .w(px(64.))
+                    .pr_3()
+                    .text_color(Theme::text_placeholder())
+                    .children(visible.clone().map(|row| {
                         div()
                             .relative()
                             .h(px(line_height))
@@ -848,67 +937,87 @@ impl Render for Editor {
                             .justify_end()
                             .when(row == cursor.0, |this| this.text_color(Theme::text()))
                             .when(row % 17 == 3, |this| {
-                                this.child(div().absolute().left_0().top_0().w(px(3.)).h_full().bg(Theme::modified()))
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .top_0()
+                                        .w(px(3.))
+                                        .h_full()
+                                        .bg(Theme::modified()),
+                                )
                             })
                             .child((row + 1).to_string())
-                    }),
-                ),
+                    })),
             )
-            .child(div().relative().flex().flex_col().flex_1().min_w_0().overflow_hidden().children(visible.map(
-                |row| {
-                    let line = &self.lines[row];
-                    div()
-                        .relative()
-                        .h(px(line_height))
-                        .flex_none()
-                        .whitespace_nowrap()
-                        .when(row == cursor.0, |this| this.bg(Theme::surface()))
-                        .when(selection_rows.contains(&row), |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .top_0()
-                                    .left(px(32.))
-                                    .w(px(260.))
-                                    .h_full()
-                                    .rounded(px(2.))
-                                    .bg(Theme::selection()),
-                            )
-                        })
-                        .children((0..line.indent).map(|level| {
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left(px(level as f32 * 36. + 2.))
-                                .w(px(1.))
-                                .h_full()
-                                .bg(Theme::indent_guide())
-                        }))
-                        .child(StyledText::new(line.text.clone()).with_highlights(line.highlights.iter().cloned()))
-                        .when(row == cursor.0 && self.cursor_visible, |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .top_0()
-                                    .left(px(cursor.1 as f32 * 9.))
-                                    .w(px(2.))
-                                    .h_full()
-                                    .bg(Theme::cursor()),
-                            )
-                        })
-                        .when(row == cursor.0 && self.show_completions, |this| {
-                            this.child(
-                                deferred(
-                                    anchored()
-                                        .position(point(px(cursor.1 as f32 * 9.), px(line_height)))
-                                        .snap_to_window_with_margin(px(8.))
-                                        .child(self.render_completions()),
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .children(visible.map(|row| {
+                        let line = &self.lines[row];
+                        div()
+                            .relative()
+                            .h(px(line_height))
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .when(row == cursor.0, |this| this.bg(Theme::surface()))
+                            .when(selection_rows.contains(&row), |this| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left(px(32.))
+                                        .w(px(260.))
+                                        .h_full()
+                                        .rounded(px(2.))
+                                        .bg(Theme::selection()),
                                 )
-                                .with_priority(1),
+                            })
+                            .children((0..line.indent).map(|level| {
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left(px(level as f32 * 36. + 2.))
+                                    .w(px(1.))
+                                    .h_full()
+                                    .bg(Theme::indent_guide())
+                            }))
+                            .child(
+                                StyledText::new(line.text.clone())
+                                    .with_highlights(line.highlights.iter().cloned()),
                             )
-                        })
-                },
-            )))
+                            .when(row == cursor.0 && self.cursor_visible, |this| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left(px(cursor.1 as f32 * 9.))
+                                        .w(px(2.))
+                                        .h_full()
+                                        .bg(Theme::cursor()),
+                                )
+                            })
+                            .when(row == cursor.0 && self.show_completions, |this| {
+                                this.child(
+                                    deferred(
+                                        anchored()
+                                            .position(point(
+                                                px(cursor.1 as f32 * 9.),
+                                                px(line_height),
+                                            ))
+                                            .snap_to_window_with_margin(px(8.))
+                                            .child(self.render_completions()),
+                                    )
+                                    .with_priority(1),
+                                )
+                            })
+                    })),
+            )
             .child(
                 div()
                     .id("editor-scrollbar")
@@ -925,7 +1034,11 @@ impl Render for Editor {
                             .top(gpui::relative(marker as f32 / 24.))
                             .w(px(4.))
                             .h(px(2.))
-                            .bg(if marker % 5 == 0 { Theme::error() } else { Theme::modified() })
+                            .bg(if marker % 5 == 0 {
+                                Theme::error()
+                            } else {
+                                Theme::modified()
+                            })
                     }))
                     .child(
                         div()
@@ -969,44 +1082,58 @@ impl Render for Pane {
                     .bg(Theme::surface())
                     .border_b_1()
                     .border_color(Theme::border())
-                    .child(div().id(("tabs", pane_index)).flex().flex_1().min_w_0().overflow_x_scroll().children(
-                        self.tabs.iter().enumerate().map(|(index, label)| {
-                            let is_active = index == active_tab;
-                            div()
-                                .id(("tab", index))
-                                .group("tab")
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .gap_1()
-                                .h_full()
-                                .px_2()
-                                .border_r_1()
-                                .border_color(Theme::border())
-                                .cursor_pointer()
-                                .text_sm()
-                                .text_color(if is_active { Theme::text() } else { Theme::text_muted() })
-                                .when(is_active, |this| this.bg(Theme::editor()))
-                                .hover(|style| style.bg(Theme::hover()))
-                                .on_click(|_, _, _| {})
-                                .on_mouse_down(gpui::MouseButton::Middle, |_, _, _| {})
-                                .tooltip(tooltip("crates/editor/src/element.rs"))
-                                .child(icon(if index % 3 == 0 { "icons/file_code.svg" } else { "icons/file_rust.svg" }))
-                                .child(label.clone())
-                                .child(
-                                    div()
-                                        .id("close")
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(16.))
-                                        .rounded(px(4.))
-                                        .hover(|style| style.bg(Theme::active()))
-                                        .on_click(|_, _, _| {})
-                                        .child(icon("icons/close.svg").size(px(12.))),
-                                )
-                        }),
-                    ))
+                    .child(
+                        div()
+                            .id(("tabs", pane_index))
+                            .flex()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_x_scroll()
+                            .children(self.tabs.iter().enumerate().map(|(index, label)| {
+                                let is_active = index == active_tab;
+                                div()
+                                    .id(("tab", index))
+                                    .group("tab")
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap_1()
+                                    .h_full()
+                                    .px_2()
+                                    .border_r_1()
+                                    .border_color(Theme::border())
+                                    .cursor_pointer()
+                                    .text_sm()
+                                    .text_color(if is_active {
+                                        Theme::text()
+                                    } else {
+                                        Theme::text_muted()
+                                    })
+                                    .when(is_active, |this| this.bg(Theme::editor()))
+                                    .hover(|style| style.bg(Theme::hover()))
+                                    .on_click(|_, _, _| {})
+                                    .on_mouse_down(gpui::MouseButton::Middle, |_, _, _| {})
+                                    .tooltip(tooltip("crates/editor/src/element.rs"))
+                                    .child(icon(if index % 3 == 0 {
+                                        "icons/file_code.svg"
+                                    } else {
+                                        "icons/file_rust.svg"
+                                    }))
+                                    .child(label.clone())
+                                    .child(
+                                        div()
+                                            .id("close")
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(px(16.))
+                                            .rounded(px(4.))
+                                            .hover(|style| style.bg(Theme::active()))
+                                            .on_click(|_, _, _| {})
+                                            .child(icon("icons/close.svg").size(px(12.))),
+                                    )
+                            })),
+                    )
                     .child(
                         div()
                             .flex()
@@ -1046,20 +1173,36 @@ impl Render for Pane {
                                 .flatten()
                             }))
                             .child(div().child("›"))
-                            .child(StyledText::new("impl Element for EditorElement").with_highlights([
-                                (0..4, Token::Keyword.style().unwrap_or_default()),
-                                (5..12, Token::Type.style().unwrap_or_default()),
-                                (17..30, Token::Type.style().unwrap_or_default()),
-                            ])),
+                            .child(
+                                StyledText::new("impl Element for EditorElement").with_highlights(
+                                    [
+                                        (0..4, Token::Keyword.style().unwrap_or_default()),
+                                        (5..12, Token::Type.style().unwrap_or_default()),
+                                        (17..30, Token::Type.style().unwrap_or_default()),
+                                    ],
+                                ),
+                            ),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_1()
-                            .child(icon_button("inlay-hints", "icons/sparkle.svg", "Inlay Hints"))
-                            .child(icon_button("buffer-search", "icons/magnifying_glass.svg", "Search"))
-                            .child(icon_button("code-actions", "icons/settings.svg", "Code Actions")),
+                            .child(icon_button(
+                                "inlay-hints",
+                                "icons/sparkle.svg",
+                                "Inlay Hints",
+                            ))
+                            .child(icon_button(
+                                "buffer-search",
+                                "icons/magnifying_glass.svg",
+                                "Search",
+                            ))
+                            .child(icon_button(
+                                "code-actions",
+                                "icons/settings.svg",
+                                "Code Actions",
+                            )),
                     ),
             )
             .child(self.editor.clone())
@@ -1101,10 +1244,19 @@ fn generate_chat(seed: u64) -> Vec<ChatMessage> {
                         generate_paragraph(&mut rng, word_count).into()
                     })
                     .collect(),
-                code: (!is_user && rng.chance(1, 2))
-                    .then(|| (0..4 + rng.below(8)).map(|line| generate_code_line(&mut rng, line % 3)).collect()),
-                tool_call: (!is_user && rng.chance(1, 2))
-                    .then(|| format!("Read crates/{}/src/{}.rs", rng.pick(IDENTIFIERS), rng.pick(FUNCTIONS)).into()),
+                code: (!is_user && rng.chance(1, 2)).then(|| {
+                    (0..4 + rng.below(8))
+                        .map(|line| generate_code_line(&mut rng, line % 3))
+                        .collect()
+                }),
+                tool_call: (!is_user && rng.chance(1, 2)).then(|| {
+                    format!(
+                        "Read crates/{}/src/{}.rs",
+                        rng.pick(IDENTIFIERS),
+                        rng.pick(FUNCTIONS)
+                    )
+                    .into()
+                }),
             }
         })
         .collect()
@@ -1124,9 +1276,18 @@ fn render_chat_message(index: usize, message: &ChatMessage) -> AnyElement {
                 .flex_col()
                 .gap_2()
                 .when(message.is_user, |this| {
-                    this.p_2().rounded(px(6.)).bg(Theme::elevated()).border_1().border_color(Theme::border_variant())
+                    this.p_2()
+                        .rounded(px(6.))
+                        .bg(Theme::elevated())
+                        .border_1()
+                        .border_color(Theme::border_variant())
                 })
-                .children(message.paragraphs.iter().map(|paragraph| div().text_sm().child(paragraph.clone()))),
+                .children(
+                    message
+                        .paragraphs
+                        .iter()
+                        .map(|paragraph| div().text_sm().child(paragraph.clone())),
+                ),
         )
         .when_some(message.tool_call.as_ref(), |this, label| {
             this.child(
@@ -1199,7 +1360,8 @@ fn render_chat_message(index: usize, message: &ChatMessage) -> AnyElement {
                             .whitespace_nowrap()
                             .overflow_hidden()
                             .children(code.iter().map(|line| {
-                                StyledText::new(line.text.clone()).with_highlights(line.highlights.iter().cloned())
+                                StyledText::new(line.text.clone())
+                                    .with_highlights(line.highlights.iter().cloned())
                             })),
                     ),
             )
@@ -1217,7 +1379,11 @@ impl AgentPanel {
     fn new(seed: u64) -> Self {
         let messages = generate_chat(seed);
         let list_state = ListState::new(messages.len(), ListAlignment::Bottom, px(512.));
-        Self { messages: std::rc::Rc::new(std::cell::RefCell::new(messages)), list_state, streamed_words: 0 }
+        Self {
+            messages: std::rc::Rc::new(std::cell::RefCell::new(messages)),
+            list_state,
+            streamed_words: 0,
+        }
     }
 
     fn stream_word(&mut self) {
@@ -1262,7 +1428,11 @@ impl Render for AgentPanel {
                             .gap_1()
                             .child(icon_button("new-thread", "icons/plus.svg", "New Thread"))
                             .child(icon_button("history", "icons/ellipsis.svg", "History"))
-                            .child(icon_button("agent-settings", "icons/settings.svg", "Settings")),
+                            .child(icon_button(
+                                "agent-settings",
+                                "icons/settings.svg",
+                                "Settings",
+                            )),
                     ),
             )
             .child(
@@ -1296,7 +1466,11 @@ impl Render for AgentPanel {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(text_button("model", Some("icons/ai_zed.svg"), "Claude Opus"))
+                            .child(text_button(
+                                "model",
+                                Some("icons/ai_zed.svg"),
+                                "Claude Opus",
+                            ))
                             .child(icon_button("send", "icons/arrow_up.svg", "Send")),
                     ),
             )
@@ -1314,15 +1488,23 @@ struct Workspace {
 
 impl Workspace {
     fn new(cx: &mut Context<Self>) -> Self {
-        let status_bar = cx.new(|_| StatusBar { cursor: (140, 16), errors: 3, warnings: 12 });
+        let status_bar = cx.new(|_| StatusBar {
+            cursor: (140, 16),
+            errors: 3,
+            warnings: 12,
+        });
         let panes = (0..2)
             .map(|index| {
-                let editor = cx.new(|_| Editor::new(0x9e37_79b9 + index as u64, status_bar.clone()));
+                let editor =
+                    cx.new(|_| Editor::new(0x9e37_79b9 + index as u64, status_bar.clone()));
                 cx.new(|_| Pane {
                     index,
                     tabs: (0..TABS_PER_PANE)
                         .map(|tab| {
-                            SharedString::from(format!("{}.rs", IDENTIFIERS[(tab * 7 + index * 3) % IDENTIFIERS.len()]))
+                            SharedString::from(format!(
+                                "{}.rs",
+                                IDENTIFIERS[(tab * 7 + index * 3) % IDENTIFIERS.len()]
+                            ))
                         })
                         .collect(),
                     active_tab: 2,
@@ -1365,12 +1547,15 @@ impl Workspace {
 }
 
 fn cached(view: impl Into<AnyView>) -> AnyElement {
-    view.into().cached(StyleRefinement::default().flex().flex_col().size_full()).into_any_element()
+    view.into()
+        .cached(StyleRefinement::default().flex().flex_col().size_full())
+        .into_any_element()
 }
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let right_dock_width = ((f32::from(window.viewport_size().width) - WINDOW_WIDTH) * 0.25 + RIGHT_DOCK_WIDTH)
+        let right_dock_width = ((f32::from(window.viewport_size().width) - WINDOW_WIDTH) * 0.25
+            + RIGHT_DOCK_WIDTH)
             .clamp(280., RIGHT_DOCK_WIDTH);
         div()
             .id("workspace")
@@ -1404,16 +1589,32 @@ impl Render for Workspace {
                             .items_center()
                             .gap_1()
                             .child(text_button("project-name", None, "zed"))
-                            .child(text_button("branch", Some("icons/git_branch.svg"), "gpui-realistic-ui-bench")),
+                            .child(text_button(
+                                "branch",
+                                Some("icons/git_branch.svg"),
+                                "gpui-realistic-ui-bench",
+                            )),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_1()
-                            .child(icon_button("title-search", "icons/magnifying_glass.svg", "Search"))
-                            .child(icon_button("title-sparkle", "icons/sparkle.svg", "Edit Predictions"))
-                            .child(icon_button("title-settings", "icons/settings.svg", "Settings"))
+                            .child(icon_button(
+                                "title-search",
+                                "icons/magnifying_glass.svg",
+                                "Search",
+                            ))
+                            .child(icon_button(
+                                "title-sparkle",
+                                "icons/sparkle.svg",
+                                "Edit Predictions",
+                            ))
+                            .child(icon_button(
+                                "title-settings",
+                                "icons/settings.svg",
+                                "Settings",
+                            ))
                             .child(
                                 div()
                                     .flex()
@@ -1442,16 +1643,18 @@ impl Render for Workspace {
                             .border_color(Theme::border())
                             .child(cached(self.project_panel.clone())),
                     )
-                    .child(div().flex().flex_1().min_w_0().h_full().children(self.panes.iter().enumerate().map(
-                        |(index, pane)| {
+                    .child(div().flex().flex_1().min_w_0().h_full().children(
+                        self.panes.iter().enumerate().map(|(index, pane)| {
                             div()
                                 .flex_1()
                                 .min_w_0()
                                 .h_full()
-                                .when(index > 0, |this| this.border_l_1().border_color(Theme::border()))
+                                .when(index > 0, |this| {
+                                    this.border_l_1().border_color(Theme::border())
+                                })
                                 .child(cached(pane.clone()))
-                        },
-                    )))
+                        }),
+                    ))
                     .child(
                         div()
                             .flex_none()
@@ -1512,7 +1715,10 @@ fn scenarios() -> Vec<Scenario> {
 fn resize_viewport(step: usize) -> gpui::Size<gpui::Pixels> {
     let phase = step % 32;
     let delta = if phase < 16 { phase } else { 32 - phase } as f32;
-    size(px(WINDOW_WIDTH - delta * 24.), px(WINDOW_HEIGHT - delta * 12.))
+    size(
+        px(WINDOW_WIDTH - delta * 24.),
+        px(WINDOW_HEIGHT - delta * 12.),
+    )
 }
 
 fn zoom_font_size(step: usize) -> f32 {
@@ -1535,12 +1741,18 @@ fn hover_position(step: usize) -> gpui::Point<gpui::Pixels> {
 #[gpui::bench(inputs = scenarios(), input_name = "frame", group = "RealisticUi", fps = 120)]
 fn workspace(scenario: &Scenario, cx: &mut BenchAppContext) {
     LazyLock::force(&ICONS);
-    assert!(!cfg!(debug_assertions), "run this benchmark with cargo bench");
+    assert!(
+        !cfg!(debug_assertions),
+        "run this benchmark with cargo bench"
+    );
     let scenario = *scenario;
 
     cx.set_asset_source(Assets);
-    cx.update(|cx| cx.text_system().add_fonts(FONTS.iter().map(|font| Cow::Borrowed(*font)).collect()))
-        .expect("failed to load benchmark fonts");
+    cx.update(|cx| {
+        cx.text_system()
+            .add_fonts(FONTS.iter().map(|font| Cow::Borrowed(*font)).collect())
+    })
+    .expect("failed to load benchmark fonts");
 
     let mut window = cx.add_empty_window();
     window.simulate_resize(size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)));
@@ -1551,7 +1763,11 @@ fn workspace(scenario: &Scenario, cx: &mut BenchAppContext) {
 
     let (editor, project_panel, agent_panel) = window.update(|_, cx| {
         let workspace = workspace.read(cx);
-        (workspace.editor(cx), workspace.project_panel.clone(), workspace.agent_panel.clone())
+        (
+            workspace.editor(cx),
+            workspace.project_panel.clone(),
+            workspace.agent_panel.clone(),
+        )
     });
     if matches!(scenario, Scenario::Typing) {
         window.update(|_, cx| {
@@ -1578,7 +1794,10 @@ fn workspace(scenario: &Scenario, cx: &mut BenchAppContext) {
     // Setup checks: a missing font, asset or layout would otherwise silently
     // measure a much smaller frame than the one this benchmark describes.
     assert_eq!(viewport, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)));
-    assert!(glyphs > 4_000, "expected a text-heavy frame, got {glyphs} sprites");
+    assert!(
+        glyphs > 4_000,
+        "expected a text-heavy frame, got {glyphs} sprites"
+    );
     assert!(quads > 150, "expected a decorated frame, got {quads} quads");
     assert!(paths < 10, "vector paths should be rare, got {paths}");
     if matches!(scenario, Scenario::Typing) {
@@ -1610,11 +1829,13 @@ fn workspace(scenario: &Scenario, cx: &mut BenchAppContext) {
             editor.scroll_down(window);
             cx.notify();
         }),
-        Scenario::ProjectPanelNavigation => cx.bench_renderer(project_panel.clone(), |project_panel, _, cx| {
-            step += 1;
-            project_panel.select_next();
-            cx.notify();
-        }),
+        Scenario::ProjectPanelNavigation => {
+            cx.bench_renderer(project_panel.clone(), |project_panel, _, cx| {
+                step += 1;
+                project_panel.select_next();
+                cx.notify();
+            })
+        }
         Scenario::AgentStreaming => cx.bench_renderer(agent_panel.clone(), |agent_panel, _, cx| {
             step += 1;
             agent_panel.stream_word();

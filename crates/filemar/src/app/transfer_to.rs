@@ -20,10 +20,11 @@ use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, FontWeight,
-    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, FontWeight, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _,
+    Styled as _, Window, div, px,
 };
+use gpui_focus::{FocusTrap, PreviousFocus, Restored};
 
 /// The modal dialogs of the file operations.
 enum OpsDialog {
@@ -44,22 +45,33 @@ enum OpsDialog {
     ),
 }
 
-/// The open dialog of the file operations (in the transfers part), its keyboard focus and the folder "Copy to" /
-/// "Move to" used last in this window.
+/// The open dialog of the file operations (in the transfers part), the element around it that Tab does not leave
+/// and the folder "Copy to" / "Move to" used last in this window.
 pub(super) struct OpsDialogs {
-    dialog: Option<OpsDialog>,
-    focus: FocusHandle,
+    dialog: Option<Open>,
+    trap: FocusTrap,
     last_target: Option<Place>,
+}
+
+/// An open dialog with the element that had the keyboard when it opened.
+struct Open {
+    dialog: OpsDialog,
+    previous: PreviousFocus,
 }
 
 impl OpsDialogs {
     pub(super) fn new(cx: &mut Context<Root>) -> Self {
-        Self { dialog: None, focus: cx.focus_handle(), last_target: None }
+        Self { dialog: None, trap: FocusTrap::new(cx), last_target: None }
     }
 
     /// Whether a dialog is open (nothing else of the file operations runs meanwhile).
     pub(super) fn is_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    /// The trap of the open dialog, which takes a Tab that nothing inside the dialog took.
+    pub(super) fn trap(&self) -> Option<&FocusTrap> {
+        self.dialog.as_ref().map(|_| &self.trap)
     }
 
     /// "Copy to" / "Move to" for the items an item command acts on (the active list's selection, or the navigation
@@ -96,7 +108,7 @@ impl OpsDialogs {
 
     /// The open dialog's field gets the keyboard.
     pub(super) fn focus_field(&self, window: &mut Window, cx: &mut App) {
-        match &self.dialog {
+        match self.dialog.as_ref().map(|open| &open.dialog) {
             Some(OpsDialog::ExtractTo(_, input, _) | OpsDialog::TransferTo(_, _, input, _)) => {
                 TextInput::focus(input, window, cx)
             }
@@ -106,24 +118,32 @@ impl OpsDialogs {
 
     /// Shows the dialog with the keyboard focus.
     fn open(&mut self, dialog: OpsDialog, wcx: &mut WinCx<'_, '_>) {
-        self.dialog = Some(dialog);
+        self.dialog = Some(Open { dialog, previous: PreviousFocus::remember(wcx.window, wcx.cx) });
         self.focus_field(wcx.window, wcx.cx);
         // Opened from a menu: the menu gives the focus back to the list when it closes, after this.
         wcx.cx.defer_in(wcx.window, |root, window, cx| root.transfers.dialogs.focus_field(window, cx));
         wcx.request(WindowRequest::Notify);
     }
 
-    /// Closes the dialog; the list gets the keyboard back.
+    /// Closes the dialog; the element that had the keyboard before it gets it back (the list when that is gone).
     pub(super) fn close(&mut self, wcx: &mut WinCx<'_, '_>) {
-        self.dialog = None;
-        wcx.request(WindowRequest::FocusList);
+        if let Some(open) = self.dialog.take() {
+            self.closed(open.previous, wcx);
+        }
+    }
+
+    /// The dialog is gone: `previous` gets the keyboard back.
+    fn closed(&self, previous: PreviousFocus, wcx: &mut WinCx<'_, '_>) {
+        if previous.restore(self.trap.focus_handle(), wcx.window, wcx.cx) == Restored::Gone {
+            wcx.request(WindowRequest::FocusList);
+        }
         wcx.request(WindowRequest::Notify);
     }
 
     /// The dialog's answer: the typed folder, read like an address (a relative path starts at the archive's or the
     /// shown folder). A text that names no folder keeps the dialog open and the status bar says why.
     pub(super) fn accept(&mut self, wcx: &mut WinCx<'_, '_>) {
-        match &self.dialog {
+        match self.dialog.as_ref().map(|open| &open.dialog) {
             Some(OpsDialog::ExtractTo(archives, input, _)) => {
                 let text = input.read(wcx.cx).text().trim().to_owned();
                 if text.is_empty() {
@@ -161,9 +181,11 @@ impl OpsDialogs {
                         return wcx.request(WindowRequest::Message(Notice::error(typed::problem_text(&text, problem))));
                     }
                 };
-                let Some(OpsDialog::TransferTo(_, sources, ..)) = self.dialog.take() else { return };
+                let Some(Open { dialog: OpsDialog::TransferTo(_, sources, ..), previous }) = self.dialog.take() else {
+                    return;
+                };
                 self.last_target = Some(target.clone());
-                self.close(wcx);
+                self.closed(previous, wcx);
                 wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, target, wcx));
             }
             None => {}
@@ -172,7 +194,7 @@ impl OpsDialogs {
 
     /// The open dialog, drawn above the window's content.
     pub(super) fn render(&self, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Option<AnyElement> {
-        let dialog = self.dialog.as_ref()?;
+        let dialog = &self.dialog.as_ref()?.dialog;
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
         let (title, body, primary, cancel_label) = match dialog {
             OpsDialog::ExtractTo(_, input, _) => {
@@ -229,10 +251,7 @@ impl OpsDialogs {
             .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
             .child(body)
             .child(div().flex().justify_end().gap(px(8.0)).child(primary).child(cancel));
-        let backdrop = div()
-            .id("ops-dialog-backdrop")
-            .track_focus(&self.focus)
-            .key_context(crate::widgets::KeyContext::Dialog.as_str())
+        let backdrop = crate::widgets::focus::dialog_keys(&self.trap, div().id("ops-dialog-backdrop"))
             .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
                 root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.key(e, wcx))
             }))
@@ -261,9 +280,6 @@ impl OpsDialogs {
             // Enter on a focused button clicks that button.
             Some(Key::Enter) if !crate::widgets::focus::on_button(wcx.window) => self.accept(wcx),
             Some(Key::Escape) => self.close(wcx),
-            Some(Key::Tab) if plain => {
-                crate::widgets::focus::cycle(crate::widgets::focus::tab_step(m), wcx.window, wcx.cx)
-            }
             _ if plain && super::keyboard::typing(wcx.window) => return,
             _ => {}
         }

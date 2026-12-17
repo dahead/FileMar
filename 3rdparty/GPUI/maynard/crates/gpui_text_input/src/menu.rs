@@ -49,8 +49,16 @@ impl Default for FieldTexts {
 
 /// Where the menu's separators fall: the entries of one group stand together.
 const GROUPS: [&[FieldAction]; 3] = [
-    &[FieldAction::History(UndoStep::Undo), FieldAction::History(UndoStep::Redo)],
-    &[FieldAction::Cut, FieldAction::Copy, FieldAction::Paste, FieldAction::Delete],
+    &[
+        FieldAction::History(UndoStep::Undo),
+        FieldAction::History(UndoStep::Redo),
+    ],
+    &[
+        FieldAction::Cut,
+        FieldAction::Copy,
+        FieldAction::Paste,
+        FieldAction::Delete,
+    ],
     &[FieldAction::SelectAll],
 ];
 
@@ -100,7 +108,10 @@ impl FieldAction {
             FieldAction::Copy => KeyAction::Copy,
             FieldAction::Paste => KeyAction::Paste,
             // With a selection the caret is one end of it: only the selection goes.
-            FieldAction::Delete => KeyAction::Delete { to: buffer.caret(), kind: Edit::Other },
+            FieldAction::Delete => KeyAction::Delete {
+                to: buffer.caret(),
+                kind: Edit::Other,
+            },
             FieldAction::SelectAll => KeyAction::SelectAll,
         }
     }
@@ -120,9 +131,11 @@ pub(super) fn entries(
         }
         for &action in *group {
             let run = run.clone();
-            let item = MenuItem::new(action.label(texts), move |window, cx| run(action, window, cx))
-                .shortcut(Some(action.shortcut()))
-                .enabled(action.applies(buffer, options));
+            let item = MenuItem::new(action.label(texts), move |window, cx| {
+                run(action, window, cx)
+            })
+            .shortcut(Some(action.shortcut()))
+            .enabled(action.applies(buffer, options));
             out.push(item.into());
         }
     }

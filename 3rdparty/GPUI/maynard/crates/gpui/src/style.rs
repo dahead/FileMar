@@ -5,10 +5,11 @@ use std::{
 };
 
 use crate::{
-    AbsoluteLength, Background, BorderStyle, Bounds, ContentMask, Corners, CornersRefinement, CursorStyle,
-    DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight,
-    GridLocation, Hsla, Length, Pixels, Point, PointRefinement, Rgba, SharedString, Size, SizeRefinement,
-    StrikethroughStyle, TextAlign, TextRun, UnderlineStyle, black, phi, point, px, rems, size,
+    AbsoluteLength, Background, BorderStyle, Bounds, ContentMask, Corners, CornersRefinement,
+    CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks,
+    FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
+    PointRefinement, Rgba, SharedString, Size, SizeRefinement, StrikethroughStyle, TextAlign,
+    TextRun, UnderlineStyle, black, phi, point, px, rems, size,
 };
 use gpui_util::{canonical_float_bits, collections::FxHashSet};
 use refineable::Refineable;
@@ -31,7 +32,11 @@ pub enum ObjectFit {
 
 impl ObjectFit {
     /// Get the bounds of the image within the given bounds.
-    pub fn get_bounds(&self, bounds: Bounds<Pixels>, image_size: Size<DevicePixels>) -> Bounds<Pixels> {
+    pub fn get_bounds(
+        &self,
+        bounds: Bounds<Pixels>,
+        image_size: Size<DevicePixels>,
+    ) -> Bounds<Pixels> {
         let image_size = image_size.map(|dimension| Pixels::from(u32::from(dimension)));
         let image_ratio = image_size.width / image_size.height;
         let bounds_ratio = bounds.size.width / bounds.size.height;
@@ -40,9 +45,15 @@ impl ObjectFit {
             ObjectFit::Fill => bounds,
             ObjectFit::Contain => {
                 let new_size = if bounds_ratio > image_ratio {
-                    size(image_size.width * (bounds.size.height / image_size.height), bounds.size.height)
+                    size(
+                        image_size.width * (bounds.size.height / image_size.height),
+                        bounds.size.height,
+                    )
                 } else {
-                    size(bounds.size.width, image_size.height * (bounds.size.width / image_size.width))
+                    size(
+                        bounds.size.width,
+                        image_size.height * (bounds.size.width / image_size.width),
+                    )
                 };
 
                 Bounds {
@@ -58,9 +69,15 @@ impl ObjectFit {
                 if image_size.width > bounds.size.width || image_size.height > bounds.size.height {
                     // If the image is larger, use the same logic as Contain to scale it down.
                     let new_size = if bounds_ratio > image_ratio {
-                        size(image_size.width * (bounds.size.height / image_size.height), bounds.size.height)
+                        size(
+                            image_size.width * (bounds.size.height / image_size.height),
+                            bounds.size.height,
+                        )
                     } else {
-                        size(bounds.size.width, image_size.height * (bounds.size.width / image_size.width))
+                        size(
+                            bounds.size.width,
+                            image_size.height * (bounds.size.width / image_size.width),
+                        )
                     };
 
                     Bounds {
@@ -85,9 +102,15 @@ impl ObjectFit {
             }
             ObjectFit::Cover => {
                 let new_size = if bounds_ratio > image_ratio {
-                    size(bounds.size.width, image_size.height * (bounds.size.width / image_size.width))
+                    size(
+                        bounds.size.width,
+                        image_size.height * (bounds.size.width / image_size.width),
+                    )
                 } else {
-                    size(image_size.width * (bounds.size.height / image_size.height), bounds.size.height)
+                    size(
+                        image_size.width * (bounds.size.height / image_size.height),
+                        bounds.size.height,
+                    )
                 };
 
                 Bounds {
@@ -98,13 +121,18 @@ impl ObjectFit {
                     size: new_size,
                 }
             }
-            ObjectFit::None => Bounds { origin: bounds.origin, size: image_size },
+            ObjectFit::None => Bounds {
+                origin: bounds.origin,
+                size: image_size,
+            },
         }
     }
 }
 
 /// The minimum size of a column or row in a grid layout
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Default, JsonSchema, Serialize, Deserialize)]
+#[derive(
+    Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Default, JsonSchema, Serialize, Deserialize,
+)]
 pub enum GridTemplateMinSize {
     /// The column or row size may be 0
     #[default]
@@ -117,7 +145,18 @@ pub enum GridTemplateMinSize {
 
 /// A simplified representation of the grid-template-* value
 #[derive(
-    Copy, Clone, Refineable, PartialEq, Eq, PartialOrd, Ord, Debug, Default, JsonSchema, Serialize, Deserialize,
+    Copy,
+    Clone,
+    Refineable,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Debug,
+    Default,
+    JsonSchema,
+    Serialize,
+    Deserialize,
 )]
 pub struct GridTemplate {
     /// How this template directive should be repeated
@@ -310,7 +349,13 @@ impl BoxShadow {
     /// of the CSS `box-shadow` property. Use the builder methods to set blur radius,
     /// spread radius, and inset.
     pub fn new(offset_x: Pixels, offset_y: Pixels, color: Hsla) -> Self {
-        Self { color, offset: point(offset_x, offset_y), blur_radius: px(0.), spread_radius: px(0.), inset: false }
+        Self {
+            color,
+            offset: point(offset_x, offset_y),
+            blur_radius: px(0.),
+            spread_radius: px(0.),
+            inset: false,
+        }
     }
 
     /// Sets the shadow blur radius.
@@ -528,8 +573,24 @@ pub struct HighlightStyle {
 
 impl HighlightStyle {
     fn key(&self) -> impl Eq + Hash {
-        let Self { color, font_weight, font_style, background_color, underline, strikethrough, fade_out } = self;
-        (color, font_weight, font_style, background_color, underline, strikethrough, fade_out.map(canonical_float_bits))
+        let Self {
+            color,
+            font_weight,
+            font_style,
+            background_color,
+            underline,
+            strikethrough,
+            fade_out,
+        } = self;
+        (
+            color,
+            font_weight,
+            font_style,
+            background_color,
+            underline,
+            strikethrough,
+            fade_out.map(canonical_float_bits),
+        )
     }
 }
 
@@ -550,41 +611,62 @@ impl Hash for HighlightStyle {
 impl Style {
     /// Returns true if the style is visible and the background is opaque.
     pub fn has_opaque_background(&self) -> bool {
-        self.background.as_ref().is_some_and(|fill| fill.color().is_some_and(|color| !color.is_transparent()))
+        self.background
+            .as_ref()
+            .is_some_and(|fill| fill.color().is_some_and(|color| !color.is_transparent()))
     }
 
     /// Get the text style in this element style.
     pub fn text_style(&self) -> Option<&TextStyleRefinement> {
-        if self.text.is_some() { Some(&self.text) } else { None }
+        if self.text.is_some() {
+            Some(&self.text)
+        } else {
+            None
+        }
     }
 
     /// Get the content mask for this element style, based on the given bounds.
     /// If the element does not hide its overflow, this will return `None`.
-    pub fn overflow_mask(&self, bounds: Bounds<Pixels>, rem_size: Pixels) -> Option<ContentMask<Pixels>> {
+    pub fn overflow_mask(
+        &self,
+        bounds: Bounds<Pixels>,
+        rem_size: Pixels,
+    ) -> Option<ContentMask<Pixels>> {
         match self.overflow {
-            Point { x: Overflow::Visible, y: Overflow::Visible } => None,
+            Point {
+                x: Overflow::Visible,
+                y: Overflow::Visible,
+            } => None,
             _ => {
                 let mut min = bounds.origin;
                 let mut max = bounds.bottom_right();
 
-                if self.border_color.is_some_and(|color| !color.is_transparent()) {
+                if self
+                    .border_color
+                    .is_some_and(|color| !color.is_transparent())
+                {
                     min.x += self.border_widths.left.to_pixels(rem_size);
                     max.x -= self.border_widths.right.to_pixels(rem_size);
                     min.y += self.border_widths.top.to_pixels(rem_size);
                     max.y -= self.border_widths.bottom.to_pixels(rem_size);
                 }
 
-                let bounds = match (self.overflow.x == Overflow::Visible, self.overflow.y == Overflow::Visible) {
+                let bounds = match (
+                    self.overflow.x == Overflow::Visible,
+                    self.overflow.y == Overflow::Visible,
+                ) {
                     // x and y both visible
                     (true, true) => return None,
                     // x visible, y hidden
-                    (true, false) => {
-                        Bounds::from_corners(point(min.x, bounds.origin.y), point(max.x, bounds.bottom_right().y))
-                    }
+                    (true, false) => Bounds::from_corners(
+                        point(min.x, bounds.origin.y),
+                        point(max.x, bounds.bottom_right().y),
+                    ),
                     // x hidden, y visible
-                    (false, true) => {
-                        Bounds::from_corners(point(bounds.origin.x, min.y), point(bounds.bottom_right().x, max.y))
-                    }
+                    (false, true) => Bounds::from_corners(
+                        point(bounds.origin.x, min.y),
+                        point(bounds.bottom_right().x, max.y),
+                    ),
                     // both hidden
                     (false, false) => Bounds::from_corners(min, max),
                 };
@@ -600,7 +682,10 @@ impl Default for Style {
         Style {
             display: Display::Block,
             visibility: Visibility::Visible,
-            overflow: Point { x: Overflow::Visible, y: Overflow::Visible },
+            overflow: Point {
+                x: Overflow::Visible,
+                y: Overflow::Visible,
+            },
             allow_concurrent_scroll: false,
             restrict_scroll_to_axis: false,
             scrollbar_width: AbsoluteLength::default(),
@@ -710,7 +795,10 @@ impl From<&TextStyle> for HighlightStyle {
 impl HighlightStyle {
     /// Create a highlight style with just a color
     pub fn color(color: Hsla) -> Self {
-        Self { color: Some(color), ..Default::default() }
+        Self {
+            color: Some(color),
+            ..Default::default()
+        }
     }
     /// Blend this highlight style with another.
     /// Non-continuous properties, like font_weight and font_style, are overwritten.
@@ -719,7 +807,13 @@ impl HighlightStyle {
         Self {
             color: other
                 .color
-                .map(|other_color| if let Some(color) = self.color { color.blend(other_color) } else { other_color })
+                .map(|other_color| {
+                    if let Some(color) = self.color {
+                        color.blend(other_color)
+                    } else {
+                        other_color
+                    }
+                })
                 .or(self.color),
             font_weight: other.font_weight.or(self.font_weight),
             font_style: other.font_style.or(self.font_style),
@@ -729,7 +823,9 @@ impl HighlightStyle {
             fade_out: other
                 .fade_out
                 .map(|source_fade| {
-                    self.fade_out.map(|dest_fade| (dest_fade * (1. + source_fade)).clamp(0., 1.)).unwrap_or(source_fade)
+                    self.fade_out
+                        .map(|dest_fade| (dest_fade * (1. + source_fade)).clamp(0., 1.))
+                        .unwrap_or(source_fade)
                 })
                 .or(self.fade_out),
         }
@@ -738,25 +834,37 @@ impl HighlightStyle {
 
 impl From<Hsla> for HighlightStyle {
     fn from(color: Hsla) -> Self {
-        Self { color: Some(color), ..Default::default() }
+        Self {
+            color: Some(color),
+            ..Default::default()
+        }
     }
 }
 
 impl From<FontWeight> for HighlightStyle {
     fn from(font_weight: FontWeight) -> Self {
-        Self { font_weight: Some(font_weight), ..Default::default() }
+        Self {
+            font_weight: Some(font_weight),
+            ..Default::default()
+        }
     }
 }
 
 impl From<FontStyle> for HighlightStyle {
     fn from(font_style: FontStyle) -> Self {
-        Self { font_style: Some(font_style), ..Default::default() }
+        Self {
+            font_style: Some(font_style),
+            ..Default::default()
+        }
     }
 }
 
 impl From<Rgba> for HighlightStyle {
     fn from(color: Rgba) -> Self {
-        Self { color: Some(color.into()), ..Default::default() }
+        Self {
+            color: Some(color.into()),
+            ..Default::default()
+        }
     }
 }
 
@@ -786,7 +894,9 @@ pub fn combine_highlights(
             if ix > prev_index && !active_styles.is_empty() {
                 let current_style = active_styles
                     .iter()
-                    .fold(HighlightStyle::default(), |acc, highlight_id| acc.highlight(highlights[*highlight_id]));
+                    .fold(HighlightStyle::default(), |acc, highlight_id| {
+                        acc.highlight(highlights[*highlight_id])
+                    });
                 return Some((prev_index..ix, current_style));
             }
 
@@ -1111,46 +1221,77 @@ mod tests {
         let style_a = HighlightStyle::default();
         let style_b = HighlightStyle::default();
         let style_a = style_a.highlight(style_b);
-        assert_eq!(style_a, HighlightStyle::default(), "Combining empty styles should not produce a non-empty style.");
+        assert_eq!(
+            style_a,
+            HighlightStyle::default(),
+            "Combining empty styles should not produce a non-empty style."
+        );
 
         let style_b = HighlightStyle {
             color: Some(red()),
-            strikethrough: Some(StrikethroughStyle { thickness: px(2.), color: Some(blue()) }),
+            strikethrough: Some(StrikethroughStyle {
+                thickness: px(2.),
+                color: Some(blue()),
+            }),
             fade_out: Some(0.),
             font_style: Some(FontStyle::Italic),
             font_weight: Some(FontWeight(300.)),
             background_color: Some(yellow()),
-            underline: Some(UnderlineStyle { thickness: px(2.), color: Some(red()), wavy: true }),
+            underline: Some(UnderlineStyle {
+                thickness: px(2.),
+                color: Some(red()),
+                wavy: true,
+            }),
         };
         let expected_style = style_b;
 
         let style_a = style_a.highlight(style_b);
-        assert_eq!(style_a, expected_style, "Blending an empty style with another style should return the other style");
+        assert_eq!(
+            style_a, expected_style,
+            "Blending an empty style with another style should return the other style"
+        );
 
         let style_b = style_b.highlight(Default::default());
-        assert_eq!(style_b, expected_style, "Blending a style with an empty style should not change the style.");
+        assert_eq!(
+            style_b, expected_style,
+            "Blending a style with an empty style should not change the style."
+        );
 
         let style_c = expected_style;
 
         let style_d = HighlightStyle {
             color: Some(blue().alpha(0.7)),
-            strikethrough: Some(StrikethroughStyle { thickness: px(4.), color: Some(crate::red()) }),
+            strikethrough: Some(StrikethroughStyle {
+                thickness: px(4.),
+                color: Some(crate::red()),
+            }),
             fade_out: Some(0.),
             font_style: Some(FontStyle::Oblique),
             font_weight: Some(FontWeight(800.)),
             background_color: Some(green()),
-            underline: Some(UnderlineStyle { thickness: px(4.), color: None, wavy: false }),
+            underline: Some(UnderlineStyle {
+                thickness: px(4.),
+                color: None,
+                wavy: false,
+            }),
         };
 
         let expected_style = HighlightStyle {
             color: Some(red().blend(blue().alpha(0.7))),
-            strikethrough: Some(StrikethroughStyle { thickness: px(4.), color: Some(red()) }),
+            strikethrough: Some(StrikethroughStyle {
+                thickness: px(4.),
+                color: Some(red()),
+            }),
             // TODO this does not seem right
             fade_out: Some(0.),
             font_style: Some(FontStyle::Oblique),
             font_weight: Some(FontWeight(800.)),
             background_color: Some(green()),
-            underline: Some(UnderlineStyle { thickness: px(4.), color: None, wavy: false }),
+            underline: Some(UnderlineStyle {
+                thickness: px(4.),
+                color: None,
+                wavy: false,
+            }),
         };
 
         let style_c = style_c.highlight(style_d);
@@ -1164,20 +1305,48 @@ mod tests {
     fn test_combine_highlights() {
         assert_eq!(
             combine_highlights(
-                [(0..5, green().into()), (4..10, FontWeight::BOLD.into()), (15..20, yellow().into()),],
-                [(2..6, FontStyle::Italic.into()), (1..3, blue().into()), (21..23, red().into()),]
+                [
+                    (0..5, green().into()),
+                    (4..10, FontWeight::BOLD.into()),
+                    (15..20, yellow().into()),
+                ],
+                [
+                    (2..6, FontStyle::Italic.into()),
+                    (1..3, blue().into()),
+                    (21..23, red().into()),
+                ]
             )
             .collect::<Vec<_>>(),
             [
-                (0..1, HighlightStyle { color: Some(green()), ..Default::default() }),
-                (1..2, HighlightStyle { color: Some(blue()), ..Default::default() }),
+                (
+                    0..1,
+                    HighlightStyle {
+                        color: Some(green()),
+                        ..Default::default()
+                    }
+                ),
+                (
+                    1..2,
+                    HighlightStyle {
+                        color: Some(blue()),
+                        ..Default::default()
+                    }
+                ),
                 (
                     2..3,
-                    HighlightStyle { color: Some(blue()), font_style: Some(FontStyle::Italic), ..Default::default() }
+                    HighlightStyle {
+                        color: Some(blue()),
+                        font_style: Some(FontStyle::Italic),
+                        ..Default::default()
+                    }
                 ),
                 (
                     3..4,
-                    HighlightStyle { color: Some(green()), font_style: Some(FontStyle::Italic), ..Default::default() }
+                    HighlightStyle {
+                        color: Some(green()),
+                        font_style: Some(FontStyle::Italic),
+                        ..Default::default()
+                    }
                 ),
                 (
                     4..5,
@@ -1196,9 +1365,27 @@ mod tests {
                         ..Default::default()
                     }
                 ),
-                (6..10, HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() }),
-                (15..20, HighlightStyle { color: Some(yellow()), ..Default::default() }),
-                (21..23, HighlightStyle { color: Some(red()), ..Default::default() })
+                (
+                    6..10,
+                    HighlightStyle {
+                        font_weight: Some(FontWeight::BOLD),
+                        ..Default::default()
+                    }
+                ),
+                (
+                    15..20,
+                    HighlightStyle {
+                        color: Some(yellow()),
+                        ..Default::default()
+                    }
+                ),
+                (
+                    21..23,
+                    HighlightStyle {
+                        color: Some(red()),
+                        ..Default::default()
+                    }
+                )
             ]
         );
     }
@@ -1209,8 +1396,14 @@ mod tests {
         style.refine(&StyleRefinement::default().text_size(px(20.0)));
         style.refine(&StyleRefinement::default().font_weight(FontWeight::SEMIBOLD));
 
-        assert_eq!(Some(AbsoluteLength::from(px(20.0))), style.text_style().unwrap().font_size);
+        assert_eq!(
+            Some(AbsoluteLength::from(px(20.0))),
+            style.text_style().unwrap().font_size
+        );
 
-        assert_eq!(Some(FontWeight::SEMIBOLD), style.text_style().unwrap().font_weight);
+        assert_eq!(
+            Some(FontWeight::SEMIBOLD),
+            style.text_style().unwrap().font_weight
+        );
     }
 }

@@ -45,7 +45,10 @@ impl XDPEventSource {
                 log::debug!("stopped listening to desktop portal settings: {error:#}");
             }
         });
-        Self { channel, _listener: listener }
+        Self {
+            channel,
+            _listener: listener,
+        }
     }
 }
 
@@ -59,7 +62,10 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
     // Subscribe before the first read so that no change is missed in between. Read the rendering
     // mode before the other settings, because windows paint text in the default mode until then.
     for key in [FONT_ANTIALIASING, FONT_RGBA_ORDER] {
-        let Ok(mut changes) = settings.receive_setting_changed_with_args::<String>(GNOME_INTERFACE, key).await else {
+        let Ok(mut changes) = settings
+            .receive_setting_changed_with_args::<String>(GNOME_INTERFACE, key)
+            .await
+        else {
             continue;
         };
         let sender = sender.clone();
@@ -79,29 +85,44 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
     }
 
     if let Ok(initial_appearance) = settings.color_scheme().await {
-        sender.send(Event::WindowAppearance(window_appearance_from_color_scheme(initial_appearance)))?;
+        sender.send(Event::WindowAppearance(
+            window_appearance_from_color_scheme(initial_appearance),
+        ))?;
     }
-    if let Ok(initial_theme) = settings.read::<String>("org.gnome.desktop.interface", "cursor-theme").await {
+    if let Ok(initial_theme) = settings
+        .read::<String>("org.gnome.desktop.interface", "cursor-theme")
+        .await
+    {
         sender.send(Event::CursorTheme(initial_theme))?;
     }
 
     // If u32 is used here, it throws invalid type error
-    if let Ok(initial_size) = settings.read::<i32>("org.gnome.desktop.interface", "cursor-size").await {
+    if let Ok(initial_size) = settings
+        .read::<i32>("org.gnome.desktop.interface", "cursor-size")
+        .await
+    {
         sender.send(Event::CursorSize(initial_size as u32))?;
     }
 
-    if let Ok(initial_layout) = settings.read::<String>("org.gnome.desktop.wm.preferences", "button-layout").await {
+    if let Ok(initial_layout) = settings
+        .read::<String>("org.gnome.desktop.wm.preferences", "button-layout")
+        .await
+    {
         sender.send(Event::ButtonLayout(initial_layout))?;
     }
 
-    if let Ok(initial_scale) = settings.read::<f64>("org.gnome.desktop.interface", "text-scaling-factor").await {
+    if let Ok(initial_scale) = settings
+        .read::<f64>("org.gnome.desktop.interface", "text-scaling-factor")
+        .await
+    {
         if let Some(scale) = text_scale_factor(initial_scale) {
             sender.send(Event::TextScaleFactor(scale))?;
         }
     }
 
-    if let Ok(mut cursor_theme_changed) =
-        settings.receive_setting_changed_with_args("org.gnome.desktop.interface", "cursor-theme").await
+    if let Ok(mut cursor_theme_changed) = settings
+        .receive_setting_changed_with_args("org.gnome.desktop.interface", "cursor-theme")
+        .await
     {
         let sender = sender.clone();
         listeners.push(Box::pin(async move {
@@ -112,8 +133,9 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         }));
     }
 
-    if let Ok(mut cursor_size_changed) =
-        settings.receive_setting_changed_with_args::<i32>("org.gnome.desktop.interface", "cursor-size").await
+    if let Ok(mut cursor_size_changed) = settings
+        .receive_setting_changed_with_args::<i32>("org.gnome.desktop.interface", "cursor-size")
+        .await
     {
         let sender = sender.clone();
         listeners.push(Box::pin(async move {
@@ -124,8 +146,9 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         }));
     }
 
-    if let Ok(mut button_layout_changed) =
-        settings.receive_setting_changed_with_args("org.gnome.desktop.wm.preferences", "button-layout").await
+    if let Ok(mut button_layout_changed) = settings
+        .receive_setting_changed_with_args("org.gnome.desktop.wm.preferences", "button-layout")
+        .await
     {
         let sender = sender.clone();
         listeners.push(Box::pin(async move {
@@ -136,8 +159,12 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         }));
     }
 
-    if let Ok(mut text_scale_changed) =
-        settings.receive_setting_changed_with_args::<f64>("org.gnome.desktop.interface", "text-scaling-factor").await
+    if let Ok(mut text_scale_changed) = settings
+        .receive_setting_changed_with_args::<f64>(
+            "org.gnome.desktop.interface",
+            "text-scaling-factor",
+        )
+        .await
     {
         let sender = sender.clone();
         listeners.push(Box::pin(async move {
@@ -153,7 +180,9 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
     let mut appearance_changed = settings.receive_color_scheme_changed().await?;
     listeners.push(Box::pin(async move {
         while let Some(scheme) = appearance_changed.next().await {
-            sender.send(Event::WindowAppearance(window_appearance_from_color_scheme(scheme)))?;
+            sender.send(Event::WindowAppearance(
+                window_appearance_from_color_scheme(scheme),
+            ))?;
         }
         anyhow::Ok(())
     }));
@@ -188,13 +217,21 @@ impl EventSource for XDPEventSource {
         Ok(PostAction::Continue)
     }
 
-    fn register(&mut self, poll: &mut Poll, token_factory: &mut TokenFactory) -> calloop::Result<()> {
+    fn register(
+        &mut self,
+        poll: &mut Poll,
+        token_factory: &mut TokenFactory,
+    ) -> calloop::Result<()> {
         self.channel.register(poll, token_factory)?;
 
         Ok(())
     }
 
-    fn reregister(&mut self, poll: &mut Poll, token_factory: &mut TokenFactory) -> calloop::Result<()> {
+    fn reregister(
+        &mut self,
+        poll: &mut Poll,
+        token_factory: &mut TokenFactory,
+    ) -> calloop::Result<()> {
         self.channel.reregister(poll, token_factory)?;
 
         Ok(())
@@ -265,11 +302,17 @@ async fn read_text_rendering_mode(settings: &Settings) -> Option<SystemTextRende
     );
     let antialiasing = FontAntialiasing::parse(&antialiasing.ok()?)?;
     // A desktop without `font-rgba-order` gets its default.
-    let order = order.ok().and_then(|order| SubpixelOrder::parse(&order)).unwrap_or(SubpixelOrder::Rgb);
+    let order = order
+        .ok()
+        .and_then(|order| SubpixelOrder::parse(&order))
+        .unwrap_or(SubpixelOrder::Rgb);
     Some(text_rendering_mode(antialiasing, order))
 }
 
-fn text_rendering_mode(antialiasing: FontAntialiasing, order: SubpixelOrder) -> SystemTextRenderingMode {
+fn text_rendering_mode(
+    antialiasing: FontAntialiasing,
+    order: SubpixelOrder,
+) -> SystemTextRenderingMode {
     match antialiasing {
         // GPUI has no unantialiased mode, and grayscale is closest.
         FontAntialiasing::None | FontAntialiasing::Grayscale => SystemTextRenderingMode::Grayscale,
@@ -277,7 +320,9 @@ fn text_rendering_mode(antialiasing: FontAntialiasing, order: SubpixelOrder) -> 
             SubpixelOrder::Rgb => SystemTextRenderingMode::Subpixel,
             // The rasterizer only produces horizontal RGB subpixel masks, which would fringe on
             // other panels.
-            SubpixelOrder::Bgr | SubpixelOrder::Vrgb | SubpixelOrder::Vbgr => SystemTextRenderingMode::Grayscale,
+            SubpixelOrder::Bgr | SubpixelOrder::Vrgb | SubpixelOrder::Vbgr => {
+                SystemTextRenderingMode::Grayscale
+            }
         },
     }
 }
@@ -292,7 +337,10 @@ fn window_appearance_from_color_scheme(cs: ColorScheme) -> WindowAppearance {
 
 #[cfg(test)]
 mod tests {
-    use super::{FontAntialiasing, SubpixelOrder, SystemTextRenderingMode, text_rendering_mode, text_scale_factor};
+    use super::{
+        FontAntialiasing, SubpixelOrder, SystemTextRenderingMode, text_rendering_mode,
+        text_scale_factor,
+    };
 
     #[test]
     fn text_scale_factor_is_clamped_to_a_usable_range() {
@@ -309,9 +357,18 @@ mod tests {
 
     #[test]
     fn gnome_font_settings_parse() {
-        assert_eq!(FontAntialiasing::parse("none"), Some(FontAntialiasing::None));
-        assert_eq!(FontAntialiasing::parse("grayscale"), Some(FontAntialiasing::Grayscale));
-        assert_eq!(FontAntialiasing::parse("rgba"), Some(FontAntialiasing::Rgba));
+        assert_eq!(
+            FontAntialiasing::parse("none"),
+            Some(FontAntialiasing::None)
+        );
+        assert_eq!(
+            FontAntialiasing::parse("grayscale"),
+            Some(FontAntialiasing::Grayscale)
+        );
+        assert_eq!(
+            FontAntialiasing::parse("rgba"),
+            Some(FontAntialiasing::Rgba)
+        );
         assert_eq!(FontAntialiasing::parse("subpixel"), None);
         assert_eq!(SubpixelOrder::parse("rgb"), Some(SubpixelOrder::Rgb));
         assert_eq!(SubpixelOrder::parse("bgr"), Some(SubpixelOrder::Bgr));
@@ -324,7 +381,10 @@ mod tests {
     fn only_rgb_subpixel_antialiasing_renders_subpixel() {
         use SubpixelOrder::{Bgr, Rgb, Vbgr, Vrgb};
 
-        assert_eq!(text_rendering_mode(FontAntialiasing::Rgba, Rgb), SystemTextRenderingMode::Subpixel);
+        assert_eq!(
+            text_rendering_mode(FontAntialiasing::Rgba, Rgb),
+            SystemTextRenderingMode::Subpixel
+        );
         for order in [Bgr, Vrgb, Vbgr] {
             assert_eq!(
                 text_rendering_mode(FontAntialiasing::Rgba, order),

@@ -3,7 +3,10 @@
 #[path = "example_support/fonts.rs"]
 mod example_support;
 
-use gpui::{Anchor, App, Context, Div, Hsla, Stateful, Window, WindowOptions, anchored, deferred, div, prelude::*, px};
+use gpui::{
+    Anchor, App, Context, Div, Hsla, Stateful, Window, WindowOptions, anchored, deferred, div,
+    prelude::*, px,
+};
 use gpui_platform::application;
 
 /// An example show use deferred to create a floating layers.
@@ -13,7 +16,12 @@ struct HelloWorld {
 }
 
 fn button(id: &'static str) -> Stateful<Div> {
-    div().id(id).bg(gpui::black()).text_color(gpui::white()).px_3().py_1()
+    div()
+        .id(id)
+        .bg(gpui::black())
+        .text_color(gpui::white())
+        .px_3()
+        .py_1()
 }
 
 fn popover() -> Div {
@@ -37,7 +45,11 @@ fn line(color: Hsla) -> Div {
 }
 
 impl HelloWorld {
-    fn render_secondary_popover(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_secondary_popover(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         button("secondary-btn")
             .mt_2()
             .child("Child Popover")
@@ -49,16 +61,19 @@ impl HelloWorld {
                 this.child(
                     // Now GPUI supports nested deferred!
                     deferred(
-                        anchored().anchor(Anchor::TopLeft).snap_to_window_with_margin(px(8.)).child(
-                            popover()
-                                .child("This is second level Popover with nested deferred!")
-                                .bg(gpui::white())
-                                .border_color(gpui::blue())
-                                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                                    this.secondary_open = false;
-                                    cx.notify();
-                                })),
-                        ),
+                        anchored()
+                            .anchor(Anchor::TopLeft)
+                            .snap_to_window_with_margin(px(8.))
+                            .child(
+                                popover()
+                                    .child("This is second level Popover with nested deferred!")
+                                    .bg(gpui::white())
+                                    .border_color(gpui::blue())
+                                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                                        this.secondary_open = false;
+                                        cx.notify();
+                                    })),
+                            ),
                     )
                     .priority(2),
                 )
@@ -84,13 +99,16 @@ impl Render for HelloWorld {
                     .gap_4()
                     .child(
                         button("popover0").child("Opened Popover").child(
-                            deferred(anchored().anchor(Anchor::TopLeft).snap_to_window_with_margin(px(8.)).child(
-                                popover().w_96().gap_3().child(
-                                    "This is a default opened Popover, \
+                            deferred(
+                                anchored()
+                                    .anchor(Anchor::TopLeft)
+                                    .snap_to_window_with_margin(px(8.))
+                                    .child(popover().w_96().gap_3().child(
+                                        "This is a default opened Popover, \
                                         we can use deferred to render it \
                                         in a floating layer.",
-                                ),
-                            ))
+                                    )),
+                            )
                             .priority(0),
                         ),
                     )
@@ -104,26 +122,33 @@ impl Render for HelloWorld {
                             .when(self.open, |this| {
                                 this.child(
                                     deferred(
-                                        anchored().anchor(Anchor::TopLeft).snap_to_window_with_margin(px(8.)).child(
-                                            popover()
-                                                .w_96()
-                                                .gap_3()
-                                                .child(
-                                                    "This is first level Popover, \
+                                        anchored()
+                                            .anchor(Anchor::TopLeft)
+                                            .snap_to_window_with_margin(px(8.))
+                                            .child(
+                                                popover()
+                                                    .w_96()
+                                                    .gap_3()
+                                                    .child(
+                                                        "This is first level Popover, \
                                                    we can use deferred to render it \
                                                    in a floating layer.\n\
                                                    Click outside to close.",
-                                                )
-                                                .when(!self.secondary_open, |this| {
-                                                    this.on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                                                        this.open = false;
-                                                        cx.notify();
-                                                    }))
-                                                })
-                                                // Here we need render popover after the content
-                                                // to ensure it will be on top layer.
-                                                .child(self.render_secondary_popover(window, cx)),
-                                        ),
+                                                    )
+                                                    .when(!self.secondary_open, |this| {
+                                                        this.on_mouse_down_out(cx.listener(
+                                                            |this, _, _, cx| {
+                                                                this.open = false;
+                                                                cx.notify();
+                                                            },
+                                                        ))
+                                                    })
+                                                    // Here we need render popover after the content
+                                                    // to ensure it will be on top layer.
+                                                    .child(
+                                                        self.render_secondary_popover(window, cx),
+                                                    ),
+                                            ),
                                     )
                                     .priority(1),
                                 )
@@ -134,7 +159,12 @@ impl Render for HelloWorld {
                 "Here is an example text rendered, \
                 to ensure the Popover will float above this contents.",
             )
-            .children([line(gpui::red()), line(gpui::yellow()), line(gpui::blue()), line(gpui::green())])
+            .children([
+                line(gpui::red()),
+                line(gpui::yellow()),
+                line(gpui::blue()),
+                line(gpui::green()),
+            ])
     }
 }
 
@@ -143,8 +173,13 @@ fn run_example() {
         if !example_support::load_fonts(cx) {
             return;
         }
-        cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| HelloWorld { open: false, secondary_open: false }))
-            .detach_and_log_err(cx);
+        cx.open_window(WindowOptions::default(), |_, cx| {
+            cx.new(|_| HelloWorld {
+                open: false,
+                secondary_open: false,
+            })
+        })
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

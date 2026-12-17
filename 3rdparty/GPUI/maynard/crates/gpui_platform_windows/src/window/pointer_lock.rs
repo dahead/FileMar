@@ -49,12 +49,20 @@ impl WindowsWindowInner {
         if register_raw_mouse(Some(hwnd)).log_err().is_none() {
             return false;
         }
-        let clip = RECT { left: point.x, top: point.y, right: point.x + 1, bottom: point.y + 1 };
+        let clip = RECT {
+            left: point.x,
+            top: point.y,
+            right: point.x + 1,
+            bottom: point.y + 1,
+        };
         if unsafe { ClipCursor(Some(&clip)) }.log_err().is_none() {
             register_raw_mouse(None).log_err();
             return false;
         }
-        self.state.pointer_lock.set(Some(PointerLock { point, last_absolute: None }));
+        self.state.pointer_lock.set(Some(PointerLock {
+            point,
+            last_absolute: None,
+        }));
         unsafe { SetCursor(None) };
         true
     }
@@ -96,7 +104,10 @@ impl WindowsWindowInner {
         }
         let mouse = unsafe { input.data.mouse };
         let (dx, dy) = if mouse.usFlags.0 & MOUSE_MOVE_ABSOLUTE.0 != 0 {
-            let position = POINT { x: mouse.lLastX, y: mouse.lLastY };
+            let position = POINT {
+                x: mouse.lLastX,
+                y: mouse.lLastY,
+            };
             let previous = lock.last_absolute.replace(position);
             self.state.pointer_lock.set(Some(lock));
             let previous = previous?;
@@ -107,7 +118,10 @@ impl WindowsWindowInner {
             };
             let width = unsafe { GetSystemMetrics(width) } as f32;
             let height = unsafe { GetSystemMetrics(height) } as f32;
-            ((position.x - previous.x) as f32 * width / 65535.0, (position.y - previous.y) as f32 * height / 65535.0)
+            (
+                (position.x - previous.x) as f32 * width / 65535.0,
+                (position.y - previous.y) as f32 * height / 65535.0,
+            )
         } else {
             (mouse.lLastX as f32, mouse.lLastY as f32)
         };
@@ -133,7 +147,11 @@ fn register_raw_mouse(hwnd: Option<HWND>) -> windows::core::Result<()> {
     let device = RAWINPUTDEVICE {
         usUsagePage: HID_USAGE_PAGE_GENERIC,
         usUsage: HID_USAGE_GENERIC_MOUSE,
-        dwFlags: if hwnd.is_some() { RAWINPUTDEVICE_FLAGS(0) } else { RIDEV_REMOVE },
+        dwFlags: if hwnd.is_some() {
+            RAWINPUTDEVICE_FLAGS(0)
+        } else {
+            RIDEV_REMOVE
+        },
         hwndTarget: hwnd.unwrap_or_default(),
     };
     unsafe { RegisterRawInputDevices(&[device], std::mem::size_of::<RAWINPUTDEVICE>() as u32) }

@@ -4,9 +4,9 @@
 mod example_support;
 
 use gpui::{
-    Background, Bounds, ColorSpace, Context, LineJoin, MouseDownEvent, Path, PathBuilder, PathStyle, Pixels, Point,
-    Render, StrokeOptions, Window, WindowOptions, canvas, div, linear_color_stop, linear_gradient, point, prelude::*,
-    px, quad, rgb, size,
+    Background, Bounds, ColorSpace, Context, LineJoin, MouseDownEvent, Path, PathBuilder,
+    PathStyle, Pixels, Point, Render, StrokeOptions, Window, WindowOptions, canvas, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px, quad, rgb, size,
 };
 use gpui_platform::application;
 
@@ -25,11 +25,41 @@ impl PaintingViewer {
 
         // Black squares beneath transparent paths.
         let background_quads = vec![
-            (Bounds { origin: point(px(70.), px(70.)), size: size(px(40.), px(40.)) }, gpui::black().into()),
-            (Bounds { origin: point(px(170.), px(70.)), size: size(px(40.), px(40.)) }, gpui::black().into()),
-            (Bounds { origin: point(px(270.), px(70.)), size: size(px(40.), px(40.)) }, gpui::black().into()),
-            (Bounds { origin: point(px(370.), px(70.)), size: size(px(40.), px(40.)) }, gpui::black().into()),
-            (Bounds { origin: point(px(450.), px(50.)), size: size(px(80.), px(80.)) }, gpui::black().into()),
+            (
+                Bounds {
+                    origin: point(px(70.), px(70.)),
+                    size: size(px(40.), px(40.)),
+                },
+                gpui::black().into(),
+            ),
+            (
+                Bounds {
+                    origin: point(px(170.), px(70.)),
+                    size: size(px(40.), px(40.)),
+                },
+                gpui::black().into(),
+            ),
+            (
+                Bounds {
+                    origin: point(px(270.), px(70.)),
+                    size: size(px(40.), px(40.)),
+                },
+                gpui::black().into(),
+            ),
+            (
+                Bounds {
+                    origin: point(px(370.), px(70.)),
+                    size: size(px(40.), px(40.)),
+                },
+                gpui::black().into(),
+            ),
+            (
+                Bounds {
+                    origin: point(px(450.), px(50.)),
+                    size: size(px(80.), px(80.)),
+                },
+                gpui::black().into(),
+            ),
         ];
 
         // 50% opaque red path that extends across black quad.
@@ -81,8 +111,20 @@ impl PaintingViewer {
         let center = point(px(530.), px(85.));
         let radius = px(30.);
         builder.move_to(point(center.x + radius, center.y));
-        builder.arc_to(point(radius, radius), px(0.), false, false, point(center.x - radius, center.y));
-        builder.arc_to(point(radius, radius), px(0.), false, false, point(center.x + radius, center.y));
+        builder.arc_to(
+            point(radius, radius),
+            px(0.),
+            false,
+            false,
+            point(center.x - radius, center.y),
+        );
+        builder.arc_to(
+            point(radius, radius),
+            px(0.),
+            false,
+            false,
+            point(center.x + radius, center.y),
+        );
         builder.close();
         let path = builder.build().unwrap();
         let red1 = rgb(0xFF0000).alpha(0.5);
@@ -92,8 +134,20 @@ impl PaintingViewer {
         let center = point(px(570.), px(85.));
         let radius = px(30.);
         builder.move_to(point(center.x + radius, center.y));
-        builder.arc_to(point(radius, radius), px(0.), false, false, point(center.x - radius, center.y));
-        builder.arc_to(point(radius, radius), px(0.), false, false, point(center.x + radius, center.y));
+        builder.arc_to(
+            point(radius, radius),
+            px(0.),
+            false,
+            false,
+            point(center.x - radius, center.y),
+        );
+        builder.arc_to(
+            point(radius, radius),
+            px(0.),
+            false,
+            false,
+            point(center.x + radius, center.y),
+        );
         builder.close();
         let path = builder.build().unwrap();
         let red2 = rgb(0xFF0000).alpha(0.5);
@@ -139,12 +193,19 @@ impl PaintingViewer {
         let path = builder.build().unwrap();
         lines.push((
             path,
-            linear_gradient(180., linear_color_stop(rgb(0xFACC15), 0.7), linear_color_stop(rgb(0xD56D0C), 1.))
-                .color_space(ColorSpace::Oklab),
+            linear_gradient(
+                180.,
+                linear_color_stop(rgb(0xFACC15), 0.7),
+                linear_color_stop(rgb(0xD56D0C), 1.),
+            )
+            .color_space(ColorSpace::Oklab),
         ));
 
         // draw linear gradient
-        let square_bounds = Bounds { origin: point(px(450.), px(200.)), size: size(px(200.), px(80.)) };
+        let square_bounds = Bounds {
+            origin: point(px(450.), px(200.)),
+            size: size(px(200.), px(80.)),
+        };
         let height = square_bounds.size.height;
         let horizontal_offset = height;
         let vertical_offset = px(30.);
@@ -155,23 +216,50 @@ impl PaintingViewer {
             square_bounds.origin + point(px(0.0), vertical_offset),
         );
         builder.line_to(square_bounds.top_right() + point(-horizontal_offset, vertical_offset));
-        builder.curve_to(square_bounds.bottom_right(), square_bounds.top_right() + point(px(0.0), vertical_offset));
+        builder.curve_to(
+            square_bounds.bottom_right(),
+            square_bounds.top_right() + point(px(0.0), vertical_offset),
+        );
         builder.line_to(square_bounds.bottom_left());
         let path = builder.build().unwrap();
         lines.push((
             path,
-            linear_gradient(180., linear_color_stop(gpui::blue(), 0.4), linear_color_stop(gpui::red(), 1.)),
+            linear_gradient(
+                180.,
+                linear_color_stop(gpui::blue(), 0.4),
+                linear_color_stop(gpui::red(), 1.),
+            ),
         ));
 
         // draw a pie chart
         let center = point(px(96.), px(96.));
         let pie_center = point(px(775.), px(255.));
         let segments = [
-            (point(px(871.), px(255.)), point(px(747.), px(163.)), rgb(0x1374e9)),
-            (point(px(747.), px(163.)), point(px(679.), px(263.)), rgb(0xe13527)),
-            (point(px(679.), px(263.)), point(px(754.), px(349.)), rgb(0x0751ce)),
-            (point(px(754.), px(349.)), point(px(854.), px(310.)), rgb(0x209742)),
-            (point(px(854.), px(310.)), point(px(871.), px(255.)), rgb(0xfbc10a)),
+            (
+                point(px(871.), px(255.)),
+                point(px(747.), px(163.)),
+                rgb(0x1374e9),
+            ),
+            (
+                point(px(747.), px(163.)),
+                point(px(679.), px(263.)),
+                rgb(0xe13527),
+            ),
+            (
+                point(px(679.), px(263.)),
+                point(px(754.), px(349.)),
+                rgb(0x0751ce),
+            ),
+            (
+                point(px(754.), px(349.)),
+                point(px(854.), px(310.)),
+                rgb(0x209742),
+            ),
+            (
+                point(px(854.), px(310.)),
+                point(px(871.), px(255.)),
+                rgb(0xfbc10a),
+            ),
         ];
 
         for (start, end, color) in segments {
@@ -185,11 +273,18 @@ impl PaintingViewer {
         }
 
         // draw a wave
-        let options = StrokeOptions { line_width: 1., line_join: LineJoin::Bevel, ..Default::default() };
+        let options = StrokeOptions {
+            line_width: 1.,
+            line_join: LineJoin::Bevel,
+            ..Default::default()
+        };
         let mut builder = PathBuilder::stroke(px(1.)).with_style(PathStyle::Stroke(options));
         builder.move_to(point(px(40.), px(420.)));
         for i in 1..50 {
-            builder.line_to(point(px(40.0 + i as f32 * 10.0), px(420.0 + (i as f32 * 10.0).sin() * 40.0)));
+            builder.line_to(point(
+                px(40.0 + i as f32 * 10.0),
+                px(420.0 + (i as f32 * 10.0).sin() * 40.0),
+            ));
         }
         let path = builder.build().unwrap();
         lines.push((path, gpui::green().into()));
@@ -249,11 +344,13 @@ impl PaintingViewer {
         self.lines.clear();
         for i in 0..55 {
             let y = 80.0 + i as f32 * 8.0;
-            self.lines.push(vec![point(px(40.0), px(y)), point(px(900.0), px(y))]);
+            self.lines
+                .push(vec![point(px(40.0), px(y)), point(px(900.0), px(y))]);
         }
         for i in 0..108 {
             let x = 40.0 + i as f32 * 8.0;
-            self.lines.push(vec![point(px(x), px(80.0)), point(px(x), px(520.0))]);
+            self.lines
+                .push(vec![point(px(x), px(80.0)), point(px(x), px(520.0))]);
         }
         cx.notify();
     }
@@ -300,9 +397,11 @@ impl Render for PaintingViewer {
                         div()
                             .flex()
                             .gap_x_2()
-                            .child(button(if dashed { "Solid" } else { "Dashed" }, cx, move |this, _| {
-                                this.dashed = !dashed
-                            }))
+                            .child(button(
+                                if dashed { "Solid" } else { "Dashed" },
+                                cx,
+                                move |this, _| this.dashed = !dashed,
+                            ))
                             .child(button("Scribble", cx, |this, cx| this.stress_scribble(cx)))
                             .child(button("Grid", cx, |this, cx| this.stress_grid(cx)))
                             .child(button("Clear", cx, |this, cx| this.clear(cx))),
@@ -405,9 +504,13 @@ fn run_example() {
         if !example_support::load_fonts(cx) {
             return;
         }
-        cx.open_window(WindowOptions { focus: true, ..Default::default() }, |window, cx| {
-            cx.new(|cx| PaintingViewer::new(window, cx))
-        })
+        cx.open_window(
+            WindowOptions {
+                focus: true,
+                ..Default::default()
+            },
+            |window, cx| cx.new(|cx| PaintingViewer::new(window, cx)),
+        )
         .detach_and_log_err(cx);
         cx.on_window_closed(|cx, _window_id| {
             cx.quit();

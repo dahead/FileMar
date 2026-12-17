@@ -4,8 +4,9 @@
 //! [`InputEvent`]s to the owner. What it needs from the application – colors (the scroll bar's of several lines
 //! too) and the texts of its context menu – comes from the [`FieldHost`]. The context menu is a `gpui_popup_menu`
 //! menu on the layer above the field's ([`TextInput::on_layer`]); a field of several lines scrolls with a
-//! `gpui_scroll_area` scroll bar, and a field that gets the focus by keyboard sends itself out as a
-//! `gpui_scroll_area::RevealTarget`, so the scroll areas around it move it into view.
+//! `gpui_scroll_area` scroll bar, and a field that a navigation key (Tab, an arrow) gave the focus sends itself out
+//! with `gpui_focus::reveal_on_arrival`, so the scroll areas around it move it into view; the application calls
+//! `gpui_focus::init` once for that.
 //!
 //! Parts: the text model `buffer` (text, `selection`, the input method's marked text, the undo `history`), what the
 //! last paint left behind (`painted`), the field's `shape` (one line, or several with the multi-line state `area`

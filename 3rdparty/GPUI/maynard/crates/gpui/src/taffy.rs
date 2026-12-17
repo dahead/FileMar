@@ -1,5 +1,6 @@
 use crate::{
-    AbsoluteLength, App, Bounds, DefiniteLength, Edges, GridTemplate, Length, Pixels, Point, Size, Style, Window,
+    AbsoluteLength, App, Bounds, DefiniteLength, Edges, GridTemplate, Length, Pixels, Point, Size,
+    Style, Window,
     element::PathHash,
     size,
     util::{round_half_toward_zero, round_stroke_to_device_pixel, round_to_device_pixel},
@@ -60,10 +61,19 @@ fn replace_measure_in_place<K, F>(
 ) -> Result<bool, (K, F)>
 where
     K: 'static,
-    F: FnMut(&K, Size<Option<Pixels>>, Size<AvailableSpace>, bool, &mut Window, &mut App) -> LeafMeasurement + 'static,
+    F: FnMut(
+            &K,
+            Size<Option<Pixels>>,
+            Size<AvailableSpace>,
+            bool,
+            &mut Window,
+            &mut App,
+        ) -> LeafMeasurement
+        + 'static,
 {
     let previous: &mut Box<dyn Measure> = previous;
-    let Some(previous) = (&mut **previous as &mut dyn Any).downcast_mut::<KeyedMeasure<K, F>>() else {
+    let Some(previous) = (&mut **previous as &mut dyn Any).downcast_mut::<KeyedMeasure<K, F>>()
+    else {
         return Err((key, measure));
     };
     let reused = reuse(&mut key, &mut previous.key);
@@ -75,7 +85,15 @@ where
 fn box_measure<K, F>(key: K, measure: F) -> NodeContext
 where
     K: 'static,
-    F: FnMut(&K, Size<Option<Pixels>>, Size<AvailableSpace>, bool, &mut Window, &mut App) -> LeafMeasurement + 'static,
+    F: FnMut(
+            &K,
+            Size<Option<Pixels>>,
+            Size<AvailableSpace>,
+            bool,
+            &mut Window,
+            &mut App,
+        ) -> LeafMeasurement
+        + 'static,
 {
     let measure: Box<dyn Measure> = Box::new(KeyedMeasure { key, measure });
     #[cfg(feature = "stacker")]
@@ -92,7 +110,15 @@ struct KeyedMeasure<K, F> {
 impl<K, F> Measure for KeyedMeasure<K, F>
 where
     K: 'static,
-    F: FnMut(&K, Size<Option<Pixels>>, Size<AvailableSpace>, bool, &mut Window, &mut App) -> LeafMeasurement + 'static,
+    F: FnMut(
+            &K,
+            Size<Option<Pixels>>,
+            Size<AvailableSpace>,
+            bool,
+            &mut Window,
+            &mut App,
+        ) -> LeafMeasurement
+        + 'static,
 {
     fn measure(
         &mut self,
@@ -102,7 +128,14 @@ where
         window: &mut Window,
         cx: &mut App,
     ) -> LeafMeasurement {
-        (self.measure)(&self.key, known_dimensions, available_space, final_layout, window, cx)
+        (self.measure)(
+            &self.key,
+            known_dimensions,
+            available_space,
+            final_layout,
+            window,
+            cx,
+        )
     }
 }
 
@@ -196,7 +229,11 @@ impl TaffyLayoutEngine {
     /// and measured leaf sizes in device pixels, so none of the cached layouts apply at a
     /// different scale factor.
     pub(crate) fn clear_if_scale_factor_changed(&mut self, scale_factor: f32) {
-        if self.cache.scale_factor.is_some_and(|previous| previous != scale_factor) {
+        if self
+            .cache
+            .scale_factor
+            .is_some_and(|previous| previous != scale_factor)
+        {
             self.clear_layout_cache();
         }
         self.cache.scale_factor = Some(scale_factor);
@@ -209,7 +246,8 @@ impl TaffyLayoutEngine {
 
     /// Ends the frame: nodes that weren't requested during it are evicted.
     pub(crate) fn clear(&mut self) {
-        self.cache.evict_unrequested(&mut self.taffy, &mut self.contexts);
+        self.cache
+            .evict_unrequested(&mut self.taffy, &mut self.contexts);
         self.absolute_layouts.clear();
         self.computed_layouts.clear();
     }
@@ -242,7 +280,14 @@ impl TaffyLayoutEngine {
     ) -> LayoutId
     where
         K: 'static,
-        F: FnMut(&K, Size<Option<Pixels>>, Size<AvailableSpace>, bool, &mut Window, &mut App) -> LeafMeasurement
+        F: FnMut(
+                &K,
+                Size<Option<Pixels>>,
+                Size<AvailableSpace>,
+                bool,
+                &mut Window,
+                &mut App,
+            ) -> LeafMeasurement
             + 'static,
     {
         let id = self.acquire_node(scope, style, rem_size, scale_factor, &[]);
@@ -287,7 +332,10 @@ impl TaffyLayoutEngine {
         scope.requested += 1;
         let id = if let Some(&id) = scope.nodes.get(ordinal) {
             let node = &mut cache.nodes[node_key(id)];
-            debug_assert_ne!(node.frame, frame, "layout node requested twice in one frame");
+            debug_assert_ne!(
+                node.frame, frame,
+                "layout node requested twice in one frame"
+            );
             if node.stretched || !node.style.matches(style, rem_size, scale_factor) {
                 node.style = LayoutStyle::new(style, rem_size, scale_factor);
                 node.stretched = false;
@@ -311,7 +359,11 @@ impl TaffyLayoutEngine {
                 id
             } else {
                 let id = taffy.new_leaf(taffy_style).expect(EXPECT_MESSAGE);
-                let node = CachedNode { style, frame, stretched: false };
+                let node = CachedNode {
+                    style,
+                    frame,
+                    stretched: false,
+                };
                 cache.nodes.insert(node_key(id), node);
                 id
             };
@@ -333,7 +385,12 @@ impl TaffyLayoutEngine {
     /// root element on the web, which stretches to fill the initial containing
     /// block (the viewport) unless given an explicit size. Explicitly styled
     /// dimensions are preserved.
-    pub(crate) fn stretch_auto_size_to_fill(&mut self, id: LayoutId, size: Size<Pixels>, scale_factor: f32) {
+    pub(crate) fn stretch_auto_size_to_fill(
+        &mut self,
+        id: LayoutId,
+        size: Size<Pixels>,
+        scale_factor: f32,
+    ) {
         let style = self.taffy.style(id.0).expect(EXPECT_MESSAGE);
         let stretch_width = style.size.width.is_auto();
         let stretch_height = style.size.height.is_auto();
@@ -347,10 +404,12 @@ impl TaffyLayoutEngine {
         }
         let mut style = style.clone();
         if stretch_width {
-            style.size.width = taffy::style::Dimension::length(round_to_device_pixel(size.width.0, scale_factor));
+            style.size.width =
+                taffy::style::Dimension::length(round_to_device_pixel(size.width.0, scale_factor));
         }
         if stretch_height {
-            style.size.height = taffy::style::Dimension::length(round_to_device_pixel(size.height.0, scale_factor));
+            style.size.height =
+                taffy::style::Dimension::length(round_to_device_pixel(size.height.0, scale_factor));
         }
         self.taffy.set_style(id.0, style).expect(EXPECT_MESSAGE);
     }
@@ -374,7 +433,10 @@ impl TaffyLayoutEngine {
     // Used to understand performance
     #[allow(dead_code)]
     fn max_depth(&self, depth: u32, parent: LayoutId) -> anyhow::Result<u32> {
-        println!("{parent:?} at depth {depth} has {} children", self.taffy.child_count(parent.0));
+        println!(
+            "{parent:?} at depth {depth} has {} children",
+            self.taffy.child_count(parent.0)
+        );
 
         let mut max_child_depth = 0;
 
@@ -423,7 +485,10 @@ impl TaffyLayoutEngine {
         // that parent.
         let cache = &self.cache;
         if let Some(parent) = self.taffy.parent(id.0)
-            && cache.nodes.get(node_key(parent)).is_none_or(|node| node.frame != cache.frame)
+            && cache
+                .nodes
+                .get(node_key(parent))
+                .is_none_or(|node| node.frame != cache.frame)
         {
             self.taffy.remove_child(parent, id.0).expect(EXPECT_MESSAGE);
         }
@@ -433,63 +498,91 @@ impl TaffyLayoutEngine {
             stack.push(id);
             while let Some(id) = stack.pop() {
                 self.absolute_layouts.remove(&id);
-                stack.extend(self.taffy.children(id.into()).expect(EXPECT_MESSAGE).into_iter().map(LayoutId::from));
+                stack.extend(
+                    self.taffy
+                        .children(id.into())
+                        .expect(EXPECT_MESSAGE)
+                        .into_iter()
+                        .map(LayoutId::from),
+                );
             }
         }
 
         let scale_factor = window.scale_factor();
 
         let transform = |v: AvailableSpace| match v {
-            AvailableSpace::Definite(pixels) => AvailableSpace::Definite(Pixels(pixels.0 * scale_factor)),
+            AvailableSpace::Definite(pixels) => {
+                AvailableSpace::Definite(Pixels(pixels.0 * scale_factor))
+            }
             AvailableSpace::MinContent => AvailableSpace::MinContent,
             AvailableSpace::MaxContent => AvailableSpace::MaxContent,
         };
-        let available_space = size(transform(available_space.width), transform(available_space.height));
+        let available_space = size(
+            transform(available_space.width),
+            transform(available_space.height),
+        );
 
         let contexts = &mut self.contexts;
         self.taffy
-            .compute_layout_with_measure(id.into(), available_space.into(), |input, id, _, style| {
-                let node_context = contexts.get_mut(node_key(id));
-                let mut first_baseline = None;
-                let mut output = taffy::compute_leaf_layout(
-                    input,
-                    style,
-                    |_, _| 0.0,
-                    |known_dimensions, available_space| {
-                        let Some(node_context) = node_context else {
-                            return taffy::geometry::Size::default();
-                        };
+            .compute_layout_with_measure(
+                id.into(),
+                available_space.into(),
+                |input, id, _, style| {
+                    let node_context = contexts.get_mut(node_key(id));
+                    let mut first_baseline = None;
+                    let mut output = taffy::compute_leaf_layout(
+                        input,
+                        style,
+                        |_, _| 0.0,
+                        |known_dimensions, available_space| {
+                            let Some(node_context) = node_context else {
+                                return taffy::geometry::Size::default();
+                            };
 
-                        let to_logical = |d| logical_measurement_limit(d, scale_factor);
-                        let known_dimensions = Size {
-                            width: known_dimensions.width.map(to_logical),
-                            height: known_dimensions.height.map(to_logical),
-                        };
+                            let to_logical = |d| logical_measurement_limit(d, scale_factor);
+                            let known_dimensions = Size {
+                                width: known_dimensions.width.map(to_logical),
+                                height: known_dimensions.height.map(to_logical),
+                            };
 
-                        let available_space: Size<AvailableSpace> = available_space.into();
-                        let untransform = |ev: AvailableSpace| match ev {
-                            AvailableSpace::Definite(pixels) => AvailableSpace::Definite(to_logical(pixels.0)),
-                            AvailableSpace::MinContent => AvailableSpace::MinContent,
-                            AvailableSpace::MaxContent => AvailableSpace::MaxContent,
-                        };
-                        let available_space =
-                            size(untransform(available_space.width), untransform(available_space.height));
+                            let available_space: Size<AvailableSpace> = available_space.into();
+                            let untransform = |ev: AvailableSpace| match ev {
+                                AvailableSpace::Definite(pixels) => {
+                                    AvailableSpace::Definite(to_logical(pixels.0))
+                                }
+                                AvailableSpace::MinContent => AvailableSpace::MinContent,
+                                AvailableSpace::MaxContent => AvailableSpace::MaxContent,
+                            };
+                            let available_space = size(
+                                untransform(available_space.width),
+                                untransform(available_space.height),
+                            );
 
-                        let final_layout = input.run_mode == taffy::RunMode::PerformLayout;
-                        let LeafMeasurement { size, first_baseline: measured_baseline } =
-                            node_context.measure(known_dimensions, available_space, final_layout, window, cx);
-                        first_baseline =
-                            measured_baseline.map(|baseline| round_to_device_pixel(baseline.0, scale_factor));
-                        snap_measured_size_to_device_pixels(size, scale_factor).into()
-                    },
-                );
-                // The measured content starts below the node's top padding and border.
-                let inset =
-                    |edge: taffy::style::LengthPercentage| edge.resolve_or_zero(input.parent_size.width, |_, _| 0.0);
-                let content_top = inset(style.padding.top) + inset(style.border.top);
-                output.baselines.first = first_baseline.map(|baseline| content_top + baseline);
-                output
-            })
+                            let final_layout = input.run_mode == taffy::RunMode::PerformLayout;
+                            let LeafMeasurement {
+                                size,
+                                first_baseline: measured_baseline,
+                            } = node_context.measure(
+                                known_dimensions,
+                                available_space,
+                                final_layout,
+                                window,
+                                cx,
+                            );
+                            first_baseline = measured_baseline
+                                .map(|baseline| round_to_device_pixel(baseline.0, scale_factor));
+                            snap_measured_size_to_device_pixels(size, scale_factor).into()
+                        },
+                    );
+                    // The measured content starts below the node's top padding and border.
+                    let inset = |edge: taffy::style::LengthPercentage| {
+                        edge.resolve_or_zero(input.parent_size.width, |_, _| 0.0)
+                    };
+                    let content_top = inset(style.padding.top) + inset(style.border.top);
+                    output.baselines.first = first_baseline.map(|baseline| content_top + baseline);
+                    output
+                },
+            )
             .expect(EXPECT_MESSAGE);
     }
 
@@ -581,21 +674,34 @@ impl TaffyLayoutEngine {
         let layout_location = Point::from(layout.location);
         let layout_size = Size::from(layout.size);
         let outer_origin = match self.taffy.parent(id.0) {
-            Some(parent_id) => self.absolute_layout(parent_id.into(), scale_factor).outer_origin + layout_location,
+            Some(parent_id) => {
+                self.absolute_layout(parent_id.into(), scale_factor)
+                    .outer_origin
+                    + layout_location
+            }
             None => layout_location,
         };
 
         let outer_far = outer_origin + Point::from(layout_size);
-        let snapped_bounds =
-            Bounds::from_corners(outer_origin.map(round_half_toward_zero), outer_far.map(round_half_toward_zero));
-        let layout = AbsoluteLayout { bounds: (snapped_bounds / scale_factor).map(Pixels), outer_origin };
+        let snapped_bounds = Bounds::from_corners(
+            outer_origin.map(round_half_toward_zero),
+            outer_far.map(round_half_toward_zero),
+        );
+        let layout = AbsoluteLayout {
+            bounds: (snapped_bounds / scale_factor).map(Pixels),
+            outer_origin,
+        };
         self.absolute_layouts.insert(id, layout);
         layout
     }
 }
 
 impl LayoutCache {
-    fn evict_unrequested(&mut self, taffy: &mut TaffyTree, contexts: &mut SecondaryMap<DefaultKey, NodeContext>) {
+    fn evict_unrequested(
+        &mut self,
+        taffy: &mut TaffyTree,
+        contexts: &mut SecondaryMap<DefaultKey, NodeContext>,
+    ) {
         for id in self.free_nodes.drain(..) {
             self.nodes.remove(node_key(id));
             taffy.remove(id).expect(EXPECT_MESSAGE);
@@ -659,7 +765,11 @@ impl From<LayoutId> for NodeId {
 fn logical_measurement_limit(device: f32, scale_factor: f32) -> Pixels {
     let logical = device / scale_factor;
     let next = logical.next_up();
-    Pixels(if next * scale_factor == device { next } else { logical })
+    Pixels(if next * scale_factor == device {
+        next
+    } else {
+        logical
+    })
 }
 
 fn snap_measured_size_to_device_pixels(size: Size<Pixels>, scale_factor: f32) -> Size<f32> {
@@ -669,7 +779,11 @@ fn snap_measured_size_to_device_pixels(size: Size<Pixels>, scale_factor: f32) ->
         // Conversely, returning the given limit must not request another
         // pixel when multiplication rounds up (27 / 1.2 * 1.2 = 27.000002).
         let floor = device.floor();
-        if floor / scale_factor == logical { floor } else { device.ceil() }
+        if floor / scale_factor == logical {
+            floor
+        } else {
+            device.ceil()
+        }
     })
 }
 
@@ -679,7 +793,10 @@ fn border_widths_to_taffy(
     scale_factor: f32,
 ) -> TaffyRect<taffy::style::LengthPercentage> {
     let snap = |w: &AbsoluteLength| {
-        taffy::style::LengthPercentage::length(round_stroke_to_device_pixel(w.to_pixels(rem_size).0, scale_factor))
+        taffy::style::LengthPercentage::length(round_stroke_to_device_pixel(
+            w.to_pixels(rem_size).0,
+            scale_factor,
+        ))
     };
     TaffyRect {
         top: snap(&widths.top),
@@ -759,8 +876,13 @@ impl LayoutStyle {
         let rem_size = self.rem_size;
         let scale_factor = self.scale_factor;
 
-        fn to_grid_line(placement: &Range<crate::GridPlacement>) -> taffy::Line<taffy::GridPlacement> {
-            taffy::Line { start: placement.start.into(), end: placement.end.into() }
+        fn to_grid_line(
+            placement: &Range<crate::GridPlacement>,
+        ) -> taffy::Line<taffy::GridPlacement> {
+            taffy::Line {
+                start: placement.start.into(),
+                end: placement.end.into(),
+            }
         }
 
         fn to_grid_repeat<T: taffy::style::CheapCloneStr>(
@@ -770,15 +892,24 @@ impl LayoutStyle {
                 match template.min_size {
                     // grid-template-*: repeat(<number>, minmax(0, 1fr));
                     crate::GridTemplateMinSize::Zero => {
-                        vec![repeat(template.repeat, vec![minmax(length(0.0_f32), fr(1.0_f32))])]
+                        vec![repeat(
+                            template.repeat,
+                            vec![minmax(length(0.0_f32), fr(1.0_f32))],
+                        )]
                     }
                     // grid-template-*: repeat(<number>, minmax(min-content, 1fr));
                     crate::GridTemplateMinSize::MinContent => {
-                        vec![repeat(template.repeat, vec![minmax(min_content(), fr(1.0_f32))])]
+                        vec![repeat(
+                            template.repeat,
+                            vec![minmax(min_content(), fr(1.0_f32))],
+                        )]
                     }
                     // grid-template-*: repeat(<number>, minmax(0, max-content))
                     crate::GridTemplateMinSize::MaxContent => {
-                        vec![repeat(template.repeat, vec![minmax(length(0.0_f32), max_content())])]
+                        vec![repeat(
+                            template.repeat,
+                            vec![minmax(length(0.0_f32), max_content())],
+                        )]
                     }
                 }
             })
@@ -810,8 +941,16 @@ impl LayoutStyle {
             flex_shrink: self.flex_shrink,
             grid_template_rows: to_grid_repeat(&self.grid_rows),
             grid_template_columns: to_grid_repeat(&self.grid_cols),
-            grid_row: self.grid_location.as_ref().map(|location| to_grid_line(&location.row)).unwrap_or_default(),
-            grid_column: self.grid_location.as_ref().map(|location| to_grid_line(&location.column)).unwrap_or_default(),
+            grid_row: self
+                .grid_location
+                .as_ref()
+                .map(|location| to_grid_line(&location.row))
+                .unwrap_or_default(),
+            grid_column: self
+                .grid_location
+                .as_ref()
+                .map(|location| to_grid_line(&location.column))
+                .unwrap_or_default(),
             ..Default::default()
         }
     }
@@ -824,7 +963,11 @@ impl ToTaffy<f32> for AbsoluteLength {
 }
 
 impl ToTaffy<taffy::style::LengthPercentageAuto> for Length {
-    fn to_taffy(&self, rem_size: Pixels, scale_factor: f32) -> taffy::prelude::LengthPercentageAuto {
+    fn to_taffy(
+        &self,
+        rem_size: Pixels,
+        scale_factor: f32,
+    ) -> taffy::prelude::LengthPercentageAuto {
         match self {
             Length::Definite(length) => length.to_taffy(rem_size, scale_factor),
             Length::Auto => taffy::prelude::LengthPercentageAuto::auto(),
@@ -845,7 +988,9 @@ impl ToTaffy<taffy::style::LengthPercentage> for DefiniteLength {
     fn to_taffy(&self, rem_size: Pixels, scale_factor: f32) -> taffy::style::LengthPercentage {
         match self {
             DefiniteLength::Absolute(length) => length.to_taffy(rem_size, scale_factor),
-            DefiniteLength::Fraction(fraction) => taffy::style::LengthPercentage::percent(*fraction),
+            DefiniteLength::Fraction(fraction) => {
+                taffy::style::LengthPercentage::percent(*fraction)
+            }
         }
     }
 }
@@ -854,7 +999,9 @@ impl ToTaffy<taffy::style::LengthPercentageAuto> for DefiniteLength {
     fn to_taffy(&self, rem_size: Pixels, scale_factor: f32) -> taffy::style::LengthPercentageAuto {
         match self {
             DefiniteLength::Absolute(length) => length.to_taffy(rem_size, scale_factor),
-            DefiniteLength::Fraction(fraction) => taffy::style::LengthPercentageAuto::percent(*fraction),
+            DefiniteLength::Fraction(fraction) => {
+                taffy::style::LengthPercentageAuto::percent(*fraction)
+            }
         }
     }
 }
@@ -892,7 +1039,10 @@ where
     T2: Clone + Debug + Default + PartialEq,
 {
     fn from(point: TaffyPoint<T>) -> Point<T2> {
-        Point { x: point.x.into(), y: point.y.into() }
+        Point {
+            x: point.x.into(),
+            y: point.y.into(),
+        }
     }
 }
 
@@ -901,7 +1051,10 @@ where
     T: Into<T2> + Clone + Debug + Default + PartialEq,
 {
     fn from(val: Point<T>) -> Self {
-        TaffyPoint { x: val.x.into(), y: val.y.into() }
+        TaffyPoint {
+            x: val.x.into(),
+            y: val.y.into(),
+        }
     }
 }
 
@@ -937,7 +1090,10 @@ where
     U: Clone + Debug + Default + PartialEq,
 {
     fn from(taffy_size: TaffySize<T>) -> Self {
-        Size { width: taffy_size.width.into(), height: taffy_size.height.into() }
+        Size {
+            width: taffy_size.width.into(),
+            height: taffy_size.height.into(),
+        }
     }
 }
 
@@ -946,7 +1102,10 @@ where
     T: Into<U> + Clone + Debug + Default + PartialEq,
 {
     fn from(size: Size<T>) -> Self {
-        TaffySize { width: size.width.into(), height: size.height.into() }
+        TaffySize {
+            width: size.width.into(),
+            height: size.height.into(),
+        }
     }
 }
 
@@ -977,7 +1136,10 @@ impl AvailableSpace {
     /// assert_eq!(min_content_size.height, AvailableSpace::MinContent);
     /// ```
     pub const fn min_size() -> Size<Self> {
-        Size { width: Self::MinContent, height: Self::MinContent }
+        Size {
+            width: Self::MinContent,
+            height: Self::MinContent,
+        }
     }
 }
 
@@ -1009,7 +1171,10 @@ impl From<Pixels> for AvailableSpace {
 
 impl From<Size<Pixels>> for Size<AvailableSpace> {
     fn from(size: Size<Pixels>) -> Self {
-        Size { width: AvailableSpace::Definite(size.width), height: AvailableSpace::Definite(size.height) }
+        Size {
+            width: AvailableSpace::Definite(size.width),
+            height: AvailableSpace::Definite(size.height),
+        }
     }
 }
 
@@ -1017,9 +1182,9 @@ impl From<Size<Pixels>> for Size<AvailableSpace> {
 mod tests {
     use super::*;
     use crate::{
-        AnyElement, AnyWindowHandle, AppContext as _, Context, Element, ElementId, GlobalElementId, InspectorElementId,
-        InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, StyledText, TestAppContext,
-        TextAlign, TextLayout, div, px,
+        AnyElement, AnyWindowHandle, AppContext as _, Context, Element, ElementId, GlobalElementId,
+        InspectorElementId, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+        Styled as _, StyledText, TestAppContext, TextAlign, TextLayout, div, px,
         randomized_element_tree::{RandomizedElementTree, RandomizedElementTreeConfig},
         rems,
     };
@@ -1058,7 +1223,10 @@ mod tests {
         let windows = [false, true].map(|rebuild| {
             let frames = frames.clone();
             let frame = frame.clone();
-            let window = cx.open_window(size(px(800.), px(600.)), move |_, _| FrameView { frame, frames });
+            let window = cx.open_window(size(px(800.), px(600.)), move |_, _| FrameView {
+                frame,
+                frames,
+            });
             (AnyWindowHandle::from(window), rebuild)
         });
         let mut observations = Vec::new();
@@ -1085,7 +1253,10 @@ mod tests {
                 })
                 .expect("window should remain open")
             });
-            assert!(!uncached.0.is_empty(), "frame {index} has no debug selectors");
+            assert!(
+                !uncached.0.is_empty(),
+                "frame {index} has no debug selectors"
+            );
             assert_eq!(cached.0, uncached.0, "frame {index}");
             observations.push([cached.1, uncached.1]);
         }
@@ -1105,11 +1276,17 @@ mod tests {
 
     impl MeasuredLeaf {
         fn new(size: Size<Pixels>) -> Self {
-            Self { size, measurements: None }
+            Self {
+                size,
+                measurements: None,
+            }
         }
 
         fn with_counter(size: Size<Pixels>, measurements: Rc<Cell<usize>>) -> Self {
-            Self { size, measurements: Some(measurements) }
+            Self {
+                size,
+                measurements: Some(measurements),
+            }
         }
     }
 
@@ -1134,12 +1311,16 @@ mod tests {
         ) -> (LayoutId, ()) {
             let measured = self.size;
             let measurements = self.measurements.clone();
-            let layout_id = window.request_keyed_measured_layout(Style::default(), measured, move |_, _, _, _| {
-                if let Some(measurements) = &measurements {
-                    measurements.set(measurements.get() + 1);
-                }
-                measured
-            });
+            let layout_id = window.request_keyed_measured_layout(
+                Style::default(),
+                measured,
+                move |_, _, _, _| {
+                    if let Some(measurements) = &measurements {
+                        measurements.set(measurements.get() + 1);
+                    }
+                    measured
+                },
+            );
             (layout_id, ())
         }
 
@@ -1175,7 +1356,12 @@ mod tests {
             cx,
             vec![
                 frame(|_| div().debug_selector(|| "root".into()).into_any_element()),
-                frame(|_| div().size(px(100.)).child(div().debug_selector(|| "child".into())).into_any_element()),
+                frame(|_| {
+                    div()
+                        .size(px(100.))
+                        .child(div().debug_selector(|| "child".into()))
+                        .into_any_element()
+                }),
             ],
         );
     }
@@ -1190,10 +1376,19 @@ mod tests {
                 frame(|_| {
                     div()
                         .p(px(10.))
-                        .child(div().p(px(7.)).child(div().size(px(5.)).debug_selector(|| "leaf".into())))
+                        .child(
+                            div()
+                                .p(px(7.))
+                                .child(div().size(px(5.)).debug_selector(|| "leaf".into())),
+                        )
                         .into_any_element()
                 }),
-                frame(|_| div().size(px(50.)).debug_selector(|| "root".into()).into_any_element()),
+                frame(|_| {
+                    div()
+                        .size(px(50.))
+                        .debug_selector(|| "root".into())
+                        .into_any_element()
+                }),
             ],
         );
     }
@@ -1206,7 +1401,10 @@ mod tests {
                 if !shown {
                     child.style().display = Some(crate::Display::None);
                 }
-                div().flex().child(div().debug_selector(|| "wrapper".into()).child(child)).into_any_element()
+                div()
+                    .flex()
+                    .child(div().debug_selector(|| "wrapper".into()).child(child))
+                    .into_any_element()
             })
         };
         assert_frames_match_uncached(
@@ -1229,23 +1427,34 @@ mod tests {
             frame(move |_| {
                 div()
                     .flex()
-                    .child(
-                        div()
-                            .debug_selector(|| "wrapper".into())
-                            .child(MeasuredLeaf::with_counter(size(px(width), px(height)), counter.clone())),
-                    )
+                    .child(div().debug_selector(|| "wrapper".into()).child(
+                        MeasuredLeaf::with_counter(size(px(width), px(height)), counter.clone()),
+                    ))
                     .into_any_element()
             })
         };
         let measurements = assert_frames_match_uncached_with(
             cx,
-            vec![measured(10., 10.), measured(10., 10.), measured(30., 20.), measured(30., 20.), measured(5., 40.)],
+            vec![
+                measured(10., 10.),
+                measured(10., 10.),
+                measured(30., 20.),
+                measured(30., 20.),
+                measured(5., 40.),
+            ],
             |_| counter.set(0),
             |_| counter.get(),
         );
         // Opening the window draws the first frame, so drawing it again measures nothing.
-        let measured = measurements.iter().map(|[count, _]| *count > 0).collect::<Vec<_>>();
-        assert_eq!(measured, [false, false, true, false, true], "measurements per frame: {measurements:?}");
+        let measured = measurements
+            .iter()
+            .map(|[count, _]| *count > 0)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            measured,
+            [false, false, true, false, true],
+            "measurements per frame: {measurements:?}"
+        );
     }
 
     #[crate::test]
@@ -1255,11 +1464,19 @@ mod tests {
                 window.set_rem_size(px(rem_size));
                 div()
                     .flex()
-                    .child(div().w(rems(2.5)).h(rems(1.25)).debug_selector(|| "sized".into()))
+                    .child(
+                        div()
+                            .w(rems(2.5))
+                            .h(rems(1.25))
+                            .debug_selector(|| "sized".into()),
+                    )
                     .into_any_element()
             })
         };
-        assert_frames_match_uncached(cx, vec![with_rem_size(16.), with_rem_size(13.), with_rem_size(13.)]);
+        assert_frames_match_uncached(
+            cx,
+            vec![with_rem_size(16.), with_rem_size(13.), with_rem_size(13.)],
+        );
     }
 
     #[crate::test]
@@ -1283,7 +1500,12 @@ mod tests {
             cx,
             vec![
                 leaf(),
-                frame(|_| div().flex().child(div().size(px(3.)).debug_selector(|| "other".into())).into_any_element()),
+                frame(|_| {
+                    div()
+                        .flex()
+                        .child(div().size(px(3.)).debug_selector(|| "other".into()))
+                        .into_any_element()
+                }),
                 frame(|_| {
                     div()
                         .flex()
@@ -1309,7 +1531,13 @@ mod tests {
             frame(move |_| {
                 div()
                     .flex()
-                    .child(div().w(px(width)).text_size(px(font_size)).debug_selector(|| "wrapper".into()).child(text))
+                    .child(
+                        div()
+                            .w(px(width))
+                            .text_size(px(font_size))
+                            .debug_selector(|| "wrapper".into())
+                            .child(text),
+                    )
                     .child(div().size(px(10.)).debug_selector(|| "sibling".into()))
                     .into_any_element()
             })
@@ -1329,15 +1557,24 @@ mod tests {
             (text(60., long, 18.), false),
             (text(200., long, 14.), true),
         ];
-        let expected = frames.iter().map(|(_, measured)| *measured).collect::<Vec<_>>();
+        let expected = frames
+            .iter()
+            .map(|(_, measured)| *measured)
+            .collect::<Vec<_>>();
         let measurements = assert_frames_match_uncached_with(
             cx,
             frames.into_iter().map(|(frame, _)| frame).collect(),
             |_| {},
             |window| window.text_system().last_frame_wrapped_line_count(),
         );
-        let measured = measurements.iter().map(|[count, _]| *count > 0).collect::<Vec<_>>();
-        assert_eq!(measured, expected, "text measurements per frame: {measurements:?}");
+        let measured = measurements
+            .iter()
+            .map(|[count, _]| *count > 0)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            measured, expected,
+            "text measurements per frame: {measurements:?}"
+        );
     }
 
     #[derive(Clone, Copy, Debug)]
@@ -1405,8 +1642,11 @@ mod tests {
             let current = current.clone();
             frames.push(frame(move |window| {
                 window.set_scale_factor(if inputs.scaled { 1.25 } else { 1. });
-                let text =
-                    StyledText::new(if inputs.replaced { "🙂 alpha beta\nnext" } else { "abcd alpha beta\nnext" });
+                let text = StyledText::new(if inputs.replaced {
+                    "🙂 alpha beta\nnext"
+                } else {
+                    "abcd alpha beta\nnext"
+                });
                 current.set(Some(text.layout().clone()));
                 let mut wrapper = div()
                     .debug_selector(|| "text".into())
@@ -1420,7 +1660,10 @@ mod tests {
                 if inputs.ellipsis {
                     wrapper = wrapper.text_ellipsis();
                 }
-                div().p(px(if inputs.moved { 17. } else { 0. })).child(wrapper.child(text)).into_any_element()
+                div()
+                    .p(px(if inputs.moved { 17. } else { 0. }))
+                    .child(wrapper.child(text))
+                    .into_any_element()
             }));
         }
         let snapshot = |layout: &TextLayout| {
@@ -1434,7 +1677,13 @@ mod tests {
                     (position, layout.index_for_position(position))
                 })
                 .collect::<Vec<_>>();
-            (text, layout.wrapped_text(), layout.bounds(), layout.line_height(), positions)
+            (
+                text,
+                layout.wrapped_text(),
+                layout.bounds(),
+                layout.line_height(),
+                positions,
+            )
         };
         let observations = assert_frames_match_uncached_with(
             cx,
@@ -1506,7 +1755,11 @@ mod tests {
                 window.set_scale_factor(scale_factor);
                 div()
                     .flex()
-                    .child(div().debug_selector(|| "wrapper".into()).child(MeasuredLeaf::new(size(px(100.), px(40.)))))
+                    .child(
+                        div()
+                            .debug_selector(|| "wrapper".into())
+                            .child(MeasuredLeaf::new(size(px(100.), px(40.)))),
+                    )
                     .into_any_element()
             })
         };
@@ -1519,7 +1772,12 @@ mod tests {
             frame(|_| {
                 div()
                     .flex()
-                    .child(div().w(px(200.)).debug_selector(|| "wrapper".into()).child("Some text"))
+                    .child(
+                        div()
+                            .w(px(200.))
+                            .debug_selector(|| "wrapper".into())
+                            .child("Some text"),
+                    )
                     .into_any_element()
             })
         };
@@ -1529,14 +1787,24 @@ mod tests {
             vec![with_text(), with_text(), with_text()],
             |window| {
                 if frame_index == 1 {
-                    window.text_system().add_fonts(Vec::new()).expect("noop text system accepts empty font list");
+                    window
+                        .text_system()
+                        .add_fonts(Vec::new())
+                        .expect("noop text system accepts empty font list");
                 }
                 frame_index += 1;
             },
             |window| window.text_system().last_frame_wrapped_line_count(),
         );
-        let measured = measurements.iter().map(|[count, _]| *count > 0).collect::<Vec<_>>();
-        assert_eq!(measured, [false, true, false], "text measurements per frame: {measurements:?}");
+        let measured = measurements
+            .iter()
+            .map(|[count, _]| *count > 0)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            measured,
+            [false, true, false],
+            "text measurements per frame: {measurements:?}"
+        );
     }
 
     #[crate::test]
@@ -1558,7 +1826,10 @@ mod tests {
         }
         // Each frame's evicted nodes are kept for the next frame to reuse, and every node
         // a frame doesn't reuse is removed, so the tree stays the size of one frame.
-        assert!(node_counts.windows(2).all(|pair| pair[0] == pair[1]), "{node_counts:?}");
+        assert!(
+            node_counts.windows(2).all(|pair| pair[0] == pair[1]),
+            "{node_counts:?}"
+        );
     }
 
     #[crate::test]
@@ -1569,9 +1840,21 @@ mod tests {
             padding_top: f32,
         }
         let items = Rc::new([
-            Item { font_size: 10., line_height: 10., padding_top: 0. },
-            Item { font_size: 32., line_height: 32., padding_top: 0. },
-            Item { font_size: 16., line_height: 24., padding_top: 7. },
+            Item {
+                font_size: 10.,
+                line_height: 10.,
+                padding_top: 0.,
+            },
+            Item {
+                font_size: 32.,
+                line_height: 32.,
+                padding_top: 0.,
+            },
+            Item {
+                font_size: 16.,
+                line_height: 24.,
+                padding_top: 7.,
+            },
         ]);
         let selector = |index: usize| format!("item-{index}");
         let row = {
@@ -1581,7 +1864,11 @@ mod tests {
                     .flex()
                     .items_baseline()
                     .children(items.iter().enumerate().map(|(index, item)| {
-                        let Item { font_size, line_height, padding_top } = *item;
+                        let Item {
+                            font_size,
+                            line_height,
+                            padding_top,
+                        } = *item;
                         div()
                             .pt(px(padding_top))
                             .text_size(px(font_size))
@@ -1597,14 +1884,24 @@ mod tests {
             vec![row],
             |_| {},
             |window| {
-                let font_id = window.text_system().resolve_font(&window.text_style().font());
+                let font_id = window
+                    .text_system()
+                    .resolve_font(&window.text_style().font());
                 items
                     .iter()
                     .enumerate()
                     .map(|(index, item)| {
-                        let Item { font_size, line_height, padding_top } = *item;
+                        let Item {
+                            font_size,
+                            line_height,
+                            padding_top,
+                        } = *item;
                         let bounds = window.rendered_frame.debug_bounds[&selector(index)];
-                        let offset = window.text_system().baseline_offset(font_id, px(font_size), px(line_height));
+                        let offset = window.text_system().baseline_offset(
+                            font_id,
+                            px(font_size),
+                            px(line_height),
+                        );
                         bounds.top() + px(padding_top) + offset
                     })
                     .collect::<Vec<_>>()
@@ -1614,7 +1911,10 @@ mod tests {
         // differ by less than one.
         for baselines in &baselines[0] {
             for baseline in baselines {
-                assert!((*baseline - baselines[0]).abs() < px(1.), "baselines: {baselines:?}");
+                assert!(
+                    (*baseline - baselines[0]).abs() < px(1.),
+                    "baselines: {baselines:?}"
+                );
             }
         }
     }
@@ -1629,9 +1929,21 @@ mod tests {
         };
         let taffy_border = border_widths_to_taffy(&border_widths, Pixels(16.0), 1.0);
 
-        assert_eq!(taffy_border.top, taffy::style::LengthPercentage::length(0.0));
-        assert_eq!(taffy_border.right, taffy::style::LengthPercentage::length(1.0));
-        assert_eq!(taffy_border.bottom, taffy::style::LengthPercentage::length(1.0));
-        assert_eq!(taffy_border.left, taffy::style::LengthPercentage::length(2.0));
+        assert_eq!(
+            taffy_border.top,
+            taffy::style::LengthPercentage::length(0.0)
+        );
+        assert_eq!(
+            taffy_border.right,
+            taffy::style::LengthPercentage::length(1.0)
+        );
+        assert_eq!(
+            taffy_border.bottom,
+            taffy::style::LengthPercentage::length(1.0)
+        );
+        assert_eq!(
+            taffy_border.left,
+            taffy::style::LengthPercentage::length(2.0)
+        );
     }
 }

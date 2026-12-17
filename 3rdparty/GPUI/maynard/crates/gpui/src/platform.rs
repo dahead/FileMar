@@ -20,12 +20,13 @@ mod test;
 mod visual_test;
 
 use crate::{
-    Action, AnyWindowHandle, App, AsyncWindowContext, AtlasTextureId, AtlasTextureKind, AtlasTile, BackgroundExecutor,
-    Bounds, Corners, DEFAULT_WINDOW_SIZE, DevicePixels, DispatchEventResult, Edges, ExternalDragPayload, Font, FontId,
-    FontMetrics, FontRun, ForegroundExecutor, GlyphId, GpuSpecs, Hsla, Image, Keymap, LineLayout, MissingGlyphSink,
-    Pixels, PlatformGestures, PlatformInput, Point, Priority, RenderGlyphParams, RenderImageParams, RenderSvgParams,
-    Rgba, Scene, ShapedGlyph, ShapedRun, SharedString, Size, SystemWindowTab, Task, TileId, Window, WindowControlArea,
-    point, px, size,
+    Action, AnyWindowHandle, App, AsyncWindowContext, AtlasTextureId, AtlasTextureKind, AtlasTile,
+    BackgroundExecutor, Bounds, Corners, DEFAULT_WINDOW_SIZE, DevicePixels, DispatchEventResult,
+    Edges, ExternalDragPayload, Font, FontId, FontMetrics, FontRun, ForegroundExecutor, GlyphId,
+    GpuSpecs, Hsla, Image, Keymap, LineLayout, MissingGlyphSink, Pixels, PlatformGestures,
+    PlatformInput, Point, Priority, RenderGlyphParams, RenderImageParams, RenderSvgParams, Rgba,
+    Scene, ShapedGlyph, ShapedRun, SharedString, Size, SystemWindowTab, Task, TileId, Window,
+    WindowControlArea, point, px, size,
 };
 #[cfg(test)]
 use anyhow::Context as _;
@@ -173,7 +174,9 @@ pub struct ActivityGuard {
 impl ActivityGuard {
     /// Runs `release` when the guard is dropped.
     pub fn new(release: impl FnOnce() + Send + 'static) -> Self {
-        Self { _release: gpui_util::defer(Box::new(release)) }
+        Self {
+            _release: gpui_util::defer(Box::new(release)),
+        }
     }
 
     /// A guard for platforms without a corresponding activity.
@@ -351,7 +354,10 @@ pub trait Platform: 'static {
     fn platform_info(&self) -> PlatformInfo;
 
     /// GPUI derives background work from [`Self::foreground_executor`] even if this is overridden.
-    #[deprecated(since = "0.4.0", note = "use foreground_executor().background_executor() instead")]
+    #[deprecated(
+        since = "0.4.0",
+        note = "use foreground_executor().background_executor() instead"
+    )]
     fn background_executor(&self) -> BackgroundExecutor {
         self.foreground_executor().background_executor()
     }
@@ -368,7 +374,9 @@ pub trait Platform: 'static {
     /// [`Application::with_windowing`].
     fn set_initial_windowing(&self, _request: WindowingRequest) {}
     fn request_windowing(&self, _request: WindowingRequest) -> Task<anyhow::Result<()>> {
-        Task::ready(Err(anyhow::anyhow!("this platform cannot switch between headless and windowed modes")))
+        Task::ready(Err(anyhow::anyhow!(
+            "this platform cannot switch between headless and windowed modes"
+        )))
     }
     fn restart(&self, binary_path: Option<PathBuf>, arguments: Vec<OsString>);
     fn activate(&self, ignoring_other_apps: bool);
@@ -392,7 +400,11 @@ pub trait Platform: 'static {
         None
     }
 
-    fn open_window(&self, handle: AnyWindowHandle, options: WindowParams) -> anyhow::Result<Box<dyn PlatformWindow>>;
+    fn open_window(
+        &self,
+        handle: AnyWindowHandle,
+        options: WindowParams,
+    ) -> anyhow::Result<Box<dyn PlatformWindow>>;
 
     /// Returns the appearance of the application's windows.
     fn window_appearance(&self) -> WindowAppearance;
@@ -423,7 +435,10 @@ pub trait Platform: 'static {
     fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>);
     fn register_url_scheme(&self, url: &str) -> Task<Result<()>>;
 
-    fn prompt_for_paths(&self, options: PathPromptOptions) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>>;
+    fn prompt_for_paths(
+        &self,
+        options: PathPromptOptions,
+    ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>>;
     fn prompt_for_new_path(
         &self,
         directory: &Path,
@@ -445,7 +460,10 @@ pub trait Platform: 'static {
     /// Lets the user pick the color of a pixel anywhere on the screen; `None` when cancelled.
     fn pick_screen_color(&self) -> oneshot::Receiver<Result<Option<Rgba>>> {
         let (tx, rx) = oneshot::channel();
-        tx.send(Err(anyhow::anyhow!("picking a color from the screen is not supported on this platform"))).ok();
+        tx.send(Err(anyhow::anyhow!(
+            "picking a color from the screen is not supported on this platform"
+        )))
+        .ok();
         rx
     }
     fn reveal_path(&self, path: &Path);
@@ -485,12 +503,18 @@ pub trait Platform: 'static {
     /// Installs the application's menu bar on platforms with native menus.
     fn install_menus(&self, _menus: &[Menu], _keymap: &Keymap) {}
 
-    #[deprecated(since = "0.4.0", note = "use App::set_menus or implement Platform::install_menus")]
+    #[deprecated(
+        since = "0.4.0",
+        note = "use App::set_menus or implement Platform::install_menus"
+    )]
     fn set_menus(&self, menus: Vec<Menu>, keymap: &Keymap) {
         self.install_menus(&menus, keymap);
     }
 
-    #[deprecated(since = "0.4.0", note = "menus are now stored by App; use App::get_menus")]
+    #[deprecated(
+        since = "0.4.0",
+        note = "menus are now stored by App; use App::get_menus"
+    )]
     fn get_menus(&self) -> Option<Vec<Menu>> {
         None
     }
@@ -568,7 +592,10 @@ pub trait Platform: 'static {
     /// buttons.
     ///
     /// Implementations must invoke the callback on the main thread.
-    fn on_system_notification_response(&self, callback: Box<dyn FnMut(SystemNotificationResponse)>) {
+    fn on_system_notification_response(
+        &self,
+        callback: Box<dyn FnMut(SystemNotificationResponse)>,
+    ) {
         _ = callback;
     }
 
@@ -627,8 +654,15 @@ pub trait Platform: 'static {
     ///
     /// Returns `true` if written, or `false` if the existing item was left unchanged.
     #[cfg(target_os = "macos")]
-    fn write_credentials_if_not_exists(&self, _url: &str, _username: &str, _password: &[u8]) -> Task<Result<bool>> {
-        Task::ready(Err(anyhow::anyhow!("this platform does not support atomic credential writes")))
+    fn write_credentials_if_not_exists(
+        &self,
+        _url: &str,
+        _username: &str,
+        _password: &[u8],
+    ) -> Task<Result<bool>> {
+        Task::ready(Err(anyhow::anyhow!(
+            "this platform does not support atomic credential writes"
+        )))
     }
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>>;
@@ -777,23 +811,33 @@ impl Debug for DisplayId {
 impl Bounds<Pixels> {
     /// Generate a centered bounds for the given display or primary display if none is provided
     pub fn centered(display_id: Option<DisplayId>, size: Size<Pixels>, cx: &App) -> Self {
-        let display = display_id.and_then(|id| cx.find_display(id)).or_else(|| cx.primary_display());
+        let display = display_id
+            .and_then(|id| cx.find_display(id))
+            .or_else(|| cx.primary_display());
 
         display
             .map(|display| {
                 let visible_bounds = display.visible_bounds();
                 Bounds::centered_at(visible_bounds.center(), size.min(&visible_bounds.size))
             })
-            .unwrap_or_else(|| Bounds { origin: point(px(0.), px(0.)), size })
+            .unwrap_or_else(|| Bounds {
+                origin: point(px(0.), px(0.)),
+                size,
+            })
     }
 
     /// Generate maximized bounds for the given display or primary display if none is provided
     pub fn maximized(display_id: Option<DisplayId>, cx: &App) -> Self {
-        let display = display_id.and_then(|id| cx.find_display(id)).or_else(|| cx.primary_display());
+        let display = display_id
+            .and_then(|id| cx.find_display(id))
+            .or_else(|| cx.primary_display());
 
         display
             .map(|display| display.bounds())
-            .unwrap_or_else(|| Bounds { origin: point(px(0.), px(0.)), size: size(px(1024.), px(768.)) })
+            .unwrap_or_else(|| Bounds {
+                origin: point(px(0.), px(0.)),
+                size: size(px(1024.), px(768.)),
+            })
     }
 }
 
@@ -857,7 +901,12 @@ pub struct WindowControls {
 impl Default for WindowControls {
     fn default() -> Self {
         // Assume that we can do anything, unless told otherwise
-        Self { fullscreen: true, maximize: true, minimize: true, window_menu: true }
+        Self {
+            fullscreen: true,
+            maximize: true,
+            minimize: true,
+            window_menu: true,
+        }
     }
 }
 
@@ -913,7 +962,11 @@ impl WindowButtonLayout {
     pub fn linux_default() -> Self {
         Self {
             left: [None; MAX_BUTTONS_PER_SIDE],
-            right: [Some(WindowButton::Minimize), Some(WindowButton::Maximize), Some(WindowButton::Close)],
+            right: [
+                Some(WindowButton::Minimize),
+                Some(WindowButton::Maximize),
+                Some(WindowButton::Close),
+            ],
         }
     }
 
@@ -1014,7 +1067,12 @@ pub struct Tiling {
 impl Tiling {
     /// Initializes a [`Tiling`] type with all sides tiled
     pub fn tiled() -> Self {
-        Self { top: true, left: true, right: true, bottom: true }
+        Self {
+            top: true,
+            left: true,
+            right: true,
+            bottom: true,
+        }
     }
 
     /// Whether any edge is tiled
@@ -1097,7 +1155,11 @@ impl PlatformFrameSignal {
     /// The closure is not invoked in profiler-disabled builds.
     #[inline]
     pub fn capture(capture: impl FnOnce() -> Instant) -> Option<Instant> {
-        if cfg!(feature = "profiler") { Some(capture()) } else { None }
+        if cfg!(feature = "profiler") {
+            Some(capture())
+        } else {
+            None
+        }
     }
 
     /// Records a platform frame request, retaining the first undrained timestamp.
@@ -1106,13 +1168,18 @@ impl PlatformFrameSignal {
     pub fn record(&self, at: Instant, source: FrameRequestSource) {
         #[cfg(feature = "profiler")]
         {
-            let nanoseconds =
-                at.saturating_duration_since(self.origin).as_nanos().min(u128::from((u64::MAX >> 1) - 1)) as u64;
+            let nanoseconds = at
+                .saturating_duration_since(self.origin)
+                .as_nanos()
+                .min(u128::from((u64::MAX >> 1) - 1)) as u64;
             let source_bit = match source {
                 FrameRequestSource::NativeCallback => 0,
                 FrameRequestSource::LocalSchedule => 1,
             };
-            self.first_signal.fetch_min((nanoseconds << 1) | source_bit, std::sync::atomic::Ordering::Relaxed);
+            self.first_signal.fetch_min(
+                (nanoseconds << 1) | source_bit,
+                std::sync::atomic::Ordering::Relaxed,
+            );
         }
     }
 
@@ -1121,7 +1188,9 @@ impl PlatformFrameSignal {
     pub fn take(&self) -> Option<(Instant, FrameRequestSource)> {
         #[cfg(feature = "profiler")]
         {
-            let signal = self.first_signal.swap(u64::MAX, std::sync::atomic::Ordering::Relaxed);
+            let signal = self
+                .first_signal
+                .swap(u64::MAX, std::sync::atomic::Ordering::Relaxed);
             (signal != u64::MAX).then(|| {
                 let source = match signal & 1 {
                     0 => FrameRequestSource::NativeCallback,
@@ -1371,7 +1440,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_focused_native_view(&self, _id: Option<crate::NativeViewId>) {}
     /// Registers the callback that decides whether a mouse event at a
     /// position belongs to a native view instead of the window's content.
-    fn on_hit_test_native_view(&self, _callback: Box<dyn FnMut(Point<Pixels>) -> Option<crate::NativeViewId>>) {}
+    fn on_hit_test_native_view(
+        &self,
+        _callback: Box<dyn FnMut(Point<Pixels>) -> Option<crate::NativeViewId>>,
+    ) {
+    }
     /// Registers the callback invoked when the user moves keyboard input to
     /// a native view through the platform, such as by clicking in it.
     fn on_native_view_focused(&self, _callback: Box<dyn FnMut(crate::NativeViewId)>) {}
@@ -1380,7 +1453,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     ///
     /// The native view receives the keys it doesn't use, and the ones the
     /// view doesn't use either arrive afterwards as ordinary input.
-    fn on_key_down_before_native_view(&self, _callback: Box<dyn FnMut(crate::KeyDownEvent) -> bool>) {}
+    fn on_key_down_before_native_view(
+        &self,
+        _callback: Box<dyn FnMut(crate::KeyDownEvent) -> bool>,
+    ) {
+    }
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>);
     fn on_button_layout_changed(&self, _callback: Box<dyn FnMut()>) {}
     fn draw(&self, scene: &Scene) -> DrawOutcome;
@@ -1540,7 +1617,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
 #[cfg(any(test, feature = "headless-renderer"))]
 pub trait PlatformHeadlessRenderer {
     /// Render a scene and return the result as a BGRA image.
-    fn render_scene_to_image(&mut self, scene: &Scene, size: Size<DevicePixels>) -> Result<crate::BgraImage>;
+    fn render_scene_to_image(
+        &mut self,
+        scene: &Scene,
+        size: Size<DevicePixels>,
+    ) -> Result<crate::BgraImage>;
 
     /// Render a scene to an offscreen target without reading the result back.
     ///
@@ -1605,7 +1686,11 @@ pub trait PlatformDispatcher: Send + Sync {
     fn dispatch_on_main_thread(&self, runnable: RunnableVariant, priority: Priority);
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant);
 
-    fn dispatch_on_main_thread_when_idle(&self, runnable: RunnableVariant, timeout: Option<Duration>) {
+    fn dispatch_on_main_thread_when_idle(
+        &self,
+        runnable: RunnableVariant,
+        timeout: Option<Duration>,
+    ) {
         let _ = timeout;
         self.dispatch_on_main_thread(runnable, Priority::Low);
     }
@@ -1686,7 +1771,12 @@ pub trait PlatformTextSystem: Send + Sync {
     }
     /// Selects a face covering `character` in the style of `font_id`, skipping
     /// faces already tried. The result must be loadable through [`Self::font_data`].
-    fn fallback_font(&self, _font_id: FontId, _character: char, _excluded: &[FontId]) -> Option<FontId> {
+    fn fallback_font(
+        &self,
+        _font_id: FontId,
+        _character: char,
+        _excluded: &[FontId],
+    ) -> Option<FontId> {
         None
     }
     /// Prewarm any system font caches needed to shape text.
@@ -1711,7 +1801,8 @@ pub trait PlatformTextSystem: Send + Sync {
     /// Layout a line of text with the given font runs.
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout;
     /// Returns the recommended text rendering mode for the given font and size.
-    fn recommended_rendering_mode(&self, _font_id: FontId, _font_size: Pixels) -> TextRenderingMode;
+    fn recommended_rendering_mode(&self, _font_id: FontId, _font_size: Pixels)
+    -> TextRenderingMode;
     /// Returns the dilation level to use for a glyph painted in the given color.
     fn glyph_dilation_for_color(&self, _color: Hsla) -> u8 {
         0
@@ -1753,14 +1844,23 @@ impl PlatformTextSystem for NoopTextSystem {
             cap_height: 698.0,
             x_height: 516.0,
             bounding_box: Bounds {
-                origin: Point { x: -260.0, y: -245.0 },
-                size: Size { width: 1501.0, height: 1364.0 },
+                origin: Point {
+                    x: -260.0,
+                    y: -245.0,
+                },
+                size: Size {
+                    width: 1501.0,
+                    height: 1364.0,
+                },
             },
         }
     }
 
     fn typographic_bounds(&self, _font_id: FontId, _glyph_id: GlyphId) -> Result<Bounds<f32>> {
-        Ok(Bounds { origin: Point { x: 54.0, y: 0.0 }, size: size(392.0, 528.0) })
+        Ok(Bounds {
+            origin: Point { x: 54.0, y: 0.0 },
+            size: size(392.0, 528.0),
+        })
     }
 
     fn advance(&self, _font_id: FontId, glyph_id: GlyphId) -> Result<Size<f32>> {
@@ -1786,7 +1886,11 @@ impl PlatformTextSystem for NoopTextSystem {
     fn layout_line(&self, text: &str, font_size: Pixels, _runs: &[FontRun]) -> LineLayout {
         let mut position = px(0.);
         let metrics = self.font_metrics(FontId(0));
-        let em_width = font_size * self.advance(FontId(0), self.glyph_for_char(FontId(0), 'm').unwrap()).unwrap().width
+        let em_width = font_size
+            * self
+                .advance(FontId(0), self.glyph_for_char(FontId(0), 'm').unwrap())
+                .unwrap()
+                .width
             / metrics.units_per_em as f32;
         let mut glyphs = crate::ShapedGlyphs::default();
         for (ix, c) in text.char_indices() {
@@ -1808,7 +1912,10 @@ impl PlatformTextSystem for NoopTextSystem {
         }
         let mut runs = Vec::default();
         if !glyphs.is_empty() {
-            runs.push(ShapedRun { font_id: FontId(0), glyphs });
+            runs.push(ShapedRun {
+                font_id: FontId(0),
+                glyphs,
+            });
         } else {
             position = px(0.);
         }
@@ -1823,7 +1930,11 @@ impl PlatformTextSystem for NoopTextSystem {
         }
     }
 
-    fn recommended_rendering_mode(&self, _font_id: FontId, _font_size: Pixels) -> TextRenderingMode {
+    fn recommended_rendering_mode(
+        &self,
+        _font_id: FontId,
+        _font_size: Pixels,
+    ) -> TextRenderingMode {
         TextRenderingMode::Grayscale
     }
 }
@@ -1856,7 +1967,12 @@ pub fn get_gamma_correction_ratios(gamma: f32) -> [f32; 4] {
     let index = ((gamma * 10.0).round() as usize).clamp(10, 22) - 10;
     let ratios = GAMMA_INCORRECT_TARGET_RATIOS[index];
 
-    [ratios[0] * NORM13, ratios[1] * NORM24, ratios[2] * NORM13, ratios[3] * NORM24]
+    [
+        ratios[0] * NORM13,
+        ratios[1] * NORM24,
+        ratios[2] * NORM13,
+        ratios[3] * NORM24,
+    ]
 }
 
 #[derive(PartialEq, Eq, Hash, Clone)]
@@ -1999,7 +2115,11 @@ pub struct AtlasState<Backend> {
 
 impl<Backend> AtlasState<Backend> {
     pub fn new(backend: Backend) -> Self {
-        Self { tiles_by_key: FxHashMap::default(), glyphs_invalidated: AtlasInvalidationFlag::default(), backend }
+        Self {
+            tiles_by_key: FxHashMap::default(),
+            glyphs_invalidated: AtlasInvalidationFlag::default(),
+            backend,
+        }
     }
 
     pub fn glyphs_invalidated_flag(&self) -> AtlasInvalidationFlag {
@@ -2029,7 +2149,11 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
         key: AtlasKey,
         build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
     ) -> Result<Option<AtlasTile>> {
-        let entry = self.get_or_insert_entry(key, || Ok(build()?.map(|(size, bytes)| (size, bytes, None))))?;
+        let entry =
+            self.get_or_insert_entry(
+                key,
+                || Ok(build()?.map(|(size, bytes)| (size, bytes, None))),
+            )?;
         Ok(entry.map(|entry| entry.tile))
     }
 
@@ -2056,7 +2180,9 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
                     return Ok(None);
                 };
                 let is_image = matches!(entry.key(), AtlasKey::Image(_));
-                let tile = self.backend.insert(entry.key().texture_kind(), is_image, size, &bytes)?;
+                let tile =
+                    self.backend
+                        .insert(entry.key().texture_kind(), is_image, size, &bytes)?;
                 Ok(Some(*entry.insert(AtlasEntry { tile, svg_size })))
             }
         }
@@ -2105,7 +2231,10 @@ impl Default for HeadlessAtlas {
     fn default() -> Self {
         let state = AtlasState::default();
         let glyphs_invalidated = state.glyphs_invalidated_flag();
-        Self { state: parking_lot::Mutex::new(state), glyphs_invalidated }
+        Self {
+            state: parking_lot::Mutex::new(state),
+            glyphs_invalidated,
+        }
     }
 }
 
@@ -2125,7 +2254,10 @@ impl AtlasBackend for HeadlessAtlasBackend {
         _bytes: &[u8],
     ) -> Result<AtlasTile> {
         self.next_id += 1;
-        let texture_id = AtlasTextureId { index: self.next_id, kind };
+        let texture_id = AtlasTextureId {
+            index: self.next_id,
+            kind,
+        };
         self.next_id += 1;
         let tile_id = self.next_id;
         let bytes_per_pixel = match kind {
@@ -2140,7 +2272,10 @@ impl AtlasBackend for HeadlessAtlasBackend {
             texture_id,
             tile_id: TileId(tile_id),
             padding: 0,
-            bounds: Bounds { origin: Point::default(), size },
+            bounds: Bounds {
+                origin: Point::default(),
+                size,
+            },
         })
     }
 
@@ -2200,7 +2335,10 @@ pub struct AtlasTextureList<T> {
 
 impl<T> Default for AtlasTextureList<T> {
     fn default() -> Self {
-        Self { textures: Vec::default(), free_list: Vec::default() }
+        Self {
+            textures: Vec::default(),
+            free_list: Vec::default(),
+        }
     }
 }
 
@@ -2234,12 +2372,19 @@ pub struct PlatformInputHandler {
 
 #[expect(missing_docs)]
 #[cfg_attr(
-    all(any(target_os = "linux", target_os = "freebsd"), not(any(feature = "x11", feature = "wayland"))),
+    all(
+        any(target_os = "linux", target_os = "freebsd"),
+        not(any(feature = "x11", feature = "wayland"))
+    ),
     allow(dead_code)
 )]
 impl PlatformInputHandler {
     pub fn new(cx: AsyncWindowContext, handler: Box<dyn InputHandler>) -> Self {
-        Self { cx, handler, focus_id: None }
+        Self {
+            cx,
+            handler,
+            focus_id: None,
+        }
     }
 
     pub(crate) fn with_focus(mut self, focus_id: crate::FocusId) -> Self {
@@ -2256,23 +2401,46 @@ impl PlatformInputHandler {
     }
 
     pub fn selected_text_range(&mut self, ignore_disabled_input: bool) -> Option<UTF16Selection> {
-        self.cx.update(|window, cx| self.handler.selected_text_range(ignore_disabled_input, window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| {
+                self.handler
+                    .selected_text_range(ignore_disabled_input, window, cx)
+            })
+            .ok()
+            .flatten()
     }
 
     #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub fn marked_text_range(&mut self) -> Option<Range<usize>> {
-        self.cx.update(|window, cx| self.handler.marked_text_range(window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.marked_text_range(window, cx))
+            .ok()
+            .flatten()
     }
 
-    #[cfg_attr(any(target_os = "linux", target_os = "freebsd", target_os = "windows"), allow(dead_code))]
-    pub fn text_for_range(&mut self, range_utf16: Range<usize>, adjusted: &mut Option<Range<usize>>) -> Option<String> {
-        self.cx.update(|window, cx| self.handler.text_for_range(range_utf16, adjusted, window, cx)).ok().flatten()
+    #[cfg_attr(
+        any(target_os = "linux", target_os = "freebsd", target_os = "windows"),
+        allow(dead_code)
+    )]
+    pub fn text_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        adjusted: &mut Option<Range<usize>>,
+    ) -> Option<String> {
+        self.cx
+            .update(|window, cx| {
+                self.handler
+                    .text_for_range(range_utf16, adjusted, window, cx)
+            })
+            .ok()
+            .flatten()
     }
 
     pub fn replace_text_in_range(&mut self, replacement_range: Option<Range<usize>>, text: &str) {
         self.cx
             .update(|window, cx| {
-                self.handler.replace_text_in_range(replacement_range, text, window, cx);
+                self.handler
+                    .replace_text_in_range(replacement_range, text, window, cx);
             })
             .ok();
     }
@@ -2285,27 +2453,43 @@ impl PlatformInputHandler {
     ) {
         self.cx
             .update(|window, cx| {
-                self.handler.replace_and_mark_text_in_range(range_utf16, new_text, new_selected_range, window, cx)
+                self.handler.replace_and_mark_text_in_range(
+                    range_utf16,
+                    new_text,
+                    new_selected_range,
+                    window,
+                    cx,
+                )
             })
             .ok();
     }
 
     #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub fn unmark_text(&mut self) {
-        self.cx.update(|window, cx| self.handler.unmark_text(window, cx)).ok();
+        self.cx
+            .update(|window, cx| self.handler.unmark_text(window, cx))
+            .ok();
     }
 
     pub fn paste(&mut self, item: ClipboardItem) {
-        self.cx.update(|window, cx| self.handler.paste(item, window, cx)).ok();
+        self.cx
+            .update(|window, cx| self.handler.paste(item, window, cx))
+            .ok();
     }
 
     pub fn bounds_for_range(&mut self, range_utf16: Range<usize>) -> Option<Bounds<Pixels>> {
-        self.cx.update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx))
+            .ok()
+            .flatten()
     }
 
     pub fn selection_bounds_for_range(&mut self, range_utf16: Range<usize>) -> Vec<Bounds<Pixels>> {
         self.cx
-            .update(|window, cx| self.handler.selection_bounds_for_range(range_utf16, window, cx))
+            .update(|window, cx| {
+                self.handler
+                    .selection_bounds_for_range(range_utf16, window, cx)
+            })
             .unwrap_or_default()
     }
 
@@ -2350,7 +2534,11 @@ impl PlatformInputHandler {
             bounds_for_range(line_start..line_start)
         } else {
             // No active composition — use the selection endpoint.
-            let offset = if selection.reversed { selection.range.start } else { selection.range.end };
+            let offset = if selection.reversed {
+                selection.range.start
+            } else {
+                selection.range.end
+            };
             bounds_for_range(offset..offset)
         }
     }
@@ -2366,27 +2554,43 @@ impl PlatformInputHandler {
     pub fn ime_candidate_bounds(&mut self) -> Option<Bounds<Pixels>> {
         let marked_range = self.marked_text_range();
         let selection = self.selected_text_range(true)?;
-        Self::compute_ime_candidate_bounds(marked_range, &selection, |range| self.bounds_for_range(range))
+        Self::compute_ime_candidate_bounds(marked_range, &selection, |range| {
+            self.bounds_for_range(range)
+        })
     }
 
     #[allow(unused)]
     pub fn character_index_for_point(&mut self, point: Point<Pixels>) -> Option<usize> {
-        self.cx.update(|window, cx| self.handler.character_index_for_point(point, window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.character_index_for_point(point, window, cx))
+            .ok()
+            .flatten()
     }
 
     /// See [`InputHandler::set_selected_text_range`].
     pub fn set_selected_text_range(&mut self, range_utf16: Range<usize>) {
-        self.cx.update(|window, cx| self.handler.set_selected_text_range(range_utf16, window, cx)).ok();
+        self.cx
+            .update(|window, cx| {
+                self.handler
+                    .set_selected_text_range(range_utf16, window, cx)
+            })
+            .ok();
     }
 
     /// See [`InputHandler::element_bounds`].
     pub fn element_bounds(&mut self) -> Option<Bounds<Pixels>> {
-        self.cx.update(|window, cx| self.handler.element_bounds(window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.element_bounds(window, cx))
+            .ok()
+            .flatten()
     }
 
     /// See [`InputHandler::text_length_utf16`].
     pub fn text_length_utf16(&mut self) -> Option<usize> {
-        self.cx.update(|window, cx| self.handler.text_length_utf16(window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.text_length_utf16(window, cx))
+            .ok()
+            .flatten()
     }
 
     #[allow(dead_code)]
@@ -2396,7 +2600,9 @@ impl PlatformInputHandler {
 
     #[allow(dead_code)]
     pub fn query_accepts_text_input(&mut self) -> bool {
-        self.cx.update(|window, cx| self.handler.accepts_text_input(window, cx)).unwrap_or(true)
+        self.cx
+            .update(|window, cx| self.handler.accepts_text_input(window, cx))
+            .unwrap_or(true)
     }
 
     /// Checks eligibility against the current focus, including before the next frame is drawn.
@@ -2407,7 +2613,8 @@ impl PlatformInputHandler {
         let focus_id = self.focus_id;
         self.cx
             .update(|window, cx| {
-                focus_id.is_some_and(|id| id.is_focused(window)) && self.handler.accepts_text_input(window, cx)
+                focus_id.is_some_and(|id| id.is_focused(window))
+                    && self.handler.accepts_text_input(window, cx)
             })
             .unwrap_or(false)
     }
@@ -2431,7 +2638,9 @@ impl PlatformInputHandler {
     fn prefers_ime(&mut self, keystroke: Option<&Keystroke>) -> bool {
         self.cx
             .update(|window, cx| {
-                if window.has_pending_keystrokes() || !self.handler.prefers_ime_for_printable_keys(window, cx) {
+                if window.has_pending_keystrokes()
+                    || !self.handler.prefers_ime_for_printable_keys(window, cx)
+                {
                     return false;
                 }
                 let Some(key) = keystroke else {
@@ -2442,20 +2651,30 @@ impl PlatformInputHandler {
                 if self.focus_id.is_some_and(|id| !id.is_focused(window)) {
                     return false;
                 }
-                let (bindings, _) = cx.keymap.borrow().bindings_for_input(&[key], &window.context_stack());
+                let (bindings, _) = cx
+                    .keymap
+                    .borrow()
+                    .bindings_for_input(&[key], &window.context_stack());
                 bindings.is_empty()
             })
             .unwrap_or(false)
     }
 
     /// See [`InputHandler::text_input_configuration`].
-    pub fn text_input_configuration(&mut self, window: &mut Window, cx: &mut App) -> TextInputConfiguration {
+    pub fn text_input_configuration(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> TextInputConfiguration {
         self.handler.text_input_configuration(window, cx)
     }
 
     /// See [`InputHandler::text_input_editable_range`].
     pub fn text_input_editable_range(&mut self) -> Option<Range<usize>> {
-        self.cx.update(|window, cx| self.handler.text_input_editable_range(window, cx)).ok().flatten()
+        self.cx
+            .update(|window, cx| self.handler.text_input_editable_range(window, cx))
+            .ok()
+            .flatten()
     }
 }
 
@@ -2577,7 +2796,12 @@ pub trait InputHandler: 'static {
     /// Get the character offset for the given point in terms of UTF16 characters
     ///
     /// Corresponds to [characterIndexForPoint:](https://developer.apple.com/documentation/appkit/nstextinputclient/characterindex(for:))
-    fn character_index_for_point(&mut self, point: Point<Pixels>, window: &mut Window, cx: &mut App) -> Option<usize>;
+    fn character_index_for_point(
+        &mut self,
+        point: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<usize>;
 
     /// Set the range of the user's currently selected text.
     ///
@@ -2588,7 +2812,13 @@ pub trait InputHandler: 'static {
     /// Android `InputConnection.setSelection`).
     ///
     /// range_utf16 is in terms of UTF-16 characters, from 0 to the length of the document
-    fn set_selected_text_range(&mut self, _range_utf16: Range<usize>, _window: &mut Window, _cx: &mut App) {}
+    fn set_selected_text_range(
+        &mut self,
+        _range_utf16: Range<usize>,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) {
+    }
 
     /// Get the bounds of the focused text element in window coordinates, if known.
     ///
@@ -2629,7 +2859,11 @@ pub trait InputHandler: 'static {
     /// when it cannot (a selection spanning a region boundary), platforms
     /// degrade the mirrored IME context rather than widening the range.
     /// `None` places no bound.
-    fn text_input_editable_range(&mut self, _window: &mut Window, _cx: &mut App) -> Option<Range<usize>> {
+    fn text_input_editable_range(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> Option<Range<usize>> {
         None
     }
 
@@ -2650,7 +2884,11 @@ pub trait InputHandler: 'static {
     /// GPUI re-queries this every frame and forwards it to the platform window
     /// only when it changes, so implementations must be cheap and may vary the
     /// result with application state (e.g. with the cursor's position).
-    fn text_input_configuration(&mut self, _window: &mut Window, _cx: &mut App) -> TextInputConfiguration {
+    fn text_input_configuration(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> TextInputConfiguration {
         TextInputConfiguration::default()
     }
 }
@@ -2812,7 +3050,10 @@ pub struct WindowOptions {
 /// The variables that can be configured when creating a new window
 #[derive(Debug)]
 #[cfg_attr(
-    all(any(target_os = "linux", target_os = "freebsd"), not(any(feature = "x11", feature = "wayland"))),
+    all(
+        any(target_os = "linux", target_os = "freebsd"),
+        not(any(feature = "x11", feature = "wayland"))
+    ),
     allow(dead_code)
 )]
 #[allow(missing_docs)]
@@ -2834,7 +3075,10 @@ pub struct WindowParams {
     pub is_movable: bool,
 
     /// Whether the application owns dragging of the (custom) titlebar (macOS only)
-    #[cfg_attr(any(target_os = "linux", target_os = "freebsd", target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(
+        any(target_os = "linux", target_os = "freebsd", target_os = "windows"),
+        allow(dead_code)
+    )]
     pub app_owns_titlebar_drag: bool,
 
     /// Whether the window should be resizable by the user
@@ -2845,7 +3089,10 @@ pub struct WindowParams {
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
     pub is_minimizable: bool,
 
-    #[cfg_attr(any(target_os = "linux", target_os = "freebsd", target_os = "windows"), allow(dead_code))]
+    #[cfg_attr(
+        any(target_os = "linux", target_os = "freebsd", target_os = "windows"),
+        allow(dead_code)
+    )]
     pub focus: bool,
 
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
@@ -3130,7 +3377,9 @@ impl From<&str> for PromptButton {
 }
 
 /// The style of the cursor (pointer)
-#[derive(Copy, Clone, Default, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, EnumIter)]
+#[derive(
+    Copy, Clone, Default, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, EnumIter,
+)]
 pub enum CursorStyle {
     /// The default cursor
     #[default]
@@ -3249,7 +3498,9 @@ impl std::fmt::Display for ClipboardReadError {
             Self::Denied(message) => {
                 write!(formatter, "clipboard access was denied: {message}")
             }
-            Self::UnsupportedContent => formatter.write_str("the clipboard contents are unsupported"),
+            Self::UnsupportedContent => {
+                formatter.write_str("the clipboard contents are unsupported")
+            }
         }
     }
 }
@@ -3270,22 +3521,35 @@ pub enum ClipboardEntry {
 impl ClipboardItem {
     /// Create a new ClipboardItem::String with no associated metadata
     pub fn new_string(text: String) -> Self {
-        Self { entries: vec![ClipboardEntry::String(ClipboardString::new(text))] }
+        Self {
+            entries: vec![ClipboardEntry::String(ClipboardString::new(text))],
+        }
     }
 
     /// Create a new ClipboardItem::String with the given text and associated metadata
     pub fn new_string_with_metadata(text: String, metadata: String) -> Self {
-        Self { entries: vec![ClipboardEntry::String(ClipboardString { text, metadata: Some(metadata) })] }
+        Self {
+            entries: vec![ClipboardEntry::String(ClipboardString {
+                text,
+                metadata: Some(metadata),
+            })],
+        }
     }
 
     /// Create a new ClipboardItem::String with the given text and associated metadata
     pub fn new_string_with_json_metadata<T: Serialize>(text: String, metadata: T) -> Self {
-        Self { entries: vec![ClipboardEntry::String(ClipboardString::new(text).with_json_metadata(metadata))] }
+        Self {
+            entries: vec![ClipboardEntry::String(
+                ClipboardString::new(text).with_json_metadata(metadata),
+            )],
+        }
     }
 
     /// Create a new ClipboardItem::Image with the given image with no associated metadata
     pub fn new_image(image: &Image) -> Self {
-        Self { entries: vec![ClipboardEntry::Image(image.clone())] }
+        Self {
+            entries: vec![ClipboardEntry::Image(image.clone())],
+        }
     }
 
     /// Concatenates together all the ClipboardString entries in the item.
@@ -3310,7 +3574,11 @@ impl ClipboardItem {
             }
         }
 
-        if !answer.is_empty() { Some(answer) } else { None }
+        if !answer.is_empty() {
+            Some(answer)
+        } else {
+            None
+        }
     }
 
     /// If this item is one ClipboardEntry::String, returns its metadata.
@@ -3355,7 +3623,9 @@ impl From<Image> for ClipboardEntry {
 
 impl From<ClipboardEntry> for ClipboardItem {
     fn from(value: ClipboardEntry) -> Self {
-        Self { entries: vec![value] }
+        Self {
+            entries: vec![value],
+        }
     }
 }
 
@@ -3383,7 +3653,10 @@ pub struct ClipboardString {
 impl ClipboardString {
     /// Create a new clipboard string with the given text
     pub fn new(text: String) -> Self {
-        Self { text, metadata: None }
+        Self {
+            text,
+            metadata: None,
+        }
     }
 
     /// Return a new clipboard item with the metadata replaced by the given metadata,
@@ -3408,7 +3681,9 @@ impl ClipboardString {
     where
         T: for<'a> Deserialize<'a>,
     {
-        self.metadata.as_ref().and_then(|m| serde_json::from_str(m).ok())
+        self.metadata
+            .as_ref()
+            .and_then(|m| serde_json::from_str(m).ok())
     }
 
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
@@ -3422,7 +3697,10 @@ impl ClipboardString {
 
 impl From<String> for ClipboardString {
     fn from(value: String) -> Self {
-        Self { text: value, metadata: None }
+        Self {
+            text: value,
+            metadata: None,
+        }
     }
 }
 
@@ -3430,7 +3708,10 @@ impl From<String> for ClipboardString {
 mod atlas_tests {
     use super::*;
 
-    const TILE_SIZE: Size<DevicePixels> = Size { width: DevicePixels(1), height: DevicePixels(1) };
+    const TILE_SIZE: Size<DevicePixels> = Size {
+        width: DevicePixels(1),
+        height: DevicePixels(1),
+    };
 
     #[derive(Default)]
     struct RecordingAtlasBackend {
@@ -3455,7 +3736,10 @@ mod atlas_tests {
                 texture_id: AtlasTextureId { index: 0, kind },
                 tile_id: TileId(self.insert_calls),
                 padding: 0,
-                bounds: Bounds { origin: Point::default(), size },
+                bounds: Bounds {
+                    origin: Point::default(),
+                    size,
+                },
             })
         }
 
@@ -3469,7 +3753,10 @@ mod atlas_tests {
     }
 
     fn image_key(image_id: usize) -> AtlasKey {
-        AtlasKey::Image(RenderImageParams { image_id: crate::ImageId(image_id), frame_index: 0 })
+        AtlasKey::Image(RenderImageParams {
+            image_id: crate::ImageId(image_id),
+            frame_index: 0,
+        })
     }
 
     fn build_tile() -> Result<Option<(Size<DevicePixels>, Cow<'static, [u8]>)>> {
@@ -3481,7 +3768,10 @@ mod atlas_tests {
         let mut state = AtlasState::new(RecordingAtlasBackend::default());
         let key = image_key(1);
 
-        assert_eq!(state.get_or_insert_with(key.clone(), &mut || Ok(None))?, None);
+        assert_eq!(
+            state.get_or_insert_with(key.clone(), &mut || Ok(None))?,
+            None
+        );
         state
             .get_or_insert_with(key.clone(), &mut || anyhow::bail!("builder failed"))
             .expect_err("builder error should propagate");
@@ -3489,14 +3779,20 @@ mod atlas_tests {
         assert_eq!(state.backend.insert_calls, 0);
 
         state.backend.fail_next_insert = true;
-        state.get_or_insert_with(key.clone(), &mut build_tile).expect_err("backend error should propagate");
+        state
+            .get_or_insert_with(key.clone(), &mut build_tile)
+            .expect_err("backend error should propagate");
         assert!(!state.contains(&key));
         assert_eq!(state.backend.insert_calls, 1);
 
-        let tile = state.get_or_insert_with(key.clone(), &mut build_tile)?.context("builder should produce a tile")?;
+        let tile = state
+            .get_or_insert_with(key.clone(), &mut build_tile)?
+            .context("builder should produce a tile")?;
         assert_eq!(tile.texture_id.kind, key.texture_kind());
         assert_eq!(
-            state.get_or_insert_with(key.clone(), &mut || { anyhow::bail!("cache hit must not call the builder") })?,
+            state.get_or_insert_with(key.clone(), &mut || {
+                anyhow::bail!("cache hit must not call the builder")
+            })?,
             Some(tile)
         );
         assert!(state.contains(&key));
@@ -3509,8 +3805,12 @@ mod atlas_tests {
         let mut state = AtlasState::new(RecordingAtlasBackend::default());
         let key = image_key(1);
         let other_key = image_key(2);
-        let tile = state.get_or_insert_with(key.clone(), &mut build_tile)?.context("builder should produce a tile")?;
-        state.get_or_insert_with(other_key.clone(), &mut build_tile)?.context("builder should produce another tile")?;
+        let tile = state
+            .get_or_insert_with(key.clone(), &mut build_tile)?
+            .context("builder should produce a tile")?;
+        state
+            .get_or_insert_with(other_key.clone(), &mut build_tile)?
+            .context("builder should produce another tile")?;
 
         state.remove(&key);
         state.remove(&key);
@@ -3532,11 +3832,15 @@ mod atlas_tests {
         let key_one = image_key(1);
         let key_two = image_key(2);
         let key_three = image_key(3);
-        let tile_one =
-            state.get_or_insert_with(key_one.clone(), &mut build_tile)?.context("builder should produce a tile")?;
-        state.get_or_insert_with(key_two.clone(), &mut build_tile)?.context("builder should produce a tile")?;
-        let tile_three =
-            state.get_or_insert_with(key_three.clone(), &mut build_tile)?.context("builder should produce a tile")?;
+        let tile_one = state
+            .get_or_insert_with(key_one.clone(), &mut build_tile)?
+            .context("builder should produce a tile")?;
+        state
+            .get_or_insert_with(key_two.clone(), &mut build_tile)?
+            .context("builder should produce a tile")?;
+        let tile_three = state
+            .get_or_insert_with(key_three.clone(), &mut build_tile)?
+            .context("builder should produce a tile")?;
 
         state.remove_where(|key| match key {
             AtlasKey::Image(params) => params.image_id.0 % 2 == 1,
@@ -3603,11 +3907,18 @@ mod frame_signal_tests {
     #[test]
     fn coalesced_signals_retain_the_earliest_until_drained() {
         for (first_source, later_source) in [
-            (FrameRequestSource::NativeCallback, FrameRequestSource::LocalSchedule),
-            (FrameRequestSource::LocalSchedule, FrameRequestSource::NativeCallback),
+            (
+                FrameRequestSource::NativeCallback,
+                FrameRequestSource::LocalSchedule,
+            ),
+            (
+                FrameRequestSource::LocalSchedule,
+                FrameRequestSource::NativeCallback,
+            ),
         ] {
             let signal = PlatformFrameSignal::new();
-            let first = PlatformFrameSignal::capture(Instant::now).expect("profiling captures requests");
+            let first =
+                PlatformFrameSignal::capture(Instant::now).expect("profiling captures requests");
             assert_eq!(signal.take(), None);
             signal.record(first + Duration::from_millis(16), later_source);
             signal.record(first, first_source);
@@ -3640,8 +3951,14 @@ mod tests {
 
     #[test]
     fn test_refresh_interval_from_hz() {
-        assert_eq!(refresh_interval_from_hz(50.0), Some(Duration::from_millis(20)));
-        assert_eq!(refresh_interval_from_hz(120.0), Some(Duration::from_secs(1) / 120));
+        assert_eq!(
+            refresh_interval_from_hz(50.0),
+            Some(Duration::from_millis(20))
+        );
+        assert_eq!(
+            refresh_interval_from_hz(120.0),
+            Some(Duration::from_secs(1) / 120)
+        );
         for unknown in [0.0, -60.0, f64::NAN, f64::INFINITY] {
             assert_eq!(refresh_interval_from_hz(unknown), None);
         }
@@ -3650,7 +3967,14 @@ mod tests {
     #[test]
     fn test_window_button_layout_parse_standard() {
         let layout = WindowButtonLayout::parse("close,minimize:maximize").unwrap();
-        assert_eq!(layout.left, [Some(WindowButton::Close), Some(WindowButton::Minimize), None]);
+        assert_eq!(
+            layout.left,
+            [
+                Some(WindowButton::Close),
+                Some(WindowButton::Minimize),
+                None
+            ]
+        );
         assert_eq!(layout.right, [Some(WindowButton::Maximize), None, None]);
     }
 
@@ -3660,7 +3984,11 @@ mod tests {
         assert_eq!(layout.left, [None, None, None]);
         assert_eq!(
             layout.right,
-            [Some(WindowButton::Minimize), Some(WindowButton::Maximize), Some(WindowButton::Close)]
+            [
+                Some(WindowButton::Minimize),
+                Some(WindowButton::Maximize),
+                Some(WindowButton::Close)
+            ]
         );
     }
 
@@ -3669,7 +3997,11 @@ mod tests {
         let layout = WindowButtonLayout::parse("close,minimize,maximize:").unwrap();
         assert_eq!(
             layout.left,
-            [Some(WindowButton::Close), Some(WindowButton::Minimize), Some(WindowButton::Maximize)]
+            [
+                Some(WindowButton::Close),
+                Some(WindowButton::Minimize),
+                Some(WindowButton::Maximize)
+            ]
         );
         assert_eq!(layout.right, [None, None, None]);
     }
@@ -3677,7 +4009,14 @@ mod tests {
     #[test]
     fn test_window_button_layout_parse_with_whitespace() {
         let layout = WindowButtonLayout::parse(" close , minimize : maximize ").unwrap();
-        assert_eq!(layout.left, [Some(WindowButton::Close), Some(WindowButton::Minimize), None]);
+        assert_eq!(
+            layout.left,
+            [
+                Some(WindowButton::Close),
+                Some(WindowButton::Minimize),
+                None
+            ]
+        );
         assert_eq!(layout.right, [Some(WindowButton::Maximize), None, None]);
     }
 
@@ -3698,14 +4037,28 @@ mod tests {
     #[test]
     fn test_window_button_layout_parse_invalid_buttons() {
         let layout = WindowButtonLayout::parse("close,invalid,minimize:maximize,foo").unwrap();
-        assert_eq!(layout.left, [Some(WindowButton::Close), Some(WindowButton::Minimize), None]);
+        assert_eq!(
+            layout.left,
+            [
+                Some(WindowButton::Close),
+                Some(WindowButton::Minimize),
+                None
+            ]
+        );
         assert_eq!(layout.right, [Some(WindowButton::Maximize), None, None]);
     }
 
     #[test]
     fn test_window_button_layout_parse_deduplicates_same_side_buttons() {
         let layout = WindowButtonLayout::parse("close,close,minimize").unwrap();
-        assert_eq!(layout.right, [Some(WindowButton::Close), Some(WindowButton::Minimize), None]);
+        assert_eq!(
+            layout.right,
+            [
+                Some(WindowButton::Close),
+                Some(WindowButton::Minimize),
+                None
+            ]
+        );
         assert_eq!(layout.format(), ":close,minimize");
     }
 
@@ -3713,10 +4066,22 @@ mod tests {
     fn test_window_button_layout_parse_deduplicates_buttons_across_sides() {
         let layout = WindowButtonLayout::parse("close:maximize,close,minimize").unwrap();
         assert_eq!(layout.left, [Some(WindowButton::Close), None, None]);
-        assert_eq!(layout.right, [Some(WindowButton::Maximize), Some(WindowButton::Minimize), None]);
+        assert_eq!(
+            layout.right,
+            [
+                Some(WindowButton::Maximize),
+                Some(WindowButton::Minimize),
+                None
+            ]
+        );
 
-        let button_ids: Vec<_> =
-            layout.left.iter().chain(layout.right.iter()).flatten().map(WindowButton::id).collect();
+        let button_ids: Vec<_> = layout
+            .left
+            .iter()
+            .chain(layout.right.iter())
+            .flatten()
+            .map(WindowButton::id)
+            .collect();
         let unique_button_ids = button_ids.iter().copied().collect::<FxHashSet<_>>();
         assert_eq!(unique_button_ids.len(), button_ids.len());
         assert_eq!(layout.format(), "close:maximize,minimize");
@@ -3738,7 +4103,14 @@ mod tests {
 
     #[test]
     fn test_window_button_layout_round_trip() {
-        let cases = ["close:minimize,maximize", "minimize,maximize,close:", ":close", "close:", "close:maximize", ":"];
+        let cases = [
+            "close:minimize,maximize",
+            "minimize,maximize,close:",
+            ":close",
+            "close:",
+            "close:maximize",
+            ":",
+        ];
 
         for case in cases {
             let layout = WindowButtonLayout::parse(case).unwrap();
@@ -3752,7 +4124,11 @@ mod tests {
         assert_eq!(layout.left, [None, None, None]);
         assert_eq!(
             layout.right,
-            [Some(WindowButton::Minimize), Some(WindowButton::Maximize), Some(WindowButton::Close)]
+            [
+                Some(WindowButton::Minimize),
+                Some(WindowButton::Maximize),
+                Some(WindowButton::Close)
+            ]
         );
 
         let round_tripped = WindowButtonLayout::parse(&layout.format()).unwrap();

@@ -610,7 +610,7 @@ release:
 # Every crate of maynard that filemar's Cargo.lock names (gpui, gpui_platform, gpui_color_dialog and their
 # dependencies, for all targets). A crate GPUI starts to depend on fails filemar's build with "no matching package";
 # add it here.
-MAYNARD_CRATES := crates/bench_metrics crates/gpui crates/gpui_color_dialog crates/gpui_macros crates/gpui_platform \
+MAYNARD_CRATES := crates/bench_metrics crates/gpui crates/gpui_color_dialog crates/gpui_focus crates/gpui_macros crates/gpui_platform \
     crates/gpui_platform_apple crates/gpui_platform_ios crates/gpui_platform_linux crates/gpui_platform_macos \
     crates/gpui_platform_web crates/gpui_platform_windows crates/gpui_popup crates/gpui_popup_menu \
     crates/gpui_renderer_d3d11 crates/gpui_renderer_metal crates/gpui_renderer_wgpu crates/gpui_scheduler crates/gpui_scroll_area \

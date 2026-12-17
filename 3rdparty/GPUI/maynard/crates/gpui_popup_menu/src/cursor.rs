@@ -55,18 +55,30 @@ pub struct Rows {
 impl Rows {
     /// `count` rows, `page` of them in a page move (see [`page_rows`]), the cursor stopping at either end.
     pub fn new(count: usize, page: usize) -> Rows {
-        Rows { count, page: page.max(1), wrap: false }
+        Rows {
+            count,
+            page: page.max(1),
+            wrap: false,
+        }
     }
 
     /// `count` rows, `page` of them in a page move, Up and Down going around at either end (menus).
     pub fn wrapping(count: usize, page: usize) -> Rows {
-        Rows { wrap: true, ..Rows::new(count, page) }
+        Rows {
+            wrap: true,
+            ..Rows::new(count, page)
+        }
     }
 
     /// The row the cursor moves to from `current` (`None`: no row yet, then Down goes to the first row and Up to the
     /// last one). Rows `selectable` rejects (separators, headers) are passed over. `None` when no row can take the
     /// cursor; a move that would leave a list that does not wrap keeps the current row.
-    pub fn target(self, current: Option<usize>, mv: Move, selectable: impl Fn(usize) -> bool) -> Option<usize> {
+    pub fn target(
+        self,
+        current: Option<usize>,
+        mv: Move,
+        selectable: impl Fn(usize) -> bool,
+    ) -> Option<usize> {
         let n = self.count;
         if n == 0 {
             return None;
@@ -101,7 +113,12 @@ impl Rows {
     }
 
     /// The first selectable row from `start` on in one direction (around the end when the list wraps).
-    fn seek(self, start: usize, forward: bool, selectable: &impl Fn(usize) -> bool) -> Option<usize> {
+    fn seek(
+        self,
+        start: usize,
+        forward: bool,
+        selectable: &impl Fn(usize) -> bool,
+    ) -> Option<usize> {
         let n = self.count;
         let steps = if self.wrap {
             n
@@ -110,7 +127,15 @@ impl Rows {
         } else {
             start + 1
         };
-        (0..steps).map(|k| if forward { (start + k) % n } else { (start + n - k) % n }).find(|&i| selectable(i))
+        (0..steps)
+            .map(|k| {
+                if forward {
+                    (start + k) % n
+                } else {
+                    (start + n - k) % n
+                }
+            })
+            .find(|&i| selectable(i))
     }
 }
 
@@ -128,7 +153,9 @@ mod tests {
 
     #[test]
     fn keys_without_modifiers_move_the_cursor() {
-        let mv = |key: &'static str| Move::of_keystroke(&Keystroke::parse(key).expect("a valid keystroke"));
+        let mv = |key: &'static str| {
+            Move::of_keystroke(&Keystroke::parse(key).expect("a valid keystroke"))
+        };
         assert_eq!(mv("down"), Some(Move::Next));
         assert_eq!(mv("pageup"), Some(Move::PagePrev));
         assert_eq!(mv("end"), Some(Move::Last));

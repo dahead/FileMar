@@ -4,9 +4,10 @@ use std::ptr;
 use windows::{
     Win32::{
         Graphics::Imaging::{
-            CLSID_WICImagingFactory, GUID_ContainerFormatGif, GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA,
-            IWICImagingFactory, IWICMetadataQueryReader, IWICPixelFormatInfo, WICBitmapEncoderNoCache,
-            WICConvertBitmapSource, WICDecodeMetadataCacheOnDemand,
+            CLSID_WICImagingFactory, GUID_ContainerFormatGif, GUID_ContainerFormatPng,
+            GUID_WICPixelFormat32bppBGRA, IWICImagingFactory, IWICMetadataQueryReader,
+            IWICPixelFormatInfo, WICBitmapEncoderNoCache, WICConvertBitmapSource,
+            WICDecodeMetadataCacheOnDemand,
         },
         System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, StructuredStorage::PROPVARIANT},
         UI::Shell::{IStream_Read, IStream_Reset, IStream_Size, SHCreateMemStream},
@@ -16,9 +17,14 @@ use windows::{
 
 /// Encodes the first frame with the WIC codecs installed on this machine.
 pub(crate) fn convert_to_png(bytes: &[u8], limits: ImageDecodeLimits) -> Result<Vec<u8>> {
-    let ImageDecodeLimits { max_image_bytes, max_frame_bytes } = limits;
+    let ImageDecodeLimits {
+        max_image_bytes,
+        max_frame_bytes,
+    } = limits;
     ensure!(
-        !bytes.is_empty() && bytes.len() as u64 <= max_image_bytes && u32::try_from(bytes.len()).is_ok(),
+        !bytes.is_empty()
+            && bytes.len() as u64 <= max_image_bytes
+            && u32::try_from(bytes.len()).is_ok(),
         "invalid clipboard image length"
     );
 
@@ -26,18 +32,28 @@ pub(crate) fn convert_to_png(bytes: &[u8], limits: ImageDecodeLimits) -> Result<
     // stay in this apartment. SHCreateMemStream copies the bounded input, and the
     // streams outlive their codecs. Null vendor pointers allow WIC codec selection.
     unsafe {
-        let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let factory: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
         let input = SHCreateMemStream(Some(bytes)).context("creating WIC input stream")?;
-        let decoder = factory.CreateDecoderFromStream(&input, ptr::null(), WICDecodeMetadataCacheOnDemand)?;
+        let decoder =
+            factory.CreateDecoderFromStream(&input, ptr::null(), WICDecodeMetadataCacheOnDemand)?;
         let frame = decoder.GetFrame(0)?;
         let (mut width, mut height) = (0, 0);
         frame.GetSize(&mut width, &mut height)?;
         let gif = decoder.GetContainerFormat()? == GUID_ContainerFormatGif;
-        let limit = if gif || decoder.GetFrameCount()? > 1 { max_frame_bytes } else { max_image_bytes };
-        let info: IWICPixelFormatInfo = factory.CreateComponentInfo(&frame.GetPixelFormat()?)?.cast()?;
+        let limit = if gif || decoder.GetFrameCount()? > 1 {
+            max_frame_bytes
+        } else {
+            max_image_bytes
+        };
+        let info: IWICPixelFormatInfo = factory
+            .CreateComponentInfo(&frame.GetPixelFormat()?)?
+            .cast()?;
         let pixel_bytes = info.GetBitsPerPixel()?.div_ceil(8).max(4);
         ensure!(
-            width > 0 && height > 0 && u64::from(width) * u64::from(height) <= limit / u64::from(pixel_bytes),
+            width > 0
+                && height > 0
+                && u64::from(width) * u64::from(height) <= limit / u64::from(pixel_bytes),
             "clipboard image exceeds the decode limit"
         );
 
@@ -61,7 +77,10 @@ pub(crate) fn convert_to_png(bytes: &[u8], limits: ImageDecodeLimits) -> Result<
             "invalid GIF frame bounds"
         );
         let area = u64::from(canvas_width) * u64::from(canvas_height);
-        ensure!(area <= limit / 4, "clipboard canvas exceeds the decode limit");
+        ensure!(
+            area <= limit / 4,
+            "clipboard canvas exceeds the decode limit"
+        );
 
         let source = WICConvertBitmapSource(&GUID_WICPixelFormat32bppBGRA, &frame)?;
         let output = SHCreateMemStream(None).context("creating PNG output stream")?;
@@ -74,7 +93,10 @@ pub(crate) fn convert_to_png(bytes: &[u8], limits: ImageDecodeLimits) -> Result<
         destination.SetSize(canvas_width, canvas_height)?;
         let mut format = GUID_WICPixelFormat32bppBGRA;
         destination.SetPixelFormat(&mut format)?;
-        ensure!(format == GUID_WICPixelFormat32bppBGRA, "PNG encoder rejected BGRA");
+        ensure!(
+            format == GUID_WICPixelFormat32bppBGRA,
+            "PNG encoder rejected BGRA"
+        );
 
         if (width, height) == (canvas_width, canvas_height) {
             destination.WriteSource(&source, ptr::null())?;
@@ -91,7 +113,10 @@ pub(crate) fn convert_to_png(bytes: &[u8], limits: ImageDecodeLimits) -> Result<
         encoder.Commit()?;
 
         let len = IStream_Size(&output)?;
-        ensure!(len > 0 && len <= max_image_bytes, "invalid clipboard PNG length");
+        ensure!(
+            len > 0 && len <= max_image_bytes,
+            "invalid clipboard PNG length"
+        );
         let len = u32::try_from(len)?;
         IStream_Reset(&output)?;
         let mut png = vec![0; len as usize];

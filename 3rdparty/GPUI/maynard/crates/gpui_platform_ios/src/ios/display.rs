@@ -30,14 +30,16 @@ impl IosDisplay {
     /// Get the main screen.
     #[allow(deprecated)] // Platform display queries can precede scene creation.
     pub(super) fn main() -> Self {
-        let screen = UIScreen::mainScreen(main_thread_marker().expect("UIKit requires the main thread"));
+        let screen =
+            UIScreen::mainScreen(main_thread_marker().expect("UIKit requires the main thread"));
         Self { screen }
     }
 
     /// Get all connected screens.
     #[allow(deprecated)] // Preserve external screens even before they have a GPUI scene.
     pub(super) fn all() -> impl Iterator<Item = Self> {
-        let screens = UIScreen::screens(main_thread_marker().expect("UIKit requires the main thread"));
+        let screens =
+            UIScreen::screens(main_thread_marker().expect("UIKit requires the main thread"));
         screens.to_vec().into_iter().map(|screen| Self { screen })
     }
 
@@ -74,8 +76,12 @@ impl PlatformDisplay for IosDisplay {
         let scale = self.native_scale();
 
         // Create a deterministic UUID from screen properties
-        let bytes =
-            format!("ios-screen-{}-{}-{}", bounds.size.width as u32, bounds.size.height as u32, (scale * 100.0) as u32);
+        let bytes = format!(
+            "ios-screen-{}-{}-{}",
+            bounds.size.width as u32,
+            bounds.size.height as u32,
+            (scale * 100.0) as u32
+        );
 
         Ok(Uuid::new_v5(&Uuid::NAMESPACE_OID, bytes.as_bytes()))
     }
@@ -83,6 +89,9 @@ impl PlatformDisplay for IosDisplay {
     fn bounds(&self) -> Bounds<Pixels> {
         let bounds = self.bounds_in_points();
 
-        Bounds { origin: Default::default(), size: size(px(bounds.size.width as f32), px(bounds.size.height as f32)) }
+        Bounds {
+            origin: Default::default(),
+            size: size(px(bounds.size.width as f32), px(bounds.size.height as f32)),
+        }
     }
 }

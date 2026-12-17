@@ -4,9 +4,10 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, CursorStyle, Decorations, HitboxBehavior, Hsla, MouseButton, Pixels, Point, ResizeEdge, Size,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, black, canvas, div, green,
-    point, prelude::*, px, rgb, size, transparent_black, white,
+    App, Bounds, Context, CursorStyle, Decorations, HitboxBehavior, Hsla, MouseButton, Pixels,
+    Point, ResizeEdge, Size, Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
+    WindowOptions, black, canvas, div, green, point, prelude::*, px, rgb, size, transparent_black,
+    white,
 };
 use gpui_platform::application;
 
@@ -38,7 +39,10 @@ impl Render for WindowShadow {
                         canvas(
                             |_bounds, window, _cx| {
                                 window.insert_hitbox(
-                                    Bounds::new(point(px(0.0), px(0.0)), window.window_bounds().get_bounds().size),
+                                    Bounds::new(
+                                        point(px(0.0), px(0.0)),
+                                        window.window_bounds().get_bounds().size,
+                                    ),
                                     HitboxBehavior::Normal,
                                 )
                             },
@@ -50,8 +54,12 @@ impl Render for WindowShadow {
                                 };
                                 window.set_cursor_style(
                                     match edge {
-                                        ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
-                                        ResizeEdge::Left | ResizeEdge::Right => CursorStyle::ResizeLeftRight,
+                                        ResizeEdge::Top | ResizeEdge::Bottom => {
+                                            CursorStyle::ResizeUpDown
+                                        }
+                                        ResizeEdge::Left | ResizeEdge::Right => {
+                                            CursorStyle::ResizeLeftRight
+                                        }
                                         ResizeEdge::TopLeft | ResizeEdge::BottomRight => {
                                             CursorStyle::ResizeUpLeftDownRight
                                         }
@@ -66,7 +74,9 @@ impl Render for WindowShadow {
                         .size_full()
                         .absolute(),
                     )
-                    .when(!(tiling.top || tiling.right), |div| div.rounded_tr(rounding))
+                    .when(!(tiling.top || tiling.right), |div| {
+                        div.rounded_tr(rounding)
+                    })
                     .when(!(tiling.top || tiling.left), |div| div.rounded_tl(rounding))
                     .when(!tiling.top, |div| div.pt(shadow_size))
                     .when(!tiling.bottom, |div| div.pb(shadow_size))
@@ -91,7 +101,9 @@ impl Render for WindowShadow {
                         Decorations::Server => div,
                         Decorations::Client { tiling } => div
                             .border_color(grey)
-                            .when(!(tiling.top || tiling.right), |div| div.rounded_tr(rounding))
+                            .when(!(tiling.top || tiling.right), |div| {
+                                div.rounded_tr(rounding)
+                            })
                             .when(!(tiling.top || tiling.left), |div| div.rounded_tl(rounding))
                             .when(!tiling.top, |div| div.border_t(border_size))
                             .when(!tiling.bottom, |div| div.border_b(border_size))
@@ -99,8 +111,17 @@ impl Render for WindowShadow {
                             .when(!tiling.right, |div| div.border_r(border_size))
                             .when(!tiling.is_tiled(), |div| {
                                 div.shadow(vec![
-                                    gpui::BoxShadow::new(px(0.), px(0.), Hsla { h: 0., s: 0., l: 0., a: 0.4 })
-                                        .blur_radius(shadow_size / 2.),
+                                    gpui::BoxShadow::new(
+                                        px(0.),
+                                        px(0.),
+                                        Hsla {
+                                            h: 0.,
+                                            s: 0.,
+                                            l: 0.,
+                                            a: 0.4,
+                                        },
+                                    )
+                                    .blur_radius(shadow_size / 2.),
                                 ])
                             }),
                     })
@@ -132,15 +153,27 @@ impl Render for WindowShadow {
                                         .h(px(100.0))
                                         .bg(green())
                                         .shadow(vec![
-                                            gpui::BoxShadow::new(px(0.), px(0.), Hsla { h: 0., s: 0., l: 0., a: 1.0 })
-                                                .blur_radius(px(20.0)),
+                                            gpui::BoxShadow::new(
+                                                px(0.),
+                                                px(0.),
+                                                Hsla {
+                                                    h: 0.,
+                                                    s: 0.,
+                                                    l: 0.,
+                                                    a: 1.0,
+                                                },
+                                            )
+                                            .blur_radius(px(20.0)),
                                         ])
                                         .map(|div| match decorations {
                                             Decorations::Server => div,
                                             Decorations::Client { .. } => div
-                                                .on_mouse_down(MouseButton::Left, |_e, window, _| {
-                                                    window.start_window_move();
-                                                })
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    |_e, window, _| {
+                                                        window.start_window_move();
+                                                    },
+                                                )
                                                 .on_click(|e, window, _| {
                                                     if e.is_right_click() {
                                                         window.show_window_menu(e.position());

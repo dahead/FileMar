@@ -1,7 +1,7 @@
 use crate::asset_cache::CachedLoad;
 use crate::{
-    AnyEntity, App, AppContext, Asset, AssetLogger, ElementId, Entity, ImageAssetLoader, ImageCacheError, RenderImage,
-    Resource, Window, hash,
+    AnyEntity, App, AppContext, Asset, AssetLogger, ElementId, Entity, ImageAssetLoader,
+    ImageCacheError, RenderImage, Resource, Window, hash,
 };
 use gpui_util::collections::FxHashMap;
 use std::{fmt, sync::Arc};
@@ -20,7 +20,10 @@ pub struct AnyImageCache {
 
 impl<I: ImageCache> From<Entity<I>> for AnyImageCache {
     fn from(image_cache: Entity<I>) -> Self {
-        Self { image_cache: image_cache.into_any(), load_fn: any_image_cache::load::<I> }
+        Self {
+            image_cache: image_cache.into_any(),
+            load_fn: any_image_cache::load::<I>,
+        }
     }
 }
 
@@ -60,7 +63,9 @@ pub struct ImageCacheItem(CachedLoad<Result<Arc<RenderImage>, ImageCacheError>>)
 
 impl std::fmt::Debug for ImageCacheItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ImageCacheItem").field("result", &self.get()).finish()
+        f.debug_struct("ImageCacheItem")
+            .field("result", &self.get())
+            .finish()
     }
 }
 
@@ -113,7 +118,9 @@ pub struct RetainAllImageCache(FxHashMap<u64, ImageCacheItem>);
 
 impl fmt::Debug for RetainAllImageCache {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HashMapImageCache").field("num_images", &self.0.len()).finish()
+        f.debug_struct("HashMapImageCache")
+            .field("num_images", &self.0.len())
+            .finish()
     }
 }
 
@@ -144,7 +151,10 @@ impl RetainAllImageCache {
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
         let hash = hash(source);
 
-        self.0.entry(hash).or_insert_with(|| ImageCacheItem::new(source, cx)).use_image(window)
+        self.0
+            .entry(hash)
+            .or_insert_with(|| ImageCacheItem::new(source, cx))
+            .use_image(window)
     }
 
     /// Clear the image cache.
@@ -202,10 +212,13 @@ impl ImageCacheProvider for RetainAllImageCacheProvider {
     fn provide(&mut self, window: &mut Window, cx: &mut App) -> AnyImageCache {
         window
             .with_global_id(self.id.clone(), |global_id, window| {
-                window.with_element_state::<Entity<RetainAllImageCache>, _>(global_id, |cache, _window| {
-                    let cache = cache.unwrap_or_else(|| RetainAllImageCache::new(cx));
-                    (cache.clone(), cache)
-                })
+                window.with_element_state::<Entity<RetainAllImageCache>, _>(
+                    global_id,
+                    |cache, _window| {
+                        let cache = cache.unwrap_or_else(|| RetainAllImageCache::new(cx));
+                        (cache.clone(), cache)
+                    },
+                )
             })
             .into()
     }

@@ -13,6 +13,7 @@ use gpui::{
     MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Render, Styled as _, Window, canvas, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_focus::reveal_on_arrival;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -163,6 +164,13 @@ impl<T: Bounded> Render for Slider<T> {
             .on_key_down(cx.listener(Self::key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .when(self.dragging, |d| d.child(super::drag::tracker(cx, Self::drag_to, Self::drag_end)))
+            // Moved into view when a navigation key gives it the focus.
+            .child({
+                let focus = self.focus.clone();
+                canvas(move |bounds, window, cx| reveal_on_arrival(&focus, bounds, window, cx), |_, _, _, _| {})
+                    .absolute()
+                    .size_full()
+            })
             .flex()
             .items_center()
             .gap(px(12.0))

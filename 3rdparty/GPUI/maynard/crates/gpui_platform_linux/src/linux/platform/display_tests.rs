@@ -6,8 +6,9 @@ use futures::{
     channel::{mpsc, oneshot},
 };
 use gpui::{
-    AsyncApp, ClipboardItem, FocusHandle, Image, ImageFormat, MouseButton, Pixels, Point, ScrollDelta, ScrollSource,
-    Window, WindowHandle, WindowOptions, WindowingModes, div, point, prelude::*, px,
+    AsyncApp, ClipboardItem, FocusHandle, Image, ImageFormat, MouseButton, Pixels, Point,
+    ScrollDelta, ScrollSource, Window, WindowHandle, WindowOptions, WindowingModes, div, point,
+    prelude::*, px,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{rc::Rc, time::Duration};
@@ -37,12 +38,22 @@ async fn exercise_display(cx: &mut AsyncApp) {
         other => panic!("unexpected compositor {other}"),
     };
     assert_eq!(std::env::var("GPUI_TEST_COMPOSITOR").unwrap(), compositor);
-    assert_eq!(std::env::var("GPUI_TEST_ISOLATED_DISPLAY").unwrap(), std::env::var(display).unwrap());
+    assert_eq!(
+        std::env::var("GPUI_TEST_ISOLATED_DISPLAY").unwrap(),
+        std::env::var(display).unwrap()
+    );
 
     let (events, mut received) = mpsc::unbounded();
-    let handle = open_window(cx, move |focus| Probe { focus, events, copy: None }).await;
+    let handle = open_window(cx, move |focus| Probe {
+        focus,
+        events,
+        copy: None,
+    })
+    .await;
     let image = Image::from_bytes(ImageFormat::PNG, PNG.to_vec());
-    let mixed = ClipboardItem { entries: vec![image.clone().into(), TEXT.to_owned().into()] };
+    let mixed = ClipboardItem {
+        entries: vec![image.clone().into(), TEXT.to_owned().into()],
+    };
     let text_target = ("UTF8_STRING", TEXT.as_bytes());
     let image_target = ("image/png", PNG);
     for (item, targets) in [
@@ -50,7 +61,9 @@ async fn exercise_display(cx: &mut AsyncApp) {
         (ClipboardItem::new_image(&image), &[image_target][..]),
         (mixed, &[image_target, text_target][..]),
     ] {
-        handle.update(cx, |probe, _, _| probe.copy = Some(item)).unwrap();
+        handle
+            .update(cx, |probe, _, _| probe.copy = Some(item))
+            .unwrap();
         press_keys(handle, &["F8"], cx).await;
         assert_eq!(received.next().await, Some(Event::Down("f8".into(), false)));
         assert_eq!(received.next().await, Some(Event::Up("f8".into())));
@@ -62,7 +75,9 @@ async fn exercise_display(cx: &mut AsyncApp) {
         check_selection(cx);
         check_pointer(handle, &mut received, cx).await;
     }
-    handle.update(cx, |_, window, _| window.remove_window()).unwrap();
+    handle
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
     compose::check(cx).await;
 }
 
@@ -72,12 +87,22 @@ const PNG: &[u8] = include_bytes!("../../../../gpui/examples/image/app-icon.png"
 // Ask a second client for the bytes, not GPUI's cached selection.
 async fn paste(compositor: &str, target: &str) -> Vec<u8> {
     let output = if compositor == "Wayland" {
-        Command::new("wl-paste").args(["--no-newline", "--type", target]).output().await
+        Command::new("wl-paste")
+            .args(["--no-newline", "--type", target])
+            .output()
+            .await
     } else {
-        Command::new("xclip").args(["-selection", "clipboard", "-out", "-target", target]).output().await
+        Command::new("xclip")
+            .args(["-selection", "clipboard", "-out", "-target", target])
+            .output()
+            .await
     }
     .unwrap();
-    assert!(output.status.success(), "{target}: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{target}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     output.stdout
 }
 
@@ -113,11 +138,15 @@ impl Render for Probe {
                 if let Some(item) = this.copy.take() {
                     cx.write_to_clipboard(item);
                 }
-                let _ = this.events.unbounded_send(Event::Down(event.keystroke.key.clone(), event.is_held));
+                let _ = this
+                    .events
+                    .unbounded_send(Event::Down(event.keystroke.key.clone(), event.is_held));
                 cx.stop_propagation();
             }))
             .on_key_up(cx.listener(|this, event: &gpui::KeyUpEvent, _, _| {
-                let _ = this.events.unbounded_send(Event::Up(event.keystroke.key.clone()));
+                let _ = this
+                    .events
+                    .unbounded_send(Event::Up(event.keystroke.key.clone()));
             }))
             .child(drag_target(self.events.clone()))
             .on_scroll(cx.listener(|this, event: &gpui::ScrollEvent, window, _| {
@@ -136,7 +165,8 @@ fn drag_target(events: mpsc::UnboundedSender<Event>) -> impl IntoElement {
         move |bounds, hitbox, window, _| {
             let presses = events.clone();
             window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, window, _| {
-                if phase.bubble() && event.button == MouseButton::Left && hitbox.is_hovered(window) {
+                if phase.bubble() && event.button == MouseButton::Left && hitbox.is_hovered(window)
+                {
                     window.capture_pointer(hitbox.id);
                     let at = device_point(event.position, window.scale_factor());
                     let _ = presses.unbounded_send(Event::Press(at));
@@ -200,15 +230,33 @@ async fn open_window<V: Render + 'static>(
     handle
 }
 
-async fn check_pointer(handle: WindowHandle<Probe>, events: &mut mpsc::UnboundedReceiver<Event>, cx: &mut AsyncApp) {
-    let scale = handle.update(cx, |_, window, _| window.scale_factor()).unwrap();
+async fn check_pointer(
+    handle: WindowHandle<Probe>,
+    events: &mut mpsc::UnboundedReceiver<Event>,
+    cx: &mut AsyncApp,
+) {
+    let scale = handle
+        .update(cx, |_, window, _| window.scale_factor())
+        .unwrap();
     let position = device_point(point(px(64.), px(80.)), scale);
     let end = device_point(point(px(160.), px(120.)), scale);
     let id = x11_window(handle, cx);
     let status = Command::new("xdotool")
-        .args(["mousemove", "--window", &id, &position.x.to_string(), &position.y.to_string()])
+        .args([
+            "mousemove",
+            "--window",
+            &id,
+            &position.x.to_string(),
+            &position.y.to_string(),
+        ])
         .args(["mousedown", "1"])
-        .args(["mousemove", "--window", &id, &end.x.to_string(), &end.y.to_string()])
+        .args([
+            "mousemove",
+            "--window",
+            &id,
+            &end.x.to_string(),
+            &end.y.to_string(),
+        ])
         .args(["mouseup", "1"])
         .args(["click", "4", "click", "5", "click", "6", "click", "7"])
         .status()
@@ -218,17 +266,31 @@ async fn check_pointer(handle: WindowHandle<Probe>, events: &mut mpsc::Unbounded
     assert_eq!(events.next().await, Some(Event::Press(position)));
     assert_eq!(events.next().await, Some(Event::Drag(end, true)));
     assert_eq!(events.next().await, Some(Event::Release(end, true)));
-    assert!(handle.update(cx, |_, window, _| window.captured_hitbox().is_none()).unwrap());
+    assert!(
+        handle
+            .update(cx, |_, window, _| window.captured_hitbox().is_none())
+            .unwrap()
+    );
     let lines = super::SCROLL_LINES;
-    for delta in [point(0., lines), point(0., -lines), point(lines, 0.), point(-lines, 0.)] {
-        assert_eq!(events.next().await, Some(Event::Scroll(end, ScrollSource::Pointer, delta)));
+    for delta in [
+        point(0., lines),
+        point(0., -lines),
+        point(lines, 0.),
+        point(-lines, 0.),
+    ] {
+        assert_eq!(
+            events.next().await,
+            Some(Event::Scroll(end, ScrollSource::Pointer, delta))
+        );
     }
 }
 
 fn x11_window<V: gpui::Render + 'static>(handle: WindowHandle<V>, cx: &mut AsyncApp) -> String {
     handle
         .update(cx, |_, window, _| {
-            let RawWindowHandle::Xcb(raw) = HasWindowHandle::window_handle(window).unwrap().as_raw() else {
+            let RawWindowHandle::Xcb(raw) =
+                HasWindowHandle::window_handle(window).unwrap().as_raw()
+            else {
                 panic!("expected an XCB window");
             };
             raw.window.to_string()
@@ -236,7 +298,11 @@ fn x11_window<V: gpui::Render + 'static>(handle: WindowHandle<V>, cx: &mut Async
         .unwrap()
 }
 
-async fn press_keys<V: gpui::Render + 'static>(handle: WindowHandle<V>, keys: &[&str], cx: &mut AsyncApp) {
+async fn press_keys<V: gpui::Render + 'static>(
+    handle: WindowHandle<V>,
+    keys: &[&str],
+    cx: &mut AsyncApp,
+) {
     let status = if cx.update(|cx| cx.compositor_name() == "Wayland") {
         // A headless seat can have no keyboard until wtype creates one. Its
         // stdin command blocks after uploading the keymap. Close the pipe to
@@ -270,7 +336,11 @@ async fn press_keys<V: gpui::Render + 'static>(handle: WindowHandle<V>, keys: &[
         drop(keyboard.stdin.take());
         keyboard.status().await
     } else {
-        Command::new("xdotool").args(["windowfocus", &x11_window(handle, cx), "key"]).args(keys).status().await
+        Command::new("xdotool")
+            .args(["windowfocus", &x11_window(handle, cx), "key"])
+            .args(keys)
+            .status()
+            .await
     };
     assert!(status.unwrap().success());
 }

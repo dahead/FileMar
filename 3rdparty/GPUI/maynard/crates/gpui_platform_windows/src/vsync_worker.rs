@@ -68,11 +68,18 @@ impl VsyncWorker {
         &self,
         mut wait_for_vsync: impl FnMut() -> gpui::FrameRequestSource,
         mut check_device: impl FnMut() -> Result<()>,
-        mut request_frames: impl FnMut(Option<gpui_scheduler::Instant>, gpui::FrameRequestSource) -> Option<bool>,
+        mut request_frames: impl FnMut(
+            Option<gpui_scheduler::Instant>,
+            gpui::FrameRequestSource,
+        ) -> Option<bool>,
     ) {
         let mut active = false;
         while !self.is_stopped() {
-            let source = if active { wait_for_vsync() } else { gpui::FrameRequestSource::LocalSchedule };
+            let source = if active {
+                wait_for_vsync()
+            } else {
+                gpui::FrameRequestSource::LocalSchedule
+            };
             let at = gpui::PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
             let Some(generation) = self.check_device(&mut check_device) else {
                 break;

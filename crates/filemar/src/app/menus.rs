@@ -13,6 +13,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use filemar_core::navigation::Visibility;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
+use gpui_focus::{PreviousFocus, Restored};
 use gpui_popup::{Layer, Placement};
 use gpui_popup_menu::{MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 
@@ -86,20 +87,22 @@ impl Menus {
         if entries.is_empty() {
             return;
         }
+        let previous = PreviousFocus::remember(wcx.window, wcx.cx);
         let menu = PopupMenu::open(entries, Layer::WINDOW, wcx.window, wcx.cx);
-        let sub = wcx.cx.subscribe_in(&menu, wcx.window, |root, menu, _: &MenuEvent, window, cx| {
-            // The chosen entry may have given the focus elsewhere (address bar, a dialog): it keeps it.
+        let sub = wcx.cx.subscribe_in(&menu, wcx.window, move |root, menu, _: &MenuEvent, window, cx| {
+            // The element the menu opened over gets the keyboard back (the list when that is gone); the chosen
+            // entry may have given it elsewhere (address bar, a dialog), which keeps it.
             let menu_focus = gpui::Focusable::focus_handle(menu.read(cx), cx);
-            let refocus = menu_focus.contains_focused(window, cx) || window.focused(cx).is_none();
-            root.with_part(menus::at, window, cx, |m, wcx| m.popup_closed(refocus, wcx));
+            let restored = previous.restore(&menu_focus, window, cx);
+            root.with_part(menus::at, window, cx, |m, wcx| m.popup_closed(restored, wcx));
         });
         self.popup = Some((menu, at, sub));
         wcx.request(WindowRequest::Notify);
     }
 
-    /// The popup closed; `refocus`: the menu still had the keyboard, the list takes it back.
-    fn popup_closed(&mut self, refocus: bool, wcx: &mut WinCx<'_, '_>) {
-        if refocus {
+    /// The popup closed and the keyboard went where `restored` says; the list takes it when nothing else could.
+    fn popup_closed(&mut self, restored: Restored, wcx: &mut WinCx<'_, '_>) {
+        if restored == Restored::Gone {
             wcx.request(WindowRequest::FocusList);
         }
         self.popup = None;

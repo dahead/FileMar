@@ -9,7 +9,9 @@ use std::rc::Rc;
 
 /// Returns a background executor for the current platform.
 pub fn background_executor() -> gpui::BackgroundExecutor {
-    current_platform(true).foreground_executor().background_executor()
+    current_platform(true)
+        .foreground_executor()
+        .background_executor()
 }
 
 pub fn application() -> gpui::Application {
@@ -25,14 +27,20 @@ pub fn headless() -> gpui::Application {
 /// It starts windowed in the process's own environment, or headless if that names no allowed
 /// display server. Set another initial mode with [`gpui::Application::with_windowing`], and
 /// switch later with [`gpui::App::request_windowing`].
-#[cfg(all(any(target_os = "linux", target_os = "freebsd"), not(target_env = "ohos")))]
+#[cfg(all(
+    any(target_os = "linux", target_os = "freebsd"),
+    not(target_env = "ohos")
+))]
 pub fn linux(allowed_modes: gpui::WindowingModes) -> gpui::Application {
     gpui::Application::with_platform(gpui_platform_linux::linux_platform(allowed_modes))
 }
 
 #[cfg(target_family = "wasm")]
 pub fn application_with_web_backend(backend_preference: WebBackendPreference) -> gpui::Application {
-    let platform = Rc::new(gpui_platform_web::WebPlatform::new_with_backend(true, backend_preference));
+    let platform = Rc::new(gpui_platform_web::WebPlatform::new_with_backend(
+        true,
+        backend_preference,
+    ));
     gpui::Application::with_platform(platform)
 }
 
@@ -106,7 +114,8 @@ pub fn current_text_system() -> std::sync::Arc<dyn gpui::PlatformTextSystem> {
 
 /// Returns a new [`HeadlessRenderer`] for the current platform, if available.
 #[cfg(feature = "headless-renderer")]
-pub fn current_headless_renderer() -> anyhow::Result<Option<Box<dyn gpui::PlatformHeadlessRenderer>>> {
+pub fn current_headless_renderer() -> anyhow::Result<Option<Box<dyn gpui::PlatformHeadlessRenderer>>>
+{
     cfg_select! {
         target_os = "macos" => Ok(Some(Box::new(
             gpui_platform_macos::metal_renderer::MetalHeadlessRenderer::new()?,

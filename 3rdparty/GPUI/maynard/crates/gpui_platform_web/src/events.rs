@@ -1,10 +1,11 @@
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
-    Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, GestureTuning, Image, ImageFormat,
-    Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
-    MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta,
-    ScrollEvent, ScrollSource, TouchEvent, TouchPhase, point, px,
+    Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, GestureTuning,
+    Image, ImageFormat, Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
+    MouseUpEvent, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent,
+    ScrollSource, TouchEvent, TouchPhase, point, px,
 };
 use wasm_bindgen::prelude::*;
 
@@ -35,8 +36,14 @@ impl EventListenerHandle {
         handler: impl FnMut(JsValue) + 'static,
     ) -> Self {
         let closure = Closure::<dyn FnMut(JsValue)>::new(handler);
-        target.add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref()).ok();
-        Self { target: target.clone(), event_name, closure }
+        target
+            .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref())
+            .ok();
+        Self {
+            target: target.clone(),
+            event_name,
+            closure,
+        }
     }
 
     /// Registers with `{passive: false}` so that `preventDefault()` works.
@@ -55,16 +62,27 @@ impl EventListenerHandle {
         js_sys::Reflect::set(&options, &"passive".into(), &false.into()).ok();
         if let Ok(add_fn_val) = js_sys::Reflect::get(target_js, &"addEventListener".into()) {
             if let Ok(add_fn) = add_fn_val.dyn_into::<js_sys::Function>() {
-                add_fn.call3(target_js, &event_name.into(), callback_js, &options).ok();
+                add_fn
+                    .call3(target_js, &event_name.into(), callback_js, &options)
+                    .ok();
             }
         }
-        Self { target: target.clone(), event_name, closure }
+        Self {
+            target: target.clone(),
+            event_name,
+            closure,
+        }
     }
 }
 
 impl Drop for EventListenerHandle {
     fn drop(&mut self) {
-        self.target.remove_event_listener_with_callback(self.event_name, self.closure.as_ref().unchecked_ref()).ok();
+        self.target
+            .remove_event_listener_with_callback(
+                self.event_name,
+                self.closure.as_ref().unchecked_ref(),
+            )
+            .ok();
     }
 }
 
@@ -76,7 +94,11 @@ pub(crate) struct ClickState {
 
 impl Default for ClickState {
     fn default() -> Self {
-        Self { last_position: Point::default(), last_time: 0.0, current_count: 0 }
+        Self {
+            last_position: Point::default(),
+            last_time: 0.0,
+            current_count: 0,
+        }
     }
 }
 
@@ -142,7 +164,9 @@ impl WebWindowInner {
             .flat_map(|target| {
                 ["resize", "scroll"].map(|event_name| {
                     let this = Rc::clone(self);
-                    EventListenerHandle::add(&target, event_name, move |_| this.notify_viewport_changed())
+                    EventListenerHandle::add(&target, event_name, move |_| {
+                        this.notify_viewport_changed()
+                    })
                 })
             })
             .collect()
@@ -195,7 +219,8 @@ impl WebWindowInner {
 
             let pointer_type = event.pointer_type();
             let position = pointer_position_in_element(&event);
-            this.gesture_start_visual_viewport_height.set(this.visual_viewport_height());
+            this.gesture_start_visual_viewport_height
+                .set(this.visual_viewport_height());
 
             // Capture the pointer so drags that leave the canvas keep
             // delivering pointermove/pointerup here; otherwise a release
@@ -217,7 +242,8 @@ impl WebWindowInner {
                 };
                 this.state.borrow_mut().mouse_position = position;
                 if this.touch_tap_candidate.get().is_none() {
-                    this.touch_tap_candidate.set(Some((event.pointer_id(), position)));
+                    this.touch_tap_candidate
+                        .set(Some((event.pointer_id(), position)));
                 }
                 this.dispatch_input(PlatformInput::Touch(TouchEvent {
                     id: touch_id,
@@ -263,7 +289,9 @@ impl WebWindowInner {
     fn pointer_targets_text_input(&self, position: Point<Pixels>) -> bool {
         self.with_input_handler(|handler| {
             handler.query_accepts_text_input()
-                && handler.element_bounds().is_some_and(|bounds| bounds.contains(&position))
+                && handler
+                    .element_bounds()
+                    .is_some_and(|bounds| bounds.contains(&position))
         })
         .unwrap_or(false)
     }
@@ -304,7 +332,8 @@ impl WebWindowInner {
                 // layout, so the release position no longer refers to the
                 // content the user aimed at. Do not summon the keyboard
                 // from that stale position, or from pans and flings.
-                let viewport_stable = this.gesture_start_visual_viewport_height.get() == this.visual_viewport_height();
+                let viewport_stable = this.gesture_start_visual_viewport_height.get()
+                    == this.visual_viewport_height();
                 // A consumed tap may navigate to an editor under this same
                 // coordinate. Do not reinterpret that navigation as editing.
                 // Controls that intend typing can explicitly request a keyboard.
@@ -331,7 +360,12 @@ impl WebWindowInner {
                 current_state.modifiers = modifiers;
             }
 
-            this.dispatch_input(PlatformInput::MouseUp(MouseUpEvent { button, position, modifiers, click_count }));
+            this.dispatch_input(PlatformInput::MouseUp(MouseUpEvent {
+                button,
+                position,
+                modifiers,
+                click_count,
+            }));
 
             this.schedule_ime_mirror_sync();
         })
@@ -340,7 +374,9 @@ impl WebWindowInner {
     /// The visual viewport's current height in layout pixels, or zero when
     /// the API is unavailable.
     fn visual_viewport_height(&self) -> f64 {
-        self.browser_window.visual_viewport().map_or(0.0, |viewport| viewport.height() * viewport.scale())
+        self.browser_window
+            .visual_viewport()
+            .map_or(0.0, |viewport| viewport.height() * viewport.scale())
     }
 
     /// Infers that a keyboard the mirror asked for is no longer on screen.
@@ -364,7 +400,10 @@ impl WebWindowInner {
         {
             return false;
         }
-        self.viewport.borrow().keyboard_height(&self.browser_window).is_some_and(|height| height < 1.)
+        self.viewport
+            .borrow()
+            .keyboard_height(&self.browser_window)
+            .is_some_and(|height| height < 1.)
     }
 
     /// Arms or disarms the software keyboard for the focused mirror.
@@ -466,7 +505,8 @@ impl WebWindowInner {
         // when none is showing.
         // That is the only way back to a keyboard dismissed by a browser
         // that leaves the element focused, as Chrome on iOS does.
-        let refocus_restarts_input = platform_info(&self.browser_window).os == gpui::OperatingSystem::Ios;
+        let refocus_restarts_input =
+            platform_info(&self.browser_window).os == gpui::OperatingSystem::Ios;
         if self.ime_mirror.is_focused() && !refocus_restarts_input {
             self.ime_mirror.blur();
         }
@@ -479,7 +519,10 @@ impl WebWindowInner {
                 this.refresh_active_status();
             }
         });
-        if let Err(error) = self.browser_window.set_timeout_with_callback(callback.unchecked_ref()) {
+        if let Err(error) = self
+            .browser_window
+            .set_timeout_with_callback(callback.unchecked_ref())
+        {
             log::warn!("failed to defer web window activation: {error:?}");
         }
     }
@@ -489,7 +532,11 @@ impl WebWindowInner {
     /// and express backspace/enter through `beforeinput` instead), so they
     /// run through the same keybinding path as hardware keys.
     fn dispatch_synthetic_keystroke(&self, key: &str, modifiers: Modifiers) {
-        let keystroke = Keystroke { modifiers, key: key.to_string(), key_char: None };
+        let keystroke = Keystroke {
+            modifiers,
+            key: key.to_string(),
+            key_char: None,
+        };
         self.dispatch_input(PlatformInput::KeyDown(KeyDownEvent {
             keystroke: keystroke.clone(),
             is_held: false,
@@ -519,7 +566,8 @@ impl WebWindowInner {
                 // pointerup handler.
                 if let Some((pointer_id, start_position)) = this.touch_tap_candidate.get()
                     && pointer_id == event.pointer_id()
-                    && (position - start_position).magnitude() > f64::from(GestureTuning::default().touch_slop)
+                    && (position - start_position).magnitude()
+                        > f64::from(GestureTuning::default().touch_slop)
                 {
                     this.touch_tap_candidate.set(None);
                 }
@@ -573,7 +621,10 @@ impl WebWindowInner {
                 modifiers,
             }));
 
-            this.with_callback(|callbacks| &mut callbacks.hover_status_change, |callback| callback(false));
+            this.with_callback(
+                |callbacks| &mut callbacks.hover_status_change,
+                |callback| callback(false),
+            );
         })
     }
 
@@ -591,7 +642,10 @@ impl WebWindowInner {
             let delta = if delta_mode == 1 {
                 ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
             } else {
-                ScrollDelta::Pixels(point(px(-event.delta_x() as f32), px(-event.delta_y() as f32)))
+                ScrollDelta::Pixels(point(
+                    px(-event.delta_x() as f32),
+                    px(-event.delta_y() as f32),
+                ))
             };
 
             {
@@ -645,7 +699,10 @@ impl WebWindowInner {
             let capslock = capslock_from_keyboard_event(&event);
 
             if this.update_modifiers(modifiers, capslock) {
-                this.dispatch_input(PlatformInput::ModifiersChanged(ModifiersChangedEvent { modifiers, capslock }));
+                this.dispatch_input(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+                    modifiers,
+                    capslock,
+                }));
             }
 
             let key = dom_key_to_gpui_key(&event);
@@ -671,8 +728,11 @@ impl WebWindowInner {
                 return;
             }
 
-            let keystroke =
-                Keystroke { modifiers: keystroke_modifiers(&key, modifiers), key, key_char: key_char.clone() };
+            let keystroke = Keystroke {
+                modifiers: keystroke_modifiers(&key, modifiers),
+                key,
+                key_char: key_char.clone(),
+            };
 
             let result = this.dispatch_input(PlatformInput::KeyDown(KeyDownEvent {
                 keystroke,
@@ -718,7 +778,10 @@ impl WebWindowInner {
             let capslock = capslock_from_keyboard_event(&event);
 
             if this.update_modifiers(modifiers, capslock) {
-                this.dispatch_input(PlatformInput::ModifiersChanged(ModifiersChangedEvent { modifiers, capslock }));
+                this.dispatch_input(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+                    modifiers,
+                    capslock,
+                }));
             }
 
             let key = dom_key_to_gpui_key(&event);
@@ -729,7 +792,11 @@ impl WebWindowInner {
 
             let key_char = compute_key_char(&event, &key, &modifiers);
 
-            let keystroke = Keystroke { modifiers: keystroke_modifiers(&key, modifiers), key, key_char };
+            let keystroke = Keystroke {
+                modifiers: keystroke_modifiers(&key, modifiers),
+                key,
+                key_char,
+            };
 
             let result = this.dispatch_input(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
             if let Some(result) = result {
@@ -789,8 +856,14 @@ impl WebWindowInner {
             // anchored as "everything after the post-edit caret", and the
             // prefix is capped to fit. Greedy matching is only a fallback
             // for edits where the anchored suffix doesn't verify.
-            let post_edit_caret = this.ime_mirror.selection_start().map(|caret| caret as usize);
-            let mut removed_after_selection = old_value.encode_utf16().count().saturating_sub(selection_end);
+            let post_edit_caret = this
+                .ime_mirror
+                .selection_start()
+                .map(|caret| caret as usize);
+            let mut removed_after_selection = old_value
+                .encode_utf16()
+                .count()
+                .saturating_sub(selection_end);
             let mut new_end = new_value.encode_utf16().count();
             let mut inserted_text = new_value.as_str();
             for ch in old_value.chars().rev() {
@@ -821,7 +894,10 @@ impl WebWindowInner {
                 let Some(selection) = handler.selected_text_range(false) else {
                     return false;
                 };
-                let range = selection.range.start.saturating_sub(removed_before_selection)
+                let range = selection
+                    .range
+                    .start
+                    .saturating_sub(removed_before_selection)
                     ..selection.range.end + removed_after_selection;
                 handler.replace_text_in_range(Some(range), inserted_text);
                 true
@@ -855,49 +931,60 @@ impl WebWindowInner {
     fn register_selection_change(self: &Rc<Self>) -> Option<EventListenerHandle> {
         let document = self.browser_window.document()?;
         let this = Rc::clone(self);
-        Some(EventListenerHandle::add(document.as_ref(), "selectionchange", move |_event: JsValue| {
-            if this.is_composing.get() || !this.ime_mirror.is_focused() {
-                return;
-            }
-            // An in-flight edit owns the selection; its import adopts it.
-            if this.ime_mirror.value() != this.ime_mirror.stored_text() {
-                return;
-            }
-            let Some(element_start) = this.ime_mirror.selection_start() else {
-                return;
-            };
-            let element_end = this.ime_mirror.element_selection_end().unwrap_or(element_start);
-            let (stored_start, stored_end) = this.ime_mirror.stored_selection();
-            if (element_start, element_end) == (stored_start, stored_end) {
-                return;
-            }
-            let applied = this.with_input_handler(|handler| {
-                let Some(selection) = handler.selected_text_range(false) else {
-                    return false;
-                };
-                // The app range corresponding to the stored element
-                // selection is exactly `selection`; a single consistent
-                // alignment between the two maps the moved endpoints.
-                // Disagreeing alignments mean the app selection changed
-                // underneath and the pending resync owns the element.
-                let alignment = selection.range.start.checked_sub(stored_start as usize);
-                if alignment.is_none() || alignment != selection.range.end.checked_sub(stored_end as usize) {
-                    return false;
+        Some(EventListenerHandle::add(
+            document.as_ref(),
+            "selectionchange",
+            move |_event: JsValue| {
+                if this.is_composing.get() || !this.ime_mirror.is_focused() {
+                    return;
                 }
-                let alignment = alignment.unwrap();
-                handler.set_selected_text_range(alignment + element_start as usize..alignment + element_end as usize);
-                true
-            });
-            if applied == Some(true) {
-                this.ime_mirror.adopt_element_state();
-            } else {
-                // No import is coming for this move; without a forced
-                // sync the mirror would keep deferring to it and show
-                // the IME a selection the app never adopted.
-                this.ime_mirror.reject_selection_import();
-                this.schedule_ime_mirror_sync();
-            }
-        }))
+                // An in-flight edit owns the selection; its import adopts it.
+                if this.ime_mirror.value() != this.ime_mirror.stored_text() {
+                    return;
+                }
+                let Some(element_start) = this.ime_mirror.selection_start() else {
+                    return;
+                };
+                let element_end = this
+                    .ime_mirror
+                    .element_selection_end()
+                    .unwrap_or(element_start);
+                let (stored_start, stored_end) = this.ime_mirror.stored_selection();
+                if (element_start, element_end) == (stored_start, stored_end) {
+                    return;
+                }
+                let applied = this.with_input_handler(|handler| {
+                    let Some(selection) = handler.selected_text_range(false) else {
+                        return false;
+                    };
+                    // The app range corresponding to the stored element
+                    // selection is exactly `selection`; a single consistent
+                    // alignment between the two maps the moved endpoints.
+                    // Disagreeing alignments mean the app selection changed
+                    // underneath and the pending resync owns the element.
+                    let alignment = selection.range.start.checked_sub(stored_start as usize);
+                    if alignment.is_none()
+                        || alignment != selection.range.end.checked_sub(stored_end as usize)
+                    {
+                        return false;
+                    }
+                    let alignment = alignment.unwrap();
+                    handler.set_selected_text_range(
+                        alignment + element_start as usize..alignment + element_end as usize,
+                    );
+                    true
+                });
+                if applied == Some(true) {
+                    this.ime_mirror.adopt_element_state();
+                } else {
+                    // No import is coming for this move; without a forced
+                    // sync the mirror would keep deferring to it and show
+                    // the IME a selection the app never adopted.
+                    this.ime_mirror.reject_selection_import();
+                    this.schedule_ime_mirror_sync();
+                }
+            },
+        ))
     }
 
     /// Software keyboards (IMEs) express editing through `beforeinput`
@@ -955,7 +1042,10 @@ impl WebWindowInner {
             let Some(clipboard_data) = event.clipboard_data() else {
                 return;
             };
-            let text = clipboard_data.get_data("text/plain").ok().filter(|text| !text.is_empty());
+            let text = clipboard_data
+                .get_data("text/plain")
+                .ok()
+                .filter(|text| !text.is_empty());
 
             // File handles must be collected synchronously: the browser
             // clears `clipboardData`'s item list once this handler returns,
@@ -1003,7 +1093,10 @@ impl WebWindowInner {
                             entries.push(ClipboardEntry::Image(Image::from_bytes(format, bytes)));
                         }
                         Err(error) => {
-                            log::error!("failed to read pasted image: {}", crate::platform::js_error_message(&error));
+                            log::error!(
+                                "failed to read pasted image: {}",
+                                crate::platform::js_error_message(&error)
+                            );
                         }
                     }
                 }
@@ -1065,22 +1158,30 @@ impl WebWindowInner {
 
     fn register_focus(self: &Rc<Self>) -> EventListenerHandle {
         let this = Rc::clone(self);
-        EventListenerHandle::add(self.browser_window.as_ref(), "focus", move |_event: JsValue| {
-            if this.suppress_focus_status_events.get() {
-                return;
-            }
-            this.refresh_active_status();
-        })
+        EventListenerHandle::add(
+            self.browser_window.as_ref(),
+            "focus",
+            move |_event: JsValue| {
+                if this.suppress_focus_status_events.get() {
+                    return;
+                }
+                this.refresh_active_status();
+            },
+        )
     }
 
     fn register_blur(self: &Rc<Self>) -> EventListenerHandle {
         let this = Rc::clone(self);
-        EventListenerHandle::add(self.browser_window.as_ref(), "blur", move |_event: JsValue| {
-            if this.suppress_focus_status_events.get() {
-                return;
-            }
-            this.refresh_active_status();
-        })
+        EventListenerHandle::add(
+            self.browser_window.as_ref(),
+            "blur",
+            move |_event: JsValue| {
+                if this.suppress_focus_status_events.get() {
+                    return;
+                }
+                this.refresh_active_status();
+            },
+        )
     }
 
     fn register_pointer_enter(self: &Rc<Self>) -> EventListenerHandle {
@@ -1090,7 +1191,10 @@ impl WebWindowInner {
                 let mut state = this.state.borrow_mut();
                 state.is_hovered = true;
             }
-            this.with_callback(|callbacks| &mut callbacks.hover_status_change, |callback| callback(true));
+            this.with_callback(
+                |callbacks| &mut callbacks.hover_status_change,
+                |callback| callback(true),
+            );
         })
     }
 }
@@ -1174,12 +1278,17 @@ fn modifiers_from_wheel_event(event: &web_sys::MouseEvent, _is_mac: bool) -> Mod
 }
 
 fn capslock_from_keyboard_event(event: &web_sys::KeyboardEvent) -> Capslock {
-    Capslock { on: event.get_modifier_state("CapsLock") }
+    Capslock {
+        on: event.get_modifier_state("CapsLock"),
+    }
 }
 
 pub(crate) fn is_mac_platform(browser_window: &web_sys::Window) -> bool {
     // iOS hardware keyboards also use Option for text composition.
-    matches!(platform_info(browser_window).os, gpui::OperatingSystem::Mac | gpui::OperatingSystem::Ios)
+    matches!(
+        platform_info(browser_window).os,
+        gpui::OperatingSystem::Mac | gpui::OperatingSystem::Ios
+    )
 }
 
 pub(crate) fn platform_info(browser_window: &web_sys::Window) -> gpui::PlatformInfo {
@@ -1203,16 +1312,25 @@ pub(crate) fn platform_info(browser_window: &web_sys::Window) -> gpui::PlatformI
         gpui::OperatingSystem::Windows
     } else if platform.contains("FreeBSD") || user_agent.contains("FreeBSD") {
         gpui::OperatingSystem::FreeBsd
-    } else if platform.contains("Linux") || user_agent.contains("Linux") || user_agent.contains("CrOS") {
+    } else if platform.contains("Linux")
+        || user_agent.contains("Linux")
+        || user_agent.contains("CrOS")
+    {
         gpui::OperatingSystem::Linux
     } else {
         gpui::OperatingSystem::Unknown
     };
-    gpui::PlatformInfo { os, target: gpui::PlatformTarget::Web }
+    gpui::PlatformInfo {
+        os,
+        target: gpui::PlatformTarget::Web,
+    }
 }
 
 fn is_modifier_only_key(key: &str) -> bool {
-    matches!(key, "control" | "alt" | "shift" | "platform" | "capslock" | "compose" | "process")
+    matches!(
+        key,
+        "control" | "alt" | "shift" | "platform" | "capslock" | "compose" | "process"
+    )
 }
 
 /// Whether a keystroke with these modifiers produces text to insert.
@@ -1229,7 +1347,11 @@ fn keystroke_inserts_text(modifiers: &Modifiers, is_mac: bool) -> bool {
     }
 }
 
-fn compute_key_char(event: &web_sys::KeyboardEvent, gpui_key: &str, modifiers: &Modifiers) -> Option<String> {
+fn compute_key_char(
+    event: &web_sys::KeyboardEvent,
+    gpui_key: &str,
+    modifiers: &Modifiers,
+) -> Option<String> {
     // AltGr arrives as control+alt with the composed character in
     // `event.key()`; bare Command/Control combinations are not text.
     if (modifiers.platform || modifiers.control) && !(modifiers.control && modifiers.alt) {
@@ -1280,7 +1402,10 @@ const MAX_PREDICTION_LEAD_MS: f64 = 10.;
 /// are unreliable across browsers (their target may be detached), so the
 /// position is derived from the client-coordinate delta against the parent
 /// event, anchored to the parent's element-relative `position`.
-fn predicted_pointer_position(event: &web_sys::PointerEvent, position: Point<Pixels>) -> Option<Point<Pixels>> {
+fn predicted_pointer_position(
+    event: &web_sys::PointerEvent,
+    position: Point<Pixels>,
+) -> Option<Point<Pixels>> {
     let method = js_sys::Reflect::get(event, &JsValue::from_str("getPredictedEvents")).ok()?;
     let method = method.dyn_ref::<js_sys::Function>()?;
     let predicted_events: js_sys::Array = method.call0(event).ok()?.dyn_into().ok()?;
@@ -1294,7 +1419,10 @@ fn predicted_pointer_position(event: &web_sys::PointerEvent, position: Point<Pix
             continue;
         }
         let distance_to_cap = (lead - MAX_PREDICTION_LEAD_MS).abs();
-        if best.as_ref().is_none_or(|(best_distance, _)| distance_to_cap < *best_distance) {
+        if best
+            .as_ref()
+            .is_none_or(|(best_distance, _)| distance_to_cap < *best_distance)
+        {
             best = Some((distance_to_cap, predicted));
         }
     }

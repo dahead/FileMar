@@ -58,9 +58,15 @@ pub fn classify_canvas_fallback(grapheme: &str) -> Option<CanvasFallback> {
     }
 
     if is_cjk(grapheme) {
-        Some(CanvasFallback { is_emoji: false, emoji_presentation: false })
+        Some(CanvasFallback {
+            is_emoji: false,
+            emoji_presentation: false,
+        })
     } else {
-        classify_emoji(grapheme).map(|emoji_presentation| CanvasFallback { is_emoji: true, emoji_presentation })
+        classify_emoji(grapheme).map(|emoji_presentation| CanvasFallback {
+            is_emoji: true,
+            emoji_presentation,
+        })
     }
 }
 
@@ -88,10 +94,7 @@ fn is_cjk(grapheme: &str) -> bool {
     if matches!(base, '\u{3041}'..='\u{3096}' | '\u{30a1}'..='\u{30fa}') {
         return suffix.is_empty()
             || match suffix {
-                "\u{3099}" => {
-                    "うかきくけこさしすせそたちつてとはひふへほウカキクケコサシスセソタチツテトハヒフヘホワヰヱヲ"
-                        .contains(base)
-                }
+                "\u{3099}" => "うかきくけこさしすせそたちつてとはひふへほウカキクケコサシスセソタチツテトハヒフヘホワヰヱヲ".contains(base),
                 "\u{309a}" => "はひふへほハヒフヘホ".contains(base),
                 _ => false,
             };
@@ -99,11 +102,13 @@ fn is_cjk(grapheme: &str) -> bool {
 
     if matches!(base, '\u{ac00}'..='\u{d7a3}') {
         return suffix.is_empty()
-            || ((base as u32 - 0xac00).is_multiple_of(28) && is_single_modern_trailing_jamo(suffix));
+            || ((base as u32 - 0xac00).is_multiple_of(28)
+                && is_single_modern_trailing_jamo(suffix));
     }
     if matches!(base, '\u{1100}'..='\u{1112}') {
         return matches!(characters.next(), Some('\u{1161}'..='\u{1175}'))
-            && (characters.as_str().is_empty() || is_single_modern_trailing_jamo(characters.as_str()));
+            && (characters.as_str().is_empty()
+                || is_single_modern_trailing_jamo(characters.as_str()));
     }
 
     suffix.is_empty()
@@ -128,7 +133,9 @@ fn classify_emoji(grapheme: &str) -> Option<bool> {
         };
     }
     if unicode_properties::emoji::is_regional_indicator(base) {
-        return (characters.next().is_some_and(unicode_properties::emoji::is_regional_indicator)
+        return (characters
+            .next()
+            .is_some_and(unicode_properties::emoji::is_regional_indicator)
             && characters.next().is_none())
         .then_some(true);
     }
@@ -153,8 +160,10 @@ fn classify_emoji_unit(text: &str) -> Option<bool> {
         return None;
     }
     let status = base.emoji_status();
-    let mut emoji_presentation =
-        matches!(status, EmojiStatus::EmojiPresentation | EmojiStatus::EmojiPresentationAndModifierBase);
+    let mut emoji_presentation = matches!(
+        status,
+        EmojiStatus::EmojiPresentation | EmojiStatus::EmojiPresentationAndModifierBase
+    );
     let mut next = characters.next();
     let explicit_text = next == Some('\u{fe0e}');
     if matches!(next, Some('\u{fe0e}' | '\u{fe0f}')) {
@@ -163,7 +172,10 @@ fn classify_emoji_unit(text: &str) -> Option<bool> {
     }
     if let Some(modifier) = next {
         if explicit_text
-            || !matches!(status, EmojiStatus::EmojiModifierBase | EmojiStatus::EmojiPresentationAndModifierBase)
+            || !matches!(
+                status,
+                EmojiStatus::EmojiModifierBase | EmojiStatus::EmojiPresentationAndModifierBase
+            )
             || modifier.emoji_status() != EmojiStatus::EmojiPresentationAndModifierAndEmojiComponent
         {
             return None;
@@ -237,7 +249,11 @@ mod tests {
         ] {
             let fallback = classify_canvas_fallback(grapheme).expect("eligible grapheme");
             assert!(!CanvasFontFallback::Disabled.allows(fallback.is_emoji));
-            assert_eq!(CanvasFontFallback::Emoji.allows(fallback.is_emoji), allowed, "{grapheme:?}",);
+            assert_eq!(
+                CanvasFontFallback::Emoji.allows(fallback.is_emoji),
+                allowed,
+                "{grapheme:?}",
+            );
             assert!(CanvasFontFallback::EmojiAndCjk.allows(fallback.is_emoji));
         }
     }
@@ -254,7 +270,10 @@ mod tests {
             for text in [format!("{base}\u{20e3}"), format!("{base}\u{fe0f}\u{20e3}")] {
                 assert_eq!(
                     classify_canvas_fallback(&text),
-                    Some(CanvasFallback { is_emoji: true, emoji_presentation: true }),
+                    Some(CanvasFallback {
+                        is_emoji: true,
+                        emoji_presentation: true,
+                    }),
                     "{text:?}"
                 );
             }
@@ -291,7 +310,10 @@ mod tests {
         ] {
             assert_eq!(
                 classify_canvas_fallback(text),
-                Some(CanvasFallback { is_emoji: false, emoji_presentation: false }),
+                Some(CanvasFallback {
+                    is_emoji: false,
+                    emoji_presentation: false,
+                }),
                 "{text:?}"
             );
         }
@@ -322,13 +344,25 @@ mod tests {
             ("🧑‍⚕️", true),
             ("👨‍👩‍👧‍👦", true),
             ("🏳️‍🌈", true),
-            ("🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}", true),
-            ("🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}", true),
-            ("🏴\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}", true),
+            (
+                "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+                true,
+            ),
+            (
+                "🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}",
+                true,
+            ),
+            (
+                "🏴\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}",
+                true,
+            ),
         ] {
             assert_eq!(
                 classify_canvas_fallback(text),
-                Some(CanvasFallback { is_emoji: true, emoji_presentation }),
+                Some(CanvasFallback {
+                    is_emoji: true,
+                    emoji_presentation,
+                }),
                 "{text:?}"
             );
         }
@@ -425,17 +459,31 @@ mod tests {
 
     #[test]
     fn accepts_only_one_whole_extended_grapheme() {
-        for text in ["", "漢字", "あい", "가나", "😀😀", "🇯🇵🇺", "🇯🇵🇺🇸", " 漢", "漢\n"]
-        {
+        for text in [
+            "",
+            "漢字",
+            "あい",
+            "가나",
+            "😀😀",
+            "🇯🇵🇺",
+            "🇯🇵🇺🇸",
+            " 漢",
+            "漢\n",
+        ] {
             assert_eq!(classify_canvas_fallback(text), None, "{text:?}");
         }
         let text = "aか\u{3099}👩🏽‍💻漢\u{e0100}";
         let eligible: Vec<_> = text
             .grapheme_indices(true)
-            .filter_map(|(start, grapheme)| classify_canvas_fallback(grapheme).map(|_| start..start + grapheme.len()))
+            .filter_map(|(start, grapheme)| {
+                classify_canvas_fallback(grapheme).map(|_| start..start + grapheme.len())
+            })
             .collect();
         assert_eq!(
-            eligible.iter().map(|range| &text[range.clone()]).collect::<Vec<_>>(),
+            eligible
+                .iter()
+                .map(|range| &text[range.clone()])
+                .collect::<Vec<_>>(),
             ["か\u{3099}", "👩🏽‍💻", "漢\u{e0100}"]
         );
     }

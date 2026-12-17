@@ -33,7 +33,8 @@ impl<T: Clone + Send + 'static> CachedLoad<T> {
                 let Some(state) = state.upgrade() else {
                     return;
                 };
-                let previous = mem::replace(&mut *state.borrow_mut(), CachedLoadState::Loaded(result));
+                let previous =
+                    mem::replace(&mut *state.borrow_mut(), CachedLoadState::Loaded(result));
                 let CachedLoadState::Loading(views) = previous else {
                     unreachable!("a cached load completes only once");
                 };
@@ -111,7 +112,10 @@ pub trait Asset: 'static {
     type Output: Clone + Send;
 
     /// Load the asset asynchronously
-    fn load(source: Self::Source, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static;
+    fn load(
+        source: Self::Source,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static;
 }
 
 /// An asset Loader which logs the [`Err`] variant of a [`Result`] during loading
@@ -130,7 +134,10 @@ where
 
     type Output = T::Output;
 
-    fn load(source: Self::Source, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+    fn load(
+        source: Self::Source,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
         let load = T::load(source, cx);
         load.inspect_err(|e| log::error!("Failed to load asset: {:?}", e))
     }
@@ -159,8 +166,10 @@ mod tests {
 
     #[gpui::test]
     fn cached_load_caches_success_and_error(cx: &mut TestAppContext) {
-        let successful_load = cx.update(|cx| CachedLoad::new(async { Ok::<_, &'static str>(42) }, cx));
-        let failed_load = cx.update(|cx| CachedLoad::new(async { Err::<i32, _>("load failed") }, cx));
+        let successful_load =
+            cx.update(|cx| CachedLoad::new(async { Ok::<_, &'static str>(42) }, cx));
+        let failed_load =
+            cx.update(|cx| CachedLoad::new(async { Err::<i32, _>("load failed") }, cx));
 
         assert_eq!(successful_load.get(), None);
         assert_eq!(failed_load.get(), None);
@@ -185,15 +194,26 @@ mod tests {
         assert!(sender.send(Ok(42)).is_ok());
         cx.run_until_parked();
 
-        assert_eq!(cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)), Some(Ok(42)));
-        assert_eq!(cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)), Some(Ok(42)));
+        assert_eq!(
+            cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)),
+            Some(Ok(42))
+        );
+        assert_eq!(
+            cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)),
+            Some(Ok(42))
+        );
         assert_eq!(source.load_count(), 1);
     }
 
     #[gpui::test]
     fn load_completion_notifies_each_observing_entity_once(cx: &mut TestAppContext) {
         let (sender, receiver) = oneshot::channel::<i32>();
-        let load = cx.update(|cx| CachedLoad::new(async move { receiver.await.expect("test sends a result") }, cx));
+        let load = cx.update(|cx| {
+            CachedLoad::new(
+                async move { receiver.await.expect("test sends a result") },
+                cx,
+            )
+        });
         let first_notification_count = Rc::new(Cell::new(0));
         let second_notification_count = Rc::new(Cell::new(0));
         let (first_entity, second_entity) = cx.update(|cx| {
@@ -226,7 +246,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn removing_pending_asset_cancels_it_and_replacement_ignores_stale_completion(cx: &mut TestAppContext) {
+    fn removing_pending_asset_cancels_it_and_replacement_ignores_stale_completion(
+        cx: &mut TestAppContext,
+    ) {
         let (stale_sender, stale_receiver) = oneshot::channel();
         let (replacement_sender, replacement_receiver) = oneshot::channel();
         let source = TestAssetSource::new(2, [stale_receiver, replacement_receiver]);
@@ -246,7 +268,10 @@ mod tests {
         assert!(replacement_sender.send(Err("replacement failed")).is_ok());
         cx.run_until_parked();
 
-        assert_eq!(cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)), Some(Err("replacement failed")));
+        assert_eq!(
+            cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)),
+            Some(Err("replacement failed"))
+        );
         assert_eq!(source.load_count(), 2);
     }
 
@@ -272,7 +297,10 @@ mod tests {
 
         assert!(replacement_sender.send(Ok(2)).is_ok());
         cx.run_until_parked();
-        assert_eq!(cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)), Some(Ok(2)));
+        assert_eq!(
+            cx.update(|cx| cx.fetch_asset::<TestAsset>(&source)),
+            Some(Ok(2))
+        );
         assert_eq!(source.load_count(), 2);
     }
 
@@ -308,7 +336,10 @@ mod tests {
     }
 
     impl TestAssetSource {
-        fn new(id: usize, receivers: impl IntoIterator<Item = oneshot::Receiver<Result<i32, &'static str>>>) -> Self {
+        fn new(
+            id: usize,
+            receivers: impl IntoIterator<Item = oneshot::Receiver<Result<i32, &'static str>>>,
+        ) -> Self {
             Self {
                 id,
                 load_count: Arc::new(AtomicUsize::new(0)),
@@ -332,7 +363,10 @@ mod tests {
         type Source = TestAssetSource;
         type Output = Result<i32, &'static str>;
 
-        fn load(source: Self::Source, _cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        fn load(
+            source: Self::Source,
+            _cx: &mut App,
+        ) -> impl Future<Output = Self::Output> + Send + 'static {
             source.load_count.fetch_add(1, Ordering::SeqCst);
             let receiver = source
                 .receivers

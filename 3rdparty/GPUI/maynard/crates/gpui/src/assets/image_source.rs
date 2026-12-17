@@ -1,6 +1,7 @@
 use crate::{
-    AnyImageCache, App, AssetLogger, Global, Image, ImageCacheError, ImgResourceLoader, RenderImage, Resource,
-    SharedString, SharedUri, Window, assets::image_loader::MemoryImageLoader,
+    AnyImageCache, App, AssetLogger, Global, Image, ImageCacheError, ImgResourceLoader,
+    RenderImage, Resource, SharedString, SharedUri, Window,
+    assets::image_loader::MemoryImageLoader,
 };
 use gpui_util::collections::FxHashMap;
 use std::{
@@ -44,7 +45,11 @@ impl<'a> From<&'a str> for ImageSource {
 
 impl From<String> for ImageSource {
     fn from(s: String) -> Self {
-        if is_uri(&s) { Self::Resource(Resource::Uri(s.into())) } else { Self::Resource(Resource::Embedded(s.into())) }
+        if is_uri(&s) {
+            Self::Resource(Resource::Uri(s.into()))
+        } else {
+            Self::Resource(Resource::Embedded(s.into()))
+        }
     }
 }
 
@@ -110,7 +115,9 @@ impl ImageSource {
             }
             ImageSource::Custom(loading_fn) => loading_fn(window, cx),
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
-            ImageSource::Image(data) => window.use_asset::<AssetLogger<MemoryImageLoader>>(data, cx),
+            ImageSource::Image(data) => {
+                window.use_asset::<AssetLogger<MemoryImageLoader>>(data, cx)
+            }
         }
     }
 
@@ -130,7 +137,9 @@ impl ImageSource {
             }
             ImageSource::Custom(loading_fn) => loading_fn(window, cx),
             ImageSource::Render(data) => Some(Ok(data.to_owned())),
-            ImageSource::Image(data) => window.get_asset::<AssetLogger<MemoryImageLoader>>(data, cx),
+            ImageSource::Image(data) => {
+                window.get_asset::<AssetLogger<MemoryImageLoader>>(data, cx)
+            }
         }
     }
 
@@ -164,13 +173,25 @@ impl Global for ImageAssetClaims {}
 
 impl Image {
     /// Use the GPUI `use_asset` API to make this image renderable
-    pub fn use_render_image(self: Arc<Self>, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
-        ImageSource::Image(self).use_data(None, window, cx).and_then(|result| result.ok())
+    pub fn use_render_image(
+        self: Arc<Self>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        ImageSource::Image(self)
+            .use_data(None, window, cx)
+            .and_then(|result| result.ok())
     }
 
     /// Use the GPUI `get_asset` API to make this image renderable
-    pub fn get_render_image(self: Arc<Self>, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
-        ImageSource::Image(self).get_data(None, window, cx).and_then(|result| result.ok())
+    pub fn get_render_image(
+        self: Arc<Self>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        ImageSource::Image(self)
+            .get_data(None, window, cx)
+            .and_then(|result| result.ok())
     }
 
     /// Use the GPUI `remove_asset` API to drop this image, if possible.
@@ -181,7 +202,10 @@ impl Image {
     /// Records a user of this image's decoded asset, so that [`Self::release_asset`] keeps
     /// the asset cached until every claim is released.
     pub fn claim_asset(&self, cx: &mut App) {
-        *cx.default_global::<ImageAssetClaims>().0.entry(self.id).or_default() += 1;
+        *cx.default_global::<ImageAssetClaims>()
+            .0
+            .entry(self.id)
+            .or_default() += 1;
     }
 
     /// Releases a claim from [`Self::claim_asset`], and removes the decoded asset once no

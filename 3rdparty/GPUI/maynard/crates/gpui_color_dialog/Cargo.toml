@@ -11,6 +11,7 @@ path = "src/gpui_color_dialog.rs"
 
 [dependencies]
 gpui.workspace = true
+gpui_focus.workspace = true
 
 [lints]
 workspace = true

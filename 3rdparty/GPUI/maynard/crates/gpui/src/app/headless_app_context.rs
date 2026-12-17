@@ -9,9 +9,10 @@
 //! and screenshot capture via [`HeadlessAppContext::capture_screenshot`].
 
 use crate::{
-    AnyView, AnyWindowHandle, App, AppCell, AppContext, AssetSource, BackgroundExecutor, Bounds, Context, Entity,
-    EntityId, ForegroundExecutor, Global, Pixels, PlatformHeadlessRenderer, PlatformTextSystem, Render, Reservation,
-    Size, Task, TestDispatcher, TextSystem, Window, WindowBounds, WindowHandle, WindowOptions,
+    AnyView, AnyWindowHandle, App, AppCell, AppContext, AssetSource, BackgroundExecutor, Bounds,
+    Context, Entity, EntityId, ForegroundExecutor, Global, Pixels, PlatformHeadlessRenderer,
+    PlatformTextSystem, Render, Reservation, Size, Task, TestDispatcher, TextSystem, Window,
+    WindowBounds, WindowHandle, WindowOptions,
     app::{GpuiBorrow, GpuiMode, test_context::test_window},
     platform::TestPlatform,
 };
@@ -66,7 +67,10 @@ impl HeadlessAppContext {
         asset_source: Arc<dyn AssetSource>,
         renderer_factory: impl Fn() -> Result<Option<Box<dyn PlatformHeadlessRenderer>>> + 'static,
     ) -> Self {
-        let seed = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let seed = std::env::var("SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
 
         let dispatcher = TestDispatcher::new(seed);
         let foreground_executor = ForegroundExecutor::new(Arc::new(dispatcher.clone()));
@@ -85,7 +89,13 @@ impl HeadlessAppContext {
         let app = App::new_app(platform, asset_source, http_client);
         app.borrow_mut().mode = GpuiMode::test();
 
-        Self { app, background_executor, foreground_executor, dispatcher, text_system }
+        Self {
+            app,
+            background_executor,
+            foreground_executor,
+            dispatcher,
+            text_system,
+        }
     }
 
     /// Opens a window for headless rendering.
@@ -96,7 +106,10 @@ impl HeadlessAppContext {
     ) -> Result<WindowHandle<V>> {
         use crate::{point, px};
 
-        let bounds = Bounds { origin: point(px(0.0), px(0.0)), size };
+        let bounds = Bounds {
+            origin: point(px(0.0), px(0.0)),
+            size,
+        };
 
         let mut cx = self.app.borrow_mut();
         cx.open_window_sync(
@@ -116,7 +129,11 @@ impl HeadlessAppContext {
     }
 
     /// Simulates the window moving to a display with a different scale factor.
-    pub fn simulate_window_scale_factor_change(&mut self, window: AnyWindowHandle, scale_factor: f32) {
+    pub fn simulate_window_scale_factor_change(
+        &mut self,
+        window: AnyWindowHandle,
+        scale_factor: f32,
+    ) {
         test_window(&self.app, window).simulate_scale_factor_change(scale_factor);
     }
 
@@ -236,12 +253,20 @@ impl AppContext for HeadlessAppContext {
         lock.update_window(window, f)
     }
 
-    fn with_window<R>(&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R) -> Option<R> {
+    fn with_window<R>(
+        &mut self,
+        entity_id: EntityId,
+        f: impl FnOnce(&mut Window, &mut App) -> R,
+    ) -> Option<R> {
         let mut lock = self.app.borrow_mut();
         lock.with_window(entity_id, f)
     }
 
-    fn read_window<T, R>(&self, window: &WindowHandle<T>, read: impl FnOnce(Entity<T>, &App) -> R) -> Result<R>
+    fn read_window<T, R>(
+        &self,
+        window: &WindowHandle<T>,
+        read: impl FnOnce(Entity<T>, &App) -> R,
+    ) -> Result<R>
     where
         T: 'static,
     {

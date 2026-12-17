@@ -13,8 +13,9 @@ use super::options::FieldOptions;
 use super::painted::{Painted, PaintedLine};
 use super::shape::Shape;
 use gpui::{
-    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Window,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
+    Subscription, Window,
 };
 use gpui_popup::Layer;
 use gpui_popup_menu::{MenuEvent, PopupMenu};
@@ -147,7 +148,8 @@ impl TextInput {
     /// Puts `text` in place of `range` (byte offsets, clamped to character boundaries) as one undo step, the caret
     /// after it; for owners that paste themselves (`owner_pastes`).
     pub fn insert_pasted(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
-        let range = self.buffer.char_floor(range.start)..self.buffer.char_floor(range.end.max(range.start));
+        let range =
+            self.buffer.char_floor(range.start)..self.buffer.char_floor(range.end.max(range.start));
         self.buffer.edit(Edit::Other, range, text);
         self.edited(cx);
     }
@@ -190,8 +192,18 @@ impl TextInput {
         cx.notify();
     }
 
-    pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let action = keys::key_action(e, &self.buffer, self.options, self.shape.area().map(Area::rows));
+    pub(super) fn key_down(
+        &mut self,
+        e: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let action = keys::key_action(
+            e,
+            &self.buffer,
+            self.options,
+            self.shape.area().map(Area::rows),
+        );
         if self.apply(action, window, cx) {
             cx.stop_propagation();
         }
@@ -248,7 +260,9 @@ impl TextInput {
 
     fn copy(&self, cx: &mut Context<Self>) {
         if self.buffer.has_selection() && !self.options.masked {
-            cx.write_to_clipboard(ClipboardItem::new_string(self.buffer.text()[self.buffer.selected()].to_owned()));
+            cx.write_to_clipboard(ClipboardItem::new_string(
+                self.buffer.text()[self.buffer.selected()].to_owned(),
+            ));
         }
     }
 
@@ -265,18 +279,26 @@ impl TextInput {
     }
 
     fn index_at(&self, position: Point<Pixels>, window: &Window) -> usize {
-        self.shape.index_at(&self.buffer, &self.painted, position, window)
+        self.shape
+            .index_at(&self.buffer, &self.painted, position, window)
     }
 
     /// A left press: the caret goes there (a double press selects the word). The press is the field's alone: what
     /// lies under the field hears nothing of it, so nothing there takes the keyboard from the field or acts on a
     /// press meant to place the caret.
-    pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn mouse_down(
+        &mut self,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
         window.focus(&self.focus, cx);
         let at = self.index_at(e.position, window);
         if e.click_count >= 2 {
-            let start = self.buffer.word_start(self.buffer.next_boundary(at).min(self.buffer.text().len()));
+            let start = self
+                .buffer
+                .word_start(self.buffer.next_boundary(at).min(self.buffer.text().len()));
             let end = self.buffer.word_end(start);
             self.select(start..end, cx);
             return;
@@ -287,7 +309,12 @@ impl TextInput {
     }
 
     /// A right click: the caret goes there unless it hit the selection, and the field's context menu opens.
-    pub(super) fn right_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn right_mouse_down(
+        &mut self,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         cx.stop_propagation();
         window.focus(&self.focus, cx);
         let at = self.index_at(e.position, window);
@@ -311,7 +338,11 @@ impl TextInput {
                 this.menu_closed(window, cx);
             }
         });
-        self.menu = Some(FieldMenu { menu, at: e.position, _closed: closed });
+        self.menu = Some(FieldMenu {
+            menu,
+            at: e.position,
+            _closed: closed,
+        });
         cx.notify();
     }
 
@@ -337,7 +368,12 @@ impl TextInput {
         self.selecting = false;
     }
 
-    pub(super) fn mouse_move(&mut self, e: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn mouse_move(
+        &mut self,
+        e: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.selecting && e.pressed_button == Some(MouseButton::Left) {
             let at = self.index_at(e.position, window);
             self.buffer.select_to(at);

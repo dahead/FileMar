@@ -13,28 +13,34 @@ use super::events::*;
 use super::text_input::TextInputView;
 use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
 use gpui::{
-    AnyWindowHandle, BackGestureEvent, BackGesturePhase, Bounds, Capslock, Corners, DevicePixels, DispatchEventResult,
-    DisplayId, Edges, GpuSpecs, Modifiers, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler,
-    PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions, Scene, Size, TextInputConfiguration,
-    TextInputStateChange, TouchEvent, TouchId, TouchPhase, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
+    AnyWindowHandle, BackGestureEvent, BackGesturePhase, Bounds, Capslock, Corners, DevicePixels,
+    DispatchEventResult, DisplayId, Edges, GpuSpecs, Modifiers, Pixels, PlatformAtlas,
+    PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton,
+    PromptLevel, RequestFrameOptions, Scene, Size, TextInputConfiguration, TextInputStateChange,
+    TouchEvent, TouchId, TouchPhase, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
     WindowControlArea, WindowInsets, WindowParams, WindowVisibility, px, size,
 };
 use gpui_platform_apple::main_thread_marker;
 use gpui_renderer_metal::{Context as MetalContext, MetalRenderer};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
-use objc2::{ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{
+    ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
+};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol, NSSet, NSValue};
+use objc2_foundation::{
+    NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol, NSSet, NSValue,
+};
 use objc2_quartz_core::CAMetalLayer;
 use objc2_ui_kit::{
-    NSValueUIGeometryExtensions, UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification,
-    UIKeyboardWillHideNotification, UIStatusBarStyle,
+    NSValueUIGeometryExtensions, UIKeyboardFrameEndUserInfoKey,
+    UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification, UIStatusBarStyle,
 };
 use objc2_ui_kit::{
-    UICornerConfiguration, UICornerRadius, UIEvent, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIPanGestureRecognizer, UIRectCorner, UIRectEdge, UIScreen, UIScreenEdgePanGestureRecognizer, UIScrollTypeMask,
-    UITouch, UITraitCollection, UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView,
+    UICornerConfiguration, UICornerRadius, UIEvent, UIGestureRecognizer,
+    UIGestureRecognizerDelegate, UIPanGestureRecognizer, UIRectCorner, UIRectEdge, UIScreen,
+    UIScreenEdgePanGestureRecognizer, UIScrollTypeMask, UITouch, UITraitCollection,
+    UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing, UIViewController, UIWindow, UIWindowScene,
 };
 use parking_lot::Mutex;
@@ -211,7 +217,8 @@ impl MetalView {
 
     fn handle_touches(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         for touch in touches {
-            self.ivars().with_window(|window| window.handle_touch(&touch, event));
+            self.ivars()
+                .with_window(|window| window.handle_touch(&touch, event));
         }
     }
 }
@@ -230,7 +237,8 @@ impl std::ops::Deref for IosWindow {
 
 pub(crate) struct IosWindowState {
     platform: Weak<IosPlatformState>,
-    keyboard_observers: RefCell<Vec<Retained<objc2::runtime::ProtocolObject<dyn NSObjectProtocol>>>>,
+    keyboard_observers:
+        RefCell<Vec<Retained<objc2::runtime::ProtocolObject<dyn NSObjectProtocol>>>>,
     /// The UIWindow object
     window: Retained<UIWindow>,
     /// The UIViewController
@@ -328,7 +336,9 @@ impl IosWindow {
 
         // Auto-resize the Metal view when the parent view changes size
         // (e.g. rotation). UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight
-        view.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+        view.setAutoresizingMask(
+            UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
+        );
 
         // Enable user interaction on the Metal view for touch handling
         view.setUserInteractionEnabled(true);
@@ -376,7 +386,9 @@ impl IosWindow {
             )
         };
         back_recognizer.setEdges(
-            if view.effectiveUserInterfaceLayoutDirection() == UIUserInterfaceLayoutDirection::RightToLeft {
+            if view.effectiveUserInterfaceLayoutDirection()
+                == UIUserInterfaceLayoutDirection::RightToLeft
+            {
                 UIRectEdge::Right
             } else {
                 UIRectEdge::Left
@@ -435,7 +447,9 @@ impl IosWindow {
             renderer: Mutex::new(renderer),
         };
 
-        Ok(Self { state: Rc::new(state) })
+        Ok(Self {
+            state: Rc::new(state),
+        })
     }
 
     pub(crate) fn register(&self) {
@@ -464,21 +478,23 @@ impl IosWindowState {
             let notification_center = NSNotificationCenter::defaultCenter();
 
             let window = Rc::downgrade(self);
-            let frame_change_block = block2::RcBlock::new(move |notification: NonNull<NSNotification>| {
-                let Some(user_info) = notification.as_ref().userInfo() else {
-                    return;
-                };
-                let Some(frame_value) = user_info.objectForKey(UIKeyboardFrameEndUserInfoKey) else {
-                    return;
-                };
-                let Some(frame_value) = frame_value.downcast_ref::<NSValue>() else {
-                    return;
-                };
-                let frame = frame_value.CGRectValue();
-                if let Some(window) = window.upgrade() {
-                    window.set_keyboard_height(frame.size.height as f32);
-                }
-            });
+            let frame_change_block =
+                block2::RcBlock::new(move |notification: NonNull<NSNotification>| {
+                    let Some(user_info) = notification.as_ref().userInfo() else {
+                        return;
+                    };
+                    let Some(frame_value) = user_info.objectForKey(UIKeyboardFrameEndUserInfoKey)
+                    else {
+                        return;
+                    };
+                    let Some(frame_value) = frame_value.downcast_ref::<NSValue>() else {
+                        return;
+                    };
+                    let frame = frame_value.CGRectValue();
+                    if let Some(window) = window.upgrade() {
+                        window.set_keyboard_height(frame.size.height as f32);
+                    }
+                });
 
             let window = Rc::downgrade(self);
             let hide_block = block2::RcBlock::new(move |_notification: NonNull<NSNotification>| {
@@ -499,7 +515,9 @@ impl IosWindowState {
                 None,
                 &hide_block,
             );
-            self.keyboard_observers.borrow_mut().extend([frame_observer, hide_observer]);
+            self.keyboard_observers
+                .borrow_mut()
+                .extend([frame_observer, hide_observer]);
         }
     }
 
@@ -524,7 +542,8 @@ impl IosWindowState {
             timestamp: touch_sampled_at(touch),
         };
         self.handle_keyboard_dismiss_touch(&event);
-        self.input_callback.with(|callback| callback(PlatformInput::Touch(event)));
+        self.input_callback
+            .with(|callback| callback(PlatformInput::Touch(event)));
     }
 
     /// Delivers one step of a trackpad or mouse-wheel scroll gesture.
@@ -534,7 +553,8 @@ impl IosWindowState {
         };
         self.mouse_position.set(event.position);
         self.modifiers.set(event.modifiers);
-        self.input_callback.with(|callback| callback(PlatformInput::Scroll(event)));
+        self.input_callback
+            .with(|callback| callback(PlatformInput::Scroll(event)));
     }
 
     /// Offers a starting back gesture to GPUI, returning whether an element
@@ -552,7 +572,8 @@ impl IosWindowState {
                 }))
             })
             .is_some_and(|result| result.default_prevented);
-        self.back_gesture_start.set(claimed.then_some(start_position));
+        self.back_gesture_start
+            .set(claimed.then_some(start_position));
         claimed
     }
 
@@ -564,10 +585,14 @@ impl IosWindowState {
         let Some(event) = back_event(recognizer, &self.view, start_position) else {
             return;
         };
-        if matches!(event.phase, BackGesturePhase::Committed | BackGesturePhase::Cancelled) {
+        if matches!(
+            event.phase,
+            BackGesturePhase::Committed | BackGesturePhase::Cancelled
+        ) {
             self.back_gesture_start.set(None);
         }
-        self.input_callback.with(|callback| callback(PlatformInput::BackGesture(event)));
+        self.input_callback
+            .with(|callback| callback(PlatformInput::BackGesture(event)));
     }
 
     fn handle_keyboard_dismiss_touch(&self, event: &TouchEvent) {
@@ -578,11 +603,17 @@ impl IosWindowState {
 
         match event.phase {
             TouchPhase::Started if self.keyboard_dismiss_touch.get().is_none() => {
-                self.keyboard_dismiss_touch
-                    .set(Some(KeyboardDismissTouch { id: event.id, start_position: event.position }));
+                self.keyboard_dismiss_touch.set(Some(KeyboardDismissTouch {
+                    id: event.id,
+                    start_position: event.position,
+                }));
             }
             TouchPhase::Moved => {
-                let Some(touch) = self.keyboard_dismiss_touch.get().filter(|touch| touch.id == event.id) else {
+                let Some(touch) = self
+                    .keyboard_dismiss_touch
+                    .get()
+                    .filter(|touch| touch.id == event.id)
+                else {
                     return;
                 };
                 let delta = event.position - touch.start_position;
@@ -592,7 +623,11 @@ impl IosWindowState {
                 }
             }
             TouchPhase::Ended | TouchPhase::Cancelled => {
-                if self.keyboard_dismiss_touch.get().is_some_and(|touch| touch.id == event.id) {
+                if self
+                    .keyboard_dismiss_touch
+                    .get()
+                    .is_some_and(|touch| touch.id == event.id)
+                {
                     self.keyboard_dismiss_touch.set(None);
                 }
             }
@@ -603,7 +638,10 @@ impl IosWindowState {
     pub(super) fn request_frame(&self) {
         self.request_frame_callback.with(|callback| {
             let force_render = self.force_next_frame.replace(false);
-            callback(RequestFrameOptions { force_render, ..Default::default() });
+            callback(RequestFrameOptions {
+                force_render,
+                ..Default::default()
+            });
         });
     }
 
@@ -614,14 +652,27 @@ impl IosWindowState {
     /// home indicator, camera notch) that content should avoid.
     fn safe_area_insets(&self) -> (f32, f32, f32, f32) {
         let insets = self.view.safeAreaInsets();
-        (insets.top as f32, insets.bottom as f32, insets.left as f32, insets.right as f32)
+        (
+            insets.top as f32,
+            insets.bottom as f32,
+            insets.left as f32,
+            insets.right as f32,
+        )
     }
 
     fn current_insets(&self) -> WindowInsets {
         let (top, bottom, left, right) = self.safe_area_insets();
         WindowInsets {
-            safe_area: Edges { top: px(top), right: px(right), bottom: px(bottom), left: px(left) },
-            ime: Edges { bottom: px(self.keyboard_height.get()), ..Default::default() },
+            safe_area: Edges {
+                top: px(top),
+                right: px(right),
+                bottom: px(bottom),
+                left: px(left),
+            },
+            ime: Edges {
+                bottom: px(self.keyboard_height.get()),
+                ..Default::default()
+            },
             corner_radii: self.display_corner_radii(),
         }
     }
@@ -640,7 +691,8 @@ impl IosWindowState {
     }
 
     fn notify_insets_changed(&self) {
-        self.insets_changed_callback.with(|callback| callback(self.current_insets()));
+        self.insets_changed_callback
+            .with(|callback| callback(self.current_insets()));
     }
 
     fn notify_appearance_changed(&self) {
@@ -667,7 +719,10 @@ impl IosWindowState {
         self.text_input_view.set_keyboard_visible(false);
     }
 
-    pub(super) fn with_input_handler<R>(&self, callback: impl FnOnce(&mut PlatformInputHandler) -> R) -> Option<R> {
+    pub(super) fn with_input_handler<R>(
+        &self,
+        callback: impl FnOnce(&mut PlatformInputHandler) -> R,
+    ) -> Option<R> {
         self.input_handler.with(callback)
     }
 
@@ -675,12 +730,14 @@ impl IosWindowState {
     pub(super) fn notify_active_status_change(&self, is_active: bool) {
         log::info!("GPUI iOS: Window active status changed to: {}", is_active);
 
-        self.active_status_callback.with(|callback| callback(is_active));
+        self.active_status_callback
+            .with(|callback| callback(is_active));
     }
 
     pub(crate) fn notify_visibility_change(&self, visibility: WindowVisibility) {
         if self.visibility.replace(visibility) != visibility {
-            self.visibility_callback.with(|callback| callback(visibility));
+            self.visibility_callback
+                .with(|callback| callback(visibility));
         }
     }
 
@@ -715,7 +772,10 @@ impl IosWindowState {
         );
 
         // Update stored bounds (in logical pixels, matching GPUI convention).
-        let new_bounds = Bounds { origin: Default::default(), size: new_size };
+        let new_bounds = Bounds {
+            origin: Default::default(),
+            size: new_size,
+        };
         self.bounds.set(new_bounds);
         self.scale_factor.set(new_scale);
         // Update the Metal layer's contentsScale so the drawable has the
@@ -724,9 +784,12 @@ impl IosWindowState {
 
         let pixel_width = (width * new_scale) as i32;
         let pixel_height = (height * new_scale) as i32;
-        self.renderer.lock().update_drawable_size(size(DevicePixels(pixel_width), DevicePixels(pixel_height)));
+        self.renderer
+            .lock()
+            .update_drawable_size(size(DevicePixels(pixel_width), DevicePixels(pixel_height)));
 
-        self.resize_callback.with(|callback| callback(new_size, new_scale));
+        self.resize_callback
+            .with(|callback| callback(new_size, new_scale));
     }
 }
 
@@ -755,7 +818,8 @@ impl Drop for IosWindow {
 impl HasWindowHandle for IosWindow {
     fn window_handle(
         &self,
-    ) -> std::result::Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+    ) -> std::result::Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError>
+    {
         let view = NonNull::new(Retained::as_ptr(&self.view).cast_mut().cast::<c_void>())
             .ok_or(raw_window_handle::HandleError::Unavailable)?;
         let handle = UiKitWindowHandle::new(view);
@@ -766,7 +830,8 @@ impl HasWindowHandle for IosWindow {
 impl HasDisplayHandle for IosWindow {
     fn display_handle(
         &self,
-    ) -> std::result::Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    ) -> std::result::Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError>
+    {
         let handle = UiKitDisplayHandle::new();
         Ok(unsafe { raw_window_handle::DisplayHandle::borrow_raw(handle.into()) })
     }
@@ -826,7 +891,8 @@ impl PlatformWindow for IosWindow {
     }
 
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler) {
-        self.text_input_view.set_input_field(input_handler.focus_id());
+        self.text_input_view
+            .set_input_field(input_handler.focus_id());
         self.input_handler.set(input_handler);
         self.text_input_view.refresh_keyboard();
     }
@@ -997,7 +1063,10 @@ mod tests {
         assert_eq!(
             slot.with(|value| {
                 *value += 1;
-                assert!(slot.with(|_| panic!("reentered the same handler")).is_none());
+                assert!(
+                    slot.with(|_| panic!("reentered the same handler"))
+                        .is_none()
+                );
                 *value
             }),
             Some(2)
@@ -1021,7 +1090,10 @@ mod tests {
         let slot = CallbackSlot::default();
         slot.set(1);
         slot.with(|_| assert!(slot.take().is_none()));
-        assert!(slot.with(|_| panic!("restored a withdrawn handler")).is_none());
+        assert!(
+            slot.with(|_| panic!("restored a withdrawn handler"))
+                .is_none()
+        );
     }
 
     #[test]

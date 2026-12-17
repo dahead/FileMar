@@ -13,7 +13,8 @@ use crate::linux::platform::{PIPE_READ_TIMEOUT, clipboard_image, read_fd_with_ti
 use gpui::{ClipboardImagePreferences, ClipboardItem, Image, ImageFormat};
 
 /// Text mime types that we'll offer to other programs.
-pub(crate) const TEXT_MIME_TYPES: [&str; 3] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
+pub(crate) const TEXT_MIME_TYPES: [&str; 3] =
+    ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
 pub(crate) const FILE_LIST_MIME_TYPE: &str = "text/uri-list";
 
 /// Text mime types that we'll accept from other programs.
@@ -62,7 +63,10 @@ pub(crate) struct DataOffer<T: ReceiveData> {
 
 impl<T: ReceiveData> DataOffer<T> {
     pub(super) fn new(offer: T) -> Self {
-        Self { inner: offer, mime_types: Vec::new() }
+        Self {
+            inner: offer,
+            mime_types: Vec::new(),
+        }
     }
 
     pub(super) fn add_mime_type(&mut self, mime_type: String) {
@@ -94,10 +98,11 @@ impl<T: ReceiveData> DataOffer<T> {
     }
 
     fn read_text(&self, connection: &Connection) -> Option<ClipboardItem> {
-        let mime_type = self
-            .mime_types
-            .iter()
-            .find(|&mime_type| ALLOWED_TEXT_MIME_TYPES.iter().any(|&allowed| allowed == mime_type))?;
+        let mime_type = self.mime_types.iter().find(|&mime_type| {
+            ALLOWED_TEXT_MIME_TYPES
+                .iter()
+                .any(|&allowed| allowed == mime_type)
+        })?;
         let bytes = self.read_bytes(connection, mime_type)?;
         let text_content = match String::from_utf8(bytes) {
             Ok(content) => content,
@@ -114,17 +119,26 @@ impl<T: ReceiveData> DataOffer<T> {
         Some(ClipboardItem::new_string(result))
     }
 
-    fn read_image(&self, connection: &Connection, preferences: &ClipboardImagePreferences) -> Option<ClipboardItem> {
+    fn read_image(
+        &self,
+        connection: &Connection,
+        preferences: &ClipboardImagePreferences,
+    ) -> Option<ClipboardItem> {
         let mut candidates = self
             .mime_types
             .iter()
             .filter_map(|mime| Some((ImageFormat::from_mime_type(mime)?, mime)))
             .collect::<Vec<_>>();
         candidates.sort_by_key(|(format, _)| preferences.rank(format));
-        candidates.into_iter().take(MAX_IMAGE_READ_ATTEMPTS).find_map(|(format, mime)| {
-            let bytes = self.read_bytes(connection, mime).filter(|bytes| !bytes.is_empty())?;
-            Some(Image::from_bytes(format, bytes).into())
-        })
+        candidates
+            .into_iter()
+            .take(MAX_IMAGE_READ_ATTEMPTS)
+            .find_map(|(format, mime)| {
+                let bytes = self
+                    .read_bytes(connection, mime)
+                    .filter(|bytes| !bytes.is_empty())?;
+                Some(Image::from_bytes(format, bytes).into())
+            })
     }
 }
 
@@ -158,7 +172,10 @@ impl Clipboard {
         self.current_offer = data_offer;
     }
 
-    pub(super) fn set_primary_offer(&mut self, data_offer: Option<DataOffer<ZwpPrimarySelectionOfferV1>>) {
+    pub(super) fn set_primary_offer(
+        &mut self,
+        data_offer: Option<DataOffer<ZwpPrimarySelectionOfferV1>>,
+    ) {
         self.cached_primary_read = None;
         self.current_primary_offer = data_offer;
     }
@@ -195,7 +212,11 @@ impl Clipboard {
     }
 
     pub(super) fn send_primary(&self, _mime_type: String, fd: OwnedFd) {
-        if let Some(text) = self.primary_contents.as_ref().and_then(|contents| contents.text()) {
+        if let Some(text) = self
+            .primary_contents
+            .as_ref()
+            .and_then(|contents| contents.text())
+        {
             self.send_bytes(fd, text.as_bytes().to_owned());
         }
     }
@@ -205,7 +226,10 @@ impl Clipboard {
         self.cached_primary_read = None;
     }
 
-    pub(super) fn read(&mut self, preferences: &ClipboardImagePreferences) -> Option<ClipboardItem> {
+    pub(super) fn read(
+        &mut self,
+        preferences: &ClipboardImagePreferences,
+    ) -> Option<ClipboardItem> {
         let offer = self.current_offer.as_ref()?;
         if let Some(cached) = self.cached_read.clone() {
             return Some(cached);
@@ -215,13 +239,18 @@ impl Clipboard {
             return self.contents.clone();
         }
 
-        let item = offer.read_text(&self.connection).or_else(|| offer.read_image(&self.connection, preferences))?;
+        let item = offer
+            .read_text(&self.connection)
+            .or_else(|| offer.read_image(&self.connection, preferences))?;
 
         self.cached_read = Some(item.clone());
         Some(item)
     }
 
-    pub(super) fn read_primary(&mut self, preferences: &ClipboardImagePreferences) -> Option<ClipboardItem> {
+    pub(super) fn read_primary(
+        &mut self,
+        preferences: &ClipboardImagePreferences,
+    ) -> Option<ClipboardItem> {
         let offer = self.current_primary_offer.as_ref()?;
         if let Some(cached) = self.cached_primary_read.clone() {
             return Some(cached);
@@ -231,7 +260,9 @@ impl Clipboard {
             return self.primary_contents.clone();
         }
 
-        let item = offer.read_text(&self.connection).or_else(|| offer.read_image(&self.connection, preferences))?;
+        let item = offer
+            .read_text(&self.connection)
+            .or_else(|| offer.read_image(&self.connection, preferences))?;
 
         self.cached_primary_read = Some(item.clone());
         Some(item)
@@ -241,7 +272,11 @@ impl Clipboard {
         let mut written = 0;
         self.loop_handle
             .insert_source(
-                calloop::generic::Generic::new(File::from(fd), calloop::Interest::WRITE, calloop::Mode::Level),
+                calloop::generic::Generic::new(
+                    File::from(fd),
+                    calloop::Interest::WRITE,
+                    calloop::Mode::Level,
+                ),
                 move |_, file, _| {
                     let file = unsafe { file.get_mut() };
                     loop {
@@ -284,7 +319,9 @@ mod tests {
         impl ReceiveData for Source {
             fn receive_data(&self, mime_type: String, fd: BorrowedFd<'_>) {
                 if mime_type == "image/png" {
-                    File::from(fd.try_clone_to_owned().unwrap()).write_all(b"png").unwrap();
+                    File::from(fd.try_clone_to_owned().unwrap())
+                        .write_all(b"png")
+                        .unwrap();
                 }
             }
         }

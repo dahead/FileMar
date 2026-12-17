@@ -109,7 +109,10 @@ impl Key {
     const MIN: Key = Key(0);
 
     fn new(ordering: u32, kind: PrimitiveKind) -> Self {
-        debug_assert!((kind as u64) < 1 << 8, "{kind:?} doesn't fit in the kind bits");
+        debug_assert!(
+            (kind as u64) < 1 << 8,
+            "{kind:?} doesn't fit in the kind bits"
+        );
         Self((u64::from(ordering) << 8) | kind as u64)
     }
 
@@ -131,12 +134,18 @@ impl NodeId {
     const LEAF_PAGE_BIT: u32 = 1 << 31;
 
     fn leaf_page(index: usize) -> Self {
-        debug_assert!(index < Self::LEAF_PAGE_BIT as usize, "page index {index} collides with the leaf page bit");
+        debug_assert!(
+            index < Self::LEAF_PAGE_BIT as usize,
+            "page index {index} collides with the leaf page bit"
+        );
         Self(index as u32 | Self::LEAF_PAGE_BIT)
     }
 
     fn internal_page(index: usize) -> Self {
-        debug_assert!(index < Self::LEAF_PAGE_BIT as usize, "page index {index} collides with the leaf page bit");
+        debug_assert!(
+            index < Self::LEAF_PAGE_BIT as usize,
+            "page index {index} collides with the leaf page bit"
+        );
         Self(index as u32)
     }
 
@@ -149,7 +158,11 @@ impl NodeId {
     }
 
     fn page_index(self) -> PageIndex {
-        if self.is_leaf_page() { PageIndex::Leaf(self.index()) } else { PageIndex::Internal(self.index()) }
+        if self.is_leaf_page() {
+            PageIndex::Leaf(self.index())
+        } else {
+            PageIndex::Internal(self.index())
+        }
     }
 }
 
@@ -191,14 +204,20 @@ impl NodeBounds {
 
     #[inline]
     fn intersects(&self, other: &Self) -> bool {
-        self.min_x < other.max_x && self.max_x > other.min_x && self.min_y < other.max_y && self.max_y > other.min_y
+        self.min_x < other.max_x
+            && self.max_x > other.min_x
+            && self.min_y < other.max_y
+            && self.max_y > other.min_y
     }
 
     /// Whenever this holds, every bounds that intersects `inner` also intersects
     /// `self`, regardless of the sign of either size.
     #[inline]
     fn contains(&self, inner: &Self) -> bool {
-        self.min_x <= inner.min_x && inner.max_x <= self.max_x && self.min_y <= inner.min_y && inner.max_y <= self.max_y
+        self.min_x <= inner.min_x
+            && inner.max_x <= self.max_x
+            && self.min_y <= inner.min_y
+            && inner.max_y <= self.max_y
     }
 
     #[inline]
@@ -344,7 +363,11 @@ impl<Child: Copy + Default> Page<Child> {
     }
 
     fn entry(&self, slot: usize) -> Entry<Child> {
-        Entry { bounds: self.lanes.get(slot), key: self.keys[slot], child: self.children[slot] }
+        Entry {
+            bounds: self.lanes.get(slot),
+            key: self.keys[slot],
+            child: self.children[slot],
+        }
     }
 
     fn bounds(&self) -> NodeBounds {
@@ -392,8 +415,13 @@ impl<Child: Copy + Default> Page<Child> {
     /// keeping [`SPLIT_LEFT_LEN`] entries here and returning the rest as a new page.
     fn split(&mut self, extra: Entry<Child>) -> Self {
         debug_assert!(self.is_full());
-        let mut entries: [Entry<Child>; PAGE_CAPACITY + 1] =
-            std::array::from_fn(|slot| if slot < PAGE_CAPACITY { self.entry(slot) } else { extra });
+        let mut entries: [Entry<Child>; PAGE_CAPACITY + 1] = std::array::from_fn(|slot| {
+            if slot < PAGE_CAPACITY {
+                self.entry(slot)
+            } else {
+                extra
+            }
+        });
 
         let mut union = entries[0].bounds;
         for entry in &entries[1..] {
@@ -440,7 +468,8 @@ impl LeafPage {
     /// Best effort: other pages aren't checked and only the first match is
     /// replaced, so redundant bounds can remain.
     fn subsumed_slot(&self, bounds: &NodeBounds, key: Key) -> Option<usize> {
-        (0..self.len()).find(|&slot| self.keys[slot] <= key && self.lanes.is_contained_by(slot, bounds))
+        (0..self.len())
+            .find(|&slot| self.keys[slot] <= key && self.lanes.is_contained_by(slot, bounds))
     }
 
     #[inline(always)]
@@ -454,7 +483,11 @@ impl LeafPage {
         let slot = highest_slot(mask);
         if self.keys[slot] > best.key {
             best.key = self.keys[slot];
-            best.location = Some(WinnerLocation::Leaf { tier, page_index, slot });
+            best.location = Some(WinnerLocation::Leaf {
+                tier,
+                page_index,
+                slot,
+            });
         }
     }
 }
@@ -467,10 +500,14 @@ impl InternalPage {
                 + heuristic_extent(lanes.min_y[slot], lanes.max_y[slot])
         });
         let enlargements: [f32; PAGE_CAPACITY] = std::array::from_fn(|slot| {
-            let union_width =
-                heuristic_extent(lanes.min_x[slot].min(bounds.min_x), lanes.max_x[slot].max(bounds.max_x));
-            let union_height =
-                heuristic_extent(lanes.min_y[slot].min(bounds.min_y), lanes.max_y[slot].max(bounds.max_y));
+            let union_width = heuristic_extent(
+                lanes.min_x[slot].min(bounds.min_x),
+                lanes.max_x[slot].max(bounds.max_x),
+            );
+            let union_height = heuristic_extent(
+                lanes.min_y[slot].min(bounds.min_y),
+                lanes.max_y[slot].max(bounds.max_y),
+            );
             union_width + union_height - half_perimeters[slot]
         });
 
@@ -499,7 +536,11 @@ fn highest_slot(mask: u8) -> usize {
 #[derive(Clone, Copy, Debug)]
 enum WinnerLocation {
     MaxLeaf,
-    Leaf { tier: usize, page_index: usize, slot: usize },
+    Leaf {
+        tier: usize,
+        page_index: usize,
+        slot: usize,
+    },
 }
 
 struct SearchResult {
@@ -520,7 +561,13 @@ impl PageTree {
         self.root = None;
     }
 
-    fn search(&self, tier: usize, query: &NodeBounds, best: &mut SearchResult, search_stack: &mut Vec<(usize, u8)>) {
+    fn search(
+        &self,
+        tier: usize,
+        query: &NodeBounds,
+        best: &mut SearchResult,
+        search_stack: &mut Vec<(usize, u8)>,
+    ) {
         let Some(root) = self.root else {
             return;
         };
@@ -572,7 +619,11 @@ impl PageTree {
     fn insert(&mut self, bounds: NodeBounds, key: Key, insert_path: &mut Vec<PathStep>) {
         let Some(root) = self.root else {
             let mut page = LeafPage::new();
-            page.push(Entry { bounds, key, child: () });
+            page.push(Entry {
+                bounds,
+                key,
+                child: (),
+            });
             self.root = Some(NodeId::leaf_page(self.leaf_pages.len()));
             self.root_bounds = bounds;
             self.root_max_key = key;
@@ -603,11 +654,22 @@ impl PageTree {
         if let Some(slot) = leaf_page.subsumed_slot(&bounds, key) {
             leaf_page.update_slot(slot, bounds, key);
         } else if !leaf_page.is_full() {
-            leaf_page.push(Entry { bounds, key, child: () });
+            leaf_page.push(Entry {
+                bounds,
+                key,
+                child: (),
+            });
         } else {
-            let sibling = leaf_page.split(Entry { bounds, key, child: () });
-            let left =
-                Entry { bounds: leaf_page.bounds(), key: leaf_page.max_key(), child: NodeId::leaf_page(leaf_index) };
+            let sibling = leaf_page.split(Entry {
+                bounds,
+                key,
+                child: (),
+            });
+            let left = Entry {
+                bounds: leaf_page.bounds(),
+                key: leaf_page.max_key(),
+                child: NodeId::leaf_page(leaf_index),
+            };
             let right = Entry {
                 bounds: sibling.bounds(),
                 key: sibling.max_key(),
@@ -639,8 +701,11 @@ impl PageTree {
                 continue;
             }
             let sibling = page.split(right);
-            let left =
-                Entry { bounds: page.bounds(), key: page.max_key(), child: NodeId::internal_page(step.page_index) };
+            let left = Entry {
+                bounds: page.bounds(),
+                key: page.max_key(),
+                child: NodeId::internal_page(step.page_index),
+            };
             let right = Entry {
                 bounds: sibling.bounds(),
                 key: sibling.max_key(),
@@ -689,7 +754,9 @@ impl BoundsTree {
         let max_intersecting = self.find_max_key(&new_bounds);
         let ordering = match &max_intersecting {
             None => 1,
-            Some((max_key, _)) if *max_key <= Key::new(max_key.ordering(), max_shared_kind) => max_key.ordering(),
+            Some((max_key, _)) if *max_key <= Key::new(max_key.ordering(), max_shared_kind) => {
+                max_key.ordering()
+            }
             Some((max_key, _)) => max_key.ordering() + 1,
         };
         let key = Key::new(ordering, kind);
@@ -737,10 +804,17 @@ impl BoundsTree {
 
     fn winner_contains(&self, winner: WinnerLocation, inner: &NodeBounds) -> bool {
         match winner {
-            WinnerLocation::MaxLeaf => self.max_leaf.as_ref().is_some_and(|(bounds, _)| bounds.contains(inner)),
-            WinnerLocation::Leaf { tier, page_index, slot } => {
-                self.tiers[tier].leaf_pages[page_index].lanes.slot_contains(slot, inner)
-            }
+            WinnerLocation::MaxLeaf => self
+                .max_leaf
+                .as_ref()
+                .is_some_and(|(bounds, _)| bounds.contains(inner)),
+            WinnerLocation::Leaf {
+                tier,
+                page_index,
+                slot,
+            } => self.tiers[tier].leaf_pages[page_index]
+                .lanes
+                .slot_contains(slot, inner),
         }
     }
 
@@ -753,7 +827,10 @@ impl BoundsTree {
         }
         let global_max_key = *global_max_key;
 
-        let mut best = SearchResult { key: Key::MIN, location: None };
+        let mut best = SearchResult {
+            key: Key::MIN,
+            location: None,
+        };
         for (tier_index, tier) in self.tiers.iter().enumerate() {
             tier.search(tier_index, query, &mut best, &mut self.search_stack);
             if best.key == global_max_key {
@@ -799,7 +876,12 @@ mod tests {
             let mut tree = BoundsTree::default();
             let mut rng = rand::rngs::StdRng::seed_from_u64(seed as u64);
             let mut expected_quads: Vec<(Bounds<ScaledPixels>, u32, PrimitiveKind)> = Vec::new();
-            let kinds = [PrimitiveKind::Shadow, PrimitiveKind::Quad, PrimitiveKind::Path, PrimitiveKind::Underline];
+            let kinds = [
+                PrimitiveKind::Shadow,
+                PrimitiveKind::Quad,
+                PrimitiveKind::Path,
+                PrimitiveKind::Underline,
+            ];
 
             // Insert a random number of random AABBs into the tree.
             let num_bounds = rng.random_range(1..=max_bounds);
@@ -812,8 +894,11 @@ mod tests {
                 let kind = kinds[rng.random_range(0..kinds.len())];
                 let max_shared_kind = kinds[rng.random_range(0..kinds.len())];
 
-                let max_intersecting =
-                    expected_quads.iter().filter(|quad| quad.0.intersects(&bounds)).map(|quad| (quad.1, quad.2)).max();
+                let max_intersecting = expected_quads
+                    .iter()
+                    .filter(|quad| quad.0.intersects(&bounds))
+                    .map(|quad| (quad.1, quad.2))
+                    .max();
                 let expected_ordering = match max_intersecting {
                     None => 1,
                     Some((ordering, max_kind)) if max_kind <= max_shared_kind => ordering,
@@ -850,26 +935,39 @@ mod tests {
         AllKinds,
     }
 
-    const KIND_MODES: [KindMode; 4] =
-        [KindMode::Shared, KindMode::MonochromeSpriteUnderline, KindMode::QuadShadow, KindMode::AllKinds];
+    const KIND_MODES: [KindMode; 4] = [
+        KindMode::Shared,
+        KindMode::MonochromeSpriteUnderline,
+        KindMode::QuadShadow,
+        KindMode::AllKinds,
+    ];
 
     impl KindMode {
         fn kinds(self, rng: &mut impl Rng) -> (PrimitiveKind, PrimitiveKind) {
             match self {
                 KindMode::Shared => (PrimitiveKind::Quad, PrimitiveKind::Quad),
-                KindMode::MonochromeSpriteUnderline => (PrimitiveKind::MonochromeSprite, PrimitiveKind::Underline),
-                KindMode::QuadShadow => (PrimitiveKind::Quad, PrimitiveKind::Shadow),
-                KindMode::AllKinds => {
-                    (ALL_KINDS[rng.random_range(0..ALL_KINDS.len())], ALL_KINDS[rng.random_range(0..ALL_KINDS.len())])
+                KindMode::MonochromeSpriteUnderline => {
+                    (PrimitiveKind::MonochromeSprite, PrimitiveKind::Underline)
                 }
+                KindMode::QuadShadow => (PrimitiveKind::Quad, PrimitiveKind::Shadow),
+                KindMode::AllKinds => (
+                    ALL_KINDS[rng.random_range(0..ALL_KINDS.len())],
+                    ALL_KINDS[rng.random_range(0..ALL_KINDS.len())],
+                ),
             }
         }
     }
 
     fn bounds(x: f32, y: f32, width: f32, height: f32) -> Bounds<ScaledPixels> {
         Bounds {
-            origin: Point { x: ScaledPixels(x), y: ScaledPixels(y) },
-            size: Size { width: ScaledPixels(width), height: ScaledPixels(height) },
+            origin: Point {
+                x: ScaledPixels(x),
+                y: ScaledPixels(y),
+            },
+            size: Size {
+                width: ScaledPixels(width),
+                height: ScaledPixels(height),
+            },
         }
     }
 
@@ -897,7 +995,8 @@ mod tests {
         items: &[(Bounds<ScaledPixels>, PrimitiveKind, PrimitiveKind)],
         label: &str,
     ) {
-        let mut inserted: Vec<(Bounds<ScaledPixels>, u32, PrimitiveKind)> = Vec::with_capacity(items.len());
+        let mut inserted: Vec<(Bounds<ScaledPixels>, u32, PrimitiveKind)> =
+            Vec::with_capacity(items.len());
         for (item_index, (new_bounds, kind, max_shared_kind)) in items.iter().enumerate() {
             let expected = expected_ordering(&inserted, new_bounds, *max_shared_kind);
             let actual = tree.insert(*new_bounds, *kind, *max_shared_kind);
@@ -935,7 +1034,13 @@ mod tests {
             }
         }
         assert!(stored_count <= inserted_count, "{label}");
-        assert_eq!(tree.max_leaf.as_ref().map(|(_, max_leaf_key)| *max_leaf_key), max_key, "{label}");
+        assert_eq!(
+            tree.max_leaf
+                .as_ref()
+                .map(|(_, max_leaf_key)| *max_leaf_key),
+            max_key,
+            "{label}"
+        );
         if max_key.is_none() {
             assert!(tree.scene_bounds.is_none(), "{label}");
         }
@@ -959,7 +1064,11 @@ mod tests {
                 PageIndex::Leaf(page_index) => {
                     assert!(!visited_leaf_pages[page_index], "{label}: leaf page reused");
                     visited_leaf_pages[page_index] = true;
-                    assert_eq!(*leaf_depth.get_or_insert(depth), depth, "{label}: leaf pages at different depths");
+                    assert_eq!(
+                        *leaf_depth.get_or_insert(depth),
+                        depth,
+                        "{label}: leaf pages at different depths"
+                    );
                     let page = &tier.leaf_pages[page_index];
                     assert!((1..=PAGE_CAPACITY).contains(&page.len()), "{label}");
                     assert!(page.keys[..page.len()].is_sorted(), "{label}");
@@ -967,7 +1076,10 @@ mod tests {
                     stored_count += page.len();
                 }
                 PageIndex::Internal(page_index) => {
-                    assert!(!visited_internal_pages[page_index], "{label}: internal page reused");
+                    assert!(
+                        !visited_internal_pages[page_index],
+                        "{label}: internal page reused"
+                    );
                     visited_internal_pages[page_index] = true;
                     let page = &tier.internal_pages[page_index];
                     let min_len = if node == root { 2 } else { 1 };
@@ -991,7 +1103,10 @@ mod tests {
         }
 
         assert!(visited_leaf_pages.iter().all(|visited| *visited), "{label}");
-        assert!(visited_internal_pages.iter().all(|visited| *visited), "{label}");
+        assert!(
+            visited_internal_pages.iter().all(|visited| *visited),
+            "{label}"
+        );
         let (root_page_bounds, root_page_max_key) = page_summary(tier, root);
         assert_eq!(tier.root_max_key, root_page_max_key, "{label}");
         assert!(covers(&tier.root_bounds, &root_page_bounds), "{label}");
@@ -1012,7 +1127,11 @@ mod tests {
     }
 
     fn stored_count(tree: &BoundsTree) -> usize {
-        tree.tiers.iter().flat_map(|tier| &tier.leaf_pages).map(|page| page.len()).sum()
+        tree.tiers
+            .iter()
+            .flat_map(|tier| &tier.leaf_pages)
+            .map(|page| page.len())
+            .sum()
     }
 
     fn tree_height(tree: &BoundsTree) -> usize {
@@ -1025,7 +1144,9 @@ mod tests {
                     height += 1;
                     node = match current.page_index() {
                         PageIndex::Leaf(_) => None,
-                        PageIndex::Internal(page_index) => Some(tier.internal_pages[page_index].children[0]),
+                        PageIndex::Internal(page_index) => {
+                            Some(tier.internal_pages[page_index].children[0])
+                        }
                     };
                 }
                 height
@@ -1067,8 +1188,14 @@ mod tests {
     }
 
     fn clusters_scenario(rng: &mut impl Rng) -> Vec<Bounds<ScaledPixels>> {
-        let centers: Vec<(f32, f32)> =
-            (0..24).map(|_| (rng.random_range(0.0..4_000.0), rng.random_range(0.0..3_000.0))).collect();
+        let centers: Vec<(f32, f32)> = (0..24)
+            .map(|_| {
+                (
+                    rng.random_range(0.0..4_000.0),
+                    rng.random_range(0.0..3_000.0),
+                )
+            })
+            .collect();
         (0..ITEM_COUNT)
             .map(|_| {
                 let (center_x, center_y) = centers[rng.random_range(0..centers.len())];
@@ -1224,12 +1351,22 @@ mod tests {
     #[test]
     fn test_union_keeps_exact_corners() {
         let mut tree = BoundsTree::default();
-        let (quad, path, shadow) = (PrimitiveKind::Quad, PrimitiveKind::Path, PrimitiveKind::Shadow);
+        let (quad, path, shadow) = (
+            PrimitiveKind::Quad,
+            PrimitiveKind::Path,
+            PrimitiveKind::Shadow,
+        );
         assert_eq!(tree.insert(bounds(0.0, 0.0, 0.1, 10.0), quad, shadow), 1);
         // Stored as an origin and size, the union of these would put its right
         // edge at `-1000.0 + 1000.1`, which rounds to just below `0.1`.
-        assert_eq!(tree.insert(bounds(-1000.0, 0.0, 1.0, 10.0), path, shadow), 1);
-        assert_eq!(tree.insert(bounds(0.09999, 0.0, 1.0, 10.0), quad, shadow), 2);
+        assert_eq!(
+            tree.insert(bounds(-1000.0, 0.0, 1.0, 10.0), path, shadow),
+            1
+        );
+        assert_eq!(
+            tree.insert(bounds(0.09999, 0.0, 1.0, 10.0), quad, shadow),
+            2
+        );
     }
 
     #[test]
@@ -1254,7 +1391,10 @@ mod tests {
         // of the bounds containing it, but it does replace the one it contains.
         let mut incrementing = BoundsTree::default();
         for (item_index, item) in nested_growing_scenario().into_iter().enumerate() {
-            assert_eq!(incrementing.insert(item, quad, shadow), item_index as u32 + 1);
+            assert_eq!(
+                incrementing.insert(item, quad, shadow),
+                item_index as u32 + 1
+            );
         }
         assert_eq!(stored_count(&incrementing), 1);
 
@@ -1265,7 +1405,11 @@ mod tests {
         }
         assert_eq!(stored_count(&disjoint), ITEM_COUNT);
         assert_invariants(&disjoint, ITEM_COUNT, "disjoint");
-        assert!(tree_height(&disjoint) <= 6, "height {}", tree_height(&disjoint));
+        assert!(
+            tree_height(&disjoint) <= 6,
+            "height {}",
+            tree_height(&disjoint)
+        );
     }
 
     #[test]
@@ -1284,7 +1428,10 @@ mod tests {
         assert_eq!(tree.insert(bounds(10.0, 0.0, 10.0, 10.0), quad, shadow), 1);
         assert_eq!(tree.insert(bounds(0.0, 10.0, 10.0, 10.0), quad, shadow), 1);
         assert_eq!(tree.insert(bounds(10.0, 10.0, 10.0, 10.0), quad, shadow), 1);
-        assert_eq!(tree.insert(bounds(-10.0, -10.0, 10.0, 10.0), quad, shadow), 1);
+        assert_eq!(
+            tree.insert(bounds(-10.0, -10.0, 10.0, 10.0), quad, shadow),
+            1
+        );
         assert_eq!(tree.insert(bounds(9.0, 9.0, 2.0, 2.0), quad, shadow), 2);
 
         let mut rng = rand::rngs::StdRng::seed_from_u64(11);
@@ -1310,12 +1457,21 @@ mod tests {
         assert_eq!(tree.insert(bounds(0.0, 0.0, 100.0, 100.0), quad, shadow), 1);
         assert_eq!(tree.insert(bounds(10.0, 10.0, 0.0, 0.0), quad, shadow), 2);
         assert_eq!(tree.insert(bounds(10.0, 10.0, 0.0, 10.0), quad, shadow), 2);
-        assert_eq!(tree.insert(bounds(50.0, 50.0, -10.0, -10.0), quad, shadow), 2);
+        assert_eq!(
+            tree.insert(bounds(50.0, 50.0, -10.0, -10.0), quad, shadow),
+            2
+        );
         assert_eq!(tree.insert(bounds(50.0, 50.0, 10.0, 10.0), quad, shadow), 2);
         assert_eq!(tree.insert(bounds(200.0, 200.0, 0.0, 0.0), quad, shadow), 1);
         assert_eq!(tree.insert(bounds(200.0, 200.0, 0.0, 0.0), quad, shadow), 1);
-        assert_eq!(tree.insert(bounds(300.0, 300.0, -10.0, -10.0), quad, shadow), 1);
-        assert_eq!(tree.insert(bounds(300.0, 300.0, -10.0, -10.0), quad, shadow), 1);
+        assert_eq!(
+            tree.insert(bounds(300.0, 300.0, -10.0, -10.0), quad, shadow),
+            1
+        );
+        assert_eq!(
+            tree.insert(bounds(300.0, 300.0, -10.0, -10.0), quad, shadow),
+            1
+        );
 
         let mut rng = rand::rngs::StdRng::seed_from_u64(12);
         for mode in KIND_MODES {
@@ -1331,7 +1487,11 @@ mod tests {
                     (item, kind, max_shared_kind)
                 })
                 .collect();
-            assert_matches_oracle(&mut BoundsTree::default(), &items, &format!("negative sizes {mode:?}"));
+            assert_matches_oracle(
+                &mut BoundsTree::default(),
+                &items,
+                &format!("negative sizes {mode:?}"),
+            );
         }
     }
 
@@ -1400,7 +1560,11 @@ mod tests {
                     (item, kind, max_shared_kind)
                 })
                 .collect();
-            assert_matches_oracle(&mut BoundsTree::default(), &items, &format!("scaled pixels edge values {mode:?}"));
+            assert_matches_oracle(
+                &mut BoundsTree::default(),
+                &items,
+                &format!("scaled pixels edge values {mode:?}"),
+            );
         }
     }
 }

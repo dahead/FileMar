@@ -1,5 +1,6 @@
 use crate::{
-    App, Bounds, ClipboardItem, Context, Entity, InputHandler, Pixels, TextInputConfiguration, UTF16Selection, Window,
+    App, Bounds, ClipboardItem, Context, Entity, InputHandler, Pixels, TextInputConfiguration,
+    UTF16Selection, Window,
 };
 use std::ops::Range;
 
@@ -41,7 +42,11 @@ pub trait EntityInputHandler: 'static + Sized {
     ) -> Option<UTF16Selection>;
 
     /// See [`InputHandler::marked_text_range`] for details
-    fn marked_text_range(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<Range<usize>>;
+    fn marked_text_range(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Range<usize>>;
 
     /// See [`InputHandler::unmark_text`] for details
     fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>);
@@ -101,10 +106,20 @@ pub trait EntityInputHandler: 'static + Sized {
     ) -> Option<usize>;
 
     /// See [`InputHandler::set_selected_text_range`] for details
-    fn set_selected_text_range(&mut self, _range_utf16: Range<usize>, _window: &mut Window, _cx: &mut Context<Self>) {}
+    fn set_selected_text_range(
+        &mut self,
+        _range_utf16: Range<usize>,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) {
+    }
 
     /// See [`InputHandler::text_length_utf16`] for details
-    fn text_length_utf16(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<usize> {
+    fn text_length_utf16(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<usize> {
         None
     }
 
@@ -114,12 +129,20 @@ pub trait EntityInputHandler: 'static + Sized {
     }
 
     /// See [`InputHandler::text_input_configuration`] for details
-    fn text_input_configuration(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> TextInputConfiguration {
+    fn text_input_configuration(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> TextInputConfiguration {
         TextInputConfiguration::default()
     }
 
     /// See [`InputHandler::text_input_editable_range`] for details
-    fn text_input_editable_range(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<Range<usize>> {
+    fn text_input_editable_range(
+        &mut self,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) -> Option<Range<usize>> {
         None
     }
 }
@@ -136,7 +159,10 @@ impl<V: 'static> ElementInputHandler<V> {
     ///
     /// [element_paint]: crate::Element::paint
     pub fn new(element_bounds: Bounds<Pixels>, view: Entity<V>) -> Self {
-        ElementInputHandler { view, element_bounds }
+        ElementInputHandler {
+            view,
+            element_bounds,
+        }
     }
 }
 
@@ -147,11 +173,14 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<UTF16Selection> {
-        self.view.update(cx, |view, cx| view.selected_text_range(ignore_disabled_input, window, cx))
+        self.view.update(cx, |view, cx| {
+            view.selected_text_range(ignore_disabled_input, window, cx)
+        })
     }
 
     fn marked_text_range(&mut self, window: &mut Window, cx: &mut App) -> Option<Range<usize>> {
-        self.view.update(cx, |view, cx| view.marked_text_range(window, cx))
+        self.view
+            .update(cx, |view, cx| view.marked_text_range(window, cx))
     }
 
     fn text_for_range(
@@ -161,7 +190,9 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<String> {
-        self.view.update(cx, |view, cx| view.text_for_range(range_utf16, adjusted_range, window, cx))
+        self.view.update(cx, |view, cx| {
+            view.text_for_range(range_utf16, adjusted_range, window, cx)
+        })
     }
 
     fn replace_text_in_range(
@@ -171,7 +202,9 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.view.update(cx, |view, cx| view.replace_text_in_range(replacement_range, text, window, cx));
+        self.view.update(cx, |view, cx| {
+            view.replace_text_in_range(replacement_range, text, window, cx)
+        });
     }
 
     fn replace_and_mark_text_in_range(
@@ -183,16 +216,24 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         cx: &mut App,
     ) {
         self.view.update(cx, |view, cx| {
-            view.replace_and_mark_text_in_range(range_utf16, new_text, new_selected_range, window, cx)
+            view.replace_and_mark_text_in_range(
+                range_utf16,
+                new_text,
+                new_selected_range,
+                window,
+                cx,
+            )
         });
     }
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut App) {
-        self.view.update(cx, |view, cx| view.unmark_text(window, cx));
+        self.view
+            .update(cx, |view, cx| view.unmark_text(window, cx));
     }
 
     fn paste(&mut self, item: ClipboardItem, window: &mut Window, cx: &mut App) {
-        self.view.update(cx, |view, cx| view.paste(item, window, cx));
+        self.view
+            .update(cx, |view, cx| view.paste(item, window, cx));
     }
 
     fn bounds_for_range(
@@ -201,7 +242,9 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Bounds<Pixels>> {
-        self.view.update(cx, |view, cx| view.bounds_for_range(range_utf16, self.element_bounds, window, cx))
+        self.view.update(cx, |view, cx| {
+            view.bounds_for_range(range_utf16, self.element_bounds, window, cx)
+        })
     }
 
     fn selection_bounds_for_range(
@@ -210,7 +253,9 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<Bounds<Pixels>> {
-        self.view.update(cx, |view, cx| view.selection_bounds_for_range(range_utf16, self.element_bounds, window, cx))
+        self.view.update(cx, |view, cx| {
+            view.selection_bounds_for_range(range_utf16, self.element_bounds, window, cx)
+        })
     }
 
     fn character_index_for_point(
@@ -219,11 +264,20 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<usize> {
-        self.view.update(cx, |view, cx| view.character_index_for_point(point, window, cx))
+        self.view.update(cx, |view, cx| {
+            view.character_index_for_point(point, window, cx)
+        })
     }
 
-    fn set_selected_text_range(&mut self, range_utf16: Range<usize>, window: &mut Window, cx: &mut App) {
-        self.view.update(cx, |view, cx| view.set_selected_text_range(range_utf16, window, cx))
+    fn set_selected_text_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.view.update(cx, |view, cx| {
+            view.set_selected_text_range(range_utf16, window, cx)
+        })
     }
 
     fn element_bounds(&mut self, _window: &mut Window, _cx: &mut App) -> Option<Bounds<Pixels>> {
@@ -231,23 +285,36 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
     }
 
     fn text_length_utf16(&mut self, window: &mut Window, cx: &mut App) -> Option<usize> {
-        self.view.update(cx, |view, cx| view.text_length_utf16(window, cx))
+        self.view
+            .update(cx, |view, cx| view.text_length_utf16(window, cx))
     }
 
     fn accepts_text_input(&mut self, window: &mut Window, cx: &mut App) -> bool {
-        self.view.update(cx, |view, cx| view.accepts_text_input(window, cx))
+        self.view
+            .update(cx, |view, cx| view.accepts_text_input(window, cx))
     }
 
     fn prefers_ime_for_printable_keys(&mut self, window: &mut Window, cx: &mut App) -> bool {
-        self.view.update(cx, |view, cx| view.accepts_text_input(window, cx))
+        self.view
+            .update(cx, |view, cx| view.accepts_text_input(window, cx))
     }
 
-    fn text_input_configuration(&mut self, window: &mut Window, cx: &mut App) -> TextInputConfiguration {
-        self.view.update(cx, |view, cx| view.text_input_configuration(window, cx))
+    fn text_input_configuration(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> TextInputConfiguration {
+        self.view
+            .update(cx, |view, cx| view.text_input_configuration(window, cx))
     }
 
-    fn text_input_editable_range(&mut self, window: &mut Window, cx: &mut App) -> Option<Range<usize>> {
-        self.view.update(cx, |view, cx| view.text_input_editable_range(window, cx))
+    fn text_input_editable_range(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Range<usize>> {
+        self.view
+            .update(cx, |view, cx| view.text_input_editable_range(window, cx))
     }
 }
 
@@ -255,14 +322,18 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
 mod tests {
     use super::*;
     use crate::{
-        AnyWindowHandle, AppContext as _, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-        Render, Styled as _, TestAppContext, TextInputAction, TextInputStateChange, canvas, div,
+        AnyWindowHandle, AppContext as _, FocusHandle, InteractiveElement as _, IntoElement,
+        ParentElement as _, Render, Styled as _, TestAppContext, TextInputAction,
+        TextInputStateChange, canvas, div,
     };
 
     #[gpui::test]
     fn text_input_configuration_and_focus_state_are_forwarded_on_change(cx: &mut TestAppContext) {
-        let custom =
-            TextInputConfiguration { autocorrect: true, input_action: TextInputAction::Send, ..Default::default() };
+        let custom = TextInputConfiguration {
+            autocorrect: true,
+            input_action: TextInputAction::Send,
+            ..Default::default()
+        };
         let window = cx.add_window({
             let custom = custom.clone();
             move |_, cx| ConfigurationTestView {
@@ -275,12 +346,16 @@ mod tests {
         let test_window = cx.test_window(window.into());
         let window = AnyWindowHandle::from(window);
         let draw = |cx: &mut TestAppContext| {
-            cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+            cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
+                .unwrap();
         };
 
         // Nothing is focused, so the platform learns the default configuration.
         draw(cx);
-        assert_eq!(test_window.text_input_configurations(), vec![TextInputConfiguration::default()]);
+        assert_eq!(
+            test_window.text_input_configurations(),
+            vec![TextInputConfiguration::default()]
+        );
         assert!(test_window.text_input_state_changes().is_empty());
 
         // Focusing the view routes its configuration to the platform.
@@ -290,8 +365,14 @@ mod tests {
         })
         .unwrap();
         draw(cx);
-        assert_eq!(test_window.text_input_configurations(), vec![TextInputConfiguration::default(), custom.clone()]);
-        assert_eq!(test_window.text_input_state_changes(), vec![TextInputStateChange::FocusGained]);
+        assert_eq!(
+            test_window.text_input_configurations(),
+            vec![TextInputConfiguration::default(), custom.clone()]
+        );
+        assert_eq!(
+            test_window.text_input_state_changes(),
+            vec![TextInputStateChange::FocusGained]
+        );
 
         // Redrawing without a change forwards nothing.
         draw(cx);
@@ -299,7 +380,10 @@ mod tests {
         assert_eq!(test_window.text_input_state_changes().len(), 1);
 
         // Changing the configuration forwards the new value.
-        let updated = TextInputConfiguration { suggestions: true, ..custom };
+        let updated = TextInputConfiguration {
+            suggestions: true,
+            ..custom
+        };
         view.update(cx, {
             let updated = updated.clone();
             |view, cx| {
@@ -308,18 +392,28 @@ mod tests {
             }
         });
         draw(cx);
-        assert_eq!(test_window.text_input_configurations().last(), Some(&updated));
+        assert_eq!(
+            test_window.text_input_configurations().last(),
+            Some(&updated)
+        );
         assert_eq!(test_window.text_input_configurations().len(), 3);
         assert_eq!(test_window.text_input_state_changes().len(), 1);
 
         // Losing focus reverts the platform to the default configuration.
-        cx.update_window(window, |_, window, cx| window.blur(cx)).unwrap();
+        cx.update_window(window, |_, window, cx| window.blur(cx))
+            .unwrap();
         draw(cx);
-        assert_eq!(test_window.text_input_configurations().last(), Some(&TextInputConfiguration::default()));
+        assert_eq!(
+            test_window.text_input_configurations().last(),
+            Some(&TextInputConfiguration::default())
+        );
         assert_eq!(test_window.text_input_configurations().len(), 4);
         assert_eq!(
             test_window.text_input_state_changes(),
-            vec![TextInputStateChange::FocusGained, TextInputStateChange::FocusLost]
+            vec![
+                TextInputStateChange::FocusGained,
+                TextInputStateChange::FocusLost
+            ]
         );
     }
 
@@ -422,7 +516,11 @@ mod tests {
                 canvas(
                     |_, _, _| {},
                     move |bounds, _, window, cx| {
-                        window.handle_input(&focus_handle, ElementInputHandler::new(bounds, view), cx);
+                        window.handle_input(
+                            &focus_handle,
+                            ElementInputHandler::new(bounds, view),
+                            cx,
+                        );
                     },
                 )
                 .size_full(),
@@ -454,7 +552,11 @@ mod tests {
             None
         }
 
-        fn marked_text_range(&self, _window: &mut Window, _cx: &mut Context<Self>) -> Option<std::ops::Range<usize>> {
+        fn marked_text_range(
+            &self,
+            _window: &mut Window,
+            _cx: &mut Context<Self>,
+        ) -> Option<std::ops::Range<usize>> {
             None
         }
 

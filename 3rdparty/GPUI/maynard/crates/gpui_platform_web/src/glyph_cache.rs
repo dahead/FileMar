@@ -20,19 +20,33 @@ impl GlyphCache {
         self.ids_by_font.get(&(font_id, color))?.get(text).copied()
     }
 
-    pub(crate) fn get_or_insert(&mut self, font_id: FontId, text: &str, color: bool) -> Result<GlyphId> {
+    pub(crate) fn get_or_insert(
+        &mut self,
+        font_id: FontId,
+        text: &str,
+        color: bool,
+    ) -> Result<GlyphId> {
         if let Some(glyph_id) = self.id_for(font_id, text, color) {
             return Ok(glyph_id);
         }
         let glyph_id = GlyphId(u32::try_from(self.glyphs.len())?);
         let text = SharedString::from(text.to_owned());
-        self.glyphs.push(CanvasGlyph { font_id, text: text.clone(), color });
-        self.ids_by_font.entry((font_id, color)).or_default().insert(text, glyph_id);
+        self.glyphs.push(CanvasGlyph {
+            font_id,
+            text: text.clone(),
+            color,
+        });
+        self.ids_by_font
+            .entry((font_id, color))
+            .or_default()
+            .insert(text, glyph_id);
         Ok(glyph_id)
     }
 
     pub(crate) fn glyph(&self, font_id: FontId, glyph_id: GlyphId) -> Option<&CanvasGlyph> {
-        self.glyphs.get(glyph_id.0 as usize).filter(|glyph| glyph.font_id == font_id)
+        self.glyphs
+            .get(glyph_id.0 as usize)
+            .filter(|glyph| glyph.font_id == font_id)
     }
 }
 
@@ -48,9 +62,15 @@ mod tests {
         let glyph_id = cache.get_or_insert(font_id, "👩‍💻", true)?;
         let glyphs_pointer = cache.glyphs.as_ptr();
         let glyphs_capacity = cache.glyphs.capacity();
-        let text_pointer = cache.glyph(font_id, glyph_id).context("missing glyph")?.text.as_ptr();
+        let text_pointer = cache
+            .glyph(font_id, glyph_id)
+            .context("missing glyph")?
+            .text
+            .as_ptr();
         let surrounding_text = String::from("👩‍💻 suffix");
-        let borrowed_text = surrounding_text.strip_suffix(" suffix").context("missing suffix")?;
+        let borrowed_text = surrounding_text
+            .strip_suffix(" suffix")
+            .context("missing suffix")?;
 
         for _ in 0..100 {
             assert_eq!(cache.id_for(font_id, borrowed_text, true), Some(glyph_id));
@@ -60,7 +80,14 @@ mod tests {
         assert_eq!(cache.glyphs.len(), 1);
         assert_eq!(cache.glyphs.as_ptr(), glyphs_pointer);
         assert_eq!(cache.glyphs.capacity(), glyphs_capacity);
-        assert_eq!(cache.glyph(font_id, glyph_id).context("missing glyph")?.text.as_ptr(), text_pointer);
+        assert_eq!(
+            cache
+                .glyph(font_id, glyph_id)
+                .context("missing glyph")?
+                .text
+                .as_ptr(),
+            text_pointer
+        );
         Ok(())
     }
 
@@ -81,8 +108,14 @@ mod tests {
         assert_eq!(cache.id_for(second_font, "❤", false), Some(other_font));
         assert!(cache.glyph(second_font, text).is_none());
         assert!(cache.glyph(first_font, GlyphId(u32::MAX)).is_none());
-        assert_eq!(cache.glyph(first_font, text).map(|glyph| glyph.color), Some(false));
-        assert_eq!(cache.glyph(first_font, color).map(|glyph| glyph.color), Some(true));
+        assert_eq!(
+            cache.glyph(first_font, text).map(|glyph| glyph.color),
+            Some(false)
+        );
+        assert_eq!(
+            cache.glyph(first_font, color).map(|glyph| glyph.color),
+            Some(true)
+        );
         Ok(())
     }
 

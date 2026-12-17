@@ -23,7 +23,11 @@ pub(crate) struct GlyphSpan {
     pub(crate) native_color: bool,
 }
 
-pub(crate) fn collect_candidates(text: &str, font_runs: &[FontRun], layout: &LineLayout) -> Vec<Candidate> {
+pub(crate) fn collect_candidates(
+    text: &str,
+    font_runs: &[FontRun],
+    layout: &LineLayout,
+) -> Vec<Candidate> {
     let mut font_runs = font_runs.iter().peekable();
     let mut font_run = font_runs.next();
     let mut run_end = font_run.map_or(0, |run| run.len);
@@ -58,11 +62,18 @@ pub(crate) fn collect_candidates(text: &str, font_runs: &[FontRun], layout: &Lin
         return candidates;
     }
 
-    let mut glyphs = layout.runs.iter().flat_map(|run| run.glyphs.iter()).enumerate().peekable();
+    let mut glyphs = layout
+        .runs
+        .iter()
+        .flat_map(|run| run.glyphs.iter())
+        .enumerate()
+        .peekable();
     while let Some((index, glyph)) = glyphs.next() {
-        let candidate_index = candidates.partition_point(|candidate| candidate.source.end <= glyph.index);
-        let Some(candidate) =
-            candidates.get_mut(candidate_index).filter(|candidate| candidate.source.contains(&glyph.index))
+        let candidate_index =
+            candidates.partition_point(|candidate| candidate.source.end <= glyph.index);
+        let Some(candidate) = candidates
+            .get_mut(candidate_index)
+            .filter(|candidate| candidate.source.contains(&glyph.index))
         else {
             continue;
         };
@@ -76,7 +87,9 @@ pub(crate) fn collect_candidates(text: &str, font_runs: &[FontRun], layout: &Lin
         });
         span.contiguous &= span.range.end == index;
         span.range.end = index + 1;
-        span.end_x = glyphs.peek().map_or(layout.width, |(_, next)| next.position.x);
+        span.end_x = glyphs
+            .peek()
+            .map_or(layout.width, |(_, next)| next.position.x);
         span.missing |= glyph.id.0 == 0;
         span.native_color &= glyph.is_emoji;
     }
@@ -97,7 +110,10 @@ struct Segment {
 
 enum Run {
     Intact(ShapedRun),
-    Edited { glyphs: Vec<ShapedGlyph>, segments: SmallVec<[Segment; 4]> },
+    Edited {
+        glyphs: Vec<ShapedGlyph>,
+        segments: SmallVec<[Segment; 4]>,
+    },
 }
 
 /// Ranges refer to the original flattened glyph stream and must be sorted,
@@ -123,7 +139,9 @@ pub(crate) fn apply_replacements(layout: &mut LineLayout, replacements: Vec<Repl
 
         let run_end = original_index + run.glyphs.len();
         if original_index >= consumed_end
-            && replacements.peek().is_none_or(|replacement| replacement.glyph_range.start >= run_end)
+            && replacements
+                .peek()
+                .is_none_or(|replacement| replacement.glyph_range.start >= run_end)
         {
             original_index = run_end;
             if shift != Pixels::ZERO {
@@ -144,17 +162,18 @@ pub(crate) fn apply_replacements(layout: &mut LineLayout, replacements: Vec<Repl
                 return false;
             }
 
-            let font_id =
-                if let Some(replacement) = replacements.next_if(|replacement| replacement.glyph_range.start == index) {
-                    consumed_end = replacement.glyph_range.end;
-                    *glyph = replacement.glyph;
-                    glyph.position.x += shift;
-                    shift += replacement.width_delta;
-                    replacement.font_id
-                } else {
-                    glyph.position.x += shift;
-                    font_id
-                };
+            let font_id = if let Some(replacement) =
+                replacements.next_if(|replacement| replacement.glyph_range.start == index)
+            {
+                consumed_end = replacement.glyph_range.end;
+                *glyph = replacement.glyph;
+                glyph.position.x += shift;
+                shift += replacement.width_delta;
+                replacement.font_id
+            } else {
+                glyph.position.x += shift;
+                font_id
+            };
 
             if let Some(segment) = segments.last_mut().filter(|last| last.font_id == font_id) {
                 segment.length += 1;
@@ -190,9 +209,15 @@ pub(crate) fn apply_replacements(layout: &mut LineLayout, replacements: Vec<Repl
             let start = glyphs.len() - length;
             let mut suffix = spare_buffers.pop().unwrap_or_default();
             suffix.extend(glyphs.drain(start..));
-            layout.runs.push(ShapedRun { font_id, glyphs: ShapedGlyphs::from_vec(suffix) });
+            layout.runs.push(ShapedRun {
+                font_id,
+                glyphs: ShapedGlyphs::from_vec(suffix),
+            });
         }
-        layout.runs.push(ShapedRun { font_id: prefix.font_id, glyphs: ShapedGlyphs::from_vec(glyphs) });
+        layout.runs.push(ShapedRun {
+            font_id: prefix.font_id,
+            glyphs: ShapedGlyphs::from_vec(glyphs),
+        });
     }
     layout.runs.reverse();
 }
@@ -204,7 +229,12 @@ mod tests {
     use gpui::{GlyphId, point, px};
 
     fn source_glyph(index: usize, x: f32, id: u32, color: bool) -> ShapedGlyph {
-        ShapedGlyph { id: GlyphId(id), position: point(px(x), px(2.0)), index, is_emoji: color }
+        ShapedGlyph {
+            id: GlyphId(id),
+            position: point(px(x), px(2.0)),
+            index,
+            is_emoji: color,
+        }
     }
 
     #[test]
@@ -212,11 +242,22 @@ mod tests {
         let text = "中a文 ";
         let mut layout = layout(&[2, 0, 2]);
         layout.width = px(50.0);
-        layout.runs[0].glyphs =
-            ShapedGlyphs::from_vec(vec![source_glyph(0, 0.0, 0, false), source_glyph(3, 10.0, 1, false)]);
-        layout.runs[2].glyphs =
-            ShapedGlyphs::from_vec(vec![source_glyph(4, 25.0, 0, false), source_glyph(7, 40.0, 3, false)]);
-        let candidates = collect_candidates(text, &[FontRun { len: text.len(), font_id: FontId(7) }], &layout);
+        layout.runs[0].glyphs = ShapedGlyphs::from_vec(vec![
+            source_glyph(0, 0.0, 0, false),
+            source_glyph(3, 10.0, 1, false),
+        ]);
+        layout.runs[2].glyphs = ShapedGlyphs::from_vec(vec![
+            source_glyph(4, 25.0, 0, false),
+            source_glyph(7, 40.0, 3, false),
+        ]);
+        let candidates = collect_candidates(
+            text,
+            &[FontRun {
+                len: text.len(),
+                font_id: FontId(7),
+            }],
+            &layout,
+        );
         assert_eq!(candidates.len(), 2);
         let first = candidates.first().context("missing first candidate")?;
         assert_eq!(first.source, 0..3);
@@ -247,10 +288,22 @@ mod tests {
         let mut layout = layout(&[1, 1]);
         layout.runs[0].glyphs = ShapedGlyphs::from_vec(vec![source_glyph(0, 0.0, 0, false)]);
         layout.runs[1].glyphs = ShapedGlyphs::from_vec(vec![source_glyph(3, 10.0, 0, false)]);
-        let mut font_runs = [FontRun { len: 3, font_id: FontId(7) }, FontRun { len: 3, font_id: FontId(7) }];
+        let mut font_runs = [
+            FontRun {
+                len: 3,
+                font_id: FontId(7),
+            },
+            FontRun {
+                len: 3,
+                font_id: FontId(7),
+            },
+        ];
         let candidates = collect_candidates(text, &font_runs, &layout);
         assert_eq!(candidates.len(), 1);
-        let span = candidates.first().and_then(|candidate| candidate.glyphs.as_ref()).context("missing glyph span")?;
+        let span = candidates
+            .first()
+            .and_then(|candidate| candidate.glyphs.as_ref())
+            .context("missing glyph span")?;
         assert_eq!(span.range, 0..2);
         assert_eq!(span.position.x, px(0.0));
         assert_eq!(span.end_x, layout.width);
@@ -270,13 +323,26 @@ mod tests {
             source_glyph(0, 20.0, 0, false),
             source_glyph(3, 30.0, 0, false),
         ]);
-        let candidates = collect_candidates("中文", &[FontRun { len: 6, font_id: FontId(7) }], &layout);
-        let first = candidates.first().and_then(|candidate| candidate.glyphs.as_ref()).context("missing first span")?;
+        let candidates = collect_candidates(
+            "中文",
+            &[FontRun {
+                len: 6,
+                font_id: FontId(7),
+            }],
+            &layout,
+        );
+        let first = candidates
+            .first()
+            .and_then(|candidate| candidate.glyphs.as_ref())
+            .context("missing first span")?;
         assert_eq!(first.range, 1..2);
         assert_eq!(first.position.x, px(20.0));
         assert_eq!(first.end_x, px(30.0));
         assert!(first.contiguous);
-        let last = candidates.last().and_then(|candidate| candidate.glyphs.as_ref()).context("missing last span")?;
+        let last = candidates
+            .last()
+            .and_then(|candidate| candidate.glyphs.as_ref())
+            .context("missing last span")?;
         assert_eq!(last.range, 0..3);
         assert_eq!(last.position.x, px(0.0));
         assert_eq!(last.end_x, layout.width);
@@ -287,7 +353,10 @@ mod tests {
     #[test]
     fn candidates_preserve_native_coverage_and_color() -> Result<()> {
         let mut layout = layout(&[1]);
-        let font_runs = [FontRun { len: "😀".len(), font_id: FontId(7) }];
+        let font_runs = [FontRun {
+            len: "😀".len(),
+            font_id: FontId(7),
+        }];
         for (id, color) in [(0, false), (1, false), (0, true), (1, true)] {
             layout.runs[0].glyphs = ShapedGlyphs::from_vec(vec![source_glyph(0, 0.0, id, color)]);
             let candidates = collect_candidates("😀", &font_runs, &layout);
@@ -299,7 +368,13 @@ mod tests {
         }
         layout.runs[0].glyphs = ShapedGlyphs::default();
         let candidates = collect_candidates("😀", &font_runs, &layout);
-        assert!(candidates.first().context("missing candidate")?.glyphs.is_none());
+        assert!(
+            candidates
+                .first()
+                .context("missing candidate")?
+                .glyphs
+                .is_none()
+        );
         Ok(())
     }
 
@@ -320,7 +395,10 @@ mod tests {
             .map(|(font, length)| {
                 let glyphs = (index..index + length).map(glyph).collect();
                 index += length;
-                ShapedRun { font_id: FontId(font), glyphs }
+                ShapedRun {
+                    font_id: FontId(font),
+                    glyphs,
+                }
             })
             .collect();
         LineLayout {
@@ -339,7 +417,12 @@ mod tests {
         glyph.position.x += px(1.0);
         glyph.position.y = px(7.0);
         glyph.is_emoji = true;
-        Replacement { glyph_range: range, font_id: FontId(font_id), glyph, width_delta: px(delta) }
+        Replacement {
+            glyph_range: range,
+            font_id: FontId(font_id),
+            glyph,
+            width_delta: px(delta),
+        }
     }
 
     fn reference(layout: &mut LineLayout, replacements: Vec<Replacement>) {
@@ -349,13 +432,20 @@ mod tests {
         let mut consumed_end = 0;
         for (index, (font_id, mut glyph)) in original
             .into_iter()
-            .flat_map(|run| run.glyphs.into_iter().map(move |glyph| (run.font_id, glyph)))
+            .flat_map(|run| {
+                run.glyphs
+                    .into_iter()
+                    .map(move |glyph| (run.font_id, glyph))
+            })
             .enumerate()
         {
             if index < consumed_end {
                 continue;
             }
-            let font_id = if replacements.peek().is_some_and(|replacement| replacement.glyph_range.start == index) {
+            let font_id = if replacements
+                .peek()
+                .is_some_and(|replacement| replacement.glyph_range.start == index)
+            {
                 let replacement = replacements.next().expect("peeked replacement");
                 glyph = replacement.glyph;
                 glyph.position.x += shift;
@@ -369,7 +459,10 @@ mod tests {
             if let Some(run) = layout.runs.last_mut().filter(|run| run.font_id == font_id) {
                 run.glyphs.push(glyph);
             } else {
-                layout.runs.push(ShapedRun { font_id, glyphs: ShapedGlyphs::from_vec(vec![glyph]) });
+                layout.runs.push(ShapedRun {
+                    font_id,
+                    glyphs: ShapedGlyphs::from_vec(vec![glyph]),
+                });
             }
         }
         layout.width += shift;
@@ -381,9 +474,15 @@ mod tests {
                 .runs
                 .iter()
                 .flat_map(|run| {
-                    run.glyphs
-                        .iter()
-                        .map(move |glyph| (run.font_id, glyph.id, glyph.position, glyph.index, glyph.is_emoji))
+                    run.glyphs.iter().map(move |glyph| {
+                        (
+                            run.font_id,
+                            glyph.id,
+                            glyph.position,
+                            glyph.index,
+                            glyph.is_emoji,
+                        )
+                    })
                 })
                 .collect::<Vec<_>>()
         };
@@ -466,7 +565,10 @@ mod tests {
 
         assert_equal(&actual, &expected);
         assert_eq!(actual.runs.len(), 5);
-        assert_eq!(untouched.map(|index| actual.runs[index].glyphs.as_ptr()), allocations);
+        assert_eq!(
+            untouched.map(|index| actual.runs[index].glyphs.as_ptr()),
+            allocations
+        );
     }
 
     #[test]
@@ -475,7 +577,13 @@ mod tests {
         actual.runs.reserve(12);
         let outer = actual.runs.as_ptr();
         let mut expected = layout(&[7, 2, 3]);
-        let replacements = || vec![replacement(1..2, 9, 3.0), replacement(3..5, 8, -7.0), replacement(6..10, 9, 2.0)];
+        let replacements = || {
+            vec![
+                replacement(1..2, 9, 3.0),
+                replacement(3..5, 8, -7.0),
+                replacement(6..10, 9, 2.0),
+            ]
+        };
         apply_replacements(&mut actual, replacements());
         reference(&mut expected, replacements());
         assert_equal(&actual, &expected);
@@ -498,8 +606,9 @@ mod tests {
                                 1 => replacements.push(replacement(index..index + 1, 0, 2.0)),
                                 2 => replacements.push(replacement(index..index + 1, 9, -3.0)),
                                 _ => {
-                                    if let Some(previous) =
-                                        replacements.last_mut().filter(|previous| previous.glyph_range.end == index)
+                                    if let Some(previous) = replacements
+                                        .last_mut()
+                                        .filter(|previous| previous.glyph_range.end == index)
                                     {
                                         previous.glyph_range.end += 1;
                                     }

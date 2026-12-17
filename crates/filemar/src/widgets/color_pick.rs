@@ -16,6 +16,7 @@ use gpui::{
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, div, point, px,
 };
 use gpui_color_dialog::{ColorDialog, ColorDialogEvent, ColorDialogTexts, ColorDialogTheme, Rgb8};
+use gpui_focus::PreviousFocus;
 
 /// An open color dialog, held by the dialog that asked for the color.
 pub(crate) struct ColorPick {
@@ -34,16 +35,14 @@ impl ColorPick {
         answer: impl Fn(&mut V, Option<Rgb>, &mut Window, &mut Context<V>) + 'static,
     ) -> Self {
         let dialog = dialog(current, p, cx);
-        let back = window.focused(cx);
-        let sub = cx.subscribe_in(&dialog, window, move |owner, _, e: &ColorDialogEvent, window, cx| {
+        let previous = PreviousFocus::remember(window, cx);
+        let sub = cx.subscribe_in(&dialog, window, move |owner, dialog, e: &ColorDialogEvent, window, cx| {
             let chosen = match e {
                 ColorDialogEvent::Chosen(color) => Some(from_dialog(*color)),
                 ColorDialogEvent::Cancelled => None,
             };
             answer(owner, chosen, window, cx);
-            if let Some(back) = &back {
-                window.focus(back, cx);
-            }
+            let _ = previous.restore(&dialog.focus_handle(cx), window, cx);
             cx.notify();
         });
         window.focus(&dialog.focus_handle(cx), cx);

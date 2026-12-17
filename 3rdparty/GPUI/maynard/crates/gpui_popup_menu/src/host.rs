@@ -3,8 +3,8 @@
 //! one menus paint in plain dark colors, word shortcuts as GPUI does and show plain tooltips.
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Global, Hsla, IntoElement, Keystroke, ParentElement as _, Pixels, Render,
-    SharedString, Styled as _, Window, div, hsla, px,
+    AnyView, App, AppContext as _, Context, Global, Hsla, IntoElement, Keystroke,
+    ParentElement as _, Pixels, Render, SharedString, Styled as _, Window, div, hsla, px,
 };
 use std::rc::Rc;
 use std::time::Duration;

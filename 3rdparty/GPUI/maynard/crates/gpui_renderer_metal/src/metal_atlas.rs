@@ -1,23 +1,28 @@
 use anyhow::{Context as _, Result, ensure};
 use etagere::AtlasAllocator;
 use gpui::{
-    AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind, AtlasTextureList,
-    AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
+    AtlasBackend, AtlasInvalidationFlag, AtlasKey, AtlasState, AtlasTextureId, AtlasTextureKind,
+    AtlasTextureList, AtlasTile, Bounds, DevicePixels, PlatformAtlas, Point, Size, TileId,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
-    MTLDevice, MTLOrigin, MTLPixelFormat, MTLRegion, MTLResource, MTLSize, MTLStorageMode, MTLTexture,
-    MTLTextureDescriptor, MTLTextureUsage,
+    MTLDevice, MTLOrigin, MTLPixelFormat, MTLRegion, MTLResource, MTLSize, MTLStorageMode,
+    MTLTexture, MTLTextureDescriptor, MTLTextureUsage,
 };
 use parking_lot::Mutex;
 use std::{borrow::Cow, ptr::NonNull, sync::Arc};
 
-const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size { width: DevicePixels(1024), height: DevicePixels(1024) };
+const DEFAULT_ATLAS_SIZE: Size<DevicePixels> = Size {
+    width: DevicePixels(1024),
+    height: DevicePixels(1024),
+};
 
 /// The largest 2D texture Metal supports on Macs and on Apple3 and later GPUs. Metal aborts
 /// the process on a larger texture descriptor instead of failing.
-pub(crate) const MAX_TEXTURE_SIZE: Size<DevicePixels> =
-    Size { width: DevicePixels(16384), height: DevicePixels(16384) };
+pub(crate) const MAX_TEXTURE_SIZE: Size<DevicePixels> = Size {
+    width: DevicePixels(16384),
+    height: DevicePixels(16384),
+};
 
 const DEDICATED_TEXTURE_THRESHOLD: i32 = 512;
 const MAX_PACKED_TILES_PER_TEXTURE: u32 = 16_384;
@@ -43,7 +48,10 @@ pub struct MetalAtlas {
 }
 
 impl MetalAtlas {
-    pub(crate) fn new(device: Retained<ProtocolObject<dyn MTLDevice>>, supports_shared_storage: bool) -> Self {
+    pub(crate) fn new(
+        device: Retained<ProtocolObject<dyn MTLDevice>>,
+        supports_shared_storage: bool,
+    ) -> Self {
         let state = AtlasState::new(MetalAtlasTextures {
             device,
             supports_shared_storage,
@@ -55,7 +63,10 @@ impl MetalAtlas {
             pending_deallocations: Vec::new(),
         });
         let glyphs_invalidated = state.glyphs_invalidated_flag();
-        MetalAtlas { state: Mutex::new(state), glyphs_invalidated }
+        MetalAtlas {
+            state: Mutex::new(state),
+            glyphs_invalidated,
+        }
     }
 
     pub(crate) fn begin_frame(self: &Arc<Self>) -> MetalAtlasFrameGuard {
@@ -66,7 +77,10 @@ impl MetalAtlas {
             lock.backend.in_flight_frames.push(frame);
             frame
         };
-        MetalAtlasFrameGuard { atlas: Arc::clone(self), frame }
+        MetalAtlasFrameGuard {
+            atlas: Arc::clone(self),
+            frame,
+        }
     }
 
     pub(crate) fn finish_frame(&self, frame: u64) {
@@ -77,7 +91,10 @@ impl MetalAtlas {
     /// has been removed. A scene can still reference such a texture when a
     /// cached view replays a paint from before the image was dropped, so
     /// callers must skip those sprites rather than assume the texture exists.
-    pub(crate) fn metal_texture(&self, id: AtlasTextureId) -> Option<Retained<ProtocolObject<dyn MTLTexture>>> {
+    pub(crate) fn metal_texture(
+        &self,
+        id: AtlasTextureId,
+    ) -> Option<Retained<ProtocolObject<dyn MTLTexture>>> {
         Some(self.state.lock().backend.texture(id)?.metal_texture.clone())
     }
 }
@@ -148,7 +165,9 @@ impl AtlasBackend for MetalAtlasTextures {
     ) -> Result<AtlasTile> {
         let upload = AtlasUpload::new(kind, size, bytes)?;
         let tile = self.allocate(size, kind, is_image)?;
-        let texture = self.texture(tile.texture_id).context("looking up allocated atlas texture")?;
+        let texture = self
+            .texture(tile.texture_id)
+            .context("looking up allocated atlas texture")?;
         texture.upload(tile.bounds.origin, &upload)?;
         Ok(tile)
     }
@@ -195,23 +214,34 @@ impl AtlasBackend for MetalAtlasTextures {
         }
 
         if let Some(generation) = dropped_generation {
-            self.pending_deallocations.retain(|entry| entry.texture_id != id || entry.texture_generation != generation);
+            self.pending_deallocations
+                .retain(|entry| entry.texture_id != id || entry.texture_generation != generation);
         } else if let Some(entry) = deferred_deallocation {
             self.pending_deallocations.push(entry);
         }
     }
 
     fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize {
-        self.texture(texture_id).map_or(0, |texture| texture.byte_size)
+        self.texture(texture_id)
+            .map_or(0, |texture| texture.byte_size)
     }
 }
 
 impl MetalAtlasTextures {
     fn finish_frame(&mut self, frame: u64) {
-        if let Some(position) = self.in_flight_frames.iter().position(|&active| active == frame) {
+        if let Some(position) = self
+            .in_flight_frames
+            .iter()
+            .position(|&active| active == frame)
+        {
             self.in_flight_frames.remove(position);
         }
-        let min_in_flight = self.in_flight_frames.iter().copied().min().unwrap_or(u64::MAX);
+        let min_in_flight = self
+            .in_flight_frames
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(u64::MAX);
         let mut ready = Vec::new();
         let mut index = 0;
         while index < self.pending_deallocations.len() {
@@ -227,7 +257,10 @@ impl MetalAtlasTextures {
                 AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
                 AtlasTextureKind::Subpixel => unreachable!(),
             };
-            if let Some(texture) = textures.textures.get_mut(entry.texture_id.index as usize).and_then(Option::as_mut)
+            if let Some(texture) = textures
+                .textures
+                .get_mut(entry.texture_id.index as usize)
+                .and_then(Option::as_mut)
                 && texture.generation == entry.texture_generation
             {
                 texture.deallocate_tile(entry.tile_id);
@@ -277,7 +310,11 @@ impl MetalAtlasTextures {
         dedicated: bool,
         is_image: bool,
     ) -> Result<&mut MetalAtlasTexture> {
-        let size = if dedicated { min_size.min(&MAX_TEXTURE_SIZE) } else { DEFAULT_ATLAS_SIZE };
+        let size = if dedicated {
+            min_size.min(&MAX_TEXTURE_SIZE)
+        } else {
+            DEFAULT_ATLAS_SIZE
+        };
         let texture_descriptor = MTLTextureDescriptor::new();
         // SAFETY: Both dimensions are clamped to the existing 1024..=16384 atlas size limits.
         unsafe {
@@ -300,8 +337,9 @@ impl MetalAtlasTextures {
             }
             AtlasTextureKind::Subpixel => unreachable!(),
         }
-        let pixel_bytes =
-            (size.width.0 as usize).saturating_mul(size.height.0 as usize).saturating_mul(bytes_per_pixel);
+        let pixel_bytes = (size.width.0 as usize)
+            .saturating_mul(size.height.0 as usize)
+            .saturating_mul(bytes_per_pixel);
         texture_descriptor.setPixelFormat(pixel_format);
         texture_descriptor.setUsage(usage);
         // Shared memory mode can be used only on Apple GPU families
@@ -311,8 +349,10 @@ impl MetalAtlasTextures {
         } else {
             MTLStorageMode::Managed
         });
-        let metal_texture =
-            self.device.newTextureWithDescriptor(&texture_descriptor).context("allocating atlas texture")?;
+        let metal_texture = self
+            .device
+            .newTextureWithDescriptor(&texture_descriptor)
+            .context("allocating atlas texture")?;
         let byte_size = metal_texture.allocatedSize().max(pixel_bytes);
 
         let texture_list = match kind {
@@ -331,7 +371,10 @@ impl MetalAtlasTextures {
         self.next_texture_generation = self.next_texture_generation.wrapping_add(1);
 
         let atlas_texture = MetalAtlasTexture {
-            id: AtlasTextureId { index: index as u32, kind },
+            id: AtlasTextureId {
+                index: index as u32,
+                kind,
+            },
             generation,
             dedicated,
             is_image,
@@ -376,7 +419,10 @@ impl MetalAtlasTexture {
         let tile = AtlasTile {
             texture_id: self.id,
             tile_id: allocation.id.into(),
-            bounds: Bounds { origin: point_from_etagere(allocation.rectangle.min), size },
+            bounds: Bounds {
+                origin: point_from_etagere(allocation.rectangle.min),
+                size,
+            },
             padding: 0,
         };
         self.live_atlas_keys += 1;
@@ -390,7 +436,10 @@ impl MetalAtlasTexture {
     }
 
     fn upload(&self, origin: Point<DevicePixels>, upload: &AtlasUpload<'_>) -> Result<()> {
-        ensure!(self.id.kind == upload.kind, "atlas upload kind does not match texture");
+        ensure!(
+            self.id.kind == upload.kind,
+            "atlas upload kind does not match texture"
+        );
         ensure!(
             origin.x.0 >= 0
                 && origin.y.0 >= 0
@@ -403,18 +452,27 @@ impl MetalAtlasTexture {
             "atlas upload is outside texture bounds"
         );
         let region = MTLRegion {
-            origin: MTLOrigin { x: origin.x.0 as usize, y: origin.y.0 as usize, z: 0 },
-            size: MTLSize { width: upload.size.width.0 as usize, height: upload.size.height.0 as usize, depth: 1 },
+            origin: MTLOrigin {
+                x: origin.x.0 as usize,
+                y: origin.y.0 as usize,
+                z: 0,
+            },
+            size: MTLSize {
+                width: upload.size.width.0 as usize,
+                height: upload.size.height.0 as usize,
+                depth: 1,
+            },
         };
         // SAFETY: Validated bytes cover every row of the checked region in this CPU-accessible texture.
         // The borrowed bytes remain live for the copy; GPU ordering is a separate caller requirement.
         unsafe {
-            self.metal_texture.replaceRegion_mipmapLevel_withBytes_bytesPerRow(
-                region,
-                0,
-                NonNull::from(upload.bytes).cast(),
-                upload.bytes_per_row,
-            );
+            self.metal_texture
+                .replaceRegion_mipmapLevel_withBytes_bytesPerRow(
+                    region,
+                    0,
+                    NonNull::from(upload.bytes).cast(),
+                    upload.bytes_per_row,
+                );
         }
         Ok(())
     }
@@ -437,21 +495,32 @@ struct AtlasUpload<'a> {
 
 impl<'a> AtlasUpload<'a> {
     fn new(kind: AtlasTextureKind, size: Size<DevicePixels>, bytes: &'a [u8]) -> Result<Self> {
-        ensure!(size.width.0 > 0 && size.height.0 > 0, "atlas dimensions must be positive");
+        ensure!(
+            size.width.0 > 0 && size.height.0 > 0,
+            "atlas dimensions must be positive"
+        );
         let bytes_per_pixel = match kind {
             AtlasTextureKind::Monochrome => 1,
             AtlasTextureKind::Polychrome => 4,
             AtlasTextureKind::Subpixel => unreachable!(),
         };
-        let bytes_per_row =
-            (size.width.0 as usize).checked_mul(bytes_per_pixel).context("calculating atlas row byte count")?;
-        let byte_count = bytes_per_row.checked_mul(size.height.0 as usize).context("calculating atlas byte count")?;
+        let bytes_per_row = (size.width.0 as usize)
+            .checked_mul(bytes_per_pixel)
+            .context("calculating atlas row byte count")?;
+        let byte_count = bytes_per_row
+            .checked_mul(size.height.0 as usize)
+            .context("calculating atlas byte count")?;
         ensure!(
             bytes.len() >= byte_count,
             "atlas upload byte length is {}, expected at least {byte_count}",
             bytes.len()
         );
-        Ok(Self { kind, size, bytes, bytes_per_row })
+        Ok(Self {
+            kind,
+            size,
+            bytes,
+            bytes_per_row,
+        })
     }
 }
 
@@ -460,7 +529,10 @@ fn size_to_etagere(size: Size<DevicePixels>) -> etagere::Size {
 }
 
 fn point_from_etagere(value: etagere::Point) -> Point<DevicePixels> {
-    Point { x: DevicePixels::from(value.x), y: DevicePixels::from(value.y) }
+    Point {
+        x: DevicePixels::from(value.x),
+        y: DevicePixels::from(value.y),
+    }
 }
 
 #[cfg(test)]
@@ -474,7 +546,10 @@ mod tests {
     fn test_remove_clears_stale_keys_from_tiles_by_key() {
         let atlas = create_atlas();
 
-        let small = Size { width: DevicePixels(64), height: DevicePixels(64) };
+        let small = Size {
+            width: DevicePixels(64),
+            height: DevicePixels(64),
+        };
 
         let key_a = make_image_key(1, 0);
         let key_b = make_image_key(2, 0);
@@ -511,7 +586,14 @@ mod tests {
         let atlas = create_atlas();
 
         let key = make_image_key(1, 0);
-        let tile = insert_tile(&atlas, key.clone(), Size { width: DevicePixels(64), height: DevicePixels(64) });
+        let tile = insert_tile(
+            &atlas,
+            key.clone(),
+            Size {
+                width: DevicePixels(64),
+                height: DevicePixels(64),
+            },
+        );
         assert!(atlas.metal_texture(tile.texture_id).is_some());
 
         // A scene built before the removal may still carry `tile`; looking its
@@ -525,8 +607,16 @@ mod tests {
         let atlas = create_atlas();
         let mut state = atlas.state.lock();
         for (kind, short_bytes, short_error) in [
-            (AtlasTextureKind::Monochrome, &[][..], "atlas upload byte length is 0, expected at least 1"),
-            (AtlasTextureKind::Polychrome, &[0][..], "atlas upload byte length is 1, expected at least 4"),
+            (
+                AtlasTextureKind::Monochrome,
+                &[][..],
+                "atlas upload byte length is 0, expected at least 1",
+            ),
+            (
+                AtlasTextureKind::Polychrome,
+                &[0][..],
+                "atlas upload byte length is 1, expected at least 4",
+            ),
         ] {
             for (width, height, bytes, expected_error) in [
                 (1, 1, short_bytes, short_error),
@@ -538,12 +628,20 @@ mod tests {
                 assert_eq!(
                     state
                         .backend
-                        .insert(kind, true, size(DevicePixels(width), DevicePixels(height)), bytes,)
+                        .insert(
+                            kind,
+                            true,
+                            size(DevicePixels(width), DevicePixels(height)),
+                            bytes,
+                        )
                         .err()
                         .map(|error| error.to_string()),
                     Some(expected_error.to_owned())
                 );
-                for textures in [&state.backend.monochrome_textures, &state.backend.polychrome_textures] {
+                for textures in [
+                    &state.backend.monochrome_textures,
+                    &state.backend.polychrome_textures,
+                ] {
                     assert_eq!((textures.textures.len(), textures.free_list.len()), (0, 0));
                 }
             }
@@ -554,28 +652,48 @@ mod tests {
     fn test_texture_upload_preserves_pixel_layout() -> Result<()> {
         let atlas = create_atlas();
         let mut state = atlas.state.lock();
-        for (kind, bytes_per_pixel) in [(AtlasTextureKind::Monochrome, 1), (AtlasTextureKind::Polychrome, 4)] {
-            let texture = state.backend.push_texture(size(DevicePixels(8), DevicePixels(8)), kind, false, true)?;
+        for (kind, bytes_per_pixel) in [
+            (AtlasTextureKind::Monochrome, 1),
+            (AtlasTextureKind::Polychrome, 4),
+        ] {
+            let texture = state.backend.push_texture(
+                size(DevicePixels(8), DevicePixels(8)),
+                kind,
+                false,
+                true,
+            )?;
             texture.upload(
                 Point::default(),
-                &AtlasUpload::new(kind, size(DevicePixels(8), DevicePixels(8)), &vec![0; 8 * 8 * bytes_per_pixel])?,
+                &AtlasUpload::new(
+                    kind,
+                    size(DevicePixels(8), DevicePixels(8)),
+                    &vec![0; 8 * 8 * bytes_per_pixel],
+                )?,
             )?;
-            let pixels = (1..=3 * 2 * bytes_per_pixel).map(|value| value as u8).collect::<Vec<_>>();
+            let pixels = (1..=3 * 2 * bytes_per_pixel)
+                .map(|value| value as u8)
+                .collect::<Vec<_>>();
             texture.upload(
                 point(DevicePixels(2), DevicePixels(3)),
                 &AtlasUpload::new(kind, size(DevicePixels(3), DevicePixels(2)), &pixels)?,
             )?;
             let mut actual = vec![0; 8 * 8 * bytes_per_pixel];
             unsafe {
-                texture.metal_texture.getBytes_bytesPerRow_fromRegion_mipmapLevel(
-                    NonNull::from(actual.as_mut_slice()).cast(),
-                    8 * bytes_per_pixel,
-                    MTLRegion {
-                        origin: MTLOrigin { x: 0, y: 0, z: 0 },
-                        size: MTLSize { width: 8, height: 8, depth: 1 },
-                    },
-                    0,
-                );
+                texture
+                    .metal_texture
+                    .getBytes_bytesPerRow_fromRegion_mipmapLevel(
+                        NonNull::from(actual.as_mut_slice()).cast(),
+                        8 * bytes_per_pixel,
+                        MTLRegion {
+                            origin: MTLOrigin { x: 0, y: 0, z: 0 },
+                            size: MTLSize {
+                                width: 8,
+                                height: 8,
+                                depth: 1,
+                            },
+                        },
+                        0,
+                    );
             }
             let mut expected = vec![0; actual.len()];
             for row in 0..2 {
@@ -603,10 +721,15 @@ mod tests {
         let small_tile = insert_tile(&atlas, small_key, small);
 
         assert_ne!(wide_tile.texture_id, small_tile.texture_id);
-        let wide_texture = atlas.metal_texture(wide_tile.texture_id).expect("wide texture should exist");
+        let wide_texture = atlas
+            .metal_texture(wide_tile.texture_id)
+            .expect("wide texture should exist");
         assert_eq!(wide_texture.width(), 1400);
         assert_eq!(wide_texture.height(), 300);
-        assert_eq!(atlas.texture_bytes(wide_tile.texture_id), wide_texture.allocatedSize().max(1400 * 300 * 4));
+        assert_eq!(
+            atlas.texture_bytes(wide_tile.texture_id),
+            wide_texture.allocatedSize().max(1400 * 300 * 4)
+        );
 
         atlas.remove(&wide_key);
         assert!(atlas.metal_texture(wide_tile.texture_id).is_none());
@@ -687,25 +810,39 @@ mod tests {
             }
         }
 
-        let live_polychrome_textures =
-            atlas.state.lock().backend.polychrome_textures.textures.iter().filter(|slot| slot.is_some()).count();
+        let live_polychrome_textures = atlas
+            .state
+            .lock()
+            .backend
+            .polychrome_textures
+            .textures
+            .iter()
+            .filter(|slot| slot.is_some())
+            .count();
         assert_eq!(live_polychrome_textures, 1);
     }
 
     fn create_atlas() -> MetalAtlas {
         let device = MTLCreateSystemDefaultDevice().expect("no Metal device available");
-        let supports_shared_storage = cfg!(target_os = "ios") || device.supportsFamily(MTLGPUFamily::Apple1);
+        let supports_shared_storage =
+            cfg!(target_os = "ios") || device.supportsFamily(MTLGPUFamily::Apple1);
         MetalAtlas::new(device, supports_shared_storage)
     }
 
     /// An atlas behind an `Arc`, as [`MetalAtlas::begin_frame`] requires.
-    #[expect(clippy::arc_with_non_send_sync, reason = "MetalAtlas::begin_frame requires Arc, not Send or Sync")]
+    #[expect(
+        clippy::arc_with_non_send_sync,
+        reason = "MetalAtlas::begin_frame requires Arc, not Send or Sync"
+    )]
     fn create_shared_atlas() -> Arc<MetalAtlas> {
         Arc::new(create_atlas())
     }
 
     fn make_image_key(image_id: usize, frame_index: usize) -> AtlasKey {
-        AtlasKey::Image(gpui::RenderImageParams { image_id: gpui::ImageId(image_id), frame_index })
+        AtlasKey::Image(gpui::RenderImageParams {
+            image_id: gpui::ImageId(image_id),
+            frame_index,
+        })
     }
 
     fn insert_tile(atlas: &MetalAtlas, key: AtlasKey, size: Size<DevicePixels>) -> AtlasTile {

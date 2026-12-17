@@ -3,8 +3,9 @@
 
 use super::{RevealTarget, ScrollAxes, ScrollbarColors, scroll_area, scrolled_into_view};
 use gpui::{
-    Axis, Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers, MouseButton, ParentElement as _,
-    Render, ScrollHandle, Styled as _, TestAppContext, VisualTestContext, Window, canvas, div, point, px, size,
+    Axis, Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
+    ParentElement as _, Render, ScrollHandle, Styled as _, TestAppContext, VisualTestContext,
+    Window, canvas, div, point, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -27,7 +28,11 @@ fn a_target_is_moved_into_view_by_the_smallest_scroll_with_a_margin() {
 fn an_area_scrolls_only_along_its_own_axes() {
     assert!(ScrollAxes::Vertical.axes().eq([Axis::Vertical]));
     assert!(ScrollAxes::Horizontal.axes().eq([Axis::Horizontal]));
-    assert!(ScrollAxes::Both.axes().eq([Axis::Vertical, Axis::Horizontal]));
+    assert!(
+        ScrollAxes::Both
+            .axes()
+            .eq([Axis::Vertical, Axis::Horizontal])
+    );
 }
 
 /// A vertical area 100 px high around 250 px of space, an inner area 100 px high and 100 px below it. In the inner
@@ -42,34 +47,49 @@ struct Nested {
 impl Render for Nested {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let send = self.send.clone();
-        let row = div().id("row").h(px(20.)).flex_none().track_focus(&self.row).child(
-            canvas(
-                move |bounds, window, cx| {
-                    if send.take() {
-                        RevealTarget::drawn_at(bounds, window).reveal(window, cx);
-                    }
-                },
-                |_, _, _, _| {},
+        let row = div()
+            .id("row")
+            .h(px(20.))
+            .flex_none()
+            .track_focus(&self.row)
+            .child(
+                canvas(
+                    move |bounds, window, cx| {
+                        if send.take() {
+                            RevealTarget::drawn_at(bounds, window).reveal(window, cx);
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .size_full(),
+            );
+        let inner = scroll_area(
+            "inner",
+            &self.inner,
+            ScrollAxes::Vertical,
+            ScrollbarColors::default(),
+        )
+        .flex()
+        .flex_col()
+        .flex_none()
+        .h(px(100.))
+        .child(div().h(px(250.)).flex_none())
+        .child(row)
+        .child(div().h(px(50.)).flex_none());
+        div().size_full().child(
+            scroll_area(
+                "outer",
+                &self.outer,
+                ScrollAxes::Vertical,
+                ScrollbarColors::default(),
             )
-            .size_full(),
-        );
-        let inner = scroll_area("inner", &self.inner, ScrollAxes::Vertical, ScrollbarColors::default())
             .flex()
             .flex_col()
-            .flex_none()
+            .w(px(200.))
             .h(px(100.))
             .child(div().h(px(250.)).flex_none())
-            .child(row)
-            .child(div().h(px(50.)).flex_none());
-        div().size_full().child(
-            scroll_area("outer", &self.outer, ScrollAxes::Vertical, ScrollbarColors::default())
-                .flex()
-                .flex_col()
-                .w(px(200.))
-                .h(px(100.))
-                .child(div().h(px(250.)).flex_none())
-                .child(inner)
-                .child(div().h(px(100.)).flex_none()),
+            .child(inner)
+            .child(div().h(px(100.)).flex_none()),
         )
     }
 }
@@ -113,7 +133,8 @@ fn a_target_drawn_outside_the_areas_moves_none_of_them(cx: &mut TestAppContext) 
     cx.update(|window, cx| {
         let whole = window.bounds();
         let bounds = gpui::Bounds::new(point(px(10.), px(250.)), size(px(50.), px(20.)));
-        RevealTarget::new(bounds, gpui::Bounds::new(point(px(0.), px(0.)), whole.size)).reveal(window, cx);
+        RevealTarget::new(bounds, gpui::Bounds::new(point(px(0.), px(0.)), whole.size))
+            .reveal(window, cx);
     });
     cx.run_until_parked();
     nested.read_with(&cx, |nested, _| {

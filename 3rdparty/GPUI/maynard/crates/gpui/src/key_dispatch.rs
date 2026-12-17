@@ -50,8 +50,8 @@
 //!  KeyBinding::new("cmd-k left", pane::SplitLeft, Some("Pane"))
 
 use crate::{
-    Action, App, DispatchPhase, EntityId, FocusId, KeyBinding, KeyContext, Keymap, Keystroke, ModifiersChangedEvent,
-    Window, action::ActionRegistry,
+    Action, App, DispatchPhase, EntityId, FocusId, KeyBinding, KeyContext, Keymap, Keystroke,
+    ModifiersChangedEvent, Window, action::ActionRegistry,
 };
 use gpui_util::collections::FxHashMap;
 use smallvec::SmallVec;
@@ -164,12 +164,18 @@ impl DispatchTree {
             .enumerate()
             .map(|(ix, node)| {
                 if let Some(id) = node.focus_id {
-                    assert!(self.focusable_node_ids.contains_key(&id), "missing focus at {ix}");
+                    assert!(
+                        self.focusable_node_ids.contains_key(&id),
+                        "missing focus at {ix}"
+                    );
                 }
                 if let Some(id) = node.view_id {
                     assert!(self.view_node_ids.contains_key(&id), "missing view at {ix}");
                 }
-                assert!(node.parent.is_none_or(|parent| parent.0 < ix), "invalid dispatch parent at {ix}");
+                assert!(
+                    node.parent.is_none_or(|parent| parent.0 < ix),
+                    "invalid dispatch parent at {ix}"
+                );
                 DispatchSnapshot {
                     parent: node.parent.map(|parent| parent.0),
                     view: node.view_id.is_some(),
@@ -177,7 +183,11 @@ impl DispatchTree {
                     context: node.context.clone(),
                     keys: node.key_listeners.len(),
                     modifiers: node.modifiers_changed_listeners.len(),
-                    actions: node.action_listeners.iter().map(|listener| listener.action_type).collect(),
+                    actions: node
+                        .action_listeners
+                        .iter()
+                        .map(|listener| listener.action_type)
+                        .collect(),
                 }
             })
             .collect()
@@ -218,7 +228,10 @@ impl DispatchTree {
         let parent = self.node_stack.last().copied();
         let node_id = DispatchNodeId(self.nodes.len());
 
-        self.nodes.push(DispatchNode { parent, ..Default::default() });
+        self.nodes.push(DispatchNode {
+            parent,
+            ..Default::default()
+        });
         self.node_stack.push(node_id);
         node_id
     }
@@ -319,8 +332,12 @@ impl DispatchTree {
 
         let mut contains_focus = false;
         let mut source_stack = vec![];
-        for (source_node_id, source_node) in
-            source.nodes.iter_mut().enumerate().skip(old_range.start).take(old_range.len())
+        for (source_node_id, source_node) in source
+            .nodes
+            .iter_mut()
+            .enumerate()
+            .skip(old_range.start)
+            .take(old_range.len())
         {
             let source_node_id = DispatchNodeId(source_node_id);
             while let Some(source_ancestor) = source_stack.last() {
@@ -344,7 +361,11 @@ impl DispatchTree {
             self.pop_node();
         }
 
-        ReusedSubtree { old_range, new_range, contains_focus }
+        ReusedSubtree {
+            old_range,
+            new_range,
+            contains_focus,
+        }
     }
 
     pub(crate) fn truncate(&mut self, index: usize) {
@@ -365,7 +386,9 @@ impl DispatchTree {
     }
 
     pub(crate) fn on_modifiers_changed(&mut self, listener: ModifiersChangedListener) {
-        self.active_node().modifiers_changed_listeners.push(listener);
+        self.active_node()
+            .modifiers_changed_listeners
+            .push(listener);
     }
 
     pub(crate) fn on_action(
@@ -373,7 +396,12 @@ impl DispatchTree {
         action_type: TypeId,
         listener: Rc<dyn Fn(&dyn Any, DispatchPhase, &mut Window, &mut App)>,
     ) {
-        self.active_node().action_listeners.push(DispatchActionListener { action_type, listener });
+        self.active_node()
+            .action_listeners
+            .push(DispatchActionListener {
+                action_type,
+                listener,
+            });
     }
 
     pub(crate) fn focus_contains(&self, parent: FocusId, child: FocusId) -> bool {
@@ -398,7 +426,8 @@ impl DispatchTree {
         for node_id in self.dispatch_path(target) {
             let node = &self.nodes[node_id.0];
             for DispatchActionListener { action_type, .. } in &node.action_listeners {
-                if let Err(ix) = actions.binary_search_by_key(action_type, |a| a.as_any().type_id()) {
+                if let Err(ix) = actions.binary_search_by_key(action_type, |a| a.as_any().type_id())
+                {
                     // Intentionally silence these errors without logging.
                     // If an action cannot be built by default, it's not available.
                     let action = self.action_registry.build_action_type(action_type).ok();
@@ -414,7 +443,11 @@ impl DispatchTree {
     pub(crate) fn is_action_available(&self, action: &dyn Action, target: DispatchNodeId) -> bool {
         for node_id in self.dispatch_path(target) {
             let node = &self.nodes[node_id.0];
-            if node.action_listeners.iter().any(|listener| listener.action_type == action.as_any().type_id()) {
+            if node
+                .action_listeners
+                .iter()
+                .any(|listener| listener.action_type == action.as_any().type_id())
+            {
                 return true;
             }
         }
@@ -426,13 +459,19 @@ impl DispatchTree {
     ///
     /// Bindings are only included if they are the highest precedence match for their keystrokes, so
     /// shadowed bindings are not included.
-    pub(crate) fn bindings_for_action(&self, action: &dyn Action, context_stack: &[KeyContext]) -> Vec<KeyBinding> {
+    pub(crate) fn bindings_for_action(
+        &self,
+        action: &dyn Action,
+        context_stack: &[KeyContext],
+    ) -> Vec<KeyBinding> {
         // Ideally this would return a `DoubleEndedIterator` to avoid `highest_precedence_*`
         // methods, but this can't be done very cleanly since keymap must be borrowed.
         let keymap = self.keymap.borrow();
         keymap
             .bindings_for_action(action)
-            .filter(|binding| Self::binding_matches_predicate_and_not_shadowed(&keymap, binding, context_stack))
+            .filter(|binding| {
+                Self::binding_matches_predicate_and_not_shadowed(&keymap, binding, context_stack)
+            })
             .cloned()
             .collect()
     }
@@ -448,7 +487,9 @@ impl DispatchTree {
         keymap
             .bindings_for_action(action)
             .rev()
-            .find(|binding| Self::binding_matches_predicate_and_not_shadowed(&keymap, binding, context_stack))
+            .find(|binding| {
+                Self::binding_matches_predicate_and_not_shadowed(&keymap, binding, context_stack)
+            })
             .cloned()
     }
 
@@ -458,7 +499,11 @@ impl DispatchTree {
         context_stack: &[KeyContext],
     ) -> bool {
         let (bindings, _) = keymap.bindings_for_input(&binding.keystrokes, context_stack);
-        if let Some(found) = bindings.iter().next() { found.action.partial_eq(binding.action.as_ref()) } else { false }
+        if let Some(found) = bindings.iter().next() {
+            found.action.partial_eq(binding.action.as_ref())
+        } else {
+            false
+        }
     }
 
     pub(crate) fn bindings_for_input(
@@ -466,10 +511,15 @@ impl DispatchTree {
         input: &[Keystroke],
         dispatch_path: &SmallVec<[DispatchNodeId; 32]>,
     ) -> (SmallVec<[KeyBinding; 1]>, bool, Vec<KeyContext>) {
-        let context_stack: Vec<KeyContext> =
-            dispatch_path.iter().filter_map(|node_id| self.node(*node_id).context.clone()).collect();
+        let context_stack: Vec<KeyContext> = dispatch_path
+            .iter()
+            .filter_map(|node_id| self.node(*node_id).context.clone())
+            .collect();
 
-        let (bindings, partial) = self.keymap.borrow().bindings_for_input(input, &context_stack);
+        let (bindings, partial) = self
+            .keymap
+            .borrow()
+            .bindings_for_input(input, &context_stack);
         (bindings, partial, context_stack)
     }
 
@@ -479,7 +529,9 @@ impl DispatchTree {
         input: &[Keystroke],
         context_stack: &[KeyContext],
     ) -> Vec<KeyBinding> {
-        self.keymap.borrow().possible_next_bindings_for_input(input, context_stack)
+        self.keymap
+            .borrow()
+            .possible_next_bindings_for_input(input, context_stack)
     }
 
     /// dispatch_key processes the keystroke
@@ -506,9 +558,16 @@ impl DispatchTree {
                 ..Default::default()
             };
         } else if !bindings.is_empty() {
-            return DispatchResult { bindings, context_stack, ..Default::default() };
+            return DispatchResult {
+                bindings,
+                context_stack,
+                ..Default::default()
+            };
         } else if input.len() == 1 {
-            return DispatchResult { context_stack, ..Default::default() };
+            return DispatchResult {
+                context_stack,
+                ..Default::default()
+            };
         }
         input.pop();
 
@@ -546,12 +605,18 @@ impl DispatchTree {
         for last in (0..input.len()).rev() {
             let (bindings, _, _) = self.bindings_for_input(&input[0..=last], dispatch_path);
             if !bindings.is_empty() {
-                to_replay.push(Replay { keystroke: input.drain(0..=last).next_back().unwrap(), bindings });
+                to_replay.push(Replay {
+                    keystroke: input.drain(0..=last).next_back().unwrap(),
+                    bindings,
+                });
                 break;
             }
         }
         if to_replay.is_empty() {
-            to_replay.push(Replay { keystroke: input.remove(0), ..Default::default() });
+            to_replay.push(Replay {
+                keystroke: input.remove(0),
+                ..Default::default()
+            });
         }
         (input, to_replay)
     }
@@ -584,9 +649,10 @@ impl DispatchTree {
     pub(crate) fn view_path_reversed(&self, view_id: EntityId) -> impl Iterator<Item = EntityId> {
         let current_node_id = self.view_node_ids.get(&view_id).copied();
 
-        std::iter::successors(current_node_id.map(|node_id| self.node(node_id)), |node_id| {
-            Some(self.node(node_id.parent?))
-        })
+        std::iter::successors(
+            current_node_id.map(|node_id| self.node(node_id)),
+            |node_id| Some(self.node(node_id.parent?)),
+        )
         .filter_map(|node| node.view_id)
     }
 
@@ -617,7 +683,8 @@ impl DispatchTree {
 mod tests {
     use crate::window::PENDING_INPUT_TIMEOUT;
     use crate::{
-        AppContext, Element, ElementId, GlobalElementId, InspectorElementId, Keystroke, LayoutId, Style,
+        AppContext, Element, ElementId, GlobalElementId, InspectorElementId, Keystroke, LayoutId,
+        Style,
         key_dispatch::{DispatchResult, DispatchTree},
     };
     use core::panic;
@@ -629,10 +696,11 @@ mod tests {
     };
 
     use crate::{
-        Action, App, Bounds, Context, DispatchEventResult, DispatchPhase, Entity, FocusHandle, InputHandler,
-        InputPreference, IntoElement, KeyBinding, KeyContext, KeyDownEvent, Keymap, Modifiers, Pixels, PlatformInput,
-        PlatformWindow, Point, Render, Subscription, TestAppContext, UTF16Selection, Unbind, VisualContext,
-        VisualTestContext, Window, action::ActionRegistry,
+        Action, App, Bounds, Context, DispatchEventResult, DispatchPhase, Entity, FocusHandle,
+        InputHandler, InputPreference, IntoElement, KeyBinding, KeyContext, KeyDownEvent, Keymap,
+        Modifiers, Pixels, PlatformInput, PlatformWindow, Point, Render, Subscription,
+        TestAppContext, UTF16Selection, Unbind, VisualContext, VisualTestContext, Window,
+        action::ActionRegistry,
     };
 
     actions!(dispatch_test, [TestAction, SecondaryTestAction]);
@@ -640,7 +708,10 @@ mod tests {
     fn test_dispatch_tree(bindings: Vec<KeyBinding>) -> DispatchTree {
         let registry = ActionRegistry::default();
 
-        DispatchTree::new(Rc::new(RefCell::new(Keymap::new(bindings))), Rc::new(registry))
+        DispatchTree::new(
+            Rc::new(RefCell::new(Keymap::new(bindings))),
+            Rc::new(registry),
+        )
     }
 
     struct PendingInputTestView {
@@ -717,11 +788,14 @@ mod tests {
             window.set_key_context(key_context);
             window.handle_input(&self.focus_handle, self.clone(), cx);
             let action_count = self.action_count.clone();
-            window.on_action(std::any::TypeId::of::<TestAction>(), move |_, phase, _, _| {
-                if phase == DispatchPhase::Bubble {
-                    action_count.set(action_count.get() + 1);
-                }
-            });
+            window.on_action(
+                std::any::TypeId::of::<TestAction>(),
+                move |_, phase, _, _| {
+                    if phase == DispatchPhase::Bubble {
+                        action_count.set(action_count.get() + 1);
+                    }
+                },
+            );
         }
     }
 
@@ -730,7 +804,12 @@ mod tests {
             self.accepts_text_input.get()
         }
 
-        fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut App) -> Option<UTF16Selection> {
+        fn selected_text_range(
+            &mut self,
+            _: bool,
+            _: &mut Window,
+            _: &mut App,
+        ) -> Option<UTF16Selection> {
             None
         }
 
@@ -781,11 +860,21 @@ mod tests {
             true
         }
 
-        fn bounds_for_range(&mut self, _: Range<usize>, _: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
+        fn bounds_for_range(
+            &mut self,
+            _: Range<usize>,
+            _: &mut Window,
+            _: &mut App,
+        ) -> Option<Bounds<Pixels>> {
             None
         }
 
-        fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
+        fn character_index_for_point(
+            &mut self,
+            _: Point<Pixels>,
+            _: &mut Window,
+            _: &mut App,
+        ) -> Option<usize> {
             None
         }
     }
@@ -846,7 +935,9 @@ mod tests {
         context_stack: Vec<KeyContext>,
     }
 
-    fn capture_observed_keystrokes(cx: &mut VisualTestContext) -> (Rc<RefCell<Vec<ObservedKeystroke>>>, Subscription) {
+    fn capture_observed_keystrokes(
+        cx: &mut VisualTestContext,
+    ) -> (Rc<RefCell<Vec<ObservedKeystroke>>>, Subscription) {
         let observed_keystrokes = Rc::new(RefCell::new(Vec::new()));
         let subscription = cx.update(|_, cx| {
             cx.observe_keystrokes({
@@ -893,7 +984,9 @@ mod tests {
         Some(prefers_ime)
     }
 
-    fn setup_altgr_test(cx: &mut TestAppContext) -> (Entity<PendingTextInputTestView>, &mut VisualTestContext) {
+    fn setup_altgr_test(
+        cx: &mut TestAppContext,
+    ) -> (Entity<PendingTextInputTestView>, &mut VisualTestContext) {
         let (test, cx) = cx.add_window_view(|_, cx| PendingTextInputTestView::new(cx));
         test.update_in(cx, |test, window, cx| {
             window.focus(&test.focus_handle, cx);
@@ -903,7 +996,10 @@ mod tests {
         (test, cx)
     }
 
-    fn dispatch_altgr_key_down(cx: &mut VisualTestContext, prefer_character_input: bool) -> DispatchEventResult {
+    fn dispatch_altgr_key_down(
+        cx: &mut VisualTestContext,
+        prefer_character_input: bool,
+    ) -> DispatchEventResult {
         cx.update(|window, cx| {
             window.dispatch_event(
                 PlatformInput::KeyDown(KeyDownEvent {
@@ -927,9 +1023,16 @@ mod tests {
 
     #[test]
     fn test_keybinding_for_action_bounds() {
-        let tree = test_dispatch_tree(vec![KeyBinding::new("cmd-n", TestAction, Some("ProjectPanel"))]);
+        let tree = test_dispatch_tree(vec![KeyBinding::new(
+            "cmd-n",
+            TestAction,
+            Some("ProjectPanel"),
+        )]);
 
-        let contexts = vec![KeyContext::parse("Workspace").unwrap(), KeyContext::parse("ProjectPanel").unwrap()];
+        let contexts = vec![
+            KeyContext::parse("Workspace").unwrap(),
+            KeyContext::parse("ProjectPanel").unwrap(),
+        ];
 
         let keybinding = tree.bindings_for_action(&TestAction, &contexts);
 
@@ -940,8 +1043,16 @@ mod tests {
     fn test_bindings_for_action_hides_targeted_unbind_in_active_context() {
         let tree = test_dispatch_tree(vec![
             KeyBinding::new("tab", TestAction, Some("Editor")),
-            KeyBinding::new("tab", Unbind("dispatch_test::TestAction".into()), Some("Editor && edit_prediction")),
-            KeyBinding::new("tab", SecondaryTestAction, Some("Editor && showing_completions")),
+            KeyBinding::new(
+                "tab",
+                Unbind("dispatch_test::TestAction".into()),
+                Some("Editor && edit_prediction"),
+            ),
+            KeyBinding::new(
+                "tab",
+                SecondaryTestAction,
+                Some("Editor && showing_completions"),
+            ),
         ]);
 
         let contexts = vec![
@@ -964,11 +1075,22 @@ mod tests {
     fn test_bindings_for_action_keeps_targeted_binding_outside_unbind_context() {
         let tree = test_dispatch_tree(vec![
             KeyBinding::new("tab", TestAction, Some("Editor")),
-            KeyBinding::new("tab", Unbind("dispatch_test::TestAction".into()), Some("Editor && edit_prediction")),
-            KeyBinding::new("tab", SecondaryTestAction, Some("Editor && showing_completions")),
+            KeyBinding::new(
+                "tab",
+                Unbind("dispatch_test::TestAction".into()),
+                Some("Editor && edit_prediction"),
+            ),
+            KeyBinding::new(
+                "tab",
+                SecondaryTestAction,
+                Some("Editor && showing_completions"),
+            ),
         ]);
 
-        let contexts = vec![KeyContext::parse("Workspace").unwrap(), KeyContext::parse("Editor").unwrap()];
+        let contexts = vec![
+            KeyContext::parse("Workspace").unwrap(),
+            KeyContext::parse("Editor").unwrap(),
+        ];
 
         let bindings = tree.bindings_for_action(&TestAction, &contexts);
         assert_eq!(bindings.len(), 1);
@@ -990,7 +1112,10 @@ mod tests {
     fn test_overlay_after_base_restores_shadowed_picker_binding() {
         // SecondaryTestAction stands in for the editor/base action (e.g.
         // editor::AddSelectionBelow), TestAction for the picker action.
-        let contexts = vec![KeyContext::parse("Picker").unwrap(), KeyContext::parse("Editor").unwrap()];
+        let contexts = vec![
+            KeyContext::parse("Picker").unwrap(),
+            KeyContext::parse("Editor").unwrap(),
+        ];
 
         // Default keymap (picker binding) followed by a base keymap that binds
         // the same chord to an editor action: the base binding wins and the
@@ -1000,7 +1125,10 @@ mod tests {
             KeyBinding::new("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
         ]);
         let highest = shadowed.highest_precedence_binding_for_action(&TestAction, &contexts);
-        assert!(highest.is_none(), "picker binding should be shadowed by the base editor binding");
+        assert!(
+            highest.is_none(),
+            "picker binding should be shadowed by the base editor binding"
+        );
 
         // Re-binding the picker action in an overlay loaded after the base keymap
         // restores it as the resolved binding.
@@ -1024,8 +1152,12 @@ mod tests {
             KeyBinding::new("ctrl-alt-down", TestAction, Some("Picker > Editor")),
             KeyBinding::new("ctrl-alt-down", SecondaryTestAction, Some("Editor")),
         ]);
-        let highest = override_before_base.highest_precedence_binding_for_action(&TestAction, &contexts);
-        assert!(highest.is_none(), "an override loaded before the base binding cannot win the equal-depth tie");
+        let highest =
+            override_before_base.highest_precedence_binding_for_action(&TestAction, &contexts);
+        assert!(
+            highest.is_none(),
+            "an override loaded before the base binding cannot win the equal-depth tie"
+        );
     }
 
     #[test]
@@ -1078,7 +1210,10 @@ mod tests {
 
         impl CustomElement {
             fn new(cx: &mut Context<Self>) -> Self {
-                Self { focus_handle: cx.focus_handle(), text: Rc::default() }
+                Self {
+                    focus_handle: cx.focus_handle(),
+                    text: Rc::default(),
+                }
             }
         }
 
@@ -1136,7 +1271,12 @@ mod tests {
         }
 
         impl InputHandler for CustomElement {
-            fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut App) -> Option<UTF16Selection> {
+            fn selected_text_range(
+                &mut self,
+                _: bool,
+                _: &mut Window,
+                _: &mut App,
+            ) -> Option<UTF16Selection> {
                 None
             }
 
@@ -1183,11 +1323,21 @@ mod tests {
 
             fn unmark_text(&mut self, _: &mut Window, _: &mut App) {}
 
-            fn bounds_for_range(&mut self, _: Range<usize>, _: &mut Window, _: &mut App) -> Option<Bounds<Pixels>> {
+            fn bounds_for_range(
+                &mut self,
+                _: Range<usize>,
+                _: &mut Window,
+                _: &mut App,
+            ) -> Option<Bounds<Pixels>> {
                 None
             }
 
-            fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
+            fn character_index_for_point(
+                &mut self,
+                _: Point<Pixels>,
+                _: &mut Window,
+                _: &mut App,
+            ) -> Option<usize> {
                 None
             }
         }
@@ -1250,8 +1400,12 @@ mod tests {
             assert!(count_after_focus_change > *count_after_pending_for_assertion.borrow());
         });
         assert_eq!(
-            cx.test_window(cx.window_handle()).text_input_state_changes(),
-            [crate::TextInputStateChange::FocusGained, crate::TextInputStateChange::FocusLost,]
+            cx.test_window(cx.window_handle())
+                .text_input_state_changes(),
+            [
+                crate::TextInputStateChange::FocusGained,
+                crate::TextInputStateChange::FocusLost,
+            ]
         );
 
         cx.update(|window, cx| window.focus(&focus_handle, cx));
@@ -1307,7 +1461,9 @@ mod tests {
                 move |event, _, cx| {
                     assert!(event.action.is_none());
                     assert_eq!(event.context_stack, vec![terminal_context.clone()]);
-                    intercepted_keystrokes.borrow_mut().push(event.keystroke.clone());
+                    intercepted_keystrokes
+                        .borrow_mut()
+                        .push(event.keystroke.clone());
                     if should_consume.get() {
                         cx.stop_propagation();
                     }
@@ -1321,7 +1477,10 @@ mod tests {
         cx.simulate_modifiers_change(Modifiers::shift());
         assert!(intercepted_keystrokes.borrow().is_empty());
         cx.simulate_modifiers_change(Modifiers::none());
-        assert_eq!(intercepted_keystrokes.borrow().as_slice(), std::slice::from_ref(&shift));
+        assert_eq!(
+            intercepted_keystrokes.borrow().as_slice(),
+            std::slice::from_ref(&shift)
+        );
         assert_eq!(action_count.get(), 0);
         assert!(observed_keystrokes.borrow().is_empty());
 
@@ -1331,7 +1490,10 @@ mod tests {
         cx.simulate_modifiers_change(Modifiers::shift());
         assert!(intercepted_keystrokes.borrow().is_empty());
         cx.simulate_modifiers_change(Modifiers::none());
-        assert_eq!(intercepted_keystrokes.borrow().as_slice(), std::slice::from_ref(&shift));
+        assert_eq!(
+            intercepted_keystrokes.borrow().as_slice(),
+            std::slice::from_ref(&shift)
+        );
         assert_eq!(action_count.get(), 1);
         assert_eq!(
             observed_keystrokes.borrow().as_slice(),
@@ -1358,7 +1520,10 @@ mod tests {
         ] {
             observed_keystrokes.borrow_mut().clear();
             cx.simulate_modifiers_change(modifiers);
-            assert!(observed_keystrokes.borrow().is_empty(), "modifier press must not notify observers");
+            assert!(
+                observed_keystrokes.borrow().is_empty(),
+                "modifier press must not notify observers"
+            );
             cx.simulate_modifiers_change(Modifiers::none());
             assert_eq!(
                 observed_keystrokes.borrow().as_slice(),
@@ -1493,7 +1658,9 @@ mod tests {
             cx.intercept_keystrokes({
                 let intercepted_keystrokes = intercepted_keystrokes.clone();
                 move |event, _, _| {
-                    intercepted_keystrokes.borrow_mut().push(event.keystroke.clone());
+                    intercepted_keystrokes
+                        .borrow_mut()
+                        .push(event.keystroke.clone());
                 }
             })
         });
@@ -1505,7 +1672,10 @@ mod tests {
         cx.simulate_modifiers_change(Modifiers::none());
 
         let shift_f1 = Keystroke::parse("shift-f1").expect("valid keystroke");
-        assert_eq!(intercepted_keystrokes.borrow().as_slice(), std::slice::from_ref(&shift_f1));
+        assert_eq!(
+            intercepted_keystrokes.borrow().as_slice(),
+            std::slice::from_ref(&shift_f1)
+        );
         assert_eq!(
             observed_keystrokes.borrow().as_slice(),
             &[ObservedKeystroke {
@@ -1536,7 +1706,10 @@ mod tests {
 
         // Scroll while Shift is held cancels the pending modifier tap.
         cx.simulate_modifiers_change(Modifiers::shift());
-        cx.simulate_event(crate::ScrollEvent { modifiers: Modifiers::shift(), ..Default::default() });
+        cx.simulate_event(crate::ScrollEvent {
+            modifiers: Modifiers::shift(),
+            ..Default::default()
+        });
         cx.simulate_modifiers_change(Modifiers::none());
         assert_eq!(action_count.get(), 0);
         assert!(observed_keystrokes.borrow().is_empty());
@@ -1627,7 +1800,9 @@ mod tests {
     }
 
     #[crate::test]
-    fn test_inactive_window_and_activation_change_cancel_pending_modifier_tap(cx: &mut TestAppContext) {
+    fn test_inactive_window_and_activation_change_cancel_pending_modifier_tap(
+        cx: &mut TestAppContext,
+    ) {
         let (cx, action_count, _) =
             setup_pending_input_test(cx, [KeyBinding::new("shift", TestAction, Some("Terminal"))]);
         let (observed_keystrokes, _observer) = capture_observed_keystrokes(cx);
@@ -1676,12 +1851,18 @@ mod tests {
         let (cx, action_count, _) =
             setup_pending_input_test(cx, [KeyBinding::new("shift", TestAction, Some("Terminal"))]);
 
-        cx.simulate_click(crate::point(crate::px(10.0), crate::px(10.0)), Modifiers::none());
+        cx.simulate_click(
+            crate::point(crate::px(10.0), crate::px(10.0)),
+            Modifiers::none(),
+        );
         assert!(!cx.update(|window, _| window.last_input_was_keyboard()));
 
         // Cancelled modifier input keeps pointer modality.
         cx.simulate_modifiers_change(Modifiers::shift());
-        cx.simulate_event(crate::ScrollEvent { modifiers: Modifiers::shift(), ..Default::default() });
+        cx.simulate_event(crate::ScrollEvent {
+            modifiers: Modifiers::shift(),
+            ..Default::default()
+        });
         cx.simulate_modifiers_change(Modifiers::none());
         assert!(!cx.update(|window, _| window.last_input_was_keyboard()));
         assert_eq!(action_count.get(), 0);
@@ -1703,7 +1884,9 @@ mod tests {
             cx.intercept_keystrokes({
                 let intercepted_preferences = intercepted_preferences.clone();
                 move |event, _, _| {
-                    intercepted_preferences.borrow_mut().push(event.input_preference);
+                    intercepted_preferences
+                        .borrow_mut()
+                        .push(event.input_preference);
                 }
             })
         });
@@ -1711,7 +1894,9 @@ mod tests {
             cx.observe_keystrokes({
                 let observed_preferences = observed_preferences.clone();
                 move |event, _, _| {
-                    observed_preferences.borrow_mut().push(event.input_preference);
+                    observed_preferences
+                        .borrow_mut()
+                        .push(event.input_preference);
                 }
             })
         });
@@ -1729,11 +1914,23 @@ mod tests {
             intercepted_preferences.borrow_mut().clear();
             observed_preferences.borrow_mut().clear();
             let result = dispatch_altgr_key_down(cx, prefer_character_input);
-            assert_eq!(result.propagate, input_preference == InputPreference::CharacterInput);
-            assert_eq!(intercepted_preferences.borrow().as_slice(), &[input_preference]);
-            assert_eq!(observed_preferences.borrow().as_slice(), &[input_preference]);
+            assert_eq!(
+                result.propagate,
+                input_preference == InputPreference::CharacterInput
+            );
+            assert_eq!(
+                intercepted_preferences.borrow().as_slice(),
+                &[input_preference]
+            );
+            assert_eq!(
+                observed_preferences.borrow().as_slice(),
+                &[input_preference]
+            );
             test.read_with(cx, |test, _| {
-                assert_eq!(test.action_count.get(), usize::from(input_preference == InputPreference::KeyBindings));
+                assert_eq!(
+                    test.action_count.get(),
+                    usize::from(input_preference == InputPreference::KeyBindings)
+                );
             });
         }
     }
@@ -1746,7 +1943,10 @@ mod tests {
             cx.intercept_keystrokes({
                 let accepts_text_input = accepts_text_input.clone();
                 move |event, _, _| {
-                    assert_eq!(event.input_preference == InputPreference::CharacterInput, accepts_text_input.get());
+                    assert_eq!(
+                        event.input_preference == InputPreference::CharacterInput,
+                        accepts_text_input.get()
+                    );
                     accepts_text_input.set(!accepts_text_input.get());
                 }
             })
@@ -1756,22 +1956,31 @@ mod tests {
             cx.observe_keystrokes({
                 let observed_preferences = observed_preferences.clone();
                 move |event, _, _| {
-                    observed_preferences.borrow_mut().push(event.input_preference);
+                    observed_preferences
+                        .borrow_mut()
+                        .push(event.input_preference);
                 }
             })
         });
 
-        for (initially_accepts_text_input, observed_preference) in
-            [(true, InputPreference::KeyBindings), (false, InputPreference::CharacterInput)]
-        {
+        for (initially_accepts_text_input, observed_preference) in [
+            (true, InputPreference::KeyBindings),
+            (false, InputPreference::CharacterInput),
+        ] {
             accepts_text_input.set(initially_accepts_text_input);
             test.update(cx, |test, _| test.action_count.set(0));
             observed_preferences.borrow_mut().clear();
             let result = dispatch_altgr_key_down(cx, true);
             assert_eq!(result.propagate, !initially_accepts_text_input);
-            assert_eq!(observed_preferences.borrow().as_slice(), &[observed_preference]);
+            assert_eq!(
+                observed_preferences.borrow().as_slice(),
+                &[observed_preference]
+            );
             test.read_with(cx, |test, _| {
-                assert_eq!(test.action_count.get(), usize::from(initially_accepts_text_input));
+                assert_eq!(
+                    test.action_count.get(),
+                    usize::from(initially_accepts_text_input)
+                );
             });
         }
     }
@@ -1823,8 +2032,13 @@ mod tests {
             cx.simulate_keystrokes("j");
             cx.executor().advance_clock(PENDING_INPUT_TIMEOUT / 2);
             cx.run_until_parked();
-            let pending_keystrokes =
-                cx.update(|window, _| window.pending_input().expect("pending input").keystrokes().to_vec());
+            let pending_keystrokes = cx.update(|window, _| {
+                window
+                    .pending_input()
+                    .expect("pending input")
+                    .keystrokes()
+                    .to_vec()
+            });
 
             // Consuming Shift must not complete or replay the pending `j`.
             cx.simulate_modifiers_change(Modifiers::shift());
@@ -1889,7 +2103,12 @@ mod tests {
         let (cx, action_count, secondary_action_count) = setup_pending_input_timeout_test(cx);
         simulate_pending_binding(cx);
         cx.update(|window, _| {
-            assert_eq!(window.pending_input().map(|pending_input| pending_input.keystrokes().len()), Some(1));
+            assert_eq!(
+                window
+                    .pending_input()
+                    .map(|pending_input| pending_input.keystrokes().len()),
+                Some(1)
+            );
             assert_eq!(
                 window
                     .pending_input()
@@ -1977,7 +2196,9 @@ mod tests {
     }
 
     #[crate::test]
-    fn test_invalid_continuation_while_timeout_paused_replays_pending_input(cx: &mut TestAppContext) {
+    fn test_invalid_continuation_while_timeout_paused_replays_pending_input(
+        cx: &mut TestAppContext,
+    ) {
         let (cx, action_count, secondary_action_count) = setup_pending_input_test(
             cx,
             [
@@ -2181,7 +2402,13 @@ mod tests {
         });
 
         let mut platform = cx.test_window(cx.window_handle());
-        for (key, character) in [("alt-z", "Ω"), ("alt-shift-l", "Ò"), ("alt-o", "ø"), ("alt-a", "å"), ("j", "j")] {
+        for (key, character) in [
+            ("alt-z", "Ω"),
+            ("alt-shift-l", "Ò"),
+            ("alt-o", "ø"),
+            ("alt-a", "å"),
+            ("j", "j"),
+        ] {
             let mut keystroke = Keystroke::parse(key).unwrap();
             keystroke.key_char = Some(character.into());
             let mut handler = platform.take_input_handler().unwrap();
@@ -2191,11 +2418,13 @@ mod tests {
             }
             platform.set_input_handler(handler);
             if !ime_first {
-                assert!(platform.simulate_input(PlatformInput::KeyDown(KeyDownEvent {
-                    keystroke,
-                    is_held: false,
-                    prefer_character_input: false,
-                })));
+                assert!(
+                    platform.simulate_input(PlatformInput::KeyDown(KeyDownEvent {
+                        keystroke,
+                        is_held: false,
+                        prefer_character_input: false,
+                    }))
+                );
             }
         }
         test.update(cx, |test, _| {

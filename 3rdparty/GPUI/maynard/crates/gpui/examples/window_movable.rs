@@ -3,7 +3,10 @@
 #[path = "example_support/fonts.rs"]
 mod example_support;
 
-use gpui::{App, Bounds, Context, FocusHandle, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size};
+use gpui::{
+    App, Bounds, Context, FocusHandle, Window, WindowBounds, WindowOptions, div, prelude::*, px,
+    rgb, size,
+};
 use gpui::{SharedString, TitlebarOptions};
 use gpui_platform::application;
 
@@ -28,7 +31,10 @@ impl Render for ExampleWindow {
             .text_color(rgb(0xffffff))
             .child(self.label.clone())
             .child(
-                div().text_sm().text_color(rgb(0xb0b0b0)).child("Try to drag the titlebar, and check the Window menu."),
+                div()
+                    .text_sm()
+                    .text_color(rgb(0xb0b0b0))
+                    .child("Try to drag the titlebar, and check the Window menu."),
             )
     }
 }
@@ -52,14 +58,21 @@ fn open_test_window(
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             is_movable,
             app_owns_titlebar_drag,
-            titlebar: Some(TitlebarOptions { title: Some(label.clone()), appears_transparent, ..Default::default() }),
+            titlebar: Some(TitlebarOptions {
+                title: Some(label.clone()),
+                appears_transparent,
+                ..Default::default()
+            }),
             ..Default::default()
         },
         move |window, cx| {
             cx.new(|cx| {
                 let focus_handle = cx.focus_handle();
                 focus_handle.focus(window, cx);
-                ExampleWindow { label, focus_handle }
+                ExampleWindow {
+                    label,
+                    focus_handle,
+                }
             })
         },
     )
@@ -77,7 +90,14 @@ fn run_example() {
         // (label, is_movable, appears_transparent, app_owns_titlebar_drag, col, row)
         let windows = [
             ("Native titlebar, movable", true, false, false, 0.0, 0.0),
-            ("Native titlebar, NOT movable", false, false, false, 1.0, 0.0),
+            (
+                "Native titlebar, NOT movable",
+                false,
+                false,
+                false,
+                1.0,
+                0.0,
+            ),
             ("Custom titlebar, movable", true, true, false, 0.0, 1.0),
             ("Custom titlebar, NOT movable", false, true, false, 1.0, 1.0),
         ];
@@ -86,7 +106,14 @@ fn run_example() {
             let mut bounds = base;
             bounds.origin.x += window_size.width * col;
             bounds.origin.y += window_size.height * row;
-            open_test_window(cx, bounds, label, is_movable, appears_transparent, app_owns_titlebar_drag);
+            open_test_window(
+                cx,
+                bounds,
+                label,
+                is_movable,
+                appears_transparent,
+                app_owns_titlebar_drag,
+            );
         }
     });
 }

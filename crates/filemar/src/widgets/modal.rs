@@ -2,8 +2,8 @@
 //! it ([`overlay`]), the dialog's surface ([`dialog_frame`]) and its button row ([`button_row`], primary button
 //! last = rightmost, Fluent order). The backdrop takes every mouse event, so nothing behind the dialog reacts; the
 //! owner keeps the keyboard focus inside the dialog (its window ignores shortcuts while a dialog is open); Tab moves
-//! through the dialog's controls and text fields and never leaves it (`focus::dialog_keys`). Every dialog has a close
-//! button (X) in its top right corner that does what Esc does.
+//! through the dialog's controls and text fields and never leaves it (`focus::dialog_keys`, with the host's
+//! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -11,6 +11,7 @@ use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
+use gpui_focus::FocusTrap;
 use gpui_popup::Layer;
 
 /// Where a dialog lies: over the window and all its popups. Drop-downs, menus and text fields' context menus in a
@@ -50,11 +51,12 @@ pub(crate) fn backdrop(p: &Palette) -> Rgba {
     Rgba { r: 0.0, g: 0.0, b: 0.0, a: p.brightness.dark_or(0.45, 0.3) }
 }
 
-/// The dialog `view` centered over a dimmed backdrop that covers the window. `on_outside` runs for a click on the
-/// backdrop (close the dialog when that is safe), `on_close` for the close button (the dialog's Esc; `None`: the
-/// dialog draws its own).
+/// The dialog `view` centered over a dimmed backdrop that covers the window, inside the host's `trap`. `on_outside`
+/// runs for a click on the backdrop (close the dialog when that is safe), `on_close` for the close button (the
+/// dialog's Esc; `None`: the dialog draws its own).
 pub(crate) fn overlay(
     view: AnyView,
+    trap: &FocusTrap,
     p: &Palette,
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
     on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
@@ -74,7 +76,7 @@ pub(crate) fn overlay(
             .occlude()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| on_outside(window, cx))
             .child(
-                super::focus::dialog_keys(div().id("modal-dialog"))
+                super::focus::dialog_keys(trap, div().id("modal-dialog"))
                     .relative()
                     .occlude()
                     .max_h_full()

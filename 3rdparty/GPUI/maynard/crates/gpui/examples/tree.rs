@@ -12,8 +12,12 @@ use gpui_platform::application;
 
 struct Tree {}
 
-static DEPTH: LazyLock<u64> =
-    LazyLock::new(|| std::env::var("GPUI_TREE_DEPTH").ok().and_then(|depth| depth.parse().ok()).unwrap_or_else(|| 50));
+static DEPTH: LazyLock<u64> = LazyLock::new(|| {
+    std::env::var("GPUI_TREE_DEPTH")
+        .ok()
+        .and_then(|depth| depth.parse().ok())
+        .unwrap_or_else(|| 50)
+});
 
 impl Render for Tree {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -37,7 +41,10 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(300.0), px(300.0)), cx);
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |_, cx| cx.new(|_| Tree {}),
         )
         .detach_and_log_err(cx);

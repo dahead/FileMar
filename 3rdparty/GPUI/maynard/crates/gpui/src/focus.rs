@@ -53,7 +53,12 @@ impl FocusRegistry {
             tab_stop: false,
         });
 
-        FocusHandle { id, tab_index: 0, tab_stop: false, handles: self.inner.clone() }
+        FocusHandle {
+            id,
+            tab_index: 0,
+            tab_stop: false,
+            handles: self.inner.clone(),
+        }
     }
 
     pub(crate) fn get(&self, id: FocusId) -> Option<FocusHandle> {
@@ -61,7 +66,10 @@ impl FocusRegistry {
     }
 
     pub(crate) fn weak(&self, id: FocusId) -> WeakFocusHandle {
-        WeakFocusHandle { id, handles: Arc::downgrade(&self.inner) }
+        WeakFocusHandle {
+            id,
+            handles: Arc::downgrade(&self.inner),
+        }
     }
 
     pub(crate) fn reclaim_dropped(&self) -> SmallVec<[FocusId; 4]> {
@@ -81,7 +89,12 @@ impl FocusHandle {
         if atomic_incr_if_not_zero(&focus.ref_count) == 0 {
             return None;
         }
-        Some(Self { id, tab_index: focus.tab_index, tab_stop: focus.tab_stop, handles: handles.clone() })
+        Some(Self {
+            id,
+            tab_index: focus.tab_index,
+            tab_stop: focus.tab_stop,
+            handles: handles.clone(),
+        })
     }
 
     /// Sets the tab index of the element associated with this handle.
@@ -106,7 +119,10 @@ impl FocusHandle {
 
     /// Converts this focus handle into a weak variant, which does not prevent it from being released.
     pub fn downgrade(&self) -> WeakFocusHandle {
-        WeakFocusHandle { id: self.id, handles: Arc::downgrade(&self.handles) }
+        WeakFocusHandle {
+            id: self.id,
+            handles: Arc::downgrade(&self.handles),
+        }
     }
 }
 
@@ -131,7 +147,9 @@ impl Drop for FocusHandle {
         let previous_count = focus.ref_count.fetch_sub(1, SeqCst);
         assert_ne!(previous_count, 0, "over-released focus handle");
         if previous_count == 1 {
-            RwLockUpgradableReadGuard::upgrade(handles).dropped_handles.push(self.id);
+            RwLockUpgradableReadGuard::upgrade(handles)
+                .dropped_handles
+                .push(self.id);
         }
     }
 }

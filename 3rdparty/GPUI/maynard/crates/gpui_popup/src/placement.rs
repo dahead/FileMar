@@ -17,7 +17,12 @@ pub enum Placement {
 
 impl Placement {
     /// The popup's top left corner, for a popup `size` big opened from `trigger`, inside `area`.
-    pub(crate) fn origin(self, trigger: Bounds<Pixels>, size: Size<Pixels>, area: Bounds<Pixels>) -> Point<Pixels> {
+    pub(crate) fn origin(
+        self,
+        trigger: Bounds<Pixels>,
+        size: Size<Pixels>,
+        area: Bounds<Pixels>,
+    ) -> Point<Pixels> {
         let wanted = match self {
             Placement::At(at) => at,
             Placement::Beside(beside) => beside.origin(trigger, size, area),
@@ -40,12 +45,21 @@ pub struct Beside {
 
 impl Beside {
     /// The top left corner of a popup `size` big beside `trigger`, before it is pushed into `area`.
-    fn origin(self, trigger: Bounds<Pixels>, size: Size<Pixels>, area: Bounds<Pixels>) -> Point<Pixels> {
+    fn origin(
+        self,
+        trigger: Bounds<Pixels>,
+        size: Size<Pixels>,
+        area: Bounds<Pixels>,
+    ) -> Point<Pixels> {
         let side = self.side.chosen(trigger, size, area, self.gap);
         let main = side.axis();
         let cross = main.invert();
         let along_side = side.origin(trigger, size.along(main), self.gap);
-        let across = self.align.origin(trigger.origin.along(cross), trigger.size.along(cross), size.along(cross));
+        let across = self.align.origin(
+            trigger.origin.along(cross),
+            trigger.size.along(cross),
+            size.along(cross),
+        );
         match main {
             Axis::Horizontal => point(along_side, across),
             Axis::Vertical => point(across, along_side),
@@ -82,11 +96,21 @@ impl Side {
     }
 
     /// This side if a popup `size` big has room there, else the opposite one if it has, else the one with more room.
-    fn chosen(self, trigger: Bounds<Pixels>, size: Size<Pixels>, area: Bounds<Pixels>, gap: Pixels) -> Side {
+    fn chosen(
+        self,
+        trigger: Bounds<Pixels>,
+        size: Size<Pixels>,
+        area: Bounds<Pixels>,
+        gap: Pixels,
+    ) -> Side {
         let needed = size.along(self.axis());
         let here = self.room(trigger, area, gap);
         let there = self.opposite().room(trigger, area, gap);
-        if here >= needed || (there < needed && here >= there) { self } else { self.opposite() }
+        if here >= needed || (there < needed && here >= there) {
+            self
+        } else {
+            self.opposite()
+        }
     }
 
     /// The room between `trigger` and the edge of `area` on this side, less the gap.
@@ -151,24 +175,40 @@ mod tests {
     }
 
     fn beside(side: Side, align: Align) -> Placement {
-        Placement::Beside(Beside { side, align, gap: px(2.) })
+        Placement::Beside(Beside {
+            side,
+            align,
+            gap: px(2.),
+        })
     }
 
     #[test]
     fn a_drop_down_opens_below_its_button_when_there_is_room() {
-        let origin = beside(Side::Below, Align::Start).origin(button(50., 100.), size(px(200.), px(300.)), area());
+        let origin = beside(Side::Below, Align::Start).origin(
+            button(50., 100.),
+            size(px(200.), px(300.)),
+            area(),
+        );
         assert_eq!(origin, point(px(50.), px(126.)));
     }
 
     #[test]
     fn a_drop_down_at_the_bottom_opens_above_its_button() {
-        let origin = beside(Side::Below, Align::Start).origin(button(50., 500.), size(px(200.), px(300.)), area());
+        let origin = beside(Side::Below, Align::Start).origin(
+            button(50., 500.),
+            size(px(200.), px(300.)),
+            area(),
+        );
         assert_eq!(origin, point(px(50.), px(198.)));
     }
 
     #[test]
     fn without_room_on_either_side_the_side_with_more_room_wins_and_the_popup_is_pushed_inside() {
-        let origin = beside(Side::Below, Align::Start).origin(button(50., 400.), size(px(200.), px(500.)), area());
+        let origin = beside(Side::Below, Align::Start).origin(
+            button(50., 400.),
+            size(px(200.), px(500.)),
+            area(),
+        );
         // Above has 398 px, below 174 px: above wins, and the popup is pushed down to the area's top.
         assert_eq!(origin, point(px(50.), px(0.)));
     }
@@ -176,7 +216,8 @@ mod tests {
     #[test]
     fn a_submenu_opens_left_of_its_row_at_the_right_edge() {
         let row = Bounds::new(point(px(600.), px(40.)), size(px(150.), px(28.)));
-        let origin = beside(Side::Right, Align::Start).origin(row, size(px(200.), px(100.)), area());
+        let origin =
+            beside(Side::Right, Align::Start).origin(row, size(px(200.), px(100.)), area());
         assert_eq!(origin, point(px(398.), px(40.)));
     }
 
@@ -192,21 +233,31 @@ mod tests {
 
     #[test]
     fn alignment_is_pushed_inside_the_area() {
-        let origin = beside(Side::Below, Align::End).origin(button(10., 100.), size(px(300.), px(50.)), area());
+        let origin = beside(Side::Below, Align::End).origin(
+            button(10., 100.),
+            size(px(300.), px(50.)),
+            area(),
+        );
         assert_eq!(origin.x, px(0.));
     }
 
     #[test]
     fn a_context_menu_is_only_pushed_inside() {
         let menu = size(px(200.), px(300.));
-        let at = |x: f32, y: f32| Placement::At(point(px(x), px(y))).origin(button(0., 0.), menu, area());
+        let at = |x: f32, y: f32| {
+            Placement::At(point(px(x), px(y))).origin(button(0., 0.), menu, area())
+        };
         assert_eq!(at(100., 100.), point(px(100.), px(100.)));
         assert_eq!(at(700., 500.), point(px(600.), px(300.)));
     }
 
     #[test]
     fn a_popup_larger_than_the_area_starts_at_its_top_left() {
-        let origin = Placement::At(point(px(100.), px(100.))).origin(button(0., 0.), size(px(900.), px(700.)), area());
+        let origin = Placement::At(point(px(100.), px(100.))).origin(
+            button(0., 0.),
+            size(px(900.), px(700.)),
+            area(),
+        );
         assert_eq!(origin, point(px(0.), px(0.)));
     }
 }

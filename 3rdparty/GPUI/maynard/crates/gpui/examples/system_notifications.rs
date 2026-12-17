@@ -6,8 +6,9 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, Div, SharedString, Stateful, SystemNotification, SystemNotificationAction,
-    SystemNotificationResponse, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Bounds, Context, Div, SharedString, Stateful, SystemNotification,
+    SystemNotificationAction, SystemNotificationResponse, Window, WindowBounds, WindowOptions, div,
+    prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -37,36 +38,49 @@ impl Render for SystemNotificationExample {
                 div()
                     .flex()
                     .gap_3()
-                    .child(button("show", "Show or replace").on_click(cx.listener(|this, _, _, cx| {
-                        this.revision += 1;
-                        let revision = this.revision;
-                        cx.show_system_notification(SystemNotification {
-                            tag: NOTIFICATION_TAG.into(),
-                            title: format!("Example notification {revision}").into(),
-                            body: "This notification was posted by the GPUI example.".into(),
-                            actions: vec![
-                                SystemNotificationAction { id: "open".into(), label: "Open".into() },
-                                SystemNotificationAction { id: "snooze".into(), label: "Snooze".into() },
-                            ],
-                        });
-                        this.status = format!("Posted notification revision {revision}").into();
-                        cx.notify();
-                    })))
-                    .child(button("dismiss", "Dismiss").on_click(cx.listener(|this, _, _, cx| {
-                        cx.dismiss_system_notification(NOTIFICATION_TAG).detach();
-                        this.status = "Dismissed the notification".into();
-                        cx.notify();
-                    }))),
+                    .child(button("show", "Show or replace").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.revision += 1;
+                            let revision = this.revision;
+                            cx.show_system_notification(SystemNotification {
+                                tag: NOTIFICATION_TAG.into(),
+                                title: format!("Example notification {revision}").into(),
+                                body: "This notification was posted by the GPUI example.".into(),
+                                actions: vec![
+                                    SystemNotificationAction {
+                                        id: "open".into(),
+                                        label: "Open".into(),
+                                    },
+                                    SystemNotificationAction {
+                                        id: "snooze".into(),
+                                        label: "Snooze".into(),
+                                    },
+                                ],
+                            });
+                            this.status = format!("Posted notification revision {revision}").into();
+                            cx.notify();
+                        },
+                    )))
+                    .child(
+                        button("dismiss", "Dismiss").on_click(cx.listener(|this, _, _, cx| {
+                            cx.dismiss_system_notification(NOTIFICATION_TAG).detach();
+                            this.status = "Dismissed the notification".into();
+                            cx.notify();
+                        })),
+                    ),
             )
-            .child(div().mt_2().p_4().rounded_md().bg(rgb(0x27272a)).child(self.status.clone()))
+            .child(
+                div()
+                    .mt_2()
+                    .p_4()
+                    .rounded_md()
+                    .bg(rgb(0x27272a))
+                    .child(self.status.clone()),
+            )
             .when(cfg!(target_os = "macos"), |this| {
-                this.child(
-                    div()
-                        .mt_2()
-                        .text_xs()
-                        .text_color(rgb(0x71717a))
-                        .child("macOS only delivers notifications when this example runs from an app bundle."),
-                )
+                this.child(div().mt_2().text_xs().text_color(rgb(0x71717a)).child(
+                    "macOS only delivers notifications when this example runs from an app bundle.",
+                ))
             })
     }
 }
@@ -91,14 +105,19 @@ fn run_example() {
         }
         cx.set_app_identity("dev.zed.gpui.system-notifications", "GPUI Notifications");
 
-        let view = cx.new(|_| SystemNotificationExample { revision: 0, status: "No notification posted yet".into() });
+        let view = cx.new(|_| SystemNotificationExample {
+            revision: 0,
+            status: "No notification posted yet".into(),
+        });
         cx.on_system_notification_response({
             let view = view.clone();
             move |response, cx| {
                 let SystemNotificationResponse { tag, action_id } = response;
                 view.update(cx, |this, cx| {
                     this.status = match action_id {
-                        Some(action_id) => format!("Received action '{action_id}' for tag '{tag}'").into(),
+                        Some(action_id) => {
+                            format!("Received action '{action_id}' for tag '{tag}'").into()
+                        }
                         None => format!("Notification body clicked for tag '{tag}'").into(),
                     };
                     cx.notify();

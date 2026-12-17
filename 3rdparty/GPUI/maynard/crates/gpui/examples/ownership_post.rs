@@ -28,7 +28,9 @@ fn run_example() {
             })
             .detach();
 
-            Counter { count: counter.read(cx).count * 2 }
+            Counter {
+                count: counter.read(cx).count * 2,
+            }
         });
 
         counter.update(cx, |counter, cx| {

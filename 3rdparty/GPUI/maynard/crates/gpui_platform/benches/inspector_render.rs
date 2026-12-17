@@ -1,8 +1,9 @@
 use std::{fmt, time::Duration};
 
 use gpui::{
-    BenchAppContext, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, rgb,
+    BenchAppContext, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px, rgb,
 };
 
 const COLUMN_COUNT: usize = 100;
@@ -19,7 +20,11 @@ struct ClosedInspectorInput {
 
 impl fmt::Display for ClosedInspectorInput {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}-{}-{}-cycles", self.scale, self.unit, self.open_close_cycles)?;
+        write!(
+            formatter,
+            "{}-{}-{}-cycles",
+            self.scale, self.unit, self.open_close_cycles
+        )?;
         if self.other_window_inspected {
             write!(formatter, "-other-window")?;
         }
@@ -27,18 +32,28 @@ impl fmt::Display for ClosedInspectorInput {
     }
 }
 
-fn closed_inspector_inputs(unit: &'static str, scales: impl IntoIterator<Item = usize>) -> Vec<ClosedInspectorInput> {
-    let lifecycles =
-        if cfg!(feature = "inspector") { vec![(0, false), (2, false), (0, true), (2, true)] } else { vec![(0, false)] };
+fn closed_inspector_inputs(
+    unit: &'static str,
+    scales: impl IntoIterator<Item = usize>,
+) -> Vec<ClosedInspectorInput> {
+    let lifecycles = if cfg!(feature = "inspector") {
+        vec![(0, false), (2, false), (0, true), (2, true)]
+    } else {
+        vec![(0, false)]
+    };
     scales
         .into_iter()
         .flat_map(|scale| {
-            lifecycles.iter().map(move |&(open_close_cycles, other_window_inspected)| ClosedInspectorInput {
-                scale,
-                unit,
-                open_close_cycles,
-                other_window_inspected,
-            })
+            lifecycles
+                .iter()
+                .map(
+                    move |&(open_close_cycles, other_window_inspected)| ClosedInspectorInput {
+                        scale,
+                        unit,
+                        open_close_cycles,
+                        other_window_inspected,
+                    },
+                )
         })
         .collect()
 }
@@ -53,7 +68,10 @@ fn bare_grid(input: &ClosedInspectorInput, cx: &mut BenchAppContext) {
     measure_closed_inspector(
         input,
         cx,
-        || BareGrid { node_count: input.scale, alternate: false },
+        || BareGrid {
+            node_count: input.scale,
+            alternate: false,
+        },
         |grid| grid.alternate = !grid.alternate,
     );
 }
@@ -115,7 +133,10 @@ fn measure_closed_inspector<V: Render + 'static>(
         // rate, so give activation back to the measured window.
         window.update(|window, _| window.activate_window());
         cx.run_until_idle();
-        assert!(window.update(|window, _| window.is_window_active()), "the measured window must be active");
+        assert!(
+            window.update(|window, _| window.is_window_active()),
+            "the measured window must be active"
+        );
         other_window
     };
     cx.run_until_idle();
@@ -127,7 +148,9 @@ fn measure_closed_inspector<V: Render + 'static>(
         cx.notify();
     });
     window.update(|window, _| {
-        window.rendered_scene().report_scene_stats(format_args!("inspector/{input}"));
+        window
+            .rendered_scene()
+            .report_scene_stats(format_args!("inspector/{input}"));
     });
 }
 
@@ -140,10 +163,18 @@ impl Render for BareGrid {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let background = rgb(if self.alternate { 0x334455 } else { 0x445566 });
 
-        div().id("bare-grid").flex().flex_col().size(px(COLUMN_COUNT as f32 * NODE_SIZE)).children(
-            (0..self.node_count / COLUMN_COUNT).map(|row_index| {
-                div().id(("row", row_index)).flex().h(px(NODE_SIZE)).flex_shrink_0().children((0..COLUMN_COUNT).map(
-                    |column_index| {
+        div()
+            .id("bare-grid")
+            .flex()
+            .flex_col()
+            .size(px(COLUMN_COUNT as f32 * NODE_SIZE))
+            .children((0..self.node_count / COLUMN_COUNT).map(|row_index| {
+                div()
+                    .id(("row", row_index))
+                    .flex()
+                    .h(px(NODE_SIZE))
+                    .flex_shrink_0()
+                    .children((0..COLUMN_COUNT).map(|column_index| {
                         div()
                             .id(("node", column_index))
                             .size(px(NODE_SIZE))
@@ -153,10 +184,8 @@ impl Render for BareGrid {
                             .border_color(rgb(0x8899aa))
                             .rounded(px(2.0))
                             .when(column_index % 2 == 0, |element| element.cursor_pointer())
-                    },
-                ))
-            }),
-        )
+                    }))
+            }))
     }
 }
 
@@ -170,9 +199,13 @@ impl Panel {
     fn new(row_count: usize) -> Self {
         Panel {
             labels: (0..row_count)
-                .map(|index| SharedString::from(format!("crates/module_{}/src/file_{index}.rs", index % 17)))
+                .map(|index| {
+                    SharedString::from(format!("crates/module_{}/src/file_{index}.rs", index % 17))
+                })
                 .collect(),
-            counts: (0..row_count).map(|index| SharedString::from(((index * 7) % 100).to_string())).collect(),
+            counts: (0..row_count)
+                .map(|index| SharedString::from(((index * 7) % 100).to_string()))
+                .collect(),
             selected_row: 0,
         }
     }
@@ -189,29 +222,45 @@ impl Render for Panel {
             .w(px(PANEL_WIDTH))
             .h(px(ROW_HEIGHT * self.labels.len() as f32))
             .bg(rgb(0x1b1f24))
-            .children(self.labels.iter().zip(&self.counts).enumerate().map(|(index, (label, count))| {
-                div()
-                    .id(("row", index))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .h(px(ROW_HEIGHT))
-                    .flex_shrink_0()
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(0x2a3038)))
-                    .active(|style| style.bg(rgb(0x343c46)))
-                    .when(index == selected_row, |row| row.bg(rgb(0x1f4f82)))
-                    .on_click(|_, _, _| {})
-                    .child(div().size_4().flex_shrink_0().rounded_sm().bg(rgb(if index % 3 == 0 {
-                        0x6aa1ff
-                    } else {
-                        0x8fbf6a
-                    })))
-                    .child(div().flex_1().overflow_hidden().text_sm().text_color(rgb(0xd0d4da)).child(label.clone()))
-                    .child(div().text_xs().text_color(rgb(0x8a919c)).child(count.clone()))
-            }))
+            .children(self.labels.iter().zip(&self.counts).enumerate().map(
+                |(index, (label, count))| {
+                    div()
+                        .id(("row", index))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .px_2()
+                        .h(px(ROW_HEIGHT))
+                        .flex_shrink_0()
+                        .rounded_sm()
+                        .cursor_pointer()
+                        .hover(|style| style.bg(rgb(0x2a3038)))
+                        .active(|style| style.bg(rgb(0x343c46)))
+                        .when(index == selected_row, |row| row.bg(rgb(0x1f4f82)))
+                        .on_click(|_, _, _| {})
+                        .child(
+                            div()
+                                .size_4()
+                                .flex_shrink_0()
+                                .rounded_sm()
+                                .bg(rgb(if index % 3 == 0 { 0x6aa1ff } else { 0x8fbf6a })),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .overflow_hidden()
+                                .text_sm()
+                                .text_color(rgb(0xd0d4da))
+                                .child(label.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(0x8a919c))
+                                .child(count.clone()),
+                        )
+                },
+            ))
     }
 }
 

@@ -34,7 +34,9 @@ define_class!(
 
 impl DisplayLinkTarget {
     fn new(main_thread: MainThreadMarker, callback: impl Fn() + 'static) -> Retained<Self> {
-        let this = Self::alloc(main_thread).set_ivars(DisplayLinkTargetIvars { callback: Box::new(callback) });
+        let this = Self::alloc(main_thread).set_ivars(DisplayLinkTargetIvars {
+            callback: Box::new(callback),
+        });
         // SAFETY: `NSObject`'s `init` is its designated initializer.
         unsafe { msg_send![super(this), init] }
     }
@@ -82,7 +84,12 @@ impl DisplayLink {
     ) -> Self {
         let target = DisplayLinkTarget::new(main_thread, callback);
         let link = Self::attach(&target, paused, create);
-        Self { link, target, invalidated: Cell::new(false), _main_thread: main_thread }
+        Self {
+            link,
+            target,
+            invalidated: Cell::new(false),
+            _main_thread: main_thread,
+        }
     }
 
     fn attach(
@@ -292,7 +299,10 @@ mod tests {
 
         demand.begin_frame();
         demand.presented.set(true);
-        assert!(!demand.should_pause_after_frame(), "a frame that presented keeps the link running");
+        assert!(
+            !demand.should_pause_after_frame(),
+            "a frame that presented keeps the link running"
+        );
 
         demand.begin_frame();
         demand.wake();
@@ -303,7 +313,10 @@ mod tests {
 
         demand.wake();
         demand.begin_frame();
-        assert!(demand.should_pause_after_frame(), "a wake before the tick was served by it");
+        assert!(
+            demand.should_pause_after_frame(),
+            "a wake before the tick was served by it"
+        );
 
         demand.presented.set(true);
         demand.begin_frame();
@@ -313,27 +326,45 @@ mod tests {
         );
 
         demand.begin_frame();
-        assert!(demand.should_pause_after_frame(), "an idle tick pauses the link");
+        assert!(
+            demand.should_pause_after_frame(),
+            "an idle tick pauses the link"
+        );
     }
 
     #[test]
     fn early_draws_cap_at_one_present_until_next_tick() {
         let demand = FrameDemand::default();
-        assert!(!demand.can_draw_early(), "an inactive link does not draw early");
+        assert!(
+            !demand.can_draw_early(),
+            "an inactive link does not draw early"
+        );
 
         demand.active.set(true);
-        assert!(demand.can_draw_early(), "idle active window draws the first keypress immediately");
+        assert!(
+            demand.can_draw_early(),
+            "idle active window draws the first keypress immediately"
+        );
 
         demand.presented.set(true);
-        assert!(!demand.can_draw_early(), "a second keypress before vsync waits for the display-link tick");
+        assert!(
+            !demand.can_draw_early(),
+            "a second keypress before vsync waits for the display-link tick"
+        );
 
         demand.begin_frame();
-        assert!(demand.can_draw_early(), "the next vsync tick re-allows an early draw once idle");
+        assert!(
+            demand.can_draw_early(),
+            "the next vsync tick re-allows an early draw once idle"
+        );
 
         demand.presented.set(true);
         demand.stop();
         assert!(!demand.can_draw_early());
         demand.active.set(true);
-        assert!(demand.can_draw_early(), "stopping resets the presented flag");
+        assert!(
+            demand.can_draw_early(),
+            "stopping resets the presented flag"
+        );
     }
 }

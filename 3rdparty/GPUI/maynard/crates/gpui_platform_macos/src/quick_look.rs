@@ -2,7 +2,10 @@ use crate::events::parse_keystroke;
 use gpui::{KeybindingKeystroke, Keystroke};
 use objc2::{
     Message,
-    ffi::{OBJC_ASSOCIATION_RETAIN_NONATOMIC, class_addProtocol, objc_getAssociatedObject, objc_setAssociatedObject},
+    ffi::{
+        OBJC_ASSOCIATION_RETAIN_NONATOMIC, class_addProtocol, objc_getAssociatedObject,
+        objc_setAssociatedObject,
+    },
     msg_send,
     rc::Retained,
     runtime::{AnyClass, AnyObject, AnyProtocol, Bool, ClassBuilder, Sel},
@@ -13,7 +16,9 @@ use objc2_foundation::{NSBundle, NSInteger, NSURL, ns_string};
 use std::{cell::RefCell, ptr, sync::LazyLock};
 
 static PANEL_CLASS: LazyLock<Option<&'static AnyClass>> = LazyLock::new(|| {
-    let bundle = NSBundle::bundleWithPath(ns_string!("/System/Library/Frameworks/QuickLookUI.framework"))?;
+    let bundle = NSBundle::bundleWithPath(ns_string!(
+        "/System/Library/Frameworks/QuickLookUI.framework"
+    ))?;
     let panel_class = bundle.classNamed(ns_string!("QLPreviewPanel"))?;
     let view_class = AnyClass::get(c"GPUIView")?;
     // The protocols don't exist until classNamed: has loaded QuickLookUI.
@@ -21,7 +26,8 @@ static PANEL_CLASS: LazyLock<Option<&'static AnyClass>> = LazyLock::new(|| {
         let protocol = AnyProtocol::get(name)?;
         // SAFETY: add_view_methods implements both protocols on GPUIView.
         if !view_class.conforms_to(protocol)
-            && !unsafe { class_addProtocol(ptr::from_ref(view_class).cast_mut(), protocol) }.as_bool()
+            && !unsafe { class_addProtocol(ptr::from_ref(view_class).cast_mut(), protocol) }
+                .as_bool()
         {
             return None;
         }
@@ -59,12 +65,27 @@ pub(super) fn add_view_methods(view: &mut ClassBuilder) {
     // SAFETY: the signatures match the NSResponder, QLPreviewPanelDataSource and
     // QLPreviewPanelDelegate declarations of these methods.
     unsafe {
-        view.add_method(sel!(acceptsPreviewPanelControl:), accepts as extern "C" fn(_, _, _) -> _);
-        view.add_method(sel!(beginPreviewPanelControl:), begin as extern "C" fn(_, _, _));
+        view.add_method(
+            sel!(acceptsPreviewPanelControl:),
+            accepts as extern "C" fn(_, _, _) -> _,
+        );
+        view.add_method(
+            sel!(beginPreviewPanelControl:),
+            begin as extern "C" fn(_, _, _),
+        );
         view.add_method(sel!(endPreviewPanelControl:), end as extern "C" fn(_, _, _));
-        view.add_method(sel!(numberOfPreviewItemsInPreviewPanel:), count as extern "C" fn(_, _, _) -> _);
-        view.add_method(sel!(previewPanel:previewItemAtIndex:), item_at as extern "C" fn(_, _, _, _) -> _);
-        view.add_method(sel!(previewPanel:handleEvent:), handle_event as extern "C" fn(_, _, _, _) -> _);
+        view.add_method(
+            sel!(numberOfPreviewItemsInPreviewPanel:),
+            count as extern "C" fn(_, _, _) -> _,
+        );
+        view.add_method(
+            sel!(previewPanel:previewItemAtIndex:),
+            item_at as extern "C" fn(_, _, _, _) -> _,
+        );
+        view.add_method(
+            sel!(previewPanel:handleEvent:),
+            handle_event as extern "C" fn(_, _, _, _) -> _,
+        );
     }
 }
 
@@ -94,7 +115,10 @@ pub(super) fn show(view: &AnyObject, url: &NSURL, dismiss_keystrokes: Vec<Keybin
         };
         let panel: Retained<AnyObject> = msg_send![panel_class, sharedPreviewPanel];
         let was_visible: bool = msg_send![&*panel, isVisible];
-        if was_visible && controls_panel(view, &panel) && item(view).cast::<NSURL>().as_ref() == Some(url) {
+        if was_visible
+            && controls_panel(view, &panel)
+            && item(view).cast::<NSURL>().as_ref() == Some(url)
+        {
             let _: () = msg_send![&*panel, close];
             return;
         }
@@ -172,9 +196,14 @@ extern "C" fn handle_event(view: &AnyObject, _: Sel, panel: &AnyObject, event: &
     }
     // close re-enters AppKit, so don't hold the borrow across it.
     let dismiss_keystrokes = DISMISS_KEYSTROKES.with_borrow(Vec::clone);
-    Bool::new(handle_dismiss_shortcut(&parse_keystroke(event), event.isARepeat(), &dismiss_keystrokes, || unsafe {
-        let _: () = msg_send![panel, close];
-    }))
+    Bool::new(handle_dismiss_shortcut(
+        &parse_keystroke(event),
+        event.isARepeat(),
+        &dismiss_keystrokes,
+        || unsafe {
+            let _: () = msg_send![panel, close];
+        },
+    ))
 }
 
 fn handle_dismiss_shortcut(
@@ -183,7 +212,10 @@ fn handle_dismiss_shortcut(
     dismiss_keystrokes: &[KeybindingKeystroke],
     close: impl FnOnce(),
 ) -> bool {
-    if !dismiss_keystrokes.iter().any(|dismiss_keystroke| keystroke.should_match(dismiss_keystroke)) {
+    if !dismiss_keystrokes
+        .iter()
+        .any(|dismiss_keystroke| keystroke.should_match(dismiss_keystroke))
+    {
         return false;
     }
     if !is_repeat {
@@ -201,7 +233,8 @@ extern "C" fn item_at(view: &AnyObject, _: Sel, _: &AnyObject, index: NSInteger)
         return ptr::null_mut();
     }
     // SAFETY: the association holds a live NSURL (a QLPreviewItem) or nil.
-    unsafe { Retained::retain(item(view).cast_mut()) }.map_or(ptr::null_mut(), Retained::autorelease_return)
+    unsafe { Retained::retain(item(view).cast_mut()) }
+        .map_or(ptr::null_mut(), Retained::autorelease_return)
 }
 
 #[cfg(test)]
@@ -211,8 +244,9 @@ mod tests {
 
     #[test]
     fn quick_look_dismisses_on_its_bindings_and_consumes_repeats() {
-        let dismiss_keystrokes = ["cmd-y", "space"]
-            .map(|shortcut| KeybindingKeystroke::from_keystroke(Keystroke::parse(shortcut).expect("valid shortcut")));
+        let dismiss_keystrokes = ["cmd-y", "space"].map(|shortcut| {
+            KeybindingKeystroke::from_keystroke(Keystroke::parse(shortcut).expect("valid shortcut"))
+        });
         for (shortcut, is_repeat, expected_handled, expected_closed) in [
             ("cmd-y", false, true, true),
             ("cmd-y", true, true, false),
@@ -224,8 +258,15 @@ mod tests {
         ] {
             let keystroke = Keystroke::parse(shortcut).expect("valid shortcut");
             let mut closed = false;
-            let handled = handle_dismiss_shortcut(&keystroke, is_repeat, &dismiss_keystrokes, || closed = true);
-            assert_eq!((handled, closed), (expected_handled, expected_closed), "{shortcut}, repeat={is_repeat}");
+            let handled =
+                handle_dismiss_shortcut(&keystroke, is_repeat, &dismiss_keystrokes, || {
+                    closed = true
+                });
+            assert_eq!(
+                (handled, closed),
+                (expected_handled, expected_closed),
+                "{shortcut}, repeat={is_repeat}"
+            );
         }
     }
 
@@ -237,7 +278,10 @@ mod tests {
             let url = NSURL::from_file_path("/tmp/a #1.txt").unwrap();
             set_item(&first, Some(&url));
             let item_selector = sel!(previewPanel:previewItemAtIndex:);
-            assert_eq!(item_at(&first, item_selector, &first, 0).cast_const(), ptr::from_ref(&*url).cast());
+            assert_eq!(
+                item_at(&first, item_selector, &first, 0).cast_const(),
+                ptr::from_ref(&*url).cast()
+            );
             assert!(item_at(&first, item_selector, &first, 1).is_null());
             assert!(item(&second).is_null());
 
@@ -256,7 +300,11 @@ mod tests {
                 let protocol = AnyProtocol::get(name).expect("preview panel protocol");
                 assert!(view_class.conforms_to(protocol));
             }
-            assert!(view_class.instance_method(sel!(previewPanel:handleEvent:)).is_some());
+            assert!(
+                view_class
+                    .instance_method(sel!(previewPanel:handleEvent:))
+                    .is_some()
+            );
         });
     }
 }

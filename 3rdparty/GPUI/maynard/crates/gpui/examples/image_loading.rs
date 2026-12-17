@@ -6,9 +6,10 @@ mod example_support;
 use std::{path::Path, sync::Arc, time::Duration};
 
 use gpui::{
-    Animation, AnimationExt, App, Asset, AssetLogger, AssetSource, Bounds, Context, Hsla, ImageAssetLoader,
-    ImageCacheError, ImgResourceLoader, LOADING_DELAY, Length, RenderImage, Resource, SharedString, Window,
-    WindowBounds, WindowOptions, black, div, img, prelude::*, pulsating_between, px, red, size,
+    Animation, AnimationExt, App, Asset, AssetLogger, AssetSource, Bounds, Context, Hsla,
+    ImageAssetLoader, ImageCacheError, ImgResourceLoader, LOADING_DELAY, Length, RenderImage,
+    Resource, SharedString, Window, WindowBounds, WindowOptions, black, div, img, prelude::*,
+    pulsating_between, px, red, size,
 };
 use gpui_platform::application;
 
@@ -16,12 +17,19 @@ struct Assets {}
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        std::fs::read(path).map(Into::into).map_err(Into::into).map(Some)
+        std::fs::read(path)
+            .map(Into::into)
+            .map_err(Into::into)
+            .map(Some)
     }
 
     fn list(&self, path: &str) -> anyhow::Result<Vec<SharedString>> {
         Ok(std::fs::read_dir(path)?
-            .filter_map(|entry| Some(SharedString::from(entry.ok()?.path().to_string_lossy().into_owned())))
+            .filter_map(|entry| {
+                Some(SharedString::from(
+                    entry.ok()?.path().to_string_lossy().into_owned(),
+                ))
+            })
             .collect::<Vec<_>>())
     }
 }
@@ -46,7 +54,10 @@ impl Asset for LoadImageWithParameters {
         cx: &mut App,
     ) -> impl std::future::Future<Output = Self::Output> + Send + 'static {
         let timer = cx.background_executor().timer(parameters.timeout);
-        let data = AssetLogger::<ImageAssetLoader>::load(Resource::Path(Path::new(IMAGE).to_path_buf().into()), cx);
+        let data = AssetLogger::<ImageAssetLoader>::load(
+            Resource::Path(Path::new(IMAGE).to_path_buf().into()),
+            cx,
+        );
         async move {
             timer.await;
             if parameters.fail {
@@ -63,11 +74,15 @@ struct ImageLoadingExample {}
 
 impl ImageLoadingExample {
     fn loading_element() -> impl IntoElement {
-        div().size_full().flex_none().p_0p5().rounded_xs().child(div().size_full().with_animation(
-            "loading-bg",
-            Animation::new(Duration::from_secs(3)).repeat().with_easing(pulsating_between(0.04, 0.24)),
-            move |this, delta| this.bg(black().opacity(delta)),
-        ))
+        div().size_full().flex_none().p_0p5().rounded_xs().child(
+            div().size_full().with_animation(
+                "loading-bg",
+                Animation::new(Duration::from_secs(3))
+                    .repeat()
+                    .with_easing(pulsating_between(0.04, 0.24)),
+                move |this, delta| this.bg(black().opacity(delta)),
+            ),
+        )
     }
 
     fn fallback_element() -> impl IntoElement {
@@ -121,7 +136,10 @@ impl Render for ImageLoadingExample {
                     })
                     .child({
                         // Load after a long delay
-                        let image_source = LoadImageParameters { timeout: Duration::from_secs(5), fail: false };
+                        let image_source = LoadImageParameters {
+                            timeout: Duration::from_secs(5),
+                            fail: false,
+                        };
 
                         img(move |window: &mut Window, cx: &mut App| {
                             window.use_asset::<LoadImageWithParameters>(&image_source, cx)
@@ -138,7 +156,10 @@ impl Render for ImageLoadingExample {
                     })
                     .child({
                         // Fail to load image after a long delay
-                        let image_source = LoadImageParameters { timeout: Duration::from_secs(5), fail: true };
+                        let image_source = LoadImageParameters {
+                            timeout: Duration::from_secs(5),
+                            fail: true,
+                        };
 
                         // Fail to load after a long delay
                         img(move |window: &mut Window, cx: &mut App| {
@@ -156,8 +177,10 @@ impl Render for ImageLoadingExample {
                     })
                     .child({
                         // Ensure that the normal image loader doesn't spam logs
-                        let image_source =
-                            Path::new("this/file/really/shouldn't/exist/or/won't/be/an/image/I/hope").to_path_buf();
+                        let image_source = Path::new(
+                            "this/file/really/shouldn't/exist/or/won't/be/an/image/I/hope",
+                        )
+                        .to_path_buf();
                         img(image_source.clone())
                             .id("image-4")
                             .border_1()
@@ -180,7 +203,11 @@ fn run_example() {
             return;
         }
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(300.), px(300.)), cx))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(300.), px(300.)),
+                cx,
+            ))),
             ..Default::default()
         };
         cx.open_window(options, |_, cx| {

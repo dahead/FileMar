@@ -1,7 +1,8 @@
 use crate::{
-    ActivityGuard, AnyWindowHandle, AppLifecyclePhase, ClipboardItem, CursorStyle, ForegroundExecutor, Platform,
-    PlatformDisplay, PlatformHeadlessRenderer, PlatformKeyboardLayout, PlatformTextSystem, PromptButton, SharedString,
-    SystemNotification, SystemNotificationResponse, Task, WindowAppearance, WindowParams,
+    ActivityGuard, AnyWindowHandle, AppLifecyclePhase, ClipboardItem, CursorStyle,
+    ForegroundExecutor, Platform, PlatformDisplay, PlatformHeadlessRenderer,
+    PlatformKeyboardLayout, PlatformTextSystem, PromptButton, SharedString, SystemNotification,
+    SystemNotificationResponse, Task, WindowAppearance, WindowParams,
     platform::test::{TestDisplay, TestWindow},
 };
 #[cfg(any(test, feature = "test-support"))]
@@ -42,11 +43,13 @@ pub(crate) struct TestPlatform {
     pub(crate) opened_path: RefCell<Option<PathBuf>>,
     pub(crate) system_notifications: RefCell<TestSystemNotifications>,
     pub(crate) text_system: Arc<dyn PlatformTextSystem>,
-    pub(crate) expect_restart: RefCell<Option<oneshot::Sender<(Option<PathBuf>, Vec<std::ffi::OsString>)>>>,
+    pub(crate) expect_restart:
+        RefCell<Option<oneshot::Sender<(Option<PathBuf>, Vec<std::ffi::OsString>)>>>,
     idle_sleep_prevention_count: Arc<AtomicUsize>,
     idle_sleep_prevention_delay: Cell<Duration>,
     idle_sleep_prevention_fails: Cell<bool>,
-    headless_renderer_factory: Option<Box<dyn Fn() -> anyhow::Result<Option<Box<dyn PlatformHeadlessRenderer>>>>>,
+    headless_renderer_factory:
+        Option<Box<dyn Fn() -> anyhow::Result<Option<Box<dyn PlatformHeadlessRenderer>>>>>,
     weak: Weak<Self>,
     pub(crate) app_lifecycle_callback: RefCell<Option<Box<dyn FnMut(AppLifecyclePhase)>>>,
     pub(crate) memory_warning_callback: RefCell<Option<Box<dyn FnMut()>>>,
@@ -74,7 +77,10 @@ pub(crate) struct TestSystemNotifications {
 pub(crate) struct TestPrompts {
     multiple_choice: VecDeque<TestPrompt>,
     new_path: VecDeque<(PathBuf, oneshot::Sender<Result<Option<PathBuf>>>)>,
-    paths: VecDeque<(PathPromptOptions, oneshot::Sender<Result<Option<Vec<PathBuf>>>>)>,
+    paths: VecDeque<(
+        PathPromptOptions,
+        oneshot::Sender<Result<Option<Vec<PathBuf>>>>,
+    )>,
 }
 
 impl TestPlatform {
@@ -97,7 +103,11 @@ impl TestPlatform {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn simulate_display_added(&self, display_id: DisplayId, refresh_interval: Option<Duration>) {
+    pub(crate) fn simulate_display_added(
+        &self,
+        display_id: DisplayId,
+        refresh_interval: Option<Duration>,
+    ) {
         self.connect_display(display_id, refresh_interval);
         self.report_displays_changed();
     }
@@ -105,7 +115,11 @@ impl TestPlatform {
     /// Adds a display without telling App yet, as when the platform's
     /// notifications about a window arrive before those about displays.
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn connect_display(&self, display_id: DisplayId, refresh_interval: Option<Duration>) {
+    pub(crate) fn connect_display(
+        &self,
+        display_id: DisplayId,
+        refresh_interval: Option<Duration>,
+    ) {
         let mut display = TestDisplay::with_id(display_id);
         display.refresh_interval = refresh_interval;
         self.displays.borrow_mut().push(display);
@@ -113,7 +127,9 @@ impl TestPlatform {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn simulate_display_removed(&self, display_id: DisplayId) {
-        self.displays.borrow_mut().retain(|display| display.id() != display_id);
+        self.displays
+            .borrow_mut()
+            .retain(|display| display.id() != display_id);
         self.report_displays_changed();
     }
 
@@ -136,14 +152,18 @@ impl TestPlatform {
         let callback = self.displays_changed_callback.borrow_mut().take();
         if let Some(mut callback) = callback {
             callback();
-            self.displays_changed_callback.borrow_mut().get_or_insert(callback);
+            self.displays_changed_callback
+                .borrow_mut()
+                .get_or_insert(callback);
         }
     }
 
     pub(crate) fn with_platform(
         foreground_executor: ForegroundExecutor,
         text_system: Arc<dyn PlatformTextSystem>,
-        headless_renderer_factory: Option<Box<dyn Fn() -> anyhow::Result<Option<Box<dyn PlatformHeadlessRenderer>>>>>,
+        headless_renderer_factory: Option<
+            Box<dyn Fn() -> anyhow::Result<Option<Box<dyn PlatformHeadlessRenderer>>>>,
+        >,
     ) -> Rc<Self> {
         Rc::new_cyclic(|weak| TestPlatform {
             platform_info: Cell::new(crate::PlatformInfo {
@@ -205,7 +225,12 @@ impl TestPlatform {
         &self,
         select_path: impl FnOnce(&std::path::Path) -> Option<std::path::PathBuf>,
     ) {
-        let (path, tx) = self.prompts.borrow_mut().new_path.pop_front().expect("no pending new path prompt");
+        let (path, tx) = self
+            .prompts
+            .borrow_mut()
+            .new_path
+            .pop_front()
+            .expect("no pending new path prompt");
         tx.send(Ok(select_path(&path))).ok();
     }
 
@@ -214,13 +239,21 @@ impl TestPlatform {
         &self,
         select_paths: impl FnOnce(&PathPromptOptions) -> Option<Vec<std::path::PathBuf>>,
     ) {
-        let (options, tx) = self.prompts.borrow_mut().paths.pop_front().expect("no pending paths prompt");
+        let (options, tx) = self
+            .prompts
+            .borrow_mut()
+            .paths
+            .pop_front()
+            .expect("no pending paths prompt");
         let selection = select_paths(&options);
         if let Some(paths) = &selection
             && !options.multiple
             && paths.len() > 1
         {
-            panic!("selected {} paths for a prompt that does not allow multiple selection", paths.len());
+            panic!(
+                "selected {} paths for a prompt that does not allow multiple selection",
+                paths.len()
+            );
         }
         tx.send(Ok(selection)).ok();
     }
@@ -233,7 +266,12 @@ impl TestPlatform {
     #[cfg(any(test, feature = "test-support"))]
     #[track_caller]
     pub(crate) fn simulate_prompt_answer(&self, response: &str) {
-        let prompt = self.prompts.borrow_mut().multiple_choice.pop_front().expect("no pending multiple choice prompt");
+        let prompt = self
+            .prompts
+            .borrow_mut()
+            .multiple_choice
+            .pop_front()
+            .expect("no pending multiple choice prompt");
         let Some(ix) = prompt.answers.iter().position(|a| a == response) else {
             panic!(
                 "PROMPT: {}\n{:?}\n{:?}\nCannot respond with {}",
@@ -252,21 +290,32 @@ impl TestPlatform {
     pub(crate) fn pending_prompt(&self) -> Option<(String, String)> {
         let prompts = self.prompts.borrow();
         let prompt = prompts.multiple_choice.front()?;
-        Some((prompt.msg.clone(), prompt.detail.clone().unwrap_or_default()))
+        Some((
+            prompt.msg.clone(),
+            prompt.detail.clone().unwrap_or_default(),
+        ))
     }
 
     /// Queues the prompt so a test can later inspect or answer it through
     /// [`Self::pending_prompt`] and [`Self::simulate_prompt_answer`].
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn prompt(&self, msg: &str, detail: Option<&str>, answers: &[PromptButton]) -> oneshot::Receiver<usize> {
+    pub(crate) fn prompt(
+        &self,
+        msg: &str,
+        detail: Option<&str>,
+        answers: &[PromptButton],
+    ) -> oneshot::Receiver<usize> {
         let (tx, rx) = oneshot::channel();
         let answers: Vec<String> = answers.iter().map(|s| s.label().to_string()).collect();
-        self.prompts.borrow_mut().multiple_choice.push_back(TestPrompt {
-            msg: msg.to_string(),
-            detail: detail.map(|s| s.to_string()),
-            answers,
-            tx,
-        });
+        self.prompts
+            .borrow_mut()
+            .multiple_choice
+            .push_back(TestPrompt {
+                msg: msg.to_string(),
+                detail: detail.map(|s| s.to_string()),
+                answers,
+                tx,
+            });
         rx
     }
 
@@ -346,11 +395,21 @@ impl TestPlatform {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn simulate_system_notification_response(&self, response: SystemNotificationResponse) {
-        let callback = self.system_notifications.borrow_mut().response_callback.take();
+    pub(crate) fn simulate_system_notification_response(
+        &self,
+        response: SystemNotificationResponse,
+    ) {
+        let callback = self
+            .system_notifications
+            .borrow_mut()
+            .response_callback
+            .take();
         if let Some(mut callback) = callback {
             callback(response);
-            self.system_notifications.borrow_mut().response_callback.get_or_insert(callback);
+            self.system_notifications
+                .borrow_mut()
+                .response_callback
+                .get_or_insert(callback);
         }
     }
 }
@@ -421,11 +480,18 @@ impl Platform for TestPlatform {
     }
 
     fn displays(&self) -> Vec<std::rc::Rc<dyn crate::PlatformDisplay>> {
-        self.displays.borrow().iter().map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>).collect()
+        self.displays
+            .borrow()
+            .iter()
+            .map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>)
+            .collect()
     }
 
     fn primary_display(&self) -> Option<std::rc::Rc<dyn crate::PlatformDisplay>> {
-        self.displays.borrow().first().map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>)
+        self.displays
+            .borrow()
+            .first()
+            .map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>)
     }
 
     fn on_displays_changed(&self, callback: Box<dyn FnMut()>) {
@@ -433,7 +499,10 @@ impl Platform for TestPlatform {
     }
 
     fn active_window(&self) -> Option<crate::AnyWindowHandle> {
-        self.active_window.borrow().as_ref().map(|window| window.0.lock().handle)
+        self.active_window
+            .borrow()
+            .as_ref()
+            .map(|window| window.0.lock().handle)
     }
 
     fn open_window(
@@ -448,7 +517,11 @@ impl Platform for TestPlatform {
         let window_bounds = params.window_bounds;
         let display = params
             .display_id
-            .and_then(|display_id| self.displays().into_iter().find(|display| display.id() == display_id))
+            .and_then(|display_id| {
+                self.displays()
+                    .into_iter()
+                    .find(|display| display.id() == display_id)
+            })
             .or_else(|| self.primary_display())
             .unwrap_or_else(|| Rc::new(TestDisplay::new()));
         let window = TestWindow::new(handle, params, self.weak.clone(), display, renderer);
@@ -505,7 +578,10 @@ impl Platform for TestPlatform {
         _suggested_name: Option<&str>,
     ) -> oneshot::Receiver<Result<Option<std::path::PathBuf>>> {
         let (tx, rx) = oneshot::channel();
-        self.prompts.borrow_mut().new_path.push_back((directory.to_path_buf(), tx));
+        self.prompts
+            .borrow_mut()
+            .new_path
+            .push_back((directory.to_path_buf(), tx));
         rx
     }
 
@@ -555,7 +631,10 @@ impl Platform for TestPlatform {
             return;
         }
 
-        let delivered = system_notifications.delivered.iter_mut().find(|delivered| delivered.tag == notification.tag);
+        let delivered = system_notifications
+            .delivered
+            .iter_mut()
+            .find(|delivered| delivered.tag == notification.tag);
         if let Some(delivered) = delivered {
             *delivered = notification.clone();
         } else {
@@ -566,12 +645,19 @@ impl Platform for TestPlatform {
 
     fn dismiss_system_notification(&self, tag: &str) -> Task<()> {
         let mut system_notifications = self.system_notifications.borrow_mut();
-        system_notifications.delivered.retain(|notification| notification.tag != tag);
-        system_notifications.dismissed.push(SharedString::from(tag.to_string()));
+        system_notifications
+            .delivered
+            .retain(|notification| notification.tag != tag);
+        system_notifications
+            .dismissed
+            .push(SharedString::from(tag.to_string()));
         Task::ready(())
     }
 
-    fn on_system_notification_response(&self, callback: Box<dyn FnMut(SystemNotificationResponse)>) {
+    fn on_system_notification_response(
+        &self,
+        callback: Box<dyn FnMut(SystemNotificationResponse)>,
+    ) {
         self.system_notifications.borrow_mut().response_callback = Some(callback);
     }
 

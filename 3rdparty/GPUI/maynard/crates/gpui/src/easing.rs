@@ -37,7 +37,11 @@ pub fn heartbeat(delta: f32) -> f32 {
 /// Apply the given easing function, first in the forward direction and then in the reverse direction
 pub fn bounce(easing: impl Fn(f32) -> f32) -> impl Fn(f32) -> f32 {
     move |delta| {
-        if delta < 0.5 { easing(delta * 2.0) } else { easing((1.0 - delta) * 2.0) }
+        if delta < 0.5 {
+            easing(delta * 2.0)
+        } else {
+            easing((1.0 - delta) * 2.0)
+        }
     }
 }
 

@@ -3,7 +3,10 @@
 #[path = "example_support/fonts.rs"]
 mod example_support;
 
-use gpui::{App, Bounds, Context, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, uniform_list};
+use gpui::{
+    App, Bounds, Context, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    uniform_list,
+};
 use gpui_platform::application;
 
 struct UniformListExample {}
@@ -45,7 +48,10 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(300.0), px(300.0)), cx);
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |_, cx| cx.new(|_| UniformListExample {}),
         )
         .detach_and_log_err(cx);

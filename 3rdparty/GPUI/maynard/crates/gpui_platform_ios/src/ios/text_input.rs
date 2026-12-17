@@ -1,12 +1,15 @@
 use super::window::{IosWindowState, WindowReference};
-use gpui::{Autocapitalize, PlatformInputHandler, TextInputAction, TextInputConfiguration, TextInputStateChange, px};
+use gpui::{
+    Autocapitalize, PlatformInputHandler, TextInputAction, TextInputConfiguration,
+    TextInputStateChange, px,
+};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{
-    NSArray, NSAttributedStringKey, NSComparisonResult, NSCopying, NSDictionary, NSObjectNSDelayedPerforming,
-    NSObjectProtocol, NSRange, NSString,
+    NSArray, NSAttributedStringKey, NSComparisonResult, NSCopying, NSDictionary,
+    NSObjectNSDelayedPerforming, NSObjectProtocol, NSRange, NSString,
 };
 use objc2_ui_kit::*;
 use std::{
@@ -30,7 +33,11 @@ define_class!(
 );
 
 impl TextPosition {
-    fn new(offset: usize, session: Rc<()>, main_thread: MainThreadMarker) -> Retained<UITextPosition> {
+    fn new(
+        offset: usize,
+        session: Rc<()>,
+        main_thread: MainThreadMarker,
+    ) -> Retained<UITextPosition> {
         let this = Self::alloc(main_thread).set_ivars(TextPositionIvars { offset, session });
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         this.into_super()
@@ -64,7 +71,11 @@ define_class!(
 );
 
 impl TextRange {
-    fn new(range: Range<usize>, session: Rc<()>, main_thread: MainThreadMarker) -> Retained<UITextRange> {
+    fn new(
+        range: Range<usize>,
+        session: Rc<()>,
+        main_thread: MainThreadMarker,
+    ) -> Retained<UITextRange> {
         let this = Self::alloc(main_thread).set_ivars(TextRangeIvars { range, session });
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         this.into_super()
@@ -493,12 +504,14 @@ impl TextInputView {
 
     fn validated_offset(&self, position: &UITextPosition) -> Option<usize> {
         let position = position.downcast_ref::<TextPosition>()?;
-        Rc::ptr_eq(&position.ivars().session, &self.ivars().session.borrow()).then_some(position.ivars().offset)
+        Rc::ptr_eq(&position.ivars().session, &self.ivars().session.borrow())
+            .then_some(position.ivars().offset)
     }
 
     fn validated_range(&self, range: &UITextRange) -> Option<Range<usize>> {
         let range = range.downcast_ref::<TextRange>()?;
-        Rc::ptr_eq(&range.ivars().session, &self.ivars().session.borrow()).then(|| range.ivars().range.clone())
+        Rc::ptr_eq(&range.ivars().session, &self.ivars().session.borrow())
+            .then(|| range.ivars().range.clone())
     }
 
     fn new_position(&self, offset: usize) -> Retained<UITextPosition> {
@@ -516,7 +529,10 @@ impl TextInputView {
     }
 
     fn with_handler<R>(&self, callback: impl FnOnce(&mut PlatformInputHandler) -> R) -> Option<R> {
-        self.ivars().window.with_window(|window| window.with_input_handler(callback)).flatten()
+        self.ivars()
+            .window
+            .with_window(|window| window.with_input_handler(callback))
+            .flatten()
     }
 
     fn edit(&self, callback: impl FnOnce(&mut PlatformInputHandler)) {
@@ -524,7 +540,8 @@ impl TextInputView {
         self.with_handler(|handler| {
             let selected = handler.selected_text_range(false);
             let marked = handler.marked_text_range();
-            let selection_allowed = selected.is_some_and(|selection| allowed_range(handler, &selection.range));
+            let selection_allowed =
+                selected.is_some_and(|selection| allowed_range(handler, &selection.range));
             let marked_allowed = marked.is_none_or(|range| allowed_range(handler, &range));
             if handler.query_accepts_focused_text_input() && selection_allowed && marked_allowed {
                 callback(handler);
@@ -551,7 +568,9 @@ impl TextInputView {
     fn character_range(&self, offset: usize) -> Option<Retained<UITextRange>> {
         let (document_range, text) = self.document_text()?;
         let character = composed_character_range(&text, offset.checked_sub(document_range.start)?)?;
-        Some(self.new_range((document_range.start + character.start)..(document_range.start + character.end)))
+        Some(self.new_range(
+            (document_range.start + character.start)..(document_range.start + character.end),
+        ))
     }
 
     fn document_text(&self) -> Option<(Range<usize>, Retained<NSString>)> {
@@ -656,7 +675,10 @@ fn allowed_range(handler: &mut PlatformInputHandler, range: &Range<usize>) -> bo
     document_range(handler).is_some_and(|editable| contains_range(&editable, range))
 }
 
-fn read_text(handler: &mut PlatformInputHandler, range: Range<usize>) -> Option<Retained<NSString>> {
+fn read_text(
+    handler: &mut PlatformInputHandler,
+    range: Range<usize>,
+) -> Option<Retained<NSString>> {
     if !allowed_range(handler, &range) {
         return None;
     }
@@ -664,7 +686,9 @@ fn read_text(handler: &mut PlatformInputHandler, range: Range<usize>) -> Option<
     let text = handler.text_for_range(range.clone(), &mut adjusted)?;
     // UIKit cannot represent an adjusted range alongside the returned string.
     // Do not shift the origin or expose text across an editable-region boundary.
-    if adjusted.is_some_and(|adjusted| adjusted != range) || text.encode_utf16().count() != range.len() {
+    if adjusted.is_some_and(|adjusted| adjusted != range)
+        || text.encode_utf16().count() != range.len()
+    {
         return None;
     }
     Some(NSString::from_str(&text))
@@ -751,7 +775,10 @@ pub(super) mod tests {
         }
     );
 
-    #[allow(dead_code, reason = "called by the main-thread integration-test harness")]
+    #[allow(
+        dead_code,
+        reason = "called by the main-thread integration-test harness"
+    )]
     pub(crate) fn native_protocol_smoke_test(main_thread: MainThreadMarker) {
         stale_native_objects_test(main_thread);
         let view = TextInputView::new(CGRect::ZERO, main_thread);
@@ -780,9 +807,18 @@ pub(super) mod tests {
         assert!(view.markedTextRange().is_none());
         assert_eq!(view.validated_offset(&view.beginningOfDocument()), Some(0));
         assert_eq!(view.validated_offset(&view.endOfDocument()), Some(0));
-        assert_eq!(view.offsetFromPosition_toPosition(&range.start(), &range.end()), 2);
-        assert_eq!(view.comparePosition_toPosition(&range.start(), &range.end()), NSComparisonResult::Ascending);
-        assert!(view.textRangeFromPosition_toPosition(&range.end(), &range.start()).is_some());
+        assert_eq!(
+            view.offsetFromPosition_toPosition(&range.start(), &range.end()),
+            2
+        );
+        assert_eq!(
+            view.comparePosition_toPosition(&range.start(), &range.end()),
+            NSComparisonResult::Ascending
+        );
+        assert!(
+            view.textRangeFromPosition_toPosition(&range.end(), &range.start())
+                .is_some()
+        );
         view.tokenizer();
         let delegate = InputDelegate::alloc(main_thread).set_ivars(RefCell::default());
         let delegate: Retained<InputDelegate> = unsafe { msg_send![super(delegate), init] };
@@ -793,7 +829,10 @@ pub(super) mod tests {
         objc2::rc::autoreleasepool(|_| {
             view.reconcile_text_input(sel!(reconcileTextInput));
         });
-        assert_eq!(*delegate.ivars().borrow(), ["text-will", "selection-will", "selection-did", "text-did"]);
+        assert_eq!(
+            *delegate.ivars().borrow(),
+            ["text-will", "selection-will", "selection-did", "text-did"]
+        );
 
         // Delegate queries may leave autoreleased references on the native pool.
         objc2::rc::autoreleasepool(|_| {
@@ -803,7 +842,10 @@ pub(super) mod tests {
             delegate.ivars().borrow_mut().clear();
             view.set_input_field(Some(first_field));
             view.reconcile_text_input(sel!(reconcileTextInput));
-            assert_eq!(*delegate.ivars().borrow(), ["text-will", "selection-will", "selection-did", "text-did"]);
+            assert_eq!(
+                *delegate.ivars().borrow(),
+                ["text-will", "selection-will", "selection-did", "text-did"]
+            );
 
             view.set_keyboard_visible(false);
             view.reconcile_text_input(sel!(reconcileTextInput));
@@ -822,7 +864,10 @@ pub(super) mod tests {
             view.set_input_field(Some(second_field));
             assert!(view.ivars().keyboard_desired.get());
             view.reconcile_text_input(sel!(reconcileTextInput));
-            assert_eq!(*delegate.ivars().borrow(), ["text-will", "selection-will", "selection-did", "text-did"]);
+            assert_eq!(
+                *delegate.ivars().borrow(),
+                ["text-will", "selection-will", "selection-did", "text-did"]
+            );
             view.state_changed(TextInputStateChange::FocusLost);
             assert_eq!(view.ivars().input_field.get(), None);
             assert!(!view.ivars().keyboard_desired.get());
@@ -839,7 +884,10 @@ pub(super) mod tests {
             input_action: TextInputAction::Search,
         });
         assert_eq!(view.autocorrectionType(), UITextAutocorrectionType::Yes);
-        assert_eq!(view.autocapitalizationType(), UITextAutocapitalizationType::Sentences);
+        assert_eq!(
+            view.autocapitalizationType(),
+            UITextAutocapitalizationType::Sentences
+        );
         assert_eq!(view.spellCheckingType(), UITextSpellCheckingType::Yes);
         assert_eq!(view.returnKeyType(), UIReturnKeyType::Search);
         view.set_keyboard_visible(false);
@@ -847,8 +895,10 @@ pub(super) mod tests {
         assert!(!view.canBecomeFirstResponder());
 
         #[allow(deprecated)] // The standalone protocol harness has no UIApplication scene.
-        let window =
-            UIWindow::initWithFrame(UIWindow::alloc(main_thread), CGRect::new(CGPoint::ZERO, CGSize::new(320., 480.)));
+        let window = UIWindow::initWithFrame(
+            UIWindow::alloc(main_thread),
+            CGRect::new(CGPoint::ZERO, CGSize::new(320., 480.)),
+        );
         let controller = UIViewController::new(main_thread);
         controller.setView(Some(&view));
         window.setRootViewController(Some(&controller));
@@ -875,7 +925,8 @@ pub(super) mod tests {
         view.ivars().keyboard_eligible.set(true);
         assert!(view.becomeFirstResponder());
         let other = CompetingResponder::alloc(main_thread).set_ivars(());
-        let other: Retained<CompetingResponder> = unsafe { msg_send![super(other), initWithFrame: CGRect::ZERO] };
+        let other: Retained<CompetingResponder> =
+            unsafe { msg_send![super(other), initWithFrame: CGRect::ZERO] };
         view.addSubview(&other);
         assert!(other.becomeFirstResponder());
         assert!(!view.isFirstResponder());
@@ -918,7 +969,8 @@ pub(super) mod tests {
             "A range must be rejected immediately on switching to equally-sized B"
         );
         assert!(
-            view.textRangeFromPosition_toPosition(&old_start, &view.endOfDocument()).is_none(),
+            view.textRangeFromPosition_toPosition(&old_start, &view.endOfDocument())
+                .is_none(),
             "the native protocol must reject a stale position before reconciliation"
         );
         let fresh_start = view.beginningOfDocument();
@@ -927,14 +979,43 @@ pub(super) mod tests {
         assert_eq!(view.validated_range(&fresh_range), Some(1..3));
         assert_eq!(view.validated_offset(&old_range.start()), None);
         assert_eq!(view.validated_offset(&old_range.end()), None);
-        assert_eq!(view.comparePosition_toPosition(&old_range.start(), &fresh_start), NSComparisonResult::Same);
-        assert_eq!(view.offsetFromPosition_toPosition(&old_range.start(), &fresh_start), 0);
-        assert!(view.positionWithinRange_farthestInDirection(&old_range, UITextLayoutDirection::Right).is_none());
-        assert!(view.positionWithinRange_farthestInDirection(&fresh_range, UITextLayoutDirection::Right).is_some());
-        assert!(view.positionFromPosition_inDirection_offset(&old_start, UITextLayoutDirection::Down, 1).is_none());
-        assert!(view.textRangeFromPosition_toPosition(&fresh_start, &view.endOfDocument()).is_some());
+        assert_eq!(
+            view.comparePosition_toPosition(&old_range.start(), &fresh_start),
+            NSComparisonResult::Same
+        );
+        assert_eq!(
+            view.offsetFromPosition_toPosition(&old_range.start(), &fresh_start),
+            0
+        );
+        assert!(
+            view.positionWithinRange_farthestInDirection(&old_range, UITextLayoutDirection::Right)
+                .is_none()
+        );
+        assert!(
+            view.positionWithinRange_farthestInDirection(
+                &fresh_range,
+                UITextLayoutDirection::Right
+            )
+            .is_some()
+        );
+        assert!(
+            view.positionFromPosition_inDirection_offset(
+                &old_start,
+                UITextLayoutDirection::Down,
+                1
+            )
+            .is_none()
+        );
+        assert!(
+            view.textRangeFromPosition_toPosition(&fresh_start, &view.endOfDocument())
+                .is_some()
+        );
         view.set_input_field(Some(first));
-        assert_eq!(view.validated_range(&old_range), None, "A→B→A must not revive A objects");
+        assert_eq!(
+            view.validated_range(&old_range),
+            None,
+            "A→B→A must not revive A objects"
+        );
         assert_eq!(view.validated_offset(&old_start), None);
         let returned_start = view.beginningOfDocument();
         let returned_range = view.new_range(1..3);
@@ -949,11 +1030,19 @@ pub(super) mod tests {
         assert_eq!(foreign.validated_offset(&view.beginningOfDocument()), None);
         assert_eq!(foreign.validated_range(&view.new_range(1..3)), None);
         assert!(
-            foreign.textRangeFromPosition_toPosition(&view.beginningOfDocument(), &foreign.endOfDocument()).is_none()
+            foreign
+                .textRangeFromPosition_toPosition(
+                    &view.beginningOfDocument(),
+                    &foreign.endOfDocument()
+                )
+                .is_none()
         );
     }
 
-    #[allow(dead_code, reason = "called by the main-thread integration-test harness")]
+    #[allow(
+        dead_code,
+        reason = "called by the main-thread integration-test harness"
+    )]
     pub(crate) fn stale_objects_do_not_route_to_handler(
         main_thread: MainThreadMarker,
         handler_queries: impl Fn() -> usize,
@@ -974,9 +1063,16 @@ pub(super) mod tests {
         assert!(view.selectionRectsForRange(&old_range).is_empty());
         assert!(view.positionFromPosition_offset(&old_position, 1).is_none());
         assert!(
-            view.characterRangeByExtendingPosition_inDirection(&old_position, UITextLayoutDirection::Right).is_none()
+            view.characterRangeByExtendingPosition_inDirection(
+                &old_position,
+                UITextLayoutDirection::Right
+            )
+            .is_none()
         );
-        assert!(view.closestPositionToPoint_withinRange(CGPoint::ZERO, &old_range).is_none());
+        assert!(
+            view.closestPositionToPoint_withinRange(CGPoint::ZERO, &old_range)
+                .is_none()
+        );
         assert_eq!(
             handler_queries(),
             queries_before,

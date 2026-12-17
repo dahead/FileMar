@@ -43,7 +43,10 @@ pub(crate) struct CharWidthCache {
 
 impl Default for CharWidthCache {
     fn default() -> Self {
-        Self { ascii: [None; 128], other: FxHashMap::default() }
+        Self {
+            ascii: [None; 128],
+            other: FxHashMap::default(),
+        }
     }
 }
 
@@ -56,7 +59,10 @@ pub(super) struct WrapState<B> {
 
 impl<B: Copy + Ord> WrapState<B> {
     pub(super) fn new(start: B) -> Self {
-        Self { start: (start, Pixels::ZERO), preferred: None }
+        Self {
+            start: (start, Pixels::ZERO),
+            preferred: None,
+        }
     }
 
     pub(super) fn prefer(&mut self, boundary: (B, Pixels)) {
@@ -65,13 +71,22 @@ impl<B: Copy + Ord> WrapState<B> {
 
     /// Retry the same item after a break: a suffix moved to a preferred
     /// boundary can still need an emergency break before the current item.
-    pub(super) fn next_break(&mut self, item: (B, Pixels), end: Pixels, wrap_width: Pixels) -> Option<(B, Pixels)> {
+    pub(super) fn next_break(
+        &mut self,
+        item: (B, Pixels),
+        end: Pixels,
+        wrap_width: Pixels,
+    ) -> Option<(B, Pixels)> {
         let overflows = end - self.start.1 > wrap_width;
         if item.0 <= self.start.0 || !overflows {
             // An oversized first item stays intact on its own row.
             return None;
         }
-        self.start = self.preferred.take().filter(|&(boundary, _)| boundary > self.start.0).unwrap_or(item);
+        self.start = self
+            .preferred
+            .take()
+            .filter(|&(boundary, _)| boundary > self.start.0)
+            .unwrap_or(item);
         Some(self.start)
     }
 }
@@ -86,7 +101,13 @@ impl LineWrapper {
         text_system: Arc<TextSystem>,
         char_widths: CharWidthCache,
     ) -> Self {
-        Self { text_system, font_id, font_size, char_widths, text_buffer: String::new() }
+        Self {
+            text_system,
+            font_id,
+            font_size,
+            char_widths,
+            text_buffer: String::new(),
+        }
     }
 
     pub(crate) fn into_char_widths(self) -> CharWidthCache {
@@ -105,11 +126,19 @@ impl LineWrapper {
         let mut base_indent = None;
         let mut wrapping = WrapState::new(0);
         let mut index = 0;
-        let Self { text_buffer: text, char_widths, text_system, font_id, font_size } = self;
+        let Self {
+            text_buffer: text,
+            char_widths,
+            text_system,
+            font_id,
+            font_size,
+        } = self;
         text.clear();
         for fragment in fragments {
             match fragment {
-                LineFragment::Text { text: fragment_text } => text.push_str(fragment_text),
+                LineFragment::Text {
+                    text: fragment_text,
+                } => text.push_str(fragment_text),
                 // This placeholder keeps inline elements attached to adjacent words
                 LineFragment::Element { len_utf8, .. } => {
                     text.extend(iter::repeat_n('a', *len_utf8));
@@ -117,12 +146,18 @@ impl LineWrapper {
             }
         }
         let mut break_indices = Self::break_indices(text).peekable();
-        let mut grapheme_indices = text.grapheme_indices(true).map(|(index, _)| index).peekable();
-        let mut width_for_char =
-            move |character| width_for_char(char_widths, character, text_system, *font_id, *font_size);
+        let mut grapheme_indices = text
+            .grapheme_indices(true)
+            .map(|(index, _)| index)
+            .peekable();
+        let mut width_for_char = move |character| {
+            width_for_char(char_widths, character, text_system, *font_id, *font_size)
+        };
         let mut grapheme_start = (0, Pixels::ZERO);
         let mut measured_item = false;
-        let mut candidates = fragments.iter().flat_map(move |fragment| fragment.wrap_boundary_candidates());
+        let mut candidates = fragments
+            .iter()
+            .flat_map(move |fragment| fragment.wrap_boundary_candidates());
         iter::from_fn(move || {
             loop {
                 if measured_item {
@@ -168,13 +203,18 @@ impl LineWrapper {
                 let candidate = candidates.next()?;
                 let ix = index;
                 index += candidate.len_utf8();
-                while grapheme_indices.next_if(|position| *position < ix).is_some() {}
+                while grapheme_indices
+                    .next_if(|position| *position < ix)
+                    .is_some()
+                {}
                 let is_grapheme_boundary = grapheme_indices.next_if_eq(&ix).is_some();
                 if is_grapheme_boundary {
                     grapheme_start = (ix, width);
                 }
                 while break_indices.next_if(|position| *position < ix).is_some() {}
-                if break_indices.next_if_eq(&ix).is_some() && is_grapheme_boundary && first_non_whitespace_ix.is_some()
+                if break_indices.next_if_eq(&ix).is_some()
+                    && is_grapheme_boundary
+                    && first_non_whitespace_ix.is_some()
                 {
                     wrapping.prefer((ix, width));
                 }
@@ -191,7 +231,10 @@ impl LineWrapper {
 
                         width_for_char(c)
                     }
-                    WrapBoundaryCandidate::Element { width: element_width, .. } => {
+                    WrapBoundaryCandidate::Element {
+                        width: element_width,
+                        ..
+                    } => {
                         if first_non_whitespace_ix.is_none() {
                             first_non_whitespace_ix = Some(ix);
                         }
@@ -216,7 +259,10 @@ impl LineWrapper {
         truncate_from: TruncateFrom,
     ) -> Option<Range<usize>> {
         let mut width = px(0.);
-        let suffix_width = truncation_affix.chars().map(|c| self.width_for_char(c)).fold(px(0.0), |a, x| a + x);
+        let suffix_width = truncation_affix
+            .chars()
+            .map(|c| self.width_for_char(c))
+            .fold(px(0.0), |a, x| a + x);
         let mut truncate_ix = 0;
 
         match truncate_from {
@@ -248,7 +294,10 @@ impl LineWrapper {
                 }
             }
             TruncateFrom::Middle => {
-                let total_width: Pixels = line.chars().map(|character| self.width_for_char(character)).sum();
+                let total_width: Pixels = line
+                    .chars()
+                    .map(|character| self.width_for_char(character))
+                    .sum();
                 if total_width <= truncate_width {
                     return None;
                 }
@@ -303,9 +352,14 @@ impl LineWrapper {
         runs: &'a [TextRun],
         truncate_from: TruncateFrom,
     ) -> (SharedString, Cow<'a, [TextRun]>) {
-        if let Some(removed) = self.truncation_range(&line, truncate_width, truncation_affix, truncate_from) {
-            let result =
-                SharedString::from(format!("{}{truncation_affix}{}", &line[..removed.start], &line[removed.end..],));
+        if let Some(removed) =
+            self.truncation_range(&line, truncate_width, truncation_affix, truncate_from)
+        {
+            let result = SharedString::from(format!(
+                "{}{truncation_affix}{}",
+                &line[..removed.start],
+                &line[removed.end..],
+            ));
             let runs = truncate_runs(runs, removed, truncation_affix, truncate_from);
             (result, Cow::Owned(runs))
         } else {
@@ -336,7 +390,13 @@ impl LineWrapper {
         }
         match truncate_from {
             TruncateFrom::Start => {
-                return self.truncate_line(text, wrap_width * max_lines, truncation_affix, runs, truncate_from);
+                return self.truncate_line(
+                    text,
+                    wrap_width * max_lines,
+                    truncation_affix,
+                    runs,
+                    truncate_from,
+                );
             }
             TruncateFrom::End => {}
             TruncateFrom::Middle => {
@@ -344,7 +404,10 @@ impl LineWrapper {
             }
         }
 
-        let affix_width: Pixels = truncation_affix.chars().map(|c| self.width_for_char(c)).sum();
+        let affix_width: Pixels = truncation_affix
+            .chars()
+            .map(|c| self.width_for_char(c))
+            .sum();
 
         let mut width = px(0.);
         let mut line = 0usize;
@@ -426,7 +489,12 @@ impl LineWrapper {
         if needs_truncation {
             let truncated = trim_truncation_end(&text[..truncate_ix]);
             let result = SharedString::from(format!("{truncated}{truncation_affix}"));
-            let runs = truncate_runs(runs, truncated.len()..text.len(), truncation_affix, TruncateFrom::End);
+            let runs = truncate_runs(
+                runs,
+                truncated.len()..text.len(),
+                truncation_affix,
+                TruncateFrom::End,
+            );
             (result, Cow::Owned(runs))
         } else {
             (text, Cow::Borrowed(runs))
@@ -435,16 +503,26 @@ impl LineWrapper {
 
     /// The byte offsets in `text` at which a line break is allowed.
     pub(crate) fn break_indices(text: &str) -> impl Iterator<Item = usize> {
-        icu_segmenter::LineSegmenter::new_for_non_complex_scripts(Default::default()).segment_str(text)
+        icu_segmenter::LineSegmenter::new_for_non_complex_scripts(Default::default())
+            .segment_str(text)
     }
 
     #[inline(always)]
     fn width_for_char(&mut self, c: char) -> Pixels {
-        width_for_char(&mut self.char_widths, c, &self.text_system, self.font_id, self.font_size)
+        width_for_char(
+            &mut self.char_widths,
+            c,
+            &self.text_system,
+            self.font_id,
+            self.font_size,
+        )
     }
 
     fn width_for_grapheme(&mut self, grapheme: &str) -> Pixels {
-        grapheme.chars().map(|character| self.width_for_char(character)).sum()
+        grapheme
+            .chars()
+            .map(|character| self.width_for_char(character))
+            .sum()
     }
 
     /// Replace the hidden suffix at a hard break with an affix. Only the last
@@ -483,7 +561,9 @@ fn trim_truncation_end(text: &str) -> &str {
         .grapheme_indices(true)
         .rev()
         .find(|(_, grapheme)| {
-            !grapheme.chars().all(|character| character.is_whitespace() || character.is_ascii_punctuation())
+            !grapheme
+                .chars()
+                .all(|character| character.is_whitespace() || character.is_ascii_punctuation())
         })
         .map_or(0, |(index, grapheme)| index + grapheme.len());
     &text[..end]
@@ -514,7 +594,12 @@ fn width_for_char(
     }
 }
 
-fn truncate_runs(runs: &[TextRun], removed: Range<usize>, affix: &str, truncate_from: TruncateFrom) -> Vec<TextRun> {
+fn truncate_runs(
+    runs: &[TextRun],
+    removed: Range<usize>,
+    affix: &str,
+    truncate_from: TruncateFrom,
+) -> Vec<TextRun> {
     // Preserve the style on the removed side of the cut, including when the
     // cut falls exactly between differently styled runs.
     let affix_index = match truncate_from {
@@ -579,7 +664,10 @@ impl<'a> LineFragment<'a> {
         };
         text.chars().map(move |character| {
             if let LineFragment::Element { width, len_utf8 } = self {
-                WrapBoundaryCandidate::Element { width: *width, len_utf8: *len_utf8 }
+                WrapBoundaryCandidate::Element {
+                    width: *width,
+                    len_utf8: *len_utf8,
+                }
             } else {
                 WrapBoundaryCandidate::Char { character }
             }
@@ -620,8 +708,8 @@ impl Boundary {
 mod tests {
     use super::*;
     use crate::{
-        Font, FontFeatures, FontStyle, FontWeight, NoopTextSystem, TestAppContext, TestDispatcher, WindowTextSystem,
-        font,
+        Font, FontFeatures, FontStyle, FontWeight, NoopTextSystem, TestAppContext, TestDispatcher,
+        WindowTextSystem, font,
     };
     #[cfg(target_os = "macos")]
     use crate::{TextRun, WrapBoundary};
@@ -632,24 +720,37 @@ mod tests {
         let dispatcher = TestDispatcher::new(0);
         let cx = TestAppContext::build(dispatcher, None);
         let id = cx.text_system().resolve_font(&font("Lilex"));
-        LineWrapper::new(id, px(16.), cx.text_system().clone(), CharWidthCache::default())
+        LineWrapper::new(
+            id,
+            px(16.),
+            cx.text_system().clone(),
+            CharWidthCache::default(),
+        )
     }
 
     /// The no-op shaper advances six pixels per UTF-16 code unit at this size.
     fn fixed_width_system() -> (LineWrapper, WindowTextSystem) {
         let system = Arc::new(TextSystem::new(Arc::new(NoopTextSystem::new())));
-        let wrapper =
-            LineWrapper::new(system.resolve_font(&font("Lilex")), px(10.), system.clone(), CharWidthCache::default());
+        let wrapper = LineWrapper::new(
+            system.resolve_font(&font("Lilex")),
+            px(10.),
+            system.clone(),
+            CharWidthCache::default(),
+        );
         (wrapper, WindowTextSystem::new(system))
     }
 
     fn styled_bytes(runs: &[TextRun]) -> Vec<crate::Hsla> {
-        runs.iter().flat_map(|run| iter::repeat_n(run.color, run.len)).collect()
+        runs.iter()
+            .flat_map(|run| iter::repeat_n(run.color, run.len))
+            .collect()
     }
 
     fn short_paragraphs(max_len: usize) -> impl Iterator<Item = String> {
         (0..=max_len).flat_map(|len| {
-            iter::repeat_n(['a', ' ', '\n'], len).multi_cartesian_product().map(|chars| chars.into_iter().collect())
+            iter::repeat_n(['a', ' ', '\n'], len)
+                .multi_cartesian_product()
+                .map(|chars| chars.into_iter().collect())
         })
     }
 
@@ -669,8 +770,15 @@ mod tests {
             TruncateFrom::End => (budget.saturating_sub(1), 0),
             TruncateFrom::Middle => (2 * budget / 3, budget / 3),
         };
-        let mut start = *boundaries.iter().rev().find(|&&i| text[..i].encode_utf16().count() <= front).unwrap();
-        let end = *boundaries.iter().find(|&&i| text[i..].encode_utf16().count() <= back).unwrap();
+        let mut start = *boundaries
+            .iter()
+            .rev()
+            .find(|&&i| text[..i].encode_utf16().count() <= front)
+            .unwrap();
+        let end = *boundaries
+            .iter()
+            .find(|&&i| text[i..].encode_utf16().count() <= back)
+            .unwrap();
         if direction == TruncateFrom::End {
             start = text[..start].trim_end_matches([' ', '!']).len();
         }
@@ -755,10 +863,18 @@ mod tests {
         for text in short_paragraphs(4) {
             let runs = generate_test_runs(&[text.len()]);
             for width in [None, Some(px(6.)), Some(px(12.)), Some(px(18.))] {
-                let all = system.shape_text(text.clone().into(), px(10.), &runs, width, None).unwrap();
+                let all = system
+                    .shape_text(text.clone().into(), px(10.), &runs, width, None)
+                    .unwrap();
                 for limit in 0..=3 {
-                    let lines = system.shape_text(text.clone().into(), px(10.), &runs, width, Some(limit)).unwrap();
-                    let expected = all.iter().map(|line| line.row_count()).sum::<usize>().min(limit);
+                    let lines = system
+                        .shape_text(text.clone().into(), px(10.), &runs, width, Some(limit))
+                        .unwrap();
+                    let expected = all
+                        .iter()
+                        .map(|line| line.row_count())
+                        .sum::<usize>()
+                        .min(limit);
                     assert_eq!(
                         lines.iter().map(|line| line.row_count()).sum::<usize>(),
                         expected,
@@ -787,8 +903,14 @@ mod tests {
                 };
                 let original = rows(text.clone().into(), &runs);
                 for limit in 1..=3 {
-                    let (result, styles) =
-                        wrapper.truncate_wrapped_line(text.clone().into(), width, limit, "…", &runs, TruncateFrom::End);
+                    let (result, styles) = wrapper.truncate_wrapped_line(
+                        text.clone().into(),
+                        width,
+                        limit,
+                        "…",
+                        &runs,
+                        TruncateFrom::End,
+                    );
                     let case = format!("{text:?}, {columns} columns, {limit} rows: {result:?}");
                     if original <= limit {
                         assert_eq!(result.as_ref(), text, "{case}");
@@ -814,10 +936,19 @@ mod tests {
             ("a\nbcde", 2, "a\nbc…"),
         ] {
             let runs = generate_test_runs(&[text.len()]);
-            let (actual, styles) =
-                wrapper.truncate_wrapped_line(text.into(), px(18.), limit, "…", &runs, TruncateFrom::End);
+            let (actual, styles) = wrapper.truncate_wrapped_line(
+                text.into(),
+                px(18.),
+                limit,
+                "…",
+                &runs,
+                TruncateFrom::End,
+            );
             assert_eq!(actual, expected, "{text:?}");
-            assert_eq!(styles.iter().map(|run| run.len).sum::<usize>(), actual.len());
+            assert_eq!(
+                styles.iter().map(|run| run.len).sum::<usize>(),
+                actual.len()
+            );
         }
     }
 
@@ -826,20 +957,36 @@ mod tests {
 
         let mut failures = Vec::new();
         for cluster in ["e\u{301}", "か\u{3099}", "👍🏽", "🇯🇵", "👩\u{200d}💻"] {
-            let cluster_width: Pixels = cluster.chars().map(|character| wrapper.width_for_char(character)).sum();
-            let first_width =
-                cluster.chars().next().map(|character| wrapper.width_for_char(character)).expect("nonempty fixture");
+            let cluster_width: Pixels = cluster
+                .chars()
+                .map(|character| wrapper.width_for_char(character))
+                .sum();
+            let first_width = cluster
+                .chars()
+                .next()
+                .map(|character| wrapper.width_for_char(character))
+                .expect("nonempty fixture");
             for text in [cluster.to_owned(), format!("x{cluster}y")] {
-                let grapheme_boundaries: Vec<_> =
-                    text.grapheme_indices(true).map(|(index, _)| index).chain(std::iter::once(text.len())).collect();
+                let grapheme_boundaries: Vec<_> = text
+                    .grapheme_indices(true)
+                    .map(|(index, _)| index)
+                    .chain(std::iter::once(text.len()))
+                    .collect();
                 assert!(
-                    LineWrapper::break_indices(&text).all(|index| grapheme_boundaries.contains(&index)),
+                    LineWrapper::break_indices(&text)
+                        .all(|index| grapheme_boundaries.contains(&index)),
                     "UAX #14 boundary inside {text:?}"
                 );
                 let fragments = [LineFragment::text(&text)];
-                let full_width: Pixels = text.chars().map(|character| wrapper.width_for_char(character)).sum();
+                let full_width: Pixels = text
+                    .chars()
+                    .map(|character| wrapper.width_for_char(character))
+                    .sum();
                 assert!(
-                    wrapper.wrap_line(&fragments, full_width + px(1.), IndentAdjustment::NoIndent).next().is_none()
+                    wrapper
+                        .wrap_line(&fragments, full_width + px(1.), IndentAdjustment::NoIndent)
+                        .next()
+                        .is_none()
                 );
                 for wrap_width in [
                     first_width - px(0.1),
@@ -853,15 +1000,23 @@ mod tests {
                         .wrap_line(&fragments, wrap_width, IndentAdjustment::NoIndent)
                         .map(|boundary| boundary.ix)
                         .collect();
-                    let split_fragments: Vec<_> =
-                        text.split_inclusive(|_: char| true).map(LineFragment::text).collect();
+                    let split_fragments: Vec<_> = text
+                        .split_inclusive(|_: char| true)
+                        .map(LineFragment::text)
+                        .collect();
                     let split_boundaries: Vec<_> = wrapper
                         .wrap_line(&split_fragments, wrap_width, IndentAdjustment::NoIndent)
                         .map(|boundary| boundary.ix)
                         .collect();
-                    assert_eq!(boundaries, split_boundaries, "fragmentation changed {text:?}");
-                    let invalid: Vec<_> =
-                        boundaries.iter().copied().filter(|index| !grapheme_boundaries.contains(index)).collect();
+                    assert_eq!(
+                        boundaries, split_boundaries,
+                        "fragmentation changed {text:?}"
+                    );
+                    let invalid: Vec<_> = boundaries
+                        .iter()
+                        .copied()
+                        .filter(|index| !grapheme_boundaries.contains(index))
+                        .collect();
                     if !invalid.is_empty() {
                         failures.push(format!("text={text:?}, width={wrap_width:?}, cluster_width={cluster_width:?}, breaks={boundaries:?}, inside_grapheme={invalid:?}"));
                     }
@@ -883,7 +1038,12 @@ mod tests {
         wrapper.char_widths.other.insert('\u{301}', px(1.));
 
         for (text, width, adjustment, expected) in [
-            ("xe\u{301}y", 1., IndentAdjustment::NoIndent, vec![Boundary::new(1, 0), Boundary::new(4, 0)]),
+            (
+                "xe\u{301}y",
+                1.,
+                IndentAdjustment::NoIndent,
+                vec![Boundary::new(1, 0), Boundary::new(4, 0)],
+            ),
             (
                 "  xe\u{301}yze\u{301}q",
                 5.,
@@ -894,12 +1054,18 @@ mod tests {
                 "  xe\u{301}yze\u{301}q",
                 5.,
                 IndentAdjustment::ExtraColumns(1),
-                vec![Boundary::new(6, 3), Boundary::new(8, 3), Boundary::new(11, 3)],
+                vec![
+                    Boundary::new(6, 3),
+                    Boundary::new(8, 3),
+                    Boundary::new(11, 3),
+                ],
             ),
         ] {
             let fragments = [LineFragment::text(text)];
             assert_eq!(
-                wrapper.wrap_line(&fragments, px(width), adjustment).collect::<Vec<_>>(),
+                wrapper
+                    .wrap_line(&fragments, px(width), adjustment)
+                    .collect::<Vec<_>>(),
                 expected,
                 "{text:?}, {adjustment:?}",
             );
@@ -919,7 +1085,9 @@ mod tests {
                 LineFragment::text("e\u{301}yz"),
             ];
             assert_eq!(
-                wrapper.wrap_line(&fragments, px(2.), IndentAdjustment::NoIndent).collect::<Vec<_>>(),
+                wrapper
+                    .wrap_line(&fragments, px(2.), IndentAdjustment::NoIndent)
+                    .collect::<Vec<_>>(),
                 vec![
                     Boundary::new(1, 0),
                     Boundary::new(4, 0),
@@ -954,45 +1122,93 @@ mod tests {
 
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("aa bbb cccc ddddd eeee")], px(72.), IndentAdjustment::default())
+                .wrap_line(
+                    &[LineFragment::text("aa bbb cccc ddddd eeee")],
+                    px(72.),
+                    IndentAdjustment::default()
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(7, 0), Boundary::new(12, 0), Boundary::new(18, 0)],
+            &[
+                Boundary::new(7, 0),
+                Boundary::new(12, 0),
+                Boundary::new(18, 0)
+            ],
         );
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("aaa aaaaaaaaaaaaaaaaaa")], px(72.0), IndentAdjustment::default())
+                .wrap_line(
+                    &[LineFragment::text("aaa aaaaaaaaaaaaaaaaaa")],
+                    px(72.0),
+                    IndentAdjustment::default()
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(4, 0), Boundary::new(11, 0), Boundary::new(18, 0)],
+            &[
+                Boundary::new(4, 0),
+                Boundary::new(11, 0),
+                Boundary::new(18, 0)
+            ],
         );
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("     aaaaaaa")], px(72.), IndentAdjustment::default())
+                .wrap_line(
+                    &[LineFragment::text("     aaaaaaa")],
+                    px(72.),
+                    IndentAdjustment::default()
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(7, 5), Boundary::new(9, 5), Boundary::new(11, 5),]
+            &[
+                Boundary::new(7, 5),
+                Boundary::new(9, 5),
+                Boundary::new(11, 5),
+            ]
         );
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("                            ")], px(72.), IndentAdjustment::default())
+                .wrap_line(
+                    &[LineFragment::text("                            ")],
+                    px(72.),
+                    IndentAdjustment::default()
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(7, 0), Boundary::new(14, 0), Boundary::new(21, 0)]
+            &[
+                Boundary::new(7, 0),
+                Boundary::new(14, 0),
+                Boundary::new(21, 0)
+            ]
         );
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("          aaaaaaaaaaaaaa")], px(72.), IndentAdjustment::default())
+                .wrap_line(
+                    &[LineFragment::text("          aaaaaaaaaaaaaa")],
+                    px(72.),
+                    IndentAdjustment::default()
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(7, 0), Boundary::new(14, 3), Boundary::new(18, 3), Boundary::new(22, 3),]
+            &[
+                Boundary::new(7, 0),
+                Boundary::new(14, 3),
+                Boundary::new(18, 3),
+                Boundary::new(22, 3),
+            ]
         );
 
         // Test wrapping multiple text fragments
         assert_eq!(
             wrapper
                 .wrap_line(
-                    &[LineFragment::text("aa bbb "), LineFragment::text("cccc ddddd eeee")],
+                    &[
+                        LineFragment::text("aa bbb "),
+                        LineFragment::text("cccc ddddd eeee")
+                    ],
                     px(72.),
                     IndentAdjustment::default()
                 )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(7, 0), Boundary::new(12, 0), Boundary::new(18, 0)],
+            &[
+                Boundary::new(7, 0),
+                Boundary::new(12, 0),
+                Boundary::new(18, 0)
+            ],
         );
 
         // Test wrapping with a mix of text and element fragments
@@ -1010,19 +1226,31 @@ mod tests {
                     IndentAdjustment::default()
                 )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(5, 0), Boundary::new(9, 0), Boundary::new(11, 0)],
+            &[
+                Boundary::new(5, 0),
+                Boundary::new(9, 0),
+                Boundary::new(11, 0)
+            ],
         );
 
         // Test with element at the beginning and text afterward
         assert_eq!(
             wrapper
                 .wrap_line(
-                    &[LineFragment::element(px(50.), 1), LineFragment::text(" aaaa bbbb cccc dddd")],
+                    &[
+                        LineFragment::element(px(50.), 1),
+                        LineFragment::text(" aaaa bbbb cccc dddd")
+                    ],
                     px(72.),
                     IndentAdjustment::default()
                 )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(2, 0), Boundary::new(7, 0), Boundary::new(12, 0), Boundary::new(17, 0)],
+            &[
+                Boundary::new(2, 0),
+                Boundary::new(7, 0),
+                Boundary::new(12, 0),
+                Boundary::new(17, 0)
+            ],
         );
 
         // Test with a large element that forces wrapping by itself
@@ -1038,7 +1266,12 @@ mod tests {
                     IndentAdjustment::default()
                 )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(6, 0), Boundary::new(11, 0), Boundary::new(12, 0), Boundary::new(18, 0)],
+            &[
+                Boundary::new(6, 0),
+                Boundary::new(11, 0),
+                Boundary::new(12, 0),
+                Boundary::new(18, 0)
+            ],
         );
 
         // Test with non-breaking glue characters
@@ -1065,10 +1298,17 @@ mod tests {
             ("aaa a\u{a0}b", "aaa a\u{a0}", 4),
             ("aaa 你好！", "aaa 你好", 7),
         ] {
-            let wrap_width = fitting_prefix.chars().map(|character| wrapper.width_for_char(character)).sum();
+            let wrap_width = fitting_prefix
+                .chars()
+                .map(|character| wrapper.width_for_char(character))
+                .sum();
             assert_eq!(
                 wrapper
-                    .wrap_line(&[LineFragment::text(text)], wrap_width, IndentAdjustment::default())
+                    .wrap_line(
+                        &[LineFragment::text(text)],
+                        wrap_width,
+                        IndentAdjustment::default()
+                    )
                     .collect::<Vec<_>>(),
                 [Boundary::new(expected_index, 0)],
                 "{text:?}",
@@ -1082,17 +1322,44 @@ mod tests {
         wrapper.char_widths.ascii.fill(Some(px(1.)));
         wrapper.char_widths.other.insert('…', px(1.));
 
-        for cluster in ["e\u{301}", "か\u{3099}", "👍🏽", "🇯🇵", "👩\u{200d}💻", "\u{600}!"] {
+        for cluster in [
+            "e\u{301}",
+            "か\u{3099}",
+            "👍🏽",
+            "🇯🇵",
+            "👩\u{200d}💻",
+            "\u{600}!",
+        ] {
             for character in cluster.chars() {
                 wrapper.char_widths.other.insert(character, px(1.));
             }
             let cluster_width = cluster.chars().count() as f32;
             for (text, width, direction, expected) in [
                 (format!("x{cluster}yz"), 3., TruncateFrom::End, "x…".into()),
-                (format!("yz{cluster}x"), 3., TruncateFrom::Start, "…x".into()),
-                (format!("x{cluster}abcdefgh{cluster}y"), 5., TruncateFrom::Middle, "x…y".into()),
-                (format!("a{cluster}zzzz"), cluster_width + 3., TruncateFrom::End, format!("a{cluster}…")),
-                (format!("zzzz{cluster}a"), cluster_width + 3., TruncateFrom::Start, format!("…{cluster}a")),
+                (
+                    format!("yz{cluster}x"),
+                    3.,
+                    TruncateFrom::Start,
+                    "…x".into(),
+                ),
+                (
+                    format!("x{cluster}abcdefgh{cluster}y"),
+                    5.,
+                    TruncateFrom::Middle,
+                    "x…y".into(),
+                ),
+                (
+                    format!("a{cluster}zzzz"),
+                    cluster_width + 3.,
+                    TruncateFrom::End,
+                    format!("a{cluster}…"),
+                ),
+                (
+                    format!("zzzz{cluster}a"),
+                    cluster_width + 3.,
+                    TruncateFrom::Start,
+                    format!("…{cluster}a"),
+                ),
                 (
                     cluster.repeat(12),
                     cluster_width * 3. + 1.,
@@ -1106,24 +1373,39 @@ mod tests {
                 let (result, result_runs) =
                     wrapper.truncate_line(text.clone().into(), px(width), "…", &runs, direction);
                 assert_eq!(result.as_ref(), expected, "{text:?}, {direction:?}");
-                assert_eq!(result_runs.iter().map(|run| run.len).sum::<usize>(), result.len(),);
+                assert_eq!(
+                    result_runs.iter().map(|run| run.len).sum::<usize>(),
+                    result.len(),
+                );
             }
 
             for direction in [TruncateFrom::Start, TruncateFrom::End, TruncateFrom::Middle] {
                 let runs = generate_test_runs(&[cluster.len()]);
-                let (result, result_runs) = wrapper.truncate_line(cluster.into(), px(1.), "…", &runs, direction);
+                let (result, result_runs) =
+                    wrapper.truncate_line(cluster.into(), px(1.), "…", &runs, direction);
                 assert_eq!(result.as_ref(), "…", "{cluster:?}, {direction:?}");
-                assert_eq!(result_runs.iter().map(|run| run.len).sum::<usize>(), result.len(),);
-                let (result, _) = wrapper.truncate_line(cluster.into(), px(cluster_width), "…", &runs, direction);
+                assert_eq!(
+                    result_runs.iter().map(|run| run.len).sum::<usize>(),
+                    result.len(),
+                );
+                let (result, _) =
+                    wrapper.truncate_line(cluster.into(), px(cluster_width), "…", &runs, direction);
                 assert_eq!(result.as_ref(), cluster);
             }
 
-            for (text, width, expected) in
-                [(format!("a\nx{cluster}yz"), 3., "a\nx…".into()), (format!("{cluster}x"), 1., format!("{cluster}x"))]
-            {
+            for (text, width, expected) in [
+                (format!("a\nx{cluster}yz"), 3., "a\nx…".into()),
+                (format!("{cluster}x"), 1., format!("{cluster}x")),
+            ] {
                 let runs = generate_test_runs(&[text.len()]);
-                let (result, _) =
-                    wrapper.truncate_wrapped_line(text.clone().into(), px(width), 2, "…", &runs, TruncateFrom::End);
+                let (result, _) = wrapper.truncate_wrapped_line(
+                    text.clone().into(),
+                    px(width),
+                    2,
+                    "…",
+                    &runs,
+                    TruncateFrom::End,
+                );
                 assert_eq!(result.as_ref(), expected, "{text:?}, {width}");
             }
         }
@@ -1149,10 +1431,19 @@ mod tests {
         ] {
             let lengths: Vec<_> = text.chars().map(char::len_utf8).collect();
             let runs = generate_test_runs(&lengths);
-            let (result, result_runs) =
-                wrapper.truncate_wrapped_line(text.into(), px(width), max_lines, "…", &runs, TruncateFrom::End);
+            let (result, result_runs) = wrapper.truncate_wrapped_line(
+                text.into(),
+                px(width),
+                max_lines,
+                "…",
+                &runs,
+                TruncateFrom::End,
+            );
             assert_eq!(result.as_ref(), expected, "{text:?}, {width}, {max_lines}");
-            assert_eq!(result_runs.iter().map(|run| run.len).sum::<usize>(), result.len(),);
+            assert_eq!(
+                result_runs.iter().map(|run| run.len).sum::<usize>(),
+                result.len(),
+            );
         }
     }
 
@@ -1160,19 +1451,49 @@ mod tests {
     fn test_truncate_line_end() {
         let mut wrapper = build_wrapper();
 
-        fn perform_test(wrapper: &mut LineWrapper, text: &'static str, expected: &'static str, ellipsis: &str) {
+        fn perform_test(
+            wrapper: &mut LineWrapper,
+            text: &'static str,
+            expected: &'static str,
+            ellipsis: &str,
+        ) {
             let dummy_run_lens = vec![text.len()];
             let dummy_runs = generate_test_runs(&dummy_run_lens);
-            let (result, dummy_runs) =
-                wrapper.truncate_line(text.into(), px(220.), ellipsis, &dummy_runs, TruncateFrom::End);
+            let (result, dummy_runs) = wrapper.truncate_line(
+                text.into(),
+                px(220.),
+                ellipsis,
+                &dummy_runs,
+                TruncateFrom::End,
+            );
             assert_eq!(result, expected);
             assert_eq!(dummy_runs.first().unwrap().len, result.len());
         }
 
-        perform_test(&mut wrapper, "aa bbb cccc ddddd eeee ffff gggg", "aa bbb cccc ddddd eeee", "");
-        perform_test(&mut wrapper, "aa bbb cccc ddddd eeee ffff gggg", "aa bbb cccc ddddd eee…", "…");
-        perform_test(&mut wrapper, "aa bbb cccc ddddd eeee ffff gggg", "aa bbb cccc dddd......", "......");
-        perform_test(&mut wrapper, "aa bbb cccc 🦀🦀🦀🦀🦀 eeee ffff gggg", "aa bbb cccc 🦀🦀🦀🦀…", "…");
+        perform_test(
+            &mut wrapper,
+            "aa bbb cccc ddddd eeee ffff gggg",
+            "aa bbb cccc ddddd eeee",
+            "",
+        );
+        perform_test(
+            &mut wrapper,
+            "aa bbb cccc ddddd eeee ffff gggg",
+            "aa bbb cccc ddddd eee…",
+            "…",
+        );
+        perform_test(
+            &mut wrapper,
+            "aa bbb cccc ddddd eeee ffff gggg",
+            "aa bbb cccc dddd......",
+            "......",
+        );
+        perform_test(
+            &mut wrapper,
+            "aa bbb cccc 🦀🦀🦀🦀🦀 eeee ffff gggg",
+            "aa bbb cccc 🦀🦀🦀🦀…",
+            "…",
+        );
     }
 
     #[test]
@@ -1180,19 +1501,49 @@ mod tests {
         let mut wrapper = build_wrapper();
 
         #[track_caller]
-        fn perform_test(wrapper: &mut LineWrapper, text: &'static str, expected: &'static str, ellipsis: &str) {
+        fn perform_test(
+            wrapper: &mut LineWrapper,
+            text: &'static str,
+            expected: &'static str,
+            ellipsis: &str,
+        ) {
             let dummy_run_lens = vec![text.len()];
             let dummy_runs = generate_test_runs(&dummy_run_lens);
-            let (result, dummy_runs) =
-                wrapper.truncate_line(text.into(), px(220.), ellipsis, &dummy_runs, TruncateFrom::Start);
+            let (result, dummy_runs) = wrapper.truncate_line(
+                text.into(),
+                px(220.),
+                ellipsis,
+                &dummy_runs,
+                TruncateFrom::Start,
+            );
             assert_eq!(result, expected);
             assert_eq!(dummy_runs.first().unwrap().len, result.len());
         }
 
-        perform_test(&mut wrapper, "aaaa bbbb cccc ddddd eeee fff gg", "cccc ddddd eeee fff gg", "");
-        perform_test(&mut wrapper, "aaaa bbbb cccc ddddd eeee fff gg", "…ccc ddddd eeee fff gg", "…");
-        perform_test(&mut wrapper, "aaaa bbbb cccc ddddd eeee fff gg", "......dddd eeee fff gg", "......");
-        perform_test(&mut wrapper, "aaaa bbbb cccc 🦀🦀🦀🦀🦀 eeee fff gg", "…🦀🦀🦀🦀 eeee fff gg", "…");
+        perform_test(
+            &mut wrapper,
+            "aaaa bbbb cccc ddddd eeee fff gg",
+            "cccc ddddd eeee fff gg",
+            "",
+        );
+        perform_test(
+            &mut wrapper,
+            "aaaa bbbb cccc ddddd eeee fff gg",
+            "…ccc ddddd eeee fff gg",
+            "…",
+        );
+        perform_test(
+            &mut wrapper,
+            "aaaa bbbb cccc ddddd eeee fff gg",
+            "......dddd eeee fff gg",
+            "......",
+        );
+        perform_test(
+            &mut wrapper,
+            "aaaa bbbb cccc 🦀🦀🦀🦀🦀 eeee fff gg",
+            "…🦀🦀🦀🦀 eeee fff gg",
+            "…",
+        );
     }
 
     #[test]
@@ -1229,7 +1580,14 @@ mod tests {
         // Truncate res: abcdef… (truncate_at = 6)
         // Runs res: Run0 { string: abcd, len: 4, ... }, Run1 { string: ef…, len:
         // 5, ... }
-        perform_test(&mut wrapper, "abcdefghijkl", "abcdef…", &[4, 4, 4], &[4, 5], px(70.));
+        perform_test(
+            &mut wrapper,
+            "abcdefghijkl",
+            "abcdef…",
+            &[4, 4, 4],
+            &[4, 5],
+            px(70.),
+        );
         // Case 2: Truncate at start of some run
         // Text: abcdefghijkl
         // Runs: Run0 { len: 4, ... }, Run1 { len: 4, ... }, Run2 { len: 4, ... }
@@ -1237,7 +1595,14 @@ mod tests {
         // Truncate res: abcdefgh… (truncate_at = 8)
         // Runs res: Run0 { string: abcd, len: 4, ... }, Run1 { string: efgh, len:
         // 4, ... }, Run2 { string: …, len: 3, ... }
-        perform_test(&mut wrapper, "abcdefghijkl", "abcdefgh…", &[4, 4, 4], &[4, 4, 3], px(90.));
+        perform_test(
+            &mut wrapper,
+            "abcdefghijkl",
+            "abcdefgh…",
+            &[4, 4, 4],
+            &[4, 4, 3],
+            px(90.),
+        );
     }
 
     #[test]
@@ -1254,8 +1619,13 @@ mod tests {
             line_width: Pixels,
         ) {
             let dummy_runs = generate_test_runs(run_lens);
-            let (result, dummy_runs) =
-                wrapper.truncate_line(text.into(), line_width, "…", &dummy_runs, TruncateFrom::Start);
+            let (result, dummy_runs) = wrapper.truncate_line(
+                text.into(),
+                line_width,
+                "…",
+                &dummy_runs,
+                TruncateFrom::Start,
+            );
             assert_eq!(result, expected);
             for (run, result_len) in dummy_runs.iter().zip(result_run_len) {
                 assert_eq!(run.len, *result_len);
@@ -1275,7 +1645,14 @@ mod tests {
         // Truncate res: …ghijkl (truncate_at = 7)
         // Runs res: Run0 { string: …gh, len: 5, ... }, Run1 { string: ijkl, len:
         // 4, ... }
-        perform_test(&mut wrapper, "abcdefghijkl", "…ghijkl", &[4, 4, 4], &[5, 4], px(70.));
+        perform_test(
+            &mut wrapper,
+            "abcdefghijkl",
+            "…ghijkl",
+            &[4, 4, 4],
+            &[5, 4],
+            px(70.),
+        );
         // Case 2: Truncate at start of some run
         // Text: abcdefghijkl
         // Runs: Run0 { len: 4, ... }, Run1 { len: 4, ... }, Run2 { len: 4, ... }
@@ -1283,26 +1660,65 @@ mod tests {
         // Truncate res: abcdefgh… (truncate_at = 3)
         // Runs res: Run0 { string: …, len: 3, ... }, Run1 { string: efgh, len:
         // 4, ... }, Run2 { string: ijkl, len: 4, ... }
-        perform_test(&mut wrapper, "abcdefghijkl", "…efghijkl", &[4, 4, 4], &[3, 4, 4], px(90.));
+        perform_test(
+            &mut wrapper,
+            "abcdefghijkl",
+            "…efghijkl",
+            &[4, 4, 4],
+            &[3, 4, 4],
+            px(90.),
+        );
     }
 
     #[test]
     fn test_truncate_runs_preserves_affix_style() {
         let runs = [
-            TextRun { len: 4, color: crate::Hsla::red(), ..Default::default() },
-            TextRun { len: 4, color: crate::Hsla::blue(), ..Default::default() },
-            TextRun { len: 4, color: crate::Hsla::green(), ..Default::default() },
+            TextRun {
+                len: 4,
+                color: crate::Hsla::red(),
+                ..Default::default()
+            },
+            TextRun {
+                len: 4,
+                color: crate::Hsla::blue(),
+                ..Default::default()
+            },
+            TextRun {
+                len: 4,
+                color: crate::Hsla::green(),
+                ..Default::default()
+            },
         ];
         let red = crate::Hsla::red();
         let blue = crate::Hsla::blue();
         let green = crate::Hsla::green();
         for (removed, direction, affix, expected) in [
-            (0..4, TruncateFrom::Start, "…", vec![(3, red), (4, blue), (4, green)]),
+            (
+                0..4,
+                TruncateFrom::Start,
+                "…",
+                vec![(3, red), (4, blue), (4, green)],
+            ),
             (6..12, TruncateFrom::End, "…", vec![(4, red), (5, blue)]),
-            (8..12, TruncateFrom::End, "…", vec![(4, red), (4, blue), (3, green)]),
-            (4..8, TruncateFrom::Middle, "…", vec![(4, red), (3, blue), (4, green)]),
+            (
+                8..12,
+                TruncateFrom::End,
+                "…",
+                vec![(4, red), (4, blue), (3, green)],
+            ),
+            (
+                4..8,
+                TruncateFrom::Middle,
+                "…",
+                vec![(4, red), (3, blue), (4, green)],
+            ),
             (2..10, TruncateFrom::Middle, "…", vec![(5, red), (2, green)]),
-            (1..3, TruncateFrom::Middle, "…", vec![(4, red), (1, red), (4, blue), (4, green)]),
+            (
+                1..3,
+                TruncateFrom::Middle,
+                "…",
+                vec![(4, red), (1, red), (4, blue), (4, green)],
+            ),
             (4..8, TruncateFrom::Middle, "", vec![(4, red), (4, green)]),
             (0..12, TruncateFrom::Start, "…", vec![(3, green)]),
             (0..12, TruncateFrom::End, "…", vec![(3, red)]),
@@ -1310,16 +1726,31 @@ mod tests {
         ] {
             let result = truncate_runs(&runs, removed.clone(), affix, direction);
             assert_eq!(
-                result.iter().map(|run| (run.len, run.color)).collect::<Vec<_>>(),
+                result
+                    .iter()
+                    .map(|run| (run.len, run.color))
+                    .collect::<Vec<_>>(),
                 expected,
                 "{removed:?}, {direction:?}, {affix:?}",
             );
         }
 
-        let single_run = TextRun { len: 12, color: red, ..Default::default() };
+        let single_run = TextRun {
+            len: 12,
+            color: red,
+            ..Default::default()
+        };
         assert_eq!(
-            truncate_runs(std::slice::from_ref(&single_run), 4..12, "…", TruncateFrom::End),
-            vec![TextRun { len: 7, ..single_run }],
+            truncate_runs(
+                std::slice::from_ref(&single_run),
+                4..12,
+                "…",
+                TruncateFrom::End
+            ),
+            vec![TextRun {
+                len: 7,
+                ..single_run
+            }],
         );
     }
 
@@ -1337,14 +1768,24 @@ mod tests {
                 underline: Default::default(),
                 ..Default::default()
             };
-            let bold = TextRun { len: 0, font: font("Helvetica").bold(), ..Default::default() };
+            let bold = TextRun {
+                len: 0,
+                font: font("Helvetica").bold(),
+                ..Default::default()
+            };
 
             let text = "aa bbb cccc ddddd eeee".into();
             let lines = text_system
                 .shape_text(
                     text,
                     px(16.),
-                    &[normal.with_len(4), bold.with_len(5), normal.with_len(6), bold.with_len(1), normal.with_len(7)],
+                    &[
+                        normal.with_len(4),
+                        bold.with_len(5),
+                        normal.with_len(6),
+                        bold.with_len(1),
+                        normal.with_len(7),
+                    ],
                     Some(px(72.)),
                     None,
                 )
@@ -1353,9 +1794,18 @@ mod tests {
             assert_eq!(
                 lines[0].layout.wrap_boundaries(),
                 &[
-                    WrapBoundary { run_ix: 0, glyph_ix: 7 },
-                    WrapBoundary { run_ix: 0, glyph_ix: 12 },
-                    WrapBoundary { run_ix: 0, glyph_ix: 18 }
+                    WrapBoundary {
+                        run_ix: 0,
+                        glyph_ix: 7
+                    },
+                    WrapBoundary {
+                        run_ix: 0,
+                        glyph_ix: 12
+                    },
+                    WrapBoundary {
+                        run_ix: 0,
+                        glyph_ix: 18
+                    }
                 ],
             );
         });
@@ -1381,12 +1831,23 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (truncated, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (truncated, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
         // The truncated text, when wrapped, must fit within max_lines lines.
-        let wrap_count =
-            wrapper.wrap_line(&[LineFragment::text(&truncated)], wrap_width, IndentAdjustment::default()).count();
+        let wrap_count = wrapper
+            .wrap_line(
+                &[LineFragment::text(&truncated)],
+                wrap_width,
+                IndentAdjustment::default(),
+            )
+            .count();
 
         assert!(
             wrap_count < max_lines,
@@ -1397,7 +1858,11 @@ mod tests {
         );
 
         // The truncated text should end with the ellipsis.
-        assert!(truncated.ends_with('\u{2026}'), "Truncated text '{}' should end with ellipsis", truncated);
+        assert!(
+            truncated.ends_with('\u{2026}'),
+            "Truncated text '{}' should end with ellipsis",
+            truncated
+        );
     }
 
     #[test]
@@ -1411,10 +1876,20 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (result, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (result, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
-        assert_eq!(result.as_ref(), text, "Text that fits should not be modified");
+        assert_eq!(
+            result.as_ref(),
+            text,
+            "Text that fits should not be modified"
+        );
     }
 
     #[test]
@@ -1426,11 +1901,22 @@ mod tests {
         let max_lines: usize = 3;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (truncated, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (truncated, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
-        let wrap_count =
-            wrapper.wrap_line(&[LineFragment::text(&truncated)], wrap_width, IndentAdjustment::default()).count();
+        let wrap_count = wrapper
+            .wrap_line(
+                &[LineFragment::text(&truncated)],
+                wrap_width,
+                IndentAdjustment::default(),
+            )
+            .count();
 
         assert!(
             wrap_count < max_lines,
@@ -1440,7 +1926,11 @@ mod tests {
             max_lines
         );
 
-        assert!(truncated.ends_with('\u{2026}'), "Truncated text '{}' should end with ellipsis", truncated);
+        assert!(
+            truncated.ends_with('\u{2026}'),
+            "Truncated text '{}' should end with ellipsis",
+            truncated
+        );
     }
 
     #[test]
@@ -1450,9 +1940,19 @@ mod tests {
             let text = format!("{prefix}aaa required! more words follow");
             let runs = generate_test_runs(&[text.len()]);
             let max_lines = prefix.bytes().filter(|byte| *byte == b'\n').count() + 2;
-            let (truncated, _) =
-                wrapper.truncate_wrapped_line(text.into(), px(72.), max_lines, "…", &runs, TruncateFrom::End);
-            assert_eq!(truncated.as_ref(), format!("{prefix}aaa {}…", &"required!"[..6]), "prefix: {prefix:?}",);
+            let (truncated, _) = wrapper.truncate_wrapped_line(
+                text.into(),
+                px(72.),
+                max_lines,
+                "…",
+                &runs,
+                TruncateFrom::End,
+            );
+            assert_eq!(
+                truncated.as_ref(),
+                format!("{prefix}aaa {}…", &"required!"[..6]),
+                "prefix: {prefix:?}",
+            );
         }
     }
 
@@ -1469,12 +1969,23 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (truncated, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (truncated, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
         // The newline should be preserved.
         let parts: Vec<&str> = truncated.splitn(2, '\n').collect();
-        assert_eq!(parts.len(), 2, "Newline should be preserved: '{}'", truncated);
+        assert_eq!(
+            parts.len(),
+            2,
+            "Newline should be preserved: '{}'",
+            truncated
+        );
         assert_eq!(parts[0], "hello");
 
         // The second line should fit within wrap_width and end with ellipsis.
@@ -1486,7 +1997,11 @@ mod tests {
             second_line_width,
             wrap_width
         );
-        assert!(truncated.ends_with('\u{2026}'), "Should end with ellipsis: '{}'", truncated);
+        assert!(
+            truncated.ends_with('\u{2026}'),
+            "Should end with ellipsis: '{}'",
+            truncated
+        );
     }
 
     #[test]
@@ -1501,8 +2016,14 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (truncated, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (truncated, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
         let parts: Vec<&str> = truncated.splitn(2, '\n').collect();
         assert_eq!(parts[0], "hello");
@@ -1520,8 +2041,13 @@ mod tests {
         // No truncation when text fits within a very wide budget.
         let short_text = "hello world";
         let runs = generate_test_runs(&[short_text.len()]);
-        let (result, result_runs) =
-            wrapper.truncate_line(short_text.into(), px(10000.), "…", &runs, TruncateFrom::Middle);
+        let (result, result_runs) = wrapper.truncate_line(
+            short_text.into(),
+            px(10000.),
+            "…",
+            &runs,
+            TruncateFrom::Middle,
+        );
         assert_eq!(result.as_ref(), short_text);
         assert_eq!(result_runs.len(), 1);
         assert_eq!(result_runs[0].len, short_text.len());
@@ -1531,7 +2057,11 @@ mod tests {
         let runs = generate_test_runs(&[long_text.len()]);
         let (result, _result_runs) =
             wrapper.truncate_line(long_text.into(), px(100.), "…", &runs, TruncateFrom::Middle);
-        assert!(result.contains('…'), "Middle-truncated result should contain '…', got: '{}'", result);
+        assert!(
+            result.contains('…'),
+            "Middle-truncated result should contain '…', got: '{}'",
+            result
+        );
         assert!(
             result.chars().count() < long_text.chars().count(),
             "Middle-truncated result should be shorter than original"
@@ -1551,7 +2081,8 @@ mod tests {
         // Still show the truncation affix instead of returning the original overflowing text.
         let text = "abcdef";
         let runs = generate_test_runs(&[text.len()]);
-        let (result, result_runs) = wrapper.truncate_line(text.into(), px(1.), "…", &runs, TruncateFrom::Middle);
+        let (result, result_runs) =
+            wrapper.truncate_line(text.into(), px(1.), "…", &runs, TruncateFrom::Middle);
         assert_eq!(result.as_ref(), "…");
         assert_eq!(result_runs.len(), 1);
         assert_eq!(result_runs[0].len, "…".len());
@@ -1561,8 +2092,13 @@ mod tests {
         let multi_run_text = "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz";
         let run_lens = [20, 20, multi_run_text.len() - 40];
         let runs = generate_test_runs(&run_lens);
-        let (result, result_runs) =
-            wrapper.truncate_line(multi_run_text.into(), px(100.), "…", &runs, TruncateFrom::Middle);
+        let (result, result_runs) = wrapper.truncate_line(
+            multi_run_text.into(),
+            px(100.),
+            "…",
+            &runs,
+            TruncateFrom::Middle,
+        );
         let total_run_len: usize = result_runs.iter().map(|r| r.len).sum();
         assert_eq!(
             total_run_len,
@@ -1584,8 +2120,14 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (result, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (result, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
         assert!(
             !result.ends_with('\u{2026}'),
@@ -1605,10 +2147,21 @@ mod tests {
         let max_lines: usize = 2;
 
         let runs = generate_test_runs(&[text.len()]);
-        let (result, _) =
-            wrapper.truncate_wrapped_line(text.into(), wrap_width, max_lines, "\u{2026}", &runs, TruncateFrom::End);
+        let (result, _) = wrapper.truncate_wrapped_line(
+            text.into(),
+            wrap_width,
+            max_lines,
+            "\u{2026}",
+            &runs,
+            TruncateFrom::End,
+        );
 
-        assert_eq!(result.as_ref(), text, "Text that fits exactly should not be modified: '{}'", result);
+        assert_eq!(
+            result.as_ref(),
+            text,
+            "Text that fits exactly should not be modified: '{}'",
+            result
+        );
     }
 
     #[test]
@@ -1628,7 +2181,11 @@ mod tests {
         //   |cd ef gh  |  (row 1: 0 indent + "cd ef gh", len 8)
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(text)], wrap_width, IndentAdjustment::ExtraColumns(8),)
+                .wrap_line(
+                    &[LineFragment::text(text)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(8),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(9, 0)]
         );
@@ -1647,7 +2204,11 @@ mod tests {
         //   |        gh|  (row 5: 8 spaces + "gh", len 10)
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(text)], wrap_width, IndentAdjustment::ExtraColumns(2),)
+                .wrap_line(
+                    &[LineFragment::text(text)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(2),
+                )
                 .collect::<Vec<_>>(),
             &[
                 Boundary::new(9, 8),
@@ -1673,7 +2234,11 @@ mod tests {
         let full_width_text = " 🦀🦀🦀🦀🦀🦀🦀🦀";
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(full_width_text)], wrap_width, IndentAdjustment::ExtraColumns(8),)
+                .wrap_line(
+                    &[LineFragment::text(full_width_text)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(8),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(17, 0)]
         );
@@ -1686,7 +2251,11 @@ mod tests {
         //   | abcdefghi|  (row 1: 1 indent + "abcdefghi", len 10)
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("a abcdefghi")], wrap_width, IndentAdjustment::ExtraColumns(1),)
+                .wrap_line(
+                    &[LineFragment::text("a abcdefghi")],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(1),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(2, 1)]
         );
@@ -1699,7 +2268,11 @@ mod tests {
         //   |abcdefghi |  (row 1: 0 indent + "abcdefghi", len 9)
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text("a abcdefghi")], wrap_width, IndentAdjustment::ExtraColumns(2),)
+                .wrap_line(
+                    &[LineFragment::text("a abcdefghi")],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(2),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(2, 0)]
         );
@@ -1718,7 +2291,11 @@ mod tests {
         let carried_text = "a abcdefghij";
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(carried_text)], wrap_width, IndentAdjustment::ExtraColumns(8),)
+                .wrap_line(
+                    &[LineFragment::text(carried_text)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(8),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(2, 0)]
         );
@@ -1746,8 +2323,18 @@ mod tests {
             LineFragment::text("z 12"),
         ];
         assert_eq!(
-            wrapper.wrap_line(&element_fragments, wrap_width, IndentAdjustment::ExtraColumns(8),).collect::<Vec<_>>(),
-            &[Boundary::new(10, 8), Boundary::new(12, 0), Boundary::new(15, 8),]
+            wrapper
+                .wrap_line(
+                    &element_fragments,
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(8),
+                )
+                .collect::<Vec<_>>(),
+            &[
+                Boundary::new(10, 8),
+                Boundary::new(12, 0),
+                Boundary::new(15, 8),
+            ]
         );
 
         // A line of only whitespace wrapping before any non-whitespace character
@@ -1755,7 +2342,11 @@ mod tests {
         let spaces = "                    "; // 20 spaces
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(spaces)], wrap_width, IndentAdjustment::ExtraColumns(8),)
+                .wrap_line(
+                    &[LineFragment::text(spaces)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(8),
+                )
                 .collect::<Vec<_>>(),
             &[Boundary::new(10, 0)]
         );
@@ -1771,21 +2362,40 @@ mod tests {
         let multiline_indent_text = "              ab cd ef gh";
         assert_eq!(
             wrapper
-                .wrap_line(&[LineFragment::text(multiline_indent_text)], wrap_width, IndentAdjustment::ExtraColumns(2),)
+                .wrap_line(
+                    &[LineFragment::text(multiline_indent_text)],
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(2),
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(10, 0), Boundary::new(20, 6), Boundary::new(23, 6),]
+            &[
+                Boundary::new(10, 0),
+                Boundary::new(20, 6),
+                Boundary::new(23, 6),
+            ]
         );
 
         // Keep the preferred break before the final "a" at byte 20, even
         // though "a" plus the 10-column element overflows with zero indent.
         // Retry the same element on that row and wrap before it at byte 21.
-        let oversized_suffix_fragments =
-            [LineFragment::text("aaaaaaaaaaaaaaaaaaa a"), LineFragment::element(space_width * 10.0, 1)];
+        let oversized_suffix_fragments = [
+            LineFragment::text("aaaaaaaaaaaaaaaaaaa a"),
+            LineFragment::element(space_width * 10.0, 1),
+        ];
         assert_eq!(
             wrapper
-                .wrap_line(&oversized_suffix_fragments, wrap_width, IndentAdjustment::ExtraColumns(2),)
+                .wrap_line(
+                    &oversized_suffix_fragments,
+                    wrap_width,
+                    IndentAdjustment::ExtraColumns(2),
+                )
                 .collect::<Vec<_>>(),
-            &[Boundary::new(10, 2), Boundary::new(18, 2), Boundary::new(20, 0), Boundary::new(21, 0),]
+            &[
+                Boundary::new(10, 2),
+                Boundary::new(18, 2),
+                Boundary::new(20, 0),
+                Boundary::new(21, 0),
+            ]
         );
 
         assert_eq!(

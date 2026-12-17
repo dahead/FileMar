@@ -20,16 +20,31 @@ const POPUPS_PER_DIALOG: usize = u16::MAX as usize + 1;
 
 impl Layer {
     /// The window's own content.
-    pub const WINDOW: Layer = Layer { dialogs: 0, popups: 0 };
+    pub const WINDOW: Layer = Layer {
+        dialogs: 0,
+        popups: 0,
+    };
 
     /// The layer of a popup opened from this layer.
     pub fn popup(self) -> Layer {
-        Layer { dialogs: self.dialogs, popups: self.popups.checked_add(1).expect("popups nest far less deep") }
+        Layer {
+            dialogs: self.dialogs,
+            popups: self
+                .popups
+                .checked_add(1)
+                .expect("popups nest far less deep"),
+        }
     }
 
     /// The layer of a dialog opened from this layer: over it and over all its popups.
     pub fn dialog(self) -> Layer {
-        Layer { dialogs: self.dialogs.checked_add(1).expect("dialogs nest far less deep"), popups: 0 }
+        Layer {
+            dialogs: self
+                .dialogs
+                .checked_add(1)
+                .expect("dialogs nest far less deep"),
+            popups: 0,
+        }
     }
 
     /// `element` drawn on this layer, after the window's content; for an element placed by itself, such as a

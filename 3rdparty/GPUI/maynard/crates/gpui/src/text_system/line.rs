@@ -1,7 +1,7 @@
 use crate::{
-    App, Bounds, DevicePixels, Half, Hsla, LineLayout, Pixels, PlacedLine, Point, RenderGlyphParams, Result,
-    SharedString, StrikethroughStyle, TextAlign, UnderlineStyle, Window, WrappedLineLayout, black, fill, point, px,
-    size, underline_y_offset,
+    App, Bounds, DevicePixels, Half, Hsla, LineLayout, Pixels, PlacedLine, Point,
+    RenderGlyphParams, Result, SharedString, StrikethroughStyle, TextAlign, UnderlineStyle, Window,
+    WrappedLineLayout, black, fill, point, px, size, underline_y_offset,
 };
 use derive_more::{Deref, DerefMut};
 use smallvec::SmallVec;
@@ -52,7 +52,11 @@ pub struct ShapedLine {
 impl ShapedLine {
     /// Returns a forward-only cursor for this shaped line.
     pub fn cursor(&self) -> ShapedLineCursor<'_> {
-        assert_eq!(self.len(), self.text.len(), "cannot split a shaped line with an adjusted length");
+        assert_eq!(
+            self.len(),
+            self.text.len(),
+            "cannot split a shaped line with an adjusted length"
+        );
         let byte_ordered = self.layout.is_byte_ordered();
         ShapedLineCursor {
             line: self,
@@ -124,10 +128,17 @@ impl ShapedLine {
         align_width: Option<Pixels>,
         window: &mut Window,
         _cx: &mut App,
-        mut paint_underline: impl FnMut(Range<usize>, Point<Pixels>, Pixels, &UnderlineStyle, &mut Window),
+        mut paint_underline: impl FnMut(
+            Range<usize>,
+            Point<Pixels>,
+            Pixels,
+            &UnderlineStyle,
+            &mut Window,
+        ),
     ) -> Result<()> {
         paint_line(
-            self.layout.placement(origin, line_height, align, align_width),
+            self.layout
+                .placement(origin, line_height, align, align_width),
             &self.decoration_runs,
             window,
             &mut paint_underline,
@@ -148,7 +159,8 @@ impl ShapedLine {
             return Ok(());
         }
         paint_line_background(
-            self.layout.placement(origin, line_height, align, align_width),
+            self.layout
+                .placement(origin, line_height, align, align_width),
             &self.decoration_runs,
             window,
         )
@@ -202,13 +214,28 @@ impl ShapedLine {
         }
 
         // Split text
-        let left_text =
-            if byte_index == self.text.len() { self.text.clone() } else { SharedString::new(&self.text[..byte_index]) };
-        let right_text = if byte_index == 0 { self.text.clone() } else { SharedString::new(&self.text[byte_index..]) };
+        let left_text = if byte_index == self.text.len() {
+            self.text.clone()
+        } else {
+            SharedString::new(&self.text[..byte_index])
+        };
+        let right_text = if byte_index == 0 {
+            self.text.clone()
+        } else {
+            SharedString::new(&self.text[byte_index..])
+        };
 
-        let left = ShapedLine { layout: Arc::new(left_layout), text: left_text, decoration_runs: left_decorations };
+        let left = ShapedLine {
+            layout: Arc::new(left_layout),
+            text: left_text,
+            decoration_runs: left_decorations,
+        };
 
-        let right = ShapedLine { layout: Arc::new(right_layout), text: right_text, decoration_runs: right_decorations };
+        let right = ShapedLine {
+            layout: Arc::new(right_layout),
+            text: right_text,
+            decoration_runs: right_decorations,
+        };
 
         (left, right)
     }
@@ -238,9 +265,18 @@ impl<'a> ShapedLineCursor<'a> {
     /// Panics if the boundary precedes the previous one, exceeds the line's
     /// length, or falls inside a UTF-8 character.
     pub fn take_until(&mut self, byte_index: usize) -> ShapedLine {
-        assert!(byte_index >= self.byte_index, "split boundary moved backwards");
-        assert!(byte_index <= self.line.len(), "split boundary exceeds line length");
-        assert!(self.line.text.is_char_boundary(byte_index), "split boundary is not a UTF-8 character boundary");
+        assert!(
+            byte_index >= self.byte_index,
+            "split boundary moved backwards"
+        );
+        assert!(
+            byte_index <= self.line.len(),
+            "split boundary exceeds line length"
+        );
+        assert!(
+            self.line.text.is_char_boundary(byte_index),
+            "split boundary is not a UTF-8 character boundary"
+        );
         let previous_index = self.byte_index;
         let previous_x = self.x_offset;
         if let Some(remainder) = &mut self.unordered_remainder {
@@ -336,7 +372,14 @@ impl LineLayout {
         align: TextAlign,
         align_width: Option<Pixels>,
     ) -> PlacedLine<'_> {
-        PlacedLine::new(self, &[], line_height, align, align_width.unwrap_or(self.width)).at(origin)
+        PlacedLine::new(
+            self,
+            &[],
+            line_height,
+            align,
+            align_width.unwrap_or(self.width),
+        )
+        .at(origin)
     }
 
     /// Paint this layout to the window, using the given decoration runs to color
@@ -380,7 +423,11 @@ impl LineLayout {
         if !has_background(decoration_runs) {
             return Ok(());
         }
-        paint_line_background(self.placement(origin, line_height, align, align_width), decoration_runs, window)
+        paint_line_background(
+            self.placement(origin, line_height, align, align_width),
+            decoration_runs,
+            window,
+        )
     }
 }
 
@@ -403,7 +450,10 @@ impl WrappedLine {
         align: TextAlign,
         bounds: Option<Bounds<Pixels>>,
     ) -> PlacedLine<'_> {
-        let width = bounds.map(|b| b.size.width).or(self.wrap_width).unwrap_or(self.unwrapped_layout.width);
+        let width = bounds
+            .map(|b| b.size.width)
+            .or(self.wrap_width)
+            .unwrap_or(self.unwrapped_layout.width);
         self.placed(line_height, align, width).at(origin)
     }
 
@@ -443,7 +493,11 @@ impl WrappedLine {
         if !has_background(&self.decoration_runs) {
             return Ok(());
         }
-        paint_line_background(self.placement(origin, line_height, align, bounds), &self.decoration_runs, window)
+        paint_line_background(
+            self.placement(origin, line_height, align, bounds),
+            &self.decoration_runs,
+            window,
+        )
     }
 }
 
@@ -454,7 +508,11 @@ struct DecorationCursor {
 }
 
 impl DecorationCursor {
-    fn seek<'a>(&mut self, runs: &'a [DecorationRun], index: usize) -> (Range<usize>, Option<&'a DecorationRun>) {
+    fn seek<'a>(
+        &mut self,
+        runs: &'a [DecorationRun],
+        index: usize,
+    ) -> (Range<usize>, Option<&'a DecorationRun>) {
         while index < self.start {
             self.ix -= 1;
             self.start -= runs[self.ix].len as usize;
@@ -475,7 +533,13 @@ fn paint_line(
     line: PlacedLine<'_>,
     decoration_runs: &[DecorationRun],
     window: &mut Window,
-    paint_underline: &mut dyn FnMut(Range<usize>, Point<Pixels>, Pixels, &UnderlineStyle, &mut Window),
+    paint_underline: &mut dyn FnMut(
+        Range<usize>,
+        Point<Pixels>,
+        Pixels,
+        &UnderlineStyle,
+        &mut Window,
+    ),
 ) -> Result<()> {
     window.invalidator.debug_assert_paint();
     window.paint_layer(|window| {
@@ -506,7 +570,9 @@ fn paint_line(
                         active = range;
 
                         if let Some(style_run) = style_run {
-                            if let Some((_, underline_style, underline_range)) = &mut current_underline {
+                            if let Some((_, underline_style, underline_range)) =
+                                &mut current_underline
+                            {
                                 if style_run.underline.as_ref() != Some(underline_style)
                                     || active.start > underline_range.end
                                     || active.end < underline_range.start
@@ -537,7 +603,9 @@ fn paint_line(
                                 current_strikethrough.get_or_insert((
                                     glyph_x,
                                     StrikethroughStyle {
-                                        color: Some(run_strikethrough.color.unwrap_or(style_run.color)),
+                                        color: Some(
+                                            run_strikethrough.color.unwrap_or(style_run.color),
+                                        ),
                                         thickness: run_strikethrough.thickness,
                                     },
                                 ));
@@ -550,7 +618,8 @@ fn paint_line(
                             finished_strikethrough = current_strikethrough.take();
                         }
 
-                        if let Some((start, underline_style, underline_range)) = finished_underline {
+                        if let Some((start, underline_style, underline_range)) = finished_underline
+                        {
                             let start = decoration_start(start, glyph_x, layout.font_size);
                             paint_underline(
                                 underline_range,
@@ -571,15 +640,31 @@ fn paint_line(
                         }
                     }
 
-                    let count =
-                        glyphs[1..].iter().position(|g| !active.contains(&g.index)).map_or(glyphs.len(), |i| i + 1);
+                    let count = glyphs[1..]
+                        .iter()
+                        .position(|g| !active.contains(&g.index))
+                        .map_or(glyphs.len(), |i| i + 1);
                     let (span, rest) = glyphs.split_at(count);
                     glyphs = rest;
-                    let run = window.prepare_glyph_run(&mut glyph_state, font_id, layout.font_size, color);
+                    let run = window.prepare_glyph_run(
+                        &mut glyph_state,
+                        font_id,
+                        layout.font_size,
+                        color,
+                    );
                     for glyph in span {
-                        let origin = point(placed.glyph_x(glyph), row_y + baseline_offset + glyph.position.y);
+                        let origin = point(
+                            placed.glyph_x(glyph),
+                            row_y + baseline_offset + glyph.position.y,
+                        );
                         if glyph.is_emoji {
-                            window.paint_emoji_with_state(&glyph_state, origin, font_id, glyph.id, layout.font_size)?;
+                            window.paint_emoji_with_state(
+                                &glyph_state,
+                                origin,
+                                font_id,
+                                glyph.id,
+                                layout.font_size,
+                            )?;
                         } else {
                             window.paint_glyph_with_state(&run, origin, glyph.id)?;
                         }
@@ -594,7 +679,13 @@ fn paint_line(
             let end = placed.end_x();
             if let Some((start, style, range)) = current_underline {
                 let start = decoration_start(start, end, layout.font_size);
-                paint_underline(range, point(start, underline_y), end - start, &style, window);
+                paint_underline(
+                    range,
+                    point(start, underline_y),
+                    end - start,
+                    &style,
+                    window,
+                );
             }
             if let Some((start, style)) = current_strikethrough {
                 let start = decoration_start(start, end, layout.font_size);
@@ -609,17 +700,27 @@ fn paint_line(
 /// Painting backgrounds walks every glyph and opens a layer, so callers skip it when there's
 /// nothing to paint.
 fn has_background(decoration_runs: &[DecorationRun]) -> bool {
-    decoration_runs.iter().any(|run| run.background_color.is_some())
+    decoration_runs
+        .iter()
+        .any(|run| run.background_color.is_some())
 }
 
 /// For zero-advance text, extend the decoration half an em to the left so it
 /// stays visible. This fallback scales with the font size without depending
 /// on how far unrelated glyphs in the font overhang.
 fn decoration_start(start: Pixels, end: Pixels, font_size: Pixels) -> Pixels {
-    if start == end { start - font_size.half() } else { start }
+    if start == end {
+        start - font_size.half()
+    } else {
+        start
+    }
 }
 
-fn paint_line_background(line: PlacedLine<'_>, decoration_runs: &[DecorationRun], window: &mut Window) -> Result<()> {
+fn paint_line_background(
+    line: PlacedLine<'_>,
+    decoration_runs: &[DecorationRun],
+    window: &mut Window,
+) -> Result<()> {
     window.paint_layer(|window| {
         let mut decorations = DecorationCursor::default();
         let line_height = line.line_height;
@@ -653,7 +754,10 @@ fn paint_line_background(line: PlacedLine<'_>, decoration_runs: &[DecorationRun]
                     if let Some((start, background_color)) = finished_background {
                         let start = decoration_start(start, glyph_x, line.layout.font_size);
                         window.paint_quad(fill(
-                            Bounds { origin: point(start, row_y), size: size(glyph_x - start, line_height) },
+                            Bounds {
+                                origin: point(start, row_y),
+                                size: size(glyph_x - start, line_height),
+                            },
                             background_color,
                         ));
                     }
@@ -664,7 +768,10 @@ fn paint_line_background(line: PlacedLine<'_>, decoration_runs: &[DecorationRun]
                 let end = placed.end_x();
                 let start = decoration_start(start, end, line.layout.font_size);
                 window.paint_quad(fill(
-                    Bounds { origin: point(start, row_y), size: size(end - start, line_height) },
+                    Bounds {
+                        origin: point(start, row_y),
+                        size: size(end - start, line_height),
+                    },
                     background_color,
                 ));
             }
@@ -678,18 +785,29 @@ fn paint_line_background(line: PlacedLine<'_>, decoration_runs: &[DecorationRun]
 mod tests {
     use super::*;
     use crate::{
-        AppContext as _, Context, FontId, GlyphId, IntoElement, Render, ScaledPixels, Scene, ShapedGlyph, ShapedGlyphs,
-        ShapedRun, Styled, TestAppContext, TextRun, Underline, WrapBoundary, canvas, font, hsla,
+        AppContext as _, Context, FontId, GlyphId, IntoElement, Render, ScaledPixels, Scene,
+        ShapedGlyph, ShapedGlyphs, ShapedRun, Styled, TestAppContext, TextRun, Underline,
+        WrapBoundary, canvas, font, hsla,
     };
     use proptest::prelude::{Strategy, any, prop};
     use std::rc::Rc;
 
     /// Helper: build a ShapedLine from glyph descriptors without the platform text system.
     /// Each glyph is described as (byte_index, x_position).
-    fn make_shaped_line(text: &str, glyphs: &[(usize, f32)], width: f32, decorations: &[DecorationRun]) -> ShapedLine {
+    fn make_shaped_line(
+        text: &str,
+        glyphs: &[(usize, f32)],
+        width: f32,
+        decorations: &[DecorationRun],
+    ) -> ShapedLine {
         let shaped_glyphs = glyphs
             .iter()
-            .map(|&(index, x)| ShapedGlyph { id: GlyphId(0), position: point(px(x), px(0.0)), index, is_emoji: false })
+            .map(|&(index, x)| ShapedGlyph {
+                id: GlyphId(0),
+                position: point(px(x), px(0.0)),
+                index,
+                is_emoji: false,
+            })
             .collect();
 
         ShapedLine {
@@ -698,7 +816,10 @@ mod tests {
                 width: px(width),
                 ascent: px(12.0),
                 descent: px(4.0),
-                runs: vec![ShapedRun { font_id: FontId(0), glyphs: shaped_glyphs }],
+                runs: vec![ShapedRun {
+                    font_id: FontId(0),
+                    glyphs: shaped_glyphs,
+                }],
                 len: text.len(),
             }),
             text: SharedString::new(text),
@@ -709,9 +830,20 @@ mod tests {
     #[gpui::test]
     fn test_underline_handler_matches_default_paint(cx: &mut TestAppContext) {
         test_underline_handler_at_scales(cx, |window, cx| {
-            let first_style = UnderlineStyle { thickness: px(1.), color: Some(hsla(0., 1., 0.5, 1.)), wavy: true };
-            let last_style = UnderlineStyle { color: Some(hsla(0.5, 1., 0.5, 1.)), wavy: false, ..first_style };
-            let fallback_style = UnderlineStyle { color: Some(black()), ..first_style };
+            let first_style = UnderlineStyle {
+                thickness: px(1.),
+                color: Some(hsla(0., 1., 0.5, 1.)),
+                wavy: true,
+            };
+            let last_style = UnderlineStyle {
+                color: Some(hsla(0.5, 1., 0.5, 1.)),
+                wavy: false,
+                ..first_style
+            };
+            let fallback_style = UnderlineStyle {
+                color: Some(black()),
+                ..first_style
+            };
             let decoration = DecorationRun {
                 len: 1,
                 color: black(),
@@ -723,14 +855,29 @@ mod tests {
                 "aébcde",
                 &[
                     decoration.clone(),
-                    DecorationRun { len: 2, ..decoration.clone() },
-                    DecorationRun { underline: None, ..decoration.clone() },
                     DecorationRun {
-                        underline: Some(UnderlineStyle { color: None, ..first_style }),
+                        len: 2,
                         ..decoration.clone()
                     },
-                    DecorationRun { underline: Some(last_style), ..decoration.clone() },
-                    DecorationRun { underline: Some(last_style), ..decoration },
+                    DecorationRun {
+                        underline: None,
+                        ..decoration.clone()
+                    },
+                    DecorationRun {
+                        underline: Some(UnderlineStyle {
+                            color: None,
+                            ..first_style
+                        }),
+                        ..decoration.clone()
+                    },
+                    DecorationRun {
+                        underline: Some(last_style),
+                        ..decoration.clone()
+                    },
+                    DecorationRun {
+                        underline: Some(last_style),
+                        ..decoration
+                    },
                 ],
                 false,
                 window,
@@ -748,11 +895,20 @@ mod tests {
                     let origin = point(px(origin_x), px(12.25));
                     let line_height = px(20.);
                     window.next_frame.scene.clear();
-                    line.paint(origin, line_height, align, align_width, window, cx).unwrap();
+                    line.paint(origin, line_height, align, align_width, window, cx)
+                        .unwrap();
                     let original = window.next_frame.scene.underlines.clone();
                     window.next_frame.scene.clear();
                     line.layout
-                        .paint(origin, line_height, align, align_width, &line.decoration_runs, window, cx)
+                        .paint(
+                            origin,
+                            line_height,
+                            align,
+                            align_width,
+                            &line.decoration_runs,
+                            window,
+                            cx,
+                        )
                         .unwrap();
                     assert_underline_primitives_eq(&window.next_frame.scene.underlines, &original);
 
@@ -792,7 +948,9 @@ mod tests {
                         align_width,
                         window,
                         cx,
-                        |range, origin, width, style, _| captured.push((range, origin, width, *style)),
+                        |range, origin, width, style, _| {
+                            captured.push((range, origin, width, *style))
+                        },
                     )
                     .unwrap();
                     assert_eq!(captured, strokes);
@@ -820,8 +978,15 @@ mod tests {
     #[gpui::test]
     fn test_underline_handler_reports_zero_advance_geometry(cx: &mut TestAppContext) {
         test_underline_handler_at_scales(cx, |window, cx| {
-            let first_style = UnderlineStyle { thickness: px(1.), color: Some(black()), wavy: true };
-            let last_style = UnderlineStyle { wavy: false, ..first_style };
+            let first_style = UnderlineStyle {
+                thickness: px(1.),
+                color: Some(black()),
+                wavy: true,
+            };
+            let last_style = UnderlineStyle {
+                wavy: false,
+                ..first_style
+            };
             let decoration = DecorationRun {
                 len: 1,
                 color: black(),
@@ -831,7 +996,13 @@ mod tests {
             };
             let line = underline_test_line(
                 "ab",
-                &[decoration.clone(), DecorationRun { underline: Some(last_style), ..decoration }],
+                &[
+                    decoration.clone(),
+                    DecorationRun {
+                        underline: Some(last_style),
+                        ..decoration
+                    },
+                ],
                 true,
                 window,
             );
@@ -839,9 +1010,14 @@ mod tests {
             let origin = point(px(40.25), px(10.25));
             let line_height = px(20.);
             let y = origin.y + underline_y_offset(line_height, line.ascent, line.descent);
-            for (align, offset) in [(TextAlign::Left, 0.), (TextAlign::Center, 16.), (TextAlign::Right, 32.)] {
+            for (align, offset) in [
+                (TextAlign::Left, 0.),
+                (TextAlign::Center, 16.),
+                (TextAlign::Right, 32.),
+            ] {
                 window.next_frame.scene.clear();
-                line.paint(origin, line_height, align, Some(px(32.)), window, cx).unwrap();
+                line.paint(origin, line_height, align, Some(px(32.)), window, cx)
+                    .unwrap();
                 let original = window.next_frame.scene.underlines.clone();
                 window.next_frame.scene.clear();
                 let mut strokes = Vec::new();
@@ -861,7 +1037,13 @@ mod tests {
                 let end = origin.x + px(offset);
                 let start = point(end - half_width, y);
                 let width = end - start.x;
-                assert_eq!(strokes, [(0..1, start, width, first_style), (1..2, start, width, last_style),]);
+                assert_eq!(
+                    strokes,
+                    [
+                        (0..1, start, width, first_style),
+                        (1..2, start, width, last_style),
+                    ]
+                );
                 assert_underline_primitives_eq(&window.next_frame.scene.underlines, &original);
             }
         });
@@ -870,7 +1052,11 @@ mod tests {
     #[gpui::test]
     fn test_underline_handler_matches_wrapped_paint(cx: &mut TestAppContext) {
         test_underline_handler_at_scales(cx, |window, cx| {
-            let style = UnderlineStyle { thickness: px(1.), color: Some(black()), wavy: true };
+            let style = UnderlineStyle {
+                thickness: px(1.),
+                color: Some(black()),
+                wavy: true,
+            };
             for zero_advance in [false, true] {
                 let line = underline_test_line(
                     "abcd",
@@ -891,19 +1077,26 @@ mod tests {
                 let wrapped = WrappedLine {
                     layout: Arc::new(WrappedLineLayout {
                         unwrapped_layout: line.layout,
-                        wrap_boundaries: SmallVec::from_buf([WrapBoundary { run_ix: 0, glyph_ix: 2 }]),
+                        wrap_boundaries: SmallVec::from_buf([WrapBoundary {
+                            run_ix: 0,
+                            glyph_ix: 2,
+                        }]),
                         wrap_width: Some(px(16.)),
                     }),
                     text: line.text,
                     decoration_runs: line.decoration_runs.into_vec(),
                 };
                 window.next_frame.scene.clear();
-                wrapped.paint(origin, line_height, TextAlign::Left, None, window, cx).unwrap();
+                wrapped
+                    .paint(origin, line_height, TextAlign::Left, None, window, cx)
+                    .unwrap();
                 let original = window.next_frame.scene.underlines.clone();
                 window.next_frame.scene.clear();
                 let mut strokes = Vec::new();
                 paint_line(
-                    wrapped.placed(line_height, TextAlign::Left, px(16.)).at(origin),
+                    wrapped
+                        .placed(line_height, TextAlign::Left, px(16.))
+                        .at(origin),
                     &wrapped.decoration_runs,
                     window,
                     &mut |range, origin, width, style, window| {
@@ -920,7 +1113,10 @@ mod tests {
                 };
                 assert_eq!(
                     strokes,
-                    [(0..4, point(start, y), width, style), (0..4, point(start, y + line_height), width, style),]
+                    [
+                        (0..4, point(start, y), width, style),
+                        (0..4, point(start, y + line_height), width, style),
+                    ]
                 );
                 assert_underline_primitives_eq(&window.next_frame.scene.underlines, &original);
             }
@@ -942,19 +1138,27 @@ mod tests {
                 false,
                 window,
             );
-            let wraps: Vec<_> = (1..12).map(|glyph_ix| WrapBoundary { run_ix: 0, glyph_ix }).collect();
+            let wraps: Vec<_> = (1..12)
+                .map(|glyph_ix| WrapBoundary {
+                    run_ix: 0,
+                    glyph_ix,
+                })
+                .collect();
             let origin = point(px(0.), px(10.25));
             let height = px(10.3);
             let offset = underline_y_offset(height, line.ascent, line.descent);
             let mut observed = Vec::new();
             paint_line(
-                PlacedLine::new(&line.layout, &wraps, height, TextAlign::Left, line.width()).at(origin),
+                PlacedLine::new(&line.layout, &wraps, height, TextAlign::Left, line.width())
+                    .at(origin),
                 &line.decoration_runs,
                 window,
                 &mut |_, pos, _, _, _| observed.push(pos.y),
             )
             .unwrap();
-            let expected: Vec<_> = (0usize..12).map(|i| origin.y + height * i + offset).collect();
+            let expected: Vec<_> = (0usize..12)
+                .map(|i| origin.y + height * i + offset)
+                .collect();
             assert_eq!(observed, expected);
         });
     }
@@ -962,8 +1166,15 @@ mod tests {
     #[gpui::test]
     fn test_aligned_wrapped_decorations(cx: &mut TestAppContext) {
         test_underline_handler_at_scales(cx, |window, cx| {
-            let underline = UnderlineStyle { thickness: px(1.), color: Some(black()), wavy: true };
-            let strikethrough = StrikethroughStyle { thickness: px(1.), color: Some(black()) };
+            let underline = UnderlineStyle {
+                thickness: px(1.),
+                color: Some(black()),
+                wavy: true,
+            };
+            let strikethrough = StrikethroughStyle {
+                thickness: px(1.),
+                color: Some(black()),
+            };
             let origin = point(px(40.25), px(10.25));
             let line_height = px(20.);
             for decorated_len in [3, 5] {
@@ -985,16 +1196,26 @@ mod tests {
                 let wrapped = WrappedLine {
                     layout: Arc::new(WrappedLineLayout {
                         unwrapped_layout: line.layout,
-                        wrap_boundaries: SmallVec::from_buf([WrapBoundary { run_ix: 0, glyph_ix: 3 }]),
+                        wrap_boundaries: SmallVec::from_buf([WrapBoundary {
+                            run_ix: 0,
+                            glyph_ix: 3,
+                        }]),
                         wrap_width: Some(px(32.)),
                     }),
                     text: line.text,
                     decoration_runs: line.decoration_runs.into_vec(),
                 };
-                for (align, offsets) in [(TextAlign::Center, [px(4.), px(8.)]), (TextAlign::Right, [px(8.), px(16.)])] {
+                for (align, offsets) in [
+                    (TextAlign::Center, [px(4.), px(8.)]),
+                    (TextAlign::Right, [px(8.), px(16.)]),
+                ] {
                     window.next_frame.scene.clear();
-                    wrapped.paint_background(origin, line_height, align, None, window, cx).unwrap();
-                    wrapped.paint(origin, line_height, align, None, window, cx).unwrap();
+                    wrapped
+                        .paint_background(origin, line_height, align, None, window, cx)
+                        .unwrap();
+                    wrapped
+                        .paint(origin, line_height, align, None, window, cx)
+                        .unwrap();
                     let backgrounds = window.next_frame.scene.quads.clone();
                     let strokes = window.next_frame.scene.underlines.clone();
 
@@ -1004,10 +1225,19 @@ mod tests {
                         let x = origin.x + offsets[row];
                         let y = origin.y + line_height * row as f32;
                         let width = [px(24.), px(16.)][row];
-                        window
-                            .paint_quad(fill(Bounds { origin: point(x, y), size: size(width, line_height) }, black()));
+                        window.paint_quad(fill(
+                            Bounds {
+                                origin: point(x, y),
+                                size: size(width, line_height),
+                            },
+                            black(),
+                        ));
                         window.paint_underline(point(x, y + underline_y), width, &underline);
-                        window.paint_strikethrough(point(x, y + strikethrough_y), width, &strikethrough);
+                        window.paint_strikethrough(
+                            point(x, y + strikethrough_y),
+                            width,
+                            &strikethrough,
+                        );
                     }
                     let scene = &window.next_frame.scene;
                     assert_eq!(backgrounds.len(), scene.quads.len());
@@ -1050,10 +1280,12 @@ mod tests {
             );
             window.next_frame.scene.clear();
             let origin = point(px(4.), px(4.));
-            line.paint_background(origin, px(20.), TextAlign::Left, None, window, cx).unwrap();
+            line.paint_background(origin, px(20.), TextAlign::Left, None, window, cx)
+                .unwrap();
             let mut segments = Vec::new();
             paint_line(
-                line.layout.placement(origin, px(20.), TextAlign::Left, None),
+                line.layout
+                    .placement(origin, px(20.), TextAlign::Left, None),
                 &line.decoration_runs,
                 window,
                 &mut |range, pos, width, _, _| {
@@ -1069,14 +1301,33 @@ mod tests {
     #[test]
     fn test_split_at_invariants() {
         // Split "abcdef" at every possible byte index and verify structural invariants.
-        let line =
-            make_shaped_line("abcdef", &[(0, 0.0), (1, 10.0), (2, 20.0), (3, 30.0), (4, 40.0), (5, 50.0)], 60.0, &[]);
+        let line = make_shaped_line(
+            "abcdef",
+            &[
+                (0, 0.0),
+                (1, 10.0),
+                (2, 20.0),
+                (3, 30.0),
+                (4, 40.0),
+                (5, 50.0),
+            ],
+            60.0,
+            &[],
+        );
 
         for i in 0..=6 {
             let (left, right) = line.split_at(i);
 
-            assert_eq!(left.width() + right.width(), line.width(), "widths must sum at split={i}");
-            assert_eq!(left.len() + right.len(), line.len(), "lengths must sum at split={i}");
+            assert_eq!(
+                left.width() + right.width(),
+                line.width(),
+                "widths must sum at split={i}"
+            );
+            assert_eq!(
+                left.len() + right.len(),
+                line.len(),
+                "lengths must sum at split={i}"
+            );
             assert_eq!(
                 format!("{}{}", left.text.as_ref(), right.text.as_ref()),
                 "abcdef",
@@ -1189,25 +1440,68 @@ mod tests {
         assert_eq!(final_part.runs[0].glyphs[0].position.x, px(0.0));
 
         // Widths must sum across all three pieces
-        assert_eq!(first.width() + second.width() + final_part.width(), line.width());
+        assert_eq!(
+            first.width() + second.width() + final_part.width(),
+            line.width()
+        );
     }
 
     #[test]
     fn test_split_at_decorations() {
         // Three decoration runs: red [0..2), green [2..5), blue [5..6).
         // Split at byte 3 — red goes entirely left, green straddles, blue goes entirely right.
-        let red = Hsla { h: 0.0, s: 1.0, l: 0.5, a: 1.0 };
-        let green = Hsla { h: 0.3, s: 1.0, l: 0.5, a: 1.0 };
-        let blue = Hsla { h: 0.6, s: 1.0, l: 0.5, a: 1.0 };
+        let red = Hsla {
+            h: 0.0,
+            s: 1.0,
+            l: 0.5,
+            a: 1.0,
+        };
+        let green = Hsla {
+            h: 0.3,
+            s: 1.0,
+            l: 0.5,
+            a: 1.0,
+        };
+        let blue = Hsla {
+            h: 0.6,
+            s: 1.0,
+            l: 0.5,
+            a: 1.0,
+        };
 
         let line = make_shaped_line(
             "abcdef",
-            &[(0, 0.0), (1, 10.0), (2, 20.0), (3, 30.0), (4, 40.0), (5, 50.0)],
+            &[
+                (0, 0.0),
+                (1, 10.0),
+                (2, 20.0),
+                (3, 30.0),
+                (4, 40.0),
+                (5, 50.0),
+            ],
             60.0,
             &[
-                DecorationRun { len: 2, color: red, background_color: None, underline: None, strikethrough: None },
-                DecorationRun { len: 3, color: green, background_color: None, underline: None, strikethrough: None },
-                DecorationRun { len: 1, color: blue, background_color: None, underline: None, strikethrough: None },
+                DecorationRun {
+                    len: 2,
+                    color: red,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                },
+                DecorationRun {
+                    len: 3,
+                    color: green,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                },
+                DecorationRun {
+                    len: 1,
+                    color: blue,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                },
             ],
         );
 
@@ -1243,11 +1537,15 @@ mod tests {
         }
     }
 
-    fn test_underline_handler_at_scales(cx: &mut TestAppContext, paint: impl Fn(&mut Window, &mut App) + 'static) {
+    fn test_underline_handler_at_scales(
+        cx: &mut TestAppContext,
+        paint: impl Fn(&mut Window, &mut App) + 'static,
+    ) {
         let window = cx.add_window(move |_, _| UnderlineHandlerTestView(Rc::new(paint)));
         for scale in [1., 1.25, 1.5, 2., 3.] {
             cx.simulate_window_scale_factor_change(window.into(), scale);
-            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+            cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx))
+                .unwrap();
         }
     }
 
@@ -1260,7 +1558,12 @@ mod tests {
         let mut line = window.text_system().shape_line(
             SharedString::new(text),
             px(16.),
-            &[TextRun { len: text.len(), font: font("Lilex"), color: black(), ..TextRun::default() }],
+            &[TextRun {
+                len: text.len(),
+                font: font("Lilex"),
+                color: black(),
+                ..TextRun::default()
+            }],
             None,
         );
         line.decoration_runs = SmallVec::from(decorations.to_vec());
@@ -1308,7 +1611,11 @@ mod tests {
         // Scrolled far right, where an f32 steps by 1/64 px: summing the glyph steps drifts.
         let origin = point(px(100_000.), px(0.));
         test_underline_handler_at_scales(cx, move |window, cx| {
-            let style = UnderlineStyle { thickness: px(1.), color: Some(black()), wavy: false };
+            let style = UnderlineStyle {
+                thickness: px(1.),
+                color: Some(black()),
+                wavy: false,
+            };
             let plain = DecorationRun {
                 len: GLYPHS as u32 - 1,
                 color: black(),
@@ -1316,8 +1623,13 @@ mod tests {
                 underline: None,
                 strikethrough: None,
             };
-            let underlined = DecorationRun { len: 1, underline: Some(style), ..plain };
-            let line = underline_test_line(&"a".repeat(GLYPHS), &[plain, underlined], false, window);
+            let underlined = DecorationRun {
+                len: 1,
+                underline: Some(style),
+                ..plain
+            };
+            let line =
+                underline_test_line(&"a".repeat(GLYPHS), &[plain, underlined], false, window);
             let line = with_glyph_advance(line, advance);
             let last_glyph_x = line.layout.runs[0].glyphs[GLYPHS - 1].position.x;
 
@@ -1348,8 +1660,14 @@ mod tests {
     }
 
     fn decoration_columns(scene: &Scene) -> Vec<(i32, i32, ScaledPixels, Hsla, Option<bool>)> {
-        let backgrounds = scene.quads.iter().map(|quad| (quad.bounds, quad.background.solid, None));
-        let strokes = scene.underlines.iter().map(|stroke| (stroke.bounds, stroke.color, Some(stroke.wavy.as_bool())));
+        let backgrounds = scene
+            .quads
+            .iter()
+            .map(|quad| (quad.bounds, quad.background.solid, None));
+        let strokes = scene
+            .underlines
+            .iter()
+            .map(|stroke| (stroke.bounds, stroke.color, Some(stroke.wavy.as_bool())));
         let mut columns = Vec::new();
         for (bounds, color, wavy) in backgrounds.chain(strokes) {
             assert!(bounds.size.width.0 > 0. && bounds.size.height.0 > 0.);
@@ -1371,7 +1689,11 @@ mod tests {
     fn styled_span() -> impl Strategy<Value = StyledSpan> {
         (any::<u8>(), any::<[bool; 5]>(), 1u32..=3).prop_map(
             |(paint_order, [new_run, tinted, background, underline, strike], length)| {
-                let color = if tinted { hsla(0.5, 1., 0.5, 1.) } else { black() };
+                let color = if tinted {
+                    hsla(0.5, 1., 0.5, 1.)
+                } else {
+                    black()
+                };
                 StyledSpan {
                     paint_order,
                     new_run,
@@ -1379,8 +1701,15 @@ mod tests {
                         len: 2 * length,
                         color,
                         background_color: background.then_some(color),
-                        underline: underline.then_some(UnderlineStyle { thickness: px(1.), color: None, wavy: true }),
-                        strikethrough: strike.then_some(StrikethroughStyle { thickness: px(1.), color: Some(color) }),
+                        underline: underline.then_some(UnderlineStyle {
+                            thickness: px(1.),
+                            color: None,
+                            wavy: true,
+                        }),
+                        strikethrough: strike.then_some(StrikethroughStyle {
+                            thickness: px(1.),
+                            color: Some(color),
+                        }),
                     },
                 }
             },
@@ -1411,7 +1740,10 @@ mod tests {
         let mut wraps = SmallVec::new();
         for (i, &source) in order.iter().enumerate() {
             if i == 0 || spans[cells[source]].new_run {
-                layout.runs.push(ShapedRun { font_id: FontId(1), glyphs: ShapedGlyphs::default() });
+                layout.runs.push(ShapedRun {
+                    font_id: FontId(1),
+                    glyphs: ShapedGlyphs::default(),
+                });
             }
             if i > 0 && i % columns == 0 {
                 wraps.push(WrapBoundary {
@@ -1439,9 +1771,14 @@ mod tests {
         test_glyph_scenes(cx, move |window, cx| {
             let origin = point(px(8.), px(8.));
             let height = px(20.);
-            for (align, fraction) in [(TextAlign::Left, 0.), (TextAlign::Center, 0.5), (TextAlign::Right, 1.)] {
+            for (align, fraction) in [
+                (TextAlign::Left, 0.),
+                (TextAlign::Center, 0.5),
+                (TextAlign::Right, 1.),
+            ] {
                 window.next_frame.scene.clear();
-                line.paint_background(origin, height, align, None, window, cx).unwrap();
+                line.paint_background(origin, height, align, None, window, cx)
+                    .unwrap();
                 line.paint(origin, height, align, None, window, cx).unwrap();
                 let actual = decoration_columns(&window.next_frame.scene);
                 let sprites = window.next_frame.scene.monochrome_sprites.clone();
@@ -1454,13 +1791,19 @@ mod tests {
                         let x = left + px(8.) * col;
                         let style = &line.decoration_runs[cells[source]];
                         if let Some(color) = style.background_color {
-                            window.paint_quad(fill(Bounds::new(point(x, y), size(px(8.), height)), color));
+                            window.paint_quad(fill(
+                                Bounds::new(point(x, y), size(px(8.), height)),
+                                color,
+                            ));
                         }
                         if let Some(underline) = style.underline {
                             window.paint_underline(
                                 point(x, y + underline_y_offset(height, px(12.), px(4.))),
                                 px(8.),
-                                &UnderlineStyle { color: Some(style.color), ..underline },
+                                &UnderlineStyle {
+                                    color: Some(style.color),
+                                    ..underline
+                                },
                             );
                         }
                         if let Some(strike) = style.strikethrough {
@@ -1498,12 +1841,21 @@ mod tests {
         #[strategy = 100u16..250] tenths: u16,
         #[strategy = -5i8..=5] offset: i8,
     ) {
-        check_row_culling(cx, rows, columns, px(f32::from(tenths) / 10.), px(f32::from(offset)), Vec::new());
+        check_row_culling(
+            cx,
+            rows,
+            columns,
+            px(f32::from(tenths) / 10.),
+            px(f32::from(offset)),
+            Vec::new(),
+        );
     }
 
     #[gpui::test]
     fn test_lines_outside_the_content_mask_paint_the_same_glyphs(cx: &mut TestAppContext) {
-        let origins: Vec<_> = (-40..=40).map(|step| px(100. + step as f32 * 1.75)).collect();
+        let origins: Vec<_> = (-40..=40)
+            .map(|step| px(100. + step as f32 * 1.75))
+            .collect();
         check_row_culling(cx, 2, 3, px(20.), px(0.), origins);
     }
 
@@ -1543,7 +1895,10 @@ mod tests {
                 .map(|i| {
                     let start = i * columns;
                     let run_ix = usize::from(start >= split);
-                    WrapBoundary { run_ix, glyph_ix: start - run_ix * split }
+                    WrapBoundary {
+                        run_ix,
+                        glyph_ix: start - run_ix * split,
+                    }
                 })
                 .collect();
             let plain = DecorationRun {
@@ -1557,7 +1912,8 @@ mod tests {
             window.with_content_mask(Some(crate::ContentMask { bounds }), |window| {
                 let mask = window.content_mask().bounds;
                 let last = height * (rows - 1);
-                let placed = PlacedLine::new(&layout, &wraps, height, TextAlign::Left, layout.width);
+                let placed =
+                    PlacedLine::new(&layout, &wraps, height, TextAlign::Left, layout.width);
                 let sprites = |window: &Window| {
                     window
                         .next_frame
@@ -1599,7 +1955,11 @@ mod tests {
                         window
                             .paint_glyph(
                                 origin,
-                                if index < split { FontId(500) } else { FontId(1) },
+                                if index < split {
+                                    FontId(500)
+                                } else {
+                                    FontId(1)
+                                },
                                 GlyphId(index as u32 + 1),
                                 layout.font_size,
                                 black(),
@@ -1696,22 +2056,42 @@ mod tests {
         assert_eq!(final_part.runs[0].font_id, FontId(8));
         assert_eq!(final_part.runs[0].glyphs[0].id, GlyphId(22));
         assert_eq!(final_part.runs[0].glyphs[0].index, 0);
-        assert_eq!(final_part.runs[0].glyphs[0].position, point(px(0.0), px(1.0)));
+        assert_eq!(
+            final_part.runs[0].glyphs[0].position,
+            point(px(0.0), px(1.0))
+        );
     }
 
     #[test]
     fn test_split_at_descending_glyph_indices() {
         // A right-to-left run is shaped in visual order, so its byte indices descend.
-        let line =
-            make_shaped_line("abcdef", &[(5, 0.0), (4, 10.0), (3, 20.0), (2, 30.0), (1, 40.0), (0, 50.0)], 60.0, &[]);
+        let line = make_shaped_line(
+            "abcdef",
+            &[
+                (5, 0.0),
+                (4, 10.0),
+                (3, 20.0),
+                (2, 30.0),
+                (1, 40.0),
+                (0, 50.0),
+            ],
+            60.0,
+            &[],
+        );
 
         for split in 0..=6 {
             let (left, right) = line.split_at(split);
 
-            let left_indices: Vec<usize> =
-                left.runs.iter().flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index)).collect();
-            let right_indices: Vec<usize> =
-                right.runs.iter().flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index)).collect();
+            let left_indices: Vec<usize> = left
+                .runs
+                .iter()
+                .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+                .collect();
+            let right_indices: Vec<usize> = right
+                .runs
+                .iter()
+                .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+                .collect();
 
             assert!(
                 left_indices.iter().all(|index| *index < split),
@@ -1762,11 +2142,23 @@ mod tests {
     fn test_cursor_partitions_one_decoration_across_three_chunks() {
         let line = make_shaped_line(
             "abcdef",
-            &[(0, 0.0), (1, 10.0), (2, 20.0), (3, 30.0), (4, 40.0), (5, 50.0)],
+            &[
+                (0, 0.0),
+                (1, 10.0),
+                (2, 20.0),
+                (3, 30.0),
+                (4, 40.0),
+                (5, 50.0),
+            ],
             60.0,
             &[DecorationRun {
                 len: 6,
-                color: Hsla { h: 0.2, s: 0.4, l: 0.6, a: 1.0 },
+                color: Hsla {
+                    h: 0.2,
+                    s: 0.4,
+                    l: 0.6,
+                    a: 1.0,
+                },
                 background_color: None,
                 underline: None,
                 strikethrough: None,
@@ -1784,14 +2176,23 @@ mod tests {
             .into_iter()
             .map(|len| DecorationRun {
                 len,
-                color: Hsla { h: len as f32 / 10.0, s: 0.5, l: 0.5, a: 1.0 },
+                color: Hsla {
+                    h: len as f32 / 10.0,
+                    s: 0.5,
+                    l: 0.5,
+                    a: 1.0,
+                },
                 background_color: Some(black()),
                 underline: None,
                 strikethrough: None,
             })
             .collect();
-        let line =
-            make_shaped_line("abcdef", &[(0, 5.0), (0, 5.0), (2, 15.0), (4, 25.0), (5, 35.0)], 45.0, &decorations);
+        let line = make_shaped_line(
+            "abcdef",
+            &[(0, 5.0), (0, 5.0), (2, 15.0), (4, 25.0), (5, 35.0)],
+            45.0,
+            &decorations,
+        );
         for first in 0..=line.len() {
             for second in first..=line.len() {
                 let mut cursor = line.cursor();
@@ -1816,7 +2217,9 @@ mod tests {
                         }
                     }
                     assert_eq!(actual.decoration_runs.len(), expected.decoration_runs.len());
-                    for (actual, expected) in actual.decoration_runs.iter().zip(&expected.decoration_runs) {
+                    for (actual, expected) in
+                        actual.decoration_runs.iter().zip(&expected.decoration_runs)
+                    {
                         assert_eq!(actual.len, expected.len);
                         assert_eq!(actual.color, expected.color);
                         assert_eq!(actual.background_color, expected.background_color);

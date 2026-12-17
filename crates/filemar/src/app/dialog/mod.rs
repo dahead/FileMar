@@ -1,6 +1,7 @@
 //! Hosting the window's modal dialog: at most one dialog at a time, drawn over a dimmed backdrop
-//! (`widgets::modal::overlay`). While it is open the window ignores shortcuts and the dialog has the keyboard focus;
-//! closing it gives the focus back to the file list. The `open_*` entry points are in the `open` module. [`DialogHost`]
+//! (`widgets::modal::overlay`). While it is open the window ignores shortcuts and the dialog has the keyboard focus,
+//! which Tab moves inside the dialog only ([`FocusTrap`]); closing it gives the focus back to the element that had it
+//! when the dialog opened (the file list when that is gone). The `open_*` entry points are in the `open` module. [`DialogHost`]
 //! is the window's part for the modal stack: it holds the open dialog and closes it (`close`, the backdrop's click). A
 //! part shows a dialog by asking for it ([`Ask`] in a `WindowRequest::Dialog`): its answers, and the cancel answer it
 //! gets when another dialog replaces it, go through [`Root::with_part`] to that part.
@@ -14,6 +15,7 @@ use filemar_ui_base::theme::Palette;
 use gpui::{
     AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription, Window,
 };
+use gpui_focus::{FocusTrap, PreviousFocus, Restored};
 use std::rc::Rc;
 
 mod open;
@@ -39,6 +41,11 @@ impl DialogHost {
         self.slot.take()
     }
 
+    /// The trap of the open dialog, which takes a Tab that nothing inside the dialog took.
+    pub(super) fn trap(&self) -> Option<&FocusTrap> {
+        self.slot.as_ref().map(|slot| &slot.trap)
+    }
+
     /// Puts the dialog taken out back and gives it the keyboard again.
     fn restore(&mut self, open: Slot, window: &mut Window, cx: &mut App) {
         window.focus(&open.focus, cx);
@@ -59,6 +66,7 @@ impl DialogHost {
             (!slot.kind.has_own_close()).then_some(move |window: &mut Window, cx: &mut App| dismiss(window, cx));
         Some(crate::widgets::modal::overlay(
             slot.view.clone(),
+            &slot.trap,
             p,
             move |window, cx| {
                 let _ = root.update(cx, |root, cx| {
@@ -93,10 +101,13 @@ impl DialogHost {
         true
     }
 
-    /// Closes the open dialog; the list gets the keyboard back.
+    /// Closes the open dialog; the element that had the keyboard before it gets it back (the list when that is
+    /// gone), unless the dialog's answer moved it elsewhere.
     pub(in crate::app) fn close(&mut self, wcx: &mut WinCx<'_, '_>) {
-        if self.take_open().is_some() {
-            wcx.request(WindowRequest::FocusList);
+        if let Some(open) = self.take_open() {
+            if open.previous.restore(open.trap.focus_handle(), wcx.window, wcx.cx) == Restored::Gone {
+                wcx.request(WindowRequest::FocusList);
+            }
             wcx.request(WindowRequest::Notify);
         }
     }
@@ -168,6 +179,10 @@ type CancelNow = Rc<dyn Fn(&mut Root, &mut Window, &mut Context<Root>) -> bool>;
 struct Slot {
     view: AnyView,
     focus: FocusHandle,
+    /// The element around the dialog that Tab does not leave.
+    trap: FocusTrap,
+    /// What had the keyboard when the dialog opened (for a dialog that replaced another: before that one).
+    previous: PreviousFocus,
     kind: Kind,
     /// A click on the backdrop closes the dialog (not where typed input could be lost).
     closes_outside: bool,
@@ -178,10 +193,12 @@ struct Slot {
 }
 
 impl Slot {
-    /// `dialog` with the keyboard focus; `cancel` is the answer of its close button (X), `on_event` handles its
-    /// answers.
+    /// `dialog` with the keyboard focus, which goes back to `previous` when it closes; `cancel` is the answer of its
+    /// close button (X), `on_event` handles its answers.
+    #[expect(clippy::too_many_arguments, reason = "one generic entry point for every dialog")]
     fn new<V, E>(
         dialog: Entity<V>,
+        previous: PreviousFocus,
         kind: Kind,
         closes_outside: bool,
         cancel: fn(&V) -> Option<E>,
@@ -212,7 +229,7 @@ impl Slot {
             });
         });
         let view = dialog.into();
-        Slot { view, focus, kind, closes_outside, dismiss, cancel_now, _sub: sub }
+        Slot { view, focus, trap: FocusTrap::new(cx), previous, kind, closes_outside, dismiss, cancel_now, _sub: sub }
     }
 }
 
@@ -239,6 +256,17 @@ impl Root {
         self.dialogs.is_open() || self.bars.frame().overlay().is_some() || self.transfers.dialogs.is_open()
     }
 
+    /// The trap of the topmost modal layer, as drawn: the tab bar's overlay over the window's dialog over the
+    /// dialog of a file operation.
+    pub(super) fn modal_trap(&self) -> Option<&FocusTrap> {
+        let frame = self.bars.frame();
+        frame
+            .overlay()
+            .map(|_| frame.overlay_trap())
+            .or_else(|| self.dialogs.trap())
+            .or_else(|| self.transfers.dialogs.trap())
+    }
+
     /// Shows `dialog` and gives it the keyboard focus; `on_event` handles its answers. `cancel` is the answer of the
     /// close button (X), the same as Esc (`None`: not now, e.g. while it works). An open dialog is answered with its
     /// cancel answer before it is replaced (the exit question waits for it); one that cannot be cancelled
@@ -258,18 +286,21 @@ impl Root {
         E: 'static,
     {
         let on_event = Rc::new(on_event);
-        if let Some(open) = self.dialogs.take_open()
-            && !(open.cancel_now)(self, window, cx)
-        {
-            // The open dialog is busy: it stays, the new one is cancelled.
-            let new_cancel = cancel(dialog.read(cx));
-            if let Some(e) = new_cancel {
-                on_event(self, &e, window, cx);
+        let previous = match self.dialogs.take_open() {
+            Some(open) if !(open.cancel_now)(self, window, cx) => {
+                // The open dialog is busy: it stays, the new one is cancelled.
+                let new_cancel = cancel(dialog.read(cx));
+                if let Some(e) = new_cancel {
+                    on_event(self, &e, window, cx);
+                }
+                self.dialogs.restore(open, window, cx);
+                return;
             }
-            self.dialogs.restore(open, window, cx);
-            return;
-        }
-        self.dialogs.open(Slot::new(dialog, kind, closes_outside, cancel, on_event, window, cx));
+            // The new dialog replaces the open one: the keyboard goes back to where it was before that one.
+            Some(open) => open.previous,
+            None => PreviousFocus::remember(window, cx),
+        };
+        self.dialogs.open(Slot::new(dialog, previous, kind, closes_outside, cancel, on_event, window, cx));
         cx.notify();
     }
 }

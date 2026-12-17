@@ -22,7 +22,9 @@ mod tests {
 
     impl Render for Harness {
         fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-            gpui::div().child(Input::editor(self.a.clone())).child(Input::editor(self.b.clone()))
+            gpui::div()
+                .child(Input::editor(self.a.clone()))
+                .child(Input::editor(self.b.clone()))
         }
     }
 
@@ -41,7 +43,12 @@ mod tests {
 
     fn setup(
         cx: &mut TestAppContext,
-    ) -> (Entity<Editor>, Entity<String>, Entity<String>, &mut gpui::VisualTestContext) {
+    ) -> (
+        Entity<Editor>,
+        Entity<String>,
+        Entity<String>,
+        &mut gpui::VisualTestContext,
+    ) {
         bind_keys(cx);
 
         let (harness, cx) = cx.add_window_view(|window, cx| {
@@ -83,7 +90,9 @@ mod tests {
         cx.simulate_input("x");
 
         cx.read_entity(&a_value, |value, _| assert_eq!(value, "x"));
-        cx.read_entity(&b_value, |value, _| assert_eq!(value, "", "typing in input A must not touch input B"));
+        cx.read_entity(&b_value, |value, _| {
+            assert_eq!(value, "", "typing in input A must not touch input B")
+        });
     }
 
     #[gpui::test]

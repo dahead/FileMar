@@ -10,10 +10,11 @@ use crate::window::WebWindow;
 use anyhow::Result;
 use futures::channel::oneshot;
 use gpui::{
-    ActivityGuard, AnyWindowHandle, ClipboardEntry, ClipboardImagePreferences, ClipboardItem, ClipboardReadError,
-    ClipboardString, CursorStyle, ForegroundExecutor, GestureTuning, PathPromptOptions, Platform, PlatformDisplay,
-    PlatformGestures, PlatformKeyboardLayout, PlatformTextSystem, PlatformWindow, ScrollPhysics, Task,
-    WindowAppearance, WindowKind, WindowParams, popup::PopupNotSupportedError,
+    ActivityGuard, AnyWindowHandle, ClipboardEntry, ClipboardImagePreferences, ClipboardItem,
+    ClipboardReadError, ClipboardString, CursorStyle, ForegroundExecutor, GestureTuning,
+    PathPromptOptions, Platform, PlatformDisplay, PlatformGestures, PlatformKeyboardLayout,
+    PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, WindowAppearance, WindowKind,
+    WindowParams, popup::PopupNotSupportedError,
 };
 use gpui_renderer_wgpu::{PreparedWebGraphics, WebBackendPreference, WgpuContext, wgpu};
 use std::{
@@ -64,7 +65,12 @@ impl WebGestures {
             // matters for touch screens.
             ScrollPhysics::ios()
         };
-        Self { tuning: GestureTuning { scroll_physics, ..GestureTuning::default() } }
+        Self {
+            tuning: GestureTuning {
+                scroll_physics,
+                ..GestureTuning::default()
+            },
+        }
     }
 }
 
@@ -138,7 +144,10 @@ impl WebPlatform {
         Self::new_with_backend(allow_multi_threading, WebBackendPreference::Auto)
     }
 
-    pub fn new_with_backend(allow_multi_threading: bool, backend_preference: WebBackendPreference) -> Self {
+    pub fn new_with_backend(
+        allow_multi_threading: bool,
+        backend_preference: WebBackendPreference,
+    ) -> Self {
         Self::new_with_backend_and_font_fallback(
             allow_multi_threading,
             backend_preference,
@@ -155,20 +164,29 @@ impl WebPlatform {
         backend_preference: WebBackendPreference,
         canvas_font_fallback: CanvasFontFallback,
     ) -> Self {
-        let browser_window = web_sys::window().expect("must be running in a browser window context");
+        let browser_window =
+            web_sys::window().expect("must be running in a browser window context");
         let platform_info = crate::events::platform_info(&browser_window);
-        let dispatcher = Arc::new(WebDispatcher::new(browser_window.clone(), allow_multi_threading));
+        let dispatcher = Arc::new(WebDispatcher::new(
+            browser_window.clone(),
+            allow_multi_threading,
+        ));
         let foreground_executor = ForegroundExecutor::new(dispatcher);
         let text_system = Arc::new(WebTextSystem::new("IBM Plex Sans", canvas_font_fallback));
         let text_system: Arc<dyn PlatformTextSystem> = text_system;
-        let active_display: Rc<dyn PlatformDisplay> = Rc::new(WebDisplay::new(browser_window.clone()));
+        let active_display: Rc<dyn PlatformDisplay> =
+            Rc::new(WebDisplay::new(browser_window.clone()));
 
         let cursor_visible = Rc::new(Cell::new(true));
         let last_cursor_css = Rc::new(Cell::new("default"));
-        let cursor_restore_listeners =
-            cursor_restore_listeners(&browser_window, cursor_visible.clone(), last_cursor_css.clone());
-        let gestures =
-            Rc::new(WebGestures::from_user_agent(&browser_window.navigator().user_agent().unwrap_or_default()));
+        let cursor_restore_listeners = cursor_restore_listeners(
+            &browser_window,
+            cursor_visible.clone(),
+            last_cursor_css.clone(),
+        );
+        let gestures = Rc::new(WebGestures::from_user_agent(
+            &browser_window.navigator().user_agent().unwrap_or_default(),
+        ));
 
         Self {
             browser_window,
@@ -196,7 +214,10 @@ impl WebPlatform {
     }
 
     /// Returns a browser Fetch HTTP client with the given reported user agent.
-    pub fn fetch_http_client_with_user_agent(&self, user_agent: &str) -> anyhow::Result<FetchHttpClient> {
+    pub fn fetch_http_client_with_user_agent(
+        &self,
+        user_agent: &str,
+    ) -> anyhow::Result<FetchHttpClient> {
         FetchHttpClient::with_user_agent(self.foreground_executor.to_send(), user_agent)
     }
 }
@@ -204,14 +225,20 @@ impl WebPlatform {
 async fn initialize_graphics(
     browser_window: &web_sys::Window,
     preference: WebBackendPreference,
-) -> anyhow::Result<(web_sys::HtmlCanvasElement, WgpuContext, wgpu::Surface<'static>)> {
+) -> anyhow::Result<(
+    web_sys::HtmlCanvasElement,
+    WgpuContext,
+    wgpu::Surface<'static>,
+)> {
     match preference {
         WebBackendPreference::Auto => {
             let webgpu_canvas = WebWindow::prepare_canvas(browser_window)?;
             let webgpu_result = if wgpu::util::is_browser_webgpu_supported().await {
                 WgpuContext::new_web(&webgpu_canvas, WebBackendPreference::WebGpu).await
             } else {
-                Err(anyhow::anyhow!("browser WebGPU probe did not return a usable adapter"))
+                Err(anyhow::anyhow!(
+                    "browser WebGPU probe did not return a usable adapter"
+                ))
             };
             match webgpu_result {
                 Ok(PreparedWebGraphics { context, surface }) => {
@@ -220,16 +247,21 @@ async fn initialize_graphics(
                 Err(webgpu_error) => {
                     let canvas: &web_sys::Element = webgpu_canvas.as_ref();
                     canvas.remove();
-                    log::warn!("WebGPU initialization failed; falling back to WebGL2: {webgpu_error:#}");
+                    log::warn!(
+                        "WebGPU initialization failed; falling back to WebGL2: {webgpu_error:#}"
+                    );
 
-                    let webgl_canvas = WebWindow::prepare_canvas(browser_window).map_err(|error| {
-                        anyhow::anyhow!(
-                            "WebGPU initialization failed: {webgpu_error:#}. \
+                    let webgl_canvas =
+                        WebWindow::prepare_canvas(browser_window).map_err(|error| {
+                            anyhow::anyhow!(
+                                "WebGPU initialization failed: {webgpu_error:#}. \
                              Failed to prepare a replacement canvas for WebGL2: {error:#}"
-                        )
-                    })?;
+                            )
+                        })?;
                     match WgpuContext::new_web(&webgl_canvas, WebBackendPreference::WebGl).await {
-                        Ok(PreparedWebGraphics { context, surface }) => Ok((webgl_canvas, context, surface)),
+                        Ok(PreparedWebGraphics { context, surface }) => {
+                            Ok((webgl_canvas, context, surface))
+                        }
                         Err(webgl_error) => {
                             let canvas: &web_sys::Element = webgl_canvas.as_ref();
                             canvas.remove();
@@ -245,7 +277,11 @@ async fn initialize_graphics(
             }
         }
         WebBackendPreference::WebGpu | WebBackendPreference::WebGl => {
-            let backend_name = if preference == WebBackendPreference::WebGpu { "WebGPU" } else { "WebGL2" };
+            let backend_name = if preference == WebBackendPreference::WebGpu {
+                "WebGPU"
+            } else {
+                "WebGL2"
+            };
             let canvas = WebWindow::prepare_canvas(browser_window)?;
             match WgpuContext::new_web(&canvas, preference).await {
                 Ok(PreparedWebGraphics { context, surface }) => Ok((canvas, context, surface)),
@@ -289,7 +325,10 @@ impl Platform for WebPlatform {
         wasm_bindgen_futures::spawn_local(async move {
             match initialize_graphics(&browser_window, backend_preference).await {
                 Ok((canvas, context, surface)) => {
-                    log::info!("Browser graphics initialized successfully with {:?}", context.backend());
+                    log::info!(
+                        "Browser graphics initialized successfully with {:?}",
+                        context.backend()
+                    );
                     *wgpu_context.borrow_mut() = Some(context);
                     *prepared_window.borrow_mut() = Some(PreparedWebWindow { canvas, surface });
                     on_finish_launching();
@@ -328,7 +367,11 @@ impl Platform for WebPlatform {
         *self.active_window.borrow()
     }
 
-    fn open_window(&self, handle: AnyWindowHandle, params: WindowParams) -> anyhow::Result<Box<dyn PlatformWindow>> {
+    fn open_window(
+        &self,
+        handle: AnyWindowHandle,
+        params: WindowParams,
+    ) -> anyhow::Result<Box<dyn PlatformWindow>> {
         match &params.kind {
             WindowKind::Normal => {}
             WindowKind::AnchoredPopup(_) => return Err(PopupNotSupportedError.into()),
@@ -355,9 +398,14 @@ impl Platform for WebPlatform {
         }
 
         let context_ref = self.wgpu_context.borrow();
-        let context = context_ref.as_ref().ok_or(WebWindowError::GraphicsInitializationPending)?;
-        let prepared_window =
-            self.prepared_window.borrow_mut().take().ok_or(WebWindowError::GraphicsInitializationPending)?;
+        let context = context_ref
+            .as_ref()
+            .ok_or(WebWindowError::GraphicsInitializationPending)?;
+        let prepared_window = self
+            .prepared_window
+            .borrow_mut()
+            .take()
+            .ok_or(WebWindowError::GraphicsInitializationPending)?;
         let canvas = prepared_window.canvas;
         let canvas_for_cleanup = canvas.clone();
 
@@ -393,10 +441,17 @@ impl Platform for WebPlatform {
     }
 
     fn window_appearance(&self) -> WindowAppearance {
-        let Ok(Some(media_query)) = self.browser_window.match_media("(prefers-color-scheme: dark)") else {
+        let Ok(Some(media_query)) = self
+            .browser_window
+            .match_media("(prefers-color-scheme: dark)")
+        else {
             return WindowAppearance::Light;
         };
-        if media_query.matches() { WindowAppearance::Dark } else { WindowAppearance::Light }
+        if media_query.matches() {
+            WindowAppearance::Dark
+        } else {
+            WindowAppearance::Light
+        }
     }
 
     fn open_url(&self, url: &str) {
@@ -413,9 +468,15 @@ impl Platform for WebPlatform {
         Task::ready(Ok(()))
     }
 
-    fn prompt_for_paths(&self, _options: PathPromptOptions) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
+    fn prompt_for_paths(
+        &self,
+        _options: PathPromptOptions,
+    ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
         let (tx, rx) = oneshot::channel();
-        tx.send(Err(anyhow::anyhow!("prompt_for_paths is not supported on the web"))).ok();
+        tx.send(Err(anyhow::anyhow!(
+            "prompt_for_paths is not supported on the web"
+        )))
+        .ok();
         rx
     }
 
@@ -425,7 +486,11 @@ impl Platform for WebPlatform {
         _suggested_name: Option<&str>,
     ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
         let (sender, receiver) = oneshot::channel();
-        sender.send(Err(anyhow::anyhow!("prompt_for_new_path is not supported on the web"))).ok();
+        sender
+            .send(Err(anyhow::anyhow!(
+                "prompt_for_new_path is not supported on the web"
+            )))
+            .ok();
         receiver
     }
 
@@ -442,7 +507,9 @@ impl Platform for WebPlatform {
     }
 
     fn prevent_idle_sleep(&self, reason: &str) -> Task<Result<ActivityGuard>> {
-        Task::ready(Err(anyhow::anyhow!("Idle sleep prevention for {reason:?} is not supported in the browser")))
+        Task::ready(Err(anyhow::anyhow!(
+            "Idle sleep prevention for {reason:?} is not supported in the browser"
+        )))
     }
 
     fn compositor_name(&self) -> &'static str {
@@ -454,7 +521,9 @@ impl Platform for WebPlatform {
     }
 
     fn path_for_auxiliary_executable(&self, _name: &str) -> Result<PathBuf> {
-        Err(anyhow::anyhow!("path_for_auxiliary_executable is not available on the web"))
+        Err(anyhow::anyhow!(
+            "path_for_auxiliary_executable is not available on the web"
+        ))
     }
 
     fn set_cursor_style(&self, style: CursorStyle) {
@@ -465,8 +534,12 @@ impl Platform for WebPlatform {
             CursorStyle::ClosedHand => "grabbing",
             CursorStyle::OpenHand => "grab",
             CursorStyle::PointingHand => "pointer",
-            CursorStyle::ResizeLeft | CursorStyle::ResizeRight | CursorStyle::ResizeLeftRight => "ew-resize",
-            CursorStyle::ResizeUp | CursorStyle::ResizeDown | CursorStyle::ResizeUpDown => "ns-resize",
+            CursorStyle::ResizeLeft | CursorStyle::ResizeRight | CursorStyle::ResizeLeftRight => {
+                "ew-resize"
+            }
+            CursorStyle::ResizeUp | CursorStyle::ResizeDown | CursorStyle::ResizeUpDown => {
+                "ns-resize"
+            }
             CursorStyle::ResizeUpLeftDownRight => "nesw-resize",
             CursorStyle::ResizeUpRightDownLeft => "nwse-resize",
             CursorStyle::ResizeColumn => "col-resize",
@@ -523,7 +596,9 @@ impl Platform for WebPlatform {
         let read = navigator.clipboard().read();
         let preferences = self.clipboard_image_preferences.borrow().clone();
         self.foreground_executor.spawn(async move {
-            let items = wasm_bindgen_futures::JsFuture::from(read).await.map_err(clipboard_read_rejection_error)?;
+            let items = wasm_bindgen_futures::JsFuture::from(read)
+                .await
+                .map_err(clipboard_read_rejection_error)?;
             let mut entries = Vec::new();
             let mut saw_unsupported_type = false;
             for item in js_sys::Array::from(&items).iter() {
@@ -547,26 +622,24 @@ impl Platform for WebPlatform {
                         }
                         continue;
                     }
-                    let Some(image_type) = ClipboardImageType::parse(type_key, entries.len()) else {
+                    let Some(image_type) = ClipboardImageType::parse(type_key, entries.len())
+                    else {
                         saw_unsupported_type = true;
                         continue;
                     };
                     image_types.push(image_type);
                 }
 
-                let image =
-                    read_preferred_image(image_types, &preferences, async |type_key| match read_clipboard_item_bytes(
-                        &item, type_key,
-                    )
-                    .await
-                    {
+                let image = read_preferred_image(image_types, &preferences, async |type_key| {
+                    match read_clipboard_item_bytes(&item, type_key).await {
                         Ok(bytes) => Some(bytes),
                         Err(error) => {
                             log_clipboard_entry_error(type_key, &error);
                             None
                         }
-                    })
-                    .await;
+                    }
+                })
+                .await;
                 if let Some((entry_index, image)) = image {
                     entries.insert(entry_index, ClipboardEntry::Image(image));
                 }
@@ -592,7 +665,9 @@ impl Platform for WebPlatform {
     }
 
     fn write_credentials(&self, _url: &str, _username: &str, _password: &[u8]) -> Task<Result<()>> {
-        Task::ready(Err(anyhow::anyhow!("credential storage is not available on the web")))
+        Task::ready(Err(anyhow::anyhow!(
+            "credential storage is not available on the web"
+        )))
     }
 
     fn read_credentials(&self, _url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
@@ -600,7 +675,9 @@ impl Platform for WebPlatform {
     }
 
     fn delete_credentials(&self, _url: &str) -> Task<Result<()>> {
-        Task::ready(Err(anyhow::anyhow!("credential storage is not available on the web")))
+        Task::ready(Err(anyhow::anyhow!(
+            "credential storage is not available on the web"
+        )))
     }
 
     fn keyboard_layout(&self) -> Box<dyn PlatformKeyboardLayout> {
@@ -620,23 +697,35 @@ impl Platform for WebPlatform {
 /// would mislead.
 fn clipboard_read_rejection_error(error: JsValue) -> ClipboardReadError {
     match js_error_name(&error).as_deref() {
-        Some("NotAllowedError") | Some("SecurityError") => ClipboardReadError::Denied(js_error_message(&error)),
+        Some("NotAllowedError") | Some("SecurityError") => {
+            ClipboardReadError::Denied(js_error_message(&error))
+        }
         _ => ClipboardReadError::UnsupportedContent,
     }
 }
 
-async fn read_clipboard_item_blob(item: &web_sys::ClipboardItem, type_key: &str) -> Result<web_sys::Blob, JsValue> {
+async fn read_clipboard_item_blob(
+    item: &web_sys::ClipboardItem,
+    type_key: &str,
+) -> Result<web_sys::Blob, JsValue> {
     let blob = wasm_bindgen_futures::JsFuture::from(item.get_type(type_key)).await?;
     Ok(blob.unchecked_into())
 }
 
-async fn read_clipboard_item_text(item: &web_sys::ClipboardItem, type_key: &str) -> Result<String, JsValue> {
+async fn read_clipboard_item_text(
+    item: &web_sys::ClipboardItem,
+    type_key: &str,
+) -> Result<String, JsValue> {
     let blob = read_clipboard_item_blob(item, type_key).await?;
     let text = wasm_bindgen_futures::JsFuture::from(blob.text()).await?;
-    text.as_string().ok_or_else(|| JsValue::from_str("blob text is not a string"))
+    text.as_string()
+        .ok_or_else(|| JsValue::from_str("blob text is not a string"))
 }
 
-async fn read_clipboard_item_bytes(item: &web_sys::ClipboardItem, type_key: &str) -> Result<Vec<u8>, JsValue> {
+async fn read_clipboard_item_bytes(
+    item: &web_sys::ClipboardItem,
+    type_key: &str,
+) -> Result<Vec<u8>, JsValue> {
     let blob = read_clipboard_item_blob(item, type_key).await?;
     read_blob_bytes(&blob).await
 }
@@ -647,7 +736,9 @@ pub(crate) async fn read_blob_bytes(blob: &web_sys::Blob) -> Result<Vec<u8>, JsV
 }
 
 fn js_error_name(error: &JsValue) -> Option<String> {
-    js_sys::Reflect::get(error, &"name".into()).ok().and_then(|name| name.as_string())
+    js_sys::Reflect::get(error, &"name".into())
+        .ok()
+        .and_then(|name| name.as_string())
 }
 
 pub(crate) fn js_error_message(error: &JsValue) -> String {
@@ -659,7 +750,10 @@ pub(crate) fn js_error_message(error: &JsValue) -> String {
 }
 
 fn log_clipboard_entry_error(type_key: &str, error: &JsValue) {
-    log::warn!("failed to read clipboard entry with type {type_key}: {}", js_error_message(error));
+    log::warn!(
+        "failed to read clipboard entry with type {type_key}: {}",
+        js_error_message(error)
+    );
 }
 
 fn cursor_restore_listeners(
@@ -676,11 +770,15 @@ fn cursor_restore_listeners(
         let browser_window = browser_window.clone();
         let cursor_visible = cursor_visible.clone();
         let last_cursor_css = last_cursor_css.clone();
-        handles.push(EventListenerHandle::add(target, event_name, move |_event: JsValue| {
-            if !cursor_visible.replace(true) {
-                set_body_cursor(&browser_window, last_cursor_css.get());
-            }
-        }));
+        handles.push(EventListenerHandle::add(
+            target,
+            event_name,
+            move |_event: JsValue| {
+                if !cursor_visible.replace(true) {
+                    set_body_cursor(&browser_window, last_cursor_css.get());
+                }
+            },
+        ));
     };
 
     let document_target: &web_sys::EventTarget = document.as_ref();
@@ -704,7 +802,9 @@ fn show_graphics_unavailable_message(browser_window: &web_sys::Window, error: &a
     let Ok(message) = document.create_element("p") else {
         return;
     };
-    message.set_text_content(Some(&format!("Failed to initialize browser graphics: {error}")));
+    message.set_text_content(Some(&format!(
+        "Failed to initialize browser graphics: {error}"
+    )));
     body.append_child(&message).ok();
 }
 

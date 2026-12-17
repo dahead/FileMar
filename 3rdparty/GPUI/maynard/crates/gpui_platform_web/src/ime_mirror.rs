@@ -108,7 +108,8 @@ impl ImeMirror {
         // whose font is smaller than 16px; with page zoom disabled the user
         // can never zoom back out, so keep the hidden IME input at 16px.
         style.set_property("font-size", "16px").ok();
-        body.append_child(&element).map_err(|e| anyhow::anyhow!("Failed to append input to body: {e:?}"))?;
+        body.append_child(&element)
+            .map_err(|e| anyhow::anyhow!("Failed to append input to body: {e:?}"))?;
         Self::focus_element(&element);
         // The element must stay focused to receive hardware-key and IME
         // events, but on touch-first devices a focused *editable* element
@@ -144,8 +145,12 @@ impl ImeMirror {
         let element: &web_sys::Element = self.element.as_ref();
         self.element.set_spellcheck(configuration.suggestions);
         let on_off = |enabled: bool| if enabled { "on" } else { "off" };
-        element.set_attribute("autocomplete", on_off(configuration.suggestions)).ok();
-        element.set_attribute("autocorrect", on_off(configuration.autocorrect)).ok();
+        element
+            .set_attribute("autocomplete", on_off(configuration.suggestions))
+            .ok();
+        element
+            .set_attribute("autocorrect", on_off(configuration.autocorrect))
+            .ok();
         element
             .set_attribute(
                 "autocapitalize",
@@ -212,7 +217,10 @@ impl ImeMirror {
     }
 
     pub(crate) fn set_virtual_keyboard_enabled(&self, enabled: bool) {
-        if let Err(error) = self.element.set_attribute("inputmode", if enabled { "text" } else { "none" }) {
+        if let Err(error) = self
+            .element
+            .set_attribute("inputmode", if enabled { "text" } else { "none" })
+        {
             log::warn!("Failed to configure input mode: {error:?}");
         }
     }
@@ -250,7 +258,12 @@ impl ImeMirror {
     pub(crate) fn adopt_element_state(&self) {
         *self.text.borrow_mut() = self.element.value();
         let selection_start = self.selection_start().unwrap_or(0);
-        let selection_end = self.element.selection_end().ok().flatten().unwrap_or(selection_start);
+        let selection_end = self
+            .element
+            .selection_end()
+            .ok()
+            .flatten()
+            .unwrap_or(selection_start);
         self.selection.set((selection_start, selection_end));
     }
 
@@ -286,7 +299,10 @@ impl ImeMirror {
                 sync(&window);
             }
         });
-        window.browser_window.set_timeout_with_callback(closure.unchecked_ref()).ok();
+        window
+            .browser_window
+            .set_timeout_with_callback(closure.unchecked_ref())
+            .ok();
 
         /// Mirrors the text surrounding the selection into the hidden
         /// element.
@@ -326,14 +342,18 @@ impl ImeMirror {
             // an in-progress gesture, e.g. Android's slide-on-backspace
             // growing its selection. The import reconciles the two sides and
             // schedules a fresh sync when it cannot adopt the move.
-            if !mirror.selection_import_rejected.replace(false) && *mirror.text.borrow() == mirror.element.value() {
+            if !mirror.selection_import_rejected.replace(false)
+                && *mirror.text.borrow() == mirror.element.value()
+            {
                 let live_start = mirror.selection_start().unwrap_or(0);
                 let live_end = mirror.element_selection_end().unwrap_or(live_start);
                 if (live_start, live_end) != mirror.selection.get() {
                     return;
                 }
             }
-            let selection = window.with_input_handler(|handler| handler.selected_text_range(false)).flatten();
+            let selection = window
+                .with_input_handler(|handler| handler.selected_text_range(false))
+                .flatten();
             let Some(selection) = selection else {
                 if !mirror.text.borrow().is_empty() {
                     mirror.element.set_value("");
@@ -347,9 +367,16 @@ impl ImeMirror {
             // IME edit gestures (word deletion, autocorrect rewrites), so
             // text outside the range must not be mirrored at all. The IME
             // sees the range's edges as the field's edges.
-            let editable_range = window.with_input_handler(|handler| handler.text_input_editable_range()).flatten();
+            let editable_range = window
+                .with_input_handler(|handler| handler.text_input_editable_range())
+                .flatten();
 
-            if is_consistent(window, &selection.range, editable_range.as_ref(), MIN_EDGE_CHARS) {
+            if is_consistent(
+                window,
+                &selection.range,
+                editable_range.as_ref(),
+                MIN_EDGE_CHARS,
+            ) {
                 return;
             }
 
@@ -358,19 +385,29 @@ impl ImeMirror {
             // tap in a plain textarea. Rewriting the value restarts the IME
             // connection, which desynchronizes the keyboard's word model
             // right when it is about to act on the tapped word.
-            if move_selection_within_window(window, &selection.range, editable_range.as_ref(), MIN_EDGE_CHARS) {
+            if move_selection_within_window(
+                window,
+                &selection.range,
+                editable_range.as_ref(),
+                MIN_EDGE_CHARS,
+            ) {
                 return;
             }
 
-            let mut window_range =
-                selection.range.start.saturating_sub(CONTEXT_CHARS)..selection.range.end + CONTEXT_CHARS;
+            let mut window_range = selection.range.start.saturating_sub(CONTEXT_CHARS)
+                ..selection.range.end + CONTEXT_CHARS;
             if let Some(editable_range) = &editable_range {
                 window_range.start = window_range.start.max(editable_range.start);
-                window_range.end = window_range.end.min(editable_range.end).max(window_range.start);
+                window_range.end = window_range
+                    .end
+                    .min(editable_range.end)
+                    .max(window_range.start);
             }
             let mut adjusted = None;
             let text = window
-                .with_input_handler(|handler| handler.text_for_range(window_range.clone(), &mut adjusted))
+                .with_input_handler(|handler| {
+                    handler.text_for_range(window_range.clone(), &mut adjusted)
+                })
                 .flatten()
                 .unwrap_or_default();
             let window_start = adjusted.unwrap_or(window_range).start;
@@ -386,7 +423,10 @@ impl ImeMirror {
             if mirror.element.selection_start().ok().flatten() != Some(selection_start)
                 || mirror.element.selection_end().ok().flatten() != Some(selection_end)
             {
-                mirror.element.set_selection_range(selection_start, selection_end).ok();
+                mirror
+                    .element
+                    .set_selection_range(selection_start, selection_end)
+                    .ok();
             }
             // Read the selection back rather than trusting the computed
             // values: the browser clamps out-of-bounds positions, and a
@@ -394,7 +434,10 @@ impl ImeMirror {
             // corrupt the next diff.
             let actual_start = mirror.element.selection_start().ok().flatten();
             let actual_end = mirror.element.selection_end().ok().flatten();
-            mirror.selection.set((actual_start.unwrap_or(selection_start), actual_end.unwrap_or(selection_end)));
+            mirror.selection.set((
+                actual_start.unwrap_or(selection_start),
+                actual_end.unwrap_or(selection_end),
+            ));
         }
     }
 }
@@ -453,7 +496,10 @@ fn move_selection_within_window(
     let mut adjusted = None;
     let document_text = window
         .with_input_handler(|handler| {
-            handler.text_for_range(window_start..window_start + stored_length + 1, &mut adjusted)
+            handler.text_for_range(
+                window_start..window_start + stored_length + 1,
+                &mut adjusted,
+            )
         })
         .flatten()
         .unwrap_or_default();
@@ -463,17 +509,23 @@ fn move_selection_within_window(
     if selection_end + min_edge > stored_length && !window_at_right_boundary {
         return false;
     }
-    if !document_text.starts_with(stored_text.as_str()) || document_text_length > stored_length + 1 {
+    if !document_text.starts_with(stored_text.as_str()) || document_text_length > stored_length + 1
+    {
         return false;
     }
 
-    mirror.element.set_selection_range(selection_start as u32, selection_end as u32).ok();
+    mirror
+        .element
+        .set_selection_range(selection_start as u32, selection_end as u32)
+        .ok();
     let actual_start = mirror.element.selection_start().ok().flatten();
     let actual_end = mirror.element.selection_end().ok().flatten();
     if actual_start != Some(selection_start as u32) || actual_end != Some(selection_end as u32) {
         return false;
     }
-    mirror.selection.set((selection_start as u32, selection_end as u32));
+    mirror
+        .selection
+        .set((selection_start as u32, selection_end as u32));
     true
 }
 
@@ -531,7 +583,9 @@ fn is_consistent(
             // by asking for one unit past the stored window.
             let mut adjusted = None;
             window
-                .with_input_handler(|handler| handler.text_for_range(window_end..window_end + 1, &mut adjusted))
+                .with_input_handler(|handler| {
+                    handler.text_for_range(window_end..window_end + 1, &mut adjusted)
+                })
                 .flatten()
                 .unwrap_or_default()
                 .is_empty()
@@ -546,7 +600,10 @@ fn is_consistent(
     let mut adjusted = None;
     let document_text = window
         .with_input_handler(|handler| {
-            handler.text_for_range(app_window_start..app_window_start + stored_length, &mut adjusted)
+            handler.text_for_range(
+                app_window_start..app_window_start + stored_length,
+                &mut adjusted,
+            )
         })
         .flatten()
         .unwrap_or_default();

@@ -17,7 +17,9 @@ pub(crate) struct HeadlessConnection {
 
 impl HeadlessConnection {
     pub(crate) fn new() -> Self {
-        Self { window_lease: Rc::new(()) }
+        Self {
+            window_lease: Rc::new(()),
+        }
     }
 
     pub(crate) fn has_windows(&self) -> bool {
@@ -37,6 +39,9 @@ impl HeadlessConnection {
         _handle: AnyWindowHandle,
         params: WindowParams,
     ) -> anyhow::Result<Box<dyn PlatformWindow>> {
-        Ok(Box::new(HeadlessWindow::new(params, self.window_lease.clone())))
+        Ok(Box::new(HeadlessWindow::new(
+            params,
+            self.window_lease.clone(),
+        )))
     }
 }

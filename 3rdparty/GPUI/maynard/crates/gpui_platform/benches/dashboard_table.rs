@@ -4,9 +4,10 @@
 use std::{borrow::Cow, fmt, time::Duration};
 
 use gpui::{
-    App, BenchAppContext, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement, Modifiers,
-    MouseMoveEvent, ParentElement as _, PlatformInput, Render, ScrollDelta, ScrollEvent, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _, px, rgb, size,
+    App, BenchAppContext, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    Modifiers, MouseMoveEvent, ParentElement as _, PlatformInput, Render, ScrollDelta, ScrollEvent,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
+    prelude::FluentBuilder as _, px, rgb, size,
 };
 
 const WINDOW_WIDTH: f32 = 1280.;
@@ -38,7 +39,12 @@ struct Table {
 
 impl Table {
     fn new(count: usize) -> Self {
-        let names = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Edsger Dijkstra"];
+        let names = [
+            "Ada Lovelace",
+            "Grace Hopper",
+            "Alan Turing",
+            "Edsger Dijkstra",
+        ];
         let statuses = ["Paid", "Pending", "Refunded", "Shipped"];
         let rows = (0..count)
             .map(|index| {
@@ -46,7 +52,11 @@ impl Table {
                 Row {
                     number: format!("#{}", 10_000 + index).into(),
                     customer: name.into(),
-                    initials: name.split(' ').filter_map(|word| word.chars().next()).collect::<String>().into(),
+                    initials: name
+                        .split(' ')
+                        .filter_map(|word| word.chars().next())
+                        .collect::<String>()
+                        .into(),
                     status: statuses[index % statuses.len()].into(),
                     amount: format!("${}.{:02}", 20 + index * 7 % 900, index % 100).into(),
                     progress: (index * 13 % 100) as f32 / 100.,
@@ -54,12 +64,26 @@ impl Table {
                 }
             })
             .collect();
-        Self { rows, renders: 0, clicked: None, sorted: false }
+        Self {
+            rows,
+            renders: 0,
+            clicked: None,
+            sorted: false,
+        }
     }
 }
 
 fn columns(height: f32) -> Div {
-    div().flex().flex_row().items_center().flex_none().w_full().h(px(height)).px(px(16.)).border_b_1().overflow_hidden()
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .flex_none()
+        .w_full()
+        .h(px(height))
+        .px(px(16.))
+        .border_b_1()
+        .overflow_hidden()
 }
 
 fn row(index: usize, row: &Row, cx: &mut Context<Table>) -> impl IntoElement {
@@ -72,7 +96,12 @@ fn row(index: usize, row: &Row, cx: &mut Context<Table>) -> impl IntoElement {
         .border_color(rgb(0xeeeeee))
         .bg(rgb(0xffffff))
         .hover(|style| style.bg(rgb(0xf5f5ff)))
-        .child(div().w(px(120.)).text_color(rgb(0x777777)).child(row.number.clone()))
+        .child(
+            div()
+                .w(px(120.))
+                .text_color(rgb(0x777777))
+                .child(row.number.clone()),
+        )
         .child(
             div()
                 .flex()
@@ -116,10 +145,23 @@ fn row(index: usize, row: &Row, cx: &mut Context<Table>) -> impl IntoElement {
                     .h(px(6.))
                     .rounded(px(3.))
                     .bg(rgb(0xe5e7eb))
-                    .child(div().h_full().w(px(160. * row.progress)).rounded(px(3.)).bg(rgb(0x6366f1))),
+                    .child(
+                        div()
+                            .h_full()
+                            .w(px(160. * row.progress))
+                            .rounded(px(3.))
+                            .bg(rgb(0x6366f1)),
+                    ),
             ),
         )
-        .child(div().flex().flex_1().justify_end().font_weight(FontWeight::SEMIBOLD).child(row.amount.clone()))
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .justify_end()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(row.amount.clone()),
+        )
 }
 
 impl Render for Table {
@@ -149,7 +191,12 @@ impl Render for Table {
                             .bg(rgb(0xf1f5f9))
                             .child("Order  Customer  Status  Progress  Amount"),
                     )
-                    .children(self.rows.iter().enumerate().map(|(index, data)| row(index, data, cx).into_any_element()))
+                    .children(
+                        self.rows
+                            .iter()
+                            .enumerate()
+                            .map(|(index, data)| row(index, data, cx).into_any_element()),
+                    )
                     .when(count == 0, |this| this.child("empty")),
             )
     }
@@ -175,7 +222,13 @@ impl fmt::Display for Scenario {
 fn scenarios() -> Vec<Scenario> {
     [30, 300, 3_000]
         .into_iter()
-        .flat_map(|rows| [Scenario::Refresh(rows), Scenario::Hover(rows), Scenario::Scroll(rows)])
+        .flat_map(|rows| {
+            [
+                Scenario::Refresh(rows),
+                Scenario::Hover(rows),
+                Scenario::Scroll(rows),
+            ]
+        })
         .collect()
 }
 
@@ -185,12 +238,16 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
     let rows = match scenario {
         Scenario::Refresh(rows) | Scenario::Hover(rows) | Scenario::Scroll(rows) => rows,
     };
-    cx.update(|cx: &mut App| cx.text_system().add_fonts(FONTS.iter().map(|font| Cow::Borrowed(*font)).collect()))
-        .expect("failed to load fonts");
+    cx.update(|cx: &mut App| {
+        cx.text_system()
+            .add_fonts(FONTS.iter().map(|font| Cow::Borrowed(*font)).collect())
+    })
+    .expect("failed to load fonts");
 
     let mut window = cx.add_empty_window();
     window.simulate_resize(size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)));
-    let table: Entity<Table> = window.update(|window, cx| window.replace_root(cx, |_, _| Table::new(rows)));
+    let table: Entity<Table> =
+        window.update(|window, cx| window.replace_root(cx, |_, _| Table::new(rows)));
     cx.run_until_idle();
     window.update(|window, _| window.refresh());
     cx.run_until_idle();
@@ -201,7 +258,10 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
         let counts = scene.primitive_counts();
         counts.monochrome_sprites + counts.subpixel_sprites
     });
-    assert!(glyphs > 100, "no text rendered ({glyphs}); real platform text system required");
+    assert!(
+        glyphs > 100,
+        "no text rendered ({glyphs}); real platform text system required"
+    );
 
     let renders_before = window.update(|_, cx| table.read(cx).renders);
     let mut step = 0usize;
@@ -225,7 +285,11 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
         }),
         Scenario::Scroll(_) => cx.bench_renderer(table.clone(), |_, window, cx| {
             step += 1;
-            let direction = if (step / 4).is_multiple_of(2) { -1. } else { 1. };
+            let direction = if (step / 4).is_multiple_of(2) {
+                -1.
+            } else {
+                1.
+            };
             window.dispatch_event(
                 PlatformInput::Scroll(ScrollEvent {
                     position: point(px(400.), px(400.)),
@@ -246,7 +310,10 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
         () => {
             window.update(|window, _| {
                 let scene = window.rendered_scene();
-                format!("{:?}\n{:?}\n{:?}", scene.quads, scene.monochrome_sprites, scene.subpixel_sprites)
+                format!(
+                    "{:?}\n{:?}\n{:?}",
+                    scene.quads, scene.monochrome_sprites, scene.subpixel_sprites
+                )
             })
         };
     }
@@ -254,11 +321,19 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
     window.update(|window, _| window.refresh());
     cx.run_until_idle();
     let rendered = snapshot!();
-    assert!(drawn == rendered, "{scenario}: the last frame differs from a full render");
+    assert!(
+        drawn == rendered,
+        "{scenario}: the last frame differs from a full render"
+    );
     if matches!(scenario, Scenario::Hover(_)) {
         let hovered = gpui::Background::from(gpui::Hsla::from(rgb(0xf5f5ff)));
-        let has_hover =
-            window.update(|window, _| window.rendered_scene().quads.iter().any(|quad| quad.background == hovered));
+        let has_hover = window.update(|window, _| {
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .any(|quad| quad.background == hovered)
+        });
         assert!(has_hover, "no hovered row was painted");
     }
 
@@ -297,7 +372,10 @@ fn table(scenario: &Scenario, cx: &mut BenchAppContext) {
         );
         table.read(cx).clicked
     });
-    assert!(row_under_mouse.is_some(), "{scenario}: clicking a row did nothing");
+    assert!(
+        row_under_mouse.is_some(),
+        "{scenario}: clicking a row did nothing"
+    );
     assert!(step > 0);
     let _ = renders;
 }

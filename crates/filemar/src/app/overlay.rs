@@ -24,7 +24,7 @@ pub(super) fn render(frame: &Frame, p: &'static Palette, cx: &mut Context<Root>)
         Overlay::ConfirmClose(ids, _) => confirm_close_card(frame, ids.len(), p, cx),
     };
     // Tab moves through the overlay's own fields and buttons only.
-    let backdrop = widgets::focus::dialog_keys(div().id("overlay"))
+    let backdrop = widgets::focus::dialog_keys(frame.overlay_trap(), div().id("overlay"))
         .occlude()
         .absolute()
         .inset_0()

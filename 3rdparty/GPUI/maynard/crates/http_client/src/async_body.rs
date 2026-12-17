@@ -94,7 +94,11 @@ pub struct Json<T: Serialize>(pub T);
 
 impl<T: Serialize> From<Json<T>> for AsyncBody {
     fn from(json: Json<T>) -> Self {
-        Self::from_bytes(serde_json::to_vec(&json.0).expect("failed to serialize JSON").into())
+        Self::from_bytes(
+            serde_json::to_vec(&json.0)
+                .expect("failed to serialize JSON")
+                .into(),
+        )
     }
 }
 
@@ -119,7 +123,9 @@ impl futures::AsyncRead for AsyncBody {
             Inner::Empty => Poll::Ready(Ok(0)),
             // Blocking call is over an in-memory buffer
             Inner::Bytes(cursor) => Poll::Ready(cursor.read(buf)),
-            Inner::AsyncReader(async_reader) => AsyncRead::poll_read(async_reader.as_mut(), cx, buf),
+            Inner::AsyncReader(async_reader) => {
+                AsyncRead::poll_read(async_reader.as_mut(), cx, buf)
+            }
         }
     }
 }

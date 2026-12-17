@@ -16,7 +16,11 @@ pub struct Menu {
 impl Menu {
     /// Create a new Menu with the given name
     pub fn new(name: impl Into<SharedString>) -> Self {
-        Self { name: name.into(), items: vec![], disabled: false }
+        Self {
+            name: name.into(),
+            items: vec![],
+            disabled: false,
+        }
     }
 
     /// Set items to be in this menu
@@ -109,16 +113,29 @@ impl MenuItem {
 
     /// Creates a new submenu that is populated by the OS
     pub fn os_submenu(name: impl Into<SharedString>, menu_type: SystemMenuType) -> Self {
-        Self::SystemMenu(OsMenu { name: name.into(), menu_type })
+        Self::SystemMenu(OsMenu {
+            name: name.into(),
+            menu_type,
+        })
     }
 
     /// Creates a new menu item that invokes an action
     pub fn action(name: impl Into<SharedString>, action: impl Action) -> Self {
-        Self::Action { name: name.into(), action: Box::new(action), os_action: None, checked: false, disabled: false }
+        Self::Action {
+            name: name.into(),
+            action: Box::new(action),
+            os_action: None,
+            checked: false,
+            disabled: false,
+        }
     }
 
     /// Creates a new menu item that invokes an action and has an OS action
-    pub fn os_action(name: impl Into<SharedString>, action: impl Action, os_action: OsAction) -> Self {
+    pub fn os_action(
+        name: impl Into<SharedString>,
+        action: impl Action,
+        os_action: OsAction,
+    ) -> Self {
         Self::Action {
             name: name.into(),
             action: Box::new(action),
@@ -200,7 +217,13 @@ impl Clone for MenuItem {
         match self {
             Self::Separator => Self::Separator,
             Self::Submenu(submenu) => Self::Submenu(submenu.clone()),
-            Self::Action { name, action, os_action, checked, disabled } => Self::Action {
+            Self::Action {
+                name,
+                action,
+                os_action,
+                checked,
+                disabled,
+            } => Self::Action {
                 name: name.clone(),
                 action: action.boxed_clone(),
                 os_action: *os_action,
@@ -253,7 +276,10 @@ pub(crate) fn init_app_menus(platform: &dyn Platform, cx: &App) {
     platform.on_validate_app_menu_command(Box::new({
         let cx = cx.to_async();
         move |action| {
-            cx.app.upgrade().map(|app| app.borrow_mut().update(|cx| cx.is_action_available(action))).unwrap_or(false)
+            cx.app
+                .upgrade()
+                .map(|app| app.borrow_mut().update(|cx| cx.is_action_available(action)))
+                .unwrap_or(false)
         }
     }));
 
@@ -274,7 +300,9 @@ mod tests {
     #[gpui::test]
     fn app_menu_snapshot(cx: &App) {
         assert!(cx.get_menus().is_none());
-        cx.set_menus([Menu::new("App").items([MenuItem::action("Toggle", NoAction).checked(true)])]);
+        cx.set_menus(
+            [Menu::new("App").items([MenuItem::action("Toggle", NoAction).checked(true)])],
+        );
         let snapshot = cx.get_menus().unwrap();
         cx.set_menus([]);
         assert!(cx.get_menus().unwrap().is_empty());
@@ -285,7 +313,10 @@ mod tests {
     #[test]
     fn test_menu() {
         let menu = Menu::new("App")
-            .items(vec![crate::MenuItem::action("Action 1", gpui::NoAction), crate::MenuItem::separator()])
+            .items(vec![
+                crate::MenuItem::action("Action 1", gpui::NoAction),
+                crate::MenuItem::separator(),
+            ])
             .disabled(true);
 
         assert_eq!(menu.name.as_ref(), "App");
@@ -303,12 +334,31 @@ mod tests {
             },
             "Test Action"
         );
-        assert!(matches!(item, MenuItem::Action { checked: false, disabled: false, .. }));
+        assert!(matches!(
+            item,
+            MenuItem::Action {
+                checked: false,
+                disabled: false,
+                ..
+            }
+        ));
 
-        assert!(MenuItem::action("Test Action", gpui::NoAction).checked(true).is_checked());
-        assert!(MenuItem::action("Test Action", gpui::NoAction).disabled(true).is_disabled());
+        assert!(
+            MenuItem::action("Test Action", gpui::NoAction)
+                .checked(true)
+                .is_checked()
+        );
+        assert!(
+            MenuItem::action("Test Action", gpui::NoAction)
+                .disabled(true)
+                .is_disabled()
+        );
 
-        let submenu = MenuItem::submenu(super::Menu { name: "Submenu".into(), items: vec![], disabled: true });
+        let submenu = MenuItem::submenu(super::Menu {
+            name: "Submenu".into(),
+            items: vec![],
+            disabled: true,
+        });
         assert_eq!(
             match &submenu {
                 MenuItem::Submenu(menu) => menu.name.as_ref(),

@@ -91,7 +91,12 @@ impl CustomHeaders {
 
 impl PartialEq for CustomHeaders {
     fn eq(&self, other: &Self) -> bool {
-        self.0.len() == other.0.len() && self.0.iter().zip(other.0.iter()).all(|(a, b)| a.0 == b.0 && a.1 == b.1)
+        self.0.len() == other.0.len()
+            && self
+                .0
+                .iter()
+                .zip(other.0.iter())
+                .all(|(a, b)| a.0 == b.0 && a.1 == b.1)
     }
 }
 
@@ -119,7 +124,10 @@ pub trait HttpClient: 'static + Send + Sync {
 
     fn proxy(&self) -> Option<&Url>;
 
-    fn send(&self, req: http::Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>>;
+    fn send(
+        &self,
+        req: http::Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>>;
 
     fn get(
         &self,
@@ -129,7 +137,11 @@ pub trait HttpClient: 'static + Send + Sync {
     ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         let request = Builder::new()
             .uri(uri)
-            .follow_redirects(if follow_redirects { RedirectPolicy::FollowAll } else { RedirectPolicy::NoFollow })
+            .follow_redirects(if follow_redirects {
+                RedirectPolicy::FollowAll
+            } else {
+                RedirectPolicy::NoFollow
+            })
             .body(body);
 
         match request {
@@ -138,9 +150,16 @@ pub trait HttpClient: 'static + Send + Sync {
         }
     }
 
-    fn post_json(&self, uri: &str, body: AsyncBody) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
-        let request =
-            Builder::new().uri(uri).method(Method::POST).header("Content-Type", "application/json").body(body);
+    fn post_json(
+        &self,
+        uri: &str,
+        body: AsyncBody,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+        let request = Builder::new()
+            .uri(uri)
+            .method(Method::POST)
+            .header("Content-Type", "application/json")
+            .body(body);
 
         match request {
             Ok(request) => self.send(request),
@@ -163,12 +182,17 @@ pub struct HttpClientWithProxy {
 impl HttpClientWithProxy {
     /// Returns a new [`HttpClientWithProxy`] with the given proxy URL.
     pub fn new(client: Arc<dyn HttpClient>, proxy_url: Option<String>) -> Self {
-        let proxy_url = proxy_url.and_then(|proxy| proxy.parse().ok()).or_else(read_proxy_from_env);
+        let proxy_url = proxy_url
+            .and_then(|proxy| proxy.parse().ok())
+            .or_else(read_proxy_from_env);
 
         Self::new_url(client, proxy_url)
     }
     pub fn new_url(client: Arc<dyn HttpClient>, proxy_url: Option<Url>) -> Self {
-        Self { client, proxy: proxy_url }
+        Self {
+            client,
+            proxy: proxy_url,
+        }
     }
 }
 
@@ -182,7 +206,10 @@ impl Deref for HttpClientWithProxy {
 }
 
 impl HttpClient for HttpClientWithProxy {
-    fn send(&self, req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         self.client.send(req)
     }
 
@@ -208,16 +235,30 @@ pub struct HttpClientWithUrl {
 
 impl HttpClientWithUrl {
     /// Returns a new [`HttpClientWithUrl`] with the given base URL.
-    pub fn new(client: Arc<dyn HttpClient>, base_url: impl Into<String>, proxy_url: Option<String>) -> Self {
+    pub fn new(
+        client: Arc<dyn HttpClient>,
+        base_url: impl Into<String>,
+        proxy_url: Option<String>,
+    ) -> Self {
         let client = HttpClientWithProxy::new(client, proxy_url);
 
-        Self { base_url: Mutex::new(base_url.into()), client }
+        Self {
+            base_url: Mutex::new(base_url.into()),
+            client,
+        }
     }
 
-    pub fn new_url(client: Arc<dyn HttpClient>, base_url: impl Into<String>, proxy_url: Option<Url>) -> Self {
+    pub fn new_url(
+        client: Arc<dyn HttpClient>,
+        base_url: impl Into<String>,
+        proxy_url: Option<Url>,
+    ) -> Self {
         let client = HttpClientWithProxy::new_url(client, proxy_url);
 
-        Self { base_url: Mutex::new(base_url.into()), client }
+        Self {
+            base_url: Mutex::new(base_url.into()),
+            client,
+        }
     }
 
     /// Returns the base URL.
@@ -246,7 +287,10 @@ impl HttpClientWithUrl {
             other => other,
         };
 
-        Ok(Url::parse_with_params(&format!("{}{}", base_api_url, path), query)?)
+        Ok(Url::parse_with_params(
+            &format!("{}{}", base_api_url, path),
+            query,
+        )?)
     }
 
     /// Builds a Zed Cloud URL using the given path.
@@ -285,7 +329,10 @@ impl HttpClientWithUrl {
             other => other,
         };
 
-        Ok(Url::parse_with_params(&format!("{}{}", base_api_url, path), query)?)
+        Ok(Url::parse_with_params(
+            &format!("{}{}", base_api_url, path),
+            query,
+        )?)
     }
 }
 
@@ -299,7 +346,10 @@ impl Deref for HttpClientWithUrl {
 }
 
 impl HttpClient for HttpClientWithUrl {
-    fn send(&self, req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         self.client.send(req)
     }
 
@@ -318,9 +368,19 @@ impl HttpClient for HttpClientWithUrl {
 }
 
 pub fn read_proxy_from_env() -> Option<Url> {
-    const ENV_VARS: &[&str] = &["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
+    const ENV_VARS: &[&str] = &[
+        "ALL_PROXY",
+        "all_proxy",
+        "HTTPS_PROXY",
+        "https_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+    ];
 
-    ENV_VARS.iter().find_map(|var| std::env::var(var).ok()).and_then(|env| env.parse().ok())
+    ENV_VARS
+        .iter()
+        .find_map(|var| std::env::var(var).ok())
+        .and_then(|env| env.parse().ok())
 }
 
 pub fn read_no_proxy_from_env() -> Option<String> {
@@ -338,10 +398,16 @@ impl BlockedHttpClient {
 }
 
 impl HttpClient for BlockedHttpClient {
-    fn send(&self, _req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        _req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         Box::pin(async {
-            Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "BlockedHttpClient disallowed request")
-                .into())
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "BlockedHttpClient disallowed request",
+            )
+            .into())
         })
     }
 
@@ -360,8 +426,12 @@ impl HttpClient for BlockedHttpClient {
 }
 
 #[cfg(feature = "test-support")]
-type FakeHttpHandler =
-    Arc<dyn Fn(Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> + Send + Sync + 'static>;
+type FakeHttpHandler = Arc<
+    dyn Fn(Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>>
+        + Send
+        + Sync
+        + 'static,
+>;
 
 #[cfg(feature = "test-support")]
 pub struct FakeHttpClient {
@@ -390,12 +460,22 @@ impl FakeHttpClient {
 
     pub fn with_404_response() -> Arc<HttpClientWithUrl> {
         log::warn!("Using fake HTTP client with 404 response");
-        Self::create(|_| async move { Ok(Response::builder().status(404).body(Default::default()).unwrap()) })
+        Self::create(|_| async move {
+            Ok(Response::builder()
+                .status(404)
+                .body(Default::default())
+                .unwrap())
+        })
     }
 
     pub fn with_200_response() -> Arc<HttpClientWithUrl> {
         log::warn!("Using fake HTTP client with 200 response");
-        Self::create(|_| async move { Ok(Response::builder().status(200).body(Default::default()).unwrap()) })
+        Self::create(|_| async move {
+            Ok(Response::builder()
+                .status(200)
+                .body(Default::default())
+                .unwrap())
+        })
     }
 
     pub fn replace_handler<Fut, F>(&self, new_handler: F)
@@ -405,7 +485,9 @@ impl FakeHttpClient {
     {
         let mut handler = self.handler.lock();
         let old_handler = handler.take().unwrap();
-        *handler = Some(Arc::new(move |req| Box::pin(new_handler(old_handler.clone(), req))));
+        *handler = Some(Arc::new(move |req| {
+            Box::pin(new_handler(old_handler.clone(), req))
+        }));
     }
 }
 
@@ -418,7 +500,10 @@ impl fmt::Debug for FakeHttpClient {
 
 #[cfg(feature = "test-support")]
 impl HttpClient for FakeHttpClient {
-    fn send(&self, req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         ((self.handler.lock().as_ref().unwrap())(req)) as _
     }
 

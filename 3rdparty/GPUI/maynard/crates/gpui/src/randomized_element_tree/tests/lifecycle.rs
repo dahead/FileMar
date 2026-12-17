@@ -94,7 +94,12 @@ impl Driver {
         });
         let root = window.root(cx).unwrap();
         let child = root.read_with(cx, |root, _| root.child.as_ref().unwrap().downgrade());
-        Self { window: window.into(), root, child, log }
+        Self {
+            window: window.into(),
+            root,
+            child,
+            log,
+        }
     }
 
     fn schedule(&self, cx: &mut TestAppContext) {
@@ -130,7 +135,10 @@ impl Driver {
 fn first_frame_and_listener_lifetime(cx: &mut TestAppContext) {
     use Event::*;
     let mut reference = cx.new_app();
-    let mut drivers = [(Driver::new(cx), cx), (Driver::new(&mut reference), &mut reference)];
+    let mut drivers = [
+        (Driver::new(cx), cx),
+        (Driver::new(&mut reference), &mut reference),
+    ];
     let mut expected = vec![Deferred, InWindow];
     for (driver, app) in &mut drivers {
         driver.schedule(app);
@@ -143,7 +151,10 @@ fn first_frame_and_listener_lifetime(cx: &mut TestAppContext) {
         expected.extend([Leaf(revision), Parent(parent)]);
         let [actual, fresh] = [0, 1].map(|i| {
             let (driver, app) = &mut drivers[i];
-            let old = driver.child.read_with(*app, |leaf, _| leaf.listener.clone()).unwrap();
+            let old = driver
+                .child
+                .read_with(*app, |leaf, _| leaf.listener.clone())
+                .unwrap();
             assert!(old.upgrade().is_some());
             match step {
                 1 => {
@@ -176,7 +187,10 @@ fn first_frame_and_listener_lifetime(cx: &mut TestAppContext) {
         assert_eq!(actual, fresh, "first observable frame at step {step}");
     }
     for (driver, app) in drivers {
-        let last = driver.child.read_with(app, |leaf, _| leaf.listener.clone()).unwrap();
+        let last = driver
+            .child
+            .read_with(app, |leaf, _| leaf.listener.clone())
+            .unwrap();
         driver.root.update(app, |root, cx| {
             root.child.take();
             cx.notify();
@@ -186,7 +200,8 @@ fn first_frame_and_listener_lifetime(cx: &mut TestAppContext) {
         assert!(last.upgrade().is_none());
         driver.dispatch(app);
         assert_eq!(*driver.log.borrow(), expected);
-        app.update_window(driver.window, |_, window, _| window.remove_window()).unwrap();
+        app.update_window(driver.window, |_, window, _| window.remove_window())
+            .unwrap();
     }
     reference.quit();
 }
@@ -207,7 +222,12 @@ impl Render for Retry {
                         .on_click(|_, _, _| {})
                         .child(deferred(div().size(px(8.)).bg(crate::rgb(0xff0000))))
                         .into_any_element();
-                    element.prepaint_as_root(point(px(x), px(0.)), size(px(20.), px(20.)).into(), window, cx);
+                    element.prepaint_as_root(
+                        point(px(x), px(0.)),
+                        size(px(20.), px(20.)).into(),
+                        window,
+                        cx,
+                    );
                     element
                 };
                 if retry {
@@ -250,10 +270,13 @@ fn rejected_prepaint_leaves_only_committed_output(cx: &mut TestAppContext) {
         })
         .unwrap();
         assert_eq!(
-            cx.update_window(window, |_, window, _| SceneSnapshot::from_window(window).element_ids).unwrap(),
+            cx.update_window(window, |_, window, _| SceneSnapshot::from_window(window)
+                .element_ids)
+                .unwrap(),
             BTreeSet::from([2])
         );
-        cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
+        cx.update_window(window, |_, window, _| window.remove_window())
+            .unwrap();
         frame
     });
     assert!(!direct.1.is_empty() && !direct.0.quads.is_empty());

@@ -3,7 +3,10 @@
 #[path = "example_support/fonts.rs"]
 mod example_support;
 
-use gpui::{App, Bounds, Context, TextOverflow, Window, WindowBounds, WindowOptions, div, prelude::*, px, size};
+use gpui::{
+    App, Bounds, Context, TextOverflow, Window, WindowBounds, WindowOptions, div, prelude::*, px,
+    size,
+};
 use gpui_platform::application;
 
 struct HelloWorld {}
@@ -37,7 +40,14 @@ impl Render for HelloWorld {
                             .text_ellipsis()
                             .child("longer text in flex 1"),
                     )
-                    .child(div().flex().border_1().border_color(gpui::red()).text_ellipsis().child("short flex"))
+                    .child(
+                        div()
+                            .flex()
+                            .border_1()
+                            .border_color(gpui::red())
+                            .text_ellipsis()
+                            .child("short flex"),
+                    )
                     .child(
                         div()
                             .overflow_hidden()
@@ -110,7 +120,10 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(800.0), px(600.0)), cx);
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |_, cx| cx.new(|_| HelloWorld {}),
         )
         .detach_and_log_err(cx);

@@ -3,7 +3,8 @@
 //! for hue, saturation, lightness, red, green, blue and the hex code), OK and Cancel, "Select…" to pick a color from
 //! the screen (only where the platform can, see [`gpui::App::pick_screen_color`]), and the new color above the
 //! current one. The host shows the dialog's entity where it likes (usually centered over a dimmed window), gives it
-//! the keyboard focus and listens for [`ColorDialogEvent`]. Colors, sizes and texts come from the host
+//! the keyboard focus and listens for [`ColorDialogEvent`]; the dialog is a `gpui_focus::FocusTrap`, so Tab moves
+//! through its fields and buttons and never leaves it. Colors, sizes and texts come from the host
 //! ([`ColorDialogTheme`], [`ColorDialogTexts`]).
 
 mod color;
@@ -13,11 +14,13 @@ pub use color::{Channel, ColorState, Hsl, Rgb8};
 pub use honeycomb::{Honeycomb, Swatch};
 
 use gpui::{
-    App, Background, Bounds, Context, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PathBuilder, Pixels,
-    Point, Render, Rgba, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    App, Background, Bounds, Context, EventEmitter, FocusHandle, Focusable, Hsla,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, PathBuilder, Pixels, Point, Render, Rgba,
+    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
     fill, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, quad, size,
 };
+use gpui_focus::FocusTrap;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -261,9 +264,15 @@ impl ButtonFocus {
     }
 
     fn any_focused(&self, window: &Window) -> bool {
-        [&self.standard, &self.custom, &self.ok, &self.cancel, &self.pick]
-            .into_iter()
-            .any(|handle| handle.is_focused(window))
+        [
+            &self.standard,
+            &self.custom,
+            &self.ok,
+            &self.cancel,
+            &self.pick,
+        ]
+        .into_iter()
+        .any(|handle| handle.is_focused(window))
     }
 }
 
@@ -287,7 +296,9 @@ const BUTTON_HEIGHT: f32 = 26.0;
 const WHEEL_STEP: f32 = 24.0;
 
 /// The hues at the edges of the spectrum's six parts.
-const HUES: [u32; 7] = [0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF, 0xFF0000];
+const HUES: [u32; 7] = [
+    0xFF0000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF, 0xFF0000,
+];
 
 pub struct ColorDialog {
     /// The color the dialog started with.
@@ -297,7 +308,8 @@ pub struct ColorDialog {
     theme: ColorDialogTheme,
     texts: ColorDialogTexts,
     honeycomb: Honeycomb,
-    focus: FocusHandle,
+    /// The dialog's element: Tab and Shift+Tab move through its fields and buttons, never out of it.
+    trap: FocusTrap,
     fields: FieldFocus,
     buttons: ButtonFocus,
     draft: Option<Draft>,
@@ -315,17 +327,32 @@ impl EventEmitter<ColorDialogEvent> for ColorDialog {}
 
 impl Focusable for ColorDialog {
     fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
+        self.trap.focus_handle().clone()
     }
 }
 
 impl ColorDialog {
     /// A dialog starting at `current`: on the standard page when that is a standard color, else on the custom page.
-    pub fn new(current: Rgb8, theme: ColorDialogTheme, texts: ColorDialogTexts, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        current: Rgb8,
+        theme: ColorDialogTheme,
+        texts: ColorDialogTexts,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let honeycomb = Honeycomb::new();
-        let tab = if honeycomb.cell_of(current).is_some() { DialogTab::Standard } else { DialogTab::Custom };
+        let tab = if honeycomb.cell_of(current).is_some() {
+            DialogTab::Standard
+        } else {
+            DialogTab::Custom
+        };
         let stop = || cx.focus_handle().tab_stop(true);
-        let buttons = ButtonFocus { standard: stop(), custom: stop(), ok: stop(), cancel: stop(), pick: stop() };
+        let buttons = ButtonFocus {
+            standard: stop(),
+            custom: stop(),
+            ok: stop(),
+            cancel: stop(),
+            pick: stop(),
+        };
         let can_pick = cx.can_pick_screen_color();
         cx.spawn(async move |this, cx| {
             if can_pick.await.unwrap_or(false) {
@@ -337,7 +364,10 @@ impl ColorDialog {
             }
         })
         .detach();
-        let fields = FieldFocus { channels: std::array::from_fn(|_| stop()), hex: stop() };
+        let fields = FieldFocus {
+            channels: std::array::from_fn(|_| stop()),
+            hex: stop(),
+        };
         Self {
             current,
             state: ColorState::new(current),
@@ -345,7 +375,7 @@ impl ColorDialog {
             theme,
             texts,
             honeycomb,
-            focus: cx.focus_handle(),
+            trap: FocusTrap::new(cx),
             fields,
             buttons,
             draft: None,
@@ -428,36 +458,25 @@ impl ColorDialog {
                 cx.stop_propagation();
                 self.choose(cx);
             }
-            "tab" => {
-                cx.stop_propagation();
-                self.cycle(modifiers.shift, window, cx);
-            }
             _ => {}
-        }
-    }
-
-    /// Moves the focus to the next (`backwards`: previous) field or button of the dialog, never out of it.
-    fn cycle(&self, backwards: bool, window: &mut Window, cx: &mut App) {
-        // GPUI's Tab order covers the whole window: walk on until the focus is inside the dialog again.
-        for _ in 0..512 {
-            if backwards {
-                window.focus_prev(cx);
-            } else {
-                window.focus_next(cx);
-            }
-            if self.focus.contains_focused(window, cx) && !self.focus.is_focused(window) {
-                return;
-            }
         }
     }
 
     /// The draft of `field`, started from the field's text when another field (or none) had one.
     fn draft_of(&mut self, field: Field) -> &mut Draft {
-        if self.draft.as_ref().is_some_and(|draft| draft.field != field) {
+        if self
+            .draft
+            .as_ref()
+            .is_some_and(|draft| draft.field != field)
+        {
             self.draft = None;
         }
         let state = &self.state;
-        self.draft.get_or_insert_with(|| Draft { field, text: field.text(state), fresh: true })
+        self.draft.get_or_insert_with(|| Draft {
+            field,
+            text: field.text(state),
+            fresh: true,
+        })
     }
 
     fn field_key(&mut self, field: Field, event: &KeyDownEvent, cx: &mut Context<Self>) {
@@ -482,7 +501,9 @@ impl ColorDialog {
         }
         let typed = keystroke.key_char.as_deref().and_then(|text| {
             let mut characters = text.chars();
-            characters.next().filter(|character| characters.next().is_none() && field.accepts(*character))
+            characters
+                .next()
+                .filter(|character| characters.next().is_none() && field.accepts(*character))
         });
         let draft = self.draft_of(field);
         if keystroke.key == "backspace" {
@@ -556,7 +577,11 @@ impl ColorDialog {
 
     fn honeycomb_click(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
         let origin = self.honeycomb_bounds.get().origin;
-        let Some(color) = self.honeycomb.cell_at(event.position - origin).map(|cell| cell.color) else {
+        let Some(color) = self
+            .honeycomb
+            .cell_at(event.position - origin)
+            .map(|cell| cell.color)
+        else {
             return;
         };
         self.change(|state| state.set_rgb(color), cx);
@@ -566,11 +591,25 @@ impl ColorDialog {
     }
 
     /// A text button; `primary` fills it with the accent.
-    fn button(&self, button: Button, label: SharedString, primary: bool, window: &Window) -> gpui::Stateful<gpui::Div> {
+    fn button(
+        &self,
+        button: Button,
+        label: SharedString,
+        primary: bool,
+        window: &Window,
+    ) -> gpui::Stateful<gpui::Div> {
         let theme = &self.theme;
         let handle = self.buttons.of(button);
-        let (background, text) = if primary { (theme.accent, theme.on_accent) } else { (theme.button, theme.text) };
-        let hover = if primary { mix(theme.accent, theme.text, 0.15) } else { theme.hover };
+        let (background, text) = if primary {
+            (theme.accent, theme.on_accent)
+        } else {
+            (theme.button, theme.text)
+        };
+        let hover = if primary {
+            mix(theme.accent, theme.text, 0.15)
+        } else {
+            theme.hover
+        };
         div()
             .id(SharedString::from(format!("color-button-{button:?}")))
             .track_focus(handle)
@@ -583,12 +622,21 @@ impl ColorDialog {
             .bg(background)
             .text_color(text)
             .border_1()
-            .border_color(if handle.is_focused(window) { theme.text } else { mix(background, theme.border, 0.6) })
+            .border_color(if handle.is_focused(window) {
+                theme.text
+            } else {
+                mix(background, theme.border, 0.6)
+            })
             .hover(move |style| style.bg(hover))
             .child(label)
     }
 
-    fn tab_header(&self, tab: DialogTab, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tab_header(
+        &self,
+        tab: DialogTab,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = &self.theme;
         let active = self.tab == tab;
         let label = match tab {
@@ -605,7 +653,12 @@ impl ColorDialog {
             .mb(px(-1.0))
             .rounded_t(theme.radius)
             .border_1()
-            .when(active, |header| header.bg(theme.panel).border_color(theme.border).border_b_0())
+            .when(active, |header| {
+                header
+                    .bg(theme.panel)
+                    .border_color(theme.border)
+                    .border_b_0()
+            })
             .when(!active, |header| {
                 header
                     .border_color(gpui::transparent_black())
@@ -629,23 +682,46 @@ impl ColorDialog {
             move |bounds, _, _| slot.set(bounds),
             move |bounds, (), window, _| {
                 for cell in &cells {
-                    let moved = Swatch { center: bounds.origin + cell.center, ..*cell };
+                    let moved = Swatch {
+                        center: bounds.origin + cell.center,
+                        ..*cell
+                    };
                     let corners = moved.corners(cell.radius * 0.94);
                     paint_polygon(&corners, None, cell.color.to_rgba(), window);
                 }
                 if let Some(cell) = selected {
-                    let moved = Swatch { center: bounds.origin + cell.center, ..cell };
-                    paint_polygon(&moved.corners(cell.radius + px(1.0)), Some(px(3.0)), gpui::rgb(0x000000), window);
-                    paint_polygon(&moved.corners(cell.radius + px(1.0)), Some(px(1.25)), gpui::rgb(0xFFFFFF), window);
+                    let moved = Swatch {
+                        center: bounds.origin + cell.center,
+                        ..cell
+                    };
+                    paint_polygon(
+                        &moved.corners(cell.radius + px(1.0)),
+                        Some(px(3.0)),
+                        gpui::rgb(0x000000),
+                        window,
+                    );
+                    paint_polygon(
+                        &moved.corners(cell.radius + px(1.0)),
+                        Some(px(1.25)),
+                        gpui::rgb(0xFFFFFF),
+                        window,
+                    );
                 }
             },
         )
         .size_full();
         let size = self.honeycomb.size();
-        div().id("color-honeycomb").mx_auto().mt(px(4.0)).w(size.width).h(size.height).child(drawing).on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, event: &MouseDownEvent, _, cx| this.honeycomb_click(event, cx)),
-        )
+        div()
+            .id("color-honeycomb")
+            .mx_auto()
+            .mt(px(4.0))
+            .w(size.width)
+            .h(size.height)
+            .child(drawing)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| this.honeycomb_click(event, cx)),
+            )
     }
 
     fn custom_page(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -715,7 +791,11 @@ impl ColorDialog {
                         cx,
                     ))
                     .child(self.field_group(
-                        &[Field::Channel(Channel::Red), Field::Channel(Channel::Green), Field::Channel(Channel::Blue)],
+                        &[
+                            Field::Channel(Channel::Red),
+                            Field::Channel(Channel::Green),
+                            Field::Channel(Channel::Blue),
+                        ],
                         window,
                         cx,
                     )),
@@ -728,21 +808,38 @@ impl ColorDialog {
             Field::Channel(channel) => self.texts.channel(channel),
             Field::Hex => "#".into(),
         };
-        let labels =
-            div().flex().flex_col().gap(px(6.0)).text_color(self.theme.text_secondary).children(
-                fields.iter().map(|field| div().flex().items_center().h(px(FIELD_HEIGHT)).child(label(*field))),
-            );
-        let inputs = div().flex().flex_col().gap(px(6.0)).children(fields.iter().map(|field| {
-            let width = match field {
-                Field::Channel(_) => FIELD_WIDTH,
-                Field::Hex => FIELD_WIDTH + 16.0,
-            };
-            self.field(*field, window, cx).w(px(width))
-        }));
+        let labels = div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .text_color(self.theme.text_secondary)
+            .children(fields.iter().map(|field| {
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(FIELD_HEIGHT))
+                    .child(label(*field))
+            }));
+        let inputs = div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .children(fields.iter().map(|field| {
+                let width = match field {
+                    Field::Channel(_) => FIELD_WIDTH,
+                    Field::Hex => FIELD_WIDTH + 16.0,
+                };
+                self.field(*field, window, cx).w(px(width))
+            }));
         div().flex().gap(px(6.0)).child(labels).child(inputs)
     }
 
-    fn field(&self, field: Field, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    fn field(
+        &self,
+        field: Field,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
         let theme = &self.theme;
         let handle = self.fields.of(field).clone();
         let focused = handle.is_focused(window);
@@ -763,12 +860,26 @@ impl ColorDialog {
             .bg(theme.field)
             .border_1()
             .border_color(if focused { theme.accent } else { theme.border })
-            .child(div().flex().flex_1().items_center().overflow_hidden().child(text).children(caret))
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| window.focus(&focus, cx))
-            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| this.field_key(field, event, cx)));
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(text)
+                    .children(caret),
+            )
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                window.focus(&focus, cx)
+            })
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                this.field_key(field, event, cx)
+            }));
         match field {
             Field::Channel(channel) => element
-                .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| this.field_wheel(channel, event, cx)))
+                .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
+                    this.field_wheel(channel, event, cx)
+                }))
                 .child(self.spin_buttons(channel, cx)),
             Field::Hex => element,
         }
@@ -788,8 +899,11 @@ impl ColorDialog {
                     move |style| style.bg(hover)
                 })
                 .child(
-                    canvas(|_, _, _| (), move |bounds, (), window, _| paint_arrow(bounds, up, color, window))
-                        .size_full(),
+                    canvas(
+                        |_, _, _| (),
+                        move |bounds, (), window, _| paint_arrow(bounds, up, color, window),
+                    )
+                    .size_full(),
                 )
                 .on_mouse_down(
                     MouseButton::Left,
@@ -811,7 +925,13 @@ impl ColorDialog {
 
     fn preview(&self) -> impl IntoElement {
         let theme = &self.theme;
-        let label = |text: SharedString| div().w_full().text_center().text_color(theme.text_secondary).child(text);
+        let label = |text: SharedString| {
+            div()
+                .w_full()
+                .text_center()
+                .text_color(theme.text_secondary)
+                .child(text)
+        };
         div()
             .flex()
             .flex_col()
@@ -839,7 +959,13 @@ impl ColorDialog {
             .size(px(24.0))
             .rounded(theme.radius)
             .hover(move |style| style.bg(hover))
-            .child(canvas(|_, _, _| (), move |bounds, (), window, _| paint_cross(bounds, color, window)).size_full())
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, _| paint_cross(bounds, color, window),
+                )
+                .size_full(),
+            )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
     }
@@ -853,7 +979,9 @@ impl ColorDialog {
                 let moved = view.clone();
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
                     if phase.capture() {
-                        moved.update(cx, |this, cx| this.drag_to(event.position, cx)).ok();
+                        moved
+                            .update(cx, |this, cx| this.drag_to(event.position, cx))
+                            .ok();
                     }
                 });
                 let released = view;
@@ -892,10 +1020,9 @@ impl Render for ColorDialog {
                 .mt(px(8.0))
                 .on_click(cx.listener(|this, _, _, cx| this.pick_from_screen(cx)))
         });
-        div()
-            .id("color-dialog")
+        self.trap
+            .around(div().id("color-dialog"))
             .key_context("ColorDialog")
-            .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .relative()
             .flex()
@@ -909,13 +1036,19 @@ impl Render for ColorDialog {
             .shadow_lg()
             .text_color(theme.text)
             .text_size(theme.font_size)
-            .when(self.drag.is_some(), |dialog| dialog.child(self.drag_tracker(cx)))
+            .when(self.drag.is_some(), |dialog| {
+                dialog.child(self.drag_tracker(cx))
+            })
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().text_size(theme.title_size).child(self.texts.title.clone()))
+                    .child(
+                        div()
+                            .text_size(theme.title_size)
+                            .child(self.texts.title.clone()),
+                    )
                     .child(self.close_button(cx)),
             )
             .child(
@@ -945,7 +1078,11 @@ impl Render for ColorDialog {
                                     .border_1()
                                     .border_color(theme.border)
                                     .rounded(theme.radius)
-                                    .child(div().text_color(theme.text_secondary).child(self.texts.colors.clone()))
+                                    .child(
+                                        div()
+                                            .text_color(theme.text_secondary)
+                                            .child(self.texts.colors.clone()),
+                                    )
                                     .child(page),
                             ),
                     )
@@ -969,11 +1106,21 @@ impl Render for ColorDialog {
 /// `left` mixed with `right` by `amount` (0: all `left`).
 fn mix(left: Rgba, right: Rgba, amount: f32) -> Rgba {
     let blend = |from: f32, to: f32| from + (to - from) * amount;
-    Rgba { r: blend(left.r, right.r), g: blend(left.g, right.g), b: blend(left.b, right.b), a: blend(left.a, right.a) }
+    Rgba {
+        r: blend(left.r, right.r),
+        g: blend(left.g, right.g),
+        b: blend(left.b, right.b),
+        a: blend(left.a, right.a),
+    }
 }
 
 /// Fills the polygon through `corners`, or with `stroke` draws its outline that wide.
-fn paint_polygon(corners: &[Point<Pixels>], stroke: Option<Pixels>, color: impl Into<Hsla>, window: &mut Window) {
+fn paint_polygon(
+    corners: &[Point<Pixels>],
+    stroke: Option<Pixels>,
+    color: impl Into<Hsla>,
+    window: &mut Window,
+) {
     let Some((first, rest)) = corners.split_first() else {
         return;
     };
@@ -1001,11 +1148,21 @@ fn paint_spectrum(bounds: Bounds<Pixels>, hsl: Hsl, window: &mut Window) {
             linear_color_stop(gpui::rgb(pair[0]), 0.0),
             linear_color_stop(gpui::rgb(pair[1]), 1.0),
         );
-        window.paint_quad(fill(Bounds::new(origin, size(part, bounds.size.height)), gradient));
+        window.paint_quad(fill(
+            Bounds::new(origin, size(part, bounds.size.height)),
+            gradient,
+        ));
     }
     let gray = gpui::rgb(0x808080);
     let fade = Rgba { a: 0.0, ..gray };
-    window.paint_quad(fill(bounds, linear_gradient(180.0, linear_color_stop(fade, 0.0), linear_color_stop(gray, 1.0))));
+    window.paint_quad(fill(
+        bounds,
+        linear_gradient(
+            180.0,
+            linear_color_stop(fade, 0.0),
+            linear_color_stop(gray, 1.0),
+        ),
+    ));
     let at = point(
         bounds.origin.x + bounds.size.width * (hsl.hue / 360.0),
         bounds.origin.y + bounds.size.height * (1.0 - hsl.saturation),
@@ -1017,7 +1174,10 @@ fn paint_spectrum(bounds: Bounds<Pixels>, hsl: Hsl, window: &mut Window) {
 fn paint_ring(center: Point<Pixels>, radius: Pixels, window: &mut Window) {
     for (grow, color) in [(px(1.0), 0x000000), (px(0.0), 0xFFFFFF)] {
         let outer = radius + grow;
-        let bounds = Bounds::new(point(center.x - outer, center.y - outer), size(outer * 2.0, outer * 2.0));
+        let bounds = Bounds::new(
+            point(center.x - outer, center.y - outer),
+            size(outer * 2.0, outer * 2.0),
+        );
         window.paint_quad(quad(
             bounds,
             outer,
@@ -1033,21 +1193,38 @@ fn paint_ring(center: Point<Pixels>, radius: Pixels, window: &mut Window) {
 /// pointing at `hsl`'s lightness from the right.
 fn paint_lightness_bar(bounds: Bounds<Pixels>, hsl: Hsl, marker: Rgba, window: &mut Window) {
     let bar = Bounds::new(bounds.origin, size(px(BAR_WIDTH), bounds.size.height));
-    let pure = Hsl { lightness: 0.5, ..hsl }.to_rgb().to_rgba();
+    let pure = Hsl {
+        lightness: 0.5,
+        ..hsl
+    }
+    .to_rgb()
+    .to_rgba();
     let half = size(bar.size.width, bar.size.height / 2.0);
     let white = gpui::rgb(0xFFFFFF);
     let black = gpui::rgb(0x000000);
     window.paint_quad(fill(
         Bounds::new(bar.origin, half),
-        linear_gradient(180.0, linear_color_stop(white, 0.0), linear_color_stop(pure, 1.0)),
+        linear_gradient(
+            180.0,
+            linear_color_stop(white, 0.0),
+            linear_color_stop(pure, 1.0),
+        ),
     ));
     window.paint_quad(fill(
         Bounds::new(point(bar.origin.x, bar.origin.y + half.height), half),
-        linear_gradient(180.0, linear_color_stop(pure, 0.0), linear_color_stop(black, 1.0)),
+        linear_gradient(
+            180.0,
+            linear_color_stop(pure, 0.0),
+            linear_color_stop(black, 1.0),
+        ),
     ));
     let y = bar.origin.y + bar.size.height * (1.0 - hsl.lightness);
     let tip = bar.origin.x + bar.size.width + px(2.0);
-    let corners = [point(tip, y), point(tip + px(7.0), y - px(5.0)), point(tip + px(7.0), y + px(5.0))];
+    let corners = [
+        point(tip, y),
+        point(tip + px(7.0), y - px(5.0)),
+        point(tip + px(7.0), y + px(5.0)),
+    ];
     paint_polygon(&corners, Some(px(1.0)), marker, window);
 }
 
@@ -1055,9 +1232,17 @@ fn paint_lightness_bar(bounds: Bounds<Pixels>, hsl: Hsl, marker: Rgba, window: &
 fn paint_arrow(bounds: Bounds<Pixels>, up: bool, color: Rgba, window: &mut Window) {
     let center = bounds.center();
     let (half, height) = (px(3.5), px(2.0));
-    let (tip, base) = if up { (center.y - height, center.y + height) } else { (center.y + height, center.y - height) };
+    let (tip, base) = if up {
+        (center.y - height, center.y + height)
+    } else {
+        (center.y + height, center.y - height)
+    };
     paint_polygon(
-        &[point(center.x, tip), point(center.x + half, base), point(center.x - half, base)],
+        &[
+            point(center.x, tip),
+            point(center.x + half, base),
+            point(center.x - half, base),
+        ],
         None,
         color,
         window,
@@ -1069,8 +1254,14 @@ fn paint_cross(bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
     let center = bounds.center();
     let arm = px(5.0);
     for (from, to) in [
-        (point(center.x - arm, center.y - arm), point(center.x + arm, center.y + arm)),
-        (point(center.x - arm, center.y + arm), point(center.x + arm, center.y - arm)),
+        (
+            point(center.x - arm, center.y - arm),
+            point(center.x + arm, center.y + arm),
+        ),
+        (
+            point(center.x - arm, center.y + arm),
+            point(center.x + arm, center.y - arm),
+        ),
     ] {
         let mut builder = PathBuilder::stroke(px(1.25));
         builder.move_to(from);

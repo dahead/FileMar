@@ -5,8 +5,9 @@ use super::axes::ScrollAxes;
 use super::bar::{Scrollbar, ScrollbarColors};
 use super::reveal::Reveal;
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, InteractiveElement, Interactivity, IntoElement, ParentElement, RenderOnce,
-    ScrollHandle, Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
+    AnyElement, App, Axis, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
+    ParentElement, RenderOnce, ScrollHandle, Stateful, StatefulInteractiveElement, StyleRefinement,
+    Styled, Window, div,
 };
 
 /// Children that scroll along `axes`, tracked by `handle`, with an overlay scroll bar in `colors` on each axis that
@@ -19,7 +20,12 @@ pub fn scroll_area(
     axes: ScrollAxes,
     colors: ScrollbarColors,
 ) -> ScrollArea {
-    ScrollArea { content: div().id(id), handle: handle.clone(), axes, colors }
+    ScrollArea {
+        content: div().id(id),
+        handle: handle.clone(),
+        axes,
+        colors,
+    }
 }
 
 /// See [`scroll_area`].
@@ -43,10 +49,16 @@ impl ScrollArea {
 
 impl RenderOnce for ScrollArea {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let ScrollArea { content, handle, axes, colors } = self;
-        let bars = axes
-            .axes()
-            .map(|axis| Scrollbar::new(Self::bar_id(axis), &handle, axis, colors).sharing_corner(axes.shares_corner()));
+        let ScrollArea {
+            content,
+            handle,
+            axes,
+            colors,
+        } = self;
+        let bars = axes.axes().map(|axis| {
+            Scrollbar::new(Self::bar_id(axis), &handle, axis, colors)
+                .sharing_corner(axes.shares_corner())
+        });
         let revealing = handle.clone();
         axes.overflow(content)
             .track_scroll(&handle)

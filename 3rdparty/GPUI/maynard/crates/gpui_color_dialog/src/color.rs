@@ -38,7 +38,12 @@ impl Rgb8 {
     }
 
     pub fn to_rgba(self) -> Rgba {
-        Rgba { r: f32::from(self.r) / 255.0, g: f32::from(self.g) / 255.0, b: f32::from(self.b) / 255.0, a: 1.0 }
+        Rgba {
+            r: f32::from(self.r) / 255.0,
+            g: f32::from(self.g) / 255.0,
+            b: f32::from(self.b) / 255.0,
+            a: 1.0,
+        }
     }
 
     /// The color in HSL; a gray has hue 0 and saturation 0.
@@ -49,7 +54,11 @@ impl Rgb8 {
         let lightness = (max + min) / 2.0;
         let chroma = max - min;
         if chroma <= f32::EPSILON {
-            return Hsl { hue: 0.0, saturation: 0.0, lightness };
+            return Hsl {
+                hue: 0.0,
+                saturation: 0.0,
+                lightness,
+            };
         }
         let saturation = chroma / (1.0 - (2.0 * lightness - 1.0).abs());
         let sector = if max == red {
@@ -59,7 +68,11 @@ impl Rgb8 {
         } else {
             (red - green) / chroma + 4.0
         };
-        Hsl { hue: sector * 60.0, saturation: saturation.clamp(0.0, 1.0), lightness }
+        Hsl {
+            hue: sector * 60.0,
+            saturation: saturation.clamp(0.0, 1.0),
+            lightness,
+        }
     }
 }
 
@@ -82,7 +95,11 @@ impl Hsl {
     }
 
     pub fn to_rgb(self) -> Rgb8 {
-        let Hsl { hue, saturation, lightness } = self.clamped();
+        let Hsl {
+            hue,
+            saturation,
+            lightness,
+        } = self.clamped();
         let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
         let sector = hue / 60.0;
         let second = chroma * (1.0 - (sector.rem_euclid(2.0) - 1.0).abs());
@@ -110,7 +127,10 @@ pub struct ColorState {
 
 impl ColorState {
     pub fn new(rgb: Rgb8) -> Self {
-        Self { rgb, hsl: rgb.to_hsl() }
+        Self {
+            rgb,
+            hsl: rgb.to_hsl(),
+        }
     }
 
     pub fn rgb(&self) -> Rgb8 {
@@ -152,8 +172,14 @@ pub enum Channel {
 
 impl Channel {
     /// Every channel in the order of the fields: the HSL column, then the RGB column.
-    pub const ALL: [Channel; 6] =
-        [Channel::Hue, Channel::Saturation, Channel::Lightness, Channel::Red, Channel::Green, Channel::Blue];
+    pub const ALL: [Channel; 6] = [
+        Channel::Hue,
+        Channel::Saturation,
+        Channel::Lightness,
+        Channel::Red,
+        Channel::Green,
+        Channel::Blue,
+    ];
 
     /// The largest value of the field (the smallest is 0): degrees, percent or the byte.
     pub fn max(self) -> u16 {

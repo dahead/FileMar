@@ -25,7 +25,9 @@ impl ScrollAxes {
 
     /// The axes the area scrolls along, each once.
     pub fn axes(self) -> impl Iterator<Item = Axis> {
-        [Axis::Vertical, Axis::Horizontal].into_iter().filter(move |axis| self.scrolls(*axis))
+        [Axis::Vertical, Axis::Horizontal]
+            .into_iter()
+            .filter(move |axis| self.scrolls(*axis))
     }
 
     /// Whether two scroll bars can show at once, so each leaves the corner where they meet to the other.

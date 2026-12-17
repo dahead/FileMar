@@ -45,6 +45,8 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     let Start { mut settings, settings_on_disk, session, config_dir, separate, repaint, font, replaced_pid } = start;
     let platform = filemar_platform::current();
     cx.set_global(keymap::Keymap::new(&settings.shortcuts));
+    // A control or field a navigation key reaches is moved into view by the scroll areas around it.
+    gpui_focus::init(cx);
     cx.set_global(super::lanes::WorkerLanes::new());
     let discovery = Discovery::start(platform, config_dir.clone());
     crate::commands::set_platform();

@@ -4,15 +4,19 @@
 
 use super::{Layer, Placement, PopupArea};
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Length,
-    Pixels, Position, Style, Window, point,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Length, Pixels, Position, Style, Window, point,
 };
 
 /// `content` as a popup of the element it is a child of: placed by `placement` beside that element or at a window
 /// position, and drawn on `layer` over everything drawn earlier. The popup element fills its parent without taking
 /// room in its layout, so the parent's bounds in this frame are what a [`Placement::Beside`] goes by.
 pub fn popup(placement: Placement, layer: Layer, content: impl IntoElement) -> Popup {
-    Popup { placement, layer, content: Some(content.into_any_element()) }
+    Popup {
+        placement,
+        layer,
+        content: Some(content.into_any_element()),
+    }
 }
 
 /// A popup and where it goes; made by [`popup`].
@@ -43,10 +47,23 @@ impl Element for Popup {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let content = self.content.as_mut().map(|content| content.request_layout(window, cx));
+        let content = self
+            .content
+            .as_mut()
+            .map(|content| content.request_layout(window, cx));
         // The content keeps the size it asks for, at the parent's top left, until it is placed.
-        let holder = window.request_layout(Style { position: Position::Absolute, ..Style::default() }, content, cx);
-        let mut over_parent = Style { position: Position::Absolute, ..Style::default() };
+        let holder = window.request_layout(
+            Style {
+                position: Position::Absolute,
+                ..Style::default()
+            },
+            content,
+            cx,
+        );
+        let mut over_parent = Style {
+            position: Position::Absolute,
+            ..Style::default()
+        };
         over_parent.inset.top = Length::Definite(Pixels::ZERO.into());
         over_parent.inset.right = Length::Definite(Pixels::ZERO.into());
         over_parent.inset.bottom = Length::Definite(Pixels::ZERO.into());
@@ -91,7 +108,9 @@ impl Element for Popup {
 mod tests {
     use super::*;
     use crate::{Align, Beside, EDGE_MARGIN, Side};
-    use gpui::{Context, Point, Render, TestAppContext, VisualTestContext, div, prelude::*, px, size};
+    use gpui::{
+        Context, Point, Render, TestAppContext, VisualTestContext, div, prelude::*, px, size,
+    };
 
     /// A button at `button` with a popup 200 × 300 px placed by `placement`.
     struct Opener {
@@ -101,26 +120,42 @@ mod tests {
 
     impl Render for Opener {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let content = div().debug_selector(|| "POPUP".into()).w(px(200.)).h(px(300.));
+            let content = div()
+                .debug_selector(|| "POPUP".into())
+                .w(px(200.))
+                .h(px(300.));
             div().size_full().child(
-                div().absolute().left(self.button.x).top(self.button.y).w(px(100.)).h(px(24.)).child(popup(
-                    self.placement,
-                    Layer::WINDOW.popup(),
-                    content,
-                )),
+                div()
+                    .absolute()
+                    .left(self.button.x)
+                    .top(self.button.y)
+                    .w(px(100.))
+                    .h(px(24.))
+                    .child(popup(self.placement, Layer::WINDOW.popup(), content)),
             )
         }
     }
 
-    fn popup_bounds(button: Point<Pixels>, placement: Placement, cx: &mut TestAppContext) -> Bounds<Pixels> {
-        let window = cx.open_window(size(px(800.), px(600.)), |_, _| Opener { button, placement });
+    fn popup_bounds(
+        button: Point<Pixels>,
+        placement: Placement,
+        cx: &mut TestAppContext,
+    ) -> Bounds<Pixels> {
+        let window = cx.open_window(size(px(800.), px(600.)), |_, _| Opener {
+            button,
+            placement,
+        });
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.run_until_parked();
         cx.debug_bounds("POPUP").expect("the popup was drawn")
     }
 
     fn below() -> Placement {
-        Placement::Beside(Beside { side: Side::Below, align: Align::Start, gap: px(2.) })
+        Placement::Beside(Beside {
+            side: Side::Below,
+            align: Align::Start,
+            gap: px(2.),
+        })
     }
 
     #[gpui::test]
@@ -140,6 +175,9 @@ mod tests {
     fn a_popup_at_a_point_stays_off_the_window_edges(cx: &mut TestAppContext) {
         let at = Placement::At(point(px(700.), px(500.)));
         let bounds = popup_bounds(point(px(0.), px(0.)), at, cx);
-        assert_eq!(bounds.origin, point(px(600.) - EDGE_MARGIN, px(300.) - EDGE_MARGIN));
+        assert_eq!(
+            bounds.origin,
+            point(px(600.) - EDGE_MARGIN, px(300.) - EDGE_MARGIN)
+        );
     }
 }

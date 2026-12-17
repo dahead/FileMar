@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, FocusHandle, KeyBinding, Window, WindowBounds, WindowOptions, actions, div, prelude::*, px,
-    rgb, size,
+    App, Bounds, Context, FocusHandle, KeyBinding, Window, WindowBounds, WindowOptions, actions,
+    div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -34,7 +34,9 @@ impl Render for ExampleWindow {
             .border_color(rgb(0x0000ff))
             .text_xl()
             .text_color(rgb(0xffffff))
-            .child("Closing this window with cmd-w or the traffic lights should quit the application!")
+            .child(
+                "Closing this window with cmd-w or the traffic lights should quit the application!",
+            )
     }
 }
 
@@ -54,7 +56,10 @@ fn run_example() {
         .detach();
 
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |window, cx| {
                 cx.activate(false);
                 cx.new(|cx| {
@@ -69,7 +74,10 @@ fn run_example() {
         bounds.origin.x += bounds.size.width;
 
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |window, cx| {
                 cx.new(|cx| {
                     let focus_handle = cx.focus_handle();

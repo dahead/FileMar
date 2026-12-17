@@ -8,11 +8,12 @@ use std::sync::Arc;
 use std::{cell::Cell, cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyWindowHandle, Bounds, Capslock, Decorations, DevicePixels, DispatchEventResult, FrameRequestSource, GpuSpecs,
-    Modifiers, MouseButton, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler,
-    PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions, ResizeEdge, Scene, Size,
-    TextInputConfiguration, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
-    WindowControlArea, WindowControls, WindowDecorations, WindowInsets, WindowParams, WindowVisibility, px,
+    AnyWindowHandle, Bounds, Capslock, Decorations, DevicePixels, DispatchEventResult,
+    FrameRequestSource, GpuSpecs, Modifiers, MouseButton, Pixels, PlatformAtlas, PlatformDisplay,
+    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel,
+    RequestFrameOptions, ResizeEdge, Scene, Size, TextInputConfiguration, TextInputStateChange,
+    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowControls,
+    WindowDecorations, WindowInsets, WindowParams, WindowVisibility, px,
 };
 use gpui_renderer_wgpu::{WgpuContext, WgpuRenderer, WgpuSurfaceConfig, wgpu};
 use wasm_bindgen::prelude::*;
@@ -103,8 +104,12 @@ pub struct WebWindow {
 }
 
 impl WebWindow {
-    pub(crate) fn prepare_canvas(browser_window: &web_sys::Window) -> anyhow::Result<web_sys::HtmlCanvasElement> {
-        let document = browser_window.document().ok_or_else(|| anyhow::anyhow!("No `document` found on window"))?;
+    pub(crate) fn prepare_canvas(
+        browser_window: &web_sys::Window,
+    ) -> anyhow::Result<web_sys::HtmlCanvasElement> {
+        let document = browser_window
+            .document()
+            .ok_or_else(|| anyhow::anyhow!("No `document` found on window"))?;
         let canvas: web_sys::HtmlCanvasElement = document
             .create_element("canvas")
             .map_err(|error| anyhow::anyhow!("Failed to create canvas element: {error:?}"))?
@@ -123,13 +128,16 @@ impl WebWindow {
             ("user-select", "none"),
             ("-webkit-user-select", "none"),
         ] {
-            style
-                .set_property(property, value)
-                .map_err(|error| anyhow::anyhow!("Failed to set canvas {property} style: {error:?}"))?;
+            style.set_property(property, value).map_err(|error| {
+                anyhow::anyhow!("Failed to set canvas {property} style: {error:?}")
+            })?;
         }
 
-        let body = document.body().ok_or_else(|| anyhow::anyhow!("No `body` found on document"))?;
-        body.append_child(&canvas).map_err(|error| anyhow::anyhow!("Failed to append canvas to body: {error:?}"))?;
+        let body = document
+            .body()
+            .ok_or_else(|| anyhow::anyhow!("No `body` found on document"))?;
+        body.append_child(&canvas)
+            .map_err(|error| anyhow::anyhow!("Failed to append canvas to body: {error:?}"))?;
         Ok(canvas)
     }
 
@@ -143,27 +151,40 @@ impl WebWindow {
         lifecycle: Rc<Cell<WebWindowLifecycle>>,
         active_window: Rc<RefCell<Option<AnyWindowHandle>>>,
     ) -> anyhow::Result<Self> {
-        let document = browser_window.document().ok_or_else(|| anyhow::anyhow!("No `document` found on window"))?;
-        let body = document.body().ok_or_else(|| anyhow::anyhow!("No `body` found on document"))?;
+        let document = browser_window
+            .document()
+            .ok_or_else(|| anyhow::anyhow!("No `document` found on window"))?;
+        let body = document
+            .body()
+            .ok_or_else(|| anyhow::anyhow!("No `body` found on document"))?;
         let dpr = browser_window.device_pixel_ratio() as f32;
         let max_texture_dimension = context.device.limits().max_texture_dimension_2d;
         let has_device_pixel_support = check_device_pixel_support();
         let renderer_config = WgpuSurfaceConfig {
-            size: Size { width: DevicePixels(0), height: DevicePixels(0) },
+            size: Size {
+                width: DevicePixels(0),
+                height: DevicePixels(0),
+            },
             transparent: false,
             preferred_present_mode: None,
         };
         let renderer = WgpuRenderer::new_from_surface(context, surface, renderer_config)?;
 
-        let touch_input =
-            browser_window.match_media("(pointer: coarse)").ok().flatten().is_some_and(|query| query.matches());
+        let touch_input = browser_window
+            .match_media("(pointer: coarse)")
+            .ok()
+            .flatten()
+            .is_some_and(|query| query.matches());
         let ime_mirror = ImeMirror::new(&document, &body, touch_input)?;
         let mut viewport = WebViewport::new(&document)?;
         viewport.update(&browser_window, &canvas)?;
 
         let display: Rc<dyn PlatformDisplay> = Rc::new(WebDisplay::new(browser_window.clone()));
 
-        let initial_bounds = Bounds { origin: Point::default(), size: Size::default() };
+        let initial_bounds = Bounds {
+            origin: Point::default(),
+            size: Size::default(),
+        };
 
         let mutable_state = WebWindowMutableState {
             renderer,
@@ -213,7 +234,8 @@ impl WebWindow {
         inner.wake_frame_loop();
 
         let resize_observer_closure = Self::create_resize_observer_closure(Rc::clone(&inner));
-        let resize_observer = web_sys::ResizeObserver::new(resize_observer_closure.as_ref().unchecked_ref()).ok();
+        let resize_observer =
+            web_sys::ResizeObserver::new(resize_observer_closure.as_ref().unchecked_ref()).ok();
 
         if let Some(ref observer) = resize_observer {
             inner.observe_canvas(observer);
@@ -229,17 +251,18 @@ impl WebWindow {
                 }
             }
         }) as Box<dyn FnMut(js_sys::Array)>);
-        let safe_area_observer = match web_sys::ResizeObserver::new(safe_area_observer_closure.as_ref().unchecked_ref())
-        {
-            Ok(observer) => {
-                inner.viewport.borrow().observe_safe_area(&observer);
-                Some(observer)
-            }
-            Err(error) => {
-                log::warn!("Failed to observe safe area: {error:?}");
-                None
-            }
-        };
+        let safe_area_observer =
+            match web_sys::ResizeObserver::new(safe_area_observer_closure.as_ref().unchecked_ref())
+            {
+                Ok(observer) => {
+                    inner.viewport.borrow().observe_safe_area(&observer);
+                    Some(observer)
+                }
+                Err(error) => {
+                    log::warn!("Failed to observe safe area: {error:?}");
+                    None
+                }
+            };
 
         Ok(Self {
             inner,
@@ -255,7 +278,9 @@ impl WebWindow {
         })
     }
 
-    fn create_resize_observer_closure(inner: Rc<WebWindowInner>) -> Closure<dyn FnMut(js_sys::Array)> {
+    fn create_resize_observer_closure(
+        inner: Rc<WebWindowInner>,
+    ) -> Closure<dyn FnMut(js_sys::Array)> {
         Closure::new(move |entries: js_sys::Array| {
             let entry: web_sys::ResizeObserverEntry = match entries.get(0).dyn_into().ok() {
                 Some(entry) => entry,
@@ -265,22 +290,26 @@ impl WebWindow {
             let dpr = inner.browser_window.device_pixel_ratio();
             let dpr_f32 = dpr as f32;
 
-            let (physical_width, physical_height, logical_width, logical_height) = if inner.has_device_pixel_support {
-                let size: web_sys::ResizeObserverSize = entry.device_pixel_content_box_size().get(0).unchecked_into();
-                let pw = size.inline_size() as u32;
-                let ph = size.block_size() as u32;
-                let lw = pw as f64 / dpr;
-                let lh = ph as f64 / dpr;
-                (pw, ph, lw as f32, lh as f32)
-            } else {
-                // Safari fallback: use contentRect (always CSS px).
-                let rect = entry.content_rect();
-                let lw = rect.width() as f32;
-                let lh = rect.height() as f32;
-                let pw = (lw as f64 * dpr).round() as u32;
-                let ph = (lh as f64 * dpr).round() as u32;
-                (pw, ph, lw, lh)
-            };
+            let (physical_width, physical_height, logical_width, logical_height) =
+                if inner.has_device_pixel_support {
+                    let size: web_sys::ResizeObserverSize = entry
+                        .device_pixel_content_box_size()
+                        .get(0)
+                        .unchecked_into();
+                    let pw = size.inline_size() as u32;
+                    let ph = size.block_size() as u32;
+                    let lw = pw as f64 / dpr;
+                    let lh = ph as f64 / dpr;
+                    (pw, ph, lw as f32, lh as f32)
+                } else {
+                    // Safari fallback: use contentRect (always CSS px).
+                    let rect = entry.content_rect();
+                    let lw = rect.width() as f32;
+                    let lh = rect.height() as f32;
+                    let pw = (lw as f64 * dpr).round() as u32;
+                    let ph = (lh as f64 * dpr).round() as u32;
+                    (pw, ph, lw, lh)
+                };
 
             let scale_changed = inner.notify_scale.replace(false);
             let prev = inner.last_physical_size.get();
@@ -289,7 +318,9 @@ impl WebWindow {
             if !scale_changed && !size_changed {
                 return;
             }
-            inner.last_physical_size.set((physical_width, physical_height));
+            inner
+                .last_physical_size
+                .set((physical_width, physical_height));
 
             // Skip rendering to a zero-size canvas (e.g. display:none).
             if physical_width == 0 || physical_height == 0 {
@@ -299,7 +330,10 @@ impl WebWindow {
                     s.scale_factor = dpr_f32;
                 }
                 // Still fire the callback so GPUI knows the window is gone.
-                inner.with_callback(|callbacks| &mut callbacks.resize, |callback| callback(Size::default(), dpr_f32));
+                inner.with_callback(
+                    |callbacks| &mut callbacks.resize,
+                    |callback| callback(Size::default(), dpr_f32),
+                );
                 return;
             }
 
@@ -313,22 +347,36 @@ impl WebWindow {
             // effective scale.
             let (logical_width, logical_height) =
                 if (clamped_width, clamped_height) != (physical_width, physical_height) {
-                    ((clamped_width as f64 / dpr) as f32, (clamped_height as f64 / dpr) as f32)
+                    (
+                        (clamped_width as f64 / dpr) as f32,
+                        (clamped_height as f64 / dpr) as f32,
+                    )
                 } else {
                     (logical_width, logical_height)
                 };
 
-            inner.pending_physical_size.set(Some((clamped_width, clamped_height)));
+            inner
+                .pending_physical_size
+                .set(Some((clamped_width, clamped_height)));
 
             {
                 let mut s = inner.state.borrow_mut();
-                s.bounds.size = Size { width: px(logical_width), height: px(logical_height) };
+                s.bounds.size = Size {
+                    width: px(logical_width),
+                    height: px(logical_height),
+                };
                 s.scale_factor = dpr_f32;
             }
 
-            let new_size = Size { width: px(logical_width), height: px(logical_height) };
+            let new_size = Size {
+                width: px(logical_width),
+                height: px(logical_height),
+            };
 
-            inner.with_callback(|callbacks| &mut callbacks.resize, |callback| callback(new_size, dpr_f32));
+            inner.with_callback(
+                |callbacks| &mut callbacks.resize,
+                |callback| callback(new_size, dpr_f32),
+            );
 
             // ResizeObserver runs after layout but before the browser paints.
             // Render synchronously here so the newly resized CSS canvas is
@@ -351,7 +399,11 @@ impl WebWindow {
 
 impl WebWindowInner {
     fn sample_viewport(&self) -> bool {
-        match self.viewport.borrow_mut().update(&self.browser_window, &self.canvas) {
+        match self
+            .viewport
+            .borrow_mut()
+            .update(&self.browser_window, &self.canvas)
+        {
             Ok(changed) => changed,
             Err(error) => {
                 log::warn!("Failed to update browser viewport: {error:#}");
@@ -361,13 +413,19 @@ impl WebWindowInner {
     }
 
     pub(crate) fn notify_viewport_changed(&self) {
-        self.with_callback(|callbacks| &mut callbacks.visual_viewport_changed, |callback| callback());
+        self.with_callback(
+            |callbacks| &mut callbacks.visual_viewport_changed,
+            |callback| callback(),
+        );
     }
 
     pub(crate) fn refresh_active_status(&self) {
         let active = document_is_active(&self.browser_window);
         if std::mem::replace(&mut self.state.borrow_mut().is_active, active) != active {
-            self.with_callback(|callbacks| &mut callbacks.active_status_change, |callback| callback(active));
+            self.with_callback(
+                |callbacks| &mut callbacks.active_status_change,
+                |callback| callback(active),
+            );
         }
     }
 
@@ -410,7 +468,8 @@ impl WebWindowInner {
             );
         });
 
-        let js_func: js_sys::Function = closure.as_ref().unchecked_ref::<js_sys::Function>().clone();
+        let js_func: js_sys::Function =
+            closure.as_ref().unchecked_ref::<js_sys::Function>().clone();
         *self.raf_function.borrow_mut() = Some(js_func);
 
         closure
@@ -422,7 +481,8 @@ impl WebWindowInner {
         }
         let raf_function = self.raf_function.borrow();
         if let Some(func) = raf_function.as_ref() {
-            self.raf_id.set(self.browser_window.request_animation_frame(func).ok());
+            self.raf_id
+                .set(self.browser_window.request_animation_frame(func).ok());
         }
     }
 
@@ -439,7 +499,8 @@ impl WebWindowInner {
 
     fn watch_dpr_changes(self: &Rc<Self>, observer: &web_sys::ResizeObserver) {
         let current_dpr = self.browser_window.device_pixel_ratio();
-        let media_query = format!("(resolution: {current_dpr}dppx), (-webkit-device-pixel-ratio: {current_dpr})");
+        let media_query =
+            format!("(resolution: {current_dpr}dppx), (-webkit-device-pixel-ratio: {current_dpr})");
         let Some(mql) = self.browser_window.match_media(&media_query).ok().flatten() else {
             return;
         };
@@ -453,26 +514,37 @@ impl WebWindowInner {
             this.watch_dpr_changes(&observer);
         });
 
-        mql.add_event_listener_with_callback("change", closure.as_ref().unchecked_ref()).ok();
+        mql.add_event_listener_with_callback("change", closure.as_ref().unchecked_ref())
+            .ok();
 
-        *self.mql_handle.borrow_mut() = Some(MqlHandle { mql, _closure: closure });
+        *self.mql_handle.borrow_mut() = Some(MqlHandle {
+            mql,
+            _closure: closure,
+        });
     }
 
     pub(crate) fn register_visibility_change(self: &Rc<Self>) -> Option<EventListenerHandle> {
         let document = self.browser_window.document()?;
         let this = Rc::clone(self);
 
-        Some(EventListenerHandle::add(document.as_ref(), "visibilitychange", move |_event: JsValue| {
-            let visibility = document_visibility(&this.browser_window);
-            let visibility_changed = {
-                let mut state = this.state.borrow_mut();
-                std::mem::replace(&mut state.visibility, visibility) != visibility
-            };
-            this.refresh_active_status();
-            if visibility_changed {
-                this.with_callback(|callbacks| &mut callbacks.visibility_change, |callback| callback(visibility));
-            }
-        }))
+        Some(EventListenerHandle::add(
+            document.as_ref(),
+            "visibilitychange",
+            move |_event: JsValue| {
+                let visibility = document_visibility(&this.browser_window);
+                let visibility_changed = {
+                    let mut state = this.state.borrow_mut();
+                    std::mem::replace(&mut state.visibility, visibility) != visibility
+                };
+                this.refresh_active_status();
+                if visibility_changed {
+                    this.with_callback(
+                        |callbacks| &mut callbacks.visibility_change,
+                        |callback| callback(visibility),
+                    );
+                }
+            },
+        ))
     }
 
     /// Tracks `fullscreenchange` instead of toggling a local flag: the user
@@ -482,14 +554,23 @@ impl WebWindowInner {
         let document = self.browser_window.document()?;
         let this = Rc::clone(self);
 
-        Some(EventListenerHandle::add(document.as_ref(), "fullscreenchange", move |_event: JsValue| {
-            let is_fullscreen =
-                this.browser_window.document().is_some_and(|document| document.fullscreen_element().is_some());
-            this.state.borrow_mut().is_fullscreen = is_fullscreen;
-        }))
+        Some(EventListenerHandle::add(
+            document.as_ref(),
+            "fullscreenchange",
+            move |_event: JsValue| {
+                let is_fullscreen = this
+                    .browser_window
+                    .document()
+                    .is_some_and(|document| document.fullscreen_element().is_some());
+                this.state.borrow_mut().is_fullscreen = is_fullscreen;
+            },
+        ))
     }
 
-    pub(crate) fn with_input_handler<R>(&self, f: impl FnOnce(&mut PlatformInputHandler) -> R) -> Option<R> {
+    pub(crate) fn with_input_handler<R>(
+        &self,
+        f: impl FnOnce(&mut PlatformInputHandler) -> R,
+    ) -> Option<R> {
         let mut handler = self.state.borrow_mut().input_handler.take()?;
         let result = f(&mut handler);
         self.state.borrow_mut().input_handler = Some(handler);
@@ -497,12 +578,22 @@ impl WebWindowInner {
     }
 
     pub(crate) fn register_appearance_change(self: &Rc<Self>) -> Option<EventListenerHandle> {
-        let mql = self.browser_window.match_media("(prefers-color-scheme: dark)").ok()??;
+        let mql = self
+            .browser_window
+            .match_media("(prefers-color-scheme: dark)")
+            .ok()??;
 
         let this = Rc::clone(self);
-        Some(EventListenerHandle::add(mql.as_ref(), "change", move |_event: JsValue| {
-            this.with_callback(|callbacks| &mut callbacks.appearance_changed, |callback| callback());
-        }))
+        Some(EventListenerHandle::add(
+            mql.as_ref(),
+            "change",
+            move |_event: JsValue| {
+                this.with_callback(
+                    |callbacks| &mut callbacks.appearance_changed,
+                    |callback| callback(),
+                );
+            },
+        ))
     }
 }
 
@@ -513,7 +604,10 @@ impl Drop for WebWindow {
         // `_resize_observer_closure` is freed; a late invocation of either
         // would throw "closure invoked after being dropped".
         if let Some(raf_id) = self.inner.raf_id.take() {
-            self.inner.browser_window.cancel_animation_frame(raf_id).ok();
+            self.inner
+                .browser_window
+                .cancel_animation_frame(raf_id)
+                .ok();
         }
         // A frame waker that outlives this window must not re-schedule the
         // freed closure; without a stored function, `wake_frame_loop` no-ops.
@@ -546,7 +640,11 @@ fn current_appearance(browser_window: &web_sys::Window) -> WindowAppearance {
         .map(|mql| mql.matches())
         .unwrap_or(false);
 
-    if is_dark { WindowAppearance::Dark } else { WindowAppearance::Light }
+    if is_dark {
+        WindowAppearance::Dark
+    } else {
+        WindowAppearance::Light
+    }
 }
 
 /// The Page Visibility API: `hidden` when the tab is in the background or the
@@ -558,12 +656,19 @@ fn document_visibility(browser_window: &web_sys::Window) -> WindowVisibility {
         .and_then(|value| value.as_string())
         .is_none_or(|state| state == "visible");
 
-    if is_visible { WindowVisibility::Visible } else { WindowVisibility::Hidden }
+    if is_visible {
+        WindowVisibility::Visible
+    } else {
+        WindowVisibility::Hidden
+    }
 }
 
 fn document_is_active(browser_window: &web_sys::Window) -> bool {
     document_visibility(browser_window).is_visible()
-        && browser_window.document().and_then(|document| document.has_focus().ok()).unwrap_or(true)
+        && browser_window
+            .document()
+            .and_then(|document| document.has_focus().ok())
+            .unwrap_or(true)
 }
 
 struct MqlHandle {
@@ -573,7 +678,9 @@ struct MqlHandle {
 
 impl Drop for MqlHandle {
     fn drop(&mut self) {
-        self.mql.remove_event_listener_with_callback("change", self._closure.as_ref().unchecked_ref()).ok();
+        self.mql
+            .remove_event_listener_with_callback("change", self._closure.as_ref().unchecked_ref())
+            .ok();
     }
 }
 
@@ -594,7 +701,9 @@ fn check_device_pixel_support() -> bool {
 }
 
 impl raw_window_handle::HasWindowHandle for WebWindow {
-    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
         let canvas_ref: &JsValue = self.inner.canvas.as_ref();
         let obj = std::ptr::NonNull::from(canvas_ref).cast::<std::ffi::c_void>();
         let handle = raw_window_handle::WebCanvasWindowHandle::new(obj);
@@ -603,7 +712,9 @@ impl raw_window_handle::HasWindowHandle for WebWindow {
 }
 
 impl raw_window_handle::HasDisplayHandle for WebWindow {
-    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         Ok(raw_window_handle::DisplayHandle::web())
     }
 }
@@ -627,7 +738,9 @@ impl PlatformWindow for WebWindow {
 
     fn resize(&mut self, size: Size<Pixels>) {
         let style = self.inner.canvas.style();
-        style.set_property("width", &format!("{}px", f32::from(size.width))).ok();
+        style
+            .set_property("width", &format!("{}px", f32::from(size.width)))
+            .ok();
         self.inner
             .viewport
             .borrow_mut()
@@ -700,7 +813,11 @@ impl PlatformWindow for WebWindow {
                 }
             }
         });
-        if let Err(error) = self.inner.browser_window.set_timeout_with_callback(callback.unchecked_ref()) {
+        if let Err(error) = self
+            .inner
+            .browser_window
+            .set_timeout_with_callback(callback.unchecked_ref())
+        {
             log::warn!("failed to restore keyboard event receiver: {error:?}");
         }
     }
@@ -789,7 +906,9 @@ impl PlatformWindow for WebWindow {
     fn set_background_appearance(&self, background: WindowBackgroundAppearance) {
         let mut state = self.inner.state.borrow_mut();
         state.background_appearance = background;
-        state.renderer.update_transparency(background != WindowBackgroundAppearance::Opaque);
+        state
+            .renderer
+            .update_transparency(background != WindowBackgroundAppearance::Opaque);
     }
 
     fn minimize(&self) {
@@ -887,9 +1006,10 @@ impl PlatformWindow for WebWindow {
             }
 
             let mut state = self.inner.state.borrow_mut();
-            state
-                .renderer
-                .update_drawable_size(Size { width: DevicePixels(width as i32), height: DevicePixels(height as i32) });
+            state.renderer.update_drawable_size(Size {
+                width: DevicePixels(width as i32),
+                height: DevicePixels(height as i32),
+            });
             drop(state);
         }
 
@@ -902,7 +1022,11 @@ impl PlatformWindow for WebWindow {
     }
 
     fn is_subpixel_rendering_supported(&self) -> bool {
-        self.inner.state.borrow().renderer.supports_dual_source_blending()
+        self.inner
+            .state
+            .borrow()
+            .renderer
+            .supports_dual_source_blending()
     }
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
@@ -926,7 +1050,12 @@ impl PlatformWindow for WebWindow {
     fn set_app_id(&mut self, _app_id: &str) {}
 
     fn window_controls(&self) -> WindowControls {
-        WindowControls { fullscreen: true, maximize: false, minimize: false, window_menu: false }
+        WindowControls {
+            fullscreen: true,
+            maximize: false,
+            minimize: false,
+            window_menu: false,
+        }
     }
 
     fn set_client_inset(&self, _inset: Pixels) {}

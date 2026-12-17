@@ -17,8 +17,14 @@ use gpui::{App, Context, KeyDownEvent, Window};
 
 impl Root {
     pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // A modal dialog or the tab bar's overlays keep the keys to themselves: no shortcut, no menu bar.
+        // A modal dialog or the tab bar's overlays keep the keys to themselves: no shortcut, no menu bar. A Tab
+        // that nothing inside them took (nothing has the keyboard) moves into the topmost one.
         if self.is_modal() {
+            if let Some(trap) = self.modal_trap().cloned()
+                && crate::widgets::focus::tab_into(&trap, e, window, cx)
+            {
+                cx.stop_propagation();
+            }
             return;
         }
         // Text selected in an operation's card: Ctrl+C copies it (a click anywhere else drops the selection).

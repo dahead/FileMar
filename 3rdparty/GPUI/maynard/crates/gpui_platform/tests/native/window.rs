@@ -3,7 +3,8 @@ use std::{cell::Cell, rc::Rc};
 use crate::{desktop::window_options, test, transition::open_window};
 use futures::channel::oneshot;
 use gpui::{
-    AnyWindowHandle, AppContext, AsyncApp, Context, Empty, IntoElement, Render, Window, WindowOptions, px, size,
+    AnyWindowHandle, AppContext, AsyncApp, Context, Empty, IntoElement, Render, Window,
+    WindowOptions, px, size,
 };
 
 #[test]
@@ -24,8 +25,13 @@ async fn closing_during_resize_does_not_target_a_replacement(cx: &mut AsyncApp) 
     .unwrap();
     let replacement = open_window(cx).await;
     assert!(resized.await.is_err(), "closed window received a resize");
-    assert!(old.update(cx, |_, window, _| window.remove_window()).is_err());
-    let id = replacement.update(cx, |_, window, _| window.window_handle()).unwrap();
+    assert!(
+        old.update(cx, |_, window, _| window.remove_window())
+            .is_err()
+    );
+    let id = replacement
+        .update(cx, |_, window, _| window.window_handle())
+        .unwrap();
     assert_eq!(id, replacement.into());
     assert_ne!(id, old.into());
 }
@@ -44,11 +50,15 @@ async fn closing_one_window_keeps_the_other_usable(cx: &mut AsyncApp) {
             }
         })
     });
-    first.update(cx, |_, window, _| window.remove_window()).unwrap();
+    first
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
     assert_eq!(cx.update(|cx| cx.windows()), vec![second]);
     assert_eq!(closed.await.unwrap(), first.window_id());
     assert!(first.update(cx, |_, _, _| ()).is_err());
-    let viewport = second.update(cx, |_, window, _| window.viewport_size()).unwrap();
+    let viewport = second
+        .update(cx, |_, window, _| window.viewport_size())
+        .unwrap();
     assert!(viewport.width > px(0.) && viewport.height > px(0.));
 }
 
@@ -71,11 +81,16 @@ async fn closing_discards_pending_frame_callbacks(cx: &mut AsyncApp) {
 #[test]
 async fn closing_releases_the_root_and_window_text_system(cx: &mut AsyncApp) {
     let handle = open_window(cx).await;
-    let (root, text_system) =
-        handle.update(cx, |_, window, cx| (cx.weak_entity(), Rc::downgrade(window.text_system()))).unwrap();
+    let (root, text_system) = handle
+        .update(cx, |_, window, cx| {
+            (cx.weak_entity(), Rc::downgrade(window.text_system()))
+        })
+        .unwrap();
     assert!(root.upgrade().is_some());
     assert!(text_system.upgrade().is_some());
-    handle.update(cx, |_, window, _| window.remove_window()).unwrap();
+    handle
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
     assert!(root.upgrade().is_none());
     assert!(text_system.upgrade().is_none());
 }
@@ -93,8 +108,15 @@ impl Render for CountRenders {
 async fn refresh_in_a_frame_redraws_before_the_follow_up(cx: &mut AsyncApp) {
     let (send, redrawn) = oneshot::channel();
     // Use a non-focusing popup so other windows don't occlude the frame source.
-    let options = WindowOptions { show: true, kind: gpui::WindowKind::PopUp, ..window_options() };
-    let handle = cx.open_window(options, |_, cx| cx.new(|_| CountRenders(Rc::default()))).await.unwrap();
+    let options = WindowOptions {
+        show: true,
+        kind: gpui::WindowKind::PopUp,
+        ..window_options()
+    };
+    let handle = cx
+        .open_window(options, |_, cx| cx.new(|_| CountRenders(Rc::default())))
+        .await
+        .unwrap();
     handle
         .update(cx, |view, window, _| {
             let renders = view.0.clone();

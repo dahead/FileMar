@@ -35,7 +35,10 @@ mod window {
     pub(crate) struct WindowReference(pub(crate) RefCell<Weak<IosWindowState>>);
 
     impl WindowReference {
-        pub(crate) fn with_window<R>(&self, callback: impl FnOnce(&IosWindowState) -> R) -> Option<R> {
+        pub(crate) fn with_window<R>(
+            &self,
+            callback: impl FnOnce(&IosWindowState) -> R,
+        ) -> Option<R> {
             HANDLER_QUERIES.with(|queries| queries.set(queries.get() + 1));
             self.0.borrow().upgrade().map(|window| callback(&window))
         }
@@ -47,7 +50,10 @@ fn main() {
     {
         let main_thread = objc2::MainThreadMarker::new().expect("native test runs on main thread");
         text_input::tests::native_protocol_smoke_test(main_thread);
-        text_input::tests::stale_objects_do_not_route_to_handler(main_thread, window::handler_queries);
+        text_input::tests::stale_objects_do_not_route_to_handler(
+            main_thread,
+            window::handler_queries,
+        );
         println!("UIKit text input native protocol smoke test passed");
     }
 }

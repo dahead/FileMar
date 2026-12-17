@@ -9,7 +9,10 @@ pub struct FontDataCache<K> {
 
 impl<K> Default for FontDataCache<K> {
     fn default() -> Self {
-        Self { files: FxHashMap::default(), remaining: 64 * 1024 * 1024 }
+        Self {
+            files: FxHashMap::default(),
+            remaining: 64 * 1024 * 1024,
+        }
     }
 }
 
@@ -40,7 +43,10 @@ mod tests {
 
     #[test]
     fn a_racing_insert_reuses_the_winner_without_spending_the_budget_twice() {
-        let mut cache = FontDataCache { remaining: 4, ..Default::default() };
+        let mut cache = FontDataCache {
+            remaining: 4,
+            ..Default::default()
+        };
         let first = cache.insert(1, vec![1; 2]);
         let racing = cache.insert(1, vec![1; 2]);
         assert!(Arc::ptr_eq(&first, &racing));

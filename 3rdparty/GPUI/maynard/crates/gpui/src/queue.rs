@@ -22,7 +22,9 @@ struct PriorityQueues<T> {
 
 impl<T> PriorityQueues<T> {
     fn is_empty(&self) -> bool {
-        self.high_priority.is_empty() && self.medium_priority.is_empty() && self.low_priority.is_empty()
+        self.high_priority.is_empty()
+            && self.medium_priority.is_empty()
+            && self.low_priority.is_empty()
     }
 }
 
@@ -37,7 +39,11 @@ struct PriorityQueueState<T> {
 
 impl<T> PriorityQueueState<T> {
     fn send(&self, priority: Priority, item: T) -> Result<(), SendError<T>> {
-        if self.receiver_count.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+        if self
+            .receiver_count
+            .load(std::sync::atomic::Ordering::Relaxed)
+            == 0
+        {
             return Err(SendError(item));
         }
 
@@ -48,7 +54,11 @@ impl<T> PriorityQueueState<T> {
     }
 
     fn spin_send(&self, priority: Priority, item: T) -> Result<(), SendError<T>> {
-        if self.receiver_count.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+        if self
+            .receiver_count
+            .load(std::sync::atomic::Ordering::Relaxed)
+            == 0
+        {
             return Err(SendError(item));
         }
 
@@ -66,9 +76,9 @@ impl<T> PriorityQueueState<T> {
 
     fn push(queues: &mut PriorityQueues<T>, priority: Priority, item: T) {
         match priority {
-            Priority::RealtimeAudio => {
-                unreachable!("Realtime audio priority runs on a dedicated thread and is never queued")
-            }
+            Priority::RealtimeAudio => unreachable!(
+                "Realtime audio priority runs on a dedicated thread and is never queued"
+            ),
             Priority::High => queues.high_priority.push_back(item),
             Priority::Medium => queues.medium_priority.push_back(item),
             Priority::Low => queues.low_priority.push_back(item),
@@ -84,7 +94,10 @@ impl<T> PriorityQueueState<T> {
             if self.sender_count.load(std::sync::atomic::Ordering::Acquire) == 0 {
                 return Err(crate::queue::RecvError);
             }
-            queues = self.condvar.wait(queues).unwrap_or_else(PoisonError::into_inner);
+            queues = self
+                .condvar
+                .wait(queues)
+                .unwrap_or_else(PoisonError::into_inner);
         }
 
         Ok(queues)
@@ -98,7 +111,11 @@ impl<T> PriorityQueueState<T> {
             return Err(crate::queue::RecvError);
         }
 
-        if queues.is_empty() { Ok(None) } else { Ok(Some(queues)) }
+        if queues.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(queues))
+        }
     }
 
     fn spin_try_recv<'a>(&'a self) -> Result<Option<MutexGuard<'a, PriorityQueues<T>>>, RecvError> {
@@ -115,7 +132,11 @@ impl<T> PriorityQueueState<T> {
             return Err(crate::queue::RecvError);
         }
 
-        if queues.is_empty() { Ok(None) } else { Ok(Some(queues)) }
+        if queues.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(queues))
+        }
     }
 }
 
@@ -166,14 +187,22 @@ impl<T> PriorityQueueSender<T> {
 
 impl<T> Drop for PriorityQueueSender<T> {
     fn drop(&mut self) {
-        let previous = self.state.sender_count.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+        let previous = self
+            .state
+            .sender_count
+            .fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
         if previous == 1 {
             // A receiver checks the sender count and starts waiting under the queue lock,
             // atomically. Acquiring that lock once, even with nothing to do under it,
             // means any receiver that saw a live sender is already waiting, so the
             // notification below reaches it; without this, a receiver between its check
             // and its wait would miss the wake-up and block forever.
-            drop(self.state.queues.lock().unwrap_or_else(PoisonError::into_inner));
+            drop(
+                self.state
+                    .queues
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
             self.state.condvar.notify_all();
         }
     }
@@ -188,8 +217,14 @@ pub struct PriorityQueueReceiver<T> {
 
 impl<T> Clone for PriorityQueueReceiver<T> {
     fn clone(&self) -> Self {
-        self.state.receiver_count.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        Self { state: Arc::clone(&self.state), rand: SmallRng::seed_from_u64(0), disconnected: self.disconnected }
+        self.state
+            .receiver_count
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        Self {
+            state: Arc::clone(&self.state),
+            rand: SmallRng::seed_from_u64(0),
+            disconnected: self.disconnected,
+        }
     }
 }
 
@@ -234,19 +269,31 @@ impl<T> PriorityQueueReceiver<T> {
 
         let sender = PriorityQueueSender::new(Arc::clone(&state));
 
-        let receiver = PriorityQueueReceiver { state, rand: SmallRng::seed_from_u64(0), disconnected: false };
+        let receiver = PriorityQueueReceiver {
+            state,
+            rand: SmallRng::seed_from_u64(0),
+            disconnected: false,
+        };
 
         (sender, receiver)
     }
 
     /// Returns whether the queue currently contains no elements.
     pub fn is_empty(&self) -> bool {
-        self.state.queues.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+        self.state
+            .queues
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
     }
 
     /// Returns the number of queued elements across all priorities.
     pub(crate) fn len(&self) -> usize {
-        let queues = self.state.queues.lock().unwrap_or_else(PoisonError::into_inner);
+        let queues = self
+            .state
+            .queues
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         queues.high_priority.len() + queues.medium_priority.len() + queues.low_priority.len()
     }
 
@@ -325,7 +372,10 @@ impl<T> PriorityQueueReceiver<T> {
     /// Returns an iterator over the elements of the queue
     /// this iterator will end when all elements have been consumed and will not wait for new ones.
     pub fn try_iter(self) -> TryIter<T> {
-        TryIter { receiver: self, ended: false }
+        TryIter {
+            receiver: self,
+            ended: false,
+        }
     }
 
     /// Returns an iterator over the elements of the queue
@@ -384,7 +434,9 @@ impl<T> PriorityQueueReceiver<T> {
 
 impl<T> Drop for PriorityQueueReceiver<T> {
     fn drop(&mut self) {
-        self.state.receiver_count.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+        self.state
+            .receiver_count
+            .fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
     }
 }
 
@@ -437,7 +489,10 @@ mod tests {
                 let item_sender = item_sender.clone();
                 let done_sender = done_sender.clone();
                 std::thread::spawn(move || {
-                    let received: Vec<u32> = receiver.iter().inspect(|item| item_sender.send(*item).unwrap()).collect();
+                    let received: Vec<u32> = receiver
+                        .iter()
+                        .inspect(|item| item_sender.send(*item).unwrap())
+                        .collect();
                     done_sender.send(received).ok();
                 })
             })
@@ -450,7 +505,10 @@ mod tests {
             sender.send(Priority::Medium, item).unwrap();
             assert_eq!(item_receiver.recv().unwrap(), item);
         }
-        assert!(done_receiver.try_recv().is_err(), "receivers keep waiting while the sender is alive");
+        assert!(
+            done_receiver.try_recv().is_err(),
+            "receivers keep waiting while the sender is alive"
+        );
 
         drop(sender);
         let mut received = Vec::new();
@@ -479,7 +537,10 @@ mod tests {
 
         drop(tx);
 
-        assert_eq!(rx.iter().collect::<FxHashSet<_>>(), [30, 31, 20, 21, 10].into_iter().collect::<FxHashSet<_>>())
+        assert_eq!(
+            rx.iter().collect::<FxHashSet<_>>(),
+            [30, 31, 20, 21, 10].into_iter().collect::<FxHashSet<_>>()
+        )
     }
 
     #[test]

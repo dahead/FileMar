@@ -68,7 +68,11 @@ impl NSStringExt for *mut AnyObject {
                 return "";
             };
             let cstr = string.UTF8String();
-            if cstr.is_null() { "" } else { CStr::from_ptr(cstr).to_str().unwrap() }
+            if cstr.is_null() {
+                ""
+            } else {
+                CStr::from_ptr(cstr).to_str().unwrap()
+            }
         }
     }
 }
@@ -82,7 +86,10 @@ struct NSRange {
 
 impl NSRange {
     fn invalid() -> Self {
-        Self { location: NSNotFound as NSUInteger, length: 0 }
+        Self {
+            location: NSNotFound as NSUInteger,
+            length: 0,
+        }
     }
 
     fn is_valid(&self) -> bool {
@@ -102,7 +109,10 @@ impl NSRange {
 
 impl From<Range<usize>> for NSRange {
     fn from(range: Range<usize>) -> Self {
-        NSRange { location: range.start as NSUInteger, length: range.len() as NSUInteger }
+        NSRange {
+            location: range.start as NSUInteger,
+            length: range.len() as NSUInteger,
+        }
     }
 }
 

@@ -10,7 +10,8 @@ pub use clock::*;
 pub use executor::*;
 pub use test_scheduler::*;
 
-static TEST_SCHEDULER_CREATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TEST_SCHEDULER_CREATED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Whether this process has created a [`TestScheduler`].
 ///
@@ -85,7 +86,10 @@ pub struct RunnableMeta {
 impl RunnableMeta {
     #[track_caller]
     pub fn new_with_callers_location() -> Self {
-        Self { location: core::panic::Location::caller(), spawned: SpawnTime(Instant::now()) }
+        Self {
+            location: core::panic::Location::caller(),
+            spawned: SpawnTime(Instant::now()),
+        }
     }
 }
 
@@ -110,7 +114,11 @@ pub trait Scheduler: Send + Sync {
     fn schedule_local(&self, session_id: SessionId, runnable: Runnable<RunnableMeta>);
 
     /// Schedule a background task with the given priority.
-    fn schedule_background_with_priority(&self, runnable: Runnable<RunnableMeta>, priority: Priority);
+    fn schedule_background_with_priority(
+        &self,
+        runnable: Runnable<RunnableMeta>,
+        priority: Priority,
+    );
 
     /// Spawn a closure on a dedicated realtime thread for audio processing.
     fn spawn_realtime(&self, f: Box<dyn FnOnce() + Send>);
@@ -140,7 +148,10 @@ pub trait Scheduler: Send + Sync {
     fn spawn_dedicated(
         self: Arc<Self>,
         f: Box<
-            dyn FnOnce(LocalExecutor) -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
+            dyn FnOnce(
+                    LocalExecutor,
+                )
+                    -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
                 + Send
                 + 'static,
         >,
@@ -154,7 +165,10 @@ pub trait Scheduler: Send + Sync {
         self: Arc<Self>,
         options: DedicatedOptions,
         f: Box<
-            dyn FnOnce(LocalExecutor) -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
+            dyn FnOnce(
+                    LocalExecutor,
+                )
+                    -> Pin<Box<dyn Future<Output = Box<dyn Any + Send + Sync>> + 'static>>
                 + Send
                 + 'static,
         >,
@@ -201,7 +215,11 @@ pub struct DedicatedOptions {
 /// The caller is responsible for supplying a `session_id` that's distinct from
 /// every other live session on `scheduler`. Concrete schedulers typically wrap
 /// this in an inherent method that allocates the id from their own counter.
-pub fn spawn_dedicated_thread<F, Fut>(session_id: SessionId, scheduler: Arc<dyn Scheduler>, f: F) -> Task<Fut::Output>
+pub fn spawn_dedicated_thread<F, Fut>(
+    session_id: SessionId,
+    scheduler: Arc<dyn Scheduler>,
+    f: F,
+) -> Task<Fut::Output>
 where
     F: FnOnce(LocalExecutor) -> Fut + Send + 'static,
     Fut: Future + 'static,
@@ -242,20 +260,30 @@ where
             runnable.run();
         }
     };
-    let thread_name = options.name.unwrap_or_else(|| format!("spawn_dedicated session {session_id:?}"));
+    let thread_name = options
+        .name
+        .unwrap_or_else(|| format!("spawn_dedicated session {session_id:?}"));
     spawn_dedicated_os_thread(thread_name, thread_body);
     task
 }
 
 fn spawn_dedicated_os_thread(thread_name: String, thread_body: impl FnOnce() + Send + 'static) {
     #[cfg(not(target_family = "wasm"))]
-    std::thread::Builder::new().name(thread_name).spawn(thread_body).expect("failed to spawn dedicated thread");
+    std::thread::Builder::new()
+        .name(thread_name)
+        .spawn(thread_body)
+        .expect("failed to spawn dedicated thread");
     #[cfg(all(target_family = "wasm", feature = "wasm-threads"))]
-    wasm_thread::Builder::new().name(thread_name).spawn(thread_body).expect("failed to spawn dedicated thread");
+    wasm_thread::Builder::new()
+        .name(thread_name)
+        .spawn(thread_body)
+        .expect("failed to spawn dedicated thread");
     #[cfg(all(target_family = "wasm", not(feature = "wasm-threads")))]
     {
         let _ = (thread_name, thread_body);
-        panic!("spawn_dedicated on wasm requires the gpui_scheduler crate's `wasm-threads` feature");
+        panic!(
+            "spawn_dedicated on wasm requires the gpui_scheduler crate's `wasm-threads` feature"
+        );
     }
 }
 

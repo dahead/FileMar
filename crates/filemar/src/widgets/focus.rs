@@ -1,25 +1,20 @@
 //! Keyboard focus for the shared controls (Fluent 2, Windows dialogs). Buttons, check boxes, radio buttons, chips,
-//! links and drop-downs are [`Control`]s: Tab stops that take the focus when clicked and show a focus ring only after
-//! keyboard input. A push button is clicked by Enter or Space (GPUI turns the key's release into a click); a check
-//! box or radio button by Space only – Enter there is the dialog's default button, as in Windows dialogs
-//! ([`dialog_keys`]). Tab and Shift+Tab move through the controls and text fields of the open dialog and never
-//! leave it. A control or text field that gets the focus by keyboard is scrolled into view by the scroll areas
-//! around it ([`reveal_on_focus`]).
+//! links and drop-downs are maynard's [`Control`]s: Tab stops that take the focus when clicked, show a focus ring only
+//! after keyboard input and move into view when a navigation key reaches them. A push button is clicked by Enter or
+//! Space (GPUI turns the key's release into a click); a check box or radio button by Space only – Enter there is the
+//! dialog's default button, as in Windows dialogs ([`dialog_keys`]). Tab and Shift+Tab move through the controls and
+//! text fields of the open dialog and never leave it: every dialog host holds a `gpui_focus::FocusTrap` for its
+//! dialog.
 
 use super::key_context::KeyContext;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
-use gpui::{
-    AnyElement, App, BorderStyle, Bounds, Div, ElementId, FocusHandle, GlobalElementId, Hsla, InspectorElementId,
-    InteractiveElement, Interactivity, IntoElement, KeyDownEvent, LayoutId, ParentElement, Pixels, Stateful,
-    StatefulInteractiveElement, StyleRefinement, Styled, Window, px,
-};
-use gpui_scroll_area::RevealTarget;
+use gpui::{Div, ElementId, InteractiveElement, KeyDownEvent, Stateful, Window, px};
+use gpui_focus::{FocusRing, FocusTrap, TabDirection};
 
-/// Width of the focus ring and its distance from the control.
-const RING: f32 = 2.0;
+pub(crate) use gpui_focus::Control;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -39,186 +34,21 @@ impl Kind {
     }
 }
 
-/// A control that can have the keyboard focus: the wrapped element with a focus handle of its own (kept across
-/// frames), its key context and the focus ring. Chain it like the element it wraps.
-pub(crate) struct Control {
-    id: ElementId,
-    inner: Option<Stateful<Div>>,
-    kind: Kind,
-    /// A Tab stop (not: disabled, or a bar of the main window that must not take the list's focus).
-    stop: bool,
-    ring: Hsla,
-    focus: Option<FocusHandle>,
-}
-
-/// Focus state of a control across frames.
-struct State {
-    focus: FocusHandle,
-    /// Focused in the last frame: a control that just got the focus by keyboard is revealed once.
-    was_focused: bool,
-}
-
-/// `inner` (with the element id `id`) as a focusable control of `kind`.
+/// `inner` (with the element id `id`) as a focusable control of `kind`, ringed in the text color.
 pub(crate) fn control(id: ElementId, inner: Stateful<Div>, kind: Kind, p: &Palette) -> Control {
-    Control { id, inner: Some(inner), kind, stop: true, ring: p.text.into(), focus: None }
+    let ring = FocusRing::new(p.text.into(), px(m::RADIUS_CONTROL as f32));
+    gpui_focus::control(id, inner, ring).key_context(kind.context().as_str())
 }
 
-impl Control {
-    /// Not a Tab stop and no focus by click: a disabled control, or one in a bar of the main window whose click
-    /// must leave the keyboard focus where it is (the file list).
-    pub(crate) fn passive(mut self) -> Self {
-        self.stop = false;
-        self
-    }
-
-    /// Takes the focus with the caller's `focus` instead of a handle of its own: one Tab stop that moves between the
-    /// items of a list (the others are [`Control::passive`]).
-    pub(crate) fn focus_handle(mut self, focus: &FocusHandle) -> Self {
-        self.focus = Some(focus.clone());
-        self
-    }
-
-    fn inner(&mut self) -> &mut Stateful<Div> {
-        self.inner.as_mut().expect("a control is built before it is laid out")
-    }
-}
-
-impl InteractiveElement for Control {
-    fn interactivity(&mut self) -> &mut Interactivity {
-        self.inner().interactivity()
-    }
-}
-
-impl StatefulInteractiveElement for Control {}
-
-impl Styled for Control {
-    fn style(&mut self) -> &mut StyleRefinement {
-        self.inner().style()
-    }
-}
-
-impl ParentElement for Control {
-    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.inner().extend(elements);
-    }
-}
-
-impl gpui::Element for Control {
-    type RequestLayoutState = AnyElement;
-    type PrepaintState = ();
-
-    fn id(&self) -> Option<ElementId> {
-        Some(self.id.clone())
-    }
-
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        id: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, AnyElement) {
-        let mut inner = self.inner.take().expect("a control is laid out once");
-        if self.stop
-            && let Some(id) = id
-        {
-            let focus = match self.focus.take() {
-                Some(focus) => focus,
-                None => window.with_element_state(id, |state: Option<State>, _| {
-                    let state =
-                        state.unwrap_or_else(|| State { focus: cx.focus_handle().tab_stop(true), was_focused: false });
-                    (state.focus.clone(), state)
-                }),
-            };
-            inner = inner.track_focus(&focus).key_context(self.kind.context().as_str());
-            self.focus = Some(focus);
+/// A modal dialog's keys, for its outermost element, which becomes the dialog host's `trap`: Tab and Shift+Tab move
+/// the focus through its controls and text fields without leaving it, and Enter on a focused check box or radio
+/// button is left to the dialog's default button (no click of the control).
+pub(crate) fn dialog_keys<E: InteractiveElement>(trap: &FocusTrap, element: E) -> E {
+    trap.around(element).capture_key_down(|e: &KeyDownEvent, window, _| {
+        if Key::of(&e.keystroke) == Some(Key::Enter) && KeyContext::Toggle.is_active(window) {
+            window.prevent_default();
         }
-        let mut element = inner.into_any_element();
-        (element.request_layout(window, cx), element)
-    }
-
-    fn prepaint(
-        &mut self,
-        id: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        element: &mut AnyElement,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        element.prepaint(window, cx);
-        let (Some(focus), Some(id)) = (&self.focus, id) else { return };
-        let focused = focus.is_focused(window);
-        window.with_element_state(id, |state: Option<State>, window| {
-            let mut state = state.unwrap_or_else(|| State { focus: focus.clone(), was_focused: false });
-            reveal_on_focus(focused, &mut state.was_focused, bounds, window, cx);
-            ((), state)
-        });
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        element: &mut AnyElement,
-        _: &mut (),
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        element.paint(window, cx);
-        if self.focus.as_ref().is_some_and(|f| f.is_focused(window)) && window.last_input_was_keyboard() {
-            let ring = bounds.dilate(px(RING));
-            let radius = px(m::RADIUS_CONTROL as f32 + RING);
-            window.paint_quad(gpui::quad(
-                ring,
-                radius,
-                gpui::transparent_black(),
-                px(RING),
-                self.ring,
-                BorderStyle::Solid,
-            ));
-        }
-    }
-}
-
-/// Call while prepainting a focusable element at `bounds`: when it has just got the focus by keyboard, the scroll
-/// areas around it move it into view (once; the user may scroll it away again).
-pub(crate) fn reveal_on_focus(
-    focused: bool,
-    was_focused: &mut bool,
-    bounds: Bounds<Pixels>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    if focused && !*was_focused && window.last_input_was_keyboard() {
-        RevealTarget::drawn_at(bounds, window).reveal(window, cx);
-    }
-    *was_focused = focused;
-}
-
-/// A modal dialog's keys, for its outermost element: Tab and Shift+Tab move the focus through its controls and text
-/// fields without leaving it, and Enter on a focused check box or radio button is left to the dialog's default
-/// button (no click of the control).
-pub(crate) fn dialog_keys<E: InteractiveElement>(element: E) -> E {
-    element
-        .key_context(KeyContext::Dialog.as_str())
-        .capture_key_down(|e: &KeyDownEvent, window, _| {
-            if Key::of(&e.keystroke) == Some(Key::Enter) && KeyContext::Toggle.is_active(window) {
-                window.prevent_default();
-            }
-        })
-        .on_key_down(|e: &KeyDownEvent, window, cx| {
-            let m = e.keystroke.modifiers;
-            if Key::of(&e.keystroke) == Some(Key::Tab) && !m.control && !m.alt && !m.platform {
-                cx.stop_propagation();
-                cycle(tab_step(m), window, cx);
-            }
-        })
+    })
 }
 
 /// The way Tab moves with modifiers `m`: forward, with Shift back.
@@ -226,22 +56,12 @@ pub(crate) fn tab_step(m: gpui::Modifiers) -> Step {
     if m.shift { Step::Previous } else { Step::Next }
 }
 
-/// Moves the focus to the next or previous Tab stop of the open dialog, wrapping around inside it.
-pub(crate) fn cycle(step: Step, window: &mut Window, cx: &mut App) {
-    let start = window.focused(cx);
-    // GPUI's Tab order covers the whole window: walk on until the focus is inside the dialog again.
-    for _ in 0..512 {
-        match step {
-            Step::Previous => window.focus_prev(cx),
-            Step::Next => window.focus_next(cx),
-        }
-        if KeyContext::Dialog.is_active(window) {
-            return;
-        }
-    }
-    if let Some(start) = start {
-        window.focus(&start, cx);
-    }
+/// What Tab does in a window with a modal dialog when no key handler inside the dialog took it (nothing has the
+/// focus, or something outside the dialog): it goes on to the dialog's trap, which moves the focus into it.
+pub(crate) fn tab_into(trap: &FocusTrap, e: &KeyDownEvent, window: &mut Window, cx: &mut gpui::App) -> bool {
+    let Some(direction) = TabDirection::of(&e.keystroke) else { return false };
+    trap.step(direction, window, cx);
+    true
 }
 
 /// Enter goes to the focused push button: the dialog's own Enter (its default button) steps aside.

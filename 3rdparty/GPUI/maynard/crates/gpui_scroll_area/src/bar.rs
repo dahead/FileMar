@@ -4,9 +4,9 @@
 //! offsets of the frame being drawn, so it lies over the content and may sit anywhere inside the view's parent.
 
 use gpui::{
-    Along as _, App, Axis, Bounds, ElementId, Entity, Hitbox, HitboxBehavior, Hsla, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderOnce, ScrollHandle, Styled as _, Window, canvas,
-    fill, hsla, px, size,
+    Along as _, App, Axis, Bounds, ElementId, Entity, Hitbox, HitboxBehavior, Hsla, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderOnce,
+    ScrollHandle, Styled as _, Window, canvas, fill, hsla, px, size,
 };
 
 /// The colors of a scroll bar's thumb.
@@ -20,7 +20,10 @@ pub struct ScrollbarColors {
 
 impl Default for ScrollbarColors {
     fn default() -> Self {
-        Self { rest: hsla(0., 0., 0.55, 0.6), active: hsla(0., 0., 0.7, 0.85) }
+        Self {
+            rest: hsla(0., 0., 0.55, 0.6),
+            active: hsla(0., 0., 0.7, 0.85),
+        }
     }
 }
 
@@ -38,8 +41,19 @@ pub struct Scrollbar {
 impl Scrollbar {
     /// The bar along `axis` of the element `handle` tracks. `id` keeps a drag going from frame to frame; it has to
     /// be unique among the ids drawn beside it.
-    pub fn new(id: impl Into<ElementId>, handle: &ScrollHandle, axis: Axis, colors: ScrollbarColors) -> Self {
-        Self { id: id.into(), handle: handle.clone(), axis, colors, shares_corner: false }
+    pub fn new(
+        id: impl Into<ElementId>,
+        handle: &ScrollHandle,
+        axis: Axis,
+        colors: ScrollbarColors,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            handle: handle.clone(),
+            axis,
+            colors,
+            shares_corner: false,
+        }
     }
 
     /// Stops short of the corner a bar along the other axis may show in.
@@ -51,12 +65,19 @@ impl Scrollbar {
 
 impl RenderOnce for Scrollbar {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let Scrollbar { id, handle, axis, colors, shares_corner } = self;
+        let Scrollbar {
+            id,
+            handle,
+            axis,
+            colors,
+            shares_corner,
+        } = self;
         canvas(
             move |_, window, cx| {
                 let bar = Bar::of(&handle, axis, shares_corner)?;
                 let grab = window.use_keyed_state(id, cx, |_, _| None::<Grab>);
-                let hitbox = window.insert_hitbox(bar.track, HitboxBehavior::BlockMouseExceptScroll);
+                let hitbox =
+                    window.insert_hitbox(bar.track, HitboxBehavior::BlockMouseExceptScroll);
                 Some((bar, handle, hitbox, grab))
             },
             move |_, drawn, window, cx| {
@@ -65,8 +86,10 @@ impl RenderOnce for Scrollbar {
                 };
                 let hovered = hitbox.is_hovered(window);
                 let look = Look::of(grab.read(cx).is_some(), hovered);
-                window
-                    .paint_quad(fill(bar.thumb_bounds(look), look.color(colors)).corner_radii(px(look.width() / 2.0)));
+                window.paint_quad(
+                    fill(bar.thumb_bounds(look), look.color(colors))
+                        .corner_radii(px(look.width() / 2.0)),
+                );
                 listen(bar, handle, hitbox, grab, hovered, window);
             },
         )
@@ -89,7 +112,11 @@ enum Look {
 
 impl Look {
     fn of(dragging: bool, hovered: bool) -> Self {
-        if dragging || hovered { Look::Active } else { Look::Rest }
+        if dragging || hovered {
+            Look::Active
+        } else {
+            Look::Rest
+        }
     }
 
     /// The thumb's thickness across the bar.
@@ -143,14 +170,26 @@ impl Bar {
         if length <= 0.0 || max <= Self::MIN_OVERFLOW {
             return None;
         }
-        let thumb = (length * viewport / (viewport + max)).clamp(Self::THUMB_MIN.min(length), length);
+        let thumb =
+            (length * viewport / (viewport + max)).clamp(Self::THUMB_MIN.min(length), length);
         let offset = (-f32::from(handle.offset().along(axis))).clamp(0.0, max);
         let cross = axis.invert();
         let track = Bounds::new(
-            view.origin.apply_along(cross, |start| start + view.size.along(cross) - px(Self::THICKNESS)),
-            size(px(0.), px(0.)).apply_along(axis, |_| px(length)).apply_along(cross, |_| px(Self::THICKNESS)),
+            view.origin.apply_along(cross, |start| {
+                start + view.size.along(cross) - px(Self::THICKNESS)
+            }),
+            size(px(0.), px(0.))
+                .apply_along(axis, |_| px(length))
+                .apply_along(cross, |_| px(Self::THICKNESS)),
         );
-        Some(Bar { axis, track, length, max, thumb, start: (length - thumb) * offset / max })
+        Some(Bar {
+            axis,
+            track,
+            length,
+            max,
+            thumb,
+            start: (length - thumb) * offset / max,
+        })
     }
 
     /// How far `position` lies along the track from its start.
@@ -179,7 +218,9 @@ impl Bar {
                 .origin
                 .apply_along(self.axis, |start| start + px(self.start))
                 .apply_along(cross, |_| edge - px(Self::EDGE_GAP + width)),
-            size(px(0.), px(0.)).apply_along(self.axis, |_| px(self.thumb)).apply_along(cross, |_| px(width)),
+            size(px(0.), px(0.))
+                .apply_along(self.axis, |_| px(self.thumb))
+                .apply_along(cross, |_| px(width)),
         )
     }
 }
@@ -200,7 +241,11 @@ fn listen(
             return;
         }
         let at = bar.along(e.position);
-        let held = if bar.on_thumb(at) { at - bar.start } else { bar.thumb / 2.0 };
+        let held = if bar.on_thumb(at) {
+            at - bar.start
+        } else {
+            bar.thumb / 2.0
+        };
         bar.scroll_to(&pressed, at - held);
         grabbed.update(cx, |grab, _| *grab = Some(Grab(held)));
         cx.stop_propagation();

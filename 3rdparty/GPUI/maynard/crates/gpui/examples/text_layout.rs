@@ -4,8 +4,8 @@
 mod example_support;
 
 use gpui::{
-    App, Bounds, Context, FontStyle, FontWeight, StyledText, Window, WindowBounds, WindowOptions, div, prelude::*, px,
-    size,
+    App, Bounds, Context, FontStyle, FontWeight, StyledText, Window, WindowBounds, WindowOptions,
+    div, prelude::*, px, size,
 };
 use gpui_platform::application;
 
@@ -24,11 +24,31 @@ impl Render for HelloWorld {
             .child(div().text_center().child("Text center"))
             .child(div().text_right().child("Text right"))
             .child(div().text_decoration_1().child("Text left (underline)"))
-            .child(div().text_center().text_decoration_1().child("Text center (underline)"))
-            .child(div().text_right().text_decoration_1().child("Text right (underline)"))
+            .child(
+                div()
+                    .text_center()
+                    .text_decoration_1()
+                    .child("Text center (underline)"),
+            )
+            .child(
+                div()
+                    .text_right()
+                    .text_decoration_1()
+                    .child("Text right (underline)"),
+            )
             .child(div().line_through().child("Text left (line_through)"))
-            .child(div().text_center().line_through().child("Text center (line_through)"))
-            .child(div().text_right().line_through().child("Text right (line_through)"))
+            .child(
+                div()
+                    .text_center()
+                    .line_through()
+                    .child("Text center (line_through)"),
+            )
+            .child(
+                div()
+                    .text_right()
+                    .line_through()
+                    .child("Text right (line_through)"),
+            )
             .child(
                 div()
                     .flex()
@@ -57,12 +77,12 @@ impl Render for HelloWorld {
                             .child("100%"),
                     ),
             )
-            .child(
-                div().flex().gap_2().justify_between().child(
-                    StyledText::new("ABCD")
-                        .with_highlights([(0..1, FontWeight::EXTRA_BOLD.into()), (2..3, FontStyle::Italic.into())]),
-                ),
-            )
+            .child(div().flex().gap_2().justify_between().child(
+                StyledText::new("ABCD").with_highlights([
+                    (0..1, FontWeight::EXTRA_BOLD.into()),
+                    (2..3, FontStyle::Italic.into()),
+                ]),
+            ))
     }
 }
 
@@ -73,7 +93,10 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(800.0), px(600.0)), cx);
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |_, cx| cx.new(|_| HelloWorld {}),
         )
         .detach_and_log_err(cx);

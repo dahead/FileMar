@@ -7,8 +7,8 @@ use objc2::msg_send;
 use gpui::{KeybindingKeystroke, Keystroke, PlatformKeyboardLayout, PlatformKeyboardMapper};
 
 use crate::{
-    NSStringExt, TISCopyCurrentKeyboardLayoutInputSource, TISGetInputSourceProperty, kTISPropertyInputSourceID,
-    kTISPropertyLocalizedName,
+    NSStringExt, TISCopyCurrentKeyboardLayoutInputSource, TISGetInputSourceProperty,
+    kTISPropertyInputSourceID, kTISPropertyLocalizedName,
 };
 
 pub(crate) struct MacKeyboardLayout {
@@ -35,7 +35,11 @@ impl PlatformKeyboardLayout for MacKeyboardLayout {
 }
 
 impl PlatformKeyboardMapper for MacKeyboardMapper {
-    fn map_key_equivalent(&self, mut keystroke: Keystroke, use_key_equivalents: bool) -> KeybindingKeystroke {
+    fn map_key_equivalent(
+        &self,
+        mut keystroke: Keystroke,
+        use_key_equivalents: bool,
+    ) -> KeybindingKeystroke {
         if use_key_equivalents && let Some(key_equivalents) = &self.key_equivalents {
             if keystroke.key.chars().count() == 1
                 && let Some(key) = key_equivalents.get(&keystroke.key.chars().next().unwrap())
@@ -56,16 +60,25 @@ impl MacKeyboardLayout {
         unsafe {
             let current_keyboard = TISCopyCurrentKeyboardLayoutInputSource();
             if current_keyboard.is_null() {
-                return Self { id: String::new(), name: String::new() };
+                return Self {
+                    id: String::new(),
+                    name: String::new(),
+                };
             }
 
-            let id = TISGetInputSourceProperty(current_keyboard, kTISPropertyInputSourceID as *const c_void)
-                .to_str()
-                .to_string();
+            let id = TISGetInputSourceProperty(
+                current_keyboard,
+                kTISPropertyInputSourceID as *const c_void,
+            )
+            .to_str()
+            .to_string();
 
-            let name = TISGetInputSourceProperty(current_keyboard, kTISPropertyLocalizedName as *const c_void)
-                .to_str()
-                .to_string();
+            let name = TISGetInputSourceProperty(
+                current_keyboard,
+                kTISPropertyLocalizedName as *const c_void,
+            )
+            .to_str()
+            .to_string();
 
             let _: () = msg_send![current_keyboard, release];
 
@@ -899,9 +912,15 @@ fn get_key_equivalents(layout_id: &str) -> Option<FxHashMap<char, char>> {
             ('@', 'Č'),
             ('^', 'Š'),
         ],
-        "com.apple.keylayout.Maltese" => {
-            &[('#', '£'), ('[', 'ġ'), (']', 'ħ'), ('`', 'ż'), ('{', 'Ġ'), ('}', 'Ħ'), ('~', 'Ż')]
-        }
+        "com.apple.keylayout.Maltese" => &[
+            ('#', '£'),
+            ('[', 'ġ'),
+            (']', 'ħ'),
+            ('`', 'ż'),
+            ('{', 'Ġ'),
+            ('}', 'Ħ'),
+            ('~', 'Ż'),
+        ],
         "com.apple.keylayout.NorthernSami" => &[
             ('"', 'Ŋ'),
             ('&', '/'),

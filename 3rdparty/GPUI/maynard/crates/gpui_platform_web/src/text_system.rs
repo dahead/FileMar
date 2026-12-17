@@ -4,9 +4,10 @@ use crate::glyph_cache::{CanvasGlyph, GlyphCache};
 use crate::run_replacements::{Replacement, apply_replacements, collect_candidates};
 use anyhow::{Context as _, Result, ensure};
 use gpui::{
-    Bounds, DevicePixels, Font, FontData, FontId, FontMetrics, FontRun, FontStyle, GenericFontFamily, GlyphId, Hsla,
-    LineLayout, MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, SUBPIXEL_VARIANTS_X,
-    SUBPIXEL_VARIANTS_Y, ShapedGlyph, SharedString, Size, TextRenderingMode, point, px, size,
+    Bounds, DevicePixels, Font, FontData, FontId, FontMetrics, FontRun, FontStyle,
+    GenericFontFamily, GlyphId, Hsla, LineLayout, MissingGlyphSink, Pixels, PlatformTextSystem,
+    RenderGlyphParams, SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y, ShapedGlyph, SharedString, Size,
+    TextRenderingMode, point, px, size,
 };
 use gpui_renderer_wgpu::CosmicTextSystem;
 use gpui_util::collections::FxHashMap;
@@ -55,7 +56,10 @@ impl State {
 }
 
 impl WebTextSystem {
-    pub(crate) fn new(system_font_fallback: &str, canvas_font_fallback: CanvasFontFallback) -> Self {
+    pub(crate) fn new(
+        system_font_fallback: &str,
+        canvas_font_fallback: CanvasFontFallback,
+    ) -> Self {
         Self {
             native: CosmicTextSystem::new_without_system_fonts(system_font_fallback),
             state: RwLock::new(State::default()),
@@ -67,11 +71,16 @@ impl WebTextSystem {
         if font_id.0 & CANVAS_FONT_BIT == 0 {
             return None;
         }
-        self.state.read().canvas_fonts.get(font_id.0 & !CANVAS_FONT_BIT).cloned()
+        self.state
+            .read()
+            .canvas_fonts
+            .get(font_id.0 & !CANVAS_FONT_BIT)
+            .cloned()
     }
 
     fn native_font_id(&self, font_id: FontId) -> FontId {
-        self.canvas_font(font_id).map_or(font_id, |font| font.native_id)
+        self.canvas_font(font_id)
+            .map_or(font_id, |font| font.native_id)
     }
 
     fn canvas_font_id(&self, native_id: FontId) -> Result<FontId> {
@@ -80,11 +89,19 @@ impl WebTextSystem {
             if let Some(font_id) = state.canvas_font_ids.get(&native_id) {
                 return Ok(*font_id);
             }
-            state.descriptors.get(&native_id).cloned().context("missing source font descriptor for Canvas fallback")?
+            state
+                .descriptors
+                .get(&native_id)
+                .cloned()
+                .context("missing source font descriptor for Canvas fallback")?
         };
-        let monospace = match (self.native.glyph_for_char(native_id, 'i'), self.native.glyph_for_char(native_id, 'm')) {
+        let monospace = match (
+            self.native.glyph_for_char(native_id, 'i'),
+            self.native.glyph_for_char(native_id, 'm'),
+        ) {
             (Some(narrow), Some(wide)) => {
-                self.native.advance(native_id, narrow)?.width == self.native.advance(native_id, wide)?.width
+                self.native.advance(native_id, narrow)?.width
+                    == self.native.advance(native_id, wide)?.width
             }
             _ => false,
         };
@@ -92,9 +109,16 @@ impl WebTextSystem {
         if let Some(font_id) = state.canvas_font_ids.get(&native_id) {
             return Ok(*font_id);
         }
-        ensure!(state.canvas_fonts.len() < CANVAS_FONT_BIT, "Canvas font ID space exhausted");
+        ensure!(
+            state.canvas_fonts.len() < CANVAS_FONT_BIT,
+            "Canvas font ID space exhausted"
+        );
         let font_id = FontId(CANVAS_FONT_BIT | state.canvas_fonts.len());
-        state.canvas_fonts.push(Arc::new(CanvasFont { native_id, descriptor, monospace }));
+        state.canvas_fonts.push(Arc::new(CanvasFont {
+            native_id,
+            descriptor,
+            monospace,
+        }));
         state.canvas_font_ids.insert(native_id, font_id);
         Ok(font_id)
     }
@@ -104,19 +128,34 @@ impl WebTextSystem {
             return Ok(glyph_id);
         }
         // Another thread may register the same glyph between the read and write locks.
-        self.state.write().glyphs.get_or_insert(font_id, text, color)
+        self.state
+            .write()
+            .glyphs
+            .get_or_insert(font_id, text, color)
     }
 
     fn canvas_glyph(&self, font_id: FontId, glyph_id: GlyphId) -> Result<CanvasGlyph> {
-        self.state.read().glyphs.glyph(font_id, glyph_id).cloned().context("invalid Canvas glyph ID")
+        self.state
+            .read()
+            .glyphs
+            .glyph(font_id, glyph_id)
+            .cloned()
+            .context("invalid Canvas glyph ID")
     }
 
-    fn measure(&self, font_id: FontId, glyph_id: GlyphId, font_size: Pixels) -> Result<CanvasTextMetrics> {
+    fn measure(
+        &self,
+        font_id: FontId,
+        glyph_id: GlyphId,
+        font_size: Pixels,
+    ) -> Result<CanvasTextMetrics> {
         let key = (font_id, glyph_id, font_size);
         if let Some(metrics) = self.state.read().measurements.get(&key) {
             return Ok(*metrics);
         }
-        let font = self.canvas_font(font_id).context("invalid Canvas font ID")?;
+        let font = self
+            .canvas_font(font_id)
+            .context("invalid Canvas font ID")?;
         let glyph = self.canvas_glyph(font_id, glyph_id)?;
         let metrics = canvas_text::measure(&glyph.text, &font.css_font(font_size, glyph.color)?)?;
         ensure!(metrics.advance >= 0.0, "Canvas returned a negative advance");
@@ -135,7 +174,11 @@ impl WebTextSystem {
         color: bool,
         font_size: Pixels,
     ) -> Result<(FontId, GlyphId, CanvasTextMetrics)> {
-        if let Some(cached) = self.state.read().cached_fallback(native_id, text, color, font_size) {
+        if let Some(cached) = self
+            .state
+            .read()
+            .cached_fallback(native_id, text, color, font_size)
+        {
             return Ok(cached);
         }
         let font_id = self.canvas_font_id(native_id)?;
@@ -160,7 +203,8 @@ impl WebTextSystem {
             let Some(glyphs) = candidate.glyphs else {
                 continue;
             };
-            if !glyphs.contiguous || !(glyphs.missing || (candidate.color && !glyphs.native_color)) {
+            if !glyphs.contiguous || !(glyphs.missing || (candidate.color && !glyphs.native_color))
+            {
                 continue;
             }
             let old_width = glyphs.end_x - glyphs.position.x;
@@ -168,9 +212,15 @@ impl WebTextSystem {
                 continue;
             }
             let replacement = (|| -> Result<Replacement> {
-                let text = text.get(candidate.source.clone()).context("invalid Canvas fallback source range")?;
-                let (font_id, glyph_id, metrics) =
-                    self.fallback_glyph(candidate.font_id, text, candidate.color, layout.font_size)?;
+                let text = text
+                    .get(candidate.source.clone())
+                    .context("invalid Canvas fallback source range")?;
+                let (font_id, glyph_id, metrics) = self.fallback_glyph(
+                    candidate.font_id,
+                    text,
+                    candidate.color,
+                    layout.font_size,
+                )?;
                 Ok(Replacement {
                     glyph_range: glyphs.range,
                     font_id,
@@ -220,18 +270,31 @@ impl PlatformTextSystem for WebTextSystem {
 
     fn font_id(&self, font: &Font) -> Result<FontId> {
         let font_id = self.native.font_id(font)?;
-        ensure!(font_id.0 & CANVAS_FONT_BIT == 0, "native font ID space exhausted");
+        ensure!(
+            font_id.0 & CANVAS_FONT_BIT == 0,
+            "native font ID space exhausted"
+        );
         let mut descriptor = font.clone();
         (descriptor.weight, descriptor.style) = self.native.font_weight_and_style(font_id)?;
-        self.state.write().descriptors.entry(font_id).or_insert(descriptor);
+        self.state
+            .write()
+            .descriptors
+            .entry(font_id)
+            .or_insert(descriptor);
         Ok(font_id)
     }
 
     fn prewarm_fonts(&self, font_ids: &[FontId]) {
-        if font_ids.iter().all(|font_id| font_id.0 & CANVAS_FONT_BIT == 0) {
+        if font_ids
+            .iter()
+            .all(|font_id| font_id.0 & CANVAS_FONT_BIT == 0)
+        {
             return self.native.prewarm_fonts(font_ids);
         }
-        let native_ids: Vec<_> = font_ids.iter().map(|font_id| self.native_font_id(*font_id)).collect();
+        let native_ids: Vec<_> = font_ids
+            .iter()
+            .map(|font_id| self.native_font_id(*font_id))
+            .collect();
         self.native.prewarm_fonts(&native_ids);
     }
 
@@ -247,7 +310,10 @@ impl PlatformTextSystem for WebTextSystem {
         let metrics = self.measure(font_id, glyph_id, font_size)?;
         Ok(Bounds {
             origin: point(metrics.left, -metrics.descent),
-            size: size(metrics.right - metrics.left, metrics.ascent + metrics.descent),
+            size: size(
+                metrics.right - metrics.left,
+                metrics.ascent + metrics.descent,
+            ),
         })
     }
 
@@ -256,7 +322,10 @@ impl PlatformTextSystem for WebTextSystem {
             return self.native.advance(font_id, glyph_id);
         };
         let font_size = px(self.native.font_metrics(font.native_id).units_per_em as f32);
-        Ok(size(self.measure(font_id, glyph_id, font_size)?.advance, 0.))
+        Ok(size(
+            self.measure(font_id, glyph_id, font_size)?.advance,
+            0.,
+        ))
     }
 
     fn glyph_for_char(&self, font_id: FontId, character: char) -> Option<GlyphId> {
@@ -265,7 +334,8 @@ impl PlatformTextSystem for WebTextSystem {
         }
         let mut buffer = [0; 4];
         let text = character.encode_utf8(&mut buffer);
-        let color = classify_canvas_fallback(text).is_some_and(|fallback| fallback.emoji_presentation);
+        let color =
+            classify_canvas_fallback(text).is_some_and(|fallback| fallback.emoji_presentation);
         match self.register_glyph(font_id, text, color) {
             Ok(glyph_id) => Some(glyph_id),
             Err(error) => {
@@ -282,15 +352,25 @@ impl PlatformTextSystem for WebTextSystem {
         self.native.font_data(font_id)
     }
 
-    fn fallback_font(&self, font_id: FontId, character: char, excluded: &[FontId]) -> Option<FontId> {
-        self.native.fallback_font(self.native_font_id(font_id), character, excluded)
+    fn fallback_font(
+        &self,
+        font_id: FontId,
+        character: char,
+        excluded: &[FontId],
+    ) -> Option<FontId> {
+        self.native
+            .fallback_font(self.native_font_id(font_id), character, excluded)
     }
 
     fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
         if self.canvas_font(params.font_id).is_none() {
             return self.native.glyph_raster_bounds(params);
         }
-        let metrics = self.measure(params.font_id, params.glyph_id, params.font_size * params.scale_factor)?;
+        let metrics = self.measure(
+            params.font_id,
+            params.glyph_id,
+            params.font_size * params.scale_factor,
+        )?;
         if metrics.right <= metrics.left || metrics.ascent + metrics.descent <= 0. {
             return Ok(Bounds::default());
         }
@@ -305,9 +385,16 @@ impl PlatformTextSystem for WebTextSystem {
                 .all(|value| value >= f64::from(i32::MIN) && value <= f64::from(i32::MAX)),
             "Canvas text bounds exceed device coordinates"
         );
-        let width = (right as i32).checked_sub(left as i32).context("Canvas text width overflow")?;
-        let height = (bottom as i32).checked_sub(top as i32).context("Canvas text height overflow")?;
-        Ok(Bounds { origin: point((left as i32).into(), (top as i32).into()), size: size(width.into(), height.into()) })
+        let width = (right as i32)
+            .checked_sub(left as i32)
+            .context("Canvas text width overflow")?;
+        let height = (bottom as i32)
+            .checked_sub(top as i32)
+            .context("Canvas text height overflow")?;
+        Ok(Bounds {
+            origin: point((left as i32).into(), (top as i32).into()),
+            size: size(width.into(), height.into()),
+        })
     }
 
     fn rasterize_glyph(
@@ -320,7 +407,13 @@ impl PlatformTextSystem for WebTextSystem {
         };
         let glyph = self.canvas_glyph(params.font_id, params.glyph_id)?;
         let css_font = font.css_font(params.font_size * params.scale_factor, glyph.color)?;
-        let mut pixels = canvas_text::rasterize(&glyph.text, &css_font, bounds, subpixel_offset(params), glyph.color)?;
+        let mut pixels = canvas_text::rasterize(
+            &glyph.text,
+            &css_font,
+            bounds,
+            subpixel_offset(params),
+            glyph.color,
+        )?;
         if params.subpixel_rendering && !glyph.color {
             pixels = pixels.into_iter().flat_map(|alpha| [alpha; 4]).collect();
         }
@@ -328,13 +421,19 @@ impl PlatformTextSystem for WebTextSystem {
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
-        let native_runs: Cow<'_, [FontRun]> = if runs.iter().any(|run| run.font_id.0 & CANVAS_FONT_BIT != 0) {
-            Cow::Owned(
-                runs.iter().map(|run| FontRun { len: run.len, font_id: self.native_font_id(run.font_id) }).collect(),
-            )
-        } else {
-            Cow::Borrowed(runs)
-        };
+        let native_runs: Cow<'_, [FontRun]> =
+            if runs.iter().any(|run| run.font_id.0 & CANVAS_FONT_BIT != 0) {
+                Cow::Owned(
+                    runs.iter()
+                        .map(|run| FontRun {
+                            len: run.len,
+                            font_id: self.native_font_id(run.font_id),
+                        })
+                        .collect(),
+                )
+            } else {
+                Cow::Borrowed(runs)
+            };
         let mut layout = self.native.layout_line(text, font_size, &native_runs);
         self.apply_fallback(text, &native_runs, &mut layout);
         let sink = self.state.read().missing_glyph_sink.clone();
@@ -346,7 +445,10 @@ impl PlatformTextSystem for WebTextSystem {
                 .flat_map(|run| &run.glyphs)
                 .filter(|glyph| glyph.id.0 == 0)
                 .map(|glyph| glyph.index);
-            sink.report(self.native.missing_glyphs(text, &native_runs, missing_indices));
+            sink.report(
+                self.native
+                    .missing_glyphs(text, &native_runs, missing_indices),
+            );
         }
         layout
     }
@@ -367,7 +469,10 @@ impl PlatformTextSystem for WebTextSystem {
 impl CanvasFont {
     fn css_font(&self, font_size: Pixels, color: bool) -> Result<String> {
         let font_size = f32::from(font_size);
-        ensure!(font_size.is_finite() && font_size > 0., "invalid Canvas font size");
+        ensure!(
+            font_size.is_finite() && font_size > 0.,
+            "invalid Canvas font size"
+        );
         let style = match self.descriptor.style {
             FontStyle::Normal => "normal",
             FontStyle::Italic => "italic",
@@ -378,7 +483,12 @@ impl CanvasFont {
             families.push(quote_family(&self.descriptor.family));
         }
         if let Some(fallbacks) = &self.descriptor.fallbacks {
-            families.extend(fallbacks.fallback_list().iter().map(|family| quote_family(family)));
+            families.extend(
+                fallbacks
+                    .fallback_list()
+                    .iter()
+                    .map(|family| quote_family(family)),
+            );
         }
         families.push(
             if color {
@@ -390,7 +500,11 @@ impl CanvasFont {
             }
             .to_owned(),
         );
-        Ok(format!("{style} {} {font_size}px {}", self.descriptor.weight.0, families.join(", ")))
+        Ok(format!(
+            "{style} {} {font_size}px {}",
+            self.descriptor.weight.0,
+            families.join(", ")
+        ))
     }
 }
 

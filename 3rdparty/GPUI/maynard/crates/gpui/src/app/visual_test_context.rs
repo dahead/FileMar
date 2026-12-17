@@ -1,8 +1,9 @@
 use crate::{
-    Action, AnyView, AnyWindowHandle, App, AppCell, AppContext, AssetSource, BackgroundExecutor, Bounds, ClipboardItem,
-    Context, Entity, EntityId, ForegroundExecutor, Global, InputEvent, Keystroke, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Platform, Point, Render, Result, Size, Task, TestDispatcher,
-    TextSystem, VisualTestPlatform, Window, WindowBounds, WindowHandle, WindowOptions, app::GpuiMode,
+    Action, AnyView, AnyWindowHandle, App, AppCell, AppContext, AssetSource, BackgroundExecutor,
+    Bounds, ClipboardItem, Context, Entity, EntityId, ForegroundExecutor, Global, InputEvent,
+    Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Platform, Point, Render, Result, Size, Task, TestDispatcher, TextSystem, VisualTestPlatform,
+    Window, WindowBounds, WindowHandle, WindowOptions, app::GpuiMode,
 };
 use anyhow::anyhow;
 use std::{future::Future, rc::Rc, sync::Arc, time::Duration};
@@ -49,9 +50,15 @@ impl VisualTestAppContext {
     ///
     /// Use this when you need SVG icons to render properly in visual tests.
     /// Pass the real `Assets` struct to enable icon rendering.
-    pub fn with_asset_source(platform: Rc<dyn Platform>, asset_source: Arc<dyn AssetSource>) -> Self {
+    pub fn with_asset_source(
+        platform: Rc<dyn Platform>,
+        asset_source: Arc<dyn AssetSource>,
+    ) -> Self {
         // Use a seeded RNG for deterministic behavior
-        let seed = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let seed = std::env::var("SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
 
         // Create a visual test platform that combines real Mac rendering
         // with controllable TestDispatcher for deterministic task scheduling
@@ -69,7 +76,14 @@ impl VisualTestAppContext {
         let app = App::new_app(platform.clone(), asset_source, http_client);
         app.borrow_mut().mode = GpuiMode::test();
 
-        Self { app, background_executor, foreground_executor, dispatcher, platform, text_system }
+        Self {
+            app,
+            background_executor,
+            foreground_executor,
+            dispatcher,
+            platform,
+            text_system,
+        }
     }
 
     /// Opens a window positioned off-screen for invisible rendering.
@@ -88,7 +102,10 @@ impl VisualTestAppContext {
     ) -> Result<WindowHandle<V>> {
         use crate::{point, px};
 
-        let bounds = Bounds { origin: point(px(-10000.0), px(-10000.0)), size };
+        let bounds = Bounds {
+            origin: point(px(-10000.0), px(-10000.0)),
+            size,
+        };
 
         let mut cx = self.app.borrow_mut();
         cx.open_window_sync(
@@ -223,7 +240,11 @@ impl VisualTestAppContext {
     pub fn simulate_input(&mut self, window: AnyWindowHandle, input: &str) {
         for char in input.chars() {
             let key = char.to_string();
-            let keystroke = Keystroke { modifiers: Modifiers::default(), key: key.clone(), key_char: Some(key) };
+            let keystroke = Keystroke {
+                modifiers: Modifiers::default(),
+                key: key.clone(),
+                key_char: Some(key),
+            };
             self.dispatch_keystroke(window, keystroke);
         }
         self.run_until_parked();
@@ -237,7 +258,14 @@ impl VisualTestAppContext {
         button: impl Into<Option<MouseButton>>,
         modifiers: Modifiers,
     ) {
-        self.simulate_event(window, MouseMoveEvent { position, modifiers, pressed_button: button.into() });
+        self.simulate_event(
+            window,
+            MouseMoveEvent {
+                position,
+                modifiers,
+                pressed_button: button.into(),
+            },
+        );
     }
 
     /// Simulates a mouse down event.
@@ -248,7 +276,16 @@ impl VisualTestAppContext {
         button: MouseButton,
         modifiers: Modifiers,
     ) {
-        self.simulate_event(window, MouseDownEvent { position, modifiers, button, click_count: 1, first_mouse: false });
+        self.simulate_event(
+            window,
+            MouseDownEvent {
+                position,
+                modifiers,
+                button,
+                click_count: 1,
+                first_mouse: false,
+            },
+        );
     }
 
     /// Simulates a mouse up event.
@@ -259,11 +296,24 @@ impl VisualTestAppContext {
         button: MouseButton,
         modifiers: Modifiers,
     ) {
-        self.simulate_event(window, MouseUpEvent { position, modifiers, button, click_count: 1 });
+        self.simulate_event(
+            window,
+            MouseUpEvent {
+                position,
+                modifiers,
+                button,
+                click_count: 1,
+            },
+        );
     }
 
     /// Simulates a click (mouse down followed by mouse up).
-    pub fn simulate_click(&mut self, window: AnyWindowHandle, position: Point<Pixels>, modifiers: Modifiers) {
+    pub fn simulate_click(
+        &mut self,
+        window: AnyWindowHandle,
+        position: Point<Pixels>,
+        modifiers: Modifiers,
+    ) {
         self.simulate_mouse_down(window, position, MouseButton::Left, modifiers);
         self.simulate_mouse_up(window, position, MouseButton::Left, modifiers);
     }
@@ -317,7 +367,9 @@ impl VisualTestAppContext {
             }
 
             self.run_until_parked();
-            self.background_executor.timer(Duration::from_millis(10)).await;
+            self.background_executor
+                .timer(Duration::from_millis(10))
+                .await;
         }
     }
 
@@ -332,7 +384,9 @@ impl VisualTestAppContext {
 
     /// Waits for animations to complete by waiting a couple of frames.
     pub async fn wait_for_animations(&self) {
-        self.background_executor.timer(Duration::from_millis(32)).await;
+        self.background_executor
+            .timer(Duration::from_millis(32))
+            .await;
         self.run_until_parked();
     }
 }
@@ -389,12 +443,20 @@ impl AppContext for VisualTestAppContext {
         lock.update_window(window, f)
     }
 
-    fn with_window<R>(&mut self, entity_id: EntityId, f: impl FnOnce(&mut Window, &mut App) -> R) -> Option<R> {
+    fn with_window<R>(
+        &mut self,
+        entity_id: EntityId,
+        f: impl FnOnce(&mut Window, &mut App) -> R,
+    ) -> Option<R> {
         let mut lock = self.app.borrow_mut();
         lock.with_window(entity_id, f)
     }
 
-    fn read_window<T, R>(&self, window: &WindowHandle<T>, read: impl FnOnce(Entity<T>, &App) -> R) -> Result<R>
+    fn read_window<T, R>(
+        &self,
+        window: &WindowHandle<T>,
+        read: impl FnOnce(Entity<T>, &App) -> R,
+    ) -> Result<R>
     where
         T: 'static,
     {

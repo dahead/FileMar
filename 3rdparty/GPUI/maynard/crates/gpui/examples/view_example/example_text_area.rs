@@ -3,8 +3,8 @@
 //! string or an editor, exactly like [`Input`](crate::example_input::Input).
 
 use gpui::{
-    App, BoxShadow, CursorStyle, Entity, EntityId, Hsla, IntoElement, StyleRefinement, Window, div, hsla, point,
-    prelude::*, px, white,
+    App, BoxShadow, CursorStyle, Entity, EntityId, Hsla, IntoElement, StyleRefinement, Window, div,
+    hsla, point, prelude::*, px, white,
 };
 
 use crate::Enter;
@@ -24,11 +24,19 @@ pub(super) struct TextArea {
 
 impl TextArea {
     pub(super) fn new(value: Entity<String>, rows: usize) -> Self {
-        Self { source: Source::Value(value), rows, color: None }
+        Self {
+            source: Source::Value(value),
+            rows,
+            color: None,
+        }
     }
 
     pub(super) fn editor(editor: Entity<Editor>, rows: usize) -> Self {
-        Self { source: Source::Editor(editor), rows, color: None }
+        Self {
+            source: Source::Editor(editor),
+            rows,
+            color: None,
+        }
     }
 
     pub(super) fn color(mut self, color: Hsla) -> Self {
@@ -47,7 +55,9 @@ impl gpui::View for TextArea {
 
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let editor = match self.source {
-            Source::Value(value) => window.use_state(cx, move |window, cx| Editor::over(value, window, cx)),
+            Source::Value(value) => {
+                window.use_state(cx, move |window, cx| Editor::over(value, window, cx))
+            }
             Source::Editor(editor) => editor,
         };
 
@@ -57,7 +67,11 @@ impl gpui::View for TextArea {
         let row_height = px(20.);
         let box_height = row_height * self.rows as f32 + px(16.);
 
-        let border = if is_focused { hsla(220. / 360., 0.8, 0.5, 1.) } else { hsla(0., 0., 0.75, 1.) };
+        let border = if is_focused {
+            hsla(220. / 360., 0.8, 0.5, 1.)
+        } else {
+            hsla(0., 0., 0.75, 1.)
+        };
 
         div()
             .id("text-area")
@@ -93,6 +107,12 @@ impl gpui::View for TextArea {
             // The cache style is computed from the `rows` prop: change `rows` and
             // the editor's cached bounds change, busting its cache and re-laying
             // out the text. (`Input` just uses `size_full()` — nothing to vary.)
-            .child(editor.cached(StyleRefinement::default().w_full().h(row_height * self.rows as f32)))
+            .child(
+                editor.cached(
+                    StyleRefinement::default()
+                        .w_full()
+                        .h(row_height * self.rows as f32),
+                ),
+            )
     }
 }

@@ -6,15 +6,24 @@ pub(crate) async fn open_window(cx: &mut AsyncApp) -> WindowHandle<EmptyView> {
     open_with_options(window_options(), cx).await
 }
 
-pub(crate) async fn open_with_options(options: WindowOptions, cx: &mut AsyncApp) -> WindowHandle<EmptyView> {
-    let handle = cx.open_window(options, |_, cx| cx.new(|_| EmptyView)).await.unwrap();
+pub(crate) async fn open_with_options(
+    options: WindowOptions,
+    cx: &mut AsyncApp,
+) -> WindowHandle<EmptyView> {
+    let handle = cx
+        .open_window(options, |_, cx| cx.new(|_| EmptyView))
+        .await
+        .unwrap();
     // Wayland's first configure can overwrite an early resize.
     wait_for_wayland_presentation(handle, cx).await;
     handle
 }
 
 /// The first callback precedes presentation; the next follows the buffer commit.
-pub(crate) async fn wait_for_wayland_presentation<V: Render + 'static>(handle: WindowHandle<V>, cx: &mut AsyncApp) {
+pub(crate) async fn wait_for_wayland_presentation<V: Render + 'static>(
+    handle: WindowHandle<V>,
+    cx: &mut AsyncApp,
+) {
     if cx.update(|cx| cx.compositor_name() == "Wayland") {
         let (send, mapped) = oneshot::channel();
         handle
@@ -53,13 +62,22 @@ pub(crate) async fn change_bounds<T: 'static>(
             subscription
         })
         .unwrap();
-    observed.await.expect("window closed before the bounds changed")
+    observed
+        .await
+        .expect("window closed before the bounds changed")
 }
 
 /// X11 routes placement requests through the window manager only after MapNotify.
 /// On Windows the initial ShowWindow is queued on the foreground executor.
 pub(crate) async fn open_managed_window(cx: &mut AsyncApp) -> WindowHandle<EmptyView> {
-    let handle = open_with_options(WindowOptions { show: true, ..window_options() }, cx).await;
+    let handle = open_with_options(
+        WindowOptions {
+            show: true,
+            ..window_options()
+        },
+        cx,
+    )
+    .await;
     // AppKit orders the window synchronously. Its visibility reports occlusion,
     // so a mapped but covered window might never become visible.
     if cfg!(target_os = "macos") {

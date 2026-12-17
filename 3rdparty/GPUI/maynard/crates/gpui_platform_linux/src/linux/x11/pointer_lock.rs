@@ -41,19 +41,24 @@ impl X11ClientState {
             return false;
         };
         let xcb = self.xcb_connection.clone();
-        let Some(pointer) =
-            get_reply(|| "X11 QueryPointer for pointer lock failed.", xcb.query_pointer(x_window)).log_err()
-        else {
+        let Some(pointer) = get_reply(
+            || "X11 QueryPointer for pointer lock failed.",
+            xcb.query_pointer(x_window),
+        )
+        .log_err() else {
             return false;
         };
-        let Some(client_pointer) =
-            get_reply(|| "XInput XIGetClientPointer failed.", xcb.xinput_xi_get_client_pointer(x_window)).log_err()
-        else {
+        let Some(client_pointer) = get_reply(
+            || "XInput XIGetClientPointer failed.",
+            xcb.xinput_xi_get_client_pointer(x_window),
+        )
+        .log_err() else {
             return false;
         };
         let device = client_pointer.deviceid;
-        let mask =
-            xinput::XIEventMask::BUTTON_PRESS | xinput::XIEventMask::BUTTON_RELEASE | xinput::XIEventMask::MOTION;
+        let mask = xinput::XIEventMask::BUTTON_PRESS
+            | xinput::XIEventMask::BUTTON_RELEASE
+            | xinput::XIEventMask::MOTION;
         let grabbed = get_reply(
             || "XInput XIGrabDevice for pointer lock failed.",
             xcb.xinput_xi_grab_device(
@@ -73,11 +78,17 @@ impl X11ClientState {
             return false;
         }
         if !self.select_raw_motion(true) {
-            xcb.xinput_xi_ungrab_device(x11rb::CURRENT_TIME, device).log_err();
+            xcb.xinput_xi_ungrab_device(x11rb::CURRENT_TIME, device)
+                .log_err();
             xcb.flush().log_err();
             return false;
         }
-        self.pointer_lock = Some(PointerLock { window: x_window, device, x: pointer.win_x, y: pointer.win_y });
+        self.pointer_lock = Some(PointerLock {
+            window: x_window,
+            device,
+            x: pointer.win_x,
+            y: pointer.win_y,
+        });
         xcb.flush().log_err();
         true
     }
@@ -89,16 +100,24 @@ impl X11ClientState {
         };
         self.select_raw_motion(false);
         let xcb = &self.xcb_connection;
-        xcb.xinput_xi_ungrab_device(x11rb::CURRENT_TIME, lock.device).log_err();
-        xcb.warp_pointer(x11rb::NONE, lock.window, 0, 0, 0, 0, lock.x, lock.y).log_err();
+        xcb.xinput_xi_ungrab_device(x11rb::CURRENT_TIME, lock.device)
+            .log_err();
+        xcb.warp_pointer(x11rb::NONE, lock.window, 0, 0, 0, 0, lock.x, lock.y)
+            .log_err();
         xcb.flush().log_err();
     }
 
     /// The lock point in logical pixels while the pointer of `x_window` is locked: positions of
     /// button and wheel events, which stay where the pointer was locked.
     pub(crate) fn locked_position(&self, x_window: xproto::Window) -> Option<Point<Pixels>> {
-        let lock = self.pointer_lock.as_ref().filter(|lock| lock.window == x_window)?;
-        Some(point(px(lock.x as f32 / self.scale_factor), px(lock.y as f32 / self.scale_factor)))
+        let lock = self
+            .pointer_lock
+            .as_ref()
+            .filter(|lock| lock.window == x_window)?;
+        Some(point(
+            px(lock.x as f32 / self.scale_factor),
+            px(lock.y as f32 / self.scale_factor),
+        ))
     }
 
     /// Turns a raw motion event into a pointer motion event for the locked window, and warps
@@ -110,14 +129,18 @@ impl X11ClientState {
         let lock = self.pointer_lock.as_ref()?;
         // Axes 0 and 1 are x and y; `axisvalues` lists the values of the axes set in the mask.
         let axes = event.valuator_mask.first().copied().unwrap_or(0);
-        let mut values =
-            event.axisvalues.iter().map(|value| value.integral as f32 + value.frac as f32 / (u32::MAX as f32 + 1.0));
+        let mut values = event
+            .axisvalues
+            .iter()
+            .map(|value| value.integral as f32 + value.frac as f32 / (u32::MAX as f32 + 1.0));
         let dx = if axes & 1 != 0 { values.next()? } else { 0.0 };
         let dy = if axes & 2 != 0 { values.next()? } else { 0.0 };
         if dx == 0.0 && dy == 0.0 {
             return None;
         }
-        self.xcb_connection.warp_pointer(x11rb::NONE, lock.window, 0, 0, 0, 0, lock.x, lock.y).log_err();
+        self.xcb_connection
+            .warp_pointer(x11rb::NONE, lock.window, 0, 0, 0, 0, lock.x, lock.y)
+            .log_err();
         self.xcb_connection.flush().log_err();
         let event = PointerMotionEvent {
             delta: point(px(dx / self.scale_factor), px(dy / self.scale_factor)),
@@ -128,12 +151,19 @@ impl X11ClientState {
 
     fn select_raw_motion(&self, enabled: bool) -> bool {
         let root = self.xcb_connection.setup().roots[self.x_root_index].root;
-        let mask = if enabled { xinput::XIEventMask::RAW_MOTION } else { xinput::XIEventMask::from(0u32) };
+        let mask = if enabled {
+            xinput::XIEventMask::RAW_MOTION
+        } else {
+            xinput::XIEventMask::from(0u32)
+        };
         check_reply(
             || "XInput XISelectEvents for raw motion failed.",
             self.xcb_connection.xinput_xi_select_events(
                 root,
-                &[xinput::EventMask { deviceid: XINPUT_ALL_DEVICE_GROUPS, mask: vec![mask] }],
+                &[xinput::EventMask {
+                    deviceid: XINPUT_ALL_DEVICE_GROUPS,
+                    mask: vec![mask],
+                }],
             ),
         )
         .log_err()

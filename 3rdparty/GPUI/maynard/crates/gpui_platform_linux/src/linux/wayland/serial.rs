@@ -50,7 +50,10 @@ pub(crate) struct SerialTracker {
 
 impl SerialTracker {
     pub(super) fn new() -> Self {
-        Self { serials: FxHashMap::default(), latest_press: None }
+        Self {
+            serials: FxHashMap::default(),
+            latest_press: None,
+        }
     }
 
     pub(super) fn update(&mut self, kind: SerialKind, value: u32) {
@@ -68,7 +71,10 @@ impl SerialTracker {
         let serial = Serial(value);
 
         if matches!(&kind, SerialKind::KeyPress | SerialKind::MousePress) {
-            self.latest_press = Some(Press { serial, focused_surface });
+            self.latest_press = Some(Press {
+                serial,
+                focused_surface,
+            });
         }
 
         self.serials.insert(kind, serial);
@@ -82,14 +88,22 @@ impl SerialTracker {
     }
 
     pub(super) fn selection_serial(&self) -> Option<SelectionSerial> {
-        self.latest_press.as_ref().map(|press| SelectionSerial(press.serial))
+        self.latest_press
+            .as_ref()
+            .map(|press| SelectionSerial(press.serial))
     }
 
     /// Returns the latest press if a still-alive surface had focus when it arrived.
     pub(super) fn activation_context(&self) -> Option<ActivationContext> {
         let press = self.latest_press.as_ref()?;
-        let surface = press.focused_surface.as_ref().filter(|surface| surface.is_alive())?;
-        Some(ActivationContext { serial: press.serial, requesting_surface: surface.clone() })
+        let surface = press
+            .focused_surface
+            .as_ref()
+            .filter(|surface| surface.is_alive())?;
+        Some(ActivationContext {
+            serial: press.serial,
+            requesting_surface: surface.clone(),
+        })
     }
 }
 
@@ -98,7 +112,9 @@ mod tests {
     use super::*;
 
     fn raw_selection_serial(serial_tracker: &SerialTracker) -> Option<u32> {
-        serial_tracker.selection_serial().map(SelectionSerial::as_raw)
+        serial_tracker
+            .selection_serial()
+            .map(SelectionSerial::as_raw)
     }
 
     #[test]

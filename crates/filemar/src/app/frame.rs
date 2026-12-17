@@ -29,6 +29,7 @@ use gpui::{
     MouseButton, ParentElement as _, ResizeEdge, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, WindowBounds, WindowHandle, div, px,
 };
+use gpui_focus::{FocusTrap, PreviousFocus, Restored};
 
 /// A small dialog of the tab bar over the window.
 pub(super) enum Overlay {
@@ -38,6 +39,12 @@ pub(super) enum Overlay {
     ),
     /// "Close 5 tabs?" (and the group closed with them)
     ConfirmClose(Vec<TabId>, Option<GroupId>),
+}
+
+/// An overlay with the element that had the keyboard when it opened.
+struct OpenOverlay {
+    overlay: Overlay,
+    previous: PreviousFocus,
 }
 
 /// The window's frame as one part: geometry, full screen, the title, the caption buttons, the tab bar's small
@@ -51,9 +58,11 @@ pub(super) struct Frame {
     /// The setting "Shell tabs without bars", taken over before every frame (the window's questions about its bars
     /// have no access to the settings).
     shell_tabs_without_bars: bool,
-    overlay: Option<Overlay>,
+    overlay: Option<OpenOverlay>,
     /// Keyboard focus of the confirmation (Enter, Esc).
     overlay_focus: FocusHandle,
+    /// The element around an open overlay that Tab does not leave.
+    overlay_trap: FocusTrap,
     /// The title bar was pressed: moving the pointer starts moving the window (Linux; Windows does it itself).
     title_move: bool,
     /// The caption button under the pointer (the close glyph turns white on red).
@@ -76,6 +85,7 @@ impl Frame {
             shell_tabs_without_bars: SettingsStore::read(cx).terminal.shell_tabs_without_bars,
             overlay: None,
             overlay_focus: cx.focus_handle(),
+            overlay_trap: FocusTrap::new(cx),
             title_move: false,
             caption_hover: None,
             shown_name: None,
@@ -156,16 +166,26 @@ impl Frame {
         }
     }
     pub(super) fn overlay(&self) -> Option<&Overlay> {
-        self.overlay.as_ref()
+        self.overlay.as_ref().map(|open| &open.overlay)
     }
     pub(super) fn overlay_focus(&self) -> &FocusHandle {
         &self.overlay_focus
     }
-    pub(super) fn open_overlay(&mut self, overlay: Overlay) {
-        self.overlay = Some(overlay);
+    pub(super) fn overlay_trap(&self) -> &FocusTrap {
+        &self.overlay_trap
     }
-    pub(super) fn take_overlay(&mut self) -> Option<Overlay> {
-        self.overlay.take()
+    /// Shows `overlay`; `previous` (what had the keyboard before it opened) gets it back when the overlay closes.
+    pub(super) fn open_overlay(&mut self, overlay: Overlay, previous: PreviousFocus) {
+        self.overlay = Some(OpenOverlay { overlay, previous });
+    }
+    /// Closes the open overlay and gives the keyboard back to the element that had it before (the list when that is
+    /// gone), unless the overlay's answer moved it elsewhere.
+    pub(super) fn close_overlay(&mut self, wcx: &mut WinCx<'_, '_>) -> Option<Overlay> {
+        let open = self.overlay.take()?;
+        if open.previous.restore(self.overlay_trap.focus_handle(), wcx.window, wcx.cx) == Restored::Gone {
+            wcx.request(WindowRequest::FocusList);
+        }
+        Some(open.overlay)
     }
     /// The title bar (or the status bar) was pressed or released: moving the pointer meanwhile moves the window.
     pub(super) fn press_title(&mut self, pressed: bool) {

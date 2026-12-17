@@ -14,8 +14,8 @@ mod example_support;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, EventEmitter, MouseButton, Render, SharedString, Subscription, Task, Window,
-    WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, AppContext as _, Bounds, Context, EventEmitter, MouseButton, Render, SharedString,
+    Subscription, Task, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -53,10 +53,14 @@ impl HelloWorld {
             }
         });
 
-        let subscription =
-            cx.subscribe_in::<_, MoveToNewWindow>(&self_entity, window, move |this, _emitter, _event, window, cx| {
+        let subscription = cx.subscribe_in::<_, MoveToNewWindow>(
+            &self_entity,
+            window,
+            move |this, _emitter, _event, window, cx| {
                 let entered_window_id = window.window_handle().window_id().as_u64();
-                println!("MoveToNewWindow handler fired in entity's current window {entered_window_id}",);
+                println!(
+                    "MoveToNewWindow handler fired in entity's current window {entered_window_id}",
+                );
 
                 this.move_count += 1;
                 cx.notify();
@@ -66,17 +70,23 @@ impl HelloWorld {
                 cx.defer(move |cx| {
                     let bounds = Bounds::centered(None, size(px(500.0), px(500.0)), cx);
                     let opening = cx.open_window(
-                        WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+                        WindowOptions {
+                            window_bounds: Some(WindowBounds::Windowed(bounds)),
+                            ..Default::default()
+                        },
                         move |_, _| entity,
                     );
                     cx.spawn(async move |cx| {
                         opening.await?;
-                        cx.update(|cx| old_window.update(cx, |_, window, _| window.remove_window()))?;
+                        cx.update(|cx| {
+                            old_window.update(cx, |_, window, _| window.remove_window())
+                        })?;
                         Ok::<_, anyhow::Error>(())
                     })
                     .detach_and_log_err(cx);
                 });
-            });
+            },
+        );
 
         Self {
             text: "World".into(),
@@ -106,12 +116,20 @@ impl Render for HelloWorld {
             .child(format!("Rendering in window: {window_id}"))
             .child(format!("Ticks observed by entity: {}", self.tick_count))
             .child(format!("Moves observed by entity: {}", self.move_count))
-            .child(div().px_4().py_2().bg(rgb(0x4040ff)).rounded_md().child("Move me to a new window").on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_this, _, _window, cx| {
-                    cx.emit(MoveToNewWindow);
-                }),
-            ))
+            .child(
+                div()
+                    .px_4()
+                    .py_2()
+                    .bg(rgb(0x4040ff))
+                    .rounded_md()
+                    .child("Move me to a new window")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|_this, _, _window, cx| {
+                            cx.emit(MoveToNewWindow);
+                        }),
+                    ),
+            )
     }
 }
 
@@ -122,7 +140,10 @@ fn run_example() {
         }
         let bounds = Bounds::centered(None, size(px(500.0), px(500.0)), cx);
         cx.open_window(
-            WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
             |window, cx| cx.new(|cx| HelloWorld::new(window, cx)),
         )
         .detach_and_log_err(cx);

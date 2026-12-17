@@ -9,8 +9,9 @@ use std::{
 
 #[cfg(not(target_family = "wasm"))]
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, GraphicalEnvironment, QuitMode, Render,
-    Subscription, TitlebarOptions, Window, WindowOptions, WindowingRequest, div, prelude::*,
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, GraphicalEnvironment,
+    QuitMode, Render, Subscription, TitlebarOptions, Window, WindowOptions, WindowingRequest, div,
+    prelude::*,
 };
 
 #[cfg(not(target_family = "wasm"))]
@@ -52,7 +53,9 @@ impl Render for TodoWindow {
             .p_4()
             .child("Switchable display todos")
             .child("Use the terminal: create [message], ls, close, open, quit")
-            .when(rows.is_empty(), |view| view.child("No todos yet. Type `create` in the terminal."))
+            .when(rows.is_empty(), |view| {
+                view.child("No todos yet. Type `create` in the terminal.")
+            })
             .children(rows)
     }
 }
@@ -70,7 +73,12 @@ const SAMPLE_TODOS: [&str; 5] = [
 #[cfg(not(target_family = "wasm"))]
 fn describe_todo(index: usize, todo: &Entity<Todo>, cx: &App) -> String {
     let todo_reference: &Todo = todo.read(cx);
-    format!("{index} - {} - {:?} @{:p}", todo_reference.message, todo.entity_id(), todo_reference)
+    format!(
+        "{index} - {} - {:?} @{:p}",
+        todo_reference.message,
+        todo.entity_id(),
+        todo_reference
+    )
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -90,7 +98,10 @@ async fn open_window(todos: &Entity<Todos>, cx: &mut AsyncApp) -> anyhow::Result
     }
 
     let options = WindowOptions {
-        titlebar: Some(TitlebarOptions { title: Some("Switchable display todos".into()), ..Default::default() }),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Switchable display todos".into()),
+            ..Default::default()
+        }),
         ..Default::default()
     };
     let todos_for_window = todos.clone();
@@ -154,7 +165,11 @@ fn display_environment(arguments: &str) -> anyhow::Result<GraphicalEnvironment> 
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn handle_command(command: &str, todos: &Entity<Todos>, cx: &mut App) -> anyhow::Result<Option<WindowingRequest>> {
+fn handle_command(
+    command: &str,
+    todos: &Entity<Todos>,
+    cx: &mut App,
+) -> anyhow::Result<Option<WindowingRequest>> {
     let (name, arguments) = command.split_once(' ').unwrap_or((command, ""));
     match name {
         "ls" => print_todos(todos, cx),
@@ -163,8 +178,11 @@ fn handle_command(command: &str, todos: &Entity<Todos>, cx: &mut App) -> anyhow:
             // rasterization, which uses the GPU devices a switch to windowed mode creates.
             let count = todos.read(cx).items.len();
             let sample = SAMPLE_TODOS[count % SAMPLE_TODOS.len()];
-            let message =
-                if arguments.trim().is_empty() { sample.to_owned() } else { format!("{arguments} · {sample}") };
+            let message = if arguments.trim().is_empty() {
+                sample.to_owned()
+            } else {
+                format!("{arguments} · {sample}")
+            };
             let todo = cx.new(|_| Todo { message });
             todos.update(cx, |todos, cx| {
                 todos.items.push(todo);
@@ -173,7 +191,9 @@ fn handle_command(command: &str, todos: &Entity<Todos>, cx: &mut App) -> anyhow:
             });
         }
         "open" => {
-            return Ok(Some(WindowingRequest::Windowed(display_environment(arguments)?)));
+            return Ok(Some(WindowingRequest::Windowed(display_environment(
+                arguments,
+            )?)));
         }
         "close" => {
             let window = todos.update(cx, |todos, _| todos.window.take());
@@ -197,7 +217,11 @@ const USAGE: &str = cfg_select! {
 };
 
 #[cfg(not(target_family = "wasm"))]
-async fn run_command(command: String, todos: &Entity<Todos>, cx: &mut AsyncApp) -> anyhow::Result<()> {
+async fn run_command(
+    command: String,
+    todos: &Entity<Todos>,
+    cx: &mut AsyncApp,
+) -> anyhow::Result<()> {
     match cx.update(|cx| handle_command(&command, todos, cx))? {
         None => return Ok(()),
         Some(request @ WindowingRequest::Headless) => {
@@ -230,47 +254,59 @@ fn main() {
         target_os = "linux" => gpui_platform::linux(gpui::WindowingModes::all()),
         _ => gpui_platform::application(),
     };
-    application.with_windowing(WindowingRequest::Headless).with_quit_mode(QuitMode::Explicit).run(|cx| {
-        let todos = cx.new(|_| Todos { items: Vec::new(), window: None });
-        let window_closed_subscription = cx.on_window_closed({
-            let todos = todos.clone();
-            move |cx, window_id| {
-                todos.update(cx, |todos, _| {
-                    if todos.window.as_ref().is_some_and(|window| window.window_id() == window_id) {
-                        todos.window = None;
-                    }
-                });
-            }
-        });
-        let (command_sender, command_receiver) = mpsc::channel();
-        std::thread::spawn(move || {
-            for line in io::stdin().lock().lines() {
-                match line {
-                    Ok(line) => {
-                        if command_sender.send(line).is_err() {
+    application
+        .with_windowing(WindowingRequest::Headless)
+        .with_quit_mode(QuitMode::Explicit)
+        .run(|cx| {
+            let todos = cx.new(|_| Todos {
+                items: Vec::new(),
+                window: None,
+            });
+            let window_closed_subscription = cx.on_window_closed({
+                let todos = todos.clone();
+                move |cx, window_id| {
+                    todos.update(cx, |todos, _| {
+                        if todos
+                            .window
+                            .as_ref()
+                            .is_some_and(|window| window.window_id() == window_id)
+                        {
+                            todos.window = None;
+                        }
+                    });
+                }
+            });
+            let (command_sender, command_receiver) = mpsc::channel();
+            std::thread::spawn(move || {
+                for line in io::stdin().lock().lines() {
+                    match line {
+                        Ok(line) => {
+                            if command_sender.send(line).is_err() {
+                                break;
+                            }
+                        }
+                        Err(error) => {
+                            eprintln!("stdin error: {error}");
                             break;
                         }
                     }
-                    Err(error) => {
-                        eprintln!("stdin error: {error}");
-                        break;
-                    }
                 }
-            }
-        });
+            });
 
-        println!("{USAGE}");
-        cx.spawn(async move |cx| {
-            let _window_closed_subscription = window_closed_subscription;
-            loop {
-                cx.background_executor().timer(Duration::from_millis(25)).await;
-                while let Ok(command) = command_receiver.try_recv() {
-                    if let Err(error) = run_command(command, &todos, cx).await {
-                        println!("error: {error:#}");
+            println!("{USAGE}");
+            cx.spawn(async move |cx| {
+                let _window_closed_subscription = window_closed_subscription;
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(25))
+                        .await;
+                    while let Ok(command) = command_receiver.try_recv() {
+                        if let Err(error) = run_command(command, &todos, cx).await {
+                            println!("error: {error:#}");
+                        }
                     }
                 }
-            }
-        })
-        .detach();
-    });
+            })
+            .detach();
+        });
 }

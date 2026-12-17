@@ -4,9 +4,9 @@
 mod example_support;
 
 use gpui::{
-    Anchor, AnchoredPositionMode, App, Axis, Bounds, Context, Half as _, InteractiveElement, ParentElement, Pixels,
-    Point, Render, SharedString, Size, Window, WindowBounds, WindowOptions, anchored, deferred, div, point, prelude::*,
-    px, rgb, size,
+    Anchor, AnchoredPositionMode, App, Axis, Bounds, Context, Half as _, InteractiveElement,
+    ParentElement, Pixels, Point, Render, SharedString, Size, Window, WindowBounds, WindowOptions,
+    anchored, deferred, div, point, prelude::*, px, rgb, size,
 };
 use gpui_platform::application;
 
@@ -20,7 +20,10 @@ struct ButtonDemo {
 }
 
 fn resolved_position(corner: Anchor, button_size: Size<Pixels>) -> Point<Pixels> {
-    let offset = Point { x: px(0.), y: -button_size.height };
+    let offset = Point {
+        x: px(0.),
+        y: -button_size.height,
+    };
 
     offset
         + match corner.other_side_along(Axis::Vertical) {
@@ -38,15 +41,42 @@ fn resolved_position(corner: Anchor, button_size: Size<Pixels>) -> Point<Pixels>
 impl AnchorDemo {
     fn buttons() -> Vec<ButtonDemo> {
         vec![
-            ButtonDemo { label: "TopLeft".into(), corner: Some(Anchor::TopLeft) },
-            ButtonDemo { label: "TopCenter".into(), corner: Some(Anchor::TopCenter) },
-            ButtonDemo { label: "TopRight".into(), corner: Some(Anchor::TopRight) },
-            ButtonDemo { label: "LeftCenter".into(), corner: Some(Anchor::LeftCenter) },
-            ButtonDemo { label: "Center".into(), corner: None },
-            ButtonDemo { label: "RightCenter".into(), corner: Some(Anchor::RightCenter) },
-            ButtonDemo { label: "BottomLeft".into(), corner: Some(Anchor::BottomLeft) },
-            ButtonDemo { label: "BottomCenter".into(), corner: Some(Anchor::BottomCenter) },
-            ButtonDemo { label: "BottomRight".into(), corner: Some(Anchor::BottomRight) },
+            ButtonDemo {
+                label: "TopLeft".into(),
+                corner: Some(Anchor::TopLeft),
+            },
+            ButtonDemo {
+                label: "TopCenter".into(),
+                corner: Some(Anchor::TopCenter),
+            },
+            ButtonDemo {
+                label: "TopRight".into(),
+                corner: Some(Anchor::TopRight),
+            },
+            ButtonDemo {
+                label: "LeftCenter".into(),
+                corner: Some(Anchor::LeftCenter),
+            },
+            ButtonDemo {
+                label: "Center".into(),
+                corner: None,
+            },
+            ButtonDemo {
+                label: "RightCenter".into(),
+                corner: Some(Anchor::RightCenter),
+            },
+            ButtonDemo {
+                label: "BottomLeft".into(),
+                corner: Some(Anchor::BottomLeft),
+            },
+            ButtonDemo {
+                label: "BottomCenter".into(),
+                corner: Some(Anchor::BottomCenter),
+            },
+            ButtonDemo {
+                label: "BottomRight".into(),
+                corner: Some(Anchor::BottomRight),
+            },
         ]
     }
 }
@@ -66,66 +96,76 @@ impl Render for AnchorDemo {
             .gap_4()
             .p_10()
             .child("Popover with Anchor")
-            .child(div().size_128().grid().grid_cols(3).gap_6().relative().children(buttons.iter().enumerate().map(
-                |(index, button)| {
-                    let is_hovered = self.hovered_button == Some(index);
-                    let is_hoverable = button.corner.is_some();
-                    div()
-                        .relative()
-                        .child(
-                            div()
-                                .id(("button", index))
-                                .w(button_size.width)
-                                .h(button_size.height)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .bg(gpui::white())
-                                .when(is_hoverable, |this| {
-                                    this.border_1()
-                                        .rounded_lg()
-                                        .border_color(gpui::black())
-                                        .hover(|style| style.bg(gpui::black()).text_color(gpui::white()))
-                                        .on_hover(cx.listener(move |this, hovered, _window, cx| {
-                                            if *hovered {
-                                                this.hovered_button = Some(index);
-                                            } else if this.hovered_button == Some(index) {
-                                                this.hovered_button = None;
-                                            }
-                                            cx.notify();
-                                        }))
-                                        .child(button.label.clone())
-                                }),
-                        )
-                        .when_some(self.hovered_button.filter(|_| is_hovered), |this, index| {
-                            let button = &buttons[index];
-                            let Some(corner) = button.corner else {
-                                return this;
-                            };
+            .child(
+                div()
+                    .size_128()
+                    .grid()
+                    .grid_cols(3)
+                    .gap_6()
+                    .relative()
+                    .children(buttons.iter().enumerate().map(|(index, button)| {
+                        let is_hovered = self.hovered_button == Some(index);
+                        let is_hoverable = button.corner.is_some();
+                        div()
+                            .relative()
+                            .child(
+                                div()
+                                    .id(("button", index))
+                                    .w(button_size.width)
+                                    .h(button_size.height)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .bg(gpui::white())
+                                    .when(is_hoverable, |this| {
+                                        this.border_1()
+                                            .rounded_lg()
+                                            .border_color(gpui::black())
+                                            .hover(|style| {
+                                                style.bg(gpui::black()).text_color(gpui::white())
+                                            })
+                                            .on_hover(cx.listener(
+                                                move |this, hovered, _window, cx| {
+                                                    if *hovered {
+                                                        this.hovered_button = Some(index);
+                                                    } else if this.hovered_button == Some(index) {
+                                                        this.hovered_button = None;
+                                                    }
+                                                    cx.notify();
+                                                },
+                                            ))
+                                            .child(button.label.clone())
+                                    }),
+                            )
+                            .when_some(self.hovered_button.filter(|_| is_hovered), |this, index| {
+                                let button = &buttons[index];
+                                let Some(corner) = button.corner else {
+                                    return this;
+                                };
 
-                            let position = resolved_position(corner, button_size);
-                            this.child(deferred(
-                                anchored()
-                                    .anchor(corner)
-                                    .position(position)
-                                    .position_mode(AnchoredPositionMode::Local)
-                                    .snap_to_window()
-                                    .child(
-                                        div()
-                                            .py_0p5()
-                                            .px_2()
-                                            .bg(gpui::black().opacity(0.75))
-                                            .text_color(rgb(0xffffff))
-                                            .rounded_sm()
-                                            .shadow_sm()
-                                            .min_w(px(100.0))
-                                            .text_sm()
-                                            .child(button.label.clone()),
-                                    ),
-                            ))
-                        })
-                },
-            )))
+                                let position = resolved_position(corner, button_size);
+                                this.child(deferred(
+                                    anchored()
+                                        .anchor(corner)
+                                        .position(position)
+                                        .position_mode(AnchoredPositionMode::Local)
+                                        .snap_to_window()
+                                        .child(
+                                            div()
+                                                .py_0p5()
+                                                .px_2()
+                                                .bg(gpui::black().opacity(0.75))
+                                                .text_color(rgb(0xffffff))
+                                                .rounded_sm()
+                                                .shadow_sm()
+                                                .min_w(px(100.0))
+                                                .text_sm()
+                                                .child(button.label.clone()),
+                                        ),
+                                ))
+                            })
+                    })),
+            )
     }
 }
 
@@ -136,10 +176,18 @@ fn run_example() {
         }
         cx.open_window(
             WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(750.), px(600.)), cx))),
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(750.), px(600.)),
+                    cx,
+                ))),
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| AnchorDemo { hovered_button: None }),
+            |_, cx| {
+                cx.new(|_| AnchorDemo {
+                    hovered_button: None,
+                })
+            },
         )
         .detach_and_log_err(cx);
         cx.activate(true);

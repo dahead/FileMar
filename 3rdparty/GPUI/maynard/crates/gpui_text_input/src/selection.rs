@@ -24,7 +24,11 @@ impl Selection {
     }
 
     pub(super) fn caret(&self) -> usize {
-        if self.reversed { self.range.start } else { self.range.end }
+        if self.reversed {
+            self.range.start
+        } else {
+            self.range.end
+        }
     }
 
     /// The caret at `offset`, nothing selected.

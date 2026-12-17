@@ -14,8 +14,6 @@ pub(crate) enum KeyContext {
     Terminal,
     /// A text field: plain keys are text there, not commands.
     TextInput,
-    /// A modal dialog: Tab stays inside it.
-    Dialog,
     /// A focused push button: Enter clicks it instead of the dialog's default button.
     Button,
     /// A focused check box or radio button: Space toggles it, Enter is the dialog's default button.
@@ -32,7 +30,6 @@ impl KeyContext {
             KeyContext::JobsView => "JobsView",
             KeyContext::Terminal => "Terminal",
             KeyContext::TextInput => gpui_text_input::KEY_CONTEXT,
-            KeyContext::Dialog => "Dialog",
             KeyContext::Button => "Button",
             KeyContext::Toggle => "Toggle",
         }

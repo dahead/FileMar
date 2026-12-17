@@ -1,26 +1,29 @@
 use gpui::{
-    Capslock, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
-    MouseExitEvent, MouseMoveEvent, MousePressureEvent, MouseUpEvent, NavigationDirection, PinchEvent, Pixels,
-    PlatformInput, PressureStage, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
+    Capslock, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton,
+    MouseDownEvent, MouseExitEvent, MouseMoveEvent, MousePressureEvent, MouseUpEvent,
+    NavigationDirection, PinchEvent, Pixels, PlatformInput, PressureStage, ScrollDelta,
+    ScrollEvent, ScrollSource, TouchPhase, point, px,
 };
 
 use crate::{
-    LMGetKbdType, NSStringExt, TISCopyCurrentKeyboardLayoutInputSource, TISGetInputSourceProperty, UCKeyTranslate,
-    kTISPropertyUnicodeKeyLayoutData,
+    LMGetKbdType, NSStringExt, TISCopyCurrentKeyboardLayoutInputSource, TISGetInputSourceProperty,
+    UCKeyTranslate, kTISPropertyUnicodeKeyLayoutData,
 };
 use core_foundation::data::{CFDataGetBytePtr, CFDataRef};
 use core_graphics::event::CGKeyCode;
 use objc2::{msg_send, runtime::AnyObject};
 use objc2_app_kit::{
-    NSDeleteFunctionKey, NSDownArrowFunctionKey, NSEndFunctionKey, NSEvent, NSEventModifierFlags, NSEventPhase,
-    NSEventType, NSF1FunctionKey, NSF2FunctionKey, NSF3FunctionKey, NSF4FunctionKey, NSF5FunctionKey, NSF6FunctionKey,
-    NSF7FunctionKey, NSF8FunctionKey, NSF9FunctionKey, NSF10FunctionKey, NSF11FunctionKey, NSF12FunctionKey,
-    NSF13FunctionKey, NSF14FunctionKey, NSF15FunctionKey, NSF16FunctionKey, NSF17FunctionKey, NSF18FunctionKey,
-    NSF19FunctionKey, NSF20FunctionKey, NSF21FunctionKey, NSF22FunctionKey, NSF23FunctionKey, NSF24FunctionKey,
-    NSF25FunctionKey, NSF26FunctionKey, NSF27FunctionKey, NSF28FunctionKey, NSF29FunctionKey, NSF30FunctionKey,
-    NSF31FunctionKey, NSF32FunctionKey, NSF33FunctionKey, NSF34FunctionKey, NSF35FunctionKey, NSHelpFunctionKey,
-    NSHomeFunctionKey, NSLeftArrowFunctionKey, NSModeSwitchFunctionKey, NSPageDownFunctionKey, NSPageUpFunctionKey,
-    NSRightArrowFunctionKey, NSUpArrowFunctionKey,
+    NSDeleteFunctionKey, NSDownArrowFunctionKey, NSEndFunctionKey, NSEvent, NSEventModifierFlags,
+    NSEventPhase, NSEventType, NSF1FunctionKey, NSF2FunctionKey, NSF3FunctionKey, NSF4FunctionKey,
+    NSF5FunctionKey, NSF6FunctionKey, NSF7FunctionKey, NSF8FunctionKey, NSF9FunctionKey,
+    NSF10FunctionKey, NSF11FunctionKey, NSF12FunctionKey, NSF13FunctionKey, NSF14FunctionKey,
+    NSF15FunctionKey, NSF16FunctionKey, NSF17FunctionKey, NSF18FunctionKey, NSF19FunctionKey,
+    NSF20FunctionKey, NSF21FunctionKey, NSF22FunctionKey, NSF23FunctionKey, NSF24FunctionKey,
+    NSF25FunctionKey, NSF26FunctionKey, NSF27FunctionKey, NSF28FunctionKey, NSF29FunctionKey,
+    NSF30FunctionKey, NSF31FunctionKey, NSF32FunctionKey, NSF33FunctionKey, NSF34FunctionKey,
+    NSF35FunctionKey, NSHelpFunctionKey, NSHomeFunctionKey, NSLeftArrowFunctionKey,
+    NSModeSwitchFunctionKey, NSPageDownFunctionKey, NSPageUpFunctionKey, NSRightArrowFunctionKey,
+    NSUpArrowFunctionKey,
 };
 use std::{borrow::Cow, ffi::c_void};
 
@@ -105,7 +108,13 @@ fn read_modifiers(native_event: &NSEvent) -> Modifiers {
     let command = modifiers.contains(NSEventModifierFlags::Command);
     let function = modifiers.contains(NSEventModifierFlags::Function);
 
-    Modifiers { control, alt, shift, platform: command, function }
+    Modifiers {
+        control,
+        alt,
+        shift,
+        platform: command,
+        function,
+    }
 }
 
 pub(crate) unsafe fn platform_input_from_native(
@@ -126,17 +135,27 @@ pub(crate) unsafe fn platform_input_from_native(
         }
 
         match event_type {
-            NSEventType::FlagsChanged => Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
-                modifiers: read_modifiers(native_event),
-                capslock: Capslock { on: native_event.modifierFlags().contains(NSEventModifierFlags::CapsLock) },
-            })),
+            NSEventType::FlagsChanged => {
+                Some(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+                    modifiers: read_modifiers(native_event),
+                    capslock: Capslock {
+                        on: native_event
+                            .modifierFlags()
+                            .contains(NSEventModifierFlags::CapsLock),
+                    },
+                }))
+            }
             NSEventType::KeyDown => Some(PlatformInput::KeyDown(KeyDownEvent {
                 keystroke: parse_keystroke(native_event),
                 is_held: native_event.isARepeat(),
                 prefer_character_input: false,
             })),
-            NSEventType::KeyUp => Some(PlatformInput::KeyUp(KeyUpEvent { keystroke: parse_keystroke(native_event) })),
-            NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown => {
+            NSEventType::KeyUp => Some(PlatformInput::KeyUp(KeyUpEvent {
+                keystroke: parse_keystroke(native_event),
+            })),
+            NSEventType::LeftMouseDown
+            | NSEventType::RightMouseDown
+            | NSEventType::OtherMouseDown => {
                 let button = match native_event.buttonNumber() {
                     0 => MouseButton::Left,
                     1 => MouseButton::Right,
@@ -256,7 +275,10 @@ pub(crate) unsafe fn platform_input_from_native(
                     _ => TouchPhase::Moved,
                 };
 
-                let raw_data = point(native_event.scrollingDeltaX() as f32, native_event.scrollingDeltaY() as f32);
+                let raw_data = point(
+                    native_event.scrollingDeltaX() as f32,
+                    native_event.scrollingDeltaY() as f32,
+                );
 
                 let delta = if native_event.hasPreciseScrollingDeltas() {
                     ScrollDelta::Pixels(raw_data.map(px))
@@ -275,7 +297,9 @@ pub(crate) unsafe fn platform_input_from_native(
                     source: ScrollSource::Pointer,
                 })
             }),
-            NSEventType::LeftMouseDragged | NSEventType::RightMouseDragged | NSEventType::OtherMouseDragged => {
+            NSEventType::LeftMouseDragged
+            | NSEventType::RightMouseDragged
+            | NSEventType::OtherMouseDragged => {
                 let pressed_button = match native_event.buttonNumber() {
                     0 => MouseButton::Left,
                     1 => MouseButton::Right,
@@ -337,7 +361,8 @@ pub(super) fn parse_keystroke(native_event: &NSEvent) -> Keystroke {
     let mut shift = modifiers.contains(NSEventModifierFlags::Shift);
     let command = modifiers.contains(NSEventModifierFlags::Command);
     let function = modifiers.contains(NSEventModifierFlags::Function)
-        && first_char.is_none_or(|ch| !(NSUpArrowFunctionKey..=NSModeSwitchFunctionKey).contains(&ch));
+        && first_char
+            .is_none_or(|ch| !(NSUpArrowFunctionKey..=NSModeSwitchFunctionKey).contains(&ch));
 
     #[allow(non_upper_case_globals)]
     let key = match first_char {
@@ -414,14 +439,16 @@ pub(super) fn parse_keystroke(native_event: &NSEvent) -> Keystroke {
             // * Russian          7 | 7    | cmd-7 | cmd-&        (shift-7 is . but when cmd is down, should use cmd layout)
             // * German QWERTZ    ; | ö    | cmd-ö | cmd-Ö        (Zed's shift special case only applies to a-z)
             //
-            let mut chars_ignoring_modifiers = chars_for_modified_key(native_event.keyCode(), NO_MOD);
+            let mut chars_ignoring_modifiers =
+                chars_for_modified_key(native_event.keyCode(), NO_MOD);
             let mut chars_with_shift = chars_for_modified_key(native_event.keyCode(), SHIFT_MOD);
             let always_use_cmd_layout = always_use_command_layout();
 
             // Handle Dvorak+QWERTY / Russian / Armenian
             if command || always_use_cmd_layout {
                 let chars_with_cmd = chars_for_modified_key(native_event.keyCode(), CMD_MOD);
-                let chars_with_both = chars_for_modified_key(native_event.keyCode(), CMD_MOD | SHIFT_MOD);
+                let chars_with_both =
+                    chars_for_modified_key(native_event.keyCode(), CMD_MOD | SHIFT_MOD);
 
                 // We don't do this in the case that the shifted command key generates
                 // the same character as the unshifted command key (Norwegian, e.g.)
@@ -448,7 +475,11 @@ pub(super) fn parse_keystroke(native_event: &NSEvent) -> Keystroke {
                 key_char = Some(chars_for_modified_key(native_event.keyCode(), mods));
             }
 
-            if shift && chars_ignoring_modifiers.chars().all(|c| c.is_ascii_lowercase()) {
+            if shift
+                && chars_ignoring_modifiers
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase())
+            {
                 chars_ignoring_modifiers
             } else if shift {
                 shift = false;
@@ -459,7 +490,17 @@ pub(super) fn parse_keystroke(native_event: &NSEvent) -> Keystroke {
         }
     };
 
-    Keystroke { modifiers: Modifiers { control, alt, shift, platform: command, function }, key, key_char }
+    Keystroke {
+        modifiers: Modifiers {
+            control,
+            alt,
+            shift,
+            platform: command,
+            function,
+        },
+        key,
+        key_char,
+    }
 }
 
 fn always_use_command_layout() -> bool {
@@ -495,8 +536,10 @@ fn chars_for_modified_key(code: CGKeyCode, modifiers: u32) -> String {
     if keyboard.is_null() {
         return "".to_string();
     }
-    let layout_data =
-        unsafe { TISGetInputSourceProperty(keyboard, kTISPropertyUnicodeKeyLayoutData as *const c_void) as CFDataRef };
+    let layout_data = unsafe {
+        TISGetInputSourceProperty(keyboard, kTISPropertyUnicodeKeyLayoutData as *const c_void)
+            as CFDataRef
+    };
     if layout_data.is_null() {
         unsafe {
             let _: () = msg_send![keyboard, release];
@@ -544,7 +587,11 @@ mod tests {
 
     #[test]
     fn menu_key_equivalents_for_enter_and_tab() {
-        let cases = [("cmd-enter", "\r"), ("cmd-shift-enter", "\r"), ("ctrl-tab", "\t")];
+        let cases = [
+            ("cmd-enter", "\r"),
+            ("cmd-shift-enter", "\r"),
+            ("ctrl-tab", "\t"),
+        ];
         let equivalents = cases.map(|(shortcut, _)| {
             let binding = KeyBinding::new(shortcut, NoAction, None);
             key_to_menu_equivalent(binding.keystrokes()[0].key()).into_owned()

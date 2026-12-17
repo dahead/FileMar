@@ -1,5 +1,8 @@
 use core_foundation::{
-    array::{CFArray, CFArrayAppendValue, CFArrayCreateMutable, CFArrayRef, CFMutableArrayRef, kCFTypeArrayCallBacks},
+    array::{
+        CFArray, CFArrayAppendValue, CFArrayCreateMutable, CFArrayRef, CFMutableArrayRef,
+        kCFTypeArrayCallBacks,
+    },
     base::{CFRange, CFRelease, CFType, TCFType, kCFAllocatorDefault},
     dictionary::{
         CFDictionary, CFDictionaryCreate, CFDictionaryRef, kCFTypeDictionaryKeyCallBacks,
@@ -11,13 +14,14 @@ use core_foundation::{
 use core_foundation_sys::locale::CFLocaleCopyPreferredLanguages;
 use core_graphics::geometry::CGAffineTransform;
 use core_text::font_descriptor::{
-    kCTFontFamilyNameAttribute, kCTFontItalicTrait, kCTFontSlantTrait, kCTFontTraitsAttribute, kCTFontWeightTrait,
+    kCTFontFamilyNameAttribute, kCTFontItalicTrait, kCTFontSlantTrait, kCTFontTraitsAttribute,
+    kCTFontWeightTrait,
 };
 use core_text::{
     font::{CTFont, CTFontRef},
     font_descriptor::{
-        CTFontDescriptor, CTFontDescriptorCreateWithAttributes, CTFontDescriptorRef, kCTFontCascadeListAttribute,
-        kCTFontFeatureSettingsAttribute, kCTFontVariationAttribute,
+        CTFontDescriptor, CTFontDescriptorCreateWithAttributes, CTFontDescriptorRef,
+        kCTFontCascadeListAttribute, kCTFontFeatureSettingsAttribute, kCTFontVariationAttribute,
     },
 };
 use font_kit::font::Font as FontKitFont;
@@ -117,8 +121,9 @@ impl WeightAxis {
             static kCTFontVariationAxisDefaultValueKey: CFStringRef;
             fn CTFontCopyVariation(font: CTFontRef) -> CFDictionaryRef;
         }
-        let axis_value =
-            |axis: &CFDictionary<CFString, CFType>, key: CFStringRef| axis.find(key)?.downcast::<CFNumber>()?.to_f64();
+        let axis_value = |axis: &CFDictionary<CFString, CFType>, key: CFStringRef| {
+            axis.find(key)?.downcast::<CFNumber>()?.to_f64()
+        };
         // SAFETY: the keys are immutable string constants Core Text exports.
         let (identifier_key, minimum_key, maximum_key, default_key) = unsafe {
             (
@@ -129,7 +134,9 @@ impl WeightAxis {
             )
         };
         let axes = native_font.get_variation_axes()?;
-        let weight_axis = axes.iter().find(|axis| axis_value(axis, identifier_key) == Some(WEIGHT_AXIS as f64))?;
+        let weight_axis = axes
+            .iter()
+            .find(|axis| axis_value(axis, identifier_key) == Some(WEIGHT_AXIS as f64))?;
         let min = axis_value(&weight_axis, minimum_key)?;
         let max = axis_value(&weight_axis, maximum_key)?;
         let default = axis_value(&weight_axis, default_key)?;
@@ -159,13 +166,13 @@ impl WeightAxis {
 
     pub(crate) fn apply(self, font: &FontKitFont) -> FontKitFont {
         let weight_axis = CFNumber::from(WEIGHT_AXIS);
-        let variation = CFDictionary::from_CFType_pairs(&[(weight_axis, CFNumber::from(self.current))]);
+        let variation =
+            CFDictionary::from_CFType_pairs(&[(weight_axis, CFNumber::from(self.current))]);
         // SAFETY: `kCTFontVariationAttribute` is an immutable string constant Core Text exports.
         let variation_key = unsafe { CFString::wrap_under_get_rule(kCTFontVariationAttribute) };
-        let descriptor = core_text::font_descriptor::new_from_attributes(&CFDictionary::from_CFType_pairs(&[(
-            variation_key,
-            variation.as_CFType(),
-        )]));
+        let descriptor = core_text::font_descriptor::new_from_attributes(
+            &CFDictionary::from_CFType_pairs(&[(variation_key, variation.as_CFType())]),
+        );
         copy_with_attributes(font, &descriptor)
     }
 }
@@ -177,11 +184,18 @@ fn copy_with_attributes(font: &FontKitFont, descriptor: &CTFontDescriptor) -> Fo
     // SAFETY: both are valid Core Text objects of the types they're cast to.
     unsafe {
         let native_font = font.native_font();
-        let generated_font = &*native_font.as_concrete_TypeRef().cast::<objc2_core_text::CTFont>();
-        let descriptor = &*descriptor.as_concrete_TypeRef().cast::<objc2_core_text::CTFontDescriptor>();
+        let generated_font = &*native_font
+            .as_concrete_TypeRef()
+            .cast::<objc2_core_text::CTFont>();
+        let descriptor = &*descriptor
+            .as_concrete_TypeRef()
+            .cast::<objc2_core_text::CTFontDescriptor>();
         let new_font = generated_font.copy_with_attributes(0.0, std::ptr::null(), Some(descriptor));
-        let new_font =
-            CTFont::wrap_under_create_rule(objc2_core_foundation::CFRetained::into_raw(new_font).as_ptr().cast());
+        let new_font = CTFont::wrap_under_create_rule(
+            objc2_core_foundation::CFRetained::into_raw(new_font)
+                .as_ptr()
+                .cast(),
+        );
         font_kit::font::Font::from_native_font(&new_font)
     }
 }
@@ -190,7 +204,10 @@ fn generate_feature_array(features: &FontFeatures) -> CFMutableArrayRef {
     unsafe {
         let feature_array = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
         for (tag, value) in features.tag_value_list() {
-            let keys = [kCTFontOpenTypeFeatureTag as *const _, kCTFontOpenTypeFeatureValue as *const _];
+            let keys = [
+                kCTFontOpenTypeFeatureTag as *const _,
+                kCTFontOpenTypeFeatureValue as *const _,
+            ];
             let tag = CFString::new(tag.as_ref());
             let value = CFNumber::from(*value as i32);
             let values = [tag.as_CFTypeRef(), value.as_CFTypeRef()];
@@ -221,13 +238,17 @@ fn generate_fallback_array(
 
         let fallback_array = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
         for user_fallback in fallbacks.fallback_list() {
-            let mut family_faces: Vec<&AddedFace> =
-                added_faces.iter().filter(|face| face.family == *user_fallback).collect();
+            let mut family_faces: Vec<&AddedFace> = added_faces
+                .iter()
+                .filter(|face| face.family == *user_fallback)
+                .collect();
             if !family_faces.is_empty() {
                 family_faces.sort_by(|a, b| {
-                    (a.italic != italic)
-                        .cmp(&(b.italic != italic))
-                        .then((a.weight - weight).abs().total_cmp(&(b.weight - weight).abs()))
+                    (a.italic != italic).cmp(&(b.italic != italic)).then(
+                        (a.weight - weight)
+                            .abs()
+                            .total_cmp(&(b.weight - weight).abs()),
+                    )
                 });
                 for face in family_faces {
                     CFArrayAppendValue(fallback_array, face.descriptor.as_concrete_TypeRef() as _);
@@ -239,7 +260,11 @@ fn generate_fallback_array(
 
             let traits_keys = [kCTFontWeightTrait, kCTFontSlantTrait];
             let weight_value = CFNumber::from(weight);
-            let slant_value = CFNumber::from(if (symbolic_traits & kCTFontItalicTrait) != 0 { 1.0 } else { 0.0 });
+            let slant_value = CFNumber::from(if (symbolic_traits & kCTFontItalicTrait) != 0 {
+                1.0
+            } else {
+                0.0
+            });
             let traits_values = [weight_value.as_CFTypeRef(), slant_value.as_CFTypeRef()];
             let traits = CFDictionaryCreate(
                 kCFAllocatorDefault,
@@ -280,7 +305,10 @@ fn append_system_fallbacks(fallback_array: CFMutableArrayRef, font: &CTFont) {
     let Some(default_fallbacks) = default_cascade(font) else {
         return;
     };
-    for desc in default_fallbacks.iter().filter(|desc| desc.font_path().is_some()) {
+    for desc in default_fallbacks
+        .iter()
+        .filter(|desc| desc.font_path().is_some())
+    {
         // SAFETY: The destination is a mutable CFArray with CFType callbacks that retain `desc`.
         unsafe { CFArrayAppendValue(fallback_array, desc.as_concrete_TypeRef() as _) };
     }
@@ -288,13 +316,17 @@ fn append_system_fallbacks(fallback_array: CFMutableArrayRef, font: &CTFont) {
 
 fn default_cascade(font: &CTFont) -> Option<CFArray<CTFontDescriptor>> {
     unsafe extern "C" {
-        fn CTFontCopyDefaultCascadeListForLanguages(font: CTFontRef, languages: CFArrayRef) -> CFArrayRef;
+        fn CTFontCopyDefaultCascadeListForLanguages(
+            font: CTFontRef,
+            languages: CFArrayRef,
+        ) -> CFArrayRef;
     }
     // SAFETY: The font is live and Core Text accepts null for the languages. Both
     // functions return owned references on success.
     unsafe {
         let languages = CFLocaleCopyPreferredLanguages();
-        let cascade = CTFontCopyDefaultCascadeListForLanguages(font.as_concrete_TypeRef(), languages);
+        let cascade =
+            CTFontCopyDefaultCascadeListForLanguages(font.as_concrete_TypeRef(), languages);
         if !languages.is_null() {
             CFRelease(languages.cast());
         }
@@ -326,7 +358,11 @@ pub(crate) fn find_fallback<T>(
         let mut glyphs = [0; 2];
         // SAFETY: Both arrays hold at least `units.len()` elements and are live for the call.
         unsafe {
-            candidate.get_glyphs_for_characters(units.as_ptr(), glyphs.as_mut_ptr(), units.len() as _);
+            candidate.get_glyphs_for_characters(
+                units.as_ptr(),
+                glyphs.as_mut_ptr(),
+                units.len() as _,
+            );
         }
         (glyphs[0] != 0).then_some((candidate, accepted))
     };
@@ -334,7 +370,13 @@ pub(crate) fn find_fallback<T>(
     let text = utf16_cf_string(character.encode_utf8(&mut [0; 4]));
     let range = CFRange::init(0, character.len_utf16() as _);
     // SAFETY: Both objects are live and the range spans the string's UTF-16 code units.
-    let candidate = unsafe { CTFontCreateForString(font.as_concrete_TypeRef(), text.as_concrete_TypeRef(), range) };
+    let candidate = unsafe {
+        CTFontCreateForString(
+            font.as_concrete_TypeRef(),
+            text.as_concrete_TypeRef(),
+            range,
+        )
+    };
     if !candidate.is_null() {
         // SAFETY: Create Rule gives us ownership of this non-null font.
         if let Some(result) = check(unsafe { CTFont::wrap_under_create_rule(candidate) }) {
@@ -345,7 +387,11 @@ pub(crate) fn find_fallback<T>(
     let from_descriptor = |descriptor: &CTFontDescriptor| {
         // SAFETY: The descriptor is live; a null transform requests the default.
         let candidate = unsafe {
-            CTFontCreateWithFontDescriptor(descriptor.as_concrete_TypeRef(), font.pt_size(), std::ptr::null())
+            CTFontCreateWithFontDescriptor(
+                descriptor.as_concrete_TypeRef(),
+                font.pt_size(),
+                std::ptr::null(),
+            )
         };
         if candidate.is_null() {
             return None;
@@ -357,16 +403,23 @@ pub(crate) fn find_fallback<T>(
     let attributes = font.copy_descriptor().attributes();
     // SAFETY: Core Text exports this immutable string constant.
     let cascade_key = unsafe { kCTFontCascadeListAttribute };
-    if let Some(cascade) = attributes.find(cascade_key).and_then(|cascade| cascade.downcast::<CFArray>()) {
+    if let Some(cascade) = attributes
+        .find(cascade_key)
+        .and_then(|cascade| cascade.downcast::<CFArray>())
+    {
         // SAFETY: Core Text's cascade is an array of CF objects.
-        let cascade = unsafe { CFArray::<CFType>::wrap_under_get_rule(cascade.as_concrete_TypeRef()) };
-        if let Some(result) =
-            cascade.iter().find_map(|descriptor| from_descriptor(&descriptor.downcast::<CTFontDescriptor>()?))
+        let cascade =
+            unsafe { CFArray::<CFType>::wrap_under_get_rule(cascade.as_concrete_TypeRef()) };
+        if let Some(result) = cascade
+            .iter()
+            .find_map(|descriptor| from_descriptor(&descriptor.downcast::<CTFontDescriptor>()?))
         {
             return Some(result);
         }
     }
-    default_cascade(font)?.iter().find_map(|descriptor| from_descriptor(&descriptor))
+    default_cascade(font)?
+        .iter()
+        .find_map(|descriptor| from_descriptor(&descriptor))
 }
 
 /// Rebuild the selected face as a standalone SFNT, even if it came from a collection.
@@ -381,7 +434,11 @@ pub(crate) fn serialize_face(font: &CTFont) -> Option<Vec<u8>> {
     tags.retain(|tag| *tag != DSIG);
     tags.sort_unstable();
     let head = tags.binary_search(&HEAD).ok()?;
-    let version = if tags.contains(&CFF) || tags.contains(&CFF2) { *b"OTTO" } else { [0, 1, 0, 0] };
+    let version = if tags.contains(&CFF) || tags.contains(&CFF2) {
+        *b"OTTO"
+    } else {
+        [0, 1, 0, 0]
+    };
     let count = u16::try_from(tags.len()).ok()?;
     let entry_selector = count.ilog2() as u16;
     let search_range = (1_u16 << entry_selector).checked_mul(16)?;
@@ -421,5 +478,9 @@ pub(crate) fn serialize_face(font: &CTFont) -> Option<Vec<u8>> {
 }
 
 fn sfnt_checksum(data: &[u8]) -> u32 {
-    data.as_chunks::<4>().0.iter().map(|word| u32::from_be_bytes(*word)).fold(0, u32::wrapping_add)
+    data.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|word| u32::from_be_bytes(*word))
+        .fold(0, u32::wrapping_add)
 }

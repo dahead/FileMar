@@ -24,7 +24,10 @@ fn scaled_pixels_equality_matches_ordering() {
 fn font_weight_keys_agree_on_signed_zero_and_nan() {
     let hasher = RandomState::new();
     assert_eq!(FontWeight(-0.0), FontWeight(0.0));
-    assert_eq!(hasher.hash_one(FontWeight(-0.0)), hasher.hash_one(FontWeight(0.0)));
+    assert_eq!(
+        hasher.hash_one(FontWeight(-0.0)),
+        hasher.hash_one(FontWeight(0.0))
+    );
     let nan = FontWeight(f32::NAN);
     assert_eq!(nan, nan);
     assert_eq!(nan.partial_cmp(&nan), Some(std::cmp::Ordering::Equal));
@@ -32,7 +35,10 @@ fn font_weight_keys_agree_on_signed_zero_and_nan() {
 
 #[test]
 fn highlight_fade_agrees_on_signed_zero_and_nan() {
-    let style = |fade| HighlightStyle { fade_out: Some(fade), ..Default::default() };
+    let style = |fade| HighlightStyle {
+        fade_out: Some(fade),
+        ..Default::default()
+    };
     let hasher = RandomState::new();
     assert_eq!(style(-0.0), style(0.0));
     assert_eq!(hasher.hash_one(style(-0.0)), hasher.hash_one(style(0.0)));
@@ -41,13 +47,19 @@ fn highlight_fade_agrees_on_signed_zero_and_nan() {
 
 #[test]
 fn transformations_with_nan_are_reflexive() {
-    let matrix = TransformationMatrix { rotation_scale: [[f32::NAN, 0.0], [0.0, 1.0]], translation: [0.0, f32::NAN] };
+    let matrix = TransformationMatrix {
+        rotation_scale: [[f32::NAN, 0.0], [0.0, 1.0]],
+        translation: [0.0, f32::NAN],
+    };
     assert_eq!(matrix, matrix);
 }
 
 #[test]
 fn gradients_with_nan_are_reflexive() {
-    let stop = LinearColorStop { percentage: f32::NAN, ..Default::default() };
+    let stop = LinearColorStop {
+        percentage: f32::NAN,
+        ..Default::default()
+    };
     let gradient = linear_gradient(f32::NAN, stop, LinearColorStop::default());
     assert_eq!(gradient, gradient);
 }
@@ -75,10 +87,17 @@ fn render_glyph_params_keys_agree_on_signed_zero_and_nan() {
     };
     let hasher = RandomState::new();
     for (font_size, scale_factor) in [(-0.0, 0.0), (0.0, -0.0), (-0.0, -0.0)] {
-        let negated = RenderGlyphParams { font_size: px(font_size), scale_factor, ..params.clone() };
+        let negated = RenderGlyphParams {
+            font_size: px(font_size),
+            scale_factor,
+            ..params.clone()
+        };
         assert_eq!(params, negated);
         assert_eq!(hasher.hash_one(&params), hasher.hash_one(&negated));
     }
-    let nan = RenderGlyphParams { scale_factor: f32::NAN, ..params };
+    let nan = RenderGlyphParams {
+        scale_factor: f32::NAN,
+        ..params
+    };
     assert_eq!(nan, nan.clone());
 }

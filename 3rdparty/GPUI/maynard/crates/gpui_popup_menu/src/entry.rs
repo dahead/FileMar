@@ -152,7 +152,13 @@ impl MenuChoice {
         face: ChoiceFace,
         action: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
-        MenuChoice { label: label.into(), face, enabled: true, current: false, action: Rc::new(action) }
+        MenuChoice {
+            label: label.into(),
+            face,
+            enabled: true,
+            current: false,
+            action: Rc::new(action),
+        }
     }
 
     /// Whether the choice can be chosen now.
@@ -190,8 +196,17 @@ pub struct MenuItem {
 
 impl MenuItem {
     /// An item labeled `label` that runs `action` when chosen.
-    pub fn new(label: impl Into<SharedString>, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        MenuItem::with_role(label, ItemRole::Action { enabled: true, action: Rc::new(action) })
+    pub fn new(
+        label: impl Into<SharedString>,
+        action: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        MenuItem::with_role(
+            label,
+            ItemRole::Action {
+                enabled: true,
+                action: Rc::new(action),
+            },
+        )
     }
 
     /// A line that only informs ("No subfolders", "Reading subfolders…"), shown grayed and never left out by
@@ -308,7 +323,10 @@ impl MenuItem {
     /// What choosing the item runs, while it can be chosen.
     pub(crate) fn action(&self) -> Option<&MenuAction> {
         match &self.role {
-            ItemRole::Action { enabled: true, action } => Some(action),
+            ItemRole::Action {
+                enabled: true,
+                action,
+            } => Some(action),
             ItemRole::Action { enabled: false, .. } | ItemRole::Note => None,
         }
     }
@@ -341,12 +359,20 @@ pub struct Submenu {
 
 impl Submenu {
     pub fn new(label: impl Into<SharedString>, entries: Vec<MenuEntry>) -> Self {
-        Submenu { label: label.into(), entries, checked: false, key: None }
+        Submenu {
+            label: label.into(),
+            entries,
+            checked: false,
+            key: None,
+        }
     }
 
     /// A submenu showing `entries` until the open menu gets others for `key` (what is read on a worker).
     pub fn keyed(label: impl Into<SharedString>, key: SubmenuKey, entries: Vec<MenuEntry>) -> Self {
-        Submenu { key: Some(key), ..Submenu::new(label, entries) }
+        Submenu {
+            key: Some(key),
+            ..Submenu::new(label, entries)
+        }
     }
 
     /// Shows a check mark: the submenu holds the current choice.
@@ -395,10 +421,16 @@ impl MenuEntry {
         match self {
             MenuEntry::Item(item) => MenuEntry::Item(MenuItem { icon: None, ..item }),
             MenuEntry::Submenu(submenu) => MenuEntry::Submenu(Submenu {
-                entries: submenu.entries.into_iter().map(MenuEntry::without_icons).collect(),
+                entries: submenu
+                    .entries
+                    .into_iter()
+                    .map(MenuEntry::without_icons)
+                    .collect(),
                 ..submenu
             }),
-            other @ (MenuEntry::Header { .. } | MenuEntry::Choices { .. } | MenuEntry::Separator) => other,
+            other @ (MenuEntry::Header { .. }
+            | MenuEntry::Choices { .. }
+            | MenuEntry::Separator) => other,
         }
     }
 
@@ -424,7 +456,10 @@ impl MenuEntry {
     fn separates(&self) -> bool {
         match self {
             MenuEntry::Separator => true,
-            MenuEntry::Item(_) | MenuEntry::Header { .. } | MenuEntry::Submenu(_) | MenuEntry::Choices { .. } => false,
+            MenuEntry::Item(_)
+            | MenuEntry::Header { .. }
+            | MenuEntry::Submenu(_)
+            | MenuEntry::Choices { .. } => false,
         }
     }
 
@@ -432,7 +467,10 @@ impl MenuEntry {
     fn heads(&self) -> bool {
         match self {
             MenuEntry::Header { .. } => true,
-            MenuEntry::Item(_) | MenuEntry::Separator | MenuEntry::Submenu(_) | MenuEntry::Choices { .. } => false,
+            MenuEntry::Item(_)
+            | MenuEntry::Separator
+            | MenuEntry::Submenu(_)
+            | MenuEntry::Choices { .. } => false,
         }
     }
 
@@ -450,7 +488,10 @@ impl MenuEntry {
             }
             MenuEntry::Choices { label, mut choices } => {
                 choices.retain(|c| c.enabled || c.face.keeps_place());
-                choices.iter().any(|c| c.enabled).then_some(MenuEntry::Choices { label, choices })
+                choices
+                    .iter()
+                    .any(|c| c.enabled)
+                    .then_some(MenuEntry::Choices { label, choices })
             }
             other => Some(other),
         }
@@ -487,7 +528,10 @@ mod tests {
     }
 
     fn header(label: &str) -> MenuEntry {
-        MenuEntry::Header { label: label.to_string().into(), chip: None }
+        MenuEntry::Header {
+            label: label.to_string().into(),
+            chip: None,
+        }
     }
 
     fn labels(entries: &[MenuEntry]) -> Vec<String> {
@@ -505,7 +549,11 @@ mod tests {
 
     #[test]
     fn disabled_items_go_and_notes_stay() {
-        let entries = vec![item("a"), MenuItem::new("b", |_, _| {}).enabled(false).into(), MenuItem::note("c").into()];
+        let entries = vec![
+            item("a"),
+            MenuItem::new("b", |_, _| {}).enabled(false).into(),
+            MenuItem::note("c").into(),
+        ];
         assert_eq!(labels(&prune(entries)), ["a", "c"]);
     }
 
@@ -531,7 +579,10 @@ mod tests {
 
     #[test]
     fn submenus_with_nothing_left_go_and_a_note_keeps_one() {
-        let empty = Submenu::new("empty", vec![MenuItem::new("x", |_, _| {}).enabled(false).into()]);
+        let empty = Submenu::new(
+            "empty",
+            vec![MenuItem::new("x", |_, _| {}).enabled(false).into()],
+        );
         let noted = Submenu::new("noted", vec![MenuItem::note("nothing here").into()]);
         let entries = vec![empty.into(), noted.into()];
         assert_eq!(labels(&prune(entries)), ["> noted"]);
@@ -540,17 +591,28 @@ mod tests {
     #[test]
     fn icons_keep_their_place_in_a_row_of_choices() {
         let icon = MenuIcon::new(|_| gpui::Empty.into_any_element());
-        let choice = |face: ChoiceFace, enabled: bool| MenuChoice::new("c", face, |_, _| {}).enabled(enabled);
+        let choice = |face: ChoiceFace, enabled: bool| {
+            MenuChoice::new("c", face, |_, _| {}).enabled(enabled)
+        };
         let entries = vec![
             MenuEntry::Choices {
                 label: None,
-                choices: vec![choice(ChoiceFace::Icon(icon.clone()), false), choice(ChoiceFace::Icon(icon), true)],
+                choices: vec![
+                    choice(ChoiceFace::Icon(icon.clone()), false),
+                    choice(ChoiceFace::Icon(icon), true),
+                ],
             },
             MenuEntry::Choices {
                 label: None,
-                choices: vec![choice(ChoiceFace::Word, false), choice(ChoiceFace::Word, true)],
+                choices: vec![
+                    choice(ChoiceFace::Word, false),
+                    choice(ChoiceFace::Word, true),
+                ],
             },
-            MenuEntry::Choices { label: None, choices: vec![choice(ChoiceFace::Word, false)] },
+            MenuEntry::Choices {
+                label: None,
+                choices: vec![choice(ChoiceFace::Word, false)],
+            },
         ];
         assert_eq!(labels(&prune(entries)), ["[2]", "[1]"]);
     }
@@ -558,7 +620,8 @@ mod tests {
     #[test]
     fn without_icons_reaches_into_submenus() {
         let icon = MenuIcon::new(|_| gpui::Empty.into_any_element());
-        let entry: MenuEntry = Submenu::new("s", vec![MenuItem::new("a", |_, _| {}).icon(icon).into()]).into();
+        let entry: MenuEntry =
+            Submenu::new("s", vec![MenuItem::new("a", |_, _| {}).icon(icon).into()]).into();
         let MenuEntry::Submenu(submenu) = entry.without_icons() else {
             panic!("still a submenu");
         };

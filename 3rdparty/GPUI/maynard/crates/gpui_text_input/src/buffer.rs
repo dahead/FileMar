@@ -17,7 +17,11 @@ pub(super) enum CaretMove {
 impl CaretMove {
     /// The move with modifiers `m`: Shift extends.
     pub(super) fn of(m: gpui::Modifiers) -> CaretMove {
-        if m.shift { CaretMove::Extend } else { CaretMove::Move }
+        if m.shift {
+            CaretMove::Extend
+        } else {
+            CaretMove::Move
+        }
     }
 }
 
@@ -72,7 +76,8 @@ impl EditBuffer {
 
     /// Selects `range` (byte offsets, clamped to character boundaries).
     pub(super) fn select(&mut self, range: Range<usize>) {
-        self.selection.set(self.char_floor(range.start)..self.char_floor(range.end));
+        self.selection
+            .set(self.char_floor(range.start)..self.char_floor(range.end));
     }
 
     /// The caret to `offset`; ends the undo step in progress.
@@ -105,11 +110,18 @@ impl EditBuffer {
     }
 
     pub(super) fn previous_boundary(&self, offset: usize) -> usize {
-        self.text.grapheme_indices(true).rev().find_map(|(i, _)| (i < offset).then_some(i)).unwrap_or(0)
+        self.text
+            .grapheme_indices(true)
+            .rev()
+            .find_map(|(i, _)| (i < offset).then_some(i))
+            .unwrap_or(0)
     }
 
     pub(super) fn next_boundary(&self, offset: usize) -> usize {
-        self.text.grapheme_indices(true).find_map(|(i, _)| (i > offset).then_some(i)).unwrap_or(self.text.len())
+        self.text
+            .grapheme_indices(true)
+            .find_map(|(i, _)| (i > offset).then_some(i))
+            .unwrap_or(self.text.len())
     }
 
     /// Start of the word before `offset` (Ctrl+Left, Ctrl+Backspace).
@@ -118,20 +130,32 @@ impl EditBuffer {
         let trimmed = before.trim_end_matches(|c: char| !c.is_alphanumeric());
         trimmed
             .rfind(|c: char| !c.is_alphanumeric())
-            .map_or(0, |i| i + trimmed[i..].chars().next().map_or(1, char::len_utf8))
+            .map_or(0, |i| {
+                i + trimmed[i..].chars().next().map_or(1, char::len_utf8)
+            })
     }
 
     /// End of the word after `offset` (Ctrl+Right, Ctrl+Delete).
     pub(super) fn word_end(&self, offset: usize) -> usize {
         let after = &self.text[offset..];
-        let skip = after.len() - after.trim_start_matches(|c: char| !c.is_alphanumeric()).len();
+        let skip = after.len()
+            - after
+                .trim_start_matches(|c: char| !c.is_alphanumeric())
+                .len();
         let rest = &after[skip..];
-        offset + skip + rest.find(|c: char| !c.is_alphanumeric()).unwrap_or(rest.len())
+        offset
+            + skip
+            + rest
+                .find(|c: char| !c.is_alphanumeric())
+                .unwrap_or(rest.len())
     }
 
     /// The text and selection now (for the history).
     fn snapshot(&self) -> Snapshot {
-        Snapshot { text: self.text.clone(), selected: self.selection.range() }
+        Snapshot {
+            text: self.text.clone(),
+            selected: self.selection.range(),
+        }
     }
 
     /// Replaces `range` with `text` as a change the user can undo.
@@ -196,6 +220,7 @@ impl EditBuffer {
         self.marked = (!text.is_empty()).then(|| range.start..range.start + text.len());
         // The input method's caret counts in the composition (`text`), not in the whole field.
         let caret = caret.unwrap_or(text.len()..text.len());
-        self.selection.place(caret.start + range.start..caret.end + range.start);
+        self.selection
+            .place(caret.start + range.start..caret.end + range.start);
     }
 }

@@ -7,8 +7,8 @@ use std::{fs, path::PathBuf};
 
 use anyhow::Result;
 use gpui::{
-    App, AssetSource, Bounds, BoxShadow, ClickEvent, Context, SharedString, Task, Window, WindowBounds, WindowOptions,
-    div, hsla, img, prelude::*, px, rgb, size, svg,
+    App, AssetSource, Bounds, BoxShadow, ClickEvent, Context, SharedString, Task, Window,
+    WindowBounds, WindowOptions, div, hsla, img, prelude::*, px, rgb, size, svg,
 };
 use gpui_platform::application;
 
@@ -18,7 +18,9 @@ struct Assets {
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        fs::read(self.base.join(path)).map(|data| Some(std::borrow::Cow::Owned(data))).map_err(|e| e.into())
+        fs::read(self.base.join(path))
+            .map(|data| Some(std::borrow::Cow::Owned(data)))
+            .map_err(|e| e.into())
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
@@ -26,7 +28,10 @@ impl AssetSource for Assets {
             .map(|entries| {
                 entries
                     .filter_map(|entry| {
-                        entry.ok().and_then(|entry| entry.file_name().into_string().ok()).map(SharedString::from)
+                        entry
+                            .ok()
+                            .and_then(|entry| entry.file_name().into_string().ok())
+                            .map(SharedString::from)
                     })
                     .collect()
             })
@@ -42,7 +47,11 @@ struct HelloWorld {
 
 impl HelloWorld {
     fn new(_window: &mut Window, _: &mut Context<Self>) -> Self {
-        Self { _task: None, opacity: 0.5, animating: false }
+        Self {
+            _task: None,
+            opacity: 0.5,
+            animating: false,
+        }
     }
 
     fn start_animation(&mut self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -129,12 +138,21 @@ impl Render for HelloWorld {
                                     .text_decoration_color(gpui::red())
                                     .child(format!("opacity: {:.1}", self.opacity)),
                             )
-                            .child(svg().path("image/arrow_circle.svg").text_color(gpui::black()).text_2xl().size_8())
                             .child(
-                                div().flex().children(
-                                    ["🎊", "✈️", "🎉", "🎈", "🎁", "🎂"]
-                                        .map(|emoji| div().child(emoji.to_string()).hover(|style| style.opacity(0.5))),
-                                ),
+                                svg()
+                                    .path("image/arrow_circle.svg")
+                                    .text_color(gpui::black())
+                                    .text_2xl()
+                                    .size_8(),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .children(["🎊", "✈️", "🎉", "🎈", "🎁", "🎂"].map(|emoji| {
+                                        div()
+                                            .child(emoji.to_string())
+                                            .hover(|style| style.opacity(0.5))
+                                    })),
                             )
                             .child(img("image/black-cat-typing.gif").size_12()),
                     ),
@@ -143,20 +161,25 @@ impl Render for HelloWorld {
 }
 
 fn run_example() {
-    application().with_assets(Assets { base: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples") }).run(
-        |cx: &mut App| {
+    application()
+        .with_assets(Assets {
+            base: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples"),
+        })
+        .run(|cx: &mut App| {
             if !example_support::load_fonts(cx) {
                 return;
             }
             let bounds = Bounds::centered(None, size(px(500.0), px(500.0)), cx);
             cx.open_window(
-                WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() },
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                },
                 |window, cx| cx.new(|cx| HelloWorld::new(window, cx)),
             )
             .detach_and_log_err(cx);
             cx.activate(true);
-        },
-    );
+        });
 }
 
 #[cfg(not(target_family = "wasm"))]

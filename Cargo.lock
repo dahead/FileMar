@@ -1830,6 +1830,7 @@ dependencies = [
  "futures",
  "gpui",
  "gpui_color_dialog",
+ "gpui_focus",
  "gpui_platform",
  "gpui_popup",
  "gpui_popup_menu",
@@ -2668,6 +2669,7 @@ name = "gpui_color_dialog"
 version = "0.3.0"
 dependencies = [
  "gpui",
+ "gpui_focus",
 ]
 
 [[package]]
@@ -2677,6 +2679,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "gpui_focus"
+version = "0.3.0"
+dependencies = [
+ "gpui",
+ "gpui_scroll_area",
 ]
 
 [[package]]
@@ -3023,6 +3033,7 @@ name = "gpui_text_input"
 version = "0.3.0"
 dependencies = [
  "gpui",
+ "gpui_focus",
  "gpui_popup",
  "gpui_popup_menu",
  "gpui_scroll_area",

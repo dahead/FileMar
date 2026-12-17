@@ -1,9 +1,10 @@
 use crate::{
-    AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult, DisplayId, DrawOutcome, GpuSpecs,
-    HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform, PlatformAtlas, PlatformDisplay,
-    PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton,
-    RequestFrameOptions, Scene, Size, TextInputConfiguration, TextInputStateChange, WindowAppearance,
-    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets, WindowParams, WindowVisibility,
+    AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult, DisplayId,
+    DrawOutcome, GpuSpecs, HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform,
+    PlatformAtlas, PlatformDisplay, PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler,
+    PlatformWindow, Point, PromptButton, RequestFrameOptions, Scene, Size, TextInputConfiguration,
+    TextInputStateChange, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
+    WindowControlArea, WindowInsets, WindowParams, WindowVisibility,
     platform::test::{TestDisplay, TestPlatform},
 };
 use gpui_util::ResultExt as _;
@@ -75,13 +76,17 @@ pub struct TestWindow(pub(crate) Rc<Mutex<TestWindowState>>);
 // Test windows are not backed by a real platform window, so there is no raw
 // handle to report; `NotSupported` is `raw_window_handle`'s variant for exactly this.
 impl HasWindowHandle for TestWindow {
-    fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
         Err(raw_window_handle::HandleError::NotSupported)
     }
 }
 
 impl HasDisplayHandle for TestWindow {
-    fn display_handle(&self) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
         Err(raw_window_handle::HandleError::NotSupported)
     }
 }
@@ -423,7 +428,9 @@ impl PlatformWindow for TestWindow {
 
     fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
         let state = self.0.lock();
-        state.visual_viewport.unwrap_or_else(|| Bounds::new(Point::default(), state.bounds.size))
+        state
+            .visual_viewport
+            .unwrap_or_else(|| Bounds::new(Point::default(), state.bounds.size))
     }
 
     fn on_visual_viewport_changed(&self, callback: Box<dyn FnMut()>) {
@@ -475,8 +482,9 @@ impl PlatformWindow for TestWindow {
             }
             let platform = lock.platform.upgrade();
             let display_changed = if let Some(display_id) = display_id {
-                let Some(display) =
-                    platform.as_ref().and_then(|p| p.displays().into_iter().find(|d| d.id() == display_id))
+                let Some(display) = platform
+                    .as_ref()
+                    .and_then(|p| p.displays().into_iter().find(|d| d.id() == display_id))
                 else {
                     return;
                 };
@@ -487,7 +495,12 @@ impl PlatformWindow for TestWindow {
                 false
             };
             let prev = std::mem::replace(&mut lock.bounds, bounds);
-            (platform, prev.size != bounds.size, prev.origin != bounds.origin, display_changed)
+            (
+                platform,
+                prev.size != bounds.size,
+                prev.origin != bounds.origin,
+                display_changed,
+            )
         };
         if !(size_changed || origin_changed || display_changed) {
             return;
@@ -506,13 +519,20 @@ impl PlatformWindow for TestWindow {
                     let callback = state.lock().display_changed_callback.take();
                     if let Some(mut callback) = callback {
                         callback();
-                        state.lock().display_changed_callback.get_or_insert(callback);
+                        state
+                            .lock()
+                            .display_changed_callback
+                            .get_or_insert(callback);
                     }
                 }
                 if size_changed {
                     let (size, scale, callback) = {
                         let mut lock = state.lock();
-                        (lock.bounds.size, lock.scale_factor, lock.resize_callback.take())
+                        (
+                            lock.bounds.size,
+                            lock.scale_factor,
+                            lock.resize_callback.take(),
+                        )
                     };
                     if let Some(mut callback) = callback {
                         callback(size, scale);
@@ -576,11 +596,23 @@ impl PlatformWindow for TestWindow {
         detail: Option<&str>,
         answers: &[PromptButton],
     ) -> Option<futures::channel::oneshot::Receiver<usize>> {
-        Some(self.0.lock().platform.upgrade().expect("platform dropped").prompt(msg, detail, answers))
+        Some(
+            self.0
+                .lock()
+                .platform
+                .upgrade()
+                .expect("platform dropped")
+                .prompt(msg, detail, answers),
+        )
     }
 
     fn activate(&self) {
-        self.0.lock().platform.upgrade().unwrap().set_active_window(Some(self.clone()))
+        self.0
+            .lock()
+            .platform
+            .upgrade()
+            .unwrap()
+            .set_active_window(Some(self.clone()))
     }
 
     fn is_active(&self) -> bool {
@@ -623,7 +655,11 @@ impl PlatformWindow for TestWindow {
         true
     }
 
-    fn preview_file(&self, path: &std::path::Path, dismiss_keystrokes: Vec<crate::KeybindingKeystroke>) {
+    fn preview_file(
+        &self,
+        path: &std::path::Path,
+        dismiss_keystrokes: Vec<crate::KeybindingKeystroke>,
+    ) {
         self.0.lock().previewed_file = Some((path.to_path_buf(), dismiss_keystrokes));
     }
 
@@ -754,7 +790,10 @@ impl PlatformWindow for TestWindow {
         self.0.lock().key_down_before_native_view_callback = Some(callback);
     }
 
-    fn on_hit_test_native_view(&self, callback: Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>) {
+    fn on_hit_test_native_view(
+        &self,
+        callback: Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>,
+    ) {
         self.0.lock().hit_test_native_view_callback = Some(callback);
     }
 

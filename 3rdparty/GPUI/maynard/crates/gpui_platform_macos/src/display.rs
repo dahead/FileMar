@@ -2,7 +2,9 @@ use crate::main_thread_marker;
 use anyhow::Result;
 use core_foundation::base::CFRelease;
 use core_foundation::uuid::{CFUUIDGetUUIDBytes, CFUUIDRef};
-use core_graphics::display::{CGDirectDisplayID, CGDisplay, CGDisplayBounds, CGGetActiveDisplayList};
+use core_graphics::display::{
+    CGDirectDisplayID, CGDisplay, CGDisplayBounds, CGGetActiveDisplayList,
+};
 use gpui::{Bounds, DisplayId, Pixels, PlatformDisplay, point, px, refresh_interval_from_hz, size};
 use objc2::{msg_send, rc::Retained, sel};
 use objc2_app_kit::NSScreen;
@@ -54,8 +56,13 @@ impl MacDisplay {
         let mut display_count = 0;
         // SAFETY: `displays` has room for the capacity passed in, and
         // `display_count` reports how many entries were written.
-        let result =
-            unsafe { CGGetActiveDisplayList(displays.capacity() as u32, displays.as_mut_ptr(), &mut display_count) };
+        let result = unsafe {
+            CGGetActiveDisplayList(
+                displays.capacity() as u32,
+                displays.as_mut_ptr(),
+                &mut display_count,
+            )
+        };
         if result == 0 {
             // SAFETY: `CGGetActiveDisplayList` initialized `display_count`
             // entries, at most the capacity it was given.
@@ -79,7 +86,10 @@ impl PlatformDisplay for MacDisplay {
 
     fn uuid(&self) -> Result<Uuid> {
         let cfuuid = unsafe { CGDisplayCreateUUIDFromDisplayID(self.0 as CGDirectDisplayID) };
-        anyhow::ensure!(!cfuuid.is_null(), "AppKit returned a null from CGDisplayCreateUUIDFromDisplayID");
+        anyhow::ensure!(
+            !cfuuid.is_null(),
+            "AppKit returned a null from CGDisplayCreateUUIDFromDisplayID"
+        );
 
         let bytes = unsafe { CFUUIDGetUUIDBytes(cfuuid) };
         unsafe { CFRelease(cfuuid as _) };
@@ -126,11 +136,18 @@ impl PlatformDisplay for MacDisplay {
 
         // Convert from bottom-left origin (AppKit) to top-left origin
         let origin_y =
-            screen_frame.size.height - visible_frame.origin.y - visible_frame.size.height + screen_frame.origin.y;
+            screen_frame.size.height - visible_frame.origin.y - visible_frame.size.height
+                + screen_frame.origin.y;
 
         Bounds {
-            origin: point(px(visible_frame.origin.x as f32 - screen_frame.origin.x as f32), px(origin_y as f32)),
-            size: size(px(visible_frame.size.width as f32), px(visible_frame.size.height as f32)),
+            origin: point(
+                px(visible_frame.origin.x as f32 - screen_frame.origin.x as f32),
+                px(origin_y as f32),
+            ),
+            size: size(
+                px(visible_frame.size.width as f32),
+                px(visible_frame.size.height as f32),
+            ),
         }
     }
 
@@ -142,7 +159,9 @@ impl PlatformDisplay for MacDisplay {
             .filter(|screen| screen.respondsToSelector(sel!(maximumFramesPerSecond)))
             .map_or(0.0, |screen| screen.maximumFramesPerSecond() as f64);
         refresh_interval_from_hz(screen_hertz).or_else(|| {
-            CGDisplay::new(self.0).display_mode().and_then(|mode| refresh_interval_from_hz(mode.refresh_rate()))
+            CGDisplay::new(self.0)
+                .display_mode()
+                .and_then(|mode| refresh_interval_from_hz(mode.refresh_rate()))
         })
     }
 }
@@ -152,10 +171,14 @@ impl MacDisplay {
     fn get_nsscreen(&self) -> Option<Retained<NSScreen>> {
         let main_thread = main_thread_marker().expect("displays require the main thread");
         NSScreen::screens(main_thread).into_iter().find(|screen| {
-            screen.deviceDescription().objectForKey(ns_string!("NSScreenNumber")).is_some_and(|number| {
-                let screen_id: CGDirectDisplayID = unsafe { msg_send![&*number, unsignedIntValue] };
-                screen_id == self.0
-            })
+            screen
+                .deviceDescription()
+                .objectForKey(ns_string!("NSScreenNumber"))
+                .is_some_and(|number| {
+                    let screen_id: CGDirectDisplayID =
+                        unsafe { msg_send![&*number, unsignedIntValue] };
+                    screen_id == self.0
+                })
         })
     }
 }

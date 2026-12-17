@@ -1,6 +1,6 @@
 use crate::{
-    AnyTooltip, AnyView, App, Bounds, DispatchPhase, EntityId, LongPressEvent, MouseDownEvent, MouseMoveEvent, Pixels,
-    ScrollEvent, Task, TooltipId, TouchPhase, Window,
+    AnyTooltip, AnyView, App, Bounds, DispatchPhase, EntityId, LongPressEvent, MouseDownEvent,
+    MouseMoveEvent, Pixels, ScrollEvent, Task, TooltipId, TouchPhase, Window,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -15,10 +15,16 @@ pub(in crate::elements) enum ActiveTooltip {
     /// Currently delaying before showing the tooltip.
     WaitingForShow { _task: Task<()> },
     /// Tooltip is visible, element was hovered or for hoverable tooltips, the tooltip was hovered.
-    Visible { tooltip: AnyTooltip, is_hoverable: bool },
+    Visible {
+        tooltip: AnyTooltip,
+        is_hoverable: bool,
+    },
     /// Tooltip is visible and hoverable, but the mouse is no longer hovering. Currently delaying
     /// before hiding it.
-    WaitingForHide { tooltip: AnyTooltip, _task: Task<()> },
+    WaitingForHide {
+        tooltip: AnyTooltip,
+        _task: Task<()>,
+    },
 }
 
 fn clear_active_tooltip(active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>, window: &mut Window) {
@@ -30,7 +36,10 @@ fn clear_active_tooltip(active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>, win
     }
 }
 
-fn clear_active_tooltip_if_not_hoverable(active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>, window: &mut Window) {
+fn clear_active_tooltip_if_not_hoverable(
+    active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
+    window: &mut Window,
+) {
     let should_clear = match active_tooltip.borrow().as_ref() {
         None => false,
         Some(ActiveTooltip::WaitingForShow { .. }) => false,
@@ -123,11 +132,16 @@ pub(in crate::elements) fn register_tooltip_mouse_handlers(
                         cx.stop_propagation();
                     }
                 }
-                TouchPhase::Ended | TouchPhase::Cancelled if long_press_tooltip_active.replace(false) => {
+                TouchPhase::Ended | TouchPhase::Cancelled
+                    if long_press_tooltip_active.replace(false) =>
+                {
                     clear_active_tooltip(&active_tooltip, window);
                     cx.stop_propagation();
                 }
-                TouchPhase::Started | TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => {}
+                TouchPhase::Started
+                | TouchPhase::Moved
+                | TouchPhase::Ended
+                | TouchPhase::Cancelled => {}
             }
         }
     });
@@ -137,8 +151,10 @@ pub(in crate::elements) fn register_tooltip_mouse_handlers(
         move |_: &ScrollEvent, _phase, window: &mut Window, _cx| {
             // Scrolling moves content under a still pointer, so a pending tooltip would otherwise
             // be shown over whatever element ends up beneath it.
-            let is_waiting_for_show =
-                matches!(active_tooltip.borrow().as_ref(), Some(ActiveTooltip::WaitingForShow { .. }));
+            let is_waiting_for_show = matches!(
+                active_tooltip.borrow().as_ref(),
+                Some(ActiveTooltip::WaitingForShow { .. })
+            );
             if is_waiting_for_show {
                 active_tooltip.borrow_mut().take();
             } else if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
@@ -183,16 +199,25 @@ fn handle_tooltip_mouse_move(
     let action = match active_tooltip.borrow().as_ref() {
         None => {
             let is_hovered = check_is_hovered(window);
-            if is_hovered && phase.bubble() { Action::ScheduleShow } else { Action::None }
+            if is_hovered && phase.bubble() {
+                Action::ScheduleShow
+            } else {
+                Action::None
+            }
         }
         Some(ActiveTooltip::WaitingForShow { .. }) => {
             let is_hovered = check_is_hovered(window);
-            if is_hovered { Action::None } else { Action::CancelShow }
+            if is_hovered {
+                Action::None
+            } else {
+                Action::CancelShow
+            }
         }
         Some(ActiveTooltip::Visible { is_hoverable, .. }) => {
             if phase.capture()
                 && !check_is_hovered(window)
-                && (!*is_hoverable || !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
+                && (!*is_hoverable
+                    || !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
             {
                 Action::CheckVisible
             } else {
@@ -201,7 +226,8 @@ fn handle_tooltip_mouse_move(
         }
         Some(ActiveTooltip::WaitingForHide { .. }) => {
             if phase.capture()
-                && (check_is_hovered(window) || tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
+                && (check_is_hovered(window)
+                    || tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
             {
                 Action::CheckVisible
             } else {
@@ -243,7 +269,11 @@ fn handle_tooltip_mouse_move(
                     .ok();
                 }
             });
-            active_tooltip.borrow_mut().replace(ActiveTooltip::WaitingForShow { _task: delayed_show_task });
+            active_tooltip
+                .borrow_mut()
+                .replace(ActiveTooltip::WaitingForShow {
+                    _task: delayed_show_task,
+                });
         }
         Action::CheckVisible => cx.notify(current_view),
     }
@@ -265,7 +295,10 @@ fn show_tooltip(
                 view,
                 mouse_position: window.mouse_position(),
                 check_visible_and_update: Rc::new(move |tooltip_bounds, window, cx| {
-                    if long_press_tooltip_active.as_ref().is_some_and(|active| active.get()) {
+                    if long_press_tooltip_active
+                        .as_ref()
+                        .is_some_and(|active| active.get())
+                    {
                         return true;
                     }
                     let Some(active_tooltip) = weak_active_tooltip.upgrade() else {
@@ -310,14 +343,18 @@ fn handle_tooltip_check_visible_and_update(
         CancelHide(AnyTooltip),
     }
 
-    let is_hovered =
-        check_is_hovered(window) || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));
+    let is_hovered = check_is_hovered(window)
+        || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));
     let action = match active_tooltip.borrow().as_ref() {
         Some(ActiveTooltip::Visible { tooltip, .. }) => {
             if is_hovered {
                 Action::None
             } else {
-                if tooltip_is_hoverable { Action::ScheduleHide(tooltip.clone()) } else { Action::Hide }
+                if tooltip_is_hoverable {
+                    Action::ScheduleHide(tooltip.clone())
+                } else {
+                    Action::Hide
+                }
             }
         }
         Some(ActiveTooltip::WaitingForHide { tooltip, .. }) => {
@@ -337,7 +374,9 @@ fn handle_tooltip_check_visible_and_update(
             let delayed_hide_task = window.spawn(cx, {
                 let weak_active_tooltip = Rc::downgrade(active_tooltip);
                 async move |cx| {
-                    cx.background_executor().timer(HOVERABLE_TOOLTIP_HIDE_DELAY).await;
+                    cx.background_executor()
+                        .timer(HOVERABLE_TOOLTIP_HIDE_DELAY)
+                        .await;
                     let Some(active_tooltip) = weak_active_tooltip.upgrade() else {
                         return;
                     };
@@ -346,11 +385,19 @@ fn handle_tooltip_check_visible_and_update(
                     }
                 }
             });
-            active_tooltip.borrow_mut().replace(ActiveTooltip::WaitingForHide { tooltip, _task: delayed_hide_task });
+            active_tooltip
+                .borrow_mut()
+                .replace(ActiveTooltip::WaitingForHide {
+                    tooltip,
+                    _task: delayed_hide_task,
+                });
         }
         Action::CancelHide(tooltip) => {
             // Cancel waiting to hide tooltip when it becomes hovered.
-            active_tooltip.borrow_mut().replace(ActiveTooltip::Visible { tooltip, is_hoverable: true });
+            active_tooltip.borrow_mut().replace(ActiveTooltip::Visible {
+                tooltip,
+                is_hoverable: true,
+            });
         }
     }
 

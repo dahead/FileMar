@@ -26,7 +26,8 @@ impl TestDispatcher {
             seed,
             randomize_order: true,
             allow_parking: false,
-            capture_pending_traces: std::env::var("PENDING_TRACES").map_or(false, |var| var == "1" || var == "true"),
+            capture_pending_traces: std::env::var("PENDING_TRACES")
+                .map_or(false, |var| var == "1" || var == "true"),
             timeout_ticks: 0..=1000,
         }));
         Self::from_scheduler(scheduler)
@@ -65,7 +66,11 @@ impl TestDispatcher {
     }
 
     pub fn tick(&self, background_only: bool) -> bool {
-        if background_only { self.scheduler.tick_background_only() } else { self.scheduler.tick() }
+        if background_only {
+            self.scheduler.tick_background_only()
+        } else {
+            self.scheduler.tick()
+        }
     }
 
     pub fn run_until_parked(&self) {
@@ -98,7 +103,11 @@ impl TestDispatcher {
 impl Clone for TestDispatcher {
     fn clone(&self) -> Self {
         let session_id = self.scheduler.allocate_session_id();
-        Self { session_id, scheduler: self.scheduler.clone(), num_cpus_override: self.num_cpus_override.clone() }
+        Self {
+            session_id,
+            scheduler: self.scheduler.clone(),
+            num_cpus_override: self.num_cpus_override.clone(),
+        }
     }
 }
 
@@ -112,7 +121,8 @@ impl PlatformDispatcher for TestDispatcher {
     }
 
     fn dispatch(&self, runnable: RunnableVariant, priority: Priority) {
-        self.scheduler.schedule_background_with_priority(runnable, priority);
+        self.scheduler
+            .schedule_background_with_priority(runnable, priority);
     }
 
     fn dispatch_on_main_thread(&self, runnable: RunnableVariant, _priority: Priority) {
