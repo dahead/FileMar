@@ -27,17 +27,19 @@ use filemar_ui_base::color::RgbExt as _;
 use gpui::{App, Context, WeakEntity, Window};
 
 /// Builds a row menu: entries grouped, a separator between groups.
-struct Entries {
+struct Entries<'a> {
     root: WeakEntity<Root>,
+    /// What the window holds besides (the other half, for the commands' rules).
+    read: WinRead<'a>,
     /// The row the registry commands act on.
     row: Option<Row>,
     out: Vec<MenuEntry>,
     group: u8,
 }
 
-impl Entries {
-    fn new(root: WeakEntity<Root>, row: Option<Row>) -> Self {
-        Entries { root, row, out: Vec::new(), group: 0 }
+impl<'a> Entries<'a> {
+    fn new(root: WeakEntity<Root>, read: WinRead<'a>, row: Option<Row>) -> Self {
+        Entries { root, read, row, out: Vec::new(), group: 0 }
     }
 
     /// The registry command `cmd` with its shortcut, run on the row like the same command on the list's selection
@@ -53,7 +55,7 @@ impl Entries {
     fn cmd_entry(&self, cmd: Cmd, cx: &App) -> Option<MenuEntry> {
         let row = self.row.clone()?;
         let command = Command::get(cmd);
-        if !command.shown() || !super::items::row_rule(cmd, &row, cx).unwrap_or(false) {
+        if !command.shown() || !super::items::row_rule(cmd, &row, self.read, cx).unwrap_or(false) {
             return None;
         }
         let weak = self.root.clone();
@@ -188,15 +190,15 @@ impl Entries {
 pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let moves = move_row_entries(&pane.sidebar, row, cx);
     if let Some(tag) = row.tag() {
-        return tag_menu(row, tag, moves, cx);
+        return tag_menu(row, tag, moves, read, cx);
     }
     if let Some(id) = row.saved_search() {
         return super::saved_searches::row_menu(row, id, moves, cx);
     }
-    let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
+    let mut m = Entries::new(cx.weak_entity(), read, Some(row.clone()));
     match (&row.kind, row.place()) {
         (RowKind::Mount(device), _) => return volumes::mount_entries(device, &cx.weak_entity()),
-        (RowKind::Connect(address), _) => return server_menu(address, cx),
+        (RowKind::Connect(address), _) => return server_menu(address, read, cx),
         (RowKind::File(file), _) => m.file_entries(file, moves, cx),
         (_, Some(place)) => m.folder_entries(pane, (row, &place), moves, read, cx),
         // A sync pair whose folder is not entered yet has only the pair's entries.
@@ -245,8 +247,14 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
 
 /// A tag's row: show its items (here or in a new tab), rename it in place, edit its name and color, move it
 /// (`moves`), delete it.
-fn tag_menu(row: &Row, tag: &TagId, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
+fn tag_menu(
+    row: &Row,
+    tag: &TagId,
+    moves: Vec<MenuEntry>,
+    read: WinRead<'_>,
+    cx: &mut Context<Root>,
+) -> Vec<MenuEntry> {
+    let mut m = Entries::new(cx.weak_entity(), read, Some(row.clone()));
     if let Some(place) = row.place() {
         m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(place.clone()));
         m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(place.clone()));
@@ -270,8 +278,8 @@ fn tag_menu(row: &Row, tag: &TagId, moves: Vec<MenuEntry>, cx: &mut Context<Root
 }
 
 /// A remembered server that is not connected: connect it, forget it.
-fn server_menu(address: &ServerAddress, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let mut m = Entries::new(cx.weak_entity(), None);
+fn server_menu(address: &ServerAddress, read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+    let mut m = Entries::new(cx.weak_entity(), read, None);
     let user = SettingsStore::read(cx).tools.cloud.remembered_server(address).and_then(|s| s.user.clone());
     m.action(0, t("common.reconnect"), SideAction::ConnectServer(address.clone(), user));
     m.action(1, t("connect.forget"), SideAction::ForgetServer(address.clone()));

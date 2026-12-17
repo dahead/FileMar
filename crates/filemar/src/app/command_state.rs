@@ -83,7 +83,8 @@ impl Root {
     /// the tab shows none), then the part that owns it, then the item rules over the active list's selection.
     pub(crate) fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         // An item command started from the navigation pane acts on its row, whatever the tab shows.
-        if let Some(on) = self.panes.pane().pane_target().and_then(|row| super::items::row_rule(cmd, row, cx)) {
+        let row_rule = |row| super::items::row_rule(cmd, row, self.win_read(), cx);
+        if let Some(on) = self.panes.pane().pane_target().and_then(row_rule) {
             return on;
         }
         if Command::get(cmd).scope.needs_list() && !shows_list(&self.workspace.tabs) {
@@ -91,7 +92,9 @@ impl Root {
         }
         let (part, read) = super::commands::target(self, crate::commands::owner(cmd));
         part.enabled(cmd, read, cx)
-            .or_else(|| read.active_pane().and_then(|p| super::items::list_item_rule(cmd, p.read(cx).shown(cx), cx)))
+            .or_else(|| {
+                read.active_pane().and_then(|p| super::items::list_item_rule(cmd, p.read(cx).shown(cx), read, cx))
+            })
             .unwrap_or(true)
     }
 

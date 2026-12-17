@@ -159,6 +159,12 @@ impl<'a> WinRead<'a> {
         super::items::targets(self.pane, self.active_pane(), cx)
     }
 
+    /// What a transfer command takes: the pane's row while the command runs from the pane, else the active list's
+    /// targets (`None` without a list).
+    pub(super) fn transfer_sources(&self, cx: &App) -> Option<super::external::TransferSources> {
+        super::items::transfer_sources(self.pane, self.active_pane(), cx)
+    }
+
     /// Whether the command bar is shown (not for a shell tab or the jobs view, nor without bars).
     pub(super) fn command_bar_shown(&self, cx: &App) -> bool {
         let tab = self.tabs.strip().active_tab();

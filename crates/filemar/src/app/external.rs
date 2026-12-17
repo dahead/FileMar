@@ -10,17 +10,24 @@ use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::notice::Notice;
 
+/// The items a transfer takes and what it may do with them: move them away, or only read them (an archive's
+/// entries).
+pub(super) struct TransferSources {
+    pub(super) items: Vec<ItemLocation>,
+    pub(super) access: ItemAccess,
+}
+
 impl Transfers {
     /// Copies or moves `sources` into `target`; from a read-only folder (an archive) they are extracted first and
     /// only copied. Nothing happens for a target that cannot take items (a virtual folder, inside an archive).
     pub(super) fn transfer_items_to(
         &mut self,
         mode: TransferMode,
-        sources: Vec<ItemLocation>,
-        access: ItemAccess,
+        sources: TransferSources,
         target: Place,
         wcx: &mut WinCx<'_, '_>,
     ) {
+        let TransferSources { items: sources, access } = sources;
         let Some(target) = target.item_path().filter(|_| !sources.is_empty()) else {
             return;
         };

@@ -7,6 +7,7 @@ use super::active_list;
 use super::command_state::CommandStates;
 use super::context_menu::ItemMenu;
 use super::dialog::Ask;
+use super::external::TransferSources;
 use super::file_ops;
 use super::item_actions;
 use super::menus;
@@ -78,10 +79,9 @@ impl Root {
                 self.with_part(file_ops::at, window, cx, |t, wcx| t.record_undo(entry.clone(), wcx))
             }
             ListEvent::View(ViewEvent::Transfer { mode, sources, access, target }) => {
-                let (mode, sources, access, target) = (*mode, sources.clone(), *access, target.clone());
-                self.with_part(file_ops::at, window, cx, |t, wcx| {
-                    t.transfer_items_to(mode, sources, access, target, wcx)
-                });
+                let sources = TransferSources { items: sources.clone(), access: *access };
+                let (mode, target) = (*mode, target.clone());
+                self.with_part(file_ops::at, window, cx, |t, wcx| t.transfer_items_to(mode, sources, target, wcx));
             }
             ListEvent::View(ViewEvent::Trash { paths, ask }) => {
                 let (paths, ask) = (paths.clone(), *ask);

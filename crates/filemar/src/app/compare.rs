@@ -6,6 +6,7 @@
 
 use super::Root;
 use super::compare;
+use super::external::TransferSources;
 use super::file_ops;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace::{self, Workspace};
@@ -234,11 +235,12 @@ impl CompareSession {
         let Some(lists) = self.compared_lists(wcx.read) else { return };
         let (to, from) = to.split(lists);
         let Some(target) = to.read(wcx.cx).plain_folder().cloned().map(Place::Folder) else { return };
-        let (sources, access) = {
+        let sources = {
             let from = from.read(wcx.cx);
-            (from.difference_items(), ItemAccess::removable_if(from.place_is(Place::takes_items)))
+            let access = ItemAccess::removable_if(from.place_is(Place::takes_items));
+            TransferSources { items: from.difference_items(), access }
         };
-        wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(TransferMode::Copy, sources, access, target, wcx));
+        wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(TransferMode::Copy, sources, target, wcx));
     }
 
     /// Navigate together: half `moved` went from `from` to `to`; while comparing, the other half opens its subfolder

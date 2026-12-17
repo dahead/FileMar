@@ -108,17 +108,15 @@ fn compress_selected(read: WinRead<'_>, cx: &mut Context<Root>) {
     });
 }
 
-/// Copies or moves the selection into the other half's folder. Items inside a ZIP file can only be copied.
+/// Copies or moves the items an item command acts on (the selection, or the navigation pane's row) into the other
+/// half's folder. Items inside a ZIP file can only be copied.
 fn transfer_to_other_half(mode: TransferMode, wcx: &mut WinCx<'_, '_>) {
     let tabs = wcx.read.tabs();
     let Some(target) = tabs.other_half().and_then(|other| tabs.strip().tabs()[other].drop_folder().cloned()) else {
         return;
     };
-    let Some(pane) = wcx.read.active_pane() else { return };
-    let list = pane.read(wcx.cx).shown(wcx.cx);
-    // A compare view's items are real files: moved like any others.
-    let (sources, access) = (crate::archive::item_locations(&list.targets().items), list.item_access());
-    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, access, target, wcx));
+    let Some(sources) = wcx.read.transfer_sources(wcx.cx) else { return };
+    wcx.later(file_ops::at, move |t, wcx| t.transfer_items_to(mode, sources, target, wcx));
 }
 
 /// Sets (or with `None` removes) the color of the folders an item command acts on.
@@ -190,7 +188,7 @@ impl CommandTarget for Transfers {
     }
 
     /// Undo and redo, the trash's rules, and the rules over the active list's selection (the item rules of
-    /// the `items` module follow in the window for the rest).
+    /// the `items` module follow in the window for the rest, the transfers to the other half among them).
     fn enabled(&self, cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         match cmd {
             Cmd::Undo => return Some(self.undo.can_undo()),
@@ -203,8 +201,6 @@ impl CommandTarget for Transfers {
         let list = read.active_list()?;
         let l = list.read(cx);
         Some(match cmd {
-            Cmd::CopyToOtherHalf => l.has_selection() && read.other_half_folder().is_some(),
-            Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && read.other_half_folder().is_some(),
             Cmd::ExtractHere | Cmd::ExtractTo => l.selection_summary().can_extract(l.place()),
             // On a server: no tools that need the files on this computer.
             Cmd::CompressToZip => l.has_selection() && l.place_is(Place::items_local),

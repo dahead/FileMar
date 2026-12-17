@@ -4,13 +4,14 @@
 //! menu, or by its key while the pane has the keyboard (`WindowRequest::RunOnRow`). Both go through `run_command`, so
 //! a command does the same wherever it is started from, and its rules ([`item_rule`]) are asked for both.
 
+use super::external::TransferSources;
 use super::part::WinRead;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::list::{ListPane, ShownList};
 use crate::sidebar::{Row, RowKind};
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{Item, Place};
+use filemar_fs::path::{Item, ItemAccess, Place};
 use filemar_view::item_targets::{TargetSource, Targets};
 use gpui::{App, Entity};
 use std::path::Path;
@@ -132,13 +133,22 @@ impl Source<'_> {
 }
 
 /// The rules of the item commands, the same for the list's selection and a row of the pane (`None`: not one);
-/// `row_renamable` tells whether a row may be renamed.
-fn item_rule(cmd: Cmd, src: &Source, row_renamable: &dyn Fn(&Row) -> bool, cx: &App) -> Option<bool> {
+/// `row_renamable` tells whether a row may be renamed, `read` what the window holds besides (the other half).
+fn item_rule(
+    cmd: Cmd,
+    src: &Source,
+    row_renamable: &dyn Fn(&Row) -> bool,
+    read: WinRead<'_>,
+    cx: &App,
+) -> Option<bool> {
     let some = src.some();
+    let other_half = || read.other_half_folder().is_some();
     Some(match cmd {
         Cmd::Rename => some && src.renamable(row_renamable),
         Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::MoveTo => some && src.removable(),
         Cmd::Copy | Cmd::CopyTo => some,
+        Cmd::CopyToOtherHalf => some && other_half(),
+        Cmd::MoveToOtherHalf => some && src.removable() && other_half(),
         Cmd::Paste => src.takes_paste(),
         Cmd::PasteIntoFolder => src.paste_folder(),
         Cmd::CopyPath | Cmd::CopyName | Cmd::Properties => src.exists(),
@@ -157,8 +167,8 @@ fn item_rule(cmd: Cmd, src: &Source, row_renamable: &dyn Fn(&Row) -> bool, cx: &
 }
 
 /// The item rules for a list's selection.
-pub(super) fn list_item_rule(cmd: Cmd, list: ShownList<'_>, cx: &App) -> Option<bool> {
-    item_rule(cmd, &Source::List(list), &|_| false, cx)
+pub(super) fn list_item_rule(cmd: Cmd, list: ShownList<'_>, read: WinRead<'_>, cx: &App) -> Option<bool> {
+    item_rule(cmd, &Source::List(list), &|_| false, read, cx)
 }
 
 /// The items an item command acts on: the pane's `row` while it runs from the pane, else the `list`'s targets (its
@@ -177,6 +187,20 @@ pub(super) fn targets(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &Ap
     Some(list?.read(cx).shown(cx).targets())
 }
 
+/// What a transfer command (Copy to, Move to, to the other half) takes: the pane's `row` while it runs from the
+/// pane, else the `list`'s targets, with what the transfer may do with them where they lie.
+pub(super) fn transfer_sources(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Option<TransferSources> {
+    if row.is_some() {
+        let targets = targets(row, None, cx)?;
+        let access = targets.folder.as_ref().map_or(ItemAccess::ReadOnly, Place::item_access);
+        return Some(TransferSources { items: crate::archive::item_locations(&targets.items), access });
+    }
+    let list = list?;
+    let list = list.read(cx).shown(cx);
+    // A compare view's items are real files: moved like any others.
+    Some(TransferSources { items: crate::archive::item_locations(&list.targets().items), access: list.item_access() })
+}
+
 /// The folders that open in new tabs or windows: the pane's `row` when it is a folder, else the `list`'s target
 /// folders.
 pub(super) fn target_folders(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> Vec<Place> {
@@ -192,7 +216,7 @@ pub(super) fn target_folders(row: Option<&Row>, list: Option<Entity<ListPane>>, 
 
 /// The rules for a row of the pane: a tag or saved search is opened, renamed and deleted; a folder or file follows
 /// the item rules; every other item command does nothing there (`None`: not an item command).
-pub(super) fn row_rule(cmd: Cmd, row: &Row, cx: &App) -> Option<bool> {
+pub(super) fn row_rule(cmd: Cmd, row: &Row, read: WinRead<'_>, cx: &App) -> Option<bool> {
     if cmd == Cmd::Open {
         return Some(true);
     }
@@ -203,7 +227,7 @@ pub(super) fn row_rule(cmd: Cmd, row: &Row, cx: &App) -> Option<bool> {
             _ => Command::get(cmd).acts_on_items().then_some(false),
         };
     }
-    item_rule(cmd, &Source::Row(row), &|r| super::side_rename::can_rename(r, cx), cx)
+    item_rule(cmd, &Source::Row(row), &|r| super::side_rename::can_rename(r, cx), read, cx)
         .or_else(|| Command::get(cmd).acts_on_items().then_some(false))
 }
 
