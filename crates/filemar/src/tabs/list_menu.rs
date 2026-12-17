@@ -5,9 +5,10 @@
 
 use super::Tabs;
 use super::menu::{Send, TabCmd};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::session::GroupId;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::color::RgbaExt as _;
+use gpui_popup_menu::{Chip, MenuEntry, MenuItem};
 
 /// The menu's entries: a header per group, one entry per tab.
 pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
@@ -23,17 +24,19 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
             }
             if let Some(group) = group {
                 let label = group.label().into_owned().into();
-                entries.push(MenuEntry::Header { label, color: Some(group.color.to_rgba()) });
+                let fill = group.color.to_rgba();
+                let chip = Chip { fill: fill.into(), text: fill.text_on().into() };
+                entries.push(MenuEntry::Header { label, chip: Some(chip) });
             }
             open_group = id_of_group;
         }
         let (activate, close, id) = (send.clone(), send.clone(), tab.id());
         let entry =
-            MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| activate(TabCmd::Activate(id), window, cx))
+            MenuItem::new(tab.title(cx).into_owned(), move |window, cx| activate(TabCmd::Activate(id), window, cx))
                 .current(i == tabs.strip().active())
                 .tooltip(tab.place().to_string())
                 .on_middle(move |window, cx| close(TabCmd::Close(id), window, cx));
-        entries.push(if group.is_some() { entry.indented() } else { entry });
+        entries.push(if group.is_some() { entry.indented() } else { entry }.into());
     }
     entries
 }

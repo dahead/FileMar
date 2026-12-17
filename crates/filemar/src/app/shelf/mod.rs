@@ -19,9 +19,10 @@ use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, EntityId, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, WeakEntity, Window, canvas, deferred, div,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, WeakEntity, Window, canvas, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
 use std::cell::Cell;
 use std::ffi::OsString;
 use std::rc::Rc;
@@ -415,7 +416,7 @@ impl ShelfPart {
             }))
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .child(self.view.clone());
-        Some(deferred(flyout).with_priority(1).into_any_element())
+        Some(Layer::WINDOW.popup().deferred(flyout).into_any_element())
     }
 }
 /// Pins the shelf as a panel, or unpins it.

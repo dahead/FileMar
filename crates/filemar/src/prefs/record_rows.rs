@@ -8,6 +8,7 @@ use super::parts::list_editor::ListEditor;
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, link, small_button};
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::folder_apps::FolderApp;
@@ -69,7 +70,8 @@ pub(super) fn fields<T: EditedRecord>(
     }
     let (mut inputs, mut subs) = (Vec::new(), Vec::new());
     for &field in T::FIELDS {
-        let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(T::placeholder(field)));
+        let input =
+            cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(T::placeholder(field)));
         let text = record.text(field).into_owned();
         input.update(cx, |f, cx| f.set_text(text, cx));
         subs.push(cx.subscribe(&input, move |d, input, e: &InputEvent, cx| match e {

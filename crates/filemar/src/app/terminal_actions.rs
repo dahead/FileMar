@@ -14,7 +14,6 @@ use crate::tabs::{TabId, TabKind, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::{ShellIx, TabTerminals};
 use crate::terminal::{TermEvent, TermSession, TermSessionId, input};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::launch::ShellId;
 use filemar_core::session::GroupId;
@@ -22,7 +21,9 @@ use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::{Choice, t};
 use filemar_platform::{LaunchRequest, RunAs};
+use filemar_ui_base::keys::AsKeystroke as _;
 use gpui::{App, Context, Entity, KeyDownEvent, Pixels, Point, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
 const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::C);
@@ -491,43 +492,47 @@ impl<'a> Shells<'a> {
         let shell_tab = tab.kind() == TabKind::Shells;
         let session_entries = |ix: ShellIx| {
             let to_tab = if shell_tab {
-                MenuEntry::item(t("common.move_shell_folder_tab"), run(ShellMenuOp::ToFolderTab(ix)))
+                MenuItem::new(t("common.move_shell_folder_tab"), run(ShellMenuOp::ToFolderTab(ix))).into()
             } else {
-                MenuEntry::item(t("common.move_shell_new_tab"), run(ShellMenuOp::ToTab(ix)))
+                MenuItem::new(t("common.move_shell_new_tab"), run(ShellMenuOp::ToTab(ix))).into()
             };
             vec![
-                MenuEntry::item(t("common.restart_shell"), run(ShellMenuOp::Restart(ix))),
+                MenuItem::new(t("common.restart_shell"), run(ShellMenuOp::Restart(ix))).into(),
                 to_tab,
-                MenuEntry::item(t("common.close_shell"), run(ShellMenuOp::Close(ix))),
+                MenuItem::new(t("common.close_shell"), run(ShellMenuOp::Close(ix))).into(),
             ]
         };
         let entries = match kind {
             MenuKind::View(ix) => {
                 let has_selection = terms.session(ix).is_some_and(|s| s.read(wcx.cx).view().has_selection());
                 let mut entries = vec![
-                    MenuEntry::item(t("common.copy"), run(ShellMenuOp::Copy(ix)))
-                        .shortcut(Some(COPY_KEY))
-                        .enabled(has_selection),
-                    MenuEntry::item(t("common.paste"), run(ShellMenuOp::Paste(ix))).shortcut(Some(PASTE_KEY)),
+                    MenuItem::new(t("common.copy"), run(ShellMenuOp::Copy(ix)))
+                        .shortcut(Some(COPY_KEY.keystroke()))
+                        .enabled(has_selection)
+                        .into(),
+                    MenuItem::new(t("common.paste"), run(ShellMenuOp::Paste(ix)))
+                        .shortcut(Some(PASTE_KEY.keystroke()))
+                        .into(),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(ix));
-                entries.push(MenuEntry::item(t("common.clear_scrollback"), run(ShellMenuOp::ClearScrollback(ix))));
+                entries.push(MenuItem::new(t("common.clear_scrollback"), run(ShellMenuOp::ClearScrollback(ix))).into());
                 entries
             }
             MenuKind::Pill(ix) => session_entries(ix),
             MenuKind::Place => TerminalPlacement::ALL
                 .iter()
                 .map(|&placement| {
-                    MenuEntry::item(t(placement.label()), run(ShellMenuOp::Place(placement)))
+                    MenuItem::new(t(placement.label()), run(ShellMenuOp::Place(placement)))
                         .checked(terms.placement() == placement)
+                        .into()
                 })
                 .collect(),
             MenuKind::Shells => Discovery::get(wcx.cx)
                 .shell_list(&SettingsStore::read(wcx.cx).terminal.custom_shells)
                 .unwrap_or_default()
                 .into_iter()
-                .map(|shell| MenuEntry::item(shell.name.to_string(), run(ShellMenuOp::New(shell.id))))
+                .map(|shell| MenuItem::new(shell.name.to_string(), run(ShellMenuOp::New(shell.id))).into())
                 .collect(),
         };
         if !entries.is_empty() {

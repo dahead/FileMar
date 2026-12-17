@@ -13,8 +13,7 @@ use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
-    point, px,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, div, point, px,
 };
 use gpui_color_dialog::{ColorDialog, ColorDialogEvent, ColorDialogTexts, ColorDialogTheme, Rgb8};
 
@@ -55,7 +54,7 @@ impl ColorPick {
     /// reacts (also not the asking dialog's own backdrop).
     pub(crate) fn overlay(&self, p: &Palette, window: &Window, cx: &mut gpui::App) -> impl IntoElement + use<> {
         self.dialog.update(cx, |dialog, cx| dialog.set_theme(theme(p), cx));
-        deferred(
+        modal::layer().dialog().deferred(
             anchored().position(point(px(0.0), px(0.0))).child(
                 div()
                     .id("color-pick-backdrop")
@@ -70,7 +69,6 @@ impl ColorPick {
                     .child(self.dialog.clone()),
             ),
         )
-        .with_priority(modal::DIALOG_PRIORITY + 1)
     }
 }
 

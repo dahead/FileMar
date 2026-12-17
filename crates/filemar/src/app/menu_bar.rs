@@ -19,16 +19,18 @@ use super::terminal_actions::ShellTarget;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
-use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use crate::widgets::dropdown::below;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
+    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
+use gpui_popup_menu::{Direction, MenuEntry, MenuEvent, PopupMenu};
 
 /// Menu bar state of a window.
 #[derive(Default)]
@@ -125,13 +127,7 @@ impl MenuBarState {
                         }
                     }))
                     .child(menu.label())
-                    .children(open.map(|entity| {
-                        div()
-                            .absolute()
-                            .top(px(m::MENU_BAR_HEIGHT - 4.0))
-                            .left_0()
-                            .child(deferred(anchored().snap_to_window().child(entity)).with_priority(1))
-                    })),
+                    .children(open.map(|entity| PopupMenu::placed(&entity, below(Pixels::ZERO), cx))),
             );
         }
         let _ = window;
@@ -211,7 +207,7 @@ impl Menus {
     /// Opens `menu` of the bar with `entries` (the window built them, [`menu_entries`]); opened by the keyboard,
     /// with its first entry highlighted.
     pub(super) fn open_bar(&mut self, menu: Menu, entries: Vec<MenuEntry>, by: OpenedBy, wcx: &mut WinCx<'_, '_>) {
-        let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
+        let popup = PopupMenu::open(entries, Layer::WINDOW, wcx.window, wcx.cx);
         popup.update(wcx.cx, |popup, cx| {
             popup.set_bar_menu();
             if by == OpenedBy::Keyboard {
@@ -230,8 +226,9 @@ impl Menus {
     /// An event of the bar's open `menu`: a neighbor to open, Esc (the title stays highlighted), or the menu closed.
     fn bar_menu_event(&mut self, menu: Menu, e: &MenuEvent, wcx: &mut WinCx<'_, '_>) {
         match e {
-            MenuEvent::Neighbor(step) => {
-                wcx.request(WindowRequest::Menu(MenuRequest::Bar(bar_neighbor(menu, *step), OpenedBy::Keyboard)))
+            MenuEvent::Neighbor(direction) => {
+                let neighbor = bar_neighbor(menu, step_of(*direction));
+                wcx.request(WindowRequest::Menu(MenuRequest::Bar(neighbor, OpenedBy::Keyboard)))
             }
             MenuEvent::Escape => {
                 let bar = self.bar_mut();
@@ -313,7 +310,7 @@ pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Cont
         i += 1;
     }
     out.extend(super::menu_extras::extras(menu, states, cx));
-    crate::widgets::menu::prune(out.into_iter().map(MenuEntry::without_icons).collect())
+    gpui_popup_menu::prune(out.into_iter().map(MenuEntry::without_icons).collect())
 }
 
 /// The menu bar row, or nothing while it is hidden.
@@ -334,6 +331,14 @@ fn bar_menus() -> impl Iterator<Item = Menu> {
 }
 
 /// The menu one `step` from `menu` in the bar, wrapping around.
+/// The step along the bar a menu's Left or Right asks for.
+fn step_of(direction: Direction) -> Step {
+    match direction {
+        Direction::Previous => Step::Previous,
+        Direction::Next => Step::Next,
+    }
+}
+
 fn bar_neighbor(menu: Menu, step: Step) -> Menu {
     let menus: Vec<Menu> = bar_menus().collect();
     let i = menus.iter().position(|&m| m == menu).unwrap_or(0);

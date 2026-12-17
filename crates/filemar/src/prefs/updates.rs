@@ -9,6 +9,7 @@ use super::setting_id::AppSetting;
 use crate::action_error::Action;
 use crate::update::Phase;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::settings::Settings;
 use filemar_core::update::{Release, releases_page};
@@ -64,7 +65,9 @@ fn sources_field(
         return field.clone();
     }
     let field = cx.new(|cx| {
-        TextInput::new(window, cx).with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
+        TextInput::new(window, cx)
+            .on_layer(modal::layer())
+            .with_placeholder("\\\\server\\share\\filemar; https://example.org/filemar/")
     });
     field.update(cx, |f, cx| f.set_text(s.updates.sources.text(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {

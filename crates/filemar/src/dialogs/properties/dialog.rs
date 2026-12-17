@@ -11,6 +11,7 @@ use super::rows::PropertyField;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::{DialogEvent, pump};
 use crate::widgets::dropdown::DropdownSlot;
+use crate::widgets::modal;
 use crate::widgets::selectable::Selectable;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::control::Control;
@@ -227,7 +228,7 @@ impl Properties {
             return Some(field.clone());
         }
         let placeholder = filemar_i18n::t("props.paste_hash_compare");
-        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+        let field = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(placeholder));
         let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| match e {
             InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),
             _ => cx.notify(),

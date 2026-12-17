@@ -13,7 +13,6 @@ use super::Root;
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Entry, Row, Section, Sidebar};
 use crate::widgets::drag::DragLabel;
-use crate::widgets::menu::MenuEntry;
 use filemar_core::navigation::{FavoriteSlot, move_entry};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -22,6 +21,7 @@ use gpui::{
     App, AppContext as _, Context, Div, InteractiveElement, SharedString, Stateful, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, div, px,
 };
+use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// A row being dragged: its section and its index in the list behind the section (settings order).
 #[derive(Clone, Copy)]
@@ -158,12 +158,13 @@ pub(super) fn move_row_entries(sidebar: &Sidebar, row: &Row, cx: &App) -> Vec<Me
     let after = at.and_then(|a| shown.get(a + 1).copied());
     let section = row.section;
     let entry = |label: &'static str, to: Option<usize>| {
-        MenuEntry::item(t(label), move |_, cx| {
+        MenuItem::new(t(label), move |_, cx| {
             if let Some(to) = to {
                 move_side_row(section, index, to, cx);
             }
         })
         .enabled(to.is_some())
+        .into()
     };
     vec![entry(tr_mark!("common.move_up"), before), entry(tr_mark!("common.move_down"), after)]
 }

@@ -13,7 +13,7 @@ use super::{
 };
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, nav_item};
-use crate::widgets::{button, cursor, modal, scroll, text_field};
+use crate::widgets::{button, modal, scroll, text_field};
 use filemar_core::keys::Key;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
@@ -117,10 +117,10 @@ fn nav(
 /// Up, Down, Home and End on the page list show the page above, below, first or last; the list is never
 /// taller than the window, so Page Up / Page Down go to the first / last page (Explorer).
 fn nav_key(d: &mut SettingsDialog, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<SettingsDialog>) {
-    let Some(mv) = cursor::Move::of_keystroke(&e.keystroke) else { return };
+    let Some(mv) = gpui_popup_menu::Move::of_keystroke(&e.keystroke) else { return };
     let pages: Vec<Page> = Page::ALL.into_iter().collect();
     let at = pages.iter().position(|&page| page == d.page()).unwrap_or(0);
-    let Some(to) = cursor::Rows::new(pages.len(), pages.len()).step(Some(at), mv) else { return };
+    let Some(to) = gpui_popup_menu::Rows::new(pages.len(), pages.len()).step(Some(at), mv) else { return };
     cx.stop_propagation();
     let searching = !d.search().read(cx).text().trim().is_empty();
     if let Some(&page) = pages.get(to)

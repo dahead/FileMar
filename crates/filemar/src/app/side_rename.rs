@@ -23,8 +23,9 @@ use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Focusable as _, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
 };
+use gpui_popup::Layer;
 use std::path::Path;
 
 /// What a rename in the pane changes.
@@ -146,7 +147,7 @@ impl NavPane {
         // A file's name is selected without its extension, like in the list; tags and searches have none.
         let shape = if matches!(target, Target::Item(_)) && row.is_file() { NameShape::File } else { NameShape::Whole };
         let window = &mut *wcx.window;
-        let field = NameField::new(original.clone(), shape, window, wcx.cx);
+        let field = NameField::new(original.clone(), shape, Layer::WINDOW, window, wcx.cx);
         let input = field.input().clone();
         let sub = wcx.cx.subscribe_in(&input, wcx.window, |root, _, e: &InputEvent, window, cx| {
             root.with_part(nav_pane::at, window, cx, |pane, wcx| match e {
@@ -279,7 +280,7 @@ impl NavPane {
                 .text_color(crate::list::ERROR)
                 .child(problem.message());
             // Over the rows below.
-            deferred(tip).with_priority(1)
+            Layer::WINDOW.popup().deferred(tip)
         });
         div()
             .id("side_rename")

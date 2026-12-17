@@ -12,7 +12,6 @@ use crate::app_state::settings_store::SettingsStore;
 
 use crate::widgets::controls::{group_box, help_styled, switch};
 use crate::widgets::dropdown::{OpenMenu, dropdown};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::settings::Settings;
 use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::{Palette, metrics as m};
@@ -20,6 +19,7 @@ use gpui::{
     AnyElement, Context, Div, FontWeight, HighlightStyle, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, div, prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::MenuItem;
 use std::rc::Rc;
 
 /// The section to scroll to, and where its heading landed in the page column.
@@ -415,8 +415,9 @@ impl<'a> Rows<'a> {
                 (offers.iter())
                     .map(|o| {
                         let choose = o.choose.clone();
-                        MenuEntry::item(o.label.clone(), move |_, cx| SettingsStore::update(cx, |s| choose(s)))
+                        MenuItem::new(o.label.clone(), move |_, cx| SettingsStore::update(cx, |s| choose(s)))
                             .checked(o.chosen)
+                            .into()
                     })
                     .collect()
             },

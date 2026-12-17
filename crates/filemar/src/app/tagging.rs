@@ -16,7 +16,6 @@ use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::list::TagCheck;
 use crate::prefs::TagHost;
 use crate::tag_index::TagIndexService;
-use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::tags::{TagChange, TagDef, TagWriteResult};
 use filemar_core::undo::UndoEntry;
@@ -24,8 +23,10 @@ use filemar_fs::path::LocalPath;
 use filemar_fs::tags::{TagId, TagName};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::keys::AsKeystroke;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Entity, WeakEntity, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 use std::path::PathBuf;
 
 /// "Tags ▸" for the selection of the active list.
@@ -42,7 +43,7 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
     let mut entries = Vec::with_capacity(list.len() + 2);
     for (pos, def) in list.iter().enumerate() {
         let (entity, tag) = (entity.clone(), def.id());
-        let mut entry = MenuEntry::item(def.name.to_string(), move |window, cx| {
+        let mut entry = MenuItem::new(def.name.to_string(), move |window, cx| {
             entity.update(cx, |root, cx| root.with_part(item_actions::at, window, cx, |_, wcx| toggle_tag(&tag, wcx)));
         })
         .dot(def.color.to_rgba())
@@ -53,9 +54,10 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
             TagCheck::Some => entry.partly_checked(),
         };
         if let Some(&slot) = TagSlot::ALL.get(pos) {
-            entry = entry.shortcut(crate::commands::keymap::applying(Cmd::ToggleTag(slot), cx));
+            entry =
+                entry.shortcut(crate::commands::keymap::applying(Cmd::ToggleTag(slot), cx).map(AsKeystroke::keystroke));
         }
-        entries.push(entry);
+        entries.push(entry.into());
     }
     if !entries.is_empty() {
         entries.push(MenuEntry::Separator);
@@ -64,9 +66,9 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
         let entity = entity.clone();
         let run =
             move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        entries.push(crate::command_menu::item(Command::get(cmd), run, cx));
+        entries.push(crate::command_menu::item(Command::get(cmd), run, cx).into());
     }
-    MenuEntry::submenu(t("common.tags"), entries)
+    Submenu::new(t("common.tags"), entries).into()
 }
 
 /// "Tags ▸" for one item of the navigation pane at `path`: every tag with its color, which puts the tag on the item
@@ -77,7 +79,7 @@ pub(super) fn item_tags_menu(path: PathBuf, entity: &Entity<Root>, cx: &App) -> 
     let mut entries = Vec::with_capacity(list.len() + 2);
     for def in list.iter() {
         let (entity, tag, path) = (entity.clone(), def.id(), path.clone());
-        let entry = MenuEntry::item(def.name.to_string(), move |window, cx| {
+        let entry = MenuItem::new(def.name.to_string(), move |window, cx| {
             let (tag, path) = (tag.clone(), path.clone());
             entity.update(cx, |root, cx| {
                 root.with_part(item_actions::at, window, cx, |_, wcx| {
@@ -85,7 +87,8 @@ pub(super) fn item_tags_menu(path: PathBuf, entity: &Entity<Root>, cx: &App) -> 
                 })
             });
         })
-        .dot(def.color.to_rgba());
+        .dot(def.color.to_rgba())
+        .into();
         entries.push(entry);
     }
     if !entries.is_empty() {
@@ -95,8 +98,8 @@ pub(super) fn item_tags_menu(path: PathBuf, entity: &Entity<Root>, cx: &App) -> 
     let run = move |window: &mut Window, cx: &mut App| {
         edit.update(cx, |root, cx| root.run_command(Cmd::EditTags, window, cx))
     };
-    entries.push(crate::command_menu::item(Command::get(Cmd::EditTags), run, cx));
-    MenuEntry::submenu(t("common.tags"), entries)
+    entries.push(crate::command_menu::item(Command::get(Cmd::EditTags), run, cx).into());
+    Submenu::new(t("common.tags"), entries).into()
 }
 
 /// Ctrl+Alt+1 … 9: the tag at `slot` of the tag list.

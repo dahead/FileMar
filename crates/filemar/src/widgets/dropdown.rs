@@ -1,16 +1,18 @@
 //! Drop-down (combo box): a button showing the current choice with a chevron; a click opens a [`PopupMenu`] with
-//! the options (check mark on the current one) right below the button. The owner keeps one [`DropdownSlot`] for
+//! the options (check mark on the current one) right below the button, or above it where there is no room below, on
+//! the popup layer of the dialog it is in. The owner keeps one [`DropdownSlot`] for
 //! all its drop-downs (only one menu is open at a time), keyed by its own enum of drop-downs, and passes its
 //! [`DropdownSlot::view`] to [`dropdown`]. A drop-down's element id comes from its key.
 
-use super::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,
-    deferred, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
+    prelude::FluentBuilder as _, px,
 };
+use gpui_popup::{Align, Beside, Placement, Side};
+use gpui_popup_menu::{MenuEntry, MenuEvent, MenuItem, PopupMenu};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -42,7 +44,7 @@ impl<K: MenuKey> DropdownSlot<K> {
         cx: &mut Context<V>,
     ) {
         let before = window.focused(cx);
-        let menu = PopupMenu::open(entries, window, cx);
+        let menu = PopupMenu::open(entries, super::modal::layer(), window, cx);
         let sub = cx.subscribe_in(&menu, window, move |this, menu, _: &MenuEvent, window, cx| {
             slot(this).open = None;
             // The keyboard focus goes back where it was, unless the chosen entry moved it elsewhere.
@@ -96,7 +98,7 @@ pub(crate) fn value_entries<T: Clone + PartialEq + 'static>(
         .into_iter()
         .map(|v| {
             let (checked, on_pick) = (v == *current, on_pick.clone());
-            MenuEntry::item(label(&v), move |window, cx| on_pick(v.clone(), window, cx)).checked(checked)
+            MenuItem::new(label(&v), move |window, cx| on_pick(v.clone(), window, cx)).checked(checked).into()
         })
         .collect()
 }
@@ -143,7 +145,7 @@ pub(crate) fn dropdown<V: 'static, K: MenuKey>(
             let entries = entries(cx);
             DropdownSlot::open(this, click_key.clone(), entries, accessor, window, cx);
         }));
-    with_menu(button, menu, m::CONTROL_HEIGHT + 2.0, width)
+    with_menu(button, menu, cx)
 }
 
 /// A button (`button`, already styled, with its id) that opens a menu below itself, like a drop-down: the "…"
@@ -152,7 +154,6 @@ pub(crate) fn menu_button<V: 'static, K: MenuKey>(
     slot: &OpenMenu<K>,
     key: K,
     button: super::Control,
-    height: f32,
     accessor: fn(&mut V) -> &mut DropdownSlot<K>,
     entries: impl Fn(&mut App) -> Vec<MenuEntry> + 'static,
     cx: &mut Context<V>,
@@ -162,22 +163,24 @@ pub(crate) fn menu_button<V: 'static, K: MenuKey>(
         let entries = entries(cx);
         DropdownSlot::open(this, key.clone(), entries, accessor, window, cx);
     }));
-    with_menu(button, menu, height + 2.0, 0.0)
+    with_menu(button, menu, cx)
 }
 
-/// `button` with the open `menu` anchored `top` below its top left corner.
-fn with_menu(button: impl IntoElement, menu: Option<Entity<PopupMenu>>, top: f32, min_width: f32) -> AnyElement {
+/// Room between a drop-down's button and its open menu.
+const MENU_GAP: Pixels = px(2.0);
+
+/// Where a button's menu opens: below the button, `gap` away, lined up with its left edge (above it where there is
+/// no room below).
+pub(crate) const fn below(gap: Pixels) -> Placement {
+    Placement::Beside(Beside { side: Side::Below, align: Align::Start, gap })
+}
+
+/// `button` with its open `menu` below it.
+fn with_menu(button: impl IntoElement, menu: Option<Entity<PopupMenu>>, cx: &App) -> AnyElement {
     div()
         .relative()
         .flex_none()
         .child(button)
-        .when_some(menu, |d, menu| {
-            d.child(
-                div().absolute().top(px(top)).left_0().min_w(px(min_width)).child(
-                    deferred(anchored().snap_to_window_with_margin(px(4.0)).child(menu))
-                        .with_priority(super::modal::DIALOG_PRIORITY + 1),
-                ),
-            )
-        })
+        .when_some(menu, |d, menu| d.child(PopupMenu::placed(&menu, below(MENU_GAP), cx)))
         .into_any_element()
 }

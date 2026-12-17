@@ -17,13 +17,14 @@ use super::volumes;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::sidebar::{NetLink, Row, RowKind, RowNetwork, SideAction};
-use crate::widgets::menu::MenuEntry;
 use filemar_fs::path::Place;
 use filemar_fs::server::ServerAddress;
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::keys::AsKeystroke;
 use gpui::{App, Context, WeakEntity, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// Builds a row menu: entries grouped, a separator between groups.
 struct Entries<'a> {
@@ -65,7 +66,7 @@ impl<'a> Entries<'a> {
         if let Some(color) = cmd.folder_color() {
             entry = entry.dot(color.to_rgba());
         }
-        Some(entry)
+        Some(entry.into())
     }
 
     fn label(
@@ -77,9 +78,10 @@ impl<'a> Entries<'a> {
         let root = self.root.clone();
         self.push(
             group,
-            MenuEntry::item(label.to_owned(), move |window, cx| {
+            MenuItem::new(label.to_owned(), move |window, cx| {
                 let _ = root.update(cx, |root, cx| f(root, window, cx));
-            }),
+            })
+            .into(),
         );
     }
 
@@ -184,12 +186,13 @@ fn place_entries(m: &mut Entries<'_>, row: &Row, cx: &mut Context<Root>) {
             let root = m.root.clone();
             m.push(
                 2,
-                MenuEntry::item(sync, move |window, cx| {
+                MenuItem::new(sync, move |window, cx| {
                     let _ = root.update(cx, |root, cx| {
                         root.with_part(nav_pane::at, window, cx, |p, wcx| p.act(action.clone(), wcx))
                     });
                 })
-                .enabled(can),
+                .enabled(can)
+                .into(),
             );
             m.action(2, t("cloud.edit_pair"), SideAction::EditPair(state.id));
             m.action(2, t("cloud.remove_pair"), SideAction::RemovePair(state.id));
@@ -219,13 +222,14 @@ fn tag_menu(
         root.with_part(item_actions::at, window, cx, |_, wcx| super::tagging::edit_tag(Some(edit), wcx))
     });
     moves.into_iter().for_each(|e| m.push(2, e));
-    let delete = MenuEntry::item(t("tags.delete_tag_menu"), {
+    let delete = MenuItem::new(t("tags.delete_tag_menu"), {
         let (root, row) = (m.root.clone(), row.clone());
         move |window, cx| {
             let _ = root.update(cx, |root, cx| root.ask(WindowRequest::RunOnRow(Cmd::Delete, row.clone()), window, cx));
         }
     })
-    .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx));
+    .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx).map(AsKeystroke::keystroke))
+    .into();
     m.push(3, delete);
     m.out
 }

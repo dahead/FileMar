@@ -11,9 +11,10 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::toolbar::ToolMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::widgets::menu::{self, MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 use filemar_core::navigation::Visibility;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
+use gpui_popup::{Layer, Placement};
+use gpui_popup_menu::{MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 
 pub(super) struct Menus {
     /// The open popup menu and where it is shown.
@@ -45,9 +46,9 @@ impl Menus {
         }
     }
 
-    /// The open popup menu at its place, drawn over the window.
-    pub(super) fn popup_overlay(&self) -> Option<AnyElement> {
-        self.popup.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at).into_any_element())
+    /// The open popup menu at its place, drawn over the window; a child of the window's root.
+    pub(super) fn popup_overlay(&self, cx: &App) -> Option<AnyElement> {
+        self.popup.as_ref().map(|(menu, at, _)| PopupMenu::placed(menu, Placement::At(*at), cx).into_any_element())
     }
 
     pub(super) fn bar(&self) -> &MenuBarState {
@@ -79,13 +80,13 @@ impl Menus {
     }
 
     /// Opens a popup menu at window position `at`; it closes itself when an entry is chosen or on a click outside.
-    /// What cannot be chosen now is left out (`menu::prune`), and a menu left with nothing does not open.
+    /// What cannot be chosen now is left out (`gpui_popup_menu::prune`), and a menu left with nothing does not open.
     pub(super) fn open(&mut self, entries: Vec<MenuEntry>, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
-        let entries = menu::prune(entries);
+        let entries = gpui_popup_menu::prune(entries);
         if entries.is_empty() {
             return;
         }
-        let menu = PopupMenu::open(entries, wcx.window, wcx.cx);
+        let menu = PopupMenu::open(entries, Layer::WINDOW, wcx.window, wcx.cx);
         let sub = wcx.cx.subscribe_in(&menu, wcx.window, |root, menu, _: &MenuEvent, window, cx| {
             // The chosen entry may have given the focus elsewhere (address bar, a dialog): it keeps it.
             let menu_focus = gpui::Focusable::focus_handle(menu.read(cx), cx);

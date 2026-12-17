@@ -10,7 +10,7 @@ use super::rows::Rows;
 use super::setting_id::{AppSetting, SettingsMenu};
 use crate::widgets::controls::{palette_swatches, small_button};
 use crate::widgets::dropdown::{dropdown, menu_button, value_entries};
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use crate::window_list::{self, OtherWindow};
 use crate::window_ref::WindowRef;
@@ -23,6 +23,7 @@ use gpui::{
     App, AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
 };
+use gpui_popup_menu::MenuItem;
 use std::rc::Rc;
 
 pub(crate) fn rows(
@@ -196,7 +197,7 @@ fn name_field(
     if let Some(field) = d.parts().groups.name_field(&group.id) {
         return field;
     }
-    let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("common.name")));
+    let field = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("common.name")));
     field.update(cx, |f, cx| f.set_text(crate::tabs::GroupName::text(group.name.as_ref()).to_owned(), cx));
     let (gid, wid) = (group.id, window_id.clone());
     let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
@@ -228,7 +229,6 @@ fn move_menu(
         r.menus(),
         SettingsMenu::MoveGroup(gid),
         small_button(gpui::SharedString::from(format!("{gid}-move")), t("prefs.move_to_window"), true, r.p()),
-        24.0,
         SettingsDialog::menus_mut,
         move |_| {
             let apply = |cmd: GroupCmd| {
@@ -238,12 +238,14 @@ fn move_menu(
                     cx.refresh_windows();
                 }
             };
-            let mut entries =
-                vec![MenuEntry::item(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid))).enabled(can_new)];
+            let mut entries = vec![
+                MenuItem::new(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid))).enabled(can_new).into(),
+            ];
             for other in &others {
                 entries.push(
-                    MenuEntry::item(other.label.clone(), apply(GroupCmd::MoveToWindow(gid, other.window.clone())))
-                        .detail(other.title.clone()),
+                    MenuItem::new(other.label.clone(), apply(GroupCmd::MoveToWindow(gid, other.window.clone())))
+                        .detail(other.title.clone())
+                        .into(),
                 );
             }
             entries

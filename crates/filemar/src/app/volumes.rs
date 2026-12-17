@@ -11,7 +11,6 @@ use super::workspace;
 use crate::action_error::Action;
 use crate::network::NetworkMonitor;
 use crate::tabs::TabId;
-use crate::widgets::menu::MenuEntry;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -19,6 +18,7 @@ use filemar_i18n::tr_mark;
 use filemar_platform::DevicePath;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, WeakEntity};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 use std::path::Path;
 
 #[derive(Clone, Debug)]
@@ -137,8 +137,9 @@ fn volumes() -> std::io::Result<&'static dyn filemar_platform::Volumes> {
 
 fn volume_entry(label: &'static str, op: VolumeOp, root: &WeakEntity<Root>) -> MenuEntry {
     let weak = root.clone();
-    MenuEntry::item(t(label), move |window, cx| {
+    MenuItem::new(t(label), move |window, cx| {
         let _ =
             weak.update(cx, |root, cx| root.with_part(nav_pane::at, window, cx, |_, wcx| volume_op(op.clone(), wcx)));
     })
+    .into()
 }

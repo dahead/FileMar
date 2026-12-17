@@ -57,7 +57,7 @@ impl TagEdit {
     ) -> Self {
         let name = old.as_ref().map(ToString::to_string).unwrap_or_default();
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(t("tags.e_g_project"));
+            let mut input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("tags.e_g_project"));
             input.set_text(&name, cx);
             input.select_all(cx);
             input

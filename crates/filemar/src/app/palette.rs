@@ -15,7 +15,6 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
 use crate::tabs::TabId;
-use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::launch::ShellId;
@@ -32,6 +31,8 @@ use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
+use gpui_popup_menu::Rows;
 
 const WIDTH: f32 = 600.0;
 const MAX_ROWS: usize = 12;
@@ -184,7 +185,7 @@ impl CommandPalette {
             PaletteMode::Jump => t("palette.go_tab_folder_command"),
         };
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(hint);
+            let mut input = TextInput::new(window, cx).on_layer(layer()).with_placeholder(hint);
             input.options_mut().forward_keys = true;
             input
         });
@@ -239,7 +240,7 @@ impl CommandPalette {
             InputEvent::Cancel => cx.emit(PaletteEvent::Closed),
             // Home and End stay the text field's.
             InputEvent::Key(key) => {
-                if let Some(mv) = Move::of_forwarded(*key) {
+                if let Some(mv) = key.cursor_move() {
                     let rows = Rows::new(self.matches.len(), MAX_ROWS - 1);
                     self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
                 }
@@ -514,11 +515,15 @@ fn named_entries(cx: &gpui::App) -> Vec<Entry> {
     custom.chain(tags).chain(searches).chain(shells).collect()
 }
 
+/// Where the palette lies: over the window, as a popup of it.
+fn layer() -> Layer {
+    Layer::WINDOW.popup()
+}
+
 /// Shows the palette centered below the title bar.
 fn overlay(palette: &Entity<CommandPalette>, window: &Window) -> impl IntoElement + use<> {
     let x = (window.viewport_size().width - px(WIDTH)) / 2.0;
-    gpui::deferred(gpui::anchored().position(gpui::point(x, px(m::TITLE_BAR_HEIGHT + 16.0))).child(palette.clone()))
-        .with_priority(1)
+    layer().deferred(gpui::anchored().position(gpui::point(x, px(m::TITLE_BAR_HEIGHT + 16.0))).child(palette.clone()))
 }
 
 pub(super) use super::bars::palette_at as at;

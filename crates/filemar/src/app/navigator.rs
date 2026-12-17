@@ -11,7 +11,6 @@ use super::workspace;
 use crate::app_state::session_store::SessionStore;
 use crate::commands::Cmd;
 use crate::nav::{Edit, NavAction, NavBar};
-use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::navigation::{HistoryDirection, HistoryStep};
 use filemar_fs::path::Place;
@@ -19,6 +18,7 @@ use filemar_i18n::t;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, AppContext as _, Context, Pixels, Point, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, MenuSize};
 
 /// Entries shown in the history and recent folders menus.
 const MENU_FOLDERS: usize = 15;
@@ -95,9 +95,9 @@ impl Navigator {
             SessionStore::read(wcx.cx).recent_folders.menu(Some(current), MENU_FOLDERS, case).cloned().collect();
         let weak = wcx.cx.weak_entity();
         let saved = &crate::app_state::settings_store::SettingsStore::read(wcx.cx).search.saved_searches;
-        let mut entries = vec![MenuEntry::note(t("common.recent_folders"))];
+        let mut entries = vec![MenuItem::note(t("common.recent_folders")).into()];
         if recent.is_empty() {
-            entries.push(MenuEntry::note(t("nav.no_other_folders_visited")));
+            entries.push(MenuItem::note(t("nav.no_other_folders_visited")).into());
         }
         entries.push(MenuEntry::Separator);
         for place in recent {
@@ -105,12 +105,13 @@ impl Navigator {
             let label = place.address(saved).into_owned();
             let (a, b) = (place.clone(), place);
             entries.push(
-                MenuEntry::item(label, move |window, cx| {
+                MenuItem::new(label, move |window, cx| {
                     let _ = go.update(cx, |root, cx| Self::act(root, NavAction::Go(a.clone()), window, cx));
                 })
                 .on_middle(move |window, cx| {
                     let _ = new_tab.update(cx, |root, cx| Self::act(root, NavAction::GoNewTab(b.clone()), window, cx));
-                }),
+                })
+                .into(),
             );
         }
         let size = MenuSize { width: gpui::px(320.0), max_height: Some(gpui::px(480.0)) };
@@ -169,11 +170,12 @@ impl Navigator {
                     HistoryStep::Place(place) => place.label(saved).into_owned(),
                     HistoryStep::Search(search) => filemar_i18n::tf!("find.history_search", search.query),
                 };
-                MenuEntry::item(label, move |window, cx| {
+                MenuItem::new(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| Self::act(root, NavAction::History(direction, k + 1), window, cx));
                 })
                 .detail(place.address(saved).into_owned())
+                .into()
             })
             .collect();
         if entries.is_empty() {

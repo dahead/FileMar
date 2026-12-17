@@ -10,6 +10,7 @@ use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::color_pick::{ColorPick, custom_swatch};
 use crate::widgets::controls::{help_text, palette_swatches, small_button};
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
@@ -37,7 +38,7 @@ fn name_field(
         return field;
     }
     let field = cx.new(|cx| {
-        let mut input = TextInput::new(window, cx).with_placeholder(t("tags.e_g_project"));
+        let mut input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("tags.e_g_project"));
         input.set_text(tag.name().as_str(), cx);
         input
     });

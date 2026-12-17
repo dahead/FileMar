@@ -12,7 +12,6 @@ pub(crate) enum KeyContext {
     Sidebar,
     JobsView,
     Terminal,
-    Menu,
     /// A text field: plain keys are text there, not commands.
     TextInput,
     /// A modal dialog: Tab stays inside it.
@@ -32,7 +31,6 @@ impl KeyContext {
             KeyContext::Sidebar => "Sidebar",
             KeyContext::JobsView => "JobsView",
             KeyContext::Terminal => "Terminal",
-            KeyContext::Menu => "Menu",
             KeyContext::TextInput => gpui_text_input::KEY_CONTEXT,
             KeyContext::Dialog => "Dialog",
             KeyContext::Button => "Button",

@@ -12,10 +12,11 @@ use super::workspace;
 use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, Menu};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_i18n::t;
+use filemar_ui_base::keys::AsKeystroke;
 use gpui::{App, Context, Entity};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 
 /// What follows the table's commands in `menu`.
 pub(super) fn extras(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
@@ -39,7 +40,7 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
     });
     let entry = |shell: &filemar_core::launch::ShellInfo| {
         let (entity, id) = (entity.clone(), shell.id.clone());
-        MenuEntry::item(shell.name.to_string(), move |window, cx| {
+        MenuItem::new(shell.name.to_string(), move |window, cx| {
             entity.update(cx, |root, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(Some(&id), target, wcx))
             });
@@ -47,13 +48,15 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
     };
     let mut entries = Vec::with_capacity(shells.len() + 1);
     let first = default.unwrap_or(&shells[0]);
-    entries.push(entry(first).shortcut(crate::commands::keymap::applying(command.id, cx)));
-    let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
+    entries.push(
+        entry(first).shortcut(crate::commands::keymap::applying(command.id, cx).map(AsKeystroke::keystroke)).into(),
+    );
+    let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(|s| entry(s).into()).collect();
     if !others.is_empty() {
         entries.push(MenuEntry::Separator);
         entries.extend(others);
     }
-    Some(MenuEntry::submenu(command.text(), entries))
+    Some(Submenu::new(command.text(), entries).into())
 }
 
 /// "New shell tab ▸" where the menu bar may be hidden (right click on the tab bar's "+", a tab's context menu): the
@@ -61,12 +64,13 @@ pub(super) fn new_shell_submenu(target: ShellTarget, entity: &Entity<Root>, cx: 
 pub(super) fn new_shell_tab_entry(entity: &Entity<Root>, cx: &App) -> MenuEntry {
     new_shell_submenu(ShellTarget::Tab, entity, cx).unwrap_or_else(|| {
         let (entity, command) = (entity.clone(), Command::get(Cmd::NewShellTab));
-        MenuEntry::item(command.text(), move |window, cx| {
+        MenuItem::new(command.text(), move |window, cx| {
             entity.update(cx, |root, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| w.shells().open_shell(None, ShellTarget::Tab, wcx))
             });
         })
-        .shortcut(crate::commands::keymap::applying(command.id, cx))
+        .shortcut(crate::commands::keymap::applying(command.id, cx).map(AsKeystroke::keystroke))
+        .into()
     })
 }
 
@@ -81,15 +85,16 @@ fn default_shell_menu(cx: &App) -> Vec<MenuEntry> {
         .iter()
         .map(|shell| {
             let id = shell.id.clone();
-            MenuEntry::item(shell.name.to_string(), move |_, cx| {
+            MenuItem::new(shell.name.to_string(), move |_, cx| {
                 SettingsStore::change(cx, |s| {
                     s.terminal.default_shell = Some(id.clone());
                 });
             })
             .checked(default == Some(&shell.id))
+            .into()
         })
         .collect();
-    vec![MenuEntry::Separator, MenuEntry::submenu(t("common.default_shell"), entries)]
+    vec![MenuEntry::Separator, Submenu::new(t("common.default_shell"), entries).into()]
 }
 
 /// The custom commands at the end of the Tools menu (disabled where they do not apply to the selection).
@@ -108,10 +113,11 @@ fn custom_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
 pub(super) fn custom_entry(command: &CustomCommand, states: &CommandStates<'_>, cx: &App) -> MenuEntry {
     let enabled = super::item_actions::custom_applies(states.read(), command, cx);
     let (entity, id) = (states.entity().clone(), command.id);
-    MenuEntry::item(command.name.clone(), move |window, cx| {
+    MenuItem::new(command.name.clone(), move |window, cx| {
         entity.update(cx, |root, cx| {
             root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
         });
     })
     .enabled(enabled)
+    .into()
 }

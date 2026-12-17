@@ -4,6 +4,7 @@
 use super::TextInput;
 use filemar_fs::path::{NameShape, rename_selection};
 use gpui::{App, AppContext as _, Entity, Window};
+use gpui_popup::Layer;
 
 /// A name being renamed: the field and whether the name has an extension to keep apart.
 pub(crate) struct NameField {
@@ -12,10 +13,10 @@ pub(crate) struct NameField {
 }
 
 impl NameField {
-    /// A field holding `name`, the name without its extension selected.
-    pub(crate) fn new(name: String, shape: NameShape, window: &mut Window, cx: &mut App) -> NameField {
+    /// A field on `layer` holding `name`, the name without its extension selected.
+    pub(crate) fn new(name: String, shape: NameShape, layer: Layer, window: &mut Window, cx: &mut App) -> NameField {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx);
+            let mut input = TextInput::new(window, cx).on_layer(layer);
             input.set_text(name, cx);
             let first = rename_selection(input.text(), shape, None);
             input.select(first, cx);

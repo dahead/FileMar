@@ -1,5 +1,6 @@
 //! Painting of a one-line [`TextInput`] (the shaped line, selection, caret and input method marking) and the
-//! field's element tree. Colors, the scroll bar of several lines and the context menu come from the host.
+//! field's element tree. Colors and the scroll bar of several lines come from the host; the open context menu lies
+//! at the click.
 
 use super::area_element::AreaElement;
 use super::host::{FieldColors, host};
@@ -9,9 +10,10 @@ use gpui::{
     App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler,
     Entity, GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
     PaintQuad, ParentElement as _, Pixels, Render, ShapedLine, StatefulInteractiveElement as _,
-    Style, Styled as _, TextRun, UnderlineStyle, Window, anchored, deferred, div, fill, point, px,
-    relative, size,
+    Style, Styled as _, TextRun, UnderlineStyle, Window, div, fill, point, px, relative, size,
 };
+use gpui_popup::Placement;
+use gpui_popup_menu::PopupMenu;
 
 /// The field's line; drawn inside whatever frame the owner puts around it.
 pub(crate) struct TextElement {
@@ -256,15 +258,9 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
-            .children(self.menu().map(|menu| {
-                let view = menu.open.view.clone();
-                deferred(
-                    anchored()
-                        .position(menu.at)
-                        .snap_to_window_with_margin(px(4.0))
-                        .child(view),
-                )
-                .with_priority(menu.open.priority)
-            }))
+            .children(
+                self.menu()
+                    .map(|open| PopupMenu::placed(&open.menu, Placement::At(open.at), cx)),
+            )
     }
 }

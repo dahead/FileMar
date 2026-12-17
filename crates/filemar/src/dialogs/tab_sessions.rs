@@ -7,7 +7,6 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, link, small_button};
 use crate::widgets::dropdown::{DropdownSlot, menu_button};
-use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, modal, primary_button, text_field};
 use filemar_core::keys::Key;
 use filemar_core::session::{SavedTabSession, SessionName, TabSessionId};
@@ -21,6 +20,7 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, div, px,
 };
+use gpui_popup_menu::MenuItem;
 
 /// How a saved session is opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,7 +104,9 @@ impl Focusable for TabSessions {
 impl TabSessions {
     /// `tab_count`: tabs of the window (the save line names it).
     pub(crate) fn new(tab_count: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("sessions.e_g_project_x")));
+        let name = cx.new(|cx| {
+            TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("sessions.e_g_project_x"))
+        });
         let sub = cx.subscribe(&name, |this, _, e: &InputEvent, cx| match e {
             InputEvent::Submit => this.save(cx),
             InputEvent::Cancel => cx.emit(SessionAction::Close),
@@ -145,7 +147,7 @@ impl TabSessions {
     }
 
     fn start_rename(&mut self, id: TabSessionId, current: String, window: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| TextInput::new(window, cx));
+        let field = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()));
         field.update(cx, |f, cx| {
             f.set_text(current, cx);
             f.select_all(cx);
@@ -194,20 +196,22 @@ impl TabSessions {
             &self.menus.view(),
             SessionMenu::More(id),
             small_button(("more", i), "…", true, p),
-            24.0,
             |this: &mut Self| &mut this.menus,
             move |_| {
                 let (e1, e2, e3, name) = (entity.clone(), entity.clone(), entity.clone(), name.clone());
                 vec![
-                    MenuEntry::item(t("sessions.save_current_tabs_here"), move |_, cx| {
+                    MenuItem::new(t("sessions.save_current_tabs_here"), move |_, cx| {
                         e1.update(cx, |_, cx| cx.emit(SessionAction::Update(id)))
-                    }),
-                    MenuEntry::item(t("common.rename"), move |window, cx| {
+                    })
+                    .into(),
+                    MenuItem::new(t("common.rename"), move |window, cx| {
                         e2.update(cx, |this, cx| this.start_rename(id, name.clone(), window, cx))
-                    }),
-                    MenuEntry::item(t("common.delete"), move |_, cx| {
+                    })
+                    .into(),
+                    MenuItem::new(t("common.delete"), move |_, cx| {
                         e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(id)))
-                    }),
+                    })
+                    .into(),
                 ]
             },
             cx,

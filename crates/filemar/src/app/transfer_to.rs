@@ -9,6 +9,7 @@ use super::file_ops;
 use super::part::{WinCx, WindowRequest};
 use crate::nav::typed;
 use crate::ops::{self, JobSpec};
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
 use filemar_core::keys::Key;
 use filemar_fs::archive::ArchiveFile;
@@ -274,7 +275,7 @@ impl OpsDialogs {
 fn field(text: String, wcx: &mut WinCx<'_, '_>) -> Entity<TextInput> {
     let window = &mut *wcx.window;
     wcx.cx.new(|cx| {
-        let mut input = TextInput::new(window, cx);
+        let mut input = TextInput::new(window, cx).on_layer(modal::layer());
         input.set_text(text, cx);
         input.select_all(cx);
         input

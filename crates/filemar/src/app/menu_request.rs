@@ -10,8 +10,8 @@ use super::menu_bar;
 use super::menus;
 use super::toolbar::{self, ToolButton};
 use crate::commands::{Cmd, Menu};
-use crate::widgets::menu::{MenuEntry, MenuSize};
 use gpui::{Context, Pixels, Point, Window};
+use gpui_popup_menu::{MenuEntry, MenuSize};
 
 /// What opened a menu of the menu bar: by the keyboard its first entry is highlighted.
 #[derive(Clone, Copy, PartialEq, Eq)]

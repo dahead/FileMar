@@ -72,6 +72,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     filemar_ui_base::theme::load_system_accent(cx);
     filemar_ui_base::theme::set_ui_font(font.as_ref());
     gpui_text_input::set_field_host(crate::widgets::AppFields, cx);
+    gpui_popup_menu::set_menu_host(crate::widgets::AppMenus, cx);
     crate::window_list::init(font, cx);
     crate::window_list::set_process(&crate::runner::link::ThisProcess, cx);
     crate::ops::install(cx);

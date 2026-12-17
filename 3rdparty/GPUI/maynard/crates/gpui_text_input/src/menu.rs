@@ -1,14 +1,14 @@
 //! The field's context menu (right click): undo and redo, cut, copy, paste, delete and select all, each the same as
-//! its key in the field ([`super::keys`]) and grayed while it would change nothing. The host shows the menu
-//! ([`super::FieldHost::open_menu`]) with the texts it gives ([`FieldTexts`]); while the menu has the keyboard the
-//! field does not report losing it, so an edit that ends when the field is left stays open behind it.
+//! its key in the field ([`super::keys`]) and grayed while it would change nothing, worded with the texts the host
+//! gives ([`FieldTexts`]). While the menu has the keyboard the field does not report losing it, so an edit that ends
+//! when the field is left stays open behind it.
 
 use super::buffer::EditBuffer;
 use super::history::{Edit, UndoStep};
 use super::keys::KeyAction;
 use super::options::FieldOptions;
 use gpui::{App, Keystroke, SharedString, Window};
-use std::rc::Rc;
+use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// What an entry of the field's menu does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,22 +45,6 @@ impl Default for FieldTexts {
             select_all: "Select all".into(),
         }
     }
-}
-
-/// Carries out a chosen entry on the field.
-pub(crate) type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
-
-/// An entry of the menu as the host shows it.
-pub enum MenuItem {
-    Action {
-        label: SharedString,
-        /// The key that does the same in the field.
-        shortcut: Keystroke,
-        /// Grayed while it would change nothing.
-        enabled: bool,
-        run: MenuRun,
-    },
-    Separator,
 }
 
 /// Where the menu's separators fall: the entries of one group stand together.
@@ -139,20 +123,20 @@ pub(super) fn entries(
     options: FieldOptions,
     texts: &FieldTexts,
     run: impl Fn(FieldAction, &mut Window, &mut App) + Clone + 'static,
-) -> Vec<MenuItem> {
+) -> Vec<MenuEntry> {
     let mut out = Vec::new();
     for (i, group) in GROUPS.iter().enumerate() {
         if i > 0 {
-            out.push(MenuItem::Separator);
+            out.push(MenuEntry::Separator);
         }
         for &action in *group {
             let run = run.clone();
-            out.push(MenuItem::Action {
-                label: action.label(texts),
-                shortcut: action.shortcut(),
-                enabled: action.applies(buffer, options),
-                run: Rc::new(move |window, cx| run(action, window, cx)),
-            });
+            let item = MenuItem::new(action.label(texts), move |window, cx| {
+                run(action, window, cx)
+            })
+            .shortcut(Some(action.shortcut()))
+            .enabled(action.applies(buffer, options));
+            out.push(item.into());
         }
     }
     out

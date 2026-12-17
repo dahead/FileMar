@@ -20,14 +20,15 @@ use crate::list::FileList;
 use crate::prefs::SavedSearchHost;
 use crate::sidebar::Row;
 use crate::widgets::dialog_size::DialogSize;
-use crate::widgets::menu::MenuEntry;
 use filemar_core::undo::{SavedSearchChange, UndoEntry};
 use filemar_fs::listing::{ExtList, NamePatterns};
 use filemar_fs::path::{Place, SearchView};
 use filemar_fs::search::{self, ContentQuery, SavedSearch, SavedSearchId, SearchRoot};
 use filemar_i18n::t;
+use filemar_ui_base::keys::AsKeystroke;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 use std::rc::Rc;
 
 /// Whether a saved search command can run now (Edit and Delete: the active tab shows a saved search).
@@ -232,14 +233,15 @@ pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntr
         .iter()
         .map(|s| {
             let (entity, place) = (entity.clone(), Place::SavedSearch(SearchView::of(s.id)));
-            MenuEntry::item(s.name.clone(), move |window, cx| {
+            MenuItem::new(s.name.clone(), move |window, cx| {
                 entity
                     .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(place.clone(), wcx)))
             })
             .checked(shown == Some(s.id))
+            .into()
         })
         .collect();
-    vec![MenuEntry::Separator, MenuEntry::submenu(t("common.saved_searches"), entries)]
+    vec![MenuEntry::Separator, Submenu::new(t("common.saved_searches"), entries).into()]
 }
 
 /// The menu of the row of the saved search `id`: show it (here or in a new tab), rename it in place, edit, move (`moves`),
@@ -255,40 +257,45 @@ pub(super) fn row_menu(row: &Row, id: SavedSearchId, moves: Vec<MenuEntry>, cx: 
     let (go, new_tab, rename) = (entity.clone(), entity.clone(), entity.clone());
     let renamed = row.clone();
     let mut entries = vec![
-        MenuEntry::item(Command::get(Cmd::Open).text(), move |window, cx| {
+        MenuItem::new(Command::get(Cmd::Open).text(), move |window, cx| {
             go.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(here.clone(), wcx)));
-        }),
-        MenuEntry::item(Command::get(Cmd::OpenInNewTab).text(), move |window, cx| {
+        })
+        .into(),
+        MenuItem::new(Command::get(Cmd::OpenInNewTab).text(), move |window, cx| {
             new_tab.update(cx, |root, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| w.open_in_new_tab(tab.clone(), wcx))
             });
-        }),
+        })
+        .into(),
         MenuEntry::Separator,
-        MenuEntry::item(Command::get(Cmd::Rename).text(), move |window, cx| {
+        MenuItem::new(Command::get(Cmd::Rename).text(), move |window, cx| {
             rename.update(cx, |root, cx| {
                 root.with_part(nav_pane::at, window, cx, |p, wcx| p.start_rename(&renamed, wcx))
             });
         })
-        .shortcut(crate::commands::keymap::applying(Cmd::Rename, cx)),
-        MenuEntry::item(
+        .shortcut(crate::commands::keymap::applying(Cmd::Rename, cx).map(AsKeystroke::keystroke))
+        .into(),
+        MenuItem::new(
             Command::get(Cmd::EditSavedSearch).text(),
             run(|root, id, window, cx| {
                 root.with_part(item_actions::at, window, cx, |part, wcx| {
                     edit_search(id, part.saved_search_size(), wcx)
                 });
             }),
-        ),
+        )
+        .into(),
     ];
     entries.extend(moves);
     entries.push(MenuEntry::Separator);
     entries.push(
-        MenuEntry::item(
+        MenuItem::new(
             Command::get(Cmd::DeleteSavedSearch).text(),
             run(|root, id, window, cx| {
                 root.with_part(item_actions::at, window, cx, |_, wcx| delete_search(id, wcx));
             }),
         )
-        .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx)),
+        .shortcut(crate::commands::keymap::applying(Cmd::Delete, cx).map(AsKeystroke::keystroke))
+        .into(),
     );
     entries
 }

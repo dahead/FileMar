@@ -1,21 +1,21 @@
 //! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): the frame of maynard's text field
 //! (`gpui_text_input`) with filemar's part of every field (`field_host`) and the field of a name being renamed
-//! ([`name_field`]), buttons, check box, tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
-//! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]), modal dialogs ([`modal`]), the
-//! color dialog over a dialog ([`color_pick`]) and the keyboard cursor of list widgets ([`cursor`]).
+//! ([`name_field`]), filemar's part of every popup menu of maynard's `gpui_popup_menu` (`menu_host`), buttons, check
+//! box, tooltips; drop-downs ([`dropdown`]), sliders ([`slider`]), number fields ([`number_field`]),
+//! toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]), modal dialogs ([`modal`]) and the color dialog over
+//! a dialog ([`color_pick`]).
 //! Every size comes from `theme::metrics`, every color from the palette.
 
 pub(crate) mod bounded;
 pub(crate) mod color_pick;
 pub(crate) mod controls;
-pub(crate) mod cursor;
 pub(crate) mod dialog_size;
 pub(crate) mod drag;
 pub(crate) mod dropdown;
 mod field_host;
 pub(crate) mod focus;
 mod key_context;
-pub(crate) mod menu;
+mod menu_host;
 pub(crate) mod modal;
 pub(crate) mod name_field;
 pub(crate) mod number_field;
@@ -29,6 +29,7 @@ pub(crate) use field_host::AppFields;
 pub(crate) use focus::{Control, Kind};
 pub(crate) use gpui_text_input::{ForwardedKey, InputEvent, TextInput};
 pub(crate) use key_context::KeyContext;
+pub(crate) use menu_host::{AppMenus, glyph_icon, mode_icon};
 pub(crate) use name_field::NameField;
 
 use filemar_ui_base::theme::{Palette, metrics as m, mix};

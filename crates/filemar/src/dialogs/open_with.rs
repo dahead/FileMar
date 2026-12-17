@@ -6,7 +6,6 @@ use super::base::DialogEvent;
 use crate::action_error::{Action, Cause};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls;
-use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_core::keys::Key;
 use filemar_i18n::t;
@@ -19,6 +18,7 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::{Move, Rows, page_rows};
 use std::path::PathBuf;
 
 pub(crate) struct OpenWith {
@@ -80,7 +80,7 @@ impl OpenWith {
 
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            let page = page_rows(self.scroll.bounds().size.height, m::MENU_ITEM_HEIGHT);
+            let page = page_rows(self.scroll.bounds().size.height, px(m::MENU_ITEM_HEIGHT));
             let rows = Rows::new(self.apps.as_ref().map_or(0, Vec::len), page);
             self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
             self.scroll.scroll_to_item(self.selected);

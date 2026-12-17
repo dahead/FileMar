@@ -1,5 +1,6 @@
 //! Key presses as GPUI reports them, read as the app's key values (`filemar_core::keys`): [`Pressed::of`] gives the
-//! [`Key`] or the [`KeyboardShortcut`] of a GPUI keystroke, so widgets, views and the keymap read presses the same way.
+//! [`Key`] or the [`KeyboardShortcut`] of a GPUI keystroke, so widgets, views and the keymap read presses the same way;
+//! [`AsKeystroke`] turns a shortcut back into the keystroke GPUI shows (a menu row's hint).
 
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use gpui::Keystroke;
@@ -33,5 +34,22 @@ impl Pressed for KeyboardShortcut {
             key => key,
         };
         Some(KeyboardShortcut::new(modifiers, key))
+    }
+}
+
+/// A key value as the GPUI keystroke that presses it.
+pub trait AsKeystroke {
+    /// The keystroke [`Pressed::of`] reads as this value again.
+    fn keystroke(self) -> Keystroke;
+}
+
+impl AsKeystroke for KeyboardShortcut {
+    fn keystroke(self) -> Keystroke {
+        let m = self.modifiers;
+        Keystroke {
+            modifiers: gpui::Modifiers { control: m.ctrl, alt: m.alt, shift: m.shift, ..gpui::Modifiers::default() },
+            key: self.key.name().into(),
+            key_char: None,
+        }
     }
 }

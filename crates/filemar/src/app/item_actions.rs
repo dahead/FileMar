@@ -17,7 +17,6 @@ use crate::commands::Cmd;
 use crate::dialogs::DialogEvent;
 use crate::prefs::Page;
 use crate::widgets::dialog_size::DialogSize;
-use crate::widgets::menu::{MenuEntry, SubmenuKey};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
@@ -27,6 +26,7 @@ use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, PhysicalPoint, RunAs};
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu, SubmenuKey};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -85,7 +85,7 @@ impl ItemActions {
         let ty = file_type(&path);
         let notify = edit_notify(read, cx);
         if let Some(apps) = self.open_with.get(&ty) {
-            return Some(MenuEntry::submenu(t("app.open_with"), app_entries(&path, apps, notify, cx.entity())));
+            return Some(Submenu::new(t("app.open_with"), app_entries(&path, apps, notify, cx.entity())).into());
         }
         let key = SubmenuKey::new();
         let file = path.clone();
@@ -101,8 +101,8 @@ impl ItemActions {
                 root.with_part(menus::at, window, cx, |m, wcx| m.replace_submenu(key, entries, wcx.cx));
             },
         );
-        let finding = vec![MenuEntry::note(t("app.finding_applications"))];
-        Some(MenuEntry::keyed_submenu(t("app.open_with"), key, finding))
+        let finding = vec![MenuItem::note(t("app.finding_applications")).into()];
+        Some(Submenu::keyed(t("app.open_with"), key, finding).into())
     }
 
     /// Open with …: the system's dialog where there is one; otherwise a dialog listing the applications for the
@@ -110,7 +110,7 @@ impl ItemActions {
     fn open_with(wcx: &mut WinCx<'_, '_>) {
         let Some(path) = single_selected_file(wcx.read, wcx.cx) else {
             if let Some(folder) = open_with_folder(wcx.read, wcx.cx) {
-                let MenuEntry::Submenu { entries, .. } = folder_open_with_menu(&folder, wcx.cx) else { return };
+                let entries = folder_open_with_entries(&folder, wcx.cx);
                 let fallback = gpui::point(gpui::px(32.0), gpui::px(120.0));
                 let pane = wcx.read.active_pane();
                 let at = pane.and_then(|p| p.read(wcx.cx).shown(wcx.cx).context_anchor()).unwrap_or(fallback);
@@ -366,6 +366,11 @@ pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
 /// "Open with ▸" for `folder`: the programs chosen in Settings → Files and folders (other file managers, terminals,
 /// editors), then "Choose programs …" (that settings page).
 pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> MenuEntry {
+    Submenu::new(t("app.open_with"), folder_open_with_entries(folder, cx)).into()
+}
+
+/// The entries of [`folder_open_with_menu`]: the programs chosen for folders, then "Choose programs…".
+fn folder_open_with_entries(folder: &Path, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let entity = cx.entity();
     let mut entries: Vec<MenuEntry> = SettingsStore::read(cx)
         .tools
@@ -375,17 +380,22 @@ pub(super) fn folder_open_with_menu(folder: &Path, cx: &mut Context<Root>) -> Me
         .filter_map(|(i, app)| Some((i, app.menu_name()?)))
         .map(|(i, name)| {
             let (entity, folder) = (entity.clone(), folder.to_path_buf());
-            MenuEntry::item(name.to_owned(), move |_, cx| entity.update(cx, |_, cx| open_folder_with(i, &folder, cx)))
+            MenuItem::new(name.to_owned(), move |_, cx| entity.update(cx, |_, cx| open_folder_with(i, &folder, cx)))
+                .into()
         })
         .collect();
     if !entries.is_empty() {
         entries.push(MenuEntry::Separator);
     }
-    entries.push(MenuEntry::item(t("app.choose_programs"), move |window, cx| {
-        entity
-            .update(cx, |root, cx| root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Files, wcx)));
-    }));
-    MenuEntry::submenu(t("app.open_with"), entries)
+    entries.push(
+        MenuItem::new(t("app.choose_programs"), move |window, cx| {
+            entity.update(cx, |root, cx| {
+                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(Page::Files, wcx))
+            });
+        })
+        .into(),
+    );
+    entries
 }
 
 /// Starts folder program `index` in `folder` (on a worker; errors in the status bar).
@@ -491,13 +501,13 @@ fn app_entries(
 ) -> Vec<MenuEntry> {
     let platform = filemar_platform::current();
     if apps.is_empty() {
-        return vec![MenuEntry::note(t("common.no_application_file_type"))];
+        return vec![MenuItem::note(t("common.no_application_file_type")).into()];
     }
     apps.iter()
         .map(|app| {
             let label = if app.is_default { tf!("common.default", app.name) } else { app.name.clone() };
             let (path, app, root, notify) = (path.to_path_buf(), app.clone(), root.clone(), notify.clone());
-            MenuEntry::item(label, move |_, cx| {
+            MenuItem::new(label, move |_, cx| {
                 let (path, app, notify) = (path.clone(), app.clone(), notify.clone());
                 let item = crate::archive::item_location(&path);
                 root.update(cx, |_, cx| {
@@ -509,6 +519,7 @@ fn app_entries(
                     })
                 });
             })
+            .into()
         })
         .collect()
 }

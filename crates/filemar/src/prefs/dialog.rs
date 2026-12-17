@@ -9,6 +9,7 @@ use super::parts::os_switch::OsSwitches;
 use super::setting_id::SettingsMenu;
 use super::typed::{TYPING_PAUSE, TypedEdits};
 use crate::app_state::settings_store::SettingsStore;
+use crate::widgets::modal;
 
 use crate::widgets::dropdown::{DropdownSlot, OpenMenu};
 use crate::widgets::{InputEvent, TextInput};
@@ -63,7 +64,8 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let (tx, task) = crate::dialogs::pump(cx, Self::apply);
-        let search = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.find_settings")));
+        let search =
+            cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("prefs.find_settings")));
         let sub = cx.subscribe(&search, |this, search, e: &InputEvent, cx| match e {
             InputEvent::Cancel => {
                 if search.read(cx).text().is_empty() {

@@ -20,6 +20,7 @@ use gpui::{
     AnyElement, App, Context, DispatchPhase, FileDropEvent, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
     ParentElement as _, Point, Styled as _, Window, canvas, div, px,
 };
+use gpui_popup::Layer;
 
 /// An invisible element whose paint registers the window-level pointer listeners while `follows` (a press on a tab,
 /// a tab drag or a resize of the navigation pane follows the pointer); they go to the window, which routes them.
@@ -187,7 +188,8 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
     if let (Some(color), Some(first)) = (line, frame.ghost.first()) {
         layer = layer.children(paint::group_line(left, right, first.y, color));
     }
-    Some(gpui::deferred(layer).with_priority(3).into_any_element())
+    // Over the window like a popup: no popup is open while a tab is dragged.
+    Some(Layer::WINDOW.popup().deferred(layer).into_any_element())
 }
 
 impl Root {

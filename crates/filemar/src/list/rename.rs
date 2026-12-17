@@ -14,6 +14,7 @@ use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_roles::RenameAt;
 use gpui::{Context, Focusable as _, Window};
+use gpui_popup::Layer;
 use std::ffi::OsString;
 
 impl FileList {
@@ -52,7 +53,7 @@ impl FileList {
     pub(super) fn ensure_rename_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((item, name)) = self.rename.wants_input() else { return };
         let (name, shape) = (name.to_owned(), NameShape::of(self.core.listing().item(item).kind()));
-        let field = NameField::new(name, shape, window, cx);
+        let field = NameField::new(name, shape, Layer::WINDOW, window, cx);
         let input = field.input().clone();
         let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {
             InputEvent::Submit => list.finish_rename(true, window, cx),

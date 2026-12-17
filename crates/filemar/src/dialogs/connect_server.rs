@@ -127,7 +127,7 @@ impl ConnectServer {
         let field = |placeholder: &str, masked: bool, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| {
-                let mut input = TextInput::new(window, cx).with_placeholder(placeholder);
+                let mut input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(placeholder);
                 input.options_mut().masked = masked;
                 input
             });

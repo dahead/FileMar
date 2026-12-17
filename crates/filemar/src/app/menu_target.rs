@@ -11,10 +11,10 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::network::NetworkMonitor;
 use crate::sidebar::Row;
-use crate::widgets::menu::MenuEntry;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use gpui::{App, Entity, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 
 /// A row's own entries in the item menu, by where they stand.
 #[derive(Default)]
@@ -174,15 +174,16 @@ impl<'a> MenuTarget<'a> {
             .filter(|c| c.in_context_menu)
             .map(|command| {
                 let (entity, id) = (states.entity().clone(), command.id);
-                MenuEntry::item(command.name.clone(), move |window, cx| {
+                MenuItem::new(command.name.clone(), move |window, cx| {
                     entity.update(cx, |root, cx| {
                         root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
                     });
                 })
                 .enabled(item_actions::custom_applies(states.read(), command, cx))
+                .into()
             })
             .collect();
-        (!entries.is_empty()).then(|| MenuEntry::submenu(t("common.custom_commands"), entries))
+        (!entries.is_empty()).then(|| Submenu::new(t("common.custom_commands"), entries).into())
     }
 
     /// The target's own entries at `slot`: a row's (taken, they are pushed once), and for the selection a network
@@ -211,8 +212,11 @@ fn this_pc_entries(states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
     let mut entries = super::volumes::volume_entries(&path, &states.entity().downgrade(), cx);
     let Some(location) = crate::archive::local_path(&path) else { return entries };
     let Some(action) = NetworkMonitor::get(cx).action_at(&location) else { return entries };
-    entries.push(MenuEntry::item(action.label(), move |_, cx| {
-        NetworkMonitor::get(cx).act(location.clone(), action.clone());
-    }));
+    entries.push(
+        MenuItem::new(action.label(), move |_, cx| {
+            NetworkMonitor::get(cx).act(location.clone(), action.clone());
+        })
+        .into(),
+    );
     entries
 }

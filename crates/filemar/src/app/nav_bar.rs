@@ -11,7 +11,7 @@ use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::nav::NavAction;
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
-use crate::widgets::{Tooltip, menu::MenuEntry};
+use crate::widgets::Tooltip;
 use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
 use filemar_fs::path::Place;
@@ -24,6 +24,7 @@ use gpui::{
     ParentElement as _, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::MenuItem;
 
 /// Width of the recent folders drop-down at the right end of the address bar.
 const RECENT_WIDTH: f32 = 26.0;
@@ -277,11 +278,12 @@ impl Navigator {
                             .iter()
                             .map(|(label, place)| {
                                 let (weak, place) = (weak.clone(), place.clone());
-                                MenuEntry::item(label.clone(), move |window, cx| {
+                                MenuItem::new(label.clone(), move |window, cx| {
                                     let _ = weak.update(cx, |root, cx| {
                                         Navigator::act(root, NavAction::Go(place.clone()), window, cx)
                                     });
                                 })
+                                .into()
                             })
                             .collect();
                         root.ask(WindowRequest::Menu(MenuRequest::Entries(entries, e.position(), None)), window, cx);

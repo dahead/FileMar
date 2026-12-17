@@ -12,16 +12,17 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::find;
 use crate::list::Scope;
-use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{Tooltip, pen};
 use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_i18n::t;
+use filemar_ui_base::keys::AsKeystroke;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::{MenuEntry, MenuItem, MenuSize};
 use std::f32::consts::TAU;
 
 impl SearchUi {
@@ -133,40 +134,50 @@ impl SearchUi {
         let cx = &mut *wcx.cx;
         let weak = cx.weak_entity();
         let filter_field = wcx.read.toolbar_group_shown(ToolbarGroup::Filter, cx);
-        let mut entries = vec![MenuEntry::note(t("find.search_in"))];
+        let mut entries = vec![MenuItem::note(t("find.search_in")).into()];
         for s in Scope::CHOICES {
             let weak = weak.clone();
             entries.push(
-                MenuEntry::item(s.label(), move |window, cx| {
+                MenuItem::new(s.label(), move |window, cx| {
                     let _ = weak.update(cx, |root, cx| {
                         root.with_part(search_ui::at, window, cx, |search, wcx| search.focus_search(s, wcx))
                     });
                 })
                 .checked(scope.is(s))
-                .shortcut(match s {
-                    Scope::Folder => super::filter_field::folder_scope_shortcut(filter_field, cx),
-                    _ => crate::commands::keymap::applying(s.command(), cx),
-                }),
+                .shortcut(
+                    match s {
+                        Scope::Folder => super::filter_field::folder_scope_shortcut(filter_field, cx),
+                        _ => crate::commands::keymap::applying(s.command(), cx),
+                    }
+                    .map(AsKeystroke::keystroke),
+                )
+                .into(),
             );
         }
         // The saved searches live next to the search: keep this one, open one, manage them.
         entries.push(MenuEntry::Separator);
         let new = Command::get(Cmd::NewSavedSearch);
         let run = weak.clone();
-        entries.push(crate::command_menu::item(
-            new,
-            move |window, cx| {
-                let _ = run.update(cx, |root, cx| root.run_command(Cmd::NewSavedSearch, window, cx));
-            },
-            cx,
-        ));
+        entries.push(
+            crate::command_menu::item(
+                new,
+                move |window, cx| {
+                    let _ = run.update(cx, |root, cx| root.run_command(Cmd::NewSavedSearch, window, cx));
+                },
+                cx,
+            )
+            .into(),
+        );
         let manage = weak.clone();
-        entries.push(MenuEntry::item(t("find.manage_saved_searches"), move |window, cx| {
-            let _ = manage.update(cx, |root, cx| {
-                let at = crate::prefs::SettingsSection::SavedSearches;
-                root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(at, wcx));
-            });
-        }));
+        entries.push(
+            MenuItem::new(t("find.manage_saved_searches"), move |window, cx| {
+                let _ = manage.update(cx, |root, cx| {
+                    let at = crate::prefs::SettingsSection::SavedSearches;
+                    root.with_part(dialog::at, window, cx, |d, wcx| d.open_settings(at, wcx));
+                });
+            })
+            .into(),
+        );
         entries.extend(super::saved_searches::go_menu(wcx.read, cx));
         let at = point(e.position().x - px(14.0), e.position().y + px(14.0));
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(MenuSize::wide(px(240.0))))));

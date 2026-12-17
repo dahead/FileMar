@@ -8,7 +8,6 @@ use super::tab::PinState;
 use super::{Half, Tabs};
 use crate::commands::Cmd;
 use crate::dialogs::DialogMode;
-use crate::widgets::menu::MenuEntry;
 use crate::window_ref::WindowRef;
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_core::session::GroupId;
@@ -17,7 +16,9 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::keys::AsKeystroke;
 use gpui::{App, Point, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 use std::rc::Rc;
 
 pub(crate) use super::tab::TabId;
@@ -277,7 +278,8 @@ use crate::window_list::OtherWindow;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
     let (send, keys) = (send.clone(), shortcut.and_then(|c| crate::commands::keymap::applying(c, cx)));
-    MenuEntry::item(t(label), move |window, cx| send(cmd.clone(), window, cx)).shortcut(keys).enabled(enabled)
+    let keys = keys.map(AsKeystroke::keystroke);
+    MenuItem::new(t(label), move |window, cx| send(cmd.clone(), window, cx)).shortcut(keys).enabled(enabled).into()
 }
 
 /// Menu of the tab bar's "+" (right click): "New tab", then `new_shell_tab` ("New shell tab ▸" with the shells,
@@ -326,12 +328,13 @@ pub(crate) fn tab_menu(
         .map(|g| {
             let send = send.clone();
             let gid = g.id;
-            MenuEntry::item(g.label(), move |window, cx| send(TabCmd::AddToGroup(id, gid), window, cx))
+            MenuItem::new(g.label(), move |window, cx| send(TabCmd::AddToGroup(id, gid), window, cx))
                 .dot(g.color.to_rgba())
+                .into()
         })
         .collect();
     if !others_groups.is_empty() {
-        entries.push(MenuEntry::submenu(t("tabs.add_tab_group"), others_groups));
+        entries.push(Submenu::new(t("tabs.add_tab_group"), others_groups).into());
     }
     if let Some(group) = own {
         entries.push(item(
@@ -350,7 +353,7 @@ pub(crate) fn tab_menu(
     } else {
         let mut sub = vec![item(send, tr_mark!("common.new_window"), None, n > 1, TabCmd::MoveToNewWindow(id), cx)];
         other_windows(&mut sub, others, send, move |w| TabCmd::MoveToWindow(id, w));
-        entries.push(MenuEntry::submenu(t("tabs.move_tab_window"), sub));
+        entries.push(Submenu::new(t("tabs.move_tab_window"), sub).into());
     }
     entries.extend([
         MenuEntry::Separator,
@@ -383,11 +386,11 @@ fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Sen
         .map(|(_, tab)| {
             let (send, other) = (send.clone(), tab.id());
             let label = tab.folder_title(cx).into_owned();
-            MenuEntry::item(label, move |window, cx| send(TabCmd::SplitWith(id, other), window, cx))
+            MenuItem::new(label, move |window, cx| send(TabCmd::SplitWith(id, other), window, cx)).into()
         })
         .collect();
     if !others.is_empty() {
-        entries.push(MenuEntry::submenu(t("tabs.split_with_tab"), others));
+        entries.push(Submenu::new(t("tabs.split_with_tab"), others).into());
     }
 }
 
@@ -399,8 +402,8 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &[OtherWindow], send: &Se
     for other in others {
         let send = send.clone();
         let cmd = cmd(other.window.clone());
-        let entry = MenuEntry::item(other.label.clone(), move |window, cx| send(cmd.clone(), window, cx));
-        entries.push(entry.detail(other.title.clone()));
+        let entry = MenuItem::new(other.label.clone(), move |window, cx| send(cmd.clone(), window, cx));
+        entries.push(entry.detail(other.title.clone()).into());
     }
 }
 
@@ -413,9 +416,10 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &[OtherWindow], send
         .into_iter()
         .map(|color| {
             let (send, gid, name, color) = (send.clone(), gid(), color.message_id(), color.rgb());
-            MenuEntry::item(t(name), move |window, cx| send(TabCmd::Group(GroupCmd::Recolor(gid, color)), window, cx))
+            MenuItem::new(t(name), move |window, cx| send(TabCmd::Group(GroupCmd::Recolor(gid, color)), window, cx))
                 .dot(color.to_rgba())
                 .checked(group.color == color)
+                .into()
         })
         .collect();
     // Only a group with tabs has a chip, so this menu always has tabs to fold, move and close.
@@ -433,7 +437,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &[OtherWindow], send
     let (start, end) = (span.start, span.end);
     vec![
         item(send, tr_mark!("common.rename_group"), None, true, TabCmd::Group(GroupCmd::StartRename(gid())), cx),
-        MenuEntry::submenu(t("tabs.color"), colors),
+        Submenu::new(t("tabs.color"), colors).into(),
         item(send, collapse, None, true, TabCmd::Group(GroupCmd::Toggle(gid())), cx),
         MenuEntry::Separator,
         item(
@@ -454,7 +458,7 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &GroupId, others: &[OtherWindow], send
         ),
         MenuEntry::Separator,
         item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::Group(GroupCmd::NewTab(gid())), cx),
-        MenuEntry::submenu(t("tabs.move_group_window"), move_to),
+        Submenu::new(t("tabs.move_group_window"), move_to).into(),
         MenuEntry::Separator,
         item(send, tr_mark!("common.ungroup"), None, true, TabCmd::Group(GroupCmd::Ungroup(gid())), cx),
         item(send, tr_mark!("common.close_group"), None, true, TabCmd::Group(GroupCmd::Close(gid())), cx),
@@ -467,14 +471,15 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
         .into_iter()
         .map(|color| {
             let (send, name, color) = (send.clone(), color.message_id(), color.rgb());
-            MenuEntry::item(t(name), move |window, cx| send(TabCmd::FolderColor(id, Some(color)), window, cx))
+            MenuItem::new(t(name), move |window, cx| send(TabCmd::FolderColor(id, Some(color)), window, cx))
                 .dot(color.to_rgba())
+                .into()
         })
         .collect();
     entries.push(item(send, tr_mark!("color.custom_color"), None, true, TabCmd::PickFolderColor(id), cx));
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None), cx));
-    MenuEntry::submenu(t("common.folder_color"), entries)
+    Submenu::new(t("common.folder_color"), entries).into()
 }
 
 /// One entry per group of the window, in bar order, that opens `places` in it.
@@ -483,9 +488,10 @@ fn group_entries(tabs: &Tabs, places: &[Place], send: &Send) -> Vec<MenuEntry> {
         .map(|g| {
             let cmd = TabCmd::OpenInGroup(places.to_vec(), GroupTarget::Existing(g.id));
             let send = send.clone();
-            MenuEntry::item(g.label(), move |window, cx| send(cmd.clone(), window, cx))
+            MenuItem::new(g.label(), move |window, cx| send(cmd.clone(), window, cx))
                 .dot(g.color.to_rgba())
                 .enabled(!places.is_empty())
+                .into()
         })
         .collect()
 }
@@ -503,10 +509,10 @@ pub(crate) fn folder_open_in_menu(
     let mut entries = tabs;
     let groups = group_entries(tabs_of, &places, send);
     if !groups.is_empty() {
-        entries.push(MenuEntry::Header { label: t("tabs.open_tab_group").into(), color: None });
+        entries.push(MenuEntry::Header { label: t("tabs.open_tab_group").into(), chip: None });
         entries.extend(groups);
     }
     entries.push(MenuEntry::Separator);
     entries.extend(window);
-    MenuEntry::submenu(t("menu.open_in"), entries)
+    Submenu::new(t("menu.open_in"), entries).into()
 }

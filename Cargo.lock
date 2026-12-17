@@ -1831,6 +1831,8 @@ dependencies = [
  "gpui",
  "gpui_color_dialog",
  "gpui_platform",
+ "gpui_popup",
+ "gpui_popup_menu",
  "gpui_text_input",
  "image",
  "libmimalloc-sys",
@@ -2662,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "gpui_color_dialog"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "gpui",
 ]
@@ -2894,6 +2896,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui_popup"
+version = "0.3.0"
+dependencies = [
+ "gpui",
+]
+
+[[package]]
+name = "gpui_popup_menu"
+version = "0.3.0"
+dependencies = [
+ "gpui",
+ "gpui_popup",
+]
+
+[[package]]
 name = "gpui_refineable"
 version = "0.3.0"
 dependencies = [
@@ -2995,9 +3012,11 @@ dependencies = [
 
 [[package]]
 name = "gpui_text_input"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "gpui",
+ "gpui_popup",
+ "gpui_popup_menu",
  "unicode-segmentation",
 ]
 

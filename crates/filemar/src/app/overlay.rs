@@ -14,7 +14,7 @@ use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, deferred, div, px,
+    StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
 /// The frame's open dialog over the window, with a backdrop that catches the pointer.
@@ -33,7 +33,7 @@ pub(super) fn render(frame: &Frame, p: &'static Palette, cx: &mut Context<Root>)
         .justify_center()
         .bg(Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.3 })
         .child(content);
-    Some(deferred(backdrop).with_priority(2).into_any_element())
+    Some(widgets::modal::layer().deferred(backdrop).into_any_element())
 }
 
 fn confirm_close_card(frame: &Frame, count: usize, p: &'static Palette, cx: &mut Context<Root>) -> AnyElement {

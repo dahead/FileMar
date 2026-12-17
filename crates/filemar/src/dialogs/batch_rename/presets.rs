@@ -6,7 +6,7 @@
 use super::dialog::{BatchRename, RenameOutcome};
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::DropdownSlot;
-use crate::widgets::menu::MenuEntry;
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::rename_presets::{
     self, BuiltInPreset, PresetFolder, PresetKind, PresetName, PresetNameProblem, RenamePreset, SavedPresets,
@@ -15,6 +15,7 @@ use filemar_core::store::ConfigDir;
 use filemar_i18n::{t, tf, tn};
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, ElementId, Entity, PathPromptOptions, Subscription, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 use std::path::PathBuf;
 
 /// The dialog's one drop-down: the preset menu.
@@ -129,7 +130,8 @@ impl BatchRename {
             Some(PresetKind::Saved(name)) => name.to_string(),
             _ => String::new(),
         };
-        let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("rename.preset_name")));
+        let input =
+            cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("rename.preset_name")));
         input.update(cx, |i, cx| {
             i.set_text(text.clone(), cx);
             i.select_all(cx);
@@ -286,7 +288,7 @@ impl PresetMenuFacts {
         let load = |preset: RenamePreset| {
             let entity = entity.clone();
             let current = self.current.as_ref() == Some(&preset.kind);
-            MenuEntry::item(preset.kind.label(), move |window, cx| {
+            MenuItem::new(preset.kind.label(), move |window, cx| {
                 let preset = preset.clone();
                 entity.update(cx, |d, cx| d.load_preset(preset, window, cx));
             })
@@ -294,22 +296,22 @@ impl PresetMenuFacts {
         };
         let mut entries = Vec::new();
         if show_builtin {
-            entries.push(MenuEntry::Header { label: t("rename.presets_builtin").into(), color: None });
+            entries.push(MenuEntry::Header { label: t("rename.presets_builtin").into(), chip: None });
             entries.extend(
-                BuiltInPreset::ALL
-                    .iter()
-                    .map(|&b| load(RenamePreset { kind: PresetKind::BuiltIn(b), recipe: b.recipe() }).indented()),
+                BuiltInPreset::ALL.iter().map(|&b| {
+                    load(RenamePreset { kind: PresetKind::BuiltIn(b), recipe: b.recipe() }).indented().into()
+                }),
             );
         }
-        entries.push(MenuEntry::Header { label: t("rename.presets_own").into(), color: None });
+        entries.push(MenuEntry::Header { label: t("rename.presets_own").into(), chip: None });
         if self.saved.is_empty() {
-            entries.push(MenuEntry::note(t("rename.presets_none")).indented());
+            entries.push(MenuItem::note(t("rename.presets_none")).indented().into());
         }
-        entries.extend(self.saved.iter().cloned().map(|p| load(p).indented()));
+        entries.extend(self.saved.iter().cloned().map(|p| load(p).indented().into()));
         entries.push(MenuEntry::Separator);
         let act = |label: String, f: fn(&mut BatchRename, &mut Window, &mut Context<BatchRename>)| {
             let entity = entity.clone();
-            MenuEntry::item(label, move |window, cx| entity.update(cx, |d, cx| f(d, window, cx)))
+            MenuItem::new(label, move |window, cx| entity.update(cx, |d, cx| f(d, window, cx))).into()
         };
         entries.push(act(t("rename.preset_save_as").into(), |d, window, cx| d.start_save(window, cx)));
         if let Some(PresetKind::Saved(name)) = &self.current {
@@ -320,10 +322,11 @@ impl PresetMenuFacts {
         entries.push(act(t("rename.preset_open_folder").into(), |d, _, cx| d.show_preset_folder(cx)));
         entries.push(MenuEntry::Separator);
         entries.push(
-            MenuEntry::item(t("prefs.show_builtin_rename_presets"), move |_, cx| {
+            MenuItem::new(t("prefs.show_builtin_rename_presets"), move |_, cx| {
                 SettingsStore::update(cx, |s| s.tools.show_builtin_rename_presets = !show_builtin);
             })
-            .checked(show_builtin),
+            .checked(show_builtin)
+            .into(),
         );
         entries
     }

@@ -4,6 +4,7 @@
 use super::GroupName;
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
+use crate::widgets::modal;
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::session::GroupId;
@@ -40,7 +41,7 @@ impl GroupNameDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(t("tabs.e_g_work"));
+            let mut input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("tabs.e_g_work"));
             input.set_text(GroupName::text(name).to_owned(), cx);
             input.select_all(cx);
             input

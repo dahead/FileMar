@@ -24,7 +24,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::MenuSlot::{self, Command as Run, Separator};
 use crate::commands::{Cmd, Command, Menu};
 use crate::toolbar::{self, Glyph, Item};
-use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
+use crate::widgets::dropdown::below;
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_core::step::Step;
 use filemar_core::toolbar::{GroupFold, ToolbarGroup};
@@ -37,9 +37,11 @@ use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers,
-    MouseButton, MouseDownEvent, ParentElement as _, ScrollDelta, ScrollEvent, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, anchored, deferred, div, prelude::FluentBuilder as _, px,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, ScrollDelta, ScrollEvent, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
+use gpui_popup_menu::{MenuEntry, MenuEvent, MenuItem, PopupMenu, Submenu};
 use std::sync::LazyLock;
 
 /// What a button steps through.
@@ -521,13 +523,7 @@ impl Menus {
                     root.with_part(menus::at, window, cx, |m, wcx| m.tool_wheel(what, delta, wcx));
                 }))
             })
-            .children(open.map(|entity| {
-                div()
-                    .absolute()
-                    .top(px(m::TOOL_BUTTON))
-                    .left_0()
-                    .child(deferred(anchored().snap_to_window().child(entity)).with_priority(1))
-            }))
+            .children(open.map(|entity| PopupMenu::placed(&entity, below(Pixels::ZERO), cx)))
     }
 
     /// A press on `button`: with Ctrl a step through its choices where it has some (Shift: back), else its
@@ -574,7 +570,7 @@ impl Menus {
         by: OpenedBy,
         wcx: &mut WinCx<'_, '_>,
     ) {
-        let popup = PopupMenu::open(entries, wcx.window, wcx.cx);
+        let popup = PopupMenu::open(entries, Layer::WINDOW, wcx.window, wcx.cx);
         if by == OpenedBy::Keyboard {
             popup.update(wcx.cx, |popup, cx| popup.highlight_first(cx));
         }
@@ -775,7 +771,7 @@ fn collapsed_entries(group: ToolbarGroup, states: &CommandStates<'_>, cx: &mut C
             ToolStop::Item(ToolbarItem::Menu(button)) => {
                 let menu = drop_down_entries(button.menu(), states, cx);
                 match button.label() {
-                    Some(label) => entries.push(MenuEntry::submenu(t(label), menu)),
+                    Some(label) => entries.push(Submenu::new(t(label), menu).into()),
                     None => {
                         entries.push(MenuEntry::Separator);
                         entries.extend(menu);
@@ -799,9 +795,12 @@ fn collapsed_entries(group: ToolbarGroup, states: &CommandStates<'_>, cx: &mut C
     }
     if SettingsStore::read(cx).layout.toolbar.fold(group) == GroupFold::Collapsed {
         entries.push(MenuEntry::Separator);
-        entries.push(MenuEntry::item(tf!("toolbar.expand_group", t(group.title())), move |_, cx| {
-            SettingsStore::change(cx, |s| s.layout.toolbar.set_fold(group, GroupFold::Expanded));
-        }));
+        entries.push(
+            MenuItem::new(tf!("toolbar.expand_group", t(group.title())), move |_, cx| {
+                SettingsStore::change(cx, |s| s.layout.toolbar.set_fold(group, GroupFold::Expanded));
+            })
+            .into(),
+        );
     }
     entries
 }

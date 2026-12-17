@@ -224,8 +224,8 @@ impl Sidebar {
     }
 
     /// Moves the keyboard highlight; `page` rows for Page Up / Page Down.
-    pub(crate) fn move_focus(&mut self, mv: crate::widgets::cursor::Move, page: usize) {
-        let rows = crate::widgets::cursor::Rows::new(self.visible_rows().count(), page);
+    pub(crate) fn move_focus(&mut self, mv: gpui_popup_menu::Move, page: usize) {
+        let rows = gpui_popup_menu::Rows::new(self.visible_rows().count(), page);
         if let Some(next) = rows.step(self.focus, mv) {
             self.focus = Some(next);
         }

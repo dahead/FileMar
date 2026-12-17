@@ -612,9 +612,9 @@ release:
 # add it here.
 MAYNARD_CRATES := crates/bench_metrics crates/gpui crates/gpui_color_dialog crates/gpui_macros crates/gpui_platform \
     crates/gpui_platform_apple crates/gpui_platform_ios crates/gpui_platform_linux crates/gpui_platform_macos \
-    crates/gpui_platform_web crates/gpui_platform_windows crates/gpui_renderer_d3d11 crates/gpui_renderer_metal \
-    crates/gpui_renderer_wgpu crates/gpui_scheduler crates/gpui_shared_string crates/gpui_text_input crates/gpui_util \
-    crates/http_client crates/refineable crates/sum_tree
+    crates/gpui_platform_web crates/gpui_platform_windows crates/gpui_popup crates/gpui_popup_menu \
+    crates/gpui_renderer_d3d11 crates/gpui_renderer_metal crates/gpui_renderer_wgpu crates/gpui_scheduler \
+    crates/gpui_shared_string crates/gpui_text_input crates/gpui_util crates/http_client crates/refineable crates/sum_tree
 # Workspace members: the crates plus the ones nested inside them.
 MAYNARD_MEMBERS := $(MAYNARD_CRATES) crates/refineable/derive_refineable
 

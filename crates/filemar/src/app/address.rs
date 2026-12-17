@@ -10,7 +10,6 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::nav::NavAction;
 use crate::nav::picker::{self, OpenPicker, Subfolders};
-use crate::widgets::menu::{MenuEntry, MenuSize};
 use crate::widgets::{ForwardedKey, InputEvent};
 use filemar_core::step::Step;
 use filemar_fs::listing::Hidden;
@@ -20,9 +19,11 @@ use filemar_ui_base::notice::Severity;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Styled as _,
-    deferred, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
+use gpui_popup_menu::{MenuEntry, MenuItem, MenuSize};
 use std::path::MAIN_SEPARATOR;
 
 impl Navigator {
@@ -152,7 +153,7 @@ impl Navigator {
                         .child(item.place.typed_text().into_owned()),
                 );
             }
-            field = field.child(deferred(list).with_priority(1));
+            field = field.child(Layer::WINDOW.popup().deferred(list));
         }
         field.into_any_element()
     }
@@ -168,7 +169,7 @@ impl Navigator {
         match &cached {
             Some(result) => self.show_picker(index, &folder, result.clone(), at, wcx),
             None => {
-                let loading = MenuEntry::note(t("nav.reading_subfolders"));
+                let loading = MenuItem::note(t("nav.reading_subfolders")).into();
                 wcx.request(WindowRequest::Menu(MenuRequest::Entries(vec![loading], at, None)));
             }
         }
@@ -202,9 +203,9 @@ impl Navigator {
         let next = self.bar.crumbs().list().get(index + 1).map(|c| &c.place);
         let mut selected = None;
         let entries: Vec<MenuEntry> = match result {
-            Subfolders::Failed(e) => vec![MenuEntry::note(Subfolders::failure_text(&e))],
+            Subfolders::Failed(e) => vec![MenuItem::note(Subfolders::failure_text(&e)).into()],
             Subfolders::Ready(subfolders) if subfolders.is_empty() => {
-                vec![MenuEntry::note(t("nav.no_subfolders"))]
+                vec![MenuItem::note(t("nav.no_subfolders")).into()]
             }
             Subfolders::Ready(subfolders) => {
                 let weak = wcx.cx.weak_entity();
@@ -214,7 +215,7 @@ impl Navigator {
                     .map(|sub| {
                         let (go, tab) = (weak.clone(), weak.clone());
                         let (a, b) = (sub.place.clone(), sub.place.clone());
-                        MenuEntry::item(sub.name.clone(), move |window, cx| {
+                        MenuItem::new(sub.name.clone(), move |window, cx| {
                             let _ =
                                 go.update(cx, |root, cx| Navigator::act(root, NavAction::Go(a.clone()), window, cx));
                         })
@@ -223,6 +224,7 @@ impl Navigator {
                                 Navigator::act(root, NavAction::GoNewTab(b.clone()), window, cx)
                             });
                         })
+                        .into()
                     })
                     .collect()
             }

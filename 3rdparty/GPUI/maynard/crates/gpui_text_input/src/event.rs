@@ -1,5 +1,7 @@
 //! What a field tells its owner.
 
+use gpui_popup_menu::Move;
+
 /// A key a field with `forward_keys` passes on to its owner (a list under the field, such as suggestions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForwardedKey {
@@ -8,6 +10,19 @@ pub enum ForwardedKey {
     PageUp,
     PageDown,
     Tab,
+}
+
+impl ForwardedKey {
+    /// The move of the cursor of a list under the field (suggestions); `None` for Tab.
+    pub fn cursor_move(self) -> Option<Move> {
+        Some(match self {
+            ForwardedKey::Up => Move::Prev,
+            ForwardedKey::Down => Move::Next,
+            ForwardedKey::PageUp => Move::PagePrev,
+            ForwardedKey::PageDown => Move::PageNext,
+            ForwardedKey::Tab => return None,
+        })
+    }
 }
 
 #[derive(Clone, Debug)]

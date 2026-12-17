@@ -25,7 +25,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::{self as fold, MenuSlot};
 use crate::commands::{COMMANDS, Cmd, Command, Submenu};
 use crate::sidebar::Row;
-use crate::widgets::menu::{ChoiceFace, MenuChoice, MenuEntry};
+use crate::widgets::glyph_icon;
 use filemar_core::settings::ContextMenuStyle;
 use filemar_fs::path::Place;
 use filemar_i18n::{t, tr_mark};
@@ -33,6 +33,7 @@ use filemar_ui_base::color::RgbExt as _;
 use filemar_view::view_cmd::ContextSlot;
 use filemar_view::view_submenu::ViewSubmenu;
 use gpui::{App, Context, Entity, Pixels, Point, Window};
+use gpui_popup_menu::{ChoiceFace, MenuChoice, MenuEntry, MenuItem};
 
 /// Builds the menu: entries grouped, a separator between groups.
 struct MenuBuilder<'a> {
@@ -54,6 +55,11 @@ impl MenuBuilder<'_> {
 
     /// One command with its shortcut, enabled state and check mark (sort, view, favorite).
     fn command_entry(&self, command: &Command) -> MenuEntry {
+        self.command_item(command).into()
+    }
+
+    /// [`Self::command_entry`] before it goes into the menu, for an entry that stands out.
+    fn command_item(&self, command: &Command) -> MenuItem {
         let cmd = command.id;
         let mut entry = fold::item(command, self.target.run(cmd), self.cx).enabled(self.target.enabled(cmd, self.cx));
         if self.target.checked(cmd, self.cx) == Some(true) {
@@ -161,7 +167,9 @@ impl MenuBuilder<'_> {
             .iter()
             .map(|&(cmd, shown_as)| (Command::get(cmd), Command::get(shown_as)))
             .filter(|(c, _)| c.shown())
-            .filter_map(|(c, shown_as)| Some(self.choice(c, shown_as.text(), ChoiceFace::Icon(shown_as.glyph?))))
+            .filter_map(|(c, shown_as)| {
+                Some(self.choice(c, shown_as.text(), ChoiceFace::Icon(glyph_icon(shown_as.glyph?))))
+            })
             .collect();
         if !choices.is_empty() {
             self.push(group, MenuEntry::Choices { label: None, choices });
@@ -176,7 +184,7 @@ impl MenuBuilder<'_> {
                 let colors = COMMANDS.iter().filter(|c| c.shown() && c.submenu == Some(Submenu::FolderColor));
                 let face = |c: &Command| match c.id {
                     Cmd::PickFolderColor => ChoiceFace::AnyColor,
-                    id => ChoiceFace::Swatch(id.folder_color().map(|rgb| rgb.to_rgba())),
+                    id => ChoiceFace::Swatch(id.folder_color().map(|rgb| rgb.to_rgba().into())),
                 };
                 let choices: Vec<MenuChoice> = colors.map(|c| self.choice(c, c.text(), face(c))).collect();
                 if !choices.is_empty() {
@@ -195,7 +203,7 @@ impl MenuBuilder<'_> {
             entries.push(MenuEntry::Separator);
             entries.extend(part);
         }
-        self.push(group, MenuEntry::submenu(t("common.more"), entries));
+        self.push(group, gpui_popup_menu::Submenu::new(t("common.more"), entries).into());
     }
 
     /// "View ▸": the views as in the menu bar, the data views and the views to explore a folder in submenus of their
@@ -204,7 +212,7 @@ impl MenuBuilder<'_> {
         let cmds: Vec<MenuSlot<&Command>> =
             COMMANDS.iter().filter(|c| c.shown() && matches!(c.id, Cmd::View(_))).map(MenuSlot::Command).collect();
         let entries = fold::fold(&cmds, |c| self.command_entry(c));
-        self.push(group, MenuEntry::submenu(t("common.view"), entries));
+        self.push(group, gpui_popup_menu::Submenu::new(t("common.view"), entries).into());
     }
 
     /// The target's own entries at `slot`, in group `group`.
@@ -328,7 +336,7 @@ impl MenuBuilder<'_> {
         // Open. The double click action is in bold (Explorer).
         if Command::get(Cmd::Open).shown() {
             self.separator_for(1);
-            let entry = self.command_entry(Command::get(Cmd::Open)).bold();
+            let entry = self.command_item(Command::get(Cmd::Open)).bold().into();
             self.entries.push(entry);
         }
         // Folders: where they open. The classic submenu also lists the window's tab groups.
@@ -432,7 +440,7 @@ impl MenuBuilder<'_> {
     fn picked_menu(&mut self) {
         if Command::get(Cmd::Open).shown() {
             self.separator_for(0);
-            let entry = self.command_entry(Command::get(Cmd::Open)).bold();
+            let entry = self.command_item(Command::get(Cmd::Open)).bold().into();
             self.entries.push(entry);
         }
         self.entry(0, Cmd::OpenInNewTab);

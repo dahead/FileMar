@@ -7,6 +7,7 @@ use super::parts::fields::Field;
 use super::rows::Rows;
 use super::setting_id::AppSetting;
 use crate::widgets::controls::help_text;
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
 use filemar_fs::listing::{DATE_PATTERN_EXAMPLE, DateFormat, DatePattern, DateStyleKind};
@@ -71,7 +72,7 @@ fn pattern_field(
     if let Some((field, _)) = slot {
         return field.clone();
     }
-    let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(DATE_PATTERN_EXAMPLE));
+    let field = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(DATE_PATTERN_EXAMPLE));
     let text = s.appearance.dates.pattern().map_or_else(String::new, |p| p.as_str().to_owned());
     field.update(cx, |f, cx| f.set_text(text, cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {

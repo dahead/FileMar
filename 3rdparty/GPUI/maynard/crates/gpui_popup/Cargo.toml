@@ -1,0 +1,19 @@
+[package]
+name = "gpui_popup"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "Popups for GPUI: placement at a point or beside the element that opens them, measured while drawing, in an explicit layer above the window or a dialog; no platform code."
+
+[lib]
+path = "src/gpui_popup.rs"
+
+[dependencies]
+gpui.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

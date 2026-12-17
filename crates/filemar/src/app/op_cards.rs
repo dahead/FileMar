@@ -13,7 +13,6 @@ use crate::ops::card::{self, CardCtx};
 use crate::ops::look::{self, Icon};
 use crate::ops::{Operations, progress};
 use crate::widgets::Tooltip;
-use crate::widgets::menu::MenuEntry;
 use crate::widgets::selectable::Selectable;
 use filemar_core::session::WindowId;
 use filemar_fs::transfer::JobId;
@@ -26,6 +25,7 @@ use gpui::{
     IntoElement, ParentElement as _, StatefulInteractiveElement as _, Styled as _, canvas, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::MenuItem;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -245,19 +245,22 @@ fn open_ops_menu(at: gpui::Point<gpui::Pixels>, wcx: &mut WinCx<'_, '_>) {
     let (active, errors, finished) =
         (ops.tasks().active_count() > 0, ops.tasks().error_count() > 0, ops.tasks().iter().any(|t| t.is_finished()));
     let entries = vec![
-        MenuEntry::item(t("ops.cancel_all"), |_, cx| {
+        MenuItem::new(t("ops.cancel_all"), |_, cx| {
             cx.update_global::<Operations, _>(|ops, _| ops.cancel_all());
         })
-        .enabled(active),
-        MenuEntry::item(t("ops.copy_all_errors"), |_, cx| {
+        .enabled(active)
+        .into(),
+        MenuItem::new(t("ops.copy_all_errors"), |_, cx| {
             let text = Operations::get(cx).tasks().all_errors_text();
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         })
-        .enabled(errors),
-        MenuEntry::item(t("ops.remove_finished"), |_, cx| {
+        .enabled(errors)
+        .into(),
+        MenuItem::new(t("ops.remove_finished"), |_, cx| {
             cx.update_global::<Operations, _>(|ops, _| ops.remove_finished());
         })
-        .enabled(finished),
+        .enabled(finished)
+        .into(),
     ];
     wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
 }

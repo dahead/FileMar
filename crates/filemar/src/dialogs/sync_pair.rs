@@ -82,7 +82,7 @@ impl SyncPairDialog {
         let field = |text: &str, placeholder: &str, rows: usize, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| {
-                let input = TextInput::new(window, cx).with_placeholder(placeholder);
+                let input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(placeholder);
                 if rows > 1 { input.multiline(rows) } else { input }
             });
             input.update(cx, |i, cx| i.set_text(text, cx));

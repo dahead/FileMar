@@ -3,6 +3,7 @@
 //! name, Esc drops it. The item then keeps that name while the recipe changes, until ↺ gives it back to the recipe.
 
 use super::dialog::BatchRename;
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, NameField, TextInput};
 use filemar_fs::path::NameShape;
 use filemar_fs::rename::{NameChoice, NameOrigin};
@@ -44,7 +45,7 @@ impl BatchRename {
         }
         let (Some(item), Some(preview)) = (self.plan().item(index), self.plan().previews().get(index)) else { return };
         let (name, shape) = (preview.new.clone(), NameShape::of(item.source.kind));
-        let field = NameField::new(name, shape, window, cx);
+        let field = NameField::new(name, shape, modal::layer(), window, cx);
         let input = field.input().clone();
         let sub = cx.subscribe_in(&input, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Submit => this.end_edit(EditEnd::Submit, window, cx),

@@ -47,7 +47,7 @@ impl PatternSelect {
     /// "Select".
     pub(crate) fn new(list: Entity<FileList>, last: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder("*.jpg; *.png");
+            let mut input = TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder("*.jpg; *.png");
             input.set_text(last, cx);
             input.select_all(cx);
             input

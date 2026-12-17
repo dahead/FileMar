@@ -16,7 +16,6 @@ use crate::glyphs::{self, Glyph};
 use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, NetLink, Row, RowKind, Section, SideAction};
 use crate::widgets::Tooltip;
-use crate::widgets::cursor::Move;
 use filemar_core::keys::Key;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
@@ -29,6 +28,7 @@ use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::Move;
 
 impl NavPane {
     /// The pane as the window's cached view draws it: the rows of every shown section, the keyboard

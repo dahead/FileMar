@@ -16,7 +16,6 @@ use crate::find::chips::{CHIPS, Chip, ChipChoice};
 use crate::find::{self};
 use crate::list::{FileList, ListPane, SearchKind};
 use crate::widgets::Tooltip;
-use crate::widgets::menu::{MenuEntry, MenuSize};
 use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
@@ -25,6 +24,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::{MenuEntry, MenuItem, MenuSize};
 
 /// The filter with its chips, as far as it is open.
 pub(super) struct FilterOpen {
@@ -207,7 +207,7 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
     let q = list.read(cx).find().quick().clone();
     let choice = |label: String, checked: bool, apply: Box<dyn Fn(&mut QuickFilter)>| {
         let list = list.clone();
-        MenuEntry::item(label, move |_, cx| {
+        MenuItem::new(label, move |_, cx| {
             list.update(cx, |l, cx| {
                 let mut q = l.find().quick().clone();
                 apply(&mut q);
@@ -217,29 +217,31 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
         .checked(checked)
     };
     let entries: Vec<MenuEntry> = match chip {
-        Chip::Kind => choices(q.kind, |q, v| q.kind = v).map(|(l, c, f)| choice(l, c, f)).collect(),
-        Chip::Size => choices(q.min_size, |q, v| q.min_size = v).map(|(l, c, f)| choice(l, c, f)).collect(),
-        Chip::Age => choices(q.age, |q, v| q.age = v).map(|(l, c, f)| choice(l, c, f)).collect(),
+        Chip::Kind => choices(q.kind, |q, v| q.kind = v).map(|(l, c, f)| choice(l, c, f).into()).collect(),
+        Chip::Size => choices(q.min_size, |q, v| q.min_size = v).map(|(l, c, f)| choice(l, c, f).into()).collect(),
+        Chip::Age => choices(q.age, |q, v| q.age = v).map(|(l, c, f)| choice(l, c, f).into()).collect(),
         Chip::Type => {
             let top = list.read(cx).top_extensions();
-            let mut entries =
-                vec![choice(t("find.any_type").to_owned(), q.extension.is_none(), Box::new(|q| q.extension = None))];
+            let mut entries = vec![
+                choice(t("find.any_type").to_owned(), q.extension.is_none(), Box::new(|q| q.extension = None)).into(),
+            ];
             if top.is_empty() {
-                entries.push(MenuEntry::note(t("find.no_files_here")));
+                entries.push(MenuItem::note(t("find.no_files_here")).into());
             }
             for ExtCount { ext, count } in top {
                 let checked = q.extension.as_ref() == Some(&ext);
                 let label = format!(".{ext}   ({count})");
-                entries.push(choice(label, checked, Box::new(move |q| q.extension = Some(ext.clone()))));
+                entries.push(choice(label, checked, Box::new(move |q| q.extension = Some(ext.clone()))).into());
             }
             entries
         }
         Chip::Tag => {
-            let mut entries = vec![choice(t("find.any_tag").to_owned(), q.tag.is_none(), Box::new(|q| q.tag = None))];
+            let mut entries =
+                vec![choice(t("find.any_tag").to_owned(), q.tag.is_none(), Box::new(|q| q.tag = None)).into()];
             for def in SettingsStore::read(cx).list.tags.iter().flatten() {
                 let (tag, checked) = (def.id(), q.tag.as_ref().is_some_and(|t| def.is(t)));
                 let entry = choice(def.name.to_string(), checked, Box::new(move |q| q.tag = Some(tag.clone())));
-                entries.push(entry.dot(def.color.to_rgba()));
+                entries.push(entry.dot(def.color.to_rgba()).into());
             }
             entries
         }

@@ -7,6 +7,7 @@ use super::hosts::SyncHost;
 use super::rows::Rows;
 use crate::network::NetworkMonitor;
 use crate::widgets::controls::{help_text, small_button};
+use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::cloud::RsyncProgram;
 use filemar_core::settings::Settings;
@@ -86,7 +87,9 @@ fn program_field(
     if let Some((field, _)) = &d.parts().fields.rsync_program {
         return field.clone();
     }
-    let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.rsync_program_placeholder")));
+    let field = cx.new(|cx| {
+        TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(t("prefs.rsync_program_placeholder"))
+    });
     field.update(cx, |f, cx| f.set_text(s.tools.cloud.rsync.program.to_string(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {

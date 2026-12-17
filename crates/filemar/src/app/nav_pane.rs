@@ -12,11 +12,11 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::sidebar::{Row, Sidebar};
-use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::session::WindowSession;
 use filemar_core::zoom::ZoomChange;
 use filemar_ui_base::theme::metrics as m;
-use gpui::{App, Context, FocusHandle, Window};
+use gpui::{App, Context, FocusHandle, Window, px};
+use gpui_popup_menu::{Move, page_rows};
 
 pub(super) struct NavPane {
     pub(super) sidebar: Sidebar,
@@ -95,7 +95,7 @@ impl NavPane {
 
     /// Moves the pane's keyboard highlight by `mv` (rows at `zoom`) and scrolls it into view.
     pub(super) fn move_sidebar_focus(&mut self, mv: Move, zoom: f32) {
-        let page = page_rows(self.sidebar_scroll.bounds().size.height, m::SIDEBAR_ROW_HEIGHT * zoom);
+        let page = page_rows(self.sidebar_scroll.bounds().size.height, px(m::SIDEBAR_ROW_HEIGHT * zoom));
         self.sidebar.move_focus(mv, page);
         self.sidebar_reveal = true;
     }

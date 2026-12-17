@@ -1,0 +1,20 @@
+[package]
+name = "gpui_popup_menu"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "A popup menu for GPUI: items with shortcut, check mark, icon and submenu, rows of choices, keyboard navigation, and the keyboard cursor of list widgets; no platform code."
+
+[lib]
+path = "src/gpui_popup_menu.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_popup.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -23,6 +23,8 @@ pub const MENU_ITEM_HEIGHT: f32 = 28.0;
 /// How far an indented menu entry (below a header) starts in.
 pub const MENU_INDENT: f32 = 16.0;
 pub const MENU_MIN_WIDTH: f32 = 220.0;
+/// Side of a menu entry's icon (the views' modes).
+pub const MENU_ICON_SIZE: f32 = 16.0;
 
 /// Buttons, text fields, list highlights.
 pub const RADIUS_CONTROL: u8 = 4;

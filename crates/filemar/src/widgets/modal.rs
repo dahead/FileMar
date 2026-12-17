@@ -9,11 +9,15 @@ use crate::glyphs::{Glyph, glyph};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, Window, deferred, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
+use gpui_popup::Layer;
 
-/// Draw order of dialogs above menus of the window (menus opened from a dialog draw above it).
-pub(crate) const DIALOG_PRIORITY: usize = 10;
+/// Where a dialog lies: over the window and all its popups. Drop-downs, menus and text fields' context menus in a
+/// dialog open on its [`Layer::popup`], the color dialog over a dialog on its [`Layer::dialog`].
+pub(crate) fn layer() -> Layer {
+    Layer::WINDOW.dialog()
+}
 
 /// The surface of a dialog: rounded, raised, `width` wide, Fluent padding.
 pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
@@ -55,7 +59,7 @@ pub(crate) fn overlay(
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
     on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
 ) -> impl IntoElement {
-    deferred(
+    layer().deferred(
         div()
             .id("modal-backdrop")
             .absolute()
@@ -79,7 +83,6 @@ pub(crate) fn overlay(
                     .children(on_close.map(|on_close| close_button(p, on_close))),
             ),
     )
-    .with_priority(DIALOG_PRIORITY)
 }
 
 /// The X in the dialog's top right corner, wholly inside the frame's padding: clear of the title, the content and a

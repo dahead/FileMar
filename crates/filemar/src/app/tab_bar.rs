@@ -21,7 +21,6 @@ use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
 use crate::terminal::area::PillDrag;
 use crate::widgets::Tooltip;
-use crate::widgets::menu::MenuEntry;
 use crate::window_list::{GroupCmd, OtherWindow, Windows};
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
@@ -32,6 +31,7 @@ use gpui::{
     ParentElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window,
     div, point, prelude::FluentBuilder as _, px,
 };
+use gpui_popup_menu::MenuEntry;
 
 /// Hovering a tab this long during a file drag shows it.
 const SPRING_DELAY: f64 = 0.6;

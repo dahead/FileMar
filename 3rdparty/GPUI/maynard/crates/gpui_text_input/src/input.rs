@@ -6,16 +6,19 @@ use super::area::Area;
 use super::buffer::{CaretMove, EditBuffer};
 use super::event::InputEvent;
 use super::history::Edit;
-use super::host::{OpenMenu, host};
+use super::host::host;
 use super::keys::{self, KeyAction};
-use super::menu::FieldAction;
+use super::menu::{FieldAction, FieldTexts};
 use super::options::FieldOptions;
 use super::painted::{Painted, PaintedLine};
 use super::shape::Shape;
 use gpui::{
-    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString,
+    Subscription, Window,
 };
+use gpui_popup::Layer;
+use gpui_popup_menu::{MenuEvent, PopupMenu};
 use std::ops::Range;
 
 pub struct TextInput {
@@ -28,14 +31,18 @@ pub struct TextInput {
     options: FieldOptions,
     /// The left button went down in the field and selects while it moves.
     selecting: bool,
+    /// The layer the field lies on; its context menu lies on the one above.
+    layer: Layer,
     /// The context menu, while it is open.
     menu: Option<FieldMenu>,
 }
 
 /// The field's open context menu and where it opened (window position).
 pub(super) struct FieldMenu {
-    pub(super) open: OpenMenu,
+    pub(super) menu: Entity<PopupMenu>,
     pub(super) at: Point<Pixels>,
+    /// Hears the menu close.
+    _closed: Subscription,
 }
 
 /// What the field's elements and input handler read.
@@ -75,8 +82,16 @@ impl TextInput {
             shape: Shape::Line(PaintedLine::default()),
             options: FieldOptions::default(),
             selecting: false,
+            layer: Layer::WINDOW,
             menu: None,
         }
+    }
+
+    /// A field on `layer` (in a dialog, or in a popup), so its context menu lies over that layer; a field is on the
+    /// window's own layer until it is told otherwise.
+    pub fn on_layer(mut self, layer: Layer) -> Self {
+        self.layer = layer;
+        self
     }
 
     pub fn with_placeholder(mut self, text: impl Into<SharedString>) -> Self {
@@ -308,7 +323,7 @@ impl TextInput {
             self.buffer.caret_to(at, CaretMove::Move);
             self.moved(cx);
         }
-        let Some(host) = host(cx) else { return };
+        let texts = host(cx).map_or_else(FieldTexts::default, |host| host.texts());
         let field = cx.entity().downgrade();
         let run = move |action: FieldAction, window: &mut Window, cx: &mut App| {
             let _ = field.update(cx, |this, cx| {
@@ -316,15 +331,17 @@ impl TextInput {
                 this.apply(key, window, cx);
             });
         };
-        let items = super::menu::entries(&self.buffer, self.options, &host.texts(), run);
-        let field = cx.entity().downgrade();
-        let closed = Box::new(move |window: &mut Window, cx: &mut App| {
-            let _ = field.update(cx, |this, cx| this.menu_closed(window, cx));
+        let entries = super::menu::entries(&self.buffer, self.options, &texts, run);
+        let menu = PopupMenu::open(entries, self.layer, window, cx);
+        let closed = cx.subscribe_in(&menu, window, |this, _, e: &MenuEvent, window, cx| {
+            if *e == MenuEvent::Dismissed {
+                this.menu_closed(window, cx);
+            }
         });
-        let open = host.open_menu(items, closed, window, cx);
         self.menu = Some(FieldMenu {
-            open,
+            menu,
             at: e.position,
+            _closed: closed,
         });
         cx.notify();
     }
@@ -333,7 +350,8 @@ impl TextInput {
     /// something else, which the owner then hears as the field losing it.
     fn menu_closed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(menu) = self.menu.take() else { return };
-        let menu_had_it = window.focused(cx).is_none_or(|f| f == menu.open.focus);
+        let menu_focus = menu.menu.focus_handle(cx);
+        let menu_had_it = window.focused(cx).is_none_or(|f| f == menu_focus);
         if menu_had_it || self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
         } else {

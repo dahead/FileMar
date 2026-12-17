@@ -8,6 +8,7 @@ use super::layout::{DialogLayout, LayoutDrag};
 use super::plan::RenamePlan;
 use super::presets::Presets;
 use crate::widgets::bounded::Bounded;
+use crate::widgets::modal;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::path::PathKey;
@@ -54,7 +55,7 @@ fn text_field(
     cx: &mut Context<BatchRename>,
 ) -> (Entity<TextInput>, Subscription) {
     let placeholder = placeholder.to_owned();
-    let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+    let input = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(placeholder));
     input.update(cx, |i, cx| i.set_text(text, cx));
     let sub = cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
         InputEvent::Changed => {
@@ -143,8 +144,8 @@ impl BatchRename {
         let rules = recipe.replacements.iter().map(|r| rule_fields(r, &mut next_rule, window, cx)).collect();
         let (pattern, pattern_sub) = text_field(&recipe.pattern, "{name}_{n}", Field::Pattern, window, cx);
         let start = CounterStart::snapped(i64::from(recipe.counter.start));
-        let start = cx.new(|cx| NumberField::new(start, window, cx));
-        let digits = cx.new(|cx| NumberField::new(recipe.counter.digits, window, cx));
+        let start = cx.new(|cx| NumberField::new(start, modal::layer(), window, cx));
+        let digits = cx.new(|cx| NumberField::new(recipe.counter.digits, modal::layer(), window, cx));
         let subs = vec![
             pattern_sub,
             follow(&start, |r, v| r.counter.start = v.0, cx),

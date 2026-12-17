@@ -1,12 +1,11 @@
 //! What a field needs from the application around it ([`FieldHost`]): the colors it paints with, the texts of its
-//! context menu and the menu itself in the application's look, the scroll bar of a field of several lines, and
-//! moving a field that got the focus by keyboard into view. The application sets its host once
-//! ([`set_field_host`]); without one a field paints in plain colors, has no context menu and no scroll bar.
+//! context menu, the scroll bar of a field of several lines, and moving a field that got the focus by keyboard into
+//! view. The application sets its host once ([`set_field_host`]); without one a field paints in plain colors, its
+//! context menu speaks English and it has no scroll bar. The menu itself looks as the application's
+//! `gpui_popup_menu::MenuHost` says.
 
-use super::menu::{FieldTexts, MenuItem};
-use gpui::{
-    AnyElement, AnyView, App, Bounds, FocusHandle, Global, Hsla, Pixels, ScrollHandle, Window, hsla,
-};
+use super::menu::FieldTexts;
+use gpui::{AnyElement, App, Bounds, Global, Hsla, Pixels, ScrollHandle, Window, hsla};
 use std::rc::Rc;
 
 /// The colors a field paints with; the text itself takes the color of the text style around it.
@@ -29,19 +28,6 @@ impl Default for FieldColors {
     }
 }
 
-/// Runs once when the field's context menu closes.
-pub type MenuClosed = Box<dyn FnOnce(&mut Window, &mut App)>;
-
-/// The context menu the host opened for a field.
-pub struct OpenMenu {
-    /// What the field draws at the click (anchored, deferred).
-    pub view: AnyView,
-    /// The menu's focus: while it has the keyboard the field is not left.
-    pub focus: FocusHandle,
-    /// The draw order of the deferred menu: above whatever the field may lie in.
-    pub priority: usize,
-}
-
 /// What the application gives its fields.
 pub trait FieldHost: 'static {
     /// The colors in `window` now.
@@ -49,15 +35,6 @@ pub trait FieldHost: 'static {
 
     /// The texts of the context menu.
     fn texts(&self) -> FieldTexts;
-
-    /// Opens the context menu with `items` and gives it the keyboard; `closed` runs once when it closes.
-    fn open_menu(
-        &self,
-        items: Vec<MenuItem>,
-        closed: MenuClosed,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> OpenMenu;
 
     /// The overlay scroll bar of a field of several lines scrolled by `scroll`, when the lines need one.
     fn scrollbar(&self, scroll: &ScrollHandle, window: &Window, cx: &App) -> Option<AnyElement>;

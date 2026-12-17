@@ -8,7 +8,6 @@ use super::ListPane;
 use crate::list::show::StatusText;
 use crate::list::view_states::ViewStates;
 use crate::list::{FileList, Scope};
-use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_view::Look;
 use filemar_core::navigation::HistoryStep;
@@ -21,6 +20,7 @@ use filemar_i18n::t;
 use filemar_view::item_targets::{ItemOp, Targets};
 use filemar_view::view_cmd::ViewCmd;
 use gpui::{App, Context, Entity, Pixels, Point};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 use std::ffi::OsString;
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -135,11 +135,12 @@ impl ListPane {
             group = Some(spec.group);
             let (c, pane) = (spec.id, pane.downgrade());
             entries.push(
-                MenuEntry::item(t(spec.menu_text()), move |_, cx| {
+                MenuItem::new(t(spec.menu_text()), move |_, cx| {
                     _ = pane.update(cx, |p, cx| p.toggle_column(c, cx));
                 })
                 .checked(columns.contains(&c))
-                .enabled(c != ColumnId::NAME),
+                .enabled(c != ColumnId::NAME)
+                .into(),
             );
         }
         entries

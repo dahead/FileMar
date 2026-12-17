@@ -3,8 +3,9 @@
 //! separator between its parts.
 
 use crate::commands::{Cmd, Command, keymap};
-use crate::widgets::menu::{MenuEntry, MenuIcon};
+use filemar_ui_base::keys::AsKeystroke;
 use gpui::{App, Window};
+use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 
 /// A place in a list of menu entries: a command, or a separator between commands.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -25,10 +26,11 @@ impl<C> MenuSlot<C> {
 
 /// An entry that does `action`, worded as `command` with the shortcut that runs it now; a view's mode shows the icon
 /// the View button shows for it.
-pub(crate) fn item(command: &Command, action: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> MenuEntry {
-    let entry = MenuEntry::item(command.text(), action).shortcut(keymap::applying(command.id, cx));
+pub(crate) fn item(command: &Command, action: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> MenuItem {
+    let entry =
+        MenuItem::new(command.text(), action).shortcut(keymap::applying(command.id, cx).map(AsKeystroke::keystroke));
     let icon = match command.id {
-        Cmd::View(mode) => crate::app::views::registry().icon_of(mode).map(MenuIcon::Mode),
+        Cmd::View(mode) => crate::app::views::registry().icon_of(mode).map(crate::widgets::mode_icon),
         _ => None,
     };
     match icon {
@@ -50,7 +52,7 @@ pub(crate) fn submenu(text: &str, cmds: &[&Command], mut entry: impl FnMut(&Comm
         current_view |= matches!(c.id, Cmd::View(_)) && e.is_checked();
         entries.push(e);
     }
-    MenuEntry::submenu(text.to_owned(), entries).checked(current_view)
+    Submenu::new(text.to_owned(), entries).checked(current_view).into()
 }
 
 /// The entries of `slots`, each command made by `entry`; a run of commands of one submenu becomes that submenu.

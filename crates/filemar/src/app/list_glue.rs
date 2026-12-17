@@ -46,7 +46,7 @@ impl Root {
             }
             ListEvent::ColumnMenu(at) => {
                 let mut entries = ListPane::column_menu_entries(&pane, cx);
-                entries.push(crate::widgets::menu::MenuEntry::Separator);
+                entries.push(gpui_popup_menu::MenuEntry::Separator);
                 entries.push(CommandStates::of(self, window, cx).entry(Cmd::SizeColumnsToFit, cx));
                 self.ask(WindowRequest::Menu(MenuRequest::Entries(entries, *at, None)), window, cx);
             }

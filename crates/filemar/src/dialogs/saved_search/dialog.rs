@@ -7,6 +7,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::DialogMode;
 use crate::widgets::dialog_size::{DialogSize, Resize};
 use crate::widgets::dropdown::DropdownSlot;
+use crate::widgets::modal;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::listing::{ExtList, NamePatterns};
@@ -77,7 +78,7 @@ impl SavedSearchDialog {
     ) -> Self {
         let field = |text: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
-            let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+            let input = cx.new(|cx| TextInput::new(window, cx).on_layer(modal::layer()).with_placeholder(placeholder));
             input.update(cx, |i, cx| i.set_text(text, cx));
             cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {
                 InputEvent::Submit => this.save(cx),
@@ -90,7 +91,7 @@ impl SavedSearchDialog {
         };
         let size_text = |limit: Option<SizeLimit>| limit.map(|l| l.value.to_string()).unwrap_or_default();
         let DateInput { mode: date_mode, count, period, from, to } = DateInput::of(&search.modified);
-        let count = cx.new(|cx| NumberField::new(PeriodCount::new(count), window, cx));
+        let count = cx.new(|cx| NumberField::new(PeriodCount::new(count), modal::layer(), window, cx));
         cx.subscribe(&count, |this, _, e: &NumberEvent<PeriodCount>, cx| match e {
             NumberEvent::Submit => this.save(cx),
             NumberEvent::Cancel => this.cancel(cx),

@@ -12,6 +12,7 @@ use gpui::{
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use gpui_popup::Layer;
 
 pub(crate) enum NumberEvent<T> {
     Changed(T),
@@ -37,9 +38,10 @@ impl<T: Bounded> Focusable for NumberField<T> {
 }
 
 impl<T: Bounded> NumberField<T> {
-    pub(crate) fn new(value: T, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// A field on `layer` showing `value`.
+    pub(crate) fn new(value: T, layer: Layer, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx);
+            let mut input = TextInput::new(window, cx).on_layer(layer);
             input.options_mut().forward_keys = true;
             input
         });
