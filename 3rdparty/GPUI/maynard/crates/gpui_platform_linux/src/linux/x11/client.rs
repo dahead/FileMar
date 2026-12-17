@@ -630,7 +630,7 @@ impl X11Client {
         self.0.borrow_mut().registrations.push(token);
 
         let token = handle
-            .insert_source(XDPEventSource::new(&background_executor), {
+            .insert_source(XDPEventSource::new(&background_executor).0, {
                 let this = this.clone();
                 move |event, _, _| {
                     let Some(client) = this.get_client() else {

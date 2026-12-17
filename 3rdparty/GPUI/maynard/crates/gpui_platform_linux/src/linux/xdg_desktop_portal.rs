@@ -7,11 +7,14 @@ use calloop::channel::{Channel, Sender};
 use calloop::{EventSource, Poll, PostAction, Readiness, Token, TokenFactory};
 use futures::StreamExt;
 use futures::future::BoxFuture;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use gpui::{BackgroundExecutor, Task, WindowAppearance};
 
 use crate::linux::SystemTextRenderingMode;
 
+#[derive(Clone)]
 pub(super) enum Event {
     WindowAppearance(WindowAppearance),
     #[cfg_attr(feature = "x11", allow(dead_code))]
@@ -38,22 +41,70 @@ pub(super) struct XDPEventSource {
 }
 
 impl XDPEventSource {
-    pub(super) fn new(executor: &BackgroundExecutor) -> Self {
+    /// Starts listening. The settings the portal has at start also come as [`StartSettings`], for
+    /// applying them before the first window instead of whenever the event loop gets to them.
+    pub(super) fn new(executor: &BackgroundExecutor) -> (Self, StartSettings) {
         let (sender, channel) = calloop::channel::channel();
+        let (start_sender, start) = mpsc::channel();
         let listener = executor.spawn(async move {
-            if let Err(error) = listen(sender).await {
+            if let Err(error) = listen(sender, start_sender).await {
                 log::debug!("stopped listening to desktop portal settings: {error:#}");
             }
         });
-        Self {
+        let source = Self {
             channel,
             _listener: listener,
+        };
+        (source, StartSettings(start))
+    }
+}
+
+/// The settings the portal has when the app starts (light or dark, text rendering, button layout,
+/// text scale, cursor), arriving as the listener reads them. A window made before them shows the
+/// defaults for a frame, e.g. light before dark.
+pub(super) struct StartSettings(mpsc::Receiver<Event>);
+
+impl StartSettings {
+    /// How long the first window waits for the portal. It answers within a few milliseconds when it
+    /// runs; without a portal the wait ends at once.
+    const PATIENCE: Duration = Duration::from_millis(150);
+
+    /// Hands each setting read at start to `apply`, waiting until the listener has read them all,
+    /// it has given up, or [`Self::PATIENCE`] is over. Settings read after that still reach the
+    /// event loop like every later change.
+    pub(super) fn settle(self, mut apply: impl FnMut(Event)) {
+        let deadline = Instant::now() + Self::PATIENCE;
+        while let Ok(event) = self
+            .0
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        {
+            apply(event);
         }
     }
 }
 
-async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
+/// Where the listener puts a setting read at start: into the event loop like every later change,
+/// and to whoever waits for the [`StartSettings`].
+struct StartOutlet<'a> {
+    changes: &'a Sender<Event>,
+    start: mpsc::Sender<Event>,
+}
+
+impl StartOutlet<'_> {
+    fn send(&self, event: Event) -> anyhow::Result<()> {
+        // Nobody waits any more once the first window is made.
+        let _ = self.start.send(event.clone());
+        self.changes.send(event)?;
+        Ok(())
+    }
+}
+
+async fn listen(sender: Sender<Event>, start: mpsc::Sender<Event>) -> anyhow::Result<()> {
     let settings = Settings::new().await?;
+    let at_start = StartOutlet {
+        changes: &sender,
+        start,
+    };
 
     // Each listener runs until its stream or the channel closes. They're joined rather than
     // spawned, so that cancelling this future cancels them all.
@@ -81,11 +132,11 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         }));
     }
     if let Some(mode) = read_text_rendering_mode(&settings).await {
-        sender.send(Event::TextRenderingMode(mode))?;
+        at_start.send(Event::TextRenderingMode(mode))?;
     }
 
     if let Ok(initial_appearance) = settings.color_scheme().await {
-        sender.send(Event::WindowAppearance(
+        at_start.send(Event::WindowAppearance(
             window_appearance_from_color_scheme(initial_appearance),
         ))?;
     }
@@ -93,7 +144,7 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         .read::<String>("org.gnome.desktop.interface", "cursor-theme")
         .await
     {
-        sender.send(Event::CursorTheme(initial_theme))?;
+        at_start.send(Event::CursorTheme(initial_theme))?;
     }
 
     // If u32 is used here, it throws invalid type error
@@ -101,14 +152,14 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         .read::<i32>("org.gnome.desktop.interface", "cursor-size")
         .await
     {
-        sender.send(Event::CursorSize(initial_size as u32))?;
+        at_start.send(Event::CursorSize(initial_size as u32))?;
     }
 
     if let Ok(initial_layout) = settings
         .read::<String>("org.gnome.desktop.wm.preferences", "button-layout")
         .await
     {
-        sender.send(Event::ButtonLayout(initial_layout))?;
+        at_start.send(Event::ButtonLayout(initial_layout))?;
     }
 
     if let Ok(initial_scale) = settings
@@ -116,9 +167,11 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
         .await
     {
         if let Some(scale) = text_scale_factor(initial_scale) {
-            sender.send(Event::TextScaleFactor(scale))?;
+            at_start.send(Event::TextScaleFactor(scale))?;
         }
     }
+    // Everything the first window starts with is read: whoever waits for it goes on.
+    drop(at_start);
 
     if let Ok(mut cursor_theme_changed) = settings
         .receive_setting_changed_with_args("org.gnome.desktop.interface", "cursor-theme")

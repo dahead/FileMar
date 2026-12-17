@@ -106,7 +106,7 @@ use crate::linux::{
         to_shape,
         window::WaylandWindow,
     },
-    xdg_desktop_portal::{Event as XDPEvent, XDPEventSource},
+    xdg_desktop_portal::{Event as XDPEvent, StartSettings, XDPEventSource},
 };
 use gpui::{
     AnyWindowHandle, Bounds, Capslock, CursorStyle, DevicePixels, ExternalDragPayload,
@@ -430,6 +430,8 @@ pub(crate) struct WaylandClientState {
     graphical_environment: GraphicalEnvironment,
     /// Long-lived sources this client registered on the loop, removed when it drops.
     registrations: Vec<RegistrationToken>,
+    /// The portal's settings at start, until the first window takes them.
+    start_settings: Option<StartSettings>,
     common: Rc<RefCell<LinuxCommon>>,
     ime_enabled: Option<bool>,
 }
@@ -658,6 +660,98 @@ impl WaylandClientStatePtr {
     /// Queue a retry tick for `surface_id` one refresh interval from now. An immediate
     /// retry would spin against the frame-rate throttle that deferred the draw in the
     /// first place.
+    /// Applies a desktop setting the portal reports, read at start or changed since.
+    fn desktop_setting_changed(&self, event: XDPEvent) {
+        match event {
+            XDPEvent::WindowAppearance(appearance) => {
+                if let Some(client) = self.0.upgrade() {
+                    let mut client = client.borrow_mut();
+
+                    client.common.borrow_mut().appearance = appearance;
+
+                    for window in client.windows.values_mut() {
+                        window.set_appearance(appearance);
+                    }
+                }
+            }
+            XDPEvent::ButtonLayout(layout_str) => {
+                if let Some(client) = self.0.upgrade() {
+                    let layout = WindowButtonLayout::parse(&layout_str)
+                        .log_err()
+                        .unwrap_or_else(WindowButtonLayout::linux_default);
+                    let mut client = client.borrow_mut();
+                    client.common.borrow_mut().button_layout = layout;
+
+                    for window in client.windows.values_mut() {
+                        window.set_button_layout();
+                    }
+                }
+            }
+            XDPEvent::CursorTheme(theme) => {
+                if let Some(client) = self.0.upgrade() {
+                    let mut client = client.borrow_mut();
+                    client.cursor.set_theme(theme);
+                }
+            }
+            XDPEvent::CursorSize(size) => {
+                if let Some(client) = self.0.upgrade() {
+                    let mut client = client.borrow_mut();
+                    client.cursor.set_size(size);
+                }
+            }
+            XDPEvent::TextRenderingMode(mode) => {
+                if let Some(client) = self.0.upgrade() {
+                    let client = client.borrow();
+                    if client
+                        .common
+                        .borrow()
+                        .text_system
+                        .set_system_rendering_mode(mode)
+                    {
+                        for window in client.windows.values() {
+                            window.request_redraw();
+                        }
+                    }
+                }
+            }
+            XDPEvent::TextScaleFactor(scale) => {
+                if let Some(client) = self.0.upgrade() {
+                    let common = client.borrow().common.clone();
+                    let callback = {
+                        let mut common = common.borrow_mut();
+                        if common.text_scale_factor == scale {
+                            None
+                        } else {
+                            common.text_scale_factor = scale;
+                            common.callbacks.text_scale_factor_change.take()
+                        }
+                    };
+                    if let Some(mut callback) = callback {
+                        callback();
+                        let mut common = common.borrow_mut();
+                        if common.callbacks.text_scale_factor_change.is_none() {
+                            common.callbacks.text_scale_factor_change = Some(callback);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Applies the desktop settings the portal has at start, waiting a moment for them: called
+    /// before a window is made, which would otherwise start with the defaults and show them
+    /// (light instead of dark) for a frame, until the event loop got to the portal's answer.
+    /// Does nothing from the second call on.
+    fn settle_start_settings(&self) {
+        let Some(client) = self.0.upgrade() else {
+            return;
+        };
+        let Some(start) = client.borrow_mut().start_settings.take() else {
+            return;
+        };
+        start.settle(|event| self.desktop_setting_changed(event));
+    }
+
     pub(super) fn schedule_frame_retry(&self, surface_id: &ObjectId) {
         let client = self.get_client();
         let state = client.borrow();
@@ -1240,6 +1334,7 @@ impl WaylandConnection {
                 ..environment.clone()
             },
             registrations: Vec::new(),
+            start_settings: None,
             ime_enabled: None,
         }));
 
@@ -1255,83 +1350,12 @@ impl WaylandConnection {
             "failed to register Wayland frame source",
         )?;
 
+        let (desktop_settings, start_settings) = XDPEventSource::new(&background_executor);
+        client.0.borrow_mut().start_settings = Some(start_settings);
         client.register_source(
-            handle.insert_source(XDPEventSource::new(&background_executor), {
+            handle.insert_source(desktop_settings, {
                 let client = pointer.clone();
-                move |event, _, _| match event {
-                    XDPEvent::WindowAppearance(appearance) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let mut client = client.borrow_mut();
-
-                            client.common.borrow_mut().appearance = appearance;
-
-                            for window in client.windows.values_mut() {
-                                window.set_appearance(appearance);
-                            }
-                        }
-                    }
-                    XDPEvent::ButtonLayout(layout_str) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let layout = WindowButtonLayout::parse(&layout_str)
-                                .log_err()
-                                .unwrap_or_else(WindowButtonLayout::linux_default);
-                            let mut client = client.borrow_mut();
-                            client.common.borrow_mut().button_layout = layout;
-
-                            for window in client.windows.values_mut() {
-                                window.set_button_layout();
-                            }
-                        }
-                    }
-                    XDPEvent::CursorTheme(theme) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let mut client = client.borrow_mut();
-                            client.cursor.set_theme(theme);
-                        }
-                    }
-                    XDPEvent::CursorSize(size) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let mut client = client.borrow_mut();
-                            client.cursor.set_size(size);
-                        }
-                    }
-                    XDPEvent::TextRenderingMode(mode) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let client = client.borrow();
-                            if client
-                                .common
-                                .borrow()
-                                .text_system
-                                .set_system_rendering_mode(mode)
-                            {
-                                for window in client.windows.values() {
-                                    window.request_redraw();
-                                }
-                            }
-                        }
-                    }
-                    XDPEvent::TextScaleFactor(scale) => {
-                        if let Some(client) = client.0.upgrade() {
-                            let common = client.borrow().common.clone();
-                            let callback = {
-                                let mut common = common.borrow_mut();
-                                if common.text_scale_factor == scale {
-                                    None
-                                } else {
-                                    common.text_scale_factor = scale;
-                                    common.callbacks.text_scale_factor_change.take()
-                                }
-                            };
-                            if let Some(mut callback) = callback {
-                                callback();
-                                let mut common = common.borrow_mut();
-                                if common.callbacks.text_scale_factor_change.is_none() {
-                                    common.callbacks.text_scale_factor_change = Some(callback);
-                                }
-                            }
-                        }
-                    }
-                }
+                move |event, _, _| client.desktop_setting_changed(event)
             }),
             "failed to register desktop portal source",
         )?;
@@ -1404,6 +1428,7 @@ impl WaylandConnection {
         handle: AnyWindowHandle,
         params: WindowParams,
     ) -> anyhow::Result<Box<dyn PlatformWindow>> {
+        WaylandClientStatePtr(Rc::downgrade(&self.0)).settle_start_settings();
         let mut state = self.0.borrow_mut();
 
         // Popups name their parent explicitly. Other kinds are parented to the focused window.

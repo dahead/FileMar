@@ -11,7 +11,8 @@ use crate::window_list;
 use gpui::{Context, Window};
 
 impl Root {
-    /// Connects the window to the registry: closing, moving and resizing, activation.
+    /// Connects the window to the registry: closing, moving and resizing, activation; and to the system's light or
+    /// dark appearance.
     pub(super) fn init_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
@@ -31,7 +32,9 @@ impl Root {
                 crate::app_state::settings_store::SettingsStore::look(cx);
             }
         });
-        self.link.set_observers(vec![bounds, activation]);
+        // The System theme follows the OS: when that changes between light and dark, everything is drawn anew.
+        let appearance = cx.observe_window_appearance(window, |_, window, _| window.refresh());
+        self.link.set_observers(vec![bounds, activation, appearance]);
         // Windows: GPUI's drop target takes file paths only; virtual files (Outlook attachments) come through
         // the platform's wrapper in front of it.
         if let Some(native) = super::frame::native_window(window) {
