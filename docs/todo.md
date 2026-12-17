@@ -69,3 +69,13 @@ einklappen müssen:
 - Das Filterfeld steht rechts, direkt links neben dem Filter-Knopf (bisher: Feld, Chips, Zusammenfassung, Knopf).
 - Die Chips Kind, Size, Modified, Type und Tags werden ein Menü, das ein Klick auf das Filtersymbol im Filterfeld
   aufklappt, so wie „Search subfolders“ im Suchfeld.
+
+## 30. Icons beim Start sanft einblenden
+
+Gewünscht am 2026-12-17: Beim Start erscheinen die Icons der Liste eines nach dem anderen, in der Reihenfolge, in der
+sie geladen sind; das wirkt wie Ruckeln. Stattdessen sollen sie sanft einblenden, als ein ruhiger Übergang für die
+ganze Liste und nicht als Reihe einzelner Sprünge.
+
+- Offen: ob alle sichtbaren Icons gemeinsam einblenden, sobald sie da sind (mit einer Obergrenze für das Warten),
+  oder jedes für sich, sobald es geladen ist.
+- Offen: ob das nur für den Programmstart gilt oder für jeden Ordnerwechsel, und was bei „Reduce motion“ geschieht.
