@@ -308,7 +308,7 @@ impl Choice for AddressBar {
     }
 }
 
-/// How the file list's context menu is laid out; both hold the same commands.
+/// How the item menu of the file list and the navigation pane is laid out; both hold the same commands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContextMenuStyle {
     /// Every command is a line of text with its shortcut.

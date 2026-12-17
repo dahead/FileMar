@@ -3888,10 +3888,10 @@ msgid "prefs.context_menu_modern"
 msgstr "Modern"
 
 msgid "prefs.context_menu_style"
-msgstr "Kontextmenü der Dateiliste"
+msgstr "Menü für Dateien und Ordner"
 
 msgid "prefs.context_menu_style_help"
-msgstr "Modern zeigt Ausschneiden, Kopieren, Einfügen, Umbenennen und Löschen als Zeile von Knöpfen und zusammengehörige Befehle in einer Zeile. Klassisch zeigt jeden Befehl als eigene Zeile."
+msgstr "In der Dateiliste wie im Navigationsbereich zeigt Modern Ausschneiden, Kopieren, Einfügen, Umbenennen und Löschen als Zeile von Knöpfen und zusammengehörige Befehle in einer Zeile. Klassisch zeigt jeden Befehl als eigene Zeile."
 
 msgid "prefs.copy_filemar_was_installed"
 msgstr "Diese filemar-Kopie wurde mit einer Paketverwaltung installiert, die sie auch aktualisiert."

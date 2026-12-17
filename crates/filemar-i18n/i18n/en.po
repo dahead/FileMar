@@ -3888,10 +3888,10 @@ msgid "prefs.context_menu_modern"
 msgstr "Modern"
 
 msgid "prefs.context_menu_style"
-msgstr "Context menu of the file list"
+msgstr "Menu of files and folders"
 
 msgid "prefs.context_menu_style_help"
-msgstr "Modern shows cut, copy, paste, rename and delete as a row of buttons and commands that belong together in one row. Classic shows every command as a line of its own."
+msgstr "In the file list and the navigation pane alike, Modern shows cut, copy, paste, rename and delete as a row of buttons and commands that belong together in one row. Classic shows every command as a line of its own."
 
 msgid "prefs.copy_filemar_was_installed"
 msgstr "This copy of filemar was installed by a package manager, which also updates it."
