@@ -3,7 +3,7 @@
 //! the reselected items are shown (a new folder or file).
 
 use crate::list::Lifecycle;
-use crate::widgets::TextInput;
+use crate::widgets::{NameField, TextInput};
 use filemar_fs::listing::{ItemIx, Listing, row_of};
 use gpui::{Entity, Subscription};
 use std::ffi::{OsStr, OsString};
@@ -15,7 +15,7 @@ struct Edit {
     /// That name as the field's first text.
     original: String,
     /// Created on the next render (it needs the window); until then only the request exists.
-    input: Option<(Entity<TextInput>, Subscription)>,
+    input: Option<(NameField, Subscription)>,
     /// Why the current text is not a valid name.
     problem: Option<&'static str>,
     /// The field got the keyboard (a blur before that is not the user leaving it).
@@ -81,7 +81,7 @@ impl RenameEditor {
         self.edit.as_ref().filter(|e| e.input.is_none()).map(|e| (e.item, e.original.as_str()))
     }
 
-    pub(super) fn set_input(&mut self, input: Entity<TextInput>, sub: Subscription) {
+    pub(super) fn set_input(&mut self, input: NameField, sub: Subscription) {
         if let Some(e) = &mut self.edit {
             e.input = Some((input, sub));
         }
@@ -89,7 +89,12 @@ impl RenameEditor {
 
     /// The text field, once made.
     pub(super) fn input(&self) -> Option<&Entity<TextInput>> {
-        self.edit.as_ref()?.input.as_ref().map(|(input, _)| input)
+        self.name_field().map(NameField::input)
+    }
+
+    /// The name being edited, once its field is made.
+    pub(super) fn name_field(&self) -> Option<&NameField> {
+        self.edit.as_ref()?.input.as_ref().map(|(field, _)| field)
     }
 
     /// Why the text is not a valid name.

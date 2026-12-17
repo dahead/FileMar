@@ -5,7 +5,7 @@
 use super::FileList;
 use super::receive::Async;
 use crate::list::view_states::ViewStates;
-use crate::widgets::{InputEvent, TextInput};
+use crate::widgets::{InputEvent, NameField};
 use filemar_core::settings::{ClassicMode, ColumnId};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::row_of;
@@ -13,7 +13,7 @@ use filemar_fs::path::{FileName, NameShape};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_roles::RenameAt;
-use gpui::{AppContext as _, Context, Focusable as _, Window};
+use gpui::{Context, Focusable as _, Window};
 use std::ffi::OsString;
 
 impl FileList {
@@ -43,8 +43,8 @@ impl FileList {
     /// Rename again while a name is edited (F2 in the field): the next part of the name is selected, the text typed
     /// so far stays.
     pub(crate) fn next_rename_part(&mut self, cx: &mut Context<Self>) {
-        if let Some(input) = self.rename.input() {
-            input.update(cx, |input, cx| input.next_name_part(cx));
+        if let Some(field) = self.rename.name_field() {
+            field.next_part(cx);
         }
     }
 
@@ -52,11 +52,8 @@ impl FileList {
     pub(super) fn ensure_rename_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((item, name)) = self.rename.wants_input() else { return };
         let (name, shape) = (name.to_owned(), NameShape::of(self.core.listing().item(item).kind()));
-        let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx);
-            input.set_name(name, shape, cx);
-            input
-        });
+        let field = NameField::new(name, shape, window, cx);
+        let input = field.input().clone();
         let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {
             InputEvent::Submit => list.finish_rename(true, window, cx),
             InputEvent::Cancel => list.finish_rename(false, window, cx),
@@ -77,7 +74,7 @@ impl FileList {
             window.focus(&focus, cx);
             let _ = list.update(cx, |l, _| l.rename.set_focused());
         });
-        self.rename.set_input(input, sub);
+        self.rename.set_input(field, sub);
     }
 
     fn check_rename(&mut self, cx: &mut Context<Self>) {

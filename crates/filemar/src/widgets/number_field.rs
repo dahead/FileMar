@@ -4,7 +4,7 @@
 //! every valid change.
 
 use super::bounded::Bounded;
-use super::{InputEvent, TextInput};
+use super::{ForwardedKey, InputEvent, TextInput};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{metrics as m, mix};
 use gpui::{
@@ -56,8 +56,8 @@ impl<T: Bounded> NumberField<T> {
                 }
                 cx.notify();
             }
-            InputEvent::Key(filemar_core::keys::Key::ArrowUp) => this.step(1, cx),
-            InputEvent::Key(filemar_core::keys::Key::ArrowDown) => this.step(-1, cx),
+            InputEvent::Key(ForwardedKey::Up) => this.step(1, cx),
+            InputEvent::Key(ForwardedKey::Down) => this.step(-1, cx),
             InputEvent::Submit => cx.emit(NumberEvent::Submit),
             InputEvent::Cancel => cx.emit(NumberEvent::Cancel),
             InputEvent::Blur => {

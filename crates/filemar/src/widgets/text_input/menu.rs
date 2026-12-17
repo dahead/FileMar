@@ -1,21 +1,19 @@
 //! The field's context menu (right click): undo and redo, cut, copy, paste, delete and select all, each the same as
-//! its key in the field ([`super::keys`]) and grayed while it would change nothing. The menu draws above dialogs;
-//! while it has the keyboard the field does not report losing it, so an address being edited or a name being
-//! renamed stays open behind it.
+//! its key in the field ([`super::keys`]) and grayed while it would change nothing. The host shows the menu
+//! ([`super::FieldHost::open_menu`]) with the texts it gives ([`FieldTexts`]); while the menu has the keyboard the
+//! field does not report losing it, so an address being edited or a name being renamed stays open behind it.
 
 use super::buffer::EditBuffer;
-use super::history::Edit;
+use super::history::{Edit, UndoStep};
 use super::keys::KeyAction;
 use super::options::FieldOptions;
-use crate::widgets::menu::MenuEntry;
-use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
-use filemar_core::undo::HistoryStep;
-use filemar_i18n::{t, tr_mark};
+use gpui::{App, Keystroke, SharedString, Window};
+use std::rc::Rc;
 
 /// What an entry of the field's menu does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum FieldAction {
-    History(HistoryStep),
+pub(crate) enum FieldAction {
+    History(UndoStep),
     Cut,
     Copy,
     Paste,
@@ -23,38 +21,80 @@ pub(super) enum FieldAction {
     SelectAll,
 }
 
+/// The menu's texts, in the host's language.
+#[derive(Clone, Debug)]
+pub(crate) struct FieldTexts {
+    pub(crate) undo: SharedString,
+    pub(crate) redo: SharedString,
+    pub(crate) cut: SharedString,
+    pub(crate) copy: SharedString,
+    pub(crate) paste: SharedString,
+    pub(crate) delete: SharedString,
+    pub(crate) select_all: SharedString,
+}
+
+impl Default for FieldTexts {
+    fn default() -> Self {
+        Self {
+            undo: "Undo".into(),
+            redo: "Redo".into(),
+            cut: "Cut".into(),
+            copy: "Copy".into(),
+            paste: "Paste".into(),
+            delete: "Delete".into(),
+            select_all: "Select all".into(),
+        }
+    }
+}
+
+/// Carries out a chosen entry on the field.
+pub(crate) type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// An entry of the menu as the host shows it.
+pub(crate) enum MenuItem {
+    Action {
+        label: SharedString,
+        /// The key that does the same in the field.
+        shortcut: Keystroke,
+        /// Grayed while it would change nothing.
+        enabled: bool,
+        run: MenuRun,
+    },
+    Separator,
+}
+
 /// Where the menu's separators fall: the entries of one group stand together.
 const GROUPS: [&[FieldAction]; 3] = [
-    &[FieldAction::History(HistoryStep::Undo), FieldAction::History(HistoryStep::Redo)],
+    &[FieldAction::History(UndoStep::Undo), FieldAction::History(UndoStep::Redo)],
     &[FieldAction::Cut, FieldAction::Copy, FieldAction::Paste, FieldAction::Delete],
     &[FieldAction::SelectAll],
 ];
 
 impl FieldAction {
-    fn label(self) -> &'static str {
+    fn label(self, texts: &FieldTexts) -> SharedString {
         match self {
-            FieldAction::History(HistoryStep::Undo) => tr_mark!("common.undo"),
-            FieldAction::History(HistoryStep::Redo) => tr_mark!("cmd.redo"),
-            FieldAction::Cut => tr_mark!("cmd.cut"),
-            FieldAction::Copy => tr_mark!("common.copy"),
-            FieldAction::Paste => tr_mark!("common.paste"),
-            FieldAction::Delete => tr_mark!("common.delete"),
-            FieldAction::SelectAll => tr_mark!("cmd.select_all"),
+            FieldAction::History(UndoStep::Undo) => texts.undo.clone(),
+            FieldAction::History(UndoStep::Redo) => texts.redo.clone(),
+            FieldAction::Cut => texts.cut.clone(),
+            FieldAction::Copy => texts.copy.clone(),
+            FieldAction::Paste => texts.paste.clone(),
+            FieldAction::Delete => texts.delete.clone(),
+            FieldAction::SelectAll => texts.select_all.clone(),
         }
     }
 
     /// The key that does the same in the field.
-    fn shortcut(self) -> KeyboardShortcut {
-        let ctrl = |key| KeyboardShortcut::new(Modifiers::CTRL, key);
-        match self {
-            FieldAction::History(HistoryStep::Undo) => ctrl(Key::Z),
-            FieldAction::History(HistoryStep::Redo) => ctrl(Key::Y),
-            FieldAction::Cut => ctrl(Key::X),
-            FieldAction::Copy => ctrl(Key::C),
-            FieldAction::Paste => ctrl(Key::V),
-            FieldAction::Delete => KeyboardShortcut::new(Modifiers::NONE, Key::Delete),
-            FieldAction::SelectAll => ctrl(Key::A),
-        }
+    fn shortcut(self) -> Keystroke {
+        let key = match self {
+            FieldAction::History(UndoStep::Undo) => "ctrl-z",
+            FieldAction::History(UndoStep::Redo) => "ctrl-y",
+            FieldAction::Cut => "ctrl-x",
+            FieldAction::Copy => "ctrl-c",
+            FieldAction::Paste => "ctrl-v",
+            FieldAction::Delete => "delete",
+            FieldAction::SelectAll => "ctrl-a",
+        };
+        Keystroke::parse(key).expect("the field's shortcuts are valid keystrokes")
     }
 
     /// Whether it would change something now (a password is never copied out).
@@ -86,20 +126,22 @@ impl FieldAction {
 pub(super) fn entries(
     buffer: &EditBuffer,
     options: FieldOptions,
-    run: impl Fn(FieldAction, &mut gpui::Window, &mut gpui::App) + Clone + 'static,
-) -> Vec<MenuEntry> {
+    texts: &FieldTexts,
+    run: impl Fn(FieldAction, &mut Window, &mut App) + Clone + 'static,
+) -> Vec<MenuItem> {
     let mut out = Vec::new();
     for (i, group) in GROUPS.iter().enumerate() {
         if i > 0 {
-            out.push(MenuEntry::Separator);
+            out.push(MenuItem::Separator);
         }
         for &action in *group {
             let run = run.clone();
-            out.push(
-                MenuEntry::item(t(action.label()), move |window, cx| run(action, window, cx))
-                    .shortcut(Some(action.shortcut()))
-                    .enabled(action.applies(buffer, options)),
-            );
+            out.push(MenuItem::Action {
+                label: action.label(texts),
+                shortcut: action.shortcut(),
+                enabled: action.applies(buffer, options),
+                run: Rc::new(move |window, cx| run(action, window, cx)),
+            });
         }
     }
     out

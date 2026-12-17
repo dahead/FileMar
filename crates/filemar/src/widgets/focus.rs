@@ -7,6 +7,7 @@
 //! ([`reveal_listener`]).
 
 use super::key_context::KeyContext;
+use super::text_input::scrolled_into_view;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
@@ -18,8 +19,6 @@ use gpui::{
 };
 use std::cell::Cell;
 
-/// Room left between a revealed control and the edge of its scroll area.
-const REVEAL_MARGIN: f32 = 8.0;
 /// Width of the focus ring and its distance from the control.
 const RING: f32 = 2.0;
 
@@ -213,9 +212,15 @@ thread_local! {
 /// area around it moves it into view (once; the user may scroll it away again).
 pub(crate) fn reveal_on_focus(focused: bool, was_focused: &mut bool, bounds: Bounds<Pixels>, window: &Window) {
     if focused && !*was_focused && window.last_input_was_keyboard() {
-        REVEAL.set(Some(Reveal { target: bounds, mask: window.content_mask().bounds }));
+        reveal(bounds, window);
     }
     *was_focused = focused;
+}
+
+/// Call while prepainting an element at `target` that has just got the focus by keyboard: the scroll area around it
+/// moves it into view.
+pub(crate) fn reveal(target: Bounds<Pixels>, window: &Window) {
+    REVEAL.set(Some(Reveal { target, mask: window.content_mask().bounds }));
 }
 
 /// For `Div::on_children_prepainted` of a scroll area tracked by `handle`: scrolls a control inside it that has
@@ -243,21 +248,6 @@ pub(crate) fn reveal_listener(handle: ScrollHandle) -> impl Fn(Vec<Bounds<Pixels
             filemar_ui_base::anim::request_frame(window, cx);
         }
     }
-}
-
-/// The scroll offset (0 or below, as GPUI counts it) that shows a target `top` below the area's top edge (at the
-/// current `offset`) and `height` tall in an area `view` tall: the smallest move, with a margin; a target taller
-/// than the area shows its top.
-pub(super) fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
-    let margin = REVEAL_MARGIN.min((view - height).max(0.0) / 2.0);
-    let moved = if top < margin || height > view {
-        offset - top + margin
-    } else if top + height > view - margin {
-        offset - (top + height - view + margin)
-    } else {
-        offset
-    };
-    moved.clamp(-max.max(0.0), 0.0)
 }
 
 /// A modal dialog's keys, for its outermost element: Tab and Shift+Tab move the focus through its controls and text

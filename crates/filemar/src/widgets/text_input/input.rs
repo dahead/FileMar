@@ -6,16 +6,15 @@ use super::area::Area;
 use super::buffer::{CaretMove, EditBuffer};
 use super::event::InputEvent;
 use super::history::Edit;
+use super::host::{OpenMenu, host};
 use super::keys::{self, KeyAction};
 use super::menu::FieldAction;
 use super::options::FieldOptions;
 use super::painted::{Painted, PaintedLine};
 use super::shape::Shape;
-use crate::widgets::menu::{MenuEvent, PopupMenu};
-use filemar_fs::path::NameShape;
 use gpui::{
-    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Window,
+    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window,
 };
 use std::ops::Range;
 
@@ -27,20 +26,16 @@ pub(crate) struct TextInput {
     /// One line, or several ([`TextInput::multiline`]).
     shape: Shape,
     options: FieldOptions,
-    /// A name being renamed ([`TextInput::set_name`]): whether it has an extension to keep apart.
-    name_shape: Option<NameShape>,
     /// The left button went down in the field and selects while it moves.
     selecting: bool,
     /// The context menu, while it is open.
     menu: Option<FieldMenu>,
 }
 
-/// The field's open context menu: the menu, where it opened (window position) and the subscription that hears it
-/// close.
+/// The field's open context menu and where it opened (window position).
 pub(super) struct FieldMenu {
-    pub(super) popup: Entity<PopupMenu>,
+    pub(super) open: OpenMenu,
     pub(super) at: Point<Pixels>,
-    _closed: Subscription,
 }
 
 /// What the field's elements and input handler read.
@@ -79,7 +74,6 @@ impl TextInput {
             painted: Painted::default(),
             shape: Shape::Line(PaintedLine::default()),
             options: FieldOptions::default(),
-            name_shape: None,
             selecting: false,
             menu: None,
         }
@@ -125,23 +119,6 @@ impl TextInput {
     pub(crate) fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
         self.buffer.select(range);
         cx.notify();
-    }
-
-    /// A name to rename: sets it and selects the name without its extension; further [`Self::next_name_part`] calls
-    /// (F2) cycle the selection (`path::rename_selection`).
-    pub(crate) fn set_name(&mut self, name: impl Into<String>, shape: NameShape, cx: &mut Context<Self>) {
-        self.set_text(name, cx);
-        self.name_shape = Some(shape);
-        let range = filemar_fs::path::rename_selection(self.buffer.text(), shape, None);
-        self.select(range, cx);
-    }
-
-    /// F2 while a name set by [`Self::set_name`] is edited: selects the next part of the name, the typed text
-    /// stays. Nothing for other fields.
-    pub(crate) fn next_name_part(&mut self, cx: &mut Context<Self>) {
-        let Some(shape) = self.name_shape else { return };
-        let range = filemar_fs::path::rename_selection(self.buffer.text(), shape, Some(self.buffer.selected()));
-        self.select(range, cx);
     }
 
     pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
@@ -299,6 +276,7 @@ impl TextInput {
             self.buffer.caret_to(at, CaretMove::Move);
             self.moved(cx);
         }
+        let Some(host) = host(cx) else { return };
         let field = cx.entity().downgrade();
         let run = move |action: FieldAction, window: &mut Window, cx: &mut App| {
             let _ = field.update(cx, |this, cx| {
@@ -306,10 +284,13 @@ impl TextInput {
                 this.apply(key, window, cx);
             });
         };
-        let entries = super::menu::entries(&self.buffer, self.options, run);
-        let popup = PopupMenu::open(entries, window, cx);
-        let closed = cx.subscribe_in(&popup, window, |this, _, _: &MenuEvent, window, cx| this.menu_closed(window, cx));
-        self.menu = Some(FieldMenu { popup, at: e.position, _closed: closed });
+        let items = super::menu::entries(&self.buffer, self.options, &host.texts(), run);
+        let field = cx.entity().downgrade();
+        let closed = Box::new(move |window: &mut Window, cx: &mut App| {
+            let _ = field.update(cx, |this, cx| this.menu_closed(window, cx));
+        });
+        let open = host.open_menu(items, closed, window, cx);
+        self.menu = Some(FieldMenu { open, at: e.position });
         cx.notify();
     }
 
@@ -317,7 +298,7 @@ impl TextInput {
     /// something else, which the owner then hears as the field losing it.
     fn menu_closed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(menu) = self.menu.take() else { return };
-        let menu_had_it = window.focused(cx).is_none_or(|f| f == menu.popup.focus_handle(cx));
+        let menu_had_it = window.focused(cx).is_none_or(|f| f == menu.open.focus);
         if menu_had_it || self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
         } else {

@@ -3,14 +3,91 @@
 //! Explorer's address bar); a key that types a character arrives as text through the input handler.
 
 use super::buffer::{CaretMove, EditBuffer};
-use super::event::InputEvent;
-use super::history::Edit;
+use super::event::{ForwardedKey, InputEvent};
+use super::history::{Edit, UndoStep};
 use super::lines::line_at;
 use super::options::FieldOptions;
-use filemar_core::keys::Key;
-use filemar_core::undo::HistoryStep;
-use filemar_ui_base::keys::Pressed;
-use gpui::{KeyDownEvent, Modifiers};
+use gpui::{KeyDownEvent, Keystroke, Modifiers};
+
+/// The keys a field reacts to; every other key passes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    ArrowLeft,
+    ArrowRight,
+    ArrowUp,
+    ArrowDown,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Backspace,
+    Delete,
+    Insert,
+    Enter,
+    Escape,
+    Tab,
+    A,
+    C,
+    V,
+    X,
+    Y,
+    Z,
+}
+
+impl Key {
+    /// The key of `keystroke`, by the name GPUI gives it.
+    fn of(keystroke: &Keystroke) -> Option<Key> {
+        Some(match keystroke.key.as_str() {
+            "left" => Key::ArrowLeft,
+            "right" => Key::ArrowRight,
+            "up" => Key::ArrowUp,
+            "down" => Key::ArrowDown,
+            "home" => Key::Home,
+            "end" => Key::End,
+            "pageup" => Key::PageUp,
+            "pagedown" => Key::PageDown,
+            "backspace" => Key::Backspace,
+            "delete" => Key::Delete,
+            "insert" => Key::Insert,
+            "enter" => Key::Enter,
+            "escape" => Key::Escape,
+            "tab" => Key::Tab,
+            "a" => Key::A,
+            "c" => Key::C,
+            "v" => Key::V,
+            "x" => Key::X,
+            "y" => Key::Y,
+            "z" => Key::Z,
+            _ => return None,
+        })
+    }
+
+    /// The key as the owner hears it with `forward_keys`; `None` for keys that are never forwarded.
+    fn forwarded(self) -> Option<ForwardedKey> {
+        Some(match self {
+            Key::ArrowUp => ForwardedKey::Up,
+            Key::ArrowDown => ForwardedKey::Down,
+            Key::PageUp => ForwardedKey::PageUp,
+            Key::PageDown => ForwardedKey::PageDown,
+            Key::Tab => ForwardedKey::Tab,
+            Key::ArrowLeft
+            | Key::ArrowRight
+            | Key::Home
+            | Key::End
+            | Key::Backspace
+            | Key::Delete
+            | Key::Insert
+            | Key::Enter
+            | Key::Escape
+            | Key::A
+            | Key::C
+            | Key::V
+            | Key::X
+            | Key::Y
+            | Key::Z => return None,
+        })
+    }
+}
 
 pub(super) enum KeyAction {
     /// Not the field's: the key goes on to the window (commands) or types through the input handler.
@@ -33,7 +110,7 @@ pub(super) enum KeyAction {
     Cut,
     SelectAll,
     Copy,
-    History(HistoryStep),
+    History(UndoStep),
     Paste,
     /// Enter in a multi-line field.
     NewLine,
@@ -98,19 +175,21 @@ pub(super) fn key_action(
         Some(Key::C | Key::Insert) if ctrl => KeyAction::Copy,
         // A masked field is not copied, so it is not cut either (the text would be lost).
         Some(Key::X) if ctrl && !options.masked => KeyAction::Cut,
-        Some(Key::Z) if ctrl && m.shift => KeyAction::History(HistoryStep::Redo),
-        Some(Key::Z) if ctrl => KeyAction::History(HistoryStep::Undo),
-        Some(Key::Y) if ctrl => KeyAction::History(HistoryStep::Redo),
+        Some(Key::Z) if ctrl && m.shift => KeyAction::History(UndoStep::Redo),
+        Some(Key::Z) if ctrl => KeyAction::History(UndoStep::Undo),
+        Some(Key::Y) if ctrl => KeyAction::History(UndoStep::Redo),
         Some(Key::V) if ctrl => KeyAction::Paste,
         Some(Key::Insert) if m.shift => KeyAction::Paste,
         Some(Key::Enter) => KeyAction::Event(InputEvent::Submit),
         Some(Key::Escape) => KeyAction::Event(InputEvent::Cancel),
         // Tab with Ctrl or Alt is not the field's: Ctrl+Tab goes on to the window (next tab).
         Some(Key::Tab) if m.control || m.alt || m.platform => KeyAction::Pass,
-        Some(key @ (Key::ArrowUp | Key::ArrowDown | Key::Tab | Key::PageUp | Key::PageDown))
-            if options.forward_keys =>
+        Some(Key::Tab) if options.forward_keys && m.shift => KeyAction::Event(InputEvent::BackTab),
+        Some(key)
+            if options.forward_keys
+                && let Some(forwarded) = key.forwarded() =>
         {
-            KeyAction::Event(if key == Key::Tab && m.shift { InputEvent::BackTab } else { InputEvent::Key(key) })
+            KeyAction::Event(InputEvent::Key(forwarded))
         }
         // Everything else: typed text arrives through the input handler; commands bubble up.
         _ => KeyAction::Pass,

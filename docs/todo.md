@@ -74,3 +74,19 @@ einklappen müssen:
 - Das Filterfeld steht rechts, direkt links neben dem Filter-Knopf (bisher: Feld, Chips, Zusammenfassung, Knopf).
 - Die Chips Kind, Size, Modified, Type und Tags werden ein Menü, das ein Klick auf das Filtersymbol im Filterfeld
   aufklappt, so wie „Search subfolders“ im Suchfeld.
+
+## 28. Textfeld nach maynard
+
+Das Textfeld (`TextInput`: eine oder mehrere Zeilen, Eingabemethode, Auswahl, Zwischenablage, Undo, Kontextmenü)
+liegt nur noch in maynard als eigenes Crate `gpui_text_input`; filemar nutzt es von dort und gibt ihm über eine
+Host-Schnittstelle, was es von der App braucht: Farben, das Kontextmenü im Look der App mit übersetzten Texten, die
+Scrollleiste mehrzeiliger Felder und das Einblenden in Dialogen beim Fokus per Tastatur. Anlass: ein Klick ins
+Umbenennen-Feld erreichte auch die Liste darunter, die dem Feld die Tastatur nahm (behoben, aber nur in der Liste).
+
+- **Phase 1 (filemar):** das Textfeld von filemar lösen, ohne Verhaltensänderung: eigene Typen für Undo/Redo und
+  weitergereichte Tasten, Tasten über GPUIs Keystroke, die Host-Schnittstelle (in filemar umgesetzt), die
+  Namensteile (F2) beim Umbenennen statt im Feld.
+- **Phase 2 (maynard):** das Crate `gpui_text_input` in maynard, nach filemar übernommen (`make sync-maynard`);
+  filemars eigene Kopie entfällt.
+- **Phase 3 (maynard):** das Feld verbraucht seinen Linksklick selbst; die Liste und der Navigationsbereich prüfen
+  nicht mehr selbst, ob ein Klick im Umbenennen-Feld lag.

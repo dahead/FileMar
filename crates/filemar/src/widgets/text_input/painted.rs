@@ -1,6 +1,6 @@
 //! What the last paint of a field left behind for the pointer and the input method: the field's bounds, how far
 //! the text is moved sideways to keep the caret in view, and whether the field had the focus ([`Painted`]); for a
-//! one-line field also its shaped line ([`PaintedLine`]).
+//! one-line field also its shaped line ([`PaintedLine`]). Also the arithmetic of keeping the caret in view.
 
 use super::buffer::EditBuffer;
 use gpui::{Bounds, Pixels, Point, ShapedLine, Window, point};
@@ -15,6 +15,24 @@ pub(super) const CARET: f32 = 1.5;
 pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
     let scroll = scroll.min(caret).max(caret + CARET - field);
     scroll.min(line + CARET - field).max(0.0)
+}
+
+/// Room kept between a target scrolled into view and the edge of the area around it.
+const REVEAL_MARGIN: f32 = 8.0;
+
+/// The scroll offset (0 or below, as GPUI counts it) that shows a target `top` below the area's top edge (at the
+/// current `offset`) and `height` tall in an area `view` tall: the smallest move, with a margin; a target taller
+/// than the area shows its top.
+pub(crate) fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
+    let margin = REVEAL_MARGIN.min((view - height).max(0.0) / 2.0);
+    let moved = if top < margin || height > view {
+        offset - top + margin
+    } else if top + height > view - margin {
+        offset - (top + height - view + margin)
+    } else {
+        offset
+    };
+    moved.clamp(-max.max(0.0), 0.0)
 }
 
 #[derive(Default)]
@@ -39,11 +57,13 @@ impl Painted {
         self.was_focused
     }
 
-    /// The horizontal scroll and the focus prepaint found; a field that got the focus by keyboard scrolls `target`
-    /// into view.
-    pub(super) fn update(&mut self, scroll: Pixels, focused: bool, target: Bounds<Pixels>, window: &Window) {
+    /// The horizontal scroll and the focus prepaint found. Returns whether the field has just got the focus by
+    /// keyboard (the host then moves it into view, once; the user may scroll it away again).
+    pub(super) fn update(&mut self, scroll: Pixels, focused: bool, window: &Window) -> bool {
         self.scroll_x = scroll;
-        crate::widgets::focus::reveal_on_focus(focused, &mut self.was_focused, target, window);
+        let revealed = focused && !self.was_focused && window.last_input_was_keyboard();
+        self.was_focused = focused;
+        revealed
     }
 
     /// The field was painted at `bounds`.

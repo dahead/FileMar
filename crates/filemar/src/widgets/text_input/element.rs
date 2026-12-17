@@ -1,10 +1,10 @@
 //! Painting of a one-line [`TextInput`] (the shaped line, selection, caret and input method marking) and the
-//! field's element tree. Colors come from the theme palette.
+//! field's element tree. Colors, the scroll bar of several lines and the context menu come from the host.
 
 use super::area_element::AreaElement;
+use super::host::{FieldColors, host};
 use super::input::TextInput;
 use super::painted::{CARET, scroll_for};
-use filemar_ui_base::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
     InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad, ParentElement as _, Pixels, Render,
@@ -15,7 +15,7 @@ use gpui::{
 /// The field's line; drawn inside whatever frame the owner puts around it.
 pub(crate) struct TextElement {
     input: Entity<TextInput>,
-    palette: &'static Palette,
+    colors: FieldColors,
 }
 
 pub(crate) struct Prepainted {
@@ -71,9 +71,9 @@ impl Element for TextElement {
         let input = self.input.read(cx).parts();
         let content = input.buffer.text();
         let style = window.text_style();
-        let p = self.palette;
+        let colors = self.colors;
         let (text, color) = if content.is_empty() {
-            (input.placeholder.clone(), p.text_tertiary.into())
+            (input.placeholder.clone(), colors.placeholder)
         } else if input.options.masked {
             // One star per byte keeps every cursor position of the text a position of the stars.
             ("*".repeat(content.len()).into(), style.color)
@@ -118,17 +118,19 @@ impl Element for TextElement {
         let selected = input.buffer.selected();
         let (selection, cursor) = if empty || selected.is_empty() {
             let caret = Bounds::new(point(left + caret_x, bounds.top()), size(px(CARET), bounds.size.height));
-            (None, Some(fill(caret, p.text)))
+            (None, Some(fill(caret, colors.caret)))
         } else {
             let a = line.x_for_index(selected.start);
             let b = line.x_for_index(selected.end);
-            let tint = p.selection_tint();
             let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
-            (Some(fill(rect, tint)), None)
+            (Some(fill(rect, colors.selection)), None)
         };
         let focused = input.focus.is_focused(window);
         if input.painted.scroll_x() != scroll || input.painted.was_focused() != focused {
-            self.input.update(cx, |input, _| input.parts_mut().1.update(scroll, focused, bounds, window));
+            let revealed = self.input.update(cx, |input, _| input.parts_mut().1.update(scroll, focused, window));
+            if revealed && let Some(host) = host(cx) {
+                host.reveal(bounds, window);
+            }
         }
         Prepainted { origin: point(left, bounds.top()), line: Some(line), cursor, selection }
     }
@@ -170,8 +172,8 @@ impl Element for TextElement {
 
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = filemar_ui_base::theme::chosen(cx);
-        let palette = filemar_ui_base::theme::palette(theme, window, cx);
+        let host = host(cx);
+        let colors = host.as_ref().map_or_else(FieldColors::default, |h| h.colors(window, cx));
         let parts = self.parts();
         let field = match parts.shape.area() {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
@@ -185,18 +187,18 @@ impl Render for TextInput {
                             .size_full()
                             .overflow_y_scroll()
                             .track_scroll(area.scroll())
-                            .child(AreaElement { input: cx.entity(), palette }),
+                            .child(AreaElement { input: cx.entity(), colors }),
                     )
-                    .children(crate::widgets::scroll::scrollbar(area.scroll(), palette)),
+                    .children(host.as_ref().and_then(|h| h.scrollbar(area.scroll(), window, cx))),
             ),
-            None => div().items_center().child(TextElement { input: cx.entity(), palette }),
+            None => div().items_center().child(TextElement { input: cx.entity(), colors }),
         };
         field
             .flex()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .key_context(crate::widgets::KeyContext::TextInput.as_str())
+            .key_context(super::KEY_CONTEXT)
             .track_focus(parts.focus)
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
@@ -205,10 +207,10 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
-            // Above dialogs, as a drop-down in a dialog is.
             .children(self.menu().map(|menu| {
-                deferred(anchored().position(menu.at).snap_to_window_with_margin(px(4.0)).child(menu.popup.clone()))
-                    .with_priority(crate::widgets::modal::DIALOG_PRIORITY + 1)
+                let view = menu.open.view.clone();
+                deferred(anchored().position(menu.at).snap_to_window_with_margin(px(4.0)).child(view))
+                    .with_priority(menu.open.priority)
             }))
     }
 }

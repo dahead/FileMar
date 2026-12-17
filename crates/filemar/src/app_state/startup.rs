@@ -71,6 +71,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     filemar_ui_base::theme::read_settings_with(SettingsStore::try_read, cx);
     filemar_ui_base::theme::load_system_accent(cx);
     filemar_ui_base::theme::set_ui_font(font.as_ref());
+    crate::widgets::text_input::set_field_host(crate::widgets::AppFields, cx);
     crate::window_list::init(font, cx);
     crate::window_list::set_process(&crate::runner::link::ThisProcess, cx);
     crate::ops::install(cx);

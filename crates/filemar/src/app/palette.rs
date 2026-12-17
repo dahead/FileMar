@@ -239,7 +239,7 @@ impl CommandPalette {
             InputEvent::Cancel => cx.emit(PaletteEvent::Closed),
             // Home and End stay the text field's.
             InputEvent::Key(key) => {
-                if let Some(mv) = Move::of_key(Some(*key)) {
+                if let Some(mv) = Move::of_forwarded(*key) {
                     let rows = Rows::new(self.matches.len(), MAX_ROWS - 1);
                     self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
                 }

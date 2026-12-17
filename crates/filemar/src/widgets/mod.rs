@@ -11,10 +11,12 @@ pub(crate) mod cursor;
 pub(crate) mod dialog_size;
 pub(crate) mod drag;
 pub(crate) mod dropdown;
+mod field_host;
 pub(crate) mod focus;
 mod key_context;
 pub(crate) mod menu;
 pub(crate) mod modal;
+pub(crate) mod name_field;
 pub(crate) mod number_field;
 pub(crate) use filemar_ui_base::pen;
 pub(crate) mod scroll;
@@ -23,9 +25,11 @@ pub(crate) mod slider;
 pub(crate) mod text_input;
 pub(crate) mod wheel_zoom;
 
+pub(crate) use field_host::AppFields;
 pub(crate) use focus::{Control, Kind};
 pub(crate) use key_context::KeyContext;
-pub(crate) use text_input::{InputEvent, TextInput};
+pub(crate) use name_field::NameField;
+pub(crate) use text_input::{ForwardedKey, InputEvent, TextInput};
 
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{

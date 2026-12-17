@@ -2,8 +2,14 @@
 //! before each change. Typing in a row is one step that ends before a space, deleting in a row (Backspace,
 //! Delete) is one step; paste, cut and a replaced selection are steps of their own; moving the caret ends a step.
 
-use filemar_core::undo::HistoryStep;
 use std::ops::Range;
+
+/// Which way through the history: back to the state before a change, or forward again to the state an undo left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UndoStep {
+    Undo,
+    Redo,
+}
 
 /// Steps kept per field.
 const LIMIT: usize = 100;
@@ -65,10 +71,10 @@ impl History {
     }
 
     /// Whether there is a step to go back (`Undo`) or forward again (`Redo`).
-    pub(crate) fn can(&self, step: HistoryStep) -> bool {
+    pub(crate) fn can(&self, step: UndoStep) -> bool {
         match step {
-            HistoryStep::Undo => !self.undo.is_empty(),
-            HistoryStep::Redo => !self.redo.is_empty(),
+            UndoStep::Undo => !self.undo.is_empty(),
+            UndoStep::Redo => !self.redo.is_empty(),
         }
     }
 

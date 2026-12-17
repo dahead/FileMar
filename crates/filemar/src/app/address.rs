@@ -10,8 +10,8 @@ use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::nav::NavAction;
 use crate::nav::picker::{self, OpenPicker, Subfolders};
-use crate::widgets::InputEvent;
 use crate::widgets::menu::{MenuEntry, MenuSize};
+use crate::widgets::{ForwardedKey, InputEvent};
 use filemar_core::step::Step;
 use filemar_fs::listing::Hidden;
 use filemar_fs::path::Place;
@@ -31,11 +31,9 @@ impl Navigator {
         let Some(edit) = self.bar.edit_mut() else { return };
         match e {
             InputEvent::Changed => self.update_completion(wcx),
-            InputEvent::Key(filemar_core::keys::Key::ArrowDown | filemar_core::keys::Key::ArrowUp) => {
-                let down = matches!(e, InputEvent::Key(filemar_core::keys::Key::ArrowDown));
-                edit.completion.step(if down { Step::Next } else { Step::Previous })
-            }
-            InputEvent::Key(filemar_core::keys::Key::Tab) => {
+            InputEvent::Key(ForwardedKey::Down) => edit.completion.step(Step::Next),
+            InputEvent::Key(ForwardedKey::Up) => edit.completion.step(Step::Previous),
+            InputEvent::Key(ForwardedKey::Tab) => {
                 // Takes the chosen folder and goes on with its subfolders; without a suggestion Tab moves on to
                 // the next pane.
                 if let Some(chosen) = edit.completion.chosen() {

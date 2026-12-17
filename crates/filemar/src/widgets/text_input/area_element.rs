@@ -1,12 +1,12 @@
 //! The lines of a multi-line [`TextInput`] ([`TextInput::multiline`]), for lists with one entry per line (exclude
 //! patterns): every line shaped, the selection across lines, the caret, and the field scrolled so the caret stays in
-//! view – sideways together, vertically with the overlay scroll bar ([`crate::widgets::scroll`]).
+//! view – sideways together, vertically with the host's overlay scroll bar.
 
 use super::area::{Revealed, shape};
+use super::host::{FieldColors, host};
 use super::input::TextInput;
 use super::lines::row_of;
-use super::painted::{CARET, scroll_for};
-use filemar_ui_base::theme::Palette;
+use super::painted::{CARET, scroll_for, scrolled_into_view};
 use gpui::{
     App, Bounds, ContentMask, Element, ElementId, ElementInputHandler, Entity, GlobalElementId, Hsla, LayoutId,
     PaintQuad, Pixels, Point, ShapedLine, Style, TextRun, UnderlineStyle, Window, fill, point, px, relative, size,
@@ -33,7 +33,7 @@ fn runs_for(range: &Range<usize>, marked: Option<&Range<usize>>, run: TextRun) -
 /// The lines of a multi-line field; the owner puts it in a scroll container tracked by the field's handle.
 pub(crate) struct AreaElement {
     pub(crate) input: Entity<TextInput>,
-    pub(crate) palette: &'static Palette,
+    pub(crate) colors: FieldColors,
 }
 
 pub(crate) struct AreaPrepaint {
@@ -96,12 +96,12 @@ impl Element for AreaElement {
             return AreaPrepaint { origin: bounds.origin, lines: Vec::new(), selection: Vec::new(), cursor: None };
         };
         let content = input.buffer.text();
-        let p = self.palette;
+        let colors = self.colors;
         let style = window.text_style();
         let lh = window.line_height();
         let empty = content.is_empty();
         let (text, color): (&str, Hsla) =
-            if empty { (input.placeholder.as_ref(), p.text_tertiary.into()) } else { (content, style.color) };
+            if empty { (input.placeholder.as_ref(), colors.placeholder) } else { (content, style.color) };
         let run =
             TextRun { len: 0, font: style.font(), color, background_color: None, underline: None, strikethrough: None };
         let marked = input.buffer.marked().filter(|_| !empty);
@@ -136,7 +136,6 @@ impl Element for AreaElement {
         let sel = &input.buffer.selected();
         let mut selection = Vec::new();
         if !empty && !sel.is_empty() {
-            let tint = p.selection_tint();
             // A selected line break shows as a narrow block after the line's end.
             let line_break = lh * 0.3;
             for (i, (range, line)) in ranges.iter().zip(&lines).enumerate() {
@@ -146,18 +145,19 @@ impl Element for AreaElement {
                 let a = line.x_for_index(sel.start.max(range.start) - range.start);
                 let b = line.x_for_index(sel.end.min(range.end) - range.start)
                     + if sel.end > range.end { line_break } else { px(0.) };
-                selection.push(fill(Bounds::from_corners(point(left + a, top(i)), point(left + b, top(i + 1))), tint));
+                let rect = Bounds::from_corners(point(left + a, top(i)), point(left + b, top(i + 1)));
+                selection.push(fill(rect, colors.selection));
             }
         }
         let cursor = (empty || sel.is_empty())
-            .then(|| fill(Bounds::new(point(left + caret_x, top(row)), size(px(CARET), lh)), p.text));
+            .then(|| fill(Bounds::new(point(left + caret_x, top(row)), size(px(CARET), lh)), colors.caret));
         let view = area.scroll().bounds();
         let wanted = Revealed { caret: c, len: content.len() };
         let reveal = focused && area.revealed() != Some(wanted) && view.size.height > px(0.);
         let mut scrolled = false;
         if reveal {
             let offset = area.scroll().offset();
-            let y = crate::widgets::focus::scrolled_into_view(
+            let y = scrolled_into_view(
                 f32::from(offset.y),
                 f32::from(top(row) - view.top()),
                 f32::from(lh),
@@ -172,16 +172,19 @@ impl Element for AreaElement {
         if input.painted.scroll_x() != scroll || input.painted.was_focused() != focused || reveal {
             // The whole field, not its long content, is what a dialog scrolls into view.
             let target = if view.size.height > px(0.) { view } else { bounds };
-            self.input.update(cx, |input, _| {
+            let revealed = self.input.update(cx, |input, _| {
                 let (_, painted, shape) = input.parts_mut();
-                painted.update(scroll, focused, target, window);
                 if reveal && let Some(area) = shape.area_mut() {
                     area.set_revealed(wanted);
                 }
+                painted.update(scroll, focused, window)
             });
+            if revealed && let Some(host) = host(cx) {
+                host.reveal(target, window);
+            }
         }
         if scrolled {
-            filemar_ui_base::anim::request_frame(window, cx);
+            window.request_animation_frame();
         }
         AreaPrepaint { origin: point(left, bounds.top()), lines, selection, cursor }
     }

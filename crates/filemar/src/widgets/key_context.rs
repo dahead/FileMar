@@ -33,7 +33,7 @@ impl KeyContext {
             KeyContext::JobsView => "JobsView",
             KeyContext::Terminal => "Terminal",
             KeyContext::Menu => "Menu",
-            KeyContext::TextInput => "TextInput",
+            KeyContext::TextInput => super::text_input::KEY_CONTEXT,
             KeyContext::Dialog => "Dialog",
             KeyContext::Button => "Button",
             KeyContext::Toggle => "Toggle",

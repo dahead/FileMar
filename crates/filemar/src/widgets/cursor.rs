@@ -2,6 +2,7 @@
 //! page list): Up / Down move one row, Page Up / Page Down one page, Home / End to the first / last row, the same
 //! way everywhere. A widget turns its key into a [`Move`] and asks [`target`] for the new row.
 
+use super::ForwardedKey;
 use filemar_core::keys::Key;
 use filemar_ui_base::keys::Pressed;
 use gpui::{Keystroke, Pixels};
@@ -28,6 +29,17 @@ impl Move {
             Some(Key::Home) => Move::First,
             Some(Key::End) => Move::Last,
             _ => return None,
+        })
+    }
+
+    /// The move of a key a text field passed on (Up, Page Down, …); `None` for Tab.
+    pub(crate) fn of_forwarded(key: ForwardedKey) -> Option<Move> {
+        Some(match key {
+            ForwardedKey::Up => Move::Prev,
+            ForwardedKey::Down => Move::Next,
+            ForwardedKey::PageUp => Move::PagePrev,
+            ForwardedKey::PageDown => Move::PageNext,
+            ForwardedKey::Tab => return None,
         })
     }
 

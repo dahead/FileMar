@@ -10,8 +10,7 @@ use super::search_ui;
 use crate::commands::Cmd;
 use crate::find::FindUi;
 use crate::list::Scope;
-use crate::widgets::InputEvent;
-use filemar_core::keys::Key;
+use crate::widgets::{ForwardedKey, InputEvent};
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
 use gpui::{App, Context, Window};
@@ -96,9 +95,9 @@ impl SearchUi {
                     wcx.request(WindowRequest::FocusList);
                 }
             }
-            InputEvent::Key(Key::ArrowDown) => list.update(wcx.cx, |l, cx| l.focus_items(wcx.window, cx)),
+            InputEvent::Key(ForwardedKey::Down) => list.update(wcx.cx, |l, cx| l.focus_items(wcx.window, cx)),
             // Tab leaves the field for the next pane, as it leaves the address bar.
-            InputEvent::Key(Key::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
+            InputEvent::Key(ForwardedKey::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
             InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
             InputEvent::Key(_) | InputEvent::Paste | InputEvent::Blur => {}
         }
@@ -123,11 +122,11 @@ impl SearchUi {
                 pane.update(wcx.cx, |p, cx| p.set_find_text("", cx));
             }
             InputEvent::Cancel => wcx.request(WindowRequest::FocusList),
-            InputEvent::Submit | InputEvent::Key(Key::ArrowDown) => {
+            InputEvent::Submit | InputEvent::Key(ForwardedKey::Down) => {
                 list.update(wcx.cx, |l, cx| l.focus_items(wcx.window, cx))
             }
             // Tab leaves the field for the next pane, as it leaves the address bar.
-            InputEvent::Key(Key::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
+            InputEvent::Key(ForwardedKey::Tab) => wcx.request(WindowRequest::CycleFocus(Step::Next)),
             InputEvent::BackTab => wcx.request(WindowRequest::CycleFocus(Step::Previous)),
             InputEvent::Key(_) | InputEvent::Paste | InputEvent::Blur => {}
         }

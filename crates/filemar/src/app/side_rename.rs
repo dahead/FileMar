@@ -11,7 +11,7 @@ use super::nav_pane::NavPane;
 use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::sidebar::{Row, RowKind, Section};
-use crate::widgets::{self, InputEvent, TextInput};
+use crate::widgets::{self, InputEvent, NameField};
 use filemar_core::tags::TagNameProblem;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::{FileName, ItemPath, LocalPath, NameProblem, NameShape, Place};
@@ -22,8 +22,8 @@ use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, App, AppContext as _, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
+    AnyElement, App, Focusable as _, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div, px,
 };
 use std::path::Path;
 
@@ -66,7 +66,7 @@ pub(super) struct SideRename {
     row: RowKind,
     target: Target,
     original: String,
-    input: Entity<TextInput>,
+    field: NameField,
     /// Why the typed name cannot be used.
     problem: Option<RenameProblem>,
     /// The field had the keyboard (losing it afterwards renames).
@@ -119,7 +119,7 @@ impl NavPane {
     /// Rename while a row is renamed: the field selects the next part of the name. False while none is.
     pub(super) fn next_name_part(&self, cx: &mut App) -> bool {
         let Some(r) = &self.side_rename else { return false };
-        r.input.update(cx, |input, cx| input.next_name_part(cx));
+        r.field.next_part(cx);
         true
     }
 
@@ -146,11 +146,8 @@ impl NavPane {
         // A file's name is selected without its extension, like in the list; tags and searches have none.
         let shape = if matches!(target, Target::Item(_)) && row.is_file() { NameShape::File } else { NameShape::Whole };
         let window = &mut *wcx.window;
-        let input = wcx.cx.new(|cx| {
-            let mut input = TextInput::new(window, cx);
-            input.set_name(original.clone(), shape, cx);
-            input
-        });
+        let field = NameField::new(original.clone(), shape, window, wcx.cx);
+        let input = field.input().clone();
         let sub = wcx.cx.subscribe_in(&input, wcx.window, |root, _, e: &InputEvent, window, cx| {
             root.with_part(nav_pane::at, window, cx, |pane, wcx| match e {
                 InputEvent::Submit => pane.finish_rename(true, wcx),
@@ -183,7 +180,7 @@ impl NavPane {
             row: row.kind.clone(),
             target,
             original,
-            input,
+            field,
             problem: None,
             focused: false,
             _sub: sub,
@@ -193,7 +190,7 @@ impl NavPane {
 
     fn check_rename(&mut self, wcx: &mut WinCx<'_, '_>) {
         let Some(r) = &self.side_rename else { return };
-        let text = r.input.read(wcx.cx).text();
+        let text = r.field.input().read(wcx.cx).text();
         let settings = SettingsStore::read(wcx.cx);
         let problem = match &r.target {
             Target::Item(_) => {
@@ -223,7 +220,7 @@ impl NavPane {
         }
         let Some(r) = self.side_rename.take() else { return };
         if commit {
-            let text = r.input.read(wcx.cx).text().to_owned();
+            let text = r.field.input().read(wcx.cx).text().to_owned();
             apply_rename(r.target, &r.original, &text, wcx);
         }
         wcx.window.focus(self.sidebar_focus(), wcx.cx);
@@ -234,7 +231,7 @@ impl NavPane {
     fn rename_left(&mut self, wcx: &mut WinCx<'_, '_>) {
         let Some(r) = self.side_rename.take() else { return };
         if r.problem.is_none() {
-            let text = r.input.read(wcx.cx).text().to_owned();
+            let text = r.field.input().read(wcx.cx).text().to_owned();
             apply_rename(r.target, &r.original, &text, wcx);
         }
         wcx.request(WindowRequest::Notify);
@@ -266,7 +263,7 @@ impl NavPane {
                 .into_any_element();
         };
         let height = (m::SIDEBAR_ROW_HEIGHT - 4.0) * zoom;
-        let field = widgets::text_field(&r.input, p, window, cx).flex_1().min_w_0().h(px(height)).px(px(4.0));
+        let field = widgets::text_field(r.field.input(), p, window, cx).flex_1().min_w_0().h(px(height)).px(px(4.0));
         let problem = r.problem.map(|problem| {
             let tip = div()
                 .absolute()

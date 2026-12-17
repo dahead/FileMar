@@ -2,9 +2,8 @@
 //! change keeps the selection and the history consistent with the text; the field ([`super::TextInput`]) emits and
 //! redraws after it.
 
-use super::history::{Edit, History, Snapshot};
+use super::history::{Edit, History, Snapshot, UndoStep};
 use super::selection::Selection;
-use filemar_core::undo::HistoryStep;
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -167,11 +166,11 @@ impl EditBuffer {
 
     /// Ctrl+Z (undo: back to the state before the last step) or Ctrl+Y, Ctrl+Shift+Z (redo: forward again); false
     /// when there was none.
-    pub(super) fn undo(&mut self, step: HistoryStep) -> bool {
+    pub(super) fn undo(&mut self, step: UndoStep) -> bool {
         let current = self.snapshot();
         let target = match step {
-            HistoryStep::Undo => self.history.undo(current),
-            HistoryStep::Redo => self.history.redo(current),
+            UndoStep::Undo => self.history.undo(current),
+            UndoStep::Redo => self.history.redo(current),
         };
         let Some(Snapshot { text, selected }) = target else { return false };
         self.text = text;
@@ -181,7 +180,7 @@ impl EditBuffer {
     }
 
     /// Whether [`Self::undo`] with `step` would change the field.
-    pub(super) fn can_undo(&self, step: HistoryStep) -> bool {
+    pub(super) fn can_undo(&self, step: UndoStep) -> bool {
         self.history.can(step)
     }
 

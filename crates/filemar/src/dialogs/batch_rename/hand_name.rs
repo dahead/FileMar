@@ -3,15 +3,15 @@
 //! name, Esc drops it. The item then keeps that name while the recipe changes, until ↺ gives it back to the recipe.
 
 use super::dialog::BatchRename;
-use crate::widgets::{InputEvent, TextInput};
+use crate::widgets::{InputEvent, NameField, TextInput};
 use filemar_fs::path::NameShape;
 use filemar_fs::rename::{NameChoice, NameOrigin};
-use gpui::{AppContext as _, Context, Entity, Subscription, Window};
+use gpui::{Context, Entity, Subscription, Window};
 
 /// The field open in a row of the preview.
 pub(super) struct NameEdit {
     index: usize,
-    input: Entity<TextInput>,
+    field: NameField,
     _sub: Subscription,
 }
 
@@ -21,7 +21,7 @@ impl NameEdit {
     }
 
     pub(super) fn input(&self) -> &Entity<TextInput> {
-        &self.input
+        self.field.input()
     }
 }
 
@@ -44,8 +44,8 @@ impl BatchRename {
         }
         let (Some(item), Some(preview)) = (self.plan().item(index), self.plan().previews().get(index)) else { return };
         let (name, shape) = (preview.new.clone(), NameShape::of(item.source.kind));
-        let input = cx.new(|cx| TextInput::new(window, cx));
-        input.update(cx, |i, cx| i.set_name(name, shape, cx));
+        let field = NameField::new(name, shape, window, cx);
+        let input = field.input().clone();
         let sub = cx.subscribe_in(&input, window, |this, _, e: &InputEvent, window, cx| match e {
             InputEvent::Submit => this.end_edit(EditEnd::Submit, window, cx),
             InputEvent::Cancel => this.end_edit(EditEnd::Cancel, window, cx),
@@ -55,21 +55,21 @@ impl BatchRename {
         });
         TextInput::focus(&input, window, cx);
         self.set_selected(index);
-        *self.name_edit_mut() = Some(NameEdit { index, input, _sub: sub });
+        *self.name_edit_mut() = Some(NameEdit { index, field, _sub: sub });
         cx.notify();
     }
 
     /// F2 while the field is open: selects the next part of the name.
     pub(super) fn next_name_part(&mut self, cx: &mut Context<Self>) {
         if let Some(edit) = self.name_edit() {
-            edit.input.update(cx, |i, cx| i.next_name_part(cx));
+            edit.field.next_part(cx);
         }
     }
 
     fn end_edit(&mut self, end: EditEnd, window: &mut Window, cx: &mut Context<Self>) {
         let Some(edit) = self.name_edit_mut().take() else { return };
         if end != EditEnd::Cancel {
-            let text = edit.input.read(cx).text().to_owned();
+            let text = edit.field.input().read(cx).text().to_owned();
             let preview = &self.plan().previews()[edit.index];
             // Enter on the name the recipe gave leaves the item with the recipe.
             if !(preview.origin == NameOrigin::Recipe && preview.new == text) {
