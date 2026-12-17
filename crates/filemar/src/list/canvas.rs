@@ -136,7 +136,7 @@ impl FileList {
         if let Some(item) = self.core.viewport_mut().scroll_mut().to_item.take()
             && let Some(row) = filemar_fs::listing::row_of(self.core.shown().view(), item)
         {
-            self.core.viewport_mut().scroll_mut().show(layout.item_rect(row), top);
+            self.core.viewport_mut().scroll_mut().show(layout.reveal_rect(row), top);
         }
         if self.core.viewport().scroll().offset != before && self.rename.is_open() {
             cx.notify(); // the rename field follows
@@ -148,8 +148,7 @@ impl FileList {
         let pointer = V2::from_point(window.mouse_position());
         self.core.pointer_mut().pos = pointer;
         if self.core.pointer().band.is_none() && !views.classic.header.is_busy() {
-            let vp = self.core.viewport();
-            let hovered = if over { vp.layout().hit(pointer - vp.origin(), n) } else { None };
+            let hovered = if over { self.core.viewport().grid_hit(pointer, n) } else { None };
             self.core.pointer_mut().hovered = hovered;
             if self.core.viewport().scroll().on_bar(pointer) || !self.core.viewport().body().contains(pointer) {
                 self.core.pointer_mut().hovered = None;
@@ -162,6 +161,7 @@ impl FileList {
             origin: self.core.viewport().origin(),
             viewport: Rect::from_min_size(self.core.viewport().scroll().offset, area.size()),
             clip: self.core.viewport().body(),
+            ground: self.core.palette().content,
         };
         let old_tip = self.core.pointer().tip.map(|t| t.1);
         self.core.pointer_mut().tip = None;

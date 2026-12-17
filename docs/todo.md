@@ -2,11 +2,6 @@
 
 Offene Vorhaben. Die Nummern bleiben fest: Erledigtes wird entfernt, die übrigen Punkte behalten ihre Nummer.
 
-## 1. Gruppieren in allen Standardansichten
-
-- **Mitlaufender Kopf** (zurückgestellt): eine Angabe der aktuellen Gruppe am oberen Rand, wenn der sichtbare Bereich
-  mitten in einer Gruppe beginnt.
-
 ## 2. Ansicht für Videoordner
 
 - **Hardware-Dekodierung:** auf beiden Systemen aus (Linux: ffmpeg in der bwrap-Sandbox der Thumbnailer, die die

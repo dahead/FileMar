@@ -187,7 +187,7 @@ impl Board {
         if let Some(item) = core.viewport_mut().scroll_mut().to_item.take()
             && let Some(row) = row_of(core.shown().view(), item)
         {
-            core.viewport_mut().scroll_mut().show(layout.item_rect(row), tm::BOARD_TITLE);
+            core.viewport_mut().scroll_mut().show(layout.reveal_rect(row), tm::BOARD_TITLE);
         }
         let origin = board.min - core.viewport().scroll().offset;
         core.viewport_mut().set_origin(origin);
@@ -198,10 +198,10 @@ impl Board {
         if core.pointer().band.is_none() {
             let on = over && body.contains(pointer) && !core.viewport().scroll().on_bar(pointer);
             let on = on && !self.on_divider(pointer);
-            core.pointer_mut().hovered = if on { layout.hit(pointer - core.viewport().origin(), n) } else { None };
+            core.pointer_mut().hovered = if on { core.viewport().grid_hit(pointer, n) } else { None };
         }
         let viewport = Rect::from_min_size(core.viewport().scroll().offset, board.size());
-        let frame = Frame { layout, origin: core.viewport().origin(), viewport, clip: body };
+        let frame = Frame { layout, origin: core.viewport().origin(), viewport, clip: body, ground: p.content };
         pt.rect(board, 0.0, p.content);
         // The focus ring shows where the keyboard is: on the board or on the map.
         let keyboard = core.viewport().keyboard_focus();

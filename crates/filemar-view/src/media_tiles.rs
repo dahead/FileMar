@@ -118,7 +118,7 @@ pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Point
     if let Some(item) = core.viewport_mut().scroll_mut().to_item.take()
         && let Some(row) = row_of(core.shown().view(), item)
     {
-        core.viewport_mut().scroll_mut().show(layout.item_rect(row), 0.0);
+        core.viewport_mut().scroll_mut().show(layout.reveal_rect(row), 0.0);
     }
     let origin = area.min - core.viewport().scroll().offset;
     core.viewport_mut().set_origin(origin);
@@ -127,11 +127,11 @@ pub fn lay_out(vcx: &mut ViewMut<'_>, area: Rect, layout: Layout, pointer: Point
     core.pointer_mut().pos = pointer.at;
     if core.pointer().band.is_none() {
         let on = pointer.over && area.contains(pointer.at) && !core.viewport().scroll().on_bar(pointer.at);
-        core.pointer_mut().hovered = if on { layout.hit(pointer.at - origin, n) } else { None };
+        core.pointer_mut().hovered = if on { core.viewport().grid_hit(pointer.at, n) } else { None };
         core.pointer_mut().group = if pointer.over { core.group_hit(pointer.at) } else { None };
     }
     let viewport = Rect::from_min_size(core.viewport().scroll().offset, area.size());
-    Frame { layout, origin, viewport, clip: area }
+    Frame { layout, origin, viewport, clip: area, ground: core.palette().content }
 }
 
 /// What fills a tile: an image and its size in pixels.

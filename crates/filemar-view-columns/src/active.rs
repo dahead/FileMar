@@ -88,7 +88,7 @@ impl ActiveColumn {
         if let Some(item) = core.viewport_mut().scroll_mut().to_item.take()
             && let Some(row) = row_of(core.shown().view(), item)
         {
-            core.viewport_mut().scroll_mut().show(layout.item_rect(row), top);
+            core.viewport_mut().scroll_mut().show(layout.reveal_rect(row), top);
         }
         let origin = whole.min - core.viewport().scroll().offset;
         core.viewport_mut().set_origin(origin);
@@ -96,11 +96,11 @@ impl ActiveColumn {
         core.viewport_mut().set_body(body);
         if core.pointer().band.is_none() {
             let on = over && body.contains(pointer) && !core.viewport().scroll().on_bar(pointer);
-            core.pointer_mut().hovered = if on { layout.hit(pointer - origin, n) } else { None };
+            core.pointer_mut().hovered = if on { core.viewport().grid_hit(pointer, n) } else { None };
             core.pointer_mut().group = if over { core.group_hit(pointer) } else { None };
         }
         let viewport = Rect::from_min_size(core.viewport().scroll().offset, body.size());
-        let frame = Frame { layout, origin, viewport, clip: body };
+        let frame = Frame { layout, origin, viewport, clip: body, ground: tc::active_ground(p) };
         pt.rect(body, 0.0, tc::active_ground(p));
         pt.rect(Rect::from_min_max(v2(whole.right(), column.top()), column.max), 0.0, p.divider);
         let style = RowsStyle { icon, stripes: false };

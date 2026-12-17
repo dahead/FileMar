@@ -18,7 +18,7 @@ use filemar_fs::listing::{Hidden, Row};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::layout::{GroupIx, GroupStarts, Layout};
+use filemar_view::layout::{GroupIx, GroupStarts, Layout, PlacedHead};
 use filemar_view::rows::{GroupAction, GroupFold, GroupHead, HeadActions};
 use filemar_view::scan_job::{Feed, OfRun, ScanJob};
 use filemar_view::scroll::ScrollState;
@@ -124,13 +124,21 @@ impl SideColumn {
         matches!(self.state, SideState::Ready(_)) && self.body.contains(p) && !self.scroll.on_bar(p)
     }
 
-    /// The row under window point `p`, not on the scroll bar.
+    /// The column's body in content coordinates in the last paint: the part of its rows in view.
+    pub(crate) fn seen(&self) -> Rect {
+        self.body.translate(V2::ZERO - self.origin())
+    }
+
+    /// The row under window point `p`, not on the scroll bar nor under the pinned group head.
     pub(crate) fn row_at(&self, p: V2) -> Option<usize> {
         if !self.on_rows(p) {
             return None;
         }
-        let n = self.rows.items().len();
-        self.layout.hit(p - self.origin(), n).map(Row::as_usize).filter(|&row| row < n)
+        let (n, at) = (self.rows.items().len(), p - self.origin());
+        if self.layout.on_pinned_head(at, self.seen(), n) {
+            return None;
+        }
+        self.layout.hit(at, n).map(Row::as_usize).filter(|&row| row < n)
     }
 
     /// The group whose head's fold button is under window point `p`.
@@ -139,22 +147,24 @@ impl SideColumn {
             return None;
         }
         let n = self.rows.items().len();
-        let group = self.layout.group_at(p - self.origin(), n)?;
-        let action = self.head(group).action_at(p);
-        (action == Some(GroupAction::ToggleCollapsed)).then_some(group)
+        let placed = self.layout.head_at(p - self.origin(), self.seen(), n)?;
+        let action = self.head(placed).action_at(p);
+        (action == Some(GroupAction::ToggleCollapsed)).then_some(placed.group)
     }
 
-    /// The head of group `group` on screen, in the last paint's layout: it offers only folding, as the column's
-    /// rows select nothing.
-    pub(crate) fn head(&self, group: GroupIx) -> GroupHead {
+    /// The head `placed` (content coordinates, in the last paint's layout) on screen: it offers only folding, as
+    /// the column's rows select nothing.
+    pub(crate) fn head(&self, placed: PlacedHead) -> GroupHead {
         let n = self.rows.items().len();
-        let fold = GroupFold::of(self.rows.starts().rows(group, n));
-        GroupHead::new(self.layout.group_head(group, n).translate(self.origin()), fold, HeadActions::FoldOnly)
+        let fold = GroupFold::of(self.rows.starts().rows(placed.group, n));
+        GroupHead::new(placed.translate(self.origin()), fold, HeadActions::FoldOnly)
     }
 
     /// Collapses group `group` or shows its items again.
     pub(crate) fn toggle_group(&mut self, group: GroupIx) {
         if let Some(label) = self.rows.label(group) {
+            // A head collapsed while pinned stays in view: it keeps its place in the content, above the rows.
+            self.scroll.show(self.layout.group_head(group, self.rows.items().len()), 0.0);
             self.collapsed.toggle(label);
             self.arrange();
         }

@@ -123,9 +123,25 @@ impl Viewport {
         self.grid_hit(p, len)
     }
 
-    /// The row of the list's grid (of `len` rows) at window point `p`.
+    /// The row of the list's grid (of `len` rows) at window point `p`; none under the pinned group head, which
+    /// covers the rows there.
     pub fn grid_hit(&self, p: V2, len: usize) -> Option<Row> {
-        self.layout.hit(self.to_content(p), len)
+        let at = self.to_content(p);
+        if self.layout.on_pinned_head(at, self.seen(), len) {
+            return None;
+        }
+        self.layout.hit(at, len)
+    }
+
+    /// Scrolls the least needed to show `r` (content coordinates) in the body, below the sticky header.
+    pub fn reveal(&mut self, r: Rect) {
+        let top = self.seen().top() - self.scroll.offset.y;
+        self.scroll.show(r, top);
+    }
+
+    /// The body in content coordinates in the last paint: the visible part without the sticky header.
+    pub fn seen(&self) -> Rect {
+        self.body.translate(V2::ZERO - self.origin)
     }
 
     /// Window position of the grid's top left corner (with the details' header) in the last paint.

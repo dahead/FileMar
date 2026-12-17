@@ -17,7 +17,7 @@ use filemar_ui_base::anim::Anim;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::layout::{GroupIx, Layout};
+use filemar_view::layout::Layout;
 use filemar_view::marks;
 use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
 use filemar_view::rows::{GroupAction, HeadText, listing_label};
@@ -255,7 +255,7 @@ impl SideColumn {
         if std::mem::take(&mut self.reveal)
             && let Some(at) = self.marked
         {
-            self.scroll.show(self.layout.item_rect(Row::new(at)), 0.0);
+            self.scroll.show(self.layout.reveal_rect(Row::new(at)), 0.0);
         }
         let origin = self.origin();
         let visible = self.layout.visible(Rect::from_min_size(self.scroll.offset, body.size()), n);
@@ -311,19 +311,21 @@ impl SideColumn {
 }
 
 impl SideColumn {
-    /// Paints the heads of the groups beside the `visible` rows; `hovered` names the fold button under the pointer.
+    /// Paints the heads of the groups beside the `visible` rows, the pinned one over them; `hovered` names the fold
+    /// button under the pointer.
     fn paint_heads(&self, pt: &mut Painter, ic: &mut IconCtx, visible: Rows, hovered: Option<SideSpot>) {
         let SideState::Ready(side) = &self.state else { return };
-        let Some((first, last)) = self.rows.starts().beside(visible) else { return };
+        let n = self.rows.items().len();
         let mut label = String::new();
-        for (g, head) in self.rows.heads().iter().enumerate().take(last.as_usize() + 1).skip(first.as_usize()) {
-            let group = GroupIx::new(g);
+        for placed in self.layout.heads_beside(visible, self.seen(), n) {
+            let group = placed.group;
+            let Some(head) = self.rows.heads().get(group.as_usize()) else { continue };
             label.clear();
             listing_label(side.listing(), head.label, &mut *ic.icons, &mut label);
             // Side columns are not grouped by tags or duplicates: no tag colors, and every head shows its count.
             let text = HeadText { label: &label, count: Some(head.rows), tag: None };
             let over = (hovered == Some(SideSpot::Fold(group))).then_some(GroupAction::ToggleCollapsed);
-            self.head(group).paint(pt, &text, over, ic.palette);
+            self.head(placed).paint(pt, &text, over, ic.palette, ic.palette.content);
         }
     }
 }

@@ -31,6 +31,7 @@ use filemar_fs::listing::{self, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::metrics as m;
+use gpui::Rgba;
 
 /// Where the content is on screen in this paint.
 #[derive(Clone)]
@@ -42,11 +43,18 @@ pub struct Frame {
     pub viewport: Rect,
     /// Visible part on screen, without the sticky header.
     pub clip: Rect,
+    /// The color the items lie on: a pinned group head covers the rows under it with it.
+    pub ground: Rgba,
 }
 
 impl Frame {
     pub fn screen_rect(&self, r: Rect) -> Rect {
         r.translate(self.origin)
+    }
+
+    /// The visible part without the sticky header, in content coordinates.
+    pub fn seen(&self) -> Rect {
+        self.clip.translate(V2::ZERO - self.origin)
     }
 }
 

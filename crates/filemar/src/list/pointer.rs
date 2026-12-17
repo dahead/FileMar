@@ -211,6 +211,9 @@ impl FileList {
                 let sel = self.core.sel();
                 let selected = rows.items(view).iter().copied().filter(|&item| sel.is_selected(item)).collect();
                 let stamp = self.core.content().index_stamp();
+                // A head collapsed while pinned stays in view: it keeps its place in the content, above the rows.
+                let head = self.core.viewport().layout().group_head(hit.group, view.len());
+                self.core.viewport_mut().reveal(head);
                 let returning = self.grouping.toggle_collapsed(hit.group, selected, stamp);
                 // The head under the pointer is found again in the next paint's layout.
                 self.core.pointer_mut().group = None;

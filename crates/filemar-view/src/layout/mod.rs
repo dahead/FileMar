@@ -4,7 +4,9 @@
 //! Grouped ("Group by"), every layout leaves room for a head before each group ([`Layout::group_head`]): above the
 //! group's first row in the details, above a new line of cells in a grid, above the group's block of columns in the
 //! list view. Only the groups' first rows are kept (and the lines before each group where rows wrap), and a row's
-//! position adds the heads above it (a binary search).
+//! position adds the heads above it (a binary search). The head of the group the visible area begins in stays at
+//! the area's leading edge while its group scrolls past ([`Layout::pinned_head`]): at the top in the views that
+//! scroll down, until the next group's head pushes it out; at the left in the list view, which scrolls sideways.
 
 mod groups;
 
@@ -17,6 +19,30 @@ use groups::Toward;
 
 /// Height of a group's head.
 pub const GROUP_HEAD: f32 = 34.0;
+
+/// Where a group's head is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeadPin {
+    /// At its place before the group's first row.
+    InPlace,
+    /// Held at the leading edge of the visible area while its group scrolls past, over the rows there.
+    Pinned,
+}
+
+/// A group's head where it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlacedHead {
+    pub group: GroupIx,
+    pub rect: Rect,
+    pub pin: HeadPin,
+}
+
+impl PlacedHead {
+    /// The head moved by `d` (content to window coordinates).
+    pub fn translate(self, d: V2) -> PlacedHead {
+        PlacedHead { rect: self.rect.translate(d), ..self }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub enum Layout {
@@ -82,6 +108,65 @@ impl Layout {
                 Rect::from_min_size(v2(margin, y), v2(cols as f32 * (cell.x + gap) - gap, GROUP_HEAD))
             }
         }
+    }
+
+    /// The head of the group the visible area `seen` (content coordinates, without a sticky column header) begins
+    /// in, held at the area's leading edge while the group scrolls past, in an order of `n` rows: below the top edge
+    /// where the rows scroll down, pushed up by the next group's head; from the left edge to the end of the group's
+    /// columns in the list view. `None`: not grouped, or the head is at its place in view.
+    pub fn pinned_head(&self, seen: Rect, n: usize) -> Option<PlacedHead> {
+        let g = match *self {
+            Layout::Details { row_h, top, ref groups, .. } => Self::details_group(seen.top(), row_h, top, groups)?.0,
+            Layout::Grid { cell, ref groups, margin, gap, .. } => {
+                groups.0.line_at(seen.top() - margin, GROUP_HEAD, cell.y + gap, n).0.group()?
+            }
+            Layout::List { col_w, ref groups, .. } => {
+                let g = groups.0.line_at(seen.left() - M, 0.0, col_w, n).0.group()?;
+                let head = self.group_head(g, n);
+                let rect = Rect::from_min_max(v2(seen.left(), head.top()), head.max);
+                return (head.left() < seen.left() && rect.is_positive()).then_some(PlacedHead {
+                    group: g,
+                    rect,
+                    pin: HeadPin::Pinned,
+                });
+            }
+        };
+        let head = self.group_head(g, n);
+        if head.top() >= seen.top() {
+            return None;
+        }
+        let next = g.as_usize() + 1;
+        let pushed = (next < self.groups().len()).then(|| self.group_head(GroupIx::new(next), n).top() - GROUP_HEAD);
+        let y = pushed.map_or(seen.top(), |pushed| pushed.min(seen.top()));
+        Some(PlacedHead { group: g, rect: head.translate(v2(0.0, y - head.top())), pin: HeadPin::Pinned })
+    }
+
+    /// The heads to draw beside `rows` with `seen` visible, in an order of `n` rows: those at their place, then the
+    /// pinned one, which takes the place of its group's head and lies over the others.
+    pub fn heads_beside(&self, rows: Rows, seen: Rect, n: usize) -> impl Iterator<Item = PlacedHead> + '_ {
+        let pinned = self.pinned_head(seen, n);
+        let skipped = pinned.map(|head| head.group);
+        let range = self.groups().beside(rows).map_or(0..0, |(first, last)| first.as_usize()..last.as_usize() + 1);
+        let in_place = range.map(GroupIx::new).filter(move |&g| Some(g) != skipped).map(move |group| PlacedHead {
+            group,
+            rect: self.group_head(group, n),
+            pin: HeadPin::InPlace,
+        });
+        in_place.chain(pinned)
+    }
+
+    /// The head at `p` with `seen` visible, in an order of `n` rows: the pinned head over the others.
+    pub fn head_at(&self, p: V2, seen: Rect, n: usize) -> Option<PlacedHead> {
+        if let Some(pinned) = self.pinned_head(seen, n).filter(|head| head.rect.contains(p)) {
+            return Some(pinned);
+        }
+        let group = self.group_at(p, n)?;
+        Some(PlacedHead { group, rect: self.group_head(group, n), pin: HeadPin::InPlace })
+    }
+
+    /// Whether `p` lies on the pinned head with `seen` visible: the rows under it are covered.
+    pub fn on_pinned_head(&self, p: V2, seen: Rect, n: usize) -> bool {
+        self.pinned_head(seen, n).is_some_and(|head| head.rect.contains(p))
     }
 
     /// The group whose head is at `p`, in an order of `n` rows.
@@ -195,6 +280,17 @@ impl Layout {
                 Rect::from_min_size(v2(margin + place.slot as f32 * (cell.x + gap), y), cell)
             }
         }
+    }
+
+    /// What has to be in view for row `row` to be seen: its rectangle, and where the rows scroll down in groups, the
+    /// room above it that the pinned head covers.
+    pub fn reveal_rect(&self, row: Row) -> Rect {
+        let rect = self.item_rect(row);
+        let pins_above = match self {
+            Layout::Details { .. } | Layout::Grid { .. } => !self.groups().is_empty(),
+            Layout::List { .. } => false,
+        };
+        if pins_above { Rect::from_min_max(v2(rect.left(), rect.top() - GROUP_HEAD), rect.max) } else { rect }
     }
 
     /// Rows that may overlap `area` (a superset; check [`Self::item_rect`] for exact hits).

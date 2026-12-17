@@ -2,12 +2,12 @@
 //! color behind its dot for a tag's group), its item count small and gray, a line, and at the right the icons of
 //! what a click does with the group ([`GroupAction`]): collapsing it or showing it again, and inverting the
 //! selection of its items, where its rows select ([`HeadActions`]). [`GroupHead`] is one head on screen: it paints
-//! itself and answers which action is under the pointer. [`listing_label`] writes the text of a head that the listing
+//! itself (a pinned one on the rows' ground, which it covers) and answers which action is under the pointer. [`listing_label`] writes the text of a head that the listing
 //! alone names.
 
 use super::{Frame, RowsCx};
 use crate::core::ListCore;
-use crate::layout::GroupIx;
+use crate::layout::{GroupIx, HeadPin, PlacedHead};
 use crate::paint::IconCtx;
 use crate::view_host::ItemIcons;
 use filemar_fs::listing::{FileType, GroupLabel, Listing, Rows};
@@ -95,14 +95,15 @@ pub struct HeadText<'a> {
 /// A group's head on screen.
 pub struct GroupHead {
     rect: Rect,
+    pin: HeadPin,
     fold: GroupFold,
     actions: HeadActions,
 }
 
 impl GroupHead {
-    /// The head that fills `rect` (window coordinates) of a group folded as `fold`, with the buttons of `actions`.
-    pub fn new(rect: Rect, fold: GroupFold, actions: HeadActions) -> GroupHead {
-        GroupHead { rect, fold, actions }
+    /// The head `placed` (window coordinates) of a group folded as `fold`, with the buttons of `actions`.
+    pub fn new(placed: PlacedHead, fold: GroupFold, actions: HeadActions) -> GroupHead {
+        GroupHead { rect: placed.rect, pin: placed.pin, fold, actions }
     }
 
     fn middle(&self) -> f32 {
@@ -122,8 +123,20 @@ impl GroupHead {
         self.buttons().find(|(_, button)| button.contains(p)).map(|(action, _)| action)
     }
 
-    /// Paints the head; `hovered` is the action under the pointer.
-    pub fn paint(&self, painter: &mut Painter, text: &HeadText<'_>, hovered: Option<GroupAction>, p: &Palette) {
+    /// Paints the head; `hovered` is the action under the pointer, `ground` the color of the rows' ground, which a
+    /// pinned head covers the rows under it with.
+    pub fn paint(
+        &self,
+        painter: &mut Painter,
+        text: &HeadText<'_>,
+        hovered: Option<GroupAction>,
+        p: &Palette,
+        ground: Rgba,
+    ) {
+        match self.pin {
+            HeadPin::Pinned => painter.rect(self.rect, 0.0, ground),
+            HeadPin::InPlace => {}
+        }
         let y = self.middle();
         // Where the buttons begin: the text and the line end before it.
         let buttons_left = self.buttons().map(|(_, button)| button.left()).fold(self.rect.right(), f32::min);
@@ -192,32 +205,28 @@ impl ListCore {
         }
         let n = self.shown().view().len();
         let layout = vp.layout();
-        let group = layout.group_at(vp.to_content(p), n)?;
-        let fold = GroupFold::of(layout.groups().rows(group, n));
-        let head = GroupHead::new(layout.group_head(group, n).translate(vp.origin()), fold, HeadActions::FoldAndSelect);
-        head.action_at(p).map(|action| GroupHit { group, action })
+        let placed = layout.head_at(vp.to_content(p), vp.seen(), n)?;
+        let fold = GroupFold::of(layout.groups().rows(placed.group, n));
+        let head = GroupHead::new(placed.translate(vp.origin()), fold, HeadActions::FoldAndSelect);
+        head.action_at(p).map(|action| GroupHit { group: placed.group, action })
     }
 }
 
-/// Paints the heads of the groups beside the visible rows.
+/// Paints the heads of the groups beside the visible rows, the pinned one over them.
 pub(super) fn paint_heads(rcx: &mut RowsCx<'_, '_>, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx) {
     let (heads, starts) = (rcx.groups, frame.layout.groups());
     let core = &*rcx.vcx.core;
     let n = core.shown().view().len();
     let visible = frame.layout.visible(frame.viewport, n);
-    let Some((first, last)) = starts.beside(visible) else {
-        return;
-    };
     let hovered = core.pointer().group;
     let tag_colors = rcx.vcx.status().tag_colors;
     let mut label = String::new();
-    for (g, head) in heads.iter().enumerate().take(last.as_usize() + 1).skip(first.as_usize()) {
-        let group = GroupIx::new(g);
-        let rect = frame.screen_rect(frame.layout.group_head(group, n));
-        let clip = rect.intersect(frame.clip);
-        if !clip.is_positive() {
+    for placed in frame.layout.heads_beside(visible, frame.seen(), n) {
+        let (group, placed) = (placed.group, placed.translate(frame.origin));
+        let clip = placed.rect.intersect(frame.clip);
+        let Some(head) = heads.get(group.as_usize()).filter(|_| clip.is_positive()) else {
             continue;
-        }
+        };
         label.clear();
         rcx.facts.group_label(core, head.label, &mut *ic.icons, &mut label);
         let text = HeadText {
@@ -231,8 +240,8 @@ pub(super) fn paint_heads(rcx: &mut RowsCx<'_, '_>, painter: &mut Painter, frame
         };
         let hovered = hovered.filter(|hit| hit.group == group).map(|hit| hit.action);
         let fold = GroupFold::of(starts.rows(group, n));
-        let head = GroupHead::new(rect, fold, HeadActions::FoldAndSelect);
-        painter.clipped(clip, |pt| head.paint(pt, &text, hovered, ic.palette));
+        let head = GroupHead::new(placed, fold, HeadActions::FoldAndSelect);
+        painter.clipped(clip, |pt| head.paint(pt, &text, hovered, ic.palette, frame.ground));
     }
 }
 
