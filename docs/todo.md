@@ -89,10 +89,12 @@ maynard (dort committen, dann `make sync-maynard`). Reihenfolge:
    wenig, solange maynard keine Widget-Bibliothek für andere Programme sein soll; Slider und Zahlenfeld bräuchten
    statt `Bounded` einen allgemeinen Trait, das Dropdown bliebe ein filemar-Adapter über dem Menü.
 
-Vorlage, keine Abhängigkeit: gpui-kit von Longbridge (Apache-2.0, Herkunft beim Übernehmen nennen) mit
+Lösungen ansehen, eigene bauen: gpui-kit von Longbridge (Apache-2.0) zeigt, wie es gehen kann, mit
 `reveal_tab_focus` (Fokus per Tab ins Bild, Scroll-Bereiche von innen nach außen), `focus_trap` und
-`positioner`/`popup` (Platzierung am Anker, Umklappen am Fensterrand). Als Abhängigkeit passt es nicht: es braucht
-seine eigene GPUI von crates.io, sein `Root` als Fensterwurzel und sein Theme.
+`positioner`/`popup` (Platzierung am Anker, Umklappen am Fensterrand). Von dort wird kein Code kopiert; maynard bekommt
+eine eigene, schlanke Umsetzung (lehnt sie sich an einer Stelle eng an, nennt ein Kommentar die Herkunft). Weder als
+Abhängigkeit noch als Kopie passt gpui-kit: es braucht seine eigene GPUI von crates.io, sein `Root` als Fensterwurzel
+und sein Theme.
 
 Bleibt in filemar: die Dateiliste und ihre Ansichten (GPUI hat für die Mechanik schon `uniform_list`/`list`), Glyphen,
 Key-Kontexte, `FieldHost`, Umbenennfeld, Farbwahl, Modal- und Dialoggröße.
