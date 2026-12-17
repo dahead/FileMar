@@ -59,6 +59,10 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 wgpu = { workspace = true, features = ["webgl"] }
 
+# maynard: build.rs compiles the WGSL shaders to SPIR-V for Vulkan (same naga as wgpu's).
+[build-dependencies]
+naga = { version = "31.0.1", features = ["wgsl-in", "spv-out"] }
+
 [dev-dependencies]
 criterion.workspace = true
 gpui = { workspace = true, features = ["bench-support"] }

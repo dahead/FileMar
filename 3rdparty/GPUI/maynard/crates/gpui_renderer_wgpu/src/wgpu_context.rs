@@ -448,6 +448,17 @@ impl WgpuContext {
             );
         }
 
+        // maynard: Vulkan takes the SPIR-V that build.rs compiled instead of translating WGSL at
+        // every start (`shaders`). Only Vulkan: the precompiled shaders are SPIR-V, other backends
+        // get the WGSL.
+        if adapter.get_info().backend == wgpu::Backend::Vulkan
+            && adapter
+                .features()
+                .contains(wgpu::Features::PASSTHROUGH_SHADERS)
+        {
+            required_features |= wgpu::Features::PASSTHROUGH_SHADERS;
+        }
+
         let color_atlas_texture_format = Self::select_color_texture_format(adapter)?;
         let base_limits = if Self::requires_texture_instance_data(adapter) {
             wgpu::Limits::downlevel_webgl2_defaults()

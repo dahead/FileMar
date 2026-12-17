@@ -2949,6 +2949,7 @@ dependencies = [
  "itertools",
  "js-sys",
  "log",
+ "naga",
  "parking_lot",
  "profiling",
  "raw-window-handle",
