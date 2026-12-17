@@ -17,19 +17,32 @@ impl EntityInputHandler for TextInput {
     ) -> Option<String> {
         let text = self.parts().buffer.text();
         let range = utf16::bytes_in(text, &utf16::range_from_platform(&range));
-        actual.replace(utf16::range_to_platform(&utf16::range_of_bytes(text, &range)));
+        actual.replace(utf16::range_to_platform(&utf16::range_of_bytes(
+            text, &range,
+        )));
         Some(text[range].to_owned())
     }
 
-    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
         let buffer = self.parts().buffer;
-        let range = utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), &buffer.selected()));
-        Some(UTF16Selection { range, reversed: buffer.reversed() })
+        let range =
+            utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), &buffer.selected()));
+        Some(UTF16Selection {
+            range,
+            reversed: buffer.reversed(),
+        })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
         let buffer = self.parts().buffer;
-        buffer.marked().map(|r| utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), r)))
+        buffer
+            .marked()
+            .map(|r| utf16::range_to_platform(&utf16::range_of_bytes(buffer.text(), r)))
     }
 
     fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
@@ -73,7 +86,9 @@ impl EntityInputHandler for TextInput {
             .or(buffer.marked().cloned())
             .unwrap_or(buffer.selected());
         // The input method's caret counts in the composition (`text`), not in the whole field.
-        let caret = new_selected.as_ref().map(|r| utf16::bytes_in(text, &utf16::range_from_platform(r)));
+        let caret = new_selected
+            .as_ref()
+            .map(|r| utf16::bytes_in(text, &utf16::range_from_platform(r)));
         buffer.compose(range, text, caret);
         cx.notify();
     }
@@ -87,7 +102,9 @@ impl EntityInputHandler for TextInput {
     ) -> Option<Bounds<Pixels>> {
         let parts = self.parts();
         let range = utf16::bytes_in(parts.buffer.text(), &utf16::range_from_platform(&range));
-        parts.shape.bounds_for(parts.buffer, parts.painted, range, bounds, window)
+        parts
+            .shape
+            .bounds_for(parts.buffer, parts.painted, range, bounds, window)
     }
 
     fn character_index_for_point(
@@ -97,7 +114,9 @@ impl EntityInputHandler for TextInput {
         _: &mut Context<Self>,
     ) -> Option<usize> {
         let parts = self.parts();
-        let index = parts.shape.character_at(parts.buffer, parts.painted, p, window)?;
+        let index = parts
+            .shape
+            .character_at(parts.buffer, parts.painted, p, window)?;
         Some(Utf16Offset::of_byte(parts.buffer.text(), index).to_platform())
     }
 }

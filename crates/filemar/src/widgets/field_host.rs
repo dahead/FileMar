@@ -3,12 +3,12 @@
 //! the focus by keyboard into view inside a dialog's scroll area.
 
 use super::menu::{MenuEntry, MenuEvent, PopupMenu};
-use super::text_input::{FieldColors, FieldHost, FieldTexts, MenuClosed, MenuItem, OpenMenu};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed as _;
 use filemar_ui_base::theme;
 use gpui::{AnyElement, App, Bounds, Focusable as _, Pixels, ScrollHandle, Window};
+use gpui_text_input::{FieldColors, FieldHost, FieldTexts, MenuClosed, MenuItem, OpenMenu};
 
 /// The host of filemar's text fields.
 pub(crate) struct AppFields;

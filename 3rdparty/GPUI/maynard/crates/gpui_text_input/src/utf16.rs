@@ -20,7 +20,12 @@ impl Utf16Offset {
 
     /// Where byte offset `byte` of `text` lies (clamped to the text).
     pub(super) fn of_byte(text: &str, byte: usize) -> Utf16Offset {
-        Utf16Offset(text[..byte.min(text.len())].chars().map(char::len_utf16).sum())
+        Utf16Offset(
+            text[..byte.min(text.len())]
+                .chars()
+                .map(char::len_utf16)
+                .sum(),
+        )
     }
 
     /// The byte offset in `text` (its end when the position lies beyond it; a position inside a character is its

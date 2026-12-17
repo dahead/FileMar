@@ -6,19 +6,20 @@ use super::host::{FieldColors, host};
 use super::input::TextInput;
 use super::painted::{CARET, scroll_for};
 use gpui::{
-    App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
-    InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad, ParentElement as _, Pixels, Render,
-    ShapedLine, StatefulInteractiveElement as _, Style, Styled as _, TextRun, UnderlineStyle, Window, anchored,
-    deferred, div, fill, point, px, relative, size,
+    App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler,
+    Entity, GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
+    PaintQuad, ParentElement as _, Pixels, Render, ShapedLine, StatefulInteractiveElement as _,
+    Style, Styled as _, TextRun, UnderlineStyle, Window, anchored, deferred, div, fill, point, px,
+    relative, size,
 };
 
 /// The field's line; drawn inside whatever frame the owner puts around it.
-pub(crate) struct TextElement {
+pub struct TextElement {
     input: Entity<TextInput>,
     colors: FieldColors,
 }
 
-pub(crate) struct Prepainted {
+pub struct Prepainted {
     /// Where the line starts: the field's left edge, moved by the scroll offset.
     origin: gpui::Point<Pixels>,
     line: Option<ShapedLine>,
@@ -90,13 +91,23 @@ impl Element for TextElement {
         };
         let runs = match input.buffer.marked().filter(|_| !content.is_empty()) {
             Some(m) => [
-                TextRun { len: m.start, ..run.clone() },
                 TextRun {
-                    len: m.end - m.start,
-                    underline: Some(UnderlineStyle { color: Some(run.color), thickness: px(1.0), wavy: false }),
+                    len: m.start,
                     ..run.clone()
                 },
-                TextRun { len: text.len() - m.end, ..run },
+                TextRun {
+                    len: m.end - m.start,
+                    underline: Some(UnderlineStyle {
+                        color: Some(run.color),
+                        thickness: px(1.0),
+                        wavy: false,
+                    }),
+                    ..run.clone()
+                },
+                TextRun {
+                    len: text.len() - m.end,
+                    ..run
+                },
             ]
             .into_iter()
             .filter(|r| r.len > 0)
@@ -104,35 +115,59 @@ impl Element for TextElement {
             None => vec![run],
         };
         let font_size = style.font_size.to_pixels(window.rem_size());
-        let line = window.text_system().shape_line(text, font_size, &runs, None);
+        let line = window
+            .text_system()
+            .shape_line(text, font_size, &runs, None);
         let empty = content.is_empty();
-        let caret_x = if empty { px(0.) } else { line.x_for_index(input.buffer.caret()) };
+        let caret_x = if empty {
+            px(0.)
+        } else {
+            line.x_for_index(input.buffer.caret())
+        };
         // A long text is moved so the caret stays in view; a field without the focus shows its start.
         let scroll = if empty || !input.focus.is_focused(window) {
             px(0.)
         } else {
             let field = f32::from(bounds.size.width);
-            px(scroll_for(f32::from(input.painted.scroll_x()), f32::from(caret_x), f32::from(line.width), field))
+            px(scroll_for(
+                f32::from(input.painted.scroll_x()),
+                f32::from(caret_x),
+                f32::from(line.width),
+                field,
+            ))
         };
         let left = bounds.left() - scroll;
         let selected = input.buffer.selected();
         let (selection, cursor) = if empty || selected.is_empty() {
-            let caret = Bounds::new(point(left + caret_x, bounds.top()), size(px(CARET), bounds.size.height));
+            let caret = Bounds::new(
+                point(left + caret_x, bounds.top()),
+                size(px(CARET), bounds.size.height),
+            );
             (None, Some(fill(caret, colors.caret)))
         } else {
             let a = line.x_for_index(selected.start);
             let b = line.x_for_index(selected.end);
-            let rect = Bounds::from_corners(point(left + a, bounds.top()), point(left + b, bounds.bottom()));
+            let rect = Bounds::from_corners(
+                point(left + a, bounds.top()),
+                point(left + b, bounds.bottom()),
+            );
             (Some(fill(rect, colors.selection)), None)
         };
         let focused = input.focus.is_focused(window);
         if input.painted.scroll_x() != scroll || input.painted.was_focused() != focused {
-            let revealed = self.input.update(cx, |input, _| input.parts_mut().1.update(scroll, focused, window));
+            let revealed = self.input.update(cx, |input, _| {
+                input.parts_mut().1.update(scroll, focused, window)
+            });
             if revealed && let Some(host) = host(cx) {
                 host.reveal(bounds, window);
             }
         }
-        Prepainted { origin: point(left, bounds.top()), line: Some(line), cursor, selection }
+        Prepainted {
+            origin: point(left, bounds.top()),
+            line: Some(line),
+            cursor,
+            selection,
+        }
     }
 
     fn paint(
@@ -146,14 +181,25 @@ impl Element for TextElement {
         cx: &mut App,
     ) {
         let focus = self.input.read(cx).parts().focus.clone();
-        window.handle_input(&focus, ElementInputHandler::new(bounds, self.input.clone()), cx);
+        window.handle_input(
+            &focus,
+            ElementInputHandler::new(bounds, self.input.clone()),
+            cx,
+        );
         let Some(line) = pre.line.take() else { return };
         // The moved line is cut off at the field's edges.
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             if let Some(selection) = pre.selection.take() {
                 window.paint_quad(selection);
             }
-            let _ = line.paint(pre.origin, window.line_height(), gpui::TextAlign::Left, None, window, cx);
+            let _ = line.paint(
+                pre.origin,
+                window.line_height(),
+                gpui::TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
             if focus.is_focused(window)
                 && let Some(cursor) = pre.cursor.take()
             {
@@ -173,7 +219,9 @@ impl Element for TextElement {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let host = host(cx);
-        let colors = host.as_ref().map_or_else(FieldColors::default, |h| h.colors(window, cx));
+        let colors = host
+            .as_ref()
+            .map_or_else(FieldColors::default, |h| h.colors(window, cx));
         let parts = self.parts();
         let field = match parts.shape.area() {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
@@ -187,11 +235,20 @@ impl Render for TextInput {
                             .size_full()
                             .overflow_y_scroll()
                             .track_scroll(area.scroll())
-                            .child(AreaElement { input: cx.entity(), colors }),
+                            .child(AreaElement {
+                                input: cx.entity(),
+                                colors,
+                            }),
                     )
-                    .children(host.as_ref().and_then(|h| h.scrollbar(area.scroll(), window, cx))),
+                    .children(
+                        host.as_ref()
+                            .and_then(|h| h.scrollbar(area.scroll(), window, cx)),
+                    ),
             ),
-            None => div().items_center().child(TextElement { input: cx.entity(), colors }),
+            None => div().items_center().child(TextElement {
+                input: cx.entity(),
+                colors,
+            }),
         };
         field
             .flex()
@@ -209,8 +266,13 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::mouse_move))
             .children(self.menu().map(|menu| {
                 let view = menu.open.view.clone();
-                deferred(anchored().position(menu.at).snap_to_window_with_margin(px(4.0)).child(view))
-                    .with_priority(menu.open.priority)
+                deferred(
+                    anchored()
+                        .position(menu.at)
+                        .snap_to_window_with_margin(px(4.0))
+                        .child(view),
+                )
+                .with_priority(menu.open.priority)
             }))
     }
 }

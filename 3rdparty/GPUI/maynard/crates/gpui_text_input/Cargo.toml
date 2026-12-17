@@ -1,0 +1,17 @@
+[package]
+name = "gpui_text_input"
+version = "0.1.0"
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "A text field for GPUI, one line or several: input methods, selection, clipboard, undo and a context menu the host shows; no platform code."
+
+[lib]
+path = "src/gpui_text_input.rs"
+
+[dependencies]
+gpui.workspace = true
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

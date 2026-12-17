@@ -581,6 +581,7 @@ release:
 # dependencies, for all targets). A crate GPUI starts to depend on fails filemar's build with "no matching package";
 # add it here.
 MAYNARD_CRATES := crates/collections crates/gpui crates/gpui_apple crates/gpui_color_dialog crates/gpui_linux \
+    crates/gpui_text_input \
     crates/gpui_macos crates/gpui_macros crates/gpui_platform crates/gpui_shared_string crates/gpui_util \
     crates/gpui_web crates/gpui_wgpu crates/gpui_windows crates/http_client crates/media crates/refineable crates/scheduler \
     crates/sum_tree crates/util_macros crates/zlog crates/ztracing crates/ztracing_macro tooling/perf

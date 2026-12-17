@@ -1,8 +1,8 @@
 //! What a field tells its owner.
 
-/// A key a field with `forward_keys` passes on to its owner (lists under a field: palette, suggestions).
+/// A key a field with `forward_keys` passes on to its owner (a list under the field, such as suggestions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ForwardedKey {
+pub enum ForwardedKey {
     Up,
     Down,
     PageUp,
@@ -11,7 +11,7 @@ pub(crate) enum ForwardedKey {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) enum InputEvent {
+pub enum InputEvent {
     /// The text changed (every keystroke).
     Changed,
     /// Enter.

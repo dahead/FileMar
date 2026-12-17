@@ -135,6 +135,9 @@ pub struct WaylandWindowState {
     window_controls: WindowControls,
     client_inset: Option<Pixels>,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
+    /// A window that is not resizable keeps its minimum and maximum size at its current size,
+    /// so tiling compositors float it instead of tiling it to another size.
+    is_resizable: bool,
 }
 
 pub enum WaylandSurfaceState {
@@ -435,6 +438,15 @@ impl WaylandSurfaceState {
         }
     }
 
+    /// Fixes a toplevel's size: the minimum and maximum size are both `width` × `height`, in window
+    /// geometry coordinates. Layer-shell surfaces and popups take their size from elsewhere.
+    fn fix_size(&self, width: i32, height: i32) {
+        if let WaylandSurfaceState::Xdg(WaylandXdgSurfaceState { toplevel, .. }) = self {
+            toplevel.set_min_size(width, height);
+            toplevel.set_max_size(width, height);
+        }
+    }
+
     // Re-anchors a mapped popup at a new size via `xdg_popup.reposition`. Repositioning an
     // unmapped popup (before the first configure) is a protocol error.
     fn reposition_popup(
@@ -590,12 +602,18 @@ impl WaylandWindowState {
                 xdg_state.toplevel.set_app_id(app_id.clone());
             }
 
-            // Set max window size based on the GPU's maximum texture dimension.
-            // This prevents the window from being resized larger than what the GPU can render.
-            let max_texture_size = renderer.max_texture_size() as i32;
-            xdg_state
-                .toplevel
-                .set_max_size(max_texture_size, max_texture_size);
+            if options.is_resizable {
+                // Set max window size based on the GPU's maximum texture dimension.
+                // This prevents the window from being resized larger than what the GPU can render.
+                let max_texture_size = renderer.max_texture_size() as i32;
+                xdg_state
+                    .toplevel
+                    .set_max_size(max_texture_size, max_texture_size);
+            }
+        }
+        if !options.is_resizable {
+            let size = options.bounds.size.map(|v| f32::from(v) as i32);
+            surface_state.fix_size(size.width, size.height);
         }
 
         Ok(Self {
@@ -634,6 +652,7 @@ impl WaylandWindowState {
             window_controls: WindowControls::default(),
             client_inset: None,
             accesskit_adapter: None,
+            is_resizable: options.is_resizable,
         })
     }
 
@@ -1718,6 +1737,11 @@ impl PlatformWindow for WaylandWindow {
         .map(|v| f32::from(v) as i32)
         .map_size(|v| if v <= 0 { 1 } else { v });
 
+        if !state.is_resizable {
+            state
+                .surface_state
+                .fix_size(window_geometry.size.width, window_geometry.size.height);
+        }
         state.surface_state.set_geometry(
             window_geometry.origin.x,
             window_geometry.origin.y,

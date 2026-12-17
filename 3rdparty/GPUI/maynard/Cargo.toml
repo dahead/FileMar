@@ -6,6 +6,7 @@ members = [
     "crates/gpui_apple",
     "crates/gpui_color_dialog",
     "crates/gpui_linux",
+    "crates/gpui_text_input",
     "crates/gpui_macos",
     "crates/gpui_macros",
     "crates/gpui_platform",
@@ -120,6 +121,7 @@ go_to_line = { path = "crates/go_to_line" }
 google_ai = { path = "crates/google_ai" }
 gpui = { path = "crates/gpui", default-features = false }
 gpui_color_dialog = { path = "crates/gpui_color_dialog" }
+gpui_text_input = { path = "crates/gpui_text_input" }
 gpui_apple = { path = "crates/gpui_apple" }
 gpui_linux = { path = "crates/gpui_linux", default-features = false }
 gpui_macos = { path = "crates/gpui_macos", default-features = false }

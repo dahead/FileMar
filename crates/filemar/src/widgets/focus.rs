@@ -7,7 +7,6 @@
 //! ([`reveal_listener`]).
 
 use super::key_context::KeyContext;
-use super::text_input::scrolled_into_view;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
@@ -17,6 +16,7 @@ use gpui::{
     InteractiveElement, Interactivity, IntoElement, KeyDownEvent, LayoutId, ParentElement, Pixels, ScrollHandle,
     Stateful, StatefulInteractiveElement, StyleRefinement, Styled, Window, point, px,
 };
+use gpui_text_input::scrolled_into_view;
 use std::cell::Cell;
 
 /// Width of the focus ring and its distance from the control.

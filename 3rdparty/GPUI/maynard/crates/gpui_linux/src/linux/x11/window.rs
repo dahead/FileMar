@@ -291,6 +291,9 @@ pub struct X11WindowState {
     pub handle: AnyWindowHandle,
     last_insets: [u32; 4],
     accesskit_adapter: Option<accesskit_unix::Adapter>,
+    /// A window that is not resizable keeps its minimum and maximum size hints at its current
+    /// size, so tiling window managers float it instead of tiling it to another size.
+    is_resizable: bool,
 }
 
 impl X11WindowState {
@@ -777,11 +780,17 @@ impl X11WindowState {
             // This prevents the window from being resized larger than what the GPU can render.
             let max_texture_size = renderer.max_texture_size();
             let mut size_hints = WmSizeHints::new();
-            if let Some(size) = params.window_min_size {
-                size_hints.min_size =
-                    Some((f32::from(size.width) as i32, f32::from(size.height) as i32));
+            if params.is_resizable {
+                if let Some(size) = params.window_min_size {
+                    size_hints.min_size =
+                        Some((f32::from(size.width) as i32, f32::from(size.height) as i32));
+                }
+                size_hints.max_size = Some((max_texture_size as i32, max_texture_size as i32));
+            } else {
+                let fixed = Some((bounds.size.width.0, bounds.size.height.0));
+                size_hints.min_size = fixed;
+                size_hints.max_size = fixed;
             }
-            size_hints.max_size = Some((max_texture_size as i32, max_texture_size as i32));
             check_reply(
                 || {
                     format!(
@@ -849,6 +858,7 @@ impl X11WindowState {
                 last_insets: [0, 0, 0, 0],
                 edge_constraints: None,
                 accesskit_adapter: None,
+                is_resizable: params.is_resizable,
                 counter_id: sync_request_counter,
                 last_sync_counter: None,
             })
@@ -1436,6 +1446,18 @@ impl PlatformWindow for X11Window {
         let size = size.to_device_pixels(state.scale_factor);
         let width = size.width.0 as u32;
         let height = size.height.0 as u32;
+
+        if !state.is_resizable {
+            let mut size_hints = WmSizeHints::new();
+            let fixed = Some((size.width.0, size.height.0));
+            size_hints.min_size = fixed;
+            size_hints.max_size = fixed;
+            check_reply(
+                || "X11 change of WM_SIZE_HINTS failed while fixing the window size.",
+                size_hints.set_normal_hints(&self.0.xcb, self.0.x_window),
+            )
+            .log_err();
+        }
 
         check_reply(
             || {

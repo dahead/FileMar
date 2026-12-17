@@ -2198,6 +2198,7 @@ dependencies = [
  "gpui",
  "gpui_color_dialog",
  "gpui_platform",
+ "gpui_text_input",
  "image",
  "libmimalloc-sys",
  "mimalloc",
@@ -2206,7 +2207,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "unicode-segmentation",
  "winresource",
 ]
 
@@ -3189,6 +3189,14 @@ dependencies = [
  "schemars",
  "serde",
  "smol_str",
+]
+
+[[package]]
+name = "gpui_text_input"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "unicode-segmentation",
 ]
 
 [[package]]

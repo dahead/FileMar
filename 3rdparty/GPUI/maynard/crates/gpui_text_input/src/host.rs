@@ -4,40 +4,46 @@
 //! ([`set_field_host`]); without one a field paints in plain colors, has no context menu and no scroll bar.
 
 use super::menu::{FieldTexts, MenuItem};
-use gpui::{AnyElement, AnyView, App, Bounds, FocusHandle, Global, Hsla, Pixels, ScrollHandle, Window, hsla};
+use gpui::{
+    AnyElement, AnyView, App, Bounds, FocusHandle, Global, Hsla, Pixels, ScrollHandle, Window, hsla,
+};
 use std::rc::Rc;
 
 /// The colors a field paints with; the text itself takes the color of the text style around it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct FieldColors {
+pub struct FieldColors {
     /// The placeholder of an empty field.
-    pub(crate) placeholder: Hsla,
-    pub(crate) caret: Hsla,
+    pub placeholder: Hsla,
+    pub caret: Hsla,
     /// Behind the selected text.
-    pub(crate) selection: Hsla,
+    pub selection: Hsla,
 }
 
 impl Default for FieldColors {
     fn default() -> Self {
-        Self { placeholder: hsla(0., 0., 0.5, 1.), caret: hsla(0., 0., 0.9, 1.), selection: hsla(0.58, 0.6, 0.5, 0.35) }
+        Self {
+            placeholder: hsla(0., 0., 0.5, 1.),
+            caret: hsla(0., 0., 0.9, 1.),
+            selection: hsla(0.58, 0.6, 0.5, 0.35),
+        }
     }
 }
 
 /// Runs once when the field's context menu closes.
-pub(crate) type MenuClosed = Box<dyn FnOnce(&mut Window, &mut App)>;
+pub type MenuClosed = Box<dyn FnOnce(&mut Window, &mut App)>;
 
 /// The context menu the host opened for a field.
-pub(crate) struct OpenMenu {
+pub struct OpenMenu {
     /// What the field draws at the click (anchored, deferred).
-    pub(crate) view: AnyView,
+    pub view: AnyView,
     /// The menu's focus: while it has the keyboard the field is not left.
-    pub(crate) focus: FocusHandle,
+    pub focus: FocusHandle,
     /// The draw order of the deferred menu: above whatever the field may lie in.
-    pub(crate) priority: usize,
+    pub priority: usize,
 }
 
 /// What the application gives its fields.
-pub(crate) trait FieldHost: 'static {
+pub trait FieldHost: 'static {
     /// The colors in `window` now.
     fn colors(&self, window: &Window, cx: &App) -> FieldColors;
 
@@ -45,7 +51,13 @@ pub(crate) trait FieldHost: 'static {
     fn texts(&self) -> FieldTexts;
 
     /// Opens the context menu with `items` and gives it the keyboard; `closed` runs once when it closes.
-    fn open_menu(&self, items: Vec<MenuItem>, closed: MenuClosed, window: &mut Window, cx: &mut App) -> OpenMenu;
+    fn open_menu(
+        &self,
+        items: Vec<MenuItem>,
+        closed: MenuClosed,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> OpenMenu;
 
     /// The overlay scroll bar of a field of several lines scrolled by `scroll`, when the lines need one.
     fn scrollbar(&self, scroll: &ScrollHandle, window: &Window, cx: &App) -> Option<AnyElement>;
@@ -59,7 +71,7 @@ struct HostGlobal(Rc<dyn FieldHost>);
 impl Global for HostGlobal {}
 
 /// Makes `host` the host of every field.
-pub(crate) fn set_field_host(host: impl FieldHost, cx: &mut App) {
+pub fn set_field_host(host: impl FieldHost, cx: &mut App) {
     cx.set_global(HostGlobal(Rc::new(host)));
 }
 

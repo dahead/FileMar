@@ -1,7 +1,7 @@
 //! The field's context menu (right click): undo and redo, cut, copy, paste, delete and select all, each the same as
 //! its key in the field ([`super::keys`]) and grayed while it would change nothing. The host shows the menu
 //! ([`super::FieldHost::open_menu`]) with the texts it gives ([`FieldTexts`]); while the menu has the keyboard the
-//! field does not report losing it, so an address being edited or a name being renamed stays open behind it.
+//! field does not report losing it, so an edit that ends when the field is left stays open behind it.
 
 use super::buffer::EditBuffer;
 use super::history::{Edit, UndoStep};
@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 /// What an entry of the field's menu does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FieldAction {
+pub enum FieldAction {
     History(UndoStep),
     Cut,
     Copy,
@@ -23,14 +23,14 @@ pub(crate) enum FieldAction {
 
 /// The menu's texts, in the host's language.
 #[derive(Clone, Debug)]
-pub(crate) struct FieldTexts {
-    pub(crate) undo: SharedString,
-    pub(crate) redo: SharedString,
-    pub(crate) cut: SharedString,
-    pub(crate) copy: SharedString,
-    pub(crate) paste: SharedString,
-    pub(crate) delete: SharedString,
-    pub(crate) select_all: SharedString,
+pub struct FieldTexts {
+    pub undo: SharedString,
+    pub redo: SharedString,
+    pub cut: SharedString,
+    pub copy: SharedString,
+    pub paste: SharedString,
+    pub delete: SharedString,
+    pub select_all: SharedString,
 }
 
 impl Default for FieldTexts {
@@ -48,10 +48,10 @@ impl Default for FieldTexts {
 }
 
 /// Carries out a chosen entry on the field.
-pub(crate) type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
+pub type MenuRun = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// An entry of the menu as the host shows it.
-pub(crate) enum MenuItem {
+pub enum MenuItem {
     Action {
         label: SharedString,
         /// The key that does the same in the field.
@@ -65,8 +65,16 @@ pub(crate) enum MenuItem {
 
 /// Where the menu's separators fall: the entries of one group stand together.
 const GROUPS: [&[FieldAction]; 3] = [
-    &[FieldAction::History(UndoStep::Undo), FieldAction::History(UndoStep::Redo)],
-    &[FieldAction::Cut, FieldAction::Copy, FieldAction::Paste, FieldAction::Delete],
+    &[
+        FieldAction::History(UndoStep::Undo),
+        FieldAction::History(UndoStep::Redo),
+    ],
+    &[
+        FieldAction::Cut,
+        FieldAction::Copy,
+        FieldAction::Paste,
+        FieldAction::Delete,
+    ],
     &[FieldAction::SelectAll],
 ];
 
@@ -116,7 +124,10 @@ impl FieldAction {
             FieldAction::Copy => KeyAction::Copy,
             FieldAction::Paste => KeyAction::Paste,
             // With a selection the caret is one end of it: only the selection goes.
-            FieldAction::Delete => KeyAction::Delete { to: buffer.caret(), kind: Edit::Other },
+            FieldAction::Delete => KeyAction::Delete {
+                to: buffer.caret(),
+                kind: Edit::Other,
+            },
             FieldAction::SelectAll => KeyAction::SelectAll,
         }
     }

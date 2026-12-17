@@ -1,5 +1,6 @@
-//! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): text field, buttons, check box,
-//! tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
+//! Shared controls in the Fluent 2 / Windows 11 look (`filemar-ui` skill): the frame of maynard's text field
+//! (`gpui_text_input`) with filemar's part of every field (`field_host`) and the field of a name being renamed
+//! ([`name_field`]), buttons, check box, tooltips and popup menus ([`menu`]); drop-downs ([`dropdown`]), sliders ([`slider`]), number fields
 //! ([`number_field`]), toggles/radios/cards ([`controls`]), scroll areas ([`scroll`]), modal dialogs ([`modal`]), the
 //! color dialog over a dialog ([`color_pick`]) and the keyboard cursor of list widgets ([`cursor`]).
 //! Every size comes from `theme::metrics`, every color from the palette.
@@ -22,14 +23,13 @@ pub(crate) use filemar_ui_base::pen;
 pub(crate) mod scroll;
 pub(crate) mod selectable;
 pub(crate) mod slider;
-pub(crate) mod text_input;
 pub(crate) mod wheel_zoom;
 
 pub(crate) use field_host::AppFields;
 pub(crate) use focus::{Control, Kind};
+pub(crate) use gpui_text_input::{ForwardedKey, InputEvent, TextInput};
 pub(crate) use key_context::KeyContext;
 pub(crate) use name_field::NameField;
-pub(crate) use text_input::{ForwardedKey, InputEvent, TextInput};
 
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{

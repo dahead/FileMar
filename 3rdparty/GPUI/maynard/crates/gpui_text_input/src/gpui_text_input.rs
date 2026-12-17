@@ -1,4 +1,4 @@
-//! A text field (address bar, search box, rename, dialogs, palette), one line or several: typing through the
+//! A text field for GPUI, one line or several: typing through the
 //! platform's input handler (input methods, dead keys), selection by mouse and keyboard, clipboard, word moves
 //! (Ctrl+Left / Right), undo and redo. Editing keys are handled by the field and stop propagating; Enter and Esc
 //! are reported as [`InputEvent`]s to the owner. What it needs from the application – colors, the context menu, the
@@ -29,11 +29,11 @@ mod selection;
 mod shape;
 mod utf16;
 
-pub(crate) use event::{ForwardedKey, InputEvent};
-pub(crate) use host::{FieldColors, FieldHost, MenuClosed, OpenMenu, set_field_host};
-pub(crate) use input::TextInput;
-pub(crate) use menu::{FieldTexts, MenuItem};
-pub(crate) use painted::scrolled_into_view;
+pub use event::{ForwardedKey, InputEvent};
+pub use host::{FieldColors, FieldHost, MenuClosed, OpenMenu, set_field_host};
+pub use input::TextInput;
+pub use menu::{FieldTexts, MenuItem};
+pub use painted::scrolled_into_view;
 
 /// The key context of a focused field: plain keys are text there, not commands.
-pub(crate) const KEY_CONTEXT: &str = "TextInput";
+pub const KEY_CONTEXT: &str = "TextInput";
