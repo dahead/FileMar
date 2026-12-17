@@ -88,22 +88,24 @@ impl FileList {
         cx.notify();
     }
 
-    /// A press in a drawn view: the list takes the focus and a running rename ends, committed. Returns false for a
-    /// press at `at` on the rename field itself, which the view then leaves alone.
+    /// A press in the list: the list takes the focus and a running rename ends, committed. Returns false for a press
+    /// at `at` on the rename field itself, which the field handles alone: the list leaves the focus with it, else the
+    /// field would lose the keyboard to the click meant to place its caret.
     pub(super) fn press_ends_rename(
         &mut self,
-        views: &mut ViewStates,
+        views: &ViewStates,
         at: Option<V2>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        window.focus(self.core.focus(), cx);
-        if self.rename.is_open() {
-            if at.is_some_and(|p| self.rename_rect(views).is_some_and(|r| r.contains(p))) {
-                return false;
-            }
-            self.finish_rename(true, window, cx);
+        let on_field =
+            self.rename.is_open() && at.is_some_and(|p| self.rename_rect(views).is_some_and(|r| r.contains(p)));
+        if on_field {
+            return false;
         }
+        // The list has the keyboard before the rename ends, so an invalid name ends it too instead of staying open.
+        window.focus(self.core.focus(), cx);
+        self.finish_rename(true, window, cx);
         true
     }
 

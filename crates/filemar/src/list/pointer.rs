@@ -30,14 +30,10 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let (button, mods, clicks) = (e.button, e.modifiers, e.click_count);
-        window.focus(self.core.focus(), cx);
         self.core.pointer_mut().pos = p;
-        if self.rename.is_open() {
-            if self.rename_rect(views).is_some_and(|r| r.contains(p)) {
-                return; // the field handles its own clicks
-            }
-            // Clicking elsewhere ends the rename.
-            self.finish_rename(true, window, cx);
+        // Clicking elsewhere ends the rename; the field handles its own clicks.
+        if !self.press_ends_rename(views, Some(p), window, cx) {
+            return;
         }
         let command = mods.control || mods.platform;
         let mode = if command { SelectMode::Add } else { SelectMode::Replace };
