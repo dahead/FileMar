@@ -1,10 +1,14 @@
-//! Context menu of the file list, a menu in fixed groups: open – clipboard – organize – archive – marks –
-//! more and properties for items, view – open – clipboard – organize – comparing – marks – more and properties for
-//! free space. What is needed often stands in the menu itself; submenus only offer a choice from a list (open with,
+//! Context menu of the file list and of the navigation pane's rows, a menu in fixed groups: open – clipboard –
+//! organize – archive – marks – more and properties for items, view – open – clipboard – organize – comparing –
+//! marks – more and properties for free space. What is needed often stands in the menu itself; submenus only offer a choice from a list (open with,
 //! tabs, colors, tags, custom commands, views), and the one submenu "More" holds what is needed seldom. Entries come
 //! from the command registry (label, shortcut, enabled state); what cannot run now and commands this platform does
 //! not have are left out. Where the system has its own menu (Windows), "Show more options" in "More" and Shift+right
 //! click open it.
+//!
+//! The item menu also serves a row of the navigation pane (a folder, drive, location or favorite file): its
+//! `MenuTarget` says whether a command can run on the selection or on the row and runs it there, and a row adds its
+//! own entries (expand, move, connection, drive, sync pair) in their places.
 //!
 //! The menu comes in the two layouts of the setting `ContextMenuStyle`, built from one description. Classic shows
 //! every command as a line of text. Modern starts with cut, copy, paste, rename and delete as a row of icons, shows
@@ -14,12 +18,13 @@
 use super::Root;
 use super::command_state::CommandStates;
 use super::item_actions::{self, ItemActions};
+use super::menu_target::{MenuTarget, OwnSlot, RowEntries};
 use super::part::WinRead;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::{self as fold, MenuSlot};
 use crate::commands::{COMMANDS, Cmd, Command, Submenu};
-use crate::network::NetworkMonitor;
+use crate::sidebar::Row;
 use crate::widgets::menu::{ChoiceFace, MenuChoice, MenuEntry};
 use filemar_core::settings::ContextMenuStyle;
 use filemar_fs::path::Place;
@@ -27,12 +32,13 @@ use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::view_cmd::ContextSlot;
 use filemar_view::view_submenu::ViewSubmenu;
-use gpui::{App, Context, Pixels, Point, Window};
+use gpui::{App, Context, Entity, Pixels, Point, Window};
 
 /// Builds the menu: entries grouped, a separator between groups.
 struct MenuBuilder<'a> {
     style: ContextMenuStyle,
-    states: &'a CommandStates<'a>,
+    /// What the commands act on: the list's selection, or a row of the navigation pane.
+    target: MenuTarget<'a>,
     cx: &'a gpui::App,
     entries: Vec<MenuEntry>,
     last_group: Option<u8>,
@@ -48,12 +54,9 @@ impl MenuBuilder<'_> {
 
     /// One command with its shortcut, enabled state and check mark (sort, view, favorite).
     fn command_entry(&self, command: &Command) -> MenuEntry {
-        let (entity, cmd) = (self.states.entity().clone(), command.id);
-        let run = move |window: &mut Window, cx: &mut App| {
-            entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        };
-        let mut entry = fold::item(command, run, self.cx).enabled(self.states.enabled(cmd, self.cx));
-        if self.states.checked(cmd, self.cx) == Some(true) {
+        let cmd = command.id;
+        let mut entry = fold::item(command, self.target.run(cmd), self.cx).enabled(self.target.enabled(cmd, self.cx));
+        if self.target.checked(cmd, self.cx) == Some(true) {
             entry = entry.checked(true);
         }
         if let Some(color) = cmd.folder_color() {
@@ -97,7 +100,7 @@ impl MenuBuilder<'_> {
     fn submenu(&mut self, group: u8, submenu: Submenu) {
         if submenu == Submenu::SortBy {
             let cmds: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.submenu == Some(submenu)).collect();
-            let cmds = super::sort_menu::with_columns(&cmds, &super::sort_menu::columns(self.states.read(), self.cx));
+            let cmds = super::sort_menu::with_columns(&cmds, &super::sort_menu::columns(self.target.read(), self.cx));
             let entry = fold::submenu(submenu.text(), &cmds, |c| self.command_entry(c));
             return self.push(group, entry);
         }
@@ -121,13 +124,10 @@ impl MenuBuilder<'_> {
     /// `command` as one of a row's choices, labeled `label` and drawn as `face`: it runs the command, can be chosen
     /// while the command can run, and is the current one while the command is checked.
     fn choice(&self, command: &Command, label: &str, face: ChoiceFace) -> MenuChoice {
-        let (entity, cmd) = (self.states.entity().clone(), command.id);
-        let run = move |window: &mut Window, cx: &mut App| {
-            entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        };
-        MenuChoice::new(label.to_owned(), face, run)
-            .enabled(self.states.enabled(cmd, self.cx))
-            .current(self.states.checked(cmd, self.cx) == Some(true))
+        let cmd = command.id;
+        MenuChoice::new(label.to_owned(), face, self.target.run(cmd))
+            .enabled(self.target.enabled(cmd, self.cx))
+            .current(self.target.checked(cmd, self.cx) == Some(true))
     }
 
     /// Commands that belong together: in the modern menu one row named by the message id `label`, each command a
@@ -207,24 +207,16 @@ impl MenuBuilder<'_> {
         self.push(group, MenuEntry::submenu(t("common.view"), entries));
     }
 
-    /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
-    /// folder); left out while there is none.
-    fn custom_submenu(&mut self, group: u8) {
-        let commands = &SettingsStore::read(self.cx).tools.custom_commands;
-        let entries: Vec<MenuEntry> = filemar_core::custom_commands::ready(commands)
-            .filter(|c| c.in_context_menu)
-            .map(|command| {
-                let (entity, id) = (self.states.entity().clone(), command.id);
-                MenuEntry::item(command.name.clone(), move |window, cx| {
-                    entity.update(cx, |root, cx| {
-                        root.with_part(item_actions::at, window, cx, |_, wcx| item_actions::run_custom_command(id, wcx))
-                    });
-                })
-                .enabled(item_actions::custom_applies(self.states.read(), command, self.cx))
-            })
-            .collect();
-        if !entries.is_empty() {
-            self.push(group, MenuEntry::submenu(t("common.custom_commands"), entries));
+    /// The target's own entries at `slot`, in group `group`.
+    fn own_entries(&mut self, group: u8, slot: OwnSlot) {
+        let entries = self.target.own_entries(slot, self.cx);
+        self.push_all(group, entries);
+    }
+
+    /// "Custom commands ▸" and "Tags ▸" where the target has them.
+    fn push_some(&mut self, group: u8, entry: Option<MenuEntry>) {
+        if let Some(entry) = entry {
+            self.push(group, entry);
         }
     }
 }
@@ -266,7 +258,8 @@ pub(super) fn list_menu(
         None => None,
     };
     let style = SettingsStore::read(cx).appearance.context_menu;
-    let mut menu = MenuBuilder { style, states, cx, entries: Vec::new(), last_group: None };
+    let target = MenuTarget::Selection(states);
+    let mut menu = MenuBuilder { style, target, cx, entries: Vec::new(), last_group: None };
     if has_selection {
         menu.item_menu(open_with);
     } else if read.active_pane().is_some_and(|p| p.read(cx).shown(cx).has_view_targets()) {
@@ -275,6 +268,24 @@ pub(super) fn list_menu(
         menu.background_menu(open_with);
     }
     Some(ListMenu::Entries(menu.entries))
+}
+
+/// The menu of a navigation pane row that stands for a folder, drive, location or favorite file: the item menu of
+/// the list's selection, acting on the row, with the row's `own` entries; `open_with` holds the programs chosen for
+/// folders.
+pub(super) fn row_item_menu(
+    row: &Row,
+    read: WinRead<'_>,
+    own: RowEntries,
+    open_with: Option<MenuEntry>,
+    entity: Entity<Root>,
+    cx: &App,
+) -> Vec<MenuEntry> {
+    let style = SettingsStore::read(cx).appearance.context_menu;
+    let target = MenuTarget::Row { row, read, entity, own };
+    let mut menu = MenuBuilder { style, target, cx, entries: Vec::new(), last_group: None };
+    menu.item_menu(open_with);
+    menu.entries
 }
 
 /// The context menu key (the Menu key or Shift+F10) opens the list's context menu under the cursor row (near the top
@@ -295,9 +306,7 @@ impl MenuBuilder<'_> {
     /// with the custom commands, more and properties. What cannot run on this selection is left out when the menu
     /// opens.
     fn item_menu(&mut self, open_with: Option<MenuEntry>) {
-        let Some(list) = self.states.read().active_list() else { return };
-        let list = list.read(self.cx);
-        if list.in_trash() {
+        if self.target.in_trash(self.cx) {
             self.entry(0, Cmd::RestoreFromTrash);
             self.entry(0, Cmd::DeletePermanently);
             self.entry(1, Cmd::Copy);
@@ -306,7 +315,7 @@ impl MenuBuilder<'_> {
             return;
         }
         // Folders are opened in a terminal, files looked at: the one stands in the menu, the other in "More".
-        let (quick, other_quick) = match self.folders_selected() {
+        let (quick, other_quick) = match self.target.folders_only(self.cx) {
             true => (Cmd::OpenInTerminal, Cmd::QuickLook),
             false => (Cmd::QuickLook, Cmd::OpenInTerminal),
         };
@@ -344,6 +353,7 @@ impl MenuBuilder<'_> {
         // The views' commands on items (the FSN view's tree, the first-person view's inventory, the platformer's
         // backpack).
         self.view_entries(1, ContextSlot::Items);
+        self.own_entries(1, OwnSlot::Open);
         // Clipboard and organize: lines in the classic menu; the modern one has them as its icons, and the path
         // and the name share a row.
         let copy_as = [(Cmd::CopyPath, tr_mark!("menu.word_path")), (Cmd::CopyName, tr_mark!("common.name"))];
@@ -362,7 +372,7 @@ impl MenuBuilder<'_> {
             }
         }
         // Duplicates of a compare view.
-        if list.in_compare_view() {
+        if self.target.in_compare_view(self.cx) {
             self.entry(3, Cmd::ReplaceWithHardLinks);
         }
         let (copy, mv) = (tr_mark!("common.copy"), tr_mark!("menu.word_move"));
@@ -372,7 +382,7 @@ impl MenuBuilder<'_> {
         let to_other_half = self.together(tr_mark!("menu.to_other_half"), &halves);
         self.push_all(3, to_other_half);
         // Archive: an archive is unpacked here, anything else packed (packing an archive stands in "More").
-        let archive = self.states.enabled(Cmd::ExtractHere, self.cx);
+        let archive = self.target.enabled(Cmd::ExtractHere, self.cx);
         self.entry(4, Cmd::ExtractHere);
         self.entry(4, Cmd::ExtractTo);
         if !archive {
@@ -381,18 +391,18 @@ impl MenuBuilder<'_> {
         // In a compare view (left out elsewhere: nothing in it can run).
         self.submenu(4, Submenu::SelectDuplicates);
         // Marks. One favorite item offers its removal, anything else is added.
-        let (selected, favorites) = super::items::item_favorites(self.states.read(), self.cx);
+        let (selected, favorites) = self.target.favorites(self.cx);
         if selected == 1 && favorites == 1 {
             self.entry(5, Cmd::RemoveFromFavorites);
         } else {
             self.entry(5, Cmd::AddToFavorites);
         }
+        self.own_entries(5, OwnSlot::Marks);
         self.folder_colors(5);
-        if list.tags_writable() {
-            self.push(5, super::tagging::tags_menu(self.states.read(), self.states.entity(), self.cx));
-        }
-        self.custom_submenu(5);
-        self.network_entry(6);
+        let (tags, custom) = (self.target.tags_menu(self.cx), self.target.custom_commands(self.cx));
+        self.push_some(5, tags);
+        self.push_some(5, custom);
+        self.own_entries(6, OwnSlot::Place);
         // The classic menu has "Copy path" among its lines, so only the name is left for "More".
         let mut copies = match self.style {
             ContextMenuStyle::Classic => vec![Cmd::CopyName],
@@ -405,7 +415,7 @@ impl MenuBuilder<'_> {
         let mut tools = vec![other_quick, Cmd::CompareFiles];
         // A folder can become an rsync pair's local folder, and it or a drive can be read ahead with everything
         // below it.
-        if super::clipboard::selected_single_folder(self.states.read().active_pane(), self.cx).is_some() {
+        if self.target.single_local_folder(self.cx) {
             tools.extend([Cmd::NewSyncPair, Cmd::ScanFolder]);
         }
         let mut system = vec![Cmd::RunAsAdmin];
@@ -415,14 +425,6 @@ impl MenuBuilder<'_> {
         let parts = vec![self.entries_of(&copies), self.entries_of(&tools), self.entries_of(&system)];
         self.more_submenu(6, parts);
         self.entry(6, Cmd::Properties);
-    }
-
-    /// Whether the selection holds folders only.
-    fn folders_selected(&self) -> bool {
-        let read = self.states.read();
-        let (Some(pane), Some(list)) = (read.active_pane(), read.active_list()) else { return false };
-        let folders = pane.read(self.cx).shown(self.cx).selected_folder_paths().len();
-        folders > 0 && folders == list.read(self.cx).selected_count()
     }
 
     /// The menu of items picked in the landscape's subfolders (not items of the shown folder): open them, show
@@ -442,47 +444,23 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::CopyName);
     }
 
-    /// A network drive or mount selected in This PC: Disconnect, or Reconnect for a remembered drive (like the
-    /// navigation pane's menu).
-    fn network_entry(&mut self, group: u8) {
-        let Some(pane) = self.states.read().active_pane() else { return };
-        let list = pane.read(self.cx).shown(self.cx);
-        if !matches!(list.place(), Some(filemar_fs::path::Place::ThisPc)) {
-            return;
-        }
-        let [one] = &list.targets().items[..] else { return };
-        let path = one.path.clone();
-        for entry in super::volumes::volume_entries(&path, &self.states.entity().downgrade(), self.cx) {
-            self.push(group, entry);
-        }
-        let Some(location) = crate::archive::local_path(&path) else { return };
-        let Some(action) = NetworkMonitor::get(self.cx).action_at(&location) else { return };
-        let entry = MenuEntry::item(action.label(), move |_, cx| {
-            NetworkMonitor::get(cx).act(location.clone(), action.clone());
-        });
-        self.push(group, entry);
-    }
-
-    /// "Open in ▸" for the selected folders: new tab, new tab group, one of the window's groups, new window.
+    /// "Open in ▸" for the target's folders: new tab, new tab group, one of the window's groups, new window.
     fn open_in_submenu(&mut self, group: u8) {
-        let Some(pane) = self.states.read().active_pane() else { return };
-        // The list hands out the selected folders as paths: their places are read here, once.
-        let paths = pane.read(self.cx).shown(self.cx).selected_folder_paths();
-        let places = paths.iter().filter_map(|p| crate::archive::place_of(p)).collect();
+        let places = self.target.open_folders(self.cx);
         let tabs = self.entries_of(&[Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup]);
         let window = self.entries_of(&[Cmd::OpenInNewWindow]);
-        let entity = self.states.entity().clone();
+        let entity = self.target.entity().clone();
         let send: crate::tabs::menu::Send = std::rc::Rc::new(move |cmd, window, cx| {
             entity.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx)))
         });
-        let entry = crate::tabs::menu::folder_open_in_menu(self.states.read().tabs(), places, tabs, window, &send);
+        let entry = crate::tabs::menu::folder_open_in_menu(self.target.read().tabs(), places, tabs, window, &send);
         self.push(group, entry);
     }
 
     /// The menu of the shown folder (a click on free space), in fixed groups like the item menu: view, open,
     /// clipboard, organize, comparing with the other list, marks with the custom commands, more and properties.
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
-        let in_trash = self.states.read().active_list().is_some_and(|l| l.read(self.cx).in_trash());
+        let in_trash = self.target.in_trash(self.cx);
         self.view_submenu(0);
         self.submenu(0, Submenu::SortBy);
         self.submenu(0, Submenu::GroupBy);
@@ -528,7 +506,7 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::SelectAll);
         self.submenu(3, Submenu::SelectDuplicates);
         // Inside an rsync pair's folder.
-        if super::sync::shown_pair(self.states.read(), self.cx).is_some() {
+        if super::sync::shown_pair(self.target.read(), self.cx).is_some() {
             self.entry(3, Cmd::SyncNow);
         }
         // While comparing with the other list: what the comparison offers (turning it on and off stands in "More").
@@ -536,7 +514,8 @@ impl MenuBuilder<'_> {
         let options = |c: &Command| c.submenu == Some(Submenu::Compare) && c.id != Cmd::CompareLists;
         self.submenu_of(4, t("cmd.compare_by"), options);
         self.entry(5, Cmd::ToggleFavorite);
-        self.custom_submenu(5);
+        let custom = self.target.custom_commands(self.cx);
+        self.push_some(5, custom);
         let (copy, mv) = (tr_mark!("common.copy"), tr_mark!("menu.word_move"));
         let mut shelf =
             self.together(tr_mark!("menu.shelf_here"), &[(Cmd::ShelfCopyHere, copy), (Cmd::ShelfMoveHere, mv)]);

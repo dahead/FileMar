@@ -490,17 +490,7 @@ fn group_entries(tabs: &Tabs, places: &[Place], send: &Send) -> Vec<MenuEntry> {
         .collect()
 }
 
-/// "Tabs ▸" of a folder's context menu in the navigation pane: `entries` (the menu's own "Open in new tab", "Open
-/// in new tab group"), then "Open in tab group ▸" with every group of the window that opens `places` in it.
-pub(crate) fn folder_tabs_menu(tabs: &Tabs, places: Vec<Place>, mut entries: Vec<MenuEntry>, send: &Send) -> MenuEntry {
-    let groups = group_entries(tabs, &places, send);
-    if !groups.is_empty() {
-        entries.push(MenuEntry::submenu(t("tabs.open_tab_group"), groups));
-    }
-    MenuEntry::submenu(t("common.tabs"), entries)
-}
-
-/// "Open in ▸" of the file list's context menu, one level deep: `tabs` (the menu's own "Open in new tab", "Open in
+/// "Open in ▸" of the item menu (the file list's and the navigation pane's rows'), one level deep: `tabs` (the menu's own "Open in new tab", "Open in
 /// new tab group"), the window's groups under a header, each opening `places` in it, then `window` ("Open in new
 /// window").
 pub(crate) fn folder_open_in_menu(

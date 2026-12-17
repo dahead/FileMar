@@ -40,6 +40,7 @@ mod list_glue;
 mod menu_bar;
 mod menu_extras;
 mod menu_request;
+mod menu_target;
 mod menus;
 mod nav_bar;
 mod nav_pane;

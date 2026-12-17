@@ -1,6 +1,6 @@
 //! Tagging the selection, functions over the window's context (the item actions part owns the commands): "Tags ▸" in
 //! the context menu and the Edit menu (every tag with its color, checked when all selected items carry it, a dash when
-//! some do, then "New tag…"), Ctrl+Alt+1…9 for the first nine tags and the palette's tag entries; new, edited and
+//! some do, then "New tag…"), "Tags ▸" in the menu of a navigation pane row (a tag toggled on its item), Ctrl+Alt+1…9 for the first nine tags and the palette's tag entries; new, edited and
 //! deleted tags. Tags are written on a worker whose result comes back through the item actions part; the step can be
 //! undone, and the tag index and the lists showing the items follow.
 
@@ -66,6 +66,36 @@ pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> M
             move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         entries.push(crate::command_menu::item(Command::get(cmd), run, cx));
     }
+    MenuEntry::submenu(t("common.tags"), entries)
+}
+
+/// "Tags ▸" for one item of the navigation pane at `path`: every tag with its color, which puts the tag on the item
+/// or takes it off when it carries it, then "Edit tags…". Without check marks: the item's tags are read on a worker
+/// when one is chosen, never while the menu opens.
+pub(super) fn item_tags_menu(path: PathBuf, entity: &Entity<Root>, cx: &App) -> MenuEntry {
+    let list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
+    let mut entries = Vec::with_capacity(list.len() + 2);
+    for def in list.iter() {
+        let (entity, tag, path) = (entity.clone(), def.id(), path.clone());
+        let entry = MenuEntry::item(def.name.to_string(), move |window, cx| {
+            let (tag, path) = (tag.clone(), path.clone());
+            entity.update(cx, |root, cx| {
+                root.with_part(item_actions::at, window, cx, |_, wcx| {
+                    tag_paths(vec![path], TagChange::Toggle(tag), wcx)
+                })
+            });
+        })
+        .dot(def.color.to_rgba());
+        entries.push(entry);
+    }
+    if !entries.is_empty() {
+        entries.push(MenuEntry::Separator);
+    }
+    let edit = entity.clone();
+    let run = move |window: &mut Window, cx: &mut App| {
+        edit.update(cx, |root, cx| root.run_command(Cmd::EditTags, window, cx))
+    };
+    entries.push(crate::command_menu::item(Command::get(Cmd::EditTags), run, cx));
     MenuEntry::submenu(t("common.tags"), entries)
 }
 
@@ -190,7 +220,7 @@ fn delete_tag(tag: &TagId, wcx: &mut WinCx<'_, '_>) {
 fn rewrite_tag(change: TagChange, wcx: &mut WinCx<'_, '_>) {
     let tag = match &change {
         TagChange::Remove(tag) | TagChange::Rename { from: tag, .. } => tag.clone(),
-        TagChange::Add(_) => return,
+        TagChange::Add(_) | TagChange::Toggle(_) => return,
     };
     let store = filemar_platform::current().tags();
     let work = move || filemar_core::tags::write_change(store.as_ref(), crate::tag_index::items_with(&tag), &change);

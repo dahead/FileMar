@@ -47,6 +47,8 @@ impl ItemTags {
             TagChange::Add(tag) if !self.contains(tag) => out.0.push(tag.name().clone()),
             TagChange::Add(_) => {}
             TagChange::Remove(tag) => out.0.retain(|n| n != tag.name()),
+            TagChange::Toggle(tag) if self.contains(tag) => out.0.retain(|n| n != tag.name()),
+            TagChange::Toggle(tag) => out.0.push(tag.name().clone()),
             TagChange::Rename { from, to } => {
                 if let Some(pos) = self.0.iter().position(|n| n == from.name()) {
                     if self.contains(to) {
@@ -68,6 +70,9 @@ pub enum TagChange {
     Add(TagId),
     /// The tag is taken off them.
     Remove(TagId),
+    /// The tag is taken off each item carrying it and put on each other one (one item's tags, toggled where its
+    /// tags are read).
+    Toggle(TagId),
     /// The tag gets another name in every item carrying it.
     Rename { from: TagId, to: TagId },
 }

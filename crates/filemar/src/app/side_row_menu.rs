@@ -1,25 +1,24 @@
-//! The context menu of a navigation pane row (pinned, favorite, bookmark, user folder, drive, network location,
-//! subfolder of the tree): the same file and folder commands as the list's menu, applied to the row's item instead
-//! of the list's selection – open, expand, cut / copy / paste into, copy path, rename, delete, pin, favorites and
-//! their order, folder color, system file manager and terminal, network and volume entries, the system's menu
-//! (Windows) and Properties. Rename and Delete show their keys, which act on the highlighted row while the pane has
-//! the keyboard.
+//! The context menu of a navigation pane row (favorite, user folder, drive, network location, subfolder of the tree,
+//! favorite file): the list's item menu (module `context_menu`, in its layout Classic or Modern) acting on the row's
+//! item instead of the list's selection, with the row's own entries – expand or collapse, show a favorite file in
+//! its folder, the favorites' order, the system's file manager, network, volume, cloud and sync pair entries,
+//! emptying the trash. Tags, saved searches, mounts and remembered servers keep small menus of their own. Rename and
+//! Delete show their keys, which act on the highlighted row while the pane has the keyboard.
 
 use super::Root;
 use super::file_ops;
 use super::item_actions;
+use super::menu_target::RowEntries;
 use super::nav_pane;
 use super::nav_pane::NavPane;
 use super::part::{WinRead, WindowRequest};
 use super::side_drag::move_row_entries;
 use super::volumes;
-use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::sidebar::{NetLink, Row, RowKind, RowNetwork, SideAction};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::folder_colors::PaletteColor;
-use filemar_fs::path::{ItemPath, Place};
+use filemar_fs::path::Place;
 use filemar_fs::server::ServerAddress;
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
@@ -98,125 +97,82 @@ impl<'a> Entries<'a> {
         self.out.push(entry);
     }
 
-    /// A favorite file: open, show in its folder, clipboard, rename, delete, remove from the favorites, move.
-    fn file_entries(&mut self, file: &ItemPath, moves: Vec<MenuEntry>, cx: &App) {
-        if let Some(open) = self.cmd_entry(Cmd::Open, cx) {
-            self.push(0, open.bold());
-        }
-        self.action(0, t("common.open_file_location"), SideAction::ShowInFolder(file.clone()));
-        self.item_entries(cx);
-        self.cmd(4, Cmd::RemoveFromFavorites, cx);
-        moves.into_iter().for_each(|e| self.push(4, e));
-    }
-
-    /// A folder, drive or location (`moves`: its Move up / Move down).
-    fn folder_entries(
-        &mut self,
-        pane: &NavPane,
-        (row, place): (&Row, &Place),
-        moves: Vec<MenuEntry>,
-        read: WinRead<'_>,
-        cx: &App,
-    ) {
-        if let Some(open) = self.cmd_entry(Cmd::Open, cx) {
-            self.push(0, open.bold());
-        }
-        self.cmd(0, Cmd::OpenInNewWindow, cx);
-        let tabs = self.tabs_submenu(place, read, cx);
-        self.push(0, tabs);
-        if let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) {
-            let open = pane.sidebar.tree().is_expanded(row.section, folder);
-            let (section, tree_path) = (row.section, folder.clone());
-            self.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, window, cx| {
-                root.with_part(nav_pane::at, window, cx, |pane, wcx| {
-                    pane.sidebar.tree_mut().toggle(section, &tree_path);
-                    wcx.request(WindowRequest::Notify);
-                });
-            });
-        }
-        if *place == Place::Trash {
-            self.label(1, Command::get(Cmd::EmptyTrash).text(), |root, window, cx| {
-                root.with_part(file_ops::at, window, cx, |_, wcx| {
-                    super::trash::confirm_purge(filemar_platform::PurgeScope::All, Vec::new(), wcx)
-                })
-            });
-            return;
-        }
-        // Drives, network locations, the user folders (Home, Documents, Desktop …) and cloud roots are not cut,
-        // renamed or deleted from here, like in Explorer (their subfolders are): the commands' rules leave them out.
-        self.item_entries(cx);
-        self.cmd(4, Cmd::AddToFavorites, cx);
-        self.cmd(4, Cmd::RemoveFromFavorites, cx);
-        moves.into_iter().for_each(|e| self.push(4, e));
-        if let Some(colors) = self.color_submenu(cx) {
-            self.push(4, colors);
-        }
-        self.cmd(5, Cmd::OpenInSystemFileManager, cx);
-        self.cmd(5, Cmd::OpenInTerminal, cx);
-    }
-
-    /// Cut, Copy, Paste into (folders), Copy path, Copy name, Rename, Delete.
-    fn item_entries(&mut self, cx: &App) {
-        for cmd in [Cmd::Cut, Cmd::Copy, Cmd::PasteIntoFolder, Cmd::CopyPath, Cmd::CopyName] {
-            self.cmd(2, cmd, cx);
-        }
-        self.cmd(3, Cmd::Rename, cx);
-        self.cmd(3, Cmd::Delete, cx);
-    }
-
-    /// "Tabs ▸" for the row's folder: new tab, new tab group, one of the window's groups.
-    fn tabs_submenu(&self, place: &Place, read: WinRead<'_>, cx: &App) -> MenuEntry {
-        let send: crate::tabs::menu::Send = {
-            let root = self.root.clone();
-            std::rc::Rc::new(move |cmd, window, cx| {
-                let _ =
-                    root.update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(cmd, wcx)));
-            })
-        };
-        let own = [Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup].into_iter().filter_map(|c| self.cmd_entry(c, cx));
-        crate::tabs::menu::folder_tabs_menu(read.tabs(), vec![place.clone()], own.collect(), &send)
-    }
-
-    /// Folder color ▸ with the palette, "Custom color…" and "No color", when the row's folder can have a color.
-    fn color_submenu(&self, cx: &App) -> Option<MenuEntry> {
-        let palette = PaletteColor::ALL.map(|c| Cmd::FolderColor(Some(c)));
-        let cmds = palette.into_iter().chain([Cmd::PickFolderColor, Cmd::FolderColor(None)]);
-        let entries: Vec<MenuEntry> = cmds.filter_map(|cmd| self.cmd_entry(cmd, cx)).collect();
-        (!entries.is_empty()).then(|| MenuEntry::submenu(t("common.folder_color"), entries))
+    /// The entries built, for one of the item menu's places.
+    fn done(self) -> Vec<MenuEntry> {
+        self.out
     }
 }
 
-/// The menu of `row` in `pane` (`read`: the window's tabs, for "Tabs ▸").
+/// The menu of `row` in `pane` (`read`: what the window holds besides, the window's tabs for "Open in ▸" among it): a
+/// folder, drive, location or favorite file gets the list's item menu acting on the row, with the row's own entries.
 pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let moves = move_row_entries(&pane.sidebar, row, cx);
+    let marks = move_row_entries(&pane.sidebar, row, cx);
     if let Some(tag) = row.tag() {
-        return tag_menu(row, tag, moves, read, cx);
+        return tag_menu(row, tag, marks, read, cx);
     }
     if let Some(id) = row.saved_search() {
-        return super::saved_searches::row_menu(row, id, moves, cx);
+        return super::saved_searches::row_menu(row, id, marks, cx);
     }
-    let mut m = Entries::new(cx.weak_entity(), read, Some(row.clone()));
+    let (root, own_row) = (cx.weak_entity(), Some(row.clone()));
+    let (mut open, mut place) = (Entries::new(root.clone(), read, own_row.clone()), Entries::new(root, read, own_row));
     match (&row.kind, row.place()) {
         (RowKind::Mount(device), _) => return volumes::mount_entries(device, &cx.weak_entity()),
         (RowKind::Connect(address), _) => return server_menu(address, read, cx),
-        (RowKind::File(file), _) => m.file_entries(file, moves, cx),
-        (_, Some(place)) => m.folder_entries(pane, (row, &place), moves, read, cx),
+        (RowKind::File(file), _) => {
+            open.action(0, t("common.open_file_location"), SideAction::ShowInFolder(file.clone()))
+        }
+        (_, Some(place_of_row)) => {
+            expand_entry(&mut open, pane, row);
+            if place_of_row == Place::Trash {
+                place.label(0, Command::get(Cmd::EmptyTrash).text(), |root, window, cx| {
+                    root.with_part(file_ops::at, window, cx, |_, wcx| {
+                        super::trash::confirm_purge(filemar_platform::PurgeScope::All, Vec::new(), wcx)
+                    })
+                });
+            }
+            place.cmd(0, Cmd::OpenInSystemFileManager, cx);
+        }
         // A sync pair whose folder is not entered yet has only the pair's entries.
         (_, None) => {}
     }
+    place_entries(&mut place, row, cx);
+    if row.place().is_none() && !row.is_file() {
+        return place.done();
+    }
+    let open_with = row.local_folder().map(|folder| super::item_actions::folder_open_with_menu(folder.as_path(), cx));
+    let own = RowEntries { open: open.done(), marks, place: place.done() };
+    super::context_menu::row_item_menu(row, read, own, open_with, cx.entity(), cx)
+}
+
+/// "Expand" or "Collapse" for a row whose folder has subfolders the pane can show.
+fn expand_entry(m: &mut Entries<'_>, pane: &NavPane, row: &Row) {
+    let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) else { return };
+    let open = pane.sidebar.tree().is_expanded(row.section, folder);
+    let (section, tree_path) = (row.section, folder.clone());
+    m.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, window, cx| {
+        root.with_part(nav_pane::at, window, cx, |pane, wcx| {
+            pane.sidebar.tree_mut().toggle(section, &tree_path);
+            wcx.request(WindowRequest::Notify);
+        });
+    });
+}
+
+/// A row's entries for its place: reconnect or disconnect a network location, the drive's entries, a cloud
+/// folder's and an rsync pair's.
+fn place_entries(m: &mut Entries<'_>, row: &Row, cx: &mut Context<Root>) {
     // Network locations: reconnect a remembered drive, or disconnect.
     match (&row.state.network, row.place()) {
         (Some(RowNetwork { link: NetLink::Disconnected, source: Some(source) }), Some(Place::Folder(path))) => {
-            m.action(6, t("common.reconnect"), SideAction::Reconnect(path, (**source).clone()))
+            m.action(1, t("common.reconnect"), SideAction::Reconnect(path, (**source).clone()))
         }
         (Some(RowNetwork { link: NetLink::Connected, .. }), Some(place)) => {
-            m.action(6, t("common.disconnect"), SideAction::Disconnect(place))
+            m.action(1, t("common.disconnect"), SideAction::Disconnect(place))
         }
         _ => {}
     }
     let volume = row.local_folder().map(|f| volumes::volume_entries(f, &cx.weak_entity(), cx)).unwrap_or_default();
     for entry in volume {
-        m.push(6, entry);
+        m.push(1, entry);
     }
     // Cloud folders: leave the account out of the pane (per provider in the settings); rsync pairs: run, edit,
     // remove.
@@ -227,7 +183,7 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
             let action = SideAction::SyncPair(state.id);
             let root = m.root.clone();
             m.push(
-                6,
+                2,
                 MenuEntry::item(sync, move |window, cx| {
                     let _ = root.update(cx, |root, cx| {
                         root.with_part(nav_pane::at, window, cx, |p, wcx| p.act(action.clone(), wcx))
@@ -235,14 +191,11 @@ pub(super) fn row_menu(pane: &NavPane, row: &Row, read: WinRead<'_>, cx: &mut Co
                 })
                 .enabled(can),
             );
-            m.action(6, t("cloud.edit_pair"), SideAction::EditPair(state.id));
-            m.action(6, t("cloud.remove_pair"), SideAction::RemovePair(state.id));
+            m.action(2, t("cloud.edit_pair"), SideAction::EditPair(state.id));
+            m.action(2, t("cloud.remove_pair"), SideAction::RemovePair(state.id));
         }
-        m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(id));
+        m.action(2, t("cloud.hide_in_pane"), SideAction::HideCloud(id));
     }
-    m.cmd(7, Cmd::ShowMoreOptions, cx);
-    m.cmd(7, Cmd::Properties, cx);
-    m.out
 }
 
 /// A tag's row: show its items (here or in a new tab), rename it in place, edit its name and color, move it

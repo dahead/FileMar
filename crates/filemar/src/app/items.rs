@@ -231,10 +231,10 @@ pub(super) fn row_rule(cmd: Cmd, row: &Row, read: WinRead<'_>, cx: &App) -> Opti
         .or_else(|| Command::get(cmd).acts_on_items().then_some(false))
 }
 
-/// How many items an item command acts on (the pane's row while it runs from the pane, else the active list's
+/// How many items an item command acts on (the pane's `row` while it runs from the pane, else the `list`'s
 /// selection) and how many of them are favorites.
-pub(super) fn item_favorites(read: WinRead<'_>, cx: &App) -> (usize, usize) {
-    match (read.pane_row(), read.active_pane()) {
+pub(super) fn item_favorites(row: Option<&Row>, list: Option<Entity<ListPane>>, cx: &App) -> (usize, usize) {
+    match (row, list) {
         (Some(row), _) => Source::Row(row).favorites(cx),
         (None, Some(pane)) => Source::List(pane.read(cx).shown(cx)).favorites(cx),
         (None, None) => (0, 0),
