@@ -58,14 +58,14 @@ impl AudioWall {
         }
         let hovered = vcx.core.pointer().hovered.and_then(|row| track_in(vcx, row));
         let rested = self.waves.rested(vcx, hovered.as_ref(), now);
-        let (scale, list) = (window.scale_factor(), vcx.core.list_id());
+        let scale = window.scale_factor();
         let (tracks, waves) = (&mut self.tracks, &mut self.waves);
         let playing_shown = with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             // The icons of plain tiles are never thumbnails.
-            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
+            let mut ic = IconCtx::new(icons, scale, false, vcx.core.palette());
             let playing_shown = pt.clipped(area, |pt| {
                 let scene = Scene { pictures, playing, rested };
                 let playing_shown = paint_tiles(vcx, pt, &mut ic, &frame, tracks, waves, scene);
@@ -76,9 +76,7 @@ impl AudioWall {
                 rows.paint_scroll_bar(pt, pointer.at);
                 playing_shown
             });
-            if ic.icons.take_missed() {
-                ic.icons.wait(list);
-            }
+            filemar_view::paint::icons_painted(vcx.core, &mut ic);
             playing_shown
         });
         self.tracks.end_paint(vcx, window);

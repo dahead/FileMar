@@ -84,6 +84,25 @@ pub struct IconCtx<'a> {
     pub palette: &'static Palette,
 }
 
+impl<'a> IconCtx<'a> {
+    pub fn new(
+        icons: &'a mut (dyn ItemIcons + 'static),
+        scale: f32,
+        thumbnails: bool,
+        palette: &'static Palette,
+    ) -> IconCtx<'a> {
+        IconCtx { icons, scale, thumbnails, palette }
+    }
+}
+
+/// The view of `core` has painted its icons with `c`: the list is painted again when the icons that were not
+/// ready arrive.
+pub fn icons_painted(core: &mut ListCore, c: &mut IconCtx) {
+    if c.icons.take_missed() {
+        c.icons.wait(core.list_id());
+    }
+}
+
 /// Draws the icon of `item` centered in `rect` (`size` = icon size in points); `under` is the color below it
 /// (faded items blend towards it).
 pub fn icon(
@@ -131,48 +150,55 @@ pub fn icon(
     if found.is_none() {
         found = c.icons.type_icon(&list.core.listing().file_type(i), px);
     }
-    let opacity = list.fade(item, it);
+    let look = Look { dir: it.is_dir(), folder: color, opacity: list.fade(item, it), under };
+    let target = picture(painter, c, rect, size, found, look);
+    if list.is_unreachable(item) {
+        crate::marks::unreachable_mark(painter, target);
+    }
+    if it.fs_error().is_some() {
+        crate::marks::fs_error_mark(painter, target, c.palette);
+    }
+    if it.is_link() {
+        link_mark(painter, target, c.palette);
+    }
+    crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
+    if list.is_favorite(item) {
+        crate::marks::favorite_mark(painter, target, under);
+    }
+}
+
+/// How an item's picture is drawn besides the image found for it.
+#[derive(Clone, Copy)]
+struct Look {
+    /// A folder: the drawn fallback is folder-shaped.
+    dir: bool,
+    /// The color the user gave the folder.
+    folder: Option<Rgb>,
+    /// How faded the item is shown (hidden and cut items).
+    opacity: f32,
+    /// The color below the picture.
+    under: Rgba,
+}
+
+/// Draws an item's picture centered in `rect` (`size` = icon size in points): the image `found` for it, or the
+/// drawn fallback while that loads; returns where the picture lies, for the marks on it.
+fn picture(painter: &mut Painter, c: &IconCtx, rect: Rect, size: f32, found: Option<Icon>, look: Look) -> Rect {
     match found {
         Some(icon) => {
             let natural = v2(icon.width as f32 / c.scale, icon.height as f32 / c.scale);
             let scale = (rect.width() / natural.x).min(rect.height() / natural.y).min(1.0);
             let target = Rect::from_center_size(rect.center(), natural * scale);
             painter.image(target, &icon.image);
-            if opacity < 1.0 {
+            if look.opacity < 1.0 {
                 // GPUI images have no opacity of their own: blend towards what is below.
-                painter.rect(target, 0.0, faded(under, 1.0 - opacity));
+                painter.rect(target, 0.0, faded(look.under, 1.0 - look.opacity));
             }
-            if list.is_unreachable(item) {
-                crate::marks::unreachable_mark(painter, target);
-            }
-            if it.fs_error().is_some() {
-                crate::marks::fs_error_mark(painter, target, c.palette);
-            }
-            if it.is_link() {
-                link_mark(painter, target, c.palette);
-            }
-            crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
-            if list.is_favorite(item) {
-                crate::marks::favorite_mark(painter, target, under);
-            }
+            target
         }
         None => {
-            let folder = color.map(RgbExt::to_rgba);
-            fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, opacity);
-            let target = Rect::from_center_size(rect.center(), v2(size, size));
-            if list.is_unreachable(item) {
-                crate::marks::unreachable_mark(painter, target);
-            }
-            if it.fs_error().is_some() {
-                crate::marks::fs_error_mark(painter, target, c.palette);
-            }
-            if it.is_link() {
-                link_mark(painter, target, c.palette);
-            }
-            crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
-            if list.is_favorite(item) {
-                crate::marks::favorite_mark(painter, target, under);
-            }
+            let folder = look.folder.map(RgbExt::to_rgba);
+            fallback(painter, rect, size, look.dir, folder, c.palette.text_tertiary, look.opacity);
+            Rect::from_center_size(rect.center(), v2(size, size))
         }
     }
 }
@@ -229,24 +255,8 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     if found.is_none() {
         found = c.icons.type_icon(&listing.file_type(i), px);
     }
-    let target = match found {
-        Some(icon) => {
-            let natural = v2(icon.width as f32 / c.scale, icon.height as f32 / c.scale);
-            let scale = (rect.width() / natural.x).min(rect.height() / natural.y).min(1.0);
-            let target = Rect::from_center_size(rect.center(), natural * scale);
-            painter.image(target, &icon.image);
-            if at.opacity < 1.0 {
-                // GPUI images have no opacity of their own: blend towards what is below.
-                painter.rect(target, 0.0, faded(under, 1.0 - at.opacity));
-            }
-            target
-        }
-        None => {
-            let folder = color.map(RgbExt::to_rgba);
-            fallback(painter, rect, size, it.is_dir(), folder, c.palette.text_tertiary, at.opacity);
-            Rect::from_center_size(rect.center(), v2(size, size))
-        }
-    };
+    let look = Look { dir: it.is_dir(), folder: color, opacity: at.opacity, under };
+    let target = picture(painter, c, rect, size, found, look);
     if it.is_link() {
         link_mark(painter, target, c.palette);
     }

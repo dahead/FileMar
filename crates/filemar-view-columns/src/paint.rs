@@ -108,7 +108,7 @@ impl Columns {
         vcx.core.pointer_mut().pos = pointer.at;
         let old_tip = vcx.core.pointer().tip.map(|t| t.1);
         vcx.core.pointer_mut().tip = None;
-        let (scale, list, palette) = (window.scale_factor(), vcx.core.list_id(), vcx.core.palette());
+        let (scale, palette) = (window.scale_factor(), vcx.core.palette());
         let fit = self.fit.take();
         let mut fitted = None;
         // The user folders among the items of the side columns in view.
@@ -122,7 +122,7 @@ impl Columns {
             let generation = vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette };
+            let mut ic = IconCtx::new(icons, scale, thumbnails, palette);
             let hover = self.hover.filter(|_| pointer.over);
             let frame = SideFrame {
                 icon,
@@ -147,9 +147,7 @@ impl Columns {
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
                 self.active.paint(vcx, pt, &mut ic, active);
             });
-            if ic.icons.take_missed() {
-                ic.icons.wait(list);
-            }
+            filemar_view::paint::icons_painted(vcx.core, &mut ic);
             if let Some(folder) = fit {
                 let width = self.fitting(vcx, &mut pt, &folder, icon);
                 fitted = width.map(|width| (folder, width));

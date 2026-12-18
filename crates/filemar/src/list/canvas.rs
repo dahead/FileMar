@@ -166,13 +166,12 @@ impl FileList {
         let old_tip = self.core.pointer().tip.map(|t| t.1);
         self.core.pointer_mut().tip = None;
         let scale = window.scale_factor();
-        let this = cx.entity().downgrade();
         let style = RowsStyle { icon, stripes };
         let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
             self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette() };
+            let mut ic = IconCtx::new(icons, scale, thumbnails, self.core.palette());
             let shown_rows = painter.clipped(area, |pt| {
                 self.with_rows(views, |r| {
                     let shown_rows = pt.clipped(frame.clip, |pt| r.paint_items(pt, &frame, &mut ic, style));
@@ -186,9 +185,7 @@ impl FileList {
                     shown_rows
                 })
             });
-            if ic.icons.take_missed() {
-                ic.icons.wait(this.entity_id());
-            }
+            filemar_view::paint::icons_painted(&mut self.core, &mut ic);
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.

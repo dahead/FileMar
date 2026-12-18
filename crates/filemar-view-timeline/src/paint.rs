@@ -75,11 +75,10 @@ impl Timeline {
         let f = self.frame;
         let mut buf = std::mem::take(&mut self.axis.buf);
         let (scale, thumbnails) = (window.scale_factor(), self.prefs.thumbnails.shown());
-        let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: vcx.core.palette() };
+            let mut ic = IconCtx::new(icons, scale, thumbnails, vcx.core.palette());
             let mut pt = Painter::new(window, cx);
             pt.clipped(area, |pt| {
                 fx::paint_sky(pt, &f, &colors);
@@ -99,9 +98,7 @@ impl Timeline {
                 let palette = vcx.core.palette();
                 vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
             });
-            if ic.icons.take_missed() {
-                ic.icons.wait(list);
-            }
+            filemar_view::paint::icons_painted(vcx.core, &mut ic);
         });
         self.axis.buf = buf;
         if vcx.core.pointer().tip.map(|t| t.1) != old_tip {

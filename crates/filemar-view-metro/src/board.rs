@@ -134,14 +134,12 @@ impl Board {
         let stripes = vcx.host().prefs(cx).stripes.on();
         let pointer = V2::from_point(window.mouse_position());
         let over = hitbox.is_hovered(window);
-        let (scale, list) = (window.scale_factor(), vcx.core.list_id());
+        let scale = window.scale_factor();
         with_icons(vcx.host(), cx, |icons, cx| {
             let mut pt = Painter::new(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: vcx.core.palette() };
+            let mut ic = IconCtx::new(icons, scale, false, vcx.core.palette());
             self.paint_rows(vcx, &mut pt, &mut ic, &frame.colors, Pointer { at: pointer, over }, stripes);
-            if ic.icons.take_missed() {
-                ic.icons.wait(list);
-            }
+            filemar_view::paint::icons_painted(vcx.core, &mut ic);
         });
         if frame.tip != frame.old_tip || vcx.core.pointer().tip.map(|t| t.1) != frame.old_list_tip {
             vcx.notify(); // the tooltip target moved (render places it)
