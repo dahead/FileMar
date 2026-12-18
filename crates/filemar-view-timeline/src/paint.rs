@@ -78,8 +78,8 @@ impl Timeline {
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
-            let mut ic = IconCtx::new(icons, scale, thumbnails, vcx.core.palette());
             let mut pt = Painter::new(window, cx);
+            let mut ic = IconCtx::new(icons, scale, thumbnails, vcx.core, &pt);
             pt.clipped(area, |pt| {
                 fx::paint_sky(pt, &f, &colors);
                 self.paint_age(pt, &colors);
@@ -98,7 +98,7 @@ impl Timeline {
                 let palette = vcx.core.palette();
                 vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
             });
-            filemar_view::paint::icons_painted(vcx.core, &mut ic);
+            filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
         });
         self.axis.buf = buf;
         if vcx.core.pointer().tip.map(|t| t.1) != old_tip {

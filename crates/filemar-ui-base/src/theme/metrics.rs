@@ -55,6 +55,10 @@ pub const MOTION_FAST: Duration = Duration::from_millis(83);
 pub const MOTION_MOVE: Duration = Duration::from_millis(150);
 /// Collapse/expand (tab groups).
 pub const MOTION_COLLAPSE: Duration = Duration::from_millis(200);
+/// How long a list that shows other items holds back the icons that arrive, at most, to bring them in together.
+pub const ICON_GATHER: Duration = Duration::from_millis(180);
+/// An icon fading in.
+pub const ICON_FADE: Duration = Duration::from_millis(220);
 /// One turn of a spinner (search, preview loading).
 pub const SPINNER_PERIOD: Duration = Duration::from_millis(900);
 /// One pass of the busy bar's segment (work of unknown length).

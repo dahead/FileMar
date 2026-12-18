@@ -6,6 +6,7 @@
 use super::evicted::Evicted;
 use super::key::CacheKey;
 use super::worker::{Output, Scope};
+use filemar_view::icon::Arrival;
 use gpui::{App, Window, WindowId};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -82,8 +83,8 @@ impl Images {
         }
     }
 
-    /// Stores one image result of the workers for `key`, requested for `scope`.
-    pub(super) fn accept(&mut self, key: CacheKey, scope: Scope, out: Output) {
+    /// Stores one image result of the workers for `key`, requested for `scope`, which the cache got at `arrived`.
+    pub(super) fn accept(&mut self, key: CacheKey, scope: Scope, out: Output, arrived: Arrival) {
         let slot = match out {
             Output::Name(_) => return,
             Output::Skipped => {
@@ -102,7 +103,8 @@ impl Images {
                 self.missing += 1;
                 Slot::Missing
             }
-            Output::Image(Some(icon)) => {
+            Output::Image(Some(made)) => {
+                let icon = Icon { image: made.image, width: made.width, height: made.height, arrived };
                 let thumbnail = key.is_thumbnail();
                 let per_folder = key.is_per_folder();
                 let cost = icon.width as usize * icon.height as usize * 4;

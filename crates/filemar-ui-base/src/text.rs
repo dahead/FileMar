@@ -68,6 +68,14 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Runs `f` with everything it paints multiplied by `opacity` (0…1), images included.
+    pub fn faded<R>(&mut self, opacity: f32, f: impl for<'b> FnOnce(&mut Painter<'b>) -> R) -> R {
+        let (font, body, small, line_body) = (self.font.clone(), self.body, self.small, self.line_body);
+        let cx = &mut *self.cx;
+        let opacity = (opacity < 1.0).then_some(opacity.max(0.0));
+        self.window.with_element_opacity(opacity, |window| f(&mut Painter { window, cx, font, body, small, line_body }))
+    }
+
     fn font_size(&self, size: Size) -> Pixels {
         match size {
             Size::Body => self.body,

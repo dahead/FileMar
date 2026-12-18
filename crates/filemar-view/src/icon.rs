@@ -1,12 +1,16 @@
 //! An icon as the views paint it ([`Icon`]), and where an item lies, borrowed from its list ([`ItemAt`],
 //! [`LocalItem`]): the icon cache's key is hashed from the pieces, and the item's path is built only when its icon or
 //! thumbnail is not cached yet and has to be asked for. A thumbnail's key also holds what the file was like
-//! ([`ThumbStamp`]). The subfolders of a folder that are places with an icon of their own ([`PlacesIn`]).
+//! ([`ThumbStamp`]). The subfolders of a folder that are places with an icon of their own ([`PlacesIn`]). How the
+//! icons of a list that shows other items come into view ([`IconReveal`]): those that arrive ([`Arrival`]) are
+//! held back briefly and fade in together, later ones each on their own.
 
 use filemar_fs::listing::FileItem;
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::time::Timestamp;
 use filemar_platform::PlaceIcon;
+use filemar_ui_base::anim::Anim;
+use filemar_ui_base::theme::metrics;
 use gpui::RenderImage;
 use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};
@@ -42,6 +46,96 @@ pub struct Icon {
     /// Size in pixels.
     pub width: u32,
     pub height: u32,
+    /// When the cache got it.
+    pub arrived: Arrival,
+}
+
+/// When an image came into the icon cache: a time of the animation clock (seconds since the process start).
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub struct Arrival(f64);
+
+impl Arrival {
+    /// An arrival at the animation clock's time `now`.
+    pub fn at(now: f64) -> Arrival {
+        Arrival(now)
+    }
+}
+
+/// How the icons of the items a list shows come into view once it shows other items. Icons the cache already had
+/// are there at once. Those that arrive afterwards are held back until the icons in view are all there, at most
+/// [`metrics::ICON_GATHER`], and then fade in together; one that arrives later still fades in when it arrives. The
+/// drawn fallback of an icon that is not there stays away while the list gathers and fades in with the others.
+/// Times are those of the animation clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum IconReveal {
+    /// No icon of these items was painted yet.
+    #[default]
+    Unshown,
+    /// Icons that arrive after `since` are held back.
+    Gathering { since: f64 },
+    /// The icons held back since `since` fade in from `at`, later ones from their arrival.
+    Revealed { since: f64, at: f64 },
+}
+
+impl IconReveal {
+    /// The state after a paint at `now`. `drew`: it painted icons of these items; `missed`: one of them was not
+    /// ready.
+    #[must_use]
+    pub fn painted(self, drew: bool, missed: bool, now: f64) -> IconReveal {
+        match self {
+            IconReveal::Unshown if !drew => IconReveal::Unshown,
+            IconReveal::Unshown if missed => IconReveal::Gathering { since: now },
+            IconReveal::Unshown => IconReveal::Revealed { since: now, at: now },
+            IconReveal::Gathering { since } if !missed || now - since >= metrics::ICON_GATHER.as_secs_f64() => {
+                IconReveal::Revealed { since, at: now }
+            }
+            IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => self,
+        }
+    }
+
+    /// Whether the state changes or icons fade at `now` without anything arriving, so the list has to paint again.
+    pub fn in_motion(self, now: f64) -> bool {
+        match self {
+            IconReveal::Unshown => false,
+            IconReveal::Gathering { .. } => true,
+            IconReveal::Revealed { at, .. } => Self::faded_in(at, now) < 1.0,
+        }
+    }
+
+    /// How visible (0…1) an image that arrived at `arrived` is at `time`.
+    pub fn image(self, arrived: Arrival, time: f64) -> f32 {
+        match self {
+            IconReveal::Unshown => 1.0,
+            IconReveal::Gathering { since } | IconReveal::Revealed { since, .. } if arrived.0 <= since => 1.0,
+            IconReveal::Gathering { .. } => 0.0,
+            IconReveal::Revealed { at, .. } => Self::faded_in(at.max(arrived.0), time),
+        }
+    }
+
+    /// How visible (0…1) the drawn fallback of an icon that is not there is at `time`.
+    pub fn fallback(self, time: f64) -> f32 {
+        match self {
+            IconReveal::Unshown | IconReveal::Gathering { .. } => 0.0,
+            IconReveal::Revealed { at, .. } => Self::faded_in(at, time),
+        }
+    }
+
+    /// When an image that arrived at `arrived` began to come into view, for what it replaced; `now` for one that
+    /// is held back or did not have to come in.
+    pub fn shown_from(self, arrived: Arrival, now: f64) -> f64 {
+        match self {
+            IconReveal::Revealed { since, at } if arrived.0 > since => at.max(arrived.0).min(now),
+            IconReveal::Unshown | IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => now,
+        }
+    }
+
+    /// The share (0…1) of a fade that began at `start` done at `time`.
+    fn faded_in(start: f64, time: f64) -> f32 {
+        let mut fade = Anim::new(0.0);
+        let duration = metrics::ICON_FADE.as_secs_f32();
+        fade.set(1.0, start, duration);
+        fade.get(time, duration)
+    }
 }
 
 /// What a thumbnail is made from: the file's last write time and size, so a file that changed gets a new one.

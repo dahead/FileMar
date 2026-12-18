@@ -62,7 +62,7 @@ impl VideoWall {
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             // The tiles ask for their thumbnails themselves; the icons of plain tiles are never thumbnails.
-            let mut ic = IconCtx::new(icons, scale, false, vcx.core.palette());
+            let mut ic = IconCtx::new(icons, scale, false, vcx.core, &pt);
             pt.clipped(area, |pt| {
                 let hovered = Hovered { video: hovered.as_ref(), preview };
                 paint_tiles(vcx, pt, &mut ic, &frame, thumbnails, hovered, playback);
@@ -72,7 +72,7 @@ impl VideoWall {
                 rows.empty_message(pt, area);
                 rows.paint_scroll_bar(pt, pointer.at);
             });
-            filemar_view::paint::icons_painted(vcx.core, &mut ic);
+            filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
         });
         if vcx.core.band_autoscroll() {
             filemar_ui_base::anim::request_frame(window, cx);

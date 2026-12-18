@@ -48,6 +48,12 @@ impl ListCore {
         self.content.icon_generation(icons)
     }
 
+    /// The view painted at the animation clock's time `now`: the icons held back come into view once those in
+    /// view are all there. `drew`: it painted icons of the shown items; `missed`: one of them was not ready.
+    pub fn icons_painted(&mut self, drew: bool, missed: bool, now: f64) {
+        self.content.icons_painted(drew, missed, now);
+    }
+
     /// Other items are shown from now on (navigation, a read from scratch, a search).
     pub fn new_load(&mut self) {
         self.content.new_load();

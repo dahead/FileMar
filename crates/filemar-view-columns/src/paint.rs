@@ -122,7 +122,7 @@ impl Columns {
             let generation = vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
-            let mut ic = IconCtx::new(icons, scale, thumbnails, palette);
+            let mut ic = IconCtx::new(icons, scale, thumbnails, vcx.core, &pt);
             let hover = self.hover.filter(|_| pointer.over);
             let frame = SideFrame {
                 icon,
@@ -147,7 +147,7 @@ impl Columns {
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
                 self.active.paint(vcx, pt, &mut ic, active);
             });
-            filemar_view::paint::icons_painted(vcx.core, &mut ic);
+            filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
             if let Some(folder) = fit {
                 let width = self.fitting(vcx, &mut pt, &folder, icon);
                 fitted = width.map(|width| (folder, width));

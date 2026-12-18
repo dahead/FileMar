@@ -2,7 +2,7 @@
 //! to it only through the core's operations, `core::items`), so its version (what the items are) and index epoch (what
 //! an item index means) stay right for the work that reads the listing on a worker.
 
-use crate::icon::IconGeneration;
+use crate::icon::{IconGeneration, IconReveal};
 use filemar_fs::listing::{self, Applied, Change, FolderPlacement, ItemIx, ItemVec, Listing, NameIndex, SortDirection};
 use std::ffi::OsStr;
 use std::sync::Arc;
@@ -30,6 +30,8 @@ pub struct Content {
     refresh_generation: u64,
     /// The icon requests for the shown items and the load generation they are for (`None`: no paint yet).
     icon_requests: Option<IconRequests>,
+    /// How the icons of the shown items come into view: from the start again once other items are shown.
+    icon_reveal: IconReveal,
 }
 
 impl Content {
@@ -104,6 +106,7 @@ impl Content {
     /// Other items are shown from now on.
     pub(super) fn new_load(&mut self) {
         self.load_generation += 1;
+        self.icon_reveal = IconReveal::default();
     }
 
     /// Bumped by every refresh: the views compare it with the one their scan was made for.
@@ -181,6 +184,17 @@ impl Content {
                 generation
             }
         }
+    }
+
+    /// How the icons of the shown items come into view.
+    pub fn icon_reveal(&self) -> IconReveal {
+        self.icon_reveal
+    }
+
+    /// The view painted at the animation clock's time `now`. `drew`: it painted icons of the shown items;
+    /// `missed`: one of them was not ready.
+    pub(super) fn icons_painted(&mut self, drew: bool, missed: bool, now: f64) {
+        self.icon_reveal = self.icon_reveal.painted(drew, missed, now);
     }
 
     /// The icon cache's generation of the last paint (`None`: no paint yet).

@@ -76,6 +76,11 @@ Gewünscht am 2026-12-17: Beim Start erscheinen die Icons der Liste eines nach d
 sie geladen sind; das wirkt wie Ruckeln. Stattdessen sollen sie sanft einblenden, als ein ruhiger Übergang für die
 ganze Liste und nicht als Reihe einzelner Sprünge.
 
-- Offen: ob alle sichtbaren Icons gemeinsam einblenden, sobald sie da sind (mit einer Obergrenze für das Warten),
-  oder jedes für sich, sobald es geladen ist.
-- Offen: ob das nur für den Programmstart gilt oder für jeden Ordnerwechsel, und was bei „Reduce motion“ geschieht.
+- Gebaut am 2026-12-18: Zeigt eine Liste andere Einträge, erscheinen Icons aus dem Cache sofort; die übrigen hält
+  sie zurück, bis alle sichtbaren da sind, höchstens 180 ms, und blendet sie dann gemeinsam in 220 ms ein. Was
+  später kommt (langsame Thumbnails, Icons nach dem Scrollen), blendet für sich ein, über das, was es ersetzt. Der
+  gezeichnete Platzhalter bleibt weg, solange die Liste sammelt. Gilt bei jedem Ordnerwechsel und in allen
+  Ansichten, die Icons über die gemeinsame Icon-Zeichnung malen; mit „Reduce motion: On“ und ohne Grafikkarte
+  bei „Automatic“ erscheint jedes Icon wie bisher sofort.
+- Offen: die Bilder, die Ansichten selbst zeichnen (Cover der Bibliothek, Kacheln der Video- und der
+  Plattenansicht), und die Icons von Navigationsbereich und Tabs blenden noch nicht ein.

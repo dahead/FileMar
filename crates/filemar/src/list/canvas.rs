@@ -171,7 +171,7 @@ impl FileList {
             self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
-            let mut ic = IconCtx::new(icons, scale, thumbnails, self.core.palette());
+            let mut ic = IconCtx::new(icons, scale, thumbnails, &self.core, &painter);
             let shown_rows = painter.clipped(area, |pt| {
                 self.with_rows(views, |r| {
                     let shown_rows = pt.clipped(frame.clip, |pt| r.paint_items(pt, &frame, &mut ic, style));
@@ -185,7 +185,7 @@ impl FileList {
                     shown_rows
                 })
             });
-            filemar_view::paint::icons_painted(&mut self.core, &mut ic);
+            filemar_view::paint::icons_painted(&mut self.core, &mut painter, &mut ic);
             shown_rows
         });
         // The media facts (dimensions, duration) of the rows the details view shows.

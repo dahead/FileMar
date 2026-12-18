@@ -18,7 +18,7 @@ use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
 use filemar_ui_base::color::{self, RgbaExt as _};
-use filemar_view::icon::{Icon, IconGeneration};
+use filemar_view::icon::IconGeneration;
 use gpui::RenderImage;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -109,7 +109,7 @@ impl Job {
 }
 
 pub(super) enum Output {
-    Image(Option<Icon>),
+    Image(Option<Rendered>),
     Name(Option<String>),
     /// The folder was left before the request was served.
     Skipped,
@@ -289,8 +289,16 @@ fn run(job: Job) -> Output {
     Output::Image(image.and_then(render_image))
 }
 
+/// An image a worker made, on its way to the cache.
+pub(super) struct Rendered {
+    pub(super) image: Arc<RenderImage>,
+    /// Size in pixels.
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
 /// The platform's RGBA image as a GPUI image (BGRA, as the sprite atlas wants it).
-pub(super) fn render_image(mut image: Image) -> Option<Icon> {
+pub(super) fn render_image(mut image: Image) -> Option<Rendered> {
     let (w, h) = (image.width, image.height);
     if w == 0 || h == 0 || image.rgba.len() != (w as usize) * (h as usize) * 4 {
         return None;
@@ -300,7 +308,7 @@ pub(super) fn render_image(mut image: Image) -> Option<Icon> {
     }
     let buffer = image::RgbaImage::from_raw(w, h, image.rgba)?;
     let frame = image::Frame::new(buffer);
-    Some(Icon { image: Arc::new(RenderImage::new(smallvec::smallvec![frame])), width: w, height: h })
+    Some(Rendered { image: Arc::new(RenderImage::new(smallvec::smallvec![frame])), width: w, height: h })
 }
 
 /// Paints a folder icon in `color`, keeping its shading: each pixel gets the color scaled by its brightness

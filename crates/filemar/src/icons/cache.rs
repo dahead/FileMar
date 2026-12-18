@@ -11,7 +11,8 @@ use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_platform::PlaceIcon;
-use filemar_view::icon::{IconGeneration, ItemAt, LocalItem, ThumbStamp};
+use filemar_ui_base::anim;
+use filemar_view::icon::{Arrival, IconGeneration, ItemAt, LocalItem, ThumbStamp};
 use futures::StreamExt as _;
 use gpui::{App, EntityId, Global, Window};
 use std::collections::HashMap;
@@ -80,13 +81,15 @@ impl Icons {
     /// Takes finished work from the workers; returns the lists waiting for it.
     fn receive(&mut self) -> Vec<EntityId> {
         self.images.begin_batch();
+        // One arrival for the batch: its images come into view together.
+        let arrived = Arrival::at(anim::now());
         while let Some(done) = self.pool.try_recv() {
             match done.out {
                 Output::Name(name) => {
                     self.names.insert(done.key, name);
                     self.names_received += 1;
                 }
-                out => self.images.accept(done.key, done.scope, out),
+                out => self.images.accept(done.key, done.scope, out, arrived),
             }
         }
         self.images.trim();

@@ -1,16 +1,18 @@
 //! Drawing pieces shared by all views: item background with its states, item icons (thumbnail, own icon, colored
 //! folder, type icon, drawn fallback while loading, link arrow, a favorite's star) of the list's own items and of
-//! the items of a folder a view read beside them, and the cloud status glyph.
+//! the items of a folder a view read beside them, and the cloud status glyph. Icons that arrive after a list shows
+//! other items fade in as its `IconReveal` says, over what they replace.
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
-use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp};
+use crate::icon::{Icon, IconGeneration, IconReveal, ItemAt, LocalItem, ThumbStamp};
 use crate::view_host::ItemIcons;
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::{CloudState, FileItem};
 use filemar_fs::listing::{ItemIx, Listing, Row};
 use filemar_fs::path::LocalPath;
 use filemar_platform::PlaceIcon;
+use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -76,30 +78,94 @@ pub fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette)
     tint.unwrap_or(p.content)
 }
 
-/// What [`icon`] needs besides the item.
+/// What [`icon`] needs besides the item, and what a paint's icons were like ([`icons_painted`]).
 pub struct IconCtx<'a> {
     pub icons: &'a mut (dyn ItemIcons + 'static),
     pub scale: f32,
     pub thumbnails: bool,
     pub palette: &'static Palette,
+    /// How the list's icons come into view.
+    reveal: IconReveal,
+    /// The animation clock's time of this paint.
+    now: f64,
+    /// Whether icons fade in at all: not with reduced motion, where each is there as soon as it arrives.
+    fades: bool,
+    /// An icon of the list's items was painted.
+    drew: bool,
+    /// An icon was painted that is still coming into view.
+    fading: bool,
 }
 
 impl<'a> IconCtx<'a> {
+    /// For a paint of the view of `core` with `painter`; `thumbnails`: whether files show their thumbnails.
     pub fn new(
         icons: &'a mut (dyn ItemIcons + 'static),
         scale: f32,
         thumbnails: bool,
-        palette: &'static Palette,
+        core: &ListCore,
+        painter: &Painter,
     ) -> IconCtx<'a> {
-        IconCtx { icons, scale, thumbnails, palette }
+        IconCtx {
+            icons,
+            scale,
+            thumbnails,
+            palette: core.palette(),
+            reveal: core.content().icon_reveal(),
+            now: anim::now(),
+            fades: !filemar_ui_base::theme::settings(painter.cx).is_some_and(anim::transitions_off),
+            drew: false,
+            fading: false,
+        }
+    }
+
+    /// How visible (0…1) `icon` is at `time`.
+    fn image_opacity(&self, icon: &Icon, time: f64) -> f32 {
+        if self.fades { self.reveal.image(icon.arrived, time) } else { 1.0 }
+    }
+
+    /// How visible (0…1) the drawn fallback of an icon that is not there is at `time`.
+    fn fallback_opacity(&self, time: f64) -> f32 {
+        if self.fades { self.reveal.fallback(time) } else { 1.0 }
     }
 }
 
 /// The view of `core` has painted its icons with `c`: the list is painted again when the icons that were not
-/// ready arrive.
-pub fn icons_painted(core: &mut ListCore, c: &mut IconCtx) {
-    if c.icons.take_missed() {
+/// ready arrive, and for the next frame while icons are held back or fade in.
+pub fn icons_painted(core: &mut ListCore, painter: &mut Painter, c: &mut IconCtx) {
+    let missed = c.icons.take_missed();
+    if missed {
         c.icons.wait(core.list_id());
+    }
+    core.icons_painted(c.drew, missed, c.now);
+    if c.fades && (c.fading || core.content().icon_reveal().in_motion(c.now)) {
+        anim::request_frame(painter.window, painter.cx);
+    }
+}
+
+/// The images an item's picture is made of: the best one there is of those it could show, asked for best first,
+/// and, while that one fades in, the next one there is, which it replaces.
+#[derive(Default)]
+struct Layers {
+    top: Option<Icon>,
+    below: Option<Icon>,
+}
+
+impl Layers {
+    /// Whether another image is still wanted: none is there yet, or the one there fades in and nothing is under it.
+    fn wants_more(&self, c: &IconCtx) -> bool {
+        match (&self.top, &self.below) {
+            (None, _) => true,
+            (Some(top), None) => c.image_opacity(top, c.now) < 1.0,
+            (Some(_), Some(_)) => false,
+        }
+    }
+
+    /// Takes the next image the item could show, if there is one.
+    fn offer(&mut self, icon: Option<Icon>) {
+        let slot = if self.top.is_none() { &mut self.top } else { &mut self.below };
+        if slot.is_none() {
+            *slot = icon;
+        }
     }
 }
 
@@ -119,7 +185,7 @@ pub fn icon(
     let px = (size * c.scale).round() as u32;
     let ext = list.core.listing().ext(i);
     let generation = list.core.content().icon_id();
-    let mut found: Option<Icon> = None;
+    let mut found = Layers::default();
     // Where the item lies on the disk: search results in subfolders, the items of the trash and of tag and compare
     // views elsewhere. Its path is built only when its icon or thumbnail is asked for.
     let at = list.item_at(i);
@@ -128,46 +194,50 @@ pub fn icon(
     // Icons of the files themselves belong to the list's requests, which its paint makes first.
     let local = local.zip(generation);
     if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
-        found = c.icons.thumbnail(item, stamp, px, generation);
+        found.offer(c.icons.thumbnail(item, stamp, px, generation));
     }
     if let Some((item, generation)) =
-        local.filter(|_| found.is_none() && c.icons.needs_item_icon(ext, it.kind(), it.attrs()))
+        local.filter(|_| found.wants_more(c) && c.icons.needs_item_icon(ext, it.kind(), it.attrs()))
     {
-        found = c.icons.item_icon(item, px, generation);
+        found.offer(c.icons.item_icon(item, px, generation));
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     // A drive or user folder: its own icon, unless a color the user chose paints a folder-shaped one.
-    if found.is_none()
+    if found.wants_more(c)
         && let Some(place) = list.place(item).filter(|p| !(p.is_folder() && color.is_some()))
     {
-        found = c.icons.place_icon(place, at, px);
+        found.offer(c.icons.place_icon(place, at, px));
     }
-    if found.is_none()
+    if found.wants_more(c)
         && let Some(col) = color
     {
-        found = c.icons.folder_icon(col, px);
+        found.offer(c.icons.folder_icon(col, px));
     }
-    if found.is_none() {
-        found = c.icons.type_icon(&list.core.listing().file_type(i), px);
+    if found.wants_more(c) {
+        found.offer(c.icons.type_icon(&list.core.listing().file_type(i), px));
     }
-    let look = Look { dir: it.is_dir(), folder: color, opacity: list.fade(item, it), under };
-    let target = picture(painter, c, rect, size, found, look);
-    if list.is_unreachable(item) {
-        crate::marks::unreachable_mark(painter, target);
-    }
-    if it.fs_error().is_some() {
-        crate::marks::fs_error_mark(painter, target, c.palette);
-    }
-    if it.is_link() {
-        link_mark(painter, target, c.palette);
-    }
-    crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), c.palette);
-    if list.is_favorite(item) {
-        crate::marks::favorite_mark(painter, target, under);
-    }
+    let look = Look { dir: it.is_dir(), folder: color, opacity: list.fade(item, it) };
+    let drawn = picture(painter, c, rect, size, found, look);
+    let target = drawn.target;
+    let palette = c.palette;
+    painter.faded(drawn.visible, |painter| {
+        if list.is_unreachable(item) {
+            crate::marks::unreachable_mark(painter, target);
+        }
+        if it.fs_error().is_some() {
+            crate::marks::fs_error_mark(painter, target, palette);
+        }
+        if it.is_link() {
+            link_mark(painter, target, palette);
+        }
+        crate::marks::badge(painter, target, list.compare_marks().and_then(|m| m.get(item).copied()), palette);
+        if list.is_favorite(item) {
+            crate::marks::favorite_mark(painter, target, under);
+        }
+    });
 }
 
-/// How an item's picture is drawn besides the image found for it.
+/// How an item's picture is drawn besides the images found for it.
 #[derive(Clone, Copy)]
 struct Look {
     /// A folder: the drawn fallback is folder-shaped.
@@ -176,31 +246,55 @@ struct Look {
     folder: Option<Rgb>,
     /// How faded the item is shown (hidden and cut items).
     opacity: f32,
-    /// The color below the picture.
-    under: Rgba,
 }
 
-/// Draws an item's picture centered in `rect` (`size` = icon size in points): the image `found` for it, or the
-/// drawn fallback while that loads; returns where the picture lies, for the marks on it.
-fn picture(painter: &mut Painter, c: &IconCtx, rect: Rect, size: f32, found: Option<Icon>, look: Look) -> Rect {
-    match found {
-        Some(icon) => {
-            let natural = v2(icon.width as f32 / c.scale, icon.height as f32 / c.scale);
-            let scale = (rect.width() / natural.x).min(rect.height() / natural.y).min(1.0);
-            let target = Rect::from_center_size(rect.center(), natural * scale);
-            painter.image(target, &icon.image);
-            if look.opacity < 1.0 {
-                // GPUI images have no opacity of their own: blend towards what is below.
-                painter.rect(target, 0.0, faded(look.under, 1.0 - look.opacity));
+/// Where an item's picture was drawn, for the marks on it, and how visible (0…1) it is while it comes into view.
+#[derive(Clone, Copy)]
+struct Drawn {
+    target: Rect,
+    visible: f32,
+}
+
+/// Draws an item's picture centered in `rect` (`size` = icon size in points): the best image `found` for it, as
+/// far as it has come into view, over what it replaces until then (the next image, or the drawn fallback); without
+/// an image the drawn fallback.
+fn picture(painter: &mut Painter, c: &mut IconCtx, rect: Rect, size: f32, found: Layers, look: Look) -> Drawn {
+    c.drew = true;
+    let mut fading = false;
+    let drawn = match found.top {
+        Some(top) => {
+            let opacity = c.image_opacity(&top, c.now);
+            let mut under = 0.0;
+            if opacity < 1.0 {
+                fading = true;
+                // What the image replaces goes as it comes: as visible as it was when the image began to show.
+                let from = c.reveal.shown_from(top.arrived, c.now);
+                under = (1.0 - opacity)
+                    * match &found.below {
+                        Some(below) => c.image_opacity(below, from),
+                        None => c.fallback_opacity(from),
+                    };
+                if under > 0.0 {
+                    match &found.below {
+                        Some(below) => {
+                            image(painter, c, rect, below, under * look.opacity);
+                        }
+                        None => fallback(painter, c, rect, size, look, under),
+                    }
+                }
             }
-            target
+            let target = image(painter, c, rect, &top, opacity * look.opacity);
+            Drawn { target, visible: opacity + under }
         }
         None => {
-            let folder = look.folder.map(RgbExt::to_rgba);
-            fallback(painter, rect, size, look.dir, folder, c.palette.text_tertiary, look.opacity);
-            Rect::from_center_size(rect.center(), v2(size, size))
+            let opacity = c.fallback_opacity(c.now);
+            fading = opacity < 1.0;
+            fallback(painter, c, rect, size, look, opacity);
+            Drawn { target: Rect::from_center_size(rect.center(), v2(size, size)), visible: opacity }
         }
-    }
+    };
+    c.fading |= fading;
+    drawn
 }
 
 /// An item of a folder on this computer that a view read beside the list's own items (a column of a parent
@@ -231,38 +325,50 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     let it = listing.item(i);
     let px = (size * c.scale).round() as u32;
     let local = at.generation.map(|generation| (LocalItem::In(at.folder, listing.os_name(i)), generation));
-    let mut found: Option<Icon> = None;
+    let mut found = Layers::default();
     if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
-        found = c.icons.thumbnail(item, stamp, px, generation);
+        found.offer(c.icons.thumbnail(item, stamp, px, generation));
     }
     if let Some((item, generation)) =
-        local.filter(|_| found.is_none() && c.icons.needs_item_icon(listing.ext(i), it.kind(), it.attrs()))
+        local.filter(|_| found.wants_more(c) && c.icons.needs_item_icon(listing.ext(i), it.kind(), it.attrs()))
     {
-        found = c.icons.item_icon(item, px, generation);
+        found.offer(c.icons.item_icon(item, px, generation));
     }
     let color = at.color.filter(|_| it.is_dir());
     // A user folder: its own icon, unless a color the user chose paints a folder-shaped one.
-    if found.is_none()
+    if found.wants_more(c)
         && let Some(place) = at.place.filter(|_| color.is_none())
     {
-        found = c.icons.place_icon(place, ItemAt::In(at.folder.as_path(), listing.os_name(i)), px);
+        found.offer(c.icons.place_icon(place, ItemAt::In(at.folder.as_path(), listing.os_name(i)), px));
     }
-    if found.is_none()
+    if found.wants_more(c)
         && let Some(color) = color
     {
-        found = c.icons.folder_icon(color, px);
+        found.offer(c.icons.folder_icon(color, px));
     }
-    if found.is_none() {
-        found = c.icons.type_icon(&listing.file_type(i), px);
+    if found.wants_more(c) {
+        found.offer(c.icons.type_icon(&listing.file_type(i), px));
     }
-    let look = Look { dir: it.is_dir(), folder: color, opacity: at.opacity, under };
-    let target = picture(painter, c, rect, size, found, look);
-    if it.is_link() {
-        link_mark(painter, target, c.palette);
-    }
-    if at.favorite {
-        crate::marks::favorite_mark(painter, target, under);
-    }
+    let look = Look { dir: it.is_dir(), folder: color, opacity: at.opacity };
+    let drawn = picture(painter, c, rect, size, found, look);
+    let palette = c.palette;
+    painter.faded(drawn.visible, |painter| {
+        if it.is_link() {
+            link_mark(painter, drawn.target, palette);
+        }
+        if at.favorite {
+            crate::marks::favorite_mark(painter, drawn.target, under);
+        }
+    });
+}
+
+/// Draws `icon` centered in `rect`, scaled down to fit, at `opacity` (0…1); returns where it lies.
+fn image(painter: &mut Painter, c: &IconCtx, rect: Rect, icon: &Icon, opacity: f32) -> Rect {
+    let natural = v2(icon.width as f32 / c.scale, icon.height as f32 / c.scale);
+    let scale = (rect.width() / natural.x).min(rect.height() / natural.y).min(1.0);
+    let target = Rect::from_center_size(rect.center(), natural * scale);
+    painter.faded(opacity, |painter| painter.image(target, &icon.image));
+    target
 }
 
 /// The link arrow at the lower left corner of the icon in `icon` (symbolic links and junctions, like Explorer's
@@ -279,18 +385,19 @@ fn link_mark(painter: &mut Painter, icon: Rect, p: &Palette) {
     painter.polyline(&[b - v2(s * 0.24, s * 0.16), b, b - v2(s * 0.12, -s * 0.24)], width, arrow);
 }
 
-/// Simple vector icon while the real one loads: a folder or a page.
-fn fallback(painter: &mut Painter, rect: Rect, size: f32, dir: bool, folder: Option<Rgba>, line: Rgba, a: f32) {
+/// Simple vector icon while the real one loads: a folder or a page, at `opacity` (0…1) of the item's own.
+fn fallback(painter: &mut Painter, c: &IconCtx, rect: Rect, size: f32, look: Look, opacity: f32) {
+    let a = look.opacity * opacity;
     let r = Rect::from_center_size(rect.center(), v2(size, size) * 0.85);
-    if dir {
-        let fill = faded(folder.unwrap_or(gpui::rgb(0xE8B84A)), a);
+    if look.dir {
+        let fill = faded(look.folder.map(RgbExt::to_rgba).unwrap_or(gpui::rgb(0xE8B84A)), a);
         let tab = Rect::from_min_size(r.min + v2(0.0, r.height() * 0.12), v2(r.width() * 0.45, r.height() * 0.2));
         painter.rect(tab, 1.0, fill);
         let body = Rect::from_min_max(r.min + v2(0.0, r.height() * 0.25), r.max - v2(0.0, r.height() * 0.08));
         painter.rect(body, 2.0, fill);
     } else {
         let page = Rect::from_center_size(r.center(), v2(r.width() * 0.72, r.height()));
-        painter.stroke(page, 1.0, 1.0, faded(line, a));
+        painter.stroke(page, 1.0, 1.0, faded(c.palette.text_tertiary, a));
     }
 }
 
