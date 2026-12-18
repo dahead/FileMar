@@ -4797,7 +4797,11 @@ impl Window {
         result
     }
 
-    pub(crate) fn with_element_opacity<R>(
+    /// Runs `f` with everything it paints (quads, paths, text, images) multiplied by `opacity`,
+    /// on top of the opacity already in effect; `None` changes nothing. This is how a hand-painted
+    /// element fades an image, which has no color to carry an alpha. This method should only be
+    /// called during the prepaint or paint phase of element drawing.
+    pub fn with_element_opacity<R>(
         &mut self,
         opacity: Option<f32>,
         f: impl FnOnce(&mut Self) -> R,
