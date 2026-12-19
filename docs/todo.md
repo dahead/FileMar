@@ -190,4 +190,25 @@ Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
 - „Group by“ wird nicht unterstützt; die Schilder folgen nur der Sortierung.
 - Der Hintergrund ist zu eintönig.
 - Die Namen über den Dateien sind unschön und stören eher.
-- Offen: wie die Darstellung grundsätzlich ergonomischer wird.
+- Entschieden am 2026-12-19, die Richtung:
+  - Gruppen als Zonen statt Schilder: jede Gruppe (Sortiergruppe und „Group by“) ein Abschnitt mit eigenem Boden
+    und Hintergrund, ihr Name als großes, ruhiges Banner an der Rückwand (Parallax). Die Signposts in den Lücken
+    entfallen; das macht auch den Hintergrund abwechslungsreicher.
+  - Dichter und flacher: kleinere Objekte, schmalere Plätze (etwa 2 statt 3 Kacheln); die Dateigröße nicht mehr als
+    Sockelhöhe, sondern ruhiger (z. B. ein kleiner Balken am Objekt), damit der Boden eben bleibt. Die frei werdende
+    Höhe (heute sind etwa 60 % des Bildes leere Wand) bekommen Häuser und Hintergrund.
+  - Namen nur beim Ziel: groß bei der Datei, an der die Figur steht (und unter der Maus), sonst keine Schilder.
+  - Schneller zum Ziel: ein Tastenpaar (z. B. Strg+←/→) lässt die Figur zur nächsten/vorigen Datei sausen, und das
+    Ziel fasst großzügiger, man muss nicht genau stehen.
+  - Auswählen im Laufen: F gehalten markiert alles, woran die Figur vorbeiläuft; eine ausgewählte Datei zeigt das
+    am Objekt selbst (Leuchten oder Fahne).
+  - Bilder in allen Objekten: der Fernseher zeigt das Thumbnail des Videos, der Lautsprecher das Cover.
+
+## 38. Platformer-Ansicht: Suchen
+
+Gewünscht am 2026-12-19: einen Datei- oder Ordnernamen über die normale Suche eintippen; die Treffer werden
+markiert und mit einem Effekt im Level sichtbar gemacht.
+
+- Heute: Das Filterfeld baut das Level nur aus den Treffern neu, und Tippen in der Ansicht springt zwar zum ersten
+  passenden Namen, beginnt aber nur mit einer Taste, die keine Aktion hat (Namen mit A, B, D, E, F, G, O, Q, T, W, X
+  lassen sich so nicht anspringen), wählt nichts aus und zeigt keinen Effekt.
