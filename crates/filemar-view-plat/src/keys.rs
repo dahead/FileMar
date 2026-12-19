@@ -81,7 +81,7 @@ impl Plat {
             Action::PickUp => Act::PickUp(drop_mode(m)),
             Action::Drop => Act::Drop(drop_mode(m)),
             Action::Discard => Act::Discard,
-            Action::Map => Act::Open(Overlay::Map),
+            Action::Map => Act::Open(Overlay::Map(Default::default())),
             Action::Overview => Act::Open(Overlay::Overview),
             Action::Backpack => Act::Open(Overlay::Backpack),
             Action::Help => Act::Open(Overlay::Keys),

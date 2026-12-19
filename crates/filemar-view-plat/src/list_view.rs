@@ -62,7 +62,7 @@ impl ViewCommands for Plat {
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
         let Some(cmd) = PlatCmd::of(cmd) else { return false };
         let act = match cmd {
-            PlatCmd::Map => Act::Open(Overlay::Map),
+            PlatCmd::Map => Act::Open(Overlay::Map(Default::default())),
             PlatCmd::Overview => Act::Open(Overlay::Overview),
             PlatCmd::Find => Act::Open(Overlay::List(Finder::new(Source::Items))),
             PlatCmd::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),

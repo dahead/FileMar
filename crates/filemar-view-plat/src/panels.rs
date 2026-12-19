@@ -44,12 +44,11 @@ impl PlatHud {
         let close = key == Some(Key::Escape);
         let act = match &mut self.overlay {
             Overlay::None => return None,
-            Overlay::Map | Overlay::Overview | Overlay::Keys => {
+            Overlay::Map(_) => self.map_key(vcx, key, action),
+            Overlay::Overview | Overlay::Keys => {
                 let own = matches!(
                     (&self.overlay, action),
-                    (Overlay::Map, Some(Action::Map))
-                        | (Overlay::Overview, Some(Action::Overview))
-                        | (Overlay::Keys, Some(Action::Help))
+                    (Overlay::Overview, Some(Action::Overview)) | (Overlay::Keys, Some(Action::Help))
                 );
                 if close || own {
                     self.overlay = Overlay::None;
@@ -109,7 +108,7 @@ impl PlatHud {
     /// level is built for the items shown now).
     pub(crate) fn panel_click(&mut self, vcx: &ViewRead<'_>, p: V2, button: MouseButton, current: bool) -> Act {
         match self.overlay {
-            Overlay::Map => return self.map_click(vcx, p),
+            Overlay::Map(_) => return self.map_click(vcx, p),
             Overlay::Overview => return self.overview_click(p, current),
             _ => {}
         }
@@ -147,7 +146,7 @@ impl PlatHud {
     ) {
         let a = stage.paint.area;
         match &self.overlay {
-            Overlay::Map => self.paint_map(a, vcx, pt, stage.prefs),
+            Overlay::Map(_) => self.paint_map(a, vcx, pt, stage.prefs),
             Overlay::Overview => self.paint_overview(stage, vcx, pt),
             Overlay::Backpack => self.paint_backpack(a, carried, vcx, pt, stage.prefs),
             Overlay::Keys => self.paint_keys(a, pt, stage.prefs),

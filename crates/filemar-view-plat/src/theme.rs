@@ -76,6 +76,11 @@ pub(crate) const LIST_ROWS: usize = filemar_view::explore::panel::ROWS;
 /// shown; the overview: cell size and gap.
 pub(crate) const MAP_MARGIN: f32 = 28.0;
 pub(crate) const MAP_NODE: f32 = 7.0;
+/// The arrow over the folder chosen with the arrow keys: how far above the node's middle its tip is, its height and
+/// half its width.
+pub(crate) const MAP_CHOSEN_ABOVE: f32 = 13.0;
+pub(crate) const MAP_CHOSEN_H: f32 = 9.0;
+pub(crate) const MAP_CHOSEN_HALF: f32 = 7.0;
 pub(crate) const MAP_ROW: f32 = 64.0;
 pub(crate) const MAP_CHILDREN: usize = 40;
 pub(crate) const OVERVIEW_CELL: f32 = 14.0;

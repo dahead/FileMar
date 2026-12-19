@@ -150,7 +150,7 @@ enum Then {
 enum Overlay {
     #[default]
     None,
-    Map,
+    Map(map::MapChoice),
     Overview,
     Backpack,
     /// Every key of the view.
@@ -164,12 +164,17 @@ impl Overlay {
     /// always opens anew (with its own source).
     fn closed_by(&self, next: &Overlay) -> bool {
         match (self, next) {
-            (Overlay::Map, Overlay::Map)
+            (Overlay::Map(_), Overlay::Map(_))
             | (Overlay::Overview, Overlay::Overview)
             | (Overlay::Backpack, Overlay::Backpack)
             | (Overlay::Keys, Overlay::Keys) => true,
             (
-                Overlay::None | Overlay::Map | Overlay::Overview | Overlay::Backpack | Overlay::Keys | Overlay::List(_),
+                Overlay::None
+                | Overlay::Map(_)
+                | Overlay::Overview
+                | Overlay::Backpack
+                | Overlay::Keys
+                | Overlay::List(_),
                 _,
             ) => false,
         }

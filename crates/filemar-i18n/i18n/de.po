@@ -3466,6 +3466,9 @@ msgstr "Verschlossen: {}"
 msgid "plat.loop_portal"
 msgstr "„{}“ führt zurück zu einem Ordner über diesem"
 
+msgid "plat.map_keys"
+msgstr "← → ↑ ↓ Ordner wählen · Enter oder {} dorthin reisen · Esc oder {} schließen"
+
 msgid "plat.no_house_here"
 msgstr "Hier ist kein Haus zum Betreten"
 

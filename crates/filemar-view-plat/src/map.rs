@@ -1,7 +1,9 @@
 //! The world map and the overview. The world map shows the folder tree as levels on paths: the folders above the
 //! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down (the underground
 //! darker), walked-through levels filled in the default theme's color of their path, the shown one ringed in the
-//! accent color; a click travels there. The overview shows the whole part at a glance: every item as a mark in its
+//! accent color; a click travels there. The arrow keys choose a folder (the shown one at first; ← → its neighbors on
+//! the same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
+//! travels there. The overview shows the whole part at a glance: every item as a mark in its
 //! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged
 //! ones ringed, the signposts' groups in between, the character's place marked; a click warps there.
 
@@ -11,8 +13,9 @@ use super::hud::PlatHud;
 use super::labels::sign_text;
 use super::prefs::Prefs;
 use super::{Overlay, Stage};
-use crate::model::{Exhibit, MarkShape};
+use crate::model::{Action, Exhibit, MarkShape};
 use crate::theme as tp;
+use filemar_core::keys::Key;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_fs::tree::FileClass;
@@ -61,6 +64,36 @@ struct MapNode {
     children: Vec<usize>,
     depth: usize,
     x: f32,
+}
+
+/// The folder chosen on the world map with the arrow keys: the shown one until a key moves on.
+#[derive(Clone, Debug, Default)]
+pub(crate) enum MapChoice {
+    #[default]
+    Shown,
+    Folder(Place),
+}
+
+/// A step on the world map with an arrow key: to the neighbor left or right on the same depth, up to the parent,
+/// down to the nearest subfolder.
+#[derive(Clone, Copy)]
+enum MapStep {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl MapStep {
+    fn of(key: Key) -> Option<MapStep> {
+        match key {
+            Key::ArrowLeft => Some(MapStep::Left),
+            Key::ArrowRight => Some(MapStep::Right),
+            Key::ArrowUp => Some(MapStep::Up),
+            Key::ArrowDown => Some(MapStep::Down),
+            _ => None,
+        }
+    }
 }
 
 /// The folders the world map shows, as a forest in display order: the shown folder's chain, the visited folders'
@@ -123,13 +156,49 @@ impl WorldMap {
         }
         WorldMap { nodes }
     }
+
+    /// The node `choice` means: its folder, else (gone from the map, or nothing chosen yet) the shown one at
+    /// `shown`.
+    fn chosen(&self, choice: &MapChoice, shown: Option<&Place>) -> Option<usize> {
+        let find = |place: &Place| self.nodes.iter().position(|n| &n.place == place);
+        let folder = match choice {
+            MapChoice::Shown => None,
+            MapChoice::Folder(place) => find(place),
+        };
+        folder.or_else(|| shown.and_then(find))
+    }
+
+    /// The node a step from node `k` reaches; `k` itself where there is none.
+    fn step(&self, k: usize, step: MapStep) -> usize {
+        let n = &self.nodes[k];
+        let beside = |k2: &usize| self.nodes[*k2].depth == n.depth && *k2 != k;
+        let x = |k2: &usize| self.nodes[*k2].x;
+        let reached = match step {
+            MapStep::Up => n.parent,
+            MapStep::Down => {
+                n.children.iter().copied().min_by(|a, b| (x(a) - n.x).abs().total_cmp(&(x(b) - n.x).abs()))
+            }
+            MapStep::Left => {
+                (0..self.nodes.len()).filter(beside).filter(|k2| x(k2) < n.x).max_by(|a, b| x(a).total_cmp(&x(b)))
+            }
+            MapStep::Right => {
+                (0..self.nodes.len()).filter(beside).filter(|k2| x(k2) > n.x).min_by(|a, b| x(a).total_cmp(&x(b)))
+            }
+        };
+        reached.unwrap_or(k)
+    }
 }
 
 impl PlatHud {
     /// The world map over `a`.
     pub(super) fn paint_map(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter, prefs: &Prefs) {
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
-        let places = WorldMap::of(&self.visited, vcx).nodes;
+        let map = WorldMap::of(&self.visited, vcx);
+        let chosen = match &self.overlay {
+            Overlay::Map(choice) => map.chosen(choice, vcx.core.place()),
+            _ => None,
+        };
+        let places = map.nodes;
         let Plate { text, dim, .. } = prefs.plate;
         pt.text(
             v2(a.left() + tp::MAP_MARGIN, a.top() + tp::MAP_MARGIN),
@@ -157,9 +226,10 @@ impl PlatHud {
         }
         let accent = vcx.core.palette().accent;
         let mut hits = Vec::new();
-        for p in &places {
+        for (k, p) in places.iter().enumerate() {
             let c = at(p);
             let current = Some(&p.place) == vcx.core.place();
+            let is_chosen = chosen == Some(k);
             let visited = self.visited.contains(&p.place);
             if visited {
                 let fill = super::art::Theme::of(super::kind::theme_of(&p.place.to_path())).top;
@@ -171,7 +241,12 @@ impl PlatHud {
             if current {
                 pt.circle_stroke(c, tp::MAP_NODE + 4.0, 3.0, accent);
             }
-            let room = if current || slot >= 48.0 { slot.max(120.0) } else { 0.0 };
+            if is_chosen {
+                let tip = v2(c.x, c.y - tp::MAP_CHOSEN_ABOVE);
+                let top = tip.y - tp::MAP_CHOSEN_H;
+                pt.polygon(&[tip, v2(c.x - tp::MAP_CHOSEN_HALF, top), v2(c.x + tp::MAP_CHOSEN_HALF, top)], text);
+            }
+            let room = if current || is_chosen || slot >= 48.0 { slot.max(120.0) } else { 0.0 };
             if room > 0.0 {
                 let name = view_parts::place_name(&p.place, vcx.host(), pt.cx);
                 let (line, _) = pt.name_line_in(&name, Size::Small, if visited { text } else { dim }, room - 6.0);
@@ -181,6 +256,30 @@ impl PlatHud {
             hits.push((r, p.place.clone()));
         }
         self.hits.places = hits;
+        let keys = tf!("plat.map_keys", prefs.key_label(Action::Interact), prefs.key_label(Action::Map));
+        pt.text(v2(a.center().x, a.bottom() - tp::MAP_MARGIN), Align::Center, &keys, Size::Small, dim);
+    }
+
+    /// A key on the world map (`action`: the one bound to it): an arrow key chooses a folder, Enter or the interact
+    /// key travels to the chosen one, Esc or the map's own key closes the map.
+    pub(super) fn map_key(&mut self, vcx: &ViewRead<'_>, key: Option<Key>, action: Option<Action>) -> Act {
+        let Overlay::Map(choice) = &self.overlay else { return Act::None };
+        if key == Some(Key::Escape) || action == Some(Action::Map) {
+            self.overlay = Overlay::None;
+            return Act::None;
+        }
+        let map = WorldMap::of(&self.visited, vcx);
+        let Some(k) = map.chosen(choice, vcx.core.place()) else { return Act::None };
+        if let Some(step) = key.and_then(MapStep::of) {
+            self.overlay = Overlay::Map(MapChoice::Folder(map.nodes[map.step(k, step)].place.clone()));
+            return Act::None;
+        }
+        if key != Some(Key::Enter) && action != Some(Action::Interact) {
+            return Act::None;
+        }
+        self.overlay = Overlay::None;
+        let place = &map.nodes[k].place;
+        if Some(place) == vcx.core.place() { Act::None } else { Act::Navigate(place.clone()) }
     }
 
     /// A click on the world map: a folder travels there; anywhere else closes the map.

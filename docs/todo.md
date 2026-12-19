@@ -153,11 +153,6 @@ den Mittelpunkt stellt.
   gehören; nur das Kontextmenü zeigt „In Karten: …“ mit Sprüngen zu den Karten.
 - Offen: der Bauplan in Phasen (Modell und Speicherung, Ort, Ansicht, Bearbeiten, Assistent und Vorschläge).
 
-## 34. Platformer-Ansicht: Weltkarte mit den Pfeiltasten bedienen
-
-Gewünscht am 2026-12-19: Auf der Weltkarte (Tab) wählen die Pfeiltasten einen Ordner aus, und eine Taste reist
-dorthin. Bisher geht das nur mit einem Klick.
-
 ## 37. Platformer-Ansicht: Dateien ergonomischer zeigen
 
 Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:

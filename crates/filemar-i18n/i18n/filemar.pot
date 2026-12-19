@@ -3466,6 +3466,9 @@ msgstr ""
 msgid "plat.loop_portal"
 msgstr ""
 
+msgid "plat.map_keys"
+msgstr ""
+
 msgid "plat.no_house_here"
 msgstr ""
 

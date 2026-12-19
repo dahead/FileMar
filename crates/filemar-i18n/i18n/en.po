@@ -3466,6 +3466,9 @@ msgstr "Locked: {}"
 msgid "plat.loop_portal"
 msgstr "“{}” leads back to a folder above this one"
 
+msgid "plat.map_keys"
+msgstr "← → ↑ ↓ choose a folder · Enter or {} travel there · Esc or {} close"
+
 msgid "plat.no_house_here"
 msgstr "No house here to enter"
 
