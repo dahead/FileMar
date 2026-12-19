@@ -189,8 +189,11 @@ impl Body {
             self.vy *= CUT.powf(dt * 30.0).max(CUT);
         }
         if !self.grounded {
-            self.vy = (self.vy + GRAVITY * dt).min(FALL_MAX);
-            let to = self.y + self.vy * dt;
+            // The mean of the speed before and after the step: a jump rises as high at any frame rate (with the
+            // speed after it alone, long frames of a slow machine cut every jump short of the bells).
+            let v0 = self.vy;
+            self.vy = (v0 + GRAVITY * dt).min(FALL_MAX);
+            let to = self.y + f32::midpoint(v0, self.vy) * dt;
             if self.vy >= 0.0 && to >= GROUND {
                 (self.y, self.vy, self.grounded, self.takeoff) = (GROUND, 0.0, true, None);
                 ev.landed = true;
