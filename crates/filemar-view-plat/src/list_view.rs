@@ -3,7 +3,7 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
-use filemar_fs::listing::Row;
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_fs::path::{Item, ItemPath};
 use filemar_fs::transfer::TransferMode;
@@ -12,7 +12,7 @@ use filemar_view::item_targets::{DeleteMode, ItemOp, OpUse, Targets};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
-use filemar_view::view_parts::{Finder, Source};
+use filemar_view::view_parts::{DropView, Finder, Source};
 use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt, TIP_SEPARATOR, TipId, ViewTip};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
@@ -63,9 +63,41 @@ impl ViewKeys for Plat {
 }
 
 impl ViewDrop for Plat {
-    /// The whole level takes drops into its folder.
-    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[ItemPath], _: &mut App) -> DragOver {
-        filemar_view::view_parts::drop_into_shown(vcx, p)
+    /// A house takes drops into its folder, the rest of the level into the shown one.
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
+        filemar_view::view_parts::track(self, vcx, p, dragged)
+    }
+
+    fn drag_left(&mut self, _: &mut ViewMut<'_>, _: &mut App) -> bool {
+        self.forget_drop()
+    }
+}
+
+impl DropView for Plat {
+    type Key = ItemIx;
+
+    fn drop_key(&self) -> Option<ItemIx> {
+        self.drop_house
+    }
+
+    fn forget_drop(&mut self) -> bool {
+        self.drop_house.take().is_some()
+    }
+
+    /// The house under `p` (not a file standing in front of it) takes the drop into its folder and is outlined;
+    /// anywhere else the shown folder takes it. `None` refuses a folder dropped into itself or a folder below it.
+    fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
+        let house = stage!(self).item_under(&vcx.read(), p).filter(|&i| vcx.core.listing().item(i).is_dir());
+        let into_house = house.and_then(|i| Some((i, vcx.item_place(i)?)));
+        let place = match &into_house {
+            Some((_, place)) => place.clone(),
+            None => vcx.core.place()?.clone(),
+        };
+        if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
+            return None;
+        }
+        self.drop_house = into_house.map(|(i, _)| i);
+        Some(place)
     }
 }
 

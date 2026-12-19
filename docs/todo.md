@@ -191,8 +191,3 @@ markiert und mit einem Effekt im Level sichtbar gemacht.
 
 Gewünscht am 2026-12-19: Strg+Mausrad und Strg+/- zoomen aus dem Level heraus und wieder hinein. Der Nutzer kann
 die Spielfigur mit der Maus packen und an einer anderen Stelle absetzen (Schnellreise). Bisher tut Zoom hier nichts.
-
-## 41. Platformer-Ansicht: Drag & Drop vollständig
-
-Gewünscht am 2026-12-19: Dateien, die auf ein Haus gezogen werden, landen in diesem Unterordner (bisher immer im
-gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere Tabs, Fenster und Programme.

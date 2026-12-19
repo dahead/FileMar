@@ -2,7 +2,8 @@
 //! up steps and pedestals on its own), a double click also opens the file or enters the house, Ctrl+click tags it,
 //! Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on free
 //! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
-//! the middle button opens a clicked house in a new tab. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
+//! the middle button opens a clicked house in a new tab. A drag from a selected item carries the selection out
+//! of the level, one from the highlighted target (with nothing selected) carries that. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
 //! well; the wheel scrolls an open list. Resting over an item shows its tooltip.
 
 use super::act::Act;
@@ -16,7 +17,7 @@ use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::App;
-use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, ScrollDelta, ScrollEvent, Window};
+use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window};
 
 const T: f32 = TILE_PX as f32;
 
@@ -102,6 +103,12 @@ impl ViewMouse for Plat {
                         self.use_aimed(vcx, item);
                     }
                     Some(item) => {
+                        // A drag from a selected item carries the selection; with nothing selected, one from the
+                        // highlighted target carries it.
+                        let r = vcx.read();
+                        let drags = r.core.sel().is_selected(item)
+                            || (!r.core.has_selection() && self.course.focus_aims(&r, item));
+                        vcx.core.pointer_mut().drag_armed = drags;
                         // Runs to the file (or stack) or house of the item (a double click opens or enters it there).
                         let Some(x) = self.course.item_x(&vcx.read(), item) else { return vcx.notify() };
                         vcx.core.select().set_cursor(Some(item));
@@ -127,6 +134,12 @@ impl ViewMouse for Plat {
             _ => {}
         }
         vcx.notify();
+    }
+
+    /// A button went up: the press can no longer start a drag.
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, _: &MouseUpEvent, _: &mut App) -> bool {
+        vcx.core.pointer_mut().drag_armed = false;
+        false
     }
 
     /// The pointer moved: a frame follows while it is over an item or just left one, so the tooltip shows once it

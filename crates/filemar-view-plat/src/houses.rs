@@ -41,6 +41,7 @@ pub(super) struct HouseDraw {
     pub(crate) h: f32,
     pub(crate) kind: HouseKind,
     pub(crate) lit: bool,
+    /// Outlined in the accent color: the house in front of the character, or the one a drag would drop into.
     pub(crate) focused: bool,
     pub(crate) alpha: f32,
     /// The wall color (the folder's own color, else the row's plain one).
@@ -77,7 +78,7 @@ impl Stage<'_> {
                 h: model::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
                 kind: self.house_kind(vcx, h.item),
                 lit: model::house_lit(newest, now),
-                focused: self.course.house == Some(k) && self.course.at.is_none(),
+                focused: (self.course.house == Some(k) && self.course.at.is_none()) || self.drop_house == Some(h.item),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,
             });

@@ -32,6 +32,7 @@ macro_rules! stage {
             paint: &$p.paint,
             player: &$p.player,
             prefs: &$p.prefs,
+            drop_house: $p.drop_house,
         }
     };
 }
@@ -194,6 +195,8 @@ pub(crate) struct Stage<'a> {
     pub(crate) player: &'a player::PlayerControl,
     /// The settings as the view reads them.
     pub(crate) prefs: &'a prefs::Prefs,
+    /// The folder (list item) of the house a drag would drop into.
+    pub(crate) drop_house: Option<filemar_fs::listing::ItemIx>,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -209,6 +212,8 @@ pub(crate) struct Plat {
     screen: hud::PlatHud,
     paint: paint::PlatCanvas,
     watch: live::FolderWatch,
+    /// The folder (list item) of the house a drag would drop into: it is outlined.
+    drop_house: Option<filemar_fs::listing::ItemIx>,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
     hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
     /// The settings as the view reads them, from the last `settings_changed`.
