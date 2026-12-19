@@ -33,6 +33,8 @@ pub enum Size {
     /// Bold names on a map, and a map's bold title.
     Map,
     MapTitle,
+    /// Large bold titles on a wall.
+    Banner,
 }
 
 /// Horizontal anchor of a text position.
@@ -82,13 +84,14 @@ impl<'a> Painter<'a> {
             Size::Small => self.small,
             Size::Map => px(crate::theme::metrics::FONT_MAP),
             Size::MapTitle => px(crate::theme::metrics::FONT_MAP_TITLE),
+            Size::Banner => px(crate::theme::metrics::FONT_BANNER),
         }
     }
 
-    /// The font of `size`: the UI font, bold for the map sizes.
+    /// The font of `size`: the UI font, bold for the map sizes and banners.
     fn font_of(&self, size: Size) -> Font {
         match size {
-            Size::Map | Size::MapTitle => Font { weight: FontWeight::BOLD, ..self.font.clone() },
+            Size::Map | Size::MapTitle | Size::Banner => Font { weight: FontWeight::BOLD, ..self.font.clone() },
             Size::Body | Size::Small => self.font.clone(),
         }
     }

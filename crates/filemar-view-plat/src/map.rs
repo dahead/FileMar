@@ -5,15 +5,14 @@
 //! the same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
 //! travels there. The overview shows the whole part at a glance: every item as a mark in its
 //! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged
-//! ones ringed, the signposts' groups in between, the character's place marked; a click warps there.
+//! ones ringed, the zones' names in between, the character's place marked; a click warps there.
 
 use super::act::Act;
 use super::hud::OwnHit;
 use super::hud::PlatHud;
-use super::labels::sign_text;
 use super::prefs::Prefs;
 use super::{Overlay, Stage};
-use crate::model::{Action, Exhibit, MarkShape};
+use crate::model::{Action, Exhibit, MarkShape, ZoneName};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::{ItemIx, Row};
@@ -316,19 +315,19 @@ impl PlatHud {
         let line = cell + 10.0;
         let accent = vcx.core.palette().accent;
         let mut rows = Vec::new();
-        let mut posts = l.posts.iter().peekable();
+        let mut zones = l.zones.iter().filter(|z| z.name != ZoneName::None).peekable();
         let focus = stage.course.focus_item(vcx);
         for &Mark { pos, item, hidden } in &marks {
-            while let Some(p) = posts.next_if(|p| p.pos <= pos) {
-                let label = sign_text(vcx, p.sign);
-                let w = f32::from(pt.shape(&label, Size::Small, text).width());
+            while let Some(z) = zones.next_if(|z| z.pos <= pos) {
+                let label = stage.watch.zones.text(z.name);
+                let w = f32::from(pt.shape(label, Size::Small, text).width());
                 if x + w + cell > right {
                     (x, y) = (left, y + line);
                 }
                 if x > left {
                     x += 6.0;
                 }
-                pt.text(v2(x, y), Align::Left, &label, Size::Small, gpui::rgb(0xF2C230));
+                pt.text(v2(x, y), Align::Left, label, Size::Small, gpui::rgb(0xF2C230));
                 x += w + 4.0;
             }
             if x + cell > right {

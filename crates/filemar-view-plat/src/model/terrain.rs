@@ -87,8 +87,6 @@ pub(crate) enum FloorKind {
     Pedestal,
     /// A step between two floors.
     Step,
-    /// The gap where a sort group starts (its signpost stands there).
-    Gap,
 }
 
 /// A flat floor: its top (`y` grows downwards) over `x0..x1`.

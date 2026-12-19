@@ -5735,7 +5735,7 @@ msgid "toolbar.group_shell"
 msgstr "Shell"
 
 msgid "toolbar.group_wheel_next"
-msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; nur in der Detailansicht)"
+msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; in den Ansichten, die Gruppen zeigen)"
 
 msgid "toolbar.group_zoom"
 msgstr "Zoom"

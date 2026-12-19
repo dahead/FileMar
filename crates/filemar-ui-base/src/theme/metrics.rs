@@ -39,6 +39,8 @@ pub const FONT_SMALL: f32 = 12.0;
 /// Bold names on maps (the metro map's stations) and the name of a map's top.
 pub const FONT_MAP: f32 = 15.0;
 pub const FONT_MAP_TITLE: f32 = 19.0;
+/// Large bold titles on a wall (a zone's banner in the platformer view).
+pub const FONT_BANNER: f32 = 44.0;
 pub const FONT_HEADING: f32 = 20.0;
 pub const FONT_MONO: f32 = 13.0;
 

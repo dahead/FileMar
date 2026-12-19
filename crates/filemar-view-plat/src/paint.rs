@@ -1,6 +1,6 @@
 //! One frame of the platformer view: the level follows the list, the character moves for the time since the last
 //! frame, the camera follows with a look ahead, the level is drawn into a small image that the screen shows at a
-//! whole multiple with crisp nearest-neighbor pixels, and the text (names, signposts, the info bubble, the bars,
+//! whole multiple with crisp nearest-neighbor pixels, and the text (the zones' banners, the info bubble, the bars,
 //! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{self, CharacterFrame, Theme};
@@ -59,7 +59,7 @@ impl Plat {
             self.act(vcx, super::act::Act::WarpTo(first), cx);
         }
         self.paint.pick_theme(vcx, self.course.seed, cx);
-        self.watch.groups(&vcx.read());
+        self.watch.zones.update(&vcx.read(), cx);
         self.watch.scan(vcx);
         if !vcx.core.focus().is_focused(window) {
             self.player.release_keys();
@@ -153,6 +153,7 @@ impl Plat {
         pt.clipped(area, |pt| {
             let stage = stage!(self);
             let r = vcx.read();
+            stage.paint_banners(pt);
             stage.paint_labels(&r, pt);
             stage.paint_tag_marks(&r, pt);
             if matches!(self.screen.overlay, Overlay::None) && self.camera.transition.is_none() {

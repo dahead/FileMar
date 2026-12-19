@@ -1,6 +1,6 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
 //! slower than the camera (parallax, still with reduced motion), the back row of houses on their terrace, the
-//! secret areas, the ways at both ends, the signposts, the terrain (`ground`), the objects with their looks (a flag
+//! secret areas, the ways at both ends, the terrain (`ground`), the objects with their looks (a flag
 //! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
 //! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
@@ -164,9 +164,6 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
         let x = s.level.way_on_x() * T - cx - DOOR_W as f32 / 2.0;
         blit(c, &a.way_on, x, ground - DOOR_H as f32, 1.0, ink);
     }
-    for p in &s.level.posts {
-        post(c, p.x * T - cx, s.level.floor_at(p.x) * T - cy);
-    }
     super::ground::terrain(c, s, cam);
     for o in s.objects.iter().filter(|o| o.look.find == FindMark::Match) {
         let half = object_size(o).0 / 2.0;
@@ -246,14 +243,6 @@ fn paste(c: &mut Canvas, px: &[u32], w: usize, (x, y): (i32, i32), alpha: f32) {
             }
         }
     }
-}
-
-/// A wooden signpost standing on the ground at `x` (the text is drawn over it at the screen's resolution).
-fn post(c: &mut Canvas, x: f32, ground: f32) {
-    let (x, g) = (x.round() as i32, ground.round() as i32);
-    fill(c, x - 1, g - 22, x + 1, g, |_, _| 0xFF6A4424);
-    fill(c, x - 15, g - 36, x + 15, g - 20, |_, _| 0xFF2A1A0A);
-    fill(c, x - 14, g - 35, x + 14, g - 21, |px, py| scale(0xFFD8A868, 0.92 + noise(px / 3, py, 51) * 0.12));
 }
 
 /// The texture of object `o` and the scale it is drawn at (`None`: a house, drawn on its own).

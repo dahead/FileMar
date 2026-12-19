@@ -71,7 +71,7 @@ pub(crate) enum Action {
     /// Fast travel: favorite and recent folders.
     Travel,
     Backpack,
-    /// The whole level at a glance with its signposts.
+    /// The whole level at a glance with its zones.
     Overview,
     /// Up to the parent folder.
     Parent,

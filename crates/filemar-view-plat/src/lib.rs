@@ -5,8 +5,8 @@
 //! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on pedestals as high as their
 //! size class, related files as stacks, sparkling when changed today, weathered when untouched for years; folders as
 //! narrow houses in a row behind the files (taller for more entries, lit windows when something in them changed this
-//! week, a portal door for links, bars over the door where access is denied); signposts where a sort group of the files
-//! starts; hidden items in secret alcoves. One target is highlighted at a time: the file the character stands at, else
+//! week, a portal door for links, bars over the door where access is denied); the files of a group (of "Group by", or
+//! of the sort) in a zone with its own ground and a banner on the back wall; hidden items in secret alcoves. One target is highlighted at a time: the file the character stands at, else
 //! the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the
 //! parent folder, the right end on to the next part of a large folder or to the next folder beside this one. Nothing
 //! hurts: no pits, no enemies, no timer.
@@ -14,11 +14,11 @@
 //! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
 //! character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition ([`camera`]),
 //! the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown items
-//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
+//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
 //! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`], [`sprites`], [`bells`] and
-//! [`art`]) and the [`Stage`] (the text on top: [`labels`], [`tag_marks`], [`bubble`]).
+//! [`art`]) and the [`Stage`] (the text on top: [`banners`], [`labels`], [`tag_marks`], [`bubble`]).
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -43,6 +43,7 @@ mod art;
 mod auto;
 mod backdrop;
 mod backpack;
+mod banners;
 mod bells;
 mod bubble;
 mod camera;
@@ -73,6 +74,7 @@ mod tag_marks;
 mod theme;
 mod thumbs;
 mod trash;
+mod zones;
 mod zoom;
 
 /// The platformer's worker messages.
@@ -129,7 +131,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     marks_type_ahead: false,
     filter_marks: &[MODE],
     deep: filemar_view::registry::DeepUse::Drops,
-    groups: filemar_view::registry::GroupUse::Passes,
+    groups: filemar_view::registry::GroupUse::Shows,
     settings: Some(settings::SETTINGS),
     forget_widths: None,
 };
@@ -322,6 +324,13 @@ impl Plat {
 /// How many parts the folder's level has.
 fn parts(vcx: &ViewRead<'_>) -> usize {
     PartIx::count(vcx.core.shown().view().len())
+}
+
+/// The zones of the list's shown order: its groups while it is grouped ("Group by"), else the groups of its sort.
+fn zoning<C: std::ops::Deref<Target = filemar_view::core::ListCore>>(
+    vcx: &filemar_view::view_cx::ViewCx<'_, C>,
+) -> model::Zoning {
+    model::Zoning::new(vcx.core.shown().sort().key, vcx.row_facts().groups().heads)
 }
 
 /// A number that stays the same for the same value.

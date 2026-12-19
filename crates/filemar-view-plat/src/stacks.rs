@@ -6,7 +6,6 @@
 //! of a stack take all its files.
 
 use super::course::Course;
-use crate::model::Signer;
 use crate::model::{Entry, EntryKind, Level};
 use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SelectMode};
 use filemar_view::built::{Built, ViewStamp};
@@ -82,16 +81,16 @@ impl Course {
         let stamp = vcx.core.view_stamp();
         let st = exhibits.stacks.build(stamp);
         let fanned = exhibits.fanned.and_then(|r| vcx.core.content().resolve(r));
-        let signer = Signer::new(vcx.core.shown().sort().key);
+        let zoning = super::zoning(vcx);
         let view = vcx.core.shown().view();
         let listing = vcx.core.listing();
         let mut entries: Vec<Entry> = Vec::with_capacity(rows.len());
         for pos in rows {
             let i = view[pos];
             let it = listing.item(i);
-            let (hidden, sign) = (it.is_hidden(), signer.sign(listing, i));
+            let (hidden, zone) = (it.is_hidden(), zoning.name(listing, pos, i));
             if it.is_dir() {
-                entries.push(Entry { item: i, pos, hidden, sign, kind: EntryKind::House });
+                entries.push(Entry { item: i, pos, hidden, zone, kind: EntryKind::House });
                 continue;
             }
             let file = |size: u64, count: u32, fanned: bool| EntryKind::File { size, count, fanned };
@@ -102,21 +101,21 @@ impl Course {
                     for m in &stack.members {
                         let mi = listing.item(m.item);
                         let kind = file(mi.size, 1, true);
-                        entries.push(Entry { item: m.item, pos: m.pos, hidden: mi.is_hidden(), sign, kind });
+                        entries.push(Entry { item: m.item, pos: m.pos, hidden: mi.is_hidden(), zone, kind });
                     }
                 }
                 Some(stack) => {
                     let size = stack.items().map(|m| listing.item(m).size).sum();
                     let hidden = stack.items().all(|m| listing.item(m).is_hidden());
                     let kind = file(size, stack.len() as u32, false);
-                    entries.push(Entry { item: stack.front, pos, hidden, sign, kind });
+                    entries.push(Entry { item: stack.front, pos, hidden, zone, kind });
                 }
-                None => entries.push(Entry { item: i, pos, hidden, sign, kind: file(it.size, 1, false) }),
+                None => entries.push(Entry { item: i, pos, hidden, zone, kind: file(it.size, 1, false) }),
             }
         }
         let before = Rows::new(Row::FIRST, rows.start()).items(view);
-        let file_before = before.iter().rev().find(|&&i| !listing.item(i).is_dir());
-        let before = file_before.map(|&i| signer.sign(listing, i));
+        let file_before = before.iter().enumerate().rev().find(|&(_, &i)| !listing.item(i).is_dir());
+        let before = file_before.map(|(k, &i)| zoning.name(listing, Row::new(k), i));
         self.level = Level::build(&entries, before);
         if cfg!(debug_assertions) {
             self.check_level(&vcx.read());

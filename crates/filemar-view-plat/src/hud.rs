@@ -1,13 +1,12 @@
 //! The bars over the level, every number with a meaning: along the top the path as breadcrumbs (a click goes
 //! there), the part of a large folder, the folder's items and size, the tagged and the carried count and the
-//! drive's free space as a gauge; along the bottom the progress strip, the sort groups of the whole folder spread
+//! drive's free space as a gauge; along the bottom the progress strip, the zones of the whole folder spread
 //! by their position with a marker where the character is (a click warps there). Above the strip the last message,
 //! in the middle the controls until the character moved once. The messages word the backpack's answers (what was
 //! dropped or thrown away, or why not). The panels over the level are in [`super::panels`].
 
 use super::act::Act;
 use super::backpack::{DropRefusal, Dropped};
-use super::labels::sign_text;
 use super::prefs::Prefs;
 use super::trash::{DiscardRefusal, Thrown};
 use super::{Overlay, Stage};
@@ -149,7 +148,7 @@ impl PlatHud {
         }
     }
 
-    /// The progress strip: the sort groups of the whole folder by their position, the parts' borders, and a marker
+    /// The progress strip: the zones of the whole folder by their position, the parts' borders, and a marker
     /// where the character is.
     fn paint_strip(&mut self, stage: &Stage<'_>, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let a = stage.paint.area;
@@ -165,14 +164,14 @@ impl PlatHud {
             pt.rect(Rect::from_min_size(v2(x, strip.top() + 4.0), v2(1.0, tp::STRIP_HEIGHT - 8.0)), 0.0, tp::OUTLINE);
         }
         let mut free_from = f32::MIN;
-        for &super::live::SignGroup { pos, sign } in &stage.watch.groups {
+        let zones = &stage.watch.zones;
+        for &super::zones::ZoneStart { pos, name } in zones.starts() {
             let x = x_of(pos.as_usize() as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.bottom() - 5.0), v2(1.0, 4.0)), 0.0, tp::PLATE_DIM);
             if x < free_from {
                 continue;
             }
-            let label = sign_text(vcx, sign);
-            let w = pt.text(v2(x + 2.0, y - 1.0), Align::Left, &label, Size::Small, tp::PLATE_DIM);
+            let w = pt.text(v2(x + 2.0, y - 1.0), Align::Left, zones.text(name), Size::Small, tp::PLATE_DIM);
             free_from = x + w + tp::STRIP_GAP + 2.0;
         }
         let c = stage.course;

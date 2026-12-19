@@ -1,8 +1,8 @@
 //! A level: the items of (a part of) a folder laid out from left to right in the list's order. Units are tiles
 //! (16 pixels), `y` grows downwards. Two tracks share the x axis. In front, every file (or stack of related files)
-//! stands on its pedestal in the [`terrain`](super::terrain), as high as its size class; where a sort group of
-//! the files starts, a small gap holds its signpost, as low as the lower of its neighbors (zones differ by their
-//! ground's color and pattern, never by height). Behind, the subfolders are narrow houses on a terrace, each at the
+//! stands on its pedestal in the [`terrain`](super::terrain), as high as its size class; the files of one group
+//! ([`zone`](super::zone)) form a zone, which differs from its neighbors by its ground's color and pattern and the
+//! banner on the back wall, never by height or a gap. Behind, the subfolders are narrow houses on a terrace, each at the
 //! place its sort position has among the files (a folder sorted among the "P" files stands behind them), pushed
 //! right only by the house before it, so folders sorted first form a row of their own along the level's start
 //! while the files start there as well. Hidden files lie in a secret area (a darker alcove). The left end holds the
@@ -11,8 +11,8 @@
 
 use super::body::Facing;
 use super::house::{HOUSE_W, House};
-use super::sign::Sign;
 use super::terrain::{FloorKind, SizeClass, Span, Terrain};
+use super::zone::ZoneName;
 use filemar_fs::listing::{ItemIx, Row, Rows};
 use std::ops::Index;
 
@@ -26,9 +26,8 @@ pub(crate) const TERRACE: f32 = 4.0;
 pub(super) const START: f32 = 7.0;
 pub(crate) const END: f32 = 7.0;
 pub(crate) const WAY_UP_X: f32 = 3.0;
-/// The width of a file's slot (its pedestal) and of the gap with a signpost.
+/// The width of a file's slot (its pedestal).
 pub(crate) const FILE_W: f32 = 3.0;
-pub(crate) const GAP_W: f32 = 2.0;
 /// The most items in one part of a level.
 const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
@@ -118,7 +117,7 @@ pub(crate) struct Entry {
     /// Its row in the list's order (over all parts; a stack: of its first file).
     pub pos: Row,
     pub hidden: bool,
-    pub sign: Sign,
+    pub zone: ZoneName,
     pub kind: EntryKind,
 }
 
@@ -141,12 +140,13 @@ pub(crate) struct Object {
     pub fanned: bool,
 }
 
-/// A signpost.
+/// A zone: the stretch of a level from where its group's first file stands up to the next zone (or the end).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Post {
-    pub x: f32,
-    pub sign: Sign,
-    /// The list row of the group's first item.
+pub(crate) struct Zone {
+    pub x0: f32,
+    pub name: ZoneName,
+    /// The list row of the group's first file in the level (of a group continued from the part before: the part's
+    /// first row).
     pub pos: Row,
 }
 
@@ -156,18 +156,22 @@ pub(crate) struct Level {
     pub terrain: Terrain,
     pub objects: Vec<Object>,
     pub houses: Vec<House>,
-    pub posts: Vec<Post>,
-    /// Where each zone (sort group) starts, from the left; the first starts at 0.
-    pub zones: Vec<f32>,
+    /// The zones from the left; the first starts at 0.
+    pub zones: Vec<Zone>,
     /// The secret areas (runs of hidden files).
     pub secrets: Vec<Span>,
 }
 
 impl Level {
-    /// Lays out `entries` in their order; `before` is the sort group of the file before them (`None` at the start),
-    /// so a part that continues a group starts without a new signpost.
-    pub(crate) fn build(entries: &[Entry], before: Option<Sign>) -> Level {
-        let mut l = Level { zones: vec![0.0], ..Default::default() };
+    /// Lays out `entries` in their order; `before` is the zone of the file before them (`None` at the start), so a
+    /// part that continues a group starts in its zone. The level's start belongs to the first zone.
+    pub(crate) fn build(entries: &[Entry], before: Option<ZoneName>) -> Level {
+        let first = Zone {
+            x0: 0.0,
+            name: before.unwrap_or(ZoneName::None),
+            pos: entries.first().map_or(Row::FIRST, |e| e.pos),
+        };
+        let mut l = Level { zones: vec![first], ..Default::default() };
         let t = &mut l.terrain;
         t.push(START, GROUND, FloorKind::Ground, GROUND);
         let mut houses_end = START;
@@ -187,14 +191,15 @@ impl Level {
             };
             let class = SizeClass::of(size);
             let y = GROUND - class.pedestal_height();
-            if e.sign != Sign::None && last != Some(e.sign) {
-                let gap_y = t.floors().last().map_or(GROUND, |f| f.y).max(y);
-                t.push(GAP_W, gap_y, FloorKind::Gap, GROUND);
-                let f = t.floors()[t.floors().len() - 1];
-                l.posts.push(Post { x: f32::midpoint(f.x0, f.x1), sign: e.sign, pos });
-                l.zones.push(f.x0);
+            if e.zone != ZoneName::None && last != Some(e.zone) {
+                let zone = Zone { x0: x, name: e.zone, pos };
+                match l.zones.as_mut_slice() {
+                    // The first group of a level that starts fresh takes the level's start along.
+                    [only] if only.name == ZoneName::None => *only = Zone { x0: 0.0, ..zone },
+                    _ => l.zones.push(zone),
+                }
             }
-            last = Some(e.sign);
+            last = Some(e.zone);
             t.push(FILE_W, y, FloorKind::Pedestal, GROUND);
             let f = t.floors()[t.floors().len() - 1];
             if e.hidden {
@@ -230,11 +235,6 @@ impl Level {
     /// The highest floor under a body from `x0` to `x1`.
     pub(crate) fn top(&self, x0: f32, x1: f32) -> f32 {
         self.terrain.top(x0, x1, GROUND)
-    }
-
-    /// The floor's top under `x`.
-    pub(crate) fn floor_at(&self, x: f32) -> f32 {
-        self.top(x, x)
     }
 
     /// The object the character stands at: its slot holds `x` and it stands on the floor the feet are on.
@@ -278,9 +278,15 @@ impl Level {
         self.houses.iter().enumerate().map(|(k, h)| (HouseIx(k), h))
     }
 
-    /// The zone (sort group, counted from the left) at `x`.
+    /// The zone (counted from the left) at `x`.
     pub(crate) fn zone_at(&self, x: f32) -> usize {
-        self.zones.partition_point(|&z| z <= x).saturating_sub(1)
+        self.zones.partition_point(|z| z.x0 <= x).saturating_sub(1)
+    }
+
+    /// The zones from the left, each with where it ends.
+    pub(crate) fn zone_spans(&self) -> impl Iterator<Item = (&Zone, Span)> {
+        let ends = self.zones.iter().skip(1).map(|z| z.x0).chain([self.width]);
+        self.zones.iter().zip(ends).map(|(z, x1)| (z, Span { x0: z.x0, x1 }))
     }
 }
 

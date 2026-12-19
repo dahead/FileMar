@@ -1,11 +1,10 @@
-//! The crisp text over the level, at the screen's own resolution: the signposts' groups on their boards, the signs of
-//! the ways at both ends, the stacks' counts, and notes for a folder still loading, unreadable or empty. Text sits on
-//! a plate so it reads on any background. Names show only at the target (the info bubble) and under the pointer (the
+//! The crisp text over the level, at the screen's own resolution: the signs of the ways at both ends, the stacks'
+//! counts, and notes for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any
+//! background. Names show only at the target (the info bubble) and under the pointer (the
 //! tooltip), so the level stays calm.
 
 use super::Stage;
 use super::prefs::Prefs;
-use crate::model::Sign;
 use crate::model::{GROUND, TILE_PX, WAY_UP_X};
 use crate::theme as tp;
 use filemar_i18n::t;
@@ -15,36 +14,13 @@ use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::ViewRead;
-use std::borrow::Cow;
 
 const T: f32 = TILE_PX as f32;
-/// The signs of names starting with a digit and with anything but a letter or a digit.
-const DIGITS: &str = "0–9";
-const SYMBOLS: &str = "#";
 /// The arrows of the ways: up to the parent folder (also the Up key, which always enters), back to the part before
 /// and on to what comes next.
 pub(super) const ARROW_UP: &str = "↑";
 const ARROW_BACK: &str = "←";
 const ARROW_ON: &str = "→";
-
-/// What a signpost of group `sign` says.
-pub(super) fn sign_text(vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
-    match sign {
-        Sign::None => Cow::Borrowed(""),
-        Sign::Folders => Cow::Borrowed(t("common.folders")),
-        Sign::Letter(c) => Cow::Owned(c.to_string()),
-        Sign::Digits => Cow::Borrowed(DIGITS),
-        Sign::Symbols => Cow::Borrowed(SYMBOLS),
-        Sign::Year(y) => Cow::Owned(y.to_string()),
-        Sign::NoDate => Cow::Borrowed(t("plat.sign_no_date")),
-        Sign::Ext(None) => Cow::Borrowed(t("plat.sign_no_extension")),
-        Sign::Ext(Some(id)) => match vcx.core.listing().extensions().get(id) {
-            Some(ext) => Cow::Owned(format!(".{}", ext.as_str().to_uppercase())),
-            None => Cow::Borrowed(""),
-        },
-        Sign::Size(g) => Cow::Borrowed(t(g.label())),
-    }
-}
 
 /// The parent folder's name, for the way up (a parent is never a saved search, which alone needs the settings to be
 /// named).
@@ -61,7 +37,7 @@ impl Stage<'_> {
         self.watch.next_folder().map(|p| p.label(&[]).into_owned())
     }
 
-    /// The names over the files and houses, the signposts' groups, the ways' signs and the level's note.
+    /// The ways' signs, the stacks' counts and the level's note.
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let fill = self.prefs.plate.fill;
         let a = self.paint.area;
@@ -98,15 +74,6 @@ impl Stage<'_> {
                 PlateSide::Above,
                 tp::LABEL_MAX,
             );
-        }
-        for p in &course.level.posts {
-            if !visible(p.x * T) {
-                continue;
-            }
-            let label = sign_text(vcx, p.sign);
-            let c = self.screen_at(p.x * T, course.level.floor_at(p.x) * T - 28.0);
-            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.paint.px - 4.0);
-            pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
         // Names show only at the target (in the info bubble) and under the pointer (its tooltip); a stack's count
         // stands at its top left corner.

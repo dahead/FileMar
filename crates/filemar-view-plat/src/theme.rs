@@ -2,6 +2,7 @@
 //! art (the `art` module); what is here is how the camera moves and how the crisp text on top looks.
 
 use filemar_ui_base::color::hex_alpha;
+use filemar_ui_base::geom::V2;
 use gpui::Rgba;
 
 /// The camera: how far it looks ahead in the walking direction (tiles), and how fast it follows sideways and up or
@@ -89,7 +90,7 @@ pub(crate) const OVERVIEW_GAP: f32 = 3.0;
 pub(crate) const SCAN_FOLDERS: usize = 2000;
 
 /// Overlay colors: plates, their text, the high-contrast plate, the bars' background, outlines, the way-up and the
-/// way-on sign, signposts, the gauge, the shade under panels.
+/// way-on sign, the gauge, the shade under panels.
 pub(crate) const PLATE: Rgba = hex_alpha(0x101218, 0.78);
 pub(crate) const PLATE_TEXT: Rgba = hex_alpha(0xF4F4F4, 1.0);
 pub(crate) const PLATE_DIM: Rgba = hex_alpha(0xB8BCC4, 1.0);
@@ -101,7 +102,6 @@ pub(crate) const BAR_BG: Rgba = hex_alpha(0x16181D, 0.92);
 pub(crate) const OUTLINE: Rgba = hex_alpha(0x000000, 0.7);
 pub(crate) const WAY_UP: Rgba = hex_alpha(0x3CC864, 1.0);
 pub(crate) const WAY_ON: Rgba = hex_alpha(0x5AA0E6, 1.0);
-pub(crate) const SIGN_TEXT: Rgba = hex_alpha(0x2A1A0A, 1.0);
 pub(crate) const GAUGE_LOW: Rgba = hex_alpha(0xE0503A, 1.0);
 pub(crate) const GAUGE_OK: Rgba = hex_alpha(0x6CCB5F, 1.0);
 pub(crate) const WHITE: Rgba = hex_alpha(0xFFFFFF, 1.0);
@@ -116,6 +116,15 @@ pub(crate) const LIFT_REACH_UP: f32 = 1.4;
 /// How far beyond the character (or the end of its run) the next file for Ctrl+← and Ctrl+→ must stand (tiles), so
 /// the file it stands at is not the next one.
 pub(crate) const DASH_GAP: f32 = 0.5;
+
+/// A zone's banner: how much of the plate's fill shows behind its name, the space around the name inside the
+/// banner and between the banner and its zone's ends or the view's edges (window pixels), its corners' radius, and
+/// how fast it moves against the camera (the near background layer's pace).
+pub(crate) const BANNER_FILL: f32 = 0.45;
+pub(crate) const BANNER_PAD: V2 = V2 { x: 18.0, y: 4.0 };
+pub(crate) const BANNER_MARGIN: f32 = 12.0;
+pub(crate) const BANNER_RADIUS: f32 = 6.0;
+pub(crate) const BANNER_PARALLAX: f32 = PARALLAX_NEAR;
 
 /// How strongly the beam over a match of the filter's search tints what lies behind it, at its foot and middle.
 pub(crate) const BEAM_ALPHA: f32 = 0.55;

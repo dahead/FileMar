@@ -73,7 +73,7 @@ pub struct GroupHead {
 }
 
 /// A group header's text: fixed (translated by the UI) or an extension ("TXT File", named by the UI).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GroupLabel {
     /// A message id.
     Text(&'static str),

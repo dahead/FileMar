@@ -87,7 +87,8 @@ pub enum DeepUse {
 /// How a view treats "Group by".
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GroupUse {
-    /// The view shows the groups of the list's order, each below its head; "Group by" is on while it is shown.
+    /// The view shows the groups of the list's order, each below its head or as a stretch of its own; "Group by" is
+    /// on while it is shown.
     Shows,
     /// The view lays the items out by its own rules: the list's order stays ungrouped and "Group by" is off.
     Passes,
