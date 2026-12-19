@@ -141,6 +141,10 @@ impl ItemIcons for Icons {
         Icons::thumbnail(self, item, stamp, px, generation)
     }
 
+    fn shows_thumbnails_at(&mut self, px: u32, generation: IconGeneration) {
+        Icons::shows_thumbnails_at(self, px, generation);
+    }
+
     fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         Icons::folder_icon(self, color, px)
     }

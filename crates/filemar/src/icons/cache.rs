@@ -207,6 +207,12 @@ impl Icons {
         self.lookup(key, Scope::Folder(generation), || Job::Thumb { path: item.path(), px })
     }
 
+    /// The view of `generation` shows files' thumbnails at `px`, though it asked for none there (only folders in
+    /// view): thumbnails made ahead start at that size as if one had been asked for.
+    pub(crate) fn shows_thumbnails_at(&mut self, px: u32, generation: IconGeneration) {
+        self.ahead.asked(generation, px);
+    }
+
     /// The folder icon painted in `color` (folder colors).
     pub(crate) fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         let key = CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h));

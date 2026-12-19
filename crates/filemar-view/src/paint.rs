@@ -193,8 +193,8 @@ pub fn icon(
     let local = list.local_item(i);
     // Icons of the files themselves belong to the list's requests, which its paint makes first.
     let local = local.zip(generation);
-    if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
-        found.offer(c.icons.thumbnail(item, stamp, px, generation));
+    if let Some((item, generation)) = local.filter(|_| c.thumbnails) {
+        thumbnail(c, &mut found, item, ThumbStamp::for_thumbnail(it), px, generation);
     }
     if let Some((item, generation)) =
         local.filter(|_| found.wants_more(c) && c.icons.needs_item_icon(ext, it.kind(), it.attrs()))
@@ -235,6 +235,23 @@ pub fn icon(
             crate::marks::favorite_mark(painter, target, under);
         }
     });
+}
+
+/// Asks for the thumbnail of `item`, shown at `px`, if it has one (`stamp`: what it is made from); an item without
+/// one (a folder, a file only in the cloud) stands where a file's thumbnail would and only tells that size, so
+/// thumbnails made ahead start before the first file comes into view.
+fn thumbnail(
+    c: &mut IconCtx,
+    found: &mut Layers,
+    item: LocalItem,
+    stamp: Option<ThumbStamp>,
+    px: u32,
+    generation: IconGeneration,
+) {
+    match stamp {
+        Some(stamp) => found.offer(c.icons.thumbnail(item, stamp, px, generation)),
+        None => c.icons.shows_thumbnails_at(px, generation),
+    }
 }
 
 /// How an item's picture is drawn besides the images found for it.
@@ -326,8 +343,8 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     let px = (size * c.scale).round() as u32;
     let local = at.generation.map(|generation| (LocalItem::In(at.folder, listing.os_name(i)), generation));
     let mut found = Layers::default();
-    if let Some(((item, generation), stamp)) = local.filter(|_| c.thumbnails).zip(ThumbStamp::for_thumbnail(it)) {
-        found.offer(c.icons.thumbnail(item, stamp, px, generation));
+    if let Some((item, generation)) = local.filter(|_| c.thumbnails) {
+        thumbnail(c, &mut found, item, ThumbStamp::for_thumbnail(it), px, generation);
     }
     if let Some((item, generation)) =
         local.filter(|_| found.wants_more(c) && c.icons.needs_item_icon(listing.ext(i), it.kind(), it.attrs()))

@@ -41,10 +41,14 @@ Später:
 ## 16. Thumbnails im Voraus erzeugen
 
 Ist „Miniaturansichten im Voraus erstellen" an, entstehen nach den Thumbnails im Bild auch die aller übrigen
-gezeigten Dateien. Offen:
+gezeigten Dateien.
 
-- **Start erst mit der ersten Datei im Bild:** die Größe erfährt der Cache aus den Anfragen der Ansicht. Stehen
-  oben nur Ordner, beginnt das Vorauserzeugen erst, wenn die erste Datei ins Bild kommt.
+- Gebaut am 2026-12-19, vom Nutzer noch nicht ausprobiert: stehen oben nur Ordner, beginnt das Vorauserzeugen
+  trotzdem gleich. Ein Ordner im Bild meldet die Größe, in der an seinem Platz ein Thumbnail stünde, und die
+  Videoansicht meldet ihre feste Kachelgröße. Die Bibliothek und die Plattenansicht melden noch nichts.
+
+Offen:
+
 - **Neue Dateien:** kommt in einem gezeigten Ordner später eine Datei dazu, entsteht ihr Thumbnail erst, wenn sie
   im Bild ist.
 

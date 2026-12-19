@@ -119,6 +119,10 @@ fn paint_tiles(
 ) {
     let n = vcx.core.shown().view().len();
     let pointer = vcx.core.pointer().pos;
+    // Tiles show thumbnails at one size, also where only folders are in view: thumbnails made ahead start there.
+    if thumbnails && let Some(generation) = vcx.core.content().icon_id() {
+        ic.icons.shows_thumbnails_at(ts::THUMB_PX, generation);
+    }
     for row in frame.layout.visible(frame.viewport, n) {
         let item = vcx.core.shown().view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));

@@ -106,6 +106,9 @@ pub trait ItemIcons {
     fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool;
     fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon>;
     fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Option<Icon>;
+    /// The view of `generation` shows files' thumbnails at `px`, told by a paint that asks for none there (only
+    /// folders in view): the size thumbnails made ahead are made at.
+    fn shows_thumbnails_at(&mut self, px: u32, generation: IconGeneration);
     fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon>;
     fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon>;
     /// The system's name of a file type ("Text Document").
