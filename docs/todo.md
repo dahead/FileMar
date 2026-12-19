@@ -153,14 +153,11 @@ den Mittelpunkt stellt.
   gehören; nur das Kontextmenü zeigt „In Karten: …“ mit Sprüngen zu den Karten.
 - Offen: der Bauplan in Phasen (Modell und Speicherung, Ort, Ansicht, Bearbeiten, Assistent und Vorschläge).
 
-## 46. Bug: Platformer-Ansicht, Zoom mit dem Mausrad und Ziehen der Spielfigur gehen nicht
+## 46. Bug: Platformer-Ansicht, Ziehen der Spielfigur geht nicht
 
-Gemeldet am 2026-12-19. Gewünscht war: Das Mausrad zoomt aus dem Level heraus und wieder hinein, und die Spielfigur
-lässt sich mit der Maus packen, ziehen und an anderer Stelle loslassen (Schnellreise). Beides tut beim Nutzer nichts.
+Gemeldet am 2026-12-19. Gewünscht war: Die Spielfigur lässt sich mit der Maus packen, ziehen und an anderer Stelle
+loslassen (Schnellreise). Das tut beim Nutzer nichts. (Strg+Mausrad zoomt inzwischen.)
 
-- **Zoom:** Strg+Plus, Strg+Minus und die Zoom-Knöpfe der Leiste wirken, Strg+Mausrad nicht. Ursache gefunden: Die
-  Mausrad-Methode der Platformer-Ansicht gibt immer „nicht weiterreichen“ zurück, deshalb erreicht das Mausrad die
-  Zoom-Behandlung der Liste nie.
 - **Figur ziehen:** Ursache noch nicht gefunden. Laut Code hebt ein Druck auf die Figur sie an, sie hängt am Zeiger
   und landet beim Loslassen dort; beim Nutzer passiert das nicht.
 - Offen: ob schon das Mausrad ohne Strg zoomen soll (im Level hat es sonst nichts zu tun, außer eine offene Liste zu

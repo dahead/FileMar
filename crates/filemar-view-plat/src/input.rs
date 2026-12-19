@@ -4,7 +4,7 @@
 //! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A drag from a selected item carries the selection out
 //! of the level, one from the highlighted target (with nothing selected) carries that. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
-//! well; the wheel scrolls an open list. Resting over an item shows its tooltip. A press on the character picks it
+//! well; Ctrl+wheel zooms the level, the wheel scrolls an open list. Resting over an item shows its tooltip. A press on the character picks it
 //! up: it hangs from the pointer and is put down where the button goes up (zoomed out, across the level).
 
 use super::act::Act;
@@ -183,8 +183,12 @@ impl ViewMouse for Plat {
         None
     }
 
-    /// The wheel scrolls an open panel.
+    /// With Ctrl the wheel zooms the level, wherever it is (the list counts the notches and asks the view's zoom);
+    /// else it scrolls an open panel.
     fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
+        if e.modifiers.control || e.modifiers.platform {
+            return true;
+        }
         let lines = match e.delta {
             ScrollDelta::Lines(d) => d.y,
             ScrollDelta::Pixels(d) => f32::from(d.y) / tp::LIST_ROW,
