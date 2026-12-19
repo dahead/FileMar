@@ -163,3 +163,31 @@ einblendet.
   wird nicht gespeichert.
 - Die Taste ist eine Aktion der Tastenbelegung wie die übrigen, umbelegbar, standardmäßig R (nahe an WASD und frei;
   Tab öffnet schon die Weltkarte, Strg ist nur Umschalttaste und als Belegung nicht möglich).
+
+## 34. Platformer-Ansicht: Weltkarte mit den Pfeiltasten bedienen
+
+Gewünscht am 2026-12-19: Auf der Weltkarte (Tab) wählen die Pfeiltasten einen Ordner aus, und eine Taste reist
+dorthin. Bisher geht das nur mit einem Klick.
+
+## 35. Platformer-Ansicht: Tastenhilfe auf Tastendruck
+
+Gewünscht am 2026-12-19: eine Taste, die die Bedienungstasten anzeigt. Bisher stehen sie nur beim Betreten der
+Ansicht oben im Bild und verschwinden, sobald sich die Figur einmal bewegt hat.
+
+## 36. Platformer-Ansicht: Enter öffnet die Datei an der Figur
+
+Gewünscht am 2026-12-19: Enter öffnet wie E die Datei, an der die Figur steht. Bisher geht Enter an das Fenster
+und öffnet die Auswahl.
+
+## 37. Platformer-Ansicht: Dateien ergonomischer zeigen
+
+Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
+
+- Die Schilder der Gruppen (Buchstaben, Jahre, Dateitypen) sind unschön und schlecht platziert, sie stünden besser
+  im Hintergrund.
+- Die einzelnen Dateien sind zu schwer zu erreichen und zu markieren, die Laufwege sind zu weit, die Symbole zu groß.
+- Videos zeigen im Fernseher kein Thumbnail.
+- „Group by“ wird nicht unterstützt; die Schilder folgen nur der Sortierung.
+- Der Hintergrund ist zu eintönig.
+- Die Namen über den Dateien sind unschön und stören eher.
+- Offen: wie die Darstellung grundsätzlich ergonomischer wird.
