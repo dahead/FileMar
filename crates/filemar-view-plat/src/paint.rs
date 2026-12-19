@@ -53,6 +53,9 @@ impl Plat {
         vcx.core.viewport_mut().set_origin(area.min);
         self.paint.area = area;
         self.sync(vcx);
+        if let Some(first) = self.finds.update(vcx, &self.course, &self.exhibits) {
+            self.act(vcx, super::act::Act::WarpTo(first), cx);
+        }
         self.paint.pick_theme(vcx, self.course.seed, cx);
         self.watch.groups(&vcx.read());
         self.watch.scan(vcx);
@@ -200,6 +203,7 @@ impl Stage<'_> {
                 hidden: o.hidden,
                 stack: o.count > 1,
                 age: FileAge::of(it.modified, today),
+                find: self.finds.mark(o.item),
             };
             let drop = if reduce { DropIn::LANDED } else { self.watch.drop_in(vcx, o.item, now) };
             animating |= drop.alpha < 1.0;

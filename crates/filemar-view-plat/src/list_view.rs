@@ -267,6 +267,11 @@ impl ViewQueries for Plat {
         Some(stage!(self).player_screen().to_point())
     }
 
+    /// The filter's matches among the shown items: the level keeps every item and marks them itself.
+    fn filter_matches(&self, vcx: &ViewRead<'_>) -> Option<usize> {
+        self.finds.count(vcx)
+    }
+
     /// The item under the pointer: its name, type, size or entry count, and date. None once the level was built
     /// for other items than the list shows now (the item's index belongs to the old ones).
     fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {

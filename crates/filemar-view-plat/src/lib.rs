@@ -14,7 +14,7 @@
 //! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
 //! character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition ([`camera`]),
 //! the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown items
-//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), the bars and panels over the level ([`hud`],
+//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
 //! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`], [`sprites`], [`bells`] and
@@ -33,6 +33,7 @@ macro_rules! stage {
             player: &$p.player,
             prefs: &$p.prefs,
             drop_house: $p.drop_house,
+            finds: &$p.finds,
         }
     };
 }
@@ -46,6 +47,7 @@ mod bells;
 mod bubble;
 mod camera;
 mod course;
+mod finds;
 mod ground;
 mod help;
 mod houses;
@@ -124,7 +126,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     folder_look: false,
     stays_on_browse: false,
     marks_type_ahead: false,
-    filter_marks: &[],
+    filter_marks: &[MODE],
     deep: filemar_view::registry::DeepUse::Drops,
     groups: filemar_view::registry::GroupUse::Passes,
     settings: Some(settings::SETTINGS),
@@ -197,6 +199,8 @@ pub(crate) struct Stage<'a> {
     pub(crate) prefs: &'a prefs::Prefs,
     /// The folder (list item) of the house a drag would drop into.
     pub(crate) drop_house: Option<filemar_fs::listing::ItemIx>,
+    /// The filter's matches in the level.
+    pub(crate) finds: &'a finds::Finds,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -214,6 +218,8 @@ pub(crate) struct Plat {
     watch: live::FolderWatch,
     /// The folder (list item) of the house a drag would drop into: it is outlined.
     drop_house: Option<filemar_fs::listing::ItemIx>,
+    /// The filter's matches: selected, lit by a beam, the rest faded.
+    finds: finds::Finds,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
     hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
     /// The settings as the view reads them, from the last `settings_changed`.

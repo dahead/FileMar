@@ -6,6 +6,7 @@
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
+use super::finds::FindMark;
 use crate::model::{Bells, Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{V2, v2};
@@ -53,12 +54,14 @@ pub(super) struct ObjLook {
     pub(crate) stack: bool,
     /// Recently changed files sparkle, old ones are weathered.
     pub(crate) age: FileAge,
+    /// The filter's search: a beam over a match, a miss fades.
+    pub(crate) find: FindMark,
 }
 
 impl ObjLook {
     /// A file with nothing to show about it.
     pub(crate) const PLAIN: ObjLook =
-        ObjLook { tagged: false, at: false, hidden: false, stack: false, age: FileAge::Normal };
+        ObjLook { tagged: false, at: false, hidden: false, stack: false, age: FileAge::Normal, find: FindMark::Plain };
 }
 
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
@@ -141,6 +144,9 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
     super::ground::terrace(c, s, cam);
     for h in s.houses {
         super::houses::paint(c, h, cam, s.accent);
+        if h.find == FindMark::Match {
+            beam(c, h.x - cx + h.width / 2.0, h.top - cy, h.width / 2.0, s.accent);
+        }
     }
     let ground = GROUND * T - cy;
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
@@ -162,6 +168,10 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
         post(c, p.x * T - cx, s.level.floor_at(p.x) * T - cy);
     }
     super::ground::terrain(c, s, cam);
+    for o in s.objects.iter().filter(|o| o.look.find == FindMark::Match) {
+        let half = object_size(o).0 / 2.0;
+        beam(c, o.x - cx, o.y - cy - object_size(o).1, half, s.accent);
+    }
     for o in s.objects {
         object(c, o, cam, s);
     }
@@ -246,14 +256,40 @@ fn post(c: &mut Canvas, x: f32, ground: f32) {
     fill(c, x - 14, g - 35, x + 14, g - 21, |px, py| scale(0xFFD8A868, 0.92 + noise(px / 3, py, 51) * 0.12));
 }
 
+/// The texture of object `o` and the scale it is drawn at (`None`: a house, drawn on its own).
+fn object_tex(o: &ObjDraw) -> Option<(&'static Tex, f32)> {
+    match o.exhibit {
+        Exhibit::File(class) => Some((super::sprites::sprites().of(class), 1.0)),
+        Exhibit::Problem(_) => Some((&art::art().critter, crate::theme::CRITTER_SCALE)),
+        Exhibit::House(_) => None,
+    }
+}
+
+/// The width and height object `o` is drawn at (image pixels).
+fn object_size(o: &ObjDraw) -> (f32, f32) {
+    object_tex(o).map_or((0.0, 0.0), |(tex, k)| (tex.w as f32 * k, tex.h as f32 * k))
+}
+
+/// A beam of light in the accent color standing over a match of the filter's search: from the image's top down to
+/// `bottom` (the match's top), `half` wide on each side of `x`, fading out upwards, brightest along its middle.
+fn beam(c: &mut Canvas, x: f32, bottom: f32, half: f32, accent: u32) {
+    let (x0, x1, bottom) = ((x - half).round() as i32, (x + half).round() as i32, bottom.round() as i32);
+    let (lo, hi) = (x0.max(0), x1.min(c.w as i32));
+    let height = bottom.max(1) as f32;
+    for py in 0..bottom.min(c.h as i32) {
+        let rise = py as f32 / height;
+        for px in lo..hi {
+            let side = 1.0 - ((px as f32 - x).abs() / half.max(1.0)).min(1.0);
+            let a = crate::theme::BEAM_ALPHA * rise * (0.35 + 0.65 * side);
+            let i = py as usize * c.w + px as usize;
+            c.px[i] = mix(c.px[i], accent, a);
+        }
+    }
+}
+
 fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
     let (cx, cy) = (cam.x, cam.y);
-    let a = art::art();
-    let (tex, scale_by) = match o.exhibit {
-        Exhibit::File(class) => (super::sprites::sprites().of(class), 1.0),
-        Exhibit::Problem(_) => (&a.critter, crate::theme::CRITTER_SCALE),
-        Exhibit::House(_) => return,
-    };
+    let Some((tex, scale_by)) = object_tex(o) else { return };
     let (w, h) = (tex.w as f32 * scale_by, tex.h as f32 * scale_by);
     let (x, y) = (o.x - cx - w / 2.0, o.y - cy - h);
     if x + w < -8.0 || x > c.w as f32 + 8.0 {
@@ -261,7 +297,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
     }
     s.bells.paint(c, o, cam);
     let mut ink = Ink::new(s.accent);
-    ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 };
+    ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 } * o.look.find.opacity();
     if let Exhibit::Problem(problem) = o.exhibit {
         ink.critter = problem.color();
     }

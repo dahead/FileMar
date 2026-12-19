@@ -106,3 +106,6 @@ pub(crate) const GAUGE_LOW: Rgba = hex_alpha(0xE0503A, 1.0);
 pub(crate) const GAUGE_OK: Rgba = hex_alpha(0x6CCB5F, 1.0);
 pub(crate) const WHITE: Rgba = hex_alpha(0xFFFFFF, 1.0);
 pub(crate) const SHADE: Rgba = hex_alpha(0x000000, 0.6);
+
+/// How strongly the beam over a match of the filter's search tints what lies behind it, at its foot and middle.
+pub(crate) const BEAM_ALPHA: f32 = 0.55;

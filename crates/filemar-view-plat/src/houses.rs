@@ -5,6 +5,7 @@
 //! back up, barred when access is denied) and an outline in the accent color when it is the highlighted target.
 
 use super::Stage;
+use super::finds::FindMark;
 use super::render::Canvas;
 use crate::model::{self, HOUSE_W, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX};
@@ -46,6 +47,11 @@ pub(super) struct HouseDraw {
     pub(crate) alpha: f32,
     /// The wall color (the folder's own color, else the row's plain one).
     pub(crate) wall: u32,
+    /// The filter's search: a beam over a match, a miss fades.
+    pub(crate) find: FindMark,
+    /// The house's width and the top of its roof (level pixels), for the beam over a match.
+    pub(crate) width: f32,
+    pub(crate) top: f32,
 }
 
 impl Stage<'_> {
@@ -79,8 +85,11 @@ impl Stage<'_> {
                 kind: self.house_kind(vcx, h.item),
                 lit: model::house_lit(newest, now),
                 focused: (self.course.house == Some(k) && self.course.at.is_none()) || self.drop_house == Some(h.item),
-                alpha: if h.hidden { 0.6 } else { 1.0 },
+                alpha: if h.hidden { 0.6 } else { 1.0 } * self.finds.mark(h.item).opacity(),
                 wall,
+                find: self.finds.mark(h.item),
+                width: WIDE as f32,
+                top: (GROUND - TERRACE - model::house_height(self.watch.count(vcx, h.item))) * T,
             });
         }
     }
