@@ -38,19 +38,6 @@ Später:
 
 - **Später:** in den Einstellungen wählbar, was im Kontextmenü steht und was in „Mehr“ liegt.
 
-## 16. Thumbnails im Voraus erzeugen
-
-Ist „Miniaturansichten im Voraus erstellen" an, entstehen nach den Thumbnails im Bild auch die aller übrigen
-gezeigten Dateien.
-
-- Gebaut am 2026-12-19, vom Nutzer noch nicht ausprobiert: stehen oben nur Ordner, beginnt das Vorauserzeugen
-  trotzdem gleich. Ein Ordner im Bild meldet die Größe, in der an seinem Platz ein Thumbnail stünde, und die
-  Videoansicht meldet ihre feste Kachelgröße, die Platformer-Ansicht die ihrer Gemälde. Die Bibliothek braucht
-  das nicht: dort fragen auch die E-Books der Unterordner im Bild nach ihren Covern, und das gibt die Größe vor.
-- Gebaut am 2026-12-19, vom Nutzer noch nicht ausprobiert: kommt in einem gezeigten Ordner später eine Datei dazu
-  oder wird eine neu geschrieben, entsteht ihr Thumbnail gleich, auch wenn sie nicht im Bild ist. Die schon
-  erzeugten werden dabei nicht noch einmal angestoßen.
-
 ## 24. Zufallsauswahl
 
 Eine zufällige Datei aus der Liste, z. B. um aus einem Ordner oder aus Suchergebnissen eine herauszugreifen
