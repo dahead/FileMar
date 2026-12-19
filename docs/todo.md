@@ -240,7 +240,7 @@ immer in den Papierkorb.
 
 ## 44. Platformer-Ansicht: Thumbnails in Suchergebnissen
 
-Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und nach Punkt 37 Fernseher und Lautsprecher)
+Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und Fernseher und Lautsprecher, sobald sie Bilder zeigen)
 ihre Bilder. Bisher bleiben sie dort leer.
 
 ## 45. Platformer-Ansicht: Tooltips unter der Maus
