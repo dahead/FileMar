@@ -871,6 +871,9 @@ msgstr "Pin shelf"
 msgid "cmd.plat_backpack"
 msgstr "Backpack"
 
+msgid "cmd.plat_bells"
+msgstr "Bells over the files"
+
 msgid "cmd.plat_cleanup"
 msgstr "Problem files as critters"
 
@@ -3273,6 +3276,12 @@ msgid_plural "plat.backpack_title"
 msgstr[0] "Backpack: {} file"
 msgstr[1] "Backpack: {} files"
 
+msgid "plat.bells_hidden"
+msgstr "Bells hidden"
+
+msgid "plat.bells_shown"
+msgstr "Bells shown: a jump straight up tags the file"
+
 msgid "plat.cannot_drop_here"
 msgstr "Files cannot be unpacked here"
 
@@ -3329,6 +3338,9 @@ msgid "plat.fast_travel"
 msgstr "Fast travel"
 
 msgid "plat.file_hint"
+msgstr "{} open · {} tag · {} pick up"
+
+msgid "plat.file_hint_bells"
 msgstr "{} open · jump straight up or {} tag · {} pick up"
 
 msgid "plat.free"
@@ -3366,6 +3378,9 @@ msgstr "{} enter · {} drop the backpack in here (Shift: move) · {} tag"
 
 msgid "plat.key_backpack"
 msgstr "Backpack"
+
+msgid "plat.key_bells"
+msgstr "Show or hide the bells"
 
 msgid "plat.key_discard"
 msgstr "Throw into the trash"

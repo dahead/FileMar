@@ -65,7 +65,7 @@ impl Stage<'_> {
                     tf!("plat.archive_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp))
                 }
                 Exhibit::File(_) | Exhibit::House(_) => {
-                    tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp))
+                    self.course.bells.file_hint(k(Action::Interact), k(Action::Tag), k(Action::PickUp))
                 }
             };
             if let Some(h) = house {

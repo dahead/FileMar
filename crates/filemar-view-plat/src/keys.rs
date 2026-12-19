@@ -77,6 +77,7 @@ impl Plat {
             Action::Interact => Act::Interact,
             Action::Enter => Act::Enter,
             Action::Tag => Act::Tag,
+            Action::Bells => Act::ToggleBells,
             Action::PickUp => Act::PickUp(drop_mode(m)),
             Action::Drop => Act::Drop(drop_mode(m)),
             Action::Discard => Act::Discard,

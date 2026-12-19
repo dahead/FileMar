@@ -1,11 +1,13 @@
-//! The bell over each file (`model::bell`): a small brass bell hanging from an arm on a thin post that rises from the
-//! back of the pedestal, its bottom as high as only a jump straight up from the file reaches. Rung, it swings for a
-//! moment (left out with reduced motion); the file's flag shows whether it is selected.
+//! The bell over each file (`model::bell`), while the bells are shown: a small brass bell hanging from an arm on a
+//! thin post that rises from the back of the pedestal, its bottom as high as only a jump straight up from the file
+//! reaches. Rung, it swings for a moment (left out with reduced motion); the file's flag shows whether it is
+//! selected. Also what the bells' state means for the texts: the toast of the toggle and the file's key hint.
 
 use super::render::{Canvas, ObjDraw, put};
-use crate::model::TILE_PX;
 use crate::model::{BELL_RISE as RISE, BELL_SIZE as SIZE};
+use crate::model::{Bells, TILE_PX};
 use crate::theme as tp;
+use filemar_i18n::{t, tf};
 use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, scale};
 
@@ -16,8 +18,34 @@ const ARM_ABOVE: i32 = 3;
 const POST: u32 = 0xFF5A5650;
 const BRASS: u32 = 0xFFD8B040;
 
+impl Bells {
+    /// Paints the post, arm and bell of object `o` with the camera at `cam`, if the bells are shown.
+    pub(super) fn paint(self, c: &mut Canvas, o: &ObjDraw, cam: V2) {
+        match self {
+            Bells::Hidden => {}
+            Bells::Shown => paint(c, o, cam),
+        }
+    }
+
+    /// The toast after the bells were shown or hidden.
+    pub(super) fn toast(self) -> &'static str {
+        match self {
+            Bells::Hidden => t("plat.bells_hidden"),
+            Bells::Shown => t("plat.bells_shown"),
+        }
+    }
+
+    /// A file's key hint with the keys to open, tag and pick up: with the bells shown, a jump straight up tags too.
+    pub(super) fn file_hint(self, open: &str, tag: &str, pick_up: &str) -> String {
+        match self {
+            Bells::Hidden => tf!("plat.file_hint", open, tag, pick_up),
+            Bells::Shown => tf!("plat.file_hint_bells", open, tag, pick_up),
+        }
+    }
+}
+
 /// Paints the post, arm and bell of object `o` with the camera at `cam`.
-pub(super) fn paint(c: &mut Canvas, o: &ObjDraw, cam: V2) {
+fn paint(c: &mut Canvas, o: &ObjDraw, cam: V2) {
     let (cx, cy) = (cam.x, cam.y);
     let (x, floor) = ((o.x - cx).round() as i32, (o.y - cy).round() as i32);
     let h = (SIZE * T).round() as i32;

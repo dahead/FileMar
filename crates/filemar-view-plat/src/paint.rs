@@ -116,6 +116,7 @@ impl Plat {
             parallax: if reduce { 0.0 } else { 1.0 },
             seed: self.course.seed,
             objects: &draws,
+            bells: self.course.bells,
             houses: &houses,
             fanned: self.course.fanned_range(),
             thumbs: &thumbs,

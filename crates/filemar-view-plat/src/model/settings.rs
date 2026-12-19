@@ -56,6 +56,8 @@ pub(crate) enum Action {
     Enter,
     /// Toggles the item in the selection.
     Tag,
+    /// Shows or hides the bells over the files.
+    Bells,
     /// Puts the item into the backpack, or (at no item) empties the backpack here: copy, with Shift move.
     PickUp,
     /// Empties the backpack into the house in front (else into the shown folder): copy, with Shift move.
@@ -85,6 +87,7 @@ impl ExploreAction for Action {
         Action::Interact,
         Action::Enter,
         Action::Tag,
+        Action::Bells,
         Action::PickUp,
         Action::Drop,
         Action::Discard,
@@ -105,6 +108,7 @@ impl ExploreAction for Action {
             Action::Interact => "interact",
             Action::Enter => "enter",
             Action::Tag => "tag",
+            Action::Bells => "bells",
             Action::PickUp => "pick_up",
             Action::Drop => "drop",
             Action::Discard => "discard",
@@ -126,6 +130,7 @@ impl ExploreAction for Action {
             Action::Interact => Key::E,
             Action::Enter => Key::W,
             Action::Tag => Key::F,
+            Action::Bells => Key::R,
             Action::PickUp => Key::Q,
             Action::Drop => Key::G,
             Action::Discard => Key::X,

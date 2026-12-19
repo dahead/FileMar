@@ -5,7 +5,7 @@
 //! the parent folder. A folder with more items than one level holds is cut into parts joined at their ends. [`level`]
 //! lays a level out on the [`terrain`] (pedestals and steps), [`house`] sizes the houses, [`body`] moves the character
 //! (forgiving jumps: coyote time, jump buffering, variable height), [`bell`] rings the bell over a file that toggles
-//! its selection, [`reach`] checks that a level can be walked without ringing one, [`kind`] picks a folder's theme
+//! its selection (while the bells are shown), [`reach`] checks that a level can be walked without ringing one, [`kind`] picks a folder's theme
 //! family, [`exhibit`] says what an item is shown as, [`sign`] names the sort groups, [`settings`] holds the view's
 //! preferences and keys.
 
@@ -19,7 +19,7 @@ mod reach;
 mod settings;
 mod sign;
 mod terrain;
-pub(crate) use bell::{RISE as BELL_RISE, SIZE as BELL_SIZE, rung as bell_rung};
+pub(crate) use bell::{Bells, RISE as BELL_RISE, SIZE as BELL_SIZE};
 pub(crate) use body::{Body, Facing, HALF_W, Input};
 pub(crate) use exhibit::{Exhibit, FileProblem, HouseKind, MarkShape};
 pub(crate) use house::{HOUSE_W, height as house_height, lit as house_lit};

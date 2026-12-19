@@ -871,6 +871,9 @@ msgstr "Ablage anheften"
 msgid "cmd.plat_backpack"
 msgstr "Rucksack"
 
+msgid "cmd.plat_bells"
+msgstr "Glocken über den Dateien"
+
 msgid "cmd.plat_cleanup"
 msgstr "Problemdateien als Wesen"
 
@@ -3273,6 +3276,12 @@ msgid_plural "plat.backpack_title"
 msgstr[0] "Rucksack: {} Datei"
 msgstr[1] "Rucksack: {} Dateien"
 
+msgid "plat.bells_hidden"
+msgstr "Glocken ausgeblendet"
+
+msgid "plat.bells_shown"
+msgstr "Glocken eingeblendet: gerade hochspringen markiert die Datei"
+
 msgid "plat.cannot_drop_here"
 msgstr "Hier können keine Dateien ausgepackt werden"
 
@@ -3329,6 +3338,9 @@ msgid "plat.fast_travel"
 msgstr "Schnellreise"
 
 msgid "plat.file_hint"
+msgstr "{} öffnen · {} markieren · {} aufheben"
+
+msgid "plat.file_hint_bells"
 msgstr "{} öffnen · gerade hochspringen oder {} markieren · {} aufheben"
 
 msgid "plat.free"
@@ -3366,6 +3378,9 @@ msgstr "{} betreten · {} Rucksack hier ablegen (Umschalt: verschieben) · {} ma
 
 msgid "plat.key_backpack"
 msgstr "Rucksack"
+
+msgid "plat.key_bells"
+msgstr "Glocken ein- oder ausblenden"
 
 msgid "plat.key_discard"
 msgstr "In den Papierkorb werfen"

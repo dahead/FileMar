@@ -19,6 +19,7 @@ fn action_label(a: Action) -> &'static str {
         Action::Interact => tr_mark!("plat.key_interact"),
         Action::Enter => tr_mark!("plat.key_enter"),
         Action::Tag => tr_mark!("plat.key_tag"),
+        Action::Bells => tr_mark!("plat.key_bells"),
         Action::PickUp => tr_mark!("plat.key_pick_up"),
         Action::Drop => tr_mark!("plat.key_drop"),
         Action::Discard => tr_mark!("plat.key_discard"),

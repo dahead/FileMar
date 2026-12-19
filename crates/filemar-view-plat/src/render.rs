@@ -6,7 +6,7 @@
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
-use crate::model::{Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
+use crate::model::{Bells, Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
@@ -96,6 +96,8 @@ pub(super) struct Scene<'a> {
     pub(crate) parallax: f32,
     pub(crate) seed: u32,
     pub(crate) objects: &'a [ObjDraw],
+    /// Whether the bells over the files are drawn.
+    pub(crate) bells: Bells,
     pub(crate) houses: &'a [super::houses::HouseDraw],
     /// The slots of the fanned-out stack's files.
     pub(crate) fanned: Option<Span>,
@@ -257,7 +259,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
     if x + w < -8.0 || x > c.w as f32 + 8.0 {
         return;
     }
-    super::bells::paint(c, o, cam);
+    s.bells.paint(c, o, cam);
     let mut ink = Ink::new(s.accent);
     ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 };
     if let Exhibit::Problem(problem) = o.exhibit {

@@ -871,6 +871,9 @@ msgstr ""
 msgid "cmd.plat_backpack"
 msgstr ""
 
+msgid "cmd.plat_bells"
+msgstr ""
+
 msgid "cmd.plat_cleanup"
 msgstr ""
 
@@ -3273,6 +3276,12 @@ msgid_plural "plat.backpack_title"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "plat.bells_hidden"
+msgstr ""
+
+msgid "plat.bells_shown"
+msgstr ""
+
 msgid "plat.cannot_drop_here"
 msgstr ""
 
@@ -3331,6 +3340,9 @@ msgstr ""
 msgid "plat.file_hint"
 msgstr ""
 
+msgid "plat.file_hint_bells"
+msgstr ""
+
 msgid "plat.free"
 msgstr ""
 
@@ -3365,6 +3377,9 @@ msgid "plat.house_hint_drop"
 msgstr ""
 
 msgid "plat.key_backpack"
+msgstr ""
+
+msgid "plat.key_bells"
 msgstr ""
 
 msgid "plat.key_discard"

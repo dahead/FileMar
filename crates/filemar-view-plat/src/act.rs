@@ -1,7 +1,8 @@
 //! What the character does: a step of movement (keys or click-to-move, the parts of a large folder joined at their
 //! ends), interacting (E opens the file stood at, an archive is looked into, a stack fans out; ↑ enters the house
-//! in front, a house with bars tells why it is locked; both take the ways at the ends), tagging (a jump straight up
-//! rings the bell over a file, or the tag key: the item joins or leaves the selection, nothing else happens to it),
+//! in front, a house with bars tells why it is locked; both take the ways at the ends), tagging (the tag key, or a
+//! jump straight up rings the bell over a file while the bells are shown: the item joins or leaves the selection,
+//! nothing else happens to it),
 //! picking files up and dropping or throwing them away, the panels, the context menu and leaving the view. Keys,
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
@@ -31,6 +32,8 @@ pub(crate) enum Act {
     Enter,
     /// Tags the highlighted item.
     Tag,
+    /// Shows or hides the bells over the files.
+    ToggleBells,
     /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped,
     /// as a copy or a move.
     PickUp(TransferMode),
@@ -73,6 +76,11 @@ impl Plat {
                     }
                     None => self.screen.toast(vcx, t("plat.nothing_to_tag").to_owned()),
                 }
+                vcx.notify();
+            }
+            Act::ToggleBells => {
+                self.course.bells = self.course.bells.toggled();
+                self.screen.toast(vcx, self.course.bells.toast().to_owned());
                 vcx.notify();
             }
             Act::PickUp(mode) => {
@@ -175,7 +183,7 @@ impl Plat {
         }
         let y_before = self.player.body.y();
         let ev = self.player.body.step(&self.course.level, input, dt);
-        if let Some(k) = crate::model::bell_rung(&self.course.level, y_before, &self.player.body) {
+        if let Some(k) = self.course.bells.rung(&self.course.level, y_before, &self.player.body) {
             let item = self.course.level[k].item;
             self.exhibits.toggle(vcx, item);
             self.screen.rang = Some(Rang { item: vcx.core.content().item_ref(item), at: now });

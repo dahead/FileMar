@@ -72,6 +72,7 @@ impl ViewCommands for Plat {
             PlatCmd::EmptyBackpack => Act::LetGo,
             // Throws the selected or carried files into the trash.
             PlatCmd::ThrowAway => Act::Discard,
+            PlatCmd::Bells => Act::ToggleBells,
             // A setting the window flips.
             PlatCmd::Cleanup => return false,
         };
@@ -82,7 +83,7 @@ impl ViewCommands for Plat {
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
         Some(match PlatCmd::of(cmd)? {
             PlatCmd::Map | PlatCmd::Overview | PlatCmd::Find | PlatCmd::Travel | PlatCmd::Backpack => true,
-            PlatCmd::Cleanup => true,
+            PlatCmd::Cleanup | PlatCmd::Bells => true,
             // A selection or the item the character stands at.
             PlatCmd::PickUp => {
                 vcx.core.mode() == crate::MODE && (vcx.core.sel().count() > 0 || self.course.focus_item(vcx).is_some())
@@ -92,6 +93,12 @@ impl ViewCommands for Plat {
             PlatCmd::EmptyBackpack => self.pack.carries(vcx),
             PlatCmd::ThrowAway => self.pack.can_discard(vcx, self.course.focus_item(vcx).is_some()),
         })
+    }
+
+    /// The bells' command is checked while they are shown.
+    fn checked(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
+        (PlatCmd::of(cmd) == Some(PlatCmd::Bells))
+            .then(|| vcx.core.mode() == crate::MODE && self.course.bells == crate::model::Bells::Shown)
     }
 }
 
@@ -110,6 +117,8 @@ enum PlatCmd {
     ThrowAway,
     /// Cleaning up (a setting the window flips, answered here).
     Cleanup,
+    /// Shows or hides the bells over the files.
+    Bells,
 }
 
 filemar_view::view_commands!(PlatCmd in crate::ID {
@@ -124,6 +133,7 @@ filemar_view::view_commands!(PlatCmd in crate::ID {
     [EmptyBackpack] = 8, "PlatEmptyBackpack", filemar_i18n::tr_mark!("cmd.plat_empty_backpack");
     [ThrowAway] = 9, "PlatThrowAway", filemar_i18n::tr_mark!("cmd.plat_throw_away");
     [Cleanup] = 10, "PlatCleanup", filemar_i18n::tr_mark!("cmd.plat_cleanup");
+    [Bells] = 11, "PlatBells", filemar_i18n::tr_mark!("cmd.plat_bells");
 });
 
 /// The platformer's commands in View menu order.
@@ -139,6 +149,7 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
     PlatCmd::EmptyBackpack.spec().context(&[ContextSlot::Paste]),
     PlatCmd::ThrowAway.spec().on_items().context(&[ContextSlot::Paste]),
     PlatCmd::Cleanup.spec().toggles(filemar_view::setting_toggle!(super::PREFS, cleanup)).on_items(),
+    PlatCmd::Bells.spec().check(),
 ];
 
 impl ViewLife for Plat {
@@ -164,6 +175,7 @@ impl ViewLife for Plat {
         self.back_to = Some(from);
         self.course.built = None;
         self.course.folder = None;
+        self.course.bells = crate::model::Bells::Hidden;
         self.screen.overlay = Overlay::None;
         self.player.release_keys();
         self.course.start_at = vcx.core.sel().cursor().map(|c| vcx.core.content().item_ref(c));
