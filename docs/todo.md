@@ -175,3 +175,11 @@ not stay in the middle of the picture.
   transition; the camera then follows the character smoothly instead of centering it at once in the new scale. The
   list counts wheel notches, so small touchpad movements only act after a whole notch.
 - Open: the cause of the slowness (each step rebuilds the canvas at the new size).
+
+## 48. Bug: platformer view, poor performance in normal movement
+
+Reported on 2026-12-19, urgent. The view is slow and stutters even in normal movement, not only when zooming.
+
+- Known from the code: every frame paints the whole image pixel by pixel on the CPU, copies it into a new image and
+  hands it to the window as a new texture (the old one is dropped); in debug builds the view's crate runs at
+  opt-level 1.
