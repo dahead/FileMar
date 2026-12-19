@@ -10,7 +10,7 @@ use crate::model::{self, HOUSE_W, HouseKind};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{mix, noise, scale};
 use filemar_view::view_cx::ViewRead;
 
@@ -48,6 +48,13 @@ pub(super) struct HouseDraw {
 }
 
 impl Stage<'_> {
+    /// The top right corner of house `h`'s walls, under the roof's eaves (level pixels).
+    pub(crate) fn wall_corner(&self, vcx: &ViewRead<'_>, h: &model::House) -> V2 {
+        let right = h.x0 * T + (HOUSE_W * T + WIDE as f32) / 2.0;
+        let top = (GROUND - TERRACE - model::house_height(self.watch.count(vcx, h.item))) * T;
+        v2(right, top + ROOF as f32)
+    }
+
     /// The houses in view this frame, appended to `out`.
     pub(crate) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();

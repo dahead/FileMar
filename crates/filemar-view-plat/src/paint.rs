@@ -144,6 +144,7 @@ impl Plat {
             let stage = stage!(self);
             let r = vcx.read();
             stage.paint_labels(&r, pt);
+            stage.paint_tag_marks(&r, pt);
             if matches!(self.screen.overlay, Overlay::None) && self.camera.transition.is_none() {
                 stage.paint_bubble(&r, pt, !self.pack.carried.is_empty());
             }

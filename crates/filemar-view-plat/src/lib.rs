@@ -18,7 +18,7 @@
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
 //! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`], [`sprites`], [`bells`] and
-//! [`art`]) and the [`Stage`] (the text on top: [`labels`], [`bubble`]).
+//! [`art`]) and the [`Stage`] (the text on top: [`labels`], [`tag_marks`], [`bubble`]).
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -66,6 +66,7 @@ mod render;
 mod settings;
 mod sprites;
 mod stacks;
+mod tag_marks;
 mod theme;
 mod thumbs;
 mod trash;
