@@ -1,24 +1,29 @@
-//! The paintings' pictures: the thumbnails of image files on this computer (in the shown folder, in search results,
-//! the trash and tag views) from the shared icon cache, shrunk to the painting's
-//! canvas in the level's own pixels. A lookup never blocks: a missing thumbnail is requested from the cache's
-//! workers and the list is woken when it comes; until then the canvas shows its placeholder. Only a few arriving
+//! The objects' pictures: the thumbnails of the files on this computer (in the shown folder, in search results, the
+//! trash and tag views) from the shared icon cache – an image's on the painting's canvas, a video's frame on the
+//! television's screen, an album's cover in the speaker's window – shrunk to that area in the level's own pixels. A
+//! lookup never blocks: a missing thumbnail is requested from the cache's workers and the list is woken when it
+//! comes; until then the area shows its placeholder. Only a few arriving
 //! thumbnails are shrunk per frame (the rest in the next ones), so a folder full of photos streams in without a
 //! slow frame.
 
 use super::render::ObjDraw;
-use super::sprites::CANVAS;
+use super::sprites::{SpriteArea, sprites};
 use super::stacks::Exhibits;
 use crate::model::Exhibit;
 use crate::theme as tp;
-use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::{pixel, pixel_channels};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, ThumbStamp, with_icons};
 use filemar_view::view_prefs::Thumbnails;
 use gpui::App;
 
-/// What a painting shows: an image file.
-const PAINTING: Exhibit = Exhibit::File(FileClass::Image);
+/// Where the object `exhibit` shows its file's picture (`None`: it shows none, or it is no file's object).
+pub(super) fn picture_area(exhibit: Exhibit) -> Option<SpriteArea> {
+    match exhibit {
+        Exhibit::File(class) => sprites().picture_area(class),
+        Exhibit::Problem(_) | Exhibit::House(_) => None,
+    }
+}
 
 impl Exhibits {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
@@ -38,7 +43,8 @@ impl Exhibits {
         if !thumbnails.shown() {
             return false;
         }
-        let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
+        let pictured = |d: &&ObjDraw| picture_area(d.exhibit).is_some();
+        let wanted = draws.iter().filter(pictured).any(|d| !self.thumbs.contains_key(&d.item));
         let list = vcx.core.list_id();
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
@@ -50,7 +56,8 @@ impl Exhibits {
                 return;
             }
             let mut budget = tp::THUMBS_PER_FRAME;
-            for d in draws.iter().filter(|d| d.exhibit == PAINTING) {
+            for d in draws.iter().filter(pictured) {
+                let Some(area) = picture_area(d.exhibit) else { continue };
                 if self.thumbs.contains_key(&d.item) {
                     continue;
                 }
@@ -64,7 +71,7 @@ impl Exhibits {
                 let Some(item) = vcx.local_item(i) else { continue };
                 let stamp = ThumbStamp::of(&vcx.core.listing()[i]);
                 if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, generation) {
-                    self.thumbs.insert(d.item, shrink(&icon));
+                    self.thumbs.insert(d.item, shrink(&icon, area));
                     budget -= 1;
                 }
             }
@@ -76,10 +83,10 @@ impl Exhibits {
     }
 }
 
-/// `icon` cut to the canvas's proportions around its middle and shrunk to its pixels (each the mean of the pixels
-/// it covers).
-fn shrink(icon: &Icon) -> Vec<u32> {
-    let (cw, ch) = (CANVAS.w, CANVAS.h);
+/// `icon` cut to the proportions of the picture's `area` around its middle and shrunk to its pixels (each the mean
+/// of the pixels it covers).
+fn shrink(icon: &Icon, area: SpriteArea) -> Vec<u32> {
+    let (cw, ch) = (area.w, area.h);
     let mut out = vec![0xFF808080; cw * ch];
     let Some(bytes) = icon.image.as_bytes(0) else { return out };
     let (w, h) = (icon.width as usize, icon.height as usize);

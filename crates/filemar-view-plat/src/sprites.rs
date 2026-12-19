@@ -1,6 +1,7 @@
 //! The file objects' pixel art, 32 by 32, one shape per kind so the kinds differ by outline alone (not only by
 //! color): an image is a framed painting on an easel (its canvas shows the file's thumbnail), a video a television
-//! with antennas, audio a speaker tower, an archive a chest with a domed lid, a document a scroll between two rods,
+//! with antennas (its screen shows the video's thumbnail), audio a speaker tower (a window above its driver shows
+//! the cover), an archive a chest with a domed lid, a document a scroll between two rods,
 //! code a terminal with a keyboard, anything else a crate. Drawn by small procedures, outlined dark so they read on
 //! any ground. Built once per process.
 
@@ -19,8 +20,10 @@ pub(super) struct SpriteArea {
     pub(crate) h: usize,
 }
 
-/// Where a painting's canvas lies in its sprite.
-pub(super) const CANVAS: SpriteArea = SpriteArea { left: 7, top: 6, w: 18, h: 14 };
+/// Where a painting's canvas, a television's screen and a speaker's cover window lie in their sprites.
+const CANVAS: SpriteArea = SpriteArea { left: 7, top: 6, w: 18, h: 14 };
+const SCREEN: SpriteArea = SpriteArea { left: 5, top: 11, w: 17, h: 14 };
+const COVER: SpriteArea = SpriteArea { left: 10, top: 3, w: 12, h: 11 };
 
 const OUTLINE: u32 = 0xFF1B1E24;
 
@@ -46,6 +49,17 @@ impl Sprites {
             FileClass::Video => &self.television,
             FileClass::Archive => &self.chest,
             FileClass::Binary | FileClass::Other => &self.crate_box,
+        }
+    }
+
+    /// Where the object of files of `class` shows the file's picture (its thumbnail, a video's frame, an album's
+    /// cover); `None`: it shows none.
+    pub(crate) fn picture_area(&self, class: FileClass) -> Option<SpriteArea> {
+        match class {
+            FileClass::Image => Some(CANVAS),
+            FileClass::Video => Some(SCREEN),
+            FileClass::Audio => Some(COVER),
+            FileClass::Document | FileClass::Code | FileClass::Archive | FileClass::Binary | FileClass::Other => None,
         }
     }
 }
@@ -184,11 +198,13 @@ fn television() -> Tex {
     p.tex()
 }
 
-/// A tall speaker box with a small and a large driver.
+/// A tall speaker box with a window for the cover (see [`COVER`]) above a large driver.
 fn speaker() -> Tex {
     let mut p = Pen::new();
-    p.rect(8, 2, 24, 32, |x, y| wood(0xFF3A2E26, x, y, 94));
-    p.disk(15.5, 8.5, 3.4, |d| if d > 2.6 { 0xFF8A8A92 } else { 0xFF1E1E22 });
+    p.rect(8, 1, 24, 32, |x, y| wood(0xFF3A2E26, x, y, 94));
+    let (cx, cy, cw, ch) = (COVER.left as i32, COVER.top as i32, COVER.w as i32, COVER.h as i32);
+    p.rect(cx - 1, cy - 1, cx + cw + 1, cy + ch + 1, |_, _| 0xFF8A8A92);
+    p.rect(cx, cy, cx + cw, cy + ch, |x, y| placeholder(x - cx, y - cy));
     p.disk(15.5, 21.5, 6.4, |d| match d {
         d if d > 5.5 => 0xFF9A9AA2,
         d if d > 4.0 => 0xFF2A2A30,

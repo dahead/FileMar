@@ -316,10 +316,9 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
         }
     }
     blit(c, tex, x, y, scale_by, ink);
-    if let Some(thumb) = s.thumbs.get(&o.item).filter(|_| matches!(o.exhibit, Exhibit::File(_))) {
-        let canvas = super::sprites::CANVAS;
-        let at = ((x + canvas.left as f32).round() as i32, (y + canvas.top as f32).round() as i32);
-        paste(c, thumb, canvas.w, at, ink.alpha);
+    if let (Some(thumb), Some(area)) = (s.thumbs.get(&o.item), super::thumbs::picture_area(o.exhibit)) {
+        let at = ((x + area.left as f32).round() as i32, (y + area.top as f32).round() as i32);
+        paste(c, thumb, area.w, at, ink.alpha);
     }
     if o.look.age == FileAge::Recent {
         for k in 0..3u32 {
