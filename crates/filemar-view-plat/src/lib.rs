@@ -17,7 +17,7 @@
 //! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
-//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`houses`], [`sprites`], [`bells`] and
+//! by [`render`] (the level into a small image with [`backdrop`], [`ground`] (each zone in its [`zone_tint`]), [`houses`], [`sprites`], [`bells`] and
 //! [`art`]) and the [`Stage`] (the text on top: [`banners`], [`labels`], [`tag_marks`], [`bubble`]).
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
@@ -74,6 +74,7 @@ mod tag_marks;
 mod theme;
 mod thumbs;
 mod trash;
+mod zone_tint;
 mod zones;
 mod zoom;
 

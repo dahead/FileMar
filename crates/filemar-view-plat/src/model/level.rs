@@ -109,6 +109,17 @@ pub(crate) struct ObjectIx(usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HouseIx(usize);
 
+/// The place of a zone in a level, from the left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct ZoneIx(usize);
+
+impl ZoneIx {
+    /// How many zones lie left of it.
+    pub(crate) fn place(self) -> usize {
+        self.0
+    }
+}
+
 /// What an entry is placed as.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum EntryKind {
@@ -279,9 +290,9 @@ impl Level {
         self.houses.iter().enumerate().map(|(k, h)| (HouseIx(k), h))
     }
 
-    /// The zone (counted from the left) at `x`.
-    pub(crate) fn zone_at(&self, x: f32) -> usize {
-        self.zones.partition_point(|z| z.x0 <= x).saturating_sub(1)
+    /// The zone at `x`.
+    pub(crate) fn zone_at(&self, x: f32) -> ZoneIx {
+        ZoneIx(self.zones.partition_point(|z| z.x0 <= x).saturating_sub(1))
     }
 
     /// The zones from the left, each with where it ends.

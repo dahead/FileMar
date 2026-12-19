@@ -26,6 +26,7 @@ pub(crate) use house::{HOUSE_W, House, TALL as HOUSE_TALL, height as house_heigh
 pub(crate) use kind::{Content, Family, Ground, ThemeId, classify};
 pub(crate) use level::{
     Entry, EntryKind, FILE_W, GROUND, HouseIx, Level, ObjectIx, PartIx, Span, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X,
+    ZoneIx,
 };
 pub(crate) use reach::check as check_reach;
 pub(crate) use settings::{Action, PlatPixels, PlatSettings};

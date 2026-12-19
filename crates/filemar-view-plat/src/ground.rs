@@ -1,9 +1,10 @@
 //! The ground drawn into the level image, column by column: the flat ground in the theme's surface tiles from one end
-//! of the level to the other, with a golden rim over the slots of a fanned-out stack. Each zone (sort group) has its
-//! own tint and pattern on everything it holds, so zones differ without differing in height. Behind it, a terrace in
+//! of the level to the other, with a golden rim over the slots of a fanned-out stack. Each zone (sort group) wears its
+//! tint (`zone_tint`) on everything it holds, so zones differ without differing in height. Behind it, a terrace in
 //! the theme's stone carries each row of houses as high as a file.
 
 use super::render::{Canvas, Scene};
+use super::zone_tint::ZoneTint;
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, noise, scale};
@@ -26,12 +27,12 @@ pub(super) fn ground(c: &mut Canvas, s: &Scene, cam: V2) {
         if !(0.0..s.level.width).contains(&tx) {
             continue;
         }
-        let zone = s.level.zone_at(tx);
+        let tint = ZoneTint::of(s.level.zone_at(tx));
         let fanned = s.fanned.is_some_and(|span| span.contains(tx));
         for y in top.max(0)..c.h as i32 {
             let dy = y - top;
             let p = if fanned && dy < RIM { FAN_RIM } else { surface(s, wx, dy) };
-            c.px[y as usize * c.w + x] = zone_look(p, zone, wx, y + cy as i32);
+            c.px[y as usize * c.w + x] = tint.on_ground(p, wx, y + cy as i32);
         }
     }
 }
@@ -40,22 +41,6 @@ pub(super) fn ground(c: &mut Canvas, s: &Scene, cam: V2) {
 fn surface(s: &Scene, wx: i32, dy: i32) -> u32 {
     let tx = wx.rem_euclid(16) as usize;
     if dy < 16 { s.tiles.top.px[dy.max(0) as usize * 16 + tx] } else { s.tiles.fill.px[(dy % 16) as usize * 16 + tx] }
-}
-
-/// Zone `zone`'s look on pixel `p` at world pixel `(wx, wy)`: every second zone cooler with a row pattern, every
-/// third warmer with a dotted one.
-fn zone_look(p: u32, zone: usize, wx: i32, wy: i32) -> u32 {
-    match zone % 3 {
-        0 => p,
-        1 => {
-            let row = if wy.rem_euclid(6) == 0 { 0.9 } else { 1.0 };
-            scale(mix(p, 0xFF7088B8, 0.2), 0.94 * row)
-        }
-        _ => {
-            let dot = if wx.rem_euclid(5) == 0 && wy.rem_euclid(5) == 0 { 1.15 } else { 1.0 };
-            scale(mix(p, 0xFFD8A860, 0.18), 1.04 * dot)
-        }
-    }
 }
 
 /// The terrace under each row of houses: from the ground up to the houses' feet, with a lighter rim.
