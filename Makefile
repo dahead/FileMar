@@ -6,6 +6,7 @@
 #   make check                  rustfmt, clippy and the translation check
 #   make fmt | make i18n        format the code | re-extract the message ids into the catalogs
 #   make icons                  render the program icon's PNGs and Windows ICO from assets/icon/*.svg (resvg, python3)
+#   make vptr                   build the virtual mouse for tests in a headless sway into target/tools/vptr
 #   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, sets the release version first
 #   make install                install publish/filemar (or target/release/filemar) with menu entry and icon
 #   make uninstall              remove it again, with its autostart entry and folder association
@@ -85,7 +86,7 @@ size() { stat -c %s "$$1"; }
 dry() { [[ "$(DRY_RUN)" == 1 ]]; }
 endef
 
-.PHONY: help build run start check fmt i18n icons dist install uninstall package publish release sync-maynard clean
+.PHONY: help build run start check fmt i18n icons vptr dist install uninstall package publish release sync-maynard clean
 
 help:
 	@sed -n '2,/^$$/p' $(firstword $(MAKEFILE_LIST)) | sed 's/^# \{0,1\}//'
@@ -139,6 +140,19 @@ icons:
 	sys.stdout.buffer.write(struct.pack("<HHH", 0, 1, len(data)) + b"".join(entries) + b"".join(data))
 	PY
 	echo "icons written: assets/linux/filemar.png, assets/readme/logo.png, assets/windows/filemar.ico"
+
+# A virtual mouse for driving filemar by script in a headless sway, which has no input devices of its own:
+# `WAYLAND_DISPLAY=<socket> target/tools/vptr W H move X Y click [l|r|m] down up scroll N sleep MS` (W H: the
+# output's size). Built from source with the system's C compiler; nothing of it ships.
+vptr:
+	@$(LIB)
+	src="$$root/tools/vptr"; out="$$root/target/tools"; mkdir -p "$$out"
+	proto="$$src/wlr-virtual-pointer-unstable-v1.xml"
+	wayland-scanner client-header "$$proto" "$$out/wlr-virtual-pointer-unstable-v1.h"
+	wayland-scanner private-code "$$proto" "$$out/wlr-virtual-pointer-unstable-v1.c"
+	$${CC:-cc} -O1 -Wall -I"$$out" -o "$$out/vptr" "$$src/vptr.c" "$$out/wlr-virtual-pointer-unstable-v1.c" \
+	    $$(pkg-config --cflags --libs wayland-client)
+	echo "built: target/tools/vptr"
 
 # ---- Builds ---------------------------------------------------------------------------------------------------
 

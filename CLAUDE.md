@@ -32,8 +32,13 @@ printf 'output HEADLESS-1 resolution 1600x1000\n' > <tmp>/sway.conf
 env -u DISPLAY -u WAYLAND_DISPLAY WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
     SWAYSOCK=<tmp>/sway.sock sway -c <tmp>/sway.conf &          # creates the next free socket, e.g. wayland-2
 env -u DISPLAY WAYLAND_DISPLAY=wayland-2 FILEMAR_CONFIG_DIR=<tmp>/cfg target/debug/filemar --new-window <folder> &
-env -u DISPLAY WAYLAND_DISPLAY=wayland-2 grim <tmp>/shot.png  # screenshot; input via SWAYSOCK=… swaymsg
+env -u DISPLAY WAYLAND_DISPLAY=wayland-2 grim <tmp>/shot.png  # screenshot
+env -u DISPLAY WAYLAND_DISPLAY=wayland-2 target/tools/vptr 1600 1000 move 550 129 click   # mouse (make vptr)
+env -u DISPLAY WAYLAND_DISPLAY=wayland-2 wtype -M ctrl -k Right -m ctrl                    # keys
 ```
+
+The headless sway has no input devices, so `swaymsg seat … cursor` reaches no client: the mouse goes through `vptr`
+(a virtual pointer: `move X Y`, `click|down|up [l|r|m]`, `scroll N`, `sleep MS`, coordinates in output pixels).
 
 Build, install and release go through the `Makefile` (Linux; `make help` lists targets and variables):
 `make start` (starts `target/debug/filemar` as it is, without building – so after a change run `cargo build -j4`
@@ -42,7 +47,8 @@ once it is clippy-clean, and the user can start it right away),
 version in `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package`
 (tarball, AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key
 and uploads to GitHub, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`, `make icons`
-(renders the program icon's PNG and ICO from the two SVGs in `assets/icon/`; needs `resvg`). Do not run
+(renders the program icon's PNG and ICO from the two SVGs in `assets/icon/`; needs `resvg`), `make vptr` (the
+virtual mouse for the headless sway, into `target/tools/vptr`). Do not run
 version-bumping or publishing targets unless asked. Update manifests must be signed with a key from
 `assets/update-key.pub`, otherwise filemar refuses the update.
 
