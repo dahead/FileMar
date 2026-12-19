@@ -166,6 +166,11 @@ impl Plat {
 
     /// Moves the character for the time since the last frame; returns whether the next frame moves on.
     pub(super) fn step(&mut self, vcx: &mut ViewMut<'_>, now: f64) -> bool {
+        // Held by the mouse, the character does not move by itself.
+        if self.player.lifted.is_some() {
+            self.player.last = Some(now);
+            return false;
+        }
         if self.camera.transition.is_some() {
             if let Some(then) = self.camera.closed(now) {
                 self.then(vcx, then);

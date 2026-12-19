@@ -4,10 +4,12 @@
 //! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A drag from a selected item carries the selection out
 //! of the level, one from the highlighted target (with nothing selected) carries that. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
-//! well; the wheel scrolls an open list. Resting over an item shows its tooltip.
+//! well; the wheel scrolls an open list. Resting over an item shows its tooltip. A press on the character picks it
+//! up: it hangs from the pointer and is put down where the button goes up (zoomed out, across the level).
 
 use super::act::Act;
 use super::auto::Arrival;
+use super::player::Lifted;
 use super::{Overlay, Plat, Stage};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use crate::theme as tp;
@@ -29,6 +31,14 @@ pub(crate) struct ItemHit {
 }
 
 impl Stage<'_> {
+    /// Whether a press at window position `p` picks the character up: it lies on the character.
+    fn holds_character(&self, p: V2) -> bool {
+        let feet = self.player_screen();
+        let k = T * self.paint.px;
+        let (dx, up) = (tp::LIFT_REACH_X * k, tp::LIFT_REACH_UP * k);
+        Rect::from_min_max(v2(feet.x - dx, feet.y - up), v2(feet.x + dx, feet.y)).contains(p)
+    }
+
     /// The item drawn under window position `p`: a file in front, else a house behind.
     pub(crate) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemIx> {
         self.item_hit(vcx, p).map(|hit| hit.item)
@@ -89,6 +99,14 @@ impl ViewMouse for Plat {
             self.act(vcx, act, cx);
             return vcx.notify();
         }
+        if e.button == MouseButton::Left && stage!(self).holds_character(p) {
+            // Picked up: the character hangs from the pointer until the button goes up.
+            self.player.lifted = Some(Lifted { at: p });
+            self.player.auto = None;
+            self.player.release_keys();
+            self.screen.moved_once = true;
+            return vcx.notify();
+        }
         let hit = stage!(self).item_under(&vcx.read(), p);
         match e.button {
             MouseButton::Left => {
@@ -136,9 +154,15 @@ impl ViewMouse for Plat {
         vcx.notify();
     }
 
-    /// A button went up: the press can no longer start a drag.
+    /// A button went up: the press can no longer start a drag, and a character held by the mouse is put down on the
+    /// floor below the pointer.
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, _: &MouseUpEvent, _: &mut App) -> bool {
         vcx.core.pointer_mut().drag_armed = false;
+        if let Some(lifted) = self.player.lifted.take() {
+            let x = stage!(self).level_point(lifted.at).x / T;
+            self.player.body.place_on(&self.course.level, x);
+            vcx.notify();
+        }
         false
     }
 
@@ -147,6 +171,11 @@ impl ViewMouse for Plat {
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
         let p = V2::from_point(e.position);
         vcx.core.pointer_mut().pos = p;
+        if let Some(lifted) = &mut self.player.lifted {
+            lifted.at = p;
+            vcx.notify();
+            return None;
+        }
         let hovered = if over { stage!(self).item_under(&vcx.read(), p) } else { None };
         if hovered != self.hover.hovered() || hovered.is_some() {
             vcx.notify();

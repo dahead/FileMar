@@ -3,6 +3,7 @@
 use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
+use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_fs::path::{Item, ItemPath};
@@ -102,6 +103,23 @@ impl DropView for Plat {
 }
 
 impl ViewCommands for Plat {
+    /// Zoom changes the size of the level's pixels in whole steps of the screen's (out: more of the level at once).
+    fn zoom(&mut self, vcx: &mut ViewMut<'_>, change: ZoomChange, _: &mut App) -> bool {
+        if let Some(zoom) = self.camera.zoom.changed(change, self.paint.standard) {
+            self.camera.zoom = zoom;
+            vcx.notify();
+        }
+        true
+    }
+
+    fn can_zoom(&self, _: &ViewRead<'_>, change: ZoomChange) -> Option<bool> {
+        Some(self.camera.zoom.changed(change, self.paint.standard).is_some())
+    }
+
+    fn zoom_level(&self, _: &ViewRead<'_>) -> Option<ZoomLevel> {
+        Some(self.camera.zoom.level(self.paint.standard))
+    }
+
     fn command(&mut self, vcx: &mut ViewMut<'_>, cmd: ViewCmd, cx: &mut App) -> bool {
         let Some(cmd) = PlatCmd::of(cmd) else { return false };
         let act = match cmd {

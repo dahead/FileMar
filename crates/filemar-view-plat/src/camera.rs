@@ -25,10 +25,11 @@ pub(crate) struct Iris {
 
 /// The camera: the level pixel at the image's top left (`None`: jump to the character), when it last moved (`None`:
 /// it has settled; its own clock, as the player's `last` is already this frame's time when the camera follows), a
-/// door's closing circle and the opening one after it (start time).
+/// door's closing circle and the opening one after it (start time), and how far it is zoomed.
 #[derive(Default)]
 pub(crate) struct PlatCamera {
     pub(crate) cam: Option<V2>,
+    pub(crate) zoom: super::zoom::LevelZoom,
     cam_at: Option<f64>,
     pub(crate) transition: Option<Transition>,
     pub(crate) opened: Option<f64>,

@@ -31,6 +31,8 @@ pub(crate) struct PlatCanvas {
     image: Option<Arc<RenderImage>>,
     pub(crate) area: Rect,
     pub(crate) px: f32,
+    /// Screen pixels per image pixel at the pixel-size setting's size, unzoomed.
+    pub(crate) standard: f32,
     pub(crate) draws: Vec<render::ObjDraw>,
     pub(crate) house_draws: Vec<super::houses::HouseDraw>,
     pub(crate) theme: ThemeId,
@@ -80,7 +82,8 @@ impl Plat {
         // The image: a whole multiple of its pixels fills the view.
         let scale = window.scale_factor();
         let lines = self.prefs.own.pixels.lines() as f32;
-        let k = (area.height() * scale / lines).floor().max(1.0);
+        self.paint.standard = (area.height() * scale / lines).floor().max(1.0);
+        let k = self.camera.zoom.multiple(self.paint.standard);
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
         self.paint.canvas.resize(w as usize, h as usize);
         self.paint.px = k / scale;
@@ -123,7 +126,11 @@ impl Plat {
             houses: &houses,
             fanned: self.course.fanned_range(),
             thumbs: &thumbs,
-            player: v2(b.x() * T, b.y() * T),
+            player: match &self.player.lifted {
+                // Held by the pointer: the character hangs from it.
+                Some(lifted) => stage!(self).level_point(lifted.at) + v2(0.0, tp::LIFT_HANG * T),
+                None => v2(b.x() * T, b.y() * T),
+            },
             frame,
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),

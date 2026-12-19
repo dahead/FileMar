@@ -177,8 +177,3 @@ Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
   - Auswählen im Laufen: F gehalten markiert alles, woran die Figur vorbeiläuft; eine ausgewählte Datei zeigt das
     am Objekt selbst (Leuchten oder Fahne).
   - Bilder in allen Objekten: der Fernseher zeigt das Thumbnail des Videos, der Lautsprecher das Cover.
-
-## 39. Platformer-Ansicht: Zoom und Figur versetzen
-
-Gewünscht am 2026-12-19: Strg+Mausrad und Strg+/- zoomen aus dem Level heraus und wieder hinein. Der Nutzer kann
-die Spielfigur mit der Maus packen und an einer anderen Stelle absetzen (Schnellreise). Bisher tut Zoom hier nichts.

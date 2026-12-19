@@ -107,5 +107,11 @@ pub(crate) const GAUGE_OK: Rgba = hex_alpha(0x6CCB5F, 1.0);
 pub(crate) const WHITE: Rgba = hex_alpha(0xFFFFFF, 1.0);
 pub(crate) const SHADE: Rgba = hex_alpha(0x000000, 0.6);
 
+/// How far below the pointer the feet of the character held by the mouse hang (tiles), and how far around its
+/// feet a press picks it up (tiles: to each side, and upwards).
+pub(crate) const LIFT_HANG: f32 = 0.6;
+pub(crate) const LIFT_REACH_X: f32 = 0.7;
+pub(crate) const LIFT_REACH_UP: f32 = 1.4;
+
 /// How strongly the beam over a match of the filter's search tints what lies behind it, at its foot and middle.
 pub(crate) const BEAM_ALPHA: f32 = 0.55;

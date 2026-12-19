@@ -30,6 +30,12 @@ pub(crate) struct Pose {
     pub(crate) since: f64,
 }
 
+/// The character picked up with the mouse: where the pointer holds it (window coordinates). It hangs there until the
+/// button goes up and is put down on the floor below that spot.
+pub(crate) struct Lifted {
+    pub(crate) at: V2,
+}
+
 /// Type-ahead: the letters typed (lower case) and when the last one came.
 struct Typed {
     text: String,
@@ -38,8 +44,8 @@ struct Typed {
 
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
 /// last step (jump, drop), whether it runs, when the last frame moved something (`None`: standing still), the
-/// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last, and
-/// type-ahead.
+/// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last,
+/// type-ahead, and whether the mouse holds it.
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,
@@ -51,6 +57,7 @@ pub(crate) struct PlayerControl {
     pub(crate) pending_use: Option<ItemIx>,
     pub(crate) pose: Option<Pose>,
     typed: Option<Typed>,
+    pub(crate) lifted: Option<Lifted>,
 }
 
 impl PlayerControl {

@@ -73,6 +73,7 @@ mod tag_marks;
 mod theme;
 mod thumbs;
 mod trash;
+mod zoom;
 
 /// The platformer's worker messages.
 pub(crate) enum PlatMsg {
