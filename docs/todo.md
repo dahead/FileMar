@@ -45,7 +45,8 @@ gezeigten Dateien.
 
 - Gebaut am 2026-12-19, vom Nutzer noch nicht ausprobiert: stehen oben nur Ordner, beginnt das Vorauserzeugen
   trotzdem gleich. Ein Ordner im Bild meldet die Größe, in der an seinem Platz ein Thumbnail stünde, und die
-  Videoansicht meldet ihre feste Kachelgröße. Die Bibliothek und die Plattenansicht melden noch nichts.
+  Videoansicht meldet ihre feste Kachelgröße, die Platformer-Ansicht die ihrer Gemälde. Die Bibliothek braucht
+  das nicht: dort fragen auch die E-Books der Unterordner im Bild nach ihren Covern, und das gibt die Größe vor.
 - Gebaut am 2026-12-19, vom Nutzer noch nicht ausprobiert: kommt in einem gezeigten Ordner später eine Datei dazu
   oder wird eine neu geschrieben, entsteht ihr Thumbnail gleich, auch wenn sie nicht im Bild ist. Die schon
   erzeugten werden dabei nicht noch einmal angestoßen.
@@ -80,8 +81,8 @@ ganze Liste und nicht als Reihe einzelner Sprünge.
   gezeichnete Platzhalter bleibt weg, solange die Liste sammelt. Gilt bei jedem Ordnerwechsel und in allen
   Ansichten, die Icons über die gemeinsame Icon-Zeichnung malen; mit „Reduce motion: On“ und ohne Grafikkarte
   bei „Automatic“ erscheint jedes Icon wie bisher sofort.
-- Offen: die Bilder, die Ansichten selbst zeichnen (Cover der Bibliothek, Kacheln der Video- und der
-  Plattenansicht), und die Icons von Navigationsbereich und Tabs blenden noch nicht ein.
+- Offen: die Bilder, die Ansichten selbst zeichnen (Cover der Bibliothek, Kacheln der Videoansicht, Gemälde der
+  Platformer-Ansicht), und die Icons von Navigationsbereich und Tabs blenden noch nicht ein.
 
 ## 31. Offenen Ordner nicht doppelt öffnen
 

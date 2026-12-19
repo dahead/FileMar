@@ -34,16 +34,19 @@ impl Exhibits {
             self.thumbs.clear();
             self.thumbs_for = Some(stamp);
         }
-        let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
         let local = vcx.core.local_folder().is_some();
-        if !wanted || !thumbnails.shown() || !local || vcx.status().in_search {
+        if !thumbnails.shown() || !local || vcx.status().in_search {
             return false;
         }
+        let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
         let list = vcx.core.list_id();
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
             let generation = vcx.core.icon_generation(icons);
-            let Some(folder) = vcx.core.local_folder() else { return };
+            // Paintings show thumbnails at one size, also where only houses are in view: thumbnails made ahead start
+            // there.
+            icons.shows_thumbnails_at(tp::THUMB_PX, generation);
+            let Some(folder) = vcx.core.local_folder().filter(|_| wanted) else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.exhibit == PAINTING) {
                 if self.thumbs.contains_key(&d.item) {
