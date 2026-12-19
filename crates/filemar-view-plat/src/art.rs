@@ -1,6 +1,6 @@
 //! The world's art, all of it made here or in `pixels`: the folder themes in five families (outdoor: meadow, dusk,
 //! snow, desert, forest, night; a gallery, a stage, a warehouse, a circuit board in three colorings each), each with
-//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), pedestal stone
+//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), terrace stone
 //! and the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent
 //! and the way on; and the character's frames (the subfolders' houses are drawn in `houses`, the file objects in
 //! `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
@@ -28,7 +28,7 @@ pub(super) struct Theme {
     /// The far and the near background silhouettes.
     pub(crate) far: u32,
     pub(crate) near: u32,
-    /// The ground's surface, its fill and the pedestals' stone.
+    /// The ground's surface, its fill and the houses' terrace stone.
     pub(crate) top: u32,
     pub(crate) fill: u32,
     pub(crate) stone: u32,

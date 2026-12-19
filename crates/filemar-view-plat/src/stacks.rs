@@ -1,7 +1,7 @@
 //! Building the shown part's level from the list, with related files (fs's `listing::stack_key`: one name with several
-//! extensions, versions of one name) as one stack on one pedestal: the newest file in front, a count badge, the
-//! pedestal as high as the size class of all its files together. Interacting with a stack fans it out: its files
-//! stand side by side on pedestals of their own (the level makes room, the character stays where it is) until the
+//! extensions, versions of one name) as one stack in one slot: the newest file in front, a count badge, the size
+//! meter showing the size class of all its files together. Interacting with a stack fans it out: its files stand
+//! side by side in slots of their own (the level makes room, the character stays where it is) until the
 //! character walks away from them, when they gather into the stack again. Tagging, picking up and the context menu
 //! of a stack take all its files.
 

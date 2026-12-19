@@ -79,7 +79,7 @@ impl Stage<'_> {
         // stands at its top left corner.
         for o in course.level.objects.iter().filter(|o| o.count > 1 && visible(o.x * T)) {
             let half = self.exhibit(vcx, o.item).height() / 2.0;
-            let corner = self.screen_at(o.x * T - half, o.y * T - 2.0 * half);
+            let corner = self.screen_at(o.x * T - half, GROUND * T - 2.0 * half);
             paint_badge(vcx, pt, corner, o.count);
         }
         paint_note(vcx, pt, a, self.prefs);

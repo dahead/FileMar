@@ -79,7 +79,7 @@ impl Stage<'_> {
                 filemar_ui_base::format::size_human(self.exhibits.stack_bytes(vcx, o.item), &mut total);
                 detail = tn!("plat.stack_detail", o.count as usize, o.count, total);
             }
-            (name, detail, hint, self.screen_at(o.x * T, o.y * T - top - 4.0))
+            (name, detail, hint, self.screen_at(o.x * T, GROUND * T - top - 4.0))
         } else if let Some(h) = house {
             let hint = match self.house_kind(vcx, h.item) {
                 HouseKind::Gate => t("plat.gate_hint").to_owned(),

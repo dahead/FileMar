@@ -24,8 +24,12 @@ impl Default for PlatSettings {
 }
 
 /// How large the world's pixels are: the height of the image the level is drawn into (the screen shows it at a
-/// whole multiple, so it may come out a little taller). The largest pixels still fit the vertical budget of the
-/// terrain (`plat::terrain`): the highest pedestal with its file and bell, the houses' terrace and the bars.
+/// whole multiple, so it may come out a little taller). The largest pixels still fit the level's vertical budget,
+/// in tiles above the ground: a file (1.5), the bell over it (its bottom 5 and its top 5.75 tiles up), the
+/// character's highest reach (5.3), the houses on their terrace 1.5 tiles up (up to 8.5 tall, so 10 tiles) and a
+/// banner over the tallest roof: 165 pixels, and one tile of ground below. With the bars over and under the level
+/// (54 window pixels) it needs 208 image lines where the image is shown at twice its size and fewer where it is
+/// shown larger; 180 lines did not fit, so the largest pixels are 216 lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum PlatPixels {
     Large,

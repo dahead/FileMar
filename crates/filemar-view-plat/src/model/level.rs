@@ -1,8 +1,9 @@
 //! A level: the items of (a part of) a folder laid out from left to right in the list's order. Units are tiles
 //! (16 pixels), `y` grows downwards. Two tracks share the x axis. In front, every file (or stack of related files)
-//! stands on its pedestal in the [`terrain`](super::terrain), as high as its size class; the files of one group
-//! ([`zone`](super::zone)) form a zone, which differs from its neighbors by its ground's color and pattern and the
-//! banner on the back wall, never by height or a gap. Behind, the subfolders are narrow houses on a terrace, each at the
+//! has a narrow slot on the level's flat ground, side by side without gaps, and the whole slot is where the
+//! character stands at it; the files of one group ([`zone`](super::zone)) form a zone, which differs from its
+//! neighbors by its ground's color and pattern and the banner on the back wall, never by height or a gap. Behind,
+//! the subfolders are narrow houses on a low terrace, each at the
 //! place its sort position has among the files (a folder sorted among the "P" files stands behind them), pushed
 //! right only by the house before it, so folders sorted first form a row of their own along the level's start
 //! while the files start there as well. Hidden files lie in a secret area (a darker alcove). The left end holds the
@@ -11,27 +12,41 @@
 
 use super::body::Facing;
 use super::house::{HOUSE_W, House};
-use super::terrain::{FloorKind, SizeClass, Span, Terrain};
+use super::size::SizeClass;
 use super::zone::ZoneName;
 use filemar_fs::listing::{ItemIx, Row, Rows};
 use std::ops::Index;
 
 /// Pixels per tile.
 pub(crate) const TILE_PX: usize = 16;
-/// The baseline: the top of the plain ground, and of a pedestal of the smallest class.
+/// The top of the ground: everything stands on it, the character and every file alike.
 pub(crate) const GROUND: f32 = 11.0;
-/// How far the houses' terrace lies above the baseline (as high as the highest pedestal).
-pub(crate) const TERRACE: f32 = 4.0;
+/// How far the houses' terrace lies above the ground (as high as a file, so files hide none of a house).
+pub(crate) const TERRACE: f32 = 1.5;
 /// The space at the start (with the way up in its middle) and at the end (with the way on).
 pub(super) const START: f32 = 7.0;
 pub(crate) const END: f32 = 7.0;
 pub(crate) const WAY_UP_X: f32 = 3.0;
-/// The width of a file's slot (its pedestal).
-pub(crate) const FILE_W: f32 = 3.0;
+/// The width of a file's slot.
+pub(crate) const FILE_W: f32 = 2.0;
 /// The most items in one part of a level.
 const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
 pub(crate) const WAY_REACH: f32 = 1.6;
+
+/// A stretch of the level along `x`, from `x0` up to `x1` (tiles).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Span {
+    pub x0: f32,
+    pub x1: f32,
+}
+
+impl Span {
+    /// Whether `x` lies in the stretch.
+    pub(crate) fn contains(self, x: f32) -> bool {
+        x >= self.x0 && x < self.x1
+    }
+}
 
 /// A part of a folder's level: a folder with more items than one level holds is cut into parts of
 /// [`PART_ITEMS`] items in the list's order.
@@ -99,7 +114,7 @@ pub(crate) struct HouseIx(usize);
 pub(crate) enum EntryKind {
     /// A folder (or a link to one): a house in the back row.
     House,
-    /// A file, or a stack of related files, on a pedestal.
+    /// A file, or a stack of related files, in a slot on the ground.
     File {
         /// Bytes (of a stack: of all its files).
         size: u64,
@@ -121,20 +136,19 @@ pub(crate) struct Entry {
     pub kind: EntryKind,
 }
 
-/// A placed file or stack on its pedestal.
+/// A placed file or stack in its slot on the ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Object {
     pub item: ItemIx,
     pub hidden: bool,
-    /// The middle of its slot and the floor it stands on.
+    /// The middle of its slot.
     pub x: f32,
-    pub y: f32,
     /// Its slot.
     pub x0: f32,
     pub x1: f32,
     /// Its row in the list's order (over all parts).
     pub pos: Row,
-    /// Its size class (the pedestal's height).
+    /// Its size class (its size meter).
     pub class: SizeClass,
     pub count: u32,
     pub fanned: bool,
@@ -153,7 +167,6 @@ pub(crate) struct Zone {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Level {
     pub width: f32,
-    pub terrain: Terrain,
     pub objects: Vec<Object>,
     pub houses: Vec<House>,
     /// The zones from the left; the first starts at 0.
@@ -172,13 +185,12 @@ impl Level {
             pos: entries.first().map_or(Row::FIRST, |e| e.pos),
         };
         let mut l = Level { zones: vec![first], ..Default::default() };
-        let t = &mut l.terrain;
-        t.push(START, GROUND, FloorKind::Ground, GROUND);
+        // Where the next file's slot starts.
+        let mut x = START;
         let mut houses_end = START;
         let mut last = before;
         for e in entries {
             let pos = e.pos;
-            let x = t.end();
             let (size, count, fanned) = match e.kind {
                 EntryKind::House => {
                     let x0 = x.max(houses_end);
@@ -189,8 +201,6 @@ impl Level {
                 }
                 EntryKind::File { size, count, fanned } => (size, count, fanned),
             };
-            let class = SizeClass::of(size);
-            let y = GROUND - class.pedestal_height();
             if e.zone != ZoneName::None && last != Some(e.zone) {
                 let zone = Zone { x0: x, name: e.zone, pos };
                 match l.zones.as_mut_slice() {
@@ -200,30 +210,27 @@ impl Level {
                 }
             }
             last = Some(e.zone);
-            t.push(FILE_W, y, FloorKind::Pedestal, GROUND);
-            let f = t.floors()[t.floors().len() - 1];
+            let slot = Span { x0: x, x1: x + FILE_W };
+            x = slot.x1;
             if e.hidden {
                 match l.secrets.last_mut() {
-                    Some(prev) if (prev.x1 - f.x0).abs() < 0.01 => prev.x1 = f.x1,
-                    _ => l.secrets.push(Span { x0: f.x0, x1: f.x1 }),
+                    Some(prev) if (prev.x1 - slot.x0).abs() < 0.01 => prev.x1 = slot.x1,
+                    _ => l.secrets.push(slot),
                 }
             }
             l.objects.push(Object {
                 item: e.item,
                 hidden: e.hidden,
-                x: f32::midpoint(f.x0, f.x1),
-                y,
-                x0: f.x0,
-                x1: f.x1,
+                x: f32::midpoint(slot.x0, slot.x1),
+                x0: slot.x0,
+                x1: slot.x1,
                 pos,
-                class,
+                class: SizeClass::of(size),
                 count,
                 fanned,
             });
         }
-        let to_end = (houses_end - t.end()).max(0.0) + END;
-        t.push(to_end, GROUND, FloorKind::Ground, GROUND);
-        l.width = t.end();
+        l.width = x.max(houses_end) + END;
         l
     }
 
@@ -232,16 +239,10 @@ impl Level {
         self.width - END / 2.0
     }
 
-    /// The highest floor under a body from `x0` to `x1`.
-    pub(crate) fn top(&self, x0: f32, x1: f32) -> f32 {
-        self.terrain.top(x0, x1, GROUND)
-    }
-
-    /// The object the character stands at: its slot holds `x` and it stands on the floor the feet are on.
-    pub(crate) fn object_at(&self, x: f32, feet: f32) -> Option<ObjectIx> {
+    /// The object whose slot holds `x`: the one the character standing there stands at.
+    pub(crate) fn object_at(&self, x: f32) -> Option<ObjectIx> {
         let k = self.objects.partition_point(|o| o.x1 <= x);
-        let o = self.objects.get(k)?;
-        (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(ObjectIx(k))
+        self.objects.get(k).filter(|o| o.x0 <= x).map(|_| ObjectIx(k))
     }
 
     /// The next object beyond `x` the way `facing` goes, at least `gap` tiles away (`None`: none is left that way).

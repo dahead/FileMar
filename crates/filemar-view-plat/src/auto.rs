@@ -1,11 +1,9 @@
-//! Click-to-move: the character runs by itself to a clicked file, house or spot, jumps where higher terrain stands
-//! in its way (a step or a pedestal, never more than a tile) and walks off lower floors, so no jumping skill is
-//! needed. Any movement key takes over again; a goal not reached in a few seconds is given up.
+//! Click-to-move: the character runs by itself to a clicked file, house or spot over the flat ground. Any movement
+//! key takes over again; a goal not reached in a few seconds is given up.
 
 use super::course::Course;
 use super::player::PlayerControl;
-use crate::model::TERRAIN_EPS as EPS;
-use crate::model::{Facing, HALF_W, Input};
+use crate::model::{Facing, Input};
 use crate::theme as tp;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
@@ -66,9 +64,6 @@ impl PlayerControl {
             return None;
         }
         let dir = (dx.abs() > tp::AUTO_NEAR).then(|| Facing::of(dx));
-        let ahead = b.x() + dir.map_or(0.0, Facing::sign) * (HALF_W + tp::AUTO_JUMP);
-        let blocked = dir.is_some() && course.level.top(ahead, ahead) < b.y() - EPS;
-        let jump = blocked && b.grounded();
-        Some(Input { dir, run: dx.abs() > 3.0, jump_held: jump || (!b.grounded() && b.vy() < 0.0), jump_pressed: jump })
+        Some(Input { dir, run: dx.abs() > 3.0, jump_held: !b.grounded() && b.vy() < 0.0, jump_pressed: false })
     }
 }

@@ -1,5 +1,5 @@
 //! The bell over each file (`model::bell`), while the bells are shown: a small brass bell hanging from an arm on a
-//! thin post that rises from the back of the pedestal, its bottom as high as only a jump straight up from the file
+//! thin post that rises beside the file in its slot, its bottom as high as only a jump straight up from the file
 //! reaches. Rung, it swings for a moment (left out with reduced motion); the file's flag shows whether it is
 //! selected. Also what the bells' state means for the texts: the toast of the toggle and the file's key hint.
 
@@ -13,7 +13,7 @@ use filemar_view::art::{mix, scale};
 
 const T: f32 = TILE_PX as f32;
 /// How far left of the file's middle the post stands, and how far over the bell its arm runs (pixels).
-const POST_DX: i32 = 21;
+const POST_DX: i32 = 14;
 const ARM_ABOVE: i32 = 3;
 const POST: u32 = 0xFF5A5650;
 const BRASS: u32 = 0xFFD8B040;

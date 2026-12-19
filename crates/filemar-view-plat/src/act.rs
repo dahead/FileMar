@@ -13,7 +13,7 @@ use super::hud::Rang;
 use super::player::{Brush, PoseKind};
 use super::{LevelEnd, Overlay, Plat, Then};
 use crate::model::{Action, Exhibit, Facing, HouseKind};
-use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
+use crate::model::{FILE_W, WAY_REACH, WAY_UP_X};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
@@ -231,7 +231,7 @@ impl Plat {
             }
         }
         let b = self.player.body;
-        let at = if b.grounded() { self.course.level.object_at(b.x(), b.y()) } else { self.course.at };
+        let at = if b.grounded() { self.course.level.object_at(b.x()) } else { self.course.at };
         let house = self.course.level.house_at(b.x());
         if (at, house) != (self.course.at, self.course.house) {
             (self.course.at, self.course.house) = (at, house);
@@ -304,7 +304,7 @@ impl Plat {
     /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
     fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> bool {
         let b = self.player.body;
-        if !b.grounded() || b.y() < GROUND - 0.01 {
+        if !b.grounded() {
             return false;
         }
         let part = self.course.part;

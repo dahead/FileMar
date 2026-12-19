@@ -1,14 +1,14 @@
-//! The bell over each file: a jump straight up from the file's own pedestal rings it, and ringing toggles the file
-//! in the selection. The bells are hidden until the user shows them ([`Bells`]); hidden ones never ring. It hangs so high that only a nearly full jump reaches it, and it rings only for a jump that
-//! started on the file's own floor and slot, while the character moves sideways no faster than [`STILL`] and is
-//! under the bell. Every jump of walking or running from pedestal to pedestal moves sideways much faster (or meets a
-//! pedestal's side away from the bell), so crossing a level never rings one; the reachability check (`reach`)
-//! verifies this for every level it is given.
+//! The bell over each file: a jump straight up from the file's own slot rings it, and ringing toggles the file in the
+//! selection. The bells are hidden until the user shows them ([`Bells`]); hidden ones never ring. It hangs so high
+//! that only a nearly full jump reaches it, and it rings only for a jump that started in the file's own slot, while
+//! the character moves sideways no faster than [`STILL`] and is under the bell. Every jump while walking or running
+//! moves sideways much faster, so crossing a level never rings one; the reachability check (`reach`) verifies this
+//! for every level it is given.
 
 use super::body::{Body, HALF_W, JUMP_HEIGHT};
-use super::level::{Level, Object, ObjectIx};
+use super::level::{GROUND, Level, ObjectIx};
 
-/// The bell's bottom above its file's floor, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
+/// The bell's bottom above the ground, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
 pub(crate) const RISE: f32 = 5.0;
 pub(crate) const SIZE: f32 = 0.75;
 /// How far the character's head (the antenna's bulb) is above its feet.
@@ -17,12 +17,10 @@ pub(super) const HEAD: f32 = 1.0;
 pub(crate) const HALF: f32 = 0.45;
 pub(super) const STILL: f32 = 1.5;
 
-/// The bell's bottom over object `o`.
-pub(super) fn bottom(o: &Object) -> f32 {
-    o.y - RISE
-}
+/// The bell's bottom.
+const BOTTOM: f32 = GROUND - RISE;
 
-/// Whether a full jump from a file's floor reaches its bell at all (the constants above fit together).
+/// Whether a full jump from the ground reaches a bell at all (the constants above fit together).
 pub(super) const fn reachable() -> bool {
     JUMP_HEIGHT + HEAD > RISE && HALF > 0.0 && HALF < super::level::FILE_W / 2.0 - HALF_W
 }
@@ -58,10 +56,9 @@ impl Bells {
 /// are shown aside: the reachability check asks this of every level).
 pub(super) fn rung(level: &Level, y_before: f32, body: &Body) -> Option<ObjectIx> {
     let from = body.takeoff()?;
-    let k = level.object_at(from.x, from.y)?;
+    let k = level.object_at(from.x)?;
     let o = &level[k];
-    let b = bottom(o);
     let (head_before, head) = (y_before - HEAD, body.y() - HEAD);
-    let crossed = head_before > b && head <= b;
+    let crossed = head_before > BOTTOM && head <= BOTTOM;
     (crossed && (body.x() - o.x).abs() <= HALF && body.vx().abs() <= STILL).then_some(k)
 }

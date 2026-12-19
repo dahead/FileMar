@@ -137,13 +137,18 @@ impl PlatHud {
         }
         self.hits.crumbs.paint(vcx, pt, bar, right, tp::HUD_PAD, tp::PLATE_LOOK);
         self.paint_strip(stage, vcx, pt);
-        paint_legend(a, stage.prefs, pt);
+        // The size legend would cover the size meters along the ground's left part: it shows only with the controls'
+        // hint and the key help.
+        let introducing = !self.moved_once && matches!(self.overlay, Overlay::None);
+        if introducing || matches!(self.overlay, Overlay::Keys) {
+            paint_legend(a, stage.prefs, pt);
+        }
         if let Some(msg) = self.toast.text() {
             let Plate { fill, text: color, .. } = stage.prefs.plate;
             let anchor = v2(a.center().x, a.bottom() - tp::STRIP_HEIGHT - 10.0);
             paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
         }
-        if !self.moved_once && matches!(self.overlay, Overlay::None) {
+        if introducing {
             paint_hint(a, stage.prefs, pt);
         }
     }
@@ -209,10 +214,11 @@ impl PlatHud {
     }
 }
 
-/// The legend of the size classes at the bottom left of `a`, over the strip: a bar as high as each class's
-/// pedestal with the sizes it stands for.
+/// The legend of the size classes at the bottom left of `a`, over the strip (and over the size meters there): each class's size meter (its bars
+/// lit up to the class) with the sizes it stands for.
 fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     use crate::model::SizeClass;
+    use gpui::Rgba;
     let Plate { fill, text, dim } = prefs.plate;
     let mut size = String::new();
     let mut label = |class: SizeClass| match class.upper_bound() {
@@ -230,8 +236,10 @@ fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     let gap = tp::LEGEND_GAP;
     let widths: Vec<f32> = labels.iter().map(|(_, l)| f32::from(pt.shape(l, Size::Small, dim).width())).collect();
     let title_w = f32::from(pt.shape(title, Size::Small, text).width());
-    let inner: f32 = title_w + widths.iter().map(|w| w + tp::LEGEND_BAR + 4.0 + gap).sum::<f32>();
-    let h = tp::LEGEND_BAR * (SizeClass::Huge.pedestal_height() + 1.0) + 2.0 * tp::PLATE_PAD;
+    let bars = SizeClass::BARS as f32;
+    let meter_w = bars * tp::LEGEND_BAR + (bars - 1.0) * tp::LEGEND_BAR_GAP;
+    let inner: f32 = title_w + widths.iter().map(|w| w + meter_w + 4.0 + gap).sum::<f32>();
+    let h = tp::LEGEND_BAR * bars + 2.0 * tp::PLATE_PAD;
     let r = Rect::from_min_size(
         v2(a.left() + 8.0, a.bottom() - tp::STRIP_HEIGHT - 8.0 - h),
         v2(inner + 2.0 * tp::PLATE_PAD, h),
@@ -241,9 +249,13 @@ fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     let mut x = r.left() + tp::PLATE_PAD;
     x += pt.text(v2(x, base - 6.0), Align::Left, title, Size::Small, text) + gap;
     for (class, label) in &labels {
-        let bar_h = tp::LEGEND_BAR * (class.pedestal_height() + 1.0);
-        pt.rect(Rect::from_min_size(v2(x, base - bar_h), v2(tp::LEGEND_BAR, bar_h)), 1.0, dim);
-        x += tp::LEGEND_BAR + 4.0;
+        for k in 0..SizeClass::BARS {
+            let bar_h = tp::LEGEND_BAR * (k + 1) as f32;
+            let color = if k < class.lit_bars() { text } else { Rgba { a: dim.a * tp::LEGEND_UNLIT, ..dim } };
+            pt.rect(Rect::from_min_size(v2(x, base - bar_h), v2(tp::LEGEND_BAR, bar_h)), 1.0, color);
+            x += tp::LEGEND_BAR + tp::LEGEND_BAR_GAP;
+        }
+        x += 4.0 - tp::LEGEND_BAR_GAP;
         x += pt.text(v2(x, base - 6.0), Align::Left, label, Size::Small, dim) + gap;
     }
 }

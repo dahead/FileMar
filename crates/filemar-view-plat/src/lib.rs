@@ -2,10 +2,10 @@
 //! level a small character runs and jumps through, drawn as pixel art in the style of the 8- and 16-bit consoles with
 //! every text crisp on top. The items stand in the list's own sort order, so folder, sort and selection are the same as
 //! in every other view and the window's commands work on them: files as the objects of their kind (a painting showing
-//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on pedestals as high as their
-//! size class, related files as stacks, sparkling when changed today, weathered when untouched for years; folders as
-//! narrow houses in a row behind the files (taller for more entries, lit windows when something in them changed this
-//! week, a portal door for links, bars over the door where access is denied); the files of a group (of "Group by", or
+//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) side by side on flat ground,
+//! each with a small meter of its size class at its foot, related files as stacks, sparkling when changed today,
+//! weathered when untouched for years; folders as narrow houses in a row behind the files (taller for more entries,
+//! lit windows when something in them changed this week, a portal door for links, bars over the door where access is denied); the files of a group (of "Group by", or
 //! of the sort) in a zone with its own ground and a banner on the back wall; hidden items in secret alcoves. One target is highlighted at a time: the file the character stands at, else
 //! the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the
 //! parent folder, the right end on to the next part of a large folder or to the next folder beside this one. Nothing
@@ -85,8 +85,8 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
+use crate::model::WAY_UP_X;
 use crate::model::{Body, Ground, PartIx};
-use crate::model::{GROUND, WAY_UP_X};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
@@ -274,7 +274,7 @@ impl Plat {
                 self.camera.cam = None;
             }
             None if new_folder => {
-                self.player.body = Body::at(WAY_UP_X + 2.5, GROUND);
+                self.player.body = Body::at(WAY_UP_X + 2.5);
                 self.camera.cam = None;
             }
             None => {

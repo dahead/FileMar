@@ -6,7 +6,7 @@
 
 use super::Stage;
 use super::render::{ObjDraw, ObjLook};
-use crate::model::{Exhibit, FileProblem, HouseKind, TILE_PX};
+use crate::model::{Exhibit, FileProblem, GROUND, HouseKind, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
@@ -99,8 +99,9 @@ impl Stage<'_> {
             draws.push(ObjDraw {
                 item: i,
                 exhibit: self.exhibit(vcx, i),
+                size: o.class,
                 x: o.x * t,
-                y: o.y * t,
+                y: GROUND * t,
                 look: ObjLook::PLAIN,
                 alpha: 1.0,
                 seed: i.as_u32(),

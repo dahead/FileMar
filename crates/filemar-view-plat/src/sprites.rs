@@ -1,8 +1,8 @@
-//! The file objects' pixel art, 32 by 32, one shape per kind so the kinds differ by outline alone (not only by
-//! color): an image is a framed painting on an easel (its canvas shows the file's thumbnail), a video a television
-//! with antennas (its screen shows the video's thumbnail), audio a speaker tower (a window above its driver shows
-//! the cover), an archive a chest with a domed lid, a document a scroll between two rods,
-//! code a terminal with a keyboard, anything else a crate. Drawn by small procedures, outlined dark so they read on
+//! The file objects' pixel art, 24 by 24 (a file's slot is 32 pixels wide, so neighbors keep a gap), one shape per
+//! kind so the kinds differ by outline alone (not only by color): an image is a framed painting on an easel (its
+//! canvas shows the file's thumbnail), a video a television with antennas (its screen shows the video's thumbnail),
+//! audio a speaker tower (a window above its driver shows the cover), an archive a chest with a domed lid, a
+//! document a scroll between two rods, code a terminal with a keyboard, anything else a crate. Drawn by small procedures, outlined dark so they read on
 //! any ground. Built once per process.
 
 use filemar_fs::tree::FileClass;
@@ -10,7 +10,7 @@ use filemar_view::art::{Tex, mix, noise, scale};
 use std::sync::OnceLock;
 
 /// A sprite's size (pixels).
-pub(super) const SIZE: usize = 32;
+pub(super) const SIZE: usize = 24;
 /// A part of a sprite (pixels).
 #[derive(Clone, Copy)]
 pub(super) struct SpriteArea {
@@ -21,9 +21,9 @@ pub(super) struct SpriteArea {
 }
 
 /// Where a painting's canvas, a television's screen and a speaker's cover window lie in their sprites.
-const CANVAS: SpriteArea = SpriteArea { left: 7, top: 6, w: 18, h: 14 };
-const SCREEN: SpriteArea = SpriteArea { left: 5, top: 11, w: 17, h: 14 };
-const COVER: SpriteArea = SpriteArea { left: 10, top: 3, w: 12, h: 11 };
+const CANVAS: SpriteArea = SpriteArea { left: 4, top: 4, w: 16, h: 10 };
+const SCREEN: SpriteArea = SpriteArea { left: 4, top: 9, w: 13, h: 10 };
+const COVER: SpriteArea = SpriteArea { left: 7, top: 3, w: 10, h: 9 };
 
 const OUTLINE: u32 = 0xFF1B1E24;
 
@@ -155,11 +155,11 @@ fn wood(base: u32, x: i32, y: i32, seed: u32) -> u32 {
 fn painting() -> Tex {
     let mut p = Pen::new();
     let leg = 0xFF7A5230;
-    p.line((10, 31), (14, 20), leg);
-    p.line((11, 31), (15, 20), leg);
-    p.line((22, 31), (18, 20), leg);
-    p.line((21, 31), (17, 20), leg);
-    p.line((16, 22), (16, 31), scale(leg, 0.8));
+    p.line((7, 23), (10, 15), leg);
+    p.line((8, 23), (11, 15), leg);
+    p.line((17, 23), (14, 15), leg);
+    p.line((16, 23), (13, 15), leg);
+    p.line((12, 17), (12, 23), scale(leg, 0.8));
     let (cx, cy, cw, ch) = (CANVAS.left as i32, CANVAS.top as i32, CANVAS.w as i32, CANVAS.h as i32);
     p.rect(cx - 3, cy - 3, cx + cw + 3, cy + ch + 3, |x, y| {
         let edge = x == cx - 3 || y == cy - 3 || x == cx + cw + 2 || y == cy + ch + 2;
@@ -167,7 +167,7 @@ fn painting() -> Tex {
     });
     p.rect(cx - 1, cy - 1, cx + cw + 1, cy + ch + 1, |_, _| 0xFF6A4A18);
     p.rect(cx, cy, cx + cw, cy + ch, |x, y| placeholder(x - cx, y - cy));
-    p.rect(cx - 4, cy + ch + 3, cx + cw + 4, cy + ch + 5, |x, y| wood(0xFF8A5A30, x, y, 92));
+    p.rect(cx - 3, cy + ch + 3, cx + cw + 3, cy + ch + 5, |x, y| wood(0xFF8A5A30, x, y, 92));
     p.tex()
 }
 
@@ -181,34 +181,37 @@ pub(super) fn placeholder(x: i32, y: i32) -> u32 {
 fn television() -> Tex {
     let mut p = Pen::new();
     let case = 0xFF4A4650;
-    p.line((15, 9), (8, 1), 0xFF9A9AA4);
-    p.line((17, 9), (24, 1), 0xFF9A9AA4);
-    p.rect(3, 9, 29, 27, |x, y| {
-        let corner = (x == 3 || x == 28) && (y == 9 || y == 26);
+    p.line((11, 7), (6, 1), 0xFF9A9AA4);
+    p.line((13, 7), (18, 1), 0xFF9A9AA4);
+    p.rect(2, 7, 22, 21, |x, y| {
+        let corner = (x == 2 || x == 21) && (y == 7 || y == 20);
         if corner { 0 } else { scale(case, 0.92 + noise(x as usize, y as usize, 93) * 0.12) }
     });
-    p.rect(5, 11, 22, 25, |x, y| mix(0xFF2A4A78, 0xFF6A9AD8, (y - 11) as f32 / 14.0 + (x % 3) as f32 * 0.02));
-    for k in 0..4 {
-        p.line((11 + k, 14 + k), (11 + k, 21 - k), 0xFFF0F0F0);
+    let (sx, sy, sw, sh) = (SCREEN.left as i32, SCREEN.top as i32, SCREEN.w as i32, SCREEN.h as i32);
+    p.rect(sx, sy, sx + sw, sy + sh, |x, y| {
+        mix(0xFF2A4A78, 0xFF6A9AD8, (y - sy) as f32 / sh as f32 + (x % 3) as f32 * 0.02)
+    });
+    for k in 0..3 {
+        p.line((9 + k, 11 + k), (9 + k, 16 - k), 0xFFF0F0F0);
     }
-    p.disk(25.5, 14.5, 1.6, |_| 0xFFD8C060);
-    p.disk(25.5, 20.5, 1.6, |_| 0xFFB0B0B8);
-    p.rect(6, 27, 9, 30, |_, _| 0xFF2A282E);
-    p.rect(23, 27, 26, 30, |_, _| 0xFF2A282E);
+    p.disk(19.0, 11.5, 1.3, |_| 0xFFD8C060);
+    p.disk(19.0, 16.5, 1.3, |_| 0xFFB0B0B8);
+    p.rect(5, 21, 7, 23, |_, _| 0xFF2A282E);
+    p.rect(17, 21, 19, 23, |_, _| 0xFF2A282E);
     p.tex()
 }
 
 /// A tall speaker box with a window for the cover (see [`COVER`]) above a large driver.
 fn speaker() -> Tex {
     let mut p = Pen::new();
-    p.rect(8, 1, 24, 32, |x, y| wood(0xFF3A2E26, x, y, 94));
+    p.rect(5, 1, 19, 24, |x, y| wood(0xFF3A2E26, x, y, 94));
     let (cx, cy, cw, ch) = (COVER.left as i32, COVER.top as i32, COVER.w as i32, COVER.h as i32);
     p.rect(cx - 1, cy - 1, cx + cw + 1, cy + ch + 1, |_, _| 0xFF8A8A92);
     p.rect(cx, cy, cx + cw, cy + ch, |x, y| placeholder(x - cx, y - cy));
-    p.disk(15.5, 21.5, 6.4, |d| match d {
-        d if d > 5.5 => 0xFF9A9AA2,
-        d if d > 4.0 => 0xFF2A2A30,
-        d if d > 2.0 => 0xFF4A4A52,
+    p.disk(11.5, 17.5, 4.6, |d| match d {
+        d if d > 4.0 => 0xFF9A9AA2,
+        d if d > 2.8 => 0xFF2A2A30,
+        d if d > 1.4 => 0xFF4A4A52,
         _ => 0xFFB8B8C0,
     });
     p.tex()
@@ -218,34 +221,34 @@ fn speaker() -> Tex {
 fn chest() -> Tex {
     let mut p = Pen::new();
     let base = 0xFF8A5A2E;
-    p.rect(3, 15, 29, 31, |x, y| if (y - 15) % 5 == 4 { scale(base, 0.7) } else { wood(base, x, y, 95) });
-    for y in 6..15 {
-        let k = (15 - y) as f32 / 9.0;
-        let half = (13.0 * (1.0 - k * k).sqrt()) as i32;
-        p.rect(16 - half, y, 16 + half, y + 1, |x, yy| wood(scale(base, 1.1), x, yy, 96));
+    p.rect(2, 11, 22, 23, |x, y| if (y - 11) % 4 == 3 { scale(base, 0.7) } else { wood(base, x, y, 95) });
+    for y in 4..11 {
+        let k = (11 - y) as f32 / 7.0;
+        let half = (10.0 * (1.0 - k * k).sqrt()) as i32;
+        p.rect(12 - half, y, 12 + half, y + 1, |x, yy| wood(scale(base, 1.1), x, yy, 96));
     }
-    for bx in [7, 24] {
-        p.rect(bx, 7, bx + 2, 31, |_, y| if y < 15 && y < 9 - (bx - 16).abs() / 6 { 0 } else { 0xFFD8B040 });
+    for bx in [5, 17] {
+        p.rect(bx, 6, bx + 2, 23, |_, _| 0xFFD8B040);
     }
-    p.rect(3, 14, 29, 16, |_, _| 0xFFB08A30);
-    p.rect(14, 15, 19, 20, |_, _| 0xFFE8C850);
-    p.put(16, 17, OUTLINE);
-    p.put(16, 18, OUTLINE);
+    p.rect(2, 10, 22, 12, |_, _| 0xFFB08A30);
+    p.rect(10, 11, 14, 15, |_, _| 0xFFE8C850);
+    p.put(12, 12, OUTLINE);
+    p.put(12, 13, OUTLINE);
     p.tex()
 }
 
 /// A scroll of paper with lines of text between a rod at the top and one at the bottom.
 fn scroll() -> Tex {
     let mut p = Pen::new();
-    p.rect(9, 5, 23, 28, |x, y| scale(0xFFF0E6C8, 0.95 + noise(x as usize, y as usize, 97) * 0.06));
-    for y in (8..26).step_by(3) {
-        let end = 20 - (y * 7 % 5);
-        p.rect(11, y, end, y + 1, |_, _| 0xFF8A8478);
+    p.rect(7, 4, 17, 20, |x, y| scale(0xFFF0E6C8, 0.95 + noise(x as usize, y as usize, 97) * 0.06));
+    for y in (6..19).step_by(3) {
+        let end = 15 - (y * 7 % 4);
+        p.rect(8, y, end, y + 1, |_, _| 0xFF8A8478);
     }
-    for (y0, y1) in [(2, 5), (28, 31)] {
-        p.rect(6, y0, 26, y1, |x, y| wood(0xFF7A4A24, x, y, 98));
-        p.rect(4, y0, 6, y1, |_, _| 0xFFD8B040);
-        p.rect(26, y0, 28, y1, |_, _| 0xFFD8B040);
+    for (y0, y1) in [(1, 4), (20, 23)] {
+        p.rect(4, y0, 20, y1, |x, y| wood(0xFF7A4A24, x, y, 98));
+        p.rect(2, y0, 4, y1, |_, _| 0xFFD8B040);
+        p.rect(20, y0, 22, y1, |_, _| 0xFFD8B040);
     }
     p.tex()
 }
@@ -253,18 +256,18 @@ fn scroll() -> Tex {
 /// A terminal: a monitor with a prompt on a dark screen, its stand, and a keyboard in front.
 fn terminal() -> Tex {
     let mut p = Pen::new();
-    p.rect(4, 2, 28, 21, |_, _| 0xFF2A2E36);
-    p.rect(6, 4, 26, 19, |_, _| 0xFF0C120E);
+    p.rect(3, 1, 21, 15, |_, _| 0xFF2A2E36);
+    p.rect(5, 3, 19, 13, |_, _| 0xFF0C120E);
     let green = 0xFF5AE07A;
-    for (y, len) in [(6, 9), (9, 13), (12, 6)] {
-        p.rect(8, y, 8 + len, y + 1, |x, _| if x % 4 == 3 { 0xFF0C120E } else { scale(green, 0.7) });
+    for (y, len) in [(4, 7), (6, 10), (8, 5)] {
+        p.rect(6, y, 6 + len, y + 1, |x, _| if x % 4 == 3 { 0xFF0C120E } else { scale(green, 0.7) });
     }
-    p.line((8, 15), (10, 16), green);
-    p.line((10, 16), (8, 17), green);
-    p.rect(12, 17, 16, 18, |_, _| green);
-    p.rect(14, 21, 18, 25, |_, _| 0xFF3A3E46);
-    p.rect(10, 24, 22, 25, |_, _| 0xFF3A3E46);
-    p.rect(2, 26, 30, 31, |x, y| if x % 3 == 0 || y == 28 { 0xFF8A8E96 } else { 0xFFC8CCD4 });
+    p.line((6, 10), (7, 11), green);
+    p.line((7, 11), (6, 12), green);
+    p.rect(9, 11, 12, 12, |_, _| green);
+    p.rect(10, 15, 14, 18, |_, _| 0xFF3A3E46);
+    p.rect(7, 17, 17, 18, |_, _| 0xFF3A3E46);
+    p.rect(1, 19, 23, 23, |x, y| if x % 3 == 0 || y == 21 { 0xFF8A8E96 } else { 0xFFC8CCD4 });
     p.tex()
 }
 
@@ -272,10 +275,10 @@ fn terminal() -> Tex {
 fn crate_box() -> Tex {
     let mut p = Pen::new();
     let base = 0xFFC8A060;
-    p.rect(4, 8, 28, 32, |x, y| {
-        let (dx, dy) = (x - 4, y - 8);
-        let frame = !(2..=21).contains(&dx) || !(2..=21).contains(&dy);
-        let slat = (dx - dy).abs() < 2 || (dx + dy - 23).abs() < 2;
+    p.rect(3, 5, 21, 23, |x, y| {
+        let (dx, dy) = (x - 3, y - 5);
+        let frame = !(2..=15).contains(&dx) || !(2..=15).contains(&dy);
+        let slat = (dx - dy).abs() < 2 || (dx + dy - 17).abs() < 2;
         let c = if frame || slat { scale(base, 0.68) } else { base };
         wood(c, x, y, 99)
     });

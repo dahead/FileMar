@@ -20,20 +20,18 @@ pub(crate) const PARALLAX_NEAR: f32 = 0.5;
 pub(crate) const STEP_MAX: f32 = 0.05;
 /// Folders at least this deep below their drive look underground.
 pub(crate) const UNDERGROUND: usize = 4;
-/// How many times the cleanup mode's 16-pixel critters are drawn (the files' own sprites are 32 pixels, the same
-/// for every file: the pedestal shows the size), and how far behind a stack's front file its other files show
+/// How many times the cleanup mode's 16-pixel critters are drawn (as large as the files' own sprites), and how far
+/// behind a stack's front file its other files show
 /// (pixels).
 pub(crate) const CRITTER_SCALE: f32 = 1.5;
-pub(crate) const STACK_OFFSET: f32 = 3.0;
+pub(crate) const STACK_OFFSET: f32 = 2.0;
 /// Paintings: the thumbnail size asked of the icon cache (pixels), and how many arriving ones are shrunk per frame.
 pub(crate) const THUMB_PX: u32 = 64;
 pub(crate) const THUMBS_PER_FRAME: usize = 6;
 /// A fanned-out stack gathers again once the character is this many slots away from its files.
 pub(crate) const GATHER_SLOTS: f32 = 1.0;
-/// Click-to-move: how close to its goal the character stops (tiles), how far ahead of its edge it looks for higher
-/// terrain to jump onto (tiles), and how long it tries at most (seconds).
+/// Click-to-move: how close to its goal the character stops (tiles), and how long it tries at most (seconds).
 pub(crate) const AUTO_NEAR: f32 = 0.15;
-pub(crate) const AUTO_JUMP: f32 = 0.35;
 pub(crate) const AUTO_MAX: f32 = 8.0;
 /// Type-ahead: letters typed within this many seconds of the last one continue the name.
 pub(crate) const TYPE_AHEAD: f64 = 1.0;
@@ -61,8 +59,11 @@ pub(crate) const GAUGE_W: f32 = 64.0;
 pub(crate) const GAUGE_H: f32 = 8.0;
 pub(crate) const STRIP_HEIGHT: f32 = 24.0;
 pub(crate) const STRIP_GAP: f32 = 6.0;
-/// The size legend: a bar's width and its height per class (window pixels), the gap between entries.
+/// The size legend: a meter bar's width and its height per step (window pixels), the gap between two bars, how
+/// much of the dim text's color an unlit bar keeps, the gap between entries.
 pub(crate) const LEGEND_BAR: f32 = 4.0;
+pub(crate) const LEGEND_BAR_GAP: f32 = 2.0;
+pub(crate) const LEGEND_UNLIT: f32 = 0.35;
 pub(crate) const LEGEND_GAP: f32 = 10.0;
 /// Label plates: padding, corner radius, widest name; the info bubble's width.
 pub(crate) const PLATE_PAD: f32 = filemar_view::explore::plate::PAD;

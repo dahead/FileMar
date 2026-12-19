@@ -8,7 +8,7 @@ use super::live::DropIn;
 use super::player::PoseKind;
 use super::render::{self, ObjDraw, ObjLook, Scene, WayOn};
 use super::{Overlay, Plat, Stage};
-use crate::model::{TILE_PX, ThemeId};
+use crate::model::{GROUND, TILE_PX, ThemeId};
 use crate::theme as tp;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
@@ -200,7 +200,7 @@ impl Stage<'_> {
         let today = Timestamp::now();
         let mut animating = false;
         for (k, o) in self.course.level.objects_by_ix() {
-            let (x, y) = (o.x * T, o.y * T);
+            let (x, y) = (o.x * T, GROUND * T);
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
             }
@@ -222,6 +222,7 @@ impl Stage<'_> {
                 rung,
                 item: o.item,
                 exhibit: self.exhibit(vcx, o.item),
+                size: o.class,
                 x,
                 y: y - drop.above * T,
                 look,

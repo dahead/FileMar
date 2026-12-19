@@ -38,9 +38,9 @@ pub(crate) struct PlatCamera {
 impl PlatCamera {
     /// Moves the camera towards the character `b` in a level `width` pixels wide, on an image of `(w, h)` pixels
     /// shown at `px` window pixels each (a look ahead where it walks); returns whether it still moves.
-    /// Upright the camera holds the baseline a tile above the bottom bar, so the highest pedestal with its file and
-    /// bell and the houses fit above it (the vertical budget of `model::terrain`); only where the view is too
-    /// low for that does it follow the character up.
+    /// Upright the camera holds the ground's top a tile above the bottom bar, so the files with their bells and the
+    /// houses fit above it (the vertical budget of the pixel-size setting); only where the view is too low for that
+    /// does it follow the character up.
     pub(crate) fn follow(&mut self, (w, h): (f32, f32), px: f32, b: Body, width: f32, now: f64, reduce: bool) -> bool {
         let ahead = if b.vx().abs() > 0.5 { b.facing().sign() * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x() * T + ahead - w / 2.0;

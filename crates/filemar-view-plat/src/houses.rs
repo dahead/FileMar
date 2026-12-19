@@ -1,5 +1,5 @@
 //! The back row of houses (`model::house`): what each house in view shows this frame and its pixel art. A house stands
-//! on the terrace behind the files (as high as the highest pedestal, so files hide little of it): walls in one color
+//! on the terrace behind the files (as high as a file, so files hide none of it): walls in one color
 //! (the folder's own color where the user gave it one), a gabled roof, windows on every floor (lit when something in
 //! the folder changed this week), the door at the bottom (wooden, a swirling portal for links, an orange one for links
 //! back up, barred when access is denied) and an outline in the accent color when it is the highlighted target.

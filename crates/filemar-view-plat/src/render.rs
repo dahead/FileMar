@@ -1,20 +1,33 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
 //! slower than the camera (parallax, still with reduced motion), the back row of houses on their terrace, the
-//! secret areas, the ways at both ends, the terrain (`ground`), the objects with their looks (a flag
+//! secret areas, the ways at both ends, the ground (`ground`), the objects with their looks (a flag
 //! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
-//! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
+//! see-through hidden ones, copies behind a stack) and the size meter set into the ground at each one's foot, the
+//! character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
 use super::finds::FindMark;
-use crate::model::{Bells, Exhibit, Facing, FileProblem, GROUND, Level, Span, TILE_PX, WAY_UP_X};
+use crate::model::{Bells, Exhibit, Facing, FileProblem, GROUND, Level, SizeClass, Span, TILE_PX, WAY_UP_X};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use filemar_view::file_age::FileAge;
 
 const T: f32 = TILE_PX as f32;
-/// How high a secret alcove rises over the pedestals of its hidden files (tiles).
+/// The size meter: how far under the ground's top its plate starts, the padding around its bars, a bar's width,
+/// the gap between two bars, the lowest bar's height and how much higher each next one is (pixels); the plate's
+/// color and the bars' lit and unlit colors.
+const METER_DEPTH: i32 = 2;
+const METER_PAD: i32 = 1;
+const METER_BAR: i32 = 2;
+const METER_GAP: i32 = 1;
+const METER_BAR_H: i32 = 2;
+const METER_RISE: i32 = 1;
+const METER_PLATE: u32 = 0xFF1B1E24;
+const METER_LIT: u32 = 0xFFF0E6C8;
+const METER_DARK: u32 = 0xFF4A4E58;
+/// How high a secret alcove rises over the ground of its hidden files (tiles).
 const SECRET_H: f32 = 3.5;
 
 /// The image the level is drawn into.
@@ -69,7 +82,9 @@ impl ObjLook {
 pub(super) struct ObjDraw {
     pub(crate) item: ItemIx,
     pub(crate) exhibit: Exhibit,
-    /// The middle and the floor.
+    /// Its size class, shown by the meter at its foot.
+    pub(crate) size: SizeClass,
+    /// The middle and the bottom (the ground's top, or above it while dropping in).
     pub(crate) x: f32,
     pub(crate) y: f32,
     pub(crate) look: ObjLook,
@@ -152,7 +167,7 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
     for &Span { x0, x1 } in &s.level.secrets {
         let (a, b) = (x0 * T - cx, x1 * T - cx);
-        let top = (s.level.top(x0, x1) - SECRET_H) * T - cy;
+        let top = (GROUND - SECRET_H) * T - cy;
         fill(c, a as i32, top as i32, b as i32, ground as i32, |x, y| {
             if noise(x, y, 41) > 0.93 { scale(dark, 1.3) } else { dark }
         });
@@ -164,7 +179,7 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
         let x = s.level.way_on_x() * T - cx - DOOR_W as f32 / 2.0;
         blit(c, &a.way_on, x, ground - DOOR_H as f32, 1.0, ink);
     }
-    super::ground::terrain(c, s, cam);
+    super::ground::ground(c, s, cam);
     for o in s.objects.iter().filter(|o| o.look.find == FindMark::Match) {
         let half = object_size(o).0 / 2.0;
         beam(c, o.x - cx, o.y - cy - object_size(o).1, half, s.accent);
@@ -318,8 +333,40 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
             sparkle(c, sx, sy, phase);
         }
     }
+    size_meter(c, o.size, o.x - cx, GROUND * T - cy, ink.alpha);
     if o.look.tagged {
         flag(c, x + w + 1.0, o.y - cy, h.max(16.0), s.accent, s.time);
+    }
+}
+
+/// The size meter of a file of class `size` set into the ground under its middle `x` (`ground`: the ground's top):
+/// a dark plate with a bar per class, rising from left to right, lit up to the file's class.
+fn size_meter(c: &mut Canvas, size: SizeClass, x: f32, ground: f32, alpha: f32) {
+    let bars = SizeClass::BARS as i32;
+    let w = bars * METER_BAR + (bars - 1) * METER_GAP + 2 * METER_PAD;
+    let h = METER_BAR_H + (bars - 1) * METER_RISE + 2 * METER_PAD;
+    let (x0, y0) = ((x - w as f32 / 2.0).round() as i32, ground.round() as i32 + METER_DEPTH);
+    let lit = size.lit_bars() as i32;
+    let blend = |c: &mut Canvas, px: i32, py: i32, p: u32| {
+        if px >= 0 && py >= 0 && (px as usize) < c.w && (py as usize) < c.h {
+            let i = py as usize * c.w + px as usize;
+            c.px[i] = if alpha >= 1.0 { p } else { mix(c.px[i], p, alpha.max(0.0)) };
+        }
+    };
+    for py in y0..y0 + h {
+        for px in x0..x0 + w {
+            blend(c, px, py, METER_PLATE);
+        }
+    }
+    let bottom = y0 + h - METER_PAD;
+    for k in 0..bars {
+        let left = x0 + METER_PAD + k * (METER_BAR + METER_GAP);
+        let color = if k < lit { METER_LIT } else { METER_DARK };
+        for py in bottom - METER_BAR_H - k * METER_RISE..bottom {
+            for px in left..left + METER_BAR {
+                blend(c, px, py, color);
+            }
+        }
     }
 }
 

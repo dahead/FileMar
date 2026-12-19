@@ -178,7 +178,4 @@ Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
     am Objekt selbst (Leuchten oder Fahne).
   - Bilder in allen Objekten: der Fernseher zeigt das Thumbnail des Videos, der Lautsprecher das Cover.
 - Bauplan in Phasen (2026-12-19), jede ein eigener Commit:
-  6. Dichter und flacher: schmalere Plätze, ebener Boden, die Größe als Balken am Objekt; die frei werdende Höhe
-     bekommen Häuser und Hintergrund. Das Ziel fasst großzügiger: auf ebenem Boden ist der ganze Platz einer Datei
-     ihr Ziel, man muss nicht mehr auf ihrem Sockel stehen.
   7. Hintergrund je Zone abwechslungsreicher.

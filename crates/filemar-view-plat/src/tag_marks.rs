@@ -2,7 +2,7 @@
 //! each house's walls, as every list view shows them, also for the highlighted target whose name the bubble shows instead.
 
 use super::Stage;
-use crate::model::TILE_PX;
+use crate::model::{GROUND, TILE_PX};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::text::Painter;
@@ -23,7 +23,7 @@ impl Stage<'_> {
         let level = &self.course.level;
         for o in &level.objects {
             let h = self.exhibit(vcx, o.item).height();
-            let (x, y) = (o.x * T, o.y * T);
+            let (x, y) = (o.x * T, GROUND * T);
             if visible(x - h / 2.0, x + h / 2.0) {
                 self.paint_dots_at(vcx, pt, o.item, self.screen_at(x + h / 2.0, y - h));
             }

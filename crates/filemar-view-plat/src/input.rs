@@ -1,5 +1,5 @@
-//! The mouse in the platformer view: a click on a file or a house makes the character run there by itself (jumping
-//! up steps and pedestals on its own), a double click also opens the file or enters the house, Ctrl+click tags it,
+//! The mouse in the platformer view: a click on a file or a house makes the character run there by itself, a double
+//! click also opens the file or enters the house, Ctrl+click tags it,
 //! Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on free
 //! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A drag from a selected item carries the selection out
@@ -64,7 +64,7 @@ impl Stage<'_> {
         let q = self.level_point(p);
         let slack = 3.0;
         self.course.level.objects.iter().find_map(|o| {
-            let (x, y) = (o.x * T, o.y * T);
+            let (x, y) = (o.x * T, GROUND * T);
             let h = self.exhibit(vcx, o.item).height();
             let half = h / 2.0;
             let rect = Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack));
