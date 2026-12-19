@@ -889,6 +889,9 @@ msgstr "Clear backpack"
 msgid "cmd.plat_find"
 msgstr "Warp to item …"
 
+msgid "cmd.plat_keys"
+msgstr "Keys of the platformer view"
+
 msgid "cmd.plat_map"
 msgstr "World map"
 
@@ -3349,6 +3352,15 @@ msgstr "{} free"
 msgid "plat.gate_hint"
 msgstr "Locked: no access to this folder"
 
+msgid "plat.help_ctrl_click"
+msgstr "Tag the item"
+
+msgid "plat.help_ctrl_click_keys"
+msgstr "Ctrl+click"
+
+msgid "plat.help_shift"
+msgstr "Run faster · when dropping: move instead of copy"
+
 msgid "plat.high_contrast"
 msgstr "High-contrast labels"
 
@@ -3362,7 +3374,7 @@ msgid "plat.hint_click"
 msgstr "Click an item to run there, double-click opens it · typing a name warps there"
 
 msgid "plat.hint_more"
-msgstr "{} world map · {} warp to · {} overview · {} back to the classic view"
+msgstr "{} world map · {} warp to · {} overview · {} back to the classic view · {} all keys"
 
 msgid "plat.hint_move"
 msgstr "← → or {} {} run (Shift: faster) · {} jump"
@@ -3393,6 +3405,9 @@ msgstr "Enter the house in front"
 
 msgid "plat.key_find"
 msgstr "Warp to item"
+
+msgid "plat.key_help"
+msgstr "Show every key"
 
 msgid "plat.key_interact"
 msgstr "Open the file"
@@ -3432,6 +3447,9 @@ msgstr "Platformer keys"
 
 msgid "plat.keys_help"
 msgstr "The arrow keys always move as well (Up enters the house in front) and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
+
+msgid "plat.keys_title"
+msgstr "Keys"
 
 msgid "plat.let_go"
 msgstr "Clear backpack"

@@ -255,7 +255,7 @@ fn paint_hint(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     let lines = [
         tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump)),
         tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp), k(Action::Drop)),
-        tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave)),
+        tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave), k(Action::Help)),
         t("plat.hint_click").to_owned(),
     ];
     let Plate { fill, text: color, dim } = prefs.plate;

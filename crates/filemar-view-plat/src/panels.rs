@@ -44,10 +44,12 @@ impl PlatHud {
         let close = key == Some(Key::Escape);
         let act = match &mut self.overlay {
             Overlay::None => return None,
-            Overlay::Map | Overlay::Overview => {
+            Overlay::Map | Overlay::Overview | Overlay::Keys => {
                 let own = matches!(
                     (&self.overlay, action),
-                    (Overlay::Map, Some(Action::Map)) | (Overlay::Overview, Some(Action::Overview))
+                    (Overlay::Map, Some(Action::Map))
+                        | (Overlay::Overview, Some(Action::Overview))
+                        | (Overlay::Keys, Some(Action::Help))
                 );
                 if close || own {
                     self.overlay = Overlay::None;
@@ -148,6 +150,7 @@ impl PlatHud {
             Overlay::Map => self.paint_map(a, vcx, pt, stage.prefs),
             Overlay::Overview => self.paint_overview(stage, vcx, pt),
             Overlay::Backpack => self.paint_backpack(a, carried, vcx, pt, stage.prefs),
+            Overlay::Keys => self.paint_keys(a, pt, stage.prefs),
             Overlay::List(_) => self.paint_list(a, vcx, pt, stage.prefs),
             Overlay::None => {}
         }

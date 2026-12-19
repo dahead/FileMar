@@ -10,8 +10,8 @@ use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
 /// The view's rows on the settings pages.
 pub(super) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: Some(keys) };
 
-/// The label of an action's key row.
-fn action_label(a: Action) -> &'static str {
+/// What an action does, as its key row and the key help name it.
+pub(crate) fn action_label(a: Action) -> &'static str {
     t(match a {
         Action::Left => tr_mark!("plat.key_left"),
         Action::Right => tr_mark!("plat.key_right"),
@@ -30,6 +30,7 @@ fn action_label(a: Action) -> &'static str {
         Action::Overview => tr_mark!("plat.key_overview"),
         Action::Parent => tr_mark!("plat.key_parent"),
         Action::Leave => tr_mark!("plat.key_leave"),
+        Action::Help => tr_mark!("plat.key_help"),
     })
 }
 

@@ -46,6 +46,7 @@ mod bubble;
 mod camera;
 mod course;
 mod ground;
+mod help;
 mod houses;
 mod hud;
 mod input;
@@ -152,18 +153,25 @@ enum Overlay {
     Map,
     Overview,
     Backpack,
+    /// Every key of the view.
+    Keys,
     List(filemar_view::view_parts::Finder),
 }
 
 impl Overlay {
-    /// Whether opening `next` over this one closes it instead: the map, the overview and the backpack toggle; a list
+    /// Whether opening `next` over this one closes it instead: the map, the overview, the backpack and the key help
+    /// toggle; a list
     /// always opens anew (with its own source).
     fn closed_by(&self, next: &Overlay) -> bool {
         match (self, next) {
             (Overlay::Map, Overlay::Map)
             | (Overlay::Overview, Overlay::Overview)
-            | (Overlay::Backpack, Overlay::Backpack) => true,
-            (Overlay::None | Overlay::Map | Overlay::Overview | Overlay::Backpack | Overlay::List(_), _) => false,
+            | (Overlay::Backpack, Overlay::Backpack)
+            | (Overlay::Keys, Overlay::Keys) => true,
+            (
+                Overlay::None | Overlay::Map | Overlay::Overview | Overlay::Backpack | Overlay::Keys | Overlay::List(_),
+                _,
+            ) => false,
         }
     }
 }

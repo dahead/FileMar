@@ -84,6 +84,7 @@ impl Plat {
             Action::Map => Act::Open(Overlay::Map),
             Action::Overview => Act::Open(Overlay::Overview),
             Action::Backpack => Act::Open(Overlay::Backpack),
+            Action::Help => Act::Open(Overlay::Keys),
             Action::Find => Act::Open(Overlay::List(Finder::new(Source::Items))),
             Action::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
             Action::Parent => Act::Parent,

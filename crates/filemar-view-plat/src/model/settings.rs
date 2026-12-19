@@ -77,6 +77,8 @@ pub(crate) enum Action {
     Parent,
     /// Back to the view the tab had before.
     Leave,
+    /// Shows every key of the view.
+    Help,
 }
 
 impl ExploreAction for Action {
@@ -98,6 +100,7 @@ impl ExploreAction for Action {
         Action::Overview,
         Action::Parent,
         Action::Leave,
+        Action::Help,
     ];
 
     fn stored_name(self) -> &'static str {
@@ -119,6 +122,7 @@ impl ExploreAction for Action {
             Action::Overview => "overview",
             Action::Parent => "parent",
             Action::Leave => "leave",
+            Action::Help => "help",
         }
     }
 
@@ -141,6 +145,7 @@ impl ExploreAction for Action {
             Action::Overview => Key::O,
             Action::Parent => Key::Backspace,
             Action::Leave => Key::Escape,
+            Action::Help => Key::H,
         }
     }
 

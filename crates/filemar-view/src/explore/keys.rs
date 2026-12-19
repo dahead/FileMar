@@ -62,6 +62,14 @@ impl<A: ExploreAction> KeyBindings<A> {
         A::ALL.iter().copied().find(|&a| self.get(a) == key).or_else(|| A::of_fixed(key))
     }
 
+    /// Every key that does `action`: the one bound to it (unless an earlier action has the same key), then the
+    /// fixed ones no binding takes.
+    pub fn keys_of(&self, action: A) -> impl Iterator<Item = Key> + '_ {
+        let bound = self.get(action);
+        let fixed = Key::ALL.iter().copied().filter(move |&k| k != bound);
+        std::iter::once(bound).chain(fixed).filter(move |&k| self.action(k) == Some(action))
+    }
+
     /// A row per action that chooses its key among the bindable ones; `label` names an action, `set` stores a
     /// chosen key in the view's settings.
     pub fn rows(&self, rows: &mut dyn SettingsRows, label: fn(A) -> &'static str, set: fn(&mut ViewSections, A, Key)) {

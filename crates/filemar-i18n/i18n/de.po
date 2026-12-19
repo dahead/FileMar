@@ -889,6 +889,9 @@ msgstr "Rucksack leeren"
 msgid "cmd.plat_find"
 msgstr "Zu Element springen …"
 
+msgid "cmd.plat_keys"
+msgstr "Tasten der Platformer-Ansicht"
+
 msgid "cmd.plat_map"
 msgstr "Weltkarte"
 
@@ -3349,6 +3352,15 @@ msgstr "{} frei"
 msgid "plat.gate_hint"
 msgstr "Verschlossen: kein Zugriff auf diesen Ordner"
 
+msgid "plat.help_ctrl_click"
+msgstr "Objekt markieren"
+
+msgid "plat.help_ctrl_click_keys"
+msgstr "Strg+Klick"
+
+msgid "plat.help_shift"
+msgstr "Schneller laufen · beim Ablegen: verschieben statt kopieren"
+
 msgid "plat.high_contrast"
 msgstr "Beschriftungen mit hohem Kontrast"
 
@@ -3362,7 +3374,7 @@ msgid "plat.hint_click"
 msgstr "Element anklicken läuft hin, Doppelklick öffnet · einen Namen tippen springt hin"
 
 msgid "plat.hint_more"
-msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht"
+msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht · {} alle Tasten"
 
 msgid "plat.hint_move"
 msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} springen"
@@ -3393,6 +3405,9 @@ msgstr "Haus davor betreten"
 
 msgid "plat.key_find"
 msgstr "Zu Element springen"
+
+msgid "plat.key_help"
+msgstr "Alle Tasten anzeigen"
 
 msgid "plat.key_interact"
 msgstr "Datei öffnen"
@@ -3432,6 +3447,9 @@ msgstr "Jump’n’Run-Tasten"
 
 msgid "plat.keys_help"
 msgstr "Die Pfeiltasten bewegen immer auch (Oben betritt das Haus davor), Umschalt läuft schneller. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+
+msgid "plat.keys_title"
+msgstr "Tasten"
 
 msgid "plat.let_go"
 msgstr "Rucksack leeren"

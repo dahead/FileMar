@@ -67,6 +67,7 @@ impl ViewCommands for Plat {
             PlatCmd::Find => Act::Open(Overlay::List(Finder::new(Source::Items))),
             PlatCmd::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
             PlatCmd::Backpack => Act::Open(Overlay::Backpack),
+            PlatCmd::Keys => Act::Open(Overlay::Keys),
             PlatCmd::PickUp => Act::Take,
             PlatCmd::Drop(mode) => Act::Drop(mode),
             PlatCmd::EmptyBackpack => Act::LetGo,
@@ -82,7 +83,9 @@ impl ViewCommands for Plat {
 
     fn command_state(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
         Some(match PlatCmd::of(cmd)? {
-            PlatCmd::Map | PlatCmd::Overview | PlatCmd::Find | PlatCmd::Travel | PlatCmd::Backpack => true,
+            PlatCmd::Map | PlatCmd::Overview | PlatCmd::Find | PlatCmd::Travel | PlatCmd::Backpack | PlatCmd::Keys => {
+                true
+            }
             PlatCmd::Cleanup | PlatCmd::Bells => true,
             // A selection or the item the character stands at.
             PlatCmd::PickUp => {
@@ -119,6 +122,8 @@ enum PlatCmd {
     Cleanup,
     /// Shows or hides the bells over the files.
     Bells,
+    /// Every key of the view.
+    Keys,
 }
 
 filemar_view::view_commands!(PlatCmd in crate::ID {
@@ -134,6 +139,7 @@ filemar_view::view_commands!(PlatCmd in crate::ID {
     [ThrowAway] = 9, "PlatThrowAway", filemar_i18n::tr_mark!("cmd.plat_throw_away");
     [Cleanup] = 10, "PlatCleanup", filemar_i18n::tr_mark!("cmd.plat_cleanup");
     [Bells] = 11, "PlatBells", filemar_i18n::tr_mark!("cmd.plat_bells");
+    [Keys] = 12, "PlatKeys", filemar_i18n::tr_mark!("cmd.plat_keys");
 });
 
 /// The platformer's commands in View menu order.
@@ -143,6 +149,7 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
     PlatCmd::Find.spec(),
     PlatCmd::Travel.spec(),
     PlatCmd::Backpack.spec(),
+    PlatCmd::Keys.spec(),
     PlatCmd::PickUp.spec().on_items().context(&[ContextSlot::Items]),
     PlatCmd::Drop(TransferMode::Copy).spec().on_items().context(&[ContextSlot::Paste]),
     PlatCmd::Drop(TransferMode::Move).spec().on_items().context(&[ContextSlot::Paste]),

@@ -158,11 +158,6 @@ den Mittelpunkt stellt.
 Gewünscht am 2026-12-19: Auf der Weltkarte (Tab) wählen die Pfeiltasten einen Ordner aus, und eine Taste reist
 dorthin. Bisher geht das nur mit einem Klick.
 
-## 35. Platformer-Ansicht: Tastenhilfe auf Tastendruck
-
-Gewünscht am 2026-12-19: eine Taste, die die Bedienungstasten anzeigt. Bisher stehen sie nur beim Betreten der
-Ansicht oben im Bild und verschwinden, sobald sich die Figur einmal bewegt hat.
-
 ## 37. Platformer-Ansicht: Dateien ergonomischer zeigen
 
 Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:

@@ -889,6 +889,9 @@ msgstr ""
 msgid "cmd.plat_find"
 msgstr ""
 
+msgid "cmd.plat_keys"
+msgstr ""
+
 msgid "cmd.plat_map"
 msgstr ""
 
@@ -3349,6 +3352,15 @@ msgstr ""
 msgid "plat.gate_hint"
 msgstr ""
 
+msgid "plat.help_ctrl_click"
+msgstr ""
+
+msgid "plat.help_ctrl_click_keys"
+msgstr ""
+
+msgid "plat.help_shift"
+msgstr ""
+
 msgid "plat.high_contrast"
 msgstr ""
 
@@ -3394,6 +3406,9 @@ msgstr ""
 msgid "plat.key_find"
 msgstr ""
 
+msgid "plat.key_help"
+msgstr ""
+
 msgid "plat.key_interact"
 msgstr ""
 
@@ -3431,6 +3446,9 @@ msgid "plat.keys"
 msgstr ""
 
 msgid "plat.keys_help"
+msgstr ""
+
+msgid "plat.keys_title"
 msgstr ""
 
 msgid "plat.let_go"
