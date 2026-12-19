@@ -212,3 +212,38 @@ markiert und mit einem Effekt im Level sichtbar gemacht.
 - Heute: Das Filterfeld baut das Level nur aus den Treffern neu, und Tippen in der Ansicht springt zwar zum ersten
   passenden Namen, beginnt aber nur mit einer Taste, die keine Aktion hat (Namen mit A, B, D, E, F, G, O, Q, T, W, X
   lassen sich so nicht anspringen), wählt nichts aus und zeigt keinen Effekt.
+
+## 39. Platformer-Ansicht: Zoom und Figur versetzen
+
+Gewünscht am 2026-12-19: Strg+Mausrad und Strg+/- zoomen aus dem Level heraus und wieder hinein. Der Nutzer kann
+die Spielfigur mit der Maus packen und an einer anderen Stelle absetzen (Schnellreise). Bisher tut Zoom hier nichts.
+
+## 40. Platformer-Ansicht: Tags an den Objekten
+
+Gewünscht am 2026-12-19: Die Farben der Tags einer Datei oder eines Ordners sind am Objekt bzw. Haus zu sehen.
+Bisher zeigt das Level keine Tags.
+
+## 41. Platformer-Ansicht: Drag & Drop vollständig
+
+Gewünscht am 2026-12-19: Dateien, die auf ein Haus gezogen werden, landen in diesem Unterordner (bisher immer im
+gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere Tabs, Fenster und Programme.
+
+## 42. Platformer-Ansicht: Bereich auswählen
+
+Gewünscht am 2026-12-19: Shift+Klick wählt alle Objekte vom zuletzt gewählten bis zum geklickten aus. Bisher gibt
+es nur Strg+Klick für einzelne Objekte.
+
+## 43. Platformer-Ansicht: endgültig löschen
+
+Gewünscht am 2026-12-19: Shift+Entf löscht endgültig, wie in den anderen Ansichten. Bisher wirft die Ansicht
+immer in den Papierkorb.
+
+## 44. Platformer-Ansicht: Thumbnails in Suchergebnissen
+
+Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und nach Punkt 37 Fernseher und Lautsprecher)
+ihre Bilder. Bisher bleiben sie dort leer.
+
+## 45. Platformer-Ansicht: Tooltips unter der Maus
+
+Gewünscht am 2026-12-19: Fährt die Maus über eine Datei oder ein Haus, erscheint der Tooltip wie in den anderen
+Ansichten. Bisher zeigt nur die Blase am Ziel der Figur Infos.
