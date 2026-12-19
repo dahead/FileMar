@@ -152,3 +152,11 @@ den Mittelpunkt stellt.
 - **In der normalen Liste** (entschieden am 2026-12-19): kein Zeichen an Dateien und Ordnern, die zu einer Karte
   gehören; nur das Kontextmenü zeigt „In Karten: …“ mit Sprüngen zu den Karten.
 - Offen: der Bauplan in Phasen (Modell und Speicherung, Ort, Ansicht, Bearbeiten, Assistent und Vorschläge).
+
+## 33. Platformer-Ansicht: Glocken ein- und ausblenden
+
+Gewünscht am 2026-12-19: eine Taste in der Platformer-Ansicht, die die Glocken über den Dateien aus- und wieder
+einblendet.
+
+- Offen: ob ausgeblendete Glocken auch nicht mehr läuten (ein Sprung über einer Datei ändert dann die Auswahl
+  nicht), welche Taste das standardmäßig ist und ob der Zustand in den Einstellungen der Ansicht gespeichert wird.
