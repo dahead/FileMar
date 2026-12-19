@@ -25,8 +25,8 @@ pub trait ExploreAction: Copy + PartialEq + 'static {
     /// Whether the action lasts while its key is held instead of happening once per press.
     fn held(self) -> bool;
 
-    /// The action an arrow key does, whatever the bindings say.
-    fn of_arrow(key: Key) -> Option<Self>;
+    /// The action a fixed key does when no action is bound to it (the arrow keys, which the settings never offer).
+    fn of_fixed(key: Key) -> Option<Self>;
 
     /// The action's place in [`ExploreAction::ALL`].
     fn slot(self) -> usize {
@@ -57,9 +57,9 @@ impl<A: ExploreAction> KeyBindings<A> {
         self.keys[action.slot()] = key;
     }
 
-    /// The action `key` does: an arrow key's own, else the first one bound to it.
+    /// The action `key` does: the first one bound to it, else a fixed key's own.
     pub fn action(&self, key: Key) -> Option<A> {
-        A::of_arrow(key).or_else(|| A::ALL.iter().copied().find(|&a| self.get(a) == key))
+        A::ALL.iter().copied().find(|&a| self.get(a) == key).or_else(|| A::of_fixed(key))
     }
 
     /// A row per action that chooses its key among the bindable ones; `label` names an action, `set` stores a

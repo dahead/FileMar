@@ -144,7 +144,7 @@ impl ExploreAction for Action {
     }
 
     /// The arrow keys move, Up enters the house in front.
-    fn of_arrow(key: Key) -> Option<Action> {
+    fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowLeft => Some(Action::Left),
             Key::ArrowRight => Some(Action::Right),

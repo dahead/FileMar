@@ -260,7 +260,7 @@ impl ExploreAction for Action {
     }
 
     /// The arrow keys walk and turn.
-    fn of_arrow(key: Key) -> Option<Action> {
+    fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowUp => Some(Action::Forward),
             Key::ArrowDown => Some(Action::Back),
