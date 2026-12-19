@@ -23,6 +23,7 @@ use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::explore::breadcrumbs::Breadcrumbs;
 use filemar_view::explore::panel::PanelHit;
 use filemar_view::explore::plate::Plate;
+use filemar_view::explore::visited::Visited;
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_parts;
 use gpui::Rgba;
@@ -62,21 +63,27 @@ struct MapNode {
     x: f32,
 }
 
-impl PlatHud {
-    /// The folders the map shows, as a forest in display order.
-    fn places(&self, vcx: &ViewRead<'_>) -> Vec<MapNode> {
-        let mut places: Vec<MapNode> = Vec::new();
+/// The folders the world map shows, as a forest in display order: the shown folder's chain, the visited folders'
+/// chains and the shown folder's first subfolders, each laid out at a slot (leaves from the left, a folder in the
+/// middle of its children) and a depth.
+struct WorldMap {
+    nodes: Vec<MapNode>,
+}
+
+impl WorldMap {
+    fn of(visited: &Visited, vcx: &ViewRead<'_>) -> WorldMap {
+        let mut nodes: Vec<MapNode> = Vec::new();
         let mut index: HashMap<Place, usize> = HashMap::new();
-        let mut add = |place: &Place, places: &mut Vec<MapNode>| {
+        let mut add = |place: &Place, nodes: &mut Vec<MapNode>| {
             let mut parent = None;
             for (depth, p) in Breadcrumbs::chain(place).into_iter().enumerate() {
                 let k = match index.get(&p) {
                     Some(&k) => k,
                     None => {
-                        let k = places.len();
-                        places.push(MapNode { place: p.clone(), parent, children: Vec::new(), depth, x: 0.0 });
+                        let k = nodes.len();
+                        nodes.push(MapNode { place: p.clone(), parent, children: Vec::new(), depth, x: 0.0 });
                         if let Some(up) = parent {
-                            places[up].children.push(k);
+                            nodes[up].children.push(k);
                         }
                         index.insert(p, k);
                         k
@@ -86,41 +93,43 @@ impl PlatHud {
             }
         };
         if let Some(place) = vcx.core.place() {
-            add(place, &mut places);
+            add(place, &mut nodes);
         }
-        for p in self.visited.iter() {
-            add(p, &mut places);
+        for p in visited.iter() {
+            add(p, &mut nodes);
         }
         let dirs =
             vcx.core.shown().view().iter().filter(|&&i| vcx.core.listing().item(i).is_dir()).take(tp::MAP_CHILDREN);
         for place in dirs.filter_map(|&i| vcx.item_place(i)) {
-            add(&place, &mut places);
+            add(&place, &mut nodes);
         }
         // Leaves get the next slot from the left, a folder the middle of its children.
         let mut next = 0.0;
-        let roots: Vec<usize> = (0..places.len()).filter(|&k| places[k].parent.is_none()).collect();
-        fn lay(k: usize, places: &mut [MapNode], next: &mut f32) {
-            let kids = places[k].children.clone();
+        let roots: Vec<usize> = (0..nodes.len()).filter(|&k| nodes[k].parent.is_none()).collect();
+        fn lay(k: usize, nodes: &mut [MapNode], next: &mut f32) {
+            let kids = nodes[k].children.clone();
             if kids.is_empty() {
-                places[k].x = *next;
+                nodes[k].x = *next;
                 *next += 1.0;
                 return;
             }
             for &c in &kids {
-                lay(c, places, next);
+                lay(c, nodes, next);
             }
-            places[k].x = (places[kids[0]].x + places[kids[kids.len() - 1]].x) / 2.0;
+            nodes[k].x = (nodes[kids[0]].x + nodes[kids[kids.len() - 1]].x) / 2.0;
         }
         for r in roots {
-            lay(r, &mut places, &mut next);
+            lay(r, &mut nodes, &mut next);
         }
-        places
+        WorldMap { nodes }
     }
+}
 
+impl PlatHud {
     /// The world map over `a`.
     pub(super) fn paint_map(&mut self, a: Rect, vcx: &ViewRead<'_>, pt: &mut Painter, prefs: &Prefs) {
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
-        let places = self.places(vcx);
+        let places = WorldMap::of(&self.visited, vcx).nodes;
         let Plate { text, dim, .. } = prefs.plate;
         pt.text(
             v2(a.left() + tp::MAP_MARGIN, a.top() + tp::MAP_MARGIN),
