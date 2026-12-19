@@ -1,9 +1,9 @@
 //! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up enters the house in
-//! front, Shift runs): moving and jumping last while held, the other actions happen once per press. A
-//! letter no action is bound to starts type-ahead: the character warps to the first item whose name starts with
-//! what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt and unbound keys
-//! go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here as in
-//! every view. An open panel takes the keys first.
+//! front, Enter opens the file stood at, Shift runs): moving and jumping last while held, the other actions happen
+//! once per press. A letter no action is bound to starts type-ahead: the character warps to the first item whose
+//! name starts with what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt
+//! and unbound keys go on to the window, so its commands (F2 renames, Delete, Ctrl+C, …) work here as in every
+//! view. An open panel takes the keys first.
 
 use super::act::Act;
 use super::{Overlay, Plat};

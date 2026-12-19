@@ -1,6 +1,6 @@
 //! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front)
-//! and Shift always runs, whatever the bindings say.
+//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front),
+//! Enter opens the file stood at unless an action is bound to it, and Shift always runs.
 
 use filemar_core::keys::Key;
 use filemar_view::explore::keys::{ExploreAction, KeyBindings};
@@ -143,12 +143,13 @@ impl ExploreAction for Action {
         matches!(self, Action::Left | Action::Right | Action::Jump)
     }
 
-    /// The arrow keys move, Up enters the house in front.
+    /// The arrow keys move, Up enters the house in front, Enter opens the file stood at like Interact.
     fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowLeft => Some(Action::Left),
             Key::ArrowRight => Some(Action::Right),
             Key::ArrowUp => Some(Action::Enter),
+            Key::Enter => Some(Action::Interact),
             _ => None,
         }
     }

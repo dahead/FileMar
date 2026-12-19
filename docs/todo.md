@@ -174,11 +174,6 @@ dorthin. Bisher geht das nur mit einem Klick.
 Gewünscht am 2026-12-19: eine Taste, die die Bedienungstasten anzeigt. Bisher stehen sie nur beim Betreten der
 Ansicht oben im Bild und verschwinden, sobald sich die Figur einmal bewegt hat.
 
-## 36. Platformer-Ansicht: Enter öffnet die Datei an der Figur
-
-Gewünscht am 2026-12-19: Enter öffnet wie E die Datei, an der die Figur steht. Bisher geht Enter an das Fenster
-und öffnet die Auswahl.
-
 ## 37. Platformer-Ansicht: Dateien ergonomischer zeigen
 
 Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
