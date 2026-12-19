@@ -1,4 +1,5 @@
-//! The paintings' pictures: the thumbnails of image files from the shared icon cache, shrunk to the painting's
+//! The paintings' pictures: the thumbnails of image files on this computer (in the shown folder, in search results,
+//! the trash and tag views) from the shared icon cache, shrunk to the painting's
 //! canvas in the level's own pixels. A lookup never blocks: a missing thumbnail is requested from the cache's
 //! workers and the list is woken when it comes; until then the canvas shows its placeholder. Only a few arriving
 //! thumbnails are shrunk per frame (the rest in the next ones), so a folder full of photos streams in without a
@@ -12,7 +13,7 @@ use crate::theme as tp;
 use filemar_fs::tree::FileClass;
 use filemar_ui_base::color::{pixel, pixel_channels};
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_host::{Icon, LocalItem, ThumbStamp, with_icons};
+use filemar_view::view_host::{Icon, ThumbStamp, with_icons};
 use filemar_view::view_prefs::Thumbnails;
 use gpui::App;
 
@@ -34,8 +35,7 @@ impl Exhibits {
             self.thumbs.clear();
             self.thumbs_for = Some(stamp);
         }
-        let local = vcx.core.local_folder().is_some();
-        if !thumbnails.shown() || !local || vcx.status().in_search {
+        if !thumbnails.shown() {
             return false;
         }
         let wanted = draws.iter().any(|d| d.exhibit == PAINTING && !self.thumbs.contains_key(&d.item));
@@ -46,7 +46,9 @@ impl Exhibits {
             // Paintings show thumbnails at one size, also where only houses are in view: thumbnails made ahead start
             // there.
             icons.shows_thumbnails_at(tp::THUMB_PX, generation);
-            let Some(folder) = vcx.core.local_folder().filter(|_| wanted) else { return };
+            if !wanted {
+                return;
+            }
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.exhibit == PAINTING) {
                 if self.thumbs.contains_key(&d.item) {
@@ -57,10 +59,10 @@ impl Exhibits {
                     break;
                 }
                 let i = d.item;
-                let it = &vcx.core.listing()[i];
-                let name = vcx.core.listing().os_name(i);
-                let stamp = ThumbStamp::of(it);
-                let item = LocalItem::In(folder, name);
+                // Where the file lies on this computer: in the shown folder, below a search's root, in the trash or
+                // a tag view; a file on a server or inside an archive keeps its placeholder.
+                let Some(item) = vcx.local_item(i) else { continue };
+                let stamp = ThumbStamp::of(&vcx.core.listing()[i]);
                 if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, generation) {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;

@@ -196,8 +196,3 @@ die Spielfigur mit der Maus packen und an einer anderen Stelle absetzen (Schnell
 
 Gewünscht am 2026-12-19: Dateien, die auf ein Haus gezogen werden, landen in diesem Unterordner (bisher immer im
 gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere Tabs, Fenster und Programme.
-
-## 44. Platformer-Ansicht: Thumbnails in Suchergebnissen
-
-Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und Fernseher und Lautsprecher, sobald sie Bilder zeigen)
-ihre Bilder. Bisher bleiben sie dort leer.
