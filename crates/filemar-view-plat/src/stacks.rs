@@ -8,7 +8,7 @@
 use super::course::Course;
 use crate::model::Signer;
 use crate::model::{Entry, EntryKind, Level};
-use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows};
+use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SelectMode};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::{IndexStamp, ItemRef};
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -205,6 +205,18 @@ impl Exhibits {
             }
         }
         vcx.core.select().set_cursor(Some(item));
+    }
+
+    /// Shift+click on item `item`: the items in the list's order from the anchor (the item tagged last) to it, all
+    /// files of its stack with it; `mode` says whether they replace the selection or join it (Ctrl as well).
+    pub(crate) fn select_range(&self, vcx: &mut ViewMut<'_>, item: ItemIx, mode: SelectMode) {
+        let Some(row) = filemar_fs::listing::row_of(vcx.core.shown().view(), item) else { return };
+        let members = self.members(&vcx.read(), item);
+        let mut select = vcx.core.select();
+        select.range(row, mode);
+        for m in members {
+            select.set(m, true);
+        }
     }
 
     /// Whether every file of item `item` is selected (a stack's flag shows then).

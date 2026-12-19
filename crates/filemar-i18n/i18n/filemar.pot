@@ -3361,6 +3361,12 @@ msgstr ""
 msgid "plat.help_shift"
 msgstr ""
 
+msgid "plat.help_shift_click"
+msgstr ""
+
+msgid "plat.help_shift_click_keys"
+msgstr ""
+
 msgid "plat.high_contrast"
 msgstr ""
 

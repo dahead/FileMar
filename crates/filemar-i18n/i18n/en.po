@@ -3361,6 +3361,12 @@ msgstr "Ctrl+click"
 msgid "plat.help_shift"
 msgstr "Run faster · when dropping: move instead of copy"
 
+msgid "plat.help_shift_click"
+msgstr "Tag everything from the item tagged last to here"
+
+msgid "plat.help_shift_click_keys"
+msgstr "Shift+click"
+
 msgid "plat.high_contrast"
 msgstr "High-contrast labels"
 

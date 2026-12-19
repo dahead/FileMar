@@ -3361,6 +3361,12 @@ msgstr "Strg+Klick"
 msgid "plat.help_shift"
 msgstr "Schneller laufen · beim Ablegen: verschieben statt kopieren"
 
+msgid "plat.help_shift_click"
+msgstr "Alles vom zuletzt markierten Objekt bis hier markieren"
+
+msgid "plat.help_shift_click_keys"
+msgstr "Umschalt+Klick"
+
 msgid "plat.high_contrast"
 msgstr "Beschriftungen mit hohem Kontrast"
 

@@ -202,11 +202,6 @@ Bisher zeigt das Level keine Tags.
 Gewünscht am 2026-12-19: Dateien, die auf ein Haus gezogen werden, landen in diesem Unterordner (bisher immer im
 gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere Tabs, Fenster und Programme.
 
-## 42. Platformer-Ansicht: Bereich auswählen
-
-Gewünscht am 2026-12-19: Shift+Klick wählt alle Objekte vom zuletzt gewählten bis zum geklickten aus. Bisher gibt
-es nur Strg+Klick für einzelne Objekte.
-
 ## 44. Platformer-Ansicht: Thumbnails in Suchergebnissen
 
 Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und Fernseher und Lautsprecher, sobald sie Bilder zeigen)

@@ -1,6 +1,7 @@
 //! The mouse in the platformer view: a click on a file or a house makes the character run there by itself (jumping
-//! up steps and pedestals on its own), a double click also opens the file or enters the house, Ctrl+click tags it, a click on
-//! free ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
+//! up steps and pedestals on its own), a double click also opens the file or enters the house, Ctrl+click tags it,
+//! Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on free
+//! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
 //! well; the wheel scrolls an open list.
 
@@ -9,7 +10,7 @@ use super::auto::Arrival;
 use super::{Overlay, Plat, Stage};
 use crate::model::{GROUND, TERRACE, TILE_PX};
 use crate::theme as tp;
-use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemIx, SelectMode};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
@@ -78,6 +79,10 @@ impl ViewMouse for Plat {
             MouseButton::Left => {
                 self.screen.moved_once = true;
                 match hit {
+                    Some(item) if e.modifiers.shift => {
+                        let add = e.modifiers.control || e.modifiers.platform;
+                        self.exhibits.select_range(vcx, item, if add { SelectMode::Add } else { SelectMode::Replace });
+                    }
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.exhibits.toggle(vcx, item),
                     Some(item) if e.click_count >= 2 && self.course.focus_aims(&vcx.read(), item) => {
                         self.use_aimed(vcx, item);

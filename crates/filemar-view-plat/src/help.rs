@@ -1,5 +1,5 @@
 //! The key help over the level: every action with the keys that do it (the one bound to it and the fixed ones, the
-//! arrow keys and Enter), what Shift and Ctrl+click do, and below them the mouse and type-ahead, in two columns. The
+//! arrow keys and Enter), what Shift, Ctrl+click and Shift+click do, and below them the mouse and type-ahead, in two columns. The
 //! actions are named as on the settings' Keyboard shortcuts page, so the help always matches the bindings.
 
 use super::hud::PlatHud;
@@ -31,7 +31,7 @@ struct HelpRow {
     does: &'static str,
 }
 
-/// Every row of the help: the actions in the settings' order, then Shift and Ctrl+click.
+/// Every row of the help: the actions in the settings' order, then Shift, Ctrl+click and Shift+click.
 fn rows(prefs: &Prefs) -> Vec<HelpRow> {
     let bindings = &prefs.own.keys;
     let actions = Action::ALL.iter().map(|&a| HelpRow {
@@ -41,6 +41,7 @@ fn rows(prefs: &Prefs) -> Vec<HelpRow> {
     let extra = [
         HelpRow { keys: t("cmd.shift").to_owned(), does: t("plat.help_shift") },
         HelpRow { keys: t("plat.help_ctrl_click_keys").to_owned(), does: t("plat.help_ctrl_click") },
+        HelpRow { keys: t("plat.help_shift_click_keys").to_owned(), does: t("plat.help_shift_click") },
     ];
     actions.chain(extra).collect()
 }
