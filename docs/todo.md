@@ -158,7 +158,24 @@ den Mittelpunkt stellt.
 Gemeldet am 2026-12-19. Gewünscht war: Die Spielfigur lässt sich mit der Maus packen, ziehen und an anderer Stelle
 loslassen (Schnellreise). Das tut beim Nutzer nichts. (Strg+Mausrad zoomt inzwischen.)
 
-- **Figur ziehen:** Ursache noch nicht gefunden. Laut Code hebt ein Druck auf die Figur sie an, sie hängt am Zeiger
-  und landet beim Loslassen dort; beim Nutzer passiert das nicht.
+- **Figur ziehen:** Ursache noch nicht gefunden (Suche am 2026-12-19 abgebrochen). Laut Code hebt ein Druck auf die
+  Figur sie an, sie hängt am Zeiger und landet beim Loslassen dort; beim Nutzer passiert das nicht.
+- Geprüft und in Ordnung: Die Mausereignisse erreichen die Ansicht vor dem Datei-Ziehen der Liste (deren Lauscher
+  sitzen am Wurzelelement und kommen in der Bubble-Phase erst nach denen der Ansicht); die Trefferfläche um die Füße
+  rechnet mit derselben Kamera und Pixelgröße, mit der die Figur gemalt wird; nichts setzt das Anheben zurück.
+- Verdacht 1: Der Tooltip der Ansicht liegt als eigenes Element über der Zeichenfläche. Steht die Figur an der Datei,
+  über der der Zeiger ruht, kann sein Feld den Druck abfangen, so dass er die Ansicht nie erreicht.
+- Verdacht 2: Ohne gewählte Datei startet GPUI nach 2 Pixeln trotzdem ein leeres Datei-Ziehen (mit Badge und
+  Ablage in den gezeigten Ordner beim Loslassen); das stört die Figur laut Code nicht, ist aber unsauber.
 - Offen: ob schon das Mausrad ohne Strg zoomen soll (im Level hat es sonst nichts zu tun, außer eine offene Liste zu
   rollen).
+
+## 47. Bug: Platformer-Ansicht, Zoom ruckelt und die Figur bleibt nicht in der Mitte
+
+Gemeldet am 2026-12-19. Der Zoom (Strg+Mausrad) ist schlecht eingebunden: Er ruckelt, ist sehr langsam, und die
+Spielfigur bleibt dabei nicht in der Mitte des Bildes.
+
+- Bekannt aus dem Code: Jeder Schritt ändert die Pixelgröße um ein ganzes Vielfaches der Bildschirmpixel, ohne
+  Übergang; die Kamera folgt der Figur danach weich nach, statt sie im neuen Maßstab gleich in die Mitte zu nehmen.
+  Die Leiste zählt Mausrad-Rasten, so dass kleine Touchpad-Bewegungen erst nach einer ganzen Raste wirken.
+- Offen: Ursache für die Langsamkeit (jeder Schritt baut die Zeichenfläche in neuer Größe neu auf).
