@@ -2,7 +2,7 @@
 //! ends), interacting (E opens the file stood at, an archive is looked into, a stack fans out; ↑ enters the house
 //! in front, a house with bars tells why it is locked; both take the ways at the ends), tagging (the tag key, or a
 //! jump straight up rings the bell over a file while the bells are shown: the item joins or leaves the selection,
-//! nothing else happens to it),
+//! nothing else happens to it; held down, the tag key brushes the same state onto every item the character comes to),
 //! picking files up and dropping or throwing them away, the panels, the context menu and leaving the view. Keys,
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
@@ -10,7 +10,7 @@
 use super::auto::Arrival;
 use super::camera::Transition;
 use super::hud::Rang;
-use super::player::PoseKind;
+use super::player::{Brush, PoseKind};
 use super::{LevelEnd, Overlay, Plat, Then};
 use crate::model::{Action, Exhibit, Facing, HouseKind};
 use crate::model::{FILE_W, GROUND, WAY_REACH, WAY_UP_X};
@@ -76,8 +76,13 @@ impl Plat {
                     Some(item) => {
                         self.exhibits.toggle(vcx, item);
                         self.player.pose(PoseKind::Tag);
+                        // Held down, the key goes on tagging (or untagging) what the character comes to.
+                        self.player.brush = Some(Brush::after(self.exhibits.all_selected(&vcx.read(), item)));
                     }
-                    None => self.screen.toast(vcx, t("plat.nothing_to_tag").to_owned()),
+                    None => {
+                        self.player.brush = Some(Brush::Tags);
+                        self.screen.toast(vcx, t("plat.nothing_to_tag").to_owned());
+                    }
                 }
                 vcx.notify();
             }
@@ -231,6 +236,9 @@ impl Plat {
         if (at, house) != (self.course.at, self.course.house) {
             (self.course.at, self.course.house) = (at, house);
             if let Some(item) = self.course.focus_item(&vcx.read()) {
+                if let Some(brush) = self.player.brush {
+                    self.exhibits.set_all(vcx, item, brush.tags());
+                }
                 vcx.core.select().set_cursor(Some(item));
             }
         }

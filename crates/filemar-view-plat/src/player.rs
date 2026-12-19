@@ -30,6 +30,28 @@ pub(crate) struct Pose {
     pub(crate) since: f64,
 }
 
+/// The tag key held down: every item the character comes to takes the state the first one got (tagged or not).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Brush {
+    Tags,
+    Untags,
+}
+
+impl Brush {
+    /// The brush whose first item ended up `tagged`.
+    pub(crate) fn after(tagged: bool) -> Brush {
+        if tagged { Brush::Tags } else { Brush::Untags }
+    }
+
+    /// Whether the items it reaches end up tagged.
+    pub(crate) fn tags(self) -> bool {
+        match self {
+            Brush::Tags => true,
+            Brush::Untags => false,
+        }
+    }
+}
+
 /// The character picked up with the mouse: where the pointer holds it (window coordinates). It hangs there until the
 /// button goes up and is put down on the floor below that spot.
 pub(crate) struct Lifted {
@@ -45,7 +67,7 @@ struct Typed {
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
 /// last step (jump, drop), whether it runs, when the last frame moved something (`None`: standing still), the
 /// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last,
-/// type-ahead, and whether the mouse holds it.
+/// type-ahead, whether the mouse holds it, and the brush of the tag key held down.
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,
@@ -58,6 +80,7 @@ pub(crate) struct PlayerControl {
     pub(crate) pose: Option<Pose>,
     typed: Option<Typed>,
     pub(crate) lifted: Option<Lifted>,
+    pub(crate) brush: Option<Brush>,
 }
 
 impl PlayerControl {
@@ -65,6 +88,7 @@ impl PlayerControl {
     pub(crate) fn release_keys(&mut self) {
         self.held.clear();
         self.pressed.clear();
+        self.brush = None;
     }
 
     /// The key of held action `a` went down (`repeat`: the key's auto-repeat).
@@ -76,12 +100,12 @@ impl PlayerControl {
         self.last = None;
     }
 
-    /// A key went up: a held action it is bound to ends.
+    /// A key went up: a held action it is bound to ends, the tag key's brush too.
     pub(crate) fn key_released(&mut self, ks: &Keystroke, prefs: &Prefs) {
-        if let Some(action) = Key::of(ks).and_then(|key| prefs.own.keys.action(key))
-            && action.held()
-        {
-            self.held.remove(action);
+        match Key::of(ks).and_then(|key| prefs.own.keys.action(key)) {
+            Some(Action::Tag) => self.brush = None,
+            Some(action) if action.held() => self.held.remove(action),
+            _ => {}
         }
     }
 

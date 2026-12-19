@@ -207,6 +207,15 @@ impl Exhibits {
         vcx.core.select().set_cursor(Some(item));
     }
 
+    /// Puts all files of item `item` (a stack's) into the selection (`on`) or takes them out.
+    pub(crate) fn set_all(&self, vcx: &mut ViewMut<'_>, item: ItemIx, on: bool) {
+        let members = self.members(&vcx.read(), item);
+        let mut select = vcx.core.select();
+        for m in members {
+            select.set(m, on);
+        }
+    }
+
     /// Shift+click on item `item`: the items in the list's order from the anchor (the item tagged last) to it, all
     /// files of its stack with it; `mode` says whether they replace the selection or join it (Ctrl as well).
     pub(crate) fn select_range(&self, vcx: &mut ViewMut<'_>, item: ItemIx, mode: SelectMode) {
