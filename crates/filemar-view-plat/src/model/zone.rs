@@ -1,5 +1,5 @@
-//! The zones of a level: which group a file belongs to, each group a stretch of the level with its own ground and a
-//! banner with its name on the back wall. While the list is grouped ("Group by") the zones are its groups; otherwise
+//! The zones of a level: which group a file belongs to, each group a stretch of the level with its own ground and
+//! background and a banner with its name on the back wall. While the list is grouped ("Group by") the zones are its groups; otherwise
 //! they follow the tab's sort key: sorted by name the first letters, by a date the years, by type the extensions, by
 //! size the size classes of "Group by" (Tiny up to 16 KB, Small up to 1 MB, …); folders form a group of their own
 //! wherever the sort puts them together.

@@ -1,14 +1,13 @@
-//! A level: the items of (a part of) a folder laid out from left to right in the list's order. Units are tiles
-//! (16 pixels), `y` grows downwards. Two tracks share the x axis. In front, every file (or stack of related files)
-//! has a narrow slot on the level's flat ground, side by side without gaps, and the whole slot is where the
-//! character stands at it; the files of one group ([`zone`](super::zone)) form a zone, which differs from its
-//! neighbors by its ground's color and pattern and the banner on the back wall, never by height or a gap. Behind,
-//! the subfolders are narrow houses on a low terrace, each at the
-//! place its sort position has among the files (a folder sorted among the "P" files stands behind them), pushed
-//! right only by the house before it, so folders sorted first form a row of their own along the level's start
-//! while the files start there as well. Hidden files lie in a secret area (a darker alcove). The left end holds the
-//! way up to the parent folder (or back to the previous part), the right end the way on (the next part or the next
-//! folder beside this one).
+//! A level: the items of (a part of) a folder laid out from left to right in the list's order. Units are tiles (16
+//! pixels), `y` grows downwards. Two tracks share the x axis. In front, every file (or stack of related files) has a
+//! narrow slot on the level's flat ground, side by side without gaps, and the whole slot is where the character stands
+//! at it; the files of one group ([`zone`](super::zone)) form a zone, which differs from its neighbors by its ground's
+//! color and pattern, its background and the banner on the back wall, never by height or a gap. Behind, the subfolders
+//! are narrow houses on a low terrace, each at the place its sort position has among the files (a folder sorted among
+//! the "P" files stands behind them), pushed right only by the house before it, so folders sorted first form a row of
+//! their own along the level's start while the files start there as well. Hidden files lie in a secret area (a darker
+//! alcove). The left end holds the way up to the parent folder (or back to the previous part), the right end the way on
+//! (the next part or the next folder beside this one).
 
 use super::body::Facing;
 use super::house::{HOUSE_W, House};
@@ -109,6 +108,9 @@ pub(crate) struct ObjectIx(usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HouseIx(usize);
 
+/// The most of a zone's width a neighbor's look reaches into it.
+const MIX_SHARE: f32 = 0.25;
+
 /// The place of a zone in a level, from the left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct ZoneIx(usize);
@@ -118,6 +120,16 @@ impl ZoneIx {
     pub(crate) fn place(self) -> usize {
         self.0
     }
+}
+
+/// How the zones meet at a place of the level: the zone it lies in, the nearer neighbor, and how much of the
+/// neighbor's look shows there (0 deep inside the zone, rising to one half right at the border, so both sides of a
+/// border agree).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ZoneMix {
+    pub zone: ZoneIx,
+    pub other: ZoneIx,
+    pub share: f32,
 }
 
 /// What an entry is placed as.
@@ -293,6 +305,32 @@ impl Level {
     /// The zone at `x`.
     pub(crate) fn zone_at(&self, x: f32) -> ZoneIx {
         ZoneIx(self.zones.partition_point(|z| z.x0 <= x).saturating_sub(1))
+    }
+
+    /// How the zones meet at `x`, a neighbor's look reaching `reach` tiles into a zone from their border, but no
+    /// further than [`MIX_SHARE`] of the narrower zone's width, so a narrow zone keeps a look of its own.
+    pub(crate) fn zone_mix(&self, x: f32, reach: f32) -> ZoneMix {
+        let zone = self.zone_at(x);
+        let k = zone.0;
+        let after = self.zones.get(k + 1).map(|z| (ZoneIx(k + 1), z.x0 - x));
+        let before = k.checked_sub(1).map(|b| (ZoneIx(b), x - self.zones[k].x0));
+        let nearer = match (before, after) {
+            (Some(b), Some(a)) => Some(if a.1 < b.1 { a } else { b }),
+            (b, a) => b.or(a),
+        };
+        let Some((other, gap)) = nearer else { return ZoneMix { zone, other: zone, share: 0.0 } };
+        let reach = reach.min(MIX_SHARE * self.zone_width(zone).min(self.zone_width(other)));
+        if gap < reach {
+            ZoneMix { zone, other, share: 0.5 * (1.0 - gap / reach) }
+        } else {
+            ZoneMix { zone, other: zone, share: 0.0 }
+        }
+    }
+
+    /// How wide `zone` is (tiles).
+    fn zone_width(&self, zone: ZoneIx) -> f32 {
+        let end = self.zones.get(zone.0 + 1).map_or(self.width, |z| z.x0);
+        end - self.zones[zone.0].x0
     }
 
     /// The zones from the left, each with where it ends.
