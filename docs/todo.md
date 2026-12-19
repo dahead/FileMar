@@ -207,11 +207,6 @@ gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere
 Gewünscht am 2026-12-19: Shift+Klick wählt alle Objekte vom zuletzt gewählten bis zum geklickten aus. Bisher gibt
 es nur Strg+Klick für einzelne Objekte.
 
-## 43. Platformer-Ansicht: endgültig löschen
-
-Gewünscht am 2026-12-19: Shift+Entf löscht endgültig, wie in den anderen Ansichten. Bisher wirft die Ansicht
-immer in den Papierkorb.
-
 ## 44. Platformer-Ansicht: Thumbnails in Suchergebnissen
 
 Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und Fernseher und Lautsprecher, sobald sie Bilder zeigen)

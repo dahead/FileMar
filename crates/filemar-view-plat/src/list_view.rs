@@ -4,11 +4,11 @@ use super::act::Act;
 use super::{Overlay, Plat};
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::Row;
-use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
+use filemar_fs::path::{Item, ItemPath};
 use filemar_fs::transfer::TransferMode;
 use filemar_ui_base::geom::V2;
-use filemar_view::item_targets::{ItemOp, OpUse, Targets};
+use filemar_view::item_targets::{DeleteMode, ItemOp, OpUse, Targets};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -232,14 +232,28 @@ impl ViewRename for Plat {
 }
 
 impl ItemTargets for Plat {
-    /// The platformer only ever throws away into the trash, asking first for many files (also for a permanent
-    /// delete).
+    /// With nothing selected, the window's item commands act on the highlighted target: the file the character
+    /// stands at (all files of its stack), else the house in front.
+    fn picks(&self) -> bool {
+        self.course.at.is_some() || self.course.house.is_some()
+    }
+
+    fn picked(&self, vcx: &ViewRead<'_>) -> Vec<Item> {
+        let Some(item) = self.course.focus_item(vcx) else { return Vec::new() };
+        let members = self.exhibits.members(vcx, item);
+        let item_of = |i| Some(Item::new(vcx.item_location(i)?.to_path_buf(), vcx.core.listing().item(i).kind()));
+        members.into_iter().filter_map(item_of).collect()
+    }
+
+    /// Delete throws away the platformer's way (the backpack's files, else the selection or the highlighted target,
+    /// asking first for many files); Shift+Delete leaves the permanent delete, with its question, to the window.
     fn run_op(&mut self, vcx: &mut ViewMut<'_>, op: ItemOp, _: &Targets, cx: &mut App) -> OpUse {
         match op {
-            ItemOp::Delete(_) => {
+            ItemOp::Delete(DeleteMode::Trash) => {
                 self.act(vcx, Act::Discard, cx);
                 OpUse::Handled
             }
+            ItemOp::Delete(DeleteMode::Permanent) => OpUse::Unhandled,
         }
     }
 }
