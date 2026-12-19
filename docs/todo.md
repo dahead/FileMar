@@ -158,5 +158,8 @@ den Mittelpunkt stellt.
 Gewünscht am 2026-12-19: eine Taste in der Platformer-Ansicht, die die Glocken über den Dateien aus- und wieder
 einblendet.
 
-- Offen: ob ausgeblendete Glocken auch nicht mehr läuten (ein Sprung über einer Datei ändert dann die Auswahl
-  nicht), welche Taste das standardmäßig ist und ob der Zustand in den Einstellungen der Ansicht gespeichert wird.
+- Entschieden am 2026-12-19: ausgeblendete Glocken läuten nicht, ein Sprung nach oben ändert dann die Auswahl
+  nicht (die Tag-Taste F und Strg+Klick wirken weiter). Beim Öffnen der Ansicht sind die Glocken aus; der Zustand
+  wird nicht gespeichert.
+- Die Taste ist eine Aktion der Tastenbelegung wie die übrigen, umbelegbar, standardmäßig R (nahe an WASD und frei;
+  Tab öffnet schon die Weltkarte, Strg ist nur Umschalttaste und als Belegung nicht möglich).
