@@ -177,5 +177,5 @@ Spielfigur bleibt dabei nicht in der Mitte des Bildes.
 
 - Bekannt aus dem Code: Jeder Schritt ändert die Pixelgröße um ein ganzes Vielfaches der Bildschirmpixel, ohne
   Übergang; die Kamera folgt der Figur danach weich nach, statt sie im neuen Maßstab gleich in die Mitte zu nehmen.
-  Die Leiste zählt Mausrad-Rasten, so dass kleine Touchpad-Bewegungen erst nach einer ganzen Raste wirken.
+  Die Liste zählt Mausrad-Rasten, so dass kleine Touchpad-Bewegungen erst nach einer ganzen Raste wirken.
 - Offen: Ursache für die Langsamkeit (jeder Schritt baut die Zeichenfläche in neuer Größe neu auf).
