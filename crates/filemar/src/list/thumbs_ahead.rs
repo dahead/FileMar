@@ -1,12 +1,13 @@
 //! Thumbnails made ahead: with the setting on, a list that shows thumbnails has those of all its files made, not
-//! only of the ones in view, so they are there when the user scrolls to them. The list only names its files after
-//! each paint; the icon cache knows the sizes its view asked at and what is made already. While some are still
+//! only of the ones in view, so they are there when the user scrolls to them; files that come later, or are
+//! written again, too. The list only names its files after each paint; the icon cache knows the sizes its view
+//! asked at and which files are sent to be made already. While some are still
 //! being made, the list looks at how far they are a few times a second ([`AheadWatch`]) for its status bar text.
 
 use super::FileList;
 use super::list_info::list_info;
 use crate::app_state::settings_store::SettingsStore;
-use crate::icons::{AheadProgress, Icons};
+use crate::icons::{AheadFile, AheadProgress, Icons, ShownFiles};
 use filemar_i18n::tf;
 use filemar_view::icon::ThumbStamp;
 use gpui::{App, BorrowAppContext as _, Context};
@@ -51,13 +52,16 @@ impl FileList {
         let Some(generation) = self.core.content().icon_id() else { return };
         let prefs = &SettingsStore::read(cx).list;
         let on = prefs.show_thumbnails && prefs.thumbnails_ahead;
+        let shown = ShownFiles::new(self.core.content().listing_stamp(), self.core.shown().version());
         cx.update_global::<Icons, _>(|icons, _| {
-            icons.thumbnails_ahead(generation, on, || {
+            icons.thumbnails_ahead(generation, on, shown, || {
                 let info = list_info!(self);
                 let listing = self.core.listing();
                 let shown = self.core.shown().view().iter();
-                let files = shown.filter(|&&i| ThumbStamp::for_thumbnail(&listing[i]).is_some());
-                files.filter_map(|&i| Some(info.local_item(&self.core, i)?.path())).collect()
+                let files = shown.filter_map(|&i| Some((i, ThumbStamp::for_thumbnail(&listing[i])?)));
+                files
+                    .filter_map(|(i, stamp)| Some(AheadFile::new(info.local_item(&self.core, i)?.path(), stamp)))
+                    .collect()
             });
         });
         self.watch_ahead(cx);

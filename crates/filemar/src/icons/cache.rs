@@ -2,14 +2,13 @@
 //! program, type name), each answered from the images ([`Images`]) or asked of the worker pool ([`Pool`]), and the
 //! lists and windows to notify when results arrive.
 
-use super::ahead::AheadRuns;
+use super::ahead::{AheadFile, AheadRuns, ShownFiles};
 use super::images::{Found, Icon, Images};
 use super::key::{CacheKey, KeyKind};
 use super::pool::Pool;
 use super::worker::{self, AheadProgress, Job, Output, Request, Scope};
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
-use filemar_fs::path::LocalPath;
 use filemar_platform::PlaceIcon;
 use filemar_ui_base::anim;
 use filemar_view::icon::{Arrival, IconGeneration, ItemAt, LocalItem, ThumbStamp};
@@ -117,25 +116,24 @@ impl Icons {
     }
 
     /// The view of `generation` has painted. `on`: whether the thumbnails of all its files are to be made ahead,
-    /// behind the ones in view – at the sizes the view asked thumbnails at; `files` gives the files, in the order
-    /// the view shows them, and is called only when there is something to start. With `on` off, and at a size the
-    /// view no longer shows, what still waits is dropped.
+    /// behind the ones in view – at the sizes the view asked thumbnails at; `shown` and `files` give the files, in
+    /// the order the view shows them (`files` is called only when there is something to make): at a new size all of
+    /// them are made, else those that came or changed since. With `on` off, and at a size the view no longer shows,
+    /// what still waits is dropped.
     pub(crate) fn thumbnails_ahead(
         &mut self,
         generation: IconGeneration,
         on: bool,
-        files: impl FnOnce() -> Vec<LocalPath>,
+        shown: ShownFiles,
+        files: impl FnOnce() -> Vec<AheadFile>,
     ) {
-        let step = self.ahead.step(generation, on);
+        let step = self.ahead.step(generation, on, shown, files);
         for px in step.stop {
             self.pool.drop_ahead(generation, Some(px));
         }
-        let Some((&last, rest)) = step.start.split_last() else { return };
-        let files = files();
-        for &px in rest {
-            self.pool.make_ahead(generation, px, files.iter().cloned());
+        for batch in step.make {
+            self.pool.make_ahead(generation, batch.px, batch.files);
         }
-        self.pool.make_ahead(generation, last, files);
     }
 
     /// How far the thumbnails of `generation` made ahead are; `None` while none are waiting or being made.
