@@ -208,6 +208,8 @@ pub(crate) struct Plat {
     screen: hud::PlatHud,
     paint: paint::PlatCanvas,
     watch: live::FolderWatch,
+    /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
+    hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
     /// The settings as the view reads them, from the last `settings_changed`.
     prefs: prefs::Prefs,
 }

@@ -3,7 +3,7 @@
 //! Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on free
 //! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
-//! well; the wheel scrolls an open list.
+//! well; the wheel scrolls an open list. Resting over an item shows its tooltip.
 
 use super::act::Act;
 use super::auto::Arrival;
@@ -14,36 +14,50 @@ use filemar_fs::listing::{ItemIx, SelectMode};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::view_cx::ViewEvent;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_mouse::{PressTo, ViewMouse};
+use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use gpui::App;
-use gpui::{MouseButton, MouseDownEvent, ScrollDelta, ScrollEvent, Window};
+use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, ScrollDelta, ScrollEvent, Window};
 
 const T: f32 = TILE_PX as f32;
+
+/// An item drawn under the pointer and where it is drawn (level pixels).
+#[derive(Clone, Copy)]
+pub(crate) struct ItemHit {
+    pub(crate) item: ItemIx,
+    pub(crate) rect: Rect,
+}
 
 impl Stage<'_> {
     /// The item drawn under window position `p`: a file in front, else a house behind.
     pub(crate) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemIx> {
+        self.item_hit(vcx, p).map(|hit| hit.item)
+    }
+
+    /// The item drawn under window position `p` and where: a file in front, else a house behind.
+    pub(crate) fn item_hit(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemHit> {
         let l = self.course.level_items(vcx)?;
-        if let Some(o) = self.object_under(vcx, p) {
-            return Some(o.item);
+        if let Some(hit) = self.object_under(vcx, p) {
+            return Some(hit);
         }
         let q = self.level_point(p);
         let x = q.x / T;
         let h = l.house(l.house_at(x)?)?;
         let base = GROUND - TERRACE;
         let top = base - crate::model::house_height(self.watch.count(vcx, h.item));
-        (q.y >= top * T && q.y <= base * T).then_some(h.item)
+        let rect = Rect::from_min_max(v2(h.x0 * T, top * T), v2(h.x1 * T, base * T));
+        rect.contains(q).then_some(ItemHit { item: h.item, rect })
     }
 
     /// The object drawn under window position `p`.
-    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<&crate::model::Object> {
+    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemHit> {
         let q = self.level_point(p);
         let slack = 3.0;
-        self.course.level.objects.iter().find(|o| {
+        self.course.level.objects.iter().find_map(|o| {
             let (x, y) = (o.x * T, o.y * T);
             let h = self.exhibit(vcx, o.item).height();
             let half = h / 2.0;
-            Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack)).contains(q)
+            let rect = Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack));
+            rect.contains(q).then_some(ItemHit { item: o.item, rect })
         })
     }
 }
@@ -113,6 +127,18 @@ impl ViewMouse for Plat {
             _ => {}
         }
         vcx.notify();
+    }
+
+    /// The pointer moved: a frame follows while it is over an item or just left one, so the tooltip shows once it
+    /// rests and goes with it.
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
+        let p = V2::from_point(e.position);
+        vcx.core.pointer_mut().pos = p;
+        let hovered = if over { stage!(self).item_under(&vcx.read(), p) } else { None };
+        if hovered != self.hover.hovered() || hovered.is_some() {
+            vcx.notify();
+        }
+        None
     }
 
     /// The wheel scrolls an open panel.

@@ -21,7 +21,7 @@ const T: f32 = TILE_PX as f32;
 
 impl Stage<'_> {
     /// Type, size or entry count, and date of item `item`, joined by dots.
-    fn detail(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
+    pub(crate) fn detail(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
         let it = vcx.core.listing().item(item);
         let mut detail = String::new();
         filemar_view::rows::type_fallback(&vcx.core.listing().file_type(item), &mut detail);

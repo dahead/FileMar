@@ -206,8 +206,3 @@ gezeigten Ordner), und Dateien lassen sich aus dem Level herausziehen, in andere
 
 Gewünscht am 2026-12-19: Auch in Suchergebnissen zeigen die Gemälde (und Fernseher und Lautsprecher, sobald sie Bilder zeigen)
 ihre Bilder. Bisher bleiben sie dort leer.
-
-## 45. Platformer-Ansicht: Tooltips unter der Maus
-
-Gewünscht am 2026-12-19: Fährt die Maus über eine Datei oder ein Haus, erscheint der Tooltip wie in den anderen
-Ansichten. Bisher zeigt nur die Blase am Ziel der Figur Infos.

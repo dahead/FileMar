@@ -7,17 +7,17 @@ use filemar_fs::listing::Row;
 use filemar_fs::path::Place;
 use filemar_fs::path::{Item, ItemPath};
 use filemar_fs::transfer::TransferMode;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::item_targets::{DeleteMode, ItemOp, OpUse, Targets};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts::{Finder, Source};
-use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt};
+use filemar_view::view_roles::{DragOver, FrameInfo, KeyUse, ListChange, RenameAt, TIP_SEPARATOR, TipId, ViewTip};
 use filemar_view::view_roles::{
     ItemTargets, ViewCommands, ViewDrop, ViewKeys, ViewLife, ViewPaint, ViewQueries, ViewRename,
 };
-use gpui::App;
+use gpui::{App, SharedString};
 use gpui::{Bounds, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
 
 impl ViewPaint for Plat {
@@ -32,11 +32,22 @@ impl ViewPaint for Plat {
         vcx: &mut ViewMut<'_>,
         b: Bounds<Pixels>,
         f: FrameInfo,
-        _: Hitbox,
+        hitbox: Hitbox,
         w: &mut Window,
         cx: &mut App,
     ) {
         self.paint_frame(vcx, (b, f.now, f.more), w, cx);
+        // The item under the pointer, while nothing lies over the level and no door is passed.
+        let free =
+            hitbox.is_hovered(w) && matches!(self.screen.overlay, Overlay::None) && self.camera.transition.is_none();
+        let pointer = V2::from_point(w.mouse_position());
+        let hit = if free { stage!(self).item_hit(&vcx.read(), pointer) } else { None };
+        let tip = hit.map(|hit| {
+            let stage = stage!(self);
+            let (min, max) = (hit.rect.min, hit.rect.max);
+            (Rect::from_min_max(stage.screen_at(min.x, min.y), stage.screen_at(max.x, max.y)), hit.item)
+        });
+        self.hover.set(hit.map(|hit| hit.item), tip);
     }
 }
 
@@ -222,6 +233,15 @@ impl ViewQueries for Plat {
 
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
         Some(stage!(self).player_screen().to_point())
+    }
+
+    /// The item under the pointer: its name, type, size or entry count, and date. None once the level was built
+    /// for other items than the list shows now (the item's index belongs to the old ones).
+    fn tip(&self, vcx: &ViewRead<'_>) -> Option<ViewTip> {
+        let current = vcx.core.mode() == crate::MODE && self.course.level_items(vcx).is_some();
+        let (rect, item) = self.hover.tip().filter(|_| current)?;
+        let text = format!("{}{TIP_SEPARATOR}{}", vcx.display_name(item), stage!(self).detail(vcx, item));
+        Some(ViewTip { rect, id: TipId::new(crate::ID, u64::from(item.as_u32())), text: SharedString::from(text) })
     }
 }
 
