@@ -1,16 +1,16 @@
-//! The crisp text over the level, at the screen's own resolution: names over the files and over the houses' roofs
-//! (cut to the house's width), the signposts' groups on their boards, the signs of the ways at both ends, and notes
-//! for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any background.
+//! The crisp text over the level, at the screen's own resolution: the signposts' groups on their boards, the signs of
+//! the ways at both ends, the stacks' counts, and notes for a folder still loading, unreadable or empty. Text sits on
+//! a plate so it reads on any background. Names show only at the target (the info bubble) and under the pointer (the
+//! tooltip), so the level stays calm.
 
 use super::Stage;
 use super::prefs::Prefs;
-use crate::model::HOUSE_W;
 use crate::model::Sign;
-use crate::model::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
+use crate::model::{GROUND, TILE_PX, WAY_UP_X};
 use crate::theme as tp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
-use filemar_ui_base::geom::{Rect, v2};
+use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::place_label::PlaceLabel;
 use filemar_ui_base::text::{Painter, Size};
 use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
@@ -63,11 +63,10 @@ impl Stage<'_> {
 
     /// The names over the files and houses, the signposts' groups, the ways' signs and the level's note.
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let Plate { fill, text, dim } = self.prefs.plate;
+        let fill = self.prefs.plate.fill;
         let a = self.paint.area;
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
-        let slot = 3.0 * T * self.paint.px - 6.0;
         let ground = GROUND * T;
         let course = self.course;
         // The ways at both ends.
@@ -109,61 +108,24 @@ impl Stage<'_> {
             let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.paint.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        for (k, o) in course.level.objects_by_ix() {
-            if !visible(o.x * T) || course.at == Some(k) {
-                continue;
-            }
-            let top = self.exhibit(vcx, o.item).height();
-            let at = self.screen_at(o.x * T, o.y * T - top - 3.0);
-            let color = if o.hidden { dim } else { text };
-            let r = paint_plate(
-                pt,
-                at,
-                &[PlateLine::new(vcx.display_name(o.item), Size::Small, color)],
-                fill,
-                PlateSide::Above,
-                slot,
-            );
-            if o.count > 1 {
-                paint_badge(vcx, pt, r, o.count);
-            }
+        // Names show only at the target (in the info bubble) and under the pointer (its tooltip); a stack's count
+        // stands at its top left corner.
+        for o in course.level.objects.iter().filter(|o| o.count > 1 && visible(o.x * T)) {
+            let half = self.exhibit(vcx, o.item).height() / 2.0;
+            let corner = self.screen_at(o.x * T - half, o.y * T - 2.0 * half);
+            paint_badge(vcx, pt, corner, o.count);
         }
-        self.paint_house_labels(vcx, pt);
         paint_note(vcx, pt, a, self.prefs);
-    }
-
-    /// The houses' names over their roofs, cut to the house's width; the house in front shows its whole name in the
-    /// info bubble instead.
-    fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
-        let Plate { fill, text, dim } = self.prefs.plate;
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
-        let room = HOUSE_W * T * self.paint.px - 2.0;
-        for (k, h) in self.course.level.houses_by_ix() {
-            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.course.house == Some(k) {
-                continue;
-            }
-            let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
-            let at = self.screen_at(h.x * T, top * T - 2.0);
-            let color = if h.hidden { dim } else { text };
-            paint_plate(
-                pt,
-                at,
-                &[PlateLine::new(vcx.display_name(h.item), Size::Small, color)],
-                fill,
-                PlateSide::Above,
-                room,
-            );
-        }
     }
 }
 
-/// A stack's count badge at the top right of its label plate `r`.
-fn paint_badge(vcx: &ViewRead<'_>, pt: &mut Painter, r: Rect, count: u32) {
+/// A stack's count badge centered on the top left corner `corner` of its object.
+fn paint_badge(vcx: &ViewRead<'_>, pt: &mut Painter, corner: V2, count: u32) {
     let text = format!("×{count}");
     let line = pt.shape(&text, Size::Small, tp::WHITE);
     let w = f32::from(line.width()) + tp::PLATE_PAD * 2.0;
     let h = pt.line_height(Size::Small);
-    let b = Rect::from_min_size(v2(r.right() - w * 0.5, r.top() - h * 0.6), v2(w, h));
+    let b = Rect::from_center_size(corner, v2(w, h));
     pt.rect(b, h / 2.0, vcx.core.palette().accent);
     pt.line(&line, b.left() + tp::PLATE_PAD, b.center().y, Size::Small);
 }

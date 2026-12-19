@@ -178,8 +178,6 @@ Gewünscht am 2026-12-19, die Kritik des Nutzers an der heutigen Darstellung:
     am Objekt selbst (Leuchten oder Fahne).
   - Bilder in allen Objekten: der Fernseher zeigt das Thumbnail des Videos, der Lautsprecher das Cover.
 - Bauplan in Phasen (2026-12-19), jede ein eigener Commit:
-  1. Namen nur beim Ziel: die Namensschilder über Dateien und Häusern entfallen; die Blase am Ziel und der
-     Tooltip unter der Maus nennen den Namen.
   2. Bilder in allen Objekten: der Fernseher zeigt das Thumbnail des Videos, der Lautsprecher das Cover.
   3. Schneller zum Ziel: Strg+←/→ lässt die Figur zur nächsten/vorigen Datei sausen; das Ziel fasst großzügiger.
   4. Auswählen im Laufen: F gehalten markiert alles, woran die Figur vorbeiläuft.
