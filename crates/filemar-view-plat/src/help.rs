@@ -31,7 +31,7 @@ struct HelpRow {
     does: &'static str,
 }
 
-/// Every row of the help: the actions in the settings' order, then Shift, Ctrl+click and Shift+click.
+/// Every row of the help: the actions in the settings' order, then Shift, Ctrl+click, Shift+click and Ctrl+arrows.
 fn rows(prefs: &Prefs) -> Vec<HelpRow> {
     let bindings = &prefs.own.keys;
     let actions = Action::ALL.iter().map(|&a| HelpRow {
@@ -42,6 +42,7 @@ fn rows(prefs: &Prefs) -> Vec<HelpRow> {
         HelpRow { keys: t("cmd.shift").to_owned(), does: t("plat.help_shift") },
         HelpRow { keys: t("plat.help_ctrl_click_keys").to_owned(), does: t("plat.help_ctrl_click") },
         HelpRow { keys: t("plat.help_shift_click_keys").to_owned(), does: t("plat.help_shift_click") },
+        HelpRow { keys: format!("{0}+← / {0}+→", t("cmd.ctrl")), does: t("plat.help_dash") },
     ];
     actions.chain(extra).collect()
 }

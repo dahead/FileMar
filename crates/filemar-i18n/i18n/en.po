@@ -3358,6 +3358,9 @@ msgstr "Tag the item"
 msgid "plat.help_ctrl_click_keys"
 msgstr "Ctrl+click"
 
+msgid "plat.help_dash"
+msgstr "Run to the previous or next file"
+
 msgid "plat.help_shift"
 msgstr "Run faster · when dropping: move instead of copy"
 

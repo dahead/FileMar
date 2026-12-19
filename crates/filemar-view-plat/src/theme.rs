@@ -113,5 +113,9 @@ pub(crate) const LIFT_HANG: f32 = 0.6;
 pub(crate) const LIFT_REACH_X: f32 = 0.7;
 pub(crate) const LIFT_REACH_UP: f32 = 1.4;
 
+/// How far beyond the character (or the end of its run) the next file for Ctrl+← and Ctrl+→ must stand (tiles), so
+/// the file it stands at is not the next one.
+pub(crate) const DASH_GAP: f32 = 0.5;
+
 /// How strongly the beam over a match of the filter's search tints what lies behind it, at its foot and middle.
 pub(crate) const BEAM_ALPHA: f32 = 0.55;

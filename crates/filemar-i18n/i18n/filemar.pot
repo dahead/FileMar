@@ -3358,6 +3358,9 @@ msgstr ""
 msgid "plat.help_ctrl_click_keys"
 msgstr ""
 
+msgid "plat.help_dash"
+msgstr ""
+
 msgid "plat.help_shift"
 msgstr ""
 

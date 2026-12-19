@@ -7,6 +7,7 @@
 //! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
 //! the next level, skipped with reduced motion.
 
+use super::auto::Arrival;
 use super::camera::Transition;
 use super::hud::Rang;
 use super::player::PoseKind;
@@ -34,6 +35,8 @@ pub(crate) enum Act {
     Tag,
     /// Shows or hides the bells over the files.
     ToggleBells,
+    /// Ctrl+← / Ctrl+→: runs to the previous or next file (from where a run already going ends).
+    Dash(Facing),
     /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped,
     /// as a copy or a move.
     PickUp(TransferMode),
@@ -75,6 +78,15 @@ impl Plat {
                         self.player.pose(PoseKind::Tag);
                     }
                     None => self.screen.toast(vcx, t("plat.nothing_to_tag").to_owned()),
+                }
+                vcx.notify();
+            }
+            Act::Dash(facing) => {
+                let from = self.player.auto.map_or(self.player.body.x(), |goal| goal.x);
+                if let Some(o) = self.course.level.object_beyond(from, facing, tp::DASH_GAP) {
+                    let (x, item) = (o.x, vcx.core.content().named_ref(o.item));
+                    self.player.run_to(x, Some(item), Arrival::Select);
+                    self.screen.moved_once = true;
                 }
                 vcx.notify();
             }

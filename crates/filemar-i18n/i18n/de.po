@@ -3358,6 +3358,9 @@ msgstr "Objekt markieren"
 msgid "plat.help_ctrl_click_keys"
 msgstr "Strg+Klick"
 
+msgid "plat.help_dash"
+msgstr "Zur vorigen oder nächsten Datei rennen"
+
 msgid "plat.help_shift"
 msgstr "Schneller laufen · beim Ablegen: verschieben statt kopieren"
 

@@ -9,6 +9,7 @@
 //! way up to the parent folder (or back to the previous part), the right end the way on (the next part or the next
 //! folder beside this one).
 
+use super::body::Facing;
 use super::house::{HOUSE_W, House};
 use super::sign::Sign;
 use super::terrain::{FloorKind, SizeClass, Span, Terrain};
@@ -241,6 +242,14 @@ impl Level {
         let k = self.objects.partition_point(|o| o.x1 <= x);
         let o = self.objects.get(k)?;
         (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(ObjectIx(k))
+    }
+
+    /// The next object beyond `x` the way `facing` goes, at least `gap` tiles away (`None`: none is left that way).
+    pub(crate) fn object_beyond(&self, x: f32, facing: Facing, gap: f32) -> Option<&Object> {
+        match facing {
+            Facing::Right => self.objects.iter().find(|o| o.x > x + gap),
+            Facing::Left => self.objects.iter().rev().find(|o| o.x < x - gap),
+        }
     }
 
     /// The house the character at `x` stands in front of.
