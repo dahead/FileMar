@@ -90,6 +90,7 @@ impl Models {
         timer
             .chain(self.timer_upper.iter().map(|o| (o.moved(turned), Thing::Timer)))
             .chain(self.winding_key.iter().map(|o| (o.moved(key), Thing::WindingKey)))
+            .chain(desk.glass().map(|o| (o, Thing::Water)))
             .chain([(desk.card(), Thing::TimerCard), (desk.display(), Thing::Radio)])
             .collect()
     }

@@ -12,12 +12,13 @@ mod project;
 mod shapes;
 mod wall;
 
+use crate::changes::changed_files;
 use crate::clockwork;
 use crate::dates::today;
 use crate::keeper::keeper;
 use crate::model::{
-    Board, CalendarSheet, ChangeId, ClockTime, Office, Page, Paging, ProjectId, Search, Spot, StickyColor,
-    StickyNoteId, TaskId, WorkingHours,
+    Board, CalendarSheet, ChangeId, ChangedFiles, ClockTime, Office, Page, Paging, ProjectId, Search, Spot,
+    StickyColor, StickyNoteId, TaskId, WorkingHours,
 };
 use crate::prefs::OfficePrefs;
 use crate::print::Print;
@@ -40,7 +41,7 @@ use path::PathStep;
 use project::ProjectBoard;
 pub(crate) use project::ProjectSheet;
 use shapes::{CORK, Lie};
-pub(crate) use shapes::{held_paper, linear};
+pub(crate) use shapes::{held_paper, linear, turned_mesh};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -184,6 +185,7 @@ struct Look {
     now: ClockTime,
     scale: f32,
     editor: Option<HeldSheet>,
+    changed: Rc<ChangedFiles>,
 }
 
 /// The board as it hangs.
@@ -332,6 +334,7 @@ impl Pinboard {
             now: ClockTime::shown_now(),
             scale,
             editor,
+            changed: changed_files(cx),
         };
         if self.hung.as_ref().is_none_or(|(hung, _)| *hung != look) {
             self.revision += 1;
@@ -676,6 +679,7 @@ impl<'a> Hanging<'a> {
             search: &look.search,
             today: look.today,
             now: look.now,
+            changed: &look.changed,
             held,
         };
         let project = look.shown.project().and_then(|id| office.project(id));

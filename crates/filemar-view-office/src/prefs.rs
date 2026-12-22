@@ -1,9 +1,9 @@
 //! What the user set up for the office ([`OfficePrefs`]): its section of the settings with the working hours, the
-//! timer's times and the sounds, and its rows on the settings page.
+//! timer's times, the sounds and the reminder to drink, and its rows on the settings page.
 
 use crate::SPEC;
 use crate::dates::weekday_name;
-use crate::model::{FreeDays, HolidayRegion, Purpose, Rhythm, WeekStart, WorkDay, WorkingHours};
+use crate::model::{DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, WeekStart, WorkDay, WorkingHours};
 use filemar_audio::chime::Chime;
 use filemar_core::view_sections::{Section, ViewSections};
 use filemar_i18n::{t, tr_mark};
@@ -21,6 +21,7 @@ pub(crate) struct OfficePrefs {
     pub(crate) rhythm: Rhythm,
     pub(crate) purpose: Purpose,
     pub(crate) sounds: Sounds,
+    pub(crate) drinking: DrinkReminder,
 }
 
 /// Whether the things in the office are heard.

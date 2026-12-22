@@ -10,6 +10,7 @@
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
+mod changes;
 mod clip;
 pub mod clockwork;
 mod computer;

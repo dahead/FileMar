@@ -7,12 +7,12 @@ mod months;
 mod plates;
 mod weeks;
 
-use super::paper::{INK, PAPER, RED};
+use super::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::model::{
-    Appointment, CalendarSheet, ClockTime, FreeDays, Office, Page, Paging, ProjectId, Search, Task, TaskId, TimeSlot,
-    WorkEnd, WorkingHours,
+    Appointment, CalendarSheet, ChangedFiles, ClockTime, FreeDays, Office, Page, Paging, ProjectId, Search, Task,
+    TaskId, TimeSlot, WorkEnd, WorkingHours,
 };
-use crate::print::Print;
+use crate::print::{Ink, Print, Side};
 use chrono::Weekday;
 use filemar_core::tags::TagList;
 use filemar_fs::day::Day;
@@ -31,6 +31,7 @@ pub(super) struct Contents<'a> {
     pub(super) search: &'a Search,
     pub(super) today: Day,
     pub(super) now: ClockTime,
+    pub(super) changed: &'a ChangedFiles,
     /// The task the user holds in their hand: its card hangs nowhere.
     pub(super) held: Option<TaskId>,
 }
@@ -45,6 +46,28 @@ impl Contents<'_> {
     fn day_color(&self, day: Day) -> gpui::Rgba {
         if day == self.today || self.hours.holiday(day).is_some() { RED } else { INK }
     }
+}
+
+/// Writes the number of files changed on a day, if there are any, small and from `start` on, and returns the room it takes.
+fn changed_mark(print: &mut Print, day: Day, start: V2, height: f32, contents: &Contents<'_>) -> f32 {
+    /// How wide a digit is for its height, about.
+    const DIGIT: f32 = 0.62;
+    /// The sheet of paper before the number, for the height of the digits.
+    const SHEET: V2 = v2(0.62, 0.78);
+    const RULE: f32 = 0.09;
+    /// There is no room for more; the day's own sheet has the exact number.
+    const MOST: usize = 999;
+    let count = contents.changed.on(day);
+    if count == 0 {
+        return 0.0;
+    }
+    let count = if count > MOST { format!("{MOST}+") } else { count.to_string() };
+    let digits = count.len() as f32 * DIGIT * height;
+    let sheet = Rect::from_min_size(start - v2(0.0, SHEET.y * height), SHEET * height);
+    let at = sheet.right() + 0.2 * height;
+    print.frame(sheet, RULE * height, SOFT_INK);
+    print.words(count, v2(at, start.y), Side::Start, Ink::printed(height, SOFT_INK), digits + height);
+    at + digits + 0.4 * height - start.x
 }
 
 /// A place for a task's card.

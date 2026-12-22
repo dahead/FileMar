@@ -2,7 +2,8 @@
 
 use super::plates::plates;
 use super::{
-    CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, due_names, flag, ring,
+    CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, changed_mark, due_names,
+    flag, ring,
 };
 use crate::board::paper::{FINE_LINE, INK, LINE, RED, SOFT_INK};
 use crate::dates::{short_day, week_number, weekday_name};
@@ -136,6 +137,7 @@ fn day_head(laid: &mut CalendarPage, day: Day, area: Rect, contents: &Contents<'
     let color = if contents.day_color(day) == RED { RED } else { color };
     laid.print.words(short_day(day), v2(area.left() + 0.012, base), Side::Start, Ink::written(0.029, color), NUMBER);
     let x = area.left() + NUMBER;
+    let x = x + changed_mark(&mut laid.print, day, v2(x, base - 0.003), 0.0165, contents);
     let left = area.right() - x - 0.008;
     let due = due_names(contents, day);
     match due.as_slice() {

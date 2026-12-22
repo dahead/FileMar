@@ -1,7 +1,9 @@
 //! The sheets with months: three large ones or the twelve of a year.
 
 use super::plates::plates;
-use super::{CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, flag, ring};
+use super::{
+    CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, changed_mark, flag, ring,
+};
 use crate::board::paper::{INK, RED, SOFT_INK, frame_color};
 use crate::dates::{day_of_month, month_and_year, month_name, weekday_short};
 use crate::model::{CalendarSheet, Page};
@@ -148,6 +150,8 @@ fn day_field(laid: &mut CalendarPage, field: DayField, form: Form, contents: &Co
             laid.print.frame(area, RULE, hex(0xC2B59C));
             let ink = Ink::written(0.024, color);
             laid.print.words(number, area.min + v2(0.007, 0.025), Side::Start, ink, area.width());
+            let beside = area.min + v2(0.037, 0.024);
+            changed_mark(&mut laid.print, day, beside, 0.0125, contents);
             if contents.office.due_on(day).next().is_some() {
                 flag(&mut laid.print, v2(area.right() - 0.02, area.top() + 0.026), 0.016);
             }

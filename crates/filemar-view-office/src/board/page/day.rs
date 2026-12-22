@@ -9,7 +9,7 @@ use crate::dates::long_day;
 use crate::model::{ClockTime, ProjectId, Task, TimeSlot, WorkDay, WorkEnd};
 use crate::print::{Ink, Passage, Side};
 use filemar_fs::day::Day;
-use filemar_i18n::{t, tf};
+use filemar_i18n::{t, tf, tn};
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::Rgba;
@@ -82,6 +82,11 @@ fn head(laid: &mut CalendarPage, day: Day, work: WorkDay, contents: &Contents<'_
     print.words(about, v2(SIDE - 0.01, 0.056), Side::End, Ink::strong(0.021, SOFT_INK), 0.5);
     for y in [HEAD, HOURS - 0.001] {
         print.line(v2(0.0, y), v2(SIDE, y), 0.002, LINE);
+    }
+    let changed = contents.changed.on(day);
+    if changed > 0 {
+        let text = tn!("office.files_changed", changed);
+        print.words(text, v2(SIDE - 0.01, 0.086), Side::End, Ink::strong(0.018, SOFT_INK), 0.5);
     }
     let without_time = Passage {
         text: t("office.without_time").to_owned(),

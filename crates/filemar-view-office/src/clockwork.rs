@@ -5,7 +5,7 @@
 
 use crate::dates::{long_day, today};
 use crate::keeper::keeper;
-use crate::model::{Call, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, Worked};
+use crate::model::{Call, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::wording::stretch_over;
 use filemar_audio::chime::Chime;
@@ -39,6 +39,7 @@ pub(crate) struct Clockwork {
     version: u64,
     /// Whether the user was asked if they still work since the timer last ran.
     asked: bool,
+    water: WaterGlass,
     /// When the office was last seen on a screen.
     seen: Option<Instant>,
     /// Looks at what is due; another one takes its place when the timer changes.
@@ -57,6 +58,7 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
         looked: None,
         version: 0,
         asked: false,
+        water: WaterGlass::full(Instant::now()),
         seen: None,
         _looks: looks(cx),
     });
@@ -92,6 +94,8 @@ fn look(cx: &mut App) -> Duration {
         write_down(worked, cx);
         call(Call::Rang(ended), cx);
     }
+    let worked = cx.global_mut::<Clockwork>().timer.save(now);
+    write_down(worked, cx);
     let clockwork = cx.global_mut::<Clockwork>();
     if clockwork.timer.wonders(now) && !std::mem::replace(&mut clockwork.asked, true) {
         call(Call::StillWorking, cx);
@@ -229,6 +233,26 @@ pub(crate) fn follow_office(cx: &mut App) {
 
 pub(crate) fn timer(cx: &App) -> &Pomodoro {
     &cx.global::<Clockwork>().timer
+}
+
+pub(crate) fn water(cx: &App) -> &WaterGlass {
+    &cx.global::<Clockwork>().water
+}
+
+/// Takes a sip of the water, or fills the empty glass.
+pub(crate) fn drink(cx: &mut App) {
+    cx.global_mut::<Clockwork>().water.drink(Instant::now());
+    cx.refresh_windows();
+}
+
+/// When the user should drink again.
+pub(crate) fn thirsty_at(cx: &App) -> Option<Instant> {
+    water(cx).reminds_at(prefs(cx).drinking)
+}
+
+/// For how long the user should have drunk; `None` while they need not.
+pub(crate) fn thirst(cx: &App) -> Option<Duration> {
+    Instant::now().checked_duration_since(thirsty_at(cx)?)
 }
 
 fn write_down(worked: Option<Worked>, cx: &mut App) {

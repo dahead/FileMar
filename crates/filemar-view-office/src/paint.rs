@@ -2,6 +2,7 @@
 //! it. Frames are asked for only while the viewer moves, and one when the light outside or a clock on the desk changes.
 
 use crate::OfficeView;
+use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::Wish;
 use crate::desk::{Desk, Reach};
@@ -41,6 +42,7 @@ impl ViewPaint for OfficeView {
         load_handwriting(cx);
         clockwork::is_seen(cx);
         clockwork::follow_office(cx);
+        look_again(vcx.host(), cx);
         self.use_computer(vcx, window, cx);
         let now = anim::now();
         if let Some(turn) = self.pointer.turn(now)
@@ -58,7 +60,7 @@ impl ViewPaint for OfficeView {
         });
         let hung = self.board.hang(window.scale_factor(), held, cx);
         let screen = self.computer.screen();
-        let desk = self.desk.look(cx);
+        let desk = self.desk.look(self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
         let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element());
         let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
@@ -90,7 +92,7 @@ impl ViewPaint for OfficeView {
         cx: &mut App,
     ) {
         let Some(mut picture) = self.frame.take() else { return };
-        let wait = Daylight::lasts().min(Desk::lasts(cx));
+        let wait = Daylight::lasts().min(Desk::lasts(self.motion, cx));
         let next = frame.now + wait.as_secs_f64();
         // Another one only where that comes too late, for a timer just started for example.
         if self.next_look.is_none_or(|at| frame.now >= at || next + TOO_LATE < at) {

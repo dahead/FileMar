@@ -2799,6 +2799,21 @@ msgstr ""
 msgid "office.day_projects"
 msgstr ""
 
+msgid "office.drink_half_hour"
+msgstr ""
+
+msgid "office.drink_hour"
+msgstr ""
+
+msgid "office.drink_never"
+msgstr ""
+
+msgid "office.drink_two_hours"
+msgstr ""
+
+msgid "office.drinking"
+msgstr ""
+
 msgid "office.due"
 msgstr ""
 
@@ -2807,6 +2822,11 @@ msgstr ""
 
 msgid "office.files"
 msgstr ""
+
+msgid "office.files_changed"
+msgid_plural "office.files_changed"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "office.fold_free_days"
 msgstr ""

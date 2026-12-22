@@ -220,6 +220,8 @@ pub(crate) enum Use {
     Timer,
     /// Answers what the radio calls for.
     Radio,
+    /// Takes a sip of water.
+    Drink,
     Go(Stand),
     Board(BoardUse),
 }
@@ -247,6 +249,7 @@ impl OfficeView {
             Thing::WindingKey => Some(Use::Go(Stand::Timer)),
             // Close to it, what is on the card is used itself.
             Thing::TimerCard => (self.viewer.stand() != Stand::Timer).then_some(Use::Go(Stand::Timer)),
+            Thing::Water => Some(Use::Drink),
             Thing::Radio => clockwork::announcement(cx).map(|_| Use::Radio),
             Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
             Thing::Window => Some(Use::Go(Stand::Window)),
@@ -263,7 +266,7 @@ impl OfficeView {
             Thing::Computer => self.computer.shown_project(cx),
             Thing::Pinboard | Thing::Pinned(_) => self.board.project_along(sight),
             Thing::LightSwitch | Thing::Window | Thing::Tower => None,
-            Thing::Timer | Thing::WindingKey | Thing::TimerCard | Thing::Radio => None,
+            Thing::Timer | Thing::WindingKey | Thing::TimerCard | Thing::Radio | Thing::Water => None,
         }
     }
 
@@ -287,6 +290,7 @@ impl OfficeView {
             },
             Some(Use::Timer) => clockwork::press_timer(cx),
             Some(Use::Radio) => clockwork::silence(cx),
+            Some(Use::Drink) => clockwork::drink(cx),
             Some(Use::Go(stand)) => self.viewer.go(stand),
             Some(Use::Board(board_use)) => self.use_board(vcx, board_use, cx),
             // A click beside everything leads back, one on the free paper right before the eyes does not.

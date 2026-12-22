@@ -84,29 +84,35 @@ fn pin_mesh() -> Mesh {
         (0.0, 0.0268),
     ];
     const SIDES: usize = 20;
+    turned_mesh(&OUTLINE, SIDES)
+}
+
+/// An `outline` of radius and height in meters turned around the y axis, seen from the side its points go up on. A point
+/// given twice makes an edge there; the others are round.
+pub(crate) fn turned_mesh(outline: &[(f32, f32)], sides: usize) -> Mesh {
     let normal_at = |index: usize| {
-        let (before, after) = (OUTLINE[index.saturating_sub(1)], OUTLINE[(index + 1).min(OUTLINE.len() - 1)]);
+        let (before, after) = (outline[index.saturating_sub(1)], outline[(index + 1).min(outline.len() - 1)]);
         let (out, up) = (after.1 - before.1, before.0 - after.0);
         let length = out.hypot(up).max(f32::EPSILON);
         (out / length, up / length)
     };
     let mut vertices = Vec::new();
-    for (index, &(radius, height)) in OUTLINE.iter().enumerate() {
+    for (index, &(radius, height)) in outline.iter().enumerate() {
         let (out, up) = normal_at(index);
-        for side in 0..=SIDES {
-            let turn = side as f32 / SIDES as f32;
+        for side in 0..=sides {
+            let turn = side as f32 / sides as f32;
             let (sin, cos) = (turn * TAU).sin_cos();
             vertices.push(Vertex {
                 position: [radius * cos, height, radius * sin],
                 normal: [out * cos, up, out * sin],
-                uv: [turn, index as f32 / OUTLINE.len() as f32],
+                uv: [turn, index as f32 / outline.len() as f32],
             });
         }
     }
-    let line = SIDES as u32 + 1;
+    let line = sides as u32 + 1;
     let mut indices = Vec::new();
-    for ring in 0..OUTLINE.len() as u32 - 1 {
-        for side in 0..SIDES as u32 {
+    for ring in 0..outline.len() as u32 - 1 {
+        for side in 0..sides as u32 {
             let lower = ring * line + side;
             let upper = lower + line;
             indices.extend([lower, upper, upper + 1, lower, upper + 1, lower + 1]);

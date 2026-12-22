@@ -65,7 +65,7 @@ pub(super) fn page(host: &'static dyn ViewHost, cx: &App) -> impl IntoElement + 
     div().id("office-settings").size_full().overflow_y_scroll().child(rows)
 }
 
-/// The lengths of work and breaks, the rounds up to the long break, and the sounds.
+/// The lengths of work and breaks, the rounds up to the long break, the sounds and the reminder to drink.
 fn timer_rows(host: &'static dyn ViewHost, prefs: &OfficePrefs) -> Vec<Div> {
     let rhythm = prefs.rhythm;
     let lengths = Stretch::ALL.into_iter().enumerate().map(|(index, stretch)| {
@@ -86,7 +86,11 @@ fn timer_rows(host: &'static dyn ViewHost, prefs: &OfficePrefs) -> Vec<Div> {
     let sounds = text_button("sounds", None, yes_or_no(heard), Chosen::of(heard), move |_, _, cx| {
         change(host, cx, |prefs| prefs.sounds = prefs.sounds.switched());
     });
-    lengths.chain([rounds, row(t("office.sounds")).child(sounds)]).collect()
+    let drinking = choices("drinking", prefs.drinking, move |drinking, cx| {
+        change(host, cx, |prefs| prefs.drinking = drinking);
+    });
+    let others = [rounds, row(t("office.sounds")).child(sounds), row(t("office.drinking")).child(drinking)];
+    lengths.chain(others).collect()
 }
 
 /// A value between buttons for one less and one more.

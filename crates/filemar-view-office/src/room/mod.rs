@@ -61,6 +61,8 @@ pub(crate) enum Thing {
     TimerCard,
     /// The clock radio.
     Radio,
+    /// The glass of water.
+    Water,
     /// The cork and its frame.
     Pinboard,
     /// Something that hangs on it.

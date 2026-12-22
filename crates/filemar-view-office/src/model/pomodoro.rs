@@ -271,6 +271,21 @@ impl Pomodoro {
         Some(Worked { project, entry: line.entry, day: line.day, time })
     }
 
+    /// Returns what was worked since it last started; it runs on.
+    fn settle(&mut self, now: Instant) -> Option<Worked> {
+        let worked = self.hold(now);
+        self.hand = Hand::Running { since: now, left: self.left(now) };
+        self.waits_since = None;
+        worked
+    }
+
+    /// What was worked, once it is so much that it should not get lost if the program ends unexpectedly.
+    pub fn save(&mut self, now: Instant) -> Option<Worked> {
+        const MUCH: Duration = Duration::from_secs(5 * 60);
+        self.unwritten(now).filter(|(_, time)| *time >= MUCH)?;
+        self.settle(now)
+    }
+
     /// Lets it run on `today` with what is left.
     fn run(&mut self, now: Instant, today: Day) {
         self.line.get_or_insert_with(|| Line { entry: TimeEntryId::new(), day: today });
@@ -308,9 +323,8 @@ impl Pomodoro {
                 None
             }
             Hand::Running { .. } => {
-                let worked = self.hold(now);
+                let worked = self.settle(now);
                 self.hand = Hand::Running { since: now, left };
-                self.waits_since = None;
                 worked
             }
         }
