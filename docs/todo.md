@@ -100,7 +100,10 @@ what is up today, what is planned for the next days.
 - **Camera** (decided on 2026-12-22): PC and calendar are visible and usable at the same time, neither needs a full
   screen mode, and a calendar entry is edited where it hangs. A click on the PC or the pinboard focuses it. The mouse
   wheel moves the user forward and back, it does not page the calendar.
-- **Calendar** (decided on 2026-12-22): a paper calendar on the pinboard with four sheets: day, 3 weeks (previous,
+- **Wall** (changed on 2026-12-22): calendar and pinboard are separate things. The calendar hangs on the left of the wall
+  and is a three-month wall calendar on which a day or period is chosen; the pinboard to its right shows the projects
+  and notes of what was chosen. Where the points below still speak of a calendar on the pinboard, this one holds.
+- **Calendar** (decided on 2026-12-22, replaced by the new wall): a paper calendar on the pinboard with four sheets: day, 3 weeks (previous,
   current, next; the current one in the middle and highlighted), 3 months and year. The sheets are changed through
   objects on the wall or desk; in the mockup small sheets on hooks, folded paper corners for paging and a red date
   slider. A strip of paper shows the path (year › month › week › day or project). Only the day has a time axis.
@@ -321,6 +324,7 @@ sheets for the project, its files and its time are squeezed to the edges, while 
 planned, in progress, waiting, paused, done) stand over a huge empty area of cork.
 
 - To be settled first, before points 52, 67 and 68 (decided on 2026-12-22): how a project looks.
+- The way it is used is bad above all: illogical and unintuitive (said on 2026-12-22).
 
 ## 65. Bug: office, sticky notes on the project board cannot be moved
 
@@ -349,3 +353,35 @@ Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better 
 
 Reported on 2026-12-22: the PC in the office shows an animation for loading files, which is needless waiting. Wanted:
 it goes, and the files are there at once.
+
+## 71. Office: every object can be clicked and focused
+
+Wished for on 2026-12-22: every object in the office can be clicked with the mouse and focused, just like the monitor.
+This is missing for the alarm clock and the Pomodoro timer; for the timer only the sign next to it works.
+
+## 72. Office: move all objects, in an editing mode
+
+Wished for on 2026-12-22: all objects in the office can be placed and moved, all in the same way. A button switches an
+editing mode for this on and off.
+
+- Open: where the button is. So far no buttons were to lie over the room.
+
+## 73. Office: the calendar looks like a three-month wall calendar
+
+Decided on 2026-12-22, after a picture from the user: a tall white sheet hanging from a hole at the top, with an empty
+area above and three month blocks below each other: the previous month, the current one, the next one.
+
+- The current month's block is white, the other two are light gray; thin lines run between the weeks.
+- Each block has the year on the left and the month's name in bold at the top, the weekdays small below it, and the
+  week numbers in gray in a column on the left.
+- The days are large, bold, upright numbers: working days black, Saturdays gray, Sundays and public holidays red.
+- A red frame, a slider as on a real one, stands around the chosen day.
+- Open: what the empty area at the top shows.
+
+## 74. Office: separate the calendar and the pinboard
+
+Decided on 2026-12-22, the new look of the wall: the calendar hangs on the left, the pinboard with the view of projects
+and notes to its right. A day or period is chosen on the calendar, and the pinboard shows what belongs to it.
+
+- Open: how a period is chosen (such as a week or a month), what the pinboard shows of a day (so far the calendar had
+  sheets for a day, 3 weeks, 3 months and a year), and where things without a date and new projects are found.
