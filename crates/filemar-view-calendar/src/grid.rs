@@ -5,8 +5,9 @@
 
 use super::Calendar;
 use super::Spot;
-use crate::model::{Day, DayRange, WEEKDAYS, Year};
+use crate::model::{CellPos, YearGrid};
 use crate::theme as ts;
+use filemar_fs::day::{Day, DayRange, WEEKDAYS, Year};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
 use gpui::Rgba;
@@ -69,7 +70,7 @@ impl Years {
                 let Some(first) = year.month_start(m0) else { continue };
                 month_short(m0, &mut name);
                 let w = f32::from(pt.shape(&name, Size::Small, color).width());
-                let x = self.left + first.cell().column as f32 * self.pitch;
+                let x = self.left + CellPos::of(first).column as f32 * self.pitch;
                 let rect = Rect::from_min_size(v2(x, top + ts::YEAR_HEAD), v2(w, ts::MONTH_HEAD));
                 self.months.push(MonthLabel { rect, first });
             }
@@ -108,7 +109,7 @@ impl Years {
 
     /// The square of `day` in the last frame, if its year is in view.
     pub(super) fn day_rect(&self, day: Day) -> Option<Rect> {
-        let cell = day.cell();
+        let cell = CellPos::of(day);
         let b = self.blocks.iter().find(|b| b.year == cell.year)?;
         Some(self.square(b.top, cell.column, cell.row))
     }
@@ -128,7 +129,7 @@ impl Years {
         let b = self.blocks.iter().find(|b| (b.top..b.top + self.block_h).contains(&p.y))?;
         let y = p.y - b.top;
         let col = ((p.x - self.left) / self.pitch).floor();
-        if y < ts::YEAR_HEAD || col < 0.0 || col >= b.year.weeks() as f32 {
+        if y < ts::YEAR_HEAD || col < 0.0 || col >= YearGrid(b.year).weeks() as f32 {
             return None;
         }
         if y < ts::YEAR_HEAD + ts::MONTH_HEAD {
@@ -141,12 +142,12 @@ impl Years {
         if row >= WEEKDAYS as f32 {
             return None;
         }
-        b.year.day_at(col as u32, row as u32).map(Spot::Day)
+        YearGrid(b.year).day_at(col as u32, row as u32).map(Spot::Day)
     }
 
     /// Scrolls so that `day`'s square is in view (`years`: the years shown, newest first).
     pub(super) fn reveal(&mut self, years: &[Year], day: Day) {
-        let cell = day.cell();
+        let cell = CellPos::of(day);
         let Some(k) = years.iter().position(|&y| y == cell.year) else { return };
         let row = cell.row as f32;
         let block = k as f32 * self.block_h;
@@ -177,7 +178,7 @@ impl Calendar {
     pub(super) fn spot_days(spot: Spot) -> Option<DayRange> {
         match spot {
             Spot::Day(d) => Some(DayRange::single(d)),
-            Spot::Week { year, column } => year.week(column),
+            Spot::Week { year, column } => YearGrid(year).week(column),
             Spot::Month(first) => Some(first.month()),
             Spot::Row(_) | Spot::Folder(_) => None,
         }

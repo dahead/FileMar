@@ -2,9 +2,9 @@
 //! [`KEEP`] files. Folders of other file systems are not entered (as in Disk usage); unreadable folders count as
 //! empty. Running totals arrive about five times a second.
 
-use super::day::{DayRange, DaySpan};
 use super::table::{Builder, Dates, FolderId, Table};
 use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::day::{DayRange, DaySpan};
 use filemar_fs::listing::{Attr, DateKind, DirReader};
 use filemar_fs::path::LocalPath;
 use filemar_fs::usage::ScanProgress;

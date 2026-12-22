@@ -1,7 +1,7 @@
 //! The files changed on each day ([`DayCounts`], a [`DayTotals`] per day) and the color steps of the heatmap
 //! ([`HeatLevel`]): the days with files split into fifths by their counts.
 
-use super::day::{Day, DayRange, Year};
+use filemar_fs::day::{Day, DayRange, Year};
 use std::collections::HashMap;
 
 /// Files and their bytes: of a day, or of several.

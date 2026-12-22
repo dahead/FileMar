@@ -2,7 +2,8 @@
 //! newest first) with what they were found for ([`RangeKey`]) and a count of their changes, the list item of each
 //! of them, and the selected days' files read on their own for a table that could not keep every file.
 
-use crate::model::{DayRange, FileId, Table};
+use crate::model::{FileId, Table};
+use filemar_fs::day::DayRange;
 use filemar_fs::listing::{DateKind, ItemIx};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::IndexStamp;

@@ -2,7 +2,8 @@
 //! they lie in ([`FolderId`]) and the day counts.
 
 use super::counts::{DayCounts, DayTotals};
-use super::day::{Day, DayCache, DaySpan};
+use super::day_cache::DayCache;
+use filemar_fs::day::{Day, DaySpan};
 use filemar_fs::listing::{DateKind, ItemMeta, PerDate};
 use filemar_fs::time::Timestamp;
 use std::collections::HashMap;

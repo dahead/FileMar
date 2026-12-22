@@ -9,9 +9,9 @@
 
 use super::Calendar;
 use super::Spot;
-use crate::model::{Day, DayRange, WEEKDAYS, Year};
 use crate::theme as ts;
 use filemar_core::keys::Key;
+use filemar_fs::day::{Day, DayRange, WEEKDAYS, Year};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
 use filemar_view::view_cx::ViewEvent;

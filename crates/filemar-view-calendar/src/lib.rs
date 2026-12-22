@@ -21,9 +21,10 @@ mod scan;
 mod theme;
 
 use crate::days::RangeKey;
-use crate::model::{Day, DayRange, Table, Year};
+use crate::model::Table;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
+use filemar_fs::day::{Day, DayRange, Year};
 use filemar_fs::listing::DateKind;
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::pen::Pen;

@@ -7,9 +7,10 @@ use super::Calendar;
 use super::Spot;
 use super::Tip;
 use super::grid::month_short;
-use crate::model::{Day, WEEKDAYS};
+use crate::model::YearGrid;
 use crate::theme::{self as ts, CalendarColors};
 use chrono::Datelike;
+use filemar_fs::day::{Day, WEEKDAYS};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::format::thousands;
@@ -101,15 +102,15 @@ impl Calendar {
                 pt.text(at, Align::Left, t(label.text), Size::Small, colors.text_dim);
             }
             for month in years.months().iter().filter(|m| m.first.year() == b.year) {
-                let m0 = month.first.date().map_or(0, |d| d.month0());
+                let m0 = month.first.date().month0();
                 month_short(m0, &mut buf);
                 let on = self.hover.is_hovered(Spot::Month(month.first));
                 let color = if on { colors.text } else { colors.text_dim };
                 pt.text(v2(month.rect.left(), month.rect.center().y), Align::Left, &buf, Size::Small, color);
             }
-            for col in 0..b.year.weeks() {
+            for col in 0..YearGrid(b.year).weeks() {
                 for row in 0..WEEKDAYS {
-                    let Some(day) = b.year.day_at(col, row) else { continue };
+                    let Some(day) = YearGrid(b.year).day_at(col, row) else { continue };
                     let r = years.square(b.top, col, row);
                     if r.bottom() < chart.top() || r.top() > chart.bottom() {
                         continue;
