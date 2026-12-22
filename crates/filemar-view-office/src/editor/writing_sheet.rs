@@ -7,6 +7,7 @@ use super::parts::{Choice, MonthPicker, PickDay, Symbol, button, text_button};
 use super::subject::{Subject, Written};
 use crate::board::loose_spot;
 use crate::board::paper::{INK, RED, SOFT_INK, card_paper, frame_color};
+use crate::clockwork;
 use crate::dates::short_day;
 use crate::keeper::keeper;
 use crate::model::{
@@ -14,6 +15,7 @@ use crate::model::{
     Task, TimeSlot, Title, WorkingHours,
 };
 use crate::wording::{length_text, status_name};
+use filemar_audio::sound::Sound;
 use filemar_core::tags::{ItemTags, TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::tags::TagId;
@@ -616,6 +618,7 @@ impl SheetEditor {
         });
         let discard = cx.listener(|this: &mut Self, _, window, cx| {
             keeper(cx).throw_away(this.subject.sheet(), this.change, cx);
+            clockwork::play(Sound::Crumple, cx);
             this.finish(Writing::Done, window);
         });
         let favorite = self.subject.project().and_then(|id| office.project(id)).map(|project| {

@@ -146,8 +146,6 @@ what is up today, what is planned for the next days.
 - **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
   (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
   file cannot be undone, hence the warning button.
-- **Sounds, still to build** (decided on 2026-12-22): paper, pins, the light switch, a sip and the waste basket are
-  heard, in a phase of their own. The switch for the office's sounds in the settings turns them off too.
 - **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
   realistic ones.
 - **Graphics** (decided on 2026-12-22, very important to the user): a phase of its own for realistic light and

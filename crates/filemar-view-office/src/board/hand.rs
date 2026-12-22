@@ -2,6 +2,7 @@
 
 use super::page::WorkLine;
 use crate::model::{ProjectId, StickyNoteId, TaskId};
+use filemar_audio::sound::Sound;
 use filemar_fs::tags::TagId;
 use filemar_ui_base::geom::V2;
 
@@ -44,6 +45,26 @@ pub(super) enum Held {
     DateFrame,
     /// An end of the working time.
     WorkLine(WorkLine),
+}
+
+impl Held {
+    /// What is heard when it is taken.
+    pub(super) fn taken_sound(&self) -> Option<Sound> {
+        match self {
+            Held::Task { .. } | Held::StickyNote(_) | Held::NewStickyNote | Held::Plate { .. } => Some(Sound::Paper),
+            Held::Pin(_) => Some(Sound::Pin),
+            Held::DateFrame | Held::WorkLine(_) => None,
+        }
+    }
+
+    /// What is heard when it is let go on the board.
+    pub(super) fn let_go_sound(&self) -> Option<Sound> {
+        match self {
+            Held::Task { .. } | Held::Pin(_) => Some(Sound::Pin),
+            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate { .. } | Held::DateFrame => Some(Sound::Paper),
+            Held::WorkLine(_) => None,
+        }
+    }
 }
 
 /// A held thing and where it is.

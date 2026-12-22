@@ -25,6 +25,7 @@ use crate::prefs::OfficePrefs;
 use crate::print::Print;
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH};
 use crate::wording::unnamed_project;
+use filemar_audio::sound::Sound;
 use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::path::{ItemPath, PathCase};
@@ -122,6 +123,15 @@ pub(crate) enum BoardUse {
 }
 
 impl BoardUse {
+    /// What is heard with it.
+    pub(crate) fn sound(&self) -> Option<Sound> {
+        match self {
+            BoardUse::Show(_) | BoardUse::Turn(_) | BoardUse::SwitchFreeDays => Some(Sound::Paper),
+            BoardUse::Open(_) | BoardUse::ShowProject(_) | BoardUse::NewProject => Some(Sound::Paper),
+            BoardUse::SwitchDayOff(_) | BoardUse::ShowFiles(..) | BoardUse::LookFor(_) => None,
+        }
+    }
+
     /// Whether it uses a pin of the supply, which may be hit beside its head.
     pub(crate) fn is_pin(&self) -> bool {
         matches!(self, BoardUse::LookFor(_))
@@ -468,8 +478,11 @@ impl Pinboard {
     }
 
     /// Takes what `ray`, which meets `pinned` first, points at into the hand; returns whether it can be taken.
-    pub(crate) fn grab(&mut self, pinned: &Pinned, ray: Ray) -> bool {
+    pub(crate) fn grab(&mut self, pinned: &Pinned, ray: Ray, cx: &App) -> bool {
         self.hand = self.taken(pinned, ray);
+        if let Some(sound) = self.hand.as_ref().and_then(|hand| hand.held.taken_sound()) {
+            clockwork::play(sound, cx);
+        }
         self.hand.is_some()
     }
 
@@ -522,6 +535,9 @@ impl Pinboard {
     /// Lets go of what is in the hand, where it is. What cannot hang there goes back to where it was.
     pub(crate) fn let_go(&mut self, case: PathCase, cx: &mut App) -> Option<Dropped> {
         let hand = self.hand.take()?;
+        if let Some(sound) = hand.held.let_go_sound() {
+            clockwork::play(sound, cx);
+        }
         let (at, corner) = (hand.at, hand.corner());
         match hand.held {
             Held::Task { task, .. } => {

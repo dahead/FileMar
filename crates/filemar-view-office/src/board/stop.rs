@@ -3,9 +3,11 @@
 use super::page::Zone;
 use super::wall::{Wall, zone_use};
 use super::{BoardUse, CALENDAR, Pinboard, Pinned, STICKY_SIZE, change, shapes, spot, spot_area};
+use crate::clockwork;
 use crate::keeper::keeper;
 use crate::model::{Board, Page, Paging, Sheet, StickyNoteId, TaskId};
 use crate::viewer::Turn;
+use filemar_audio::sound::Sound;
 use filemar_fs::day::WEEKDAYS;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::App;
@@ -123,6 +125,7 @@ impl Pinboard {
             (BoardStop::Pinned(Pinned::StickyNote(note)), _) => push_note(*note, turn, cx),
             (BoardStop::Pinned(_) | BoardStop::Zone(_), _) => return false,
         }
+        clockwork::play(Sound::Paper, cx);
         true
     }
 

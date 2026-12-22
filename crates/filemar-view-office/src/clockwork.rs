@@ -8,7 +8,7 @@ use crate::keeper::keeper;
 use crate::model::{Call, CoffeeCup, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::wording::stretch_over;
-use filemar_audio::chime::Chime;
+use filemar_audio::sound::Sound;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::day::Day;
 use filemar_fs::time::Timestamp;
@@ -131,6 +131,11 @@ fn prefs(cx: &App) -> std::sync::Arc<OfficePrefs> {
     PREFS.get(cx.global::<Clockwork>().host.view_sections(cx))
 }
 
+/// Lets something in the office be heard, unless the user switched its sounds off.
+pub(crate) fn play(sound: Sound, cx: &App) {
+    prefs(cx).sounds.play(sound);
+}
+
 /// Calls the user.
 fn call(call: Call, cx: &mut App) {
     /// The office is painted at least once in this time while it is to be seen.
@@ -141,14 +146,14 @@ fn call(call: Call, cx: &mut App) {
     }
     clockwork.calls.push(Calling { call, since: Instant::now() });
     let is_seen = clockwork.seen.is_some_and(|seen| seen.elapsed() < SEEN);
-    let chime = match call {
-        Call::Rang(_) => Some(Chime::KitchenBell),
-        Call::Reminder(_) | Call::TaskIsBack(_) | Call::ProjectIsBack(_) => Some(Chime::Alarm),
+    let sound = match call {
+        Call::Rang(_) => Some(Sound::KitchenBell),
+        Call::Reminder(_) | Call::TaskIsBack(_) | Call::ProjectIsBack(_) => Some(Sound::Alarm),
         // It must not disturb those who left.
         Call::StillWorking => None,
     };
-    if let Some(chime) = chime {
-        prefs(cx).sounds.play(chime);
+    if let Some(sound) = sound {
+        play(sound, cx);
         if !is_seen {
             notice::post(Notice::info(text(call, keeper(cx).office(cx))));
         }
@@ -291,7 +296,7 @@ fn use_timer(cx: &mut App, f: impl FnOnce(&mut Pomodoro, Instant, Day) -> Option
 
 /// Starts the timer, interrupts it or lets it go on.
 pub(crate) fn press_timer(cx: &mut App) {
-    prefs(cx).sounds.play(Chime::Click);
+    play(Sound::Click, cx);
     use_timer(cx, Pomodoro::press);
 }
 
@@ -309,7 +314,7 @@ pub(crate) fn serve(purpose: Purpose, cx: &mut App) {
 
 /// Starts work on a project.
 pub(crate) fn start_for(project: ProjectId, cx: &mut App) {
-    prefs(cx).sounds.play(Chime::Click);
+    play(Sound::Click, cx);
     use_timer(cx, |timer, now, today| timer.start_for(Purpose::Project(project), now, today));
 }
 

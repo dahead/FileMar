@@ -1,13 +1,13 @@
 //! filemar's sound, without UI and without platform code: the one player of the program ([`player`]: a file plays
 //! from its start, pauses, jumps and stops; decoding and output are rodio's, on Windows and Linux alike), what a
 //! track's file says about it ([`tags`]: title, artist, album, length and the cover picture kept in the file) and
-//! its loudness over its length ([`waveform`], kept in a folder of the system's cache). Short signals that come from no
-//! file are a [`chime`]. The values they share are
+//! its loudness over its length ([`waveform`], kept in a folder of the system's cache). Short sounds that come from no
+//! file are a [`sound`]. The values they share are
 //! here: a place in a track ([`TrackPosition`]), the loudness of the output ([`Volume`]) and why a track cannot be
 //! read or played ([`AudioError`]).
 
-pub mod chime;
 pub mod player;
+pub mod sound;
 pub mod tags;
 pub mod waveform;
 

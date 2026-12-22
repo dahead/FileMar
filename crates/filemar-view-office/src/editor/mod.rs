@@ -9,8 +9,10 @@ mod times;
 mod writing_sheet;
 
 use crate::board::{HeldSheet, Pinned, ProjectSheet, ToOpen};
+use crate::keeper::keeper;
 use crate::model::{ProjectId, WorkingHours};
 use crate::viewer::before_eyes;
+use filemar_audio::sound::Sound;
 use filemar_core::tags::TagList;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::glam::Vec3;
@@ -76,6 +78,17 @@ impl Editor {
             Kind::Sheet(editor) => editor.read(cx).writing(cx),
             Kind::Times(editor) => editor.read(cx).writing(cx),
             Kind::StickyNote(editor) => editor.read(cx).writing(),
+        }
+    }
+
+    /// What is heard when the sheet is put back; one that was thrown away was heard already.
+    pub(crate) fn put_back_sound(&self, cx: &App) -> Option<Sound> {
+        match &self.kind {
+            Kind::Sheet(editor) => {
+                let is_there = keeper(cx).office(cx).has(editor.read(cx).subject().sheet());
+                is_there.then_some(Sound::Pin)
+            }
+            Kind::Times(_) | Kind::StickyNote(_) => Some(Sound::Paper),
         }
     }
 

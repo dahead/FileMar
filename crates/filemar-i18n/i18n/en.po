@@ -3242,7 +3242,7 @@ msgid "office.sounds"
 msgstr "Sounds"
 
 msgid "office.sounds_help"
-msgstr "The timer rings and reminders beep"
+msgstr "The timer rings, reminders beep, and paper, pins, light switches, sips and the waste basket are heard"
 
 msgid "office.status"
 msgstr "Status"

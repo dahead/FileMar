@@ -23,6 +23,7 @@ use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::room::Thing;
 use crate::viewer::{Stand, Turn};
+use filemar_audio::sound::Sound;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_ui_base::anim;
 use filemar_ui_base::geom::{Rect, V2};
@@ -95,7 +96,7 @@ impl ViewMouse for OfficeView {
                 self.unrest.stir(now);
                 if let Some(sight) = self.sight(from, area) {
                     match self.room.thing_at(sight) {
-                        Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight),
+                        Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight, cx),
                         Some(Thing::OnDesk(thing)) => self.desk.grab(thing, sight),
                         Some(Thing::Timer) if self.viewer.stand() == Stand::Timer => self.grip = Grip::at(sight, cx),
                         Some(_) | None => {}
@@ -267,6 +268,22 @@ pub(crate) enum Use {
     Board(BoardUse),
 }
 
+impl Use {
+    /// What is heard with it. The timer is heard however it is used, so it takes care of that itself.
+    fn sound(&self, cx: &App) -> Option<Sound> {
+        // An empty vessel is filled, not drunk from.
+        let sip = |level: f32| (level > 0.0).then_some(Sound::Sip);
+        match self {
+            Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
+            Use::Drink => sip(clockwork::water(cx).level()),
+            Use::SipCoffee => sip(clockwork::coffee(cx).level()),
+            Use::Today | Use::FetchBack => Some(Sound::Paper),
+            Use::Board(board_use) => board_use.sound(),
+            Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
+        }
+    }
+}
+
 impl OfficeView {
     fn at_overview(&self) -> bool {
         self.viewer.stand() == Stand::Overview && self.viewer.is_settled()
@@ -341,6 +358,7 @@ impl OfficeView {
             && let Some(place) = self.free_click.take()
         {
             self.to_open = self.board.new_task(place, None, cx);
+            clockwork::play(Sound::Paper, cx);
             return;
         }
         let found = self.use_along(sight, cx);
@@ -355,6 +373,9 @@ impl OfficeView {
     }
 
     fn perform(&mut self, vcx: &mut ViewMut<'_>, what: Use, cx: &mut App) {
+        if let Some(sound) = what.sound(cx) {
+            clockwork::play(sound, cx);
+        }
         match what {
             Use::CeilingLamp => self.room.switch_ceiling_lamp(),
             Use::DeskLamp => self.room.switch_desk_lamp(),
@@ -452,6 +473,7 @@ impl OfficeView {
             self.board.cancel();
             if let Some(sheet) = thrown {
                 keeper(cx).throw_away(sheet, ChangeId::new(), cx);
+                clockwork::play(Sound::Crumple, cx);
             }
             return self.come_back();
         }
@@ -495,7 +517,10 @@ impl OfficeView {
         match (key, shift) {
             (Key::Tab, false) => self.choose_neighbor(Paging::On, area, cx),
             (Key::Tab, true) => self.choose_neighbor(Paging::Back, area, cx),
-            (Key::Insert, false) => self.to_open = self.board.new_task_here(cx),
+            (Key::Insert, false) => {
+                self.to_open = self.board.new_task_here(cx);
+                clockwork::play(Sound::Paper, cx);
+            }
             (Key::Enter, false) => {
                 let found = match &self.chosen {
                     None => return false,
@@ -511,6 +536,7 @@ impl OfficeView {
                 let Some(sheet) = stop.sheet(&self.board) else { return false };
                 self.choose_beside(cx);
                 keeper(cx).throw_away(sheet, ChangeId::new(), cx);
+                clockwork::play(Sound::Crumple, cx);
             }
             (_, true) => {
                 let Some(turn) = turn_of(key) else { return false };
@@ -541,6 +567,7 @@ impl OfficeView {
         let Some(key) = Key::of(&e.keystroke) else { return false };
         if let Some(sheet) = key.digit().and_then(|digit| CalendarSheet::ALL.get(usize::from(digit).checked_sub(1)?)) {
             self.board.show_sheet(*sheet);
+            clockwork::play(Sound::Paper, cx);
             return true;
         }
         if let Some(turn) = turn_of(key) {
@@ -548,16 +575,14 @@ impl OfficeView {
             return true;
         }
         match key {
-            Key::PageUp => {
-                self.board.turn(Paging::Back);
-            }
-            Key::PageDown => {
-                self.board.turn(Paging::On);
-            }
-            Key::Home => self.board.show_today(),
+            // A project's board has no pages.
+            Key::PageUp | Key::PageDown if self.board.shown_project().is_some() => {}
+            Key::PageUp => self.perform(vcx, Use::Board(BoardUse::Turn(Paging::Back)), cx),
+            Key::PageDown => self.perform(vcx, Use::Board(BoardUse::Turn(Paging::On)), cx),
+            Key::Home => self.perform(vcx, Use::Today, cx),
             Key::Enter => {
                 let Some(found) = self.board.first_found(cx) else { return false };
-                self.use_board(vcx, found, cx);
+                self.perform(vcx, Use::Board(found), cx);
             }
             Key::Escape => {
                 if self.chosen.take().is_some() || self.desk.cancel() {

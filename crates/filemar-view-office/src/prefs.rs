@@ -7,7 +7,7 @@ use crate::model::{
     DeskPlaces, DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, SearchInterval, SearchPlaces, WeekStart,
     WorkDay, WorkingHours,
 };
-use filemar_audio::chime::Chime;
+use filemar_audio::sound::Sound;
 use filemar_core::view_sections::{Section, ViewSections};
 use filemar_i18n::{t, tr_mark};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
@@ -51,9 +51,9 @@ impl Sounds {
         }
     }
 
-    pub(crate) fn play(self, chime: Chime) {
+    pub(crate) fn play(self, sound: Sound) {
         match self {
-            Sounds::On => chime.play(),
+            Sounds::On => sound.play(),
             Sounds::Off => {}
         }
     }

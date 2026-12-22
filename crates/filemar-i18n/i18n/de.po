@@ -3242,7 +3242,7 @@ msgid "office.sounds"
 msgstr "Geräusche"
 
 msgid "office.sounds_help"
-msgstr "Der Timer klingelt, und Erinnerungen piepen"
+msgstr "Der Timer klingelt, Erinnerungen piepen, und Papier, Nadeln, Lichtschalter, Schlucke und Papierkorb sind zu hören"
 
 msgid "office.status"
 msgstr "Status"

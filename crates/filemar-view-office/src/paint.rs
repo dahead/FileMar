@@ -197,7 +197,9 @@ impl OfficeView {
 
     /// Puts back the sheet the user writes on.
     pub(crate) fn close_editor(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
-        self.editor = None;
+        if let Some(sound) = self.editor.take().and_then(|editor| editor.put_back_sound(cx)) {
+            clockwork::play(sound, cx);
+        }
         window.focus(vcx.core.focus(), cx);
         vcx.notify();
     }
