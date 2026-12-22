@@ -100,13 +100,15 @@ what is up today, what is planned for the next days.
 - **Camera** (decided on 2026-12-22): PC and calendar are visible and usable at the same time, neither needs a full
   screen mode, and a calendar entry is edited where it hangs. A click on the PC or the pinboard focuses it. The mouse
   wheel moves the user forward and back, it does not page the calendar.
-- **Wall** (changed on 2026-12-22): calendar and pinboard are separate things. The calendar hangs on the left of the wall
-  and is a three-month wall calendar on which a day or period is chosen; the pinboard to its right shows the projects
-  and notes of what was chosen. Where the points below still speak of a calendar on the pinboard, this one holds.
-- **Calendar** (decided on 2026-12-22, replaced by the new wall): a paper calendar on the pinboard with four sheets: day, 3 weeks (previous,
-  current, next; the current one in the middle and highlighted), 3 months and year. The sheets are changed through
-  objects on the wall or desk; in the mockup small sheets on hooks, folded paper corners for paging and a red date
-  slider. A strip of paper shows the path (year › month › week › day or project). Only the day has a time axis.
+- **Wall** (changed on 2026-12-22): calendar and pinboard are separate things. The calendar hangs on the left of the
+  wall and is a three-month wall calendar on which a day or period is chosen; the pinboard to its right shows the
+  projects and notes of what was chosen. Where the points below still speak of a calendar on the pinboard, this one
+  holds.
+- **Calendar** (decided on 2026-12-22, replaced by the new wall): a paper calendar on the pinboard with four sheets:
+  day, 3 weeks (previous, current, next; the current one in the middle and highlighted), 3 months and year. The sheets
+  are changed through objects on the wall or desk; in the mockup small sheets on hooks, folded paper corners for paging
+  and a red date slider. A strip of paper shows the path (year › month › week › day or project). Only the day has a
+  time axis.
 - **Working time** (decided on 2026-12-22): first day of the week, working days, and start and end of work per weekday
   are settings; free days can be hidden, time outside work is shaded. Public holidays and days off are shown.
 - **Tasks** (decided on 2026-12-22): sheets of paper held by pins, with a colored frame. A task has a title, any
