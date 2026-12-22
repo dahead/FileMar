@@ -1,5 +1,5 @@
-//! What the office view does to files ([`WindowDisk`]), done by the window it is shown in: renaming on a worker and
-//! deleting as one of the window's operations.
+//! What the office view does to files ([`WindowDisk`]), done by the window it is shown in: renaming on a worker,
+//! deleting as one of the window's operations, and dragging files out as from a list.
 
 use super::Root;
 use super::file_ops::{self, Transfers};
@@ -7,9 +7,9 @@ use crate::app_state::office_store::OfficeStore;
 use filemar_fs::path::{FileName, ItemPath, NameProblem};
 use filemar_fs::transfer::{Move, Removal};
 use filemar_ui_base::notice::Notice;
-use filemar_view_office::disk::Disk;
+use filemar_view_office::disk::{Disk, DragContents};
 use filemar_view_office::model::Renaming;
-use gpui::{App, Window};
+use gpui::{App, Div, Stateful, Window};
 
 pub(crate) struct WindowDisk;
 
@@ -60,5 +60,9 @@ impl Disk for WindowDisk {
         let origin = root.read(cx).id;
         OfficeStore::deletes(&items, cx);
         crate::ops::remove(Removal::Delete, items, &origin, cx);
+    }
+
+    fn drag_out(&self, element: Stateful<Div>, items: DragContents) -> Stateful<Div> {
+        crate::drop::drag_out(element, move |cx| items(cx))
     }
 }

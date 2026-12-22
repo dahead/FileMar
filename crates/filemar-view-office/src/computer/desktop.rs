@@ -5,6 +5,7 @@ use super::files::Files;
 use super::{DARK, LIGHT, PALE, Visit, Wish, settings};
 use crate::editor::parts::button_over;
 use crate::input::history_key;
+use crate::model::{Project, ProjectId};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::anim::Motion;
@@ -117,6 +118,14 @@ impl Desktop {
         self.focus.contains_focused(window, cx)
     }
 
+    /// The project whose files are to be seen.
+    pub(super) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
+        match (self.stage, self.page) {
+            (Stage::Ready, Page::Files) => self.files.read(cx).shown_project(cx).map(Project::id),
+            (Stage::Starting, _) | (Stage::Ready, Page::Settings) => None,
+        }
+    }
+
     pub(super) fn has_wishes(&self) -> bool {
         !self.wishes.is_empty()
     }
@@ -186,7 +195,6 @@ impl Render for Desktop {
         let screen = div()
             .id("computer")
             .size_full()
-            .occlude()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(
@@ -203,6 +211,8 @@ impl Render for Desktop {
             .flex_col()
             .bg(DARK)
             .text_size(px(13.5));
+        // What is dragged is let go over the view, which knows the project it is clipped to.
+        let screen = if cx.has_active_drag() { screen } else { screen.occlude() };
         if self.stage == Stage::Starting {
             return screen
                 .items_center()

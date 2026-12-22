@@ -1,19 +1,22 @@
 //! The computer's window with files and folders ([`Files`]): those of a project, wherever they lie, or all that a
 //! folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
-//! and a folder's are clipped to a project.
+//! new ones are made, and a folder's are clipped to a project. All can be dragged out.
 
 use super::{PALE, Visit, Wish};
 use crate::board::paper::frame_color;
+use crate::clip::Clip;
 use crate::disk::{disk, look_for_files};
 use crate::editor::parts::{Choice, button_over, text_button};
 use crate::keeper::keeper;
 use crate::model::{ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
 use filemar_fs::listing::{ItemKind, natural_cmp};
+use filemar_fs::new_item::{NewEntry, NotCreated};
 use filemar_fs::path::{FileName, ItemKey, ItemPath, LocalPath, NameProblem, NameShape, Place, rename_selection};
 use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_ui_base::color::{SIGNAL_RED, hex, hex_alpha};
 use filemar_ui_base::pen::icon;
-use filemar_view::view_host::ViewHost;
+use filemar_view::view_host::{LocationKind, ViewHost};
+use filemar_view::view_roles::DraggedItem;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Rgba, ScrollStrategy, SharedString,
@@ -43,6 +46,10 @@ impl Entry {
     fn new(path: ItemPath, kind: ItemKind, presence: Presence) -> Entry {
         let name = path.name().map_or_else(|| path.to_string(), |name| name.into_owned());
         Entry { path, name: name.into(), kind, presence }
+    }
+
+    fn dragged(&self) -> DraggedItem {
+        DraggedItem { path: self.path.clone(), kind: self.kind }
     }
 }
 
@@ -234,7 +241,7 @@ impl Files {
     }
 
     /// The shown project, while there is one.
-    fn shown_project<'a>(&self, cx: &'a App) -> Option<&'a Project> {
+    pub(super) fn shown_project<'a>(&self, cx: &'a App) -> Option<&'a Project> {
         match self.shown {
             Shown::Project(project) => keeper(cx).office(cx).project(project),
             Shown::Nothing | Shown::Folder(..) => None,
@@ -394,19 +401,69 @@ impl Files {
     }
 
     fn clip(&mut self, selected: &[Entry], cx: &mut Context<Self>) {
-        let Some(project) = self.project else { return };
-        let case = self.host.path_case();
-        let mut added = 0;
-        change(cx, |office| {
-            if let Some(project) = office.project_mut(project) {
-                let new = selected.iter().filter(|entry| project.files.add(entry.path.clone(), entry.kind, case));
-                added = new.count();
-            }
-        });
-        self.note = Some(match added {
+        let Some(clip) = self.project.and_then(|project| Clip::to(project, self.host.path_case(), cx)) else { return };
+        let items: Vec<DraggedItem> = selected.iter().map(Entry::dragged).collect();
+        self.note = Some(match clip.add(&items, cx) {
             0 => t("office.pc_clipped_already").into(),
             added => tn!("office.pc_clipped", added).into(),
         });
+    }
+
+    /// The folder a new file of the shown project is made in: the project's own, else the user's documents.
+    fn folder_for_new(&self, cx: &App) -> Option<LocalPath> {
+        let project = self.shown_project(cx)?;
+        let of_kind = |kind| {
+            let location = self.host.locations(cx).iter().find(|location| location.kind == kind);
+            location.map(|location| location.path.clone())
+        };
+        project.files.home().or_else(|| of_kind(LocationKind::Documents)).or_else(|| of_kind(LocationKind::Home))
+    }
+
+    /// Makes a new file or folder for the shown project, clips it to it and lets the user write its name.
+    fn create(&mut self, entry: NewEntry, window: &mut Window, cx: &mut Context<Self>) {
+        let Shown::Project(project) = self.shown else { return };
+        let Some(folder) = self.folder_for_new(cx) else { return };
+        let new = entry.item();
+        let kind = new.kind();
+        let work = move || new.create(folder.as_path(), entry.name());
+        filemar_ui_base::worker::run_in(window, cx, "office-new", work, move |this, created, window, cx| {
+            match created {
+                Some(Ok(path)) => {
+                    let path = ItemPath::Local(LocalPath::from_system(path));
+                    this.created(project, Entry::new(path, kind, Presence::Present), window, cx);
+                }
+                Some(Err(NotCreated { name, error })) => {
+                    this.note = Some(tf!("list.cannot_create", name, error).into());
+                }
+                None => {}
+            }
+            cx.notify();
+        });
+    }
+
+    fn created(&mut self, project: ProjectId, entry: Entry, window: &mut Window, cx: &mut Context<Self>) {
+        let case = self.host.path_case();
+        if let Some(clip) = Clip::to(project, case, cx) {
+            clip.add(&[entry.dragged()], cx);
+        }
+        // The user may have gone on to something else meanwhile.
+        if matches!(self.shown, Shown::Project(shown) if shown == project) {
+            self.note = None;
+            self.selected = HashSet::from([entry.path.key(case)]);
+            self.scroll_to_selected(cx);
+            self.write_name(&entry, window, cx);
+        }
+    }
+
+    /// What a drag that starts at the entry at `path` carries: all that is selected if it is, else only that entry.
+    /// What is missing cannot be dragged.
+    fn dragged(&self, path: &ItemPath, cx: &App) -> Vec<DraggedItem> {
+        let entries = self.entries(cx);
+        let Some(pressed) = entries.iter().find(|entry| entry.path == *path) else { return Vec::new() };
+        let with_selected = self.is_selected(pressed);
+        let taken = |entry: &&Entry| if with_selected { self.is_selected(entry) } else { entry.path == *path };
+        let there = entries.iter().filter(taken).filter(|entry| entry.presence == Presence::Present);
+        there.map(Entry::dragged).collect()
     }
 
     /// The selected entry is the missing file a place is looked for.
@@ -569,6 +626,16 @@ impl Files {
             }
             Shown::Nothing | Shown::Project(_) | Shown::Folder(..) => None,
         };
+        let new = |id: &'static str, label: &'static str, entry: NewEntry| {
+            let make = cx.listener(move |this: &mut Self, _, window, cx| this.create(entry, window, cx));
+            text_button(id, None, label, Choice::Open, make).h(px(24.0))
+        };
+        let new = self.folder_for_new(cx).is_some().then(|| {
+            [
+                new("new-text", t("office.pc_new_text"), NewEntry::TextDocument),
+                new("new-folder", t("office.pc_new_folder"), NewEntry::Folder),
+            ]
+        });
         div()
             .flex()
             .flex_none()
@@ -578,6 +645,7 @@ impl Files {
             .px(px(12.0))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(self.title(cx)))
             .children(up)
+            .children(new.into_iter().flatten())
     }
 
     /// The buttons for what can be done, or what the user is asked in their place.
@@ -661,6 +729,7 @@ impl Files {
             Errand::Rename(field) if field.item == entry.path => Some(field.input.clone()),
             _ => None,
         };
+        let is_written = field.is_some();
         let name = match field {
             Some(input) => div()
                 .flex_1()
@@ -687,7 +756,7 @@ impl Files {
             true => FOLDER,
             false => hex(0x6B7480),
         };
-        div()
+        let row = div()
             .id(("file", index))
             .w_full()
             .h(px(ROW_HEIGHT))
@@ -705,8 +774,12 @@ impl Files {
             .child(name)
             .children(remark.map(|remark| {
                 div().max_w(px(230.0)).min_w_0().truncate().text_size(px(11.5)).text_color(PALE).child(remark)
-            }))
-            .into_any_element()
+            }));
+        if is_written || entry.presence == Presence::Missing {
+            return row.into_any_element();
+        }
+        let (files, path) = (cx.entity(), entry.path.clone());
+        disk(cx).drag_out(row, Rc::new(move |cx| files.read(cx).dragged(&path, cx))).into_any_element()
     }
 }
 

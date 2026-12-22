@@ -5,7 +5,12 @@ use crate::keeper::keeper;
 use crate::model::{Presence, ProjectId, Renaming};
 use filemar_fs::listing::stat_std;
 use filemar_fs::path::{FileName, ItemPath, NameProblem};
-use gpui::{App, Global, Window};
+use filemar_view::view_roles::DraggedItem;
+use gpui::{App, Div, Global, Stateful, Window};
+use std::rc::Rc;
+
+/// What a drag carries, asked when it starts.
+pub type DragContents = Rc<dyn Fn(&App) -> Vec<DraggedItem>>;
 
 /// What the office does to files on the disk. Every call returns at once; what fails is told in the window's status bar.
 pub trait Disk: Sync {
@@ -18,6 +23,10 @@ pub trait Disk: Sync {
 
     /// Deletes items for good, not into the trash. Those that are gone then leave the projects and the history.
     fn delete(&self, items: Vec<ItemPath>, window: &mut Window, cx: &mut App);
+
+    /// Makes `element` something to drag files out with, into the folders of filemar and into other programs; `items`
+    /// says which when the drag starts.
+    fn drag_out(&self, element: Stateful<Div>, items: DragContents) -> Stateful<Div>;
 }
 
 struct Installed(&'static dyn Disk);

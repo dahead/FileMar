@@ -6,10 +6,11 @@
 //! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
-//! a [`print`]. The [`computer`] on the desk manages the projects' files. The app keeps the office for all windows
+//! a [`print`]. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
+mod clip;
 mod computer;
 mod dates;
 pub mod disk;

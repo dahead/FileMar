@@ -2979,6 +2979,12 @@ msgstr ""
 msgid "office.pc_is_clipped"
 msgstr ""
 
+msgid "office.pc_new_folder"
+msgstr ""
+
+msgid "office.pc_new_text"
+msgstr ""
+
 msgid "office.pc_no"
 msgstr ""
 

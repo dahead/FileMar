@@ -12,6 +12,7 @@ pub mod control;
 pub mod day;
 pub mod ids;
 pub mod listing;
+pub mod new_item;
 pub mod path;
 pub mod rename;
 pub mod search;

@@ -96,6 +96,11 @@ impl Computer {
         self.desktop.as_ref().is_some_and(|desktop| desktop.read(cx).has_keys(window, cx))
     }
 
+    /// The project whose files it shows.
+    pub(crate) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
+        self.desktop.as_ref()?.read(cx).shown_project(cx)
+    }
+
     /// What the user wants since the last call.
     pub(crate) fn take_wishes(&self, cx: &mut App) -> Vec<Wish> {
         match &self.desktop {

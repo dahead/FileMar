@@ -23,9 +23,11 @@ use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_view::view_roles::{DraggedItem, DropTaker};
 use gpui::{
-    App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _, Pixels,
-    Point, Render, Rgba, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    App, AppContext as _, Context, Div, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _,
+    Pixels, Point, Render, Rgba, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 mod extraction;
 pub(crate) use extraction::{Extraction, Prepared};
@@ -175,6 +177,8 @@ pub(crate) enum DropTarget {
     Shelf,
     /// The items become favorites.
     Favorites,
+    /// Something in a view takes the items; the badge says what it does with them.
+    Taker(gpui::SharedString),
     /// Nothing takes the items here.
     Refused,
 }
@@ -368,12 +372,34 @@ pub(crate) fn start_drag<S: DragSource + 'static>(
     source: Entity<S>,
 ) -> impl Fn(&FileDrag, Point<Pixels>, &mut Window, &mut App) -> Entity<DragBadge> {
     move |drag, offset, window, cx| {
-        let source = source.read(cx);
-        let filled = drag.fill(source.dragged(cx), cx);
-        *cx.default_global::<DropHover>() = DropHover::default();
-        let font = host(cx).and_then(|h| h.ui_font(window, cx));
-        cx.new(|_| DragBadge { drag: Some(filled), offset, font })
+        let dragged = source.read(cx).dragged(cx);
+        begin(drag, dragged, offset, window, cx)
     }
+}
+
+/// Fills `drag` with what is dragged and returns the badge that follows the pointer, which holds the dragged element
+/// at `offset`.
+fn begin(
+    drag: &FileDrag,
+    dragged: Dragged,
+    offset: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<DragBadge> {
+    let filled = drag.fill(dragged, cx);
+    *cx.default_global::<DropHover>() = DropHover::default();
+    let font = host(cx).and_then(|h| h.ui_font(window, cx));
+    cx.new(|_| DragBadge { drag: Some(filled), offset, font })
+}
+
+/// Makes `element` of a view something to drag files out with: `items` says which when the drag starts.
+pub(crate) fn drag_out(element: Stateful<Div>, items: impl Fn(&App) -> Vec<DraggedItem> + 'static) -> Stateful<Div> {
+    element
+        .on_drag(FileDrag::new(), move |drag, offset, window, cx| {
+            let items = items(cx).into_iter().map(|item| Item::new(item.path.into_path_buf(), item.kind)).collect();
+            begin(drag, Dragged::places(items), offset, window, cx)
+        })
+        .external_drag_payload::<FileDrag>(external_payload)
 }
 
 /// Start of a window's frame: the target found while painting the last frame goes to the badge.
@@ -382,16 +408,66 @@ pub(crate) fn begin_frame(cx: &mut App) {
     hover.shown = hover.found.take();
 }
 
-/// A drag over a target whose folder is found by the target itself (the file list): the badge shows the effect.
-/// Called from an event handler (not while painting), so it asks for a new frame with `refresh`.
-pub(crate) fn hover_folder(drag: &Drag, folder: &Place, window: &mut Window, cx: &mut App) {
-    let target = DropTarget::folder(folder, drag.effect_into(folder, keys(window)));
-    let hover = cx.default_global::<DropHover>();
-    let changed = hover.shown.as_ref() != Some(&target);
-    hover.found = Some(target);
-    if changed {
-        window.refresh();
+/// Whether a drag from outside carries a window's tabs instead of files.
+pub(crate) fn carries_tabs(paths: &ExternalPaths, cx: &App) -> bool {
+    host(cx).is_some_and(|h| h.carries_tabs(paths))
+}
+
+/// Where a drop on the file list goes: the list finds it while the drag moves over it and keeps it for the drop.
+#[derive(Clone)]
+pub(crate) enum DropGoal {
+    /// Copied, moved or linked into this folder.
+    Folder(Place),
+    /// Something in the shown view takes the items itself.
+    Taker(Rc<dyn DropTaker>),
+}
+
+impl DropGoal {
+    /// `drag` is over it: the badge shows what a drop does. Called from an event handler (not while painting), so it
+    /// asks for a new frame with `refresh`.
+    pub(crate) fn hover(&self, drag: &Drag, window: &mut Window, cx: &mut App) {
+        let target = match self {
+            DropGoal::Folder(folder) => DropTarget::folder(folder, drag.effect_into(folder, keys(window))),
+            DropGoal::Taker(taker) => DropTarget::Taker(taker.label()),
+        };
+        let hover = cx.default_global::<DropHover>();
+        let changed = hover.shown.as_ref() != Some(&target);
+        hover.found = Some(target);
+        if changed {
+            window.refresh();
+        }
     }
+
+    /// `drag` is dropped on it.
+    pub(crate) fn take(self, drag: &Drag, window: &mut Window, cx: &mut App) {
+        match self {
+            DropGoal::Folder(folder) => drop_into(drag, &folder, window, cx),
+            DropGoal::Taker(taker) => match &drag.load {
+                Load::Own(dragged) => {
+                    let items = dragged.items.iter().cloned().filter_map(dragged_item).collect();
+                    taker.take(items, cx);
+                }
+                Load::External(paths) => read_kinds(paths.to_vec(), cx, move |items, cx| {
+                    taker.take(items.into_iter().filter_map(dragged_item).collect(), cx);
+                }),
+            },
+        }
+    }
+}
+
+fn dragged_item(item: Item) -> Option<DraggedItem> {
+    Some(DraggedItem { path: crate::archive::item_path(&item.path)?, kind: item.kind })
+}
+
+/// Hands another program's files to `done` once a worker has read their kinds.
+fn read_kinds(paths: Vec<PathBuf>, cx: &mut App, done: impl FnOnce(Vec<Item>, &mut App) + 'static) {
+    let item = |p: PathBuf| Item { kind: stat_std(&p).map_or(ItemKind::File, |m| m.kind), path: p };
+    let task = cx.background_executor().spawn(async move { paths.into_iter().map(item).collect::<Vec<_>>() });
+    cx.spawn(async move |cx| {
+        let items = task.await;
+        cx.update(|cx| done(items, cx));
+    })
+    .detach();
 }
 
 fn hover(target: DropTarget, window: &Window, cx: &mut App) {
@@ -528,15 +604,7 @@ pub(crate) fn favorites_target<E: InteractiveElement>(
             if host(cx).is_some_and(|h| h.drop_tabs(paths, window, cx)) {
                 return;
             }
-            // The kinds of another program's files are read on a worker.
-            let paths = paths.paths().to_vec();
-            let item = |p: PathBuf| Item { kind: stat_std(&p).map_or(ItemKind::File, |m| m.kind), path: p };
-            let task = cx.background_executor().spawn(async move { paths.into_iter().map(item).collect::<Vec<_>>() });
-            cx.spawn(async move |cx| {
-                let items = task.await;
-                cx.update(|cx| add_favorites(&items, slot, cx));
-            })
-            .detach();
+            read_kinds(paths.paths().to_vec(), cx, move |items, cx| add_favorites(&items, slot, cx));
         })
 }
 
@@ -643,6 +711,7 @@ impl Render for DragBadge {
             DropTarget::Folder { folder, effect } => effect_label(effect, &folder),
             DropTarget::Shelf => Some(filemar_i18n::t("shelf.drop_label").to_owned()),
             DropTarget::Favorites => Some(filemar_i18n::t("common.add_favorites").to_owned()),
+            DropTarget::Taker(label) => Some(label.to_string()),
             DropTarget::Refused => None,
         });
         let Some(label) = label else { return div() };

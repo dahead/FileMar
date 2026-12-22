@@ -2979,6 +2979,12 @@ msgstr "This is it"
 msgid "office.pc_is_clipped"
 msgstr "in the project"
 
+msgid "office.pc_new_folder"
+msgstr "New folder"
+
+msgid "office.pc_new_text"
+msgstr "New text document"
+
 msgid "office.pc_no"
 msgstr "No"
 

@@ -9,11 +9,12 @@ use super::view_link::ViewMsg;
 use super::view_mouse::ViewMouse;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
-use filemar_fs::listing::{Applied, ItemIx, Row};
+use filemar_fs::listing::{Applied, ItemIx, ItemKind, Row};
 use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, ElementId, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
+use std::rc::Rc;
 
 /// What a view did with a key.
 pub enum KeyUse {
@@ -31,6 +32,21 @@ pub struct DragOver {
     pub target: Option<Place>,
     /// The view's own drop highlight changed (the list's drop row is compared by the list).
     pub changed: bool,
+}
+
+/// An item of a file drag that a view takes in or gives out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DraggedItem {
+    pub path: ItemPath,
+    pub kind: ItemKind,
+}
+
+/// Something in a view that takes dropped items itself, without copying or moving them into a folder.
+pub trait DropTaker {
+    /// What a drop does, for the badge at the pointer.
+    fn label(&self) -> SharedString;
+
+    fn take(&self, items: Vec<DraggedItem>, cx: &mut App);
 }
 
 /// What stands between the parts of a tooltip's line (a name, a size, a count).
@@ -143,6 +159,12 @@ pub trait ViewKeys {
 
 /// A file drag over the shown view.
 pub trait ViewDrop {
+    /// What at window point `p` takes the dragged items itself; asked first, also where the shown place takes no
+    /// items. `None`: a drop goes to a folder ([`Self::drag_over`]).
+    fn taker_at(&self, _vcx: &ViewRead<'_>, _p: V2, _cx: &App) -> Option<Rc<dyn DropTaker>> {
+        None
+    }
+
     /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _cx: &mut App) -> DragOver {
         DragOver {

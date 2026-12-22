@@ -10,7 +10,7 @@ use crate::board::{BoardUse, Dropped, Pinned};
 use crate::computer::{Power, Visit};
 use crate::disk::disk;
 use crate::keeper::keeper;
-use crate::model::{CalendarSheet, Paging, Stepped};
+use crate::model::{CalendarSheet, Paging, ProjectId, Stepped};
 use crate::paint::{aspect, gait, in_picture};
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
@@ -214,6 +214,15 @@ impl OfficeView {
                 self.board.use_at(&Pinned::Calendar, sight).filter(BoardUse::is_pin).map(Use::Board).or_else(closer)
             }
             Thing::Pinned(pinned) => self.board.use_at(&pinned, sight).map(Use::Board).or_else(closer),
+        }
+    }
+
+    /// The project that what `sight` meets belongs to: a name plate, its board, or the computer that shows its files.
+    pub(crate) fn project_along(&self, sight: Ray, cx: &App) -> Option<ProjectId> {
+        match self.room.thing_at(sight)? {
+            Thing::Computer => self.computer.shown_project(cx),
+            Thing::Pinboard | Thing::Pinned(_) => self.board.project_along(sight),
+            Thing::LightSwitch | Thing::Window | Thing::Tower => None,
         }
     }
 

@@ -3,7 +3,7 @@
 //! are the pane's).
 
 use super::FileList;
-use crate::drop::{Drag, Dragged, FileDrag};
+use crate::drop::{Drag, Dragged, DropGoal, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::{FileType, ItemIx};
 use filemar_fs::path::LocalPath;
@@ -81,8 +81,9 @@ impl FileList {
         self.interaction.file_drag()
     }
 
-    /// A drag moved over the list at `pos`: the folder a drop would go to (a folder item under the pointer, else the
-    /// shown folder; see [`FileList::drop_target`]) is hovered and kept for the drop.
+    /// A drag moved over the list at `pos`: where a drop would go (something in the view that takes the items itself,
+    /// else a folder item under the pointer or the shown folder, see [`FileList::drop_target`]) is hovered and kept
+    /// for the drop.
     pub(in crate::list) fn track_drop(
         &mut self,
         views: &mut ViewStates,
@@ -91,18 +92,27 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let folder = self.drop_target(views, pos, d.sources(), cx).map(crate::archive::settle);
-        if let Some(folder) = &folder {
-            crate::drop::hover_folder(d, folder, window, cx);
+        let goal = match self.taker_at(views, pos, d.sources(), cx) {
+            Some(taker) => {
+                self.drag_left(views, cx);
+                Some(DropGoal::Taker(taker))
+            }
+            None => {
+                let folder = self.drop_target(views, pos, d.sources(), cx);
+                folder.map(crate::archive::settle).map(DropGoal::Folder)
+            }
+        };
+        if let Some(goal) = &goal {
+            goal.hover(d, window, cx);
         }
-        self.interaction.set_drop_folder(folder);
+        self.interaction.set_drop_goal(goal);
     }
 
-    /// Something was dropped on the list: the folder it goes to, if there is one; the drag's marks go.
-    pub(in crate::list) fn take_drop(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) -> Option<Place> {
-        let folder = self.interaction.take_drop_folder();
+    /// Something was dropped on the list: where it goes, if it goes anywhere; the drag's marks go.
+    pub(in crate::list) fn take_drop(&mut self, views: &mut ViewStates, cx: &mut Context<Self>) -> Option<DropGoal> {
+        let goal = self.interaction.take_drop_goal();
         self.drag_left(views, cx);
-        folder
+        goal
     }
 
     /// What a drag of the list carries. Only a press on an item drags (a press on the background draws the rubber

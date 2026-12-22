@@ -1,7 +1,9 @@
 //! The office behind `ListView`. It shows none of the folder's items, so no command may act on them unseen: it names
-//! no targets, takes no drops and has no row under the pointer.
+//! no targets, takes no drops into the folder and has no row under the pointer. Files dropped on a project are
+//! clipped to it.
 
 use crate::OfficeView;
+use crate::clip::Clip;
 use crate::prefs::PREFS;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{ItemIx, Row};
@@ -10,11 +12,21 @@ use filemar_ui_base::geom::V2;
 use filemar_view::item_targets::{TargetSource, Targets};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_roles::{
-    DragOver, ItemTargets, RenameAt, ViewCommands, ViewDrop, ViewLife, ViewQueries, ViewRename,
+    DragOver, DropTaker, ItemTargets, RenameAt, ViewCommands, ViewDrop, ViewLife, ViewQueries, ViewRename,
 };
 use gpui::{App, Pixels, Point, Window};
+use std::rc::Rc;
 
 impl ViewDrop for OfficeView {
+    fn taker_at(&self, vcx: &ViewRead<'_>, p: V2, cx: &App) -> Option<Rc<dyn DropTaker>> {
+        let area = vcx.core.viewport().body();
+        if self.editor.is_some() || !area.contains(p) {
+            return None;
+        }
+        let project = self.project_along(self.sight(p, area)?, cx)?;
+        Some(Rc::new(Clip::to(project, vcx.host().path_case(), cx)?))
+    }
+
     fn drag_over(&mut self, _: &mut ViewMut<'_>, _: V2, _: &[ItemPath], _: &mut App) -> DragOver {
         DragOver { target: None, changed: false }
     }

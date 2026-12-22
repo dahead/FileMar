@@ -1,7 +1,8 @@
 //! Single items on a server: rename one, create a folder or a file with the first free name. Blocking: workers only.
 
 use super::port::RemoteHub;
-use crate::path::{FileName, NameShape, RemotePath, free_name};
+use crate::new_item::NewItem;
+use crate::path::{FileName, RemotePath, free_name};
 use std::ffi::OsStr;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -27,23 +28,6 @@ pub fn rename(hub: &dyn RemoteHub, from: &Path, name: &str) -> io::Result<()> {
         Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => fs.rename(&from.path, &to.path),
         Err(e) => Err(e),
-    }
-}
-
-/// An item to create: an empty folder or a file with its content.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum NewItem {
-    Folder,
-    File(Vec<u8>),
-}
-
-impl NewItem {
-    /// The shape of the item's name: a file's extension stays when a free name is made.
-    pub fn name_shape(&self) -> NameShape {
-        match self {
-            NewItem::Folder => NameShape::Whole,
-            NewItem::File(_) => NameShape::File,
-        }
     }
 }
 

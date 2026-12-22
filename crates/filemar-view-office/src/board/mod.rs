@@ -272,6 +272,14 @@ impl Pinboard {
         self.shown.project()
     }
 
+    /// The project that `ray` meets something of: its name plate below the calendar, or anything on its board.
+    pub(crate) fn project_along(&self, ray: Ray) -> Option<ProjectId> {
+        self.shown_project().or_else(|| {
+            let (_, project) = self.hung()?.wall.plate_at(shapes::on_board(ray, CORK)?)?;
+            Some(project)
+        })
+    }
+
     /// Turns the calendar's page, if the calendar hangs there.
     pub(crate) fn turn(&mut self, paging: Paging) {
         match self.shown {

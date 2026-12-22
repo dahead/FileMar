@@ -1,4 +1,4 @@
-//! The list's element as GPUI drag source and drop target: the listeners are the pane's, as finding the drop's folder
+//! The list's element as GPUI drag source and drop target: the listeners are the pane's, as finding where a drop goes
 //! asks the shown view; the list keeps what it knows of the drag.
 
 use super::ListPane;
@@ -20,23 +20,25 @@ impl ListPane {
                 }
             }))
             .on_drag_move::<ExternalPaths>(cx.listener(|pane, e: &DragMoveEvent<ExternalPaths>, window, cx| {
+                if crate::drop::carries_tabs(e.drag(cx), cx) {
+                    return;
+                }
                 let d = Drag::external(e.drag(cx), cx);
                 let views = &mut pane.views;
                 pane.list.update(cx, |l, cx| l.track_drop(views, &d, e.event.position, window, cx));
             }))
             .on_drop::<FileDrag>(cx.listener(|pane, drag: &FileDrag, window, cx| {
                 let views = &mut pane.views;
-                let folder = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
-                if let (Some(d), Some(folder)) = (drag.current(), folder) {
-                    crate::drop::drop_into(&d, &folder, window, cx);
+                let goal = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
+                if let (Some(d), Some(goal)) = (drag.current(), goal) {
+                    goal.take(&d, window, cx);
                 }
             }))
             .on_drop::<ExternalPaths>(cx.listener(|pane, paths: &ExternalPaths, window, cx| {
                 let views = &mut pane.views;
-                let folder = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
-                if let Some(folder) = folder {
-                    let d = Drag::external(paths, cx);
-                    crate::drop::drop_into(&d, &folder, window, cx);
+                let goal = pane.list.update(cx, |l, cx| l.take_drop(views, cx));
+                if let Some(goal) = goal {
+                    goal.take(&Drag::external(paths, cx), window, cx);
                 }
             }))
     }

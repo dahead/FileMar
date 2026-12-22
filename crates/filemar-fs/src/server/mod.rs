@@ -16,7 +16,7 @@ mod vfs;
 pub use crate::path::{Connector, HostName, Protocol, RemotePath, Scheme, Server, ServerPath, ServerScheme, UserName};
 pub use address::{AddressError, ServerAddress};
 pub use connect::{ConnectError, ConnectProblem, HostKeyFingerprint, PasswordAttempt};
-pub use items::{NewItem, create, rename};
+pub use items::{create, rename};
 pub use network_source::NetworkSource;
 pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address, replace_by_renames};
 pub use secret::Secret;

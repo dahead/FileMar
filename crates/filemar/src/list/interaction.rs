@@ -1,8 +1,7 @@
 //! What the list keeps between the user's input events beside the core's pointer state: the type-ahead text, the
-//! GPUI drag of the list's selection, and the folder a drop over the list would go to.
+//! GPUI drag of the list's selection, and where a drop over the list would go.
 
-use crate::drop::FileDrag;
-use filemar_fs::path::Place;
+use crate::drop::{DropGoal, FileDrag};
 use filemar_ui_base::theme::metrics as m;
 use std::time::Instant;
 
@@ -50,13 +49,13 @@ pub(super) struct Interaction {
     type_ahead: TypeAhead,
     /// The GPUI drag of this list's selection (`crate::drop`).
     file_drag: FileDrag,
-    /// Folder a drop would go to (found while the drag moves over the list).
-    drop_folder: Option<Place>,
+    /// Where a drop would go (found while the drag moves over the list).
+    drop_goal: Option<DropGoal>,
 }
 
 impl Interaction {
     pub(super) fn new() -> Self {
-        Interaction { type_ahead: TypeAhead::default(), file_drag: FileDrag::new(), drop_folder: None }
+        Interaction { type_ahead: TypeAhead::default(), file_drag: FileDrag::new(), drop_goal: None }
     }
 
     pub(super) fn type_ahead(&self) -> &TypeAhead {
@@ -71,11 +70,11 @@ impl Interaction {
         &self.file_drag
     }
 
-    pub(super) fn set_drop_folder(&mut self, folder: Option<Place>) {
-        self.drop_folder = folder;
+    pub(super) fn set_drop_goal(&mut self, goal: Option<DropGoal>) {
+        self.drop_goal = goal;
     }
 
-    pub(super) fn take_drop_folder(&mut self) -> Option<Place> {
-        self.drop_folder.take()
+    pub(super) fn take_drop_goal(&mut self) -> Option<DropGoal> {
+        self.drop_goal.take()
     }
 }

@@ -5,9 +5,9 @@ use super::{FileList, ListEvent};
 use crate::action_error::Action;
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place, unique_name};
+use filemar_fs::new_item::{NewEntry, NewItem, NotCreated};
+use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place};
 use filemar_fs::rename::RenameSource;
-use filemar_fs::server::NewItem;
 use filemar_i18n::{Choice, tr_mark};
 use filemar_ui_base::notice::Notice;
 use filemar_view::view_cx::ViewEvent;
@@ -17,13 +17,6 @@ use std::path::{Path, PathBuf};
 
 /// Opening more files at once than this asks first.
 pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
-
-/// What New creates in the shown folder.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NewEntry {
-    Folder,
-    TextDocument,
-}
 
 /// What "Select by pattern" does with the matching items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -213,11 +206,7 @@ impl FileList {
     /// Creates "New folder" or "New text document.txt" with the first free name on a worker; the new item is then
     /// selected and renamed.
     pub(crate) fn create_new(&mut self, what: NewEntry) {
-        let (name, new) = match what {
-            NewEntry::Folder => (tr_mark!("common.new_folder"), NewItem::Folder),
-            NewEntry::TextDocument => (tr_mark!("list.new_text_document_txt"), NewItem::File(Vec::new())),
-        };
-        self.create_item(filemar_i18n::t(name), new);
+        self.create_item(what.name(), what.item());
     }
 
     /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
@@ -231,17 +220,16 @@ impl FileList {
         let remote = self.core.place().is_some_and(Place::is_remote);
         let (dir, send) = (self.core.folder().to_path_buf(), self.sender());
         filemar_ui_base::worker::spawn("create", move || {
-            use std::io::Write as _;
-            if remote {
-                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, &new);
-                return send(remote_created(&dir, name, created));
-            }
-            let path = unique_name(&dir, name, new.name_shape(), None);
-            let result = match &new {
-                NewItem::Folder => std::fs::create_dir(&path),
-                NewItem::File(bytes) => std::fs::File::create_new(&path).and_then(|mut f| f.write_all(bytes)),
+            let created = if remote {
+                filemar_fs::server::create(filemar_remote::hub(), &dir, name, &new)
+                    .map_err(|error| NotCreated { name: name.to_owned(), error })
+            } else {
+                new.create(&dir, name)
             };
-            send(created_result(path, result));
+            send(match created {
+                Ok(path) => Async::Created(path),
+                Err(NotCreated { name, error }) => Async::failed(Action::Create(name).failed(error)),
+            });
         });
     }
 
@@ -324,24 +312,5 @@ impl FileList {
             paths.push(self.core.folder().to_path_buf());
         }
         filemar_core::copy_path::format_paths(paths.iter().map(PathBuf::as_path), format)
-    }
-}
-
-/// The result of making the new item `path`: [`Async::Created`] or the error with the item's name.
-/// [`created_result`] for an item made on a server (named by the free name found there).
-fn remote_created(dir: &std::path::Path, name: &str, created: std::io::Result<PathBuf>) -> Async {
-    match created {
-        Ok(path) => Async::Created(path),
-        Err(e) => created_result(dir.join(name), Err(e)),
-    }
-}
-
-fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
-    match result {
-        Ok(()) => Async::Created(path),
-        Err(e) => {
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            Async::failed(Action::Create(name).failed(e))
-        }
     }
 }
