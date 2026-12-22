@@ -1,19 +1,27 @@
 //! Mouse and keys in the office. A click uses what it hits: the light switch, the window and the pinboard, which come
-//! closer; beside them it leads back to the overview. Dragging looks around, the wheel walks towards what the pointer
-//! is on and back, and the pointer resting at the picture's edge turns the viewer, as the arrow keys do. Esc leads
-//! back to the overview.
+//! closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double click on
+//! free paper or cork makes a task. Dragging takes a sheet or a pin along, elsewhere it looks around. The wheel walks
+//! towards what the pointer is on and back, and the pointer resting at the picture's edge turns the viewer, as the
+//! arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's sheet, Page Up and Page Down its page, Home
+//! leads to today. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
+use crate::board::{BoardUse, Dropped, Pinned};
+use crate::keeper::keeper;
+use crate::model::{CalendarSheet, Paging};
 use crate::paint::{aspect, gait, in_picture};
+use crate::pointer::Motion;
+use crate::prefs::{OfficePrefs, PREFS};
 use crate::room::Thing;
 use crate::viewer::{Stand, Turn};
-use filemar_core::keys::Key;
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_ui_base::anim;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use filemar_view::view_roles::{KeyUse, ViewKeys};
+use gpui::space::Ray;
 use gpui::{
     App, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window,
 };
@@ -34,6 +42,10 @@ impl ViewMouse for OfficeView {
     }
 
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+        if self.editor.is_some() {
+            // Beside the sheet: it is put back, and that is all this press does.
+            return self.close_editor(vcx, window, cx);
+        }
         window.focus(vcx.core.focus(), cx);
         if e.button == MouseButton::Left {
             self.pointer.press(V2::from_point(e.position), self.viewer.look());
@@ -41,9 +53,17 @@ impl ViewMouse for OfficeView {
     }
 
     fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
+        if self.editor.is_some() {
+            // The head keeps still while the user writes.
+            self.pointer.left();
+            return None;
+        }
         if e.pressed_button != Some(MouseButton::Left) {
             // The release was lost, outside the window for example.
             self.pointer.release();
+            if self.board.is_carrying() {
+                self.board.cancel();
+            }
         }
         let area = vcx.core.viewport().body();
         if !over && !self.pointer.drags() {
@@ -52,8 +72,17 @@ impl ViewMouse for OfficeView {
         }
         let (at, now) = (V2::from_point(e.position), anim::now());
         match self.pointer.moved(at, area, now) {
-            Some(look) => self.viewer.look_to(look),
-            None => self.viewer.turn_head(in_picture(at, area)),
+            Motion::Over => self.viewer.turn_head(in_picture(at, area)),
+            Motion::DragBegins(from) => {
+                if let Some(sight) = self.sight(from, area)
+                    && let Some(Thing::Pinned(pinned)) = self.room.thing_at(sight)
+                {
+                    self.board.grab(&pinned, sight);
+                }
+                self.carry(at, area);
+            }
+            Motion::Drags(_) if self.board.is_carrying() => self.carry(at, area),
+            Motion::Drags(look) => self.viewer.look_to(look),
         }
         if let Some(wait) = self.pointer.turns_in(now) {
             vcx.repaint_after(wait);
@@ -62,10 +91,15 @@ impl ViewMouse for OfficeView {
         None
     }
 
-    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, _: &mut App) -> bool {
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, e: &MouseUpEvent, cx: &mut App) -> bool {
         if e.button == MouseButton::Left {
-            if let Some(at) = self.pointer.release() {
-                self.click(self.thing_at(at, vcx.core.viewport().body()));
+            let area = vcx.core.viewport().body();
+            let click = self.pointer.release();
+            if self.board.is_carrying() {
+                self.carry(V2::from_point(e.position), area);
+                self.let_go(vcx, cx);
+            } else if let Some(sight) = click.and_then(|at| self.sight(at, area)) {
+                self.click(vcx, sight, Clicks::of(e.click_count), cx);
             }
             vcx.notify();
         }
@@ -88,27 +122,59 @@ impl ViewMouse for OfficeView {
 
 impl ViewKeys for OfficeView {
     /// The list's own keys stay off: its rows are not to be seen here.
-    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, _: &mut Window, _: &mut App) -> KeyUse {
-        if e.keystroke.modifiers.modified() {
-            return KeyUse::Unused;
-        }
-        let turn = match Key::of(&e.keystroke) {
-            Some(Key::ArrowLeft) => Turn::Left,
-            Some(Key::ArrowRight) => Turn::Right,
-            Some(Key::ArrowUp) => Turn::Up,
-            Some(Key::ArrowDown) => Turn::Down,
-            Some(Key::Escape) if !self.at_overview() => {
-                self.viewer.go(Stand::Overview);
-                vcx.notify();
+    fn key_down(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, window: &mut Window, cx: &mut App) -> KeyUse {
+        if self.editor.is_some() {
+            // While a field of the sheet has the focus, the keys are its own.
+            if vcx.core.focus().is_focused(window) && Key::of(&e.keystroke) == Some(Key::Escape) {
+                self.close_editor(vcx, window, cx);
                 return KeyUse::Used;
             }
-            _ => return KeyUse::Unused,
-        };
-        if self.viewer.turn(turn) {
-            vcx.notify();
+            return KeyUse::Unused;
         }
-        KeyUse::Used
+        let used = match KeyboardShortcut::of(&e.keystroke) {
+            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, cx),
+            _ => self.typed(e, cx) || self.plain_key(e, cx),
+        };
+        if used {
+            vcx.notify();
+            KeyUse::Used
+        } else {
+            KeyUse::Unused
+        }
     }
+}
+
+/// Ctrl+Z takes back what was done to the office, Ctrl+Y and Ctrl+Shift+Z do it again. The keys are the office's also
+/// when there is nothing to take back: the file operations they belong to elsewhere are not to be seen here.
+fn history_key(shortcut: KeyboardShortcut, cx: &mut App) -> bool {
+    let Modifiers { ctrl: true, alt: false, shift } = shortcut.modifiers else { return false };
+    match (shortcut.key, shift) {
+        (Key::Z, false) => _ = keeper(cx).undo(cx),
+        (Key::Z, true) | (Key::Y, false) => _ = keeper(cx).redo(cx),
+        _ => return false,
+    }
+    true
+}
+
+/// How often the button was pressed at one place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Clicks {
+    One,
+    Two,
+}
+
+impl Clicks {
+    fn of(count: usize) -> Clicks {
+        if count == 2 { Clicks::Two } else { Clicks::One }
+    }
+}
+
+/// What a click does.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Use {
+    Lamp,
+    Go(Stand),
+    Board(BoardUse),
 }
 
 impl OfficeView {
@@ -116,22 +182,129 @@ impl OfficeView {
         self.viewer.stand() == Stand::Overview && self.viewer.is_settled()
     }
 
-    /// Whether a click on `thing` does something from where the viewer is.
-    pub(crate) fn uses(&self, thing: Thing) -> bool {
-        match thing {
-            Thing::LightSwitch | Thing::Window => true,
-            Thing::Pinboard => self.viewer.stand() != Stand::Pinboard || !self.viewer.is_settled(),
+    /// What a click along `sight` does from where the viewer is; `None`: nothing is there to be used.
+    pub(crate) fn use_along(&self, sight: Ray) -> Option<Use> {
+        let closer = || {
+            let is_there = self.viewer.stand() == Stand::Pinboard && self.viewer.is_settled();
+            (!is_there).then_some(Use::Go(Stand::Pinboard))
+        };
+        match self.room.thing_at(sight)? {
+            Thing::LightSwitch => Some(Use::Lamp),
+            Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
+            Thing::Window => Some(Use::Go(Stand::Window)),
+            Thing::Pinboard => {
+                self.board.use_at(&Pinned::Calendar, sight).filter(BoardUse::is_pin).map(Use::Board).or_else(closer)
+            }
+            Thing::Pinned(pinned) => self.board.use_at(&pinned, sight).map(Use::Board).or_else(closer),
         }
     }
 
-    /// A click on `thing`, or on something that has no use.
-    fn click(&mut self, thing: Option<Thing>) {
-        match thing {
-            Some(Thing::LightSwitch) => self.room.switch_lamp(),
-            Some(Thing::Window) if self.viewer.stand() == Stand::Window => self.viewer.go(Stand::Overview),
-            Some(Thing::Window) => self.viewer.go(Stand::Window),
-            Some(Thing::Pinboard) => self.viewer.go(Stand::Pinboard),
-            None => self.viewer.go(Stand::Overview),
+    fn click(&mut self, vcx: &mut ViewMut<'_>, sight: Ray, clicks: Clicks, cx: &mut App) {
+        if clicks == Clicks::Two
+            // The first click may have moved the viewer on: the place it hit counts.
+            && let Some(place) = self.free_click.take()
+        {
+            self.to_open = self.board.new_task(place, None, cx);
+            return;
+        }
+        let found = self.use_along(sight);
+        let is_free = !matches!(found, Some(Use::Board(_)));
+        self.free_click = if is_free { self.board.free_place(sight) } else { None };
+        match found {
+            Some(Use::Lamp) => self.room.switch_lamp(),
+            Some(Use::Go(stand)) => self.viewer.go(stand),
+            Some(Use::Board(board_use)) => self.use_board(vcx, board_use, cx),
+            // A click beside everything leads back, one on the free paper right before the eyes does not.
+            None if self.free_click.is_none() && self.room.thing_at(sight).is_none() => self.viewer.go(Stand::Overview),
+            None => {}
         }
     }
+
+    fn use_board(&mut self, vcx: &mut ViewMut<'_>, board_use: BoardUse, cx: &mut App) {
+        match board_use {
+            BoardUse::Show(page) => self.board.show(page),
+            BoardUse::Turn(paging) => self.board.turn(paging),
+            BoardUse::SwitchFreeDays => change_prefs(vcx, cx, |prefs| prefs.free_days = prefs.free_days.switched()),
+            BoardUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
+            BoardUse::Open(to_open) => self.to_open = Some(to_open),
+            BoardUse::LookFor(tag) => self.board.search_mut().switch_pin(tag),
+        }
+    }
+
+    /// The hand moves to what is seen at the window point `at`.
+    fn carry(&mut self, at: V2, area: Rect) {
+        if let Some(sight) = self.sight(at, area) {
+            self.board.carry(sight);
+        }
+    }
+
+    fn let_go(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        match self.board.let_go(cx) {
+            Some(Dropped::Open(to_open)) => self.to_open = Some(to_open),
+            Some(Dropped::WorkLine(moved)) => change_prefs(vcx, cx, |prefs| moved.apply(&mut prefs.hours)),
+            Some(Dropped::Done) | None => {}
+        }
+    }
+
+    /// Typing looks for sheets; returns whether the key was for that.
+    fn typed(&mut self, e: &KeyDownEvent, _: &mut App) -> bool {
+        let search = self.board.search_mut();
+        if Key::of(&e.keystroke) == Some(Key::Backspace) {
+            return search.erase();
+        }
+        // Without a search the digits change the calendar's sheet.
+        if search.text().is_empty() && Key::of(&e.keystroke).and_then(Key::digit).is_some() {
+            return false;
+        }
+        let typed = e.keystroke.key_char.as_deref().filter(|text| !text.contains(char::is_control));
+        typed.is_some_and(|text| search.type_text(text))
+    }
+
+    /// A key without Ctrl or Alt; returns whether it does something.
+    fn plain_key(&mut self, e: &KeyDownEvent, cx: &mut App) -> bool {
+        let Some(key) = Key::of(&e.keystroke) else { return false };
+        if let Some(sheet) = key.digit().and_then(|digit| CalendarSheet::ALL.get(usize::from(digit).checked_sub(1)?)) {
+            self.board.show_sheet(*sheet);
+            return true;
+        }
+        let turn = match key {
+            Key::ArrowLeft => Turn::Left,
+            Key::ArrowRight => Turn::Right,
+            Key::ArrowUp => Turn::Up,
+            Key::ArrowDown => Turn::Down,
+            Key::PageUp => {
+                self.board.turn(Paging::Back);
+                return true;
+            }
+            Key::PageDown => {
+                self.board.turn(Paging::On);
+                return true;
+            }
+            Key::Home => {
+                self.board.show_today();
+                return true;
+            }
+            Key::Enter => {
+                self.to_open = self.board.first_found(cx);
+                return self.to_open.is_some();
+            }
+            Key::Escape => {
+                if self.board.cancel() {
+                    return true;
+                }
+                if self.at_overview() {
+                    return false;
+                }
+                self.viewer.go(Stand::Overview);
+                return true;
+            }
+            _ => return false,
+        };
+        self.viewer.turn(turn);
+        true
+    }
+}
+
+fn change_prefs(vcx: &mut ViewMut<'_>, cx: &mut App, mut f: impl FnMut(&mut OfficePrefs)) {
+    vcx.host().change_views(cx, &mut |sections| PREFS.change(sections, &mut f));
 }

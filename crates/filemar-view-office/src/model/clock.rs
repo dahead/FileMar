@@ -24,6 +24,13 @@ impl ClockTime {
     }
 
     /// What a clock shows at `moment`.
+    /// The time now, to the last full five minutes, as the office shows it.
+    pub fn shown_now() -> ClockTime {
+        const STEP: u16 = 5;
+        let now = ClockTime::at(Local::now());
+        ClockTime(now.0 / STEP * STEP)
+    }
+
     pub(super) fn at(moment: DateTime<Local>) -> ClockTime {
         ClockTime((moment.hour() * u32::from(MINUTES_PER_HOUR) + moment.minute()) as u16)
     }
@@ -32,6 +39,25 @@ impl ClockTime {
     pub(super) const fn full_hour(hour: u16) -> ClockTime {
         assert!(hour < MINUTES_PER_DAY / MINUTES_PER_HOUR);
         ClockTime(hour * MINUTES_PER_HOUR)
+    }
+
+    /// The time `minutes` after midnight; `None` where that is another day.
+    pub fn from_minutes(minutes: u16) -> Option<ClockTime> {
+        (minutes < MINUTES_PER_DAY).then_some(ClockTime(minutes))
+    }
+
+    /// The time the user typed: `9`, `9:30`, `9.30` or `930`.
+    pub fn typed(text: &str) -> Option<ClockTime> {
+        let text = text.trim();
+        let number = |text: &str| text.parse::<u16>().ok();
+        match text.split_once([':', '.', ' ']) {
+            Some((hour, minute)) => ClockTime::new(number(hour)?, number(minute)?),
+            None if text.len() > 2 && text.is_ascii() => {
+                let (hour, minute) = text.split_at(text.len() - 2);
+                ClockTime::new(number(hour)?, number(minute)?)
+            }
+            None => ClockTime::new(number(text)?, 0),
+        }
     }
 
     /// The minutes from this time to midnight, at least one.
@@ -168,6 +194,26 @@ impl TimeSlot {
 
     pub fn start(self) -> ClockTime {
         self.start
+    }
+
+    /// Minutes from midnight to its end: 1440 where that is midnight again.
+    pub fn end_minutes(self) -> u16 {
+        self.start.0 + self.minutes.get()
+    }
+
+    /// Its length in minutes.
+    pub fn minutes(self) -> u16 {
+        self.minutes.get()
+    }
+
+    /// The slot from another time on to the same end; `None` where it would have no length.
+    pub fn beginning_at(self, start: ClockTime) -> Option<TimeSlot> {
+        TimeSlot::new(start, self.end_minutes().checked_sub(start.0)?).ok()
+    }
+
+    /// The slot from the same time on to another end, in minutes since midnight; `None` where that is none.
+    pub fn ending_at(self, end: u16) -> Option<TimeSlot> {
+        TimeSlot::new(self.start, end.checked_sub(self.start.0)?).ok()
     }
 
     pub fn length(self) -> Duration {

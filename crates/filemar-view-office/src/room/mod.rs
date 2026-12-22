@@ -6,6 +6,7 @@ mod light;
 mod models;
 mod sky;
 
+use crate::board::{Hung, Pinned};
 use crate::model::Daylight;
 use gpui::space::{Object, Ray, Space};
 use models::Models;
@@ -40,17 +41,28 @@ impl Lamp {
 }
 
 /// Something in the room that a click uses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Thing {
     LightSwitch,
     Window,
+    /// The cork and its frame.
     Pinboard,
+    /// Something that hangs on it.
+    Pinned(Pinned),
 }
 
-/// The room as it looks in one light.
+/// The room as it looks in one light, without what hangs on the board.
 struct Scene {
     daylight: Daylight,
     lamp: Lamp,
+    /// Its parts and what they belong to, the sky last.
+    parts: Vec<(Object, Option<Thing>)>,
+}
+
+/// The room with all that is in it.
+struct Furnished {
+    /// The revision of what hangs on the board.
+    hung: u64,
     space: Arc<Space>,
     /// What each of the space's objects belongs to.
     things: Vec<Option<Thing>>,
@@ -61,36 +73,42 @@ pub(crate) struct Room {
     /// `None` until the user came in the first time.
     lamp: Option<Lamp>,
     scene: Option<Scene>,
+    /// `None` after the light changed.
+    furnished: Option<Furnished>,
 }
 
 impl Room {
-    /// The room in `daylight`.
-    pub(crate) fn space(&mut self, daylight: Daylight) -> Arc<Space> {
+    /// The room in `daylight` with what hangs on the board.
+    pub(crate) fn space(&mut self, daylight: Daylight, hung: &Hung) -> Arc<Space> {
         let lamp = *self.lamp.get_or_insert_with(|| Lamp::found_in(daylight));
-        if let Some(scene) = &self.scene
-            && scene.daylight == daylight
-            && scene.lamp == lamp
-        {
-            return scene.space.clone();
+        if self.scene.as_ref().is_none_or(|scene| scene.daylight != daylight || scene.lamp != lamp) {
+            self.light(daylight, lamp);
         }
-        // The sky is painted anew only for another light outside, not for the lamp.
-        let sky = match &self.scene {
-            Some(Scene { daylight: seen, space, .. }) if *seen == daylight => space.objects().last().cloned(),
-            Some(_) | None => None,
-        };
-        let sky = sky.unwrap_or_else(|| sky::outside(daylight));
-        let mut parts = Models::shipped().parts(lamp);
-        parts.push((sky, Some(Thing::Window)));
-        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = parts.into_iter().unzip();
+        if let Some(furnished) = self.furnished.as_ref().filter(|furnished| furnished.hung == hung.revision) {
+            return furnished.space.clone();
+        }
+        let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
+        let pinned = hung.parts.iter().map(|(object, pinned)| (object.clone(), Some(Thing::Pinned(pinned.clone()))));
+        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(pinned).unzip();
         let space = Arc::new(Space::new(objects, light::lighting(daylight, lamp)));
-        self.scene = Some(Scene { daylight, lamp, space: space.clone(), things });
+        self.furnished = Some(Furnished { hung: hung.revision, space: space.clone(), things });
         space
+    }
+
+    /// Makes the room's parts for another light.
+    fn light(&mut self, daylight: Daylight, lamp: Lamp) {
+        // The sky is painted anew only for another light outside, not for the lamp.
+        let sky = self.scene.take().filter(|scene| scene.daylight == daylight).and_then(|mut scene| scene.parts.pop());
+        let mut parts = Models::shipped().parts(lamp);
+        parts.push(sky.unwrap_or_else(|| (sky::outside(daylight), Some(Thing::Window))));
+        self.scene = Some(Scene { daylight, lamp, parts });
+        self.furnished = None;
     }
 
     /// What `ray` meets first, if a click uses it.
     pub(crate) fn thing_at(&self, ray: Ray) -> Option<Thing> {
-        let scene = self.scene.as_ref()?;
-        scene.things[scene.space.hit(ray)?.object]
+        let furnished = self.furnished.as_ref()?;
+        furnished.things[furnished.space.hit(ray)?.object].clone()
     }
 
     /// Presses the light switch.
@@ -101,5 +119,6 @@ impl Room {
     /// Lets go of the picture; the lamp stays as it is.
     pub(crate) fn leave(&mut self) {
         self.scene = None;
+        self.furnished = None;
     }
 }

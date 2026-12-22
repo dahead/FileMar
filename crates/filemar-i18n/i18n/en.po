@@ -2787,6 +2787,299 @@ msgstr "Cannot disconnect {}: {}"
 msgid "number.marks"
 msgstr "1,234.5"
 
+msgid "office.add_note"
+msgstr "Add a note"
+
+msgid "office.day_projects"
+msgstr "Projects on this day"
+
+msgid "office.due"
+msgstr "Due"
+
+msgid "office.fold_free_days"
+msgstr "Fold free days away"
+
+msgid "office.free_day"
+msgstr "Free day"
+
+msgid "office.friday"
+msgstr "Friday"
+
+msgid "office.holiday_all_saints"
+msgstr "All Saints' Day"
+
+msgid "office.holiday_ascension"
+msgstr "Ascension Day"
+
+msgid "office.holiday_assumption"
+msgstr "Assumption Day"
+
+msgid "office.holiday_boxing_day"
+msgstr "Second Day of Christmas"
+
+msgid "office.holiday_childrens_day"
+msgstr "World Children's Day"
+
+msgid "office.holiday_christmas"
+msgstr "Christmas Day"
+
+msgid "office.holiday_corpus_christi"
+msgstr "Corpus Christi"
+
+msgid "office.holiday_easter_monday"
+msgstr "Easter Monday"
+
+msgid "office.holiday_epiphany"
+msgstr "Epiphany"
+
+msgid "office.holiday_german_unity"
+msgstr "Day of German Unity"
+
+msgid "office.holiday_good_friday"
+msgstr "Good Friday"
+
+msgid "office.holiday_labour_day"
+msgstr "Labour Day"
+
+msgid "office.holiday_new_year"
+msgstr "New Year's Day"
+
+msgid "office.holiday_reformation"
+msgstr "Reformation Day"
+
+msgid "office.holiday_repentance"
+msgstr "Day of Repentance"
+
+msgid "office.holiday_whit_monday"
+msgstr "Whit Monday"
+
+msgid "office.holiday_womens_day"
+msgstr "International Women's Day"
+
+msgid "office.holidays"
+msgstr "Public holidays"
+
+msgid "office.holidays_help"
+msgstr "The calendar shows them as free days."
+
+msgid "office.hours"
+msgstr "{} h"
+
+msgid "office.long_day_pattern"
+msgstr "MONTH %-d"
+
+msgid "office.minutes"
+msgstr "{} min"
+
+msgid "office.monday"
+msgstr "Monday"
+
+msgid "office.more_tasks"
+msgid_plural "office.more_tasks"
+msgstr[0] "+ {} more"
+msgstr[1] "+ {} more"
+
+msgid "office.new_task"
+msgstr "New task"
+
+msgid "office.no_day"
+msgstr "No fixed day"
+
+msgid "office.no_projects"
+msgstr "None yet"
+
+msgid "office.no_reminder"
+msgstr "No reminder"
+
+msgid "office.no_repeat"
+msgstr "Once"
+
+msgid "office.no_time"
+msgstr "No time"
+
+msgid "office.not_due"
+msgstr "Not due"
+
+msgid "office.note_hint"
+msgstr "Quick note …"
+
+msgid "office.nothing_due"
+msgstr "Nothing"
+
+msgid "office.paused_open"
+msgstr "No end"
+
+msgid "office.paused_until"
+msgstr "Paused until"
+
+msgid "office.region_bb"
+msgstr "Brandenburg"
+
+msgid "office.region_be"
+msgstr "Berlin"
+
+msgid "office.region_bw"
+msgstr "Baden-Württemberg"
+
+msgid "office.region_by"
+msgstr "Bavaria"
+
+msgid "office.region_germany"
+msgstr "Germany, nationwide"
+
+msgid "office.region_hb"
+msgstr "Bremen"
+
+msgid "office.region_he"
+msgstr "Hesse"
+
+msgid "office.region_hh"
+msgstr "Hamburg"
+
+msgid "office.region_mv"
+msgstr "Mecklenburg-Western Pomerania"
+
+msgid "office.region_ni"
+msgstr "Lower Saxony"
+
+msgid "office.region_none"
+msgstr "None"
+
+msgid "office.region_nw"
+msgstr "North Rhine-Westphalia"
+
+msgid "office.region_rp"
+msgstr "Rhineland-Palatinate"
+
+msgid "office.region_sh"
+msgstr "Schleswig-Holstein"
+
+msgid "office.region_sl"
+msgstr "Saarland"
+
+msgid "office.region_sn"
+msgstr "Saxony"
+
+msgid "office.region_st"
+msgstr "Saxony-Anhalt"
+
+msgid "office.region_th"
+msgstr "Thuringia"
+
+msgid "office.remind_at_start"
+msgstr "On time"
+
+msgid "office.remind_day"
+msgstr "1 day before"
+
+msgid "office.remind_hour"
+msgstr "1 h before"
+
+msgid "office.remind_quarter_hour"
+msgstr "15 min before"
+
+msgid "office.repeat_daily"
+msgstr "Daily"
+
+msgid "office.repeat_monthly"
+msgstr "Monthly"
+
+msgid "office.repeat_weekly"
+msgstr "Weekly"
+
+msgid "office.repeat_work_days"
+msgstr "On work days"
+
+msgid "office.saturday"
+msgstr "Saturday"
+
+msgid "office.searching"
+msgstr "Search: {}"
+
+msgid "office.several_due"
+msgstr "{} due"
+
+msgid "office.sheet_day"
+msgstr "Day"
+
+msgid "office.sheet_months"
+msgstr "3 months"
+
+msgid "office.sheet_weeks"
+msgstr "3 weeks"
+
+msgid "office.sheet_year"
+msgstr "Year"
+
+msgid "office.short_day_pattern"
+msgstr "%-m/%-d"
+
+msgid "office.show_free_days"
+msgstr "Show free days"
+
+msgid "office.show_free_days_help"
+msgstr "Weekdays without work get a column in the calendar."
+
+msgid "office.status_done"
+msgstr "Done"
+
+msgid "office.status_in_progress"
+msgstr "In progress"
+
+msgid "office.status_none"
+msgstr "No status"
+
+msgid "office.status_paused"
+msgstr "Paused"
+
+msgid "office.status_planned"
+msgstr "Planned"
+
+msgid "office.status_waiting"
+msgstr "Waiting"
+
+msgid "office.sunday"
+msgstr "Sunday"
+
+msgid "office.thursday"
+msgstr "Thursday"
+
+msgid "office.time_hint"
+msgstr "9:00"
+
+msgid "office.title_hint"
+msgstr "What is up?"
+
+msgid "office.tuesday"
+msgstr "Tuesday"
+
+msgid "office.unfold_free_days"
+msgstr "Unfold free days"
+
+msgid "office.wednesday"
+msgstr "Wednesday"
+
+msgid "office.week_number"
+msgstr "Week {}"
+
+msgid "office.week_short"
+msgstr "Week"
+
+msgid "office.week_start"
+msgstr "The week starts on"
+
+msgid "office.weekday_and_day"
+msgstr "{}, {}"
+
+msgid "office.without_time"
+msgstr "No time"
+
+msgid "office.work_days_help"
+msgstr "Days you work on. When work starts and ends is set on the calendar's day sheet, by dragging the brown lines."
+
+msgid "office.working_time"
+msgstr "Working time {} to {}"
+
 msgid "openwith.cannot_open"
 msgstr "Cannot open “{}” with {}: {}"
 

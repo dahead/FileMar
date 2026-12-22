@@ -4,14 +4,21 @@
 //!
 //! `OfficeView` only composes its parts: the [`room`] (walls, window, desk, pinboard and their light), the [`viewer`]
 //! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
-//! keys into steps of the viewer and uses of the room's things. So far the pinboard is empty and the desk has nothing
-//! on it.
+//! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
+//! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
+//! a [`print`]. The app keeps the office for all windows ([`keeper`]).
 
+mod board;
+mod dates;
+mod editor;
 mod input;
+pub mod keeper;
 mod list_view;
 pub mod model;
 mod paint;
 mod pointer;
+mod prefs;
+mod print;
 mod room;
 mod viewer;
 
@@ -53,7 +60,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     filter_marks: &[],
     deep: DeepUse::Drops,
     groups: GroupUse::Passes,
-    settings: None,
+    settings: Some(prefs::SETTINGS),
     forget_widths: None,
 };
 
@@ -62,6 +69,15 @@ struct OfficeView {
     room: room::Room,
     viewer: viewer::Viewer,
     pointer: pointer::Pointer,
+    board: board::Pinboard,
+    /// The free place on the board the last click hit: a second one makes a task there.
+    free_click: Option<filemar_ui_base::geom::V2>,
+    /// The sheet the user writes on.
+    editor: Option<editor::Editor>,
+    /// The sheet that is taken from the board with the next frame.
+    to_open: Option<board::ToOpen>,
+    /// The room of this frame with its elements, from their layout to the paint.
+    frame: Option<paint::Picture>,
     /// When (seconds of the animation clock) a frame for the next light outside was asked for.
     next_light: Option<f64>,
     /// How much the view animates, from the last `settings_changed`.

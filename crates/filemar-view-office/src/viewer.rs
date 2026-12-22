@@ -2,8 +2,9 @@
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
 use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL};
+use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
-use gpui::space::glam::{Vec2, Vec3};
+use gpui::space::glam::{Affine3A, Vec2, Vec3};
 
 /// The angle seen from the bottom to the top of the picture, in degrees.
 const FIELD_OF_VIEW: f32 = 45.0;
@@ -251,4 +252,16 @@ impl Viewer {
         let (pose, _) = self.now?;
         Camera::new(pose.eye, pose.target, FIELD_OF_VIEW.to_radians())
     }
+}
+
+/// Where a paper is held before the eyes of `camera` so that it takes `window`, a part of the picture in `area`: its
+/// size in meters, and the placement of its middle.
+pub(crate) fn before_eyes(camera: Camera, area: Rect, window: Rect) -> (V2, Affine3A) {
+    /// How far (meters) from the eyes: nothing in the room comes closer to where they stand.
+    const AWAY: f32 = 0.34;
+    let seen = camera.half_size(area.width() / area.height()) * 2.0 * AWAY;
+    let meters = |pixels: V2| v2(pixels.x / area.width() * seen.x, pixels.y / area.height() * seen.y);
+    let aside = meters(window.center() - area.center());
+    let eyes = Affine3A::from_mat4(camera.view()).inverse();
+    (meters(window.size()), eyes * Affine3A::from_translation(Vec3::new(aside.x, -aside.y, -AWAY)))
 }

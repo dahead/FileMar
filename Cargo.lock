@@ -2078,6 +2078,7 @@ dependencies = [
  "filemar-view",
  "gpui",
  "gpui_gltf",
+ "gpui_text_input",
  "serde",
 ]
 

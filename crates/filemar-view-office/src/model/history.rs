@@ -3,10 +3,25 @@
 use super::office::Office;
 use filemar_fs::path::{ItemPath, PathCase};
 use filemar_fs::transfer::Move;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Several changes that are taken back as one, such as all that is written while a sheet is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChangeId(u64);
+
+impl ChangeId {
+    /// An id no other change of this run has.
+    #[allow(clippy::new_without_default, reason = "a default would be a different value each time")]
+    pub fn new() -> ChangeId {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        ChangeId(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
 
 /// One change of the office.
 #[derive(Clone, Debug)]
 struct Step {
+    id: ChangeId,
     before: Office,
     after: Office,
 }
@@ -23,14 +38,22 @@ impl History {
     /// At most this many changes can be taken back.
     const MAX_STEPS: usize = 50;
 
-    /// The office was changed from `before` to `after` by the user; what was taken back until now cannot be done
-    /// again. Does nothing when both are the same.
-    pub fn record(&mut self, before: Office, after: &Office) {
+    /// The office was changed from `before` to `after` by the user, as a part of the change `id`; what was taken back
+    /// until now cannot be done again. Does nothing when both are the same.
+    pub fn record(&mut self, id: ChangeId, before: Office, after: &Office) {
         if before == *after {
             return;
         }
         self.undone.clear();
-        self.done.push(Step { before, after: after.clone() });
+        if let Some(step) = self.done.last_mut().filter(|step| step.id == id) {
+            step.after = after.clone();
+            // The sheet that was hung up is gone again: nothing is left to take back.
+            if step.before == step.after {
+                self.done.pop();
+            }
+            return;
+        }
+        self.done.push(Step { id, before, after: after.clone() });
         if self.done.len() > Self::MAX_STEPS {
             self.done.remove(0);
         }

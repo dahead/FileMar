@@ -23,6 +23,17 @@ struct Press {
     drags: bool,
 }
 
+/// What a movement of the mouse means.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Motion {
+    /// The mouse just moves.
+    Over,
+    /// A press just became a drag that began here.
+    DragBegins(V2),
+    /// A drag goes on and makes the viewer look there.
+    Drags(Look),
+}
+
 /// The pointer rests at an edge.
 #[derive(Clone, Copy)]
 struct Edge {
@@ -54,19 +65,22 @@ impl Pointer {
         self.press = Some(Press { at, look, drags: false });
     }
 
-    /// The pointer moved to `at` over the view in `area`; returns where a drag makes the viewer look.
-    pub(crate) fn moved(&mut self, at: V2, area: Rect, now: f64) -> Option<Look> {
+    /// The pointer moved to `at` over the view in `area`; returns what that means.
+    pub(crate) fn moved(&mut self, at: V2, area: Rect, now: f64) -> Motion {
         self.at = Some(at);
         if let Some(press) = &mut self.press {
             let way = at - press.at;
-            press.drags |= way.x.hypot(way.y) > CLICK_SLOP;
-            return press.drags.then(|| press.look.dragged(Vec2::new(way.x, way.y)));
+            if !press.drags && way.x.hypot(way.y) > CLICK_SLOP {
+                press.drags = true;
+                return Motion::DragBegins(press.at);
+            }
+            return if press.drags { Motion::Drags(press.look.dragged(Vec2::new(way.x, way.y))) } else { Motion::Over };
         }
         let turn = edge_at(at, area);
         if turn != self.edge.map(|edge| edge.turn) {
             self.edge = turn.map(|turn| Edge { turn, since: Some(now) });
         }
-        None
+        Motion::Over
     }
 
     /// The pointer left the view.

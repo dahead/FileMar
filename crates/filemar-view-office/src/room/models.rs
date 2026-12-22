@@ -58,7 +58,8 @@ impl Models {
             (&self.desk, None),
             (&self.pinboard, Some(Thing::Pinboard)),
         ];
-        let still = still.into_iter().flat_map(|(objects, thing)| objects.iter().map(move |o| (o.clone(), thing)));
+        let still =
+            still.into_iter().flat_map(|(objects, thing)| objects.iter().map(move |o| (o.clone(), thing.clone())));
         let shade = self.shade.iter().map(|o| (glowing(o, lamp, Lamp::On, SHADE_GLOW), None));
         let bulb = self.bulb.iter().map(|o| {
             let mut bulb = glowing(o, lamp, Lamp::On, LinearRgb::WHITE.times(2.0));

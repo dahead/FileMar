@@ -2787,6 +2787,299 @@ msgstr ""
 msgid "number.marks"
 msgstr ""
 
+msgid "office.add_note"
+msgstr ""
+
+msgid "office.day_projects"
+msgstr ""
+
+msgid "office.due"
+msgstr ""
+
+msgid "office.fold_free_days"
+msgstr ""
+
+msgid "office.free_day"
+msgstr ""
+
+msgid "office.friday"
+msgstr ""
+
+msgid "office.holiday_all_saints"
+msgstr ""
+
+msgid "office.holiday_ascension"
+msgstr ""
+
+msgid "office.holiday_assumption"
+msgstr ""
+
+msgid "office.holiday_boxing_day"
+msgstr ""
+
+msgid "office.holiday_childrens_day"
+msgstr ""
+
+msgid "office.holiday_christmas"
+msgstr ""
+
+msgid "office.holiday_corpus_christi"
+msgstr ""
+
+msgid "office.holiday_easter_monday"
+msgstr ""
+
+msgid "office.holiday_epiphany"
+msgstr ""
+
+msgid "office.holiday_german_unity"
+msgstr ""
+
+msgid "office.holiday_good_friday"
+msgstr ""
+
+msgid "office.holiday_labour_day"
+msgstr ""
+
+msgid "office.holiday_new_year"
+msgstr ""
+
+msgid "office.holiday_reformation"
+msgstr ""
+
+msgid "office.holiday_repentance"
+msgstr ""
+
+msgid "office.holiday_whit_monday"
+msgstr ""
+
+msgid "office.holiday_womens_day"
+msgstr ""
+
+msgid "office.holidays"
+msgstr ""
+
+msgid "office.holidays_help"
+msgstr ""
+
+msgid "office.hours"
+msgstr ""
+
+msgid "office.long_day_pattern"
+msgstr ""
+
+msgid "office.minutes"
+msgstr ""
+
+msgid "office.monday"
+msgstr ""
+
+msgid "office.more_tasks"
+msgid_plural "office.more_tasks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "office.new_task"
+msgstr ""
+
+msgid "office.no_day"
+msgstr ""
+
+msgid "office.no_projects"
+msgstr ""
+
+msgid "office.no_reminder"
+msgstr ""
+
+msgid "office.no_repeat"
+msgstr ""
+
+msgid "office.no_time"
+msgstr ""
+
+msgid "office.not_due"
+msgstr ""
+
+msgid "office.note_hint"
+msgstr ""
+
+msgid "office.nothing_due"
+msgstr ""
+
+msgid "office.paused_open"
+msgstr ""
+
+msgid "office.paused_until"
+msgstr ""
+
+msgid "office.region_bb"
+msgstr ""
+
+msgid "office.region_be"
+msgstr ""
+
+msgid "office.region_bw"
+msgstr ""
+
+msgid "office.region_by"
+msgstr ""
+
+msgid "office.region_germany"
+msgstr ""
+
+msgid "office.region_hb"
+msgstr ""
+
+msgid "office.region_he"
+msgstr ""
+
+msgid "office.region_hh"
+msgstr ""
+
+msgid "office.region_mv"
+msgstr ""
+
+msgid "office.region_ni"
+msgstr ""
+
+msgid "office.region_none"
+msgstr ""
+
+msgid "office.region_nw"
+msgstr ""
+
+msgid "office.region_rp"
+msgstr ""
+
+msgid "office.region_sh"
+msgstr ""
+
+msgid "office.region_sl"
+msgstr ""
+
+msgid "office.region_sn"
+msgstr ""
+
+msgid "office.region_st"
+msgstr ""
+
+msgid "office.region_th"
+msgstr ""
+
+msgid "office.remind_at_start"
+msgstr ""
+
+msgid "office.remind_day"
+msgstr ""
+
+msgid "office.remind_hour"
+msgstr ""
+
+msgid "office.remind_quarter_hour"
+msgstr ""
+
+msgid "office.repeat_daily"
+msgstr ""
+
+msgid "office.repeat_monthly"
+msgstr ""
+
+msgid "office.repeat_weekly"
+msgstr ""
+
+msgid "office.repeat_work_days"
+msgstr ""
+
+msgid "office.saturday"
+msgstr ""
+
+msgid "office.searching"
+msgstr ""
+
+msgid "office.several_due"
+msgstr ""
+
+msgid "office.sheet_day"
+msgstr ""
+
+msgid "office.sheet_months"
+msgstr ""
+
+msgid "office.sheet_weeks"
+msgstr ""
+
+msgid "office.sheet_year"
+msgstr ""
+
+msgid "office.short_day_pattern"
+msgstr ""
+
+msgid "office.show_free_days"
+msgstr ""
+
+msgid "office.show_free_days_help"
+msgstr ""
+
+msgid "office.status_done"
+msgstr ""
+
+msgid "office.status_in_progress"
+msgstr ""
+
+msgid "office.status_none"
+msgstr ""
+
+msgid "office.status_paused"
+msgstr ""
+
+msgid "office.status_planned"
+msgstr ""
+
+msgid "office.status_waiting"
+msgstr ""
+
+msgid "office.sunday"
+msgstr ""
+
+msgid "office.thursday"
+msgstr ""
+
+msgid "office.time_hint"
+msgstr ""
+
+msgid "office.title_hint"
+msgstr ""
+
+msgid "office.tuesday"
+msgstr ""
+
+msgid "office.unfold_free_days"
+msgstr ""
+
+msgid "office.wednesday"
+msgstr ""
+
+msgid "office.week_number"
+msgstr ""
+
+msgid "office.week_short"
+msgstr ""
+
+msgid "office.week_start"
+msgstr ""
+
+msgid "office.weekday_and_day"
+msgstr ""
+
+msgid "office.without_time"
+msgstr ""
+
+msgid "office.work_days_help"
+msgstr ""
+
+msgid "office.working_time"
+msgstr ""
+
 msgid "openwith.cannot_open"
 msgstr ""
 

@@ -2,6 +2,7 @@
 //! no targets, takes no drops and has no row under the pointer.
 
 use crate::OfficeView;
+use crate::prefs::PREFS;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::ItemPath;
@@ -23,7 +24,9 @@ impl ViewCommands for OfficeView {}
 
 impl ViewLife for OfficeView {
     fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        self.motion = vcx.host().prefs(cx).motion;
+        let prefs = vcx.host().prefs(cx);
+        self.motion = prefs.motion;
+        self.board.set_up(PREFS.get(vcx.host().view_sections(cx)), prefs.tags.clone());
         vcx.notify();
     }
 
@@ -34,6 +37,10 @@ impl ViewLife for OfficeView {
 
     fn leave(&mut self, _: &mut ViewMut<'_>, _: &mut Window) {
         self.room.leave();
+        self.board.leave();
+        self.editor = None;
+        self.to_open = None;
+        self.frame = None;
     }
 }
 

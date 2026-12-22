@@ -2,18 +2,67 @@
 //! it. Frames are asked for only while the viewer moves, and one when the light outside changes.
 
 use crate::OfficeView;
+use crate::editor::Editor;
 use crate::model::Daylight;
-use crate::room::Thing;
+use crate::print::load_handwriting;
 use crate::viewer::Gait;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_roles::{FrameInfo, ViewPaint};
-use gpui::space::Ray;
 use gpui::space::glam::Vec2;
-use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Window};
+use gpui::space::{Ray, space_view};
+use gpui::{AnyElement, App, Bounds, CursorStyle, Hitbox, IntoElement as _, Pixels, Styled as _, Window, canvas};
+
+/// The room as one frame shows it, laid out.
+pub(crate) struct Picture {
+    element: AnyElement,
+    /// Whether the viewer is still on their way.
+    moves: bool,
+}
 
 impl ViewPaint for OfficeView {
+    fn prepaint(&mut self, vcx: &mut ViewMut<'_>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let area = Rect::from_bounds(bounds);
+        vcx.core.viewport_mut().set_body(area);
+        vcx.core.viewport_mut().set_origin(area.min);
+        self.frame = None;
+        if !area.is_positive() {
+            return;
+        }
+        load_handwriting(cx);
+        let now = anim::now();
+        if let Some(turn) = self.pointer.turn(now)
+            && self.viewer.is_settled()
+            && self.editor.is_none()
+        {
+            self.viewer.turn(turn);
+        }
+        let moves = self.viewer.step(now, aspect(area), gait(self.motion));
+        self.change_editor(vcx, window, cx);
+        let Some(camera) = self.viewer.camera() else { return };
+        let held = self.editor.as_ref().map(|editor| {
+            let place = editor.pinned(cx).and_then(|pinned| self.board.place_of(&pinned));
+            editor.held(camera, area, place)
+        });
+        let hung = self.board.hang(window.scale_factor(), held, cx);
+        let space = self.room.space(Daylight::now(), hung);
+        let mut view = space_view(space, camera).size_full();
+        for (sheet, content) in &hung.contents {
+            let content = content.clone();
+            let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
+                content.print.paint(bounds, content.width, window, cx);
+            };
+            view = view.sheet(*sheet, canvas(|_, _, _| (), paint).size_full());
+        }
+        if let Some(editor) = &self.editor {
+            view = view.sheet(editor.sheet(), editor.element());
+        }
+        let mut element = view.into_any_element();
+        element.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+        self.frame = Some(Picture { element, moves });
+    }
+
     fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
@@ -23,31 +72,17 @@ impl ViewPaint for OfficeView {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let area = Rect::from_bounds(bounds);
-        vcx.core.viewport_mut().set_body(area);
-        vcx.core.viewport_mut().set_origin(area.min);
-        if !area.is_positive() {
-            return;
-        }
-        if let Some(turn) = self.pointer.turn(frame.now)
-            && self.viewer.is_settled()
-        {
-            self.viewer.turn(turn);
-        }
-        let moves = self.viewer.step(frame.now, aspect(area), gait(self.motion));
-        let space = self.room.space(Daylight::now());
+        let Some(mut picture) = self.frame.take() else { return };
         if self.next_light.is_none_or(|at| frame.now >= at) {
             let wait = Daylight::lasts();
             self.next_light = Some(frame.now + wait.as_secs_f64());
             vcx.repaint_after(wait);
         }
-        if let Some(camera) = self.viewer.camera() {
-            window.paint_space(bounds, space, camera, Vec::new());
-        }
-        if let Some(cursor) = self.cursor(area) {
+        picture.element.paint(window, cx);
+        if let Some(cursor) = self.cursor(Rect::from_bounds(bounds)) {
             window.set_cursor_style(cursor, &hitbox);
         }
-        if moves || frame.more {
+        if picture.moves || frame.more {
             anim::request_frame(window, cx);
         }
     }
@@ -60,17 +95,29 @@ impl OfficeView {
         Some(self.viewer.camera()?.ray(Vec2::new(at.x, -at.y), aspect(area)))
     }
 
-    /// What a click at the window point `at` uses.
-    pub(crate) fn thing_at(&self, at: V2, area: Rect) -> Option<Thing> {
-        self.room.thing_at(self.sight(at, area)?)
+    /// Puts back the sheet the user is done with and takes the next one.
+    fn change_editor(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
+        if self.editor.as_ref().is_some_and(|editor| editor.is_done(cx)) {
+            self.close_editor(vcx, window, cx);
+        }
+        if let Some(to_open) = self.to_open.take() {
+            self.editor = Editor::open(to_open, self.board.hours(), self.board.tags(), window, cx);
+        }
+    }
+
+    /// Puts back the sheet the user writes on.
+    pub(crate) fn close_editor(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
+        self.editor = None;
+        window.focus(vcx.core.focus(), cx);
+        vcx.notify();
     }
 
     fn cursor(&self, area: Rect) -> Option<CursorStyle> {
-        if self.pointer.drags() {
+        if self.pointer.drags() || self.board.is_carrying() {
             return Some(CursorStyle::ClosedHand);
         }
-        let thing = self.thing_at(self.pointer.at()?, area)?;
-        self.uses(thing).then_some(CursorStyle::PointingHand)
+        let sight = self.sight(self.pointer.at()?, area)?;
+        self.use_along(sight).map(|_| CursorStyle::PointingHand)
     }
 }
 
