@@ -1,11 +1,11 @@
 //! What the user set up for the office ([`OfficePrefs`]): its section of the settings with the working hours, the
-//! timer's times, the sounds, the reminder to drink and the search for suggestions, and its rows on the settings page.
+//! timer's times, the sounds, the reminder to drink, the search for suggestions and where things stand on the desk, and its rows on the settings page.
 
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
-    DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, SearchInterval, SearchPlaces, WeekStart, WorkDay,
-    WorkingHours,
+    DeskPlaces, DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, SearchInterval, SearchPlaces, WeekStart,
+    WorkDay, WorkingHours,
 };
 use filemar_audio::chime::Chime;
 use filemar_core::view_sections::{Section, ViewSections};
@@ -29,6 +29,8 @@ pub(crate) struct OfficePrefs {
     #[serde(skip_serializing_if = "SearchPlaces::are_usual")]
     pub(crate) search_places: SearchPlaces,
     pub(crate) search_interval: SearchInterval,
+    /// Where the user put cup, water and glasses.
+    pub(crate) desk: DeskPlaces,
 }
 
 /// Whether the things in the office are heard.

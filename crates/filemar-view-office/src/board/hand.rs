@@ -5,8 +5,23 @@ use crate::model::{ProjectId, StickyNoteId, TaskId};
 use filemar_fs::tags::TagId;
 use filemar_ui_base::geom::V2;
 
-/// How far in front of the wall a held thing is.
-pub(super) const HAND: f32 = 0.09;
+/// Where the user holds a thing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HandPlace {
+    Board,
+    /// Under the desk, before the waste basket.
+    Basket,
+}
+
+impl HandPlace {
+    /// How far (meters) in front of the wall that is.
+    pub(super) fn height(self) -> f32 {
+        match self {
+            HandPlace::Board => 0.09,
+            HandPlace::Basket => 0.75,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Held {
@@ -39,6 +54,7 @@ pub(super) struct Hand {
     pub(super) grip: V2,
     /// Where the pointer is on the board.
     pub(super) at: V2,
+    pub(super) place: HandPlace,
     /// The same in front of it, where the held thing is seen under the pointer.
     pub(super) before: V2,
     /// How far (radians) a held paper leans behind its movement.
@@ -46,13 +62,15 @@ pub(super) struct Hand {
 }
 
 impl Hand {
-    /// Moves on to `at` on the board, seen at `before` in front of it.
-    pub(super) fn moved(&mut self, at: V2, before: V2) {
+    /// Moves on to `at` on the board, seen at `before` in `place`.
+    pub(super) fn moved(&mut self, at: V2, before: V2, place: HandPlace) {
         /// The lean per meter of movement, the most of it, and how much of the last one stays.
         const LEAN: f32 = 2.4;
         const MOST: f32 = 0.22;
         const STAYS: f32 = 0.8;
-        let lean = (before.x - self.before.x) * LEAN;
+        // On the way to another place the paper does not swing.
+        let lean = if place == self.place { (before.x - self.before.x) * LEAN } else { 0.0 };
+        self.place = place;
         self.tilt = (self.tilt * STAYS - lean).clamp(-MOST, MOST);
         self.at = at;
         self.before = before;

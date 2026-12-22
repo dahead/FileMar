@@ -4,17 +4,21 @@
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows the tasks on
 //! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
-//! the office tells the user by itself. A [`WaterGlass`] reminds of drinking. [`ChangedFiles`] are counted by day.
+//! the office tells the user by itself. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
+//! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by day.
 //! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
 //! takes changes back, and [`Office::follow`] keeps the projects' files where filemar moves them.
 
+mod basket;
 mod calendar;
 mod call;
 mod changes;
 mod clock;
+mod coffee;
 mod daylight;
+mod desk_places;
 mod history;
 mod holiday;
 mod join;
@@ -40,11 +44,14 @@ mod water;
 mod words;
 mod working_hours;
 
+pub use basket::WasteBasket;
 pub use calendar::{CalendarSheet, FreeDays, Page, Paging, Step};
 pub use call::Call;
 pub use changes::{ChangedFiles, Places};
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
+pub use coffee::CoffeeCup;
 pub use daylight::Daylight;
+pub use desk_places::{DeskPlaces, DeskSpot, DeskThing};
 pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};

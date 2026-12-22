@@ -10,6 +10,7 @@ pub(crate) mod paper;
 mod path;
 mod project;
 mod shapes;
+mod stop;
 mod wall;
 
 use crate::changes::changed_files;
@@ -17,8 +18,8 @@ use crate::clockwork;
 use crate::dates::today;
 use crate::keeper::keeper;
 use crate::model::{
-    Board, CalendarSheet, ChangeId, ChangedFiles, ClockTime, Office, Page, Paging, ProjectId, Search, Spot,
-    StickyColor, StickyNoteId, TaskId, WorkingHours,
+    Appointment, Board, CalendarSheet, ChangeId, ChangedFiles, ClockTime, Office, Page, Paging, ProjectId, Schedule,
+    Search, Sheet as Paper, Spot, Status, StickyColor, StickyNoteId, TaskId, WorkingHours,
 };
 use crate::prefs::OfficePrefs;
 use crate::print::Print;
@@ -33,7 +34,8 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::glam::{Affine3A, Vec3};
 use gpui::space::{Object, Ray, Sheet};
 use gpui::{App, Pixels, Size, px, size};
-use hand::{HAND, Hand, Held};
+pub(crate) use hand::HandPlace;
+use hand::{Hand, Held};
 use hook::Hook;
 use page::{CalendarPage, CardForm, Contents, PAGE_SIZE, WorkLineMove};
 use paper::{DayLine, LOOSE_CARD, MINI_SIZE, Match, PATH_SIZE, STICKY_SIZE};
@@ -45,6 +47,7 @@ pub(crate) use shapes::{held_paper, linear, turned_mesh};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
+pub(crate) use stop::BoardStop;
 use wall::Wall;
 
 /// The board's upper left corner to its lower right one.
@@ -357,10 +360,9 @@ impl Pinboard {
         }
         match pinned {
             Pinned::Calendar => self.hung()?.wall.use_at(at),
-            Pinned::Project(sheet) => self.sheet_use(*sheet, at),
-            Pinned::Task(task) => Some(BoardUse::Open(ToOpen::Task(*task, ChangeId::new()))),
-            Pinned::StickyNote(note) => Some(BoardUse::Open(ToOpen::StickyNote(*note))),
-            Pinned::Mini(sheet) => Some(BoardUse::Show(Page { sheet: *sheet, ..self.page })),
+            Pinned::Project(ProjectSheet::Files) => {
+                Some(BoardUse::ShowFiles(self.shown.project()?, self.hung()?.wall.file_at(at).cloned()))
+            }
             Pinned::Path => {
                 if !self.search.text().is_empty() {
                     return None;
@@ -370,21 +372,30 @@ impl Pinboard {
                 let step = (0..steps.len()).find(|&index| paper::path_step(index, steps).contains(at))?;
                 steps[step].page.map(BoardUse::Show)
             }
-            Pinned::Pin(tag) => Some(BoardUse::LookFor(tag.clone())),
-            Pinned::DateFrame => Some(BoardUse::Show(Page { at: today(), ..self.page })),
-            Pinned::StickyPad => Some(BoardUse::Open(ToOpen::NewStickyNote(self.shown, None))),
-            Pinned::Plate(_) | Pinned::Editor => None,
+            _ => self.whole_use(pinned),
         }
     }
 
-    /// What a click on a sheet of the project's board does.
-    fn sheet_use(&self, sheet: ProjectSheet, at: V2) -> Option<BoardUse> {
-        let project = self.shown.project()?;
-        match sheet {
-            ProjectSheet::About => Some(BoardUse::Open(ToOpen::Project(project, ChangeId::new()))),
-            ProjectSheet::Times => Some(BoardUse::Open(ToOpen::Times(project))),
-            ProjectSheet::Files => Some(BoardUse::ShowFiles(project, self.hung()?.wall.file_at(at).cloned())),
-            ProjectSheet::Head(_) => None,
+    /// What a click on `pinned` does, wherever it is hit.
+    fn whole_use(&self, pinned: &Pinned) -> Option<BoardUse> {
+        match pinned {
+            Pinned::Task(task) => Some(BoardUse::Open(ToOpen::Task(*task, ChangeId::new()))),
+            Pinned::StickyNote(note) => Some(BoardUse::Open(ToOpen::StickyNote(*note))),
+            Pinned::Mini(sheet) => Some(BoardUse::Show(Page { sheet: *sheet, ..self.page })),
+            Pinned::Plate(project) => Some(BoardUse::ShowProject(*project)),
+            Pinned::Project(sheet) => {
+                let project = self.shown.project()?;
+                match sheet {
+                    ProjectSheet::About => Some(BoardUse::Open(ToOpen::Project(project, ChangeId::new()))),
+                    ProjectSheet::Times => Some(BoardUse::Open(ToOpen::Times(project))),
+                    ProjectSheet::Files => Some(BoardUse::ShowFiles(project, None)),
+                    ProjectSheet::Head(_) => None,
+                }
+            }
+            Pinned::Pin(tag) => Some(BoardUse::LookFor(tag.clone())),
+            Pinned::DateFrame => Some(BoardUse::Show(Page { at: today(), ..self.page })),
+            Pinned::StickyPad => Some(BoardUse::Open(ToOpen::NewStickyNote(self.shown, None))),
+            Pinned::Calendar | Pinned::Path | Pinned::Editor => None,
         }
     }
 
@@ -415,6 +426,17 @@ impl Pinboard {
         Some(ToOpen::Task(made?, change))
     }
 
+    /// Hangs a new task on the shown day, or on the project's board.
+    pub(crate) fn new_task_here(&self, cx: &mut App) -> Option<ToOpen> {
+        let (id, mut made) = (ChangeId::new(), None);
+        let hook = match self.shown {
+            Board::Calendar => Hook::Schedule(Schedule::Planned(Appointment::new(self.page.at))),
+            Board::Project(project) => Hook::Column(project, Status::None),
+        };
+        keeper(cx).change(id, &mut |office| made = hook.new_task(office), cx);
+        Some(ToOpen::Task(made?, id))
+    }
+
     /// The pin of the supply at `at`.
     fn supply_at(&self, at: V2) -> Option<TagId> {
         let pins = supply(&self.tags).map(|(place, tag, _)| ((at - place).x.hypot((at - place).y), tag));
@@ -435,6 +457,16 @@ impl Pinboard {
         }
     }
 
+    /// The sheet in the hand that can be thrown away.
+    pub(crate) fn carried_sheet(&self) -> Option<Paper> {
+        match &self.hand.as_ref()?.held {
+            Held::Task { task, .. } => Some(Paper::Task(*task)),
+            Held::StickyNote(note) => Some(Paper::StickyNote(*note)),
+            Held::Plate { project, .. } => Some(Paper::Project(*project)),
+            Held::NewStickyNote | Held::Pin(_) | Held::DateFrame | Held::WorkLine(_) => None,
+        }
+    }
+
     /// Takes what `ray`, which meets `pinned` first, points at into the hand; returns whether it can be taken.
     pub(crate) fn grab(&mut self, pinned: &Pinned, ray: Ray) -> bool {
         self.hand = self.taken(pinned, ray);
@@ -442,8 +474,8 @@ impl Pinboard {
     }
 
     fn taken(&self, pinned: &Pinned, ray: Ray) -> Option<Hand> {
-        let (at, before) = (shapes::on_board(ray, CORK)?, shapes::on_board(ray, HAND)?);
-        let hand = |held: Held, grip: V2| Some(Hand { held, grip, at, before, tilt: 0.0 });
+        let (at, before) = (shapes::on_board(ray, CORK)?, shapes::on_board(ray, HandPlace::Board.height())?);
+        let hand = |held: Held, grip: V2| Some(Hand { held, grip, at, before, place: HandPlace::Board, tilt: 0.0 });
         if let Some(tag) = self.supply_at(at) {
             return hand(Held::Pin(tag), V2::ZERO);
         }
@@ -478,12 +510,12 @@ impl Pinboard {
         }
     }
 
-    /// The hand moves to where `ray` points.
-    pub(crate) fn carry(&mut self, ray: Ray) {
+    /// The hand moves to where `ray` points, holding the thing in `place`.
+    pub(crate) fn carry(&mut self, ray: Ray, place: HandPlace) {
         if let Some(hand) = &mut self.hand
-            && let (Some(at), Some(before)) = (shapes::on_board(ray, CORK), shapes::on_board(ray, HAND))
+            && let (Some(at), Some(before)) = (shapes::on_board(ray, CORK), shapes::on_board(ray, place.height()))
         {
-            hand.moved(at, before);
+            hand.moved(at, before, place);
         }
     }
 
@@ -888,42 +920,42 @@ impl<'a> Hanging<'a> {
     fn hand(&mut self) {
         const PIN: f32 = 2.4;
         let Some(hand) = &self.look.hand else { return };
-        let corner = hand.before - hand.grip;
+        let (corner, height) = (hand.before - hand.grip, hand.place.height());
         match &hand.held {
             Held::Task { task, size } => {
                 let area = Rect::from_min_size(corner, *size);
-                self.card(*task, area, HAND, hand.tilt, DayLine::Told);
+                self.card(*task, area, height, hand.tilt, DayLine::Told);
                 // It hangs nowhere.
                 self.papers.pop();
             }
             Held::StickyNote(id) => {
                 let Some(note) = self.office.sticky_notes().find(|note| note.id() == *id) else { return };
                 let print = paper::sticky_note(note, Match::Unasked);
-                self.held_note(Pinned::StickyNote(*id), print, corner, hand.tilt);
+                self.held_note(Pinned::StickyNote(*id), print, corner, hand);
             }
             Held::NewStickyNote => {
                 let mut print = Print::default();
                 print.fill(Rect::from_min_size(V2::ZERO, STICKY_SIZE), paper::sticky_paper(StickyColor::default()));
-                self.held_note(Pinned::StickyPad, print, corner, hand.tilt);
+                self.held_note(Pinned::StickyPad, print, corner, hand);
             }
             Held::Plate { project, size } => {
                 let Some(project) = self.office.project(*project) else { return };
                 let mut print = Print::default();
                 paper::name_plate(&mut print, Rect::from_min_size(V2::ZERO, *size), project, &self.look.tags, true);
-                let hang = Hang { tilt: hand.tilt, ..Hang::flat(Rect::from_min_size(corner, *size), HAND) };
+                let hang = Hang { tilt: hand.tilt, ..Hang::flat(Rect::from_min_size(corner, *size), height) };
                 self.paper(Pinned::Plate(project.id()), print, hang);
             }
             Held::Pin(tag) => {
                 let color = self.look.tags.color_of(tag).to_rgba();
-                self.pin(hand.before, HAND, color, PIN, Pinned::Pin(tag.clone()));
+                self.pin(hand.before, height, color, PIN, Pinned::Pin(tag.clone()));
             }
             // Both are drawn where they belong.
             Held::DateFrame | Held::WorkLine(_) => {}
         }
     }
 
-    fn held_note(&mut self, pinned: Pinned, print: Print, corner: V2, tilt: f32) {
+    fn held_note(&mut self, pinned: Pinned, print: Print, corner: V2, hand: &Hand) {
         let area = Rect::from_min_size(corner, STICKY_SIZE);
-        self.paper(pinned, print, Hang { area, height: HAND, tilt, lie: Lie::Curled });
+        self.paper(pinned, print, Hang { area, height: hand.place.height(), tilt: hand.tilt, lie: Lie::Curled });
     }
 }

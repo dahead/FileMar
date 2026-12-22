@@ -1,10 +1,11 @@
 //! The room's 3D models ([`Models`]), shipped as one glTF file per thing, so that each can be replaced by a better one.
-//! What changes with the lamp (the rocker of the switch, the light in it, shade and bulb) is a model of its own.
+//! What changes with a lamp (the rocker of the switch, the light in it, shade and bulbs) or moves is a model of its own.
 
-use super::{Lamp, Thing};
+use super::{Lamp, Lamps, Thing};
 use crate::board::linear;
 use crate::computer::Power;
-use crate::desk::{DeskLook, TIMER};
+use crate::desk::{BASKET, DeskLook, PLANT, PlantPart, TIMER, tear_calendar_placement};
+use crate::model::DeskThing;
 use filemar_ui_base::color::hex;
 use gpui::Rgba;
 use gpui::space::glam::{Affine3A, Quat, Vec3};
@@ -18,6 +19,11 @@ const ROCKER_TIP: f32 = 0.16;
 /// The light the lamp's parts give off themselves.
 const SHADE_GLOW: LinearRgb = LinearRgb::WHITE;
 const BULB_OFF: Vec3 = Vec3::new(0.27, 0.25, 0.2);
+
+/// The lamp on the desk: where it stands, how far (radians) it is turned, and the color of its lit bulb.
+const DESK_LAMP: Vec3 = Vec3::new(1.33, 0.74, 0.24);
+const DESK_LAMP_TURN: f32 = 0.3;
+const DESK_BULB_ON: Rgba = hex(0xFFF0C4);
 
 /// The small lights of monitor and tower.
 const MONITOR_ON: Rgba = hex(0x57E08A);
@@ -42,6 +48,19 @@ pub(super) struct Models {
     timer_lower: Vec<Object>,
     timer_upper: Vec<Object>,
     winding_key: Vec<Object>,
+    /// Cup, coffee and glasses, each around its own foot.
+    cup: Vec<Object>,
+    coffee: Vec<Object>,
+    glasses: Vec<Object>,
+    tear_calendar: Vec<Object>,
+    desk_lamp: Vec<Object>,
+    desk_lamp_bulb: Vec<Object>,
+    plant_pot: Vec<Object>,
+    /// Each leaf is an object around its own foot.
+    plant_leaves: Vec<Object>,
+    basket: Vec<Object>,
+    /// Around its middle and white: its place and color are those of what was thrown away.
+    crumpled_paper: Vec<Object>,
     monitor_light: Vec<Object>,
     tower_light: Vec<Object>,
 }
@@ -52,6 +71,11 @@ impl Models {
         // Process-wide: the meshes and pictures are the same in every tab, and so they are on the graphics card once.
         static SHIPPED: LazyLock<Models> = LazyLock::new(|| {
             let read = |glb: &[u8]| gpui_gltf::load(glb).expect("the models that come with filemar can be shown");
+            let placed = |glb: &[u8], placement: Affine3A| -> Vec<Object> {
+                read(glb).iter().map(|object| object.moved(placement)).collect()
+            };
+            let lamp = Affine3A::from_rotation_translation(Quat::from_rotation_y(DESK_LAMP_TURN), DESK_LAMP);
+            let plant = Affine3A::from_translation(PLANT);
             Models {
                 room: read(include_bytes!("../../models/room.glb")),
                 window: read(include_bytes!("../../models/window.glb")),
@@ -71,6 +95,16 @@ impl Models {
                 timer_lower: read(include_bytes!("../../models/timer_lower.glb")),
                 timer_upper: read(include_bytes!("../../models/timer_upper.glb")),
                 winding_key: read(include_bytes!("../../models/winding_key.glb")),
+                cup: read(include_bytes!("../../models/cup.glb")),
+                coffee: read(include_bytes!("../../models/coffee.glb")),
+                glasses: read(include_bytes!("../../models/glasses.glb")),
+                tear_calendar: placed(include_bytes!("../../models/tear_calendar.glb"), tear_calendar_placement()),
+                desk_lamp: placed(include_bytes!("../../models/desk_lamp.glb"), lamp),
+                desk_lamp_bulb: placed(include_bytes!("../../models/desk_lamp_bulb.glb"), lamp),
+                plant_pot: placed(include_bytes!("../../models/plant_pot.glb"), plant),
+                plant_leaves: placed(include_bytes!("../../models/plant_leaves.glb"), plant),
+                basket: placed(include_bytes!("../../models/basket.glb"), Affine3A::from_translation(BASKET)),
+                crumpled_paper: read(include_bytes!("../../models/crumpled_paper.glb")),
                 monitor_light: read(include_bytes!("../../models/monitor_light.glb")),
                 tower_light: read(include_bytes!("../../models/tower_light.glb")),
             }
@@ -78,25 +112,49 @@ impl Models {
         &SHIPPED
     }
 
-    /// The things on the desk that go by the clock.
-    pub(super) fn on_desk(&self, desk: DeskLook) -> Vec<(Object, Thing)> {
+    /// The things on the desk and in the basket that change.
+    pub(super) fn on_desk(&self, desk: &DeskLook) -> Vec<(Object, Thing)> {
         /// Where the winding key lies as seen from the timer, and how far (radians) it is turned.
         const KEY: Vec3 = Vec3::new(0.085, 0.0, 0.055);
         const KEY_TURN: f32 = 0.5;
         let stands = Affine3A::from_translation(TIMER);
         let key = Affine3A::from_rotation_translation(Quat::from_rotation_y(KEY_TURN), TIMER + KEY);
         let turned = stands * Affine3A::from_quat(desk.dial().turn());
+        let cup_stands = desk.cup().placement();
+        let cup = self.cup.iter().map(move |o| o.moved(cup_stands));
+        let coffee = desk.cup().surface().into_iter().flat_map(|at| self.coffee.iter().map(move |o| o.moved(at)));
+        let glasses = desk.glasses().into_iter().flat_map(|at| self.glasses.iter().map(move |o| o.moved(at)));
+        let leaves = self.plant_leaves.iter().zip(desk.sway().leaves()).map(|(leaf, (id, bent))| {
+            let leaf = Object { placement: leaf.placement * bent, ..leaf.clone() };
+            (leaf, Thing::Plant(PlantPart::Leaf(id)))
+        });
+        let papers = desk.papers().placed().flat_map(|(color, at)| {
+            self.crumpled_paper.iter().map(move |o| {
+                let mut paper = o.moved(at);
+                paper.material.color = color;
+                paper
+            })
+        });
         let timer = self.timer_lower.iter().map(|o| (o.moved(stands), Thing::Timer));
         timer
             .chain(self.timer_upper.iter().map(|o| (o.moved(turned), Thing::Timer)))
             .chain(self.winding_key.iter().map(|o| (o.moved(key), Thing::WindingKey)))
-            .chain(desk.glass().map(|o| (o, Thing::Water)))
-            .chain([(desk.card(), Thing::TimerCard), (desk.display(), Thing::Radio)])
+            .chain(desk.glass().map(|o| (o, Thing::OnDesk(DeskThing::Water))))
+            .chain(cup.chain(coffee).chain(desk.steam()).map(|o| (o, Thing::OnDesk(DeskThing::Cup))))
+            .chain(glasses.map(|o| (o, Thing::OnDesk(DeskThing::Glasses))))
+            .chain(leaves)
+            .chain(papers.map(|o| (o, Thing::Basket)))
+            .chain([
+                (desk.card(), Thing::TimerCard),
+                (desk.display(), Thing::Radio),
+                (desk.calendar_leaf(), Thing::TearCalendar),
+            ])
             .collect()
     }
 
-    /// Every object of the room while the lamp is `lamp` and the computer `power`, with the thing it belongs to.
-    pub(super) fn parts(&self, lamp: Lamp, power: Power) -> Vec<(Object, Option<Thing>)> {
+    /// Every object of the room while the lamps are as in `lamps` and the computer `power`, with the thing it belongs to.
+    pub(super) fn parts(&self, lamps: Lamps, power: Power) -> Vec<(Object, Option<Thing>)> {
+        let lamp = lamps.ceiling;
         let tip = match lamp {
             Lamp::On => ROCKER_TIP,
             Lamp::Off => -ROCKER_TIP,
@@ -109,6 +167,10 @@ impl Models {
             (&self.pinboard, Some(Thing::Pinboard)),
             (&self.tower, Some(Thing::Tower)),
             (&self.radio, Some(Thing::Radio)),
+            (&self.tear_calendar, Some(Thing::TearCalendar)),
+            (&self.desk_lamp, Some(Thing::DeskLamp)),
+            (&self.plant_pot, Some(Thing::Plant(PlantPart::Pot))),
+            (&self.basket, Some(Thing::Basket)),
         ];
         let computer = self.computer.iter().map(|objects| (objects, Some(Thing::Computer)));
         let still = still
@@ -123,6 +185,13 @@ impl Models {
             }
             (bulb, None)
         });
+        let desk_bulb = self.desk_lamp_bulb.iter().map(|o| {
+            let bulb = match lamps.desk {
+                Lamp::On => shining(o, DESK_BULB_ON),
+                Lamp::Off => o.clone(),
+            };
+            (bulb, Some(Thing::DeskLamp))
+        });
         let rocker = self.rocker.iter().map(|o| (o.moved(pressed), Some(Thing::LightSwitch)));
         // So that one finds the switch in the dark.
         let light =
@@ -133,7 +202,7 @@ impl Models {
         };
         let monitor = self.monitor_light.iter().map(move |o| (shining(o, monitor), Some(Thing::Computer)));
         let tower = self.tower_light.iter().map(move |o| (shining(o, tower), Some(Thing::Tower)));
-        still.chain(monitor).chain(tower).chain(shade).chain(bulb).chain(rocker).chain(light).collect()
+        still.chain(monitor).chain(tower).chain(shade).chain(bulb).chain(desk_bulb).chain(rocker).chain(light).collect()
     }
 }
 

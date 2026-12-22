@@ -615,8 +615,7 @@ impl SheetEditor {
                 .children(value)
         });
         let discard = cx.listener(|this: &mut Self, _, window, cx| {
-            let subject = this.subject;
-            this.edit_office(cx, |office| subject.discard(office));
+            keeper(cx).throw_away(this.subject.sheet(), this.change, cx);
             this.finish(Writing::Done, window);
         });
         let favorite = self.subject.project().and_then(|id| office.project(id)).map(|project| {

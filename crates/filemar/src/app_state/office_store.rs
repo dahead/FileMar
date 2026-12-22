@@ -1,4 +1,5 @@
-//! The office of the office view (projects, tasks, sticky notes) and the history of its changes, one for all windows.
+//! The office of the office view (projects, tasks, sticky notes), the history of its changes and its waste basket, one
+//! for all windows.
 //! It is read on the projects file's thread right after the start, and a change is written a moment later. What
 //! another filemar process wrote is joined in when this process writes and when one of its windows is activated. When
 //! filemar moves or renames files, the projects follow. The office view changes the office through [`KEEPER`].
@@ -10,7 +11,9 @@ use filemar_fs::path::{ItemPath, LocalPath, PathCase};
 use filemar_fs::rename::Rename;
 use filemar_fs::transfer::Move;
 use filemar_view_office::keeper::{OfficeKeeper, set_keeper};
-use filemar_view_office::model::{ChangeId, History, Office, Presence, ProjectId, Renaming, Stepped, Worked};
+use filemar_view_office::model::{
+    ChangeId, History, Office, Presence, ProjectId, Renaming, Sheet, Stepped, WasteBasket, Worked,
+};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::{Path, PathBuf};
@@ -23,6 +26,7 @@ pub(crate) struct OfficeStore {
     /// Empty until the file was read; what it holds is joined in then.
     office: SharedRecord<Office>,
     history: History,
+    basket: WasteBasket,
     /// Goes up with every change of the office.
     version: u64,
     /// What the user deletes for good from the office, until the operation ended.
@@ -37,7 +41,13 @@ impl OfficeStore {
         let (news, mut heard) = futures::channel::mpsc::unbounded();
         let office = SharedRecord::new(Office::default(), Office::default(), dir, case, news);
         office.look();
-        cx.set_global(Self { office, history: History::default(), version: 0, deleting: Vec::new() });
+        cx.set_global(Self {
+            office,
+            history: History::default(),
+            basket: WasteBasket::default(),
+            version: 0,
+            deleting: Vec::new(),
+        });
         set_keeper(&KEEPER, cx);
         cx.spawn(async move |cx| {
             while let Some(news) = heard.next().await {
@@ -87,6 +97,7 @@ impl OfficeStore {
         let case = filemar_platform::current().path_case();
         let followed = cx.update_global::<Self, _>(|s, _| {
             s.history.follow(moves, case);
+            s.basket.follow(moves, case);
             s.office.get_mut().follow(moves, case)
         });
         if followed {
@@ -118,6 +129,7 @@ impl OfficeStore {
                 return false;
             }
             s.history.forget(&ours, case);
+            s.basket.forget(&ours, case);
             s.office.get_mut().forget(&ours, case)
         });
         if forgot {
@@ -184,6 +196,25 @@ impl OfficeKeeper for StoreKeeper {
         if changed {
             OfficeStore::changed_here(cx);
         }
+    }
+
+    fn throw_away(&self, sheet: Sheet, id: ChangeId, cx: &mut App) {
+        let mut thrown = None;
+        self.change(id, &mut |office| thrown = office.discard(sheet), cx);
+        if let Some(thrown) = thrown {
+            cx.update_global::<OfficeStore, _>(|s, _| s.basket.throw(thrown));
+        }
+    }
+
+    fn fetch_back(&self, cx: &mut App) {
+        let last = self.basket(cx).lying(self.office(cx)).next_back().cloned();
+        if let Some(last) = last {
+            self.change(ChangeId::new(), &mut |office| office.restore(last.clone()), cx);
+        }
+    }
+
+    fn basket<'a>(&self, cx: &'a App) -> &'a WasteBasket {
+        &cx.global::<OfficeStore>().basket
     }
 
     fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App) {

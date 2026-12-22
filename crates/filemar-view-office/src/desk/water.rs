@@ -1,18 +1,17 @@
 //! The glass of water on the desk. It gets emptier with every sip, and wobbles now and then once the user should drink
 //! (not with "Reduce motion").
 
+use super::on_table;
 use crate::board::{linear, turned_mesh};
 use crate::clockwork;
+use crate::model::DeskSpot;
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use gpui::space::glam::{Affine3A, Quat, Vec3};
-use gpui::space::{Coat, Material, Object, Sides};
+use gpui::space::{Body, Coat, Material, Object, Opacity, Sides};
 use gpui::{App, Rgba};
 use std::f32::consts::TAU;
 use std::time::{Duration, Instant};
-
-/// Where it stands.
-const PLACE: Vec3 = Vec3::new(-0.32, 0.74, 0.36);
 
 /// It wobbles this long, and again after this time.
 const WOBBLE: Duration = Duration::from_millis(1400);
@@ -23,6 +22,7 @@ const FRAME: Duration = Duration::from_millis(33);
 /// How the glass looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct GlassLook {
+    spot: DeskSpot,
     /// 0 (empty) to 1.
     level: f32,
     /// How far (radians) it leans to the right.
@@ -30,7 +30,7 @@ pub(super) struct GlassLook {
 }
 
 impl GlassLook {
-    pub(super) fn now(motion: Motion, cx: &App) -> GlassLook {
+    pub(super) fn now(spot: DeskSpot, motion: Motion, cx: &App) -> GlassLook {
         /// How far (radians) it leans at most, and how often it sways while it wobbles.
         const LEAN: f32 = 0.11;
         const SWAYS: f32 = 5.0;
@@ -39,7 +39,7 @@ impl GlassLook {
                 let part = since.as_secs_f32() / WOBBLE.as_secs_f32();
                 LEAN * (1.0 - part) * (part * SWAYS * TAU).sin()
             });
-        GlassLook { level: clockwork::water(cx).level(), lean }
+        GlassLook { spot, level: clockwork::water(cx).level(), lean }
     }
 
     pub(super) fn objects(self) -> [Object; 3] {
@@ -52,8 +52,10 @@ impl GlassLook {
         const GROUND: f32 = 0.008;
         const FULL: f32 = 0.1;
         const SIDES: usize = 48;
-        const GLASS: Rgba = hex(0xD3DEDF);
-        const WATER: Rgba = hex(0x9FC4D2);
+        const GLASS: Rgba = hex(0xE4EEF0);
+        const WATER: Rgba = hex(0xA9CEDC);
+        const GLASS_OPACITY: f32 = 0.1;
+        const WATER_OPACITY: f32 = 0.22;
         let radius = |height: f32| FOOT + (RIM - FOOT) * height / HEIGHT;
         let level = GROUND + (FULL - GROUND) * self.level;
         let (outer, inner) = (radius(level), radius(level) - WALL);
@@ -64,22 +66,25 @@ impl GlassLook {
         let surface = [(inner, level), (0.0, level)];
         // It leans over the edge of its foot.
         let edge = Vec3::X * FOOT * self.lean.signum();
-        let placement = Affine3A::from_translation(PLACE + edge)
+        let placement = Affine3A::from_translation(on_table(self.spot) + edge)
             * Affine3A::from_quat(Quat::from_rotation_z(-self.lean))
             * Affine3A::from_translation(-edge);
-        let part = |outline: &[(f32, f32)], color: Rgba| Object {
+        let part = |outline: &[(f32, f32)], (color, opacity): (Rgba, f32)| Object {
             mesh: turned_mesh(outline, SIDES),
             material: Material {
+                body: Body::Glass(Opacity::new(opacity)),
                 roughness: 0.08,
                 coat: Some(Coat { strength: 1.0, roughness: 0.03 }),
                 sides: Sides::Both,
+                throws_shadow: false,
                 ..Material::matte(linear(color))
             },
             placement,
         };
         let is_empty = self.level == 0.0;
-        let water = if is_empty { GLASS } else { WATER };
-        [part(&body, water), part(&wall, GLASS), part(&surface, water)]
+        let glass = (GLASS, GLASS_OPACITY);
+        let water = if is_empty { glass } else { (WATER, WATER_OPACITY) };
+        [part(&body, water), part(&wall, glass), part(&surface, water)]
     }
 }
 

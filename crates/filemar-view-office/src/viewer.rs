@@ -44,6 +44,8 @@ pub(crate) enum Stand {
     Overview,
     /// Close to the pinboard.
     Pinboard,
+    /// With the reading glasses on: closer to the pinboard, where the head goes along with the mouse.
+    Reading,
     /// In front of the computer, with the calendar still in view beside it.
     Computer,
     /// Bent over the desk.
@@ -65,6 +67,8 @@ impl Stand {
         match (self, turn) {
             (Overview | Computer | Desk | UnderDesk, Turn::Left) => Some(Window),
             (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
+            // The glasses are taken off.
+            (Reading, Turn::Left | Turn::Right | Turn::Up | Turn::Down) => Some(Pinboard),
             (Computer, Turn::Right | Turn::Up) | (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
             (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
             (Timer, Turn::Up | Turn::Left | Turn::Right) => Some(Overview),
@@ -96,6 +100,18 @@ impl Stand {
                 let away = fitting.max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9);
                 let x = ((width - away * across) / 2.0).max(0.0) * head.x;
                 pose([x + head.x * 0.12, EYE - head.y * 0.06, away], [x + head.x * 0.04, EYE, 0.0])
+            }
+            Stand::Reading => {
+                /// The part of the distance to the pinboard without the glasses.
+                const PART: f32 = 0.5;
+                /// How far (meters) one sees beyond the board's edges.
+                const ASIDE: f32 = 0.12;
+                const OVER: f32 = 0.1;
+                let away = ((BOARD_WIDTH + 0.3) / across).max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9) * PART;
+                let room = |size: f32, seen: f32, more: f32| ((size - seen) / 2.0 + more).max(0.0);
+                let x = room(BOARD_WIDTH, away * across, ASIDE) * head.x;
+                let y = BOARD_MIDDLE - room(BOARD_HEIGHT, away * seen, OVER) * head.y;
+                pose([x, y, away], [x, y, 0.0])
             }
             Stand::Computer => {
                 /// The part of the picture's width and height the screen takes, and how far it stays from the edge
@@ -172,6 +188,16 @@ pub(crate) struct Look {
 impl Look {
     /// Radians per pixel of dragging.
     const RATE: Vec2 = Vec2::new(0.0024, 0.002);
+
+    /// The look that brings `place` into the middle of what is seen from `pose`, which this look led to.
+    fn towards(self, pose: Pose, place: Vec3) -> Look {
+        let angles = |ahead: Vec3| Vec2::new(ahead.x.atan2(-ahead.z), (ahead.y / ahead.length()).asin());
+        let turn = angles(place - pose.eye) - angles(pose.target - pose.eye);
+        Look {
+            aside: (self.aside + turn.x).clamp(LOOK_ASIDE.0, LOOK_ASIDE.1),
+            up: (self.up + turn.y).clamp(LOOK_UP.0, LOOK_UP.1),
+        }
+    }
 
     /// The look after the picture was dragged by `pixels`.
     pub(crate) fn dragged(self, pixels: Vec2) -> Look {
@@ -257,11 +283,29 @@ impl Viewer {
 
     /// Where they want to be.
     fn goal(&self, aspect: f32, gait: Gait) -> Pose {
-        let head = match gait {
-            Gait::Smooth => self.head,
-            Gait::AtOnce => Vec2::ZERO,
+        let head = match (gait, self.stand) {
+            // With the glasses on, only the mouse leads over the board.
+            (Gait::Smooth, _) | (Gait::AtOnce, Stand::Reading) => self.head,
+            (Gait::AtOnce, _) => Vec2::ZERO,
         };
         self.stand.pose(aspect, head).moved(self.walked).turned(self.look)
+    }
+
+    /// Whether `place` is in view once they are where they go.
+    pub(crate) fn sees(&self, place: Vec3, aspect: f32, gait: Gait) -> bool {
+        /// What lies further from the picture's middle counts as out of view.
+        const IN_VIEW: f32 = 0.92;
+        let goal = self.goal(aspect, gait);
+        Camera::new(goal.eye, goal.target, FIELD_OF_VIEW.to_radians())
+            .and_then(|camera| camera.seen_at(place, aspect))
+            .is_some_and(|at| at.abs().max_element() < IN_VIEW)
+    }
+
+    /// Turns to `place` unless it is in view.
+    pub(crate) fn face(&mut self, place: Vec3, aspect: f32, gait: Gait) {
+        if !self.sees(place, aspect, gait) {
+            self.look = self.look.towards(self.goal(aspect, gait), place);
+        }
     }
 
     /// Goes on until `now` (seconds); returns whether they are still on the way.

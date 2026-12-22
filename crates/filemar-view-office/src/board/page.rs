@@ -182,7 +182,7 @@ impl WorkLineMove {
 
 /// What a click on a place of the page does.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Zone {
+pub(crate) enum Zone {
     Show(Page),
     Turn(Paging),
     SwitchFreeDays,
@@ -245,6 +245,23 @@ impl CalendarPage {
 
     pub(super) fn zone_at(&self, at: V2) -> Option<Zone> {
         self.zones.iter().find(|(area, _)| area.contains(at)).map(|&(_, zone)| zone)
+    }
+
+    pub(super) fn zones(&self) -> impl Iterator<Item = Zone> + '_ {
+        self.zones.iter().map(|&(_, zone)| zone)
+    }
+
+    pub(super) fn zone_area(&self, zone: Zone) -> Option<Rect> {
+        self.zones.iter().find(|(_, other)| *other == zone).map(|&(area, _)| area)
+    }
+
+    pub(super) fn plates(&self) -> impl Iterator<Item = (Rect, ProjectId)> + '_ {
+        self.plates.iter().copied()
+    }
+
+    /// Whether `day` has a place on the page.
+    pub(super) fn shows(&self, day: Day) -> bool {
+        self.fields.iter().any(|field| field.day == day)
     }
 
     pub(super) fn plate_at(&self, at: V2) -> Option<(Rect, ProjectId)> {

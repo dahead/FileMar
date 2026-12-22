@@ -1,0 +1,145 @@
+//! What the keyboard is on ([`Stop`]): the sheets on the board and the things in the room, one after the other. The
+//! chosen one has a frame, which follows it while the viewer moves.
+
+use crate::OfficeView;
+use crate::board::BoardStop;
+use crate::clockwork;
+use crate::desk::PlantPart;
+use crate::model::{DeskThing, Paging};
+use crate::paint::{aspect, gait};
+use crate::room::Thing;
+use crate::viewer::Stand;
+use filemar_ui_base::geom::{Rect, V2, v2};
+use gpui::space::glam::Vec3;
+use gpui::{App, BorderStyle, Rgba, Window, px, quad};
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Stop {
+    Board(BoardStop),
+    Thing(Thing),
+}
+
+/// The things of the room in the order the keyboard goes through them, after what hangs on the board.
+const THINGS: [Thing; 15] = [
+    Thing::Pinboard,
+    Thing::OnDesk(DeskThing::Water),
+    Thing::OnDesk(DeskThing::Cup),
+    Thing::OnDesk(DeskThing::Glasses),
+    Thing::Timer,
+    Thing::WindingKey,
+    Thing::Radio,
+    Thing::TearCalendar,
+    Thing::DeskLamp,
+    Thing::Plant(PlantPart::Pot),
+    Thing::Computer,
+    Thing::Tower,
+    Thing::Basket,
+    Thing::Window,
+    Thing::LightSwitch,
+];
+
+impl Stop {
+    /// Where one goes to see it, if it is not in view.
+    fn stand(&self) -> Stand {
+        match self {
+            Stop::Thing(Thing::Tower | Thing::Basket) => Stand::UnderDesk,
+            Stop::Thing(Thing::Window) => Stand::Window,
+            Stop::Thing(Thing::LightSwitch) => Stand::Door,
+            Stop::Thing(_) | Stop::Board(_) => Stand::Overview,
+        }
+    }
+}
+
+impl OfficeView {
+    fn stops(&self, cx: &App) -> Vec<Stop> {
+        let things = THINGS.into_iter().filter(|thing| match thing {
+            // Without a call it does nothing.
+            Thing::Radio => clockwork::announcement(cx).is_some(),
+            // They are on the user's nose.
+            Thing::OnDesk(DeskThing::Glasses) => self.viewer.stand() != Stand::Reading,
+            _ => true,
+        });
+        self.board.stops(cx).into_iter().map(Stop::Board).chain(things.map(Stop::Thing)).collect()
+    }
+
+    /// Chooses the next or the one before; the first key starts at an end.
+    pub(crate) fn choose_neighbor(&mut self, paging: Paging, area: Rect, cx: &App) {
+        let stops = self.stops(cx);
+        let at = self.chosen.as_ref().and_then(|chosen| stops.iter().position(|stop| stop == chosen));
+        let next = match (at, paging) {
+            (None, Paging::On) => 0,
+            (None, Paging::Back) => stops.len() - 1,
+            (Some(at), Paging::On) => (at + 1) % stops.len(),
+            (Some(at), Paging::Back) => (at + stops.len() - 1) % stops.len(),
+        };
+        self.chosen = stops.into_iter().nth(next);
+        self.see_chosen(area);
+    }
+
+    /// Chooses what is left beside the chosen one, before that goes away.
+    pub(crate) fn choose_beside(&mut self, cx: &App) {
+        let stops = self.stops(cx);
+        let at = self.chosen.as_ref().and_then(|chosen| stops.iter().position(|stop| stop == chosen));
+        self.chosen = at.and_then(|at| stops.get(at + 1).or_else(|| stops.get(at.checked_sub(1)?)).cloned());
+    }
+
+    /// Goes to where the chosen one can be seen.
+    fn see_chosen(&mut self, area: Rect) {
+        let Some(chosen) = &self.chosen else { return };
+        let points = self.points_of(chosen);
+        let (low, high) = points
+            .iter()
+            .fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), point| (low.min(*point), high.max(*point)));
+        if points.is_empty() {
+            return;
+        }
+        let (middle, stand) = ((low + high) / 2.0, chosen.stand());
+        let (aspect, gait) = (aspect(area), gait(self.motion));
+        if !self.viewer.sees(middle, aspect, gait) {
+            self.viewer.go(stand);
+            self.viewer.face(middle, aspect, gait);
+        }
+    }
+
+    fn points_of(&self, stop: &Stop) -> Vec<Vec3> {
+        match stop {
+            Stop::Thing(thing) => self.room.points(thing),
+            Stop::Board(on_board) => match (self.board.printed_corners(on_board), on_board) {
+                (Some(corners), _) => corners.to_vec(),
+                (None, BoardStop::Pinned(pinned)) => self.room.points(&Thing::Pinned(pinned.clone())),
+                (None, BoardStop::Zone(_)) => Vec::new(),
+            },
+        }
+    }
+
+    /// Frames the chosen one in `color`, as it is seen in the picture in `area`.
+    pub(crate) fn frame_chosen(&self, area: Rect, color: Rgba, window: &mut Window) {
+        const GAP: f32 = 5.0;
+        const WIDTH: f32 = 3.0;
+        const EDGE: f32 = 1.5;
+        const RADIUS: f32 = 6.0;
+        /// Around the frame, so that it is seen on a ground of its own color.
+        const EDGE_COLOR: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 0.85 };
+        let (Some(chosen), Some(camera)) = (&self.chosen, self.viewer.camera()) else { return };
+        let in_window = |point: Vec3| {
+            let at = camera.seen_at(point, aspect(area))?;
+            Some(area.center() + v2(at.x * area.width(), -at.y * area.height()) * 0.5)
+        };
+        let seen = self.points_of(chosen).into_iter().filter_map(in_window);
+        let around = seen.fold(None, |around: Option<(V2, V2)>, at| {
+            let (low, high) = around.unwrap_or((at, at));
+            Some((v2(low.x.min(at.x), low.y.min(at.y)), v2(high.x.max(at.x), high.y.max(at.y))))
+        });
+        let Some((low, high)) = around else { return };
+        let gap = v2(GAP, GAP);
+        let frame = Rect { min: low - gap, max: high + gap };
+        let mut line = |more: f32, width: f32, color: Rgba| {
+            let more = v2(more, more);
+            let bounds = Rect { min: frame.min - more, max: frame.max + more }.bounds();
+            let clear = gpui::transparent_black();
+            window.paint_quad(quad(bounds, px(RADIUS), clear, px(width), color, BorderStyle::Solid));
+        };
+        line(EDGE, WIDTH + 2.0 * EDGE, EDGE_COLOR);
+        line(0.0, WIDTH, color);
+    }
+}

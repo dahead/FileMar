@@ -5,7 +5,7 @@
 
 use crate::dates::{long_day, today};
 use crate::keeper::keeper;
-use crate::model::{Call, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, WaterGlass, Worked};
+use crate::model::{Call, CoffeeCup, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::wording::stretch_over;
 use filemar_audio::chime::Chime;
@@ -40,6 +40,7 @@ pub(crate) struct Clockwork {
     /// Whether the user was asked if they still work since the timer last ran.
     asked: bool,
     water: WaterGlass,
+    coffee: CoffeeCup,
     /// When the office was last seen on a screen.
     seen: Option<Instant>,
     /// Looks at what is due; another one takes its place when the timer changes.
@@ -59,6 +60,7 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
         version: 0,
         asked: false,
         water: WaterGlass::full(Instant::now()),
+        coffee: CoffeeCup::fresh(Instant::now()),
         seen: None,
         _looks: looks(cx),
     });
@@ -244,6 +246,16 @@ pub(crate) fn water(cx: &App) -> &WaterGlass {
 /// Takes a sip of the water, or fills the empty glass.
 pub(crate) fn drink(cx: &mut App) {
     cx.global_mut::<Clockwork>().water.drink(Instant::now());
+    cx.refresh_windows();
+}
+
+pub(crate) fn coffee(cx: &App) -> &CoffeeCup {
+    &cx.global::<Clockwork>().coffee
+}
+
+/// Takes a sip of the coffee, or pours a fresh one into the empty cup.
+pub(crate) fn sip_coffee(cx: &mut App) {
+    cx.global_mut::<Clockwork>().coffee.drink(Instant::now());
     cx.refresh_windows();
 }
 

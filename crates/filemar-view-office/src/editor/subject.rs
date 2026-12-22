@@ -154,11 +154,12 @@ impl Subject {
         }
     }
 
-    pub(super) fn discard(self, office: &mut Office) {
-        office.discard(match self {
+    /// What is thrown away with it.
+    pub(super) fn sheet(self) -> Sheet {
+        match self {
             Subject::Task(id) => Sheet::Task(id),
             Subject::Project(id) => Sheet::Project(id),
-        });
+        }
     }
 
     /// Throws away a task on which nothing was written. A project stays: it was made to put something into it.

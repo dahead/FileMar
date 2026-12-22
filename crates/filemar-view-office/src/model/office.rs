@@ -88,6 +88,39 @@ pub enum Discarded {
     },
 }
 
+impl Discarded {
+    /// Which sheet it was.
+    pub fn sheet(&self) -> Sheet {
+        match self {
+            Discarded::Task(task) => Sheet::Task(task.id()),
+            Discarded::StickyNote(note) => Sheet::StickyNote(note.id()),
+            Discarded::Project { project, .. } => Sheet::Project(project.id()),
+        }
+    }
+
+    /// The color of its paper, if it is a sticky note.
+    pub fn sticky_color(&self) -> Option<StickyColor> {
+        match self {
+            Discarded::StickyNote(note) => Some(note.color),
+            Discarded::Task(_) | Discarded::Project { .. } => None,
+        }
+    }
+
+    pub(super) fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
+        match self {
+            Discarded::Task(_) | Discarded::StickyNote(_) => {}
+            Discarded::Project { project, .. } => project.files.follow(moves, case),
+        }
+    }
+
+    pub(super) fn forget(&mut self, paths: &[ItemPath], case: PathCase) {
+        match self {
+            Discarded::Task(_) | Discarded::StickyNote(_) => {}
+            Discarded::Project { project, .. } => project.files.forget(paths, case),
+        }
+    }
+}
+
 /// What has to be done by a day.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Due<'a> {
@@ -400,6 +433,15 @@ impl Office {
     pub(super) fn withdraw(&mut self, subjects: &[Subject], case: PathCase) {
         let keys: HashSet<_> = subjects.iter().map(|subject| subject.key(case)).collect();
         self.answers.retain(|answer| !keys.contains(&answer.subject.key(case)));
+    }
+
+    /// Whether a sheet hangs in the office.
+    pub fn has(&self, sheet: Sheet) -> bool {
+        match sheet {
+            Sheet::Task(id) => self.task(id).is_some(),
+            Sheet::StickyNote(id) => self.sticky_notes.iter().any(|note| note.id() == id),
+            Sheet::Project(id) => self.project(id).is_some(),
+        }
     }
 
     /// Takes a sheet off the wall for the waste basket; `None` where it does not hang there. A project's tasks stay

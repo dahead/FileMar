@@ -6,7 +6,8 @@
 //! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
-//! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`]. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
+//! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`],
+//! and more; [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
@@ -18,6 +19,7 @@ mod dates;
 mod desk;
 pub mod disk;
 mod editor;
+mod focus;
 mod input;
 pub mod keeper;
 mod list_view;
@@ -83,8 +85,12 @@ struct OfficeView {
     free_click: Option<filemar_ui_base::geom::V2>,
     /// The computer on the desk.
     computer: computer::Computer,
-    /// The timer and the clock radio on the desk.
+    /// The things on the desk and under it.
     desk: desk::Desk,
+    /// What the keyboard is on.
+    chosen: Option<focus::Stop>,
+    /// Where the user went under the desk from with a sheet in their hand.
+    carried_from: Option<viewer::Stand>,
     /// The hand that turns the timer.
     grip: Option<desk::Grip>,
     /// What the user goes to it for with the next frame.

@@ -1,7 +1,7 @@
-//! The room's light: the sun and the sky through the window, the lamp under the ceiling, and what walls, ceiling and
-//! floor give back of them.
+//! The room's light: the sun and the sky through the window, the lamp under the ceiling and the one on the desk, and
+//! what walls, ceiling and floor give back of them.
 
-use super::Lamp;
+use super::{Lamp, Lamps};
 use crate::model::Daylight;
 use gpui::space::glam::Vec3;
 use gpui::space::{Lighting, LinearRgb, Panel, Sun, Surroundings};
@@ -12,6 +12,10 @@ const WINDOW_HALF: (f32, f32) = (0.65, 0.625);
 /// The light under the lamp's shade: its place and half its side.
 const LAMP: Vec3 = Vec3::new(-0.1, 2.24, 1.75);
 const LAMP_HALF: f32 = 0.17;
+/// The light under the hood of the lamp on the desk: its place, half its side, and where it shines.
+const DESK_LAMP: Vec3 = Vec3::new(1.225, 1.05, 0.275);
+const DESK_LAMP_HALF: f32 = 0.05;
+const DESK_LAMP_TOWARDS: Vec3 = Vec3::new(-0.45, -1.0, 0.14);
 /// The heights (degrees) between which the sun is shown: lower it would not reach into the room, higher it would
 /// light only the sill.
 const SHOWN_HEIGHT: (f32, f32) = (7.0, 58.0);
@@ -19,7 +23,7 @@ const SHOWN_HEIGHT: (f32, f32) = (7.0, 58.0);
 const SUN_ASIDE: (f32, f32) = (0.75, 0.25);
 
 /// All light in the room.
-pub(super) fn lighting(daylight: Daylight, lamp: Lamp) -> Lighting {
+pub(super) fn lighting(daylight: Daylight, lamps: Lamps) -> Lighting {
     let day = daylight.day();
     let sky = Vec3::new(0.5, 0.64, 1.0).lerp(Vec3::new(0.8, 0.91, 1.0), day);
     let window = Panel {
@@ -29,7 +33,7 @@ pub(super) fn lighting(daylight: Daylight, lamp: Lamp) -> Lighting {
         light: light(sky, mix((0.9, 8.5), day)),
     };
     // What comes back from everything else in the room, by day and from the lamp.
-    let (walls, shine) = match lamp {
+    let (walls, shine) = match lamps.ceiling {
         Lamp::On => (mix((0.46, 0.22), day), mix((26.0, 12.0), day)),
         Lamp::Off => (0.0, 0.0),
     };
@@ -43,15 +47,22 @@ pub(super) fn lighting(daylight: Daylight, lamp: Lamp) -> Lighting {
         below: around(Vec3::new(0.3, 0.246, 0.192), Vec3::new(1.0, 0.66, 0.38), Vec3::new(0.042, 0.046, 0.06)),
     };
     let warm = Vec3::new(1.0, 0.72, 0.43);
-    let lamps = match lamp {
+    let ceiling = match lamps.ceiling {
         // One down onto the desk, one through the shade towards the pinboard.
         Lamp::On => {
-            vec![shining(Vec3::NEG_Y, light(warm, shine)), shining(Vec3::new(0.0, -0.62, -1.0), light(warm, shine))]
+            vec![
+                shining(LAMP, LAMP_HALF, Vec3::NEG_Y, light(warm, shine)),
+                shining(LAMP, LAMP_HALF, Vec3::new(0.0, -0.62, -1.0), light(warm, shine)),
+            ]
         }
         Lamp::Off => Vec::new(),
     };
-    let panels = std::iter::once(window).chain(lamps).collect();
-    Lighting::new(sun(daylight), surroundings, panels).expect("the window and the lamp are fewer lights than allowed")
+    let desk = match lamps.desk {
+        Lamp::On => Some(shining(DESK_LAMP, DESK_LAMP_HALF, DESK_LAMP_TOWARDS, light(warm, mix((34.0, 24.0), day)))),
+        Lamp::Off => None,
+    };
+    let panels = std::iter::once(window).chain(ceiling).chain(desk).collect();
+    Lighting::new(sun(daylight), surroundings, panels).expect("the window and the lamps are as many lights as allowed")
 }
 
 fn sun(daylight: Daylight) -> Option<Sun> {
@@ -67,11 +78,11 @@ fn sun(daylight: Daylight) -> Option<Sun> {
     Sun::new(towards, light(color, LIGHT * daylight.sun()), 2.0 * Sun::REAL_RADIUS)
 }
 
-/// The lamp's light towards `towards`.
-fn shining(towards: Vec3, light: LinearRgb) -> Panel {
+/// The light of a lamp at `lamp`, `half` its side in size, towards `towards`.
+fn shining(lamp: Vec3, half: f32, towards: Vec3, light: LinearRgb) -> Panel {
     let right = Vec3::NEG_X;
     let up = towards.normalize().cross(right);
-    Panel { center: LAMP, half_width: right * LAMP_HALF, half_height: up * LAMP_HALF, light }
+    Panel { center: lamp, half_width: right * half, half_height: up * half, light }
 }
 
 fn light(color: Vec3, strength: f32) -> LinearRgb {

@@ -134,9 +134,6 @@ what is up today, what is planned for the next days.
 - **Time tracking** (decided on 2026-12-22): the Pomodoro timer on the desk starts and stops the time per project; a
   time sheet on the project's board allows corrections. The clock radio shows the time, the running project and its
   time, blinks for reminders, and asks after a long break whether the user is still working (missing in the mockup).
-- **Other objects** (decided on 2026-12-22): tear-off calendar (back to today), black reading glasses (closer to the
-  board), desk lamp (on and off), coffee (steams for a while, about ten sips, then a refill), plant (leaves react to
-  stroking), waste basket under the desk (throws sheets away and gives the last one back). Cup and glasses can be moved.
 - **Pomodoro timer** (decided on 2026-12-22): one timer for everything, in place of the mockup's analog stopwatch: a
   kitchen timer on the desk in the shape of a red tomato with green leaves and a stalk. A seam runs around its middle,
   above it a scale of minutes, below it a small triangle that marks the time. It is always ready: a click starts it
@@ -146,21 +143,19 @@ what is up today, what is planned for the next days.
   back to 0 and rings. It follows the Pomodoro technique: decide on a task, set 25 minutes, work until it rings, take
   a short break of 5 minutes; after four rounds a long break of 15 to 30 minutes. All these times can be changed. It
   tracks a project's time or serves simply as a break timer without a project. Breaks do not count as project time.
-- **Glass of water** (decided on 2026-12-22): stands on the desk full of water and reminds the user to drink. Each
-  click takes a sip, about ten empty it, and a click on the empty glass fills it again, as with the coffee. After an
-  hour (a setting) it wobbles as a reminder to drink.
 - **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
   (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
   file cannot be undone, hence the warning button.
-- **Search and access** (decided on 2026-12-22): typing searches, matching sheets stand out; the pins also filter by
-  color. Everything works by keyboard, "Reduce motion" switches head movement and animation off, sounds can be switched
-  off in the settings.
+- **Sounds, still to build** (decided on 2026-12-22): paper, pins, the light switch, a sip and the waste basket are
+  heard, in a phase of their own. The switch for the office's sounds in the settings turns them off too.
+- **Performance** (reported on 2026-12-22): the office is slow. It is to be made faster after all objects are built.
+  Known from the code: each change of the space, such as a swinging leaf, draws the sun's shadows anew.
 - **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
   realistic ones.
 - **Graphics** (decided on 2026-12-22, very important to the user): a phase of its own for realistic light and
   materials, if still needed, after all other phases: the user judges the look themselves first. The room looks flatter
   than the mockup. Wanted: shadows of the lamps (only the sun throws some), soft darkening where things touch and in
-  corners, colors less yellow-brown, no visible steps in the walls' shading, transparent things (glass, lamp shade)
+  corners, colors less yellow-brown, no visible steps in the walls' shading, a lamp shade that lets light through
   and better models; judged in pictures side by side with the mockup, by day, at dusk and by lamplight.
 - **Storage** (decided on 2026-12-19): centrally in a file `projects.json` in the config folder, next to settings and
   session; projects may hold files from anywhere, also from drives that are missing at the moment. When filemar itself

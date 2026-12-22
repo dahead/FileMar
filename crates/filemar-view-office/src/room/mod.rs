@@ -1,6 +1,6 @@
 //! The room ([`Room`]) in meters, x to the right, y up and z towards the viewer; the wall with the pinboard is at
 //! z = 0. Its [`models`] stay the same, the [`light`] comes from the sun and the [`sky`] outside, which follow the
-//! time of day, and from the ceiling lamp. Its picture is built again only when one of these changes.
+//! time of day, and from the lamps. Its picture is built again only when one of these changes.
 
 mod light;
 mod models;
@@ -9,9 +9,10 @@ mod sky;
 
 use crate::board::{Hung, Pinned};
 use crate::computer::Power;
-use crate::desk::DeskLook;
-use crate::model::Daylight;
-use gpui::space::{Object, Ray, Sheet, Space};
+use crate::desk::{DeskLook, PlantPart};
+use crate::model::{Daylight, DeskThing};
+use gpui::space::glam::Vec3;
+use gpui::space::{Object, Ray, Sheet, Space, Vertex};
 use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::sync::Arc;
@@ -23,7 +24,7 @@ pub(crate) const BOARD_WIDTH: f32 = 2.42;
 pub(crate) const BOARD_HEIGHT: f32 = 1.1;
 pub(crate) const BOARD_MIDDLE: f32 = 1.48;
 
-/// The lamp under the ceiling.
+/// A lamp.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Lamp {
     On,
@@ -44,6 +45,13 @@ impl Lamp {
     }
 }
 
+/// The lamp under the ceiling and the one on the desk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Lamps {
+    ceiling: Lamp,
+    desk: Lamp,
+}
+
 /// Something in the room that a click uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Thing {
@@ -61,18 +69,34 @@ pub(crate) enum Thing {
     TimerCard,
     /// The clock radio.
     Radio,
-    /// The glass of water.
-    Water,
+    /// The cup of coffee, the glass of water or the reading glasses.
+    OnDesk(DeskThing),
+    /// The calendar to tear off.
+    TearCalendar,
+    DeskLamp,
+    Plant(PlantPart),
+    /// The waste basket under the desk.
+    Basket,
     /// The cork and its frame.
     Pinboard,
     /// Something that hangs on it.
     Pinned(Pinned),
 }
 
+impl Thing {
+    /// Whether it is `other` or a part of the same thing.
+    fn is_part_of(&self, other: &Thing) -> bool {
+        match (self, other) {
+            (Thing::Plant(_), Thing::Plant(_)) => true,
+            _ => self == other,
+        }
+    }
+}
+
 /// The room as it looks in one light, without what hangs on the board.
 struct Scene {
     daylight: Daylight,
-    lamp: Lamp,
+    lamps: Lamps,
     power: Power,
     /// Its parts and what they belong to, the sky last.
     parts: Vec<(Object, Option<Thing>)>,
@@ -91,7 +115,7 @@ struct Furnished {
 #[derive(Default)]
 pub(crate) struct Room {
     /// `None` until the user came in the first time.
-    lamp: Option<Lamp>,
+    lamps: Option<Lamps>,
     scene: Option<Scene>,
     /// `None` after the light changed.
     furnished: Option<Furnished>,
@@ -108,32 +132,36 @@ impl Room {
         screen: Sheet,
         desk: DeskLook,
     ) -> Arc<Space> {
-        let lamp = *self.lamp.get_or_insert_with(|| Lamp::found_in(daylight));
-        if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamp, scene.power) != (daylight, lamp, power))
+        let found = || Lamps { ceiling: Lamp::found_in(daylight), desk: Lamp::Off };
+        let lamps = *self.lamps.get_or_insert_with(found);
+        if self
+            .scene
+            .as_ref()
+            .is_none_or(|scene| (scene.daylight, scene.lamps, scene.power) != (daylight, lamps, power))
         {
-            self.light(daylight, lamp, power, screen);
+            self.light(daylight, lamps, power, screen);
         }
         let is_same = |furnished: &&Furnished| furnished.hung == hung.revision && furnished.desk == desk;
         if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
         }
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
-        let on_desk = Models::shipped().on_desk(desk).into_iter().map(|(object, thing)| (object, Some(thing)));
+        let on_desk = Models::shipped().on_desk(&desk).into_iter().map(|(object, thing)| (object, Some(thing)));
         let pinned = hung.parts.iter().map(|(object, pinned)| (object.clone(), Some(Thing::Pinned(pinned.clone()))));
         let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(on_desk).chain(pinned).unzip();
-        let space = Arc::new(Space::new(objects, light::lighting(daylight, lamp)));
+        let space = Arc::new(Space::new(objects, light::lighting(daylight, lamps)));
         self.furnished = Some(Furnished { hung: hung.revision, desk, space: space.clone(), things });
         space
     }
 
     /// Makes the room's parts for another light.
-    fn light(&mut self, daylight: Daylight, lamp: Lamp, power: Power, screen: Sheet) {
-        // The sky is painted anew only for another light outside, not for the lamp.
+    fn light(&mut self, daylight: Daylight, lamps: Lamps, power: Power, screen: Sheet) {
+        // The sky is painted anew only for another light outside, not for the lamps.
         let sky = self.scene.take().filter(|scene| scene.daylight == daylight).and_then(|mut scene| scene.parts.pop());
-        let mut parts = Models::shipped().parts(lamp, power);
+        let mut parts = Models::shipped().parts(lamps, power);
         parts.push((screen::object(screen), Some(Thing::Computer)));
         parts.push(sky.unwrap_or_else(|| (sky::outside(daylight), Some(Thing::Window))));
-        self.scene = Some(Scene { daylight, lamp, power, parts });
+        self.scene = Some(Scene { daylight, lamps, power, parts });
         self.furnished = None;
     }
 
@@ -143,12 +171,29 @@ impl Room {
         furnished.things[furnished.space.hit(ray)?.object].clone()
     }
 
-    /// Presses the light switch.
-    pub(crate) fn switch_lamp(&mut self) {
-        self.lamp = self.lamp.map(Lamp::switched);
+    /// The points `thing` consists of, for what is seen of it; none for a thing that is not there.
+    pub(crate) fn points(&self, thing: &Thing) -> Vec<Vec3> {
+        let furnished =
+            self.furnished.iter().flat_map(|furnished| furnished.space.objects().iter().zip(&furnished.things));
+        let parts = furnished.filter(|(_, other)| other.as_ref().is_some_and(|other| other.is_part_of(thing)));
+        let points = |object: &Object| {
+            let placement = object.placement;
+            let place = |vertex: &Vertex| placement.transform_point3(Vec3::from(vertex.position));
+            object.mesh.vertices().iter().map(place).collect::<Vec<_>>()
+        };
+        parts.flat_map(|(object, _)| points(object)).collect()
     }
 
-    /// Lets go of the picture; the lamp stays as it is.
+    /// Presses the light switch.
+    pub(crate) fn switch_ceiling_lamp(&mut self) {
+        self.lamps = self.lamps.map(|lamps| Lamps { ceiling: lamps.ceiling.switched(), ..lamps });
+    }
+
+    pub(crate) fn switch_desk_lamp(&mut self) {
+        self.lamps = self.lamps.map(|lamps| Lamps { desk: lamps.desk.switched(), ..lamps });
+    }
+
+    /// Lets go of the picture; the lamps stay as they are.
     pub(crate) fn leave(&mut self) {
         self.scene = None;
         self.furnished = None;

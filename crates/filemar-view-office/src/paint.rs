@@ -2,10 +2,11 @@
 //! it. Frames are asked for only while the viewer moves, and one when the light outside or a clock on the desk changes.
 
 use crate::OfficeView;
+use crate::board::HandPlace;
 use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::Wish;
-use crate::desk::{Desk, Reach};
+use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
@@ -48,11 +49,20 @@ impl ViewPaint for OfficeView {
         let now = anim::now();
         if let Some(turn) = self.pointer.turn(now)
             && self.viewer.is_settled()
+            // With the glasses on, the edges show the rest of the board.
+            && self.viewer.stand() != Stand::Reading
             && self.editor.is_none()
         {
             self.viewer.turn(turn);
         }
         let moves = self.viewer.step(now, aspect(area), gait(self.motion));
+        // What is in the hand stays under the pointer while the viewer moves.
+        if moves
+            && self.board.is_carrying()
+            && let Some(sight) = self.pointer.at().and_then(|at| self.sight(at, area))
+        {
+            self.board.carry(sight, self.hand_place());
+        }
         self.change_editor(vcx, window, cx);
         let Some(camera) = self.viewer.camera() else { return };
         let held = self.editor.as_ref().map(|editor| {
@@ -62,11 +72,12 @@ impl ViewPaint for OfficeView {
         let hung = self.board.hang(window.scale_factor(), held, cx);
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
-        let desk = self.desk.look(self.motion, cx);
+        let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
+        let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
         let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element(suggestions));
         let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
-        for (sheet, element) in self.desk.elements(reach, cx) {
+        for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
         }
         for (sheet, content) in &hung.contents {
@@ -94,7 +105,7 @@ impl ViewPaint for OfficeView {
         cx: &mut App,
     ) {
         let Some(mut picture) = self.frame.take() else { return };
-        let wait = Daylight::lasts().min(Desk::lasts(self.motion, cx));
+        let wait = Daylight::lasts().min(self.desk.lasts(self.motion, cx));
         let next = frame.now + wait.as_secs_f64();
         // Another one only where that comes too late, for a timer just started for example.
         if self.next_look.is_none_or(|at| frame.now >= at || next + TOO_LATE < at) {
@@ -102,6 +113,9 @@ impl ViewPaint for OfficeView {
             vcx.repaint_after(wait);
         }
         picture.element.paint(window, cx);
+        if self.editor.is_none() {
+            self.frame_chosen(Rect::from_bounds(bounds), vcx.core.palette().accent, window);
+        }
         if let Some(cursor) = self.cursor(Rect::from_bounds(bounds), cx) {
             window.set_cursor_style(cursor, &hitbox);
         }
@@ -116,6 +130,11 @@ impl OfficeView {
     pub(crate) fn sight(&self, at: V2, area: Rect) -> Option<Ray> {
         let at = in_picture(at, area);
         Some(self.viewer.camera()?.ray(Vec2::new(at.x, -at.y), aspect(area)))
+    }
+
+    /// Where the user holds what they carry.
+    pub(crate) fn hand_place(&self) -> HandPlace {
+        if self.viewer.stand() == Stand::UnderDesk { HandPlace::Basket } else { HandPlace::Board }
     }
 
     /// Goes to the computer if something there is wanted, and does what the user asked for on its screen.
@@ -178,7 +197,7 @@ impl OfficeView {
     }
 
     fn cursor(&self, area: Rect, cx: &App) -> Option<CursorStyle> {
-        if self.pointer.drags() || self.board.is_carrying() || self.grip.is_some() {
+        if self.pointer.drags() || self.board.is_carrying() || self.desk.is_moving() || self.grip.is_some() {
             return Some(CursorStyle::ClosedHand);
         }
         let sight = self.sight(self.pointer.at()?, area)?;

@@ -1,5 +1,6 @@
 //! `Status`: how far a task or project is.
 
+use super::calendar::Paging;
 use filemar_fs::day::Day;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +31,16 @@ impl Status {
         Status::Paused { until: None },
         Status::Done,
     ];
+
+    /// The status whose column is beside this one's on a project's board.
+    pub fn neighbor(self, paging: Paging) -> Option<Status> {
+        let at = Status::ALL.iter().position(|status| status.is_like(self))?;
+        let to = match paging {
+            Paging::Back => at.checked_sub(1)?,
+            Paging::On => at + 1,
+        };
+        Status::ALL.get(to).copied()
+    }
 
     /// Whether both say the same, whatever day a pause ends on.
     pub fn is_like(self, other: Status) -> bool {

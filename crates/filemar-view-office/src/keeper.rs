@@ -1,7 +1,7 @@
 //! The way from the view to the one office of the program ([`OfficeKeeper`]): the app keeps it, with its file and the
 //! history of its changes, and sets itself as the keeper once at the start ([`set_keeper`]).
 
-use crate::model::{ChangeId, Office, Presence, ProjectId, Stepped, Worked};
+use crate::model::{ChangeId, Office, Presence, ProjectId, Sheet, Stepped, WasteBasket, Worked};
 use filemar_fs::path::ItemPath;
 use gpui::{App, Global};
 
@@ -15,6 +15,14 @@ pub trait OfficeKeeper: Sync {
     /// Changes the office through `f`, as a part of the change `id` that is taken back as one; it is saved, and every
     /// window follows.
     fn change(&self, id: ChangeId, f: &mut dyn FnMut(&mut Office), cx: &mut App);
+
+    /// Throws a sheet into the waste basket, as a part of the change `id`.
+    fn throw_away(&self, sheet: Sheet, id: ChangeId, cx: &mut App);
+
+    /// Hangs up again what was thrown away last; nothing happens with an empty basket.
+    fn fetch_back(&self, cx: &mut App);
+
+    fn basket<'a>(&self, cx: &'a App) -> &'a WasteBasket;
 
     /// The files of a project were looked for: notes which are there. That is no change to take back.
     fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App);

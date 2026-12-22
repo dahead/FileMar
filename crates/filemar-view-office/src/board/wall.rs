@@ -15,6 +15,18 @@ pub(super) enum Wall {
     Project(ProjectBoard),
 }
 
+/// What a click on a place of the calendar does.
+pub(super) fn zone_use(zone: Zone) -> BoardUse {
+    match zone {
+        Zone::Show(page) => BoardUse::Show(page),
+        Zone::Turn(paging) => BoardUse::Turn(paging),
+        Zone::SwitchFreeDays => BoardUse::SwitchFreeDays,
+        Zone::SwitchDayOff(day) => BoardUse::SwitchDayOff(day),
+        Zone::ShowProject(project) => BoardUse::ShowProject(project),
+        Zone::NewProject => BoardUse::NewProject,
+    }
+}
+
 impl Wall {
     pub(super) fn calendar(&self) -> Option<&CalendarPage> {
         match self {
@@ -25,14 +37,7 @@ impl Wall {
 
     /// What a click on the calendar at `at` does.
     pub(super) fn use_at(&self, at: V2) -> Option<BoardUse> {
-        Some(match self.calendar()?.zone_at(at - CALENDAR)? {
-            Zone::Show(page) => BoardUse::Show(page),
-            Zone::Turn(paging) => BoardUse::Turn(paging),
-            Zone::SwitchFreeDays => BoardUse::SwitchFreeDays,
-            Zone::SwitchDayOff(day) => BoardUse::SwitchDayOff(day),
-            Zone::ShowProject(project) => BoardUse::ShowProject(project),
-            Zone::NewProject => BoardUse::NewProject,
-        })
+        self.calendar()?.zone_at(at - CALENDAR).map(zone_use)
     }
 
     /// The project's file named at `at`.

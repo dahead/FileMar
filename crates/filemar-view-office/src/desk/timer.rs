@@ -7,7 +7,7 @@ use crate::board::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::clockwork;
 use crate::editor::parts::{Choice, button, text_button};
 use crate::keeper::keeper;
-use crate::model::{Office, Pomodoro, Purpose, Stretch, TimerLength};
+use crate::model::{Office, Paging, Pomodoro, Purpose, Stretch, TimerLength};
 use crate::wording::stretch_name;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::geom::{V2, v2};
@@ -78,6 +78,22 @@ impl Grip {
 fn beside(sight: Ray) -> Option<f32> {
     let far = (TIMER.z + RADIUS - sight.origin.z) / sight.direction.z;
     (far > 0.0 && far.is_finite()).then_some(sight.origin.x + sight.direction.x * far - TIMER.x)
+}
+
+/// Chooses what the timer runs for: the purpose before or after the one it has.
+pub(crate) fn serve_neighbor(paging: Paging, cx: &mut App) {
+    let to = neighbor(clockwork::timer(cx).purpose(), &purposes(keeper(cx).office(cx)), paging);
+    clockwork::serve(to, cx);
+}
+
+/// The purpose before or after `purpose`, around the ends.
+fn neighbor(purpose: Purpose, purposes: &[Purpose], paging: Paging) -> Purpose {
+    let at = purposes.iter().position(|other| *other == purpose).unwrap_or(0);
+    let to = match paging {
+        Paging::Back => at + purposes.len() - 1,
+        Paging::On => at + 1,
+    };
+    purposes[to % purposes.len()]
 }
 
 /// The card, which stands beside the timer.
@@ -157,9 +173,8 @@ fn stretch_row(index: usize, stretch: Stretch, timer: &Pomodoro) -> AnyElement {
 /// What the work is for, between buttons to the one before and after.
 fn purpose_row(purpose: Purpose, office: &Office) -> AnyElement {
     let purposes = purposes(office);
-    let at = purposes.iter().position(|other| *other == purpose).unwrap_or(0);
-    let step = |id: &'static str, text: &'static str, to: usize| {
-        let to = purposes[to % purposes.len()];
+    let step = |id: &'static str, text: &'static str, paging: Paging| {
+        let to = neighbor(purpose, &purposes, paging);
         text_button(id, None, text, Choice::Open, move |_, _, cx| clockwork::serve(to, cx))
             .h(px(40.0))
             .w(px(40.0))
@@ -174,8 +189,8 @@ fn purpose_row(purpose: Purpose, office: &Office) -> AnyElement {
     div()
         .flex()
         .items_center()
-        .child(step("purpose-back", "‹", at + purposes.len() - 1))
+        .child(step("purpose-back", "‹", Paging::Back))
         .child(name)
-        .child(step("purpose-on", "›", at + 1))
+        .child(step("purpose-on", "›", Paging::On))
         .into_any_element()
 }

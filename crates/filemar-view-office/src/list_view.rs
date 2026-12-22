@@ -38,7 +38,9 @@ impl ViewLife for OfficeView {
     fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
         let prefs = vcx.host().prefs(cx);
         self.motion = prefs.motion;
-        self.board.set_up(PREFS.get(vcx.host().view_sections(cx)), prefs.tags.clone());
+        let office = PREFS.get(vcx.host().view_sections(cx));
+        self.desk.set_up(office.desk);
+        self.board.set_up(office, prefs.tags.clone());
         vcx.notify();
     }
 
@@ -52,6 +54,9 @@ impl ViewLife for OfficeView {
         self.board.leave();
         self.computer = Default::default();
         self.grip = None;
+        self.desk.cancel();
+        self.chosen = None;
+        self.carried_from = None;
         self.next_look = None;
         self.to_visit = None;
         self.looked_for = None;
