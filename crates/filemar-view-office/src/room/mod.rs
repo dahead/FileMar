@@ -9,8 +9,8 @@ mod sky;
 
 use crate::board::{Hung, Pinned};
 use crate::computer::Power;
-use crate::desk::{DeskLook, PlantPart};
-use crate::model::{Daylight, DeskThing};
+use crate::desk::{DeskLook, LeafId, from_home};
+use crate::model::{Daylight, Furnishing};
 use gpui::space::glam::Vec3;
 use gpui::space::{Object, Ray, Sheet, Space, Vertex};
 use models::Models;
@@ -57,29 +57,15 @@ struct Lamps {
 pub(crate) enum Thing {
     LightSwitch,
     Window,
-    /// Monitor, keyboard and mouse.
-    Computer,
-    /// The tower under the desk, which switches the computer on and off.
-    Tower,
-    /// The kitchen timer.
-    Timer,
-    /// Brings the viewer close to it.
+    /// One of the furnishings, wherever it has no part of its own below.
+    Standing(Furnishing),
+    /// Brings the viewer close to the timer.
     WindingKey,
     /// Says what the timer runs for.
     TimerCard,
-    /// The clock radio.
-    Radio,
-    /// The cup of coffee, the glass of water or the reading glasses.
-    OnDesk(DeskThing),
-    /// The calendar to tear off.
-    TearCalendar,
-    DeskLamp,
-    Plant(PlantPart),
-    /// The waste basket under the desk.
-    Basket,
-    /// The cork and its frame.
-    Pinboard,
-    /// Something that hangs on it.
+    /// A leaf of the plant.
+    Leaf(LeafId),
+    /// Something that hangs on the pinboard.
     Pinned(Pinned),
 }
 
@@ -87,17 +73,16 @@ impl Thing {
     /// Whether it is `other` or a part of the same thing.
     fn is_part_of(&self, other: &Thing) -> bool {
         match (self, other) {
-            (Thing::Plant(_), Thing::Plant(_)) => true,
+            (Thing::Leaf(_), Thing::Standing(Furnishing::Plant)) => true,
             _ => self == other,
         }
     }
 }
 
-/// The room as it looks in one light, without what hangs on the board.
+/// The room as it looks in one light, without its furnishings and what hangs on the board.
 struct Scene {
     daylight: Daylight,
     lamps: Lamps,
-    power: Power,
     /// Its parts and what they belong to, the sky last.
     parts: Vec<(Object, Option<Thing>)>,
 }
@@ -106,6 +91,7 @@ struct Scene {
 struct Furnished {
     /// The revision of what hangs on the board.
     hung: u64,
+    power: Power,
     desk: DeskLook,
     space: Arc<Space>,
     /// What each of the space's objects belongs to.
@@ -134,34 +120,40 @@ impl Room {
     ) -> Arc<Space> {
         let found = || Lamps { ceiling: Lamp::found_in(daylight), desk: Lamp::Off };
         let lamps = *self.lamps.get_or_insert_with(found);
-        if self
-            .scene
-            .as_ref()
-            .is_none_or(|scene| (scene.daylight, scene.lamps, scene.power) != (daylight, lamps, power))
-        {
-            self.light(daylight, lamps, power, screen);
+        if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamps) != (daylight, lamps)) {
+            self.light(daylight, lamps);
         }
-        let is_same = |furnished: &&Furnished| furnished.hung == hung.revision && furnished.desk == desk;
+        let is_same = |furnished: &&Furnished| {
+            (furnished.hung, furnished.power) == (hung.revision, power) && furnished.desk == desk
+        };
         if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
         }
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
-        let on_desk = Models::shipped().on_desk(&desk).into_iter().map(|(object, thing)| (object, Some(thing)));
-        let pinned = hung.parts.iter().map(|(object, pinned)| (object.clone(), Some(Thing::Pinned(pinned.clone()))));
-        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(on_desk).chain(pinned).unzip();
-        let space = Arc::new(Space::new(objects, light::lighting(daylight, lamps)));
-        self.furnished = Some(Furnished { hung: hung.revision, desk, space: space.clone(), things });
+        let furnishings = Models::shipped().furnishings(&desk, lamps, power);
+        let screen =
+            (screen::object(screen, desk.placement(Furnishing::Monitor)), Thing::Standing(Furnishing::Monitor));
+        let furnishings = furnishings.into_iter().chain([screen]).map(|(object, thing)| (object, Some(thing)));
+        let way = desk.placement(Furnishing::Pinboard) * from_home(Furnishing::Pinboard);
+        let pinned = hung.parts.iter().map(|(object, pinned)| {
+            // The user holds what they write on before their eyes.
+            let object = if *pinned == Pinned::Editor { object.clone() } else { object.moved(way) };
+            (object, Some(Thing::Pinned(pinned.clone())))
+        });
+        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(furnishings).chain(pinned).unzip();
+        let lighting = light::lighting(daylight, lamps, desk.placement(Furnishing::DeskLamp));
+        let space = Arc::new(Space::new(objects, lighting));
+        self.furnished = Some(Furnished { hung: hung.revision, power, desk, space: space.clone(), things });
         space
     }
 
     /// Makes the room's parts for another light.
-    fn light(&mut self, daylight: Daylight, lamps: Lamps, power: Power, screen: Sheet) {
+    fn light(&mut self, daylight: Daylight, lamps: Lamps) {
         // The sky is painted anew only for another light outside, not for the lamps.
         let sky = self.scene.take().filter(|scene| scene.daylight == daylight).and_then(|mut scene| scene.parts.pop());
-        let mut parts = Models::shipped().parts(lamps, power);
-        parts.push((screen::object(screen), Some(Thing::Computer)));
+        let mut parts = Models::shipped().parts(lamps.ceiling);
         parts.push(sky.unwrap_or_else(|| (sky::outside(daylight), Some(Thing::Window))));
-        self.scene = Some(Scene { daylight, lamps, power, parts });
+        self.scene = Some(Scene { daylight, lamps, parts });
         self.furnished = None;
     }
 

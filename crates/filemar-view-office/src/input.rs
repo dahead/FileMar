@@ -13,11 +13,13 @@ use crate::OfficeView;
 use crate::board::{BoardUse, Dropped, HandPlace, Pinned};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
-use crate::desk::{Grip, PlantPart, is_over_basket, serve_neighbor};
+use crate::desk::{Grip, PlantPart, serve_neighbor};
 use crate::disk::disk;
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{CalendarSheet, ChangeId, DeskPlaces, DeskThing, Paging, ProjectId, Stepped, Stretch, TimerLength};
+use crate::model::{
+    Arrangement, CalendarSheet, ChangeId, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength,
+};
 use crate::paint::{aspect, gait, in_picture};
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
@@ -97,8 +99,15 @@ impl ViewMouse for OfficeView {
                 if let Some(sight) = self.sight(from, area) {
                     match self.room.thing_at(sight) {
                         Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight, cx),
-                        Some(Thing::OnDesk(thing)) => self.desk.grab(thing, sight),
-                        Some(Thing::Timer) if self.viewer.stand() == Stand::Timer => self.grip = Grip::at(sight, cx),
+                        Some(Thing::Standing(Furnishing::StickyPad)) => {
+                            _ = self.board.grab(&Pinned::StickyPad, sight, cx);
+                        }
+                        Some(Thing::Standing(thing @ (Furnishing::Cup | Furnishing::Water | Furnishing::Glasses))) => {
+                            self.desk.grab(thing, sight)
+                        }
+                        Some(Thing::Standing(Furnishing::Timer)) if self.viewer.stand() == Stand::Timer => {
+                            self.grip = Grip::at(sight, self.desk.placement(Furnishing::Timer), cx);
+                        }
                         Some(_) | None => {}
                     }
                 }
@@ -301,7 +310,7 @@ impl OfficeView {
     /// What a click along `sight` does from where the viewer is; `None`: nothing is there to be used.
     pub(crate) fn use_along(&self, sight: Ray, cx: &App) -> Option<Use> {
         match self.room.thing_at(sight)? {
-            Thing::Pinboard => {
+            Thing::Standing(Furnishing::Pinboard) => {
                 let pin = self.board.use_at(&Pinned::Calendar, sight).filter(BoardUse::is_pin);
                 pin.map(Use::Board).or_else(|| self.closer())
             }
@@ -314,41 +323,51 @@ impl OfficeView {
     fn use_of(&self, thing: &Thing, cx: &App) -> Option<Use> {
         match thing {
             Thing::LightSwitch => Some(Use::CeilingLamp),
-            Thing::DeskLamp => Some(Use::DeskLamp),
-            Thing::OnDesk(DeskThing::Water) => Some(Use::Drink),
-            Thing::OnDesk(DeskThing::Cup) => Some(Use::SipCoffee),
-            Thing::OnDesk(DeskThing::Glasses) => Some(Use::Go(Stand::Reading)),
-            Thing::TearCalendar => Some(Use::Today),
-            Thing::Plant(part) => Some(Use::Stroke(*part)),
-            Thing::Basket => {
-                let keeper = keeper(cx);
-                keeper.basket(cx).lying(keeper.office(cx)).next().map(|_| Use::FetchBack)
-            }
-            Thing::Computer => {
-                let is_there = self.viewer.stand() == Stand::Computer && self.computer.power() == Power::On;
-                (!is_there).then_some(Use::Computer)
-            }
-            Thing::Tower => Some(Use::Tower),
-            Thing::Timer => Some(Use::Timer),
+            Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
+            Thing::Window => Some(Use::Go(Stand::Window)),
+            Thing::Standing(furnishing) => self.use_of_furnishing(*furnishing, cx),
             Thing::WindingKey if self.viewer.stand() == Stand::Timer => Some(Use::Go(Stand::Overview)),
             Thing::WindingKey => Some(Use::Go(Stand::Timer)),
             // Close to it, what is on the card is used itself.
             Thing::TimerCard => (self.viewer.stand() != Stand::Timer).then_some(Use::Go(Stand::Timer)),
-            Thing::Radio => clockwork::announcement(cx).map(|_| Use::Radio),
-            Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
-            Thing::Window => Some(Use::Go(Stand::Window)),
-            Thing::Pinboard | Thing::Pinned(_) => self.closer(),
+            Thing::Leaf(leaf) => Some(Use::Stroke(PlantPart::Leaf(*leaf))),
+            Thing::Pinned(_) => self.closer(),
+        }
+    }
+
+    fn use_of_furnishing(&self, furnishing: Furnishing, cx: &App) -> Option<Use> {
+        match furnishing {
+            Furnishing::DeskLamp => Some(Use::DeskLamp),
+            Furnishing::Water => Some(Use::Drink),
+            Furnishing::Cup => Some(Use::SipCoffee),
+            Furnishing::Glasses => Some(Use::Go(Stand::Reading)),
+            Furnishing::TearCalendar => Some(Use::Today),
+            Furnishing::Plant => Some(Use::Stroke(PlantPart::Pot)),
+            Furnishing::StickyPad => self.board.use_of_pad().map(Use::Board),
+            Furnishing::Basket => {
+                let keeper = keeper(cx);
+                keeper.basket(cx).lying(keeper.office(cx)).next().map(|_| Use::FetchBack)
+            }
+            Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse => {
+                let is_there = self.viewer.stand() == Stand::Computer && self.computer.power() == Power::On;
+                (!is_there).then_some(Use::Computer)
+            }
+            Furnishing::Tower => Some(Use::Tower),
+            Furnishing::Timer => Some(Use::Timer),
+            Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio),
+            Furnishing::Pinboard => self.closer(),
         }
     }
 
     /// The project that what `sight` meets belongs to: a name plate, its board, or the computer that shows its files.
     pub(crate) fn project_along(&self, sight: Ray, cx: &App) -> Option<ProjectId> {
         match self.room.thing_at(sight)? {
-            Thing::Computer => self.computer.shown_project(cx),
-            Thing::Pinboard | Thing::Pinned(_) => self.board.project_along(sight),
-            Thing::LightSwitch | Thing::Window | Thing::Tower => None,
-            Thing::Timer | Thing::WindingKey | Thing::TimerCard | Thing::Radio | Thing::OnDesk(_) => None,
-            Thing::TearCalendar | Thing::DeskLamp | Thing::Plant(_) | Thing::Basket => None,
+            Thing::Standing(Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse) => {
+                self.computer.shown_project(cx)
+            }
+            Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => self.board.project_along(sight),
+            Thing::Standing(_) | Thing::LightSwitch | Thing::Window => None,
+            Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
         }
     }
 
@@ -449,16 +468,17 @@ impl OfficeView {
         /// A pointer that hardly moves strokes nothing.
         const LEAST: f32 = 1.5;
         let Some(way) = before.map(|before| at - before).filter(|way| way.x.hypot(way.y) > LEAST) else { return };
-        if let Some(Thing::Plant(part @ PlantPart::Leaf(_))) =
-            self.sight(at, area).and_then(|sight| self.room.thing_at(sight))
-        {
-            self.desk.stroke(part, Vec2::new(way.x, way.y));
+        if let Some(Thing::Leaf(leaf)) = self.sight(at, area).and_then(|sight| self.room.thing_at(sight)) {
+            self.desk.stroke(PlantPart::Leaf(leaf), Vec2::new(way.x, way.y));
         }
     }
 
     /// The hand that turns the timer moves to the window point `at`.
     fn turn_timer(&mut self, at: V2, area: Rect, cx: &mut App) {
-        let turned = self.grip.zip(self.sight(at, area)).and_then(|(grip, sight)| grip.turned(sight));
+        let turned = self.grip.zip(self.sight(at, area)).and_then(|(grip, sight)| {
+            let timer = self.desk.placement(Furnishing::Timer);
+            grip.turned(sight, timer)
+        });
         if let Some(length) = turned {
             clockwork::turn_timer(length, cx);
         }
@@ -468,7 +488,7 @@ impl OfficeView {
     /// that is let go over it, which goes back to where it was. A sheet let go over the waste basket is thrown away.
     fn let_go(&mut self, vcx: &mut ViewMut<'_>, at: V2, area: Rect, cx: &mut App) {
         if self.hand_place() == HandPlace::Basket {
-            let over_basket = self.sight(at, area).is_some_and(is_over_basket);
+            let over_basket = self.sight(at, area).is_some_and(|sight| self.desk.is_over_basket(sight));
             let thrown = self.board.carried_sheet().filter(|_| over_basket);
             self.board.cancel();
             if let Some(sheet) = thrown {
@@ -477,7 +497,8 @@ impl OfficeView {
             }
             return self.come_back();
         }
-        let over_timer = self.sight(at, area).and_then(|sight| self.room.thing_at(sight)) == Some(Thing::Timer);
+        let over_timer = self.sight(at, area).and_then(|sight| self.room.thing_at(sight))
+            == Some(Thing::Standing(Furnishing::Timer));
         if over_timer && let Some(project) = self.board.carried_project(keeper(cx).office(cx)) {
             self.board.cancel();
             clockwork::start_for(project, cx);
@@ -543,7 +564,9 @@ impl OfficeView {
                 match self.chosen.clone() {
                     None => return false,
                     Some(Stop::Board(stop)) => return self.board.nudge(&stop, turn, cx),
-                    Some(Stop::Thing(Thing::OnDesk(thing))) => {
+                    Some(Stop::Thing(Thing::Standing(
+                        thing @ (Furnishing::Cup | Furnishing::Water | Furnishing::Glasses),
+                    ))) => {
                         const STEP: f32 = 0.03;
                         let (right, near) = match turn {
                             Turn::Left => (-STEP, 0.0),
@@ -614,7 +637,7 @@ fn turn_of(key: Key) -> Option<Turn> {
     }
 }
 
-fn keep_places(vcx: &mut ViewMut<'_>, places: DeskPlaces, cx: &mut App) {
+fn keep_places(vcx: &mut ViewMut<'_>, places: Arrangement, cx: &mut App) {
     change_prefs(vcx, cx, |prefs| prefs.desk = places);
 }
 

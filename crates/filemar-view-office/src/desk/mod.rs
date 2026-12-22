@@ -1,6 +1,7 @@
-//! What stands on the desk and under it, and changes ([`Desk`]): the kitchen timer with its winding key and the card
+//! What stands on the desk and under it, and changes ([`Desk`]), and where ([`standing`]): the kitchen timer with its winding key and the card
 //! that says what it runs for ([`timer`]), the clock [`radio`], a glass of [`water`], a cup of [`coffee`], the reading
-//! [`glasses`], the calendar to tear off ([`tear_calendar`]), a [`plant`], and the waste [`basket`]. Cup, water and
+//! [`glasses`], the calendar to tear off ([`tear_calendar`]), a [`plant`], the
+//! [`sticky_pad`], and the waste [`basket`]. Cup, water and
 //! glasses can be moved over the table.
 
 mod basket;
@@ -9,38 +10,25 @@ mod glasses;
 mod plant;
 mod radio;
 mod sip;
+mod standing;
+mod sticky_pad;
 mod tear_calendar;
 mod timer;
 mod water;
 
 use crate::clockwork;
-use crate::model::{DeskPlaces, DeskSpot, DeskThing};
-pub(crate) use basket::{BASKET, is_over as is_over_basket};
+use crate::model::{Arrangement, Furnishing, Place};
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::V2;
 pub(crate) use glasses::Glasses;
 use gpui::space::glam::{Affine3A, Vec2, Vec3};
-use gpui::space::{Object, Ray, Sheet};
+use gpui::space::{LinearRgb, Object, Ray, Sheet};
 use gpui::{AnyElement, App, px, size};
-pub(crate) use plant::{PLANT, PlantPart};
+pub(crate) use plant::{LeafId, PlantPart};
+use standing::seen_place;
+pub(crate) use standing::{from_home, placement, seen_from};
 use std::time::Duration;
-pub(crate) use tear_calendar::placement as tear_calendar_placement;
-pub(crate) use timer::{Grip, TIMER, serve_neighbor};
-
-/// The height of the table top.
-const TABLE: f32 = 0.74;
-
-/// The place in the room of `spot` on the table.
-fn on_table(spot: DeskSpot) -> Vec3 {
-    Vec3::new(spot.x(), TABLE, spot.z())
-}
-
-/// Where `sight` meets the table top, also beside it: to the right and towards the user.
-fn table_along(sight: Ray) -> Option<Vec2> {
-    let far = (TABLE - sight.origin.y) / sight.direction.y;
-    let at = sight.origin + sight.direction * far;
-    (far > 0.0 && far.is_finite()).then_some(Vec2::new(at.x, at.z))
-}
+pub(crate) use timer::{Grip, serve_neighbor};
 
 /// The sheets on which something is shown.
 #[derive(Clone, Copy, Debug)]
@@ -70,20 +58,25 @@ impl PartialEq for DeskSheets {
     }
 }
 
-/// How the things on the desk stand.
+/// How the things stand and look.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DeskLook {
+    arrangement: Arrangement,
     dial: timer::Dial,
     water: water::GlassLook,
     cup: coffee::CupLook,
-    /// Where the glasses lie; `None` while they are worn.
-    glasses: Option<DeskSpot>,
+    glasses: Glasses,
     sway: plant::Sway,
     papers: basket::Papers,
     sheets: DeskSheets,
 }
 
 impl DeskLook {
+    /// Where `thing` is in the room.
+    pub(crate) fn placement(&self, thing: Furnishing) -> Affine3A {
+        placement(thing, &self.arrangement)
+    }
+
     /// How the timer's upper half is turned.
     pub(crate) fn dial(&self) -> timer::Dial {
         self.dial
@@ -91,7 +84,7 @@ impl DeskLook {
 
     /// The radio's display.
     pub(crate) fn display(&self) -> Object {
-        radio::display(self.sheets.radio)
+        radio::display(self.sheets.radio, self.placement(Furnishing::Radio))
     }
 
     pub(crate) fn glass(&self) -> [Object; 3] {
@@ -99,7 +92,7 @@ impl DeskLook {
     }
 
     pub(crate) fn card(&self) -> Object {
-        timer::card(self.sheets.card)
+        timer::card(self.sheets.card, self.placement(Furnishing::Timer))
     }
 
     pub(crate) fn cup(&self) -> &coffee::CupLook {
@@ -112,20 +105,34 @@ impl DeskLook {
 
     /// How the reading glasses lie, unless they are worn.
     pub(crate) fn glasses(&self) -> Option<Affine3A> {
-        self.glasses.map(glasses::placement)
+        match self.glasses {
+            Glasses::OnDesk => Some(glasses::placement(self.placement(Furnishing::Glasses))),
+            Glasses::Worn => None,
+        }
+    }
+
+    /// How the calendar to tear off stands.
+    pub(crate) fn tear_calendar(&self) -> Affine3A {
+        tear_calendar::placement(self.placement(Furnishing::TearCalendar))
     }
 
     /// The uppermost leaf of the calendar to tear off.
     pub(crate) fn calendar_leaf(&self) -> Object {
-        tear_calendar::leaf(self.sheets.leaf)
+        tear_calendar::leaf(self.sheets.leaf, self.placement(Furnishing::TearCalendar))
+    }
+
+    pub(crate) fn sticky_pad(&self) -> [Object; 5] {
+        sticky_pad::layers(self.placement(Furnishing::StickyPad))
     }
 
     pub(crate) fn sway(&self) -> &plant::Sway {
         &self.sway
     }
 
-    pub(crate) fn papers(&self) -> &basket::Papers {
-        &self.papers
+    /// The color of each paper in the waste basket with its place in the room.
+    pub(crate) fn papers(&self) -> impl Iterator<Item = (LinearRgb, Affine3A)> + '_ {
+        let basket = self.placement(Furnishing::Basket);
+        self.papers.placed().map(move |(color, at)| (color, basket * at))
     }
 }
 
@@ -136,20 +143,20 @@ pub(crate) enum Reach {
     Far,
 }
 
-/// A thing the user moves over the table.
+/// A thing the user moves over what it stands on.
 #[derive(Clone, Copy, Debug)]
 struct Moving {
-    thing: DeskThing,
+    thing: Furnishing,
     /// Where it stands as seen from the place of the hand.
     grip: Vec2,
-    spot: DeskSpot,
+    place: Place,
 }
 
 #[derive(Default)]
 pub(crate) struct Desk {
     /// Made with the first frame.
     sheets: Option<DeskSheets>,
-    places: DeskPlaces,
+    arrangement: Arrangement,
     moving: Option<Moving>,
     plant: plant::Plant,
 }
@@ -159,22 +166,36 @@ impl Desk {
         *self.sheets.get_or_insert_with(DeskSheets::new)
     }
 
-    pub(crate) fn set_up(&mut self, places: DeskPlaces) {
-        self.places = places;
+    pub(crate) fn set_up(&mut self, arrangement: Arrangement) {
+        self.arrangement = arrangement;
+    }
+
+    /// Where everything is, with what is in the hand.
+    pub(crate) fn arrangement(&self) -> Arrangement {
+        self.moving.map_or(self.arrangement, |moving| self.arrangement.held(moving.thing, moving.place))
+    }
+
+    /// Where `thing` is in the room.
+    pub(crate) fn placement(&self, thing: Furnishing) -> Affine3A {
+        placement(thing, &self.arrangement())
+    }
+
+    /// Whether what is held along `sight` is over the waste basket or in it.
+    pub(crate) fn is_over_basket(&self, sight: Ray) -> bool {
+        basket::is_over(sight, self.placement(Furnishing::Basket).translation.into())
     }
 
     /// How everything looks now to a user whose eyes are at `eye`.
     pub(crate) fn look(&mut self, eye: Vec3, glasses: Glasses, motion: Motion, cx: &App) -> DeskLook {
         let sheets = self.sheets();
-        let places = self.moving.map_or(self.places, |moving| self.places.held(moving.thing, moving.spot));
+        let arrangement = self.arrangement();
+        let stands = |thing| placement(thing, &arrangement);
         DeskLook {
+            arrangement,
             dial: timer::Dial::now(cx),
-            water: water::GlassLook::now(places.of(DeskThing::Water), motion, cx),
-            cup: coffee::CupLook::now(places.of(DeskThing::Cup), eye, motion, cx),
-            glasses: match glasses {
-                Glasses::OnDesk => Some(places.of(DeskThing::Glasses)),
-                Glasses::Worn => None,
-            },
+            water: water::GlassLook::now(stands(Furnishing::Water), motion, cx),
+            cup: coffee::CupLook::now(stands(Furnishing::Cup), eye, motion, cx),
+            glasses,
             sway: self.plant.step(anim::now(), motion),
             papers: basket::Papers::now(cx),
             sheets,
@@ -192,29 +213,32 @@ impl Desk {
         ]
     }
 
-    /// Takes `thing` into the hand where `sight` meets the table.
-    pub(crate) fn grab(&mut self, thing: DeskThing, sight: Ray) {
-        let spot = self.places.of(thing);
-        self.moving = table_along(sight).map(|at| Moving { thing, grip: Vec2::new(spot.x(), spot.z()) - at, spot });
+    /// Takes `thing` into the hand where `sight` meets what it stands on.
+    pub(crate) fn grab(&mut self, thing: Furnishing, sight: Ray) {
+        let place = self.arrangement.of(thing);
+        let grip = seen_place(thing.base(), sight).map(|at| Vec2::new(place.x(), place.z()) - at);
+        self.moving = grip.map(|grip| Moving { thing, grip, place });
     }
 
     pub(crate) fn is_moving(&self) -> bool {
         self.moving.is_some()
     }
 
-    /// The hand moves to where `sight` meets the table.
+    /// The hand moves to where `sight` meets what the held thing stands on.
     pub(crate) fn carry(&mut self, sight: Ray) {
-        if let (Some(moving), Some(at)) = (&mut self.moving, table_along(sight)) {
-            let at = at + moving.grip;
-            moving.spot = DeskSpot::new(at.x, at.y);
+        if let Some(moving) = &mut self.moving
+            && let Some(at) = seen_place(moving.thing.base(), sight)
+        {
+            let way = at + moving.grip - Vec2::new(moving.place.x(), moving.place.z());
+            moving.place = moving.place.shifted(way.x, way.y);
         }
     }
 
     /// Puts down what is in the hand; returns where everything stands then.
-    pub(crate) fn put_down(&mut self) -> Option<DeskPlaces> {
+    pub(crate) fn put_down(&mut self) -> Option<Arrangement> {
         let moving = self.moving.take()?;
-        self.places = self.places.put(moving.thing, moving.spot);
-        Some(self.places)
+        self.arrangement = self.arrangement.put(moving.thing, moving.place);
+        Some(self.arrangement)
     }
 
     /// Puts what is in the hand back to where it was.
@@ -223,9 +247,9 @@ impl Desk {
     }
 
     /// Moves `thing` so far to the right and towards the user; returns where everything stands then.
-    pub(crate) fn shift(&mut self, thing: DeskThing, right: f32, near: f32) -> DeskPlaces {
-        self.places = self.places.put(thing, self.places.of(thing).shifted(right, near));
-        self.places
+    pub(crate) fn shift(&mut self, thing: Furnishing, right: f32, near: f32) -> Arrangement {
+        self.arrangement = self.arrangement.put(thing, self.arrangement.of(thing).shifted(right, near));
+        self.arrangement
     }
 
     /// Strokes the plant with a movement of the hand of `pixels`.

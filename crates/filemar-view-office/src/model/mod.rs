@@ -6,6 +6,7 @@
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
 //! the clock radio calls the user for. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
 //! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by day.
+//! The [`Furnishing`]s are the things in the room, whose places are their [`Arrangement`].
 //! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
@@ -18,7 +19,7 @@ mod changes;
 mod clock;
 mod coffee;
 mod daylight;
-mod desk_places;
+mod furnishing;
 mod history;
 mod holiday;
 mod join;
@@ -51,7 +52,7 @@ pub use changes::{ChangedFiles, Places};
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
 pub use coffee::CoffeeCup;
 pub use daylight::Daylight;
-pub use desk_places::{DeskPlaces, DeskSpot, DeskThing};
+pub use furnishing::{Arrangement, Base, Furnishing, Place};
 pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};

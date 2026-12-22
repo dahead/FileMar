@@ -211,7 +211,7 @@ pub(super) fn pin(at: V2, height: f32, color: Rgba, scale: f32) -> Object {
 }
 
 /// A block of `size` around `middle` in the room.
-pub(super) fn block(middle: Vec3, size: Vec3, color: Rgba, roughness: f32) -> Object {
+pub(crate) fn block(middle: Vec3, size: Vec3, color: Rgba, roughness: f32) -> Object {
     Object {
         mesh: SHAPES.block.clone(),
         material: Material { roughness, ..Material::matte(linear(color)) },

@@ -56,6 +56,7 @@ impl ViewPaint for OfficeView {
         {
             self.viewer.turn(turn);
         }
+        self.viewer.find(self.desk.arrangement());
         let progress = self.viewer.step(now, aspect(area), gait(self.motion));
         if progress == Progress::Going {
             self.unrest.stir(now);

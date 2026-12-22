@@ -1,10 +1,8 @@
 //! The cup of coffee on the desk: how full it is, how it is lifted for a sip, and the steam over it, which moves as long
 //! as the coffee is hot (with "Reduce motion" it stands still).
 
-use super::on_table;
 use super::sip::Lift;
 use crate::clockwork;
-use crate::model::DeskSpot;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{V2, v2};
 use gpui::space::glam::{Affine3A, Vec3};
@@ -46,7 +44,8 @@ impl Facing {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct CupLook {
-    spot: DeskSpot,
+    /// Where it stands.
+    stands: Affine3A,
     /// 0 (empty) to 1.
     level: f32,
     lift: Lift,
@@ -63,19 +62,19 @@ fn warmth(cx: &App) -> f32 {
 }
 
 impl CupLook {
-    pub(super) fn now(spot: DeskSpot, eye: Vec3, motion: Motion, cx: &App) -> CupLook {
+    pub(super) fn now(stands: Affine3A, eye: Vec3, motion: Motion, cx: &App) -> CupLook {
         let lift = lift(motion, cx);
         let steams = lift.is_on_desk() && warmth(cx) > 0.0;
         CupLook {
-            spot,
+            stands,
             level: clockwork::coffee(cx).level(),
             lift,
-            steam: steams.then(|| Facing::towards(eye, on_table(spot))),
+            steam: steams.then(|| Facing::towards(eye, stands.translation.into())),
         }
     }
 
     pub(crate) fn placement(&self) -> Affine3A {
-        Affine3A::from_translation(on_table(self.spot)) * self.lift.placement() * Affine3A::from_rotation_y(TURN)
+        self.lift.placement(self.stands) * Affine3A::from_rotation_y(TURN)
     }
 
     /// Where the coffee's surface is, if there is any.
@@ -92,7 +91,7 @@ impl CupLook {
             LazyLock::new(|| Mesh::rectangle(STEAM.x, STEAM.y).expect("the steam has a size"));
         /// Its lower edge lies a little below the coffee, where it is not yet to be seen.
         const BELOW: f32 = 0.002;
-        let middle = on_table(self.spot) + Vec3::Y * (self.height() + STEAM.y / 2.0 - BELOW);
+        let middle = Vec3::from(self.stands.translation) + Vec3::Y * (self.height() + STEAM.y / 2.0 - BELOW);
         Some(Object {
             mesh: SHAPE.clone(),
             material: Material {

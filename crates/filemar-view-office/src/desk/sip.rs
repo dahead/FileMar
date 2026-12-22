@@ -25,12 +25,15 @@ impl Lift {
         self.0 == 0.0
     }
 
-    /// Moves the vessel from its place on the desk.
-    pub(super) fn placement(self) -> Affine3A {
+    /// Where a vessel is that stands at `stands` on the desk. However that is turned, the user drinks from their side.
+    pub(super) fn placement(self, stands: Affine3A) -> Affine3A {
         /// Where it is at the mouth as seen from its place, and how far (radians) it is tilted to the user there.
         const MOUTH: Vec3 = Vec3::new(0.0, 0.17, 0.26);
         const TILT: f32 = 0.75;
-        Affine3A::from_translation(MOUTH * self.0) * Affine3A::from_rotation_x(TILT * self.0)
+        let turned = Affine3A { matrix3: stands.matrix3, ..Affine3A::IDENTITY };
+        Affine3A::from_translation(Vec3::from(stands.translation) + MOUTH * self.0)
+            * Affine3A::from_rotation_x(TILT * self.0)
+            * turned
     }
 
     /// How long it stays as it is; `None` until the next sip.

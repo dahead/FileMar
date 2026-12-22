@@ -3,7 +3,7 @@
 
 use super::{Lamp, Lamps};
 use crate::model::Daylight;
-use gpui::space::glam::Vec3;
+use gpui::space::glam::{Affine3A, Vec3};
 use gpui::space::{Lighting, LinearRgb, Panel, Sun, Surroundings};
 
 /// The middle of the window's opening, and half its width and height.
@@ -12,8 +12,9 @@ const WINDOW_HALF: (f32, f32) = (0.65, 0.625);
 /// The light under the lamp's shade: its place and half its side.
 const LAMP: Vec3 = Vec3::new(-0.1, 2.24, 1.75);
 const LAMP_HALF: f32 = 0.17;
-/// The light under the hood of the lamp on the desk: its place, half its side, and where it shines.
-const DESK_LAMP: Vec3 = Vec3::new(1.225, 1.05, 0.275);
+/// The light under the hood of the lamp on the desk: its place as seen from the lamp's, half its side, and where it
+/// shines.
+const DESK_LAMP: Vec3 = Vec3::new(-0.105, 0.31, 0.035);
 const DESK_LAMP_HALF: f32 = 0.05;
 const DESK_LAMP_TOWARDS: Vec3 = Vec3::new(-0.45, -1.0, 0.14);
 /// The heights (degrees) between which the sun is shown: lower it would not reach into the room, higher it would
@@ -22,8 +23,8 @@ const SHOWN_HEIGHT: (f32, f32) = (7.0, 58.0);
 /// How far the sun stands to the front of the room in the morning and in the evening, for one meter to the left.
 const SUN_ASIDE: (f32, f32) = (0.75, 0.25);
 
-/// All light in the room.
-pub(super) fn lighting(daylight: Daylight, lamps: Lamps) -> Lighting {
+/// All light in the room with the lamp on the desk at `desk_lamp`.
+pub(super) fn lighting(daylight: Daylight, lamps: Lamps, desk_lamp: Affine3A) -> Lighting {
     let day = daylight.day();
     let sky = Vec3::new(0.5, 0.64, 1.0).lerp(Vec3::new(0.8, 0.91, 1.0), day);
     let window = Panel {
@@ -58,7 +59,10 @@ pub(super) fn lighting(daylight: Daylight, lamps: Lamps) -> Lighting {
         Lamp::Off => Vec::new(),
     };
     let desk = match lamps.desk {
-        Lamp::On => Some(shining(DESK_LAMP, DESK_LAMP_HALF, DESK_LAMP_TOWARDS, light(warm, mix((34.0, 24.0), day)))),
+        Lamp::On => {
+            let (at, towards) = (desk_lamp.transform_point3(DESK_LAMP), desk_lamp.transform_vector3(DESK_LAMP_TOWARDS));
+            Some(shining(at, DESK_LAMP_HALF, towards, light(warm, mix((34.0, 24.0), day))))
+        }
         Lamp::Off => None,
     };
     let panels = std::iter::once(window).chain(ceiling).chain(desk).collect();

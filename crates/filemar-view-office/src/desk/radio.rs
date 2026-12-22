@@ -14,8 +14,7 @@ use std::time::Duration;
 /// The display's size in meters and the pixels it is laid out in.
 const SIZE: V2 = v2(0.2, 0.0694);
 pub(super) const PIXELS: V2 = v2(720.0, 250.0);
-/// The radio's place on the desk and how far (radians) it is turned, as its model has it.
-const RADIO: Vec3 = Vec3::new(0.7, 0.74, 0.28);
+/// How far (radians) the radio is turned in its model.
 const TURN: f32 = -0.16;
 /// The display's middle on the radio, just before the glass.
 const MIDDLE: Vec3 = Vec3::new(-0.032, 0.063, 0.0536);
@@ -30,9 +29,8 @@ const AMBER: Rgba = hex(0xFFB03A);
 const GROUND: Rgba = hex(0x0D0403);
 const LIT_GROUND: Rgba = hex(0x4A0D08);
 
-pub(super) fn display(sheet: Sheet) -> Object {
-    let placement =
-        Affine3A::from_translation(RADIO) * Affine3A::from_rotation_y(TURN) * Affine3A::from_translation(MIDDLE);
+pub(super) fn display(sheet: Sheet, radio: Affine3A) -> Object {
+    let placement = radio * Affine3A::from_rotation_y(TURN) * Affine3A::from_translation(MIDDLE);
     pane(sheet, SIZE, placement)
 }
 

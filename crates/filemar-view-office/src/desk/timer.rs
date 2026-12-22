@@ -1,7 +1,7 @@
 //! The kitchen timer: how its upper half is turned ([`Dial`]), the hand that turns it ([`Grip`]), and the card beside
 //! it that says what it runs for and how long still, on which the user, close to it, chooses that.
 
-use super::Reach;
+use super::{Reach, seen_from};
 use crate::board::held_paper;
 use crate::board::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::clockwork;
@@ -20,8 +20,6 @@ use gpui::{
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::time::{Duration, Instant};
 
-/// Where the timer stands.
-pub(crate) const TIMER: Vec3 = Vec3::new(0.36, 0.74, 0.32);
 /// Its radius at the seam.
 const RADIUS: f32 = 0.0465;
 /// How far (radians) a minute is on its scale.
@@ -61,24 +59,26 @@ pub(crate) struct Grip {
 }
 
 impl Grip {
-    /// Takes it where `sight` meets its front.
-    pub(crate) fn at(sight: Ray, cx: &App) -> Option<Grip> {
+    /// Takes it where `sight` meets the front of the timer that stands at `timer`.
+    pub(crate) fn at(sight: Ray, timer: Affine3A, cx: &App) -> Option<Grip> {
         const SECONDS: f32 = 60.0;
         let minutes = clockwork::timer(cx).left(Instant::now()).as_secs_f32() / SECONDS;
-        Some(Grip { at: beside(sight)?, minutes })
+        Some(Grip { at: beside(sight, timer)?, minutes })
     }
 
     /// What it shows once the hand is where `sight` goes: pulled to the left, it is wound up.
-    pub(crate) fn turned(self, sight: Ray) -> Option<TimerLength> {
-        let way = self.at - beside(sight)?;
+    pub(crate) fn turned(self, sight: Ray, timer: Affine3A) -> Option<TimerLength> {
+        let way = self.at - beside(sight, timer)?;
         Some(TimerLength::nearest(self.minutes + way / RADIUS / MINUTE))
     }
 }
 
 /// How far to the right of the timer's middle `sight` passes its front.
-fn beside(sight: Ray) -> Option<f32> {
-    let far = (TIMER.z + RADIUS - sight.origin.z) / sight.direction.z;
-    (far > 0.0 && far.is_finite()).then_some(sight.origin.x + sight.direction.x * far - TIMER.x)
+fn beside(sight: Ray, timer: Affine3A) -> Option<f32> {
+    // The viewer may stand on any side of it.
+    let sight = seen_from(sight, Affine3A::from_translation(timer.translation.into()));
+    let far = (RADIUS - sight.origin.z) / sight.direction.z;
+    (far > 0.0 && far.is_finite()).then_some(sight.origin.x + sight.direction.x * far)
 }
 
 /// Chooses what the timer runs for: the purpose before or after the one it has.
@@ -97,12 +97,13 @@ fn neighbor(purpose: Purpose, purposes: &[Purpose], paging: Paging) -> Purpose {
     purposes[to % purposes.len()]
 }
 
-/// The card, which stands beside the timer.
-pub(super) fn card(sheet: Sheet) -> Object {
+/// The card, which stands beside the timer at `timer`.
+pub(super) fn card(sheet: Sheet, timer: Affine3A) -> Object {
     /// The middle of its lower edge as seen from the timer, and how far (radians) it leans back.
     const FOOT: Vec3 = Vec3::new(-0.13, 0.001, 0.045);
     const LEAN: f32 = 0.92;
-    let placement = Affine3A::from_translation(TIMER + FOOT)
+    let placement = timer
+        * Affine3A::from_translation(FOOT)
         * Affine3A::from_rotation_x(LEAN - FRAC_PI_2)
         * Affine3A::from_translation(Vec3::Y * CARD.y / 2.0);
     held_paper(sheet, CARD, placement)

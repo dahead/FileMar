@@ -15,21 +15,20 @@ use gpui::{AnyElement, App, IntoElement as _, Styled as _, canvas};
 const LEAF: V2 = v2(0.104, 0.122);
 pub(super) const PIXELS: V2 = v2(416.0, 488.0);
 
-/// How the calendar stands in the room.
-pub(crate) fn placement() -> Affine3A {
-    const PLACE: Vec3 = Vec3::new(1.0, 0.74, 0.27);
+/// How the calendar stands at `place` on the desk.
+pub(super) fn placement(place: Affine3A) -> Affine3A {
     const TURN: f32 = -0.28;
-    Affine3A::from_translation(PLACE) * Affine3A::from_rotation_y(TURN)
+    place * Affine3A::from_rotation_y(TURN)
 }
 
-pub(super) fn leaf(sheet: Sheet) -> Object {
+pub(super) fn leaf(sheet: Sheet, place: Affine3A) -> Object {
     /// The foot of the leaning block, how far (radians) it leans back, and the leaf's middle on it.
     const FOOT: Vec3 = Vec3::new(0.0, 0.004, 0.0);
     const LEAN: f32 = -0.2;
     const MIDDLE: Vec3 = Vec3::new(0.0, 0.082, 0.0112);
     let on_block =
         Affine3A::from_translation(FOOT) * Affine3A::from_rotation_x(LEAN) * Affine3A::from_translation(MIDDLE);
-    held_paper(sheet, LEAF, placement() * on_block)
+    held_paper(sheet, LEAF, placement(place) * on_block)
 }
 
 pub(super) fn element() -> AnyElement {

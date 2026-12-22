@@ -2,7 +2,7 @@
 
 use super::page::Zone;
 use super::wall::{Wall, zone_use};
-use super::{BoardUse, CALENDAR, Pinboard, Pinned, STICKY_SIZE, change, shapes, spot, spot_area};
+use super::{BoardUse, CALENDAR, Pinboard, Pinned, STICKY_SIZE, change, spot, spot_area};
 use crate::clockwork;
 use crate::keeper::keeper;
 use crate::model::{Board, Page, Paging, Sheet, StickyNoteId, TaskId};
@@ -50,7 +50,6 @@ impl Pinboard {
             Wall::Project(_) => pinned.extend(hung.papers.iter().map(|(_, paper)| paper.clone())),
         }
         pinned.extend(self.tags.iter().map(|def| Pinned::Pin(def.id())));
-        pinned.push(Pinned::StickyPad);
         let search = &self.search;
         let is_found = |pinned: &Pinned| match pinned {
             Pinned::Task(id) => office.task(*id).is_some_and(|task| search.finds_task(office, task)),
@@ -95,7 +94,7 @@ impl Pinboard {
             BoardStop::Zone(zone) => page.zone_area(*zone)?,
         };
         let Rect { min, max } = area.translate(CALENDAR);
-        Some([min, v2(max.x, min.y), max, v2(min.x, max.y)].map(|at| shapes::in_room(at, super::CALENDAR_HEIGHT)))
+        Some([min, v2(max.x, min.y), max, v2(min.x, max.y)].map(|at| self.in_room(at, super::CALENDAR_HEIGHT)))
     }
 
     /// What Enter does there.

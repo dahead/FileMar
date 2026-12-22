@@ -1,8 +1,9 @@
 //! The user in the office ([`Viewer`]): they stand at one of a few places ([`Stand`]), walk on from there with the
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
-use crate::desk::TIMER;
-use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
+use crate::desk::placement;
+use crate::model::{Arrangement, Furnishing};
+use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
 use gpui::space::glam::{Affine3A, Vec2, Vec3};
@@ -80,11 +81,12 @@ impl Stand {
     }
 
     /// Where the eyes are and look, for a picture `aspect` times as wide as high and the head turned to `head`
-    /// (x to the right, y down, each from -1 to 1).
-    fn pose(self, aspect: f32, head: Vec2) -> Pose {
+    /// (x to the right, y down, each from -1 to 1), with everything where `arrangement` has it.
+    fn pose(self, aspect: f32, head: Vec2, arrangement: &Arrangement) -> Pose {
         let seen = 2.0 * (FIELD_OF_VIEW.to_radians() / 2.0).tan();
         let across = seen * aspect;
         let pose = |eye: [f32; 3], target: [f32; 3]| Pose { eye: eye.into(), target: target.into() };
+        let board = Vec3::from(placement(Furnishing::Pinboard, arrangement).translation).with_z(0.0);
         match self {
             Stand::Overview => {
                 const WIDTH: f32 = 3.74;
@@ -94,12 +96,13 @@ impl Stand {
                 pose([x + head.x * 0.1, 1.38 - head.y * 0.05, away], [x + head.x * 0.03, 1.26, 0.0])
             }
             Stand::Pinboard => {
-                const EYE: f32 = BOARD_MIDDLE - 0.08;
+                const BELOW: f32 = 0.08;
                 let width = BOARD_WIDTH + 0.3;
                 let fitting = width / across * if aspect < NARROW { 0.72 } else { 1.0 };
                 let away = fitting.max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9);
                 let x = ((width - away * across) / 2.0).max(0.0) * head.x;
-                pose([x + head.x * 0.12, EYE - head.y * 0.06, away], [x + head.x * 0.04, EYE, 0.0])
+                pose([x + head.x * 0.12, -head.y * 0.06, away], [x + head.x * 0.04, 0.0, 0.0])
+                    .moved(board - Vec3::Y * BELOW)
             }
             Stand::Reading => {
                 /// The part of the distance to the pinboard without the glasses.
@@ -110,8 +113,8 @@ impl Stand {
                 let away = ((BOARD_WIDTH + 0.3) / across).max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9) * PART;
                 let room = |size: f32, seen: f32, more: f32| ((size - seen) / 2.0 + more).max(0.0);
                 let x = room(BOARD_WIDTH, away * across, ASIDE) * head.x;
-                let y = BOARD_MIDDLE - room(BOARD_HEIGHT, away * seen, OVER) * head.y;
-                pose([x, y, away], [x, y, 0.0])
+                let y = -room(BOARD_HEIGHT, away * seen, OVER) * head.y;
+                pose([x, y, away], [x, y, 0.0]).moved(board)
             }
             Stand::Computer => {
                 /// The part of the picture's width and height the screen takes, and how far it stays from the edge
@@ -123,13 +126,14 @@ impl Stand {
                 let narrow = aspect < NARROW;
                 let part = if narrow { NARROW_PART } else { PART.x };
                 let away = (SCREEN_SIZE.x / part / across).max(SCREEN_SIZE.y / PART.y / seen);
-                let front = screen_front();
+                let monitor = placement(Furnishing::Monitor, arrangement);
+                let front = screen_front(monitor);
                 let (aside, up) = match narrow {
                     true => (0.0, -0.1),
                     false => ((across / 2.0).atan() - (SCREEN_SIZE.x / 2.0 / away).atan() - EDGE, 0.06),
                 };
                 let turned = (-front.x).atan2(front.z) + aside;
-                let eye = screen_middle() + front * away + Vec3::Y * 0.09;
+                let eye = screen_middle(monitor) + front * away + Vec3::Y * 0.09;
                 Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
             Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
@@ -140,7 +144,9 @@ impl Stand {
                 const NARROW_AWAY: f32 = 1.5;
                 let away = if aspect < NARROW { NARROW_AWAY } else { 1.0 };
                 let sway = Vec3::new(head.x * 0.02, -head.y * 0.015, 0.0);
-                Pose { eye: TIMER + TARGET + (EYE - TARGET) * away + sway, target: TIMER + TARGET }
+                let timer = placement(Furnishing::Timer, arrangement);
+                let eye = timer.transform_point3(TARGET + (EYE - TARGET) * away + sway);
+                Pose { eye, target: timer.transform_point3(TARGET) }
             }
             Stand::UnderDesk => pose([-0.2 + head.x * 0.1, 1.12, 2.65], [-0.2 + head.x * 0.25, 0.42, 0.4]),
             Stand::Window => pose([-0.35, 1.38, 2.1], [LEFT_WALL + 0.1 + head.x * 0.3, 1.36 - head.y * 0.15, 0.95]),
@@ -248,6 +254,8 @@ pub(crate) struct Viewer {
     head: Vec2,
     /// Where they are on the way to where they want to be, and the time of that; `None` before the first frame.
     now: Option<(Pose, f64)>,
+    /// Where the things are they go to.
+    arrangement: Arrangement,
 }
 
 impl Viewer {
@@ -261,7 +269,12 @@ impl Viewer {
 
     /// Goes to `stand` and looks straight at what is there.
     pub(crate) fn go(&mut self, stand: Stand) {
-        *self = Viewer { stand, head: self.head, now: self.now, ..Viewer::default() };
+        *self = Viewer { stand, head: self.head, now: self.now, arrangement: self.arrangement, ..Viewer::default() };
+    }
+
+    /// The things are where `arrangement` has them.
+    pub(crate) fn find(&mut self, arrangement: Arrangement) {
+        self.arrangement = arrangement;
     }
 
     /// Turns to what lies there; returns whether there is something.
@@ -310,7 +323,7 @@ impl Viewer {
             (Gait::Smooth, _) | (Gait::AtOnce, Stand::Reading) => self.head,
             (Gait::AtOnce, _) => Vec2::ZERO,
         };
-        self.stand.pose(aspect, head).moved(self.walked).turned(self.look)
+        self.stand.pose(aspect, head, &self.arrangement).moved(self.walked).turned(self.look)
     }
 
     /// Whether `place` is in view once they are where they go.

@@ -1,11 +1,9 @@
 //! The glass of water on the desk. It is lifted for every sip and gets emptier with it, and wobbles now and then once the user should drink
 //! (not with "Reduce motion").
 
-use super::on_table;
 use super::sip::Lift;
 use crate::board::{linear, turned_mesh};
 use crate::clockwork;
-use crate::model::DeskSpot;
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use gpui::space::glam::{Affine3A, Quat, Vec3};
@@ -23,7 +21,8 @@ const FRAME: Duration = Duration::from_millis(33);
 /// How the glass looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct GlassLook {
-    spot: DeskSpot,
+    /// Where it stands.
+    stands: Affine3A,
     /// 0 (empty) to 1.
     level: f32,
     /// How far (radians) it leans to the right.
@@ -32,7 +31,7 @@ pub(super) struct GlassLook {
 }
 
 impl GlassLook {
-    pub(super) fn now(spot: DeskSpot, motion: Motion, cx: &App) -> GlassLook {
+    pub(super) fn now(stands: Affine3A, motion: Motion, cx: &App) -> GlassLook {
         /// How far (radians) it leans at most, and how often it sways while it wobbles.
         const LEAN: f32 = 0.11;
         const SWAYS: f32 = 5.0;
@@ -41,7 +40,7 @@ impl GlassLook {
                 let part = since.as_secs_f32() / WOBBLE.as_secs_f32();
                 LEAN * (1.0 - part) * (part * SWAYS * TAU).sin()
             });
-        GlassLook { spot, level: clockwork::water(cx).level(), lean, lift: lift(motion, cx) }
+        GlassLook { stands, level: clockwork::water(cx).level(), lean, lift: lift(motion, cx) }
     }
 
     pub(super) fn objects(self) -> [Object; 3] {
@@ -68,8 +67,7 @@ impl GlassLook {
         let surface = [(inner, level), (0.0, level)];
         // It leans over the edge of its foot.
         let edge = Vec3::X * FOOT * self.lean.signum();
-        let placement = Affine3A::from_translation(on_table(self.spot))
-            * self.lift.placement()
+        let placement = self.lift.placement(self.stands)
             * Affine3A::from_translation(edge)
             * Affine3A::from_quat(Quat::from_rotation_z(-self.lean))
             * Affine3A::from_translation(-edge);

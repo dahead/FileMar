@@ -1,0 +1,335 @@
+//! The things in the office that have a place the user can choose ([`Furnishing`]), and where they are ([`Arrangement`]).
+//! What stands on the same [`Base`] never stands in each other.
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::BTreeMap;
+use std::f32::consts::{PI, TAU};
+
+/// What a thing stands on or hangs at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Base {
+    /// The table top.
+    Table,
+    /// The floor under the desk and before it.
+    Floor,
+    /// The wall behind the desk.
+    Wall,
+}
+
+impl Base {
+    /// Where it begins and ends, from left to right and from the wall (or, on it, from the ceiling) to the user.
+    fn reach(self) -> [(f32, f32); 2] {
+        match self {
+            Base::Table => [(-2.0, 1.56), (0.03, 0.92)],
+            // Between the legs of the desk.
+            Base::Floor => [(-1.88, 1.44), (0.13, 1.0)],
+            // Between window and light switch, desk and ceiling, for the middle of the pinboard.
+            Base::Wall => [(-1.1, 0.42), (0.65, 1.3)],
+        }
+    }
+}
+
+/// How far a thing is turned from how it stands in a new office, seen from above to the left; from -π to π.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "f32", into = "f32")]
+pub struct Heading(f32);
+
+impl Heading {
+    /// The steps the user turns things in: this many are once around.
+    const STEPS: f32 = 48.0;
+
+    pub fn radians(self) -> f32 {
+        self.0
+    }
+
+    #[must_use]
+    pub fn turned(self, steps: i8) -> Heading {
+        Heading::from(self.0 + f32::from(steps) * TAU / Self::STEPS)
+    }
+}
+
+impl From<f32> for Heading {
+    fn from(radians: f32) -> Heading {
+        if radians.is_finite() { Heading((radians + PI).rem_euclid(TAU) - PI) } else { Heading::default() }
+    }
+}
+
+impl From<Heading> for f32 {
+    fn from(heading: Heading) -> f32 {
+        heading.0
+    }
+}
+
+/// Where a thing is on its base, in meters as the room is: x to the right, z from the wall towards the user, or on the
+/// wall from the ceiling down.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    x: f32,
+    z: f32,
+    #[serde(default)]
+    heading: Heading,
+}
+
+impl Place {
+    const fn new(x: f32, z: f32) -> Place {
+        Place { x, z, heading: Heading(0.0) }
+    }
+
+    pub fn x(self) -> f32 {
+        self.x
+    }
+
+    pub fn z(self) -> f32 {
+        self.z
+    }
+
+    pub fn heading(self) -> Heading {
+        self.heading
+    }
+
+    /// The place so far to the right and towards the user (on the wall: down).
+    #[must_use]
+    pub fn shifted(self, right: f32, near: f32) -> Place {
+        Place { x: self.x + right, z: self.z + near, ..self }
+    }
+
+    #[must_use]
+    pub fn turned(self, steps: i8) -> Place {
+        Place { heading: self.heading.turned(steps), ..self }
+    }
+}
+
+/// A round part of the base a thing takes, seen from its middle in a new office.
+#[derive(Clone, Copy, Debug)]
+struct Footing {
+    x: f32,
+    z: f32,
+    radius: f32,
+}
+
+impl Footing {
+    const fn new(x: f32, z: f32, radius: f32) -> Footing {
+        Footing { x, z, radius }
+    }
+
+    /// Where it is for a thing at `place`.
+    fn at(self, place: Place) -> Footing {
+        let (sin, cos) = place.heading.radians().sin_cos();
+        let (x, z) = (self.x * cos + self.z * sin, self.z * cos - self.x * sin);
+        Footing { x: place.x + x, z: place.z + z, ..self }
+    }
+
+    /// How far to go to stand beside `other`; `None` where there is room.
+    fn way_out(self, other: Footing) -> Option<(f32, f32)> {
+        /// A little more, so that rounding does not leave the two touching.
+        const MORE: f32 = 0.0005;
+        let (x, z) = (self.x - other.x, self.z - other.z);
+        let (far, away) = (x.hypot(z), self.radius + other.radius);
+        if far >= away {
+            return None;
+        }
+        let (x, z) = if far > f32::EPSILON { (x / far, z / far) } else { (1.0, 0.0) };
+        let way = away + MORE - far;
+        Some((x * way, z * way))
+    }
+}
+
+/// A thing in the office that has a place the user can choose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Furnishing {
+    Monitor,
+    Keyboard,
+    Mouse,
+    /// The kitchen timer with its winding key and its card.
+    Timer,
+    /// The clock radio.
+    Radio,
+    /// The stack of sticky notes.
+    StickyPad,
+    /// The calendar to tear off.
+    TearCalendar,
+    /// The lamp on the desk.
+    DeskLamp,
+    Plant,
+    /// The cup of coffee.
+    Cup,
+    /// The glass of water.
+    Water,
+    /// The reading glasses.
+    Glasses,
+    /// The computer's tower under the desk.
+    Tower,
+    /// The waste basket.
+    Basket,
+    /// The pinboard with all that hangs on it.
+    Pinboard,
+}
+
+impl Furnishing {
+    pub const ALL: [Furnishing; 15] = [
+        Furnishing::Monitor,
+        Furnishing::Keyboard,
+        Furnishing::Mouse,
+        Furnishing::Timer,
+        Furnishing::Radio,
+        Furnishing::StickyPad,
+        Furnishing::TearCalendar,
+        Furnishing::DeskLamp,
+        Furnishing::Plant,
+        Furnishing::Cup,
+        Furnishing::Water,
+        Furnishing::Glasses,
+        Furnishing::Tower,
+        Furnishing::Basket,
+        Furnishing::Pinboard,
+    ];
+
+    pub fn base(self) -> Base {
+        match self {
+            Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse | Furnishing::Timer => Base::Table,
+            Furnishing::Radio | Furnishing::StickyPad | Furnishing::TearCalendar | Furnishing::DeskLamp => Base::Table,
+            Furnishing::Plant | Furnishing::Cup | Furnishing::Water | Furnishing::Glasses => Base::Table,
+            Furnishing::Tower | Furnishing::Basket => Base::Floor,
+            Furnishing::Pinboard => Base::Wall,
+        }
+    }
+
+    /// Where it is in a new office.
+    pub const fn home(self) -> Place {
+        match self {
+            Furnishing::Monitor => Place::new(-1.5145, 0.418),
+            Furnishing::Keyboard => Place::new(-1.36, 0.74),
+            Furnishing::Mouse => Place::new(-1.0215, 0.76),
+            Furnishing::Timer => Place::new(0.36, 0.32),
+            Furnishing::Radio => Place::new(0.7, 0.28),
+            Furnishing::StickyPad => Place::new(0.62, 0.5),
+            Furnishing::TearCalendar => Place::new(1.0, 0.27),
+            Furnishing::DeskLamp => Place::new(1.33, 0.24),
+            Furnishing::Plant => Place::new(-0.86, 0.24),
+            Furnishing::Cup => Place::new(-0.13, 0.4),
+            Furnishing::Water => Place::new(-0.32, 0.36),
+            Furnishing::Glasses => Place::new(0.13, 0.52),
+            Furnishing::Tower => Place::new(-1.48, 0.5),
+            Furnishing::Basket => Place::new(0.98, 0.5),
+            Furnishing::Pinboard => Place::new(0.0, 1.17),
+        }
+    }
+
+    /// The parts of its base it takes.
+    fn footings(self) -> &'static [Footing] {
+        const fn round(radius: f32) -> [Footing; 1] {
+            [Footing::new(0.0, 0.0, radius)]
+        }
+        match self {
+            Furnishing::Monitor => const { &round(0.13) },
+            Furnishing::Keyboard => const { &[Footing::new(-0.12, -0.01, 0.09), Footing::new(0.09, 0.02, 0.09)] },
+            Furnishing::Mouse => const { &round(0.05) },
+            Furnishing::Timer => {
+                const { &[Footing::new(0.0, 0.0, 0.055), Footing::new(0.085, 0.055, 0.03), Footing::new(-0.13, 0.03, 0.06)] }
+            }
+            Furnishing::Radio => {
+                const {
+                    &[
+                        Footing::new(-0.075, -0.012, 0.085),
+                        Footing::new(0.0, 0.0, 0.085),
+                        Footing::new(0.075, 0.012, 0.085),
+                    ]
+                }
+            }
+            Furnishing::StickyPad => const { &round(0.07) },
+            Furnishing::TearCalendar => const { &round(0.075) },
+            Furnishing::DeskLamp => const { &round(0.085) },
+            Furnishing::Plant => const { &round(0.075) },
+            Furnishing::Cup => const { &round(0.055) },
+            Furnishing::Water => const { &round(0.045) },
+            Furnishing::Glasses => const { &round(0.085) },
+            Furnishing::Tower => {
+                const { &[Footing::new(-0.02, -0.12, 0.13), Footing::new(0.0, 0.0, 0.13), Footing::new(0.02, 0.12, 0.13)] }
+            }
+            Furnishing::Basket => const { &round(0.155) },
+            Furnishing::Pinboard => &[],
+        }
+    }
+
+    /// How far from the edges of its base its middle stays.
+    fn margin(self) -> f32 {
+        /// The screen reaches further back than its foot.
+        const SCREEN: f32 = 0.2;
+        match self {
+            Furnishing::Monitor => SCREEN,
+            _ => self.footings().iter().map(|part| part.x.hypot(part.z) + part.radius).fold(0.0, f32::max),
+        }
+    }
+
+    /// The place on its base nearest to `place`.
+    fn on_base(self, place: Place) -> Place {
+        let margin = self.margin();
+        // A value that is no number passes `clamp`, but is no place.
+        let within = |value: f32, (low, high): (f32, f32), home: f32| {
+            if value.is_nan() { home } else { value.clamp(low + margin, high - margin) }
+        };
+        let ([across, near], home) = (self.base().reach(), self.home());
+        Place { x: within(place.x, across, home.x), z: within(place.z, near, home.z), ..place }
+    }
+}
+
+/// Where everything is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arrangement([Place; Furnishing::ALL.len()]);
+
+impl Default for Arrangement {
+    fn default() -> Arrangement {
+        Arrangement(Furnishing::ALL.map(Furnishing::home))
+    }
+}
+
+impl Arrangement {
+    pub fn of(&self, thing: Furnishing) -> Place {
+        self.0[thing as usize]
+    }
+
+    /// The places while `thing` is held over `place`.
+    #[must_use]
+    pub fn held(mut self, thing: Furnishing, place: Place) -> Arrangement {
+        self.0[thing as usize] = thing.on_base(place);
+        self
+    }
+
+    /// The places after `thing` was put down at `place`, or where there is room beside it.
+    #[must_use]
+    pub fn put(self, thing: Furnishing, place: Place) -> Arrangement {
+        /// Pushed on from one thing it may stand in the next; in a corner that finds no end.
+        const PUSHES: usize = 60;
+        let others = Furnishing::ALL.into_iter().filter(|other| *other != thing && other.base() == thing.base());
+        let taken: Vec<Footing> =
+            others.flat_map(|other| other.footings().iter().map(move |part| part.at(self.of(other)))).collect();
+        let mut at = thing.on_base(place);
+        for _ in 0..PUSHES {
+            let parts = thing.footings().iter().flat_map(|part| taken.iter().map(|other| part.at(at).way_out(*other)));
+            let ways: Vec<(f32, f32)> = parts.flatten().collect();
+            let Some(way) = ways.into_iter().max_by(|one, other| one.0.hypot(one.1).total_cmp(&other.0.hypot(other.1)))
+            else {
+                return self.held(thing, at);
+            };
+            at = thing.on_base(at.shifted(way.0, way.1));
+        }
+        // No room there: it goes back.
+        self
+    }
+}
+
+impl Serialize for Arrangement {
+    /// Only what is not where it is in a new office.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let moved = Furnishing::ALL.into_iter().filter(|thing| self.of(*thing) != thing.home());
+        serializer.collect_map(moved.map(|thing| (thing, self.of(thing))))
+    }
+}
+
+impl<'de> Deserialize<'de> for Arrangement {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Arrangement, D::Error> {
+        let stored = BTreeMap::<Furnishing, Place>::deserialize(deserializer)?;
+        Ok(stored.into_iter().fold(Arrangement::default(), |places, (thing, place)| places.held(thing, place)))
+    }
+}

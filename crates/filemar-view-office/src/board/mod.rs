@@ -16,10 +16,11 @@ mod wall;
 use crate::changes::changed_files;
 use crate::clockwork;
 use crate::dates::today;
+use crate::desk::{from_home, placement, seen_from};
 use crate::keeper::keeper;
 use crate::model::{
-    Appointment, Board, CalendarSheet, ChangeId, ChangedFiles, ClockTime, Office, Page, Paging, ProjectId, Schedule,
-    Search, Sheet as Paper, Spot, Status, StickyColor, StickyNoteId, TaskId, WorkingHours,
+    Appointment, Board, CalendarSheet, ChangeId, ChangedFiles, ClockTime, Furnishing, Office, Page, Paging, ProjectId,
+    Schedule, Search, Sheet as Paper, Spot, Status, StickyColor, StickyNoteId, TaskId, WorkingHours,
 };
 use crate::prefs::OfficePrefs;
 use crate::print::Print;
@@ -44,7 +45,7 @@ use path::PathStep;
 use project::ProjectBoard;
 pub(crate) use project::ProjectSheet;
 use shapes::{CORK, Lie};
-pub(crate) use shapes::{held_paper, linear, turned_mesh};
+pub(crate) use shapes::{block, held_paper, linear, turned_mesh};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -205,6 +206,7 @@ struct Look {
 pub(crate) struct Hung {
     /// Another one for every time it was hung.
     pub(crate) revision: u64,
+    /// Placed as the board hangs in a new office, but for the sheet the user writes on.
     pub(crate) parts: Vec<(Object, Pinned)>,
     pub(crate) contents: Vec<(Sheet, Rc<Content>)>,
     wall: Wall,
@@ -287,7 +289,7 @@ impl Pinboard {
     /// The project that `ray` meets something of: its name plate below the calendar, or anything on its board.
     pub(crate) fn project_along(&self, ray: Ray) -> Option<ProjectId> {
         self.shown_project().or_else(|| {
-            let (_, project) = self.hung()?.wall.plate_at(shapes::on_board(ray, CORK)?)?;
+            let (_, project) = self.hung()?.wall.plate_at(self.on_board(ray, CORK)?)?;
             Some(project)
         })
     }
@@ -358,13 +360,28 @@ impl Pinboard {
         hung
     }
 
+    /// Moves what hangs on the board from where it hangs in a new office.
+    fn way(&self) -> Affine3A {
+        placement(Furnishing::Pinboard, &self.prefs.desk) * from_home(Furnishing::Pinboard)
+    }
+
+    /// The place on the board that `ray` meets `height` in front of the wall, also beside the board.
+    fn on_board(&self, ray: Ray, height: f32) -> Option<V2> {
+        shapes::on_board(seen_from(ray, self.way()), height)
+    }
+
+    /// The place in the room of `at` on the board, `height` in front of the wall.
+    fn in_room(&self, at: V2, height: f32) -> Vec3 {
+        self.way().transform_point3(shapes::in_room(at, height))
+    }
+
     fn hung(&self) -> Option<&Hung> {
         self.hung.as_ref().map(|(_, hung)| hung)
     }
 
     /// What a click along `ray`, which meets `pinned` first, does.
     pub(crate) fn use_at(&self, pinned: &Pinned, ray: Ray) -> Option<BoardUse> {
-        let at = shapes::on_board(ray, CORK)?;
+        let at = self.on_board(ray, CORK)?;
         if let Some(tag) = self.supply_at(at) {
             return Some(BoardUse::LookFor(tag));
         }
@@ -377,13 +394,18 @@ impl Pinboard {
                 if !self.search.text().is_empty() {
                     return None;
                 }
-                let at = shapes::on_board(ray, FRAME_HEIGHT)? - PATH;
+                let at = self.on_board(ray, FRAME_HEIGHT)? - PATH;
                 let steps = &self.hung()?.path;
                 let step = (0..steps.len()).find(|&index| paper::path_step(index, steps).contains(at))?;
                 steps[step].page.map(BoardUse::Show)
             }
             _ => self.whole_use(pinned),
         }
+    }
+
+    /// What a click on the stack of sticky notes does.
+    pub(crate) fn use_of_pad(&self) -> Option<BoardUse> {
+        self.whole_use(&Pinned::StickyPad)
     }
 
     /// What a click on `pinned` does, wherever it is hit.
@@ -411,7 +433,7 @@ impl Pinboard {
 
     /// Where `ray` meets a place a new task can hang at.
     pub(crate) fn free_place(&self, ray: Ray) -> Option<V2> {
-        let at = shapes::on_board(ray, CORK)?;
+        let at = self.on_board(ray, CORK)?;
         let free = CORK_AREA.contains(at) && !self.hung()?.papers.iter().any(|(area, _)| area.contains(at));
         let hook = self.hung()?.wall.hook_at(at, None, at)?;
         // A click on a name plate leads to the project's board.
@@ -487,7 +509,7 @@ impl Pinboard {
     }
 
     fn taken(&self, pinned: &Pinned, ray: Ray) -> Option<Hand> {
-        let (at, before) = (shapes::on_board(ray, CORK)?, shapes::on_board(ray, HandPlace::Board.height())?);
+        let (at, before) = (self.on_board(ray, CORK)?, self.on_board(ray, HandPlace::Board.height())?);
         let hand = |held: Held, grip: V2| Some(Hand { held, grip, at, before, place: HandPlace::Board, tilt: 0.0 });
         if let Some(tag) = self.supply_at(at) {
             return hand(Held::Pin(tag), V2::ZERO);
@@ -525,8 +547,8 @@ impl Pinboard {
 
     /// The hand moves to where `ray` points, holding the thing in `place`.
     pub(crate) fn carry(&mut self, ray: Ray, place: HandPlace) {
-        if let Some(hand) = &mut self.hand
-            && let (Some(at), Some(before)) = (shapes::on_board(ray, CORK), shapes::on_board(ray, place.height()))
+        if let (Some(at), Some(before)) = (self.on_board(ray, CORK), self.on_board(ray, place.height()))
+            && let Some(hand) = &mut self.hand
         {
             hand.moved(at, before, place);
         }
@@ -596,7 +618,7 @@ impl Pinboard {
             let card = hung.wall.calendar()?.cards.iter().find(|card| *pinned == Pinned::Task(card.task))?;
             Some(card.area.translate(CALENDAR))
         };
-        Some(shapes::in_room(paper.or_else(printed)?.center(), CARD_HEIGHT))
+        Some(self.in_room(paper.or_else(printed)?.center(), CARD_HEIGHT))
     }
 
     /// The task whose card hangs at `at`.
@@ -747,7 +769,6 @@ impl<'a> Hanging<'a> {
         let height = self.wall();
         self.sticky_notes(height);
         self.supply_and_minis();
-        self.sticky_pad();
         self.hand();
         if let Some(HeldSheet { sheet, size, placement }) = self.look.editor {
             self.parts.push((shapes::held_paper(sheet, size, placement), Pinned::Editor));
@@ -892,20 +913,6 @@ impl<'a> Hanging<'a> {
             self.paper(Pinned::Mini(sheet), paper::mini_sheet(sheet, shown_sheet), hang);
             let at = v2(area.center().x, area.top() + 0.009);
             self.pin(at, CARD_HEIGHT, BLACK_PIN, HOOK, Pinned::Mini(sheet));
-        }
-    }
-
-    /// The stack of sticky notes on the desk: a layer of each color.
-    fn sticky_pad(&mut self) {
-        /// The middle of its foot on the table top.
-        const FOOT: Vec3 = Vec3::new(0.62, 0.74, 0.5);
-        const LAYER: Vec3 = Vec3::new(0.1, 0.007, 0.1);
-        let colors =
-            [StickyColor::Orange, StickyColor::Blue, StickyColor::Green, StickyColor::Pink, StickyColor::Yellow];
-        for (index, color) in colors.into_iter().enumerate() {
-            let middle = FOOT + Vec3::Y * LAYER.y * (index as f32 + 0.5);
-            let layer = shapes::block(middle, LAYER, paper::sticky_paper(color), 0.9);
-            self.parts.push((layer, Pinned::StickyPad));
         }
     }
 

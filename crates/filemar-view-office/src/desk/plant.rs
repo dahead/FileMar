@@ -1,12 +1,10 @@
 //! The plant on the desk ([`Plant`]): its leaves swing when they are stroked (not with "Reduce motion").
 
 use filemar_ui_base::anim::Motion;
-use gpui::space::glam::{Affine3A, Vec2, Vec3};
+use gpui::space::glam::{Affine3A, Vec2};
 use std::rc::Rc;
 use std::time::Duration;
 
-/// Where it stands.
-pub(crate) const PLANT: Vec3 = Vec3::new(-0.86, 0.74, 0.24);
 /// A frame of the movement.
 pub(super) const FRAME: Duration = Duration::from_millis(33);
 

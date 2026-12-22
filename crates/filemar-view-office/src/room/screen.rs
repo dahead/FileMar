@@ -10,19 +10,22 @@ pub(crate) const SCREEN_SIZE: V2 = v2(0.7, 0.4);
 /// How far (radians) the monitor is turned towards the viewer.
 const TURN: f32 = 0.42;
 
-/// Its middle in the room.
-pub(crate) fn screen_middle() -> Vec3 {
-    Vec3::new(-1.49706, 1.085, 0.45657)
+/// Its middle as seen from the monitor's place.
+const MIDDLE: Vec3 = Vec3::new(0.01744, 0.345, 0.03857);
+
+/// The middle in the room of the screen of the monitor at `monitor`.
+pub(crate) fn screen_middle(monitor: Affine3A) -> Vec3 {
+    monitor.transform_point3(MIDDLE)
 }
 
 /// The direction it faces.
-pub(crate) fn screen_front() -> Vec3 {
-    Quat::from_rotation_y(TURN) * Vec3::Z
+pub(crate) fn screen_front(monitor: Affine3A) -> Vec3 {
+    monitor.transform_vector3(Quat::from_rotation_y(TURN) * Vec3::Z)
 }
 
-/// The screen with `sheet` on it.
-pub(super) fn object(sheet: Sheet) -> Object {
-    pane(sheet, SCREEN_SIZE, Affine3A::from_rotation_translation(Quat::from_rotation_y(TURN), screen_middle()))
+/// The screen of the monitor at `monitor` with `sheet` on it.
+pub(super) fn object(sheet: Sheet, monitor: Affine3A) -> Object {
+    pane(sheet, SCREEN_SIZE, monitor * Affine3A::from_rotation_translation(Quat::from_rotation_y(TURN), MIDDLE))
 }
 
 /// A flat piece of `size` that gives off the light of what `sheet` shows.

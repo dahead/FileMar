@@ -4,7 +4,7 @@
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
-    DeskPlaces, DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, SearchInterval, SearchPlaces, WeekStart,
+    Arrangement, DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, SearchInterval, SearchPlaces, WeekStart,
     WorkDay, WorkingHours,
 };
 use filemar_audio::sound::Sound;
@@ -29,8 +29,8 @@ pub(crate) struct OfficePrefs {
     #[serde(skip_serializing_if = "SearchPlaces::are_usual")]
     pub(crate) search_places: SearchPlaces,
     pub(crate) search_interval: SearchInterval,
-    /// Where the user put cup, water and glasses.
-    pub(crate) desk: DeskPlaces,
+    /// Where the user put the things in the room.
+    pub(crate) desk: Arrangement,
 }
 
 /// Whether the things in the office are heard.

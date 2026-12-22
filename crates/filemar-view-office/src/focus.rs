@@ -4,8 +4,7 @@
 use crate::OfficeView;
 use crate::board::BoardStop;
 use crate::clockwork;
-use crate::desk::PlantPart;
-use crate::model::{DeskThing, Paging};
+use crate::model::{Furnishing, Paging};
 use crate::paint::{aspect, gait};
 use crate::room::Thing;
 use crate::viewer::Stand;
@@ -20,20 +19,23 @@ pub(crate) enum Stop {
 }
 
 /// The things of the room in the order the keyboard goes through them, after what hangs on the board.
-const THINGS: [Thing; 15] = [
-    Thing::Pinboard,
-    Thing::OnDesk(DeskThing::Water),
-    Thing::OnDesk(DeskThing::Cup),
-    Thing::OnDesk(DeskThing::Glasses),
-    Thing::Timer,
+const THINGS: [Thing; 18] = [
+    Thing::Standing(Furnishing::StickyPad),
+    Thing::Standing(Furnishing::Pinboard),
+    Thing::Standing(Furnishing::Water),
+    Thing::Standing(Furnishing::Cup),
+    Thing::Standing(Furnishing::Glasses),
+    Thing::Standing(Furnishing::Timer),
     Thing::WindingKey,
-    Thing::Radio,
-    Thing::TearCalendar,
-    Thing::DeskLamp,
-    Thing::Plant(PlantPart::Pot),
-    Thing::Computer,
-    Thing::Tower,
-    Thing::Basket,
+    Thing::Standing(Furnishing::Radio),
+    Thing::Standing(Furnishing::TearCalendar),
+    Thing::Standing(Furnishing::DeskLamp),
+    Thing::Standing(Furnishing::Plant),
+    Thing::Standing(Furnishing::Monitor),
+    Thing::Standing(Furnishing::Keyboard),
+    Thing::Standing(Furnishing::Mouse),
+    Thing::Standing(Furnishing::Tower),
+    Thing::Standing(Furnishing::Basket),
     Thing::Window,
     Thing::LightSwitch,
 ];
@@ -42,7 +44,7 @@ impl Stop {
     /// Where one goes to see it, if it is not in view.
     fn stand(&self) -> Stand {
         match self {
-            Stop::Thing(Thing::Tower | Thing::Basket) => Stand::UnderDesk,
+            Stop::Thing(Thing::Standing(Furnishing::Tower | Furnishing::Basket)) => Stand::UnderDesk,
             Stop::Thing(Thing::Window) => Stand::Window,
             Stop::Thing(Thing::LightSwitch) => Stand::Door,
             Stop::Thing(_) | Stop::Board(_) => Stand::Overview,
@@ -54,9 +56,9 @@ impl OfficeView {
     fn stops(&self, cx: &App) -> Vec<Stop> {
         let things = THINGS.into_iter().filter(|thing| match thing {
             // Without a call it does nothing.
-            Thing::Radio => clockwork::announcement(cx).is_some(),
+            Thing::Standing(Furnishing::Radio) => clockwork::announcement(cx).is_some(),
             // They are on the user's nose.
-            Thing::OnDesk(DeskThing::Glasses) => self.viewer.stand() != Stand::Reading,
+            Thing::Standing(Furnishing::Glasses) => self.viewer.stand() != Stand::Reading,
             _ => true,
         });
         self.board.stops(cx).into_iter().map(Stop::Board).chain(things.map(Stop::Thing)).collect()
