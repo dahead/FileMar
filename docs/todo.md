@@ -146,6 +146,11 @@ what is up today, what is planned for the next days.
 - **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
   (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
   file cannot be undone, hence the warning button.
+- **More sounds** (asked for on 2026-12-22): the things in the office that lack a sound of their own still need one. The
+  user named the light switch and the buttons of the alarm clock as examples. Known from the code: the ceiling lamp and
+  the desk lamp call for one computed switch sound, so check that it is heard and whether it is good enough. Silent are
+  the alarm clock's buttons, switching the computer on and off, filling the glass and the cup, putting down the glass,
+  the cup and the glasses, the plant's leaves, and marking a day as free.
 - **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
   realistic ones.
 - **Graphics** (decided on 2026-12-22, very important to the user): a phase of its own for realistic light and
