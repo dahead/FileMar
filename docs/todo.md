@@ -375,7 +375,7 @@ switches an editing mode for this on and off.
   at the top, with ribbed edges and a small window at the top through which the tape is seen. On the side a large round
   label, yellow above and black below, with "5 m" in white; at the front a ribbed yellow locking slide. The tape is
   yellow with black marks and numbers, some of them red, and ends in a metal hook.
-- Open: what the label says. Proposed: no real brand, but filemar's own name.
+- The label says "filemar", no real brand (decided on 2026-12-22).
 
 ## 73. Office: the calendar looks like a three-month wall calendar
 
