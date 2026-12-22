@@ -4,6 +4,7 @@
 //! [`FileList::receive`].
 
 use super::{FileList, ListEvent};
+use crate::app_state::office_store::OfficeStore;
 use crate::list::view_states::ViewStates;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::Change;
@@ -115,9 +116,11 @@ impl FileList {
                     self.refresh(cx);
                     self.browsing.reselect(vec![new.clone()]);
                 }
-                // Nothing on a server can be undone (the undo steps work on this computer's files).
-                if let Some(folder) = crate::archive::local_path(&folder) {
-                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, renames: vec![Rename { old, new }] }));
+                let renames = vec![Rename { old, new }];
+                match crate::archive::local_path(&folder) {
+                    Some(folder) => cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, renames })),
+                    // Nothing on a server can be undone (the undo steps work on this computer's files).
+                    None => OfficeStore::follow_on_server(&folder, &renames, cx),
                 }
             }
             Async::RemoteEdited(copy) => cx.emit(ListEvent::RemoteEdited(copy)),

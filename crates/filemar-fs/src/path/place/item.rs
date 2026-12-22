@@ -3,7 +3,7 @@
 
 use super::RemotePath;
 use super::{LocalPath, PlaceRules};
-use crate::path::PathCase;
+use crate::path::{PathCase, PathKey};
 use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::fmt;
@@ -13,6 +13,13 @@ use std::str::FromStr;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ItemPath {
     Local(LocalPath),
+    Remote(RemotePath),
+}
+
+/// The comparison key of an item's path ([`ItemPath::key`]): two paths of one item have one key.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ItemKey {
+    Local(PathKey),
     Remote(RemotePath),
 }
 
@@ -64,6 +71,14 @@ impl ItemPath {
         match self {
             ItemPath::Local(path) => path.file_name(),
             ItemPath::Remote(at) => Some(OsStr::new(at.name())),
+        }
+    }
+
+    /// The path's comparison key (a local path's under `case`).
+    pub fn key(&self, case: PathCase) -> ItemKey {
+        match self {
+            ItemPath::Local(path) => ItemKey::Local(case.path_key(path)),
+            ItemPath::Remote(at) => ItemKey::Remote(at.clone()),
         }
     }
 

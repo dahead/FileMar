@@ -4,9 +4,10 @@
 //! joined in when this process writes and when one of its windows is activated: each setting this process did not
 //! change since it last saw the file is taken from the file.
 
-use crate::persist::{FileNews, SharedRecord};
+use super::notices::StoreNotices;
+use crate::persist::{FileNews, FileRecord, SharedRecord};
 use filemar_core::settings::Settings;
-use filemar_core::store::ConfigDir;
+use filemar_core::store::{ConfigDir, StoredFile};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::time::Duration;
@@ -37,7 +38,10 @@ impl SettingsStore {
         cx.set_global(Self { settings, version: 0, followers: Vec::new() });
         cx.spawn(async move |cx| {
             while let Some(news) = heard.next().await {
-                cx.update(|cx| Self::hear(news, cx));
+                cx.update(|cx| match news {
+                    FileNews::Record(record) => Self::hear(record, cx),
+                    FileNews::Flawed(report) => StoreNotices::tell(StoredFile::Settings, &report, cx),
+                });
             }
         })
         .detach();
@@ -49,7 +53,7 @@ impl SettingsStore {
     }
 
     /// Takes in what the file holds now ([`SharedRecord::hear`]).
-    fn hear(news: FileNews<Settings>, cx: &mut App) {
+    fn hear(news: FileRecord<Settings>, cx: &mut App) {
         let case = filemar_platform::current().path_case();
         if cx.update_global::<Self, _>(|s, _| s.settings.hear(news, case)) {
             Self::follow_all(cx);

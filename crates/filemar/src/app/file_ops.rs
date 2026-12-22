@@ -11,6 +11,7 @@ use super::part::{WinCx, WindowRequest};
 use super::transfer_to::OpsDialogs;
 use super::undo::UndoSteps;
 use super::workspace;
+use crate::app_state::office_store::OfficeStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::drop::DragId;
 use crate::list::FileList;
@@ -179,6 +180,7 @@ impl Transfers {
             for m in &moved {
                 tags_follow(&m.from, &m.to, wcx.cx);
             }
+            OfficeStore::follow_paths(&moved, wcx.cx);
         }
         // A decision is waiting: folded single cards fold out, so its buttons are in reach.
         if wants && wcx.cx.update_global::<Operations, _>(|ops, _| ops.claim_cards(&id)) {
@@ -215,6 +217,7 @@ impl Transfers {
         let renamed = entry.renamed();
         if !renamed.is_empty() {
             settings_follow(&renamed, wcx.cx);
+            OfficeStore::follow_local(&renamed, wcx.cx);
             let index = TagIndexService::get(wcx.cx);
             for m in &renamed {
                 index.send(crate::tag_index::Msg::Move(m.from.clone(), m.to.clone()));

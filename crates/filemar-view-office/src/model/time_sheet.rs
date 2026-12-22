@@ -1,6 +1,8 @@
 //! `TimeSheet`: the time worked on a project, one [`TimeEntry`] per stretch of work.
 
+use super::join::{self, Record};
 use filemar_fs::day::Day;
+use filemar_fs::path::PathCase;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
@@ -48,9 +50,25 @@ impl Correction {
 /// Time worked on a day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeEntry {
-    id: TimeEntryId,
-    day: Day,
-    worked: WorkTime,
+    pub(super) id: TimeEntryId,
+    pub(super) day: Day,
+    pub(super) worked: WorkTime,
+}
+
+impl Record for TimeEntry {
+    type Key = TimeEntryId;
+
+    fn key(&self, _: PathCase) -> TimeEntryId {
+        self.id
+    }
+
+    fn joined(base: &Self, mine: &Self, theirs: &Self, _: PathCase) -> Self {
+        TimeEntry {
+            id: mine.id,
+            day: join::value(&base.day, &mine.day, &theirs.day),
+            worked: join::value(&base.worked, &mine.worked, &theirs.worked),
+        }
+    }
 }
 
 impl TimeEntry {
@@ -76,6 +94,11 @@ impl TimeEntry {
 pub struct TimeSheet(Vec<TimeEntry>);
 
 impl TimeSheet {
+    /// The three versions of a sheet joined, entry by entry.
+    pub(super) fn joined(base: &TimeSheet, mine: &TimeSheet, theirs: &TimeSheet, case: PathCase) -> TimeSheet {
+        TimeSheet(join::records(&base.0, &mine.0, &theirs.0, case))
+    }
+
     pub fn iter(&self) -> std::slice::Iter<'_, TimeEntry> {
         self.0.iter()
     }

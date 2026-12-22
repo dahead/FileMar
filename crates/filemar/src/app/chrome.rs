@@ -28,8 +28,9 @@ impl Root {
             root.with_part(super::menus::at, window, cx, |m, wcx| m.bar_mut().alt_reset(wcx.window));
             if window.is_window_active() {
                 window_list::activated(&root.id, cx);
-                // Another filemar process may have changed the settings meanwhile.
+                // Another filemar process may have changed the settings or the projects meanwhile.
                 crate::app_state::settings_store::SettingsStore::look(cx);
+                crate::app_state::office_store::OfficeStore::look(cx);
             }
         });
         // The System theme follows the OS: when that changes between light and dark, everything is drawn anew.

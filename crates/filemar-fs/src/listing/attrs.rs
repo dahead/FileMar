@@ -3,7 +3,8 @@
 //! word per item ([`ItemBits`]).
 
 /// What an item is. A link says whether its target is a folder (a broken link leads to none).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ItemKind {
     #[default]
     File,

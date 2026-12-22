@@ -1822,6 +1822,7 @@ dependencies = [
  "filemar-view-fps",
  "filemar-view-library",
  "filemar-view-metro",
+ "filemar-view-office",
  "filemar-view-plat",
  "filemar-view-scape",
  "filemar-view-space",

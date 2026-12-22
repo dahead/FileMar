@@ -1,5 +1,5 @@
-//! Cards for stored files (settings, session, tag index) that could not be read in full at the start: one per
-//! file, in every window, until it is closed.
+//! Cards for stored files (settings, session, tag index, projects) that could not be read in full: one per file, in
+//! every window, until it is closed.
 
 use filemar_core::store::{FieldPath, LoadState, Report, StoredFile};
 use gpui::{App, BorrowAppContext as _, Global};
@@ -27,6 +27,9 @@ impl StoreNotice {
             (StoredFile::TagIndex, LoadState::Unreadable) => {
                 (t("app.tag_index_reset"), t("app.tag_index_unreadable").to_owned())
             }
+            (StoredFile::Projects, LoadState::Unreadable) => {
+                (t("app.projects_not_loaded"), t("app.projects_unreadable").to_owned())
+            }
             (StoredFile::Settings, LoadState::Pruned(fields)) => {
                 (t("app.some_default_settings"), tf!("app.settings_partial", FieldPath::list(fields)))
             }
@@ -36,10 +39,14 @@ impl StoreNotice {
             (StoredFile::TagIndex, LoadState::Pruned(fields)) => {
                 (t("app.tag_index_partly_read"), tf!("app.tag_index_partial", FieldPath::list(fields)))
             }
+            (StoredFile::Projects, LoadState::Pruned(fields)) => {
+                (t("app.projects_partly_loaded"), tf!("app.projects_partial", FieldPath::list(fields)))
+            }
         };
-        let kept = match &report.copy {
-            Some(copy) => tf!("app.store_file_kept", copy.display()),
-            None => t("app.store_file_not_kept").to_owned(),
+        let kept = match (&report.copy, file, &report.state) {
+            (Some(copy), ..) => tf!("app.store_file_kept", copy.display()),
+            (None, StoredFile::Projects, LoadState::Unreadable) => t("app.projects_untouched").to_owned(),
+            (None, ..) => t("app.store_file_not_kept").to_owned(),
         };
         Some(Self { file, title: title.to_owned(), text: format!("{what} {kept}") })
     }
@@ -55,6 +62,13 @@ impl StoreNotices {
     /// The cards of stored files that could not be read in full, oldest first.
     pub(crate) fn get(cx: &App) -> &[StoreNotice] {
         &cx.global::<Self>().0
+    }
+
+    /// Shows the card for `file` after reading it gave `report`, if there is something to say.
+    pub(crate) fn tell(file: StoredFile, report: &Report, cx: &mut App) {
+        if let Some(notice) = StoreNotice::of(file, report) {
+            Self::show(notice, cx);
+        }
     }
 
     /// Shows `notice` in every window (instead of an earlier one of the same file).

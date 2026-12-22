@@ -1,6 +1,8 @@
 //! `Office`: all projects, tasks and sticky notes, and what holds between them: a task or note only ever names a
-//! project there is.
+//! project there is. The records are shared between copies of the office, so keeping a copy (for undoing, for what the
+//! file holds) costs little.
 
+use super::join;
 use super::note::Note;
 use super::project::{Project, ProjectId};
 use super::schedule::Schedule;
@@ -12,16 +14,20 @@ use super::title::Title;
 use super::working_hours::WorkingHours;
 use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
+use filemar_fs::path::{ItemPath, PathCase};
+use filemar_fs::transfer::Move;
+use std::collections::HashSet;
 use std::fmt;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Office {
     /// In the order they were made.
-    projects: Vec<Project>,
+    projects: Vec<Arc<Project>>,
     /// In the order they were made.
-    tasks: Vec<Task>,
+    tasks: Vec<Arc<Task>>,
     /// The topmost last.
-    sticky_notes: Vec<StickyNote>,
+    sticky_notes: Vec<Arc<StickyNote>>,
 }
 
 /// The office has no project with the id.
@@ -66,42 +72,96 @@ pub enum Due<'a> {
 }
 
 impl Office {
-    pub fn projects(&self) -> &[Project] {
-        &self.projects
+    /// The office with these records, in this order; of several with one id the first.
+    pub(super) fn of(
+        projects: impl Iterator<Item = Project>,
+        tasks: impl Iterator<Item = Task>,
+        sticky_notes: impl Iterator<Item = StickyNote>,
+    ) -> Office {
+        let (mut project_ids, mut task_ids, mut note_ids) = (HashSet::new(), HashSet::new(), HashSet::new());
+        let mut office = Office {
+            projects: projects.filter(|p| project_ids.insert(p.id())).map(Arc::new).collect(),
+            tasks: tasks.filter(|t| task_ids.insert(t.id())).map(Arc::new).collect(),
+            sticky_notes: sticky_notes.filter(|n| note_ids.insert(n.id())).map(Arc::new).collect(),
+        };
+        office.let_go_of_missing_projects();
+        office
+    }
+
+    /// `mine` joined with `theirs`, two versions that both come from `base`, record by record and in each record field
+    /// by field: what was changed from `base` to `mine` is as in `mine`, everything else as in `theirs`.
+    pub fn joined(base: &Office, mine: &Office, theirs: &Office, case: PathCase) -> Office {
+        let mut office = Office {
+            projects: join::records(&base.projects, &mine.projects, &theirs.projects, case),
+            tasks: join::records(&base.tasks, &mine.tasks, &theirs.tasks, case),
+            sticky_notes: join::records(&base.sticky_notes, &mine.sticky_notes, &theirs.sticky_notes, case),
+        };
+        office.let_go_of_missing_projects();
+        office
+    }
+
+    /// Tasks of a project there is not become tasks without one, and the sticky notes of its board hang on the
+    /// calendar's.
+    fn let_go_of_missing_projects(&mut self) {
+        let there: HashSet<ProjectId> = self.projects.iter().map(|p| p.id()).collect();
+        let missing = |project: Option<ProjectId>| project.is_some_and(|id| !there.contains(&id));
+        for task in self.tasks.iter_mut().filter(|t| missing(t.project())) {
+            Arc::make_mut(task).set_project(None);
+        }
+        for note in self.sticky_notes.iter_mut().filter(|n| missing(n.board().project())) {
+            Arc::make_mut(note).set_board(Board::Calendar);
+        }
+    }
+
+    /// Files were moved or renamed: the projects they belong to have them where they are now. Returns whether a project
+    /// has one of them.
+    pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
+        let mut followed = false;
+        for project in self.projects.iter_mut().filter(|p| p.files.moved_by(moves, case)) {
+            Arc::make_mut(project).files.follow(moves, case);
+            followed = true;
+        }
+        followed
+    }
+
+    /// The projects, in the order they were made.
+    pub fn projects(&self) -> impl Iterator<Item = &Project> {
+        self.projects.iter().map(Arc::as_ref)
     }
 
     pub fn project(&self, id: ProjectId) -> Option<&Project> {
-        self.projects.iter().find(|p| p.id() == id)
+        self.projects().find(|p| p.id() == id)
     }
 
     pub fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> {
-        self.projects.iter_mut().find(|p| p.id() == id)
+        self.projects.iter_mut().find(|p| p.id() == id).map(Arc::make_mut)
     }
 
     pub fn add_project(&mut self, name: Title) -> ProjectId {
         let project = Project::new(name);
         let id = project.id();
-        self.projects.push(project);
+        self.projects.push(Arc::new(project));
         id
     }
 
-    pub fn tasks(&self) -> &[Task] {
-        &self.tasks
+    /// The tasks, in the order they were made.
+    pub fn tasks(&self) -> impl Iterator<Item = &Task> {
+        self.tasks.iter().map(Arc::as_ref)
     }
 
     pub fn task(&self, id: TaskId) -> Option<&Task> {
-        self.tasks.iter().find(|t| t.id() == id)
+        self.tasks().find(|t| t.id() == id)
     }
 
     pub fn task_mut(&mut self, id: TaskId) -> Option<&mut Task> {
-        self.tasks.iter_mut().find(|t| t.id() == id)
+        self.tasks.iter_mut().find(|t| t.id() == id).map(Arc::make_mut)
     }
 
     /// Hangs up a blank sheet.
     pub fn add_task(&mut self, schedule: Schedule) -> TaskId {
         let task = Task::new(schedule);
         let id = task.id();
-        self.tasks.push(task);
+        self.tasks.push(Arc::new(task));
         id
     }
 
@@ -122,31 +182,28 @@ impl Office {
     pub fn set_task_status(&mut self, task: TaskId, status: Status, hours: &WorkingHours) -> Option<TaskId> {
         let next = self.task_mut(task)?.set_status(status, hours)?;
         let id = next.id();
-        self.tasks.push(next);
+        self.tasks.push(Arc::new(next));
         Some(id)
     }
 
     /// The tasks planned for `day` as they hang there: the ones to do before the done ones, among them the ones
     /// without a time first, the others by time.
     pub fn tasks_on(&self, day: Day) -> Vec<&Task> {
-        let mut tasks: Vec<(&Task, _)> = self
-            .tasks
-            .iter()
-            .filter_map(|t| Some((t, t.schedule.appointment().filter(|a| a.day() == day)?.slot)))
-            .collect();
+        let mut tasks: Vec<(&Task, _)> =
+            self.tasks().filter_map(|t| Some((t, t.schedule.appointment().filter(|a| a.day() == day)?.slot))).collect();
         tasks.sort_by_key(|(task, slot)| (task.status().is_done(), slot.map(|s| s.start())));
         tasks.into_iter().map(|(task, _)| task).collect()
     }
 
     /// The tasks of a project, in the order they were made.
     pub fn tasks_of(&self, project: ProjectId) -> impl Iterator<Item = &Task> {
-        self.tasks.iter().filter(move |t| t.project() == Some(project))
+        self.tasks().filter(move |t| t.project() == Some(project))
     }
 
     /// What is not done yet and has to be by `day`, the projects first.
     pub fn due_on(&self, day: Day) -> impl Iterator<Item = Due<'_>> {
-        let projects = self.projects.iter().filter(move |p| p.is_due_on(day)).map(Due::Project);
-        projects.chain(self.tasks.iter().filter(move |t| t.is_due_on(day)).map(Due::Task))
+        let projects = self.projects().filter(move |p| p.is_due_on(day)).map(Due::Project);
+        projects.chain(self.tasks().filter(move |t| t.is_due_on(day)).map(Due::Task))
     }
 
     /// The tags that color a task's sheet: its own, or its project's where it has none.
@@ -157,13 +214,18 @@ impl Office {
         }
     }
 
+    /// The sticky notes of all boards, the topmost last.
+    pub fn sticky_notes(&self) -> impl Iterator<Item = &StickyNote> {
+        self.sticky_notes.iter().map(Arc::as_ref)
+    }
+
     /// The sticky notes on a board, the topmost last.
     pub fn sticky_notes_on(&self, board: Board) -> impl Iterator<Item = &StickyNote> {
-        self.sticky_notes.iter().filter(move |n| n.board() == board)
+        self.sticky_notes().filter(move |n| n.board() == board)
     }
 
     pub fn sticky_note_mut(&mut self, id: StickyNoteId) -> Option<&mut StickyNote> {
-        self.sticky_notes.iter_mut().find(|n| n.id() == id)
+        self.sticky_notes.iter_mut().find(|n| n.id() == id).map(Arc::make_mut)
     }
 
     /// Sticks a note on top of the others.
@@ -181,7 +243,7 @@ impl Office {
         }
         let note = StickyNote::new(text, color, board, spot);
         let id = note.id();
-        self.sticky_notes.push(note);
+        self.sticky_notes.push(Arc::new(note));
         Ok(id)
     }
 
@@ -189,7 +251,7 @@ impl Office {
     pub fn move_sticky_note(&mut self, id: StickyNoteId, spot: Spot) -> bool {
         let Some(mut note) = take(&mut self.sticky_notes, |n| n.id() == id) else { return false };
         note.set_spot(spot);
-        self.sticky_notes.push(note);
+        self.sticky_notes.push(Arc::new(note));
         true
     }
 
@@ -203,10 +265,14 @@ impl Office {
                 let project = Box::new(take(&mut self.projects, |p| p.id() == id)?);
                 let mut tasks = Vec::new();
                 for task in self.tasks.iter_mut().filter(|t| t.project() == Some(id)) {
-                    task.set_project(None);
+                    Arc::make_mut(task).set_project(None);
                     tasks.push(task.id());
                 }
-                let sticky_notes = self.sticky_notes.extract_if(.., |n| n.board() == Board::Project(id)).collect();
+                let sticky_notes = self
+                    .sticky_notes
+                    .extract_if(.., |n| n.board() == Board::Project(id))
+                    .map(Arc::unwrap_or_clone)
+                    .collect();
                 Some(Discarded::Project { project, tasks, sticky_notes })
             }
         }
@@ -218,7 +284,7 @@ impl Office {
         match discarded {
             Discarded::Task(mut task) => {
                 task.set_project(task.project().filter(|&id| self.project(id).is_some()));
-                self.tasks.push(*task);
+                self.tasks.push(Arc::from(task));
             }
             Discarded::StickyNote(mut note) => {
                 if let Board::Project(id) = note.board()
@@ -226,20 +292,21 @@ impl Office {
                 {
                     note.set_board(Board::Calendar);
                 }
-                self.sticky_notes.push(note);
+                self.sticky_notes.push(Arc::new(note));
             }
             Discarded::Project { project, tasks, sticky_notes } => {
                 for task in self.tasks.iter_mut().filter(|t| t.project().is_none() && tasks.contains(&t.id())) {
-                    task.set_project(Some(project.id()));
+                    Arc::make_mut(task).set_project(Some(project.id()));
                 }
-                self.projects.push(*project);
-                self.sticky_notes.extend(sticky_notes);
+                self.projects.push(Arc::from(project));
+                self.sticky_notes.extend(sticky_notes.into_iter().map(Arc::new));
             }
         }
     }
 }
 
 /// Takes the first of `items` that is `wanted` out of them.
-fn take<T>(items: &mut Vec<T>, wanted: impl Fn(&T) -> bool) -> Option<T> {
-    items.iter().position(wanted).map(|position| items.remove(position))
+fn take<T: Clone>(items: &mut Vec<Arc<T>>, wanted: impl Fn(&T) -> bool) -> Option<T> {
+    let position = items.iter().position(|item| wanted(item))?;
+    Some(Arc::unwrap_or_clone(items.remove(position)))
 }

@@ -94,6 +94,27 @@ msgstr "The open tabs and windows cannot be saved: {}"
 msgid "app.open_with"
 msgstr "Open with"
 
+msgid "app.projects_cannot_saved"
+msgstr "The projects cannot be saved: {}"
+
+msgid "app.projects_not_loaded"
+msgstr "Projects not loaded"
+
+msgid "app.projects_partial"
+msgstr "Parts of the projects could not be read and are left out: {}."
+
+msgid "app.projects_partly_loaded"
+msgstr "Projects partly loaded"
+
+msgid "app.projects_unreadable"
+msgstr "The projects file could not be read; the office starts without projects, tasks and notes."
+
+msgid "app.projects_untouchable"
+msgstr "the projects file cannot be read, and no copy of it could be made"
+
+msgid "app.projects_untouched"
+msgstr "No copy of it could be made: it stays as it is, and changes are not saved until it can be read again."
+
 msgid "app.session_not_restored"
 msgstr "Last session not restored"
 

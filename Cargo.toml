@@ -31,6 +31,7 @@ filemar-view-calendar = { path = "crates/filemar-view-calendar" }
 filemar-view-video = { path = "crates/filemar-view-video" }
 filemar-view-audio = { path = "crates/filemar-view-audio" }
 filemar-view-columns = { path = "crates/filemar-view-columns" }
+filemar-view-office = { path = "crates/filemar-view-office" }
 filemar-audio = { path = "crates/filemar-audio" }
 # GPUI (the UI framework from Zed) as maynard, filemar's fork of GPUI's repository: its crates are vendored unchanged
 # from a maynard commit; changes are made in maynard, then copied.

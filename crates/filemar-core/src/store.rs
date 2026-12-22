@@ -24,6 +24,8 @@ pub enum StoredFile {
     Settings,
     Session,
     TagIndex,
+    /// The projects, tasks and sticky notes of the office view.
+    Projects,
     /// What was found out about this computer once (the UI font).
     MachineCache,
     /// The windows a restarting process that did not own the session left for the process replacing it; named
@@ -38,6 +40,7 @@ impl StoredFile {
             StoredFile::Settings => "settings.toml".into(),
             StoredFile::Session => "session.json".into(),
             StoredFile::TagIndex => "tags.json".into(),
+            StoredFile::Projects => "projects.json".into(),
             StoredFile::MachineCache => "machine.toml".into(),
             StoredFile::RestartHandoff(pid) => format!("restart-{pid}.json").into(),
         }
@@ -49,6 +52,7 @@ impl StoredFile {
             StoredFile::Settings => "settings",
             StoredFile::Session => "session",
             StoredFile::TagIndex => "tag-index",
+            StoredFile::Projects => "projects",
             StoredFile::MachineCache => "machine-cache",
             StoredFile::RestartHandoff(_) => "restart-handoff",
         }

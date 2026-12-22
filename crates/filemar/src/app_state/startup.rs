@@ -7,6 +7,7 @@
 
 use super::discovery::Discovery;
 use super::notices::StoreNotices;
+use super::office_store::OfficeStore;
 use super::session_store::SessionStore;
 use super::settings_store::SettingsStore;
 use super::view_prefs::ViewPrefsStore;
@@ -62,8 +63,9 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     ViewPrefsStore::set(&settings, cx);
     SettingsStore::install(settings, settings_on_disk, config_dir.clone(), cx);
     cx.set_global(SessionStore::new(session, config_dir.clone(), separate));
-    cx.set_global(TagIndexService::start(config_dir, platform.path_case()));
+    cx.set_global(TagIndexService::start(config_dir.clone(), platform.path_case()));
     cx.set_global(StoreNotices::default());
+    OfficeStore::install(config_dir, platform.path_case(), cx);
     // What follows from a settings change, in this order.
     SettingsStore::follow(cx, |s, cx| filemar_ui_base::format::apply_locale(s, Discovery::get(cx).system_language()));
     SettingsStore::follow(cx, |s, cx| keymap::apply(&s.shortcuts, cx));
@@ -95,6 +97,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
 pub(crate) fn finish(cx: &mut App) {
     SettingsStore::finish(cx);
     SessionStore::finish(cx);
+    OfficeStore::finish(cx);
     cx.update_global::<TagIndexService, _>(|t, _| t.finish());
 }
 

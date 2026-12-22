@@ -168,6 +168,30 @@ pub struct Move<P> {
     pub to: P,
 }
 
+impl Move<ItemPath> {
+    /// Where the item at `path` is after `moves` were made, in that order; `None` when none of them moved it or a
+    /// folder it lies in.
+    ///
+    /// Renames of several items of one folder happen at once (`1` to `2` and `2` to `3`, or two names swapped), so an
+    /// item takes at most one of the moves out of each folder. Below a folder that went from this computer to a server
+    /// or back, an item is not followed.
+    pub fn follow(moves: &[Move<ItemPath>], path: &ItemPath, case: PathCase) -> Option<ItemPath> {
+        let mut now: Option<ItemPath> = None;
+        let mut left: Vec<Option<ItemPath>> = Vec::new();
+        for Move { from, to } in moves {
+            let at = now.as_ref().unwrap_or(path);
+            let next = if at.same(from, case) { Some(to.clone()) } else { at.rebased(from, to, case) };
+            let Some(next) = next else { continue };
+            let folder = from.parent();
+            if !left.contains(&folder) {
+                now = Some(next);
+                left.push(folder);
+            }
+        }
+        now
+    }
+}
+
 /// What actually happened; the basis for the undo entry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpOutcome {

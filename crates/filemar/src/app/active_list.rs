@@ -10,6 +10,7 @@ use super::file_ops;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::workspace;
 use crate::app::views::registry;
+use crate::app_state::office_store::OfficeStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::archive::item_location;
 use crate::commands::Cmd;
@@ -194,11 +195,14 @@ impl ActiveList {
 /// what happened.
 fn renamed(folder: &Path, result: &RenameResult, wcx: &mut WinCx<'_, '_>) {
     // Undo works on this computer's files only.
-    if !result.done.is_empty()
-        && let Some(folder) = crate::archive::local_path(folder)
-    {
-        let entry = filemar_core::undo::UndoEntry::Rename { folder, renames: result.done.clone() };
-        wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
+    if !result.done.is_empty() {
+        match crate::archive::local_path(folder) {
+            Some(folder) => {
+                let entry = filemar_core::undo::UndoEntry::Rename { folder, renames: result.done.clone() };
+                wcx.later(file_ops::at, move |t, wcx| t.record_undo(entry, wcx));
+            }
+            None => OfficeStore::follow_on_server(folder, &result.done, wcx.cx),
+        }
     }
     let notice = match result.errors.first() {
         Some(e) => {

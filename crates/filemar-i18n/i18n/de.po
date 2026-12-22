@@ -94,6 +94,27 @@ msgstr "Die offenen Tabs und Fenster können nicht gespeichert werden: {}"
 msgid "app.open_with"
 msgstr "Öffnen mit"
 
+msgid "app.projects_cannot_saved"
+msgstr "Die Projekte können nicht gespeichert werden: {}"
+
+msgid "app.projects_not_loaded"
+msgstr "Projekte nicht geladen"
+
+msgid "app.projects_partial"
+msgstr "Teile der Projekte konnten nicht gelesen werden und fehlen: {}."
+
+msgid "app.projects_partly_loaded"
+msgstr "Projekte teilweise geladen"
+
+msgid "app.projects_unreadable"
+msgstr "Die Projektdatei konnte nicht gelesen werden; das Büro beginnt ohne Projekte, Aufgaben und Notizen."
+
+msgid "app.projects_untouchable"
+msgstr "die Projektdatei ist nicht lesbar, und es konnte keine Kopie von ihr angelegt werden"
+
+msgid "app.projects_untouched"
+msgstr "Es konnte keine Kopie angelegt werden: Sie bleibt unverändert, und Änderungen werden erst wieder gespeichert, wenn sie lesbar ist."
+
 msgid "app.session_not_restored"
 msgstr "Letzte Sitzung nicht wiederhergestellt"
 

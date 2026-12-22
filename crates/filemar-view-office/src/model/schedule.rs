@@ -24,6 +24,14 @@ impl Schedule {
         }
     }
 
+    /// Where the task hangs loose on the cork.
+    pub fn spot(self) -> Option<Spot> {
+        match self {
+            Schedule::Loose(spot) => Some(spot),
+            Schedule::Planned(_) => None,
+        }
+    }
+
     /// The day the task is planned for.
     pub fn day(self) -> Option<Day> {
         self.appointment().map(Appointment::day)

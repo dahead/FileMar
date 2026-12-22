@@ -1,6 +1,6 @@
 [package]
 name = "filemar-view-office"
-description = "filemar's office view: the projects and tasks of the user in a 3D office; so far its model (projects, tasks, notes, time), without UI"
+description = "filemar's office view: the projects and tasks of the user in a 3D office; so far its model (projects, tasks, notes, time) with its file and undo history, without UI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

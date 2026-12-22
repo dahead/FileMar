@@ -17,7 +17,7 @@ mod value;
 
 pub use archive_name::{ArchiveFile, ArchiveFormat, FolderFormat, TarCompression};
 pub use archive_path::ArchivePath;
-pub use item::{ItemPath, NoItemPath};
+pub use item::{ItemKey, ItemPath, NoItemPath};
 pub use local::LocalPath;
 pub use location::ItemLocation;
 pub use remote_url::RemotePath;

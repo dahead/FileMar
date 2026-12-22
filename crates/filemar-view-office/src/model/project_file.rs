@@ -1,10 +1,15 @@
 //! `ProjectFile`: a file or folder that belongs to a project, wherever it lies; `ProjectFiles`: all of a project's.
 
+use super::join::{self, Record};
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{ItemPath, PathCase};
+use filemar_fs::path::{ItemKey, ItemPath, PathCase};
+use filemar_fs::transfer::Move;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// Whether a file was there when it was last looked for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Presence {
     #[default]
     Present,
@@ -17,6 +22,22 @@ pub struct ProjectFile {
     path: ItemPath,
     kind: ItemKind,
     presence: Presence,
+}
+
+impl Record for ProjectFile {
+    type Key = ItemKey;
+
+    fn key(&self, case: PathCase) -> ItemKey {
+        self.path.key(case)
+    }
+
+    fn joined(base: &Self, mine: &Self, theirs: &Self, _: PathCase) -> Self {
+        ProjectFile {
+            path: join::value(&base.path, &mine.path, &theirs.path),
+            kind: join::value(&base.kind, &mine.kind, &theirs.kind),
+            presence: join::value(&base.presence, &mine.presence, &theirs.presence),
+        }
+    }
 }
 
 impl ProjectFile {
@@ -40,6 +61,33 @@ pub struct ProjectFiles(Vec<ProjectFile>);
 impl ProjectFiles {
     pub fn iter(&self) -> std::slice::Iter<'_, ProjectFile> {
         self.0.iter()
+    }
+
+    /// The three versions of a project's files joined, file by file.
+    pub(super) fn joined(
+        base: &ProjectFiles,
+        mine: &ProjectFiles,
+        theirs: &ProjectFiles,
+        case: PathCase,
+    ) -> ProjectFiles {
+        ProjectFiles(join::records(&base.0, &mine.0, &theirs.0, case))
+    }
+
+    /// Whether `moves` moved one of the files or a folder it lies in.
+    pub(super) fn moved_by(&self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
+        self.0.iter().any(|f| Move::follow(moves, &f.path, case).is_some())
+    }
+
+    /// Points the files `moves` moved, themselves or with a folder they lie in, to where they are now. One moved onto
+    /// another of the project's files replaced it, so the path stays once.
+    pub(super) fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
+        for file in &mut self.0 {
+            if let Some(now) = Move::follow(moves, &file.path, case) {
+                file.path = now;
+            }
+        }
+        let mut seen = HashSet::new();
+        self.0.retain(|f| seen.insert(f.path.key(case)));
     }
 
     fn position(&self, path: &ItemPath, case: PathCase) -> Option<usize> {

@@ -1,8 +1,10 @@
 //! `Status`: how far a task or project is.
 
 use filemar_fs::day::Day;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Status {
     /// The user gave it no status.
     #[default]

@@ -1,16 +1,17 @@
 //! Saves settings and the session on background threads (never on the UI thread). Several quick changes in a row
 //! (dragging a window) are written once: the thread only writes the newest state it has received.
 //!
-//! A file every filemar process writes (the settings; single instance off) has a thread that joins what another
+//! A file every filemar process writes (the settings, the projects; single instance off) has a thread that joins what another
 //! process wrote with this process's changes before it writes, and reads the file again when asked
 //! ([`SharedFile`]), so no process writes back an old copy of what another one changed. [`SharedRecord`] is the UI's
 //! side of it.
 
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use filemar_core::store::{ConfigDir, StoredFile};
+use filemar_core::store::{ConfigDir, LoadState, Report, StoredFile};
 use filemar_fs::path::PathCase;
 use filemar_fs::stamp::FileStamp;
+use filemar_view_office::model::Office;
 use futures::channel::mpsc::UnboundedSender;
 use std::io;
 use std::sync::mpsc::{Sender, channel};
@@ -86,13 +87,28 @@ impl<T: Saved> Saver<T> {
 
 /// A record every filemar process changes and writes to one file.
 pub(crate) trait Shared: Saved + Clone + PartialEq {
-    /// The file as it is now; `None` when it is missing or cannot be read (this process's record is written as it is
-    /// then). Blocking.
-    fn reread(dir: &ConfigDir, case: PathCase) -> Option<Self>;
+    /// Reads the file as it is now. Blocking.
+    fn reread(dir: &ConfigDir, case: PathCase) -> Reread<Self>;
 
     /// `mine` (this process's record) joined with `theirs` (the file as another process wrote it): what this process
     /// changed since `base` (the file as it last saw it) as it has it, everything else as the file has it.
     fn joined(base: &Self, mine: &Self, theirs: &Self, case: PathCase) -> Self;
+}
+
+/// What reading a shared file again gave.
+pub(crate) struct Reread<T> {
+    pub(crate) contents: Contents<T>,
+    /// What had to be left out and the user is told of.
+    pub(crate) report: Report,
+}
+
+/// What a shared file holds.
+pub(crate) enum Contents<T> {
+    Record(T),
+    /// The file is missing, or what it held may go: this process's record is written as it is.
+    Nothing,
+    /// The file cannot be read and there is no copy of it, so it must not be written, for the reason given.
+    Untouchable(io::Error),
 }
 
 impl Saved for Settings {
@@ -108,12 +124,47 @@ impl Saved for Settings {
 }
 
 impl Shared for Settings {
-    fn reread(dir: &ConfigDir, case: PathCase) -> Option<Self> {
-        Settings::reread(dir, case)
+    fn reread(dir: &ConfigDir, case: PathCase) -> Reread<Self> {
+        let contents = Settings::reread(dir, case).map_or(Contents::Nothing, Contents::Record);
+        Reread { contents, report: Report::default() }
     }
 
     fn joined(base: &Self, mine: &Self, theirs: &Self, case: PathCase) -> Self {
         Settings::joined(base, mine, theirs, case)
+    }
+}
+
+impl Saved for Office {
+    const FILE: StoredFile = StoredFile::Projects;
+
+    fn save(&self, dir: &ConfigDir) -> io::Result<()> {
+        Office::save(self, dir)
+    }
+
+    fn cannot_save(e: &io::Error) -> String {
+        filemar_i18n::tf!("app.projects_cannot_saved", e)
+    }
+}
+
+impl Shared for Office {
+    fn reread(dir: &ConfigDir, case: PathCase) -> Reread<Self> {
+        // A file that is gone would read as an empty office, as if every project had been thrown away.
+        if !dir.file(StoredFile::Projects).exists() {
+            return Reread { contents: Contents::Nothing, report: Report::default() };
+        }
+        let (office, report) = Office::load(dir, case);
+        let contents = match (&report.state, &report.copy) {
+            (LoadState::Clean | LoadState::Pruned(_), _) => Contents::Record(office),
+            (LoadState::Unreadable, Some(_)) => Contents::Nothing,
+            (LoadState::Unreadable, None) => {
+                Contents::Untouchable(io::Error::other(filemar_i18n::t("app.projects_untouchable")))
+            }
+        };
+        Reread { contents, report }
+    }
+
+    fn joined(base: &Self, mine: &Self, theirs: &Self, case: PathCase) -> Self {
+        Office::joined(base, mine, theirs, case)
     }
 }
 
@@ -127,6 +178,14 @@ enum FileRequest<T> {
 
 /// What a shared file's thread tells the UI, in the order it happened.
 pub(crate) enum FileNews<T> {
+    /// The file holds another record now ([`SharedRecord::hear`]).
+    Record(FileRecord<T>),
+    /// Not all of the file could be read.
+    Flawed(Report),
+}
+
+/// A record that came into a shared file.
+pub(crate) enum FileRecord<T> {
     /// `mine` was written as `now` (with what another process wrote joined in).
     Written { mine: Box<T>, now: Box<T> },
     /// Another process wrote the file: it holds this now.
@@ -147,19 +206,31 @@ impl<T: Shared> SharedFile<T> {
             let path = dir.file(T::FILE);
             // The file as this process last wrote or read it; unknown at first, so the first look reads it.
             let mut known: Option<FileStamp> = None;
+            let reread = || {
+                let Reread { contents, report } = T::reread(&dir, case);
+                if !report.is_clean() {
+                    filemar_ui_base::trace::load_report(T::FILE, &report);
+                    let _ = news.unbounded_send(FileNews::Flawed(report));
+                }
+                contents
+            };
             while let Ok(request) = rx.recv() {
                 match request {
                     FileRequest::Save { base, mine } => {
-                        let now = match T::reread(&dir, case) {
-                            Some(theirs) => T::joined(&base, &mine, &theirs, case),
-                            None => (*mine).clone(),
+                        let now = match reread() {
+                            Contents::Record(theirs) => T::joined(&base, &mine, &theirs, case),
+                            Contents::Nothing => (*mine).clone(),
+                            Contents::Untouchable(e) => {
+                                filemar_ui_base::notice::error(T::cannot_save(&e));
+                                continue;
+                            }
                         };
                         if let Err(e) = now.save(&dir) {
                             filemar_ui_base::notice::error(T::cannot_save(&e));
                             continue;
                         }
                         known = FileStamp::read(&path).ok();
-                        let _ = news.unbounded_send(FileNews::Written { mine, now: Box::new(now) });
+                        let _ = news.unbounded_send(FileNews::Record(FileRecord::Written { mine, now: Box::new(now) }));
                     }
                     FileRequest::Look => {
                         let stamp = FileStamp::read(&path).ok();
@@ -167,8 +238,8 @@ impl<T: Shared> SharedFile<T> {
                             continue;
                         }
                         known = stamp;
-                        if let Some(theirs) = T::reread(&dir, case) {
-                            let _ = news.unbounded_send(FileNews::Changed(Box::new(theirs)));
+                        if let Contents::Record(theirs) = reread() {
+                            let _ = news.unbounded_send(FileNews::Record(FileRecord::Changed(Box::new(theirs))));
                         }
                     }
                 }
@@ -240,11 +311,11 @@ impl<T: Shared> SharedRecord<T> {
 
     /// Takes in what the file holds now: what this process changed since it last saw the file stays as it is, the
     /// rest follows the file. Returns whether the record changed.
-    pub(crate) fn hear(&mut self, news: FileNews<T>, case: PathCase) -> bool {
+    pub(crate) fn hear(&mut self, news: FileRecord<T>, case: PathCase) -> bool {
         let (base, now) = match news {
             // What was written is the base: changes made since then stay.
-            FileNews::Written { mine, now } => (*mine, *now),
-            FileNews::Changed(theirs) => (self.on_disk.clone(), *theirs),
+            FileRecord::Written { mine, now } => (*mine, *now),
+            FileRecord::Changed(theirs) => (self.on_disk.clone(), *theirs),
         };
         let joined = T::joined(&base, &self.record, &now, case);
         self.on_disk = now;

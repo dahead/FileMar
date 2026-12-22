@@ -94,6 +94,27 @@ msgstr ""
 msgid "app.open_with"
 msgstr ""
 
+msgid "app.projects_cannot_saved"
+msgstr ""
+
+msgid "app.projects_not_loaded"
+msgstr ""
+
+msgid "app.projects_partial"
+msgstr ""
+
+msgid "app.projects_partly_loaded"
+msgstr ""
+
+msgid "app.projects_unreadable"
+msgstr ""
+
+msgid "app.projects_untouchable"
+msgstr ""
+
+msgid "app.projects_untouched"
+msgstr ""
+
 msgid "app.session_not_restored"
 msgstr ""
 

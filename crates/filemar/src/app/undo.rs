@@ -7,6 +7,7 @@ use super::file_ops;
 use super::file_ops::Transfers;
 use super::part::{WinCx, WindowRequest};
 use super::workspace;
+use crate::app_state::office_store::OfficeStore;
 use crate::tag_index::TagIndexService;
 use filemar_core::undo::{self, HistoryStep, UndoEntry, UndoKind, UndoStack};
 use filemar_fs::path::Place;
@@ -117,10 +118,12 @@ impl Transfers {
         if let Some(inverse) = reverted.redo {
             self.undo.push_inverse(inverse, step);
         }
-        // Folder colors, favorites and tabs go back with the renamed or moved folders that were reverted.
+        // Folder colors, favorites, projects' files and tabs go back with the renamed or moved folders that were
+        // reverted.
         let back = entry.moved_back(&errors);
         if !back.is_empty() {
             file_ops::settings_follow(&back, wcx.cx);
+            OfficeStore::follow_local(&back, wcx.cx);
             wcx.later(workspace::at, move |w, wcx| w.lists_follow(&back, wcx));
         }
         if let UndoEntry::SavedSearch { change, index } = &entry {

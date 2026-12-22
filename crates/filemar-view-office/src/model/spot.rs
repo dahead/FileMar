@@ -1,10 +1,27 @@
 //! `Spot`: a place on the cork.
 
+use serde::{Deserialize, Serialize};
+
 /// Where something hangs on a pinboard: the shares of the cork's width and height left of and above it, 0 to 1 each.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "StoredSpot")]
 pub struct Spot {
     x: f32,
     y: f32,
+}
+
+/// A spot as a file holds it, wherever its numbers lie.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct StoredSpot {
+    x: f32,
+    y: f32,
+}
+
+impl From<StoredSpot> for Spot {
+    fn from(stored: StoredSpot) -> Spot {
+        Spot::new(stored.x, stored.y)
+    }
 }
 
 impl Spot {

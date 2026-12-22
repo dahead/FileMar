@@ -3,9 +3,11 @@
 use super::clock::ClockTime;
 use filemar_fs::day::Day;
 use filemar_fs::time::Timestamp;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Reminder {
     /// When the task starts.
     AtStart,

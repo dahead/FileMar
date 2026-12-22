@@ -3,10 +3,40 @@
 use super::working_hours::WorkingHours;
 use chrono::Datelike;
 use filemar_fs::day::{Day, WEEKDAYS};
+use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// A day of the month, 1 to 31.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u32", into = "u32")]
 pub struct MonthDay(u32);
+
+/// The number is no day of a month.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoMonthDay(u32);
+
+impl fmt::Display for NoMonthDay {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is no day of a month", self.0)
+    }
+}
+
+impl std::error::Error for NoMonthDay {}
+
+impl TryFrom<u32> for MonthDay {
+    type Error = NoMonthDay;
+
+    fn try_from(day: u32) -> Result<MonthDay, NoMonthDay> {
+        const LAST: u32 = 31;
+        if (1..=LAST).contains(&day) { Ok(MonthDay(day)) } else { Err(NoMonthDay(day)) }
+    }
+}
+
+impl From<MonthDay> for u32 {
+    fn from(day: MonthDay) -> u32 {
+        day.0
+    }
+}
 
 impl MonthDay {
     pub fn of(day: Day) -> MonthDay {
@@ -20,7 +50,8 @@ impl MonthDay {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Recurrence {
     Daily,
     /// On every day the user works.

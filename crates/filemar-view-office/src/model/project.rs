@@ -1,5 +1,6 @@
 //! `Project`: a piece of work with files, notes and the time spent on it. Its tasks name it, not the other way round.
 
+use super::join::{self, Record};
 use super::note::Notes;
 use super::project_file::ProjectFiles;
 use super::status::Status;
@@ -7,6 +8,7 @@ use super::time_sheet::TimeSheet;
 use super::title::Title;
 use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
+use filemar_fs::path::PathCase;
 
 filemar_fs::uid_type!(
     /// A project's id.
@@ -15,7 +17,7 @@ filemar_fs::uid_type!(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
-    id: ProjectId,
+    pub(super) id: ProjectId,
     pub name: Title,
     pub tags: ItemTags,
     pub status: Status,
@@ -25,6 +27,28 @@ pub struct Project {
     pub favorite: bool,
     pub files: ProjectFiles,
     pub times: TimeSheet,
+}
+
+impl Record for Project {
+    type Key = ProjectId;
+
+    fn key(&self, _: PathCase) -> ProjectId {
+        self.id
+    }
+
+    fn joined(base: &Self, mine: &Self, theirs: &Self, case: PathCase) -> Self {
+        Project {
+            id: mine.id,
+            name: join::value(&base.name, &mine.name, &theirs.name),
+            tags: join::value(&base.tags, &mine.tags, &theirs.tags),
+            status: join::value(&base.status, &mine.status, &theirs.status),
+            notes: join::value(&base.notes, &mine.notes, &theirs.notes),
+            due: join::value(&base.due, &mine.due, &theirs.due),
+            favorite: join::value(&base.favorite, &mine.favorite, &theirs.favorite),
+            files: ProjectFiles::joined(&base.files, &mine.files, &theirs.files, case),
+            times: TimeSheet::joined(&base.times, &mine.times, &theirs.times, case),
+        }
+    }
 }
 
 impl Project {

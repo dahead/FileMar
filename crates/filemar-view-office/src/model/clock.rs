@@ -3,8 +3,10 @@
 use chrono::{Local, NaiveTime, TimeDelta, TimeZone};
 use filemar_fs::day::Day;
 use filemar_fs::time::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::num::NonZeroU16;
+use std::str::FromStr;
 use std::time::Duration;
 
 const MINUTES_PER_HOUR: u16 = 60;
@@ -57,11 +59,69 @@ impl ClockTime {
     }
 }
 
+impl fmt::Display for ClockTime {
+    /// The time as files hold it, `09:30`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:02}:{:02}", self.hour(), self.minute())
+    }
+}
+
+/// The text is no time of a clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoClockTime;
+
+impl fmt::Display for NoClockTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("not a time of a day")
+    }
+}
+
+impl std::error::Error for NoClockTime {}
+
+impl FromStr for ClockTime {
+    type Err = NoClockTime;
+
+    /// Reads what `Display` writes.
+    fn from_str(text: &str) -> Result<ClockTime, NoClockTime> {
+        let (hour, minute) = text.split_once(':').ok_or(NoClockTime)?;
+        let number = |text: &str| text.parse::<u16>().map_err(|_| NoClockTime);
+        ClockTime::new(number(hour)?, number(minute)?).ok_or(NoClockTime)
+    }
+}
+
+impl Serialize for ClockTime {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for ClockTime {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<ClockTime, D::Error> {
+        String::deserialize(d)?.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 /// A stretch of one day, from a time on for some minutes, at most to midnight.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "StoredSlot")]
 pub struct TimeSlot {
     start: ClockTime,
     minutes: NonZeroU16,
+}
+
+/// A slot as a file holds it, whether it fits into a day or not.
+#[derive(Deserialize)]
+struct StoredSlot {
+    start: ClockTime,
+    minutes: u16,
+}
+
+impl TryFrom<StoredSlot> for TimeSlot {
+    type Error = SlotError;
+
+    fn try_from(stored: StoredSlot) -> Result<TimeSlot, SlotError> {
+        TimeSlot::new(stored.start, stored.minutes)
+    }
 }
 
 /// Why a stretch of time is no [`TimeSlot`].

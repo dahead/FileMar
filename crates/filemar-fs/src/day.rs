@@ -11,6 +11,19 @@ pub const WEEKDAYS: u32 = 7;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Day(NaiveDate);
 
+/// Stored as its date, `2026-12-22`.
+impl serde::Serialize for Day {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(&self.0)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Day {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Day, D::Error> {
+        String::deserialize(d)?.parse().map(Day).map_err(serde::de::Error::custom)
+    }
+}
+
 impl Day {
     pub fn of_date(date: NaiveDate) -> Day {
         Day(date)

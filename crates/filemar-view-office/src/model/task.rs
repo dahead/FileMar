@@ -1,5 +1,6 @@
 //! `Task`: something to do, written on a sheet of paper.
 
+use super::join::{self, Record};
 use super::note::Notes;
 use super::project::ProjectId;
 use super::schedule::Schedule;
@@ -8,6 +9,7 @@ use super::title::Title;
 use super::working_hours::WorkingHours;
 use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
+use filemar_fs::path::PathCase;
 
 filemar_fs::uid_type!(
     /// A task's id.
@@ -16,7 +18,7 @@ filemar_fs::uid_type!(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Task {
-    id: TaskId,
+    pub(super) id: TaskId,
     /// `None` until the user wrote one.
     pub title: Option<Title>,
     pub notes: Notes,
@@ -25,8 +27,29 @@ pub struct Task {
     pub schedule: Schedule,
     /// The day it has to be done by, whatever day it is planned for.
     pub due: Option<Day>,
-    status: Status,
-    project: Option<ProjectId>,
+    pub(super) status: Status,
+    pub(super) project: Option<ProjectId>,
+}
+
+impl Record for Task {
+    type Key = TaskId;
+
+    fn key(&self, _: PathCase) -> TaskId {
+        self.id
+    }
+
+    fn joined(base: &Self, mine: &Self, theirs: &Self, _: PathCase) -> Self {
+        Task {
+            id: mine.id,
+            title: join::value(&base.title, &mine.title, &theirs.title),
+            notes: join::value(&base.notes, &mine.notes, &theirs.notes),
+            tags: join::value(&base.tags, &mine.tags, &theirs.tags),
+            schedule: join::value(&base.schedule, &mine.schedule, &theirs.schedule),
+            due: join::value(&base.due, &mine.due, &theirs.due),
+            status: join::value(&base.status, &mine.status, &theirs.status),
+            project: join::value(&base.project, &mine.project, &theirs.project),
+        }
+    }
 }
 
 impl Task {
