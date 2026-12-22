@@ -218,3 +218,14 @@ Reported on 2026-12-19, urgent. The view is slow and stutters even in normal mov
 - Known from the code: every frame paints the whole image pixel by pixel on the CPU, copies it into a new image and
   hands it to the window as a new texture (the old one is dropped); in debug builds the view's crate runs at
   opt-level 1.
+
+## 49. Bug: favorites, folder colors and tags follow the wrong item when a batch rename shifts or swaps names
+
+Found on 2026-12-22 by reading the code, not tried out yet. When several items of a folder are renamed at once so that
+one takes another's old name (1 to 2 and 2 to 3, or two names swapped), favorites, folder colors and the tag index can
+end up on the wrong item.
+
+- Known from the code: they apply the renames one after the other, although they happen at once, so an item that went
+  from 1 to 2 is taken on to 3.
+- The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
+  others can use it too.
