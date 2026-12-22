@@ -157,6 +157,11 @@ what is up today, what is planned for the next days.
   off in the settings.
 - **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
   realistic ones.
+- **Graphics** (decided on 2026-12-22, very important to the user): a phase of its own for realistic light and
+  materials, after new documents and dragging files in and out, before the time tracking. The room looks flatter than
+  the mockup. Wanted: shadows of the lamps (only the sun throws some), soft darkening where things touch and in
+  corners, colors less yellow-brown, no visible steps in the walls' shading, transparent things (glass, lamp shade)
+  and better models; judged in pictures side by side with the mockup, by day, at dusk and by lamplight.
 - **Storage** (decided on 2026-12-19): centrally in a file `projects.json` in the config folder, next to settings and
   session; projects may hold files from anywhere, also from drives that are missing at the moment. When filemar itself
   moves or renames something, it updates the projects right away. Before saving, the file is joined project by project,
