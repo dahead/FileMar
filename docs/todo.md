@@ -331,6 +331,12 @@ planned, in progress, waiting, paused, done) stand over a huge empty area of cor
 
 - To be settled first, before points 52, 67 and 68 (decided on 2026-12-22): how a project looks.
 - The way it is used is bad above all: illogical and unintuitive (said on 2026-12-22).
+- Put aside on 2026-12-22, the bugs come first. No look is decided. Wanted: a simple, flexible view that covers all
+  functions of the projects, modelled on how project leaders and architects brought large plans, files, documents,
+  dates and notes together on a wall before there were PCs.
+- Turned down: a folder, a free pinboard, three status columns, a string along time, a poster, a box, a wall of photos,
+  a sketchbook. Undecided: a rack of slotted cards (fits time, not the work on a project) and a large plan sheet for
+  each project with documents, open points, a bar chart of dates and a title block.
 
 ## 65. Bug: office, sticky notes on the project board cannot be moved
 
@@ -366,6 +372,7 @@ Wished for on 2026-12-22: every object in the office can be clicked with the mou
 and it can be moved and, where it makes sense, turned, like the lamp. This holds for all of them without exception,
 also for the waste basket, the calendar and the pinboard.
 
+- Decided on 2026-12-22: a click uses the object at once, a double click brings it close, for all of them alike.
 - Missing so far for the alarm clock and the Pomodoro timer; for the timer only the sign next to it works.
 
 ## 72. Office: an editing mode for placing the objects
