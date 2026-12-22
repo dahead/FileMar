@@ -17,6 +17,7 @@ static VIEWS: ViewRegistry = ViewRegistry::new(&[
     filemar_view_library::SPEC,
     filemar_view_fps::SPEC,
     filemar_view_plat::SPEC,
+    filemar_view_office::SPEC,
 ]);
 
 /// The views of the process.

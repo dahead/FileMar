@@ -1,0 +1,60 @@
+//! The office behind `ListView`. It shows none of the folder's items, so no command may act on them unseen: it names
+//! no targets, takes no drops and has no row under the pointer.
+
+use crate::OfficeView;
+use filemar_core::settings::ModeId;
+use filemar_fs::listing::{ItemIx, Row};
+use filemar_fs::path::ItemPath;
+use filemar_ui_base::geom::V2;
+use filemar_view::item_targets::{TargetSource, Targets};
+use filemar_view::view_cx::{ViewMut, ViewRead};
+use filemar_view::view_roles::{
+    DragOver, ItemTargets, RenameAt, ViewCommands, ViewDrop, ViewLife, ViewQueries, ViewRename,
+};
+use gpui::{App, Pixels, Point, Window};
+
+impl ViewDrop for OfficeView {
+    fn drag_over(&mut self, _: &mut ViewMut<'_>, _: V2, _: &[ItemPath], _: &mut App) -> DragOver {
+        DragOver { target: None, changed: false }
+    }
+}
+
+impl ViewCommands for OfficeView {}
+
+impl ViewLife for OfficeView {
+    fn settings_changed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+        self.motion = vcx.host().prefs(cx).motion;
+        vcx.notify();
+    }
+
+    fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
+        self.viewer = Default::default();
+        self.pointer = Default::default();
+    }
+
+    fn leave(&mut self, _: &mut ViewMut<'_>, _: &mut Window) {
+        self.room.leave();
+    }
+}
+
+impl ViewQueries for OfficeView {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<Row> {
+        None
+    }
+
+    fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        Some(vcx.core.viewport().body().center().to_point())
+    }
+}
+
+impl ItemTargets for OfficeView {
+    fn targets(&self, vcx: &ViewRead<'_>) -> Targets {
+        Targets { items: Vec::new(), folder: vcx.core.place().cloned(), source: TargetSource::View }
+    }
+}
+
+impl ViewRename for OfficeView {
+    fn rename_at(&self, _: &ViewRead<'_>, _: ItemIx) -> RenameAt {
+        RenameAt::Hidden
+    }
+}

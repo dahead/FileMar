@@ -2073,6 +2073,11 @@ dependencies = [
  "chrono",
  "filemar-core",
  "filemar-fs",
+ "filemar-i18n",
+ "filemar-ui-base",
+ "filemar-view",
+ "gpui",
+ "gpui_gltf",
  "serde",
 ]
 
@@ -2558,6 +2563,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glam"
+version = "0.34.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
+dependencies = [
+ "bytemuck",
+]
+
+[[package]]
 name = "gloo-timers"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2579,6 +2593,42 @@ dependencies = [
  "slotmap",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "gltf"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3ce1918195723ce6ac74e80542c5a96a40c2b26162c1957a5cd70799b8cacf7"
+dependencies = [
+ "byteorder",
+ "gltf-json",
+ "lazy_static",
+ "serde_json",
+]
+
+[[package]]
+name = "gltf-derive"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14070e711538afba5d6c807edb74bcb84e5dbb9211a3bf5dea0dfab5b24f4c51"
+dependencies = [
+ "inflections",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "gltf-json"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e6176f9d60a7eab0a877e8e96548605dedbde9190a7ae1e80bbcc1c9af03ab14"
+dependencies = [
+ "gltf-derive",
+ "serde",
+ "serde_derive",
+ "serde_json",
 ]
 
 [[package]]
@@ -2614,10 +2664,12 @@ dependencies = [
  "async-task",
  "backtrace",
  "bitflags 2.13.2",
+ "bytemuck",
  "derive_more",
  "etagere",
  "futures",
  "getrandom 0.3.4",
+ "glam",
  "gpui-macros",
  "gpui_http_client",
  "gpui_refineable",
@@ -2698,6 +2750,16 @@ version = "0.3.0"
 dependencies = [
  "gpui",
  "gpui_scroll_area",
+]
+
+[[package]]
+name = "gpui_gltf"
+version = "0.3.0"
+dependencies = [
+ "gltf",
+ "gpui",
+ "image",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3466,6 +3528,12 @@ dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
 ]
+
+[[package]]
+name = "inflections"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a257582fdcde896fd96463bf2d40eefea0580021c0712a0e2b028b60b47a837a"
 
 [[package]]
 name = "ini_core"

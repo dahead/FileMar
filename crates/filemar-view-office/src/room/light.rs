@@ -1,0 +1,83 @@
+//! The room's light: the sun and the sky through the window, the lamp under the ceiling, and what walls, ceiling and
+//! floor give back of them.
+
+use super::Lamp;
+use crate::model::Daylight;
+use gpui::space::glam::Vec3;
+use gpui::space::{Lighting, LinearRgb, Panel, Sun, Surroundings};
+
+/// The middle of the window's opening, and half its width and height.
+const WINDOW: Vec3 = Vec3::new(super::LEFT_WALL, 1.575, 1.2);
+const WINDOW_HALF: (f32, f32) = (0.65, 0.625);
+/// The light under the lamp's shade: its place and half its side.
+const LAMP: Vec3 = Vec3::new(-0.1, 2.24, 1.75);
+const LAMP_HALF: f32 = 0.17;
+/// The heights (degrees) between which the sun is shown: lower it would not reach into the room, higher it would
+/// light only the sill.
+const SHOWN_HEIGHT: (f32, f32) = (7.0, 58.0);
+/// How far the sun stands to the front of the room in the morning and in the evening, for one meter to the left.
+const SUN_ASIDE: (f32, f32) = (0.75, 0.25);
+
+/// All light in the room.
+pub(super) fn lighting(daylight: Daylight, lamp: Lamp) -> Lighting {
+    let day = daylight.day();
+    let sky = Vec3::new(0.5, 0.64, 1.0).lerp(Vec3::new(0.8, 0.91, 1.0), day);
+    let window = Panel {
+        center: WINDOW,
+        half_width: Vec3::new(0.0, 0.0, -WINDOW_HALF.0),
+        half_height: Vec3::new(0.0, WINDOW_HALF.1, 0.0),
+        light: light(sky, mix((0.9, 8.5), day)),
+    };
+    // What comes back from everything else in the room, by day and from the lamp.
+    let (walls, shine) = match lamp {
+        Lamp::On => (mix((0.46, 0.22), day), mix((26.0, 12.0), day)),
+        Lamp::Off => (0.0, 0.0),
+    };
+    let around = |by_day: Vec3, by_lamp: Vec3, by_night: Vec3| {
+        let sum = by_day * day + by_lamp * walls + by_night * (1.0 - day);
+        light(sum, 1.0)
+    };
+    let surroundings = Surroundings {
+        above: around(Vec3::new(0.5, 0.485, 0.46), Vec3::new(0.9, 0.66, 0.42), Vec3::new(0.05, 0.06, 0.088)),
+        around: around(Vec3::new(0.42, 0.39, 0.353), Vec3::new(1.0, 0.74, 0.47), Vec3::new(0.054, 0.064, 0.092)),
+        below: around(Vec3::new(0.3, 0.246, 0.192), Vec3::new(1.0, 0.66, 0.38), Vec3::new(0.042, 0.046, 0.06)),
+    };
+    let warm = Vec3::new(1.0, 0.72, 0.43);
+    let lamps = match lamp {
+        // One down onto the desk, one through the shade towards the pinboard.
+        Lamp::On => {
+            vec![shining(Vec3::NEG_Y, light(warm, shine)), shining(Vec3::new(0.0, -0.62, -1.0), light(warm, shine))]
+        }
+        Lamp::Off => Vec::new(),
+    };
+    let panels = std::iter::once(window).chain(lamps).collect();
+    Lighting::new(sun(daylight), surroundings, panels).expect("the window and the lamp are fewer lights than allowed")
+}
+
+fn sun(daylight: Daylight) -> Option<Sun> {
+    const LIGHT: f32 = 3.0;
+    if daylight.sun() == 0.0 {
+        return None;
+    }
+    let height = daylight.height().clamp(SHOWN_HEIGHT.0, SHOWN_HEIGHT.1).to_radians();
+    let towards = Vec3::new(-1.0, height.tan(), mix(SUN_ASIDE, daylight.way()));
+    let warmth = ((daylight.height() - 2.0) / 14.0).clamp(0.0, 1.0);
+    let color = Vec3::new(1.0, 0.5, 0.22).lerp(Vec3::new(1.0, 0.93, 0.82), warmth);
+    // A little larger than the real one, so that shadows get as soft as one expects them in a room.
+    Sun::new(towards, light(color, LIGHT * daylight.sun()), 2.0 * Sun::REAL_RADIUS)
+}
+
+/// The lamp's light towards `towards`.
+fn shining(towards: Vec3, light: LinearRgb) -> Panel {
+    let right = Vec3::NEG_X;
+    let up = towards.normalize().cross(right);
+    Panel { center: LAMP, half_width: right * LAMP_HALF, half_height: up * LAMP_HALF, light }
+}
+
+fn light(color: Vec3, strength: f32) -> LinearRgb {
+    LinearRgb::new(color.x, color.y, color.z).times(strength)
+}
+
+fn mix((from, to): (f32, f32), part: f32) -> f32 {
+    from + (to - from) * part
+}

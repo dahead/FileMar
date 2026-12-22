@@ -1,4 +1,69 @@
-//! The office view: a planner in a 3D office that shows what the user worked on, what is up today and what is
-//! planned next. [`model`] holds its projects, tasks and notes and their rules, UI-free.
+//! The office view (`MODE`): a planner in a 3D office that shows what the user worked on, what is up today and what is
+//! planned next. It always shows the whole office, whatever folder the tab shows. [`model`] holds its projects, tasks
+//! and notes and their rules, UI-free.
+//!
+//! `OfficeView` only composes its parts: the [`room`] (walls, window, desk, pinboard and their light), the [`viewer`]
+//! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
+//! keys into steps of the viewer and uses of the room's things. So far the pinboard is empty and the desk has nothing
+//! on it.
 
+mod input;
+mod list_view;
 pub mod model;
+mod paint;
+mod pointer;
+mod room;
+mod viewer;
+
+use filemar_core::settings::{ModeId, ViewId};
+use filemar_ui_base::anim::Motion;
+use filemar_ui_base::pen::Pen;
+use filemar_view::registry::{DeepUse, GroupUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::view_submenu::{SubmenuPart, ViewSubmenu};
+
+/// The view's mode.
+const MODE: ModeId = ModeId::new("Office");
+
+/// A pinboard with two sheets over a desk.
+fn icon(p: &mut Pen<'_>) {
+    p.rect(0.0, -3.5, 13.0, 7.0);
+    p.fill_rect(-3.0, -3.5, 3.0, 3.0);
+    p.fill_rect(2.5, -3.5, 3.0, 3.0);
+    p.line((-7.5, 3.0), (7.5, 3.0));
+    p.line((-5.5, 3.0), (-5.5, 7.0));
+    p.line((5.5, 3.0), (5.5, 7.0));
+}
+
+/// The view's registration.
+pub const SPEC: ViewSpec = ViewSpec {
+    id: ViewId::new("office"),
+    modes: &[ModeSpec {
+        mode: MODE,
+        label: filemar_i18n::tr_mark!("cmd.office"),
+        icon: ModeIcon(icon),
+        submenu: Some(ViewSubmenu::ExploreViews),
+        part: SubmenuPart::Third,
+    }],
+    commands: &[],
+    make: make_of::<OfficeView>,
+    empty: empty_of::<OfficeView>,
+    folder_look: false,
+    stays_on_browse: false,
+    marks_type_ahead: false,
+    filter_marks: &[],
+    deep: DeepUse::Drops,
+    groups: GroupUse::Passes,
+    settings: None,
+    forget_widths: None,
+};
+
+#[derive(Default)]
+struct OfficeView {
+    room: room::Room,
+    viewer: viewer::Viewer,
+    pointer: pointer::Pointer,
+    /// When (seconds of the animation clock) a frame for the next light outside was asked for.
+    next_light: Option<f64>,
+    /// How much the view animates, from the last `settings_changed`.
+    motion: Motion,
+}

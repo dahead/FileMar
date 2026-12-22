@@ -1,0 +1,254 @@
+//! The user in the office ([`Viewer`]): they stand at one of a few places ([`Stand`]), walk on from there with the
+//! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
+
+use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL};
+use gpui::space::Camera;
+use gpui::space::glam::{Vec2, Vec3};
+
+/// The angle seen from the bottom to the top of the picture, in degrees.
+const FIELD_OF_VIEW: f32 = 45.0;
+/// Below this width over height the view is narrow, and the board is seen only in part.
+const NARROW: f32 = 1.1;
+/// How fast the viewer gets where they want: after 1 / this many seconds about two thirds of the way are gone.
+const MOVE_RATE: f32 = 5.5;
+const WALK_RATE: f32 = 9.0;
+/// Closer than this (meters) to the goal, the viewer is there.
+const ARRIVED: f32 = 0.0006;
+/// How far (meters) one notch of the wheel goes for each meter of distance from the board, and the distance added.
+const STRIDE: f32 = 0.1;
+const STRIDE_FROM: f32 = 0.5;
+/// Notches taken at once at most.
+const MOST_NOTCHES: f32 = 2.0;
+/// The room's part one can walk in.
+const WALKABLE: (Vec3, Vec3) = (Vec3::new(-2.2, 0.3, 0.45), Vec3::new(3.1, 2.35, 4.3));
+/// How far (radians) one looks around at most, as (to the left or down, to the right or up).
+const LOOK_ASIDE: (f32, f32) = (-1.5, 1.2);
+const LOOK_UP: (f32, f32) = (-0.7, 0.35);
+
+/// A direction to turn to from where one stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Turn {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// A place in the room with something to look at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Stand {
+    /// In front of the desk, with the whole pinboard in view.
+    #[default]
+    Overview,
+    /// Close to the pinboard.
+    Pinboard,
+    /// Bent over the desk.
+    Desk,
+    /// Looking under the desk.
+    UnderDesk,
+    /// Turned to the window.
+    Window,
+    /// Turned to the door and the light switch.
+    Door,
+}
+
+impl Stand {
+    /// The place one turns to; `None`: there is nothing more to see there.
+    fn turned(self, turn: Turn) -> Option<Stand> {
+        use Stand::*;
+        match (self, turn) {
+            (Overview | Desk | UnderDesk, Turn::Left) => Some(Window),
+            (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
+            (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
+            (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
+            (Overview | Pinboard | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
+            (Desk, Turn::Down) => Some(UnderDesk),
+            (Overview | Window | Door, Turn::Up) | (UnderDesk, Turn::Down) => None,
+            (Window, Turn::Left) | (Door, Turn::Right) => None,
+        }
+    }
+
+    /// Where the eyes are and look, for a picture `aspect` times as wide as high and the head turned to `head`
+    /// (x to the right, y down, each from -1 to 1).
+    fn pose(self, aspect: f32, head: Vec2) -> Pose {
+        let seen = 2.0 * (FIELD_OF_VIEW.to_radians() / 2.0).tan();
+        let across = seen * aspect;
+        let pose = |eye: [f32; 3], target: [f32; 3]| Pose { eye: eye.into(), target: target.into() };
+        match self {
+            Stand::Overview => {
+                const WIDTH: f32 = 3.74;
+                const MIDDLE: f32 = -0.47;
+                let away = (WIDTH / across).max(1.7 / seen).clamp(1.9, 4.2);
+                let x = MIDDLE + ((WIDTH - away * across) / 2.0).max(0.0) * head.x;
+                pose([x + head.x * 0.1, 1.38 - head.y * 0.05, away], [x + head.x * 0.03, 1.26, 0.0])
+            }
+            Stand::Pinboard => {
+                const EYE: f32 = BOARD_MIDDLE - 0.08;
+                let width = BOARD_WIDTH + 0.3;
+                let fitting = width / across * if aspect < NARROW { 0.72 } else { 1.0 };
+                let away = fitting.max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9);
+                let x = ((width - away * across) / 2.0).max(0.0) * head.x;
+                pose([x + head.x * 0.12, EYE - head.y * 0.06, away], [x + head.x * 0.04, EYE, 0.0])
+            }
+            Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
+            Stand::UnderDesk => pose([-0.2 + head.x * 0.1, 1.12, 2.65], [-0.2 + head.x * 0.25, 0.42, 0.4]),
+            Stand::Window => pose([-0.35, 1.38, 2.1], [LEFT_WALL + 0.1 + head.x * 0.3, 1.36 - head.y * 0.15, 0.95]),
+            Stand::Door => pose([0.55, 1.36, 2.2], [1.75 + head.x * 0.3, 1.2 - head.y * 0.15, 0.0]),
+        }
+    }
+}
+
+/// Where the eyes are and what they look at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Pose {
+    eye: Vec3,
+    target: Vec3,
+}
+
+impl Pose {
+    fn moved(self, by: Vec3) -> Pose {
+        Pose { eye: self.eye + by, target: self.target + by }
+    }
+
+    /// The pose looking `look` further to the side and up.
+    fn turned(self, look: Look) -> Pose {
+        let ahead = self.target - self.eye;
+        let far = ahead.length();
+        let aside = ahead.x.atan2(-ahead.z) + look.aside;
+        let up = (ahead.y / far).asin() + look.up;
+        let towards = Vec3::new(aside.sin() * up.cos(), up.sin(), -aside.cos() * up.cos());
+        Pose { eye: self.eye, target: self.eye + towards * far }
+    }
+
+    fn towards(self, goal: Pose, part: f32) -> Pose {
+        let next = Pose { eye: self.eye.lerp(goal.eye, part), target: self.target.lerp(goal.target, part) };
+        let there = next.eye.distance(goal.eye) < ARRIVED && next.target.distance(goal.target) < ARRIVED;
+        if there { goal } else { next }
+    }
+}
+
+/// How far the viewer looks away from what their place shows, in radians.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Look {
+    aside: f32,
+    up: f32,
+}
+
+impl Look {
+    /// Radians per pixel of dragging.
+    const RATE: Vec2 = Vec2::new(0.0024, 0.002);
+
+    /// The look after the picture was dragged by `pixels`.
+    pub(crate) fn dragged(self, pixels: Vec2) -> Look {
+        Look {
+            aside: (self.aside - pixels.x * Self::RATE.x).clamp(LOOK_ASIDE.0, LOOK_ASIDE.1),
+            up: (self.up + pixels.y * Self::RATE.y).clamp(LOOK_UP.0, LOOK_UP.1),
+        }
+    }
+}
+
+/// Whether the viewer moves as one does or is at once where they go ("Reduce motion").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Gait {
+    Smooth,
+    AtOnce,
+}
+
+/// The user in the room.
+#[derive(Default)]
+pub(crate) struct Viewer {
+    stand: Stand,
+    look: Look,
+    /// How far they walked from their place.
+    walked: Vec3,
+    /// Where the mouse draws the head: x to the right, y down, each from -1 to 1.
+    head: Vec2,
+    /// Where they are on the way to where they want to be, and the time of that; `None` before the first frame.
+    now: Option<(Pose, f64)>,
+}
+
+impl Viewer {
+    pub(crate) fn stand(&self) -> Stand {
+        self.stand
+    }
+
+    pub(crate) fn look(&self) -> Look {
+        self.look
+    }
+
+    /// Goes to `stand` and looks straight at what is there.
+    pub(crate) fn go(&mut self, stand: Stand) {
+        *self = Viewer { stand, head: self.head, now: self.now, ..Viewer::default() };
+    }
+
+    /// Turns to what lies there; returns whether there is something.
+    pub(crate) fn turn(&mut self, turn: Turn) -> bool {
+        let next = self.stand.turned(turn);
+        if let Some(stand) = next {
+            self.go(stand);
+        }
+        next.is_some()
+    }
+
+    /// Whether they stand at their place, neither walked on nor turned away.
+    pub(crate) fn is_settled(&self) -> bool {
+        self.walked == Vec3::ZERO && self.look == Look::default()
+    }
+
+    pub(crate) fn look_to(&mut self, look: Look) {
+        self.look = look;
+    }
+
+    /// The mouse is at `at` in the picture: x to the right, y down, each from -1 to 1.
+    pub(crate) fn turn_head(&mut self, at: Vec2) {
+        self.head = at.clamp(Vec2::NEG_ONE, Vec2::ONE);
+    }
+
+    /// Walks `notches` of the wheel along `towards`, or back, as far as the room allows.
+    pub(crate) fn walk(&mut self, towards: Vec3, notches: f32, aspect: f32, gait: Gait) {
+        let Some(towards) = towards.try_normalize() else { return };
+        let from = self.goal(aspect, gait).eye;
+        let mut length = notches.clamp(-MOST_NOTCHES, MOST_NOTCHES) * STRIDE * (from.z + STRIDE_FROM);
+        let (low, high) = WALKABLE;
+        for axis in 0..3 {
+            let to = from[axis] + towards[axis] * length;
+            let within = to.clamp(low[axis], high[axis]);
+            if within != to {
+                length = (within - from[axis]) / towards[axis];
+            }
+        }
+        self.walked += towards * length;
+    }
+
+    /// Where they want to be.
+    fn goal(&self, aspect: f32, gait: Gait) -> Pose {
+        let head = match gait {
+            Gait::Smooth => self.head,
+            Gait::AtOnce => Vec2::ZERO,
+        };
+        self.stand.pose(aspect, head).moved(self.walked).turned(self.look)
+    }
+
+    /// Goes on until `now` (seconds); returns whether they are still on the way.
+    pub(crate) fn step(&mut self, now: f64, aspect: f32, gait: Gait) -> bool {
+        /// A longer pause between two frames counts as this long, so a hitch does not become a jump.
+        const LONGEST_FRAME: f32 = 0.12;
+        let goal = self.goal(aspect, gait);
+        let pose = match (self.now, gait) {
+            (Some((pose, since)), Gait::Smooth) => {
+                let rate = if self.walked == Vec3::ZERO { MOVE_RATE } else { WALK_RATE };
+                let seconds = ((now - since) as f32).clamp(0.0, LONGEST_FRAME);
+                pose.towards(goal, 1.0 - (-seconds * rate).exp())
+            }
+            (None, _) | (_, Gait::AtOnce) => goal,
+        };
+        self.now = Some((pose, now));
+        pose != goal
+    }
+
+    /// What they see; `None` before the first frame.
+    pub(crate) fn camera(&self) -> Option<Camera> {
+        let (pose, _) = self.now?;
+        Camera::new(pose.eye, pose.target, FIELD_OF_VIEW.to_radians())
+    }
+}

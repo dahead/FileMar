@@ -847,6 +847,9 @@ msgstr "Nächster Tab"
 msgid "cmd.none"
 msgstr "(Keine)"
 
+msgid "cmd.office"
+msgstr "Büro"
+
 msgid "cmd.open_link_target"
 msgstr "Linkziel öffnen"
 

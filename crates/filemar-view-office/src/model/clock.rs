@@ -1,6 +1,6 @@
 //! Times of a day: a [`ClockTime`] in whole minutes and a [`TimeSlot`] from one to another.
 
-use chrono::{Local, NaiveTime, TimeDelta, TimeZone};
+use chrono::{DateTime, Local, NaiveTime, TimeDelta, TimeZone, Timelike};
 use filemar_fs::day::Day;
 use filemar_fs::time::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -21,6 +21,11 @@ impl ClockTime {
     pub fn new(hour: u16, minute: u16) -> Option<ClockTime> {
         (hour < MINUTES_PER_DAY / MINUTES_PER_HOUR && minute < MINUTES_PER_HOUR)
             .then_some(ClockTime(hour * MINUTES_PER_HOUR + minute))
+    }
+
+    /// What a clock shows at `moment`.
+    pub(super) fn at(moment: DateTime<Local>) -> ClockTime {
+        ClockTime((moment.hour() * u32::from(MINUTES_PER_HOUR) + moment.minute()) as u16)
     }
 
     /// The full hour `hour`; for constants only, as it does not compile for an hour that is none.
