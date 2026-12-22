@@ -284,14 +284,6 @@ Reported on 2026-12-22. The timer itself can be neither moved nor wound up with 
 sign next to it. The winding key does nothing. Wanted: the timer is moved and wound up directly with the mouse, and the
 key works.
 
-## 57. Office: separate the clock radio and the Pomodoro timer
-
-Decided on 2026-12-22: the alarm clock (clock radio) must have nothing to do with the Pomodoro timer, they are two
-different devices. Whatever connects them goes, in what they show, how they are operated and in the code.
-
-- Decided on 2026-12-22: after a long break, a dialog on the PC asks whether the user is still working.
-- Open: where the running project and its time are shown. Proposed: only on the sign next to the timer.
-
 ## 58. Office: sticky notes on the pinboard are too pale
 
 Reported on 2026-12-22: the yellow and colored sticky notes on the pinboard are very pale and ugly, a dull gray-beige

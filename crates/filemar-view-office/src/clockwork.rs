@@ -1,5 +1,5 @@
-//! What goes on in the office by the clock, also while nobody looks at it ([`Clockwork`]): the timer runs and rings,
-//! the radio calls the user for reminders, and filemar looks for what it could suggest. One for all windows; the app starts it once ([`start`]), tells it of changed
+//! What goes on in the office by the clock, also while nobody looks at it ([`Clockwork`]): the timer runs, rings and
+//! asks whether the user still works, the radio calls the user for reminders, and filemar looks for what it could suggest. One for all windows; the app starts it once ([`start`]), tells it of changed
 //! settings ([`set_up`]) and lets it end before the office is saved ([`finish`]). A call is seen on the radio, heard,
 //! and told in the status bar while the office is not to be seen.
 
@@ -37,8 +37,6 @@ pub(crate) struct Clockwork {
     looked: Option<Timestamp>,
     /// The office's version that was last looked at.
     version: u64,
-    /// Whether the user was asked if they still work since the timer last ran.
-    asked: bool,
     water: WaterGlass,
     coffee: CoffeeCup,
     /// When the office was last seen on a screen.
@@ -58,7 +56,6 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
         calls: Vec::new(),
         looked: None,
         version: 0,
-        asked: false,
         water: WaterGlass::full(Instant::now()),
         coffee: CoffeeCup::fresh(Instant::now()),
         seen: None,
@@ -94,13 +91,17 @@ fn look(cx: &mut App) -> Duration {
     let now = Instant::now();
     if let Some((ended, worked)) = cx.global_mut::<Clockwork>().timer.ring(now) {
         write_down(worked, cx);
-        call(Call::Rang(ended), cx);
+        play(Sound::KitchenBell, cx);
+        if !is_in_view(cx) {
+            notice::post(Notice::info(stretch_over(ended)));
+        }
+        cx.refresh_windows();
     }
     let worked = cx.global_mut::<Clockwork>().timer.save(now);
     write_down(worked, cx);
-    let clockwork = cx.global_mut::<Clockwork>();
-    if clockwork.timer.wonders(now) && !std::mem::replace(&mut clockwork.asked, true) {
-        call(Call::StillWorking, cx);
+    // Without a sound: it must not disturb those who left.
+    if cx.global_mut::<Clockwork>().timer.wonder(now) {
+        cx.refresh_windows();
     }
     look_for_reminders(cx);
     let clockwork = cx.global::<Clockwork>();
@@ -136,27 +137,23 @@ pub(crate) fn play(sound: Sound, cx: &App) {
     prefs(cx).sounds.play(sound);
 }
 
-/// Calls the user.
-fn call(call: Call, cx: &mut App) {
+/// Whether the office is on a screen.
+fn is_in_view(cx: &App) -> bool {
     /// The office is painted at least once in this time while it is to be seen.
     const SEEN: Duration = Duration::from_secs(65);
+    cx.global::<Clockwork>().seen.is_some_and(|seen| seen.elapsed() < SEEN)
+}
+
+/// Lets the radio call the user.
+fn call(call: Call, cx: &mut App) {
     let clockwork = cx.global_mut::<Clockwork>();
     if clockwork.calls.iter().any(|calling| calling.call == call) {
         return;
     }
     clockwork.calls.push(Calling { call, since: Instant::now() });
-    let is_seen = clockwork.seen.is_some_and(|seen| seen.elapsed() < SEEN);
-    let sound = match call {
-        Call::Rang(_) => Some(Sound::KitchenBell),
-        Call::Reminder(_) | Call::TaskIsBack(_) | Call::ProjectIsBack(_) => Some(Sound::Alarm),
-        // It must not disturb those who left.
-        Call::StillWorking => None,
-    };
-    if let Some(sound) = sound {
-        play(sound, cx);
-        if !is_seen {
-            notice::post(Notice::info(text(call, keeper(cx).office(cx))));
-        }
+    play(Sound::Alarm, cx);
+    if !is_in_view(cx) {
+        notice::post(Notice::info(text(call, keeper(cx).office(cx))));
     }
     cx.refresh_windows();
 }
@@ -180,8 +177,6 @@ fn text(call: Call, office: &Office) -> String {
         Call::ProjectIsBack(id) => {
             tf!("office.is_back", office.project(id).map(|project| project.name.to_string()).unwrap_or_default())
         }
-        Call::Rang(stretch) => stretch_over(stretch).to_owned(),
-        Call::StillWorking => t("office.still_working").to_owned(),
     }
 }
 
@@ -198,16 +193,25 @@ pub(crate) fn announcement(cx: &App) -> Option<Announcement> {
     Some(Announcement { text: text(calling.call, keeper(cx).office(cx)), age: calling.since.elapsed() })
 }
 
-/// The user heard the call on the radio. Who does not work any more begins anew the next time.
+/// The user heard the call on the radio.
 pub(crate) fn silence(cx: &mut App) {
     let clockwork = cx.global_mut::<Clockwork>();
     if clockwork.calls.is_empty() {
         return;
     }
-    match clockwork.calls.remove(0).call {
-        Call::StillWorking => clockwork.timer.end_rounds(),
-        Call::Reminder(_) | Call::TaskIsBack(_) | Call::ProjectIsBack(_) | Call::Rang(_) => {}
-    }
+    clockwork.calls.remove(0);
+    cx.refresh_windows();
+}
+
+/// The user still works: the timer waits on for them.
+pub(crate) fn work_on(cx: &mut App) {
+    cx.global_mut::<Clockwork>().timer.is_heeded(Instant::now());
+    cx.refresh_windows();
+}
+
+/// The user does not work any more: the rounds begin anew the next time.
+pub(crate) fn stop_working(cx: &mut App) {
+    cx.global_mut::<Clockwork>().timer.end_rounds();
     cx.refresh_windows();
 }
 
@@ -280,13 +284,13 @@ fn write_down(worked: Option<Worked>, cx: &mut App) {
     }
 }
 
-/// The user does something with the timer: that answers what it called for, and its times and purpose are remembered.
+/// The user does something with the timer: that answers its ringing and its question, and its times and purpose are remembered.
 fn use_timer(cx: &mut App, f: impl FnOnce(&mut Pomodoro, Instant, Day) -> Option<Worked>) {
     let looks = looks(cx);
     let clockwork = cx.global_mut::<Clockwork>();
-    let worked = f(&mut clockwork.timer, Instant::now(), today());
-    clockwork.calls.retain(|calling| !calling.call.is_from_timer());
-    clockwork.asked = false;
+    let now = Instant::now();
+    clockwork.timer.is_heeded(now);
+    let worked = f(&mut clockwork.timer, now, today());
     clockwork._looks = looks;
     let (host, rhythm, purpose) = (clockwork.host, *clockwork.timer.rhythm(), clockwork.timer.purpose());
     write_down(worked, cx);

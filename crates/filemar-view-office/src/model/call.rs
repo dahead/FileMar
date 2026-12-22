@@ -1,8 +1,6 @@
-//! What the office tells the user by itself ([`Call`]): a reminder, something put aside that comes back on its day, a
-//! timer that rang.
+//! What the clock radio calls the user for ([`Call`]): a reminder, or something put aside that comes back on its day.
 
 use super::office::Office;
-use super::pomodoro::Stretch;
 use super::project::ProjectId;
 use super::task::TaskId;
 use super::working_hours::WorkingHours;
@@ -17,28 +15,15 @@ pub enum Call {
     /// The day has come until which the task was put aside.
     TaskIsBack(TaskId),
     ProjectIsBack(ProjectId),
-    /// The timer rang at the end of this stretch.
-    Rang(Stretch),
-    /// The timer has waited for long: does the user still work?
-    StillWorking,
 }
 
 impl Call {
-    /// Whether it is about the timer, so that using that answers it.
-    pub fn is_from_timer(self) -> bool {
-        match self {
-            Call::Rang(_) | Call::StillWorking => true,
-            Call::Reminder(_) | Call::TaskIsBack(_) | Call::ProjectIsBack(_) => false,
-        }
-    }
-
     /// Whether it still says something: what it is about is there and not done.
     pub fn is_open(self, office: &Office) -> bool {
         match self {
             Call::Reminder(task) => office.task(task).is_some_and(|task| !task.status().is_done()),
             Call::TaskIsBack(task) => office.task(task).is_some_and(|task| task.status().is_paused()),
             Call::ProjectIsBack(project) => office.project(project).is_some_and(|p| p.status.is_paused()),
-            Call::Rang(_) | Call::StillWorking => true,
         }
     }
 }

@@ -4,7 +4,7 @@
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows the tasks on
 //! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
-//! the office tells the user by itself. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
+//! the clock radio calls the user for. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
 //! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by day.
 //! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!

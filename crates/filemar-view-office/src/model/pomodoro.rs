@@ -192,6 +192,15 @@ enum Hand {
     Held { left: Duration },
 }
 
+/// Whether the timer waits for the user in the middle of the rounds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Waiting {
+    No,
+    Since(Instant),
+    /// It has waited so long that it asks whether they still work.
+    Asks,
+}
+
 /// The timer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pomodoro {
@@ -202,8 +211,9 @@ pub struct Pomodoro {
     worked: u8,
     hand: Hand,
     line: Option<Line>,
-    /// Since when it has waited for the user in the middle of the rounds.
-    waits_since: Option<Instant>,
+    waiting: Waiting,
+    /// The stretch at whose end it rang, until the user does something with it.
+    rang: Option<Stretch>,
 }
 
 impl Pomodoro {
@@ -211,7 +221,16 @@ impl Pomodoro {
     const PATIENCE: Duration = Duration::from_secs(30 * 60);
 
     pub fn new(rhythm: Rhythm, purpose: Purpose) -> Pomodoro {
-        Pomodoro { rhythm, purpose, stretch: Stretch::Work, worked: 0, hand: Hand::Set, line: None, waits_since: None }
+        Pomodoro {
+            rhythm,
+            purpose,
+            stretch: Stretch::Work,
+            worked: 0,
+            hand: Hand::Set,
+            line: None,
+            waiting: Waiting::No,
+            rang: None,
+        }
     }
 
     /// Other lengths count from the next stretch on.
@@ -266,7 +285,7 @@ impl Pomodoro {
         let Hand::Running { .. } = self.hand else { return None };
         let unwritten = self.unwritten(now);
         self.hand = Hand::Held { left: self.left(now) };
-        self.waits_since = Some(now);
+        self.waiting = Waiting::Since(now);
         let ((project, time), line) = (unwritten?, self.line?);
         Some(Worked { project, entry: line.entry, day: line.day, time })
     }
@@ -275,7 +294,7 @@ impl Pomodoro {
     fn settle(&mut self, now: Instant) -> Option<Worked> {
         let worked = self.hold(now);
         self.hand = Hand::Running { since: now, left: self.left(now) };
-        self.waits_since = None;
+        self.waiting = Waiting::No;
         worked
     }
 
@@ -290,7 +309,7 @@ impl Pomodoro {
     fn run(&mut self, now: Instant, today: Day) {
         self.line.get_or_insert_with(|| Line { entry: TimeEntryId::new(), day: today });
         self.hand = Hand::Running { since: now, left: self.left(now) };
-        self.waits_since = None;
+        self.waiting = Waiting::No;
     }
 
     /// A press starts it, interrupts it and lets it go on.
@@ -396,18 +415,44 @@ impl Pomodoro {
             }
         };
         self.set(next);
+        self.rang = Some(ended);
         Some((ended, worked))
     }
 
-    /// Whether it has waited so long that the user is asked if they still work.
-    pub fn wonders(&self, now: Instant) -> bool {
-        self.waits_since.is_some_and(|since| now.saturating_duration_since(since) >= Self::PATIENCE)
+    /// The stretch at whose end it rang, until the user does something with it.
+    pub fn rang(&self) -> Option<Stretch> {
+        self.rang
+    }
+
+    /// The user is there: they know that it rang, and it waits anew from now on.
+    pub fn is_heeded(&mut self, now: Instant) {
+        self.rang = None;
+        self.waiting = match self.waiting {
+            Waiting::No => Waiting::No,
+            Waiting::Since(_) | Waiting::Asks => Waiting::Since(now),
+        };
+    }
+
+    /// Asks whether the user still works if it has waited for long; returns whether it does so from now on.
+    pub fn wonder(&mut self, now: Instant) -> bool {
+        let Waiting::Since(since) = self.waiting else { return false };
+        let is_long = now.saturating_duration_since(since) >= Self::PATIENCE;
+        if is_long {
+            self.waiting = Waiting::Asks;
+        }
+        is_long
+    }
+
+    /// Whether it asks if the user still works.
+    pub fn asks(&self) -> bool {
+        self.waiting == Waiting::Asks
     }
 
     /// The user does something else: the rounds start anew with their next work.
     pub fn end_rounds(&mut self) {
         self.set(Stretch::Work);
         self.worked = 0;
-        self.waits_since = None;
+        self.waiting = Waiting::No;
+        self.rang = None;
     }
 }

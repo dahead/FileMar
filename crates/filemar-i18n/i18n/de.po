@@ -3268,6 +3268,12 @@ msgstr "Wartet"
 msgid "office.still_working"
 msgstr "Noch bei der Arbeit?"
 
+msgid "office.still_working_no"
+msgstr "Nein, Schluss"
+
+msgid "office.still_working_yes"
+msgstr "Ja, noch dabei"
+
 msgid "office.stretch_long_break"
 msgstr "Lange Pause"
 

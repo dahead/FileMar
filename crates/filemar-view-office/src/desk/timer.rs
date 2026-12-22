@@ -1,14 +1,15 @@
 //! The kitchen timer: how its upper half is turned ([`Dial`]), the hand that turns it ([`Grip`]), and the card beside
-//! it that says what it runs for, on which the user, close to it, chooses that.
+//! it that says what it runs for and how long still, on which the user, close to it, chooses that.
 
 use super::Reach;
 use crate::board::held_paper;
 use crate::board::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::clockwork;
+use crate::dates::today;
 use crate::editor::parts::{Choice, button, text_button};
 use crate::keeper::keeper;
 use crate::model::{Office, Paging, Pomodoro, Purpose, Stretch, TimerLength};
-use crate::wording::stretch_name;
+use crate::wording::{length_text, stretch_name, stretch_over};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::geom::{V2, v2};
 use gpui::space::glam::{Affine3A, Quat, Vec3};
@@ -118,20 +119,43 @@ fn purpose_name(purpose: Purpose, office: &Office) -> String {
     project.map_or_else(|| t("office.without_project").to_owned(), |project| project.name.to_string())
 }
 
+/// The minutes and seconds the timer has left.
+fn time_left(timer: &Pomodoro) -> String {
+    const MINUTE: u64 = 60;
+    // Rounded up, so that a timer just started shows its whole time.
+    let left = timer.left(Instant::now()).as_millis().div_ceil(1000) as u64;
+    format!("{:02}:{:02}", left / MINUTE, left % MINUTE)
+}
+
+/// What the timer runs for; for a project with the time worked on it today.
+fn purpose_with_time(timer: &Pomodoro, office: &Office) -> String {
+    let name = purpose_name(timer.purpose(), office);
+    let Some(project) = timer.purpose().project().and_then(|id| office.project(id)) else { return name };
+    let unwritten = timer.unwritten(Instant::now()).map_or(Duration::ZERO, |(_, time)| time);
+    format!("{name} · {}", length_text(project.times.total_on(today()) + unwritten))
+}
+
 pub(super) fn card_element(reach: Reach, cx: &App) -> AnyElement {
     let (timer, office) = (clockwork::timer(cx), keeper(cx).office(cx));
     let ground = div().size_full().flex().flex_col().p(px(16.0)).bg(PAPER).text_color(INK);
     match reach {
         Reach::Far => {
-            let purpose = purpose_name(timer.purpose(), office);
+            let line = |text: String| div().max_w_full().truncate().text_size(px(30.0)).child(text);
+            let head = match timer.rang() {
+                Some(ended) => line(stretch_over(ended).to_owned()).text_color(RED).font_weight(FontWeight::SEMIBOLD),
+                None if timer.is_held() => {
+                    line(tf!("office.interrupted", stretch_name(timer.stretch()))).text_color(SOFT_INK)
+                }
+                None => line(stretch_name(timer.stretch()).to_owned()).text_color(SOFT_INK),
+            };
+            let left = div().text_size(px(84.0)).line_height(px(92.0)).font_weight(FontWeight::SEMIBOLD);
             ground
                 .justify_center()
                 .items_center()
-                .gap(px(8.0))
-                .child(div().text_size(px(30.0)).text_color(SOFT_INK).child(stretch_name(timer.stretch())))
-                .child(
-                    div().max_w_full().truncate().text_size(px(38.0)).font_weight(FontWeight::SEMIBOLD).child(purpose),
-                )
+                .gap(px(4.0))
+                .child(head)
+                .child(left.child(time_left(timer)))
+                .child(line(purpose_with_time(timer, office)).font_weight(FontWeight::SEMIBOLD))
                 .into_any_element()
         }
         Reach::Close => ground

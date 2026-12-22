@@ -4,11 +4,12 @@
 use super::files::Files;
 use super::suggestions::Suggestions;
 use super::{DARK, LIGHT, PALE, Visit, Wish, settings};
+use crate::clockwork;
 use crate::editor::parts::button_over;
 use crate::input::history_key;
 use crate::model::{Project, ProjectId};
 use crate::scout;
-use filemar_core::keys::KeyboardShortcut;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::{hex, hex_alpha};
@@ -162,6 +163,10 @@ impl Desktop {
         }
         let shortcut = KeyboardShortcut::of(&event.keystroke);
         let used = match shortcut {
+            Some(KeyboardShortcut { key: Key::Enter, .. }) if clockwork::timer(cx).asks() => {
+                clockwork::work_on(cx);
+                true
+            }
             Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
             _ => match self.page {
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),

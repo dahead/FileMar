@@ -1,9 +1,11 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], what
-//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. What the user asks for
+//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. When the timer has waited for long, it
+//! shows a [`question`]. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
+mod question;
 mod settings;
 mod suggestions;
 
@@ -115,11 +117,12 @@ impl Computer {
     }
 
     /// What the screen shows. While it is off it still tells that `suggestions` wait.
-    pub(crate) fn element(&self, suggestions: usize) -> AnyElement {
-        match &self.desktop {
+    pub(crate) fn element(&self, suggestions: usize, cx: &App) -> AnyElement {
+        let shown = match &self.desktop {
             Some(desktop) => desktop.clone().into_any_element(),
             None => saver(suggestions),
-        }
+        };
+        div().size_full().relative().child(shown).children(question::element(cx)).into_any_element()
     }
 }
 

@@ -3268,6 +3268,12 @@ msgstr ""
 msgid "office.still_working"
 msgstr ""
 
+msgid "office.still_working_no"
+msgstr ""
+
+msgid "office.still_working_yes"
+msgstr ""
+
 msgid "office.stretch_long_break"
 msgstr ""
 

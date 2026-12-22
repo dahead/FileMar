@@ -1,20 +1,15 @@
-//! The clock radio's display: the time in seven-segment digits, and beside it the time the timer has left and what it
-//! runs for, or what the radio calls the user for. A call blinks for a while and then stays until it is answered.
+//! The clock radio's display: the time in seven-segment digits, and below it what the radio calls the user for. A call blinks for a while and then stays until it is answered.
 
 use crate::clockwork::{self, Announcement};
-use crate::dates::today;
-use crate::keeper::keeper;
-use crate::model::{ClockTime, Stretch};
+use crate::model::ClockTime;
 use crate::print::{Ink, Print, Side};
 use crate::room::pane;
-use crate::wording::{length_text, stretch_name};
-use filemar_i18n::tf;
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::glam::{Affine3A, Vec3};
 use gpui::space::{Object, Sheet};
 use gpui::{AnyElement, App, IntoElement as _, Rgba, Styled as _, canvas};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The display's size in meters and the pixels it is laid out in.
 const SIZE: V2 = v2(0.2, 0.0694);
@@ -32,7 +27,6 @@ const BLINKS_FOR: Duration = Duration::from_secs(60);
 const RED: Rgba = hex(0xFF4A36);
 const RED_OFF: Rgba = hex(0x2A0A07);
 const AMBER: Rgba = hex(0xFFB03A);
-const AMBER_OFF: Rgba = hex(0x241503);
 const GROUND: Rgba = hex(0x0D0403);
 const LIT_GROUND: Rgba = hex(0x4A0D08);
 
@@ -71,38 +65,14 @@ fn print(cx: &App) -> Print {
         call.as_ref().is_some_and(|call| blinks(call) && (call.age.as_millis() / BLINK.as_millis()).is_multiple_of(2));
     print.fill(Rect::from_min_size(V2::ZERO, SIZE), if lit { LIT_GROUND } else { GROUND });
     let time = ClockTime::now().to_string();
-    let timer = clockwork::timer(cx);
-    let runs = timer.is_running() || timer.is_held();
-    if call.is_none() && !runs {
+    let Some(call) = call else {
         digits(&mut print, &time, v2(LEFT + 90.0, 45.0), 160.0, RED, RED_OFF);
         return print;
-    }
-    digits(&mut print, &time, v2(LEFT, 26.0), 118.0, RED, RED_OFF);
-    if runs {
-        const MINUTE: u64 = 60;
-        // Rounded up, so that a timer just started shows its whole time.
-        let left = timer.left(Instant::now()).as_millis().div_ceil(1000) as u64;
-        let left = format!("{:02}:{:02}", left / MINUTE, left % MINUTE);
-        digits(&mut print, &left, v2(440.0, 56.0), 62.0, AMBER, AMBER_OFF);
-    }
-    let line = call.map_or_else(|| purpose_text(cx), |call| call.text);
-    let ink = Ink::printed(meters(v2(36.0, 0.0)).x, AMBER);
-    print.words(line, meters(v2(LEFT, 214.0)), Side::Start, ink, meters(v2(LINE, 0.0)).x);
-    print
-}
-
-/// What the timer runs for; for a project with the time worked on it today.
-fn purpose_text(cx: &App) -> String {
-    let timer = clockwork::timer(cx);
-    let project = timer.purpose().project().filter(|_| timer.stretch() == Stretch::Work);
-    let text = match project.and_then(|id| keeper(cx).office(cx).project(id)) {
-        Some(project) => {
-            let unwritten = timer.unwritten(Instant::now()).map_or(Duration::ZERO, |(_, time)| time);
-            format!("{} · {}", project.name, length_text(project.times.total_on(today()) + unwritten))
-        }
-        None => stretch_name(timer.stretch()).to_owned(),
     };
-    if timer.is_held() { tf!("office.interrupted", text) } else { text }
+    digits(&mut print, &time, v2(LEFT, 26.0), 118.0, RED, RED_OFF);
+    let ink = Ink::printed(meters(v2(36.0, 0.0)).x, AMBER);
+    print.words(call.text, meters(v2(LEFT, 214.0)), Side::Start, ink, meters(v2(LINE, 0.0)).x);
+    print
 }
 
 /// Draws `text` of digits and colons, `height` pixels high from `at` on.

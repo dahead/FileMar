@@ -81,7 +81,7 @@ impl ViewPaint for OfficeView {
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
         let mut view =
-            space_view(space, camera).pace(pace).size_full().sheet(screen, self.computer.element(suggestions));
+            space_view(space, camera).pace(pace).size_full().sheet(screen, self.computer.element(suggestions, cx));
         let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
         for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
