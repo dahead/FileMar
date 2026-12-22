@@ -238,7 +238,7 @@ end up on the wrong item.
 
 Wished for on 2026-12-22: the small "OS" on the office's PC gets a dark mode.
 
-- Open: whether it follows filemar's theme or has a setting of its own (which would then be in filemar's settings).
+- Decided on 2026-12-22: there is no switch for it. It comes on by itself when it is dark and no light is on.
 
 ## 51. Office: remove the settings from the PC
 
@@ -253,7 +253,7 @@ suggestions, calendar, sounds and so on) are only in filemar's own settings.
 Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.
 
 - Open: whether this means the notes on a task's sheet, the sticky notes or both. So far a task holds no files, only
-  its project does.
+  its project does. To be settled after point 64, because it depends on how projects look.
 
 ## 53. Bug: office, a new project without a date is nowhere in the calendar
 
@@ -319,6 +319,8 @@ Wished for on 2026-12-22: the monitor leaves the screen saver not only on a clic
 Reported on 2026-12-22: the project's board is bad, illogical, unintuitive and wastes space. In the user's picture the
 sheets for the project, its files and its time are squeezed to the edges, while the six status headings (no status,
 planned, in progress, waiting, paused, done) stand over a huge empty area of cork.
+
+- To be settled first, before points 52, 67 and 68 (decided on 2026-12-22): how a project looks.
 
 ## 65. Bug: office, sticky notes on the project board cannot be moved
 
