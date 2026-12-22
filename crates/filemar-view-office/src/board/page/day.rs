@@ -2,12 +2,11 @@
 //! day and what is due.
 
 use super::{
-    CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, TimeAxis, Timing, WorkEnd, WorkLine, Zone,
-    due_names,
+    CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, TimeAxis, Timing, WorkLine, Zone, due_names,
 };
 use crate::board::paper::{INK, LINE, RED, SOFT_INK, frame_color};
 use crate::dates::long_day;
-use crate::model::{ClockTime, ProjectId, Task, TimeSlot, WorkDay};
+use crate::model::{ClockTime, ProjectId, Task, TimeSlot, WorkDay, WorkEnd};
 use crate::print::{Ink, Passage, Side};
 use filemar_fs::day::Day;
 use filemar_i18n::{t, tf};
@@ -124,7 +123,7 @@ fn hours(laid: &mut CalendarPage, day: Day, work: WorkDay, axis: TimeAxis, conte
         }
     }
     if let WorkDay::Working(slot) = work {
-        for (end, minutes) in [(WorkEnd::Start, slot.start().minutes()), (WorkEnd::Stop, slot.end_minutes())] {
+        for (end, minutes) in [WorkEnd::Start, WorkEnd::Stop].map(|end| (end, end.minutes(slot))) {
             let y = axis.y(minutes);
             print.line(v2(LEFT, y), v2(SIDE, y), 0.003, HANDLE);
             print.fill(Rect::from_min_size(v2(SIDE - 0.075, y - 0.008), v2(0.05, 0.016)), HANDLE);

@@ -1,7 +1,7 @@
 //! The user in the office ([`Viewer`]): they stand at one of a few places ([`Stand`]), walk on from there with the
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
-use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL};
+use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
 use gpui::space::glam::{Affine3A, Vec2, Vec3};
@@ -43,6 +43,8 @@ pub(crate) enum Stand {
     Overview,
     /// Close to the pinboard.
     Pinboard,
+    /// In front of the computer, with the calendar still in view beside it.
+    Computer,
     /// Bent over the desk.
     Desk,
     /// Looking under the desk.
@@ -58,11 +60,11 @@ impl Stand {
     fn turned(self, turn: Turn) -> Option<Stand> {
         use Stand::*;
         match (self, turn) {
-            (Overview | Desk | UnderDesk, Turn::Left) => Some(Window),
+            (Overview | Computer | Desk | UnderDesk, Turn::Left) => Some(Window),
             (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
-            (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
+            (Computer, Turn::Right | Turn::Up) | (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
             (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
-            (Overview | Pinboard | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
+            (Overview | Pinboard | Computer | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
             (Desk, Turn::Down) => Some(UnderDesk),
             (Overview | Window | Door, Turn::Up) | (UnderDesk, Turn::Down) => None,
             (Window, Turn::Left) | (Door, Turn::Right) => None,
@@ -90,6 +92,25 @@ impl Stand {
                 let away = fitting.max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9);
                 let x = ((width - away * across) / 2.0).max(0.0) * head.x;
                 pose([x + head.x * 0.12, EYE - head.y * 0.06, away], [x + head.x * 0.04, EYE, 0.0])
+            }
+            Stand::Computer => {
+                /// The part of the picture's width and height the screen takes, and how far it stays from the edge
+                /// (radians). A narrow picture shows nothing but the screen.
+                const PART: V2 = v2(0.46, 0.8);
+                const NARROW_PART: f32 = 0.94;
+                const EDGE: f32 = 0.035;
+                const FAR: f32 = 2.0;
+                let narrow = aspect < NARROW;
+                let part = if narrow { NARROW_PART } else { PART.x };
+                let away = (SCREEN_SIZE.x / part / across).max(SCREEN_SIZE.y / PART.y / seen);
+                let front = screen_front();
+                let (aside, up) = match narrow {
+                    true => (0.0, -0.1),
+                    false => ((across / 2.0).atan() - (SCREEN_SIZE.x / 2.0 / away).atan() - EDGE, 0.06),
+                };
+                let turned = (-front.x).atan2(front.z) + aside;
+                let eye = screen_middle() + front * away + Vec3::Y * 0.09;
+                Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
             Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
             Stand::UnderDesk => pose([-0.2 + head.x * 0.1, 1.12, 2.65], [-0.2 + head.x * 0.25, 0.42, 0.4]),

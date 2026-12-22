@@ -7,8 +7,10 @@
 
 use crate::OfficeView;
 use crate::board::{BoardUse, Dropped, Pinned};
+use crate::computer::{Power, Visit};
+use crate::disk::disk;
 use crate::keeper::keeper;
-use crate::model::{CalendarSheet, Paging};
+use crate::model::{CalendarSheet, Paging, Stepped};
 use crate::paint::{aspect, gait, in_picture};
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
@@ -131,8 +133,11 @@ impl ViewKeys for OfficeView {
             }
             return KeyUse::Unused;
         }
+        if self.computer.has_keys(window, cx) {
+            return KeyUse::Unused;
+        }
         let used = match KeyboardShortcut::of(&e.keystroke) {
-            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, cx),
+            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
             _ => self.typed(e, cx) || self.plain_key(vcx, e, cx),
         };
         if used {
@@ -146,12 +151,16 @@ impl ViewKeys for OfficeView {
 
 /// Ctrl+Z takes back what was done to the office, Ctrl+Y and Ctrl+Shift+Z do it again. The keys are the office's also
 /// when there is nothing to take back: the file operations they belong to elsewhere are not to be seen here.
-fn history_key(shortcut: KeyboardShortcut, cx: &mut App) -> bool {
+pub(crate) fn history_key(shortcut: KeyboardShortcut, window: &mut Window, cx: &mut App) -> bool {
     let Modifiers { ctrl: true, alt: false, shift } = shortcut.modifiers else { return false };
-    match (shortcut.key, shift) {
-        (Key::Z, false) => _ = keeper(cx).undo(cx),
-        (Key::Z, true) | (Key::Y, false) => _ = keeper(cx).redo(cx),
+    let stepped = match (shortcut.key, shift) {
+        (Key::Z, false) => keeper(cx).undo(cx),
+        (Key::Z, true) | (Key::Y, false) => keeper(cx).redo(cx),
         _ => return false,
+    };
+    match stepped {
+        Some(Stepped::Renaming(renaming)) => disk(cx).rename(renaming, window, cx),
+        Some(Stepped::Office) | None => {}
     }
     true
 }
@@ -173,6 +182,10 @@ impl Clicks {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Use {
     Lamp,
+    /// Goes to the computer, switched on.
+    Computer,
+    /// Switches the computer on or off.
+    Tower,
     Go(Stand),
     Board(BoardUse),
 }
@@ -190,6 +203,11 @@ impl OfficeView {
         };
         match self.room.thing_at(sight)? {
             Thing::LightSwitch => Some(Use::Lamp),
+            Thing::Computer => {
+                let is_there = self.viewer.stand() == Stand::Computer && self.computer.power() == Power::On;
+                (!is_there).then_some(Use::Computer)
+            }
+            Thing::Tower => Some(Use::Tower),
             Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
             Thing::Window => Some(Use::Go(Stand::Window)),
             Thing::Pinboard => {
@@ -212,6 +230,11 @@ impl OfficeView {
         self.free_click = if is_free { self.board.free_place(sight) } else { None };
         match found {
             Some(Use::Lamp) => self.room.switch_lamp(),
+            Some(Use::Computer) => self.to_visit = Some(Visit::Look),
+            Some(Use::Tower) => match self.computer.power() {
+                Power::On => self.computer.switch_off(),
+                Power::Off => self.to_visit = Some(Visit::Look),
+            },
             Some(Use::Go(stand)) => self.viewer.go(stand),
             Some(Use::Board(board_use)) => self.use_board(vcx, board_use, cx),
             // A click beside everything leads back, one on the free paper right before the eyes does not.
@@ -228,6 +251,8 @@ impl OfficeView {
             BoardUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
             BoardUse::Open(to_open) => self.to_open = Some(to_open),
             BoardUse::ShowProject(project) => self.board.show_project(project),
+            BoardUse::ShowFiles(project, None) => self.to_visit = Some(Visit::Project(project)),
+            BoardUse::ShowFiles(project, Some(file)) => self.to_visit = Some(Visit::File(project, file)),
             BoardUse::NewProject => self.to_open = Some(self.board.new_project(cx)),
             BoardUse::LookFor(tag) => self.board.search_mut().switch_pin(tag),
         }

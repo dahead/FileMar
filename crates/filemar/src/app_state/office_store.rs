@@ -10,7 +10,7 @@ use filemar_fs::path::{ItemPath, LocalPath, PathCase};
 use filemar_fs::rename::Rename;
 use filemar_fs::transfer::Move;
 use filemar_view_office::keeper::{OfficeKeeper, set_keeper};
-use filemar_view_office::model::{ChangeId, History, Office};
+use filemar_view_office::model::{ChangeId, History, Office, Presence, ProjectId, Renaming, Stepped};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::{Path, PathBuf};
@@ -25,6 +25,8 @@ pub(crate) struct OfficeStore {
     history: History,
     /// Goes up with every change of the office.
     version: u64,
+    /// What the user deletes for good from the office, until the operation ended.
+    deleting: Vec<ItemPath>,
 }
 
 impl Global for OfficeStore {}
@@ -35,7 +37,7 @@ impl OfficeStore {
         let (news, mut heard) = futures::channel::mpsc::unbounded();
         let office = SharedRecord::new(Office::default(), Office::default(), dir, case, news);
         office.look();
-        cx.set_global(Self { office, history: History::default(), version: 0 });
+        cx.set_global(Self { office, history: History::default(), version: 0, deleting: Vec::new() });
         set_keeper(&KEEPER, cx);
         cx.spawn(async move |cx| {
             while let Some(news) = heard.next().await {
@@ -92,6 +94,37 @@ impl OfficeStore {
         }
     }
 
+    /// The office renamed one of its files: the projects follow, and the history gets the way back.
+    pub(crate) fn renamed(renaming: &Renaming, cx: &mut App) {
+        if let Some(to) = renaming.renamed() {
+            Self::follow(&[Move { from: renaming.item.clone(), to }], cx);
+        }
+        cx.update_global::<Self, _>(|s, _| s.history.renamed(renaming));
+    }
+
+    /// The user deletes `items` for good from the office: once they are gone the projects let go of them.
+    pub(crate) fn deletes(items: &[ItemPath], cx: &mut App) {
+        cx.update_global::<Self, _>(|s, _| s.deleting.extend_from_slice(items));
+    }
+
+    /// An operation deleted the items at `paths`. Those deleted from elsewhere stay with their projects as missing.
+    pub(crate) fn deleted(paths: &[PathBuf], cx: &mut App) {
+        let case = filemar_platform::current().path_case();
+        let gone: Vec<ItemPath> = paths.iter().filter_map(|path| crate::archive::item_path(path)).collect();
+        let forgot = cx.update_global::<Self, _>(|s, _| {
+            let is_gone = |item: &mut ItemPath| gone.iter().any(|path| path.same(item, case));
+            let ours: Vec<ItemPath> = s.deleting.extract_if(.., is_gone).collect();
+            if ours.is_empty() {
+                return false;
+            }
+            s.history.forget(&ours, case);
+            s.office.get_mut().forget(&ours, case)
+        });
+        if forgot {
+            Self::changed_here(cx);
+        }
+    }
+
     /// The office is another one now: the windows that show it follow.
     fn changed(cx: &mut App) {
         cx.update_global::<Self, _>(|s, _| s.version += 1);
@@ -110,11 +143,11 @@ impl OfficeStore {
         }
     }
 
-    /// Goes one step through the history with `step`; returns whether there was one.
-    fn step(step: fn(&mut History, &mut Office, PathCase) -> bool, cx: &mut App) -> bool {
+    /// Goes one step through the history with `step`; `None` where there is none.
+    fn step(step: fn(&mut History, &mut Office, PathCase) -> Option<Stepped>, cx: &mut App) -> Option<Stepped> {
         let case = filemar_platform::current().path_case();
         let stepped = cx.update_global::<Self, _>(|s, _| step(&mut s.history, s.office.get_mut(), case));
-        if stepped {
+        if stepped == Some(Stepped::Office) {
             Self::changed_here(cx);
         }
         stepped
@@ -153,11 +186,18 @@ impl OfficeKeeper for StoreKeeper {
         }
     }
 
-    fn undo(&self, cx: &mut App) -> bool {
+    fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App) {
+        let case = filemar_platform::current().path_case();
+        if cx.update_global::<OfficeStore, _>(|s, _| s.office.get_mut().saw(project, seen, case)) {
+            OfficeStore::changed_here(cx);
+        }
+    }
+
+    fn undo(&self, cx: &mut App) -> Option<Stepped> {
         OfficeStore::step(History::undo, cx)
     }
 
-    fn redo(&self, cx: &mut App) -> bool {
+    fn redo(&self, cx: &mut App) -> Option<Stepped> {
         OfficeStore::step(History::redo, cx)
     }
 }

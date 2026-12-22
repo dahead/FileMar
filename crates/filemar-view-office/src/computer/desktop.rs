@@ -1,0 +1,231 @@
+//! What the switched-on computer shows ([`Desktop`]): after a short start a window with the files or the settings, and
+//! below it the bar to change between them and to switch off. Left alone for a while it switches itself off.
+
+use super::files::Files;
+use super::{DARK, LIGHT, PALE, Visit, Wish, settings};
+use crate::editor::parts::button_over;
+use crate::input::history_key;
+use filemar_core::keys::KeyboardShortcut;
+use filemar_i18n::{t, tr_mark};
+use filemar_ui_base::anim::Motion;
+use filemar_ui_base::color::{hex, hex_alpha};
+use filemar_ui_base::keys::Pressed as _;
+use filemar_view::view_host::ViewHost;
+use gpui::{
+    App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement as _, Render, Rgba, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
+    div, px,
+};
+use std::time::{Duration, Instant};
+
+/// How long it takes to start.
+const START: Duration = Duration::from_millis(1150);
+/// How long it stays on without being used.
+const REST: Duration = Duration::from_secs(180);
+
+/// The ground of a button of the bar under the pointer.
+const HOVER: Rgba = hex_alpha(0xFFFFFF, 0.12);
+
+const ESCAPE: &str = "escape";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+    Files,
+    Settings,
+}
+
+impl Page {
+    const ALL: [Page; 2] = [Page::Files, Page::Settings];
+
+    fn label(self) -> &'static str {
+        t(match self {
+            Page::Files => tr_mark!("office.pc_files"),
+            Page::Settings => tr_mark!("office.pc_settings"),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage {
+    Starting,
+    Ready,
+}
+
+pub(super) struct Desktop {
+    host: &'static dyn ViewHost,
+    focus: FocusHandle,
+    stage: Stage,
+    page: Page,
+    files: Entity<Files>,
+    wishes: Vec<Wish>,
+    /// When the user last did something here.
+    used: Instant,
+    _files_wish: Subscription,
+}
+
+impl Desktop {
+    pub(super) fn new(
+        host: &'static dyn ViewHost,
+        motion: Motion,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Desktop {
+        let focus = cx.focus_handle();
+        let files = cx.new(|cx| Files::new(host, focus.clone(), cx));
+        let files_wish = cx
+            .subscribe_in(&files, window, |this: &mut Self, _, wish: &Wish, window, _| this.ask(wish.clone(), window));
+        let stage = if motion.transitions_off() { Stage::Ready } else { Stage::Starting };
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(START).await;
+            let _ = this.update(cx, |this, cx| {
+                this.stage = Stage::Ready;
+                cx.notify();
+            });
+            while let Ok(rest) = this.update(cx, |this, _| REST.saturating_sub(this.used.elapsed())) {
+                if rest.is_zero() {
+                    let _ = this.update_in(cx, |this, window, _| this.ask(Wish::SwitchOff, window));
+                    break;
+                }
+                cx.background_executor().timer(rest).await;
+            }
+        })
+        .detach();
+        Desktop {
+            host,
+            focus,
+            stage,
+            page: Page::Files,
+            files,
+            wishes: Vec::new(),
+            used: Instant::now(),
+            _files_wish: files_wish,
+        }
+    }
+
+    pub(super) fn visit(&mut self, visit: Visit, window: &mut Window, cx: &mut Context<Self>) {
+        self.used = Instant::now();
+        window.focus(&self.focus, cx);
+        match visit {
+            Visit::Look => {}
+            Visit::Project(_) | Visit::File(..) => self.page = Page::Files,
+        }
+        self.files.update(cx, |files, cx| files.visit(visit, cx));
+        cx.notify();
+    }
+
+    pub(super) fn has_keys(&self, window: &Window, cx: &App) -> bool {
+        self.focus.contains_focused(window, cx)
+    }
+
+    pub(super) fn has_wishes(&self) -> bool {
+        !self.wishes.is_empty()
+    }
+
+    pub(super) fn take_wishes(&mut self) -> Vec<Wish> {
+        std::mem::take(&mut self.wishes)
+    }
+
+    fn ask(&mut self, wish: Wish, window: &mut Window) {
+        self.wishes.push(wish);
+        window.refresh();
+    }
+
+    /// The keys of the computer itself; a field that is written in has its own.
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.used = Instant::now();
+        if !self.focus.is_focused(window) {
+            return;
+        }
+        let shortcut = KeyboardShortcut::of(&event.keystroke);
+        let used = match shortcut {
+            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
+            _ => match self.page {
+                Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),
+                Page::Settings => false,
+            },
+        };
+        if !used && event.keystroke.key == ESCAPE {
+            self.ask(Wish::Leave, window);
+        } else if !used {
+            return;
+        }
+        cx.stop_propagation();
+    }
+
+    fn bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let pages = Page::ALL.into_iter().enumerate().map(|(index, page)| {
+            let show = cx.listener(move |this: &mut Self, _, _, cx| {
+                this.page = page;
+                cx.notify();
+            });
+            let ground = hex_alpha(0xFFFFFF, if self.page == page { 0.2 } else { 0.0 });
+            button_over(("page", index), HOVER, show).px(px(14.0)).h(px(28.0)).bg(ground).child(page.label())
+        });
+        let off = cx.listener(|this: &mut Self, _, window, cx| {
+            // The click is not one that leads closer.
+            cx.stop_propagation();
+            this.ask(Wish::SwitchOff, window);
+        });
+        let off = button_over("switch-off", HOVER, off).px(px(14.0)).h(px(28.0)).child(t("office.pc_switch_off"));
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(6.0))
+            .h(px(36.0))
+            .text_color(LIGHT)
+            .children(pages)
+            .child(div().flex_1())
+            .child(off)
+    }
+}
+
+impl Render for Desktop {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let screen = div()
+            .id("computer")
+            .size_full()
+            .occlude()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if !this.has_keys(window, cx) {
+                        window.focus(&this.focus, cx);
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, _, _, _| this.used = Instant::now()))
+            .on_click(cx.listener(|this, _, window, _| this.ask(Wish::Approach, window)))
+            .flex()
+            .flex_col()
+            .bg(DARK)
+            .text_size(px(13.5));
+        if self.stage == Stage::Starting {
+            return screen
+                .items_center()
+                .justify_center()
+                .gap(px(6.0))
+                .text_color(PALE)
+                .child(div().text_size(px(26.0)).text_color(LIGHT).child("filemar OS"))
+                .child(t("office.pc_starting"));
+        }
+        let page = match self.page {
+            Page::Files => self.files.clone().into_any_element(),
+            Page::Settings => settings::page(self.host, cx).into_any_element(),
+        };
+        let page = div()
+            .flex_1()
+            .min_h_0()
+            .m(px(6.0))
+            .mb_0()
+            .rounded(px(6.0))
+            .overflow_hidden()
+            .bg(hex(0xF6F6F4))
+            .text_color(hex(0x23262B))
+            .child(page);
+        screen.child(page).child(self.bar(cx))
+    }
+}

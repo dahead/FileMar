@@ -6,10 +6,13 @@
 //! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
-//! a [`print`]. The app keeps the office for all windows ([`keeper`]).
+//! a [`print`]. The [`computer`] on the desk manages the projects' files. The app keeps the office for all windows
+//! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
+mod computer;
 mod dates;
+pub mod disk;
 mod editor;
 mod input;
 pub mod keeper;
@@ -73,6 +76,12 @@ struct OfficeView {
     board: board::Pinboard,
     /// The free place on the board the last click hit: a second one makes a task there.
     free_click: Option<filemar_ui_base::geom::V2>,
+    /// The computer on the desk.
+    computer: computer::Computer,
+    /// What the user goes to it for with the next frame.
+    to_visit: Option<computer::Visit>,
+    /// The project whose files were last looked for, while its board hangs there.
+    looked_for: Option<model::ProjectId>,
     /// The sheet the user writes on.
     editor: Option<editor::Editor>,
     /// The sheet that is taken from the board with the next frame.

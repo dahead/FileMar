@@ -20,7 +20,7 @@ const CHOSEN: Rgba = hex_alpha(0x000000, 0.13);
 
 /// A small drawing that stands for something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Symbol {
+pub(crate) enum Symbol {
     Status(Status),
     Day,
     Time,
@@ -114,7 +114,7 @@ impl Symbol {
         }
     }
 
-    pub(super) fn element(self, color: Rgba) -> impl IntoElement {
+    pub(crate) fn element(self, color: Rgba) -> impl IntoElement {
         const SIZE: f32 = 20.0;
         icon(SIZE, color, move |p| self.draw(p))
     }
@@ -122,24 +122,24 @@ impl Symbol {
 
 /// Whether what a button stands for is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Choice {
+pub(crate) enum Choice {
     Chosen,
     Open,
 }
 
 impl Choice {
-    pub(super) fn of(chosen: bool) -> Choice {
+    pub(crate) fn of(chosen: bool) -> Choice {
         if chosen { Choice::Chosen } else { Choice::Open }
     }
 }
 
-/// A piece of the paper that can be clicked.
-pub(super) fn button(
+/// Something that can be clicked, on a ground that changes to `hover` under the pointer.
+pub(crate) fn button_over(
     id: impl Into<ElementId>,
-    choice: Choice,
+    hover: Rgba,
     click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let button = div()
+    div()
         .id(id)
         .flex()
         .flex_none()
@@ -147,8 +147,17 @@ pub(super) fn button(
         .justify_center()
         .rounded(px(4.0))
         .cursor_pointer()
-        .hover(|style| style.bg(HOVER))
-        .on_click(click);
+        .hover(move |style| style.bg(hover))
+        .on_click(click)
+}
+
+/// A piece of the paper that can be clicked.
+pub(crate) fn button(
+    id: impl Into<ElementId>,
+    choice: Choice,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let button = button_over(id, HOVER, click);
     match choice {
         Choice::Chosen => button.bg(CHOSEN),
         Choice::Open => button,
@@ -156,7 +165,7 @@ pub(super) fn button(
 }
 
 /// A button with a text, and a symbol before it.
-pub(super) fn text_button(
+pub(crate) fn text_button(
     id: impl Into<ElementId>,
     symbol: Option<Symbol>,
     text: impl Into<SharedString>,
@@ -172,26 +181,26 @@ pub(super) fn text_button(
 }
 
 /// What picking a day does; `None` is no day.
-pub(super) type PickDay = Rc<dyn Fn(Option<Day>, &mut Window, &mut App)>;
+pub(crate) type PickDay = Rc<dyn Fn(Option<Day>, &mut Window, &mut App)>;
 
 /// What showing another month does; the day is one of it.
-pub(super) type TurnMonth = Rc<dyn Fn(Day, &mut Window, &mut App)>;
+pub(crate) type TurnMonth = Rc<dyn Fn(Day, &mut Window, &mut App)>;
 
 /// A month to pick a day from.
-pub(super) struct MonthPicker<'a> {
+pub(crate) struct MonthPicker<'a> {
     /// A day of the shown month.
-    pub(super) month: Day,
-    pub(super) picked: Option<Day>,
-    pub(super) hours: &'a WorkingHours,
+    pub(crate) month: Day,
+    pub(crate) picked: Option<Day>,
+    pub(crate) hours: &'a WorkingHours,
     /// The button for no day.
-    pub(super) none: SharedString,
-    pub(super) pick: PickDay,
+    pub(crate) none: SharedString,
+    pub(crate) pick: PickDay,
     /// Shows the month with this day.
-    pub(super) turn: TurnMonth,
+    pub(crate) turn: TurnMonth,
 }
 
 impl MonthPicker<'_> {
-    pub(super) fn element(self) -> impl IntoElement {
+    pub(crate) fn element(self) -> impl IntoElement {
         const CELL: f32 = 24.0;
         let days = self.month.month();
         let first = self.hours.week_of(days.first()).first();

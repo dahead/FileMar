@@ -1,0 +1,136 @@
+//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`] and
+//! the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. What the user asks for
+//! on the screen and what is not up to the computer reaches the view as a [`Wish`].
+
+mod desktop;
+mod files;
+mod settings;
+
+use crate::model::{ClockTime, ProjectId};
+use desktop::Desktop;
+use filemar_fs::path::{ItemPath, Place};
+use filemar_ui_base::anim::Motion;
+use filemar_ui_base::color::hex;
+use filemar_ui_base::geom::{V2, v2};
+use filemar_view::view_host::ViewHost;
+use gpui::space::Sheet;
+use gpui::{
+    AnyElement, App, AppContext as _, Entity, FontWeight, IntoElement as _, ParentElement as _, Rgba, Styled as _,
+    Window, div, px, relative, size,
+};
+
+/// The size the screen is laid out in, in pixels.
+const SIZE: V2 = v2(800.0, 457.0);
+
+const DARK: Rgba = hex(0x14171C);
+const PALE: Rgba = hex(0x8A93A0);
+const LIGHT: Rgba = hex(0xE8EBEF);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Power {
+    On,
+    Off,
+}
+
+/// What the user comes to the computer for.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Visit {
+    /// Nothing special: it shows what it showed last, or the files of a project.
+    Look,
+    /// The files of a project.
+    Project(ProjectId),
+    /// One of them.
+    File(ProjectId, ItemPath),
+}
+
+/// What the user wants that the view has to do.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Wish {
+    /// They clicked the screen from afar.
+    Approach,
+    Leave,
+    SwitchOff,
+    /// Open these files with their programs.
+    OpenFiles(Vec<ItemPath>),
+    /// Show this folder in filemar itself.
+    OpenPlace(Place),
+}
+
+#[derive(Default)]
+pub(crate) struct Computer {
+    /// Made with the first frame.
+    screen: Option<Sheet>,
+    /// `None` while it is off.
+    desktop: Option<Entity<Desktop>>,
+}
+
+impl Computer {
+    pub(crate) fn power(&self) -> Power {
+        if self.desktop.is_some() { Power::On } else { Power::Off }
+    }
+
+    /// The sheet on its screen.
+    pub(crate) fn screen(&mut self) -> Sheet {
+        *self.screen.get_or_insert_with(|| Sheet::new(size(px(SIZE.x), px(SIZE.y))).expect("the screen has an area"))
+    }
+
+    /// Shows what the user comes for, switched on if it is off, and takes the keys.
+    pub(crate) fn visit(
+        &mut self,
+        visit: Visit,
+        host: &'static dyn ViewHost,
+        motion: Motion,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let desktop = self.desktop.get_or_insert_with(|| cx.new(|cx| Desktop::new(host, motion, window, cx)));
+        desktop.update(cx, |desktop, cx| desktop.visit(visit, window, cx));
+    }
+
+    pub(crate) fn switch_off(&mut self) {
+        self.desktop = None;
+    }
+
+    /// Whether the keys go to it.
+    pub(crate) fn has_keys(&self, window: &Window, cx: &App) -> bool {
+        self.desktop.as_ref().is_some_and(|desktop| desktop.read(cx).has_keys(window, cx))
+    }
+
+    /// What the user wants since the last call.
+    pub(crate) fn take_wishes(&self, cx: &mut App) -> Vec<Wish> {
+        match &self.desktop {
+            // Asked with every frame: a look first, so that nothing counts as changed.
+            Some(desktop) if desktop.read(cx).has_wishes() => desktop.update(cx, |desktop, _| desktop.take_wishes()),
+            Some(_) | None => Vec::new(),
+        }
+    }
+
+    /// What the screen shows.
+    pub(crate) fn element(&self) -> AnyElement {
+        match &self.desktop {
+            Some(desktop) => desktop.clone().into_any_element(),
+            None => saver(),
+        }
+    }
+}
+
+/// The dark screen with the program's name, which has another place each time the light outside changes.
+fn saver() -> AnyElement {
+    /// How far the name goes from one time to the next, as parts of the way across and down.
+    const STRIDE: V2 = v2(0.37, 0.23);
+    const ACROSS: f32 = 0.7;
+    const DOWN: f32 = 0.85;
+    const MINUTES_PER_STEP: u16 = 5;
+    let step = f32::from(ClockTime::shown_now().minutes() / MINUTES_PER_STEP);
+    // There and back again.
+    let along = |stride: f32| 1.0 - ((step * stride).rem_euclid(2.0) - 1.0).abs();
+    let name = div()
+        .absolute()
+        .left(relative(along(STRIDE.x) * ACROSS))
+        .top(relative(along(STRIDE.y) * DOWN))
+        .text_size(px(44.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(hex(0x5D7FA8))
+        .child("filemar");
+    div().size_full().relative().bg(hex(0x07090C)).child(name).into_any_element()
+}

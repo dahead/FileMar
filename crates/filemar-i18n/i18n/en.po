@@ -2933,6 +2933,103 @@ msgstr "No end"
 msgid "office.paused_until"
 msgstr "Paused until"
 
+msgid "office.pc_calendar"
+msgstr "Calendar"
+
+msgid "office.pc_cancel"
+msgstr "Cancel"
+
+msgid "office.pc_clip"
+msgstr "Add to project"
+
+msgid "office.pc_clip_to"
+msgstr "Add to “{}”"
+
+msgid "office.pc_clipped"
+msgid_plural "office.pc_clipped"
+msgstr[0] "{} item added to the project"
+msgstr[1] "{} items added to the project"
+
+msgid "office.pc_clipped_already"
+msgstr "Already belongs to the project"
+
+msgid "office.pc_delete"
+msgstr "Delete …"
+
+msgid "office.pc_delete_for_good"
+msgid_plural "office.pc_delete_for_good"
+msgstr[0] "Delete {} item from the disk for good"
+msgstr[1] "Delete {} items from the disk for good"
+
+msgid "office.pc_empty"
+msgstr "This folder is empty."
+
+msgid "office.pc_files"
+msgstr "Files"
+
+msgid "office.pc_find_again"
+msgstr "Find again …"
+
+msgid "office.pc_folders"
+msgstr "Disk"
+
+msgid "office.pc_found"
+msgstr "This is it"
+
+msgid "office.pc_is_clipped"
+msgstr "in the project"
+
+msgid "office.pc_no"
+msgstr "No"
+
+msgid "office.pc_no_files"
+msgstr "No files yet. Open a folder of the disk on the left and add files from there."
+
+msgid "office.pc_no_project"
+msgstr "No project yet. An empty name plate below the calendar makes one."
+
+msgid "office.pc_open"
+msgstr "Open"
+
+msgid "office.pc_projects"
+msgstr "Projects"
+
+msgid "office.pc_reading"
+msgstr "Reading the folder …"
+
+msgid "office.pc_rename"
+msgstr "Rename"
+
+msgid "office.pc_settings"
+msgstr "Settings"
+
+msgid "office.pc_show_in_folder"
+msgstr "Show in folder"
+
+msgid "office.pc_starting"
+msgstr "Loading files …"
+
+msgid "office.pc_switch_off"
+msgstr "Switch off"
+
+msgid "office.pc_unlink"
+msgstr "Remove from project"
+
+msgid "office.pc_unlinked"
+msgstr "Removed from the project; the file itself stays"
+
+msgid "office.pc_up"
+msgstr "Up one folder"
+
+msgid "office.pc_where_is"
+msgstr "Where is “{}” now?"
+
+msgid "office.pc_working_time"
+msgstr "Working time"
+
+msgid "office.pc_yes"
+msgstr "Yes"
+
 msgid "office.project_name_hint"
 msgstr "What is the project called?"
 

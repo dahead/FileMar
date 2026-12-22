@@ -4,12 +4,15 @@
 
 mod light;
 mod models;
+mod screen;
 mod sky;
 
 use crate::board::{Hung, Pinned};
+use crate::computer::Power;
 use crate::model::Daylight;
-use gpui::space::{Object, Ray, Space};
+use gpui::space::{Object, Ray, Sheet, Space};
 use models::Models;
+pub(crate) use screen::{SCREEN_SIZE, screen_front, screen_middle};
 use std::sync::Arc;
 
 /// Where the left wall with the window stands.
@@ -45,6 +48,10 @@ impl Lamp {
 pub(crate) enum Thing {
     LightSwitch,
     Window,
+    /// Monitor, keyboard and mouse.
+    Computer,
+    /// The tower under the desk, which switches the computer on and off.
+    Tower,
     /// The cork and its frame.
     Pinboard,
     /// Something that hangs on it.
@@ -55,6 +62,7 @@ pub(crate) enum Thing {
 struct Scene {
     daylight: Daylight,
     lamp: Lamp,
+    power: Power,
     /// Its parts and what they belong to, the sky last.
     parts: Vec<(Object, Option<Thing>)>,
 }
@@ -78,11 +86,12 @@ pub(crate) struct Room {
 }
 
 impl Room {
-    /// The room in `daylight` with what hangs on the board.
-    pub(crate) fn space(&mut self, daylight: Daylight, hung: &Hung) -> Arc<Space> {
+    /// The room in `daylight` with what hangs on the board and the computer, whose screen shows `screen`.
+    pub(crate) fn space(&mut self, daylight: Daylight, hung: &Hung, power: Power, screen: Sheet) -> Arc<Space> {
         let lamp = *self.lamp.get_or_insert_with(|| Lamp::found_in(daylight));
-        if self.scene.as_ref().is_none_or(|scene| scene.daylight != daylight || scene.lamp != lamp) {
-            self.light(daylight, lamp);
+        if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamp, scene.power) != (daylight, lamp, power))
+        {
+            self.light(daylight, lamp, power, screen);
         }
         if let Some(furnished) = self.furnished.as_ref().filter(|furnished| furnished.hung == hung.revision) {
             return furnished.space.clone();
@@ -96,12 +105,13 @@ impl Room {
     }
 
     /// Makes the room's parts for another light.
-    fn light(&mut self, daylight: Daylight, lamp: Lamp) {
+    fn light(&mut self, daylight: Daylight, lamp: Lamp, power: Power, screen: Sheet) {
         // The sky is painted anew only for another light outside, not for the lamp.
         let sky = self.scene.take().filter(|scene| scene.daylight == daylight).and_then(|mut scene| scene.parts.pop());
-        let mut parts = Models::shipped().parts(lamp);
+        let mut parts = Models::shipped().parts(lamp, power);
+        parts.push((screen::object(screen), Some(Thing::Computer)));
         parts.push(sky.unwrap_or_else(|| (sky::outside(daylight), Some(Thing::Window))));
-        self.scene = Some(Scene { daylight, lamp, parts });
+        self.scene = Some(Scene { daylight, lamp, power, parts });
         self.furnished = None;
     }
 

@@ -2,7 +2,7 @@
 //! [`subject`]), the time worked on a project ([`times`]) or a sticky note ([`sticky`]). What is written is in the office at once; all that is written on an open sheet is taken back as one
 //! change.
 
-mod parts;
+pub(crate) mod parts;
 mod sticky;
 mod subject;
 mod times;

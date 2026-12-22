@@ -52,6 +52,11 @@ impl ProjectFile {
     pub fn presence(&self) -> Presence {
         self.presence
     }
+
+    /// Whether it is at one of `paths` or in a folder there.
+    fn is_at(&self, paths: &[ItemPath], case: PathCase) -> bool {
+        paths.iter().any(|path| self.path.same(path, case) || self.path.is_under(path, case))
+    }
 }
 
 /// A project's files in the order they were added, each path once.
@@ -88,6 +93,16 @@ impl ProjectFiles {
         }
         let mut seen = HashSet::new();
         self.0.retain(|f| seen.insert(f.path.key(case)));
+    }
+
+    /// Whether one of the files is at one of `paths` or in a folder there.
+    pub(super) fn has_any(&self, paths: &[ItemPath], case: PathCase) -> bool {
+        self.0.iter().any(|file| file.is_at(paths, case))
+    }
+
+    /// Lets go of the files at `paths` and in folders there.
+    pub(super) fn forget(&mut self, paths: &[ItemPath], case: PathCase) {
+        self.0.retain(|file| !file.is_at(paths, case));
     }
 
     fn position(&self, path: &ItemPath, case: PathCase) -> Option<usize> {

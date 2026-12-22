@@ -23,7 +23,6 @@ impl ClockTime {
             .then_some(ClockTime(hour * MINUTES_PER_HOUR + minute))
     }
 
-    /// What a clock shows at `moment`.
     /// The time now, to the last full five minutes, as the office shows it.
     pub fn shown_now() -> ClockTime {
         const STEP: u16 = 5;
@@ -31,6 +30,7 @@ impl ClockTime {
         ClockTime(now.0 / STEP * STEP)
     }
 
+    /// What a clock shows at `moment`.
     pub(super) fn at(moment: DateTime<Local>) -> ClockTime {
         ClockTime((moment.hour() * u32::from(MINUTES_PER_HOUR) + moment.minute()) as u16)
     }
@@ -71,6 +71,11 @@ impl ClockTime {
 
     pub fn minute(self) -> u16 {
         self.0 % MINUTES_PER_HOUR
+    }
+
+    /// The end of a slot, in minutes since midnight, as text: midnight is 24:00 there.
+    pub fn end_text(minutes: u16) -> String {
+        format!("{:02}:{:02}", minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
     }
 
     /// Minutes since midnight.

@@ -1,7 +1,8 @@
 //! The way from the view to the one office of the program ([`OfficeKeeper`]): the app keeps it, with its file and the
 //! history of its changes, and sets itself as the keeper once at the start ([`set_keeper`]).
 
-use crate::model::{ChangeId, Office};
+use crate::model::{ChangeId, Office, Presence, ProjectId, Stepped};
+use filemar_fs::path::ItemPath;
 use gpui::{App, Global};
 
 /// Who keeps the office for all windows.
@@ -15,11 +16,15 @@ pub trait OfficeKeeper: Sync {
     /// window follows.
     fn change(&self, id: ChangeId, f: &mut dyn FnMut(&mut Office), cx: &mut App);
 
-    /// Takes back the newest change; returns whether there was one.
-    fn undo(&self, cx: &mut App) -> bool;
+    /// The files of a project were looked for: notes which are there. That is no change to take back.
+    fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App);
 
-    /// Does the change taken back last again; returns whether there was one.
-    fn redo(&self, cx: &mut App) -> bool;
+    /// Takes back the newest change; `None` where there is none. The name of a file is still to be given back on the
+    /// [`Disk`](crate::disk::Disk).
+    fn undo(&self, cx: &mut App) -> Option<Stepped>;
+
+    /// Does the change taken back last again, in the same way.
+    fn redo(&self, cx: &mut App) -> Option<Stepped>;
 }
 
 struct Keeper(&'static dyn OfficeKeeper);

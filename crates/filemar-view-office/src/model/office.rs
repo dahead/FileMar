@@ -5,6 +5,7 @@
 use super::join;
 use super::note::Note;
 use super::project::{Project, ProjectId};
+use super::project_file::{Presence, ProjectFile};
 use super::schedule::Schedule;
 use super::spot::Spot;
 use super::status::Status;
@@ -145,6 +146,36 @@ impl Office {
             followed = true;
         }
         followed
+    }
+
+    /// The items at `paths` were deleted for good by the user: no project has them any longer. Returns whether one had.
+    pub fn forget(&mut self, paths: &[ItemPath], case: PathCase) -> bool {
+        let mut forgot = false;
+        for project in self.projects.iter_mut().filter(|p| p.files.has_any(paths, case)) {
+            Arc::make_mut(project).files.forget(paths, case);
+            forgot = true;
+        }
+        forgot
+    }
+
+    /// Notes whether the files of a project were there when they were looked for; returns whether that is news.
+    pub fn saw(&mut self, project: ProjectId, seen: &[(ItemPath, Presence)], case: PathCase) -> bool {
+        let is_news = |project: &Project| {
+            let stale = |file: &ProjectFile| {
+                seen.iter().any(|(path, presence)| file.path().same(path, case) && file.presence() != *presence)
+            };
+            project.files.iter().any(stale)
+        };
+        // A look that found nothing new copies nothing.
+        if !self.project(project).is_some_and(is_news) {
+            return false;
+        }
+        if let Some(project) = self.project_mut(project) {
+            for (path, presence) in seen {
+                project.files.saw(path, *presence, case);
+            }
+        }
+        true
     }
 
     /// The projects, in the order they were made.

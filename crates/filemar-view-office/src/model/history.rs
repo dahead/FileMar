@@ -1,7 +1,7 @@
-//! `History`: what was done in the office, to take it back and do it again.
+//! `History`: what was done in the office and to the names of its files, to take it back and do it again.
 
 use super::office::Office;
-use filemar_fs::path::{ItemPath, PathCase};
+use filemar_fs::path::{FileName, ItemPath, PathCase};
 use filemar_fs::transfer::Move;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -18,16 +18,89 @@ impl ChangeId {
     }
 }
 
-/// One change of the office.
-#[derive(Clone, Debug)]
-struct Step {
-    id: ChangeId,
-    before: Office,
-    after: Office,
+/// Where a renaming comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Course {
+    /// The user gave the item another name.
+    New,
+    /// They took that back.
+    Undo,
+    /// They did again what was taken back.
+    Redo,
 }
 
-/// The changes made to the office, the newest last, and the ones taken back. Taking one back leaves alone what it did
-/// not change: what another filemar process wrote meanwhile stays.
+/// A file or folder on the disk that is to get another name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renaming {
+    pub item: ItemPath,
+    pub name: FileName,
+    pub course: Course,
+}
+
+impl Renaming {
+    /// Where the item lies once it has the name; `None` for one that lies in no folder.
+    pub fn renamed(&self) -> Option<ItemPath> {
+        Some(match &self.item {
+            ItemPath::Local(path) => ItemPath::Local(path.folder()?.join(self.name.as_str())),
+            ItemPath::Remote(at) => ItemPath::Remote(at.parent()?.join(&self.name)),
+        })
+    }
+}
+
+/// What taking a change back, or doing it again, came to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stepped {
+    /// The office is as it was.
+    Office,
+    /// This is still to be done on the disk; [`History::renamed`] hears of it then.
+    Renaming(Renaming),
+}
+
+/// One change.
+#[derive(Clone, Debug)]
+enum Step {
+    Office {
+        id: ChangeId,
+        before: Box<Office>,
+        after: Box<Office>,
+    },
+    /// The item at `item`, where it is now, had or gets the name `other`.
+    Renamed {
+        item: ItemPath,
+        other: FileName,
+    },
+}
+
+impl Step {
+    fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
+        match self {
+            Step::Office { before, after, .. } => {
+                before.follow(moves, case);
+                after.follow(moves, case);
+            }
+            Step::Renamed { item, .. } => {
+                if let Some(now) = Move::follow(moves, item, case) {
+                    *item = now;
+                }
+            }
+        }
+    }
+
+    /// The items at `paths` are gone for good; returns whether the step still changes something.
+    fn forget(&mut self, paths: &[ItemPath], case: PathCase) -> bool {
+        match self {
+            Step::Office { before, after, .. } => {
+                before.forget(paths, case);
+                after.forget(paths, case);
+                before != after
+            }
+            Step::Renamed { item, .. } => !paths.iter().any(|path| item.same(path, case) || item.is_under(path, case)),
+        }
+    }
+}
+
+/// The changes made to the office and to its files' names, the newest last, and the ones taken back. Taking one back
+/// leaves alone what it did not change: what another filemar process wrote meanwhile stays.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     done: Vec<Step>,
@@ -40,54 +113,80 @@ impl History {
 
     /// The office was changed from `before` to `after` by the user, as a part of the change `id`; what was taken back
     /// until now cannot be done again. Does nothing when both are the same.
-    pub fn record(&mut self, id: ChangeId, before: Office, after: &Office) {
-        if before == *after {
+    pub fn record(&mut self, change: ChangeId, office: Office, now: &Office) {
+        if office == *now {
             return;
         }
         self.undone.clear();
-        if let Some(step) = self.done.last_mut().filter(|step| step.id == id) {
-            step.after = after.clone();
+        if let Some(Step::Office { id, before, after }) = self.done.last_mut()
+            && *id == change
+        {
+            **after = now.clone();
             // The sheet that was hung up is gone again: nothing is left to take back.
-            if step.before == step.after {
+            if before == after {
                 self.done.pop();
             }
             return;
         }
-        self.done.push(Step { id, before, after: after.clone() });
+        self.push(Step::Office { id: change, before: Box::new(office), after: Box::new(now.clone()) });
+    }
+
+    /// `renaming` was done on the disk: the way back is a step of its own.
+    pub fn renamed(&mut self, renaming: &Renaming) {
+        let old = renaming.item.name().and_then(|name| FileName::new(&name));
+        let (Some(item), Some(other)) = (renaming.renamed(), old) else { return };
+        let step = Step::Renamed { item, other };
+        match renaming.course {
+            Course::New => {
+                self.undone.clear();
+                self.push(step);
+            }
+            Course::Undo => self.undone.push(step),
+            Course::Redo => self.push(step),
+        }
+    }
+
+    fn push(&mut self, step: Step) {
+        self.done.push(step);
         if self.done.len() > Self::MAX_STEPS {
             self.done.remove(0);
         }
     }
 
-    pub fn can_undo(&self) -> bool {
-        !self.done.is_empty()
+    /// Takes back the newest change; `None` where there is none.
+    pub fn undo(&mut self, office: &mut Office, case: PathCase) -> Option<Stepped> {
+        Some(match self.done.pop()? {
+            Step::Office { id, before, after } => {
+                *office = Office::joined(&after, &before, office, case);
+                self.undone.push(Step::Office { id, before, after });
+                Stepped::Office
+            }
+            Step::Renamed { item, other } => Stepped::Renaming(Renaming { item, name: other, course: Course::Undo }),
+        })
     }
 
-    pub fn can_redo(&self) -> bool {
-        !self.undone.is_empty()
-    }
-
-    /// Takes back the newest change of `office`; returns whether there was one.
-    pub fn undo(&mut self, office: &mut Office, case: PathCase) -> bool {
-        let Some(step) = self.done.pop() else { return false };
-        *office = Office::joined(&step.after, &step.before, office, case);
-        self.undone.push(step);
-        true
-    }
-
-    /// Does the change taken back last again; returns whether there was one.
-    pub fn redo(&mut self, office: &mut Office, case: PathCase) -> bool {
-        let Some(step) = self.undone.pop() else { return false };
-        *office = Office::joined(&step.before, &step.after, office, case);
-        self.done.push(step);
-        true
+    /// Does the change taken back last again; `None` where there is none.
+    pub fn redo(&mut self, office: &mut Office, case: PathCase) -> Option<Stepped> {
+        Some(match self.undone.pop()? {
+            Step::Office { id, before, after } => {
+                *office = Office::joined(&before, &after, office, case);
+                self.done.push(Step::Office { id, before, after });
+                Stepped::Office
+            }
+            Step::Renamed { item, other } => Stepped::Renaming(Renaming { item, name: other, course: Course::Redo }),
+        })
     }
 
     /// Files were moved or renamed: a change taken back later must not bring back their old paths.
     pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
         for step in self.done.iter_mut().chain(&mut self.undone) {
-            step.before.follow(moves, case);
-            step.after.follow(moves, case);
+            step.follow(moves, case);
         }
+    }
+
+    /// The items at `paths` are gone for good: a change taken back later must not bring them back.
+    pub fn forget(&mut self, paths: &[ItemPath], case: PathCase) {
+        self.done.retain_mut(|step| step.forget(paths, case));
+        self.undone.retain_mut(|step| step.forget(paths, case));
     }
 }

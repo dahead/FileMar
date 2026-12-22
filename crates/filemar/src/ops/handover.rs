@@ -43,6 +43,8 @@ pub(crate) struct Handover {
     refused: Vec<Refused>,
     /// Moved items, for folder colors and tags to follow.
     moved: Vec<Move<PathBuf>>,
+    /// Items deleted for good, for the office's projects to let go of.
+    deleted: Vec<PathBuf>,
     /// Counted up whenever an operation finishes (search results check their hits then).
     finished: FinishSeq,
     /// Folders changed by finished operations (the newest few).
@@ -60,6 +62,7 @@ impl Handover {
         }
         if let Some(ended) = task.ended() {
             self.moved.extend(ended.outcome.moved.iter().cloned());
+            self.deleted.extend(ended.outcome.deleted.iter().cloned());
         }
         // An operation whose window closed (no origin) keeps no undo entry: no window would take it.
         if let Some(entry) = undo
@@ -109,6 +112,11 @@ impl Handover {
 
     pub(crate) fn has_moved(&self) -> bool {
         !self.moved.is_empty()
+    }
+
+    /// The items deleted for good since the last call.
+    pub(crate) fn take_deleted(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.deleted)
     }
 
     /// The moved items since the last call.

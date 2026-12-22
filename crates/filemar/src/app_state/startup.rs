@@ -88,6 +88,7 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::ops::card::on_details(crate::app::compare_files::show_compare_result, cx);
     crate::watch::on_every_change(crate::windows::folder_changed, cx);
     crate::drop::set_host(&crate::app::dnd::WindowDrops, cx);
+    filemar_view_office::disk::set_disk(&crate::app::office_disk::WindowDisk, cx);
     crate::list::budget::count_shown_with(crate::windows::shown_lists, cx);
     // Update checks start 20 s after the start and wake every window when their state changes.
     Updater::get(cx).start(Box::new(move || repaint()), replaced_pid);

@@ -6,6 +6,7 @@ use super::paper::LOOSE_CARD;
 use super::project::ProjectBoard;
 use super::{BoardUse, CALENDAR, CORK_AREA, spot};
 use crate::model::{Appointment, ProjectId, Schedule};
+use filemar_fs::path::ItemPath;
 use filemar_ui_base::geom::{Rect, V2};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +33,14 @@ impl Wall {
             Zone::ShowProject(project) => BoardUse::ShowProject(project),
             Zone::NewProject => BoardUse::NewProject,
         })
+    }
+
+    /// The project's file named at `at`.
+    pub(super) fn file_at(&self, at: V2) -> Option<&ItemPath> {
+        match self {
+            Wall::Calendar(_) => None,
+            Wall::Project(board) => board.file_at(at),
+        }
     }
 
     /// The name plate at `at`, and where on the board it hangs.

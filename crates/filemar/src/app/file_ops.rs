@@ -158,6 +158,10 @@ impl Transfers {
                 pane.update(wcx.cx, |p, cx| p.files_changed(&changed, cx));
             }
             wcx.later(compare::at, move |c, wcx| c.files_changed(&changed, wcx.read, wcx.cx));
+            let deleted = wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_deleted());
+            if !deleted.is_empty() {
+                OfficeStore::deleted(&deleted, wcx.cx);
+            }
         }
         if has_undo {
             let entries = wcx.cx.update_global::<Operations, _>(|ops, _| ops.handover_mut().take_undo(&id));
@@ -211,18 +215,23 @@ impl Transfers {
         wcx.later(compare::at, move |c, wcx| c.files_changed(&folders, wcx.read, wcx.cx));
     }
 
+    /// Folder colors, favorites, tags and the window's tabs follow renamed items.
+    pub(super) fn renames_follow(renamed: Vec<Move<LocalPath>>, wcx: &mut WinCx<'_, '_>) {
+        settings_follow(&renamed, wcx.cx);
+        let index = TagIndexService::get(wcx.cx);
+        for m in &renamed {
+            index.send(crate::tag_index::Msg::Move(m.from.clone(), m.to.clone()));
+        }
+        wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
+    }
+
     /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors,
     /// favorites and the window's tabs showing them follow renamed folders.
     pub(super) fn record_undo(&mut self, entry: UndoEntry, wcx: &mut WinCx<'_, '_>) {
         let renamed = entry.renamed();
         if !renamed.is_empty() {
-            settings_follow(&renamed, wcx.cx);
             OfficeStore::follow_local(&renamed, wcx.cx);
-            let index = TagIndexService::get(wcx.cx);
-            for m in &renamed {
-                index.send(crate::tag_index::Msg::Move(m.from.clone(), m.to.clone()));
-            }
-            wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
+            Self::renames_follow(renamed, wcx);
         }
         // The caller names the operation when the step is one (`ops_changed`).
         self.undo.push(entry);

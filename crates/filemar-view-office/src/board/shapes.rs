@@ -25,7 +25,7 @@ pub(super) fn on_board(ray: Ray, height: f32) -> Option<V2> {
     (far > 0.0 && far.is_finite()).then_some(at)
 }
 
-pub(super) fn linear(color: Rgba) -> LinearRgb {
+pub(crate) fn linear(color: Rgba) -> LinearRgb {
     /// The exponent that comes close to the curve of sRGB.
     const GAMMA: f32 = 2.2;
     LinearRgb::new(color.r.powf(GAMMA), color.g.powf(GAMMA), color.b.powf(GAMMA))

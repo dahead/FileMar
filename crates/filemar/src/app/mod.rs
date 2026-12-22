@@ -46,6 +46,7 @@ mod nav_bar;
 mod nav_pane;
 mod navigation;
 mod navigator;
+pub(crate) mod office_disk;
 mod op_cards;
 mod ops_commands;
 mod ops_view;

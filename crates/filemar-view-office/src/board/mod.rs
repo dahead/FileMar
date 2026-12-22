@@ -23,7 +23,7 @@ use crate::room::{BOARD_HEIGHT, BOARD_WIDTH};
 use crate::wording::unnamed_project;
 use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{ItemPath, PathCase};
 use filemar_fs::tags::TagId;
 use filemar_ui_base::color::{RgbExt, hex};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -37,6 +37,7 @@ use paper::{DayLine, LOOSE_CARD, MINI_SIZE, Match, PATH_SIZE, STICKY_SIZE};
 use path::PathStep;
 use project::ProjectBoard;
 pub(crate) use project::ProjectSheet;
+pub(crate) use shapes::linear;
 use shapes::{CORK, Lie};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -106,6 +107,8 @@ pub(crate) enum BoardUse {
     SwitchDayOff(Day),
     Open(ToOpen),
     ShowProject(ProjectId),
+    /// Shows the files of a project on the computer, or one of them.
+    ShowFiles(ProjectId, Option<ItemPath>),
     /// Makes a project and opens its sheet.
     NewProject,
     /// Looks for the sheets with this pin, or no longer.
@@ -264,6 +267,11 @@ impl Pinboard {
         self.shown = Board::Project(project);
     }
 
+    /// The project whose board hangs there.
+    pub(crate) fn shown_project(&self) -> Option<ProjectId> {
+        self.shown.project()
+    }
+
     /// Turns the calendar's page, if the calendar hangs there.
     pub(crate) fn turn(&mut self, paging: Paging) {
         match self.shown {
@@ -341,7 +349,7 @@ impl Pinboard {
         }
         match pinned {
             Pinned::Calendar => self.hung()?.wall.use_at(at),
-            Pinned::Project(sheet) => self.sheet_use(*sheet),
+            Pinned::Project(sheet) => self.sheet_use(*sheet, at),
             Pinned::Task(task) => Some(BoardUse::Open(ToOpen::Task(*task, ChangeId::new()))),
             Pinned::StickyNote(note) => Some(BoardUse::Open(ToOpen::StickyNote(*note))),
             Pinned::Mini(sheet) => Some(BoardUse::Show(Page { sheet: *sheet, ..self.page })),
@@ -362,12 +370,13 @@ impl Pinboard {
     }
 
     /// What a click on a sheet of the project's board does.
-    fn sheet_use(&self, sheet: ProjectSheet) -> Option<BoardUse> {
+    fn sheet_use(&self, sheet: ProjectSheet, at: V2) -> Option<BoardUse> {
         let project = self.shown.project()?;
         match sheet {
             ProjectSheet::About => Some(BoardUse::Open(ToOpen::Project(project, ChangeId::new()))),
             ProjectSheet::Times => Some(BoardUse::Open(ToOpen::Times(project))),
-            ProjectSheet::Files | ProjectSheet::Head(_) => None,
+            ProjectSheet::Files => Some(BoardUse::ShowFiles(project, self.hung()?.wall.file_at(at).cloned())),
+            ProjectSheet::Head(_) => None,
         }
     }
 

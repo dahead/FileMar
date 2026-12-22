@@ -2933,6 +2933,103 @@ msgstr ""
 msgid "office.paused_until"
 msgstr ""
 
+msgid "office.pc_calendar"
+msgstr ""
+
+msgid "office.pc_cancel"
+msgstr ""
+
+msgid "office.pc_clip"
+msgstr ""
+
+msgid "office.pc_clip_to"
+msgstr ""
+
+msgid "office.pc_clipped"
+msgid_plural "office.pc_clipped"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "office.pc_clipped_already"
+msgstr ""
+
+msgid "office.pc_delete"
+msgstr ""
+
+msgid "office.pc_delete_for_good"
+msgid_plural "office.pc_delete_for_good"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "office.pc_empty"
+msgstr ""
+
+msgid "office.pc_files"
+msgstr ""
+
+msgid "office.pc_find_again"
+msgstr ""
+
+msgid "office.pc_folders"
+msgstr ""
+
+msgid "office.pc_found"
+msgstr ""
+
+msgid "office.pc_is_clipped"
+msgstr ""
+
+msgid "office.pc_no"
+msgstr ""
+
+msgid "office.pc_no_files"
+msgstr ""
+
+msgid "office.pc_no_project"
+msgstr ""
+
+msgid "office.pc_open"
+msgstr ""
+
+msgid "office.pc_projects"
+msgstr ""
+
+msgid "office.pc_reading"
+msgstr ""
+
+msgid "office.pc_rename"
+msgstr ""
+
+msgid "office.pc_settings"
+msgstr ""
+
+msgid "office.pc_show_in_folder"
+msgstr ""
+
+msgid "office.pc_starting"
+msgstr ""
+
+msgid "office.pc_switch_off"
+msgstr ""
+
+msgid "office.pc_unlink"
+msgstr ""
+
+msgid "office.pc_unlinked"
+msgstr ""
+
+msgid "office.pc_up"
+msgstr ""
+
+msgid "office.pc_where_is"
+msgstr ""
+
+msgid "office.pc_working_time"
+msgstr ""
+
+msgid "office.pc_yes"
+msgstr ""
+
 msgid "office.project_name_hint"
 msgstr ""
 

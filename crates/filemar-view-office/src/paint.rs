@@ -2,13 +2,16 @@
 //! it. Frames are asked for only while the viewer moves, and one when the light outside changes.
 
 use crate::OfficeView;
+use crate::computer::Wish;
+use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
 use crate::print::load_handwriting;
-use crate::viewer::Gait;
+use crate::viewer::{Gait, Stand};
+use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{Rect, V2};
-use filemar_view::view_cx::ViewMut;
+use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
 use filemar_view::view_roles::{FrameInfo, ViewPaint};
 use gpui::space::glam::Vec2;
 use gpui::space::{Ray, space_view};
@@ -31,6 +34,7 @@ impl ViewPaint for OfficeView {
             return;
         }
         load_handwriting(cx);
+        self.use_computer(vcx, window, cx);
         let now = anim::now();
         if let Some(turn) = self.pointer.turn(now)
             && self.viewer.is_settled()
@@ -46,8 +50,9 @@ impl ViewPaint for OfficeView {
             editor.held(camera, area, place)
         });
         let hung = self.board.hang(window.scale_factor(), held, cx);
-        let space = self.room.space(Daylight::now(), hung);
-        let mut view = space_view(space, camera).size_full();
+        let screen = self.computer.screen();
+        let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen);
+        let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element());
         for (sheet, content) in &hung.contents {
             let content = content.clone();
             let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
@@ -93,6 +98,43 @@ impl OfficeView {
     pub(crate) fn sight(&self, at: V2, area: Rect) -> Option<Ray> {
         let at = in_picture(at, area);
         Some(self.viewer.camera()?.ray(Vec2::new(at.x, -at.y), aspect(area)))
+    }
+
+    /// Goes to the computer if something there is wanted, and does what the user asked for on its screen.
+    fn use_computer(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
+        for wish in self.computer.take_wishes(cx) {
+            match wish {
+                Wish::Approach if self.viewer.stand() == Stand::Computer => {}
+                Wish::Approach => self.viewer.go(Stand::Computer),
+                Wish::Leave => {
+                    window.focus(vcx.core.focus(), cx);
+                    self.viewer.go(Stand::Overview);
+                }
+                Wish::SwitchOff => {
+                    if self.computer.has_keys(window, cx) {
+                        window.focus(vcx.core.focus(), cx);
+                    }
+                    self.computer.switch_off();
+                }
+                Wish::OpenFiles(files) => {
+                    let places = files.iter().cloned().map(ItemLocation::from).collect();
+                    vcx.emit(ViewEvent::Opened(files));
+                    vcx.request(ListRequest::OpenFiles(places));
+                }
+                Wish::OpenPlace(place) => vcx.emit(ViewEvent::OpenInNewTab(place)),
+            }
+        }
+        if let Some(visit) = self.to_visit.take() {
+            self.viewer.go(Stand::Computer);
+            self.computer.visit(visit, vcx.host(), self.motion, window, cx);
+        }
+        let project = self.board.shown_project();
+        if self.looked_for != project {
+            self.looked_for = project;
+            if let Some(project) = project {
+                look_for_files(project, cx);
+            }
+        }
     }
 
     /// Puts back the sheet the user is done with and takes the next one.

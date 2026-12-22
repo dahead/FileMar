@@ -23,6 +23,23 @@ impl WorkDay {
     }
 }
 
+/// An end of the working time of a day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkEnd {
+    Start,
+    Stop,
+}
+
+impl WorkEnd {
+    /// When it is on a day worked in `slot`, in minutes since midnight.
+    pub fn minutes(self, slot: TimeSlot) -> u16 {
+        match self {
+            WorkEnd::Start => slot.start().minutes(),
+            WorkEnd::Stop => slot.end_minutes(),
+        }
+    }
+}
+
 /// The user's working week, the day it starts on, the public holidays they keep and single days off.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "StoredHours", into = "StoredHours")]
@@ -133,12 +150,36 @@ impl WorkingHours {
     /// When a day without working time starts, for what needs a time on it.
     const FREE_DAY_START: ClockTime = ClockTime::full_hour(9);
 
+    /// The shortest working time of a day, in minutes.
+    const SHORTEST: u16 = 30;
+
     pub fn weekday(&self, weekday: Weekday) -> WorkDay {
         self.week[weekday.num_days_from_monday() as usize]
     }
 
     pub fn set_weekday(&mut self, weekday: Weekday, day: WorkDay) {
         self.week[weekday.num_days_from_monday() as usize] = day;
+    }
+
+    /// Makes a weekday one of work or a free one.
+    pub fn switch_weekday(&mut self, weekday: Weekday) {
+        let switched = match self.weekday(weekday) {
+            WorkDay::Free => WorkDay::usual(),
+            WorkDay::Working(_) => WorkDay::Free,
+        };
+        self.set_weekday(weekday, switched);
+    }
+
+    /// Moves an end of a weekday's working time to `minutes` since midnight, unless too little time would be left.
+    pub fn move_end(&mut self, weekday: Weekday, end: WorkEnd, minutes: u16) {
+        let WorkDay::Working(slot) = self.weekday(weekday) else { return };
+        let moved = match end {
+            WorkEnd::Start => ClockTime::from_minutes(minutes).and_then(|start| slot.beginning_at(start)),
+            WorkEnd::Stop => slot.ending_at(minutes),
+        };
+        if let Some(slot) = moved.filter(|slot| slot.minutes() >= Self::SHORTEST) {
+            self.set_weekday(weekday, WorkDay::Working(slot));
+        }
     }
 
     /// Whether the user works on any weekday at all.
@@ -172,6 +213,11 @@ impl WorkingHours {
     /// The day the week starts on.
     pub fn first_day(&self) -> Weekday {
         self.first_day
+    }
+
+    /// The weekdays in the order the user's week has them.
+    pub fn week_of_weekdays(&self) -> impl Iterator<Item = Weekday> + use<> {
+        std::iter::successors(Some(self.first_day), |day| Some(day.succ())).take(WEEKDAYS as usize)
     }
 
     /// The same as a choice of the settings; a file may name another day, which counts as Monday there.

@@ -10,7 +10,7 @@ mod weeks;
 use super::paper::{INK, PAPER, RED};
 use crate::model::{
     Appointment, CalendarSheet, ClockTime, FreeDays, Office, Page, Paging, ProjectId, Search, Task, TaskId, TimeSlot,
-    WorkDay, WorkingHours,
+    WorkEnd, WorkingHours,
 };
 use crate::print::Print;
 use chrono::Weekday;
@@ -134,13 +134,6 @@ impl DayField {
     }
 }
 
-/// An end of the working time.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WorkEnd {
-    Start,
-    Stop,
-}
-
 /// The line on a day's page that marks an end of the working time, which the user can move.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct WorkLine {
@@ -158,20 +151,9 @@ pub(crate) struct WorkLineMove {
 }
 
 impl WorkLineMove {
-    /// The shortest time of work, in minutes.
-    const SHORTEST: u16 = 30;
-
-    /// Changes the working time of the weekday, unless none would be left.
+    /// Changes the working time of the weekday, unless too little would be left.
     pub(crate) fn apply(self, hours: &mut WorkingHours) {
-        let WorkLine { end, weekday, .. } = self.line;
-        let WorkDay::Working(slot) = hours.weekday(weekday) else { return };
-        let moved = match end {
-            WorkEnd::Start => ClockTime::from_minutes(self.minutes).and_then(|start| slot.beginning_at(start)),
-            WorkEnd::Stop => slot.ending_at(self.minutes),
-        };
-        if let Some(slot) = moved.filter(|slot| slot.minutes() >= Self::SHORTEST) {
-            hours.set_weekday(weekday, WorkDay::Working(slot));
-        }
+        hours.move_end(self.line.weekday, self.line.end, self.minutes);
     }
 }
 

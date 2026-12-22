@@ -11,6 +11,7 @@ use crate::dates::short_day;
 use crate::model::{Presence, Project, ProjectFile, ProjectId, Status, Task, TaskId};
 use crate::print::{Ink, Passage, Print, Side};
 use crate::wording::{length_text, status_name};
+use filemar_fs::path::ItemPath;
 use filemar_i18n::{t, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 
@@ -49,12 +50,20 @@ pub(super) struct ProjectBoard {
     /// The tasks' cards from top to bottom, column by column.
     pub(super) cards: Vec<(TaskId, Rect)>,
     columns: Vec<(Rect, Status)>,
+    /// The rows of the sheet with the files.
+    files: Vec<(Rect, ItemPath)>,
 }
 
 impl ProjectBoard {
     pub(super) fn of(project: &Project, contents: &Contents<'_>) -> ProjectBoard {
-        let mut board =
-            ProjectBoard { project: project.id(), sheets: Vec::new(), cards: Vec::new(), columns: Vec::new() };
+        let rows = project.files.iter().take(shown_files(project)).enumerate();
+        let mut board = ProjectBoard {
+            project: project.id(),
+            sheets: Vec::new(),
+            cards: Vec::new(),
+            columns: Vec::new(),
+            files: rows.map(|(index, file)| (file_area(index).translate(FILES.min), file.path().clone())).collect(),
+        };
         board.sheets.push((ProjectSheet::About, ABOUT, about(project, contents)));
         board.sheets.push((ProjectSheet::Files, FILES, files(project)));
         board.sheets.push((ProjectSheet::Times, TIMES, times(project)));
@@ -84,6 +93,11 @@ impl ProjectBoard {
     pub(super) fn hook_at(&self, at: V2) -> Option<Hook> {
         let (_, status) = self.columns.iter().find(|(area, _)| area.contains(at))?;
         Some(Hook::Column(self.project, *status))
+    }
+
+    /// The file named at `at`.
+    pub(super) fn file_at(&self, at: V2) -> Option<&ItemPath> {
+        self.files.iter().find(|(area, _)| area.contains(at)).map(|(_, file)| file)
     }
 
     /// Whether `at` is on the sheet that tells what the project is about.
@@ -157,26 +171,37 @@ fn about(project: &Project, contents: &Contents<'_>) -> Print {
     print
 }
 
-fn files(project: &Project) -> Print {
+/// How many files are named on the sheet: where not all fit, the last row says how many are left.
+fn shown_files(project: &Project) -> usize {
+    const ROWS: usize = 8;
+    let count = project.files.iter().len();
+    if count > ROWS { ROWS - 1 } else { count }
+}
+
+/// Where the row of a file is on the sheet.
+fn file_area(index: usize) -> Rect {
     const ROW: f32 = 0.034;
     const FIRST: f32 = 0.062;
-    const ROWS: usize = 8;
+    Rect::from_min_size(v2(0.0, FIRST + index as f32 * ROW), v2(FILES.max.x - FILES.min.x, ROW))
+}
+
+fn files(project: &Project) -> Print {
+    const BASE: f32 = 0.0238;
     let mut print = sheet(FILES, WARM_PAPER);
     let size = FILES.size();
     let title = Ink::written(0.036, INK);
     print.words(t("office.files"), v2(MARGIN, 0.04), Side::Start, title, size.x - 2.0 * MARGIN);
     let count = project.files.iter().len();
     if count == 0 {
-        let at = v2(MARGIN, FIRST + ROW * 0.7);
+        let at = v2(MARGIN, file_area(0).top() + BASE);
         print.words(t("office.no_files"), at, Side::Start, Ink::printed(0.019, SOFT_INK), size.x - 2.0 * MARGIN);
     }
-    // Where not all fit, the last row says how many are left.
-    let shown = if count > ROWS { ROWS - 1 } else { count };
+    let shown = shown_files(project);
     for (index, file) in project.files.iter().take(shown).enumerate() {
-        file_row(&mut print, file, FIRST + index as f32 * ROW, size.x);
+        file_row(&mut print, file, file_area(index).top(), size.x);
     }
     if shown < count {
-        let at = v2(MARGIN, FIRST + (shown as f32 + 0.7) * ROW);
+        let at = v2(MARGIN, file_area(shown).top() + BASE);
         let more = tn!("office.more_tasks", count - shown);
         print.words(more, at, Side::Start, Ink::strong(0.0185, RED), size.x - 2.0 * MARGIN);
     }
