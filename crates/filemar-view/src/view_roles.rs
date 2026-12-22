@@ -88,8 +88,13 @@ pub enum ListChange<'a> {
     Hidden,
 }
 
-/// A view's frame: what moves before the paint, and the paint.
+/// A view's frame: the elements it lays out, what moves before the paint, and the paint.
 pub trait ViewPaint {
+    /// Lays out the elements the view shows in this frame (text fields on things in a drawn room), for a view that
+    /// has some; [`Self::paint`] of the same frame paints them. They lie over the view: a press they take
+    /// ([`gpui::InteractiveElement::occlude`]) does not reach the view's mouse.
+    fn prepaint(&mut self, _vcx: &mut ViewMut<'_>, _bounds: Bounds<Pixels>, _window: &mut Window, _cx: &mut App) {}
+
     /// The first part of a frame, in a call of its own before [`Self::paint`]: what it asks the list to do (a door
     /// taken to another folder) has happened when the frame is painted. Returns what that paint gets.
     fn advance(

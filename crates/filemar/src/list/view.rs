@@ -80,6 +80,17 @@ impl FileList {
         self.read_view(views, |v, vcx| v.holds_pointer(vcx))
     }
 
+    /// Lays out the elements of the shown view's frame (the classic views have none).
+    pub(super) fn prepaint_view(
+        &mut self,
+        views: &mut ViewStates,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.with_view(views, cx, |v, vcx, cx| v.prepaint(vcx, bounds, window, cx));
+    }
+
     /// Paints the shown view's frame.
     pub(super) fn paint_view(
         &mut self,

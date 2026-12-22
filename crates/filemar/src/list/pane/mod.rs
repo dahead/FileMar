@@ -48,8 +48,14 @@ impl ListPane {
 
     /// The canvas element painting the list; after the shown view painted, its mouse listeners are registered.
     fn canvas(pane: Entity<ListPane>) -> impl IntoElement {
+        let laid_out = pane.clone();
         canvas(
-            move |bounds, window, _cx| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, window, cx| {
+                // Before the view's elements: theirs lie over it.
+                let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+                laid_out.update(cx, |p, cx| p.with_list(cx, |l, views, cx| l.prepaint_view(views, bounds, window, cx)));
+                hitbox
+            },
             move |bounds, hitbox, window, cx| {
                 pane.update(cx, |p, cx| {
                     let views = &mut p.views;

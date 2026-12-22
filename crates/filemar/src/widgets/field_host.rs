@@ -14,7 +14,8 @@ impl FieldHost for AppFields {
         let p = theme::palette(theme::chosen(cx), window, cx);
         FieldColors {
             placeholder: p.text_tertiary.into(),
-            caret: p.text.into(),
+            // The text's own color: a field may lie on a ground that is not the theme's (a sheet of paper).
+            caret: window.text_style().color,
             selection: p.selection_tint().into(),
             scrollbar: super::scroll::colors(p),
         }
