@@ -8,6 +8,7 @@ mod coffee;
 mod glasses;
 mod plant;
 mod radio;
+mod sip;
 mod tear_calendar;
 mod timer;
 mod water;

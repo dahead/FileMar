@@ -315,10 +315,6 @@ surfaces show through each other.
 
 Reported on 2026-12-22, with the light on. When the mouse moves, a dark gray bar flickers above the window sill.
 
-## 62. Office: tilt the water glass when drinking
-
-Wished for on 2026-12-22: when drinking, the water glass is tilted forward like the coffee cup.
-
 ## 63. Office: moving the mouse over the monitor ends the screen saver
 
 Wished for on 2026-12-22: the monitor leaves the screen saver not only on a click but also when the mouse moves over it.

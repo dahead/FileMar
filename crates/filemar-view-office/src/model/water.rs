@@ -47,24 +47,33 @@ pub struct WaterGlass {
     sips: u8,
     /// When the user last drank or filled it.
     drunk: Instant,
+    /// When the user last took a sip from what is in it.
+    sipped: Option<Instant>,
 }
 
 impl WaterGlass {
     const FULL: u8 = 10;
 
     pub fn full(now: Instant) -> WaterGlass {
-        WaterGlass { sips: Self::FULL, drunk: now }
+        WaterGlass { sips: Self::FULL, drunk: now, sipped: None }
     }
 
     /// Takes a sip, or fills the empty glass.
     pub fn drink(&mut self, now: Instant) {
-        self.sips = self.sips.checked_sub(1).unwrap_or(Self::FULL);
-        self.drunk = now;
+        *self = match self.sips.checked_sub(1) {
+            Some(left) => WaterGlass { sips: left, drunk: now, sipped: Some(now) },
+            None => WaterGlass::full(now),
+        };
     }
 
     /// How full it is, 0 to 1.
     pub fn level(&self) -> f32 {
         f32::from(self.sips) / f32::from(Self::FULL)
+    }
+
+    /// How long ago the last sip was taken.
+    pub fn since_sip(&self, now: Instant) -> Option<Duration> {
+        self.sipped.map(|at| now.saturating_duration_since(at))
     }
 
     /// When the user should drink again.

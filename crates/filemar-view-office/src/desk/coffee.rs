@@ -2,6 +2,7 @@
 //! as the coffee is hot (with "Reduce motion" it stands still).
 
 use super::on_table;
+use super::sip::Lift;
 use crate::clockwork;
 use crate::model::DeskSpot;
 use filemar_ui_base::anim::{self, Motion};
@@ -9,7 +10,6 @@ use filemar_ui_base::geom::{V2, v2};
 use gpui::space::glam::{Affine3A, Vec3};
 use gpui::space::{Body, LinearRgb, Material, Mesh, Object, Opacity, Picture, Sheet, Sides};
 use gpui::{AnyElement, App, Bounds, BoxShadow, Corners, IntoElement as _, Styled as _, canvas, hsla, point, px, size};
-use std::f32::consts::PI;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -19,10 +19,7 @@ const TURN: f32 = -0.45;
 const GROUND: f32 = 0.016;
 const DEPTH: f32 = 0.062;
 
-/// How long a sip takes.
-const SIP: Duration = Duration::from_millis(900);
-/// A frame of the sip, and of the steam, which is slow.
-const FRAME: Duration = Duration::from_millis(33);
+/// A frame of the steam, which is slow.
 const STEAM_FRAME: Duration = Duration::from_millis(66);
 /// Steam that stands still only gets less.
 const STILL_FRAME: Duration = Duration::from_secs(5);
@@ -52,17 +49,13 @@ pub(crate) struct CupLook {
     spot: DeskSpot,
     /// 0 (empty) to 1.
     level: f32,
-    /// How far it is on the way to the mouth, 0 to 1.
-    lift: f32,
+    lift: Lift,
     /// `None`: nothing steams.
     steam: Option<Facing>,
 }
 
-/// How far the cup is lifted at the moment.
-fn lift(motion: Motion, cx: &App) -> f32 {
-    let since = clockwork::coffee(cx).since_sip(Instant::now()).filter(|since| *since < SIP);
-    let since = since.filter(|_| !motion.transitions_off());
-    since.map_or(0.0, |since| (since.as_secs_f32() / SIP.as_secs_f32() * PI).sin())
+fn lift(motion: Motion, cx: &App) -> Lift {
+    Lift::now(clockwork::coffee(cx).since_sip(Instant::now()), motion)
 }
 
 fn warmth(cx: &App) -> f32 {
@@ -72,7 +65,7 @@ fn warmth(cx: &App) -> f32 {
 impl CupLook {
     pub(super) fn now(spot: DeskSpot, eye: Vec3, motion: Motion, cx: &App) -> CupLook {
         let lift = lift(motion, cx);
-        let steams = lift == 0.0 && warmth(cx) > 0.0;
+        let steams = lift.is_on_desk() && warmth(cx) > 0.0;
         CupLook {
             spot,
             level: clockwork::coffee(cx).level(),
@@ -82,12 +75,7 @@ impl CupLook {
     }
 
     pub(crate) fn placement(&self) -> Affine3A {
-        /// Where the cup is at the mouth as seen from its place, and how far (radians) it is tilted there.
-        const MOUTH: Vec3 = Vec3::new(0.0, 0.17, 0.26);
-        const TILT: f32 = 0.75;
-        Affine3A::from_translation(on_table(self.spot) + MOUTH * self.lift)
-            * Affine3A::from_rotation_x(TILT * self.lift)
-            * Affine3A::from_rotation_y(TURN)
+        Affine3A::from_translation(on_table(self.spot)) * self.lift.placement() * Affine3A::from_rotation_y(TURN)
     }
 
     /// Where the coffee's surface is, if there is any.
@@ -121,10 +109,8 @@ impl CupLook {
 
 /// How long the cup stays as it looks now; `None` for good.
 pub(super) fn lasts(motion: Motion, cx: &App) -> Option<Duration> {
-    if lift(motion, cx) > 0.0 {
-        return Some(FRAME);
-    }
-    (warmth(cx) > 0.0).then_some(if motion.transitions_off() { STILL_FRAME } else { STEAM_FRAME })
+    let steam = (warmth(cx) > 0.0).then_some(if motion.transitions_off() { STILL_FRAME } else { STEAM_FRAME });
+    lift(motion, cx).lasts().or(steam)
 }
 
 /// The steam's picture: soft wisps that curl more the higher they rise.
