@@ -79,75 +79,99 @@ in a tab, no new tab is made; instead filemar jumps to the tab with that path.
 - Open: whether this applies only within the same window or also finds tabs of other windows, and whether it also
   applies to folders that come from outside (command line, second instance).
 
-## 32. View for recently worked-on projects
+## 32. Projects view: a planner in a 3D office
 
-Wished for on 2026-12-19: a new view focused on the projects worked on in the previous days, ordered by topic or
-project. It needs a visual presentation of its own that puts exactly that at the center.
+Wished for on 2026-12-19: a view focused on the projects worked on in the previous days. On 2026-12-22 it became a
+planner, worked out in a clickable mockup, and the earlier concept (rows of fanned-out cards at a virtual place
+"Projects") was dropped. It answers three questions for people who work on several projects a week: what was changed,
+what is up today, what is planned for the next days.
 
-- **Model** (decided on 2026-12-19): a project is a stored object of its own with a name and any number of cards. A
-  card is an item: a list of files and folders plus description and tags; it belongs to exactly one project. On first
-  start the view is empty and shows an assistant that suggests folders and files by content, file name, path and/or
-  date; filemar can also create and update projects by itself.
-- **Look** (decided on 2026-12-19, after a clickable preview): no table. At the top a narrow bar with the time scale
-  (‹ period ›, "Today", Day | Week | Month, Week by default), below it the cards adapt. Each project is a horizontal
-  row of fanned-out, overlapping cards in a slight, fixed 3D perspective (no rotatable camera); the rows stand one
-  below the other, the active row is large, the others compact. Cards in the portrait format of a poker card (63:88)
-  with round corners. Front: the project's color bar, card name, preview, description, activity strip (Day: time
-  windows, Week: 7 days, Month: one cell per day), tags, number of files and folders. The back (flip) shows the file
-  list. ←/→ pages through the cards, ↑/↓ changes the project; with "Reduce motion" without animation. Each project has
-  a color and on the left a head with name and card count. Marking applies per project: marked ones stand at the top,
-  their cards glow, filter "Only marked". Projects without activity in the period are hidden, marked ones stay as a
-  grey stack. Sorted by last activity, cards within a project likewise; many cards overlap more.
-- **Integration** (decided on 2026-12-19): a virtual place "Projects" of its own (like Tag or Jobs) with an entry in
-  the navigation pane; it opens in a tab and always shows all projects, regardless of the folder open before. No view
-  mode for folders.
+- **Kind of view** (decided on 2026-12-22): a view like FPS or Platformer, not a virtual place like a tag and not a tab
+  kind of its own. It always shows the whole office with all projects, whatever folder it was opened from; the calendar
+  on the pinboard shows what is current. What GPUI lacks for it is built in maynard. It gets a crate of its own,
+  `filemar-view-office`.
+- **Principle** (decided on 2026-12-22): a realistic, playful room in first person instead of an interface. Everything
+  is operated through objects in the room; no permanent bars, buttons or sliders laid over it, and no tooltips on
+  objects.
+- **Room** (decided on 2026-12-22): the user sits at a desk with a wooden top, a cork pinboard hangs on the wall in
+  front of them. On the left a window whose sun, dusk or night follows the time of day and lights the room, on the
+  right a light switch that works. The head follows the mouse slightly (parallax) and turns to the sides, down to the
+  desk and under it.
+- **Camera** (decided on 2026-12-22): PC and calendar are visible and usable at the same time, neither needs a full
+  screen mode, and a calendar entry is edited where it hangs. A click on the PC or the pinboard focuses it. The mouse
+  wheel moves the user forward and back, it does not page the calendar.
+- **Calendar** (decided on 2026-12-22): a paper calendar on the pinboard with four sheets: day, 3 weeks (previous,
+  current, next; the current one in the middle and highlighted), 3 months and year. The sheets are changed through
+  objects on the wall or desk; in the mockup small sheets on hooks, folded paper corners for paging and a red date
+  slider. A strip of paper shows the path (year › month › week › day or project). Only the day has a time axis.
+- **Working time** (decided on 2026-12-22): first day of the week, working days, and start and end of work per weekday
+  are settings; free days can be hidden, time outside work is shaded. Public holidays and days off are shown.
+- **Tasks** (decided on 2026-12-22): sheets of paper held by pins, with a colored frame. A task has a title, any
+  number of separate notes, and optionally a day, a time with duration, a due date, a reminder, a status (none,
+  planned, in progress, waiting, paused, done), a repetition and a project. Planned day and due date are separate.
+  Dragging moves it to another day. It holds no files, those belong to the project.
+- **Pausing** (decided on 2026-12-22): a click on the stopwatch interrupts the time, another one goes on. To put
+  something aside, a task or project gets the status "paused", if wanted until a date: its sheet turns pale, the
+  stopwatch stops, and on the date it reports back. "Waiting" means that someone else has to act.
+- **Editing a task** (decided on 2026-12-22): written directly on the sheet, symbols instead of text buttons, rarely
+  needed fields such as time and duration fold out on demand.
+- **Pins** (decided on 2026-12-22): the colors are filemar's tag colors; a task or project can have several. One pin of
+  each color sticks in a corner of the board: taking it and sticking it in creates a task, or adds the tag to an
+  existing sheet, and a new pin grows in its place. The pins that hold the calendar are black.
+- **Sticky notes** (decided on 2026-12-22): a stack on the desk for quick notes without a date, placed and stacked
+  freely on the cork.
+- **Projects** (decided on 2026-12-22): a stored object with name, tags, status, notes, due date and favorite. Name
+  plates hang below the calendar, an empty one creates a project. Opening one fades to a pinboard of its own with its
+  tasks by status, notes, files and time sheet.
+- **Files of a project** (decided on 2026-12-22): listed on the project's board and managed on the PC (add, open,
+  rename, show in the folder, remove). Removing only takes the file out of the project; really deleting is a separate
+  warning button. The PC shows all files and skips none. New documents (real files) can be created in a project, and
+  files can be dragged in from filemar's sidebar. Missing files stay, shown pale, until the user removes them or
+  points to the new location.
+- **PC** (decided on 2026-12-22): monitor on the desk, tower under it. It boots into a small "OS" with a file and folder
+  view when an action needs files, otherwise it shows a screen saver. It also holds the settings and the project
+  suggestions.
+- **Time tracking** (decided on 2026-12-22): an analog stopwatch on the desk starts and stops the time per project; a
+  time sheet on the project's board allows corrections. The clock radio shows the time, the running project and its
+  time, blinks for reminders, and asks after a long break whether the user is still working (missing in the mockup).
+- **Other objects** (decided on 2026-12-22): tear-off calendar (back to today), black reading glasses (closer to the
+  board), desk lamp (on and off), coffee (steams for a while, about ten sips, then a refill), plant (leaves react to
+  stroking), waste basket under the desk (throws sheets away and gives the last one back). Cup and glasses can be moved.
+- **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
+  (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
+  file cannot be undone, hence the warning button.
+- **Search and access** (decided on 2026-12-22): typing searches, matching sheets stand out; the pins also filter by
+  color. Everything works by keyboard, "Reduce motion" switches head movement and animation off, sounds can be switched
+  off in the settings.
+- **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
+  realistic ones.
 - **Storage** (decided on 2026-12-19): centrally in a file `projects.json` in the config folder, next to settings and
-  session; cards may hold files from anywhere, also from drives that are missing at the moment.
-- **Card keywords** (decided on 2026-12-19): free keywords of their own, stored with the project, not the filemar
-  tags; the files stay untouched, and a file can lie in several cards.
-- **Activity** (decided on 2026-12-19): counts by the modification date of a card's files, for folders also that of
-  the files inside (recursively, read in the background); so work in other programs counts too. No log of its own of
-  usage in filemar.
-- **Missing entries** (decided on 2026-12-19): stay in the card and are shown grey with "missing"; the user removes
-  them or points to the new location. When filemar itself moves or renames something, it updates the cards right
-  away.
-- **Assistant's search area** (decided on 2026-12-19): choosable start folders, the home folder suggested, without
-  system folders, caches and hidden folders; the start folders are then in the settings. Folders from filemar's
-  history (history, session, favorites) are suggested first.
-- **Automation** (decided on 2026-12-19): filemar changes nothing by itself. It gathers new projects, new cards and
-  new files for existing cards as suggestions, which the user accepts or discards.
-- **Assistant's grouping** (decided on 2026-12-19): by folder and time. A project is a folder with a recognizable root
-  (git repo, `Cargo.toml`, `package.json` or the like) or a folder directly below a start folder; cards in it are the
-  subfolders or file groups changed in the same work session.
-- **Content** (decided on 2026-12-19): besides file kind and name (same name stems like `Report_v1`, `Report_v2`
-  belong together) also keywords from text files and document titles, to put files with similar content together.
-- **Opening a card** (decided on 2026-12-19): double click or Enter opens the card as a virtual place of its own (like
-  a tag) in the normal file list, with all views and commands; Back leads to the projects. Flipping is a command of
-  its own (e.g. Space).
-- **Assigning files** (decided on 2026-12-19): in three ways. Dragging from any list onto a card (onto the project
-  head: new card); "Add to card …" in the context menu and the command palette, choosing project and card (recently
-  used at the top) and "New card"; on the back a button "Add …" with a file picker, where entries can also be
-  removed.
-- **Suggestions** (decided on 2026-12-19): when the Projects place opens, filemar searches in the background, at most
-  once an hour, and the result is cached. Suggestions stand as pale ghost cards in the rows or as a ghost row, with
-  Accept and Discard.
-- **Card preview** (decided on 2026-12-19): the thumbnail of the most recently changed file that has a preview
-  picture, without one the icon of its kind; the user can pin a picture, which then stays.
-- **Card description** (decided on 2026-12-19): written by the user (double click on the text, or a command); while it
-  is empty, the card shows a pale generated line like "3 files changed, last Report_v2.docx".
-- **Editing by hand** (decided on 2026-12-19): move a card to another project (drag or "Move to …"), merge two
-  projects (cards move along), merge two cards (entries and keywords united), pick the project color (automatic from
-  a palette at first). Deleting removes only from the projects, never files. In addition (added by the user): mark
-  projects as done, pause them and set them for follow-up with a date.
-- **Done and paused** (decided on 2026-12-19): such projects disappear from the rows; a switch in the time bar
-  ("Active | Paused | Done | All") shows them. Activity in a paused project does not bring it back by itself, it only
-  shows a hint at the project head.
-- **Follow-up** (decided on 2026-12-19): until the date the project behaves as paused. From the date on it is active
-  again and stands at the very top with a "Follow-up" flag until the user has opened it once or clicked the flag away.
-  No system notification.
-- **In the normal list** (decided on 2026-12-19): no mark on files and folders that belong to a card; only the context
-  menu shows "In cards: …" with jumps to the cards.
-- Open: the build plan in phases (model and storage, place, view, editing, assistant and suggestions).
+  session; projects may hold files from anywhere, also from drives that are missing at the moment. When filemar itself
+  moves or renames something, it updates the projects right away. Before saving, the file is joined project by project,
+  so that several filemar processes do not overwrite each other (decided on 2026-12-22).
+- **Changed files** (decided on 2026-12-19): what was changed on a day comes from the modification dates of a project's
+  files, for folders also of the files inside (recursively, read in the background). No log of usage in filemar.
+- **Suggestions** (decided on 2026-12-19): filemar changes nothing by itself; new projects and new files for existing
+  ones are suggestions that arrive as messages on the PC. Accept, discard (never comes back for this find) or remind
+  later (tomorrow, in a week, on a date; decided on 2026-12-22). It searches in the background; the source folders and
+  the interval are settings (home folder and once an hour suggested, without system folders, caches and hidden
+  folders). A project is a folder with a
+  recognizable root (git repo, `Cargo.toml`, `package.json` or the like) or a folder directly below a start folder.
+  Similar names, keywords from text files and document titles help to put files together.
+- **In the normal list** (decided on 2026-12-19): no mark on files that belong to a project; the context menu names the
+  projects with jumps to them and adds files to one.
+
+Open, to be settled before building:
+
+- Whether a calendar day shows how many project files were changed on it (small grey text next to the date in the
+  mockup). If so, generated files (`.git`, `target`, `node_modules`) should not count, and network drives need a time
+  limit.
+- Whether merging two projects (decided on 2026-12-19 for the card concept) is still wanted.
+- Which document formats are read for titles (proposed: text files first, Word and PDF later).
+- Names of the types in the crate (proposed: plain `Project`, `Task`, `StickyNote`).
+- Where the 3D models come from, and what maynard needs for the scene (perspective, light, shadows, usable text and
+  controls on tilted surfaces).
+- The build plan in phases.
 
 ## 46. Bug: platformer view, dragging the character does not work
 
