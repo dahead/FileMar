@@ -89,7 +89,7 @@ what is up today, what is planned for the next days.
 - **Kind of view** (decided on 2026-12-22): a view like FPS or Platformer, not a virtual place like a tag and not a tab
   kind of its own. It always shows the whole office with all projects, whatever folder it was opened from; the calendar
   on the pinboard shows what is current. What GPUI lacks for it is built in maynard. It gets a crate of its own,
-  `filemar-view-office`.
+  `filemar-view-office`, whose types have plain names without a prefix (`Project`, `Task`, `StickyNote`).
 - **Principle** (decided on 2026-12-22): a realistic, playful room in first person instead of an interface. Everything
   is operated through objects in the room; no permanent bars, buttons or sliders laid over it, and no tooltips on
   objects.
@@ -150,7 +150,10 @@ what is up today, what is planned for the next days.
   moves or renames something, it updates the projects right away. Before saving, the file is joined project by project,
   so that several filemar processes do not overwrite each other (decided on 2026-12-22).
 - **Changed files** (decided on 2026-12-19): what was changed on a day comes from the modification dates of a project's
-  files, for folders also of the files inside (recursively, read in the background). No log of usage in filemar.
+  files, for folders also of the files inside (recursively, read in the background). No log of usage in filemar. A
+  calendar day shows the number of changed files next to its date. Everything the user added to a project counts,
+  without exceptions for certain folders or files (decided on 2026-12-22): exceptions would make the code illogical,
+  more complex and more error-prone.
 - **Suggestions** (decided on 2026-12-19): filemar changes nothing by itself; new projects and new files for existing
   ones are suggestions that arrive as messages on the PC. Accept, discard (never comes back for this find) or remind
   later (tomorrow, in a week, on a date; decided on 2026-12-22). It searches in the background; the source folders and
@@ -163,12 +166,8 @@ what is up today, what is planned for the next days.
 
 Open, to be settled before building:
 
-- Whether a calendar day shows how many project files were changed on it (small grey text next to the date in the
-  mockup). If so, generated files (`.git`, `target`, `node_modules`) should not count, and network drives need a time
-  limit.
 - Whether merging two projects (decided on 2026-12-19 for the card concept) is still wanted.
 - Which document formats are read for titles (proposed: text files first, Word and PDF later).
-- Names of the types in the crate (proposed: plain `Project`, `Task`, `StickyNote`).
 - Where the 3D models come from, and what maynard needs for the scene (perspective, light, shadows, usable text and
   controls on tilted surfaces).
 - The build plan in phases.
