@@ -356,15 +356,18 @@ Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better 
 Reported on 2026-12-22: the PC in the office shows an animation for loading files, which is needless waiting. Wanted:
 it goes, and the files are there at once.
 
-## 71. Office: every object can be clicked and focused
+## 71. Office: every object can be clicked, focused, moved and turned
 
-Wished for on 2026-12-22: every object in the office can be clicked with the mouse and focused, just like the monitor.
-This is missing for the alarm clock and the Pomodoro timer; for the timer only the sign next to it works.
+Wished for on 2026-12-22: every object in the office can be clicked with the mouse and focused, just like the monitor,
+and it can be moved and, where it makes sense, turned, like the lamp. This holds for all of them without exception,
+also for the waste basket, the calendar and the pinboard.
 
-## 72. Office: move all objects, in an editing mode
+- Missing so far for the alarm clock and the Pomodoro timer; for the timer only the sign next to it works.
 
-Wished for on 2026-12-22: all objects in the office can be placed and moved, all in the same way. A button switches an
-editing mode for this on and off.
+## 72. Office: an editing mode for placing the objects
+
+Wished for on 2026-12-22: all objects in the office can be placed, moved and turned, all in the same way. A button
+switches an editing mode for this on and off.
 
 - Open: where the button is. So far no buttons were to lie over the room.
 
