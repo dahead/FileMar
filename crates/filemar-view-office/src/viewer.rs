@@ -2,7 +2,7 @@
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
 use crate::desk::placement;
-use crate::model::{Arrangement, Furnishing};
+use crate::model::{Arrangement, Base, Furnishing};
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
@@ -47,12 +47,10 @@ pub(crate) enum Stand {
     Pinboard,
     /// With the reading glasses on: closer to the pinboard, where the head goes along with the mouse.
     Reading,
-    /// In front of the computer, with the calendar still in view beside it.
-    Computer,
     /// Bent over the desk.
     Desk,
-    /// Close to the timer.
-    Timer,
+    /// Close to one of the furnishings; before the monitor with the calendar still in view beside it.
+    Near(Furnishing),
     /// Looking under the desk.
     UnderDesk,
     /// Turned to the window.
@@ -66,14 +64,18 @@ impl Stand {
     fn turned(self, turn: Turn) -> Option<Stand> {
         use Stand::*;
         match (self, turn) {
-            (Overview | Computer | Desk | UnderDesk, Turn::Left) => Some(Window),
+            (Near(Furnishing::Monitor), Turn::Left) => Some(Window),
+            (Near(Furnishing::Monitor), Turn::Right | Turn::Up) => Some(Overview),
+            (Near(thing), _) if thing.base() == Base::Floor => (turn != Turn::Down).then_some(UnderDesk),
+            (Near(_), Turn::Up | Turn::Left | Turn::Right) => Some(Overview),
+            (Near(_), Turn::Down) => Some(Desk),
+            (Overview | Desk | UnderDesk, Turn::Left) => Some(Window),
             (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
             // The glasses are taken off.
             (Reading, Turn::Left | Turn::Right | Turn::Up | Turn::Down) => Some(Pinboard),
-            (Computer, Turn::Right | Turn::Up) | (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
+            (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
             (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
-            (Timer, Turn::Up | Turn::Left | Turn::Right) => Some(Overview),
-            (Overview | Pinboard | Computer | Timer | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
+            (Overview | Pinboard | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
             (Desk, Turn::Down) => Some(UnderDesk),
             (Overview | Window | Door, Turn::Up) | (UnderDesk, Turn::Down) => None,
             (Window, Turn::Left) | (Door, Turn::Right) => None,
@@ -95,7 +97,7 @@ impl Stand {
                 let x = MIDDLE + ((WIDTH - away * across) / 2.0).max(0.0) * head.x;
                 pose([x + head.x * 0.1, 1.38 - head.y * 0.05, away], [x + head.x * 0.03, 1.26, 0.0])
             }
-            Stand::Pinboard => {
+            Stand::Pinboard | Stand::Near(Furnishing::Pinboard) => {
                 const BELOW: f32 = 0.08;
                 let width = BOARD_WIDTH + 0.3;
                 let fitting = width / across * if aspect < NARROW { 0.72 } else { 1.0 };
@@ -116,7 +118,7 @@ impl Stand {
                 let y = -room(BOARD_HEIGHT, away * seen, OVER) * head.y;
                 pose([x, y, away], [x, y, 0.0]).moved(board)
             }
-            Stand::Computer => {
+            Stand::Near(Furnishing::Monitor) => {
                 /// The part of the picture's width and height the screen takes, and how far it stays from the edge
                 /// (radians). A narrow picture shows nothing but the screen.
                 const PART: V2 = v2(0.46, 0.8);
@@ -137,7 +139,7 @@ impl Stand {
                 Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
             Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
-            Stand::Timer => {
+            Stand::Near(Furnishing::Timer) => {
                 const EYE: Vec3 = Vec3::new(-0.04, 0.17, 0.31);
                 const TARGET: Vec3 = Vec3::new(-0.045, 0.03, 0.02);
                 /// How much further off a narrow picture is seen from, so that the key stays in it.
@@ -148,10 +150,52 @@ impl Stand {
                 let eye = timer.transform_point3(TARGET + (EYE - TARGET) * away + sway);
                 Pose { eye, target: timer.transform_point3(TARGET) }
             }
+            Stand::Near(thing) => {
+                let CloseUp { height, away, up } = CloseUp::of(thing);
+                let target = Vec3::from(placement(thing, arrangement).translation) + Vec3::Y * height;
+                // Always from the user's side, however the thing is turned.
+                let from = Vec3::new(head.x * 0.12, up - head.y * 0.08, 1.0).normalize();
+                Pose { eye: target + from * away, target }
+            }
             Stand::UnderDesk => pose([-0.2 + head.x * 0.1, 1.12, 2.65], [-0.2 + head.x * 0.25, 0.42, 0.4]),
             Stand::Window => pose([-0.35, 1.38, 2.1], [LEFT_WALL + 0.1 + head.x * 0.3, 1.36 - head.y * 0.15, 0.95]),
             Stand::Door => pose([0.55, 1.36, 2.2], [1.75 + head.x * 0.3, 1.2 - head.y * 0.15, 0.0]),
         }
+    }
+}
+
+/// How a thing is looked at from nearby.
+struct CloseUp {
+    /// The height of its middle over what it stands on, and how far from that the eyes are, in meters.
+    height: f32,
+    away: f32,
+    /// How far above it the eyes are for each meter before it.
+    up: f32,
+}
+
+impl CloseUp {
+    fn of(thing: Furnishing) -> CloseUp {
+        /// Something flat is looked at from above.
+        const FLAT: f32 = 1.3;
+        const UPRIGHT: f32 = 0.42;
+        let (height, away, up) = match thing {
+            Furnishing::Monitor => (0.34, 1.0, UPRIGHT),
+            Furnishing::Keyboard => (0.01, 0.55, FLAT),
+            Furnishing::Mouse => (0.015, 0.32, FLAT),
+            Furnishing::Timer => (0.04, 0.35, UPRIGHT),
+            Furnishing::Radio => (0.06, 0.45, UPRIGHT),
+            Furnishing::StickyPad => (0.02, 0.38, FLAT),
+            Furnishing::TearCalendar => (0.08, 0.4, UPRIGHT),
+            Furnishing::DeskLamp => (0.2, 0.95, UPRIGHT),
+            Furnishing::Plant => (0.1, 0.55, UPRIGHT),
+            Furnishing::Cup => (0.045, 0.36, UPRIGHT),
+            Furnishing::Water => (0.055, 0.36, UPRIGHT),
+            Furnishing::Glasses => (0.02, 0.42, FLAT),
+            Furnishing::Tower => (0.22, 1.0, UPRIGHT),
+            Furnishing::Basket => (0.16, 0.85, UPRIGHT),
+            Furnishing::Pinboard => (0.0, 1.5, 0.0),
+        };
+        CloseUp { height, away, up }
     }
 }
 

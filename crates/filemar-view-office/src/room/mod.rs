@@ -11,10 +11,12 @@ use crate::board::{Hung, Pinned};
 use crate::computer::Power;
 use crate::desk::{DeskLook, LeafId, from_home};
 use crate::model::{Daylight, Furnishing};
+use crate::viewer::Stand;
 use gpui::space::glam::Vec3;
 use gpui::space::{Object, Ray, Sheet, Space, Vertex};
 use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
+use std::f32::consts::TAU;
 use std::sync::Arc;
 
 /// Where the left wall with the window stands.
@@ -70,6 +72,39 @@ pub(crate) enum Thing {
 }
 
 impl Thing {
+    /// Whether it is so small or thin that it is easily missed.
+    fn is_small(&self) -> bool {
+        match self {
+            Thing::WindingKey | Thing::LightSwitch => true,
+            Thing::Standing(thing) => matches!(thing, Furnishing::Glasses | Furnishing::Mouse | Furnishing::Basket),
+            Thing::Window | Thing::TimerCard | Thing::Leaf(_) | Thing::Pinned(_) => false,
+        }
+    }
+
+    /// The furnishing it is or belongs to.
+    pub(crate) fn furnishing(&self) -> Option<Furnishing> {
+        match self {
+            Thing::Standing(furnishing) => Some(*furnishing),
+            Thing::WindingKey | Thing::TimerCard => Some(Furnishing::Timer),
+            Thing::Leaf(_) => Some(Furnishing::Plant),
+            Thing::Pinned(_) => Some(Furnishing::Pinboard),
+            Thing::LightSwitch | Thing::Window => None,
+        }
+    }
+
+    /// Where one stands close to it; `None` for a sheet on the board, which is used itself.
+    pub(crate) fn close_stand(&self) -> Option<Stand> {
+        match self {
+            Thing::LightSwitch => Some(Stand::Door),
+            Thing::Window => Some(Stand::Window),
+            Thing::Standing(Furnishing::Pinboard) => Some(Stand::Pinboard),
+            Thing::Pinned(_) => None,
+            Thing::Standing(_) | Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => {
+                self.furnishing().map(Stand::Near)
+            }
+        }
+    }
+
     /// Whether it is `other` or a part of the same thing.
     fn is_part_of(&self, other: &Thing) -> bool {
         match (self, other) {
@@ -157,8 +192,25 @@ impl Room {
         self.furnished = None;
     }
 
-    /// What `ray` meets first, if a click uses it.
+    /// What a click along `ray` uses: what it meets first, or something close beside that, as the thin and small things
+    /// are hard to hit.
     pub(crate) fn thing_at(&self, ray: Ray) -> Option<Thing> {
+        /// How far beside (radians), about eight pixels, and in how many directions.
+        const BESIDE: f32 = 0.0075;
+        const DIRECTIONS: usize = 6;
+        self.met(ray).or_else(|| {
+            let ahead = ray.direction.try_normalize()?;
+            let (right, up) = ahead.any_orthonormal_pair();
+            (0..DIRECTIONS).find_map(|index| {
+                let (sin, cos) = (index as f32 / DIRECTIONS as f32 * TAU).sin_cos();
+                let thing = self.met(Ray { direction: ahead + (right * cos + up * sin) * BESIDE, ..ray })?;
+                // What is large is hit as it is.
+                thing.is_small().then_some(thing)
+            })
+        })
+    }
+
+    fn met(&self, ray: Ray) -> Option<Thing> {
         let furnished = self.furnished.as_ref()?;
         furnished.things[furnished.space.hit(ray)?.object].clone()
     }

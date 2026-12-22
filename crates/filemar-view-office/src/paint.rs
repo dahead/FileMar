@@ -10,7 +10,7 @@ use crate::computer::Wish;
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
-use crate::model::Daylight;
+use crate::model::{Daylight, Furnishing};
 use crate::print::load_handwriting;
 use crate::scout;
 use crate::viewer::{Gait, Progress, Stand};
@@ -83,7 +83,7 @@ impl ViewPaint for OfficeView {
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
         let mut view =
             space_view(space, camera).pace(pace).size_full().sheet(screen, self.computer.element(suggestions, cx));
-        let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
+        let reach = if self.viewer.stand() == Stand::Near(Furnishing::Timer) { Reach::Close } else { Reach::Far };
         for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
         }
@@ -148,8 +148,8 @@ impl OfficeView {
     fn use_computer(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
         for wish in self.computer.take_wishes(cx) {
             match wish {
-                Wish::Approach if self.viewer.stand() == Stand::Computer => {}
-                Wish::Approach => self.viewer.go(Stand::Computer),
+                Wish::Approach if self.viewer.stand() == Stand::Near(Furnishing::Monitor) => {}
+                Wish::Approach => self.viewer.go(Stand::Near(Furnishing::Monitor)),
                 Wish::Leave => {
                     window.focus(vcx.core.focus(), cx);
                     self.viewer.go(Stand::Overview);
@@ -169,7 +169,7 @@ impl OfficeView {
             }
         }
         if let Some(visit) = self.to_visit.take() {
-            self.viewer.go(Stand::Computer);
+            self.viewer.go(Stand::Near(Furnishing::Monitor));
             self.computer.visit(visit, vcx.host(), self.motion, window, cx);
         }
         let project = self.board.shown_project();

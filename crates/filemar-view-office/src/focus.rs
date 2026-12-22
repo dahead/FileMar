@@ -3,7 +3,6 @@
 
 use crate::OfficeView;
 use crate::board::BoardStop;
-use crate::clockwork;
 use crate::model::{Furnishing, Paging};
 use crate::paint::{aspect, gait};
 use crate::room::Thing;
@@ -55,8 +54,6 @@ impl Stop {
 impl OfficeView {
     fn stops(&self, cx: &App) -> Vec<Stop> {
         let things = THINGS.into_iter().filter(|thing| match thing {
-            // Without a call it does nothing.
-            Thing::Standing(Furnishing::Radio) => clockwork::announcement(cx).is_some(),
             // They are on the user's nose.
             Thing::Standing(Furnishing::Glasses) => self.viewer.stand() != Stand::Reading,
             _ => true,

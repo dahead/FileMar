@@ -1,12 +1,12 @@
 //! Mouse and keys in the office. A click uses what it hits: the light switch, the window and the pinboard, which come
-//! closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double click on
-//! free paper or cork makes a task. Dragging takes a sheet or a pin along, elsewhere it looks around. The wheel walks
+//! closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double click
+//! brings a thing close, and on free paper or cork it makes a task. Dragging takes a sheet or a pin along, elsewhere it looks around. The wheel walks
 //! towards what the pointer is on and back, and the pointer resting at the picture's edge turns the viewer, as the
 //! arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's sheet, Page Up and Page Down its page, Home
-//! leads to today. Close to the timer, which the winding key leads to, dragging and the arrow keys turn it, 1 to 3 choose
+//! leads to today. Dragging the timer turns it. Close to it, where the winding key leads, the arrow keys do so too, 1 to 3 choose
 //! what it measures and Page Up and Page Down what for. Cup, water and glasses are dragged over the table, sheets into
 //! the waste basket. Tab goes through the sheets
-//! and things, Enter uses the chosen one, Shift with an arrow key moves it, Delete throws it away, and Insert makes a
+//! and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete throws it away, and Insert makes a
 //! task. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
@@ -56,8 +56,15 @@ impl ViewMouse for OfficeView {
 
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
         if self.editor.is_some() {
-            // Beside the sheet: it is put back, and that is all this press does.
-            return self.close_editor(vcx, window, cx);
+            // Beside the sheet: it is put back, and that is all this press does, unless it is the second one on the stack
+            // of sticky notes, whose first took the sheet.
+            self.close_editor(vcx, window, cx);
+            if Clicks::of(e.click_count) == Clicks::Two
+                && let Some(stand) = self.clicked.take().and_then(|thing| thing.close_stand())
+            {
+                self.viewer.go(stand);
+            }
+            return;
         }
         window.focus(vcx.core.focus(), cx);
         self.chosen = None;
@@ -105,7 +112,7 @@ impl ViewMouse for OfficeView {
                         Some(Thing::Standing(thing @ (Furnishing::Cup | Furnishing::Water | Furnishing::Glasses))) => {
                             self.desk.grab(thing, sight)
                         }
-                        Some(Thing::Standing(Furnishing::Timer)) if self.viewer.stand() == Stand::Timer => {
+                        Some(Thing::Standing(Furnishing::Timer)) => {
                             self.grip = Grip::at(sight, self.desk.placement(Furnishing::Timer), cx);
                         }
                         Some(_) | None => {}
@@ -182,7 +189,7 @@ impl ViewKeys for OfficeView {
         let used = match KeyboardShortcut::of(&e.keystroke) {
             Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
             Some(shortcut) if self.chosen_key(vcx, shortcut, cx) => true,
-            _ if self.viewer.stand() == Stand::Timer && timer_key(e, cx) => true,
+            _ if self.viewer.stand() == Stand::Near(Furnishing::Timer) && timer_key(e, cx) => true,
             _ => self.typed(e, cx) || self.plain_key(vcx, e, cx),
         };
         if used {
@@ -307,6 +314,12 @@ impl OfficeView {
         (!is_there).then_some(Use::Go(Stand::Pinboard))
     }
 
+    /// Goes close to `furnishing`, unless the user is there.
+    fn approach(&self, furnishing: Furnishing) -> Option<Use> {
+        let near = Stand::Near(furnishing);
+        (self.viewer.stand() != near || !self.viewer.is_settled()).then_some(Use::Go(near))
+    }
+
     /// What a click along `sight` does from where the viewer is; `None`: nothing is there to be used.
     pub(crate) fn use_along(&self, sight: Ray, cx: &App) -> Option<Use> {
         match self.room.thing_at(sight)? {
@@ -326,10 +339,13 @@ impl OfficeView {
             Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
             Thing::Window => Some(Use::Go(Stand::Window)),
             Thing::Standing(furnishing) => self.use_of_furnishing(*furnishing, cx),
-            Thing::WindingKey if self.viewer.stand() == Stand::Timer => Some(Use::Go(Stand::Overview)),
-            Thing::WindingKey => Some(Use::Go(Stand::Timer)),
+            Thing::WindingKey if self.viewer.stand() == Stand::Near(Furnishing::Timer) => {
+                Some(Use::Go(Stand::Overview))
+            }
+            Thing::WindingKey => Some(Use::Go(Stand::Near(Furnishing::Timer))),
             // Close to it, what is on the card is used itself.
-            Thing::TimerCard => (self.viewer.stand() != Stand::Timer).then_some(Use::Go(Stand::Timer)),
+            Thing::TimerCard => (self.viewer.stand() != Stand::Near(Furnishing::Timer))
+                .then_some(Use::Go(Stand::Near(Furnishing::Timer))),
             Thing::Leaf(leaf) => Some(Use::Stroke(PlantPart::Leaf(*leaf))),
             Thing::Pinned(_) => self.closer(),
         }
@@ -346,15 +362,17 @@ impl OfficeView {
             Furnishing::StickyPad => self.board.use_of_pad().map(Use::Board),
             Furnishing::Basket => {
                 let keeper = keeper(cx);
-                keeper.basket(cx).lying(keeper.office(cx)).next().map(|_| Use::FetchBack)
+                let lying = keeper.basket(cx).lying(keeper.office(cx)).next();
+                lying.map(|_| Use::FetchBack).or_else(|| self.approach(furnishing))
             }
             Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse => {
-                let is_there = self.viewer.stand() == Stand::Computer && self.computer.power() == Power::On;
+                let is_there =
+                    self.viewer.stand() == Stand::Near(Furnishing::Monitor) && self.computer.power() == Power::On;
                 (!is_there).then_some(Use::Computer)
             }
             Furnishing::Tower => Some(Use::Tower),
             Furnishing::Timer => Some(Use::Timer),
-            Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio),
+            Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio).or_else(|| self.approach(furnishing)),
             Furnishing::Pinboard => self.closer(),
         }
     }
@@ -380,6 +398,12 @@ impl OfficeView {
             clockwork::play(Sound::Paper, cx);
             return;
         }
+        if clicks == Clicks::Two
+            && let Some(stand) = self.clicked.take().and_then(|thing| thing.close_stand())
+        {
+            return self.viewer.go(stand);
+        }
+        self.clicked = self.room.thing_at(sight);
         let found = self.use_along(sight, cx);
         let is_free = !matches!(found, Some(Use::Board(_)));
         self.free_click = if is_free { self.board.free_place(sight) } else { None };
@@ -551,6 +575,11 @@ impl OfficeView {
                 if let Some(found) = found {
                     self.perform(vcx, found, cx);
                 }
+            }
+            (Key::Enter, true) => {
+                let Some(Stop::Thing(thing)) = &self.chosen else { return false };
+                let Some(stand) = thing.close_stand() else { return false };
+                self.viewer.go(stand);
             }
             (Key::Delete, false) => {
                 let Some(Stop::Board(stop)) = &self.chosen else { return false };

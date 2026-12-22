@@ -57,6 +57,7 @@ impl ViewLife for OfficeView {
         self.grip = None;
         self.desk.cancel();
         self.chosen = None;
+        self.clicked = None;
         self.carried_from = None;
         self.next_look = None;
         self.to_visit = None;

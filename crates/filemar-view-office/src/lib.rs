@@ -86,6 +86,8 @@ struct OfficeView {
     board: board::Pinboard,
     /// The free place on the board the last click hit: a second one makes a task there.
     free_click: Option<filemar_ui_base::geom::V2>,
+    /// What the last click hit: a second one brings it close.
+    clicked: Option<room::Thing>,
     /// The computer on the desk.
     computer: computer::Computer,
     /// The things on the desk and under it.
