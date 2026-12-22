@@ -8,7 +8,7 @@ use super::{
 use crate::board::paper::{INK, LINE, RED, SOFT_INK, frame_color};
 use crate::dates::long_day;
 use crate::model::{ClockTime, ProjectId, Task, TimeSlot, WorkDay};
-use crate::print::{Ink, Passage, Print, Side};
+use crate::print::{Ink, Passage, Side};
 use filemar_fs::day::Day;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::color::hex;
@@ -40,7 +40,7 @@ pub(super) fn page(day: Day, contents: &Contents<'_>) -> CalendarPage {
 
     head(&mut laid, day, work, contents);
     hours(&mut laid, day, work, axis, contents);
-    side(&mut laid.print, day, &tasks, contents);
+    side(&mut laid, day, &tasks, contents);
 
     let width = ((SIDE - LEFT) / untimed.len().max(1) as f32).min(0.31);
     laid.cards.extend(untimed.iter().enumerate().map(|(index, task)| CardPlace {
@@ -175,11 +175,12 @@ fn hang_timed(laid: &mut CalendarPage, timed: Vec<(&Task, TimeSlot)>, axis: Time
 }
 
 /// The right side: the projects of the day's tasks and what is due.
-fn side(print: &mut Print, day: Day, tasks: &[&Task], contents: &Contents<'_>) {
+fn side(laid: &mut CalendarPage, day: Day, tasks: &[&Task], contents: &Contents<'_>) {
     const LEFT: f32 = SIDE + 0.03;
     const WIDTH: f32 = PAGE_SIZE.x - LEFT - 0.025;
     const HEADING: f32 = 0.038;
     const ROW: f32 = 0.032;
+    let print = &mut laid.print;
     print.fill(Rect::from_min_max(v2(SIDE, 0.0), PAGE_SIZE), hex(0xEFE5CF));
     print.line(v2(SIDE, 0.0), v2(SIDE, PAGE_SIZE.y), 0.002, LINE);
     let mut y = 0.06;
@@ -200,6 +201,8 @@ fn side(print: &mut Print, day: Day, tasks: &[&Task], contents: &Contents<'_>) {
         print.fill(Rect::from_min_size(v2(LEFT, y - 0.016), v2(0.015, 0.015)), color);
         let ink = Ink::strong(0.021, INK);
         print.words(project.name.to_string(), v2(LEFT + 0.025, y), Side::Start, ink, WIDTH - 0.025);
+        let row = Rect::from_min_size(v2(LEFT, y - ROW * 0.75), v2(WIDTH, ROW));
+        laid.zones.push((row, Zone::ShowProject(project.id())));
         y += ROW;
     }
     y += ROW;

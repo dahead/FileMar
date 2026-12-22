@@ -133,7 +133,7 @@ impl ViewKeys for OfficeView {
         }
         let used = match KeyboardShortcut::of(&e.keystroke) {
             Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, cx),
-            _ => self.typed(e, cx) || self.plain_key(e, cx),
+            _ => self.typed(e, cx) || self.plain_key(vcx, e, cx),
         };
         if used {
             vcx.notify();
@@ -227,6 +227,8 @@ impl OfficeView {
             BoardUse::SwitchFreeDays => change_prefs(vcx, cx, |prefs| prefs.free_days = prefs.free_days.switched()),
             BoardUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
             BoardUse::Open(to_open) => self.to_open = Some(to_open),
+            BoardUse::ShowProject(project) => self.board.show_project(project),
+            BoardUse::NewProject => self.to_open = Some(self.board.new_project(cx)),
             BoardUse::LookFor(tag) => self.board.search_mut().switch_pin(tag),
         }
     }
@@ -239,7 +241,7 @@ impl OfficeView {
     }
 
     fn let_go(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        match self.board.let_go(cx) {
+        match self.board.let_go(vcx.host().path_case(), cx) {
             Some(Dropped::Open(to_open)) => self.to_open = Some(to_open),
             Some(Dropped::WorkLine(moved)) => change_prefs(vcx, cx, |prefs| moved.apply(&mut prefs.hours)),
             Some(Dropped::Done) | None => {}
@@ -261,7 +263,7 @@ impl OfficeView {
     }
 
     /// A key without Ctrl or Alt; returns whether it does something.
-    fn plain_key(&mut self, e: &KeyDownEvent, cx: &mut App) -> bool {
+    fn plain_key(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, cx: &mut App) -> bool {
         let Some(key) = Key::of(&e.keystroke) else { return false };
         if let Some(sheet) = key.digit().and_then(|digit| CalendarSheet::ALL.get(usize::from(digit).checked_sub(1)?)) {
             self.board.show_sheet(*sheet);
@@ -285,8 +287,9 @@ impl OfficeView {
                 return true;
             }
             Key::Enter => {
-                self.to_open = self.board.first_found(cx);
-                return self.to_open.is_some();
+                let Some(found) = self.board.first_found(cx) else { return false };
+                self.use_board(vcx, found, cx);
+                return true;
             }
             Key::Escape => {
                 if self.board.cancel() {

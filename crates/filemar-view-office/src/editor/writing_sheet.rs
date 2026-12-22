@@ -1,21 +1,23 @@
-//! A task's sheet to write on ([`TaskEditor`]): its pins above, the title and the notes, and at the right edge symbols
-//! for all the rest. A symbol folds out what can be chosen for it ([`Drawer`]). A new task on which nothing was written
+//! The sheet of a task or a project to write on ([`SheetEditor`]): its pins above, the title and the notes, and at the
+//! right edge symbols for all the rest. A symbol folds out what can be chosen for it ([`Drawer`]). A new task on which nothing was written
 //! is gone again when the sheet is put back.
 
 use super::Writing;
 use super::parts::{Choice, MonthPicker, PickDay, Symbol, button, text_button};
+use super::subject::{Subject, Written};
 use crate::board::loose_spot;
-use crate::board::paper::{INK, SOFT_INK, card_paper, frame_color, title_text};
+use crate::board::paper::{INK, RED, SOFT_INK, card_paper, frame_color};
 use crate::dates::short_day;
 use crate::keeper::keeper;
 use crate::model::{
-    Appointment, ChangeId, ClockTime, MonthDay, Note, Notes, Office, Recurrence, Reminder, Schedule, Sheet, Status,
-    Task, TaskId, TimeSlot, Title, WorkingHours,
+    Appointment, ChangeId, ClockTime, MonthDay, Note, Notes, Office, ProjectId, Recurrence, Reminder, Schedule, Status,
+    Task, TimeSlot, Title, WorkingHours,
 };
-use filemar_core::tags::{TagChange, TagList};
+use crate::wording::{length_text, status_name};
+use filemar_core::tags::{ItemTags, TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::tags::TagId;
-use filemar_i18n::{t, tf, tr_mark};
+use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::{RgbExt, hex_alpha};
 use filemar_ui_base::geom::{V2, v2};
 use gpui::{
@@ -25,6 +27,7 @@ use gpui::{
 };
 use gpui_text_input::{ForwardedKey, InputEvent, TextInput};
 use std::rc::Rc;
+use std::time::Duration;
 
 /// The size it is laid out in, in pixels.
 pub(super) const SIZE: V2 = v2(430.0, 470.0);
@@ -34,6 +37,8 @@ const RAIL: f32 = 68.0;
 /// What a symbol folds out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Drawer {
+    /// The project a task belongs to.
+    Project,
     Status,
     Day,
     Time,
@@ -43,12 +48,26 @@ enum Drawer {
 }
 
 impl Drawer {
-    const ALL: [Drawer; 6] =
-        [Drawer::Status, Drawer::Day, Drawer::Time, Drawer::Due, Drawer::Reminder, Drawer::Recurrence];
+    /// Those on the sheet of `subject`.
+    fn of(subject: Subject) -> &'static [Drawer] {
+        match subject {
+            Subject::Task(_) => &[
+                Drawer::Project,
+                Drawer::Status,
+                Drawer::Day,
+                Drawer::Time,
+                Drawer::Due,
+                Drawer::Reminder,
+                Drawer::Recurrence,
+            ],
+            Subject::Project(_) => &[Drawer::Status, Drawer::Due],
+        }
+    }
 
-    fn symbol(self, task: &Task) -> Symbol {
+    fn symbol(self, status: Status) -> Symbol {
         match self {
-            Drawer::Status => Symbol::Status(task.status()),
+            Drawer::Project => Symbol::Project,
+            Drawer::Status => Symbol::Status(status),
             Drawer::Day => Symbol::Day,
             Drawer::Time => Symbol::Time,
             Drawer::Due => Symbol::Due,
@@ -58,27 +77,17 @@ impl Drawer {
     }
 
     /// What is set, for below the symbol.
-    fn value(self, task: &Task) -> Option<String> {
-        let appointment = task.schedule.appointment();
+    fn value(self, written: &Written, task: Option<&Task>, office: &Office) -> Option<String> {
+        let appointment = task.and_then(|task| task.schedule.appointment());
         match self {
-            Drawer::Status => (task.status() != Status::None).then(|| t(status_name(task.status())).to_owned()),
+            Drawer::Project => Some(office.project(task?.project()?)?.name.to_string()),
+            Drawer::Status => (written.status != Status::None).then(|| status_name(written.status).to_owned()),
             Drawer::Day => appointment.map(|a| short_day(a.day())),
             Drawer::Time => appointment?.slot.map(|slot| slot.start().to_string()),
-            Drawer::Due => task.due.map(short_day),
+            Drawer::Due => written.due.map(short_day),
             Drawer::Reminder => appointment?.reminder.map(|reminder| t(reminder_name(reminder)).to_owned()),
             Drawer::Recurrence => appointment?.recurrence.map(|recurrence| t(recurrence_name(recurrence)).to_owned()),
         }
-    }
-}
-
-fn status_name(status: Status) -> &'static str {
-    match status {
-        Status::None => tr_mark!("office.status_none"),
-        Status::Planned => tr_mark!("office.status_planned"),
-        Status::InProgress => tr_mark!("office.status_in_progress"),
-        Status::Waiting => tr_mark!("office.status_waiting"),
-        Status::Paused { .. } => tr_mark!("office.status_paused"),
-        Status::Done => tr_mark!("office.status_done"),
     }
 }
 
@@ -100,26 +109,14 @@ fn recurrence_name(recurrence: Recurrence) -> &'static str {
     }
 }
 
-/// A length of time in words: minutes below an hour, else hours.
-fn length_text(minutes: u16) -> String {
-    const HOUR: u16 = 60;
-    if minutes < HOUR {
-        return tf!("office.minutes", minutes);
-    }
-    let mut hours = String::new();
-    let decimals = usize::from(!minutes.is_multiple_of(HOUR));
-    filemar_ui_base::format::decimal(f64::from(minutes) / f64::from(HOUR), decimals, &mut hours);
-    tf!("office.hours", hours)
-}
-
 /// A field for a note, with what hears of its changes.
 struct NoteField {
     input: Entity<TextInput>,
     _written: Subscription,
 }
 
-pub(super) struct TaskEditor {
-    task: TaskId,
+pub(super) struct SheetEditor {
+    subject: Subject,
     change: ChangeId,
     hours: WorkingHours,
     tags: TagList,
@@ -134,42 +131,36 @@ pub(super) struct TaskEditor {
     _written: [Subscription; 2],
 }
 
-impl TaskEditor {
+impl SheetEditor {
     pub(super) fn new(
-        id: TaskId,
+        subject: Subject,
         change: ChangeId,
         hours: WorkingHours,
         tags: TagList,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> TaskEditor {
-        let task = keeper(cx).office(cx).task(id);
-        let title = title_text(task.and_then(|task| task.title.as_ref()));
-        let written: Vec<String> = task.into_iter().flat_map(|task| task.notes.iter().map(Note::to_string)).collect();
+    ) -> SheetEditor {
+        let office = keeper(cx).office(cx);
+        let task = subject.task().and_then(|id| office.task(id));
         let slot = task.and_then(|task| task.schedule.appointment()?.slot);
+        let written = subject.written(office);
+        let title = written.as_ref().map(|written| written.title.clone()).unwrap_or_default();
+        let notes: Vec<String> = written.iter().flat_map(|w| w.notes.iter().map(Note::to_string)).collect();
         let time = slot.map(|slot| slot.start().to_string()).unwrap_or_default();
 
-        let title = field(title, t("office.title_hint"), window, cx);
+        let title = field(title, subject.title_hint(), window, cx);
         let time = field(time, t("office.time_hint"), window, cx);
         let heard =
             [cx.subscribe_in(&title, window, Self::title_written), cx.subscribe_in(&time, window, Self::time_written)];
         TextInput::focus(&title, window, cx);
         // A task that was made for this sheet goes with it when nothing was written.
         cx.on_release(|this, cx| {
-            let id = this.task;
-            keeper(cx).change(
-                this.change,
-                &mut |office| {
-                    if office.task(id).is_some_and(Task::is_blank) {
-                        office.discard(Sheet::Task(id));
-                    }
-                },
-                cx,
-            );
+            let subject = this.subject;
+            keeper(cx).change(this.change, &mut |office| subject.discard_blank(office), cx);
         })
         .detach();
-        let mut editor = TaskEditor {
-            task: id,
+        let mut editor = SheetEditor {
+            subject,
             change,
             hours,
             tags,
@@ -181,22 +172,22 @@ impl TaskEditor {
             writing: Writing::default(),
             _written: heard,
         };
-        for (index, note) in written.into_iter().chain([String::new()]).enumerate() {
+        for (index, note) in notes.into_iter().chain([String::new()]).enumerate() {
             editor.insert_note(index, note, window, cx);
         }
         editor
     }
 
-    pub(super) fn task(&self) -> TaskId {
-        self.task
+    pub(super) fn subject(&self) -> Subject {
+        self.subject
     }
 
-    pub(super) fn is_done(&self, cx: &App) -> bool {
-        self.writing == Writing::Done || keeper(cx).office(cx).task(self.task).is_none()
+    pub(super) fn writing(&self, cx: &App) -> Writing {
+        if self.subject.is_there(keeper(cx).office(cx)) { self.writing } else { Writing::Done }
     }
 
-    fn finish(&mut self, window: &mut Window) {
-        self.writing = Writing::Done;
+    fn finish(&mut self, writing: Writing, window: &mut Window) {
+        self.writing = writing;
         window.refresh();
     }
 
@@ -206,13 +197,13 @@ impl TaskEditor {
             TextInput::focus(&self.title, window, cx);
             cx.notify();
         } else {
-            self.finish(window);
+            self.finish(Writing::Done, window);
         }
     }
 
-    /// Changes the task in the office.
+    /// Changes the task in the office; a project's sheet has none.
     fn edit(&self, cx: &mut Context<Self>, f: impl Fn(&mut Task)) {
-        let id = self.task;
+        let Some(id) = self.subject.task() else { return };
         self.edit_office(cx, |office| {
             if let Some(task) = office.task_mut(id) {
                 f(task);
@@ -235,7 +226,8 @@ impl TaskEditor {
         match event {
             InputEvent::Changed => {
                 let title = Title::parse(input.read(cx).text());
-                self.edit(cx, |task| task.title = title.clone());
+                let subject = self.subject;
+                self.edit_office(cx, |office| subject.set_title(office, title.clone()));
             }
             InputEvent::Submit | InputEvent::Key(ForwardedKey::Down | ForwardedKey::Tab) => {
                 self.focus_note(0, window, cx);
@@ -315,7 +307,8 @@ impl TaskEditor {
         for note in self.notes.iter().filter_map(|note| Note::parse(note.input.read(cx).text())) {
             notes.push(note);
         }
-        self.edit(cx, |task| task.notes = notes.clone());
+        let subject = self.subject;
+        self.edit_office(cx, |office| subject.set_notes(office, notes.clone()));
     }
 
     /// Backspace in an empty note takes its line away.
@@ -371,16 +364,18 @@ impl TaskEditor {
     }
 
     fn read<R>(&self, cx: &App, f: impl FnOnce(&Task) -> R) -> Option<R> {
-        keeper(cx).office(cx).task(self.task).map(f)
+        self.subject.task().and_then(|id| keeper(cx).office(cx).task(id)).map(f)
     }
 
     fn open_drawer(&mut self, drawer: Drawer, window: &mut Window, cx: &mut Context<Self>) {
         self.drawer = if self.drawer == Some(drawer) { None } else { Some(drawer) };
-        let shown = self.read(cx, |task| match drawer {
-            Drawer::Due => task.due,
-            _ => task.schedule.day(),
-        });
-        self.month = shown.flatten().unwrap_or_else(|| self.needed_day());
+        let shown = match drawer {
+            Drawer::Due => self.subject.written(keeper(cx).office(cx)).and_then(|written| written.due),
+            Drawer::Day | Drawer::Time | Drawer::Reminder | Drawer::Recurrence | Drawer::Project | Drawer::Status => {
+                self.read(cx, |task| task.schedule.day()).flatten()
+            }
+        };
+        self.month = shown.unwrap_or_else(|| self.needed_day());
         if self.drawer == Some(Drawer::Time) {
             TextInput::focus(&self.time, window, cx);
         }
@@ -393,21 +388,22 @@ impl TaskEditor {
         cx.notify();
     }
 
-    fn drawer(&self, drawer: Drawer, task: &Task, cx: &mut Context<Self>) -> AnyElement {
+    fn drawer(&self, drawer: Drawer, written: &Written, task: Option<&Task>, cx: &mut Context<Self>) -> AnyElement {
+        let appointment = task.and_then(|task| task.schedule.appointment());
         match drawer {
-            Drawer::Status => self.status_drawer(task, cx),
-            Drawer::Day => self.days(task.schedule.day(), t("office.no_day"), Self::set_day, cx),
-            Drawer::Time => self.time_drawer(task, cx),
-            Drawer::Due => self.days(task.due, t("office.not_due"), Self::set_due, cx),
+            Drawer::Project => self.project_drawer(task.and_then(Task::project), cx),
+            Drawer::Status => self.status_drawer(written.status, cx),
+            Drawer::Day => self.days(appointment.map(Appointment::day), t("office.no_day"), Self::set_day, cx),
+            Drawer::Time => self.time_drawer(appointment, cx),
+            Drawer::Due => self.days(written.due, t("office.not_due"), Self::set_due, cx),
             Drawer::Reminder => {
                 let reminders =
                     [Reminder::AtStart, Reminder::QuarterHourBefore, Reminder::HourBefore, Reminder::DayBefore];
-                let set = task.schedule.appointment().and_then(|a| a.reminder);
+                let set = appointment.and_then(|a| a.reminder);
                 let choices = choices(&reminders, |r| t(reminder_name(r)), t("office.no_reminder"));
                 options(choices, set, |this, reminder, cx| this.edit_appointment(cx, |a| a.reminder = reminder), cx)
             }
             Drawer::Recurrence => {
-                let appointment = task.schedule.appointment();
                 let day = appointment.map_or_else(|| self.needed_day(), Appointment::day);
                 let recurrences = [
                     Recurrence::Daily,
@@ -422,8 +418,40 @@ impl TaskEditor {
         }
     }
 
-    fn status_drawer(&self, task: &Task, cx: &mut Context<Self>) -> AnyElement {
-        let paused_until = match task.status() {
+    /// The projects to put the task into, and the way to the board of the one it is in.
+    fn project_drawer(&self, set: Option<ProjectId>, cx: &mut Context<Self>) -> AnyElement {
+        const COLOR: f32 = 12.0;
+        let assign = |project: Option<ProjectId>| {
+            cx.listener(move |this: &mut Self, _, _, cx| {
+                let Some(task) = this.subject.task() else { return };
+                // A project that is gone meanwhile takes no task.
+                this.edit_office(cx, |office| _ = office.assign(task, project));
+                this.chosen(cx);
+            })
+        };
+        let none = text_button("no-project", None, t("office.no_project"), Choice::of(set.is_none()), assign(None));
+        let office = keeper(cx).office(cx);
+        let projects = office.projects_by_rank().into_iter().enumerate().map(|(index, project)| {
+            let id = project.id();
+            let color = div().flex_none().size(px(COLOR)).bg(frame_color(&project.tags, &self.tags));
+            button(("project", index), Choice::of(set == Some(id)), assign(Some(id)))
+                .max_w_full()
+                .h(px(28.0))
+                .px(px(8.0))
+                .gap(px(6.0))
+                .child(color)
+                .child(div().min_w_0().truncate().child(project.name.to_string()))
+        });
+        let projects = div().id("projects").max_h(px(190.0)).overflow_y_scroll().child(pick_row().children(projects));
+        let open = set.map(|project| {
+            let open = cx.listener(move |this: &mut Self, _, window, _| this.finish(Writing::Leads(project), window));
+            text_button("open-project", Some(Symbol::Project), t("office.open_project"), Choice::Open, open)
+        });
+        div().flex().flex_col().items_start().child(none).child(projects).children(open).into_any_element()
+    }
+
+    fn status_drawer(&self, set: Status, cx: &mut Context<Self>) -> AnyElement {
+        let paused_until = match set {
             Status::Paused { until } => Some(until),
             _ => None,
         };
@@ -436,15 +464,15 @@ impl TaskEditor {
             Status::Done,
         ];
         let buttons = statuses.into_iter().enumerate().map(|(index, status)| {
-            let set = cx.listener(move |this: &mut Self, _, _, cx| {
+            let choose = cx.listener(move |this: &mut Self, _, _, cx| {
                 this.set_status(status, cx);
                 // A pause may end on a day, which is picked next.
                 if !status.is_paused() {
                     this.chosen(cx);
                 }
             });
-            let choice = Choice::of(status == task.status());
-            text_button(("status", index), Some(Symbol::Status(status)), t(status_name(status)), choice, set)
+            let choice = Choice::of(status == set);
+            text_button(("status", index), Some(Symbol::Status(status)), status_name(status), choice, choose)
         });
         let buttons: Vec<_> = buttons.collect();
         let until = paused_until.map(|until| {
@@ -458,8 +486,8 @@ impl TaskEditor {
     }
 
     fn set_status(&self, status: Status, cx: &mut Context<Self>) {
-        let (id, hours) = (self.task, self.hours.clone());
-        self.edit_office(cx, |office| _ = office.set_task_status(id, status, &hours));
+        let (subject, hours) = (self.subject, self.hours.clone());
+        self.edit_office(cx, |office| subject.set_status(office, status, &hours));
     }
 
     fn set_pause_end(&mut self, until: Option<Day>, cx: &mut Context<Self>) {
@@ -468,12 +496,14 @@ impl TaskEditor {
     }
 
     fn set_day(&mut self, day: Option<Day>, cx: &mut Context<Self>) {
-        let id = self.task;
+        let Some(id) = self.subject.task() else { return };
         self.edit_office(cx, |office| {
             let spot = loose_spot(office);
             if let Some(task) = office.task_mut(id) {
                 task.schedule = match day {
                     Some(day) => task.schedule.moved_to(day),
+                    // One of a project hangs on its board anyway.
+                    None if task.project().is_some() => Schedule::OnProject,
                     None => Schedule::Loose(spot),
                 };
             }
@@ -482,7 +512,8 @@ impl TaskEditor {
     }
 
     fn set_due(&mut self, day: Option<Day>, cx: &mut Context<Self>) {
-        self.edit(cx, |task| task.due = day);
+        let subject = self.subject;
+        self.edit_office(cx, |office| subject.set_due(office, day));
         self.chosen(cx);
     }
 
@@ -506,12 +537,13 @@ impl TaskEditor {
             .into_any_element()
     }
 
-    fn time_drawer(&self, task: &Task, cx: &mut Context<Self>) -> AnyElement {
+    fn time_drawer(&self, appointment: Option<Appointment>, cx: &mut Context<Self>) -> AnyElement {
         /// The lengths to choose from, in minutes.
         const LENGTHS: [u16; 6] = [15, 30, 60, 90, 120, 180];
-        let slot = task.schedule.appointment().and_then(|a| a.slot);
+        const MINUTE: u64 = 60;
+        let slot = appointment.and_then(|a| a.slot);
         let hours = &self.hours;
-        let start = hours.start_of(task.schedule.day().unwrap_or(self.month));
+        let start = hours.start_of(appointment.map_or(self.month, Appointment::day));
         let lengths = LENGTHS.into_iter().map(|minutes| {
             let set = cx.listener(move |this: &mut Self, _, _, cx| {
                 this.edit_appointment(cx, |a| {
@@ -521,7 +553,8 @@ impl TaskEditor {
                 this.show_time(cx);
             });
             let choice = Choice::of(slot.is_some_and(|slot| slot.minutes() == minutes));
-            text_button(("length", usize::from(minutes)), None, length_text(minutes), choice, set)
+            let length = Duration::from_secs(u64::from(minutes) * MINUTE);
+            text_button(("length", usize::from(minutes)), None, length_text(length), choice, set)
         });
         let none = slot.map(|_| {
             let clear = cx.listener(|this: &mut Self, _, _, cx| {
@@ -548,14 +581,14 @@ impl TaskEditor {
     }
 
     /// One pin of each tag; those stuck in the sheet stand out.
-    fn pins(&self, task: &Task, cx: &mut Context<Self>) -> Div {
+    fn pins(&self, tags: &ItemTags, cx: &mut Context<Self>) -> Div {
         const HEAD: f32 = 16.0;
         let pins = self.tags.iter().enumerate().map(|(index, def)| {
             let tag: TagId = def.id();
-            let stuck = task.tags.contains(&tag);
+            let stuck = tags.contains(&tag);
             let switch = cx.listener(move |this: &mut Self, _, _, cx| {
-                let change = TagChange::Toggle(tag.clone());
-                this.edit(cx, |task| task.tags = task.tags.changed(&change));
+                let (subject, change) = (this.subject, TagChange::Toggle(tag.clone()));
+                this.edit_office(cx, |office| subject.change_tags(office, &change));
             });
             let color = def.color.to_rgba();
             let head = div().size(px(HEAD)).rounded_full().bg(color).border_2();
@@ -566,10 +599,11 @@ impl TaskEditor {
         div().flex().flex_wrap().children(pins)
     }
 
-    fn rail(&self, task: &Task, cx: &mut Context<Self>) -> Div {
-        let symbols = Drawer::ALL.into_iter().enumerate().map(|(index, drawer)| {
+    fn rail(&self, written: &Written, task: Option<&Task>, cx: &mut Context<Self>) -> Div {
+        let office = keeper(cx).office(cx);
+        let symbols = Drawer::of(self.subject).iter().copied().enumerate().map(|(index, drawer)| {
             let open = cx.listener(move |this: &mut Self, _, window, cx| this.open_drawer(drawer, window, cx));
-            let value = drawer.value(task);
+            let value = drawer.value(written, task, office);
             let color = if value.is_some() { INK } else { hex_alpha(0x50463A, 0.6) };
             let value = value
                 .map(|text| div().max_w(px(RAIL - 6.0)).truncate().text_size(px(11.0)).child(SharedString::from(text)));
@@ -577,13 +611,25 @@ impl TaskEditor {
                 .flex_col()
                 .w_full()
                 .min_h(px(46.0))
-                .child(drawer.symbol(task).element(color))
+                .child(drawer.symbol(written.status).element(color))
                 .children(value)
         });
         let discard = cx.listener(|this: &mut Self, _, window, cx| {
-            let id = this.task;
-            this.edit_office(cx, |office| _ = office.discard(Sheet::Task(id)));
-            this.finish(window);
+            let subject = this.subject;
+            this.edit_office(cx, |office| subject.discard(office));
+            this.finish(Writing::Done, window);
+        });
+        let favorite = self.subject.project().and_then(|id| office.project(id)).map(|project| {
+            let (id, on) = (project.id(), project.favorite);
+            let switch = cx.listener(move |this: &mut Self, _, _, cx| {
+                this.edit_office(cx, |office| {
+                    if let Some(project) = office.project_mut(id) {
+                        project.favorite = !on;
+                    }
+                });
+            });
+            let color = if on { RED } else { hex_alpha(0x50463A, 0.6) };
+            button("favorite", Choice::Open, switch).w_full().h(px(46.0)).child(Symbol::Favorite.element(color))
         });
         div()
             .flex_none()
@@ -593,6 +639,7 @@ impl TaskEditor {
             .flex_col()
             .bg(hex_alpha(0x000000, 0.035))
             .children(symbols)
+            .children(favorite)
             .child(div().flex_1())
             .child(button("bin", Choice::Open, discard).w_full().h(px(40.0)).child(Symbol::Bin.element(SOFT_INK)))
     }
@@ -615,7 +662,7 @@ impl TaskEditor {
 }
 
 /// Shows the month with `day`, if the sheet is still held.
-fn show_month(editor: &WeakEntity<TaskEditor>, day: Day, cx: &mut App) {
+fn show_month(editor: &WeakEntity<SheetEditor>, day: Day, cx: &mut App) {
     // The sheet may be put back already.
     let _ = editor.update(cx, |this, cx| {
         this.month = day;
@@ -624,7 +671,7 @@ fn show_month(editor: &WeakEntity<TaskEditor>, day: Day, cx: &mut App) {
 }
 
 /// A text field with `text` in it that tells of the keys leading out of it.
-fn field(text: String, hint: &'static str, window: &mut Window, cx: &mut Context<TaskEditor>) -> Entity<TextInput> {
+fn field(text: String, hint: &'static str, window: &mut Window, cx: &mut Context<SheetEditor>) -> Entity<TextInput> {
     cx.new(|cx| {
         let mut input = TextInput::new(window, cx).with_placeholder(hint);
         input.options_mut().forward_keys = true;
@@ -651,11 +698,11 @@ fn choices<T: Copy>(all: &[T], name: impl Fn(T) -> &'static str, none: &'static 
 fn options<T: Copy + PartialEq + 'static>(
     choices: Vec<(Option<T>, &'static str)>,
     set: Option<T>,
-    choose: fn(&TaskEditor, Option<T>, &mut Context<TaskEditor>),
-    cx: &mut Context<TaskEditor>,
+    choose: fn(&SheetEditor, Option<T>, &mut Context<SheetEditor>),
+    cx: &mut Context<SheetEditor>,
 ) -> AnyElement {
     let buttons = choices.into_iter().enumerate().map(|(index, (value, name))| {
-        let click = cx.listener(move |this: &mut TaskEditor, _, _, cx| {
+        let click = cx.listener(move |this: &mut SheetEditor, _, _, cx| {
             choose(this, value, cx);
             this.chosen(cx);
         });
@@ -664,15 +711,21 @@ fn options<T: Copy + PartialEq + 'static>(
     pick_row().children(buttons).into_any_element()
 }
 
-impl Render for TaskEditor {
+impl Render for SheetEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         const BORDER: f32 = 4.0;
         let office = keeper(cx).office(cx);
         // One that was thrown away is put back before the next frame.
-        let Some(task) = office.task(self.task).cloned() else { return div() };
-        let frame = frame_color(office.colors_of(&task), &self.tags);
+        let Some(written) = self.subject.written(office) else { return div() };
+        let task = self.subject.task().and_then(|id| office.task(id)).cloned();
+        let frame = frame_color(&written.colors, &self.tags);
         let drawer = self.drawer.map(|drawer| {
-            div().rounded(px(4.0)).bg(hex_alpha(0xFFFFFF, 0.55)).p(px(6.0)).child(self.drawer(drawer, &task, cx))
+            div().rounded(px(4.0)).bg(hex_alpha(0xFFFFFF, 0.55)).p(px(6.0)).child(self.drawer(
+                drawer,
+                &written,
+                task.as_ref(),
+                cx,
+            ))
         });
         let title = underlined(&self.title).h(px(36.0)).text_size(px(19.0)).font_weight(FontWeight::SEMIBOLD);
         let body = div()
@@ -682,7 +735,7 @@ impl Render for TaskEditor {
             .flex_col()
             .gap(px(8.0))
             .p(px(14.0))
-            .child(self.pins(&task, cx))
+            .child(self.pins(&written.tags, cx))
             .child(title.flex_none())
             .children(drawer)
             .child(self.note_rows(cx));
@@ -696,6 +749,6 @@ impl Render for TaskEditor {
             .text_color(INK)
             .text_size(px(14.0))
             .child(body)
-            .child(self.rail(&task, cx))
+            .child(self.rail(&written, task.as_ref(), cx))
     }
 }

@@ -1,7 +1,7 @@
 //! What the user holds in their hand while the mouse button is down ([`Hand`]).
 
 use super::page::WorkLine;
-use crate::model::{StickyNoteId, TaskId};
+use crate::model::{ProjectId, StickyNoteId, TaskId};
 use filemar_fs::tags::TagId;
 use filemar_ui_base::geom::V2;
 
@@ -18,6 +18,11 @@ pub(super) enum Held {
     StickyNote(StickyNoteId),
     /// One just taken from the stack on the desk.
     NewStickyNote,
+    /// The name plate of a project, in its size.
+    Plate {
+        project: ProjectId,
+        size: V2,
+    },
     /// A pin just taken from the supply.
     Pin(TagId),
     /// The red frame around the shown day.

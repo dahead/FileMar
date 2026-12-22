@@ -1,5 +1,6 @@
 //! The sheet with three weeks, the shown one in the middle with more room: one column per day.
 
+use super::plates::plates;
 use super::{
     CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, due_names, flag, ring,
 };
@@ -28,6 +29,8 @@ const CARD_GAP: f32 = 0.006;
 const CARD_MARGIN: f32 = 0.008;
 /// The room for a day's number above its cards.
 const HEAD: f32 = 0.041;
+/// The space between the weeks and the name plates.
+const PLATES_GAP: f32 = 0.026;
 
 pub(super) fn page(page: Page, contents: &Contents<'_>) -> CalendarPage {
     let weeks = page.weeks(contents.hours);
@@ -64,6 +67,7 @@ pub(super) fn page(page: Page, contents: &Contents<'_>) -> CalendarPage {
     }
     laid.print.line(v2(0.0, bottom), v2(PAGE_SIZE.x, bottom), 0.002, LINE);
     free_days_strip(&mut laid, bottom, contents.free_days);
+    plates(&mut laid, bottom + PLATES_GAP, contents);
 
     let today = laid.fields.iter().find(|field| field.day == contents.today).map(|field| field.area);
     if let Some(area) = today {

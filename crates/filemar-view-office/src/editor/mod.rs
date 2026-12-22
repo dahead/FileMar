@@ -1,13 +1,15 @@
-//! The sheet the user writes on, held before their eyes ([`Editor`]): a task's ([`task`]) or a sticky note
-//! ([`sticky`]). What is written is in the office at once; all that is written on an open sheet is taken back as one
+//! The sheet the user writes on, held before their eyes ([`Editor`]): that of a task or a project ([`writing_sheet`],
+//! [`subject`]), the time worked on a project ([`times`]) or a sticky note ([`sticky`]). What is written is in the office at once; all that is written on an open sheet is taken back as one
 //! change.
 
 mod parts;
 mod sticky;
-mod task;
+mod subject;
+mod times;
+mod writing_sheet;
 
-use crate::board::{HeldSheet, Pinned, ToOpen};
-use crate::model::WorkingHours;
+use crate::board::{HeldSheet, Pinned, ProjectSheet, ToOpen};
+use crate::model::{ProjectId, WorkingHours};
 use crate::viewer::before_eyes;
 use filemar_core::tags::TagList;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -15,19 +17,24 @@ use gpui::space::glam::Vec3;
 use gpui::space::{Camera, Sheet};
 use gpui::{AnyElement, App, AppContext as _, Entity, IntoElement as _, Window, px, size};
 use sticky::StickyEditor;
-use task::TaskEditor;
+use subject::Subject;
+use times::TimesEditor;
+use writing_sheet::SheetEditor;
 
 /// Whether the user goes on writing on a sheet.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Writing {
+pub(crate) enum Writing {
     #[default]
     GoesOn,
     /// They put it back.
     Done,
+    /// They put it back and go to the board of this project.
+    Leads(ProjectId),
 }
 
 enum Kind {
-    Task(Entity<TaskEditor>),
+    Sheet(Entity<SheetEditor>),
+    Times(Entity<TimesEditor>),
     StickyNote(Entity<StickyEditor>),
 }
 
@@ -45,31 +52,38 @@ impl Editor {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Editor> {
+        let sheet = |subject, change, window: &mut Window, cx: &mut App| {
+            let (hours, tags) = (hours.clone(), tags.clone());
+            Kind::Sheet(cx.new(|cx| SheetEditor::new(subject, change, hours, tags, window, cx)))
+        };
         let kind = match to_open {
-            ToOpen::Task(task, change) => {
-                let (hours, tags) = (hours.clone(), tags.clone());
-                Kind::Task(cx.new(|cx| TaskEditor::new(task, change, hours, tags, window, cx)))
-            }
+            ToOpen::Task(task, change) => sheet(Subject::Task(task), change, window, cx),
+            ToOpen::Project(project, change) => sheet(Subject::Project(project), change, window, cx),
+            ToOpen::Times(project) => Kind::Times(cx.new(|cx| TimesEditor::new(project, window, cx))),
             ToOpen::StickyNote(note) => Kind::StickyNote(cx.new(|cx| StickyEditor::of(note, window, cx))),
-            ToOpen::NewStickyNote(spot) => Kind::StickyNote(cx.new(|cx| StickyEditor::blank(spot, window, cx))),
+            ToOpen::NewStickyNote(board, spot) => {
+                Kind::StickyNote(cx.new(|cx| StickyEditor::blank(board, spot, window, cx)))
+            }
         };
         let extent = kind.size();
         let sheet = Sheet::new(size(px(extent.x), px(extent.y))).ok()?;
         Some(Editor { kind, sheet })
     }
 
-    /// Whether the user put the sheet back, or it is gone from the office.
-    pub(crate) fn is_done(&self, cx: &App) -> bool {
+    /// Whether the user goes on writing. A sheet that is gone from the office is done with.
+    pub(crate) fn writing(&self, cx: &App) -> Writing {
         match &self.kind {
-            Kind::Task(editor) => editor.read(cx).is_done(cx),
-            Kind::StickyNote(editor) => editor.read(cx).is_done(),
+            Kind::Sheet(editor) => editor.read(cx).writing(cx),
+            Kind::Times(editor) => editor.read(cx).writing(cx),
+            Kind::StickyNote(editor) => editor.read(cx).writing(),
         }
     }
 
     /// What on the board the sheet is, once it hangs there.
     pub(crate) fn pinned(&self, cx: &App) -> Option<Pinned> {
         match &self.kind {
-            Kind::Task(editor) => Some(Pinned::Task(editor.read(cx).task())),
+            Kind::Sheet(editor) => Some(editor.read(cx).subject().pinned()),
+            Kind::Times(_) => Some(Pinned::Project(ProjectSheet::Times)),
             Kind::StickyNote(editor) => editor.read(cx).note().map(Pinned::StickyNote),
         }
     }
@@ -99,7 +113,8 @@ impl Editor {
 
     pub(crate) fn element(&self) -> AnyElement {
         match &self.kind {
-            Kind::Task(editor) => editor.clone().into_any_element(),
+            Kind::Sheet(editor) => editor.clone().into_any_element(),
+            Kind::Times(editor) => editor.clone().into_any_element(),
             Kind::StickyNote(editor) => editor.clone().into_any_element(),
         }
     }
@@ -109,7 +124,8 @@ impl Kind {
     /// The size its elements are laid out in, in pixels.
     fn size(&self) -> V2 {
         match self {
-            Kind::Task(_) => task::SIZE,
+            Kind::Sheet(_) => writing_sheet::SIZE,
+            Kind::Times(_) => times::SIZE,
             Kind::StickyNote(_) => sticky::SIZE,
         }
     }

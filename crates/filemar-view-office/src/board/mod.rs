@@ -1,23 +1,29 @@
-//! The pinboard with the calendar ([`Pinboard`]): which sheet hangs there, the tasks' cards, sticky notes and pins, what
-//! the user holds in their hand and what they look for. [`page`] lays out the calendar's sheets, [`paper`] says what
-//! stands on the papers, [`shapes`] makes things in the room of them. The board is hung anew ([`Hung`]) only when
+//! The pinboard ([`Pinboard`]) with the calendar or the board of a project ([`wall`]): the tasks' cards, sticky notes and
+//! pins, what the user holds in their hand and what they look for. [`page`] lays out the calendar's sheets and
+//! [`project`] a project's board, [`hook`] is where a card is hung, [`paper`] says what stands on the papers, [`shapes`] makes things in the room of them. The board is hung anew ([`Hung`]) only when
 //! something on it changed.
 
 mod hand;
+mod hook;
 mod page;
 pub(crate) mod paper;
+mod path;
+mod project;
 mod shapes;
+mod wall;
 
 use crate::keeper::keeper;
 use crate::model::{
-    Appointment, Board, CalendarSheet, ChangeId, ClockTime, Office, Page, Paging, Schedule, Search, Spot, StickyColor,
+    Board, CalendarSheet, ChangeId, ClockTime, Office, Page, Paging, ProjectId, Search, Spot, StickyColor,
     StickyNoteId, TaskId, WorkingHours,
 };
 use crate::prefs::OfficePrefs;
 use crate::print::Print;
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH};
+use crate::wording::unnamed_project;
 use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
+use filemar_fs::path::PathCase;
 use filemar_fs::tags::TagId;
 use filemar_ui_base::color::{RgbExt, hex};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -25,12 +31,17 @@ use gpui::space::glam::{Affine3A, Vec3};
 use gpui::space::{Object, Ray, Sheet};
 use gpui::{App, Pixels, Size, px, size};
 use hand::{HAND, Hand, Held};
-use page::{CalendarPage, CardForm, Contents, DayField, PAGE_SIZE, WorkLineMove, Zone};
+use hook::Hook;
+use page::{CalendarPage, CardForm, Contents, PAGE_SIZE, WorkLineMove};
 use paper::{DayLine, LOOSE_CARD, MINI_SIZE, Match, PATH_SIZE, STICKY_SIZE};
+use path::PathStep;
+use project::ProjectBoard;
+pub(crate) use project::ProjectSheet;
 use shapes::{CORK, Lie};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
+use wall::Wall;
 
 /// The board's upper left corner to its lower right one.
 const CORK_AREA: Rect = Rect { min: V2::ZERO, max: v2(BOARD_WIDTH, BOARD_HEIGHT) };
@@ -72,6 +83,10 @@ pub(crate) enum Pinned {
     /// The small sheet for a sheet of the calendar.
     Mini(CalendarSheet),
     Path,
+    /// A project's name plate, while it is in the hand; else it is printed on the calendar.
+    Plate(ProjectId),
+    /// A sheet of the project's board.
+    Project(ProjectSheet),
     /// A pin of the supply.
     Pin(TagId),
     /// The red frame around the shown day.
@@ -90,6 +105,9 @@ pub(crate) enum BoardUse {
     SwitchFreeDays,
     SwitchDayOff(Day),
     Open(ToOpen),
+    ShowProject(ProjectId),
+    /// Makes a project and opens its sheet.
+    NewProject,
     /// Looks for the sheets with this pin, or no longer.
     LookFor(TagId),
 }
@@ -106,9 +124,14 @@ impl BoardUse {
 pub(crate) enum ToOpen {
     /// A task, and the change its writing belongs to: that which made it, if it is new.
     Task(TaskId, ChangeId),
+    /// A project, and the change its writing belongs to.
+    Project(ProjectId, ChangeId),
+    /// The time worked on a project.
+    Times(ProjectId),
     StickyNote(StickyNoteId),
-    /// An empty sticky note that is stuck here once something is written on it, or where there is room for it.
-    NewStickyNote(Option<Spot>),
+    /// An empty sticky note for a board that is stuck here once something is written on it, or where there is room
+    /// for it.
+    NewStickyNote(Board, Option<Spot>),
 }
 
 /// What letting go of the held thing led to.
@@ -146,6 +169,7 @@ impl PartialEq for HeldSheet {
 struct Look {
     /// The office's version.
     version: u64,
+    shown: Board,
     page: Page,
     search: Search,
     hand: Option<Hand>,
@@ -163,12 +187,16 @@ pub(crate) struct Hung {
     pub(crate) revision: u64,
     pub(crate) parts: Vec<(Object, Pinned)>,
     pub(crate) contents: Vec<(Sheet, Rc<Content>)>,
-    page: CalendarPage,
-    /// Where each task's card and sticky note hangs on the board, the uppermost last.
+    wall: Wall,
+    /// The way to what hangs there.
+    path: Vec<PathStep>,
+    /// Where each paper beside the calendar's hangs on the board, the uppermost last.
     papers: Vec<(Rect, Pinned)>,
 }
 
 pub(crate) struct Pinboard {
+    shown: Board,
+    /// The calendar's page, also while a project's board hangs there.
     page: Page,
     search: Search,
     hand: Option<Hand>,
@@ -183,6 +211,7 @@ pub(crate) struct Pinboard {
 impl Default for Pinboard {
     fn default() -> Pinboard {
         Pinboard {
+            shown: Board::Calendar,
             page: Page { sheet: CalendarSheet::default(), at: today() },
             search: Search::default(),
             hand: None,
@@ -219,19 +248,38 @@ impl Pinboard {
     }
 
     pub(crate) fn show(&mut self, page: Page) {
+        self.shown = Board::Calendar;
         self.page = page;
     }
 
     pub(crate) fn show_sheet(&mut self, sheet: CalendarSheet) {
-        self.page.sheet = sheet;
+        self.show(Page { sheet, ..self.page });
     }
 
     pub(crate) fn show_today(&mut self) {
-        self.page.at = today();
+        self.show(Page { at: today(), ..self.page });
     }
 
+    pub(crate) fn show_project(&mut self, project: ProjectId) {
+        self.shown = Board::Project(project);
+    }
+
+    /// Turns the calendar's page, if the calendar hangs there.
     pub(crate) fn turn(&mut self, paging: Paging) {
-        self.page = self.page.turned(paging, &self.prefs.hours, self.prefs.free_days);
+        match self.shown {
+            Board::Calendar => self.page = self.page.turned(paging, &self.prefs.hours, self.prefs.free_days),
+            Board::Project(_) => {}
+        }
+    }
+
+    /// Makes a project and shows its board; returns its sheet.
+    pub(crate) fn new_project(&mut self, cx: &mut App) -> ToOpen {
+        let id = ChangeId::new();
+        let mut made = None;
+        keeper(cx).change(id, &mut |office| made = Some(office.add_project(unnamed_project())), cx);
+        let project = made.expect("the keeper runs the change");
+        self.show_project(project);
+        ToOpen::Project(project, id)
     }
 
     /// Lets go of the pictures and of what is in the hand.
@@ -246,14 +294,22 @@ impl Pinboard {
         if self.hand.take().is_some() {
             return true;
         }
-        std::mem::take(&mut self.search).is_on()
+        if std::mem::take(&mut self.search).is_on() {
+            return true;
+        }
+        std::mem::replace(&mut self.shown, Board::Calendar) != Board::Calendar
     }
 
     /// The board as it hangs now, on a screen with `scale` pixels per point, with the sheet the user writes on.
     pub(crate) fn hang(&mut self, scale: f32, editor: Option<HeldSheet>, cx: &App) -> &Hung {
         let keeper = keeper(cx);
+        // A project that is gone has no board.
+        if self.shown.project().is_some_and(|id| keeper.office(cx).project(id).is_none()) {
+            self.shown = Board::Calendar;
+        }
         let look = Look {
             version: keeper.version(cx),
+            shown: self.shown,
             page: self.page,
             search: self.search.clone(),
             hand: self.hand.clone(),
@@ -284,16 +340,8 @@ impl Pinboard {
             return Some(BoardUse::LookFor(tag));
         }
         match pinned {
-            Pinned::Calendar => {
-                let page = &self.hung()?.page;
-                let at = at - CALENDAR;
-                match page.zone_at(at)? {
-                    Zone::Show(page) => Some(BoardUse::Show(page)),
-                    Zone::Turn(paging) => Some(BoardUse::Turn(paging)),
-                    Zone::SwitchFreeDays => Some(BoardUse::SwitchFreeDays),
-                    Zone::SwitchDayOff(day) => Some(BoardUse::SwitchDayOff(day)),
-                }
-            }
+            Pinned::Calendar => self.hung()?.wall.use_at(at),
+            Pinned::Project(sheet) => self.sheet_use(*sheet),
             Pinned::Task(task) => Some(BoardUse::Open(ToOpen::Task(*task, ChangeId::new()))),
             Pinned::StickyNote(note) => Some(BoardUse::Open(ToOpen::StickyNote(*note))),
             Pinned::Mini(sheet) => Some(BoardUse::Show(Page { sheet: *sheet, ..self.page })),
@@ -302,55 +350,52 @@ impl Pinboard {
                     return None;
                 }
                 let at = shapes::on_board(ray, FRAME_HEIGHT)? - PATH;
-                let steps = self.page.path();
-                let step = (0..steps.len()).find(|&index| paper::path_step(index).contains(at))?;
-                Some(BoardUse::Show(steps[step].page()))
+                let steps = &self.hung()?.path;
+                let step = (0..steps.len()).find(|&index| paper::path_step(index, steps).contains(at))?;
+                steps[step].page.map(BoardUse::Show)
             }
             Pinned::Pin(tag) => Some(BoardUse::LookFor(tag.clone())),
             Pinned::DateFrame => Some(BoardUse::Show(Page { at: today(), ..self.page })),
-            Pinned::StickyPad => Some(BoardUse::Open(ToOpen::NewStickyNote(None))),
-            Pinned::Editor => None,
+            Pinned::StickyPad => Some(BoardUse::Open(ToOpen::NewStickyNote(self.shown, None))),
+            Pinned::Plate(_) | Pinned::Editor => None,
         }
     }
 
-    /// Where `ray` meets the calendar or the free cork, for a new task there.
+    /// What a click on a sheet of the project's board does.
+    fn sheet_use(&self, sheet: ProjectSheet) -> Option<BoardUse> {
+        let project = self.shown.project()?;
+        match sheet {
+            ProjectSheet::About => Some(BoardUse::Open(ToOpen::Project(project, ChangeId::new()))),
+            ProjectSheet::Times => Some(BoardUse::Open(ToOpen::Times(project))),
+            ProjectSheet::Files | ProjectSheet::Head(_) => None,
+        }
+    }
+
+    /// Where `ray` meets a place a new task can hang at.
     pub(crate) fn free_place(&self, ray: Ray) -> Option<V2> {
         let at = shapes::on_board(ray, CORK)?;
         let free = CORK_AREA.contains(at) && !self.hung()?.papers.iter().any(|(area, _)| area.contains(at));
-        (free && self.schedule_at(at, None, at).is_some()).then_some(at)
+        let hook = self.hung()?.wall.hook_at(at, None, at)?;
+        // A click on a name plate leads to the project's board.
+        (free && !matches!(hook, Hook::Plate(_))).then_some(at)
     }
 
     /// Hangs a new task at `at`.
     pub(crate) fn new_task(&self, at: V2, tag: Option<&TagId>, cx: &mut App) -> Option<ToOpen> {
-        let schedule = self.schedule_at(at, None, at)?;
+        let hook = self.hung()?.wall.hook_at(at, None, at)?;
         let change = ChangeId::new();
         let mut made = None;
         keeper(cx).change(
             change,
             &mut |office| {
-                let id = office.add_task(schedule);
-                if let (Some(tag), Some(task)) = (tag, office.task_mut(id)) {
+                made = hook.new_task(office);
+                if let (Some(tag), Some(task)) = (tag, made.and_then(|id| office.task_mut(id))) {
                     task.tags = task.tags.changed(&TagChange::Add(tag.clone()));
                 }
-                made = Some(id);
             },
             cx,
         );
         Some(ToOpen::Task(made?, change))
-    }
-
-    /// When and where a task is planned that is let go with the pointer at `at` and its upper left corner at `corner`;
-    /// `None` where nothing can hang.
-    fn schedule_at(&self, at: V2, before: Option<Appointment>, corner: V2) -> Option<Schedule> {
-        if let Some(field) = self.field_at(at) {
-            return Some(Schedule::Planned(field.appointment(before, corner.y - CALENDAR.y)));
-        }
-        let on_calendar = Rect::from_min_size(CALENDAR, PAGE_SIZE).contains(at);
-        (CORK_AREA.contains(at) && !on_calendar).then(|| Schedule::Loose(spot(corner, LOOSE_CARD)))
-    }
-
-    fn field_at(&self, at: V2) -> Option<DayField> {
-        self.hung()?.page.field_at(at - CALENDAR)
     }
 
     /// The pin of the supply at `at`.
@@ -389,17 +434,21 @@ impl Pinboard {
             Pinned::DateFrame => hand(Held::DateFrame, V2::ZERO),
             Pinned::Calendar => {
                 let on_page = at - CALENDAR;
-                if let Some(line) = hung.page.work_line_at(on_page) {
+                let page = hung.wall.calendar()?;
+                if let Some(line) = page.work_line_at(on_page) {
                     return hand(Held::WorkLine(line), V2::ZERO);
                 }
                 // Its bars alone would be too thin to be met.
-                if hung.page.date_frame.is_some_and(|frame| frame.contains(on_page)) {
+                if page.date_frame.is_some_and(|frame| frame.contains(on_page)) {
                     return hand(Held::DateFrame, V2::ZERO);
                 }
-                let card = hung.page.cards.iter().find(|card| card.area.contains(on_page))?;
+                if let Some((area, project)) = hung.wall.plate_at(at) {
+                    return hand(Held::Plate { project, size: area.size() }, at - area.min);
+                }
+                let card = page.cards.iter().find(|card| card.area.contains(on_page))?;
                 hand(Held::Task { task: card.task, size: LOOSE_CARD }, LOOSE_CARD * 0.5)
             }
-            Pinned::Mini(_) | Pinned::Path | Pinned::Editor => None,
+            Pinned::Mini(_) | Pinned::Path | Pinned::Plate(_) | Pinned::Project(_) | Pinned::Editor => None,
         }
     }
 
@@ -413,18 +462,14 @@ impl Pinboard {
     }
 
     /// Lets go of what is in the hand, where it is. What cannot hang there goes back to where it was.
-    pub(crate) fn let_go(&mut self, cx: &mut App) -> Option<Dropped> {
+    pub(crate) fn let_go(&mut self, case: PathCase, cx: &mut App) -> Option<Dropped> {
         let hand = self.hand.take()?;
         let (at, corner) = (hand.at, hand.corner());
         match hand.held {
             Held::Task { task, .. } => {
                 let before = keeper(cx).office(cx).task(task)?.schedule.appointment();
-                let schedule = self.schedule_at(at, before, corner)?;
-                change(cx, |office| {
-                    if let Some(task) = office.task_mut(task) {
-                        task.schedule = schedule;
-                    }
-                });
+                let hook = self.hung()?.wall.hook_at(at, before, corner)?;
+                change(cx, |office| hook.hang(office, task, &self.prefs.hours));
             }
             Held::StickyNote(note) => {
                 if CORK_AREA.contains(at) {
@@ -433,9 +478,23 @@ impl Pinboard {
             }
             Held::NewStickyNote => {
                 let there = CORK_AREA.contains(at);
-                return there.then(|| Dropped::Open(ToOpen::NewStickyNote(Some(spot(corner, STICKY_SIZE)))));
+                return there
+                    .then(|| Dropped::Open(ToOpen::NewStickyNote(self.shown, Some(spot(corner, STICKY_SIZE)))));
+            }
+            Held::Plate { project, .. } => {
+                let (_, into) = self.hung()?.wall.plate_at(at)?;
+                // A plate let go over itself stays where it was.
+                change(cx, |office| _ = office.merge(project, into, case));
             }
             Held::Pin(tag) => {
+                if let Some(project) = self.hung()?.wall.project_at(at).filter(|_| self.task_at(at).is_none()) {
+                    change(cx, |office| {
+                        if let Some(project) = office.project_mut(project) {
+                            project.tags = project.tags.changed(&TagChange::Add(tag.clone()));
+                        }
+                    });
+                    return Some(Dropped::Done);
+                }
                 let Some(task) = self.task_at(at) else {
                     return self.new_task(at, Some(&tag), cx).map(Dropped::Open);
                 };
@@ -445,7 +504,7 @@ impl Pinboard {
                     }
                 });
             }
-            Held::DateFrame => self.page.at = self.field_at(at)?.day,
+            Held::DateFrame => self.page.at = self.hung()?.wall.calendar()?.field_at(at - CALENDAR)?.day,
             Held::WorkLine(line) => {
                 let moved = WorkLineMove { line, minutes: line.axis.minutes_at(at.y - CALENDAR.y) };
                 return Some(Dropped::WorkLine(moved));
@@ -459,7 +518,7 @@ impl Pinboard {
         let hung = self.hung()?;
         let paper = hung.papers.iter().find(|(_, paper)| paper == pinned).map(|&(area, _)| area);
         let printed = || {
-            let card = hung.page.cards.iter().find(|card| *pinned == Pinned::Task(card.task))?;
+            let card = hung.wall.calendar()?.cards.iter().find(|card| *pinned == Pinned::Task(card.task))?;
             Some(card.area.translate(CALENDAR))
         };
         Some(shapes::in_room(paper.or_else(printed)?.center(), CARD_HEIGHT))
@@ -472,20 +531,25 @@ impl Pinboard {
         match paper {
             Some((_, Pinned::Task(task))) => Some(*task),
             Some(_) => None,
-            None => hung.page.cards.iter().find(|card| card.area.contains(at - CALENDAR)).map(|card| card.task),
+            None => {
+                let mut cards = hung.wall.calendar()?.cards.iter();
+                cards.find(|card| card.area.contains(at - CALENDAR)).map(|card| card.task)
+            }
         }
     }
 
-    /// The first task or sticky note that is looked for, for opening it with the keyboard.
-    pub(crate) fn first_found(&self, cx: &App) -> Option<ToOpen> {
+    /// What opens the first task, sticky note or project that is looked for, for the keyboard.
+    pub(crate) fn first_found(&self, cx: &App) -> Option<BoardUse> {
         if !self.search.is_on() {
             return None;
         }
         let office = keeper(cx).office(cx);
         let task = office.tasks().find(|task| self.search.finds_task(office, task));
         let note = || office.sticky_notes().find(|note| self.search.finds_note(note));
-        let task = task.map(|task| ToOpen::Task(task.id(), ChangeId::new()));
-        task.or_else(|| note().map(|note| ToOpen::StickyNote(note.id())))
+        let task = task.map(|task| BoardUse::Open(ToOpen::Task(task.id(), ChangeId::new())));
+        let project = || office.projects_by_rank().into_iter().find(|project| self.search.finds_project(project));
+        task.or_else(|| note().map(|note| BoardUse::Open(ToOpen::StickyNote(note.id()))))
+            .or_else(|| project().map(|project| BoardUse::ShowProject(project.id())))
     }
 }
 
@@ -503,30 +567,36 @@ fn spot_area(spot: Spot, size: V2) -> Rect {
     Rect::from_min_size(v2(spot.x() * BOARD_WIDTH, spot.y() * BOARD_HEIGHT), size)
 }
 
-/// A spot on the cork beside the calendar where a paper of `size` covers as few others as possible.
-fn free_spot(office: &Office, size: V2) -> Spot {
+/// A spot on the free cork of `board` where a paper of `size` covers as few others as possible.
+fn free_spot(office: &Office, board: Board, size: V2) -> Spot {
     const GAP: f32 = 0.012;
-    let loose = office.tasks().filter_map(|task| Some(spot_area(task.schedule.spot()?, LOOSE_CARD)));
-    let notes = office.sticky_notes_on(Board::Calendar).map(|note| spot_area(note.spot(), STICKY_SIZE));
+    let cork = match board {
+        Board::Calendar => FREE_CORK,
+        Board::Project(_) => project::FREE_CORK,
+    };
+    let loose = office.tasks().filter(|_| board == Board::Calendar);
+    let loose = loose.filter_map(|task| Some(spot_area(task.schedule.spot()?, LOOSE_CARD)));
+    let notes = office.sticky_notes_on(board).map(|note| spot_area(note.spot(), STICKY_SIZE));
     let taken: Vec<Rect> = loose.chain(notes).collect();
     let step = size + v2(GAP, GAP);
     let fits = |room: f32, step: f32| ((room + GAP) / step) as usize;
-    let (columns, rows) = (fits(FREE_CORK.width(), step.x).max(1), fits(FREE_CORK.height(), step.y).max(1));
+    let (columns, rows) = (fits(cork.width(), step.x).max(1), fits(cork.height(), step.y).max(1));
     let places = (0..rows * columns).map(|index| {
-        let corner = FREE_CORK.min + v2((index % columns) as f32 * step.x, (index / columns) as f32 * step.y);
+        let corner = cork.min + v2((index % columns) as f32 * step.x, (index / columns) as f32 * step.y);
         Rect::from_min_size(corner, size)
     });
     let best = places.min_by_key(|place| taken.iter().filter(|other| other.intersects(*place)).count());
-    spot(best.map_or(FREE_CORK.min, |place| place.min), size)
+    spot(best.map_or(cork.min, |place| place.min), size)
 }
 
 /// Where a task without a day hangs that was not hung anywhere by hand.
 pub(crate) fn loose_spot(office: &Office) -> Spot {
-    free_spot(office, LOOSE_CARD)
+    free_spot(office, Board::Calendar, LOOSE_CARD)
 }
 
-pub(crate) fn sticky_spot(office: &Office) -> Spot {
-    free_spot(office, STICKY_SIZE)
+/// Where a sticky note hangs that was not stuck anywhere by hand.
+pub(crate) fn sticky_spot(office: &Office, board: Board) -> Spot {
+    free_spot(office, board, STICKY_SIZE)
 }
 
 /// The pins of the supply: one of each tag, with its place and color.
@@ -545,7 +615,8 @@ struct Hanging<'a> {
     parts: Vec<(Object, Pinned)>,
     contents: Vec<(Sheet, Rc<Content>)>,
     papers: Vec<(Rect, Pinned)>,
-    page: CalendarPage,
+    wall: Wall,
+    path: Vec<PathStep>,
 }
 
 /// How a paper hangs.
@@ -583,24 +654,31 @@ impl<'a> Hanging<'a> {
             now: look.now,
             held,
         };
-        let page = CalendarPage::of(look.page, &contents);
-        Hanging { look, office, sheets, parts: Vec::new(), contents: Vec::new(), papers: Vec::new(), page }
+        let project = look.shown.project().and_then(|id| office.project(id));
+        let (wall, path) = match project {
+            Some(project) => (
+                Wall::Project(ProjectBoard::of(project, &contents)),
+                path::to_project(project, look.page, &look.prefs.hours),
+            ),
+            None => {
+                (Wall::Calendar(CalendarPage::of(look.page, &contents)), path::to_page(look.page, &look.prefs.hours))
+            }
+        };
+        Hanging { look, office, sheets, parts: Vec::new(), contents: Vec::new(), papers: Vec::new(), wall, path }
     }
 
     fn finish(mut self, revision: u64) -> Hung {
-        self.calendar();
-        self.cards();
-        self.loose_papers();
+        let height = self.wall();
+        self.sticky_notes(height);
         self.supply_and_minis();
         self.sticky_pad();
-        self.date_frame();
         self.hand();
         if let Some(HeldSheet { sheet, size, placement }) = self.look.editor {
             self.parts.push((shapes::held_paper(sheet, size, placement), Pinned::Editor));
         }
-        let Hanging { sheets, parts, contents, papers, page, .. } = self;
+        let Hanging { sheets, parts, contents, papers, wall, path, .. } = self;
         sheets.retain(|_, sheet| contents.iter().any(|(hung, _)| hung.id() == sheet.id()));
-        Hung { revision, parts, contents, page, papers }
+        Hung { revision, parts, contents, wall, path, papers }
     }
 
     /// Hangs a paper with `print` on it.
@@ -619,20 +697,50 @@ impl<'a> Hanging<'a> {
         self.parts.push((shapes::pin(at, height, color, scale), pinned));
     }
 
-    fn calendar(&mut self) {
+    /// Hangs up the calendar or the project's board, and the strip with the path to it; returns how far from the wall
+    /// the next paper hangs.
+    fn wall(&mut self) -> f32 {
+        let height = match self.wall.clone() {
+            Wall::Calendar(page) => {
+                self.date_frame(&page);
+                self.calendar(page);
+                self.loose_cards()
+            }
+            Wall::Project(board) => self.project(board),
+        };
+        let print = paper::path_strip(&self.path, &self.look.search);
+        self.paper(Pinned::Path, print, Hang::flat(Rect::from_min_size(PATH, PATH_SIZE), FRAME_HEIGHT));
+        height
+    }
+
+    fn project(&mut self, board: ProjectBoard) -> f32 {
+        const PIN: f32 = 1.4;
+        for (sheet, area, print) in board.sheets {
+            let pinned = Pinned::Project(sheet);
+            let lie = match sheet {
+                ProjectSheet::About | ProjectSheet::Files | ProjectSheet::Times => Lie::Curled,
+                ProjectSheet::Head(_) => Lie::Flat,
+            };
+            self.papers.push((area, pinned.clone()));
+            self.paper(pinned.clone(), print, Hang { lie, ..Hang::flat(area, CALENDAR_HEIGHT) });
+            self.pin(v2(area.center().x, area.top() + 0.008), CALENDAR_HEIGHT, BLACK_PIN, PIN, pinned);
+        }
+        let mut height = CARD_HEIGHT;
+        for (task, area) in board.cards {
+            self.card(task, area, height, 0.0, DayLine::Told);
+            height += LOOSE_STEP / 4.0;
+        }
+        height + LOOSE_STEP
+    }
+
+    fn calendar(&mut self, page: CalendarPage) {
         const PIN: f32 = 1.6;
-        let print = std::mem::take(&mut self.page.print);
+        let CalendarPage { print, cards, .. } = page;
         self.paper(Pinned::Calendar, print, Hang::flat(Rect::from_min_size(CALENDAR, PAGE_SIZE), CALENDAR_HEIGHT));
         for x in [0.02, PAGE_SIZE.x - 0.02] {
             self.pin(CALENDAR + v2(x, 0.018), CALENDAR_HEIGHT, BLACK_PIN, PIN, Pinned::Calendar);
         }
-        let print = paper::path_strip(self.look.page, &self.look.prefs.hours, &self.look.search);
-        self.paper(Pinned::Path, print, Hang::flat(Rect::from_min_size(PATH, PATH_SIZE), FRAME_HEIGHT));
-    }
-
-    fn cards(&mut self) {
-        let places = self.page.cards.clone();
-        for place in places.into_iter().filter(|place| place.form == CardForm::Paper) {
+        for place in cards.into_iter().filter(|place| place.form == CardForm::Paper) {
             self.card(place.task, place.area.translate(CALENDAR), CARD_HEIGHT, 0.0, DayLine::Left);
         }
     }
@@ -659,9 +767,10 @@ impl<'a> Hanging<'a> {
         }
     }
 
-    fn loose_papers(&mut self) {
-        let held = self.look.hand.as_ref().map(|hand| hand.held.clone());
-        let is_held = |id: TaskId| matches!(held, Some(Held::Task { task, .. }) if task == id);
+    /// The tasks loose on the cork beside the calendar.
+    fn loose_cards(&mut self) -> f32 {
+        let held = self.look.hand.as_ref().map(|hand| &hand.held);
+        let is_held = |id: TaskId| matches!(held, Some(Held::Task { task, .. }) if *task == id);
         let loose = self.office.tasks().filter(|task| !is_held(task.id()));
         let loose: Vec<(TaskId, Spot)> = loose.filter_map(|task| Some((task.id(), task.schedule.spot()?))).collect();
         let mut height = LOOSE_HEIGHT;
@@ -669,8 +778,16 @@ impl<'a> Hanging<'a> {
             self.card(task, spot_area(spot, LOOSE_CARD), height, 0.0, DayLine::Told);
             height += LOOSE_STEP;
         }
+        height
+    }
+
+    /// The sticky notes of the board, the lowest `height` from the wall.
+    fn sticky_notes(&mut self, height: f32) {
         let office = self.office;
-        for note in office.sticky_notes_on(Board::Calendar).filter(|n| held != Some(Held::StickyNote(n.id()))) {
+        let held = self.look.hand.as_ref().map(|hand| &hand.held);
+        let is_held = |id: StickyNoteId| matches!(held, Some(Held::StickyNote(note)) if *note == id);
+        let mut height = height;
+        for note in office.sticky_notes_on(self.look.shown).filter(|note| !is_held(note.id())) {
             let area = spot_area(note.spot(), STICKY_SIZE);
             let found = Match::of(&self.look.search, self.look.search.finds_note(note));
             let lift = if found == Match::Found { LIFT } else { 0.0 };
@@ -692,10 +809,11 @@ impl<'a> Hanging<'a> {
             let scale = if look.search.pin() == Some(&tag) { CHOSEN } else { PIN };
             self.pin(at, CORK, color, scale, Pinned::Pin(tag));
         }
+        let shown_sheet = self.wall.calendar().map(|_| look.page.sheet);
         for (index, sheet) in CalendarSheet::ALL.into_iter().enumerate() {
             let area = Rect::from_min_size(MINIS + v2(index as f32 * MINI_STEP, 0.0), MINI_SIZE);
             let hang = Hang { lie: Lie::Curled, ..Hang::flat(area, CARD_HEIGHT) };
-            self.paper(Pinned::Mini(sheet), paper::mini_sheet(sheet, look.page.sheet), hang);
+            self.paper(Pinned::Mini(sheet), paper::mini_sheet(sheet, shown_sheet), hang);
             let at = v2(area.center().x, area.top() + 0.009);
             self.pin(at, CARD_HEIGHT, BLACK_PIN, HOOK, Pinned::Mini(sheet));
         }
@@ -716,10 +834,10 @@ impl<'a> Hanging<'a> {
     }
 
     /// The red frame around the shown day, or where the hand holds it.
-    fn date_frame(&mut self) {
+    fn date_frame(&mut self, page: &CalendarPage) {
         const BAR: f32 = 0.004;
         const DEPTH: f32 = 0.005;
-        let Some(area) = self.page.date_frame else { return };
+        let Some(area) = page.date_frame else { return };
         let area = match &self.look.hand {
             Some(Hand { held: Held::DateFrame, before, .. }) => Rect::from_center_size(*before, area.size()),
             _ => area.translate(CALENDAR),
@@ -759,6 +877,13 @@ impl<'a> Hanging<'a> {
                 let mut print = Print::default();
                 print.fill(Rect::from_min_size(V2::ZERO, STICKY_SIZE), paper::sticky_paper(StickyColor::default()));
                 self.held_note(Pinned::StickyPad, print, corner, hand.tilt);
+            }
+            Held::Plate { project, size } => {
+                let Some(project) = self.office.project(*project) else { return };
+                let mut print = Print::default();
+                paper::name_plate(&mut print, Rect::from_min_size(V2::ZERO, *size), project, &self.look.tags, true);
+                let hang = Hang { tilt: hand.tilt, ..Hang::flat(Rect::from_min_size(corner, *size), HAND) };
+                self.paper(Pinned::Plate(project.id()), print, hang);
             }
             Held::Pin(tag) => {
                 let color = self.look.tags.color_of(tag).to_rgba();

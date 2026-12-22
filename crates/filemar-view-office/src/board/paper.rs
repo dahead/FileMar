@@ -1,13 +1,12 @@
 //! What the papers on the pinboard look like: their colors, and the prints of a task's card, a sticky note, the small
 //! sheets on the hooks and the strip with the path.
 
-use crate::dates::{long_day, month_name, short_day, week_number};
-use crate::model::{
-    CalendarSheet, Note, Page, Search, Status, Step, StickyColor, StickyNote, Task, Title, WorkingHours,
-};
+use super::path::{PathStep, StepLength};
+use crate::dates::short_day;
+use crate::model::{CalendarSheet, Note, Project, Search, Status, StickyColor, StickyNote, Task};
 use crate::print::{Ink, Passage, Print, Side, arc};
-use chrono::Datelike;
 use filemar_core::tags::{ItemTags, TagList};
+use filemar_fs::listing::ItemKind;
 use filemar_i18n::{t, tf};
 use filemar_ui_base::color::{RgbExt, hex, hex_alpha};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -19,7 +18,11 @@ pub(crate) const INK: Rgba = hex(0x2F2A25);
 /// For what matters less.
 pub(crate) const SOFT_INK: Rgba = hex(0x50463A);
 pub(crate) const RED: Rgba = hex(0xC93430);
-pub(super) const PAPER: Rgba = hex(0xF3EAD6);
+pub(crate) const PAPER: Rgba = hex(0xF3EAD6);
+/// Of what comes with a sheet: strips, heads, lists.
+pub(super) const WARM_PAPER: Rgba = hex(0xFFFAF0);
+/// For what is not there any more.
+pub(super) const PALE_INK: Rgba = hex_alpha(0x2F2A25, 0.4);
 pub(super) const LINE: Rgba = hex(0xA79A85);
 pub(super) const FINE_LINE: Rgba = hex(0xB9AC97);
 /// The frame of a sheet without a tag.
@@ -86,7 +89,7 @@ impl Match {
 }
 
 /// The mark of a status, `radius` meters in half; none has no mark.
-fn status_mark(print: &mut Print, status: Status, at: V2, radius: f32, color: Rgba) {
+pub(super) fn status_mark(print: &mut Print, status: Status, at: V2, radius: f32, color: Rgba) {
     let width = radius * 0.32;
     let bar = |print: &mut Print, x: f32| {
         print.line(at + v2(x * radius, -radius), at + v2(x * radius, radius), width, color);
@@ -112,6 +115,58 @@ fn status_mark(print: &mut Print, status: Status, at: V2, radius: f32, color: Rg
                 vec![at + v2(-radius, 0.0), at + v2(-radius * 0.2, radius * 0.8), at + v2(radius, -radius * 0.8)];
             print.stroke(points, width, color);
         }
+    }
+}
+
+/// A star around `at`, `radius` from its middle to its tips.
+pub(super) fn star(print: &mut Print, at: V2, radius: f32, color: Rgba) {
+    const TIPS: usize = 5;
+    const NOTCH: f32 = 0.45;
+    let corner = |index: usize| {
+        let angle = index as f32 * TAU / (2 * TIPS) as f32 - FRAC_PI_2;
+        let far = if index.is_multiple_of(2) { radius } else { radius * NOTCH };
+        at + v2(angle.cos(), angle.sin()) * far
+    };
+    print.shape((0..2 * TIPS).map(corner).collect(), color);
+}
+
+/// The small drawing of a file or folder around `at`.
+pub(super) fn file_mark(print: &mut Print, kind: ItemKind, at: V2, ink: Rgba) {
+    const RULE: f32 = 0.0016;
+    let outline = |points: &[(f32, f32)]| points.iter().map(|&(x, y)| at + v2(x, y)).collect::<Vec<V2>>();
+    if kind.is_folder() {
+        let points =
+            [(-0.012, 0.009), (-0.012, -0.008), (-0.004, -0.008), (-0.001, -0.005), (0.012, -0.005), (0.012, 0.009)];
+        print.shape(outline(&points), Rgba { a: ink.a, ..hex(0xE3B65A) });
+    } else {
+        let points =
+            [(-0.008, 0.011), (-0.008, -0.011), (0.003, -0.011), (0.008, -0.006), (0.008, 0.011), (-0.008, 0.011)];
+        print.stroke(outline(&points), RULE, ink);
+    }
+}
+
+/// The name plate of `project` in `area`.
+pub(super) fn name_plate(print: &mut Print, area: Rect, project: &Project, list: &TagList, found: bool) {
+    const STRIP: f32 = 0.008;
+    const MARGIN: f32 = 0.012;
+    const STAR: f32 = 0.0095;
+    let frame = frame_color(&project.tags, list);
+    print.fill(area, mix(frame, WHITE, 0.72));
+    let mut left = area.left();
+    for color in tag_colors(&project.tags, list) {
+        print.fill(Rect::from_min_size(v2(left, area.top()), v2(STRIP, area.height())), color);
+        left += STRIP;
+    }
+    left += MARGIN;
+    if project.favorite {
+        star(print, v2(left + STAR, area.center().y), STAR, RED);
+        left += 2.0 * STAR + MARGIN / 2.0;
+    }
+    let ink = Ink::strong(0.0235, if project.status.is_done() { hex(0x75695C) } else { INK });
+    let at = v2(left, area.center().y + 0.008);
+    print.words(project.name.to_string(), at, Side::Start, ink, area.right() - left - MARGIN / 2.0);
+    if !found {
+        print.fill(area, FADED);
     }
 }
 
@@ -230,11 +285,11 @@ fn sheet_name(sheet: CalendarSheet) -> &'static str {
 }
 
 /// The small sheet that stands for a sheet of the calendar; the one that hangs there is marked.
-pub(super) fn mini_sheet(sheet: CalendarSheet, shown: CalendarSheet) -> Print {
+pub(super) fn mini_sheet(sheet: CalendarSheet, shown: Option<CalendarSheet>) -> Print {
     const FIELDS: V2 = v2(0.078, 0.05);
     const GAP: f32 = 0.003;
     let mut print = Print::default();
-    let on = sheet == shown;
+    let on = Some(sheet) == shown;
     print.fill(Rect::from_min_size(V2::default(), MINI_SIZE), hex(if on { 0xFFE9AE } else { 0xFFFAF0 }));
     print.fill(Rect::from_min_size(V2::default(), v2(MINI_SIZE.x, 0.02)), if on { RED } else { hex(0xB5A68C) });
     let (columns, rows) = match sheet {
@@ -253,47 +308,36 @@ pub(super) fn mini_sheet(sheet: CalendarSheet, shown: CalendarSheet) -> Print {
     print
 }
 
-/// Where the step `index` of a path stands on its strip. All but the last, the day, are short.
-pub(super) fn path_step(index: usize) -> Rect {
+/// Where the step `index` of a path stands on its strip.
+pub(super) fn path_step(index: usize, steps: &[PathStep]) -> Rect {
     const SHORT: f32 = 0.19;
-    const LAST: usize = 3;
     let left = index as f32 * SHORT;
-    let right = if index == LAST { PATH_SIZE.x } else { left + SHORT };
+    let right = match steps[index].length {
+        StepLength::Short => left + SHORT,
+        StepLength::Rest => PATH_SIZE.x,
+    };
     Rect::from_min_max(v2(left, 0.0), v2(right, PATH_SIZE.y))
 }
 
-/// The strip above the calendar: the way to its page, or what is looked for.
-pub(super) fn path_strip(page: Page, hours: &WorkingHours, search: &Search) -> Print {
+/// The strip above the board: the way to what hangs there, or what is looked for.
+pub(super) fn path_strip(steps: &[PathStep], search: &Search) -> Print {
     const BASE: f32 = 0.034;
     let mut print = Print::default();
-    print.fill(Rect::from_min_size(V2::default(), PATH_SIZE), hex(0xFFFAF0));
-    let middle_of_week = hours.week_of(page.at).first().plus(3);
+    print.fill(Rect::from_min_size(V2::default(), PATH_SIZE), WARM_PAPER);
     if !search.text().is_empty() {
         let text = tf!("office.searching", search.text());
         print.words(text, v2(0.02, BASE), Side::Start, Ink::strong(0.026, RED), PATH_SIZE.x - 0.04);
         return print;
     }
-    let steps = page.path();
-    let last = steps.len() - 1;
     for (index, step) in steps.iter().enumerate() {
-        let text = match *step {
-            Step::Year(at) => at.date().year().to_string(),
-            Step::Month(at) => month_name(at).to_owned(),
-            Step::Week(_) => tf!("office.week_number", week_number(middle_of_week)),
-            Step::Day(at) => long_day(at),
-        };
-        let area = path_step(index);
-        let ink = Ink::strong(0.0235, if index == last { INK } else { SOFT_INK });
-        print.words(text, v2(area.left() + 0.02, BASE), Side::Start, ink, area.width() - 0.03);
-        if index < last {
+        let area = path_step(index, steps);
+        let is_last = index + 1 == steps.len();
+        let ink = Ink::strong(0.0235, if is_last { INK } else { SOFT_INK });
+        print.words(step.name.clone(), v2(area.left() + 0.02, BASE), Side::Start, ink, area.width() - 0.03);
+        if !is_last {
             let tip = v2(area.right(), PATH_SIZE.y / 2.0);
             print.stroke(vec![tip + v2(-0.006, -0.009), tip, tip + v2(-0.006, 0.009)], 0.002, SOFT_INK);
         }
     }
     print
-}
-
-/// The name of a sheet without a title, for the editor.
-pub(crate) fn title_text(title: Option<&Title>) -> String {
-    title.map(|title| title.as_str().to_owned()).unwrap_or_default()
 }

@@ -2790,11 +2790,20 @@ msgstr "1.234,5"
 msgid "office.add_note"
 msgstr "Notiz hinzufügen"
 
+msgid "office.add_time"
+msgstr "+ Zeit für heute nachtragen"
+
 msgid "office.day_projects"
 msgstr "Projekte an diesem Tag"
 
 msgid "office.due"
 msgstr "Fällig"
+
+msgid "office.file_missing"
+msgstr "fehlt"
+
+msgid "office.files"
+msgstr "Dateien und Ordner"
 
 msgid "office.fold_free_days"
 msgstr "Freie Tage wegklappen"
@@ -2879,11 +2888,20 @@ msgid_plural "office.more_tasks"
 msgstr[0] "+ {} weitere"
 msgstr[1] "+ {} weitere"
 
+msgid "office.new_project"
+msgstr "Neues Projekt"
+
 msgid "office.new_task"
 msgstr "Neue Tätigkeit"
 
 msgid "office.no_day"
 msgstr "Ohne festen Tag"
+
+msgid "office.no_files"
+msgstr "Noch keine"
+
+msgid "office.no_project"
+msgstr "Ohne Projekt"
 
 msgid "office.no_projects"
 msgstr "Noch keine"
@@ -2906,11 +2924,17 @@ msgstr "Schnell notieren …"
 msgid "office.nothing_due"
 msgstr "Nichts"
 
+msgid "office.open_project"
+msgstr "Projekt öffnen"
+
 msgid "office.paused_open"
 msgstr "Ohne Ende"
 
 msgid "office.paused_until"
 msgstr "Pausiert bis"
+
+msgid "office.project_name_hint"
+msgstr "Wie heißt das Projekt?"
 
 msgid "office.region_bb"
 msgstr "Brandenburg"
@@ -3020,6 +3044,9 @@ msgstr "Freie Tage zeigen"
 msgid "office.show_free_days_help"
 msgstr "Wochentage ohne Arbeit bekommen im Kalender eine Spalte."
 
+msgid "office.status"
+msgstr "Status"
+
 msgid "office.status_done"
 msgstr "Erledigt"
 
@@ -3046,6 +3073,9 @@ msgstr "Donnerstag"
 
 msgid "office.time_hint"
 msgstr "9:00"
+
+msgid "office.time_worked"
+msgstr "Zeit"
 
 msgid "office.title_hint"
 msgstr "Was steht an?"

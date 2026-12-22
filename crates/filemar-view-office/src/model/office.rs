@@ -152,6 +152,14 @@ impl Office {
         self.projects.iter().map(Arc::as_ref)
     }
 
+    /// The projects as their name plates hang: the favorites first, the done ones last, else in the order they were
+    /// made.
+    pub fn projects_by_rank(&self) -> Vec<&Project> {
+        let mut projects: Vec<&Project> = self.projects().collect();
+        projects.sort_by_key(|p| (p.status.is_done(), !p.favorite));
+        projects
+    }
+
     pub fn project(&self, id: ProjectId) -> Option<&Project> {
         self.projects().find(|p| p.id() == id)
     }

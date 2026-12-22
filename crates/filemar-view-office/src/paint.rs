@@ -2,7 +2,7 @@
 //! it. Frames are asked for only while the viewer moves, and one when the light outside changes.
 
 use crate::OfficeView;
-use crate::editor::Editor;
+use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
 use crate::print::load_handwriting;
 use crate::viewer::Gait;
@@ -97,8 +97,13 @@ impl OfficeView {
 
     /// Puts back the sheet the user is done with and takes the next one.
     fn change_editor(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
-        if self.editor.as_ref().is_some_and(|editor| editor.is_done(cx)) {
-            self.close_editor(vcx, window, cx);
+        match self.editor.as_ref().map(|editor| editor.writing(cx)) {
+            None | Some(Writing::GoesOn) => {}
+            Some(Writing::Done) => self.close_editor(vcx, window, cx),
+            Some(Writing::Leads(project)) => {
+                self.close_editor(vcx, window, cx);
+                self.board.show_project(project);
+            }
         }
         if let Some(to_open) = self.to_open.take() {
             self.editor = Editor::open(to_open, self.board.hours(), self.board.tags(), window, cx);

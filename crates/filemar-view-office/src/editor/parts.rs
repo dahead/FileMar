@@ -27,6 +27,8 @@ pub(super) enum Symbol {
     Due,
     Reminder,
     Recurrence,
+    Project,
+    Favorite,
     Bin,
 }
 
@@ -90,6 +92,19 @@ impl Symbol {
                 p.polyline(&arc(ROUND, PI + 0.4, 2.0 * PI - 0.2));
                 p.polyline(&[(-6.5, 5.0), (-6.4, 1.3), (-3.0, 2.6)]);
                 p.polyline(&[(6.5, -5.0), (6.4, -1.3), (3.0, -2.6)]);
+            }
+            Symbol::Project => {
+                p.outline(&[(-6.5, 5.5), (-6.5, -5.5), (-1.5, -5.5), (0.5, -3.5), (6.5, -3.5), (6.5, 5.5)]);
+            }
+            Symbol::Favorite => {
+                const TIPS: usize = 5;
+                const NOTCH: f32 = 0.45;
+                let corner = |index: usize| {
+                    let angle = index as f32 * PI / TIPS as f32 - FRAC_PI_2;
+                    let far = if index.is_multiple_of(2) { ROUND } else { ROUND * NOTCH };
+                    (far * angle.cos(), far * angle.sin())
+                };
+                p.fill(&(0..2 * TIPS).map(corner).collect::<Vec<_>>());
             }
             Symbol::Bin => {
                 p.line((-6.5, -4.0), (6.5, -4.0));

@@ -2790,10 +2790,19 @@ msgstr ""
 msgid "office.add_note"
 msgstr ""
 
+msgid "office.add_time"
+msgstr ""
+
 msgid "office.day_projects"
 msgstr ""
 
 msgid "office.due"
+msgstr ""
+
+msgid "office.file_missing"
+msgstr ""
+
+msgid "office.files"
 msgstr ""
 
 msgid "office.fold_free_days"
@@ -2879,10 +2888,19 @@ msgid_plural "office.more_tasks"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "office.new_project"
+msgstr ""
+
 msgid "office.new_task"
 msgstr ""
 
 msgid "office.no_day"
+msgstr ""
+
+msgid "office.no_files"
+msgstr ""
+
+msgid "office.no_project"
 msgstr ""
 
 msgid "office.no_projects"
@@ -2906,10 +2924,16 @@ msgstr ""
 msgid "office.nothing_due"
 msgstr ""
 
+msgid "office.open_project"
+msgstr ""
+
 msgid "office.paused_open"
 msgstr ""
 
 msgid "office.paused_until"
+msgstr ""
+
+msgid "office.project_name_hint"
 msgstr ""
 
 msgid "office.region_bb"
@@ -3020,6 +3044,9 @@ msgstr ""
 msgid "office.show_free_days_help"
 msgstr ""
 
+msgid "office.status"
+msgstr ""
+
 msgid "office.status_done"
 msgstr ""
 
@@ -3045,6 +3072,9 @@ msgid "office.thursday"
 msgstr ""
 
 msgid "office.time_hint"
+msgstr ""
+
+msgid "office.time_worked"
 msgstr ""
 
 msgid "office.title_hint"

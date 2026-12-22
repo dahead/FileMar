@@ -23,6 +23,7 @@ const ROWS: usize = 9;
 pub(super) struct StickyEditor {
     /// The note on the board; `None` while nothing is written on it.
     note: Option<StickyNoteId>,
+    board: Board,
     /// Where a new one is stuck; `None`: where there is room.
     spot: Option<Spot>,
     color: StickyColor,
@@ -33,20 +34,22 @@ pub(super) struct StickyEditor {
 }
 
 impl StickyEditor {
-    /// An empty note for `spot`.
-    pub(super) fn blank(spot: Option<Spot>, window: &mut Window, cx: &mut Context<Self>) -> StickyEditor {
-        StickyEditor::new(None, spot, StickyColor::default(), String::new(), window, cx)
+    /// An empty note for `spot` of `board`.
+    pub(super) fn blank(board: Board, spot: Option<Spot>, window: &mut Window, cx: &mut Context<Self>) -> StickyEditor {
+        StickyEditor::new(None, board, spot, StickyColor::default(), String::new(), window, cx)
     }
 
     /// The note `id` of the board.
     pub(super) fn of(id: StickyNoteId, window: &mut Window, cx: &mut Context<Self>) -> StickyEditor {
         let note = keeper(cx).office(cx).sticky_notes().find(|note| note.id() == id);
+        let board = note.map_or(Board::Calendar, |note| note.board());
         let (color, text) = note.map_or_else(Default::default, |note| (note.color, note.text.to_string()));
-        StickyEditor::new(Some(id), None, color, text, window, cx)
+        StickyEditor::new(Some(id), board, None, color, text, window, cx)
     }
 
     fn new(
         note: Option<StickyNoteId>,
+        board: Board,
         spot: Option<Spot>,
         color: StickyColor,
         written: String,
@@ -71,6 +74,7 @@ impl StickyEditor {
         });
         StickyEditor {
             note,
+            board,
             spot,
             color,
             change: ChangeId::new(),
@@ -84,14 +88,14 @@ impl StickyEditor {
         self.note
     }
 
-    pub(super) fn is_done(&self) -> bool {
-        self.writing == Writing::Done
+    pub(super) fn writing(&self) -> Writing {
+        self.writing
     }
 
     /// Puts what is written into the office.
     fn write(&mut self, cx: &mut Context<Self>) {
         let text = Note::parse(self.text.read(cx).text());
-        let (color, spot) = (self.color, self.spot);
+        let (color, board, spot) = (self.color, self.board, self.spot);
         let mut id = self.note;
         let mut write = |office: &mut Office| match (id, text.clone()) {
             (Some(note), Some(text)) => {
@@ -105,8 +109,9 @@ impl StickyEditor {
                 id = None;
             }
             (None, Some(text)) => {
-                let spot = spot.unwrap_or_else(|| sticky_spot(office));
-                id = office.stick(text, color, Board::Calendar, spot).ok();
+                let spot = spot.unwrap_or_else(|| sticky_spot(office, board));
+                // A project that is gone took its board with it.
+                id = office.stick(text, color, board, spot).ok();
             }
             (None, None) => {}
         };

@@ -4,12 +4,13 @@
 
 mod day;
 mod months;
+mod plates;
 mod weeks;
 
 use super::paper::{INK, PAPER, RED};
 use crate::model::{
-    Appointment, CalendarSheet, ClockTime, FreeDays, Office, Page, Paging, Search, Task, TaskId, TimeSlot, WorkDay,
-    WorkingHours,
+    Appointment, CalendarSheet, ClockTime, FreeDays, Office, Page, Paging, ProjectId, Search, Task, TaskId, TimeSlot,
+    WorkDay, WorkingHours,
 };
 use crate::print::Print;
 use chrono::Weekday;
@@ -182,6 +183,8 @@ pub(super) enum Zone {
     SwitchFreeDays,
     /// Takes the day off, or makes it a day of work again.
     SwitchDayOff(Day),
+    ShowProject(ProjectId),
+    NewProject,
 }
 
 /// A sheet of the calendar, laid out.
@@ -192,6 +195,8 @@ pub(super) struct CalendarPage {
     fields: Vec<DayField>,
     zones: Vec<(Rect, Zone)>,
     work_lines: Vec<(Rect, WorkLine)>,
+    /// The projects' name plates.
+    plates: Vec<(Rect, ProjectId)>,
     /// Where the red frame marks the shown day.
     pub(super) date_frame: Option<Rect>,
 }
@@ -237,6 +242,10 @@ impl CalendarPage {
         self.zones.iter().find(|(area, _)| area.contains(at)).map(|&(_, zone)| zone)
     }
 
+    pub(super) fn plate_at(&self, at: V2) -> Option<(Rect, ProjectId)> {
+        self.plates.iter().copied().find(|(area, _)| area.contains(at))
+    }
+
     pub(super) fn work_line_at(&self, at: V2) -> Option<WorkLine> {
         self.work_lines.iter().find(|(area, _)| area.contains(at)).map(|&(_, line)| line)
     }
@@ -274,7 +283,7 @@ fn flag(print: &mut Print, foot: V2, height: f32) {
 fn due_names(contents: &Contents<'_>, day: Day) -> Vec<String> {
     let names = contents.office.due_on(day).map(|due| match due {
         crate::model::Due::Project(project) => project.name.to_string(),
-        crate::model::Due::Task(task) => super::paper::title_text(task.title.as_ref()),
+        crate::model::Due::Task(task) => task.title.as_ref().map(ToString::to_string).unwrap_or_default(),
     });
     names.collect()
 }

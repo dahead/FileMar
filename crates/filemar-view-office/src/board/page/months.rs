@@ -1,5 +1,6 @@
 //! The sheets with months: three large ones or the twelve of a year.
 
+use super::plates::plates;
 use super::{CalendarPage, CardForm, CardPlace, Contents, DayField, PAGE_SIZE, PLAIN, Timing, Zone, flag, ring};
 use crate::board::paper::{INK, RED, SOFT_INK, frame_color};
 use crate::dates::{day_of_month, month_and_year, month_name, weekday_short};
@@ -10,6 +11,8 @@ use filemar_ui_base::color::{hex, hex_alpha};
 use filemar_ui_base::geom::{Rect, V2, v2};
 
 const SIDE: f32 = 0.02;
+/// How far above the page's lower edge the name plates hang.
+const PLATES: f32 = 0.068;
 
 /// How large the months are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +82,9 @@ pub(super) fn page(page: Page, form: Form, contents: &Contents<'_>) -> CalendarP
     for (index, days) in months.into_iter().enumerate() {
         let corner = v2(SIDE + (index % columns) as f32 * size.x, top + (index / columns) as f32 * size.y);
         month(&mut laid, days, corner, size, form, contents);
+    }
+    if form == Form::Large {
+        plates(&mut laid, PAGE_SIZE.y - PLATES, contents);
     }
     let shown = laid.fields.iter().find(|field| field.day == page.at).map(|field| field.area);
     let height = match form {

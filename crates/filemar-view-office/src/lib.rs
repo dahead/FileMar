@@ -21,6 +21,7 @@ mod prefs;
 mod print;
 mod room;
 mod viewer;
+mod wording;
 
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_ui_base::anim::Motion;
