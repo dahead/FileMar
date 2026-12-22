@@ -264,7 +264,7 @@ Wished for on 2026-12-22: files can be added to notes by dragging them from the 
 
 Reported on 2026-12-22. A new project that was given no date cannot be seen anywhere in the calendar.
 
-- Open: where the calendar shows projects without a date.
+- Decided on 2026-12-22: things without a date hang in a fixed part of the pinboard that is always in view.
 
 ## 54. Office: the editing sheet is too pale
 
@@ -289,8 +289,8 @@ key works.
 Decided on 2026-12-22: the alarm clock (clock radio) must have nothing to do with the Pomodoro timer, they are two
 different devices. Whatever connects them goes, in what they show, how they are operated and in the code.
 
-- Open: where the running project and its time are shown, and what asks after a long break whether the user is still
-  working; both were planned for the clock radio.
+- Decided on 2026-12-22: after a long break, a dialog on the PC asks whether the user is still working.
+- Open: where the running project and its time are shown. Proposed: only on the sign next to the timer.
 
 ## 58. Office: sticky notes on the pinboard are too pale
 
@@ -301,6 +301,10 @@ for the notes on a project's board.
 ## 59. Office: mark days in the calendar with a click
 
 Wished for on 2026-12-22: one click on a day in the calendar marks it, and a rectangle is drawn around it.
+
+- Decided on 2026-12-22: the mark has another color and another outline than the red frame, which always stands around
+  today.
+- Open: its look. Proposed: a thin, rounded blue line with a pale blue fill.
 
 ## 60. Bug: office, the bottom of the empty water glass flickers
 
@@ -367,7 +371,8 @@ also for the waste basket, the calendar and the pinboard.
 ## 72. Office: an editing mode for placing the objects
 
 Wished for on 2026-12-22: all objects in the office can be placed, moved and turned, all in the same way. A button
-switches an editing mode for this on and off.
+switches an editing mode for this on and off. Only in this mode can they be moved, also the cup, the water glass and the
+glasses (decided on 2026-12-22).
 
 - Decided on 2026-12-22: the button is a new object on the desk, a tape measure. Its tape is pulled out while the mode
   is on and snaps back when it is switched off.
@@ -386,7 +391,8 @@ area above and three month blocks below each other: the previous month, the curr
 - Each block has the year on the left and the month's name in bold at the top, the weekdays small below it, and the
   week numbers in gray in a column on the left.
 - The days are large, bold, upright numbers: working days black, Saturdays gray, Sundays and public holidays red.
-- A red frame, a slider as on a real one, stands around the chosen day.
+- The red frame, a slider as on a real one, always stands around today, never around the chosen day (decided on
+  2026-12-22).
 - Open: what the empty area at the top shows.
 
 ## 74. Office: separate the calendar and the pinboard
@@ -394,5 +400,7 @@ area above and three month blocks below each other: the previous month, the curr
 Decided on 2026-12-22, the new look of the wall: the calendar hangs on the left, the pinboard with the view of projects
 and notes to its right. A day or period is chosen on the calendar, and the pinboard shows what belongs to it.
 
-- Open: how a period is chosen (such as a week or a month), what the pinboard shows of a day (so far the calendar had
-  sheets for a day, 3 weeks, 3 months and a year), and where things without a date and new projects are found.
+- Decided on 2026-12-22: a click on a week's number chooses the week, one on a month's name the month. Things without a
+  date, new projects among them, hang in a fixed part of the pinboard that is always in view.
+- Open: what the pinboard shows of a day, a week and a month (so far the calendar had sheets for a day, 3 weeks, 3
+  months and a year). The details are settled before building; the user wants a clean, pretty interface.
