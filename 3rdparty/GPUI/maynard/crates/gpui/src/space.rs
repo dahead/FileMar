@@ -360,7 +360,8 @@ pub struct EmptySheet(Size<Pixels>);
 
 /// Elements laid on an object, such as a monitor's screen or a written note. As the picture of a
 /// material it fills the texture coordinates from 0 to 1, starting at its upper left corner.
-/// [`SpaceView::sheet`] gives it its content; without one it is black.
+/// [`SpaceView::sheet`] gives it its content; without one it is black. On glass and haze,
+/// things behind are seen where nothing is drawn on it.
 ///
 /// It is meant for flat surfaces, and for one object of a space.
 #[derive(Clone, Copy, Debug)]
@@ -448,9 +449,64 @@ pub enum Sides {
     Both,
 }
 
+/// How much of what lies behind a surface it covers, from 0 (nothing) to 1 (everything).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Opacity(f32);
+
+impl Opacity {
+    /// Everything behind is covered.
+    pub const FULL: Self = Self(1.);
+
+    /// Takes the share that is covered; beyond 0 and 1 the nearer of the two.
+    pub fn new(share: f32) -> Self {
+        Self(if share.is_nan() {
+            1.
+        } else {
+            share.clamp(0., 1.)
+        })
+    }
+
+    /// The share that is covered.
+    pub fn share(self) -> f32 {
+        self.0
+    }
+}
+
+/// What light does with an object.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Body {
+    /// Nothing behind it is visible.
+    Solid,
+    /// What lies behind is visible through it, without being bent, and its surface mirrors like
+    /// any other: glass, water, clear plastic. Where the picture is transparent, there is nothing.
+    Glass(Opacity),
+    /// Something soft in the air without a surface, such as steam: it mirrors nothing, takes light
+    /// from all sides alike, and no [`Ray`] is stopped by it. The picture's transparency shapes it.
+    Haze(Opacity),
+}
+
+impl Body {
+    /// Whether what lies behind is visible.
+    pub fn is_see_through(self) -> bool {
+        match self {
+            Self::Solid => false,
+            Self::Glass(_) | Self::Haze(_) => true,
+        }
+    }
+
+    fn stops_rays(self) -> bool {
+        match self {
+            Self::Solid | Self::Glass(_) => true,
+            Self::Haze(_) => false,
+        }
+    }
+}
+
 /// What a surface is made of.
 #[derive(Clone, Debug)]
 pub struct Material {
+    /// Whether something can be seen through it.
+    pub body: Body,
     /// The color, multiplied with the picture if there is one.
     pub color: LinearRgb,
     /// A picture on the surface.
@@ -477,6 +533,7 @@ impl Material {
     /// A material of one color that does not shine.
     pub fn matte(color: LinearRgb) -> Self {
         Self {
+            body: Body::Solid,
             color,
             picture: None,
             glow: LinearRgb::BLACK,
@@ -853,11 +910,30 @@ impl Space {
         &self.lighting
     }
 
+    /// Which of the objects can be seen through, the one farthest from `eye` first: each has to be
+    /// drawn over what is visible through it.
+    pub fn see_through_from(&self, eye: Vec3) -> Vec<usize> {
+        let mut found: Vec<(usize, f32)> = self
+            .objects
+            .iter()
+            .enumerate()
+            .filter(|(_, object)| object.material.body.is_see_through())
+            .map(|(index, object)| {
+                let extent = object.mesh.0.extent.placed(object.placement);
+                let middle = (extent.min + extent.max) / 2.;
+                (index, middle.distance_squared(eye))
+            })
+            .collect();
+        found.sort_by(|(_, one), (_, other)| other.total_cmp(one));
+        found.into_iter().map(|(index, _)| index).collect()
+    }
+
     /// The nearest visible surface `ray` meets.
     pub fn hit(&self, ray: Ray) -> Option<Hit> {
         self.objects
             .iter()
             .enumerate()
+            .filter(|(_, object)| object.material.body.stops_rays())
             .filter_map(|(object, shape)| {
                 let (distance, uv) = shape.meet(ray)?;
                 Some(Hit {
@@ -1061,6 +1137,39 @@ mod tests {
             direction: Vec3::Z,
         };
         assert_eq!(space.hit(back).unwrap().object, 2);
+    }
+
+    #[test]
+    fn what_can_be_seen_through_is_drawn_from_far_to_near_and_haze_stops_no_ray() {
+        let object = |z: f32, body| Object {
+            mesh: Mesh::rectangle(2., 1.).unwrap(),
+            material: Material {
+                body,
+                ..Material::matte(LinearRgb::WHITE)
+            },
+            placement: Affine3A::from_translation(Vec3::new(0., 0., z)),
+        };
+        let surroundings = Surroundings {
+            above: LinearRgb::WHITE,
+            around: LinearRgb::WHITE,
+            below: LinearRgb::WHITE,
+        };
+        let half = Opacity::new(0.5);
+        let space = Space::new(
+            vec![
+                object(3., Body::Haze(half)),
+                object(0., Body::Solid),
+                object(1., Body::Glass(half)),
+            ],
+            Lighting::new(None, surroundings, vec![]).unwrap(),
+        );
+        let eye = Vec3::new(0., 0., 5.);
+        assert_eq!(space.see_through_from(eye), vec![2, 0]);
+        let ray = Ray {
+            origin: eye,
+            direction: Vec3::NEG_Z,
+        };
+        assert_eq!(space.hit(ray).unwrap().object, 2);
     }
 
     #[test]

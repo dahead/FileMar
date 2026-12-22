@@ -19,9 +19,10 @@ Corner space_sheet_vertex(uint index : SV_VertexID) {
 // The picture of a sheet's elements, drawn like a window, as light: the target turns it back into
 // sRGB, so that smaller levels are averages of light.
 float4 space_sheet_fragment(Corner corner) : SV_Target {
-    float3 color = source.SampleLevel(source_sampler, corner.uv, 0.0).rgb;
+    float4 drawn = source.SampleLevel(source_sampler, corner.uv, 0.0);
+    float3 color = drawn.rgb;
     float3 high = pow(abs((color + 0.055) / 1.055), 2.4);
-    return float4(color <= 0.04045 ? color / 12.92 : high, 1.0);
+    return float4(color <= 0.04045 ? color / 12.92 : high, drawn.a);
 }
 
 // The window's own shaders use the constant buffers b0 and b1, which stay bound.

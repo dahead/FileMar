@@ -4,7 +4,8 @@
 //! A picture takes five passes: the sun's view for the shadows, the camera's depths, from these how
 //! open each place is to the light from everywhere, a blur of that, and the surfaces themselves with
 //! four samples per pixel. The passes about openness work on half the width and height. The last
-//! pass first draws only depths, so that surfaces hidden by others are never lit. Nothing is drawn again that would look the same: the shadows only when
+//! pass first draws only depths, so that surfaces hidden by others are never lit, and what can be
+//! seen through comes last, from far to near. Nothing is drawn again that would look the same: the shadows only when
 //! the space changed, the rest only when the space, the camera or the size changed.
 
 use bytemuck::{Pod, Zeroable};
@@ -53,6 +54,7 @@ struct Draw {
     textures: wgpu::BindGroup,
     sides: Sides,
     throws_shadow: bool,
+    is_see_through: bool,
 }
 
 /// The elements on a sheet as a texture.
@@ -117,6 +119,9 @@ struct Pipelines {
     nearest_both: wgpu::RenderPipeline,
     surface_front: wgpu::RenderPipeline,
     surface_both: wgpu::RenderPipeline,
+    /// What can be seen through: first the sides that face away, then those in front.
+    see_through_back: wgpu::RenderPipeline,
+    see_through_front: wgpu::RenderPipeline,
     smaller_color_level: wgpu::RenderPipeline,
     smaller_normal_level: wgpu::RenderPipeline,
     sheet: wgpu::RenderPipeline,
@@ -209,7 +214,7 @@ impl SpaceRenderer {
         let max_texture_size = device.limits().max_texture_dimension_2d;
         Self {
             plain_picture: plain("space_plain_picture", [255; 4]),
-            black_picture: plain("space_black_picture", [0, 0, 0, 255]),
+            black_picture: plain("space_black_picture", [0; 4]),
             plain_relief: plain("space_plain_relief", [128, 128, 255, 255]),
             device,
             queue,
@@ -380,7 +385,7 @@ impl SpaceRenderer {
             let frame = FrameValues::new(&painted.space, painted.camera, size, shadow_map_size);
             self.queue
                 .write_buffer(&view.frame, 0, bytemuck::bytes_of(&frame));
-            self.draw_picture(&mut view, encoder);
+            self.draw_picture(&mut view, painted.camera, encoder);
             view.drawn_camera = Some(painted.camera);
             view.drawn_sheets = versions;
         }
@@ -462,6 +467,7 @@ impl SpaceRenderer {
                     ),
                     sides: object.visible_sides(),
                     throws_shadow: object.material.throws_shadow,
+                    is_see_through: material.body.is_see_through(),
                 }
             })
             .collect();
@@ -577,7 +583,7 @@ impl SpaceRenderer {
             .insert(texture.id(), uploaded.create_view(&Default::default()));
     }
 
-    fn draw_picture(&self, view: &mut View, encoder: &mut wgpu::CommandEncoder) {
+    fn draw_picture(&self, view: &mut View, camera: Camera, encoder: &mut wgpu::CommandEncoder) {
         let group = |label, layout, more: &[(u32, wgpu::BindingResource)]| {
             let mut entries = vec![(0, view.frame.as_entire_binding())];
             entries.extend_from_slice(more);
@@ -598,7 +604,9 @@ impl SpaceRenderer {
         {
             let mut pass = depth_pass(encoder, "space_depth", &canvas.depth, 0.);
             pass.set_bind_group(0, &frame, &[]);
-            self.draw_objects(&view.stage, &mut pass, |_| Some(&self.pipelines.depth));
+            self.draw_objects(&view.stage, &mut pass, |draw| {
+                (!draw.is_see_through).then_some(&self.pipelines.depth)
+            });
         }
         {
             let depths = group(
@@ -653,17 +661,27 @@ impl SpaceRenderer {
             );
             pass.set_bind_group(0, &light, &[]);
             self.draw_objects(&view.stage, &mut pass, |draw| {
-                Some(match draw.sides {
+                (!draw.is_see_through).then_some(match draw.sides {
                     Sides::Front => &self.pipelines.nearest_front,
                     Sides::Both => &self.pipelines.nearest_both,
                 })
             });
             self.draw_objects(&view.stage, &mut pass, |draw| {
-                Some(match draw.sides {
+                (!draw.is_see_through).then_some(match draw.sides {
                     Sides::Front => &self.pipelines.surface_front,
                     Sides::Both => &self.pipelines.surface_both,
                 })
             });
+            for index in view.stage.space.see_through_from(camera.eye()) {
+                let draw = &view.stage.draws[index];
+                match draw.sides {
+                    Sides::Front => {}
+                    Sides::Both => {
+                        self.draw_object(draw, &mut pass, &self.pipelines.see_through_back);
+                    }
+                }
+                self.draw_object(draw, &mut pass, &self.pipelines.see_through_front);
+            }
         }
         view.stage.shadows_drawn = true;
     }
@@ -676,15 +694,26 @@ impl SpaceRenderer {
         pipeline: impl Fn(&Draw) -> Option<&'a wgpu::RenderPipeline>,
     ) {
         for draw in &stage.draws {
-            let (Some(pipeline), Some(mesh)) = (pipeline(draw), self.meshes.get(&draw.mesh)) else {
-                continue;
-            };
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(1, &draw.textures, &[draw.uniform_offset]);
-            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-            pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..mesh.index_count, 0, 0..1);
+            if let Some(pipeline) = pipeline(draw) {
+                self.draw_object(draw, pass, pipeline);
+            }
         }
+    }
+
+    fn draw_object(
+        &self,
+        draw: &Draw,
+        pass: &mut wgpu::RenderPass,
+        pipeline: &wgpu::RenderPipeline,
+    ) {
+        let Some(mesh) = self.meshes.get(&draw.mesh) else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(1, &draw.textures, &[draw.uniform_offset]);
+        pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+        pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..mesh.index_count, 0, 0..1);
     }
 
     fn write_placement(&self, view: &View, painted: &PaintSpace, window_size: Size<DevicePixels>) {
@@ -1069,6 +1098,27 @@ impl Pipelines {
             }
             .build(device)
         };
+        let see_through = |label, cull| {
+            PipelineSpec {
+                label,
+                module: &space,
+                vertex: "vs_surface",
+                fragment: Some((
+                    "fs_surface",
+                    wgpu::ColorTargetState {
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        ..opaque(PICTURE_FORMAT)
+                    },
+                )),
+                layouts: &[&layouts.surface, &layouts.object],
+                vertices: &whole_vertices,
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                cull: Some(cull),
+                depth: Some((DEPTH_FORMAT, wgpu::CompareFunction::Greater, false)),
+                samples: SURFACE_SAMPLES,
+            }
+            .build(device)
+        };
         let smaller_level = |label, format| {
             whole_picture(
                 label,
@@ -1106,6 +1156,8 @@ impl Pipelines {
             nearest_both: nearest("space_nearest_both", None),
             surface_front: surface("space_surface_front", Some(wgpu::Face::Back)),
             surface_both: surface("space_surface_both", None),
+            see_through_back: see_through("space_see_through_back", wgpu::Face::Front),
+            see_through_front: see_through("space_see_through_front", wgpu::Face::Back),
             smaller_color_level: smaller_level(
                 "space_smaller_color_level",
                 wgpu::TextureFormat::Rgba8UnormSrgb,

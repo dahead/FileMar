@@ -51,6 +51,8 @@ cbuffer Object : register(b1) {
     float4 object_surface;
     // w: 1 if the picture ends at the texture coordinates 0 and 1 instead of repeating.
     float4 object_glow;
+    // Opacity, then 0 for something solid, 1 for glass and 2 for haze.
+    float4 object_body;
 };
 
 Texture2D<float4> picture_map : register(t0);
@@ -359,13 +361,21 @@ float3 on_screen(float3 light) {
 }
 
 float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_Target {
+    bool is_glass = object_body.y == 1.0;
+    bool is_haze = object_body.y == 2.0;
     float2 picture_uv = on_texture(corner.uv, object_picture_axes, object_texture_offsets.xy);
     // Half a pixel within, so that nothing of the opposite edge is mixed in.
     float2 picture_size;
     picture_map.GetDimensions(picture_size.x, picture_size.y);
     float2 picture_edge = 0.5 / picture_size;
-    float3 picture = picture_map.Sample(surface_sampler,
-        object_glow.w > 0.5 ? clamp(picture_uv, picture_edge, 1.0 - picture_edge) : picture_uv).rgb;
+    bool is_sheet = object_glow.w > 0.5;
+    float4 picture_texel = picture_map.Sample(surface_sampler,
+        is_sheet ? clamp(picture_uv, picture_edge, 1.0 - picture_edge) : picture_uv);
+    if (is_sheet && (is_glass || is_haze)) {
+        // What is drawn on a sheet was multiplied with its alpha on the screen, not as light.
+        picture_texel.rgb /= pow(max(picture_texel.a, 1e-3), 2.2);
+    }
+    float3 picture = picture_texel.rgb;
     float2 relief_uv = on_texture(corner.uv, object_relief_axes, object_texture_offsets.zw);
     float3 relief = relief_map.Sample(surface_sampler, relief_uv).xyz * 2.0 - 1.0;
     float3 place_x = ddx(corner.place);
@@ -373,7 +383,8 @@ float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_T
     float2 uv_x = ddx(relief_uv);
     float2 uv_y = ddy(relief_uv);
 
-    float3 base_facing = normalize(corner.facing) * (front ? 1.0 : -1.0);
+    // Haze has no surface: it takes the light as if it always faced the sun.
+    float3 base_facing = is_haze ? frame_sun.xyz : normalize(corner.facing) * (front ? 1.0 : -1.0);
     // The texture's directions on the surface, from how both change between pixels.
     float3 across_x = cross(base_facing, place_x);
     float3 across_y = cross(place_y, base_facing);
@@ -385,6 +396,8 @@ float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_T
     float2 bend = float2(relief.x, -relief.y) * object_color.w;
     float3 facing = normalize(tangent * scale * bend.x + bitangent * scale * bend.y + base_facing * max(relief.z, 0.05));
 
+    facing = is_haze ? base_facing : facing;
+
     // Curves smaller than a pixel spread highlights instead of flickering.
     float3 turn_x = ddx(facing);
     float3 turn_y = ddy(facing);
@@ -394,15 +407,17 @@ float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_T
 
     float3 albedo = picture * object_color.rgb;
     float metalness = object_surface.y;
-    float3 matte = albedo * (1.0 - metalness);
-    float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metalness);
+    float opacity = object_body.x;
+    float3 matte = albedo * (1.0 - metalness) * opacity;
+    float3 f0 = is_haze ? float3(0.0, 0.0, 0.0) : lerp(float3(0.04, 0.04, 0.04), albedo, metalness);
     float3 to_eye = normalize(frame_eye.xyz - corner.place);
     // Seen edge-on, a surface mirrors only what lies right behind it, which is not known here. The
     // guess would draw dark outlines, so it is held back.
     float n_v = clamp(dot(facing, to_eye), EDGE_ON, 1.0);
     float coat_n_v = clamp(dot(base_facing, to_eye), EDGE_ON, 1.0);
 
-    float openness = openness_at(corner.position);
+    // How open a place is, is only known for what is solid.
+    float openness = is_glass || is_haze ? 1.0 : openness_at(corner.position);
     // Light thrown back by the surface's own color brightens its corners.
     float3 open = max(openness, openness * ((openness * (2.0404 * albedo - 0.3324)
         + (-4.7951 * albedo + 0.6417)) * openness + (2.7552 * albedo + 0.6903)));
@@ -415,7 +430,8 @@ float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_T
     }
     float3 color = matte * diffuse * open;
     float3 mirrored = reflect(-to_eye, facing);
-    color += mirrored_surroundings(corner.place, mirrored, roughness) * mirrored_part(f0, roughness, n_v) * mirror_open;
+    float3 surface_part = is_haze ? float3(0.0, 0.0, 0.0) : mirrored_part(f0, roughness, n_v);
+    color += mirrored_surroundings(corner.place, mirrored, roughness) * surface_part * mirror_open;
 
     float coat = object_surface.z;
     float3 coat_mirrored = reflect(-to_eye, base_facing);
@@ -428,12 +444,24 @@ float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_T
     if (frame_sun.w >= 0.0 && n_l > 0.0 && dot(base_facing, frame_sun.xyz) > 0.0) {
         float3 light = frame_sun_light.rgb * sun_visibility(corner.place, base_facing, noise);
         float halfway_cosine = saturate(dot(to_eye, normalize(to_eye + frame_sun.xyz)));
-        color += light * (matte * n_l + mirrored_share(f0, halfway_cosine) * highlight(facing, to_eye, frame_sun.xyz, roughness));
+        float3 shine = is_haze ? float3(0.0, 0.0, 0.0) : mirrored_share(f0, halfway_cosine) * highlight(facing, to_eye, frame_sun.xyz, roughness);
+        color += light * (matte * n_l + shine);
         coat_light += light * mirrored_share(float3(0.04, 0.04, 0.04), halfway_cosine) * highlight(base_facing, to_eye, frame_sun.xyz, coat_roughness);
     }
     color += picture * object_glow.rgb;
     color = color * (1.0 - coat * coat_part) + coat * coat_light;
 
+    if (is_glass || is_haze) {
+        // What the surface mirrors is missing in what comes through, and a highlight covers it.
+        float mirrored_most = max(surface_part.r, max(surface_part.g, surface_part.b));
+        float3 bright = color * frame_eye.w;
+        float brightest = min(max(bright.r, max(bright.g, bright.b)), 1.0);
+        float covered = max(opacity + (1.0 - opacity) * mirrored_most, is_glass ? brightest : 0.0);
+        // The window mixes colors as they are on the screen, so the light is taken as if it came
+        // from a surface that covers everything, and thinned out afterwards.
+        float3 seen = on_screen(bright / max(covered, 1e-4)) + (noise - 0.5) / 255.0;
+        return float4(seen, 1.0) * covered * picture_texel.a;
+    }
     // Less than one step of brightness of noise hides bands in soft gradients.
     return float4(on_screen(color * frame_eye.w) + (noise - 0.5) / 255.0, 1.0);
 }

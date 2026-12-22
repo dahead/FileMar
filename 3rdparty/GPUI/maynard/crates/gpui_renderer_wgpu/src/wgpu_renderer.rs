@@ -1687,8 +1687,13 @@ impl WgpuRendererCore {
                     .filter(|target| target.size == size)
                     .unwrap_or_else(|| self.new_sheet_target(size));
                 mem::swap(&mut self.depth_texture, &mut target.depth_texture);
-                let recorded =
-                    self.record_frame(&sheet.scene(), &target.view, size, wgpu::Color::BLACK, None);
+                let recorded = self.record_frame(
+                    &sheet.scene(),
+                    &target.view,
+                    size,
+                    wgpu::Color::TRANSPARENT,
+                    None,
+                );
                 mem::swap(&mut self.depth_texture, &mut target.depth_texture);
                 if recorded.is_ok() {
                     space_renderer.take_sheet_picture(sheet, &target.view);

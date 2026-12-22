@@ -4,8 +4,8 @@
 //! A picture takes five passes: the sun's view for the shadows, the camera's depths, from these how
 //! open each place is to the light from everywhere, a blur of that, and the surfaces themselves with
 //! several samples per pixel. The passes about openness work on half the width and height. The last
-//! pass first draws only depths, so that surfaces hidden by others are never lit. Nothing is drawn
-//! again that would look the same: the shadows only when the space changed, the rest only when the
+//! pass first draws only depths, so that surfaces hidden by others are never lit, and what can be
+//! seen through comes last, from far to near. Nothing is drawn again that would look the same: the shadows only when the space changed, the rest only when the
 //! space, the camera, the size or a sheet changed.
 
 use std::{
@@ -109,6 +109,7 @@ struct Draw {
     textures: [Option<ID3D11ShaderResourceView>; 2],
     sides: Sides,
     throws_shadow: bool,
+    is_see_through: bool,
 }
 
 /// A texture that is drawn into and then read.
@@ -188,6 +189,9 @@ struct Pipelines {
     nearest_both: Pipeline,
     surface_front: Pipeline,
     surface_both: Pipeline,
+    /// What can be seen through: first the sides that face away, then those in front.
+    see_through_back: Pipeline,
+    see_through_front: Pipeline,
     sheet: Pipeline,
     in_window: Pipeline,
 }
@@ -256,7 +260,7 @@ impl SpaceRenderer {
                 D3D11_COMPARISON_NEVER,
             )?,
             plain_picture: plain([255; 4])?,
-            black_picture: plain([0, 0, 0, 255])?,
+            black_picture: plain([0; 4])?,
             plain_relief: plain([128, 128, 255, 255])?,
             device: device.clone(),
             context: context.clone(),
@@ -428,7 +432,7 @@ impl SpaceRenderer {
                 shadow_map_size.width(),
             );
             update_buffer(&self.context, &view.frame, &[values])?;
-            self.draw_picture(&mut view, shadow_map_size);
+            self.draw_picture(&mut view, painted.camera, shadow_map_size);
             view.drawn_camera = Some(painted.camera);
             view.drawn_sheets = versions;
         }
@@ -474,6 +478,7 @@ impl SpaceRenderer {
                     textures: [picture, relief],
                     sides: object.visible_sides(),
                     throws_shadow: object.material.throws_shadow,
+                    is_see_through: material.body.is_see_through(),
                 })
             })
             .collect::<Result<_>>()?;
@@ -546,7 +551,7 @@ impl SpaceRenderer {
         Ok(())
     }
 
-    fn draw_picture(&self, view: &mut View, shadow_map_size: PictureSize) {
+    fn draw_picture(&self, view: &mut View, camera: Camera, shadow_map_size: PictureSize) {
         let context = &self.context;
         let canvas = &view.canvas;
         let frame = [Some(view.frame.clone())];
@@ -570,7 +575,9 @@ impl SpaceRenderer {
         let half = canvas.size.half();
         let depths = (&canvas.depth.drawn, FARTHEST_FROM_EYE);
         begin_pass(context, half, None, Some(depths));
-        self.draw_objects(&view.stage, |_| Some(&self.pipelines.depth));
+        self.draw_objects(&view.stage, |draw| {
+            (!draw.is_see_through).then_some(&self.pipelines.depth)
+        });
 
         // `depth_map` and `raw_openness_map` of the shaders.
         const DEPTH_MAP_SLOT: u32 = 4;
@@ -611,17 +618,25 @@ impl SpaceRenderer {
             context.PSSetSamplers(0, Some(&samplers));
         }
         self.draw_objects(&view.stage, |draw| {
-            Some(match draw.sides {
+            (!draw.is_see_through).then_some(match draw.sides {
                 Sides::Front => &self.pipelines.nearest_front,
                 Sides::Both => &self.pipelines.nearest_both,
             })
         });
         self.draw_objects(&view.stage, |draw| {
-            Some(match draw.sides {
+            (!draw.is_see_through).then_some(match draw.sides {
                 Sides::Front => &self.pipelines.surface_front,
                 Sides::Both => &self.pipelines.surface_both,
             })
         });
+        for index in view.stage.space.see_through_from(camera.eye()) {
+            let draw = &view.stage.draws[index];
+            match draw.sides {
+                Sides::Front => {}
+                Sides::Both => self.draw_object(draw, &self.pipelines.see_through_back),
+            }
+            self.draw_object(draw, &self.pipelines.see_through_front);
+        }
         // SAFETY: both textures have the same size and format, and only the source has several
         // samples.
         unsafe {
@@ -631,29 +646,35 @@ impl SpaceRenderer {
 
     /// Draws the objects `pipeline` has one for.
     fn draw_objects<'a>(&'a self, stage: &Stage, pipeline: impl Fn(&Draw) -> Option<&'a Pipeline>) {
-        let context = &self.context;
         for draw in &stage.draws {
-            let (Some(pipeline), Some(mesh)) = (pipeline(draw), self.meshes.get(&draw.mesh)) else {
-                continue;
-            };
-            pipeline.bind(context);
-            // SAFETY: all objects belong to this context's device and are alive, and a `Mesh` has no
-            // index past its vertices.
-            unsafe {
-                context.VSSetConstantBuffers(OBJECT_SLOT, Some(slice::from_ref(&draw.values)));
-                context.PSSetConstantBuffers(OBJECT_SLOT, Some(slice::from_ref(&draw.values)));
-                context.PSSetShaderResources(0, Some(&draw.textures));
-                context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-                context.IASetVertexBuffers(
-                    0,
-                    1,
-                    Some(&mesh.vertices),
-                    Some(&(size_of::<Vertex>() as u32)),
-                    Some(&0),
-                );
-                context.IASetIndexBuffer(&mesh.indices, DXGI_FORMAT_R32_UINT, 0);
-                context.DrawIndexed(mesh.index_count, 0, 0);
+            if let Some(pipeline) = pipeline(draw) {
+                self.draw_object(draw, pipeline);
             }
+        }
+    }
+
+    fn draw_object(&self, draw: &Draw, pipeline: &Pipeline) {
+        let Some(mesh) = self.meshes.get(&draw.mesh) else {
+            return;
+        };
+        let context = &self.context;
+        pipeline.bind(context);
+        // SAFETY: all objects belong to this context's device and are alive, and a `Mesh` has no
+        // index past its vertices.
+        unsafe {
+            context.VSSetConstantBuffers(OBJECT_SLOT, Some(slice::from_ref(&draw.values)));
+            context.PSSetConstantBuffers(OBJECT_SLOT, Some(slice::from_ref(&draw.values)));
+            context.PSSetShaderResources(0, Some(&draw.textures));
+            context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            context.IASetVertexBuffers(
+                0,
+                1,
+                Some(&mesh.vertices),
+                Some(&(size_of::<Vertex>() as u32)),
+                Some(&0),
+            );
+            context.IASetIndexBuffer(&mesh.indices, DXGI_FORMAT_R32_UINT, 0);
+            context.DrawIndexed(mesh.index_count, 0, 0);
         }
     }
 
@@ -854,6 +875,17 @@ impl Pipelines {
                 )?),
             })
         };
+        let see_through = |rasterizer: &ID3D11RasterizerState| {
+            anyhow::Ok(Pipeline {
+                blend: Some(thinned_out(device)?),
+                depth: Some(create_depth_stencil_state(
+                    device,
+                    D3D11_DEPTH_WRITE_MASK_ZERO,
+                    D3D11_COMPARISON_GREATER,
+                )?),
+                ..surface(rasterizer)?
+            })
+        };
         let whole_picture = |vertex: &'static [u8], fragment: &'static [u8]| {
             anyhow::Ok(Pipeline {
                 vertex: create_vertex_shader(device, compiled(vertex)?)?,
@@ -884,6 +916,8 @@ impl Pipelines {
             nearest_both: depths(seen_from_eye, &both, D3D11_COMPARISON_GREATER)?,
             surface_front: surface(&front)?,
             surface_both: surface(&both)?,
+            see_through_back: see_through(&rasterizer(device, D3D11_CULL_FRONT)?)?,
+            see_through_front: see_through(&front)?,
             sheet: whole_picture(
                 compiled_shader!("space_sheet_vs"),
                 compiled_shader!("space_sheet_ps"),
@@ -1044,6 +1078,25 @@ fn sampler(
     // SAFETY: `desc` and `sampler` are valid for the duration of the call.
     unsafe { device.CreateSamplerState(&desc, Some(&mut sampler))? };
     Ok(sampler)
+}
+
+/// Lays colors that are already multiplied with their opacity over what was drawn before.
+fn thinned_out(device: &ID3D11Device) -> Result<ID3D11BlendState> {
+    let mut desc = D3D11_BLEND_DESC::default();
+    desc.RenderTarget[0] = D3D11_RENDER_TARGET_BLEND_DESC {
+        BlendEnable: true.into(),
+        SrcBlend: D3D11_BLEND_ONE,
+        DestBlend: D3D11_BLEND_INV_SRC_ALPHA,
+        BlendOp: D3D11_BLEND_OP_ADD,
+        SrcBlendAlpha: D3D11_BLEND_ONE,
+        DestBlendAlpha: D3D11_BLEND_INV_SRC_ALPHA,
+        BlendOpAlpha: D3D11_BLEND_OP_ADD,
+        RenderTargetWriteMask: D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8,
+    };
+    let mut state = None;
+    // SAFETY: `desc` and `state` are valid for the duration of the call.
+    unsafe { device.CreateBlendState(&desc, Some(&mut state))? };
+    state.context("creating a blend state for spaces")
 }
 
 fn rasterizer(device: &ID3D11Device, hidden: D3D11_CULL_MODE) -> Result<ID3D11RasterizerState> {

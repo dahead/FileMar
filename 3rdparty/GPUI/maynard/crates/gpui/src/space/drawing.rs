@@ -7,8 +7,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Affine2, Mat3, Mat4, Vec2, Vec3, Vec4};
 
 use super::{
-    Camera, LaidSheet, Lighting, Material, Object, PaintSpace, Picture, SheetId, Space, Texture,
-    TextureMap,
+    Body, Camera, LaidSheet, Lighting, Material, Object, PaintSpace, Picture, SheetId, Space,
+    Texture, TextureMap,
 };
 use crate::{Bounds, ScaledPixels};
 
@@ -100,6 +100,7 @@ pub struct ObjectValues {
     color: Vec4,
     surface: Vec4,
     glow: Vec4,
+    body: Vec4,
 }
 
 impl From<&Object> for ObjectValues {
@@ -149,6 +150,11 @@ impl From<&Object> for ObjectValues {
                 Some(Picture::Sheet(_)) => 1.,
                 Some(Picture::Texture(_)) | None => 0.,
             }),
+            body: match material.body {
+                Body::Solid => Vec4::new(1., 0., 0., 0.),
+                Body::Glass(opacity) => Vec4::new(opacity.share(), 1., 0., 0.),
+                Body::Haze(opacity) => Vec4::new(opacity.share(), 2., 0., 0.),
+            },
         }
     }
 }

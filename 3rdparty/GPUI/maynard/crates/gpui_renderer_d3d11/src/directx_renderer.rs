@@ -73,8 +73,8 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
 use crate::space_renderer::SpaceRenderer;
 
 const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
-/// maynard: a sheet starts out black, like one without elements.
-const SHEET_BACKGROUND: [f32; 4] = [0., 0., 0., 1.];
+/// maynard: a sheet starts out without anything on it, which is black where nothing is seen through.
+const SHEET_BACKGROUND: [f32; 4] = [0., 0., 0., 0.];
 const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
 
 /// Where a renderer's frames go.

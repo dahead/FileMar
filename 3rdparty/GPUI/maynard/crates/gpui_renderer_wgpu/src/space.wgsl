@@ -48,6 +48,8 @@ struct Object {
     surface: vec4<f32>,
     // w: 1 if the picture ends at the texture coordinates 0 and 1 instead of repeating.
     glow: vec4<f32>,
+    // Opacity, then 0 for something solid, 1 for glass and 2 for haze.
+    body: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -365,11 +367,18 @@ fn on_screen(light: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let is_glass = object.body.y == 1.0;
+    let is_haze = object.body.y == 2.0;
     let picture_uv = on_texture(in.uv, object.picture_axes, object.texture_offsets.xy);
     // Half a pixel within, so that nothing of the opposite edge is mixed in.
     let picture_edge = 0.5 / vec2<f32>(textureDimensions(picture_map));
-    let picture = textureSample(picture_map, surface_sampler,
-        select(picture_uv, clamp(picture_uv, picture_edge, 1.0 - picture_edge), object.glow.w > 0.5));
+    let is_sheet = object.glow.w > 0.5;
+    var picture = textureSample(picture_map, surface_sampler,
+        select(picture_uv, clamp(picture_uv, picture_edge, 1.0 - picture_edge), is_sheet));
+    if is_sheet && (is_glass || is_haze) {
+        // What is drawn on a sheet was multiplied with its alpha on the screen, not as light.
+        picture = vec4<f32>(picture.rgb / pow(max(picture.a, 1e-3), 2.2), picture.a);
+    }
     let relief_uv = on_texture(in.uv, object.relief_axes, object.texture_offsets.zw);
     let relief = textureSample(relief_map, surface_sampler, relief_uv).xyz * 2.0 - 1.0;
     let place_x = dpdx(in.place);
@@ -377,7 +386,8 @@ fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) ve
     let uv_x = dpdx(relief_uv);
     let uv_y = dpdy(relief_uv);
 
-    let base_facing = normalize(in.facing) * select(-1.0, 1.0, front);
+    // Haze has no surface: it takes the light as if it always faced the sun.
+    let base_facing = select(normalize(in.facing) * select(-1.0, 1.0, front), frame.sun.xyz, is_haze);
     // The texture's directions on the surface, from how both change between pixels.
     let across_x = cross(base_facing, place_x);
     let across_y = cross(place_y, base_facing);
@@ -387,7 +397,9 @@ fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) ve
     let scale = select(0.0, inverseSqrt(longest), longest > 0.0);
     // Pictures run downwards, normal maps point their green upwards.
     let bend = vec2<f32>(relief.x, -relief.y) * object.color.w;
-    let facing = normalize(tangent * scale * bend.x + bitangent * scale * bend.y + base_facing * max(relief.z, 0.05));
+    let bent_facing = normalize(tangent * scale * bend.x + bitangent * scale * bend.y + base_facing * max(relief.z, 0.05));
+
+    let facing = select(bent_facing, base_facing, is_haze);
 
     // Curves smaller than a pixel spread highlights instead of flickering.
     let turn_x = dpdx(facing);
@@ -398,15 +410,17 @@ fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) ve
 
     let albedo = picture.rgb * object.color.rgb;
     let metalness = object.surface.y;
-    let matte = albedo * (1.0 - metalness);
-    let f0 = mix(vec3<f32>(0.04), albedo, metalness);
+    let opacity = object.body.x;
+    let matte = albedo * (1.0 - metalness) * opacity;
+    let f0 = select(mix(vec3<f32>(0.04), albedo, metalness), vec3<f32>(0.0), is_haze);
     let to_eye = normalize(frame.eye.xyz - in.place);
     // Seen edge-on, a surface mirrors only what lies right behind it, which is not known here. The
     // guess would draw dark outlines, so it is held back.
     let n_v = clamp(dot(facing, to_eye), EDGE_ON, 1.0);
     let coat_n_v = clamp(dot(base_facing, to_eye), EDGE_ON, 1.0);
 
-    let openness = openness_at(in.position);
+    // How open a place is, is only known for what is solid.
+    let openness = select(openness_at(in.position), 1.0, is_glass || is_haze);
     // Light thrown back by the surface's own color brightens its corners.
     let open = max(vec3<f32>(openness), openness * ((openness * (2.0404 * albedo - 0.3324)
         + (-4.7951 * albedo + 0.6417)) * openness + (2.7552 * albedo + 0.6903)));
@@ -418,7 +432,8 @@ fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) ve
     }
     var color = matte * diffuse * open;
     let mirrored = reflect(-to_eye, facing);
-    color += mirrored_surroundings(in.place, mirrored, roughness) * mirrored_part(f0, roughness, n_v) * mirror_open;
+    let surface_part = select(mirrored_part(f0, roughness, n_v), vec3<f32>(0.0), is_haze);
+    color += mirrored_surroundings(in.place, mirrored, roughness) * surface_part * mirror_open;
 
     let coat = object.surface.z;
     let coat_mirrored = reflect(-to_eye, base_facing);
@@ -431,12 +446,24 @@ fn fs_surface(in: Corner, @builtin(front_facing) front: bool) -> @location(0) ve
     if frame.sun.w >= 0.0 && n_l > 0.0 && dot(base_facing, frame.sun.xyz) > 0.0 {
         let light = frame.sun_light.rgb * sun_visibility(in.place, base_facing, noise);
         let halfway_cosine = clamp(dot(to_eye, normalize(to_eye + frame.sun.xyz)), 0.0, 1.0);
-        color += light * (matte * n_l + mirrored_share(f0, halfway_cosine) * highlight(facing, to_eye, frame.sun.xyz, roughness));
+        let shine = select(mirrored_share(f0, halfway_cosine) * highlight(facing, to_eye, frame.sun.xyz, roughness), vec3<f32>(0.0), is_haze);
+        color += light * (matte * n_l + shine);
         coat_light += light * mirrored_share(vec3<f32>(0.04), halfway_cosine) * highlight(base_facing, to_eye, frame.sun.xyz, coat_roughness);
     }
     color += picture.rgb * object.glow.rgb;
     color = color * (1.0 - coat * coat_part) + coat * coat_light;
 
+    if is_glass || is_haze {
+        // What the surface mirrors is missing in what comes through, and a highlight covers it.
+        let mirrored_most = max(surface_part.r, max(surface_part.g, surface_part.b));
+        let bright = color * frame.eye.w;
+        let brightest = min(max(bright.r, max(bright.g, bright.b)), 1.0);
+        let covered = max(opacity + (1.0 - opacity) * mirrored_most, select(0.0, brightest, is_glass));
+        // The window mixes colors as they are on the screen, so the light is taken as if it came
+        // from a surface that covers everything, and thinned out afterwards.
+        let seen = on_screen(bright / max(covered, 1e-4)) + (noise - 0.5) / 255.0;
+        return vec4<f32>(seen, 1.0) * covered * picture.a;
+    }
     // Less than one step of brightness of noise hides bands in soft gradients.
     return vec4<f32>(on_screen(color * frame.eye.w) + (noise - 0.5) / 255.0, 1.0);
 }

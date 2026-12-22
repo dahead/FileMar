@@ -24,9 +24,10 @@ fn fs_smaller_level(in: Corner) -> @location(0) vec4<f32> {
 // sRGB, so that smaller levels are averages of light.
 @fragment
 fn fs_sheet(in: Corner) -> @location(0) vec4<f32> {
-    let color = textureSampleLevel(source, source_sampler, in.uv, 0.0).rgb;
+    let drawn = textureSampleLevel(source, source_sampler, in.uv, 0.0);
+    let color = drawn.rgb;
     let high = pow((color + 0.055) / 1.055, vec3<f32>(2.4));
-    return vec4<f32>(select(high, color / 12.92, color <= vec3<f32>(0.04045)), 1.0);
+    return vec4<f32>(select(high, color / 12.92, color <= vec3<f32>(0.04045)), drawn.a);
 }
 
 struct Placement {

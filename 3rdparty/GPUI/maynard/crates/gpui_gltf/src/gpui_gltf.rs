@@ -1,16 +1,17 @@
 //! Reads 3D models from binary glTF files (`.glb`) into objects for a [`gpui::space::Space`].
 //!
 //! It reads meshes of triangles with their placement in the model, and materials with color,
-//! picture, normal map, metalness, roughness and a clear coat (`KHR_materials_clearcoat`). What a
-//! space cannot show, like transparency or animation of bones, is an error instead of a model that
-//! looks wrong.
+//! picture, normal map, metalness, roughness and a clear coat (`KHR_materials_clearcoat`). Blended
+//! materials and those that let light through (`KHR_materials_transmission`) become glass, which
+//! throws no shadow. What a space cannot show, like animation of bones, is an error instead of a
+//! model that looks wrong.
 
 use std::collections::HashMap;
 
 use gltf::image::Source;
 use gpui::space::{
-    Coat, LinearRgb, Material, Mesh, MeshError, Object, Picture, Relief, Sides, Texels, Texture,
-    TextureError, TextureMap, Vertex,
+    Body, Coat, LinearRgb, Material, Mesh, MeshError, Object, Opacity, Picture, Relief, Sides,
+    Texels, Texture, TextureError, TextureMap, Vertex,
     glam::{Affine2, Affine3A, Mat4, Vec2, Vec3},
 };
 use thiserror::Error;
@@ -47,9 +48,12 @@ pub enum Unsupported {
     /// Lines, points or strips instead of single triangles.
     #[error("meshes of anything but single triangles")]
     Topology,
-    /// See-through materials.
-    #[error("transparent materials")]
-    Transparency,
+    /// Materials with holes where their picture is transparent.
+    #[error("materials with cut-out holes")]
+    Holes,
+    /// Pictures of how much light goes through.
+    #[error("textures for transmission")]
+    TransmissionTexture,
     /// Materials that glow.
     #[error("glowing materials")]
     Glow,
@@ -147,10 +151,15 @@ impl Loader<'_> {
 
     fn material(&mut self, material: &gltf::Material) -> Result<Material, LoadError> {
         let surface = material.pbr_metallic_roughness();
+        let transmission = material.extension_value("KHR_materials_transmission");
         let unsupported = [
             (
-                material.alpha_mode() != gltf::material::AlphaMode::Opaque,
-                Unsupported::Transparency,
+                material.alpha_mode() == gltf::material::AlphaMode::Mask,
+                Unsupported::Holes,
+            ),
+            (
+                transmission.is_some_and(|through| through.get("transmissionTexture").is_some()),
+                Unsupported::TransmissionTexture,
             ),
             (
                 material.emissive_factor() != [0.; 3] || material.emissive_texture().is_some(),
@@ -164,7 +173,15 @@ impl Loader<'_> {
         if let Some((_, what)) = unsupported.into_iter().find(|(found, _)| *found) {
             return Err(LoadError::Unsupported(what));
         }
-        let [red, green, blue, _] = surface.base_color_factor();
+        let [red, green, blue, alpha] = surface.base_color_factor();
+        let transmitted = transmission.map_or(0., |through| number(through, "transmissionFactor"));
+        let body = match material.alpha_mode() {
+            gltf::material::AlphaMode::Blend => {
+                Body::Glass(Opacity::new(alpha * (1. - transmitted)))
+            }
+            _ if transmitted > 0. => Body::Glass(Opacity::new(1. - transmitted)),
+            _ => Body::Solid,
+        };
         let picture = surface
             .base_color_texture()
             .map(|info| {
@@ -204,6 +221,7 @@ impl Loader<'_> {
             })
             .filter(|coat| coat.strength > 0.);
         Ok(Material {
+            body,
             color: LinearRgb::new(red, green, blue),
             picture,
             glow: LinearRgb::BLACK,
@@ -216,7 +234,7 @@ impl Loader<'_> {
             } else {
                 Sides::Front
             },
-            throws_shadow: true,
+            throws_shadow: !body.is_see_through(),
         })
     }
 
