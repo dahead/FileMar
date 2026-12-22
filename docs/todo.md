@@ -369,9 +369,13 @@ also for the waste basket, the calendar and the pinboard.
 Wished for on 2026-12-22: all objects in the office can be placed, moved and turned, all in the same way. A button
 switches an editing mode for this on and off.
 
-- Decided on 2026-12-22: the button is a new object on the desk, an everyday thing that suggests arranging a room.
-- Open: which object. Proposed: a tape measure, whose tape is pulled out while the mode is on and snaps back when it
-  is switched off.
+- Decided on 2026-12-22: the button is a new object on the desk, a tape measure. Its tape is pulled out while the mode
+  is on and snaps back when it is switched off.
+- Its look, after a picture from the user: a classic pocket tape measure with a case of brushed, silvery metal, rounded
+  at the top, with ribbed edges and a small window at the top through which the tape is seen. On the side a large round
+  label, yellow above and black below, with "5 m" in white; at the front a ribbed yellow locking slide. The tape is
+  yellow with black marks and numbers, some of them red, and ends in a metal hook.
+- Open: what the label says. Proposed: no real brand, but filemar's own name.
 
 ## 73. Office: the calendar looks like a three-month wall calendar
 
