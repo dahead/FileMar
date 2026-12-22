@@ -3,14 +3,16 @@
 //! free paper or cork makes a task. Dragging takes a sheet or a pin along, elsewhere it looks around. The wheel walks
 //! towards what the pointer is on and back, and the pointer resting at the picture's edge turns the viewer, as the
 //! arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's sheet, Page Up and Page Down its page, Home
-//! leads to today. Esc ends what is going on, then it leads back to the overview.
+//! leads to today. Close to the timer, which the winding key leads to, dragging and the arrow keys turn it. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
 use crate::board::{BoardUse, Dropped, Pinned};
+use crate::clockwork;
 use crate::computer::{Power, Visit};
+use crate::desk::Grip;
 use crate::disk::disk;
 use crate::keeper::keeper;
-use crate::model::{CalendarSheet, Paging, ProjectId, Stepped};
+use crate::model::{CalendarSheet, Paging, ProjectId, Stepped, TimerLength};
 use crate::paint::{aspect, gait, in_picture};
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
@@ -54,7 +56,7 @@ impl ViewMouse for OfficeView {
         }
     }
 
-    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, _: &mut App) -> Option<RowsMove> {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut App) -> Option<RowsMove> {
         if self.editor.is_some() {
             // The head keeps still while the user writes.
             self.pointer.left();
@@ -63,6 +65,7 @@ impl ViewMouse for OfficeView {
         if e.pressed_button != Some(MouseButton::Left) {
             // The release was lost, outside the window for example.
             self.pointer.release();
+            self.grip = None;
             if self.board.is_carrying() {
                 self.board.cancel();
             }
@@ -76,13 +79,16 @@ impl ViewMouse for OfficeView {
         match self.pointer.moved(at, area, now) {
             Motion::Over => self.viewer.turn_head(in_picture(at, area)),
             Motion::DragBegins(from) => {
-                if let Some(sight) = self.sight(from, area)
-                    && let Some(Thing::Pinned(pinned)) = self.room.thing_at(sight)
-                {
-                    self.board.grab(&pinned, sight);
+                if let Some(sight) = self.sight(from, area) {
+                    match self.room.thing_at(sight) {
+                        Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight),
+                        Some(Thing::Timer) if self.viewer.stand() == Stand::Timer => self.grip = Grip::at(sight, cx),
+                        Some(_) | None => {}
+                    }
                 }
                 self.carry(at, area);
             }
+            Motion::Drags(_) if self.grip.is_some() => self.turn_timer(at, area, cx),
             Motion::Drags(_) if self.board.is_carrying() => self.carry(at, area),
             Motion::Drags(look) => self.viewer.look_to(look),
         }
@@ -97,9 +103,12 @@ impl ViewMouse for OfficeView {
         if e.button == MouseButton::Left {
             let area = vcx.core.viewport().body();
             let click = self.pointer.release();
-            if self.board.is_carrying() {
-                self.carry(V2::from_point(e.position), area);
-                self.let_go(vcx, cx);
+            if self.grip.take().is_some() {
+                // The timer stays as it was turned.
+            } else if self.board.is_carrying() {
+                let at = V2::from_point(e.position);
+                self.carry(at, area);
+                self.let_go(vcx, at, area, cx);
             } else if let Some(sight) = click.and_then(|at| self.sight(at, area)) {
                 self.click(vcx, sight, Clicks::of(e.click_count), cx);
             }
@@ -138,6 +147,7 @@ impl ViewKeys for OfficeView {
         }
         let used = match KeyboardShortcut::of(&e.keystroke) {
             Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
+            _ if self.viewer.stand() == Stand::Timer && timer_key(e, cx) => true,
             _ => self.typed(e, cx) || self.plain_key(vcx, e, cx),
         };
         if used {
@@ -165,6 +175,26 @@ pub(crate) fn history_key(shortcut: KeyboardShortcut, window: &mut Window, cx: &
     true
 }
 
+/// Close to the timer the arrow keys turn it, and Enter and the space bar press it.
+fn timer_key(e: &KeyDownEvent, cx: &mut App) -> bool {
+    const FEW: i8 = 1;
+    const MANY: i8 = 5;
+    let turn = |minutes: i8, cx: &mut App| {
+        const MINUTE: f32 = 60.0;
+        let shown = clockwork::timer(cx).left(std::time::Instant::now()).as_secs_f32() / MINUTE;
+        clockwork::turn_timer(TimerLength::nearest(shown).plus(minutes), cx);
+    };
+    match Key::of(&e.keystroke) {
+        Some(Key::ArrowRight) => turn(FEW, cx),
+        Some(Key::ArrowLeft) => turn(-FEW, cx),
+        Some(Key::ArrowUp) => turn(MANY, cx),
+        Some(Key::ArrowDown) => turn(-MANY, cx),
+        Some(Key::Enter | Key::Space) => clockwork::press_timer(cx),
+        _ => return false,
+    }
+    true
+}
+
 /// How often the button was pressed at one place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Clicks {
@@ -186,6 +216,10 @@ pub(crate) enum Use {
     Computer,
     /// Switches the computer on or off.
     Tower,
+    /// Starts the timer or interrupts it.
+    Timer,
+    /// Answers what the radio calls for.
+    Radio,
     Go(Stand),
     Board(BoardUse),
 }
@@ -196,7 +230,7 @@ impl OfficeView {
     }
 
     /// What a click along `sight` does from where the viewer is; `None`: nothing is there to be used.
-    pub(crate) fn use_along(&self, sight: Ray) -> Option<Use> {
+    pub(crate) fn use_along(&self, sight: Ray, cx: &App) -> Option<Use> {
         let closer = || {
             let is_there = self.viewer.stand() == Stand::Pinboard && self.viewer.is_settled();
             (!is_there).then_some(Use::Go(Stand::Pinboard))
@@ -208,6 +242,12 @@ impl OfficeView {
                 (!is_there).then_some(Use::Computer)
             }
             Thing::Tower => Some(Use::Tower),
+            Thing::Timer => Some(Use::Timer),
+            Thing::WindingKey if self.viewer.stand() == Stand::Timer => Some(Use::Go(Stand::Overview)),
+            Thing::WindingKey => Some(Use::Go(Stand::Timer)),
+            // Close to it, what is on the card is used itself.
+            Thing::TimerCard => (self.viewer.stand() != Stand::Timer).then_some(Use::Go(Stand::Timer)),
+            Thing::Radio => clockwork::announcement(cx).map(|_| Use::Radio),
             Thing::Window if self.viewer.stand() == Stand::Window => Some(Use::Go(Stand::Overview)),
             Thing::Window => Some(Use::Go(Stand::Window)),
             Thing::Pinboard => {
@@ -223,6 +263,7 @@ impl OfficeView {
             Thing::Computer => self.computer.shown_project(cx),
             Thing::Pinboard | Thing::Pinned(_) => self.board.project_along(sight),
             Thing::LightSwitch | Thing::Window | Thing::Tower => None,
+            Thing::Timer | Thing::WindingKey | Thing::TimerCard | Thing::Radio => None,
         }
     }
 
@@ -234,7 +275,7 @@ impl OfficeView {
             self.to_open = self.board.new_task(place, None, cx);
             return;
         }
-        let found = self.use_along(sight);
+        let found = self.use_along(sight, cx);
         let is_free = !matches!(found, Some(Use::Board(_)));
         self.free_click = if is_free { self.board.free_place(sight) } else { None };
         match found {
@@ -244,6 +285,8 @@ impl OfficeView {
                 Power::On => self.computer.switch_off(),
                 Power::Off => self.to_visit = Some(Visit::Look),
             },
+            Some(Use::Timer) => clockwork::press_timer(cx),
+            Some(Use::Radio) => clockwork::silence(cx),
             Some(Use::Go(stand)) => self.viewer.go(stand),
             Some(Use::Board(board_use)) => self.use_board(vcx, board_use, cx),
             // A click beside everything leads back, one on the free paper right before the eyes does not.
@@ -274,7 +317,23 @@ impl OfficeView {
         }
     }
 
-    fn let_go(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
+    /// The hand that turns the timer moves to the window point `at`.
+    fn turn_timer(&mut self, at: V2, area: Rect, cx: &mut App) {
+        let turned = self.grip.zip(self.sight(at, area)).and_then(|(grip, sight)| grip.turned(sight));
+        if let Some(length) = turned {
+            clockwork::turn_timer(length, cx);
+        }
+    }
+
+    /// Lets go of what is carried at the window point `at`. The timer starts for the project of a task or name plate
+    /// that is let go over it, which goes back to where it was.
+    fn let_go(&mut self, vcx: &mut ViewMut<'_>, at: V2, area: Rect, cx: &mut App) {
+        let over_timer = self.sight(at, area).and_then(|sight| self.room.thing_at(sight)) == Some(Thing::Timer);
+        if over_timer && let Some(project) = self.board.carried_project(keeper(cx).office(cx)) {
+            self.board.cancel();
+            clockwork::start_for(project, cx);
+            return;
+        }
         match self.board.let_go(vcx.host().path_case(), cx) {
             Some(Dropped::Open(to_open)) => self.to_open = Some(to_open),
             Some(Dropped::WorkLine(moved)) => change_prefs(vcx, cx, |prefs| moved.apply(&mut prefs.hours)),

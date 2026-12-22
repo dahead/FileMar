@@ -1,6 +1,6 @@
 //! What the office calls things, in the user's language.
 
-use crate::model::{Status, Title};
+use crate::model::{Status, Stretch, Title};
 use filemar_i18n::{t, tf, tr_mark};
 use std::time::Duration;
 
@@ -12,6 +12,22 @@ pub(crate) fn status_name(status: Status) -> &'static str {
         Status::Waiting => tr_mark!("office.status_waiting"),
         Status::Paused { .. } => tr_mark!("office.status_paused"),
         Status::Done => tr_mark!("office.status_done"),
+    })
+}
+
+pub(crate) fn stretch_name(stretch: Stretch) -> &'static str {
+    t(match stretch {
+        Stretch::Work => tr_mark!("office.stretch_work"),
+        Stretch::ShortBreak => tr_mark!("office.stretch_short_break"),
+        Stretch::LongBreak => tr_mark!("office.stretch_long_break"),
+    })
+}
+
+/// What is said when the timer rings at the end of `stretch`.
+pub(crate) fn stretch_over(stretch: Stretch) -> &'static str {
+    t(match stretch {
+        Stretch::Work => tr_mark!("office.work_over"),
+        Stretch::ShortBreak | Stretch::LongBreak => tr_mark!("office.break_over"),
     })
 }
 

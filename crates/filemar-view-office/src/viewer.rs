@@ -1,6 +1,7 @@
 //! The user in the office ([`Viewer`]): they stand at one of a few places ([`Stand`]), walk on from there with the
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
+use crate::desk::TIMER;
 use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
@@ -47,6 +48,8 @@ pub(crate) enum Stand {
     Computer,
     /// Bent over the desk.
     Desk,
+    /// Close to the timer.
+    Timer,
     /// Looking under the desk.
     UnderDesk,
     /// Turned to the window.
@@ -64,7 +67,8 @@ impl Stand {
             (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
             (Computer, Turn::Right | Turn::Up) | (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
             (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
-            (Overview | Pinboard | Computer | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
+            (Timer, Turn::Up | Turn::Left | Turn::Right) => Some(Overview),
+            (Overview | Pinboard | Computer | Timer | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
             (Desk, Turn::Down) => Some(UnderDesk),
             (Overview | Window | Door, Turn::Up) | (UnderDesk, Turn::Down) => None,
             (Window, Turn::Left) | (Door, Turn::Right) => None,
@@ -113,6 +117,15 @@ impl Stand {
                 Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
             Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
+            Stand::Timer => {
+                const EYE: Vec3 = Vec3::new(-0.04, 0.17, 0.31);
+                const TARGET: Vec3 = Vec3::new(-0.045, 0.03, 0.02);
+                /// How much further off a narrow picture is seen from, so that the key stays in it.
+                const NARROW_AWAY: f32 = 1.5;
+                let away = if aspect < NARROW { NARROW_AWAY } else { 1.0 };
+                let sway = Vec3::new(head.x * 0.02, -head.y * 0.015, 0.0);
+                Pose { eye: TIMER + TARGET + (EYE - TARGET) * away + sway, target: TIMER + TARGET }
+            }
             Stand::UnderDesk => pose([-0.2 + head.x * 0.1, 1.12, 2.65], [-0.2 + head.x * 0.25, 0.42, 0.4]),
             Stand::Window => pose([-0.35, 1.38, 2.1], [LEFT_WALL + 0.1 + head.x * 0.3, 1.36 - head.y * 0.15, 0.95]),
             Stand::Door => pose([0.55, 1.36, 2.2], [1.75 + head.x * 0.3, 1.2 - head.y * 0.15, 0.0]),

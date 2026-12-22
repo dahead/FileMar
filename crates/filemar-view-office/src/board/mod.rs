@@ -12,6 +12,8 @@ mod project;
 mod shapes;
 mod wall;
 
+use crate::clockwork;
+use crate::dates::today;
 use crate::keeper::keeper;
 use crate::model::{
     Board, CalendarSheet, ChangeId, ClockTime, Office, Page, Paging, ProjectId, Search, Spot, StickyColor,
@@ -37,8 +39,8 @@ use paper::{DayLine, LOOSE_CARD, MINI_SIZE, Match, PATH_SIZE, STICKY_SIZE};
 use path::PathStep;
 use project::ProjectBoard;
 pub(crate) use project::ProjectSheet;
-pub(crate) use shapes::linear;
 use shapes::{CORK, Lie};
+pub(crate) use shapes::{held_paper, linear};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -225,11 +227,6 @@ impl Default for Pinboard {
             revision: 0,
         }
     }
-}
-
-/// Today, or the first day there is where the clock tells none.
-fn today() -> Day {
-    Day::today().unwrap_or(Day::of_date(chrono::NaiveDate::default()))
 }
 
 impl Pinboard {
@@ -426,6 +423,15 @@ impl Pinboard {
         self.hand.is_some()
     }
 
+    /// The project of the task or the name plate in the hand.
+    pub(crate) fn carried_project(&self, office: &Office) -> Option<ProjectId> {
+        match &self.hand.as_ref()?.held {
+            Held::Task { task, .. } => office.task(*task)?.project(),
+            Held::Plate { project, .. } => Some(*project),
+            Held::StickyNote(_) | Held::NewStickyNote | Held::Pin(_) | Held::DateFrame | Held::WorkLine(_) => None,
+        }
+    }
+
     /// Takes what `ray`, which meets `pinned` first, points at into the hand; returns whether it can be taken.
     pub(crate) fn grab(&mut self, pinned: &Pinned, ray: Ray) -> bool {
         self.hand = self.taken(pinned, ray);
@@ -500,6 +506,7 @@ impl Pinboard {
             }
             Held::Plate { project, .. } => {
                 let (_, into) = self.hung()?.wall.plate_at(at)?;
+                clockwork::merges(project, into, cx);
                 // A plate let go over itself stays where it was.
                 change(cx, |office| _ = office.merge(project, into, case));
             }

@@ -30,6 +30,17 @@ impl ClockTime {
         ClockTime(now.0 / STEP * STEP)
     }
 
+    /// The time now.
+    pub fn now() -> ClockTime {
+        ClockTime::at(Local::now())
+    }
+
+    /// How long a clock goes on showing the time it shows now.
+    pub fn minute_lasts() -> Duration {
+        const SECONDS: u32 = 60;
+        Duration::from_secs(SECONDS.saturating_sub(Local::now().second()).max(1).into())
+    }
+
     /// What a clock shows at `moment`.
     pub(super) fn at(moment: DateTime<Local>) -> ClockTime {
         ClockTime((moment.hour() * u32::from(MINUTES_PER_HOUR) + moment.minute()) as u16)

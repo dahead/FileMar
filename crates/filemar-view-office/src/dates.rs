@@ -5,6 +5,11 @@ use filemar_fs::day::Day;
 use filemar_i18n::{t, tf, tr_mark};
 use filemar_ui_base::format::date_format;
 
+/// Today, or the first day there is where the clock tells none.
+pub(crate) fn today() -> Day {
+    Day::today().unwrap_or(Day::of_date(chrono::NaiveDate::default()))
+}
+
 pub(crate) fn weekday_name(weekday: Weekday) -> &'static str {
     t(match weekday {
         Weekday::Mon => tr_mark!("office.monday"),

@@ -2071,6 +2071,7 @@ name = "filemar-view-office"
 version = "0.1.22-alpha"
 dependencies = [
  "chrono",
+ "filemar-audio",
  "filemar-core",
  "filemar-fs",
  "filemar-i18n",

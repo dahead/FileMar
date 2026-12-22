@@ -1,8 +1,10 @@
 //! One frame of the office: the viewer goes on for the time since the last frame, and the room is painted as they see
-//! it. Frames are asked for only while the viewer moves, and one when the light outside changes.
+//! it. Frames are asked for only while the viewer moves, and one when the light outside or a clock on the desk changes.
 
 use crate::OfficeView;
+use crate::clockwork;
 use crate::computer::Wish;
+use crate::desk::{Desk, Reach};
 use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
@@ -16,6 +18,9 @@ use filemar_view::view_roles::{FrameInfo, ViewPaint};
 use gpui::space::glam::Vec2;
 use gpui::space::{Ray, space_view};
 use gpui::{AnyElement, App, Bounds, CursorStyle, Hitbox, IntoElement as _, Pixels, Styled as _, Window, canvas};
+
+/// How much later (seconds) than wanted the next frame may come by itself.
+const TOO_LATE: f64 = 0.1;
 
 /// The room as one frame shows it, laid out.
 pub(crate) struct Picture {
@@ -34,6 +39,8 @@ impl ViewPaint for OfficeView {
             return;
         }
         load_handwriting(cx);
+        clockwork::is_seen(cx);
+        clockwork::follow_office(cx);
         self.use_computer(vcx, window, cx);
         let now = anim::now();
         if let Some(turn) = self.pointer.turn(now)
@@ -51,8 +58,13 @@ impl ViewPaint for OfficeView {
         });
         let hung = self.board.hang(window.scale_factor(), held, cx);
         let screen = self.computer.screen();
-        let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen);
+        let desk = self.desk.look(cx);
+        let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
         let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element());
+        let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
+        for (sheet, element) in self.desk.elements(reach, cx) {
+            view = view.sheet(sheet, element);
+        }
         for (sheet, content) in &hung.contents {
             let content = content.clone();
             let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
@@ -78,13 +90,15 @@ impl ViewPaint for OfficeView {
         cx: &mut App,
     ) {
         let Some(mut picture) = self.frame.take() else { return };
-        if self.next_light.is_none_or(|at| frame.now >= at) {
-            let wait = Daylight::lasts();
-            self.next_light = Some(frame.now + wait.as_secs_f64());
+        let wait = Daylight::lasts().min(Desk::lasts(cx));
+        let next = frame.now + wait.as_secs_f64();
+        // Another one only where that comes too late, for a timer just started for example.
+        if self.next_look.is_none_or(|at| frame.now >= at || next + TOO_LATE < at) {
+            self.next_look = Some(next);
             vcx.repaint_after(wait);
         }
         picture.element.paint(window, cx);
-        if let Some(cursor) = self.cursor(Rect::from_bounds(bounds)) {
+        if let Some(cursor) = self.cursor(Rect::from_bounds(bounds), cx) {
             window.set_cursor_style(cursor, &hitbox);
         }
         if picture.moves || frame.more {
@@ -159,12 +173,12 @@ impl OfficeView {
         vcx.notify();
     }
 
-    fn cursor(&self, area: Rect) -> Option<CursorStyle> {
-        if self.pointer.drags() || self.board.is_carrying() {
+    fn cursor(&self, area: Rect, cx: &App) -> Option<CursorStyle> {
+        if self.pointer.drags() || self.board.is_carrying() || self.grip.is_some() {
             return Some(CursorStyle::ClosedHand);
         }
         let sight = self.sight(self.pointer.at()?, area)?;
-        self.use_along(sight).map(|_| CursorStyle::PointingHand)
+        self.use_along(sight, cx).map(|_| CursorStyle::PointingHand)
     }
 }
 

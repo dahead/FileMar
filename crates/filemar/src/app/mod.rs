@@ -96,7 +96,7 @@ mod transfer_to;
 mod trash;
 mod undo;
 mod update_host;
-mod view_host;
+pub(crate) mod view_host;
 pub(crate) mod views;
 mod volumes;
 mod window_link;

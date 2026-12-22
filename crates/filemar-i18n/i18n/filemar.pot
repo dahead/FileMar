@@ -2793,6 +2793,9 @@ msgstr ""
 msgid "office.add_time"
 msgstr ""
 
+msgid "office.break_over"
+msgstr ""
+
 msgid "office.day_projects"
 msgstr ""
 
@@ -2872,6 +2875,12 @@ msgid "office.holidays_help"
 msgstr ""
 
 msgid "office.hours"
+msgstr ""
+
+msgid "office.interrupted"
+msgstr ""
+
+msgid "office.is_back"
 msgstr ""
 
 msgid "office.long_day_pattern"
@@ -3018,6 +3027,9 @@ msgstr ""
 msgid "office.pc_switch_off"
 msgstr ""
 
+msgid "office.pc_timer"
+msgstr ""
+
 msgid "office.pc_unlink"
 msgstr ""
 
@@ -3117,6 +3129,9 @@ msgstr ""
 msgid "office.repeat_work_days"
 msgstr ""
 
+msgid "office.rounds"
+msgstr ""
+
 msgid "office.saturday"
 msgstr ""
 
@@ -3147,6 +3162,12 @@ msgstr ""
 msgid "office.show_free_days_help"
 msgstr ""
 
+msgid "office.sounds"
+msgstr ""
+
+msgid "office.sounds_help"
+msgstr ""
+
 msgid "office.status"
 msgstr ""
 
@@ -3166,6 +3187,18 @@ msgid "office.status_planned"
 msgstr ""
 
 msgid "office.status_waiting"
+msgstr ""
+
+msgid "office.still_working"
+msgstr ""
+
+msgid "office.stretch_long_break"
+msgstr ""
+
+msgid "office.stretch_short_break"
+msgstr ""
+
+msgid "office.stretch_work"
 msgstr ""
 
 msgid "office.sunday"
@@ -3189,6 +3222,9 @@ msgstr ""
 msgid "office.unfold_free_days"
 msgstr ""
 
+msgid "office.untitled"
+msgstr ""
+
 msgid "office.wednesday"
 msgstr ""
 
@@ -3204,10 +3240,16 @@ msgstr ""
 msgid "office.weekday_and_day"
 msgstr ""
 
+msgid "office.without_project"
+msgstr ""
+
 msgid "office.without_time"
 msgstr ""
 
 msgid "office.work_days_help"
+msgstr ""
+
+msgid "office.work_over"
 msgstr ""
 
 msgid "office.working_time"

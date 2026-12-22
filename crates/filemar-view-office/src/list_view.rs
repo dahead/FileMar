@@ -51,6 +51,8 @@ impl ViewLife for OfficeView {
         self.room.leave();
         self.board.leave();
         self.computer = Default::default();
+        self.grip = None;
+        self.next_look = None;
         self.to_visit = None;
         self.looked_for = None;
         self.editor = None;

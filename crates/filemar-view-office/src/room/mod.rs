@@ -9,10 +9,11 @@ mod sky;
 
 use crate::board::{Hung, Pinned};
 use crate::computer::Power;
+use crate::desk::DeskLook;
 use crate::model::Daylight;
 use gpui::space::{Object, Ray, Sheet, Space};
 use models::Models;
-pub(crate) use screen::{SCREEN_SIZE, screen_front, screen_middle};
+pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::sync::Arc;
 
 /// Where the left wall with the window stands.
@@ -52,6 +53,14 @@ pub(crate) enum Thing {
     Computer,
     /// The tower under the desk, which switches the computer on and off.
     Tower,
+    /// The kitchen timer.
+    Timer,
+    /// Brings the viewer close to it.
+    WindingKey,
+    /// Says what the timer runs for.
+    TimerCard,
+    /// The clock radio.
+    Radio,
     /// The cork and its frame.
     Pinboard,
     /// Something that hangs on it.
@@ -71,6 +80,7 @@ struct Scene {
 struct Furnished {
     /// The revision of what hangs on the board.
     hung: u64,
+    desk: DeskLook,
     space: Arc<Space>,
     /// What each of the space's objects belongs to.
     things: Vec<Option<Thing>>,
@@ -86,21 +96,31 @@ pub(crate) struct Room {
 }
 
 impl Room {
-    /// The room in `daylight` with what hangs on the board and the computer, whose screen shows `screen`.
-    pub(crate) fn space(&mut self, daylight: Daylight, hung: &Hung, power: Power, screen: Sheet) -> Arc<Space> {
+    /// The room in `daylight` with what hangs on the board, the computer, whose screen shows `screen`, and what goes by
+    /// the clock on the `desk`.
+    pub(crate) fn space(
+        &mut self,
+        daylight: Daylight,
+        hung: &Hung,
+        power: Power,
+        screen: Sheet,
+        desk: DeskLook,
+    ) -> Arc<Space> {
         let lamp = *self.lamp.get_or_insert_with(|| Lamp::found_in(daylight));
         if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamp, scene.power) != (daylight, lamp, power))
         {
             self.light(daylight, lamp, power, screen);
         }
-        if let Some(furnished) = self.furnished.as_ref().filter(|furnished| furnished.hung == hung.revision) {
+        let is_same = |furnished: &&Furnished| furnished.hung == hung.revision && furnished.desk == desk;
+        if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
         }
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
+        let on_desk = Models::shipped().on_desk(desk).into_iter().map(|(object, thing)| (object, Some(thing)));
         let pinned = hung.parts.iter().map(|(object, pinned)| (object.clone(), Some(Thing::Pinned(pinned.clone()))));
-        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(pinned).unzip();
+        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(on_desk).chain(pinned).unzip();
         let space = Arc::new(Space::new(objects, light::lighting(daylight, lamp)));
-        self.furnished = Some(Furnished { hung: hung.revision, space: space.clone(), things });
+        self.furnished = Some(Furnished { hung: hung.revision, desk, space: space.clone(), things });
         space
     }
 

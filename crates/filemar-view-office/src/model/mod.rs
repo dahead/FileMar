@@ -3,11 +3,14 @@
 //! board ([`Schedule`]), on a day with a time, a [`Reminder`] and a [`Recurrence`] if wanted. A project has [`ProjectFile`]s and a [`TimeSheet`].
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows the tasks on
 //! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
+//! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
+//! the office tells the user by itself.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
 //! takes changes back, and [`Office::follow`] keeps the projects' files where filemar moves them.
 
 mod calendar;
+mod call;
 mod clock;
 mod daylight;
 mod history;
@@ -15,6 +18,7 @@ mod holiday;
 mod join;
 mod note;
 mod office;
+mod pomodoro;
 mod project;
 mod project_file;
 mod recurrence;
@@ -31,12 +35,14 @@ mod title;
 mod working_hours;
 
 pub use calendar::{CalendarSheet, FreeDays, Page, Paging, Step};
+pub use call::Call;
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
 pub use daylight::Daylight;
 pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};
 pub use office::{Discarded, Due, MergeError, NoSuchProject, Office, Sheet};
+pub use pomodoro::{Pomodoro, Purpose, Rhythm, Rounds, Stretch, TimerLength, Worked};
 pub use project::{Project, ProjectId};
 pub use project_file::{Presence, ProjectFile, ProjectFiles};
 pub use recurrence::{MonthDay, NoMonthDay, Recurrence};

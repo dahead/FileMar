@@ -22,6 +22,11 @@ pub(crate) fn screen_front() -> Vec3 {
 
 /// The screen with `sheet` on it.
 pub(super) fn object(sheet: Sheet) -> Object {
+    pane(sheet, SCREEN_SIZE, Affine3A::from_rotation_translation(Quat::from_rotation_y(TURN), screen_middle()))
+}
+
+/// A flat piece of `size` that gives off the light of what `sheet` shows.
+pub(crate) fn pane(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
     static PANE: LazyLock<Mesh> = LazyLock::new(|| {
         let corners = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)];
         let vertex =
@@ -36,7 +41,6 @@ pub(super) fn object(sheet: Sheet) -> Object {
         roughness: 0.4,
         ..Material::matte(LinearRgb::WHITE.times(GLASS))
     };
-    let size = Vec3::new(SCREEN_SIZE.x, SCREEN_SIZE.y, 1.0);
-    let placement = Affine3A::from_scale_rotation_translation(size, Quat::from_rotation_y(TURN), screen_middle());
+    let placement = placement * Affine3A::from_scale(Vec3::new(size.x, size.y, 1.0));
     Object { mesh: PANE.clone(), material, placement }
 }

@@ -2,10 +2,11 @@
 
 use crate::dates::weekday_name;
 use crate::editor::parts::{Choice as Chosen, button, text_button};
-use crate::model::{ClockTime, FreeDays, WorkDay, WorkEnd, WorkingHours};
-use crate::prefs::{OfficePrefs, PREFS};
+use crate::model::{ClockTime, FreeDays, Stretch, WorkDay, WorkEnd, WorkingHours};
+use crate::prefs::{OfficePrefs, PREFS, Sounds};
+use crate::wording::stretch_name;
 use chrono::Weekday;
-use filemar_i18n::{Choice, t};
+use filemar_i18n::{Choice, t, tf};
 use filemar_view::view_host::ViewHost;
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -52,6 +53,8 @@ pub(super) fn page(host: &'static dyn ViewHost, cx: &App) -> impl IntoElement + 
         .pb(px(12.0))
         .child(heading(t("office.pc_working_time")))
         .children(days)
+        .child(heading(t("office.pc_timer")))
+        .children(timer_rows(host, &prefs))
         .child(heading(t("office.pc_calendar")))
         .child(row(t("office.show_free_days")).child(free_days))
         .child(div().pt(px(4.0)).child(t("office.week_start")))
@@ -60,6 +63,44 @@ pub(super) fn page(host: &'static dyn ViewHost, cx: &App) -> impl IntoElement + 
         .child(regions);
     // Not a column itself: that would squeeze the rows instead of scrolling them.
     div().id("office-settings").size_full().overflow_y_scroll().child(rows)
+}
+
+/// The lengths of work and breaks, the rounds up to the long break, and the sounds.
+fn timer_rows(host: &'static dyn ViewHost, prefs: &OfficePrefs) -> Vec<Div> {
+    let rhythm = prefs.rhythm;
+    let lengths = Stretch::ALL.into_iter().enumerate().map(|(index, stretch)| {
+        let minutes = tf!("office.minutes", rhythm.length(stretch).minutes());
+        let step = move |by: i8, cx: &mut App| {
+            change(host, cx, |prefs| {
+                let length = prefs.rhythm.length(stretch).plus(by);
+                prefs.rhythm.set_length(stretch, length);
+            });
+        };
+        row(stretch_name(stretch)).child(stepper(("stretch", index).into(), minutes, step))
+    });
+    let step = move |by: i8, cx: &mut App| {
+        change(host, cx, |prefs| prefs.rhythm.rounds = prefs.rhythm.rounds.plus(by));
+    };
+    let rounds = row(t("office.rounds")).child(stepper("rounds".into(), rhythm.rounds.count().to_string(), step));
+    let heard = prefs.sounds == Sounds::On;
+    let sounds = text_button("sounds", None, yes_or_no(heard), Chosen::of(heard), move |_, _, cx| {
+        change(host, cx, |prefs| prefs.sounds = prefs.sounds.switched());
+    });
+    lengths.chain([rounds, row(t("office.sounds")).child(sounds)]).collect()
+}
+
+/// A value between buttons for one less and one more.
+fn stepper(id: ElementId, value: String, step: impl Fn(i8, &mut App) + Copy + 'static) -> Div {
+    let button = |name: &'static str, text: &'static str, by: i8| {
+        let id = ElementId::NamedChild(std::sync::Arc::new(id.clone()), name.into());
+        button(id, Chosen::Open, move |_, _, cx| step(by, cx)).size(px(26.0)).text_size(px(17.0)).child(text)
+    };
+    div()
+        .flex()
+        .items_center()
+        .child(button("less", "−", -1))
+        .child(div().w(px(64.0)).flex().justify_center().child(value))
+        .child(button("more", "+", 1))
 }
 
 fn yes_or_no(yes: bool) -> &'static str {

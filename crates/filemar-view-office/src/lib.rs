@@ -6,13 +6,15 @@
 //! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
-//! a [`print`]. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
+//! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`]. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
 mod clip;
+pub mod clockwork;
 mod computer;
 mod dates;
+mod desk;
 pub mod disk;
 mod editor;
 mod input;
@@ -79,6 +81,10 @@ struct OfficeView {
     free_click: Option<filemar_ui_base::geom::V2>,
     /// The computer on the desk.
     computer: computer::Computer,
+    /// The timer and the clock radio on the desk.
+    desk: desk::Desk,
+    /// The hand that turns the timer.
+    grip: Option<desk::Grip>,
     /// What the user goes to it for with the next frame.
     to_visit: Option<computer::Visit>,
     /// The project whose files were last looked for, while its board hangs there.
@@ -89,8 +95,8 @@ struct OfficeView {
     to_open: Option<board::ToOpen>,
     /// The room of this frame with its elements, from their layout to the paint.
     frame: Option<paint::Picture>,
-    /// When (seconds of the animation clock) a frame for the next light outside was asked for.
-    next_light: Option<f64>,
+    /// When (seconds of the animation clock) the next frame comes by itself, for the light outside and the clocks.
+    next_look: Option<f64>,
     /// How much the view animates, from the last `settings_changed`.
     motion: Motion,
 }

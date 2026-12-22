@@ -4,6 +4,7 @@
 
 use super::join;
 use super::note::Note;
+use super::pomodoro::Worked;
 use super::project::{Project, ProjectId};
 use super::project_file::{Presence, ProjectFile};
 use super::schedule::Schedule;
@@ -176,6 +177,15 @@ impl Office {
             }
         }
         true
+    }
+
+    /// Writes down what the timer measured, on the time sheet that has the stretch of work already (its project may
+    /// have been merged into another one) or on that of its project.
+    pub fn write_down(&mut self, worked: Worked) {
+        let holder = self.projects().find(|p| p.times.iter().any(|entry| entry.id() == worked.entry)).map(Project::id);
+        if let Some(project) = self.project_mut(holder.unwrap_or(worked.project)) {
+            project.times.write_down(worked);
+        }
     }
 
     /// The projects, in the order they were made.

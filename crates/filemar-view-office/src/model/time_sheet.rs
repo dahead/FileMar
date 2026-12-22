@@ -1,6 +1,7 @@
 //! `TimeSheet`: the time worked on a project, one [`TimeEntry`] per stretch of work.
 
 use super::join::{self, Record};
+use super::pomodoro::Worked;
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
 use std::num::NonZeroU32;
@@ -105,6 +106,19 @@ impl TimeSheet {
 
     pub fn add(&mut self, entry: TimeEntry) {
         self.0.push(entry);
+    }
+
+    /// Adds what the timer measured to the entry of its stretch of work, or makes that entry.
+    pub(super) fn write_down(&mut self, worked: Worked) {
+        match self.0.iter_mut().find(|e| e.id == worked.entry) {
+            Some(entry) => {
+                entry.worked = WorkTime::new(entry.worked.duration() + worked.time).unwrap_or(entry.worked);
+            }
+            None => {
+                let entry = WorkTime::new(worked.time);
+                self.0.extend(entry.map(|time| TimeEntry { id: worked.entry, day: worked.day, worked: time }));
+            }
+        }
     }
 
     /// Adds the entries of `others` at the end.

@@ -89,6 +89,8 @@ pub(crate) fn install(start: Start, cx: &mut App) {
     crate::watch::on_every_change(crate::windows::folder_changed, cx);
     crate::drop::set_host(&crate::app::dnd::WindowDrops, cx);
     filemar_view_office::disk::set_disk(&crate::app::office_disk::WindowDisk, cx);
+    filemar_view_office::clockwork::start(&crate::app::view_host::HOST, cx);
+    SettingsStore::follow(cx, |s, cx| filemar_view_office::clockwork::set_up(&s.views, cx));
     crate::list::budget::count_shown_with(crate::windows::shown_lists, cx);
     // Update checks start 20 s after the start and wake every window when their state changes.
     Updater::get(cx).start(Box::new(move || repaint()), replaced_pid);
@@ -96,6 +98,8 @@ pub(crate) fn install(start: Start, cx: &mut App) {
 
 /// Writes what is pending and stops the saver threads and the tag index (at exit).
 pub(crate) fn finish(cx: &mut App) {
+    // It writes to the office and the settings.
+    filemar_view_office::clockwork::finish(cx);
     SettingsStore::finish(cx);
     SessionStore::finish(cx);
     OfficeStore::finish(cx);

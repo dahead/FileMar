@@ -10,6 +10,7 @@ use super::working_hours::WorkingHours;
 use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
+use filemar_fs::time::Timestamp;
 
 filemar_fs::uid_type!(
     /// A task's id.
@@ -87,6 +88,11 @@ impl Task {
     /// Whether it still has to be done by `day`.
     pub fn is_due_on(&self, day: Day) -> bool {
         self.due == Some(day) && !self.status.is_done()
+    }
+
+    /// When the user is reminded of it, if they want to be and it still has to be done.
+    pub fn reminds_at(&self, hours: &WorkingHours) -> Option<Timestamp> {
+        self.schedule.appointment().filter(|_| !self.status.is_done())?.reminds_at(hours)
     }
 
     /// Only the office moves a task to a project, as it knows which there are. One without a project hangs somewhere

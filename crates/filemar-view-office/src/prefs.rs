@@ -1,9 +1,10 @@
-//! What the user set up for the office ([`OfficePrefs`]): its section of the settings with the working hours, and its
-//! rows on the settings page.
+//! What the user set up for the office ([`OfficePrefs`]): its section of the settings with the working hours, the
+//! timer's times and the sounds, and its rows on the settings page.
 
 use crate::SPEC;
 use crate::dates::weekday_name;
-use crate::model::{FreeDays, HolidayRegion, WeekStart, WorkDay, WorkingHours};
+use crate::model::{FreeDays, HolidayRegion, Purpose, Rhythm, WeekStart, WorkDay, WorkingHours};
+use filemar_audio::chime::Chime;
 use filemar_core::view_sections::{Section, ViewSections};
 use filemar_i18n::{t, tr_mark};
 use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_of};
@@ -16,6 +17,36 @@ pub(crate) const PREFS: Section<OfficePrefs> = Section::new(SPEC.id);
 pub(crate) struct OfficePrefs {
     pub(crate) free_days: FreeDays,
     pub(crate) hours: WorkingHours,
+    /// The timer's times, and what it ran for last.
+    pub(crate) rhythm: Rhythm,
+    pub(crate) purpose: Purpose,
+    pub(crate) sounds: Sounds,
+}
+
+/// Whether the things in the office are heard.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Sounds {
+    #[default]
+    On,
+    Off,
+}
+
+impl Sounds {
+    #[must_use]
+    pub(crate) fn switched(self) -> Sounds {
+        match self {
+            Sounds::On => Sounds::Off,
+            Sounds::Off => Sounds::On,
+        }
+    }
+
+    pub(crate) fn play(self, chime: Chime) {
+        match self {
+            Sounds::On => chime.play(),
+            Sounds::Off => {}
+        }
+    }
 }
 
 pub(crate) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: None };
@@ -42,6 +73,12 @@ fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
             let free_days = if shown { FreeDays::Shown } else { FreeDays::Folded };
             _ = PREFS.change(s, |p| p.free_days = free_days);
         }),
+    );
+    r.toggle(
+        t("office.sounds"),
+        t("office.sounds_help"),
+        prefs.sounds == Sounds::On,
+        Box::new(|s, on| _ = PREFS.change(s, |p| p.sounds = if on { Sounds::On } else { Sounds::Off })),
     );
     r.help(t("office.work_days_help"));
     for weekday in WorkingHours::WEEK {

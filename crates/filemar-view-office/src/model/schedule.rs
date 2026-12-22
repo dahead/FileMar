@@ -1,6 +1,6 @@
 //! `Schedule`: where a task hangs, loose on the cork, on a day or only on its project's board; `Appointment`: that day with all that needs one.
 
-use super::clock::TimeSlot;
+use super::clock::{ClockTime, TimeSlot};
 use super::recurrence::Recurrence;
 use super::reminder::Reminder;
 use super::spot::Spot;
@@ -83,11 +83,19 @@ impl Appointment {
         Appointment { day, recurrence: self.recurrence.map(|r| r.moved_to(day)), ..self }
     }
 
-    /// When the user is reminded, if they want to be; without a time on the day the reminder counts from the start of
-    /// their day.
+    /// The time it starts at; one without a time on the day starts with the user's day.
+    fn start(self, hours: &WorkingHours) -> ClockTime {
+        self.slot.map_or_else(|| hours.start_of(self.day), TimeSlot::start)
+    }
+
+    /// `None` where the time zone cannot place it.
+    pub fn starts_at(self, hours: &WorkingHours) -> Option<Timestamp> {
+        self.start(hours).on(self.day)
+    }
+
+    /// When the user is reminded, if they want to be.
     pub fn reminds_at(self, hours: &WorkingHours) -> Option<Timestamp> {
-        let start = self.slot.map_or_else(|| hours.start_of(self.day), TimeSlot::start);
-        self.reminder?.time(self.day, start)
+        self.reminder?.time(self.day, self.start(hours))
     }
 
     /// The appointment that comes after this one, if it recurs.

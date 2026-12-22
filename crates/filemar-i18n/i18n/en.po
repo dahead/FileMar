@@ -2793,6 +2793,9 @@ msgstr "Add a note"
 msgid "office.add_time"
 msgstr "+ Add time for today"
 
+msgid "office.break_over"
+msgstr "The break is over"
+
 msgid "office.day_projects"
 msgstr "Projects on this day"
 
@@ -2873,6 +2876,12 @@ msgstr "The calendar shows them as free days."
 
 msgid "office.hours"
 msgstr "{} h"
+
+msgid "office.interrupted"
+msgstr "Paused: {}"
+
+msgid "office.is_back"
+msgstr "Back today: {}"
 
 msgid "office.long_day_pattern"
 msgstr "MONTH %-d"
@@ -3018,6 +3027,9 @@ msgstr "Loading files …"
 msgid "office.pc_switch_off"
 msgstr "Switch off"
 
+msgid "office.pc_timer"
+msgstr "Timer and sounds"
+
 msgid "office.pc_unlink"
 msgstr "Remove from project"
 
@@ -3117,6 +3129,9 @@ msgstr "Weekly"
 msgid "office.repeat_work_days"
 msgstr "On work days"
 
+msgid "office.rounds"
+msgstr "Rounds"
+
 msgid "office.saturday"
 msgstr "Saturday"
 
@@ -3147,6 +3162,12 @@ msgstr "Show free days"
 msgid "office.show_free_days_help"
 msgstr "Weekdays without work get a column in the calendar."
 
+msgid "office.sounds"
+msgstr "Sounds"
+
+msgid "office.sounds_help"
+msgstr "The timer rings and reminders beep"
+
 msgid "office.status"
 msgstr "Status"
 
@@ -3167,6 +3188,18 @@ msgstr "Planned"
 
 msgid "office.status_waiting"
 msgstr "Waiting"
+
+msgid "office.still_working"
+msgstr "Still working?"
+
+msgid "office.stretch_long_break"
+msgstr "Long break"
+
+msgid "office.stretch_short_break"
+msgstr "Short break"
+
+msgid "office.stretch_work"
+msgstr "Work"
 
 msgid "office.sunday"
 msgstr "Sunday"
@@ -3189,6 +3222,9 @@ msgstr "Tuesday"
 msgid "office.unfold_free_days"
 msgstr "Unfold free days"
 
+msgid "office.untitled"
+msgstr "Task without a title"
+
 msgid "office.wednesday"
 msgstr "Wednesday"
 
@@ -3204,11 +3240,17 @@ msgstr "The week starts on"
 msgid "office.weekday_and_day"
 msgstr "{}, {}"
 
+msgid "office.without_project"
+msgstr "Without a project"
+
 msgid "office.without_time"
 msgstr "No time"
 
 msgid "office.work_days_help"
 msgstr "Days you work on. When work starts and ends is set on the calendar's day sheet, by dragging the brown lines."
+
+msgid "office.work_over"
+msgstr "Time for a break"
 
 msgid "office.working_time"
 msgstr "Working time {} to {}"

@@ -177,8 +177,8 @@ pub(super) fn paper(sheet: Sheet, area: Rect, height: f32, tilt: f32, lie: Lie) 
     }
 }
 
-/// The paper with `sheet` on it that the viewer holds before their eyes.
-pub(super) fn held_paper(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
+/// The paper with `sheet` on it that is seen from nearby, such as the one the viewer holds before their eyes.
+pub(crate) fn held_paper(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
     /// The paper gives off a little light of its own, so that it can be read at night too.
     const GLOW: f32 = 0.4;
     let material = Material { glow: LinearRgb::WHITE.times(GLOW), ..paper_material(sheet) };

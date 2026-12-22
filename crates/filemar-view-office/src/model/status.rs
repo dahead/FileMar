@@ -45,8 +45,11 @@ impl Status {
         matches!(self, Status::Paused { .. })
     }
 
-    /// Whether it was put aside until a day that has come by `today`, so it reports back.
-    pub fn reports_back(self, today: Day) -> bool {
-        matches!(self, Status::Paused { until: Some(until) } if until <= today)
+    /// The day it reports back on, if it was put aside until one.
+    pub fn paused_until(self) -> Option<Day> {
+        match self {
+            Status::Paused { until } => until,
+            Status::None | Status::Planned | Status::InProgress | Status::Waiting | Status::Done => None,
+        }
     }
 }

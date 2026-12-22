@@ -1,7 +1,7 @@
 //! The way from the view to the one office of the program ([`OfficeKeeper`]): the app keeps it, with its file and the
 //! history of its changes, and sets itself as the keeper once at the start ([`set_keeper`]).
 
-use crate::model::{ChangeId, Office, Presence, ProjectId, Stepped};
+use crate::model::{ChangeId, Office, Presence, ProjectId, Stepped, Worked};
 use filemar_fs::path::ItemPath;
 use gpui::{App, Global};
 
@@ -18,6 +18,9 @@ pub trait OfficeKeeper: Sync {
 
     /// The files of a project were looked for: notes which are there. That is no change to take back.
     fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App);
+
+    /// Puts what the timer measured on the time sheet of its project. That is no change to take back.
+    fn write_down(&self, worked: Worked, cx: &mut App);
 
     /// Takes back the newest change; `None` where there is none. The name of a file is still to be given back on the
     /// [`Disk`](crate::disk::Disk).

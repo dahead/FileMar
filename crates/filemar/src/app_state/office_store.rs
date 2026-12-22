@@ -10,7 +10,7 @@ use filemar_fs::path::{ItemPath, LocalPath, PathCase};
 use filemar_fs::rename::Rename;
 use filemar_fs::transfer::Move;
 use filemar_view_office::keeper::{OfficeKeeper, set_keeper};
-use filemar_view_office::model::{ChangeId, History, Office, Presence, ProjectId, Renaming, Stepped};
+use filemar_view_office::model::{ChangeId, History, Office, Presence, ProjectId, Renaming, Stepped, Worked};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::{Path, PathBuf};
@@ -189,6 +189,17 @@ impl OfficeKeeper for StoreKeeper {
     fn saw(&self, project: ProjectId, seen: &[(ItemPath, Presence)], cx: &mut App) {
         let case = filemar_platform::current().path_case();
         if cx.update_global::<OfficeStore, _>(|s, _| s.office.get_mut().saw(project, seen, case)) {
+            OfficeStore::changed_here(cx);
+        }
+    }
+
+    fn write_down(&self, worked: Worked, cx: &mut App) {
+        let changed = cx.update_global::<OfficeStore, _>(|s, _| {
+            let before = s.office.get().clone();
+            s.office.get_mut().write_down(worked);
+            before != *s.office.get()
+        });
+        if changed {
             OfficeStore::changed_here(cx);
         }
     }
