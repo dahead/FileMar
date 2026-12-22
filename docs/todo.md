@@ -129,11 +129,11 @@ what is up today, what is planned for the next days.
   files can be dragged in from filemar's sidebar. Missing files stay, shown pale, until the user removes them or
   points to the new location.
 - **PC** (decided on 2026-12-22): monitor on the desk, tower under it. It boots into a small "OS" with a file and folder
-  view when an action needs files, otherwise it shows a screen saver. It also holds the settings and the project
-  suggestions.
+  view when an action needs files, otherwise it shows a screen saver. It also holds the project suggestions, but no
+  settings: those are only in filemar's own settings (changed on 2026-12-22).
 - **Time tracking** (decided on 2026-12-22): the Pomodoro timer on the desk starts and stops the time per project; a
-  time sheet on the project's board allows corrections. The clock radio shows the time, the running project and its
-  time, blinks for reminders, and asks after a long break whether the user is still working (missing in the mockup).
+  time sheet on the project's board allows corrections. The clock radio shows the time and blinks for reminders; it has
+  nothing to do with the Pomodoro timer, they are two separate devices (changed on 2026-12-22).
 - **Pomodoro timer** (decided on 2026-12-22): one timer for everything, in place of the mockup's analog stopwatch: a
   kitchen timer on the desk in the shape of a red tomato with green leaves and a stalk. A seam runs around its middle,
   above it a scale of minutes, below it a small triangle that marks the time. It is always ready: a click starts it
@@ -175,7 +175,7 @@ what is up today, what is planned for the next days.
   recognizable root (git repo, `Cargo.toml`, `package.json` or the like) or a folder directly below a start folder.
   Similar names, keywords from text files and document titles help to put files together.
 - **Suggestions, still to build** (wished for on 2026-12-22): how far back a change may lie for something to be
-  suggested (fixed at 30 days so far) is set with a slider in the settings on the PC, and a search button starts the
+  suggested (fixed at 30 days so far) is set with a slider in filemar's settings, and a search button starts the
   search for suggestions at once instead of waiting for the next interval.
 - **In the normal list** (decided on 2026-12-19): no mark on files that belong to a project; the context menu names the
   projects with jumps to them and adds files to one.
@@ -233,3 +233,112 @@ end up on the wrong item.
   from 1 to 2 is taken on to 3.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
+
+## 50. Office: dark mode on the PC
+
+Wished for on 2026-12-22: the small "OS" on the office's PC gets a dark mode.
+
+- Open: whether it follows filemar's theme or has a setting of its own (which would then be in filemar's settings).
+
+## 51. Office: remove the settings from the PC
+
+Decided on 2026-12-22: the PC in the office has no settings. All of the office's settings (working time, timer,
+suggestions, calendar, sounds and so on) are only in filemar's own settings.
+
+- The settings on the PC are removed, not kept as a second way in. No duplicated code: each setting has one
+  implementation, in one place.
+
+## 52. Office: drag files from the computer into notes
+
+Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.
+
+- Open: whether this means the notes on a task's sheet, the sticky notes or both. So far a task holds no files, only
+  its project does.
+
+## 53. Bug: office, a new project without a date is nowhere in the calendar
+
+Reported on 2026-12-22. A new project that was given no date cannot be seen anywhere in the calendar.
+
+- Open: where the calendar shows projects without a date.
+
+## 54. Office: the editing sheet is too pale
+
+Reported on 2026-12-22 for the sheet on which a task is edited in the calendar: beige paper, pale color dots, thin
+gray symbols and light gray hints hardly stand out from each other. Its font is ugly too. Wanted: clear contrast and
+stronger colors.
+
+## 55. Office: other fonts
+
+Reported on 2026-12-22: the font is very ugly nearly everywhere in the office, slanted and playful (the handwriting on
+calendar, sheets and notes). Wanted: an upright, plain, easily readable font everywhere. Only the digital display of
+the clock radio is fine as it is.
+
+## 56. Bug: office, the Pomodoro timer cannot be moved or wound up with the mouse
+
+Reported on 2026-12-22. The timer itself can be neither moved nor wound up with the mouse; it only works through the
+sign next to it. The winding key does nothing. Wanted: the timer is moved and wound up directly with the mouse, and the
+key works.
+
+## 57. Office: separate the clock radio and the Pomodoro timer
+
+Decided on 2026-12-22: the alarm clock (clock radio) must have nothing to do with the Pomodoro timer, they are two
+different devices. Whatever connects them goes, in what they show, how they are operated and in the code.
+
+- Open: where the running project and its time are shown, and what asks after a long break whether the user is still
+  working; both were planned for the clock radio.
+
+## 58. Office: sticky notes on the pinboard are too pale
+
+Reported on 2026-12-22: the yellow and colored sticky notes on the pinboard are very pale and ugly, a dull gray-beige
+with light gray writing that can hardly be read. Wanted: strong sticky note colors and dark writing. The same holds
+for the notes on a project's board.
+
+## 59. Office: mark days in the calendar with a click
+
+Wished for on 2026-12-22: one click on a day in the calendar marks it, and a rectangle is drawn around it.
+
+## 60. Bug: office, the bottom of the empty water glass flickers
+
+Reported on 2026-12-22, with the light on. The bottom of the empty glass flickers: jagged, star-shaped pieces of two
+surfaces show through each other.
+
+## 61. Bug: office, a dark gray bar flickers above the window sill
+
+Reported on 2026-12-22, with the light on. When the mouse moves, a dark gray bar flickers above the window sill.
+
+## 62. Office: tilt the water glass when drinking
+
+Wished for on 2026-12-22: when drinking, the water glass is tilted forward like the coffee cup.
+
+## 63. Office: moving the mouse over the monitor ends the screen saver
+
+Wished for on 2026-12-22: the monitor leaves the screen saver not only on a click but also when the mouse moves over it.
+
+## 64. Office: redesign the project board
+
+Reported on 2026-12-22: the project's board is bad, illogical, unintuitive and wastes space. In the user's picture the
+sheets for the project, its files and its time are squeezed to the edges, while the six status headings (no status,
+planned, in progress, waiting, paused, done) stand over a huge empty area of cork.
+
+## 65. Bug: office, sticky notes on the project board cannot be moved
+
+Reported on 2026-12-22. The sticky notes on a project's board cannot be moved.
+
+## 66. Office: previews of files
+
+Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name.
+
+- Open: whether on the project's board, on the PC or both.
+
+## 67. Office: better editing of projects
+
+Reported on 2026-12-22: editing a project is unattractive and not thought through. It needs a design of its own.
+
+## 68. Office: make clear what a project is
+
+Reported on 2026-12-22: it is unclear what is a project and what is not, both in looks and in functions. Wanted:
+projects differ at first sight from tasks and sticky notes, and it is clear what can be done with each.
+
+## 69. Office: another alarm sound
+
+Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better one.
