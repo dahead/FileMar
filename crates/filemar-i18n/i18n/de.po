@@ -2903,6 +2903,24 @@ msgstr "Unterbrochen: {}"
 msgid "office.is_back"
 msgstr "Ab heute wieder dran: {}"
 
+msgid "office.kin_name"
+msgstr "nennt das Projekt"
+
+msgid "office.kin_neighbor"
+msgstr "liegt neben seinen Dateien"
+
+msgid "office.kin_version"
+msgstr "heißt wie eine seiner Dateien"
+
+msgid "office.later_date"
+msgstr "An einem Datum …"
+
+msgid "office.later_tomorrow"
+msgstr "Morgen"
+
+msgid "office.later_week"
+msgstr "In einer Woche"
+
 msgid "office.long_day_pattern"
 msgstr "%-d. MONTH"
 
@@ -3044,6 +3062,17 @@ msgstr "Im Ordner zeigen"
 msgid "office.pc_starting"
 msgstr "Dateien werden geladen …"
 
+msgid "office.pc_suggestions"
+msgstr "Vorschläge"
+
+msgid "office.pc_suggestions_count"
+msgstr "Vorschläge ({})"
+
+msgid "office.pc_suggestions_wait"
+msgid_plural "office.pc_suggestions_wait"
+msgstr[0] "{} Vorschlag"
+msgstr[1] "{} Vorschläge"
+
 msgid "office.pc_switch_off"
 msgstr "Ausschalten"
 
@@ -3155,6 +3184,33 @@ msgstr "Runden"
 msgid "office.saturday"
 msgstr "Samstag"
 
+msgid "office.search_add"
+msgstr "Ordner hinzufügen …"
+
+msgid "office.search_day"
+msgstr "Einmal am Tag"
+
+msgid "office.search_four_hours"
+msgstr "Alle vier Stunden"
+
+msgid "office.search_hour"
+msgstr "Jede Stunde"
+
+msgid "office.search_interval"
+msgstr "Projekte suchen"
+
+msgid "office.search_interval_help"
+msgstr "Wie oft filemar nach neuen Projekten und Dateien sucht, um sie vorzuschlagen. Von selbst ändert es nichts."
+
+msgid "office.search_never"
+msgstr "Nie"
+
+msgid "office.search_places"
+msgstr "Durchsuchte Ordner:"
+
+msgid "office.search_remove"
+msgstr "Entfernen"
+
 msgid "office.searching"
 msgstr "Suche: {}"
 
@@ -3220,6 +3276,55 @@ msgstr "Kurze Pause"
 
 msgid "office.stretch_work"
 msgstr "Arbeit"
+
+msgid "office.suggest_accept"
+msgstr "Übernehmen"
+
+msgid "office.suggest_among_work"
+msgstr "Ein eigener Ordner neben deinen anderen Arbeiten, zuletzt geändert am {}."
+
+msgid "office.suggest_discard"
+msgstr "Verwerfen"
+
+msgid "office.suggest_files"
+msgid_plural "office.suggest_files"
+msgstr[0] "{} Element für „{}“"
+msgstr[1] "{} Elemente für „{}“"
+
+msgid "office.suggest_group"
+msgstr "Dateien im selben Ordner mit einem gemeinsamen Wort, zuletzt geändert am {}."
+
+msgid "office.suggest_kin"
+msgstr "Noch nicht am Projekt, zuletzt geändert am {}."
+
+msgid "office.suggest_later"
+msgstr "Später …"
+
+msgid "office.suggest_made"
+msgstr "„{}“ wurde angelegt"
+
+msgid "office.suggest_more"
+msgid_plural "office.suggest_more"
+msgstr[0] "und {} weiteres"
+msgstr[1] "und {} weitere"
+
+msgid "office.suggest_none"
+msgstr "Zurzeit keine Vorschläge. filemar sucht im Hintergrund weiter."
+
+msgid "office.suggest_off"
+msgstr "filemar sucht nicht nach Projekten. Das ändern die Einstellungen."
+
+msgid "office.suggest_project"
+msgstr "Neues Projekt: {}"
+
+msgid "office.suggest_root"
+msgstr "Der Ordner enthält „{}“, zuletzt geändert am {}."
+
+msgid "office.suggest_searching"
+msgstr "filemar sucht nach Projekten …"
+
+msgid "office.suggest_show"
+msgstr "Projekt zeigen"
 
 msgid "office.sunday"
 msgstr "Sonntag"

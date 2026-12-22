@@ -2903,6 +2903,24 @@ msgstr "Paused: {}"
 msgid "office.is_back"
 msgstr "Back today: {}"
 
+msgid "office.kin_name"
+msgstr "names the project"
+
+msgid "office.kin_neighbor"
+msgstr "lies next to its files"
+
+msgid "office.kin_version"
+msgstr "named like one of its files"
+
+msgid "office.later_date"
+msgstr "On a date …"
+
+msgid "office.later_tomorrow"
+msgstr "Tomorrow"
+
+msgid "office.later_week"
+msgstr "In a week"
+
 msgid "office.long_day_pattern"
 msgstr "MONTH %-d"
 
@@ -3044,6 +3062,17 @@ msgstr "Show in folder"
 msgid "office.pc_starting"
 msgstr "Loading files …"
 
+msgid "office.pc_suggestions"
+msgstr "Suggestions"
+
+msgid "office.pc_suggestions_count"
+msgstr "Suggestions ({})"
+
+msgid "office.pc_suggestions_wait"
+msgid_plural "office.pc_suggestions_wait"
+msgstr[0] "{} suggestion"
+msgstr[1] "{} suggestions"
+
 msgid "office.pc_switch_off"
 msgstr "Switch off"
 
@@ -3155,6 +3184,33 @@ msgstr "Rounds"
 msgid "office.saturday"
 msgstr "Saturday"
 
+msgid "office.search_add"
+msgstr "Add folder …"
+
+msgid "office.search_day"
+msgstr "Once a day"
+
+msgid "office.search_four_hours"
+msgstr "Every four hours"
+
+msgid "office.search_hour"
+msgstr "Every hour"
+
+msgid "office.search_interval"
+msgstr "Look for projects"
+
+msgid "office.search_interval_help"
+msgstr "How often filemar looks for new projects and files to suggest. It changes nothing by itself."
+
+msgid "office.search_never"
+msgstr "Never"
+
+msgid "office.search_places"
+msgstr "Folders that are looked through:"
+
+msgid "office.search_remove"
+msgstr "Remove"
+
 msgid "office.searching"
 msgstr "Search: {}"
 
@@ -3220,6 +3276,55 @@ msgstr "Short break"
 
 msgid "office.stretch_work"
 msgstr "Work"
+
+msgid "office.suggest_accept"
+msgstr "Accept"
+
+msgid "office.suggest_among_work"
+msgstr "A folder of its own next to your other work, last changed on {}."
+
+msgid "office.suggest_discard"
+msgstr "Discard"
+
+msgid "office.suggest_files"
+msgid_plural "office.suggest_files"
+msgstr[0] "{} item for “{}”"
+msgstr[1] "{} items for “{}”"
+
+msgid "office.suggest_group"
+msgstr "Files in the same folder with a word in common, last changed on {}."
+
+msgid "office.suggest_kin"
+msgstr "Not part of the project yet, last changed on {}."
+
+msgid "office.suggest_later"
+msgstr "Later …"
+
+msgid "office.suggest_made"
+msgstr "“{}” was created"
+
+msgid "office.suggest_more"
+msgid_plural "office.suggest_more"
+msgstr[0] "and {} more"
+msgstr[1] "and {} more"
+
+msgid "office.suggest_none"
+msgstr "No suggestions at the moment. filemar keeps looking in the background."
+
+msgid "office.suggest_off"
+msgstr "filemar does not look for projects. The settings change that."
+
+msgid "office.suggest_project"
+msgstr "New project: {}"
+
+msgid "office.suggest_root"
+msgstr "The folder contains “{}”, last changed on {}."
+
+msgid "office.suggest_searching"
+msgstr "filemar is looking for projects …"
+
+msgid "office.suggest_show"
+msgstr "Show project"
 
 msgid "office.sunday"
 msgstr "Sunday"

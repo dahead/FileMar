@@ -1,14 +1,16 @@
-//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`] and
-//! the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. What the user asks for
+//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], what
+//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
 mod settings;
+mod suggestions;
 
 use crate::model::{ClockTime, ProjectId};
 use desktop::Desktop;
 use filemar_fs::path::{ItemPath, Place};
+use filemar_i18n::tn;
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{V2, v2};
@@ -41,6 +43,8 @@ pub(crate) enum Visit {
     Project(ProjectId),
     /// One of them.
     File(ProjectId, ItemPath),
+    /// An item where it lies on the disk.
+    Place(ItemPath),
 }
 
 /// What the user wants that the view has to do.
@@ -110,17 +114,17 @@ impl Computer {
         }
     }
 
-    /// What the screen shows.
-    pub(crate) fn element(&self) -> AnyElement {
+    /// What the screen shows. While it is off it still tells that `suggestions` wait.
+    pub(crate) fn element(&self, suggestions: usize) -> AnyElement {
         match &self.desktop {
             Some(desktop) => desktop.clone().into_any_element(),
-            None => saver(),
+            None => saver(suggestions),
         }
     }
 }
 
 /// The dark screen with the program's name, which has another place each time the light outside changes.
-fn saver() -> AnyElement {
+fn saver(suggestions: usize) -> AnyElement {
     /// How far the name goes from one time to the next, as parts of the way across and down.
     const STRIDE: V2 = v2(0.37, 0.23);
     const ACROSS: f32 = 0.7;
@@ -129,6 +133,10 @@ fn saver() -> AnyElement {
     let step = f32::from(ClockTime::shown_now().minutes() / MINUTES_PER_STEP);
     // There and back again.
     let along = |stride: f32| 1.0 - ((step * stride).rem_euclid(2.0) - 1.0).abs();
+    let waiting = (suggestions > 0).then(|| {
+        let text = tn!("office.pc_suggestions_wait", suggestions);
+        div().text_size(px(17.0)).font_weight(FontWeight::NORMAL).text_color(PALE).child(text)
+    });
     let name = div()
         .absolute()
         .left(relative(along(STRIDE.x) * ACROSS))
@@ -136,6 +144,7 @@ fn saver() -> AnyElement {
         .text_size(px(44.0))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(hex(0x5D7FA8))
-        .child("filemar");
+        .child("filemar")
+        .children(waiting);
     div().size_full().relative().bg(hex(0x07090C)).child(name).into_any_element()
 }

@@ -27,6 +27,7 @@ mod pointer;
 mod prefs;
 mod print;
 mod room;
+mod scout;
 mod viewer;
 mod wording;
 

@@ -1,5 +1,5 @@
 //! What goes on in the office by the clock, also while nobody looks at it ([`Clockwork`]): the timer runs and rings,
-//! the radio calls the user for reminders. One for all windows; the app starts it once ([`start`]), tells it of changed
+//! the radio calls the user for reminders, and filemar looks for what it could suggest. One for all windows; the app starts it once ([`start`]), tells it of changed
 //! settings ([`set_up`]) and lets it end before the office is saved ([`finish`]). A call is seen on the radio, heard,
 //! and told in the status bar while the office is not to be seen.
 
@@ -101,6 +101,8 @@ fn look(cx: &mut App) -> Duration {
         call(Call::StillWorking, cx);
     }
     look_for_reminders(cx);
+    let clockwork = cx.global::<Clockwork>();
+    crate::scout::look_again(clockwork.host, clockwork.seen.is_some(), cx);
     let rings_in = cx.global::<Clockwork>().timer.rings_at().map(|at| at.saturating_duration_since(Instant::now()));
     rings_in.map_or(LONGEST_REST, |wait| wait.min(LONGEST_REST))
 }

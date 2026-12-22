@@ -181,6 +181,7 @@ impl Files {
                 self.selected.insert(file.key(self.host.path_case()));
                 self.scroll_to_selected(cx);
             }
+            Visit::Place(item) => self.show_where(&item, cx),
         }
     }
 
@@ -350,7 +351,7 @@ impl Files {
         match action {
             Action::Open => self.open(selected, cx),
             Action::Rename => self.write_name(&selected[0], window, cx),
-            Action::ShowInFolder => self.show_in_folder(&selected[0], cx),
+            Action::ShowInFolder => self.show_where(&selected[0].path, cx),
             Action::FindAgain => {
                 if let Shown::Project(project) = self.shown {
                     self.errand = Errand::FindAgain(project, selected[0].path.clone());
@@ -377,9 +378,10 @@ impl Files {
         }
     }
 
-    fn show_in_folder(&mut self, entry: &Entry, cx: &mut Context<Self>) {
-        match entry.path.parent() {
-            Some(ItemPath::Local(folder)) => self.show_folder(folder, Some(entry.path.clone()), cx),
+    /// Shows an item in the folder it lies in.
+    fn show_where(&mut self, item: &ItemPath, cx: &mut Context<Self>) {
+        match item.parent() {
+            Some(ItemPath::Local(folder)) => self.show_folder(folder, Some(item.clone()), cx),
             Some(folder @ ItemPath::Remote(_)) => cx.emit(Wish::OpenPlace(Place::from(folder))),
             None => {}
         }
@@ -584,7 +586,7 @@ impl Files {
                 let show = cx.listener(move |this: &mut Self, _, _, cx| this.show_folder(path.clone(), None, cx));
                 place(("folder", index), chosen)
                     .on_click(show)
-                    .child(item_icon(ItemKind::Folder, FOLDER))
+                    .child(item_icon(ItemKind::Folder))
                     .child(div().min_w_0().truncate().child(location.label().into_owned()))
                     .into_any_element()
             })
@@ -752,10 +754,6 @@ impl Files {
             (Shown::Folder(..), _) => is_clipped().then(|| t("office.pc_is_clipped").to_owned()),
             (Shown::Nothing, _) => None,
         };
-        let color = match entry.kind.is_folder() {
-            true => FOLDER,
-            false => hex(0x6B7480),
-        };
         let row = div()
             .id(("file", index))
             .w_full()
@@ -770,7 +768,7 @@ impl Files {
                 Presence::Missing => 0.5,
             })
             .on_click(click)
-            .child(item_icon(entry.kind, color))
+            .child(item_icon(entry.kind))
             .child(name)
             .children(remark.map(|remark| {
                 div().max_w(px(230.0)).min_w_0().truncate().text_size(px(11.5)).text_color(PALE).child(remark)
@@ -798,8 +796,9 @@ fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
     keeper(cx).change(ChangeId::new(), &mut f, cx);
 }
 
-fn item_icon(kind: ItemKind, color: Rgba) -> impl IntoElement {
+pub(super) fn item_icon(kind: ItemKind) -> impl IntoElement {
     const SIZE: f32 = 18.0;
+    let color = if kind.is_folder() { FOLDER } else { hex(0x6B7480) };
     icon(SIZE, color, move |p| {
         if kind.is_folder() {
             p.fill(&[(-6.5, 5.0), (-6.5, -5.0), (-1.5, -5.0), (0.5, -3.0), (6.5, -3.0), (6.5, 5.0)]);

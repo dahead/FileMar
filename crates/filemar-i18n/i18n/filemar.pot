@@ -2903,6 +2903,24 @@ msgstr ""
 msgid "office.is_back"
 msgstr ""
 
+msgid "office.kin_name"
+msgstr ""
+
+msgid "office.kin_neighbor"
+msgstr ""
+
+msgid "office.kin_version"
+msgstr ""
+
+msgid "office.later_date"
+msgstr ""
+
+msgid "office.later_tomorrow"
+msgstr ""
+
+msgid "office.later_week"
+msgstr ""
+
 msgid "office.long_day_pattern"
 msgstr ""
 
@@ -3044,6 +3062,17 @@ msgstr ""
 msgid "office.pc_starting"
 msgstr ""
 
+msgid "office.pc_suggestions"
+msgstr ""
+
+msgid "office.pc_suggestions_count"
+msgstr ""
+
+msgid "office.pc_suggestions_wait"
+msgid_plural "office.pc_suggestions_wait"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "office.pc_switch_off"
 msgstr ""
 
@@ -3155,6 +3184,33 @@ msgstr ""
 msgid "office.saturday"
 msgstr ""
 
+msgid "office.search_add"
+msgstr ""
+
+msgid "office.search_day"
+msgstr ""
+
+msgid "office.search_four_hours"
+msgstr ""
+
+msgid "office.search_hour"
+msgstr ""
+
+msgid "office.search_interval"
+msgstr ""
+
+msgid "office.search_interval_help"
+msgstr ""
+
+msgid "office.search_never"
+msgstr ""
+
+msgid "office.search_places"
+msgstr ""
+
+msgid "office.search_remove"
+msgstr ""
+
 msgid "office.searching"
 msgstr ""
 
@@ -3219,6 +3275,55 @@ msgid "office.stretch_short_break"
 msgstr ""
 
 msgid "office.stretch_work"
+msgstr ""
+
+msgid "office.suggest_accept"
+msgstr ""
+
+msgid "office.suggest_among_work"
+msgstr ""
+
+msgid "office.suggest_discard"
+msgstr ""
+
+msgid "office.suggest_files"
+msgid_plural "office.suggest_files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "office.suggest_group"
+msgstr ""
+
+msgid "office.suggest_kin"
+msgstr ""
+
+msgid "office.suggest_later"
+msgstr ""
+
+msgid "office.suggest_made"
+msgstr ""
+
+msgid "office.suggest_more"
+msgid_plural "office.suggest_more"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "office.suggest_none"
+msgstr ""
+
+msgid "office.suggest_off"
+msgstr ""
+
+msgid "office.suggest_project"
+msgstr ""
+
+msgid "office.suggest_root"
+msgstr ""
+
+msgid "office.suggest_searching"
+msgstr ""
+
+msgid "office.suggest_show"
 msgstr ""
 
 msgid "office.sunday"

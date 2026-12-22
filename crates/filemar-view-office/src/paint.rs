@@ -10,6 +10,7 @@ use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
 use crate::print::load_handwriting;
+use crate::scout;
 use crate::viewer::{Gait, Stand};
 use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
@@ -60,9 +61,10 @@ impl ViewPaint for OfficeView {
         });
         let hung = self.board.hang(window.scale_factor(), held, cx);
         let screen = self.computer.screen();
+        let suggestions = scout::suggestions(vcx.host(), cx).len();
         let desk = self.desk.look(self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
-        let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element());
+        let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element(suggestions));
         let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
         for (sheet, element) in self.desk.elements(reach, cx) {
             view = view.sheet(sheet, element);

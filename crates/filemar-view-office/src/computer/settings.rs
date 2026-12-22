@@ -4,13 +4,15 @@ use crate::dates::weekday_name;
 use crate::editor::parts::{Choice as Chosen, button, text_button};
 use crate::model::{ClockTime, FreeDays, Stretch, WorkDay, WorkEnd, WorkingHours};
 use crate::prefs::{OfficePrefs, PREFS, Sounds};
+use crate::scout::home;
 use crate::wording::stretch_name;
 use chrono::Weekday;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::{Choice, t, tf};
 use filemar_view::view_host::ViewHost;
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    PathPromptOptions, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
 /// How many minutes a click moves an end of the working time.
@@ -55,6 +57,8 @@ pub(super) fn page(host: &'static dyn ViewHost, cx: &App) -> impl IntoElement + 
         .children(days)
         .child(heading(t("office.pc_timer")))
         .children(timer_rows(host, &prefs))
+        .child(heading(t("office.pc_suggestions")))
+        .children(search_rows(host, &prefs, cx))
         .child(heading(t("office.pc_calendar")))
         .child(row(t("office.show_free_days")).child(free_days))
         .child(div().pt(px(4.0)).child(t("office.week_start")))
@@ -91,6 +95,46 @@ fn timer_rows(host: &'static dyn ViewHost, prefs: &OfficePrefs) -> Vec<Div> {
     });
     let others = [rounds, row(t("office.sounds")).child(sounds), row(t("office.drinking")).child(drinking)];
     lengths.chain(others).collect()
+}
+
+/// How often filemar looks for what it could suggest, and the folders it looks through.
+fn search_rows(host: &'static dyn ViewHost, prefs: &OfficePrefs, cx: &App) -> Vec<Div> {
+    let case = host.path_case();
+    let interval = choices("search-interval", prefs.search_interval, move |interval, cx| {
+        change(host, cx, |prefs| prefs.search_interval = interval);
+    });
+    let places = prefs.search_places.folders(home(host, cx).as_ref()).into_iter().enumerate().map(|(index, folder)| {
+        let name = folder.as_path().display().to_string();
+        let remove =
+            text_button(("search-less", index), None, t("office.search_remove"), Chosen::Open, move |_, _, cx| {
+                let home = home(host, cx);
+                change(host, cx, |prefs| prefs.search_places.remove(&folder, home.as_ref(), case));
+            });
+        div().flex().items_center().gap(px(6.0)).child(div().min_w_0().truncate().child(name)).child(remove)
+    });
+    let add =
+        text_button("search-more", None, t("office.search_add"), Chosen::Open, move |_, _, cx| add_place(host, cx));
+    let mut rows = vec![row(t("office.search_interval")).child(interval), div().child(t("office.search_places"))];
+    rows.extend(places);
+    rows.push(div().flex().child(add));
+    rows
+}
+
+/// Lets the user choose a folder filemar looks through.
+fn add_place(host: &'static dyn ViewHost, cx: &mut App) {
+    let prompt = Some(t("ops.choose_folder").into());
+    let chosen = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(folders))) = chosen.await else { return };
+        cx.update(|cx| {
+            let home = home(host, cx);
+            for folder in folders {
+                let folder = LocalPath::from_system(folder);
+                change(host, cx, |prefs| prefs.search_places.add(folder.clone(), home.as_ref(), host.path_case()));
+            }
+        });
+    })
+    .detach();
 }
 
 /// A value between buttons for one less and one more.

@@ -12,9 +12,11 @@ use super::schedule::{Appointment, Schedule};
 use super::spot::Spot;
 use super::status::Status;
 use super::sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};
+use super::suggestion::{Answer, Reply, Subject};
 use super::task::{Task, TaskId};
 use super::time_sheet::{TimeEntry, TimeEntryId, TimeSheet, WorkTime};
 use super::title::Title;
+use super::words::Word;
 use filemar_core::store::{self, ConfigDir, Report, StoredFile};
 use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
@@ -44,6 +46,8 @@ struct StoredOffice {
     projects: Vec<StoredProject>,
     tasks: Vec<StoredTask>,
     sticky_notes: Vec<StoredStickyNote>,
+    /// The suggestions the user discarded or put off.
+    answers: Vec<StoredAnswer>,
 }
 
 impl StoredOffice {
@@ -52,6 +56,7 @@ impl StoredOffice {
             projects: office.projects().map(StoredProject::of).collect(),
             tasks: office.tasks().map(StoredTask::of).collect(),
             sticky_notes: office.sticky_notes().map(StoredStickyNote::of).collect(),
+            answers: office.answers().map(StoredAnswer::of).collect(),
         }
     }
 
@@ -60,6 +65,7 @@ impl StoredOffice {
             self.projects.into_iter().filter_map(|p| p.read(case)),
             self.tasks.into_iter().filter_map(StoredTask::read),
             self.sticky_notes.into_iter().filter_map(StoredStickyNote::read),
+            self.answers.into_iter().filter_map(StoredAnswer::read),
         )
     }
 }
@@ -263,5 +269,45 @@ impl StoredStickyNote {
             board: self.project.map_or(Board::Calendar, Board::Project),
             spot: self.spot,
         })
+    }
+}
+
+/// What the user said to a suggestion about `path`: for `project`, or without one for a new project, of the files in
+/// that folder with `word` in their names or, without that, of the folder itself. Without a day to come back on it is
+/// discarded.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct StoredAnswer {
+    path: Option<ItemPath>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    word: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    later: Option<Day>,
+}
+
+impl StoredAnswer {
+    fn of(answer: &Answer) -> StoredAnswer {
+        let (path, project, word) = match &answer.subject {
+            Subject::Folder(path) => (path, None, None),
+            Subject::Group { folder, word } => (folder, None, Some(word.as_str().to_owned())),
+            Subject::Kin { project, item } => (item, Some(*project), None),
+        };
+        let later = match answer.reply {
+            Reply::Never => None,
+            Reply::Later(day) => Some(day),
+        };
+        StoredAnswer { path: Some(path.clone()), project, word, later }
+    }
+
+    fn read(self) -> Option<Answer> {
+        let path = self.path?;
+        let subject = match (self.project, self.word) {
+            (Some(project), _) => Subject::Kin { project, item: path },
+            (None, Some(word)) => Subject::Group { folder: path, word: Word::parse(&word)? },
+            (None, None) => Subject::Folder(path),
+        };
+        Some(Answer { subject, reply: self.later.map_or(Reply::Never, Reply::Later) })
     }
 }

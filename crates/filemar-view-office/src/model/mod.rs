@@ -5,6 +5,7 @@
 //! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
 //! the office tells the user by itself. A [`WaterGlass`] reminds of drinking. [`ChangedFiles`] are counted by day.
+//! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
 //! takes changes back, and [`Office::follow`] keeps the projects' files where filemar moves them.
@@ -30,10 +31,13 @@ mod spot;
 mod status;
 mod sticky_note;
 mod stored;
+mod suggestion;
+mod survey;
 mod task;
 mod time_sheet;
 mod title;
 mod water;
+mod words;
 mod working_hours;
 
 pub use calendar::{CalendarSheet, FreeDays, Page, Paging, Step};
@@ -55,8 +59,11 @@ pub use search::Search;
 pub use spot::Spot;
 pub use status::Status;
 pub use sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};
+pub use suggestion::{Aim, Find, Ground, Kinship, Reply, Subject, SuggestedItem, Suggestion};
+pub use survey::{FolderSign, FoundFolder, LooseFile, RootMark, SearchInterval, SearchPlaces, Survey};
 pub use task::{Task, TaskId};
 pub use time_sheet::{Correction, TimeEntry, TimeEntryId, TimeSheet, WorkTime};
 pub use title::Title;
 pub use water::{DrinkReminder, WaterGlass};
+pub use words::{Word, Words};
 pub use working_hours::{WeekStart, WorkDay, WorkEnd, WorkingHours};

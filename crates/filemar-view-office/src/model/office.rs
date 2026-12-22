@@ -11,6 +11,7 @@ use super::schedule::Schedule;
 use super::spot::Spot;
 use super::status::Status;
 use super::sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};
+use super::suggestion::{Answer, Reply, Subject};
 use super::task::{Task, TaskId};
 use super::title::Title;
 use super::working_hours::WorkingHours;
@@ -30,6 +31,8 @@ pub struct Office {
     tasks: Vec<Arc<Task>>,
     /// The topmost last.
     sticky_notes: Vec<Arc<StickyNote>>,
+    /// What the user said to suggestions they did not accept.
+    answers: Vec<Arc<Answer>>,
 }
 
 /// The office has no project with the id.
@@ -98,13 +101,18 @@ impl Office {
         projects: impl Iterator<Item = Project>,
         tasks: impl Iterator<Item = Task>,
         sticky_notes: impl Iterator<Item = StickyNote>,
+        answers: impl Iterator<Item = Answer>,
     ) -> Office {
         let (mut project_ids, mut task_ids, mut note_ids) = (HashSet::new(), HashSet::new(), HashSet::new());
         let mut office = Office {
             projects: projects.filter(|p| project_ids.insert(p.id())).map(Arc::new).collect(),
             tasks: tasks.filter(|t| task_ids.insert(t.id())).map(Arc::new).collect(),
             sticky_notes: sticky_notes.filter(|n| note_ids.insert(n.id())).map(Arc::new).collect(),
+            answers: Vec::new(),
         };
+        // What was said about a project that is gone is of no use any more.
+        let is_of_use = |answer: &Answer| answer.subject.project().is_none_or(|id| project_ids.contains(&id));
+        office.answers = answers.filter(is_of_use).map(Arc::new).collect();
         office.let_go_of_missing_projects();
         office
     }
@@ -116,6 +124,7 @@ impl Office {
             projects: join::records(&base.projects, &mine.projects, &theirs.projects, case),
             tasks: join::records(&base.tasks, &mine.tasks, &theirs.tasks, case),
             sticky_notes: join::records(&base.sticky_notes, &mine.sticky_notes, &theirs.sticky_notes, case),
+            answers: join::records(&base.answers, &mine.answers, &theirs.answers, case),
         };
         office.let_go_of_missing_projects();
         office
@@ -138,13 +147,19 @@ impl Office {
         }
     }
 
-    /// Files were moved or renamed: the projects they belong to have them where they are now. Returns whether a project
-    /// has one of them.
+    /// Files were moved or renamed: the projects they belong to have them where they are now, and what the user said
+    /// about them still counts. Returns whether the office knew one of them.
     pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
         let mut followed = false;
         for project in self.projects.iter_mut().filter(|p| p.files.moved_by(moves, case)) {
             Arc::make_mut(project).files.follow(moves, case);
             followed = true;
+        }
+        for answer in &mut self.answers {
+            if let Some(moved) = answer.moved(moves, case) {
+                *answer = Arc::new(moved);
+                followed = true;
+            }
         }
         followed
     }
@@ -233,6 +248,11 @@ impl Office {
         }
         for note in self.sticky_notes.iter_mut().filter(|n| n.board() == Board::Project(from)) {
             Arc::make_mut(note).set_board(Board::Project(into));
+        }
+        for answer in &mut self.answers {
+            if let Some(merged) = answer.merged(from, into) {
+                *answer = Arc::new(merged);
+            }
         }
         Ok(())
     }
@@ -359,6 +379,27 @@ impl Office {
         note.set_spot(spot);
         self.sticky_notes.push(Arc::new(note));
         true
+    }
+
+    /// Whether the user has put anything into the office.
+    pub fn is_used(&self) -> bool {
+        !(self.projects.is_empty() && self.tasks.is_empty() && self.sticky_notes.is_empty())
+    }
+
+    pub(super) fn answers(&self) -> impl Iterator<Item = &Answer> {
+        self.answers.iter().map(Arc::as_ref)
+    }
+
+    /// Notes what the user said to finds, in place of what they said before.
+    pub fn answer(&mut self, subjects: Vec<Subject>, reply: Reply, case: PathCase) {
+        self.withdraw(&subjects, case);
+        self.answers.extend(subjects.into_iter().map(|subject| Arc::new(Answer { subject, reply })));
+    }
+
+    /// Forgets what the user said to finds.
+    pub(super) fn withdraw(&mut self, subjects: &[Subject], case: PathCase) {
+        let keys: HashSet<_> = subjects.iter().map(|subject| subject.key(case)).collect();
+        self.answers.retain(|answer| !keys.contains(&answer.subject.key(case)));
     }
 
     /// Takes a sheet off the wall for the waste basket; `None` where it does not hang there. A project's tasks stay
