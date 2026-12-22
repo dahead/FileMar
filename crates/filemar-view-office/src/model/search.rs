@@ -2,6 +2,7 @@
 
 use super::note::Note;
 use super::office::Office;
+use super::project::Project;
 use super::sticky_note::StickyNote;
 use super::task::Task;
 use filemar_fs::tags::TagId;
@@ -54,6 +55,12 @@ impl Search {
         let title = task.title.iter().map(|title| title.as_str());
         let texts = title.chain(task.notes.iter().map(Note::as_str)).chain(project.map(|p| p.name.as_str()));
         self.pin.as_ref().is_none_or(|pin| office.colors_of(task).contains(pin)) && self.finds_text(texts)
+    }
+
+    /// Whether `project` is among what is looked for: by a pin of it, and by its name and its notes.
+    pub fn finds_project(&self, project: &Project) -> bool {
+        let texts = std::iter::once(project.name.as_str()).chain(project.notes.iter().map(Note::as_str));
+        self.pin.as_ref().is_none_or(|pin| project.tags.contains(pin)) && self.finds_text(texts)
     }
 
     /// Whether `note` is among what is looked for. It has no pins.

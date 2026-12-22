@@ -46,6 +46,11 @@ impl Notes {
         self.0.push(note);
     }
 
+    /// Adds the notes of `others` at the end.
+    pub(super) fn append(&mut self, others: Notes) {
+        self.0.extend(others.0);
+    }
+
     /// Puts `note` in place of the one at `position`; `None` (its text was cleared) takes that one away. Returns the
     /// note that stood there, `None` where there is none and nothing changes.
     pub fn rewrite(&mut self, position: usize, note: Option<Note>) -> Option<Note> {

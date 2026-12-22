@@ -3,7 +3,7 @@
 use filemar_fs::day::Day;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// The user gave it no status.
@@ -21,6 +21,21 @@ pub enum Status {
 }
 
 impl Status {
+    /// One of each, in the order a project's board shows them.
+    pub const ALL: [Status; 6] = [
+        Status::None,
+        Status::Planned,
+        Status::InProgress,
+        Status::Waiting,
+        Status::Paused { until: None },
+        Status::Done,
+    ];
+
+    /// Whether both say the same, whatever day a pause ends on.
+    pub fn is_like(self, other: Status) -> bool {
+        std::mem::discriminant(&self) == std::mem::discriminant(&other)
+    }
+
     pub fn is_done(self) -> bool {
         self == Status::Done
     }

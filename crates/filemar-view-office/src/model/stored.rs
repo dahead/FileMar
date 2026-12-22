@@ -163,7 +163,8 @@ impl StoredTime {
     }
 }
 
-/// A task; one with a `day` is planned, one without hangs loose at `spot`.
+/// A task; one with a `day` is planned, one without hangs loose at `spot` or, without that, only on its project's
+/// board.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct StoredTask {
@@ -216,7 +217,7 @@ impl StoredTask {
                 appointment.recurrence = self.recurrence;
                 Schedule::Planned(appointment)
             }
-            None => Schedule::Loose(self.spot.unwrap_or_default()),
+            None => self.spot.map_or(Schedule::OnProject, Schedule::Loose),
         };
         Some(Task {
             id: self.id?,

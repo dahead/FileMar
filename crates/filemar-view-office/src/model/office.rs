@@ -42,6 +42,25 @@ impl fmt::Display for NoSuchProject {
 
 impl std::error::Error for NoSuchProject {}
 
+/// Why two projects cannot be made one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergeError {
+    /// Both are the same project.
+    Same,
+    NoSuchProject(NoSuchProject),
+}
+
+impl fmt::Display for MergeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MergeError::Same => f.write_str("a project cannot be merged with itself"),
+            MergeError::NoSuchProject(missing) => missing.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for MergeError {}
+
 /// Something that hangs in the office and can be thrown away.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sheet {
@@ -108,6 +127,10 @@ impl Office {
         for task in self.tasks.iter_mut().filter(|t| missing(t.project())) {
             Arc::make_mut(task).set_project(None);
         }
+        // Joined field by field, a task may have lost its project and still hang only on its board.
+        for task in self.tasks.iter_mut().filter(|t| t.project().is_none() && t.schedule == Schedule::OnProject) {
+            Arc::make_mut(task).set_project(None);
+        }
         for note in self.sticky_notes.iter_mut().filter(|n| missing(n.board().project())) {
             Arc::make_mut(note).set_board(Board::Calendar);
         }
@@ -144,6 +167,27 @@ impl Office {
         id
     }
 
+    /// Makes two projects one: all that belongs to `from` goes to `into`, with its tasks and the sticky notes of its
+    /// board, and `from` is gone.
+    pub fn merge(&mut self, from: ProjectId, into: ProjectId, case: PathCase) -> Result<(), MergeError> {
+        if from == into {
+            return Err(MergeError::Same);
+        }
+        let missing = |id| MergeError::NoSuchProject(NoSuchProject(id));
+        if self.project(into).is_none() {
+            return Err(missing(into));
+        }
+        let absorbed = take(&mut self.projects, |p| p.id() == from).ok_or(missing(from))?;
+        self.project_mut(into).ok_or(missing(into))?.absorb(absorbed, case);
+        for task in self.tasks.iter_mut().filter(|t| t.project() == Some(from)) {
+            Arc::make_mut(task).set_project(Some(into));
+        }
+        for note in self.sticky_notes.iter_mut().filter(|n| n.board() == Board::Project(from)) {
+            Arc::make_mut(note).set_board(Board::Project(into));
+        }
+        Ok(())
+    }
+
     /// The tasks, in the order they were made.
     pub fn tasks(&self) -> impl Iterator<Item = &Task> {
         self.tasks.iter().map(Arc::as_ref)
@@ -163,6 +207,19 @@ impl Office {
         let id = task.id();
         self.tasks.push(Arc::new(task));
         id
+    }
+
+    /// Hangs up a blank sheet on a project's board.
+    pub fn add_project_task(&mut self, project: ProjectId, status: Status) -> Result<TaskId, NoSuchProject> {
+        if self.project(project).is_none() {
+            return Err(NoSuchProject(project));
+        }
+        let mut task = Task::new(Schedule::OnProject);
+        task.set_project(Some(project));
+        task.status = status;
+        let id = task.id();
+        self.tasks.push(Arc::new(task));
+        Ok(id)
     }
 
     /// Moves a task to a project, or out of its project for `None`.

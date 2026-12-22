@@ -25,6 +25,9 @@ impl From<StoredSpot> for Spot {
 }
 
 impl Spot {
+    /// The free cork beside the calendar, for a paper that was not hung anywhere by hand.
+    pub(super) const BESIDE_CALENDAR: Spot = Spot { x: 0.82, y: 0.3 };
+
     /// The spot at `x` and `y`, moved onto the cork where they lie beside it.
     pub fn new(x: f32, y: f32) -> Spot {
         // A value that is no number passes `clamp`, but has no place on the cork.

@@ -108,6 +108,15 @@ impl ProjectFiles {
         new
     }
 
+    /// Adds the files of `others`, those the project has already left out.
+    pub(super) fn append(&mut self, others: ProjectFiles, case: PathCase) {
+        for file in others.0 {
+            if !self.contains(&file.path, case) {
+                self.0.push(file);
+            }
+        }
+    }
+
     /// Takes the item at `path` out of the project, not off the disk; returns it if it was in it.
     pub fn remove(&mut self, path: &ItemPath, case: PathCase) -> Option<ProjectFile> {
         self.position(path, case).map(|position| self.0.remove(position))

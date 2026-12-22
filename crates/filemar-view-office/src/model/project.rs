@@ -6,9 +6,10 @@ use super::project_file::ProjectFiles;
 use super::status::Status;
 use super::time_sheet::TimeSheet;
 use super::title::Title;
-use filemar_core::tags::ItemTags;
+use filemar_core::tags::{ItemTags, TagChange};
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
+use filemar_fs::tags::TagId;
 
 filemar_fs::uid_type!(
     /// A project's id.
@@ -68,6 +69,19 @@ impl Project {
 
     pub fn id(&self) -> ProjectId {
         self.id
+    }
+
+    /// Takes over all that belongs to `other`: its tags, notes, files and times, and its due date where this one has
+    /// none. Name and status stay.
+    pub(super) fn absorb(&mut self, other: Project, case: PathCase) {
+        for tag in other.tags.names() {
+            self.tags = self.tags.changed(&TagChange::Add(TagId::from(tag.clone())));
+        }
+        self.notes.append(other.notes);
+        self.due = self.due.or(other.due);
+        self.favorite |= other.favorite;
+        self.files.append(other.files, case);
+        self.times.append(other.times);
     }
 
     /// Whether it still has to be done by `day`.

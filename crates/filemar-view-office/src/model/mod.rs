@@ -1,6 +1,6 @@
 //! The office's domain, UI-free. The [`Office`] holds the [`Project`]s, the [`Task`]s (sheets of paper, in a project
-//! or not) and the [`StickyNote`]s. A task hangs loose on the cork or on a day of the calendar ([`Schedule`]), there
-//! with a time, a [`Reminder`] and a [`Recurrence`] if wanted. A project has [`ProjectFile`]s and a [`TimeSheet`].
+//! or not) and the [`StickyNote`]s. A task hangs loose on the cork, on a day of the calendar or only on its project's
+//! board ([`Schedule`]), on a day with a time, a [`Reminder`] and a [`Recurrence`] if wanted. A project has [`ProjectFile`]s and a [`TimeSheet`].
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows the tasks on
 //! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
 //!
@@ -36,7 +36,7 @@ pub use daylight::Daylight;
 pub use history::{ChangeId, History};
 pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};
-pub use office::{Discarded, Due, NoSuchProject, Office, Sheet};
+pub use office::{Discarded, Due, MergeError, NoSuchProject, Office, Sheet};
 pub use project::{Project, ProjectId};
 pub use project_file::{Presence, ProjectFile, ProjectFiles};
 pub use recurrence::{MonthDay, NoMonthDay, Recurrence};

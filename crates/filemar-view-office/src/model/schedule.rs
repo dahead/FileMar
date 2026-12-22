@@ -1,4 +1,4 @@
-//! `Schedule`: where a task hangs, loose on the cork or on a day; `Appointment`: that day with all that needs one.
+//! `Schedule`: where a task hangs, loose on the cork, on a day or only on its project's board; `Appointment`: that day with all that needs one.
 
 use super::clock::TimeSlot;
 use super::recurrence::Recurrence;
@@ -12,6 +12,8 @@ use filemar_fs::time::Timestamp;
 pub enum Schedule {
     /// Without a day, loose on the cork beside the calendar.
     Loose(Spot),
+    /// Without a day, only on the board of its project. A task without a project never has this.
+    OnProject,
     /// On a day of the calendar.
     Planned(Appointment),
 }
@@ -19,7 +21,7 @@ pub enum Schedule {
 impl Schedule {
     pub fn appointment(self) -> Option<Appointment> {
         match self {
-            Schedule::Loose(_) => None,
+            Schedule::Loose(_) | Schedule::OnProject => None,
             Schedule::Planned(appointment) => Some(appointment),
         }
     }
@@ -28,7 +30,16 @@ impl Schedule {
     pub fn spot(self) -> Option<Spot> {
         match self {
             Schedule::Loose(spot) => Some(spot),
-            Schedule::Planned(_) => None,
+            Schedule::OnProject | Schedule::Planned(_) => None,
+        }
+    }
+
+    /// The schedule of a task that left its project: one that hung only there comes loose on the cork.
+    #[must_use]
+    pub(super) fn without_project(self) -> Schedule {
+        match self {
+            Schedule::OnProject => Schedule::Loose(Spot::BESIDE_CALENDAR),
+            Schedule::Loose(_) | Schedule::Planned(_) => self,
         }
     }
 
@@ -41,7 +52,7 @@ impl Schedule {
     #[must_use]
     pub fn moved_to(self, day: Day) -> Schedule {
         Schedule::Planned(match self {
-            Schedule::Loose(_) => Appointment::new(day),
+            Schedule::Loose(_) | Schedule::OnProject => Appointment::new(day),
             Schedule::Planned(appointment) => appointment.moved_to(day),
         })
     }

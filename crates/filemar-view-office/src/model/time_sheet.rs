@@ -36,7 +36,7 @@ pub enum Correction {
 }
 
 impl Correction {
-    pub const STEP: Duration = Duration::from_secs(15 * 60);
+    const STEP: Duration = Duration::from_secs(15 * 60);
 
     /// `worked` corrected by one step; `None` when nothing is left.
     fn apply(self, worked: WorkTime) -> Option<WorkTime> {
@@ -105,6 +105,11 @@ impl TimeSheet {
 
     pub fn add(&mut self, entry: TimeEntry) {
         self.0.push(entry);
+    }
+
+    /// Adds the entries of `others` at the end.
+    pub(super) fn append(&mut self, others: TimeSheet) {
+        self.0.extend(others.0);
     }
 
     /// Corrects an entry by one step; one with no time left goes. Returns whether the sheet holds the entry.

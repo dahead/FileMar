@@ -89,9 +89,13 @@ impl Task {
         self.due == Some(day) && !self.status.is_done()
     }
 
-    /// Only the office moves a task to a project, as it knows which there are.
+    /// Only the office moves a task to a project, as it knows which there are. One without a project hangs somewhere
+    /// on the calendar's board.
     pub(super) fn set_project(&mut self, project: Option<ProjectId>) {
         self.project = project;
+        if project.is_none() {
+            self.schedule = self.schedule.without_project();
+        }
     }
 
     /// Gives the task a status. A recurring one that gets done stops recurring and hands that on to the task
