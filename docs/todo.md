@@ -137,6 +137,12 @@ what is up today, what is planned for the next days.
 - **Other objects** (decided on 2026-12-22): tear-off calendar (back to today), black reading glasses (closer to the
   board), desk lamp (on and off), coffee (steams for a while, about ten sips, then a refill), plant (leaves react to
   stroking), waste basket under the desk (throws sheets away and gives the last one back). Cup and glasses can be moved.
+- **Pomodoro timer** (wished for on 2026-12-22): a kitchen timer on the desk in the shape of a red tomato with green
+  leaves; a scale of minutes runs around its middle, and a small triangle marks the time set. It follows the Pomodoro
+  technique: 25 minutes of focused work, then a short break of 5 minutes, and after the fourth round a long break of 15
+  to 30 minutes. It can be used for a project's time tracking or simply as a break timer without a project.
+- **Glass of water** (wished for on 2026-12-22): stands on the desk full of water and reminds the user to drink. A click
+  drinks it. After an hour (a setting) it wobbles as a reminder to drink.
 - **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
   (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
   file cannot be undone, hence the warning button.
@@ -171,6 +177,9 @@ Open, to be settled before building:
 - Where the 3D models come from, and what maynard needs for the scene (perspective, light, shadows, usable text and
   controls on tilted surfaces).
 - The build plan in phases.
+- Pomodoro timer: how it works together with the stopwatch when it runs for a project, whether breaks count as project
+  time, and whether its lengths are settings.
+- Glass of water: whether a click empties it at once or in sips, and how it is filled again.
 
 ## 46. Bug: platformer view, dragging the character does not work
 
