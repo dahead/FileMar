@@ -440,6 +440,7 @@ fn spaces_have_shadows_and_near_objects_in_front() -> Result<()> {
         opacity: 1.,
         space: Arc::new(space),
         camera,
+        pace: Default::default(),
         sheets: Vec::new(),
     });
     scene.insert_primitive(solid_quad(0., 0., 20., 20., gpui::blue()));

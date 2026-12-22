@@ -5,8 +5,9 @@
 //! This module only describes what is to be seen, in meters, right-handed with y pointing up. The
 //! platform's renderer draws it. A [`Space`] never changes: something that moves is a new space
 //! built from the same meshes and textures, which stay on the GPU. So the renderer draws a space
-//! again only when the space, the camera or the size differs from the last frame, and draws its
-//! shadows again only when the space differs.
+//! again only when the space, the camera or the size differs from the last frame, its shadows only
+//! when the sun or an object that throws one differs, and nothing but what can be seen through when
+//! only the elements on that differ.
 //!
 //! Elements can lie on objects too: a [`Sheet`] is the picture of an object's material, and
 //! [`SpaceView::sheet`] gives it its content. The elements belong to the window like all others,
@@ -28,8 +29,8 @@ use crate::{Bounds, ContentMask, DrawOrder, Pixels, ScaledPixels, Size};
 use std::rc::Rc;
 
 pub use drawing::{
-    DrawnSheet, FrameValues, ObjectValues, PictureSize, SURFACE_ANISOTROPY, SURFACE_SAMPLES,
-    SheetState,
+    DrawnSheet, DrawnSpace, FrameValues, Layers, ObjectValues, PictureSize, Redraw,
+    SURFACE_ANISOTROPY, SURFACE_SAMPLES, SheetState, SheetVersions,
 };
 pub use glam;
 pub use laid_sheet::LaidSheet;
@@ -945,6 +946,19 @@ impl Space {
             .min_by(|one, other| one.distance.total_cmp(&other.distance))
     }
 
+    /// Whether its shadows are the same as those of `other`.
+    pub fn throws_shadows_like(&self, other: &Self) -> bool {
+        fn throwing(space: &Space) -> impl Iterator<Item = (MeshId, Affine3A)> + '_ {
+            space
+                .objects
+                .iter()
+                .filter(|object| object.material.throws_shadow)
+                .map(|object| (object.mesh.id(), object.placement))
+        }
+        let towards = |space: &Self| space.lighting.sun.map(Sun::towards);
+        towards(self) == towards(other) && throwing(self).eq(throwing(other))
+    }
+
     /// The box around the objects that throw shadows; there is none without such an object.
     pub fn shadow_extent(&self) -> Option<Extent> {
         self.objects
@@ -1046,6 +1060,18 @@ impl Camera {
     }
 }
 
+/// How a space is looked at. While much of the picture moves, a large one is drawn with fewer
+/// pixels, so that the movement stays smooth: the eye misses them only once the picture rests.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    /// It rests, or only little in it moves: it is drawn in full sharpness.
+    #[default]
+    Still,
+    /// The viewer moves, or something large does. Whoever paints it has to paint it once more
+    /// when it has come to rest.
+    Moving,
+}
+
 /// A space in a frame's scene.
 #[derive(Clone, Debug)]
 #[expect(missing_docs)]
@@ -1056,6 +1082,7 @@ pub struct PaintSpace {
     pub opacity: f32,
     pub space: Arc<Space>,
     pub camera: Camera,
+    pub pace: Pace,
     /// The sheets that were given content.
     pub sheets: Vec<Rc<LaidSheet>>,
 }
@@ -1217,6 +1244,43 @@ mod tests {
         let wall = extent(vec![object(0., true), object(-20., false)]).unwrap();
         assert_eq!((wall.min().z, wall.max().z), (0., 0.));
         assert!(extent(vec![object(0., false)]).is_none());
+    }
+
+    #[test]
+    fn only_what_throws_shadows_changes_them() {
+        let board = |x: f32, throws_shadow| Object {
+            mesh: SHAPE.with(Mesh::clone),
+            material: Material {
+                throws_shadow,
+                ..Material::matte(LinearRgb::WHITE)
+            },
+            placement: Affine3A::from_translation(Vec3::X * x),
+        };
+        thread_local!(static SHAPE: Mesh = Mesh::rectangle(1., 1.).unwrap());
+        let light = LinearRgb::WHITE;
+        let surroundings = Surroundings {
+            above: light,
+            around: light,
+            below: light,
+        };
+        let space = |towards: Vec3, boards: Vec<Object>| {
+            let sun = Sun::new(towards, light, Sun::REAL_RADIUS);
+            Space::new(boards, Lighting::new(sun, surroundings, vec![]).unwrap())
+        };
+        let room = space(Vec3::Y, vec![board(0., true), board(1., false)]);
+        let like = |other: Space| room.throws_shadows_like(&other);
+        assert!(like(space(
+            Vec3::Y,
+            vec![board(0., true), board(2., false)]
+        )));
+        assert!(!like(space(
+            Vec3::Y,
+            vec![board(0.1, true), board(1., false)]
+        )));
+        assert!(!like(space(
+            Vec3::X,
+            vec![board(0., true), board(1., false)]
+        )));
     }
 
     #[test]

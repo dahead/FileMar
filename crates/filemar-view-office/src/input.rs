@@ -92,6 +92,7 @@ impl ViewMouse for OfficeView {
                 self.stroke_leaf(before, at, area);
             }
             Motion::DragBegins(from) => {
+                self.unrest.stir(now);
                 if let Some(sight) = self.sight(from, area) {
                     match self.room.thing_at(sight) {
                         Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight),
@@ -102,9 +103,16 @@ impl ViewMouse for OfficeView {
                 }
                 self.carry(at, area);
             }
-            Motion::Drags(_) if self.grip.is_some() => self.turn_timer(at, area, cx),
-            Motion::Drags(_) if self.board.is_carrying() || self.desk.is_moving() => self.carry(at, area),
-            Motion::Drags(look) => self.viewer.look_to(look),
+            Motion::Drags(look) => {
+                self.unrest.stir(now);
+                if self.grip.is_some() {
+                    self.turn_timer(at, area, cx);
+                } else if self.board.is_carrying() || self.desk.is_moving() {
+                    self.carry(at, area);
+                } else {
+                    self.viewer.look_to(look);
+                }
+            }
         }
         if let Some(wait) = self.pointer.turns_in(now) {
             vcx.repaint_after(wait);

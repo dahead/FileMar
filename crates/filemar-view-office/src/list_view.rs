@@ -47,6 +47,7 @@ impl ViewLife for OfficeView {
     fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
         self.viewer = Default::default();
         self.pointer = Default::default();
+        self.unrest = Default::default();
     }
 
     fn leave(&mut self, _: &mut ViewMut<'_>, _: &mut Window) {

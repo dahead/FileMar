@@ -247,6 +247,10 @@ float sun_visibility(float3 place, float3 facing, float noise) {
     if (blockers == 0.0) {
         return 1.0;
     }
+    if (blockers == float(BLOCKER_SAMPLES)) {
+        // The soft edge is never wider than the search, so this place lies behind it.
+        return 0.0;
+    }
     float gap = (seen.z - blocker_depth / blockers) * frame_sun_size.z;
     float softness = clamp(gap * frame_sun.w, 1.2 * texel, MAX_SOFTNESS);
     float visible = 0.0;

@@ -4,7 +4,7 @@ use std::{rc::Rc, sync::Arc};
 
 use refineable::Refineable as _;
 
-use super::{Camera, LaidSheet, Sheet, Sight, Space};
+use super::{Camera, LaidSheet, Pace, Sheet, Sight, Space};
 use crate::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, Point, Style, StyleRefinement, Styled, Window,
@@ -16,6 +16,7 @@ pub fn space_view(space: Arc<Space>, camera: Camera) -> SpaceView {
     SpaceView {
         space,
         camera,
+        pace: Pace::default(),
         sheets: Vec::new(),
         style: StyleRefinement::default(),
     }
@@ -25,11 +26,19 @@ pub fn space_view(space: Arc<Space>, camera: Camera) -> SpaceView {
 pub struct SpaceView {
     space: Arc<Space>,
     camera: Camera,
+    pace: Pace,
     sheets: Vec<(Sheet, AnyElement)>,
     style: StyleRefinement,
 }
 
 impl SpaceView {
+    /// Tells whether the picture moves; without this it counts as still. A large picture is less
+    /// sharp while it moves, so the last frame of a movement has to be a still one.
+    pub fn pace(mut self, pace: Pace) -> Self {
+        self.pace = pace;
+        self
+    }
+
     /// Lays `content` on the object whose material shows `sheet`. The content is laid out in the
     /// sheet's size and is used like any other element: with the mouse where nothing stands in
     /// front of it, and with the keyboard. Popups opened on it stay on it.
@@ -116,7 +125,13 @@ impl Element for SpaceView {
     ) {
         style.paint(bounds, window, cx, |window, cx| {
             let laid = sheets.iter().map(|(laid, _)| Rc::clone(laid)).collect();
-            window.paint_space(bounds, Arc::clone(&self.space), self.camera, laid);
+            window.paint_space(
+                bounds,
+                Arc::clone(&self.space),
+                self.camera,
+                self.pace,
+                laid,
+            );
             for (laid, content) in sheets {
                 window.draw_on_sheet(Some(laid), |window| {
                     window.with_id(sheet_element_id(laid.sheet()), |window| {

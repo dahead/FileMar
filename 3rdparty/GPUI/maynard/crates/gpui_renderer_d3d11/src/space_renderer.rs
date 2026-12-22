@@ -5,8 +5,12 @@
 //! open each place is to the light from everywhere, a blur of that, and the surfaces themselves with
 //! several samples per pixel. The passes about openness work on half the width and height. The last
 //! pass first draws only depths, so that surfaces hidden by others are never lit, and what can be
-//! seen through comes last, from far to near. Nothing is drawn again that would look the same: the shadows only when the space changed, the rest only when the
-//! space, the camera, the size or a sheet changed.
+//! seen through comes last, from far to near. In a picture that rests, that is a layer of its own
+//! ([`Layers`]), so that steam does not draw the whole room anew. Nothing is drawn again that would
+//! look the same: the shadows only when something that throws them changed, the rest only when the
+//! space, the camera, the size or a sheet changed. The lit surfaces take by far the most time, in
+//! proportion to the pixels, which is why a large picture has fewer of them while it moves
+//! ([`Pace`]).
 
 use std::{
     mem::{offset_of, size_of, size_of_val},
@@ -19,9 +23,9 @@ use anyhow::{Context as _, Result};
 use gpui::{
     Bounds, DevicePixels, ScaledPixels, Size,
     space::{
-        Camera, DrawnSheet, FrameValues, LaidSheet, Mesh, MeshId, ObjectValues, PaintSpace,
-        Picture, PictureSize, SURFACE_ANISOTROPY, SURFACE_SAMPLES, SheetId, SheetState, Sides,
-        Space, Texels, Texture, TextureId, Vertex,
+        Camera, DrawnSheet, DrawnSpace, FrameValues, LaidSheet, Layers, Mesh, MeshId, ObjectValues,
+        Pace, PaintSpace, Picture, PictureSize, Redraw, SURFACE_ANISOTROPY, SURFACE_SAMPLES,
+        SheetId, SheetState, SheetVersions, Sides, Space, Texels, Texture, TextureId, Vertex,
     },
 };
 use gpui_util::collections::FxHashMap;
@@ -58,6 +62,8 @@ const MAX_TEXTURE_SIZE_10: u32 = 8192;
 const FRAME_SLOT: u32 = 0;
 const OBJECT_SLOT: u32 = 1;
 const PLACEMENT_SLOT: u32 = 2;
+/// `front` of `space_picture.hlsl`, a texture slot the window's own shaders leave free.
+const FRONT_SLOT: u32 = 4;
 
 /// Farthest away in the sun's view, where the depth grows with the distance.
 const FARTHEST_FROM_SUN: f32 = 1.;
@@ -149,20 +155,27 @@ struct Canvas {
     samples: ID3D11Texture2D,
     samples_drawn: Option<ID3D11RenderTargetView>,
     sample_depth: ID3D11DepthStencilView,
-    picture: ID3D11Texture2D,
-    picture_read: Option<ID3D11ShaderResourceView>,
+    picture: ResolvedPicture,
+    /// What can be seen through, if it was drawn apart from the rest.
+    front: Option<ResolvedPicture>,
+    drawn: DrawnSpace,
+}
+
+/// A picture that takes the averages of the samples.
+struct ResolvedPicture {
+    texture: ID3D11Texture2D,
+    read: Option<ID3D11ShaderResourceView>,
 }
 
 /// One space in the window.
 struct View {
     stage: Stage,
-    canvas: Canvas,
+    /// The one that is shown comes first. A second one is kept for the time after a movement or for
+    /// the next one, since these have other sizes.
+    canvases: Vec<Canvas>,
     shadow_map: DepthTarget,
     frame: ID3D11Buffer,
     placement: ID3D11Buffer,
-    drawn_camera: Option<Camera>,
-    /// The versions of the sheets' pictures that were drawn.
-    drawn_sheets: Vec<u64>,
 }
 
 /// Shaders and the fixed steps around them.
@@ -207,7 +220,7 @@ pub(crate) struct SpaceRenderer {
     shadow_sampler: Option<ID3D11SamplerState>,
     picture_sampler: Option<ID3D11SamplerState>,
     plain_picture: Option<ID3D11ShaderResourceView>,
-    /// For a sheet without content.
+    /// For a sheet without content, and for a picture without a layer in front.
     black_picture: Option<ID3D11ShaderResourceView>,
     plain_relief: Option<ID3D11ShaderResourceView>,
     meshes: FxHashMap<MeshId, GpuMesh>,
@@ -365,6 +378,11 @@ impl SpaceRenderer {
         let Some(Some(view)) = self.views.get(index) else {
             return;
         };
+        let Some(canvas) = view.canvases.first() else {
+            return;
+        };
+        let front = canvas.front.as_ref().map(|front| &front.read);
+        let front = front.unwrap_or(&self.black_picture);
         self.pipelines.in_window.bind(&self.context);
         let placement = [Some(view.placement.clone())];
         // SAFETY: all objects belong to this context's device and are alive.
@@ -374,13 +392,16 @@ impl SpaceRenderer {
             self.context
                 .PSSetConstantBuffers(PLACEMENT_SLOT, Some(&placement));
             self.context
-                .PSSetShaderResources(0, Some(slice::from_ref(&view.canvas.picture_read)));
+                .PSSetShaderResources(0, Some(slice::from_ref(&canvas.picture.read)));
+            self.context
+                .PSSetShaderResources(FRONT_SLOT, Some(slice::from_ref(front)));
             self.context
                 .PSSetSamplers(0, Some(slice::from_ref(&self.picture_sampler)));
             self.context
                 .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
             self.context.Draw(4, 0);
             self.context.PSSetShaderResources(0, Some(&[None]));
+            self.context.PSSetShaderResources(FRONT_SLOT, Some(&[None]));
         }
     }
 
@@ -399,43 +420,60 @@ impl SpaceRenderer {
                 Some(((id, picture.size), picture.drawn.version()))
             })
             .unzip();
+        let ids: Vec<_> = sheets.iter().map(|(id, _)| *id).collect();
+        let versions = SheetVersions::new(&painted.space, ids.into_iter().zip(versions));
         let shadow_map_size = PictureSize::of_shadow_map(self.max_texture_size);
         let mut view = match old {
             Some(mut view) => {
                 if !Arc::ptr_eq(&view.stage.space, &painted.space) || view.stage.sheets != sheets {
+                    let shadows_drawn = view.stage.shadows_drawn
+                        && painted.space.throws_shadows_like(&view.stage.space);
                     view.stage = self.stage(&painted.space, sheets)?;
-                    view.drawn_camera = None;
-                }
-                if view.canvas.size != size {
-                    view.canvas = Canvas::new(&self.device, size)?;
-                    view.drawn_camera = None;
+                    view.stage.shadows_drawn = shadows_drawn;
+                    for canvas in &mut view.canvases {
+                        canvas.drawn.forget();
+                    }
                 }
                 view
             }
             None => View {
                 stage: self.stage(&painted.space, sheets)?,
-                canvas: Canvas::new(&self.device, size)?,
+                canvases: Vec::new(),
                 shadow_map: DepthTarget::new(&self.device, shadow_map_size)?,
                 frame: create_constant_buffer::<FrameValues>(&self.device)?
                     .context("creating a space's frame values")?,
                 placement: create_constant_buffer::<PlacementValues>(&self.device)?
                     .context("creating a space's placement")?,
-                drawn_camera: None,
-                drawn_sheets: Vec::new(),
             },
         };
-        if view.drawn_camera != Some(painted.camera) || view.drawn_sheets != versions {
+        let drawn_size = size.at(painted.pace);
+        let sizes = [size.at(Pace::Still), size.at(Pace::Moving)];
+        view.canvases.retain(|canvas| sizes.contains(&canvas.size));
+        let shown = view
+            .canvases
+            .iter()
+            .position(|canvas| canvas.size == drawn_size);
+        let mut canvas = match shown {
+            Some(index) => view.canvases.swap_remove(index),
+            None => Canvas::new(&self.device, drawn_size)?,
+        };
+        let redraw = canvas
+            .drawn
+            .redraw(&painted.space, painted.camera, painted.pace, versions);
+        if redraw != Redraw::Nothing {
             let values = FrameValues::new(
                 &painted.space,
                 painted.camera,
-                size,
+                drawn_size,
                 shadow_map_size.width(),
             );
             update_buffer(&self.context, &view.frame, &[values])?;
-            self.draw_picture(&mut view, painted.camera, shadow_map_size);
-            view.drawn_camera = Some(painted.camera);
-            view.drawn_sheets = versions;
+            if let Redraw::All(layers) = redraw {
+                canvas.set_layers(&self.device, layers)?;
+            }
+            self.draw_picture(&mut view, &canvas, redraw, painted.camera, shadow_map_size);
         }
+        view.canvases.insert(0, canvas);
         Ok(view)
     }
 
@@ -551,9 +589,16 @@ impl SpaceRenderer {
         Ok(())
     }
 
-    fn draw_picture(&self, view: &mut View, camera: Camera, shadow_map_size: PictureSize) {
+    /// Draws what `redraw` says of the picture on `canvas`.
+    fn draw_picture(
+        &self,
+        view: &mut View,
+        canvas: &Canvas,
+        redraw: Redraw,
+        camera: Camera,
+        shadow_map_size: PictureSize,
+    ) {
         let context = &self.context;
-        let canvas = &view.canvas;
         let frame = [Some(view.frame.clone())];
         // SAFETY: the buffer belongs to this context's device.
         unsafe {
@@ -561,8 +606,41 @@ impl SpaceRenderer {
             context.PSSetConstantBuffers(FRAME_SLOT, Some(&frame));
         }
 
+        if redraw != Redraw::SeeThrough {
+            self.draw_shadows(view, shadow_map_size);
+            self.draw_openness(view, canvas);
+            let farthest = Some(FARTHEST_FROM_EYE);
+            self.begin_surfaces(view, canvas, farthest);
+            self.draw_objects(&view.stage, |draw| {
+                (!draw.is_see_through).then_some(match draw.sides {
+                    Sides::Front => &self.pipelines.nearest_front,
+                    Sides::Both => &self.pipelines.nearest_both,
+                })
+            });
+            self.draw_objects(&view.stage, |draw| {
+                (!draw.is_see_through).then_some(match draw.sides {
+                    Sides::Front => &self.pipelines.surface_front,
+                    Sides::Both => &self.pipelines.surface_both,
+                })
+            });
+            if canvas.front.is_none() {
+                self.draw_see_through(&view.stage, camera);
+            }
+            canvas.picture.resolve(context, &canvas.samples);
+        }
+        if let Some(front) = &canvas.front {
+            // The depths of the solid objects are still there.
+            self.begin_surfaces(view, canvas, None);
+            self.draw_see_through(&view.stage, camera);
+            front.resolve(context, &canvas.samples);
+        }
+    }
+
+    /// Draws the sun's view, unless that is done.
+    fn draw_shadows(&self, view: &mut View, shadow_map_size: PictureSize) {
+        let context = &self.context;
         if !view.stage.shadows_drawn {
-            let shadows = (&view.shadow_map.drawn, FARTHEST_FROM_SUN);
+            let shadows = (&view.shadow_map.drawn, Some(FARTHEST_FROM_SUN));
             begin_pass(context, shadow_map_size, None, Some(shadows));
             if view.stage.space.lighting().sun().is_some() {
                 self.draw_objects(&view.stage, |draw| {
@@ -571,9 +649,13 @@ impl SpaceRenderer {
             }
             view.stage.shadows_drawn = true;
         }
+    }
 
+    /// Draws how open each place is to the light from everywhere.
+    fn draw_openness(&self, view: &View, canvas: &Canvas) {
+        let context = &self.context;
         let half = canvas.size.half();
-        let depths = (&canvas.depth.drawn, FARTHEST_FROM_EYE);
+        let depths = (&canvas.depth.drawn, Some(FARTHEST_FROM_EYE));
         begin_pass(context, half, None, Some(depths));
         self.draw_objects(&view.stage, |draw| {
             (!draw.is_see_through).then_some(&self.pipelines.depth)
@@ -597,16 +679,21 @@ impl SpaceRenderer {
             context.PSSetShaderResources(DEPTH_MAP_SLOT, Some(&read));
             draw_whole_picture(context);
         }
+    }
 
-        // `shadow_map` and the ones after it.
+    /// Starts drawing lit surfaces into the samples of `canvas`, with the depths they have or, if
+    /// given, starting from `farthest`.
+    fn begin_surfaces(&self, view: &View, canvas: &Canvas, farthest: Option<f32>) {
+        /// `shadow_map` and the ones after it.
         const SHADOW_MAP_SLOT: u32 = 2;
+        let context = &self.context;
         begin_pass(
             context,
             canvas.size,
             Some(&canvas.samples_drawn),
-            Some((&canvas.sample_depth, FARTHEST_FROM_EYE)),
+            Some((&canvas.sample_depth, farthest)),
         );
-        // SAFETY: as above.
+        // SAFETY: all objects belong to this context's device and are alive.
         unsafe {
             let read = [
                 view.shadow_map.read.clone(),
@@ -617,31 +704,18 @@ impl SpaceRenderer {
             let samplers = [self.surface_sampler.clone(), self.shadow_sampler.clone()];
             context.PSSetSamplers(0, Some(&samplers));
         }
-        self.draw_objects(&view.stage, |draw| {
-            (!draw.is_see_through).then_some(match draw.sides {
-                Sides::Front => &self.pipelines.nearest_front,
-                Sides::Both => &self.pipelines.nearest_both,
-            })
-        });
-        self.draw_objects(&view.stage, |draw| {
-            (!draw.is_see_through).then_some(match draw.sides {
-                Sides::Front => &self.pipelines.surface_front,
-                Sides::Both => &self.pipelines.surface_both,
-            })
-        });
-        for index in view.stage.space.see_through_from(camera.eye()) {
-            let draw = &view.stage.draws[index];
+    }
+
+    /// Draws what can be seen through, from far to near.
+    fn draw_see_through(&self, stage: &Stage, camera: Camera) {
+        for index in stage.space.see_through_from(camera.eye()) {
+            let draw = &stage.draws[index];
             match draw.sides {
                 Sides::Front => {}
                 Sides::Both => self.draw_object(draw, &self.pipelines.see_through_back),
             }
             self.draw_object(draw, &self.pipelines.see_through_front);
         }
-        // SAFETY: both textures have the same size and format, and only the source has several
-        // samples.
-        unsafe {
-            context.ResolveSubresource(&canvas.picture, 0, &canvas.samples, 0, PICTURE_FORMAT)
-        };
     }
 
     /// Draws the objects `pipeline` has one for.
@@ -779,7 +853,6 @@ impl Canvas {
             D3D11_BIND_DEPTH_STENCIL,
             SURFACE_SAMPLES,
         )?;
-        let picture = texture(PICTURE_FORMAT, D3D11_BIND_SHADER_RESOURCE, 1)?;
         let half = size.half();
         Ok(Self {
             size,
@@ -789,9 +862,46 @@ impl Canvas {
             samples_drawn: drawn_view(device, &samples)?,
             samples,
             sample_depth: depth_view(device, &sample_depth, None)?,
-            picture_read: read_view(device, &picture, None)?,
-            picture,
+            picture: ResolvedPicture::new(device, size)?,
+            front: None,
+            drawn: DrawnSpace::default(),
         })
+    }
+
+    /// Gets ready for a picture in `layers`.
+    fn set_layers(&mut self, device: &ID3D11Device, layers: Layers) -> Result<()> {
+        match layers {
+            Layers::Together => self.front = None,
+            Layers::Apart if self.front.is_none() => {
+                self.front = Some(ResolvedPicture::new(device, self.size)?);
+            }
+            Layers::Apart => {}
+        }
+        Ok(())
+    }
+}
+
+impl ResolvedPicture {
+    fn new(device: &ID3D11Device, size: PictureSize) -> Result<Self> {
+        let texture = TextureSpec {
+            size: (size.width(), size.height()),
+            format: PICTURE_FORMAT,
+            bind: D3D11_BIND_SHADER_RESOURCE,
+            samples: 1,
+            has_smaller_levels: false,
+        }
+        .create(device, None)?;
+        Ok(Self {
+            read: read_view(device, &texture, None)?,
+            texture,
+        })
+    }
+
+    /// Takes the averages of `samples`, which have the same size.
+    fn resolve(&self, context: &ID3D11DeviceContext, samples: &ID3D11Texture2D) {
+        // SAFETY: both textures have the same size and format, and only the source has several
+        // samples.
+        unsafe { context.ResolveSubresource(&self.texture, 0, samples, 0, PICTURE_FORMAT) };
     }
 }
 
@@ -1115,13 +1225,13 @@ fn rasterizer(device: &ID3D11Device, hidden: D3D11_CULL_MODE) -> Result<ID3D11Ra
     state.context("creating a rasterizer state for spaces")
 }
 
-/// Starts drawing into empty targets of `size`: a picture, and depths with the value they start
-/// from. No texture is read any more afterwards, since none can be read while it is drawn into.
+/// Starts drawing into targets of `size`: an empty picture, and depths with the value they start
+/// from; without one they stay as they are. No texture is read any more afterwards, since none can be read while it is drawn into.
 fn begin_pass(
     context: &ID3D11DeviceContext,
     size: PictureSize,
     color: Option<&Option<ID3D11RenderTargetView>>,
-    depth: Option<(&ID3D11DepthStencilView, f32)>,
+    depth: Option<(&ID3D11DepthStencilView, Option<f32>)>,
 ) {
     /// As many textures as `space.hlsl` reads.
     const TEXTURE_SLOTS: usize = 6;
@@ -1139,7 +1249,7 @@ fn begin_pass(
         if let Some(Some(color)) = color {
             context.ClearRenderTargetView(color, &[0.; 4]);
         }
-        if let Some((view, farthest)) = depth {
+        if let Some((view, Some(farthest))) = depth {
             context.ClearDepthStencilView(view, D3D11_CLEAR_DEPTH.0, farthest, 0);
         }
     }

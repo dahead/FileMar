@@ -2,6 +2,8 @@
 // texture, and the finished picture of a space into the window.
 
 Texture2D<float4> source : register(t0);
+// What can be seen through, where it was drawn apart; else empty.
+Texture2D<float4> front : register(t4);
 SamplerState source_sampler : register(s0);
 
 struct Corner {
@@ -47,7 +49,8 @@ Corner space_in_window_vertex(uint index : SV_VertexID) {
 }
 
 float4 space_in_window_fragment(Corner corner) : SV_Target {
-    float4 color = source.SampleLevel(source_sampler, corner.uv, 0.0);
+    float4 over = front.SampleLevel(source_sampler, corner.uv, 0.0);
+    float4 color = over + source.SampleLevel(source_sampler, corner.uv, 0.0) * (1.0 - over.a);
     // The window's blending multiplies with the alpha.
     return float4(color.rgb / max(color.a, 1e-4), color.a * placement_opacity);
 }

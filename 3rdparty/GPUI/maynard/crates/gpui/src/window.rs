@@ -4,7 +4,7 @@ use crate::DebugFrameOverlayMode;
 use crate::Inspector;
 #[cfg(feature = "profiler")]
 use crate::profiler;
-use crate::space::{Camera, LaidSheet, PaintSpace, SheetInput, Space};
+use crate::space::{Camera, LaidSheet, Pace, PaintSpace, SheetInput, Space};
 use crate::subscription::SingleSubscriberSet;
 use crate::taffy::{LeafMeasurement, TaffyLayoutEngine};
 use crate::{
@@ -6070,8 +6070,9 @@ impl Window {
 
     /// maynard: paint a three-dimensional space as `camera` sees it into `bounds`, in order with
     /// the other primitives. Where the space has no object, what lies below stays visible. What is
-    /// painted on `sheets` until the frame ends is seen on their objects. An application that shows
-    /// elements on objects uses [`crate::space::space_view`], which lays the sheets.
+    /// painted on `sheets` until the frame ends is seen on their objects. A large picture that is
+    /// painted as moving is less sharp and has to be painted as still in the end. An application
+    /// that shows elements on objects uses [`crate::space::space_view`], which lays the sheets.
     ///
     /// This method should only be called as part of the paint phase of element drawing.
     pub fn paint_space(
@@ -6079,6 +6080,7 @@ impl Window {
         bounds: Bounds<Pixels>,
         space: Arc<Space>,
         camera: Camera,
+        pace: Pace,
         sheets: Vec<Rc<LaidSheet>>,
     ) {
         self.invalidator.debug_assert_paint();
@@ -6097,6 +6099,7 @@ impl Window {
             opacity,
             space,
             camera,
+            pace,
             sheets,
         });
     }

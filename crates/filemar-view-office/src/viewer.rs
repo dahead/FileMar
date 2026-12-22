@@ -176,6 +176,19 @@ impl Pose {
         let there = next.eye.distance(goal.eye) < ARRIVED && next.target.distance(goal.target) < ARRIVED;
         if there { goal } else { next }
     }
+
+    /// How far one who is here is on the way to `goal`.
+    fn progress(self, goal: Pose) -> Progress {
+        /// Closer than this (meters) the rest of the way is a few pixels.
+        const SETTLES: f32 = 0.004;
+        if self == goal {
+            Progress::Arrived
+        } else if self.eye.distance(goal.eye).max(self.target.distance(goal.target)) < SETTLES {
+            Progress::Settling
+        } else {
+            Progress::Going
+        }
+    }
 }
 
 /// How far the viewer looks away from what their place shows, in radians.
@@ -213,6 +226,15 @@ impl Look {
 pub(crate) enum Gait {
     Smooth,
     AtOnce,
+}
+
+/// How far the viewer is on their way to where they want to be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Progress {
+    Going,
+    /// So close that one hardly sees them move any more.
+    Settling,
+    Arrived,
 }
 
 /// The user in the room.
@@ -308,8 +330,8 @@ impl Viewer {
         }
     }
 
-    /// Goes on until `now` (seconds); returns whether they are still on the way.
-    pub(crate) fn step(&mut self, now: f64, aspect: f32, gait: Gait) -> bool {
+    /// Goes on until `now` (seconds).
+    pub(crate) fn step(&mut self, now: f64, aspect: f32, gait: Gait) -> Progress {
         /// A longer pause between two frames counts as this long, so a hitch does not become a jump.
         const LONGEST_FRAME: f32 = 0.12;
         let goal = self.goal(aspect, gait);
@@ -322,7 +344,7 @@ impl Viewer {
             (None, _) | (_, Gait::AtOnce) => goal,
         };
         self.now = Some((pose, now));
-        pose != goal
+        pose.progress(goal)
     }
 
     /// What they see; `None` before the first frame.

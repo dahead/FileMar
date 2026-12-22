@@ -3,7 +3,7 @@
 //! and notes and their rules, UI-free.
 //!
 //! `OfficeView` only composes its parts: the [`room`] (walls, window, desk, pinboard and their light), the [`viewer`]
-//! who stands in it, walks and looks around, and the [`pointer`]. [`paint`] draws a frame, [`input`] turns mouse and
+//! who stands in it, walks and looks around, and the [`pointer`]. While much moves ([`unrest`]), the picture is less sharp. [`paint`] draws a frame, [`input`] turns mouse and
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
 //! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`],
@@ -30,6 +30,7 @@ mod prefs;
 mod print;
 mod room;
 mod scout;
+mod unrest;
 mod viewer;
 mod wording;
 
@@ -80,6 +81,8 @@ struct OfficeView {
     room: room::Room,
     viewer: viewer::Viewer,
     pointer: pointer::Pointer,
+    /// Whether the picture moves.
+    unrest: unrest::Unrest,
     board: board::Pinboard,
     /// The free place on the board the last click hit: a second one makes a task there.
     free_click: Option<filemar_ui_base::geom::V2>,

@@ -41,6 +41,8 @@ struct Placement {
 }
 
 @group(0) @binding(2) var<uniform> placement: Placement;
+// What can be seen through, where it was drawn apart; else empty.
+@group(0) @binding(3) var front: texture_2d<f32>;
 
 @vertex
 fn vs_in_window(@builtin(vertex_index) index: u32) -> Corner {
@@ -55,7 +57,8 @@ fn vs_in_window(@builtin(vertex_index) index: u32) -> Corner {
 
 @fragment
 fn fs_in_window(in: Corner) -> @location(0) vec4<f32> {
-    let color = textureSampleLevel(source, source_sampler, in.uv, 0.0);
+    let over = textureSampleLevel(front, source_sampler, in.uv, 0.0);
+    let color = over + textureSampleLevel(source, source_sampler, in.uv, 0.0) * (1.0 - over.a);
     let alpha = color.a * placement.opacity;
     let straight = color.rgb / max(color.a, 1e-4);
     return vec4<f32>(select(straight, straight * alpha, placement.premultiplied > 0.5), alpha);

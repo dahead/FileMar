@@ -1,5 +1,6 @@
 //! One frame of the office: the viewer goes on for the time since the last frame, and the room is painted as they see
-//! it. Frames are asked for only while the viewer moves, and one when the light outside or a clock on the desk changes.
+//! it. Frames are asked for only while the viewer moves and until the picture is sharp again, and one when the light
+//! outside or a clock on the desk changes.
 
 use crate::OfficeView;
 use crate::board::HandPlace;
@@ -12,14 +13,14 @@ use crate::editor::{Editor, Writing};
 use crate::model::Daylight;
 use crate::print::load_handwriting;
 use crate::scout;
-use crate::viewer::{Gait, Stand};
+use crate::viewer::{Gait, Progress, Stand};
 use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
 use filemar_view::view_roles::{FrameInfo, ViewPaint};
 use gpui::space::glam::Vec2;
-use gpui::space::{Ray, space_view};
+use gpui::space::{Pace, Ray, space_view};
 use gpui::{AnyElement, App, Bounds, CursorStyle, Hitbox, IntoElement as _, Pixels, Styled as _, Window, canvas};
 
 /// How much later (seconds) than wanted the next frame may come by itself.
@@ -28,8 +29,8 @@ const TOO_LATE: f64 = 0.1;
 /// The room as one frame shows it, laid out.
 pub(crate) struct Picture {
     element: AnyElement,
-    /// Whether the viewer is still on their way.
-    moves: bool,
+    /// Whether the next frame looks different even if nothing happens until then.
+    goes_on: bool,
 }
 
 impl ViewPaint for OfficeView {
@@ -55,9 +56,13 @@ impl ViewPaint for OfficeView {
         {
             self.viewer.turn(turn);
         }
-        let moves = self.viewer.step(now, aspect(area), gait(self.motion));
+        let progress = self.viewer.step(now, aspect(area), gait(self.motion));
+        if progress == Progress::Going {
+            self.unrest.stir(now);
+        }
+        let pace = self.unrest.pace(now);
         // What is in the hand stays under the pointer while the viewer moves.
-        if moves
+        if progress != Progress::Arrived
             && self.board.is_carrying()
             && let Some(sight) = self.pointer.at().and_then(|at| self.sight(at, area))
         {
@@ -75,7 +80,8 @@ impl ViewPaint for OfficeView {
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
-        let mut view = space_view(space, camera).size_full().sheet(screen, self.computer.element(suggestions));
+        let mut view =
+            space_view(space, camera).pace(pace).size_full().sheet(screen, self.computer.element(suggestions));
         let reach = if self.viewer.stand() == Stand::Timer { Reach::Close } else { Reach::Far };
         for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
@@ -92,7 +98,7 @@ impl ViewPaint for OfficeView {
         }
         let mut element = view.into_any_element();
         element.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
-        self.frame = Some(Picture { element, moves });
+        self.frame = Some(Picture { element, goes_on: progress != Progress::Arrived || pace == Pace::Moving });
     }
 
     fn paint(
@@ -119,7 +125,7 @@ impl ViewPaint for OfficeView {
         if let Some(cursor) = self.cursor(Rect::from_bounds(bounds), cx) {
             window.set_cursor_style(cursor, &hitbox);
         }
-        if picture.moves || frame.more {
+        if picture.goes_on || frame.more {
             anim::request_frame(window, cx);
         }
     }

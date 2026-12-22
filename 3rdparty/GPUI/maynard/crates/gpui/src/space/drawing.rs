@@ -1,5 +1,6 @@
 //! maynard: what every renderer needs to draw spaces, whichever graphics interface it uses: the
-//! values its shaders read, the sizes of pictures, and whether the picture of a sheet is up to date.
+//! values its shaders read, the sizes of pictures, and whether the picture of a space or of a sheet
+//! is up to date.
 
 use std::rc::Rc;
 
@@ -7,7 +8,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Affine2, Mat3, Mat4, Vec2, Vec3, Vec4};
 
 use super::{
-    Body, Camera, LaidSheet, Lighting, Material, Object, PaintSpace, Picture, SheetId, Space,
+    Body, Camera, LaidSheet, Lighting, Material, Object, Pace, PaintSpace, Picture, SheetId, Space,
     Texture, TextureMap,
 };
 use crate::{Bounds, ScaledPixels};
@@ -175,6 +176,24 @@ impl PictureSize {
         (width > 0 && height > 0).then_some(Self { width, height })
     }
 
+    /// The size a picture of this size is drawn in at `pace`; it is stretched afterwards.
+    pub fn at(self, pace: Pace) -> Self {
+        /// The most pixels of a moving picture.
+        const MOVING_PIXELS: f32 = 2560. * 1440.;
+        let pixels = self.width as f32 * self.height as f32;
+        match pace {
+            Pace::Moving if pixels > MOVING_PIXELS => {
+                let scale = (MOVING_PIXELS / pixels).sqrt();
+                let side = |length: u32| ((length as f32 * scale).round() as u32).max(1);
+                Self {
+                    width: side(self.width),
+                    height: side(self.height),
+                }
+            }
+            Pace::Still | Pace::Moving => self,
+        }
+    }
+
     /// The size of a sheet's picture; there is none for one with a side longer than `max`.
     pub fn of_sheet(sheet: &LaidSheet, max: u32) -> Option<Self> {
         let resolution = sheet.resolution();
@@ -207,6 +226,109 @@ impl PictureSize {
     /// The height.
     pub fn height(self) -> u32 {
         self.height
+    }
+}
+
+/// How the solid objects of a space and those that can be seen through are drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layers {
+    /// All into one picture.
+    Together,
+    /// Each into a picture of its own, the see-through ones in front. That takes a little longer,
+    /// but later only the front has to be drawn anew when nothing else changes, as with steam.
+    Apart,
+}
+
+/// What of the picture of a space has to be drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Redraw {
+    /// The picture is up to date.
+    Nothing,
+    /// Only the layer of what can be seen through; the other one stays.
+    SeeThrough,
+    /// Everything, in these layers.
+    All(Layers),
+}
+
+/// The versions of the pictures on the sheets of a space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SheetVersions {
+    solid: Vec<u64>,
+    /// Of sheets that are only on objects that can be seen through.
+    see_through: Vec<u64>,
+}
+
+impl SheetVersions {
+    /// Sorts the `versions` of sheets by the objects of `space` they are on.
+    pub fn new(space: &Space, versions: impl IntoIterator<Item = (SheetId, u64)>) -> Self {
+        let is_on_solid = |id: SheetId| {
+            space.objects().iter().any(|object| {
+                !object.material.body.is_see_through()
+                    && object.sheet().is_some_and(|sheet| sheet.id() == id)
+            })
+        };
+        let mut sorted = Self {
+            solid: Vec::new(),
+            see_through: Vec::new(),
+        };
+        for (id, version) in versions {
+            if is_on_solid(id) {
+                sorted.solid.push(version);
+            } else {
+                sorted.see_through.push(version);
+            }
+        }
+        sorted
+    }
+}
+
+/// What the picture of a space shows, as long as the space stays the same.
+#[derive(Debug, Default)]
+pub struct DrawnSpace(Option<(Camera, SheetVersions, Layers)>);
+
+impl DrawnSpace {
+    /// The space changed, so the picture has to be drawn anew.
+    pub fn forget(&mut self) {
+        self.0 = None;
+    }
+
+    /// What has to be drawn for a picture of `space` seen through `camera` at `pace`, and notes that
+    /// it is.
+    pub fn redraw(
+        &mut self,
+        space: &Space,
+        camera: Camera,
+        pace: Pace,
+        versions: SheetVersions,
+    ) -> Redraw {
+        let redraw = match &self.0 {
+            Some((drawn, sheets, layers)) if *drawn == camera && sheets.solid == versions.solid => {
+                match layers {
+                    _ if sheets.see_through == versions.see_through => Redraw::Nothing,
+                    Layers::Apart => Redraw::SeeThrough,
+                    Layers::Together => Redraw::All(Layers::for_pace(space, pace)),
+                }
+            }
+            _ => Redraw::All(Layers::for_pace(space, pace)),
+        };
+        match redraw {
+            Redraw::Nothing => {}
+            Redraw::SeeThrough => self.0 = Some((camera, versions, Layers::Apart)),
+            Redraw::All(layers) => self.0 = Some((camera, versions, layers)),
+        }
+        redraw
+    }
+}
+
+impl Layers {
+    fn for_pace(space: &Space, pace: Pace) -> Self {
+        let mut objects = space.objects().iter();
+        match pace {
+            Pace::Still if objects.any(|object| object.material.body.is_see_through()) => {
+                Self::Apart
+            }
+            Pace::Still | Pace::Moving => Self::Together,
+        }
     }
 }
 
@@ -285,5 +407,69 @@ impl PaintSpace {
     /// Whether one of its sheets is `id`.
     pub fn has_sheet(&self, id: SheetId) -> bool {
         self.sheets.iter().any(|sheet| sheet.sheet().id() == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Affine3A;
+
+    use super::*;
+    use crate::{
+        px, size,
+        space::{LinearRgb, Mesh, Opacity, Sheet, Surroundings},
+    };
+
+    #[test]
+    fn a_large_picture_has_fewer_pixels_while_it_moves() {
+        let large = PictureSize {
+            width: 3840,
+            height: 2160,
+        };
+        assert_eq!(large.at(Pace::Still), large);
+        let moving = large.at(Pace::Moving);
+        assert_eq!((moving.width, moving.height), (2560, 1440));
+        assert_eq!(moving.at(Pace::Moving), moving);
+    }
+
+    #[test]
+    fn steam_alone_leaves_what_is_solid_as_it_is() {
+        let sheet = || Sheet::new(size(px(10.), px(10.))).unwrap();
+        let (screen, steam) = (sheet(), sheet());
+        let object = |sheet, body| Object {
+            mesh: Mesh::rectangle(1., 1.).unwrap(),
+            material: Material {
+                picture: Some(Picture::Sheet(sheet)),
+                body,
+                ..Material::matte(LinearRgb::WHITE)
+            },
+            placement: Affine3A::IDENTITY,
+        };
+        let light = LinearRgb::WHITE;
+        let surroundings = Surroundings {
+            above: light,
+            around: light,
+            below: light,
+        };
+        let space = Space::new(
+            vec![
+                object(screen, Body::Solid),
+                object(steam, Body::Haze(Opacity::FULL)),
+            ],
+            Lighting::new(None, surroundings, vec![]).unwrap(),
+        );
+        let camera = Camera::new(Vec3::Z, Vec3::ZERO, 1.).unwrap();
+        let mut drawn = DrawnSpace::default();
+        let mut redraw = |pace, on_screen, on_steam| {
+            let versions = [(screen.id(), on_screen), (steam.id(), on_steam)];
+            drawn.redraw(&space, camera, pace, SheetVersions::new(&space, versions))
+        };
+        let together = Redraw::All(Layers::Together);
+        let apart = Redraw::All(Layers::Apart);
+        assert_eq!(redraw(Pace::Moving, 1, 1), together);
+        assert_eq!(redraw(Pace::Still, 1, 1), Redraw::Nothing);
+        assert_eq!(redraw(Pace::Still, 1, 2), apart);
+        assert_eq!(redraw(Pace::Still, 1, 3), Redraw::SeeThrough);
+        assert_eq!(redraw(Pace::Still, 2, 3), apart);
     }
 }

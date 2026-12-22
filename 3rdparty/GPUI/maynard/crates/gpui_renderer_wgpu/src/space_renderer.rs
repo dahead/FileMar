@@ -5,16 +5,19 @@
 //! open each place is to the light from everywhere, a blur of that, and the surfaces themselves with
 //! four samples per pixel. The passes about openness work on half the width and height. The last
 //! pass first draws only depths, so that surfaces hidden by others are never lit, and what can be
-//! seen through comes last, from far to near. Nothing is drawn again that would look the same: the shadows only when
-//! the space changed, the rest only when the space, the camera or the size changed.
+//! seen through comes last, from far to near. In a picture that rests, that is a layer of its own
+//! ([`Layers`]), so that steam does not draw the whole room anew. Nothing is drawn again that would
+//! look the same: the shadows only when something that throws them changed, the rest only when the
+//! space, the camera or the size changed. The lit surfaces take by far the most time, in proportion
+//! to the pixels, which is why a large picture has fewer of them while it moves ([`Pace`]).
 
 use bytemuck::{Pod, Zeroable};
 use gpui::{
     Bounds, DevicePixels, ScaledPixels, Size,
     space::{
-        Camera, DrawnSheet, FrameValues, LaidSheet, Mesh, MeshId, ObjectValues, PaintSpace,
-        Picture, PictureSize, SURFACE_ANISOTROPY, SURFACE_SAMPLES, SheetId, SheetState, Sides,
-        Space, Texels, Texture, TextureId, Vertex,
+        Camera, DrawnSheet, DrawnSpace, FrameValues, LaidSheet, Layers, Mesh, MeshId, ObjectValues,
+        Pace, PaintSpace, Picture, PictureSize, Redraw, SURFACE_ANISOTROPY, SURFACE_SAMPLES,
+        SheetId, SheetState, SheetVersions, Sides, Space, Texels, Texture, TextureId, Vertex,
     },
 };
 use gpui_util::collections::FxHashMap;
@@ -84,18 +87,20 @@ struct Canvas {
     samples: wgpu::TextureView,
     sample_depth: wgpu::TextureView,
     picture: wgpu::TextureView,
+    /// What can be seen through, if it was drawn apart from the rest.
+    front: Option<wgpu::TextureView>,
+    in_window: wgpu::BindGroup,
+    drawn: DrawnSpace,
 }
 
 /// One space in the window.
 struct View {
     stage: Stage,
-    canvas: Canvas,
+    /// The one that is shown comes first. A second one is kept for the time after a movement or for
+    /// the next one, since these have other sizes.
+    canvases: Vec<Canvas>,
     frame: wgpu::Buffer,
     placement: wgpu::Buffer,
-    in_window: wgpu::BindGroup,
-    drawn_camera: Option<Camera>,
-    /// The versions of the sheets' pictures that were drawn.
-    drawn_sheets: Vec<u64>,
 }
 
 struct Layouts {
@@ -149,7 +154,7 @@ pub(crate) struct SpaceRenderer {
     shadow_sampler: wgpu::Sampler,
     picture_sampler: wgpu::Sampler,
     plain_picture: wgpu::TextureView,
-    /// For a sheet without content.
+    /// For a sheet without content, and for a picture without a layer in front.
     black_picture: wgpu::TextureView,
     plain_relief: wgpu::TextureView,
     meshes: FxHashMap<MeshId, GpuMesh>,
@@ -326,9 +331,10 @@ impl SpaceRenderer {
 
     /// Lays the picture of the frame's space at `index` into the window's main pass.
     pub(crate) fn lay_into_window(&self, index: usize, pass: &mut wgpu::RenderPass) {
-        if let Some(Some(view)) = self.views.get(index) {
+        let view = self.views.get(index).and_then(Option::as_ref);
+        if let Some(canvas) = view.and_then(|view| view.canvases.first()) {
             pass.set_pipeline(&self.pipelines.in_window);
-            pass.set_bind_group(0, &view.in_window, &[]);
+            pass.set_bind_group(0, &canvas.in_window, &[]);
             pass.draw(0..4, 0..1);
         }
     }
@@ -344,17 +350,19 @@ impl SpaceRenderer {
             .sheet_pictures(painted)
             .map(|(id, size, version)| ((id, size), version))
             .unzip();
+        let ids: Vec<_> = sheets.iter().map(|(id, _)| *id).collect();
+        let versions = SheetVersions::new(&painted.space, ids.into_iter().zip(versions));
         let mut view = match old {
             Some(mut view) => {
                 if !Arc::ptr_eq(&view.stage.space, &painted.space) || view.stage.sheets != sheets {
                     let shadow_map = view.stage.shadow_map.clone();
+                    let shadows_drawn = view.stage.shadows_drawn
+                        && painted.space.throws_shadows_like(&view.stage.space);
                     view.stage = self.stage(&painted.space, sheets, shadow_map, encoder);
-                    view.drawn_camera = None;
-                }
-                if view.canvas.size != size {
-                    view.canvas = Canvas::new(&self.device, size);
-                    view.in_window = self.in_window_group(&view.canvas, &view.placement);
-                    view.drawn_camera = None;
+                    view.stage.shadows_drawn = shadows_drawn;
+                    for canvas in &mut view.canvases {
+                        canvas.drawn.forget();
+                    }
                 }
                 view
             }
@@ -367,29 +375,82 @@ impl SpaceRenderer {
                     1,
                     wgpu::TextureUsages::TEXTURE_BINDING,
                 );
-                let canvas = Canvas::new(&self.device, size);
-                let placement = self.uniform_buffer::<PlacementUniform>("space_placement");
                 View {
                     stage: self.stage(&painted.space, sheets, shadow_map, encoder),
-                    in_window: self.in_window_group(&canvas, &placement),
-                    canvas,
+                    canvases: Vec::new(),
                     frame: self.uniform_buffer::<FrameValues>("space_frame"),
-                    placement,
-                    drawn_camera: None,
-                    drawn_sheets: Vec::new(),
+                    placement: self.uniform_buffer::<PlacementUniform>("space_placement"),
                 }
             }
         };
-        if view.drawn_camera != Some(painted.camera) || view.drawn_sheets != versions {
+        let drawn_size = size.at(painted.pace);
+        let sizes = [size.at(Pace::Still), size.at(Pace::Moving)];
+        view.canvases.retain(|canvas| sizes.contains(&canvas.size));
+        let shown = view
+            .canvases
+            .iter()
+            .position(|canvas| canvas.size == drawn_size);
+        let mut canvas = match shown {
+            Some(index) => view.canvases.swap_remove(index),
+            None => self.canvas(drawn_size, &view.placement),
+        };
+        let redraw = canvas
+            .drawn
+            .redraw(&painted.space, painted.camera, painted.pace, versions);
+        if redraw != Redraw::Nothing {
             let shadow_map_size = PictureSize::of_shadow_map(self.max_texture_size).width();
-            let frame = FrameValues::new(&painted.space, painted.camera, size, shadow_map_size);
+            let frame =
+                FrameValues::new(&painted.space, painted.camera, drawn_size, shadow_map_size);
             self.queue
                 .write_buffer(&view.frame, 0, bytemuck::bytes_of(&frame));
-            self.draw_picture(&mut view, painted.camera, encoder);
-            view.drawn_camera = Some(painted.camera);
-            view.drawn_sheets = versions;
+            if let Redraw::All(layers) = redraw {
+                self.set_layers(&mut canvas, layers, &view.placement);
+            }
+            self.draw_picture(&mut view, &canvas, redraw, painted.camera, encoder);
         }
+        view.canvases.insert(0, canvas);
         view
+    }
+
+    /// Makes room for a picture of `size` that goes to `placement` in the window.
+    fn canvas(&self, size: PictureSize, placement: &wgpu::Buffer) -> Canvas {
+        let device = &self.device;
+        let read = wgpu::TextureUsages::TEXTURE_BINDING;
+        let none = wgpu::TextureUsages::empty();
+        let half = size.half();
+        let several = |label, format| target(device, label, size, format, SURFACE_SAMPLES, none);
+        let picture = target(device, "space_picture", size, PICTURE_FORMAT, 1, read);
+        Canvas {
+            size,
+            depth: target(device, "space_depth", half, DEPTH_FORMAT, 1, read),
+            raw_openness: target(device, "space_raw_openness", half, OPENNESS_FORMAT, 1, read),
+            openness: target(device, "space_openness", half, OPENNESS_FORMAT, 1, read),
+            samples: several("space_samples", PICTURE_FORMAT),
+            sample_depth: several("space_sample_depth", DEPTH_FORMAT),
+            in_window: self.in_window_group(&picture, None, placement),
+            picture,
+            front: None,
+            drawn: DrawnSpace::default(),
+        }
+    }
+
+    /// Gets `canvas` ready for a picture in `layers`.
+    fn set_layers(&self, canvas: &mut Canvas, layers: Layers, placement: &wgpu::Buffer) {
+        let front = match layers {
+            Layers::Together => None,
+            Layers::Apart => Some(canvas.front.take().unwrap_or_else(|| {
+                target(
+                    &self.device,
+                    "space_front",
+                    canvas.size,
+                    PICTURE_FORMAT,
+                    1,
+                    wgpu::TextureUsages::TEXTURE_BINDING,
+                )
+            })),
+        };
+        canvas.in_window = self.in_window_group(&canvas.picture, front.as_ref(), placement);
+        canvas.front = front;
     }
 
     fn stage(
@@ -583,33 +644,130 @@ impl SpaceRenderer {
             .insert(texture.id(), uploaded.create_view(&Default::default()));
     }
 
-    fn draw_picture(&self, view: &mut View, camera: Camera, encoder: &mut wgpu::CommandEncoder) {
-        let group = |label, layout, more: &[(u32, wgpu::BindingResource)]| {
-            let mut entries = vec![(0, view.frame.as_entire_binding())];
-            entries.extend_from_slice(more);
-            bind_group(&self.device, label, layout, &entries)
+    /// Draws what `redraw` says of the picture on `canvas`.
+    fn draw_picture(
+        &self,
+        view: &mut View,
+        canvas: &Canvas,
+        redraw: Redraw,
+        camera: Camera,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        let group = |label, layout, more: &[_]| self.frame_group(&view.frame, label, layout, more);
+        if redraw != Redraw::SeeThrough {
+            let frame = group("space_frame", &self.layouts.frame, &[]);
+            self.draw_shadows(&mut view.stage, &frame, encoder);
+            self.draw_openness(view, canvas, &frame, encoder);
+        }
+        let light = group(
+            "space_surface",
+            &self.layouts.surface,
+            &[
+                (1, view_of(&view.stage.shadow_map)),
+                (2, wgpu::BindingResource::Sampler(&self.shadow_sampler)),
+                (3, view_of(&canvas.openness)),
+                (4, wgpu::BindingResource::Sampler(&self.surface_sampler)),
+                (5, view_of(&canvas.depth)),
+                (7, view_of(&view.stage.shadow_map)),
+            ],
+        );
+        // The depths of the solid objects stay for the layer in front of them.
+        let store = match canvas.front {
+            Some(_) => wgpu::StoreOp::Store,
+            None => wgpu::StoreOp::Discard,
         };
-        let canvas = &view.canvas;
-        let frame = group("space_frame", &self.layouts.frame, &[]);
-
-        if !view.stage.shadows_drawn {
-            let mut pass = depth_pass(encoder, "space_shadow_map", &view.stage.shadow_map, 1.);
-            if view.stage.space.lighting().sun().is_some() {
-                pass.set_bind_group(0, &frame, &[]);
-                self.draw_objects(&view.stage, &mut pass, |draw| {
-                    draw.throws_shadow.then_some(&self.pipelines.shadow_map)
-                });
+        if redraw != Redraw::SeeThrough {
+            let depth = (&canvas.sample_depth, wgpu::LoadOp::Clear(0.), store);
+            let mut pass = color_pass(
+                encoder,
+                "space_surfaces",
+                &canvas.samples,
+                Some(&canvas.picture),
+                Some(depth),
+            );
+            pass.set_bind_group(0, &light, &[]);
+            self.draw_objects(&view.stage, &mut pass, |draw| {
+                (!draw.is_see_through).then_some(match draw.sides {
+                    Sides::Front => &self.pipelines.nearest_front,
+                    Sides::Both => &self.pipelines.nearest_both,
+                })
+            });
+            self.draw_objects(&view.stage, &mut pass, |draw| {
+                (!draw.is_see_through).then_some(match draw.sides {
+                    Sides::Front => &self.pipelines.surface_front,
+                    Sides::Both => &self.pipelines.surface_both,
+                })
+            });
+            if canvas.front.is_none() {
+                self.draw_see_through(&view.stage, camera, &mut pass);
             }
         }
+        if let Some(front) = &canvas.front {
+            let depth = (&canvas.sample_depth, wgpu::LoadOp::Load, store);
+            let mut pass = color_pass(
+                encoder,
+                "space_front",
+                &canvas.samples,
+                Some(front),
+                Some(depth),
+            );
+            pass.set_bind_group(0, &light, &[]);
+            self.draw_see_through(&view.stage, camera, &mut pass);
+        }
+    }
+
+    /// Draws the sun's view, unless that is done.
+    fn draw_shadows(
+        &self,
+        stage: &mut Stage,
+        frame: &wgpu::BindGroup,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        if stage.shadows_drawn {
+            return;
+        }
+        let mut pass = depth_pass(encoder, "space_shadow_map", &stage.shadow_map, 1.);
+        if stage.space.lighting().sun().is_some() {
+            pass.set_bind_group(0, frame, &[]);
+            self.draw_objects(stage, &mut pass, |draw| {
+                draw.throws_shadow.then_some(&self.pipelines.shadow_map)
+            });
+        }
+        drop(pass);
+        stage.shadows_drawn = true;
+    }
+
+    /// Binds `more` next to the values of the `frame`.
+    fn frame_group(
+        &self,
+        frame: &wgpu::Buffer,
+        label: &str,
+        layout: &wgpu::BindGroupLayout,
+        more: &[(u32, wgpu::BindingResource)],
+    ) -> wgpu::BindGroup {
+        let mut entries = vec![(0, frame.as_entire_binding())];
+        entries.extend_from_slice(more);
+        bind_group(&self.device, label, layout, &entries)
+    }
+
+    /// Draws how open each place is to the light from everywhere.
+    fn draw_openness(
+        &self,
+        view: &View,
+        canvas: &Canvas,
+        frame: &wgpu::BindGroup,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
         {
             let mut pass = depth_pass(encoder, "space_depth", &canvas.depth, 0.);
-            pass.set_bind_group(0, &frame, &[]);
+            pass.set_bind_group(0, frame, &[]);
             self.draw_objects(&view.stage, &mut pass, |draw| {
                 (!draw.is_see_through).then_some(&self.pipelines.depth)
             });
         }
         {
-            let depths = group(
+            let depths = self.frame_group(
+                &view.frame,
                 "space_openness",
                 &self.layouts.openness,
                 &[(5, view_of(&canvas.depth))],
@@ -620,7 +778,8 @@ impl SpaceRenderer {
             pass.draw(0..3, 0..1);
         }
         {
-            let raw = group(
+            let raw = self.frame_group(
+                &view.frame,
                 "space_smooth_openness",
                 &self.layouts.smooth_openness,
                 &[
@@ -639,51 +798,18 @@ impl SpaceRenderer {
             pass.set_bind_group(0, &raw, &[]);
             pass.draw(0..3, 0..1);
         }
-        {
-            let light = group(
-                "space_surface",
-                &self.layouts.surface,
-                &[
-                    (1, view_of(&view.stage.shadow_map)),
-                    (2, wgpu::BindingResource::Sampler(&self.shadow_sampler)),
-                    (3, view_of(&canvas.openness)),
-                    (4, wgpu::BindingResource::Sampler(&self.surface_sampler)),
-                    (5, view_of(&canvas.depth)),
-                    (7, view_of(&view.stage.shadow_map)),
-                ],
-            );
-            let mut pass = color_pass(
-                encoder,
-                "space_surfaces",
-                &canvas.samples,
-                Some(&canvas.picture),
-                Some(&canvas.sample_depth),
-            );
-            pass.set_bind_group(0, &light, &[]);
-            self.draw_objects(&view.stage, &mut pass, |draw| {
-                (!draw.is_see_through).then_some(match draw.sides {
-                    Sides::Front => &self.pipelines.nearest_front,
-                    Sides::Both => &self.pipelines.nearest_both,
-                })
-            });
-            self.draw_objects(&view.stage, &mut pass, |draw| {
-                (!draw.is_see_through).then_some(match draw.sides {
-                    Sides::Front => &self.pipelines.surface_front,
-                    Sides::Both => &self.pipelines.surface_both,
-                })
-            });
-            for index in view.stage.space.see_through_from(camera.eye()) {
-                let draw = &view.stage.draws[index];
-                match draw.sides {
-                    Sides::Front => {}
-                    Sides::Both => {
-                        self.draw_object(draw, &mut pass, &self.pipelines.see_through_back);
-                    }
-                }
-                self.draw_object(draw, &mut pass, &self.pipelines.see_through_front);
+    }
+
+    /// Draws what can be seen through, from far to near.
+    fn draw_see_through(&self, stage: &Stage, camera: Camera, pass: &mut wgpu::RenderPass) {
+        for index in stage.space.see_through_from(camera.eye()) {
+            let draw = &stage.draws[index];
+            match draw.sides {
+                Sides::Front => {}
+                Sides::Both => self.draw_object(draw, pass, &self.pipelines.see_through_back),
             }
+            self.draw_object(draw, pass, &self.pipelines.see_through_front);
         }
-        view.stage.shadows_drawn = true;
     }
 
     /// Draws the objects `pipeline` has one for.
@@ -736,15 +862,22 @@ impl SpaceRenderer {
             .write_buffer(&view.placement, 0, bytemuck::bytes_of(&placement));
     }
 
-    fn in_window_group(&self, canvas: &Canvas, placement: &wgpu::Buffer) -> wgpu::BindGroup {
+    /// What lays `picture` into the window, with `front` over it.
+    fn in_window_group(
+        &self,
+        picture: &wgpu::TextureView,
+        front: Option<&wgpu::TextureView>,
+        placement: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
         bind_group(
             &self.device,
             "space_in_window",
             &self.layouts.in_window,
             &[
-                (0, view_of(&canvas.picture)),
+                (0, view_of(picture)),
                 (1, wgpu::BindingResource::Sampler(&self.picture_sampler)),
                 (2, placement.as_entire_binding()),
+                (3, view_of(front.unwrap_or(&self.black_picture))),
             ],
         )
     }
@@ -808,37 +941,6 @@ impl SheetPicture {
             levels: (0..level_count).map(level).collect(),
             whole: texture.create_view(&Default::default()),
             drawn: DrawnSheet::default(),
-        }
-    }
-}
-
-impl Canvas {
-    fn new(device: &wgpu::Device, size: PictureSize) -> Self {
-        let read = wgpu::TextureUsages::TEXTURE_BINDING;
-        let none = wgpu::TextureUsages::empty();
-        let half = size.half();
-        Self {
-            size,
-            depth: target(device, "space_depth", half, DEPTH_FORMAT, 1, read),
-            raw_openness: target(device, "space_raw_openness", half, OPENNESS_FORMAT, 1, read),
-            openness: target(device, "space_openness", half, OPENNESS_FORMAT, 1, read),
-            samples: target(
-                device,
-                "space_samples",
-                size,
-                PICTURE_FORMAT,
-                SURFACE_SAMPLES,
-                none,
-            ),
-            sample_depth: target(
-                device,
-                "space_sample_depth",
-                size,
-                DEPTH_FORMAT,
-                SURFACE_SAMPLES,
-                none,
-            ),
-            picture: target(device, "space_picture", size, PICTURE_FORMAT, 1, read),
         }
     }
 }
@@ -921,6 +1023,7 @@ impl Layouts {
                     texture(0, color),
                     sampler(1, filtering),
                     uniform(2, size_of::<PlacementUniform>(), false),
+                    texture(3, color),
                 ],
             ),
         }
@@ -1296,13 +1399,13 @@ fn depth_pass<'a>(
 }
 
 /// A pass that starts with an empty picture. With `resolved`, the samples in `color` are averaged
-/// into it and then dropped, and so are the depths.
+/// into it and then dropped. `depth` says what the depths start from and whether they are kept.
 fn color_pass<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
     label: &str,
     color: &wgpu::TextureView,
     resolved: Option<&wgpu::TextureView>,
-    depth: Option<&wgpu::TextureView>,
+    depth: Option<(&wgpu::TextureView, wgpu::LoadOp<f32>, wgpu::StoreOp)>,
 ) -> wgpu::RenderPass<'a> {
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
@@ -1319,13 +1422,12 @@ fn color_pass<'a>(
             },
             depth_slice: None,
         })],
-        depth_stencil_attachment: depth.map(|view| wgpu::RenderPassDepthStencilAttachment {
-            view,
-            depth_ops: Some(wgpu::Operations {
-                load: wgpu::LoadOp::Clear(0.),
-                store: wgpu::StoreOp::Discard,
-            }),
-            stencil_ops: None,
+        depth_stencil_attachment: depth.map(|(view, load, store)| {
+            wgpu::RenderPassDepthStencilAttachment {
+                view,
+                depth_ops: Some(wgpu::Operations { load, store }),
+                stencil_ops: None,
+            }
         }),
         ..Default::default()
     })

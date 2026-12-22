@@ -255,6 +255,10 @@ fn sun_visibility(place: vec3<f32>, facing: vec3<f32>, noise: f32) -> f32 {
     if blockers == 0.0 {
         return 1.0;
     }
+    if blockers == f32(BLOCKER_SAMPLES) {
+        // The soft edge is never wider than the search, so this place lies behind it.
+        return 0.0;
+    }
     let gap = (seen.z - blocker_depth / blockers) * frame.sun_size.z;
     let softness = clamp(gap * frame.sun.w, 1.2 * texel, MAX_SOFTNESS);
     var visible = 0.0;

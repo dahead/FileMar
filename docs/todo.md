@@ -148,8 +148,6 @@ what is up today, what is planned for the next days.
   file cannot be undone, hence the warning button.
 - **Sounds, still to build** (decided on 2026-12-22): paper, pins, the light switch, a sip and the waste basket are
   heard, in a phase of their own. The switch for the office's sounds in the settings turns them off too.
-- **Performance** (reported on 2026-12-22): the office is slow. It is to be made faster after all objects are built.
-  Known from the code: each change of the space, such as a swinging leaf, draws the sun's shadows anew.
 - **3D models** (decided on 2026-12-22): the mockup's models are not good enough; the real view needs clearly better,
   realistic ones.
 - **Graphics** (decided on 2026-12-22, very important to the user): a phase of its own for realistic light and
