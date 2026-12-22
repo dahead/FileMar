@@ -1,0 +1,17 @@
+[package]
+name = "filemar-view-office"
+description = "filemar's office view: the projects and tasks of the user in a 3D office; so far its model (projects, tasks, notes, time), without UI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+filemar-core.workspace = true
+filemar-fs.workspace = true
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

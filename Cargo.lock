@@ -2066,6 +2066,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "filemar-view-office"
+version = "0.1.22-alpha"
+dependencies = [
+ "chrono",
+ "filemar-core",
+ "filemar-fs",
+ "serde",
+]
+
+[[package]]
 name = "filemar-view-plat"
 version = "0.1.22-alpha"
 dependencies = [

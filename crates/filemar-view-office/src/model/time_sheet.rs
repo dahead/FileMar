@@ -1,0 +1,108 @@
+//! `TimeSheet`: the time worked on a project, one [`TimeEntry`] per stretch of work.
+
+use filemar_fs::day::Day;
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+filemar_fs::uid_type!(
+    /// A time entry's id.
+    pub TimeEntryId
+);
+
+/// Time worked on one day in whole seconds: more than none, at most 24 hours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WorkTime(NonZeroU32);
+
+impl WorkTime {
+    const MAX: Duration = Duration::from_secs(24 * 60 * 60);
+
+    /// The time `worked`, cut to whole seconds and to 24 hours; `None` below one second.
+    pub fn new(worked: Duration) -> Option<WorkTime> {
+        NonZeroU32::new(worked.min(Self::MAX).as_secs() as u32).map(WorkTime)
+    }
+
+    pub fn duration(self) -> Duration {
+        Duration::from_secs(self.0.get().into())
+    }
+}
+
+/// A step the user corrects an entry by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Correction {
+    More,
+    Less,
+}
+
+impl Correction {
+    pub const STEP: Duration = Duration::from_secs(15 * 60);
+
+    /// `worked` corrected by one step; `None` when nothing is left.
+    fn apply(self, worked: WorkTime) -> Option<WorkTime> {
+        WorkTime::new(match self {
+            Correction::More => worked.duration() + Self::STEP,
+            Correction::Less => worked.duration().saturating_sub(Self::STEP),
+        })
+    }
+}
+
+/// Time worked on a day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimeEntry {
+    id: TimeEntryId,
+    day: Day,
+    worked: WorkTime,
+}
+
+impl TimeEntry {
+    pub fn new(day: Day, worked: WorkTime) -> TimeEntry {
+        TimeEntry { id: TimeEntryId::new(), day, worked }
+    }
+
+    pub fn id(&self) -> TimeEntryId {
+        self.id
+    }
+
+    pub fn day(&self) -> Day {
+        self.day
+    }
+
+    pub fn worked(&self) -> WorkTime {
+        self.worked
+    }
+}
+
+/// The entries of a project, in the order they were made.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimeSheet(Vec<TimeEntry>);
+
+impl TimeSheet {
+    pub fn iter(&self) -> std::slice::Iter<'_, TimeEntry> {
+        self.0.iter()
+    }
+
+    pub fn add(&mut self, entry: TimeEntry) {
+        self.0.push(entry);
+    }
+
+    /// Corrects an entry by one step; one with no time left goes. Returns whether the sheet holds the entry.
+    pub fn correct(&mut self, id: TimeEntryId, correction: Correction) -> bool {
+        let Some(position) = self.0.iter().position(|e| e.id == id) else { return false };
+        match correction.apply(self.0[position].worked) {
+            Some(worked) => self.0[position].worked = worked,
+            None => {
+                self.0.remove(position);
+            }
+        }
+        true
+    }
+
+    /// The time worked altogether.
+    pub fn total(&self) -> Duration {
+        self.0.iter().map(|e| e.worked.duration()).sum()
+    }
+
+    /// The time worked on `day`.
+    pub fn total_on(&self, day: Day) -> Duration {
+        self.0.iter().filter(|e| e.day == day).map(|e| e.worked.duration()).sum()
+    }
+}

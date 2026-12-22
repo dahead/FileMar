@@ -1,0 +1,35 @@
+//! `Status`: how far a task or project is.
+
+use filemar_fs::day::Day;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    /// The user gave it no status.
+    #[default]
+    None,
+    Planned,
+    InProgress,
+    /// Someone else has to act.
+    Waiting,
+    /// Put aside by the user, until a day if they named one.
+    Paused {
+        until: Option<Day>,
+    },
+    Done,
+}
+
+impl Status {
+    pub fn is_done(self) -> bool {
+        self == Status::Done
+    }
+
+    /// Whether it is put aside: its sheet is pale and no time runs for it.
+    pub fn is_paused(self) -> bool {
+        matches!(self, Status::Paused { .. })
+    }
+
+    /// Whether it was put aside until a day that has come by `today`, so it reports back.
+    pub fn reports_back(self, today: Day) -> bool {
+        matches!(self, Status::Paused { until: Some(until) } if until <= today)
+    }
+}
