@@ -13,7 +13,7 @@ use crate::desk::{DeskLook, LeafId, from_home};
 use crate::model::{Daylight, Furnishing};
 use crate::viewer::Stand;
 use gpui::space::glam::Vec3;
-use gpui::space::{Object, Ray, Sheet, Space, Vertex};
+use gpui::space::{Body, Object, Ray, Sheet, Space, Vertex};
 use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::f32::consts::TAU;
@@ -217,15 +217,28 @@ impl Room {
 
     /// The points `thing` consists of, for what is seen of it; none for a thing that is not there.
     pub(crate) fn points(&self, thing: &Thing) -> Vec<Vec3> {
+        self.points_where(|_, other| other.is_part_of(thing))
+    }
+
+    fn points_where(&self, counts: impl Fn(&Object, &Thing) -> bool) -> Vec<Vec3> {
         let furnished =
             self.furnished.iter().flat_map(|furnished| furnished.space.objects().iter().zip(&furnished.things));
-        let parts = furnished.filter(|(_, other)| other.as_ref().is_some_and(|other| other.is_part_of(thing)));
+        let parts = furnished.filter(|(object, thing)| thing.as_ref().is_some_and(|thing| counts(object, thing)));
         let points = |object: &Object| {
             let placement = object.placement;
             let place = |vertex: &Vertex| placement.transform_point3(Vec3::from(vertex.position));
             object.mesh.vertices().iter().map(place).collect::<Vec<_>>()
         };
         parts.flat_map(|(object, _)| points(object)).collect()
+    }
+
+    /// The points of `furnishing` with all its parts, without what hangs on the pinboard and the steam over the cup.
+    pub(crate) fn points_of(&self, furnishing: Furnishing) -> Vec<Vec3> {
+        self.points_where(|object, thing| {
+            thing.furnishing() == Some(furnishing)
+                && !matches!(thing, Thing::Pinned(_))
+                && !matches!(object.material.body, Body::Haze(_))
+        })
     }
 
     /// Presses the light switch.

@@ -116,6 +116,11 @@ impl Computer {
         }
     }
 
+    /// What the screen shows while the user places things and nothing on it can be used.
+    pub(crate) fn resting_element(&self, suggestions: usize) -> AnyElement {
+        saver(suggestions)
+    }
+
     /// What the screen shows. While it is off it still tells that `suggestions` wait.
     pub(crate) fn element(&self, suggestions: usize, cx: &App) -> AnyElement {
         let shown = match &self.desktop {

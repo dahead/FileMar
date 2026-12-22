@@ -1,8 +1,8 @@
-//! What stands on the desk and under it, and changes ([`Desk`]), and where ([`standing`]): the kitchen timer with its winding key and the card
-//! that says what it runs for ([`timer`]), the clock [`radio`], a glass of [`water`], a cup of [`coffee`], the reading
-//! [`glasses`], the calendar to tear off ([`tear_calendar`]), a [`plant`], the
-//! [`sticky_pad`], and the waste [`basket`]. Cup, water and
-//! glasses can be moved over the table.
+//! What stands on the desk and under it, and changes ([`Desk`]), and where ([`standing`]): the kitchen timer with
+//! its winding key and the card that says what it runs for ([`timer`]), the clock [`radio`], a glass of [`water`],
+//! a cup of [`coffee`], the reading [`glasses`], the calendar to tear off ([`tear_calendar`]), a [`plant`], the
+//! [`sticky_pad`], the [`tape_measure`], and the waste [`basket`]. Each of them can be moved and turned while the
+//! user places things ([`Handling`]).
 
 mod basket;
 mod coffee;
@@ -12,6 +12,7 @@ mod radio;
 mod sip;
 mod standing;
 mod sticky_pad;
+mod tape_measure;
 mod tear_calendar;
 mod timer;
 mod water;
@@ -37,6 +38,8 @@ struct DeskSheets {
     card: Sheet,
     steam: Sheet,
     leaf: Sheet,
+    tape: Sheet,
+    label: Sheet,
 }
 
 impl DeskSheets {
@@ -47,6 +50,8 @@ impl DeskSheets {
             card: sheet(timer::CARD_PIXELS),
             steam: sheet(coffee::STEAM_PIXELS),
             leaf: sheet(tear_calendar::PIXELS),
+            tape: sheet(tape_measure::TAPE_PIXELS),
+            label: sheet(tape_measure::LABEL_PIXELS),
         }
     }
 }
@@ -68,6 +73,7 @@ pub(crate) struct DeskLook {
     glasses: Glasses,
     sway: plant::Sway,
     papers: basket::Papers,
+    tape: tape_measure::TapeLook,
     sheets: DeskSheets,
 }
 
@@ -75,6 +81,11 @@ impl DeskLook {
     /// Where `thing` is in the room.
     pub(crate) fn placement(&self, thing: Furnishing) -> Affine3A {
         placement(thing, &self.arrangement)
+    }
+
+    /// The tape of the tape measure and its label.
+    pub(crate) fn tape(&self) -> [Object; 4] {
+        self.tape.objects(self.sheets.tape, self.sheets.label)
     }
 
     /// How the timer's upper half is turned.
@@ -143,6 +154,24 @@ pub(crate) enum Reach {
     Far,
 }
 
+/// What the user does with the things in the room.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Handling {
+    /// They use them; each stays where it is.
+    #[default]
+    Using,
+    /// They move and turn them, and use none.
+    Placing,
+}
+
+/// The user put a thing somewhere else.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moved {
+    pub(crate) thing: Furnishing,
+    pub(crate) before: Place,
+    pub(crate) after: Place,
+}
+
 /// A thing the user moves over what it stands on.
 #[derive(Clone, Copy, Debug)]
 struct Moving {
@@ -158,6 +187,8 @@ pub(crate) struct Desk {
     sheets: Option<DeskSheets>,
     arrangement: Arrangement,
     moving: Option<Moving>,
+    handling: Handling,
+    tape: tape_measure::Tape,
     plant: plant::Plant,
 }
 
@@ -168,6 +199,31 @@ impl Desk {
 
     pub(crate) fn set_up(&mut self, arrangement: Arrangement) {
         self.arrangement = arrangement;
+    }
+
+    pub(crate) fn handling(&self) -> Handling {
+        self.handling
+    }
+
+    /// Begins or ends placing things; returns what the user does from now on.
+    pub(crate) fn switch_handling(&mut self) -> Handling {
+        self.moving = None;
+        self.handling = match self.handling {
+            Handling::Using => Handling::Placing,
+            Handling::Placing => Handling::Using,
+        };
+        self.tape.moves(anim::now());
+        self.handling
+    }
+
+    /// The user goes away: nothing stays in their hand.
+    pub(crate) fn leave(&mut self) {
+        (self.moving, self.handling, self.tape) = Default::default();
+    }
+
+    /// The thing in the hand.
+    pub(crate) fn held(&self) -> Option<Furnishing> {
+        self.moving.map(|moving| moving.thing)
     }
 
     /// Where everything is, with what is in the hand.
@@ -198,18 +254,27 @@ impl Desk {
             glasses,
             sway: self.plant.step(anim::now(), motion),
             papers: basket::Papers::now(cx),
+            tape: tape_measure::TapeLook::now(
+                stands(Furnishing::TapeMeasure),
+                self.tape,
+                self.handling,
+                anim::now(),
+                motion,
+            ),
             sheets,
         }
     }
 
     /// What is on the sheets; the card of the timer can be used from `card`.
-    pub(crate) fn elements(&mut self, card: Reach, motion: Motion, cx: &App) -> [(Sheet, AnyElement); 4] {
+    pub(crate) fn elements(&mut self, card: Reach, motion: Motion, cx: &App) -> [(Sheet, AnyElement); 6] {
         let sheets = self.sheets();
         [
             (sheets.radio, radio::element(cx)),
             (sheets.card, timer::card_element(card, cx)),
             (sheets.steam, coffee::steam_element(motion, cx)),
             (sheets.leaf, tear_calendar::element()),
+            (sheets.tape, tape_measure::tape_element()),
+            (sheets.label, tape_measure::label_element()),
         ]
     }
 
@@ -234,11 +299,18 @@ impl Desk {
         }
     }
 
-    /// Puts down what is in the hand; returns where everything stands then.
-    pub(crate) fn put_down(&mut self) -> Option<Arrangement> {
+    /// Puts down what is in the hand; returns how it was moved by that, if it was.
+    pub(crate) fn put_down(&mut self) -> Option<Moved> {
         let moving = self.moving.take()?;
-        self.arrangement = self.arrangement.put(moving.thing, moving.place);
-        Some(self.arrangement)
+        self.put(moving.thing, moving.place)
+    }
+
+    /// Puts `thing` at `place`, or where there is room beside it.
+    fn put(&mut self, thing: Furnishing, place: Place) -> Option<Moved> {
+        let before = self.arrangement.of(thing);
+        self.arrangement = self.arrangement.put(thing, place);
+        let after = self.arrangement.of(thing);
+        (before != after).then_some(Moved { thing, before, after })
     }
 
     /// Puts what is in the hand back to where it was.
@@ -246,10 +318,21 @@ impl Desk {
         self.moving.take().is_some()
     }
 
-    /// Moves `thing` so far to the right and towards the user; returns where everything stands then.
-    pub(crate) fn shift(&mut self, thing: Furnishing, right: f32, near: f32) -> Arrangement {
-        self.arrangement = self.arrangement.put(thing, self.arrangement.of(thing).shifted(right, near));
-        self.arrangement
+    /// Moves `thing` so far to the right and towards the user.
+    pub(crate) fn shift(&mut self, thing: Furnishing, right: f32, near: f32) -> Option<Moved> {
+        self.put(thing, self.arrangement.of(thing).shifted(right, near))
+    }
+
+    /// Turns what is in the hand, or else `thing`, by `steps`; what is in the hand is not put down yet.
+    pub(crate) fn turn(&mut self, thing: Furnishing, steps: i8) -> Option<Moved> {
+        if let Some(moving) = &mut self.moving {
+            if moving.thing.turns() {
+                moving.place = moving.place.turned(steps);
+            }
+            return None;
+        }
+        let turned = thing.turns().then(|| self.arrangement.of(thing).turned(steps))?;
+        self.put(thing, turned)
     }
 
     /// Strokes the plant with a movement of the hand of `pixels`.
@@ -272,7 +355,8 @@ impl Desk {
             radio::minute_lasts()
         };
         let leaves = (!self.plant.is_still()).then_some(plant::FRAME);
-        let moving = [water::lasts(motion, cx), coffee::lasts(motion, cx), leaves];
+        let moving =
+            [water::lasts(motion, cx), coffee::lasts(motion, cx), leaves, self.tape.lasts(anim::now(), motion)];
         moving.into_iter().flatten().fold(clocks, Duration::min)
     }
 }

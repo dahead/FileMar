@@ -4,6 +4,7 @@
 
 use crate::OfficeView;
 use crate::clip::Clip;
+use crate::desk::Handling;
 use crate::prefs::PREFS;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{ItemIx, Row};
@@ -20,7 +21,7 @@ use std::rc::Rc;
 impl ViewDrop for OfficeView {
     fn taker_at(&self, vcx: &ViewRead<'_>, p: V2, cx: &App) -> Option<Rc<dyn DropTaker>> {
         let area = vcx.core.viewport().body();
-        if self.editor.is_some() || !area.contains(p) {
+        if self.editor.is_some() || self.desk.handling() == Handling::Placing || !area.contains(p) {
             return None;
         }
         let project = self.project_along(self.sight(p, area)?, cx)?;
@@ -55,9 +56,10 @@ impl ViewLife for OfficeView {
         self.board.leave();
         self.computer = Default::default();
         self.grip = None;
-        self.desk.cancel();
+        self.desk.leave();
         self.chosen = None;
         self.clicked = None;
+        self.turning = None;
         self.carried_from = None;
         self.next_look = None;
         self.to_visit = None;

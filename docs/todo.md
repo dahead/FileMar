@@ -278,12 +278,6 @@ Reported on 2026-12-22: the font is very ugly nearly everywhere in the office, s
 calendar, sheets and notes). Wanted: an upright, plain, easily readable font everywhere. Only the digital display of
 the clock radio is fine as it is.
 
-## 56. Bug: office, the Pomodoro timer cannot be moved or wound up with the mouse
-
-Reported on 2026-12-22. The timer itself can be neither moved nor wound up with the mouse; it only works through the
-sign next to it. The winding key does nothing. Wanted: the timer is moved and wound up directly with the mouse, and the
-key works.
-
 ## 58. Office: sticky notes on the pinboard are too pale
 
 Reported on 2026-12-22: the yellow and colored sticky notes on the pinboard are very pale and ugly, a dull gray-beige
@@ -353,29 +347,6 @@ Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better 
 
 Reported on 2026-12-22: the PC in the office shows an animation for loading files, which is needless waiting. Wanted:
 it goes, and the files are there at once.
-
-## 71. Office: every object can be clicked, focused, moved and turned
-
-Wished for on 2026-12-22: every object in the office can be clicked with the mouse and focused, just like the monitor,
-and it can be moved and, where it makes sense, turned, like the lamp. This holds for all of them without exception,
-also for the waste basket, the calendar and the pinboard.
-
-- Decided on 2026-12-22: a click uses the object at once, a double click brings it close, for all of them alike.
-- Missing so far for the alarm clock and the Pomodoro timer; for the timer only the sign next to it works.
-
-## 72. Office: an editing mode for placing the objects
-
-Wished for on 2026-12-22: all objects in the office can be placed, moved and turned, all in the same way. A button
-switches an editing mode for this on and off. Only in this mode can they be moved, also the cup, the water glass and the
-glasses (decided on 2026-12-22).
-
-- Decided on 2026-12-22: the button is a new object on the desk, a tape measure. Its tape is pulled out while the mode
-  is on and snaps back when it is switched off.
-- Its look, after a picture from the user: a classic pocket tape measure with a case of brushed, silvery metal, rounded
-  at the top, with ribbed edges and a small window at the top through which the tape is seen. On the side a large round
-  label, yellow above and black below, with "5 m" in white; at the front a ribbed yellow locking slide. The tape is
-  yellow with black marks and numbers, some of them red, and ends in a metal hook.
-- The label says "filemar", no real brand (decided on 2026-12-22).
 
 ## 73. Office: the calendar looks like a three-month wall calendar
 

@@ -1,5 +1,7 @@
-//! `History`: what was done in the office and to the names of its files, to take it back and do it again.
+//! `History`: what was done in the office, to the names of its files and to the places of its furnishings, to take it
+//! back and do it again.
 
+use super::furnishing::{Furnishing, Place};
 use super::office::Office;
 use filemar_fs::path::{FileName, ItemPath, PathCase};
 use filemar_fs::transfer::Move;
@@ -48,12 +50,14 @@ impl Renaming {
 }
 
 /// What taking a change back, or doing it again, came to.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Stepped {
     /// The office is as it was.
     Office,
     /// This is still to be done on the disk; [`History::renamed`] hears of it then.
     Renaming(Renaming),
+    /// The furnishing is to stand there again.
+    Moved(Furnishing, Place),
 }
 
 /// One change.
@@ -69,6 +73,13 @@ enum Step {
         item: ItemPath,
         other: FileName,
     },
+    /// The user moved or turned a furnishing.
+    Moved {
+        id: ChangeId,
+        thing: Furnishing,
+        before: Place,
+        after: Place,
+    },
 }
 
 impl Step {
@@ -83,6 +94,7 @@ impl Step {
                     *item = now;
                 }
             }
+            Step::Moved { .. } => {}
         }
     }
 
@@ -95,6 +107,7 @@ impl Step {
                 before != after
             }
             Step::Renamed { item, .. } => !paths.iter().any(|path| item.same(path, case) || item.is_under(path, case)),
+            Step::Moved { .. } => true,
         }
     }
 }
@@ -146,6 +159,18 @@ impl History {
         }
     }
 
+    /// The user moved or turned `thing`, as a part of the change `id`.
+    pub fn moved(&mut self, change: ChangeId, thing: Furnishing, before: Place, after: Place) {
+        self.undone.clear();
+        if let Some(Step::Moved { id, thing: last, after: ended, .. }) = self.done.last_mut()
+            && (*id, *last) == (change, thing)
+        {
+            *ended = after;
+            return;
+        }
+        self.push(Step::Moved { id: change, thing, before, after });
+    }
+
     fn push(&mut self, step: Step) {
         self.done.push(step);
         if self.done.len() > Self::MAX_STEPS {
@@ -162,6 +187,10 @@ impl History {
                 Stepped::Office
             }
             Step::Renamed { item, other } => Stepped::Renaming(Renaming { item, name: other, course: Course::Undo }),
+            Step::Moved { id, thing, before, after } => {
+                self.undone.push(Step::Moved { id, thing, before, after });
+                Stepped::Moved(thing, before)
+            }
         })
     }
 
@@ -174,6 +203,10 @@ impl History {
                 Stepped::Office
             }
             Step::Renamed { item, other } => Stepped::Renaming(Renaming { item, name: other, course: Course::Redo }),
+            Step::Moved { id, thing, before, after } => {
+                self.done.push(Step::Moved { id, thing, before, after });
+                Stepped::Moved(thing, after)
+            }
         })
     }
 

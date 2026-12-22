@@ -1,7 +1,7 @@
 //! The way from the view to the one office of the program ([`OfficeKeeper`]): the app keeps it, with its file and the
 //! history of its changes, and sets itself as the keeper once at the start ([`set_keeper`]).
 
-use crate::model::{ChangeId, Office, Presence, ProjectId, Sheet, Stepped, WasteBasket, Worked};
+use crate::model::{ChangeId, Furnishing, Office, Place, Presence, ProjectId, Sheet, Stepped, WasteBasket, Worked};
 use filemar_fs::path::ItemPath;
 use gpui::{App, Global};
 
@@ -30,8 +30,12 @@ pub trait OfficeKeeper: Sync {
     /// Puts what the timer measured on the time sheet of its project. That is no change to take back.
     fn write_down(&self, worked: Worked, cx: &mut App);
 
+    /// The user moved or turned a furnishing, as a part of the change `id`: remembers it to take it back. The places
+    /// themselves are the view's settings.
+    fn moved(&self, id: ChangeId, thing: Furnishing, before: Place, after: Place, cx: &mut App);
+
     /// Takes back the newest change; `None` where there is none. The name of a file is still to be given back on the
-    /// [`Disk`](crate::disk::Disk).
+    /// [`Disk`](crate::disk::Disk), and a furnishing to be put back to its place.
     fn undo(&self, cx: &mut App) -> Option<Stepped>;
 
     /// Does the change taken back last again, in the same way.

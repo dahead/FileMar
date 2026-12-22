@@ -158,6 +158,8 @@ pub enum Furnishing {
     Water,
     /// The reading glasses.
     Glasses,
+    /// The tape measure, with which the user begins and ends placing things.
+    TapeMeasure,
     /// The computer's tower under the desk.
     Tower,
     /// The waste basket.
@@ -167,7 +169,7 @@ pub enum Furnishing {
 }
 
 impl Furnishing {
-    pub const ALL: [Furnishing; 15] = [
+    pub const ALL: [Furnishing; 16] = [
         Furnishing::Monitor,
         Furnishing::Keyboard,
         Furnishing::Mouse,
@@ -180,6 +182,7 @@ impl Furnishing {
         Furnishing::Cup,
         Furnishing::Water,
         Furnishing::Glasses,
+        Furnishing::TapeMeasure,
         Furnishing::Tower,
         Furnishing::Basket,
         Furnishing::Pinboard,
@@ -189,9 +192,19 @@ impl Furnishing {
         match self {
             Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse | Furnishing::Timer => Base::Table,
             Furnishing::Radio | Furnishing::StickyPad | Furnishing::TearCalendar | Furnishing::DeskLamp => Base::Table,
-            Furnishing::Plant | Furnishing::Cup | Furnishing::Water | Furnishing::Glasses => Base::Table,
+            Furnishing::Plant | Furnishing::Cup | Furnishing::Water | Furnishing::Glasses | Furnishing::TapeMeasure => {
+                Base::Table
+            }
             Furnishing::Tower | Furnishing::Basket => Base::Floor,
             Furnishing::Pinboard => Base::Wall,
+        }
+    }
+
+    /// Whether it can be turned: what hangs on the wall cannot.
+    pub fn turns(self) -> bool {
+        match self.base() {
+            Base::Table | Base::Floor => true,
+            Base::Wall => false,
         }
     }
 
@@ -210,6 +223,7 @@ impl Furnishing {
             Furnishing::Cup => Place::new(-0.13, 0.4),
             Furnishing::Water => Place::new(-0.32, 0.36),
             Furnishing::Glasses => Place::new(0.13, 0.52),
+            Furnishing::TapeMeasure => Place::new(-0.62, 0.62),
             Furnishing::Tower => Place::new(-1.48, 0.5),
             Furnishing::Basket => Place::new(0.98, 0.5),
             Furnishing::Pinboard => Place::new(0.0, 1.17),
@@ -244,6 +258,7 @@ impl Furnishing {
             Furnishing::Cup => const { &round(0.055) },
             Furnishing::Water => const { &round(0.045) },
             Furnishing::Glasses => const { &round(0.085) },
+            Furnishing::TapeMeasure => const { &round(0.045) },
             Furnishing::Tower => {
                 const { &[Footing::new(-0.02, -0.12, 0.13), Footing::new(0.0, 0.0, 0.13), Footing::new(0.02, 0.12, 0.13)] }
             }

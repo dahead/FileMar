@@ -7,7 +7,7 @@
 //! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
 //! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
 //! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`],
-//! and more; [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
+//! and more, which the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
@@ -25,6 +25,7 @@ pub mod keeper;
 mod list_view;
 pub mod model;
 mod paint;
+mod placing;
 mod pointer;
 mod prefs;
 mod print;
@@ -92,6 +93,8 @@ struct OfficeView {
     computer: computer::Computer,
     /// The things on the desk and under it.
     desk: desk::Desk,
+    /// The furnishing the user turns.
+    turning: Option<placing::Turning>,
     /// What the keyboard is on.
     chosen: Option<focus::Stop>,
     /// Where the user went under the desk from with a sheet in their hand.

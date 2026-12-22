@@ -12,7 +12,7 @@ use filemar_fs::rename::Rename;
 use filemar_fs::transfer::Move;
 use filemar_view_office::keeper::{OfficeKeeper, set_keeper};
 use filemar_view_office::model::{
-    ChangeId, History, Office, Presence, ProjectId, Renaming, Sheet, Stepped, WasteBasket, Worked,
+    ChangeId, Furnishing, History, Office, Place, Presence, ProjectId, Renaming, Sheet, Stepped, WasteBasket, Worked,
 };
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _, Global};
@@ -233,6 +233,10 @@ impl OfficeKeeper for StoreKeeper {
         if changed {
             OfficeStore::changed_here(cx);
         }
+    }
+
+    fn moved(&self, id: ChangeId, thing: Furnishing, before: Place, after: Place, cx: &mut App) {
+        cx.update_global::<OfficeStore, _>(|s, _| s.history.moved(id, thing, before, after));
     }
 
     fn undo(&self, cx: &mut App) -> Option<Stepped> {

@@ -1,13 +1,14 @@
-//! Mouse and keys in the office. A click uses what it hits: the light switch, the window and the pinboard, which come
-//! closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double click
-//! brings a thing close, and on free paper or cork it makes a task. Dragging takes a sheet or a pin along, elsewhere it looks around. The wheel walks
-//! towards what the pointer is on and back, and the pointer resting at the picture's edge turns the viewer, as the
-//! arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's sheet, Page Up and Page Down its page, Home
-//! leads to today. Dragging the timer turns it. Close to it, where the winding key leads, the arrow keys do so too, 1 to 3 choose
-//! what it measures and Page Up and Page Down what for. Cup, water and glasses are dragged over the table, sheets into
-//! the waste basket. Tab goes through the sheets
-//! and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete throws it away, and Insert makes a
-//! task. Esc ends what is going on, then it leads back to the overview.
+//! Mouse and keys in the office. A click uses what it hits: the light switch, the window and the pinboard, which
+//! come closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double
+//! click brings a thing close, and on free paper or cork it makes a task. Dragging takes a sheet or a pin along,
+//! elsewhere it looks around. The wheel walks towards what the pointer is on and back, and the pointer resting at
+//! the picture's edge turns the viewer, as the arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's
+//! sheet, Page Up and Page Down its page, Home leads to today. Dragging the timer turns it. Close to it, where the
+//! winding key leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down what for.
+//! Sheets are dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab
+//! goes through the sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow
+//! key moves it, Delete throws it away, and Insert makes a task. Esc ends what is going on, then it leads back to
+//! the overview.
 
 use crate::OfficeView;
 use crate::board::{BoardUse, Dropped, HandPlace, Pinned};
@@ -17,10 +18,9 @@ use crate::desk::{Grip, PlantPart, serve_neighbor};
 use crate::disk::disk;
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{
-    Arrangement, CalendarSheet, ChangeId, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength,
-};
+use crate::model::{CalendarSheet, ChangeId, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength};
 use crate::paint::{aspect, gait, in_picture};
+use crate::placing::put_back;
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::room::Thing;
@@ -31,6 +31,7 @@ use filemar_ui_base::anim;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_cx::ViewMut;
+use filemar_view::view_host::ViewHost;
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
 use filemar_view::view_roles::{KeyUse, ViewKeys};
 use gpui::space::Ray;
@@ -99,18 +100,23 @@ impl ViewMouse for OfficeView {
         match self.pointer.moved(at, area, now) {
             Motion::Over => {
                 self.viewer.turn_head(in_picture(at, area));
-                self.stroke_leaf(before, at, area);
+                if !self.is_placing() {
+                    self.stroke_leaf(before, at, area);
+                }
             }
             Motion::DragBegins(from) => {
                 self.unrest.stir(now);
-                if let Some(sight) = self.sight(from, area) {
+                let sight = self.sight(from, area);
+                if self.is_placing() {
+                    if let Some((sight, thing)) = sight.and_then(|sight| Some((sight, self.furnishing_at(sight)?))) {
+                        self.turning = None;
+                        self.desk.grab(thing, sight);
+                    }
+                } else if let Some(sight) = sight {
                     match self.room.thing_at(sight) {
                         Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight, cx),
                         Some(Thing::Standing(Furnishing::StickyPad)) => {
                             _ = self.board.grab(&Pinned::StickyPad, sight, cx);
-                        }
-                        Some(Thing::Standing(thing @ (Furnishing::Cup | Furnishing::Water | Furnishing::Glasses))) => {
-                            self.desk.grab(thing, sight)
                         }
                         Some(Thing::Standing(Furnishing::Timer)) => {
                             self.grip = Grip::at(sight, self.desk.placement(Furnishing::Timer), cx);
@@ -144,8 +150,8 @@ impl ViewMouse for OfficeView {
             let click = self.pointer.release();
             if self.grip.take().is_some() {
                 // The timer stays as it was turned.
-            } else if let Some(places) = self.desk.put_down() {
-                keep_places(vcx, places, cx);
+            } else if self.put_down(vcx, cx) {
+                // It stands where there is room for it.
             } else if self.board.is_carrying() {
                 let at = V2::from_point(e.position);
                 self.carry(at, area);
@@ -158,13 +164,17 @@ impl ViewMouse for OfficeView {
         false
     }
 
-    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, _: &mut App) -> bool {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollEvent, cx: &mut App) -> bool {
         let notches = match e.delta {
             ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH,
             ScrollDelta::Pixels(d) => f32::from(d.y) / PIXELS_PER_NOTCH,
         };
         let area = vcx.core.viewport().body();
         if let Some(sight) = self.sight(V2::from_point(e.position), area) {
+            if self.is_placing() && self.turn_by_wheel(vcx, sight, notches, cx) {
+                vcx.notify();
+                return false;
+            }
             self.viewer.walk(sight.direction, notches, aspect(area), gait(self.motion));
             vcx.notify();
         }
@@ -187,7 +197,10 @@ impl ViewKeys for OfficeView {
             return KeyUse::Unused;
         }
         let used = match KeyboardShortcut::of(&e.keystroke) {
-            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
+            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => {
+                history_key(vcx.host(), shortcut, window, cx)
+            }
+            shortcut if self.is_placing() => shortcut.is_some_and(|shortcut| self.placing_key(vcx, shortcut, cx)),
             Some(shortcut) if self.chosen_key(vcx, shortcut, cx) => true,
             _ if self.viewer.stand() == Stand::Near(Furnishing::Timer) && timer_key(e, cx) => true,
             _ => self.typed(e, cx) || self.plain_key(vcx, e, cx),
@@ -203,7 +216,12 @@ impl ViewKeys for OfficeView {
 
 /// Ctrl+Z takes back what was done to the office, Ctrl+Y and Ctrl+Shift+Z do it again. The keys are the office's also
 /// when there is nothing to take back: the file operations they belong to elsewhere are not to be seen here.
-pub(crate) fn history_key(shortcut: KeyboardShortcut, window: &mut Window, cx: &mut App) -> bool {
+pub(crate) fn history_key(
+    host: &'static dyn ViewHost,
+    shortcut: KeyboardShortcut,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
     let Modifiers { ctrl: true, alt: false, shift } = shortcut.modifiers else { return false };
     let stepped = match (shortcut.key, shift) {
         (Key::Z, false) => keeper(cx).undo(cx),
@@ -212,6 +230,7 @@ pub(crate) fn history_key(shortcut: KeyboardShortcut, window: &mut Window, cx: &
     };
     match stepped {
         Some(Stepped::Renaming(renaming)) => disk(cx).rename(renaming, window, cx),
+        Some(Stepped::Moved(thing, place)) => put_back(host, thing, place, cx),
         Some(Stepped::Office) | None => {}
     }
     true
@@ -271,6 +290,8 @@ pub(crate) enum Use {
     Timer,
     /// Answers what the radio calls for.
     Radio,
+    /// Begins placing the things.
+    PlaceThings,
     /// Takes a sip of water.
     Drink,
     /// Takes a sip of coffee, or pours a new one.
@@ -296,6 +317,8 @@ impl Use {
             Use::Today | Use::FetchBack => Some(Sound::Paper),
             Use::Board(board_use) => board_use.sound(),
             Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
+            // The tape is heard however it is moved.
+            Use::PlaceThings => None,
         }
     }
 }
@@ -354,6 +377,7 @@ impl OfficeView {
     fn use_of_furnishing(&self, furnishing: Furnishing, cx: &App) -> Option<Use> {
         match furnishing {
             Furnishing::DeskLamp => Some(Use::DeskLamp),
+            Furnishing::TapeMeasure => Some(Use::PlaceThings),
             Furnishing::Water => Some(Use::Drink),
             Furnishing::Cup => Some(Use::SipCoffee),
             Furnishing::Glasses => Some(Use::Go(Stand::Reading)),
@@ -399,11 +423,20 @@ impl OfficeView {
             return;
         }
         if clicks == Clicks::Two
-            && let Some(stand) = self.clicked.take().and_then(|thing| thing.close_stand())
+            && let Some(clicked) = self.clicked.take()
+            && let Some(stand) = clicked.close_stand()
         {
+            if clicked == Thing::Standing(Furnishing::TapeMeasure) {
+                // The user only wants to see it: the first click is taken back.
+                self.switch_placing(cx);
+            }
             return self.viewer.go(stand);
         }
         self.clicked = self.room.thing_at(sight);
+        if self.is_placing() {
+            self.free_click = None;
+            return self.click_placing(sight, cx);
+        }
         let found = self.use_along(sight, cx);
         let is_free = !matches!(found, Some(Use::Board(_)));
         self.free_click = if is_free { self.board.free_place(sight) } else { None };
@@ -429,6 +462,7 @@ impl OfficeView {
             },
             Use::Timer => clockwork::press_timer(cx),
             Use::Radio => clockwork::silence(cx),
+            Use::PlaceThings => self.switch_placing(cx),
             Use::Drink => clockwork::drink(cx),
             Use::SipCoffee => clockwork::sip_coffee(cx),
             Use::Today => self.board.show_today(),
@@ -589,23 +623,10 @@ impl OfficeView {
                 clockwork::play(Sound::Crumple, cx);
             }
             (_, true) => {
-                let Some(turn) = turn_of(key) else { return false };
+                let Some(turn) = Turn::of(key) else { return false };
                 match self.chosen.clone() {
                     None => return false,
                     Some(Stop::Board(stop)) => return self.board.nudge(&stop, turn, cx),
-                    Some(Stop::Thing(Thing::Standing(
-                        thing @ (Furnishing::Cup | Furnishing::Water | Furnishing::Glasses),
-                    ))) => {
-                        const STEP: f32 = 0.03;
-                        let (right, near) = match turn {
-                            Turn::Left => (-STEP, 0.0),
-                            Turn::Right => (STEP, 0.0),
-                            Turn::Up => (0.0, -STEP),
-                            Turn::Down => (0.0, STEP),
-                        };
-                        let places = self.desk.shift(thing, right, near);
-                        keep_places(vcx, places, cx);
-                    }
                     Some(Stop::Thing(_)) => return false,
                 }
             }
@@ -622,7 +643,7 @@ impl OfficeView {
             clockwork::play(Sound::Paper, cx);
             return true;
         }
-        if let Some(turn) = turn_of(key) {
+        if let Some(turn) = Turn::of(key) {
             self.viewer.turn(turn);
             return true;
         }
@@ -653,21 +674,6 @@ impl OfficeView {
         }
         true
     }
-}
-
-/// Where an arrow key points.
-fn turn_of(key: Key) -> Option<Turn> {
-    match key {
-        Key::ArrowLeft => Some(Turn::Left),
-        Key::ArrowRight => Some(Turn::Right),
-        Key::ArrowUp => Some(Turn::Up),
-        Key::ArrowDown => Some(Turn::Down),
-        _ => None,
-    }
-}
-
-fn keep_places(vcx: &mut ViewMut<'_>, places: Arrangement, cx: &mut App) {
-    change_prefs(vcx, cx, |prefs| prefs.desk = places);
 }
 
 fn change_prefs(vcx: &mut ViewMut<'_>, cx: &mut App, mut f: impl FnMut(&mut OfficePrefs)) {

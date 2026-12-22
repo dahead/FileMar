@@ -75,15 +75,21 @@ impl ViewPaint for OfficeView {
             let place = editor.pinned(cx).and_then(|pinned| self.board.place_of(&pinned));
             editor.held(camera, area, place)
         });
+        // While things are placed, nothing on them can be used.
+        let is_placing = self.is_placing();
         let hung = self.board.hang(window.scale_factor(), held, cx);
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
-        let mut view =
-            space_view(space, camera).pace(pace).size_full().sheet(screen, self.computer.element(suggestions, cx));
-        let reach = if self.viewer.stand() == Stand::Near(Furnishing::Timer) { Reach::Close } else { Reach::Far };
+        let on_screen = match is_placing {
+            true => self.computer.resting_element(suggestions),
+            false => self.computer.element(suggestions, cx),
+        };
+        let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);
+        let is_close = self.viewer.stand() == Stand::Near(Furnishing::Timer) && !is_placing;
+        let reach = if is_close { Reach::Close } else { Reach::Far };
         for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
         }
@@ -210,6 +216,9 @@ impl OfficeView {
             return Some(CursorStyle::ClosedHand);
         }
         let sight = self.sight(self.pointer.at()?, area)?;
+        if self.is_placing() {
+            return self.placing_cursor(sight);
+        }
         self.use_along(sight, cx).map(|_| CursorStyle::PointingHand)
     }
 }

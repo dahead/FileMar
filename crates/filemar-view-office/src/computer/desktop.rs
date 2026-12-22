@@ -167,7 +167,9 @@ impl Desktop {
                 clockwork::work_on(cx);
                 true
             }
-            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => history_key(shortcut, window, cx),
+            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => {
+                history_key(self.host, shortcut, window, cx)
+            }
             _ => match self.page {
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),
                 Page::Suggestions | Page::Settings => false,

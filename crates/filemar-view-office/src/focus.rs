@@ -18,7 +18,7 @@ pub(crate) enum Stop {
 }
 
 /// The things of the room in the order the keyboard goes through them, after what hangs on the board.
-const THINGS: [Thing; 18] = [
+const THINGS: [Thing; 19] = [
     Thing::Standing(Furnishing::StickyPad),
     Thing::Standing(Furnishing::Pinboard),
     Thing::Standing(Furnishing::Water),
@@ -33,6 +33,7 @@ const THINGS: [Thing; 18] = [
     Thing::Standing(Furnishing::Monitor),
     Thing::Standing(Furnishing::Keyboard),
     Thing::Standing(Furnishing::Mouse),
+    Thing::Standing(Furnishing::TapeMeasure),
     Thing::Standing(Furnishing::Tower),
     Thing::Standing(Furnishing::Basket),
     Thing::Window,
@@ -53,6 +54,9 @@ impl Stop {
 
 impl OfficeView {
     fn stops(&self, cx: &App) -> Vec<Stop> {
+        if self.is_placing() {
+            return Furnishing::ALL.into_iter().map(|thing| Stop::Thing(Thing::Standing(thing))).collect();
+        }
         let things = THINGS.into_iter().filter(|thing| match thing {
             // They are on the user's nose.
             Thing::Standing(Furnishing::Glasses) => self.viewer.stand() != Stand::Reading,
@@ -102,6 +106,8 @@ impl OfficeView {
 
     fn points_of(&self, stop: &Stop) -> Vec<Vec3> {
         match stop {
+            // All of it moves together.
+            Stop::Thing(Thing::Standing(thing)) if self.is_placing() => self.room.points_of(*thing),
             Stop::Thing(thing) => self.room.points(thing),
             Stop::Board(on_board) => match (self.board.printed_corners(on_board), on_board) {
                 (Some(corners), _) => corners.to_vec(),
@@ -111,20 +117,31 @@ impl OfficeView {
         }
     }
 
-    /// Frames the chosen one in `color`, as it is seen in the picture in `area`.
+    /// Frames the chosen one in `color`, as it is seen in the picture in `area`, and while things are placed also the
+    /// one in the hand or under the pointer.
     pub(crate) fn frame_chosen(&self, area: Rect, color: Rgba, window: &mut Window) {
+        let under_pointer = || self.furnishing_at(self.sight(self.pointer.at()?, area)?);
+        let touched = self.is_placing().then(|| self.desk.held().or_else(under_pointer)).flatten();
+        let touched = touched.map(|thing| Stop::Thing(Thing::Standing(thing)));
+        let chosen = self.chosen.as_ref().filter(|chosen| touched.as_ref() != Some(chosen));
+        for stop in chosen.into_iter().chain(&touched) {
+            self.frame(stop, area, color, window);
+        }
+    }
+
+    fn frame(&self, stop: &Stop, area: Rect, color: Rgba, window: &mut Window) {
         const GAP: f32 = 5.0;
         const WIDTH: f32 = 3.0;
         const EDGE: f32 = 1.5;
         const RADIUS: f32 = 6.0;
         /// Around the frame, so that it is seen on a ground of its own color.
         const EDGE_COLOR: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 0.85 };
-        let (Some(chosen), Some(camera)) = (&self.chosen, self.viewer.camera()) else { return };
+        let Some(camera) = self.viewer.camera() else { return };
         let in_window = |point: Vec3| {
             let at = camera.seen_at(point, aspect(area))?;
             Some(area.center() + v2(at.x * area.width(), -at.y * area.height()) * 0.5)
         };
-        let seen = self.points_of(chosen).into_iter().filter_map(in_window);
+        let seen = self.points_of(stop).into_iter().filter_map(in_window);
         let around = seen.fold(None, |around: Option<(V2, V2)>, at| {
             let (low, high) = around.unwrap_or((at, at));
             Some((v2(low.x.min(at.x), low.y.min(at.y)), v2(high.x.max(at.x), high.y.max(at.y))))

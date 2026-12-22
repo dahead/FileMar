@@ -28,6 +28,10 @@ pub enum Sound {
     Sip,
     /// A sheet is crumpled and falls into a basket.
     Crumple,
+    /// The steel tape of a tape measure is pulled out.
+    TapeOut,
+    /// It snaps back into its case.
+    TapeBack,
 }
 
 /// When something is heard, in seconds.
@@ -238,6 +242,20 @@ impl Sound {
                 Part::noise(0.62, 0.09, (180.0, 1100.0), 0.14),
                 Part::tone(0.62, 0.1, 118.0, 0.12),
                 Part::rustle(0.63, 0.12, (1000.0, 5000.0), 0.05),
+            ],
+            Sound::TapeOut => vec![
+                Part::breath(0.0, 0.42, (1800.0, 6500.0), 0.07),
+                Part::rustle(0.0, 0.4, (2500.0, 9000.0), 0.08),
+                // The slide locks it.
+                Part::noise(0.44, 0.02, (900.0, 5000.0), 0.18),
+                Part::tone(0.44, 0.04, 520.0, 0.09),
+            ],
+            Sound::TapeBack => vec![
+                Part::breath(0.0, 0.2, (2200.0, 9000.0), 0.12),
+                // The hook hits the case.
+                Part::noise(0.155, 0.03, (700.0, 6000.0), 0.24),
+                Part::tone(0.155, 0.07, 1450.0, 0.07),
+                Part::tone(0.155, 0.09, 310.0, 0.13),
             ],
         }
     }

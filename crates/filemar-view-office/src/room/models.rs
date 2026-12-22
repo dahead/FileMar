@@ -44,6 +44,8 @@ pub(super) struct Models {
     keyboard: Vec<Object>,
     mouse: Vec<Object>,
     tower: Vec<Object>,
+    /// Its case; tape and label are made where they change.
+    tape_measure: Vec<Object>,
     radio: Vec<Object>,
     timer_lower: Vec<Object>,
     timer_upper: Vec<Object>,
@@ -88,6 +90,7 @@ impl Models {
                 monitor: around(include_bytes!("../../models/monitor.glb"), Furnishing::Monitor),
                 keyboard: around(include_bytes!("../../models/keyboard.glb"), Furnishing::Keyboard),
                 mouse: around(include_bytes!("../../models/mouse.glb"), Furnishing::Mouse),
+                tape_measure: read(include_bytes!("../../models/tape_measure.glb")),
                 tower: around(include_bytes!("../../models/tower.glb"), Furnishing::Tower),
                 radio: around(include_bytes!("../../models/radio.glb"), Furnishing::Radio),
                 timer_lower: read(include_bytes!("../../models/timer_lower.glb")),
@@ -127,6 +130,7 @@ impl Models {
             (&self.radio, Furnishing::Radio),
             (&self.desk_lamp, Furnishing::DeskLamp),
             (&self.plant_pot, Furnishing::Plant),
+            (&self.tape_measure, Furnishing::TapeMeasure),
             (&self.tower, Furnishing::Tower),
             (&self.basket, Furnishing::Basket),
             (&self.pinboard, Furnishing::Pinboard),
@@ -176,6 +180,7 @@ impl Models {
         show(&desk.glass(), Thing::Standing(Furnishing::Water));
         show(desk.steam().as_slice(), Thing::Standing(Furnishing::Cup));
         show(&desk.sticky_pad(), Thing::Standing(Furnishing::StickyPad));
+        show(&desk.tape(), Thing::Standing(Furnishing::TapeMeasure));
         show(&[desk.card()], Thing::TimerCard);
         show(&[desk.display()], Thing::Standing(Furnishing::Radio));
         show(&[desk.calendar_leaf()], Thing::Standing(Furnishing::TearCalendar));

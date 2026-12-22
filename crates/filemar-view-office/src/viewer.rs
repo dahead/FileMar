@@ -4,6 +4,7 @@
 use crate::desk::placement;
 use crate::model::{Arrangement, Base, Furnishing};
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
+use filemar_core::keys::Key;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::Camera;
 use gpui::space::glam::{Affine3A, Vec2, Vec3};
@@ -35,6 +36,19 @@ pub(crate) enum Turn {
     Right,
     Up,
     Down,
+}
+
+impl Turn {
+    /// Where an arrow key points.
+    pub(crate) fn of(key: Key) -> Option<Turn> {
+        match key {
+            Key::ArrowLeft => Some(Turn::Left),
+            Key::ArrowRight => Some(Turn::Right),
+            Key::ArrowUp => Some(Turn::Up),
+            Key::ArrowDown => Some(Turn::Down),
+            _ => None,
+        }
+    }
 }
 
 /// A place in the room with something to look at.
@@ -191,6 +205,7 @@ impl CloseUp {
             Furnishing::Cup => (0.045, 0.36, UPRIGHT),
             Furnishing::Water => (0.055, 0.36, UPRIGHT),
             Furnishing::Glasses => (0.02, 0.42, FLAT),
+            Furnishing::TapeMeasure => (0.03, 0.3, UPRIGHT),
             Furnishing::Tower => (0.22, 1.0, UPRIGHT),
             Furnishing::Basket => (0.16, 0.85, UPRIGHT),
             Furnishing::Pinboard => (0.0, 1.5, 0.0),
