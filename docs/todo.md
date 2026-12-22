@@ -140,15 +140,15 @@ what is up today, what is planned for the next days.
 - **Pomodoro timer** (decided on 2026-12-22): one timer for everything, in place of the mockup's analog stopwatch: a
   kitchen timer on the desk in the shape of a red tomato with green leaves and a stalk. A seam runs around its middle,
   above it a scale of minutes, below it a small triangle that marks the time. It is always ready: a click starts it
-  with the time and mode set last. A double click brings it close to the user, filling the view, to be set: as on a
-  real one, the upper half is turned with the mouse (by dragging) or the keyboard until the wanted minutes stand over
-  the triangle. Running, it turns back to 0 and rings. It follows the Pomodoro technique: decide on a task, set 25
-  minutes, work until it rings, take a short break of 5 minutes; after four rounds a long break of 15 to 30 minutes.
-  All these times can be changed. It tracks a project's time or serves simply as a break timer without a project.
-  Breaks do not count as project time.
+  with the time and mode set last. It always runs to a set end. A small object next to it on the desk, not a double
+  click, brings it close to the user, filling the view, to be set: as on a real one, the upper half is turned with the
+  mouse (by dragging) or the keyboard until the wanted minutes stand over the triangle. Running, it turns back to 0
+  and rings. It follows the Pomodoro technique: decide on a task, set 25 minutes, work until it rings, take a short
+  break of 5 minutes; after four rounds a long break of 15 to 30 minutes. All these times can be changed. It tracks a
+  project's time or serves simply as a break timer without a project. Breaks do not count as project time.
 - **Glass of water** (decided on 2026-12-22): stands on the desk full of water and reminds the user to drink. Each
-  click takes a sip, about ten empty it, as with the coffee. After an hour (a setting) it wobbles as a reminder to
-  drink.
+  click takes a sip, about ten empty it, and a click on the empty glass fills it again, as with the coffee. After an
+  hour (a setting) it wobbles as a reminder to drink.
 - **Undo** (decided on 2026-12-22): Ctrl+Z in the office takes back everything done to sheets, notes and projects
   (create, change, move, throw away, clip on or remove files, correct times) and renaming on the PC. Really deleting a
   file cannot be undone, hence the warning button.
@@ -183,9 +183,7 @@ Open, to be settled before building:
 - Where the 3D models come from, and what maynard needs for the scene (perspective, light, shadows, usable text and
   controls on tilted surfaces).
 - The build plan in phases.
-- Pomodoro timer: whether one of its modes runs without a set end, as the stopwatch did, and how a double click is told
-  from the click that starts or interrupts the time.
-- Glass of water: how it is filled again (proposed: like the coffee, by a click on the empty glass).
+- Pomodoro timer: what the small object next to it is that opens its setting.
 
 ## 46. Bug: platformer view, dragging the character does not work
 
