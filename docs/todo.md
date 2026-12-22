@@ -369,7 +369,9 @@ also for the waste basket, the calendar and the pinboard.
 Wished for on 2026-12-22: all objects in the office can be placed, moved and turned, all in the same way. A button
 switches an editing mode for this on and off.
 
-- Open: where the button is. So far no buttons were to lie over the room.
+- Decided on 2026-12-22: the button is a new object on the desk, an everyday thing that suggests arranging a room.
+- Open: which object. Proposed: a tape measure, whose tape is pulled out while the mode is on and snaps back when it
+  is switched off.
 
 ## 73. Office: the calendar looks like a three-month wall calendar
 
