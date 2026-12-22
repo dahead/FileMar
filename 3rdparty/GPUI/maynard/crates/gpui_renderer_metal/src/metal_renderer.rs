@@ -817,6 +817,8 @@ impl MetalRenderer {
                 PrimitiveBatch::NativeViews(range) => {
                     self.draw_native_views(range, instance_bindings, &command_encoder)
                 }
+                // maynard: only the WGPU renderer draws spaces so far.
+                PrimitiveBatch::Spaces(_) => {}
                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
             }
         }

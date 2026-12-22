@@ -118,8 +118,12 @@ impl WgpuAtlas {
         )
     }
 
-    pub fn before_frame(&self) {
-        self.state.lock().backend.flush_uploads();
+    /// maynard: returns whether tiles changed, which can change pictures drawn earlier.
+    pub fn before_frame(&self) -> bool {
+        let backend = &mut self.state.lock().backend;
+        let has_uploads = !backend.pending_uploads.is_empty();
+        backend.flush_uploads();
+        has_uploads
     }
 
     pub fn take_dropped_textures(&self) -> bool {

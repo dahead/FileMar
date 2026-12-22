@@ -1,0 +1,26 @@
+[package]
+name = "gpui_gltf"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+description = "Reads 3D models from binary glTF files (.glb) into the objects of GPUI's spaces; no platform code."
+
+[lib]
+path = "src/gpui_gltf.rs"
+
+[dependencies]
+gltf = { version = "1.4.1", default-features = false, features = ["extensions", "KHR_texture_transform", "names", "utils"] }
+gpui.workspace = true
+image = { workspace = true, features = ["jpeg", "png"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+env_logger.workspace = true
+gpui_focus.workspace = true
+gpui_platform = { workspace = true, features = ["wayland", "x11"] }
+gpui_scroll_area.workspace = true
+gpui_text_input = { path = "../gpui_text_input" }
+
+[lints]
+workspace = true

@@ -5,6 +5,7 @@ members = [
     "crates/gpui",
     "crates/gpui_color_dialog",
     "crates/gpui_focus",
+    "crates/gpui_gltf",
     "crates/gpui_macros",
     "crates/gpui_platform",
     "crates/gpui_platform_apple",
@@ -105,6 +106,7 @@ heck = "0.5"
 http = "1.1"
 http-body = "1.0"
 icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
+glam = { version = "0.34.3", features = ["bytemuck"] }
 image = { version = "0.25.10", default-features = false }
 inventory = "0.3.19"
 itertools = "0.14.0"

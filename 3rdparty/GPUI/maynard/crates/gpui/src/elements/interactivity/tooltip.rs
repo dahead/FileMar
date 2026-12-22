@@ -247,24 +247,29 @@ fn handle_tooltip_mouse_move(
                 let weak_active_tooltip = Rc::downgrade(active_tooltip);
                 let build_tooltip = build_tooltip.clone();
                 let check_is_hovered_during_prepaint = check_is_hovered_during_prepaint.clone();
+                let sheet = window.sheet();
                 async move |cx| {
                     cx.background_executor().timer(show_delay).await;
                     let Some(active_tooltip) = weak_active_tooltip.upgrade() else {
                         return;
                     };
                     cx.update(|window, cx| {
-                        if !check_is_hovered_during_prepaint(window) {
-                            active_tooltip.borrow_mut().take();
-                            return;
-                        }
-                        show_tooltip(
-                            &active_tooltip,
-                            &build_tooltip,
-                            &check_is_hovered_during_prepaint,
-                            None,
-                            window,
-                            cx,
-                        );
+                        // maynard: the viewer may have moved since, and the sheet with the element.
+                        let sheet = sheet.and_then(|sheet| window.sheet_as_rendered(&sheet));
+                        window.with_sheet(sheet, |window| {
+                            if !check_is_hovered_during_prepaint(window) {
+                                active_tooltip.borrow_mut().take();
+                                return;
+                            }
+                            show_tooltip(
+                                &active_tooltip,
+                                &build_tooltip,
+                                &check_is_hovered_during_prepaint,
+                                None,
+                                window,
+                                cx,
+                            );
+                        });
                     })
                     .ok();
                 }

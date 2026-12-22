@@ -1,0 +1,439 @@
+// maynard: draws a three-dimensional space (gpui::space), just like the WGPU renderer's shaders of
+// the same names. Lengths are in meters. Colors are linear until `on_screen` turns them into what
+// the window shows.
+
+static const float PI = 3.14159265;
+static const uint MAX_PANELS = 4;
+
+struct Panel {
+    float4 center;
+    float4 half_width;
+    float4 half_height;
+    float4 light;
+};
+
+// `FrameValues` in gpui::space.
+cbuffer Frame : register(b0) {
+    // Space to picture, with the depth being near / distance.
+    float4x4 frame_picture;
+    float4x4 frame_view;
+    // Space to the sun's view of it.
+    float4x4 frame_sun_view;
+    // w: exposure.
+    float4 frame_eye;
+    // Half the picture's size at a distance of 1, then the picture's size in pixels.
+    float4 frame_lens;
+    // Direction to the sun; w: tangent of its radius, negative without a sun.
+    float4 frame_sun;
+    float4 frame_sun_light;
+    // Width, height and depth of the sun's view; w: pixels of the shadow map along a side.
+    float4 frame_sun_size;
+    float4 frame_above;
+    float4 frame_around;
+    float4 frame_below;
+    // x: near distance, y: number of panels.
+    float4 frame_limits;
+    Panel frame_panels[MAX_PANELS];
+};
+
+// `ObjectValues` in gpui::space.
+cbuffer Object : register(b1) {
+    float4x4 object_placement;
+    // Columns that turn directions a surface faces.
+    float4 object_facing[3];
+    // Columns of the textures' placements, x and y each; the offsets are in the last one.
+    float4 object_picture_axes;
+    float4 object_relief_axes;
+    float4 object_texture_offsets;
+    // w: depth of the relief.
+    float4 object_color;
+    // Roughness, metalness, strength and roughness of the coat.
+    float4 object_surface;
+    // w: 1 if the picture ends at the texture coordinates 0 and 1 instead of repeating.
+    float4 object_glow;
+};
+
+Texture2D<float4> picture_map : register(t0);
+Texture2D<float4> relief_map : register(t1);
+Texture2D<float> shadow_map : register(t2);
+Texture2D<float> openness_map : register(t3);
+Texture2D<float> depth_map : register(t4);
+Texture2D<float> raw_openness_map : register(t5);
+
+SamplerState surface_sampler : register(s0);
+SamplerComparisonState shadow_sampler : register(s1);
+
+int2 size_of(Texture2D<float> map) {
+    uint width, height;
+    map.GetDimensions(width, height);
+    return int2(width, height);
+}
+
+// --- depth only: the sun's view and the camera's --- //
+
+float4 space_shadow_map_vertex(float3 position : POSITION) : SV_Position {
+    return mul(frame_sun_view, mul(object_placement, float4(position, 1.0)));
+}
+
+// `precise`, so that `space_surface_vertex` gives the same depth to the bit.
+void space_depth_vertex(float3 position : POSITION, out precise float4 seen : SV_Position) {
+    precise float4 place = mul(object_placement, float4(position, 1.0));
+    seen = mul(frame_picture, place);
+}
+
+// --- openness: how much of the light from everywhere reaches a place --- //
+//
+// It changes slowly, so it is found for a picture half as wide and high.
+
+static const float OPENNESS_RADIUS = 0.30;
+static const int OPENNESS_SAMPLES = 16;
+static const float OPENNESS_TURNS = 7.0;
+
+float4 space_whole_picture_vertex(uint index : SV_VertexID) : SV_Position {
+    float2 corner = float2((index << 1) & 2, index & 2);
+    return float4(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+
+float distance_at(int2 pixel) {
+    int2 last = size_of(depth_map) - 1;
+    float depth = depth_map.Load(int3(clamp(pixel, int2(0, 0), last), 0));
+    return frame_limits.x / max(depth, 1e-6);
+}
+
+float3 seen_place(int2 pixel) {
+    float distance = distance_at(pixel);
+    float2 at = (float2(pixel) + 0.5) / float2(size_of(depth_map)) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    return float3(at * frame_lens.xy * distance, -distance);
+}
+
+// The smaller step of the two, so that it does not cross the edge of an object.
+float3 smaller_step(float3 a, float3 b) {
+    return abs(a.z) < abs(b.z) ? a : b;
+}
+
+float space_openness_fragment(float4 position : SV_Position) : SV_Target {
+    int2 pixel = int2(position.xy);
+    if (depth_map.Load(int3(pixel, 0)) <= 0.0) {
+        return 1.0;
+    }
+    float3 place = seen_place(pixel);
+    float3 right = smaller_step(seen_place(pixel + int2(1, 0)) - place, place - seen_place(pixel - int2(1, 0)));
+    float3 up = smaller_step(seen_place(pixel - int2(0, 1)) - place, place - seen_place(pixel + int2(0, 1)));
+    float3 facing = normalize(cross(right, up));
+
+    float height = float(size_of(depth_map).y);
+    float reach = min(OPENNESS_RADIUS / (-place.z * frame_lens.y) * 0.5 * height, 0.25 * height);
+    // Sixteen starting angles in blocks of 4 x 4 pixels, which the blur averages again.
+    float turn = float((((pixel.x ^ pixel.y) & 3) << 2) | (pixel.y & 3)) / 16.0;
+    float radius_squared = OPENNESS_RADIUS * OPENNESS_RADIUS;
+    float hidden = 0.0;
+    [loop]
+    for (int i = 0; i < OPENNESS_SAMPLES; i++) {
+        float along = (float(i) + 0.5 + 0.5 * (turn - 0.5)) / float(OPENNESS_SAMPLES);
+        float angle = (along * OPENNESS_TURNS + turn) * 2.0 * PI;
+        float2 offset = float2(cos(angle), sin(angle)) * max(along * reach, 1.5);
+        float3 to_sample = seen_place(pixel + int2(round(offset))) - place;
+        float distance_squared = dot(to_sample, to_sample);
+        float rise = dot(to_sample, facing) - 0.0015 * -place.z;
+        float nearness = max(radius_squared - distance_squared, 0.0) / radius_squared;
+        hidden += nearness * nearness * nearness * max(rise, 0.0) / (distance_squared + 0.0004) * OPENNESS_RADIUS;
+    }
+    return saturate(1.0 - 1.1 * hidden / float(OPENNESS_SAMPLES));
+}
+
+float space_smooth_openness_fragment(float4 position : SV_Position) : SV_Target {
+    int2 pixel = int2(position.xy);
+    int2 last = size_of(depth_map) - 1;
+    float distance = distance_at(pixel);
+    float sum = 0.0;
+    float weights = 0.0;
+    for (int y = -2; y < 2; y++) {
+        for (int x = -2; x < 2; x++) {
+            int2 at = clamp(pixel + int2(x, y), int2(0, 0), last);
+            float weight = max(1.0 - abs(distance_at(at) - distance) / (0.02 * distance), 0.001);
+            sum += weight * raw_openness_map.Load(int3(at, 0));
+            weights += weight;
+        }
+    }
+    return sum / weights;
+}
+
+// The openness at a pixel of the whole picture, from the four nearest ones of the half as large
+// one, leaving out those that belong to something nearer or farther.
+float openness_at(float4 position) {
+    int2 size = size_of(openness_map);
+    float2 at = position.xy / frame_lens.zw * float2(size) - 0.5;
+    float2 first = floor(at);
+    float2 part = at - first;
+    float distance = frame_limits.x / position.z;
+    float sum = 0.0;
+    float weights = 0.0;
+    for (int i = 0; i < 4; i++) {
+        int2 corner = int2(i & 1, i >> 1);
+        int2 pixel = clamp(int2(first) + corner, int2(0, 0), size - 1);
+        float2 near = lerp(1.0 - part, part, float2(corner));
+        float alike = max(1.0 - abs(distance_at(pixel) - distance) / (0.03 * distance), 0.001);
+        float weight = (near.x * near.y + 0.01) * alike;
+        sum += weight * openness_map.Load(int3(pixel, 0));
+        weights += weight;
+    }
+    return sum / weights;
+}
+
+// --- surfaces --- //
+
+struct Corner {
+    precise float4 position : SV_Position;
+    // Centroid, so that at an object's rim nothing is taken from beyond it.
+    centroid float3 place : PLACE;
+    centroid float3 facing : FACING;
+    centroid float2 uv : TEXCOORD0;
+};
+
+Corner space_surface_vertex(float3 position : POSITION, float3 facing : NORMAL, float2 uv : TEXCOORD0) {
+    Corner corner;
+    precise float4 place = mul(object_placement, float4(position, 1.0));
+    corner.position = mul(frame_picture, place);
+    corner.place = place.xyz;
+    corner.facing = object_facing[0].xyz * facing.x + object_facing[1].xyz * facing.y + object_facing[2].xyz * facing.z;
+    corner.uv = uv;
+    return corner;
+}
+
+float2 on_texture(float2 uv, float4 axes, float2 offset) {
+    return axes.xy * uv.x + axes.zw * uv.y + offset;
+}
+
+// Points spread evenly over a disk.
+float2 on_disk(int index, int count, float turn) {
+    float angle = float(index) * 2.39996323 + turn;
+    return sqrt((float(index) + 0.5) / float(count)) * float2(cos(angle), sin(angle));
+}
+
+static const int BLOCKER_SAMPLES = 16;
+static const int SHADOW_SAMPLES = 20;
+// How far a shadow's soft edge may reach.
+static const float MAX_SOFTNESS = 0.08;
+
+// How much of the sun is visible from `place`, 0 to 1. The farther away what covers it, the softer
+// is the shadow's edge.
+float sun_visibility(float3 place, float3 facing, float noise) {
+    float texel = max(frame_sun_size.x, frame_sun_size.y) / frame_sun_size.w;
+    float slope = 1.0 - saturate(dot(facing, frame_sun.xyz));
+    float3 lifted = place + facing * texel * (1.0 + 2.5 * slope);
+    float3 seen = mul(frame_sun_view, float4(lifted, 1.0)).xyz;
+    float2 at = seen.xy * float2(0.5, -0.5) + 0.5;
+    float2 per_meter = 1.0 / frame_sun_size.xy;
+    float turn = noise * 2.0 * PI;
+    float search = min(MAX_SOFTNESS, frame_sun.w * seen.z * frame_sun_size.z) + texel;
+    int last = int(frame_sun_size.w) - 1;
+
+    float blockers = 0.0;
+    float blocker_depth = 0.0;
+    [loop]
+    for (int i = 0; i < BLOCKER_SAMPLES; i++) {
+        float2 offset = on_disk(i, BLOCKER_SAMPLES, turn) * search;
+        int2 pixel = int2((at + offset * per_meter) * frame_sun_size.w);
+        float depth = shadow_map.Load(int3(clamp(pixel, int2(0, 0), int2(last, last)), 0));
+        // A tilted surface must not cover itself.
+        float own = length(offset) * 0.6 / frame_sun_size.z;
+        if (depth < seen.z - own - 0.5 * texel / frame_sun_size.z) {
+            blockers += 1.0;
+            blocker_depth += depth;
+        }
+    }
+    if (blockers == 0.0) {
+        return 1.0;
+    }
+    float gap = (seen.z - blocker_depth / blockers) * frame_sun_size.z;
+    float softness = clamp(gap * frame_sun.w, 1.2 * texel, MAX_SOFTNESS);
+    float visible = 0.0;
+    [loop]
+    for (int j = 0; j < SHADOW_SAMPLES; j++) {
+        float2 offset = on_disk(j, SHADOW_SAMPLES, turn) * softness;
+        float bias = (0.3 * texel + length(offset) * 0.25 * slope) / frame_sun_size.z;
+        visible += shadow_map.SampleCmpLevelZero(shadow_sampler, at + offset * per_meter, seen.z - bias);
+    }
+    return visible / float(SHADOW_SAMPLES);
+}
+
+float3 mirrored_share(float3 f0, float cosine) {
+    return f0 + (1.0 - f0) * pow(saturate(1.0 - cosine), 5.0);
+}
+
+// The sun's highlight (GGX), as a factor of its light.
+float highlight(float3 facing, float3 to_eye, float3 to_sun, float roughness) {
+    float3 halfway = normalize(to_eye + to_sun);
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float n_h = saturate(dot(facing, halfway));
+    float n_v = max(dot(facing, to_eye), 1e-4);
+    float n_l = saturate(dot(facing, to_sun));
+    float d = (n_h * a2 - n_h) * n_h + 1.0;
+    float spread = a2 / (PI * d * d);
+    float masking = 0.5 / (n_l * sqrt(n_v * n_v * (1.0 - a2) + a2) + n_v * sqrt(n_l * n_l * (1.0 - a2) + a2) + 1e-5);
+    // The sun is no point: without a limit a mirror would show a spot of endless brightness.
+    return min(spread * masking * PI, 60.0) * n_l;
+}
+
+float3 diffuse_surroundings(float3 facing) {
+    float up = 0.5 + 0.5 * facing.y;
+    float above = up * up;
+    float below = (1.0 - up) * (1.0 - up);
+    return frame_above.rgb * above + frame_below.rgb * below + frame_around.rgb * (1.0 - above - below);
+}
+
+// The share of a panel's light that reaches a matte surface: the area it covers of what the surface
+// faces.
+float panel_share(Panel panel, float3 place, float3 facing) {
+    float3 w = panel.half_width.xyz;
+    float3 h = panel.half_height.xyz;
+    float3 middle = panel.center.xyz - place;
+    if (dot(middle, cross(w, h)) >= 0.0) {
+        return 0.0;
+    }
+    float3 corners[4] = {
+        normalize(middle - w - h), normalize(middle + w - h),
+        normalize(middle + w + h), normalize(middle - w + h)
+    };
+    float sum = 0.0;
+    [unroll]
+    for (int i = 0; i < 4; i++) {
+        float3 a = corners[i];
+        float3 b = corners[(i + 1) & 3];
+        float3 across = cross(a, b);
+        sum -= acos(clamp(dot(a, b), -0.9999, 0.9999)) * dot(across, facing) / max(length(across), 1e-5);
+    }
+    return max(sum / (2.0 * PI), 0.0);
+}
+
+// What a surface of this roughness mirrors when looked at along `direction`.
+float3 mirrored_surroundings(float3 place, float3 direction, float roughness) {
+    float blur = 0.25 + 0.75 * roughness;
+    float above = smoothstep(0.45 - blur, 0.45 + blur, direction.y);
+    float below = smoothstep(0.45 - blur, 0.45 + blur, -direction.y);
+    float3 light = lerp(lerp(frame_around.rgb, frame_above.rgb, above), frame_below.rgb, below);
+    [loop]
+    for (uint i = 0; i < uint(frame_limits.y); i++) {
+        Panel panel = frame_panels[i];
+        float3 w = panel.half_width.xyz;
+        float3 h = panel.half_height.xyz;
+        float3 front = cross(w, h);
+        float towards = dot(direction, front);
+        float distance = dot(panel.center.xyz - place, front) / min(towards, -1e-6);
+        if (towards < 0.0 && distance > 0.0) {
+            float3 hit = place + direction * distance - panel.center.xyz;
+            float2 at = abs(float2(dot(hit, w) / dot(w, w), dot(hit, h) / dot(h, h)));
+            float2 soft = 0.02 + roughness * roughness * distance * 1.6 / float2(length(w), length(h));
+            float2 cover = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, at);
+            light = lerp(light, panel.light.rgb, cover.x * cover.y);
+        }
+    }
+    return light;
+}
+
+// The part of mirrored surroundings that reaches the eye (Karis' fit of the split sum).
+float3 mirrored_part(float3 f0, float roughness, float cosine) {
+    float4 r = roughness * float4(-1.0, -0.0275, -0.572, 0.022) + float4(1.0, 0.0425, 1.04, -0.04);
+    float a = min(r.x * r.x, exp2(-9.28 * cosine)) * r.x + r.y;
+    return f0 * (-1.04 * a + r.z) + (1.04 * a + r.w);
+}
+
+static const float EDGE_ON = 0.2;
+
+// Bright colors keep their hue and fade towards white (Khronos' PBR Neutral), then sRGB.
+float3 on_screen(float3 light) {
+    float start = 0.8 - 0.04;
+    float lowest = min(light.r, min(light.g, light.b));
+    float offset = lowest < 0.08 ? lowest - 6.25 * lowest * lowest : 0.04;
+    float3 color = light - offset;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak >= start) {
+        float room = 1.0 - start;
+        float new_peak = 1.0 - room * room / (peak + room - start);
+        color *= new_peak / peak;
+        color = lerp(color, float3(new_peak, new_peak, new_peak), 1.0 - 1.0 / (0.15 * (peak - new_peak) + 1.0));
+    }
+    float3 high = 1.055 * pow(max(color, 0.0), 1.0 / 2.4) - 0.055;
+    return color < 0.0031308 ? color * 12.92 : high;
+}
+
+float4 space_surface_fragment(Corner corner, bool front : SV_IsFrontFace) : SV_Target {
+    float2 picture_uv = on_texture(corner.uv, object_picture_axes, object_texture_offsets.xy);
+    // Half a pixel within, so that nothing of the opposite edge is mixed in.
+    float2 picture_size;
+    picture_map.GetDimensions(picture_size.x, picture_size.y);
+    float2 picture_edge = 0.5 / picture_size;
+    float3 picture = picture_map.Sample(surface_sampler,
+        object_glow.w > 0.5 ? clamp(picture_uv, picture_edge, 1.0 - picture_edge) : picture_uv).rgb;
+    float2 relief_uv = on_texture(corner.uv, object_relief_axes, object_texture_offsets.zw);
+    float3 relief = relief_map.Sample(surface_sampler, relief_uv).xyz * 2.0 - 1.0;
+    float3 place_x = ddx(corner.place);
+    float3 place_y = ddy(corner.place);
+    float2 uv_x = ddx(relief_uv);
+    float2 uv_y = ddy(relief_uv);
+
+    float3 base_facing = normalize(corner.facing) * (front ? 1.0 : -1.0);
+    // The texture's directions on the surface, from how both change between pixels.
+    float3 across_x = cross(base_facing, place_x);
+    float3 across_y = cross(place_y, base_facing);
+    float3 tangent = across_y * uv_x.x + across_x * uv_y.x;
+    float3 bitangent = across_y * uv_x.y + across_x * uv_y.y;
+    float longest = max(dot(tangent, tangent), dot(bitangent, bitangent));
+    float scale = longest > 0.0 ? rsqrt(longest) : 0.0;
+    // Pictures run downwards, normal maps point their green upwards.
+    float2 bend = float2(relief.x, -relief.y) * object_color.w;
+    float3 facing = normalize(tangent * scale * bend.x + bitangent * scale * bend.y + base_facing * max(relief.z, 0.05));
+
+    // Curves smaller than a pixel spread highlights instead of flickering.
+    float3 turn_x = ddx(facing);
+    float3 turn_y = ddy(facing);
+    float curve = min(0.5 * (dot(turn_x, turn_x) + dot(turn_y, turn_y)), 0.18);
+    float roughness = sqrt(sqrt(saturate(pow(max(object_surface.x, 0.045), 4.0) + curve)));
+    float coat_roughness = sqrt(sqrt(saturate(pow(max(object_surface.w, 0.045), 4.0) + curve)));
+
+    float3 albedo = picture * object_color.rgb;
+    float metalness = object_surface.y;
+    float3 matte = albedo * (1.0 - metalness);
+    float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metalness);
+    float3 to_eye = normalize(frame_eye.xyz - corner.place);
+    // Seen edge-on, a surface mirrors only what lies right behind it, which is not known here. The
+    // guess would draw dark outlines, so it is held back.
+    float n_v = clamp(dot(facing, to_eye), EDGE_ON, 1.0);
+    float coat_n_v = clamp(dot(base_facing, to_eye), EDGE_ON, 1.0);
+
+    float openness = openness_at(corner.position);
+    // Light thrown back by the surface's own color brightens its corners.
+    float3 open = max(openness, openness * ((openness * (2.0404 * albedo - 0.3324)
+        + (-4.7951 * albedo + 0.6417)) * openness + (2.7552 * albedo + 0.6903)));
+    float mirror_open = saturate(pow(abs(n_v + openness), exp2(-16.0 * roughness - 1.0)) - 1.0 + openness);
+
+    float3 diffuse = diffuse_surroundings(facing);
+    [loop]
+    for (uint i = 0; i < uint(frame_limits.y); i++) {
+        diffuse += frame_panels[i].light.rgb * panel_share(frame_panels[i], corner.place, facing);
+    }
+    float3 color = matte * diffuse * open;
+    float3 mirrored = reflect(-to_eye, facing);
+    color += mirrored_surroundings(corner.place, mirrored, roughness) * mirrored_part(f0, roughness, n_v) * mirror_open;
+
+    float coat = object_surface.z;
+    float3 coat_mirrored = reflect(-to_eye, base_facing);
+    float3 coat_part = mirrored_part(float3(0.04, 0.04, 0.04), coat_roughness, coat_n_v);
+    float3 coat_light = mirrored_surroundings(corner.place, coat_mirrored, coat_roughness) * coat_part * mirror_open;
+
+    float n_l = saturate(dot(facing, frame_sun.xyz));
+    // Interleaved gradient noise turns the sample pattern from pixel to pixel.
+    float noise = frac(52.9829189 * frac(dot(floor(corner.position.xy), float2(0.06711056, 0.00583715))));
+    if (frame_sun.w >= 0.0 && n_l > 0.0 && dot(base_facing, frame_sun.xyz) > 0.0) {
+        float3 light = frame_sun_light.rgb * sun_visibility(corner.place, base_facing, noise);
+        float halfway_cosine = saturate(dot(to_eye, normalize(to_eye + frame_sun.xyz)));
+        color += light * (matte * n_l + mirrored_share(f0, halfway_cosine) * highlight(facing, to_eye, frame_sun.xyz, roughness));
+        coat_light += light * mirrored_share(float3(0.04, 0.04, 0.04), halfway_cosine) * highlight(base_facing, to_eye, frame_sun.xyz, coat_roughness);
+    }
+    color += picture * object_glow.rgb;
+    color = color * (1.0 - coat * coat_part) + coat * coat_light;
+
+    // Less than one step of brightness of noise hides bands in soft gradients.
+    return float4(on_screen(color * frame_eye.w) + (noise - 0.5) / 255.0, 1.0);
+}

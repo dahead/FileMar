@@ -39,6 +39,7 @@ pub struct PrimitiveCounts {
     pub polychrome_sprites: usize,
     pub surfaces: usize,
     pub native_views: usize,
+    pub spaces: usize,
 }
 
 impl PrimitiveCounts {
@@ -54,6 +55,7 @@ impl PrimitiveCounts {
             polychrome_sprites,
             surfaces,
             native_views,
+            spaces,
         } = self;
         quads
             + shadows
@@ -64,6 +66,7 @@ impl PrimitiveCounts {
             + polychrome_sprites
             + surfaces
             + native_views
+            + spaces
     }
 }
 
@@ -93,6 +96,7 @@ impl crate::Scene {
             polychrome_sprites: self.polychrome_sprites.len(),
             surfaces: self.surfaces.len(),
             native_views: self.native_views.len(),
+            spaces: self.spaces.len(),
         }
     }
 }
@@ -3592,7 +3596,10 @@ mod tests {
             let scene = &frame.scene;
             let counts = scene.primitive_counts();
             // Neither is generated here. Don't silently accept an unexamined lane.
-            assert_eq!((counts.native_views, counts.surfaces), (0, 0));
+            assert_eq!(
+                (counts.native_views, counts.surfaces, counts.spaces),
+                (0, 0, 0)
+            );
             let sprites = scene
                 .monochrome_sprites
                 .iter()

@@ -12,7 +12,7 @@ pub trait InputEvent: Sealed + 'static {
 pub trait KeyEvent: InputEvent {}
 
 /// A mouse event from the platform.
-pub trait MouseEvent: InputEvent {}
+pub trait MouseEvent: InputEvent + Clone {}
 
 /// A gesture event from the platform.
 pub trait GestureEvent: InputEvent {}
@@ -967,6 +967,47 @@ pub enum PlatformInput {
 }
 
 impl PlatformInput {
+    /// maynard: the same input with every position replaced, for elements that do not lie in the
+    /// window's plane.
+    pub(crate) fn map_positions(mut self, map: impl Fn(Point<Pixels>) -> Point<Pixels>) -> Self {
+        let replace = |position: &mut Point<Pixels>| *position = map(*position);
+        match &mut self {
+            Self::MouseDown(event) => replace(&mut event.position),
+            Self::MouseUp(event) => replace(&mut event.position),
+            Self::MouseMove(event) => replace(&mut event.position),
+            Self::MousePressure(event) => replace(&mut event.position),
+            Self::MouseExited(event) => replace(&mut event.position),
+            Self::Scroll(event) => replace(&mut event.position),
+            Self::Pinch(event) => replace(&mut event.position),
+            Self::LongPress(event) => {
+                replace(&mut event.start_position);
+                replace(&mut event.position);
+            }
+            Self::TouchDrag(event) => {
+                replace(&mut event.start_position);
+                replace(&mut event.position);
+            }
+            Self::BackGesture(event) => replace(&mut event.start_position),
+            Self::Touch(event) => {
+                replace(&mut event.position);
+                if let Some(position) = &mut event.predicted_position {
+                    replace(position);
+                }
+            }
+            Self::FileDrop(event) => match event {
+                FileDropEvent::Entered { position, .. }
+                | FileDropEvent::Pending { position }
+                | FileDropEvent::Submit { position } => replace(position),
+                FileDropEvent::Exited | FileDropEvent::Ended => {}
+            },
+            Self::KeyDown(_)
+            | Self::KeyUp(_)
+            | Self::ModifiersChanged(_)
+            | Self::PointerMotion(_) => {}
+        }
+        self
+    }
+
     pub(crate) fn mouse_event(&self) -> Option<&dyn Any> {
         match self {
             PlatformInput::KeyDown { .. } => None,

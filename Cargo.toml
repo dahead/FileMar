@@ -38,6 +38,7 @@ filemar-audio = { path = "crates/filemar-audio" }
 gpui = { path = "3rdparty/GPUI/maynard/crates/gpui", default-features = false, features = ["font-kit", "image", "wayland", "x11"] }
 gpui_color_dialog = { path = "3rdparty/GPUI/maynard/crates/gpui_color_dialog" }
 gpui_focus = { path = "3rdparty/GPUI/maynard/crates/gpui_focus" }
+gpui_gltf = { path = "3rdparty/GPUI/maynard/crates/gpui_gltf" }
 gpui_popup = { path = "3rdparty/GPUI/maynard/crates/gpui_popup" }
 gpui_popup_menu = { path = "3rdparty/GPUI/maynard/crates/gpui_popup_menu" }
 gpui_scroll_area = { path = "3rdparty/GPUI/maynard/crates/gpui_scroll_area" }

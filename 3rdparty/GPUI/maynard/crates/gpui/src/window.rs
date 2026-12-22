@@ -4,6 +4,7 @@ use crate::DebugFrameOverlayMode;
 use crate::Inspector;
 #[cfg(feature = "profiler")]
 use crate::profiler;
+use crate::space::{Camera, LaidSheet, PaintSpace, SheetInput, Space};
 use crate::subscription::SingleSubscriberSet;
 use crate::taffy::{LeafMeasurement, TaffyLayoutEngine};
 use crate::{
@@ -602,6 +603,8 @@ pub struct Hitbox {
     pub content_mask: ContentMask<Pixels>,
     /// Flags that specify hitbox behavior.
     pub behavior: HitboxBehavior,
+    /// maynard: the sheet in a space the hitbox lies on; the bounds are positions on it.
+    pub(crate) sheet: Option<Rc<LaidSheet>>,
 }
 
 impl Hitbox {
@@ -628,6 +631,13 @@ impl Hitbox {
     /// Checks whether this hitbox would be hovered at `position`, regardless of the current input
     /// modality or mouse position.
     pub fn is_hovered_at(&self, position: Point<Pixels>, window: &Window) -> bool {
+        let position = match &self.sheet {
+            Some(sheet) => match sheet.position_in_window(position) {
+                Some(position) => position,
+                None => return false,
+            },
+            None => position,
+        };
         let hit_test = window.rendered_frame.hit_test(position);
         hit_test
             .ids
@@ -732,6 +742,8 @@ pub(crate) struct TooltipBounds {
 pub(crate) struct TooltipRequest {
     id: TooltipId,
     tooltip: AnyTooltip,
+    /// maynard: the sheet the tooltip belongs to and is shown on.
+    sheet: Option<Rc<LaidSheet>>,
 }
 
 /// The ids of the elements being drawn, root first, with the hash of every
@@ -794,6 +806,8 @@ pub(crate) struct DeferredDraw {
     /// The entities the deferred element accessed while it was last drawn, in
     /// any phase, restored when its prepaint is reused.
     accessed_entities: FxHashSet<EntityId>,
+    /// maynard: the sheet the element is drawn on.
+    sheet: Option<Rc<LaidSheet>>,
 }
 
 pub(crate) struct Frame {
@@ -1082,6 +1096,11 @@ impl Frame {
         let mut set_hover_hitbox_count = false;
         let mut hit_test = HitTest::default();
         for hitbox in hitboxes {
+            let position = match &hitbox.sheet {
+                None => position,
+                Some(sheet) if sheet.is_seen_at(position) => sheet.position_on(position),
+                Some(_) => continue,
+            };
             let bounds = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
             if bounds.contains(&position) {
                 hit_test.ids.push(hitbox.id);
@@ -1307,6 +1326,9 @@ pub struct Window {
     /// The turn of the glyphs painted now ([`Window::with_rotated_text`]), in scaled pixels.
     glyph_transformation: Option<TransformationMatrix>,
     content_mask_stack: Vec<ContentMask<Pixels>>,
+    /// maynard: the sheet in a space whose elements are being drawn or handle an event. Positions
+    /// and sizes of the window are the sheet's meanwhile.
+    sheet: Option<Rc<LaidSheet>>,
     requested_autoscroll: Option<Bounds<Pixels>>,
     /// The [`TextInputConfiguration`] most recently forwarded to the platform
     /// window, so that only actual changes are forwarded (reconfiguring a live
@@ -2534,6 +2556,7 @@ impl Window {
             rendered_entity_stack: Vec::new(),
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
+            sheet: None,
             element_opacity: 1.0,
             glyph_transformation: None,
             requested_autoscroll: None,
@@ -3320,8 +3343,14 @@ impl Window {
     }
 
     /// Returns the size of the drawable area within the window.
+    ///
+    /// maynard: while elements on a sheet of a space are drawn or handle an event, it is the size of
+    /// the sheet, so that popups stay on it.
     pub fn viewport_size(&self) -> Size<Pixels> {
-        self.viewport_size
+        match &self.sheet {
+            Some(sheet) => sheet.sheet().size(),
+            None => self.viewport_size,
+        }
     }
 
     /// Returns the platform's visible viewport in window-local logical pixels.
@@ -3860,8 +3889,70 @@ impl Window {
     }
 
     /// The position of the mouse relative to the window.
+    ///
+    /// maynard: while elements on a sheet of a space are drawn or handle an event, it is relative to
+    /// the sheet.
     pub fn mouse_position(&self) -> Point<Pixels> {
-        self.mouse_position
+        match &self.sheet {
+            Some(sheet) => sheet.position_on(self.mouse_position),
+            None => self.mouse_position,
+        }
+    }
+
+    pub(crate) fn sheet(&self) -> Option<Rc<LaidSheet>> {
+        self.sheet.clone()
+    }
+
+    /// maynard: the same sheet as it lies in the frame on the screen, for what outlives a frame.
+    pub(crate) fn sheet_as_rendered(&self, sheet: &LaidSheet) -> Option<Rc<LaidSheet>> {
+        self.rendered_frame
+            .scene
+            .sheets()
+            .find(|laid| laid.sheet().id() == sheet.sheet().id())
+            .cloned()
+    }
+
+    /// maynard: runs `f` for something that lies on `sheet`, or in the window itself.
+    pub(crate) fn with_sheet<R>(
+        &mut self,
+        sheet: Option<Rc<LaidSheet>>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let previous = mem::replace(&mut self.sheet, sheet);
+        let result = f(self);
+        self.sheet = previous;
+        result
+    }
+
+    /// maynard: draws elements on `sheet`, or in the window itself. They start in the sheet's
+    /// corner, are clipped to its bounds and are painted into its scene.
+    pub(crate) fn draw_on_sheet<R>(
+        &mut self,
+        sheet: Option<&Rc<LaidSheet>>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint_or_prepaint();
+        let Some(sheet) = sheet else {
+            return f(self);
+        };
+        let offsets = mem::replace(&mut self.element_offset_stack, vec![Point::default()]);
+        let masks = mem::replace(
+            &mut self.content_mask_stack,
+            vec![ContentMask {
+                bounds: Bounds::new(Point::default(), sheet.sheet().size()),
+            }],
+        );
+        let opacity = mem::replace(&mut self.element_opacity, 1.);
+        // A tilted glyph's subpixels would not line up with the screen's.
+        let subpixels = mem::replace(&mut self.can_use_subpixel_rendering, false);
+        sheet.swap_scene(&mut self.next_frame.scene);
+        let result = self.with_sheet(Some(Rc::clone(sheet)), f);
+        sheet.swap_scene(&mut self.next_frame.scene);
+        self.can_use_subpixel_rendering = subpixels;
+        self.element_opacity = opacity;
+        self.content_mask_stack = masks;
+        self.element_offset_stack = offsets;
+        result
     }
 
     /// Locks the pointer to this window for relative mouse input, as first-person views need:
@@ -4211,6 +4302,11 @@ impl Window {
     }
 
     fn draw_roots(&mut self, cx: &mut App) {
+        // maynard: an event on a sheet can cause a draw before it is handled to the end.
+        self.with_sheet(None, |window| window.draw_window_roots(cx));
+    }
+
+    fn draw_window_roots(&mut self, cx: &mut App) {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
 
@@ -4300,8 +4396,8 @@ impl Window {
             prompt_element.paint(self, cx);
         } else if let Some(mut drag_element) = active_drag_element {
             drag_element.paint(self, cx);
-        } else if let Some(mut tooltip_element) = tooltip_element {
-            tooltip_element.paint(self, cx);
+        } else if let Some((sheet, mut tooltip_element)) = tooltip_element {
+            self.draw_on_sheet(sheet.as_ref(), |window| tooltip_element.paint(window, cx));
         }
 
         #[cfg(any(feature = "inspector", debug_assertions))]
@@ -4343,7 +4439,7 @@ impl Window {
         }
     }
 
-    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<AnyElement> {
+    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(Option<Rc<LaidSheet>>, AnyElement)> {
         // Use indexing instead of iteration to avoid borrowing self for the duration of the loop.
         for tooltip_request_index in (0..self.next_frame.tooltip_requests.len()).rev() {
             let Some(Some(tooltip_request)) = self
@@ -4356,6 +4452,7 @@ impl Window {
                 continue;
             };
             let mut element = tooltip_request.tooltip.view.clone().into_any_element();
+            let sheet = tooltip_request.sheet;
             let mouse_position = tooltip_request.tooltip.mouse_position;
             let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
 
@@ -4363,7 +4460,7 @@ impl Window {
                 Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
             let window_bounds = Bounds {
                 origin: Point::default(),
-                size: self.viewport_size(),
+                size: self.with_sheet(sheet.clone(), |window| window.viewport_size()),
             };
 
             if tooltip_bounds.right() > window_bounds.right() {
@@ -4393,21 +4490,24 @@ impl Window {
             // It's possible for an element to have an active tooltip while not being painted (e.g.
             // via the `visible_on_hover` method). Since mouse listeners are not active in this
             // case, instead update the tooltip's visibility here.
-            let is_visible =
-                (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
+            let is_visible = self.with_sheet(sheet.clone(), |window| {
+                (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, window, cx)
+            });
             if !is_visible {
                 continue;
             }
 
-            self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
-                element.prepaint(window, cx)
+            self.draw_on_sheet(sheet.as_ref(), |window| {
+                window.with_absolute_element_offset(tooltip_bounds.origin, |window| {
+                    element.prepaint(window, cx)
+                });
             });
 
             self.tooltip_bounds = Some(TooltipBounds {
                 id: tooltip_request.id,
                 bounds: tooltip_bounds,
             });
-            return Some(element);
+            return Some((sheet, element));
         }
         None
     }
@@ -4461,19 +4561,22 @@ impl Window {
 
                 let ((), prepaint_range) = self.capture_prepaint(|window| {
                     if let Some(mut element) = element {
-                        let content_mask =
-                            window.next_frame.deferred_draws[deferred_draw_ix].content_mask;
+                        let deferred_draw = &window.next_frame.deferred_draws[deferred_draw_ix];
+                        let content_mask = deferred_draw.content_mask;
+                        let sheet = deferred_draw.sheet.clone();
                         let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
                             window.with_rendered_view(current_view, |window| {
                                 window.with_rem_size(Some(rem_size), |window| {
-                                    window.with_absolute_element_offset(
-                                        absolute_offset,
-                                        |window| {
-                                            window.with_content_mask(content_mask, |window| {
-                                                element.prepaint(window, cx);
-                                            });
-                                        },
-                                    );
+                                    window.draw_on_sheet(sheet.as_ref(), |window| {
+                                        window.with_absolute_element_offset(
+                                            absolute_offset,
+                                            |window| {
+                                                window.with_content_mask(content_mask, |window| {
+                                                    element.prepaint(window, cx);
+                                                });
+                                            },
+                                        );
+                                    });
                                 });
                             });
                         });
@@ -4524,18 +4627,23 @@ impl Window {
             let ((), paint_range) = self.capture_paint(|window| {
                 let content_mask = deferred_draw.content_mask;
                 if let Some(element) = deferred_draw.element.as_mut() {
+                    let sheet = deferred_draw.sheet.as_ref();
                     let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
                         window.with_rendered_view(deferred_draw.current_view, |window| {
-                            window.with_content_mask(content_mask, |window| {
-                                window.with_rem_size(Some(deferred_draw.rem_size), |window| {
-                                    element.paint(window, cx);
-                                });
+                            window.draw_on_sheet(sheet, |window| {
+                                window.with_content_mask(content_mask, |window| {
+                                    window.with_rem_size(Some(deferred_draw.rem_size), |window| {
+                                        element.paint(window, cx);
+                                    });
+                                })
                             })
                         })
                     });
                     deferred_draw.accessed_entities.extend(accessed_entities);
                 } else {
-                    window.reuse_paint(deferred_draw.paint_range.clone());
+                    window.with_sheet(deferred_draw.sheet.clone(), |window| {
+                        window.reuse_paint(deferred_draw.paint_range.clone());
+                    });
                 }
             });
             deferred_draw.paint_range = paint_range;
@@ -4618,6 +4726,7 @@ impl Window {
                     prepaint_range: deferred_draw.prepaint_range.clone(),
                     paint_range: deferred_draw.paint_range.clone(),
                     accessed_entities: deferred_draw.accessed_entities.clone(),
+                    sheet: deferred_draw.sheet.clone(),
                 }),
         );
     }
@@ -4682,10 +4791,13 @@ impl Window {
 
         self.text_system
             .reuse_layouts(range.start.line_layout_index..range.end.line_layout_index);
-        self.next_frame.scene.replay(
-            range.start.scene_index..range.end.scene_index,
-            &self.rendered_frame.scene,
-        );
+        // maynard: what was painted on a sheet comes along in the sheet's own scene.
+        if self.sheet.is_none() {
+            self.next_frame.scene.replay(
+                range.start.scene_index..range.end.scene_index,
+                &self.rendered_frame.scene,
+            );
+        }
         self.next_frame.painted_images.extend_from_slice(
             &self.rendered_frame.painted_images
                 [range.start.painted_images_index..range.end.painted_images_index],
@@ -4737,9 +4849,11 @@ impl Window {
     pub fn set_tooltip(&mut self, tooltip: AnyTooltip) -> TooltipId {
         self.invalidator.debug_assert_prepaint();
         let id = TooltipId(post_inc(&mut self.next_tooltip_id.0));
-        self.next_frame
-            .tooltip_requests
-            .push(Some(TooltipRequest { id, tooltip }));
+        self.next_frame.tooltip_requests.push(Some(TooltipRequest {
+            id,
+            tooltip,
+            sheet: self.sheet.clone(),
+        }));
         id
     }
 
@@ -5144,6 +5258,7 @@ impl Window {
             prepaint_range: PrepaintStateIndex::default()..PrepaintStateIndex::default(),
             paint_range: PaintIndex::default()..PaintIndex::default(),
             accessed_entities: FxHashSet::default(),
+            sheet: self.sheet.clone(),
         });
     }
 
@@ -5953,6 +6068,39 @@ impl Window {
         });
     }
 
+    /// maynard: paint a three-dimensional space as `camera` sees it into `bounds`, in order with
+    /// the other primitives. Where the space has no object, what lies below stays visible. What is
+    /// painted on `sheets` until the frame ends is seen on their objects. An application that shows
+    /// elements on objects uses [`crate::space::space_view`], which lays the sheets.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_space(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        space: Arc<Space>,
+        camera: Camera,
+        sheets: Vec<Rc<LaidSheet>>,
+    ) {
+        self.invalidator.debug_assert_paint();
+        if self.sheet.is_some() {
+            // A space within a space is not supported.
+            return;
+        }
+
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        let opacity = self.element_opacity();
+        self.next_frame.scene.insert_primitive(PaintSpace {
+            order: 0,
+            bounds,
+            content_mask,
+            opacity,
+            space,
+            camera,
+            sheets,
+        });
+    }
+
     /// Add a node to the layout tree for the current frame. Takes the `Style` of the element for which
     /// layout is being requested, along with the layout ids of any children. This method is called during
     /// calls to the [`Element::request_layout`] trait method and enables any element to participate in layout.
@@ -6142,6 +6290,7 @@ impl Window {
             bounds,
             content_mask,
             behavior,
+            sheet: self.sheet.clone(),
         };
         self.next_frame.hitboxes.push(hitbox.clone());
         hitbox
@@ -6303,8 +6452,15 @@ impl Window {
 
         if focus_handle.is_focused(self) {
             let cx = self.to_async(cx);
+            let input_handler: Box<dyn InputHandler> = match self.sheet.clone() {
+                Some(sheet) => Box::new(SheetInput {
+                    sheet,
+                    field: input_handler,
+                }),
+                None => Box::new(input_handler),
+            };
             self.next_frame.input_handlers.push(Some(
-                PlatformInputHandler::new(cx, Box::new(input_handler)).with_focus(focus_handle.id),
+                PlatformInputHandler::new(cx, input_handler).with_focus(focus_handle.id),
             ));
         }
     }
@@ -6362,10 +6518,23 @@ impl Window {
     ) {
         self.invalidator.debug_assert_paint();
 
+        let sheet = self.sheet.clone();
         self.next_frame.mouse_listeners.push(Some(Box::new(
             move |event: &dyn Any, phase: DispatchPhase, window: &mut Window, cx: &mut App| {
-                if let Some(event) = event.downcast_ref() {
-                    listener(event, phase, window, cx)
+                let Some(event) = event.downcast_ref::<Event>() else {
+                    return;
+                };
+                let Some(sheet) = &sheet else {
+                    return listener(event, phase, window, cx);
+                };
+                let event = event
+                    .clone()
+                    .to_platform_input()
+                    .map_positions(|position| sheet.position_on(position));
+                if let Some(event) = event.mouse_event().and_then(|event| event.downcast_ref()) {
+                    window.with_sheet(Some(Rc::clone(sheet)), |window| {
+                        listener(event, phase, window, cx)
+                    });
                 }
             },
         )));

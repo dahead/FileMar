@@ -140,7 +140,7 @@ impl Window {
         cx: &mut App,
     ) {
         self.with_rendered_view(entity_id, |window| {
-            if window.is_inspector_picking(cx) || !cached {
+            if window.is_inspector_picking(cx) || window.sheet().is_some() || !cached {
                 element.as_mut().unwrap().paint(window, cx);
                 return;
             }

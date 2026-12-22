@@ -1,4 +1,5 @@
 use std::{
+    mem,
     ops::Range,
     slice,
     sync::{
@@ -12,6 +13,7 @@ use gpui::{
     AtlasTextureId, DevicePixels, GpuSpecs, MonochromeSprite, PaintSurface, PaintedPath, PathCurve,
     PathPaint, PathTile, PlatformAtlas, PolychromeSprite, PrimitiveBatch, Quad, Scene, Shadow,
     Size, SubpixelSprite, Underline, WindowBackgroundAppearance, quad_depth, quad_depth_scale,
+    space::SheetState,
 };
 use gpui_util::ResultExt;
 #[cfg(any(test, feature = "headless-renderer"))]
@@ -31,19 +33,19 @@ use windows::{
                 D3D11_BLEND_INV_SRC1_COLOR, D3D11_BLEND_ONE, D3D11_BLEND_OP_ADD,
                 D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_SRC1_COLOR, D3D11_BLEND_ZERO, D3D11_BUFFER_DESC,
                 D3D11_CLEAR_DEPTH, D3D11_COLOR_WRITE_ENABLE_ALL, D3D11_COLOR_WRITE_ENABLE_ALPHA,
-                D3D11_COMPARISON_ALWAYS, D3D11_COMPARISON_GREATER, D3D11_CPU_ACCESS_WRITE,
-                D3D11_CULL_NONE, D3D11_DEFAULT_STENCIL_READ_MASK, D3D11_DEFAULT_STENCIL_WRITE_MASK,
-                D3D11_DEPTH_STENCIL_DESC, D3D11_DEPTH_STENCILOP_DESC, D3D11_DEPTH_WRITE_MASK,
-                D3D11_DEPTH_WRITE_MASK_ALL, D3D11_DEPTH_WRITE_MASK_ZERO, D3D11_FILL_SOLID,
-                D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_FLOAT32_MAX, D3D11_MAP_WRITE_DISCARD,
-                D3D11_RASTERIZER_DESC, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, D3D11_SAMPLER_DESC,
-                D3D11_STENCIL_OP_KEEP, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE2D_DESC,
-                D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, ID3D11BlendState,
-                ID3D11Buffer, ID3D11DepthStencilState, ID3D11DepthStencilView, ID3D11Device,
-                ID3D11DeviceContext, ID3D11DeviceContext1, ID3D11PixelShader,
-                ID3D11RasterizerState, ID3D11RenderTargetView, ID3D11SamplerState,
-                ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
-                ID3DUserDefinedAnnotation,
+                D3D11_COMPARISON_ALWAYS, D3D11_COMPARISON_FUNC, D3D11_COMPARISON_GREATER,
+                D3D11_CPU_ACCESS_WRITE, D3D11_CULL_NONE, D3D11_DEFAULT_STENCIL_READ_MASK,
+                D3D11_DEFAULT_STENCIL_WRITE_MASK, D3D11_DEPTH_STENCIL_DESC,
+                D3D11_DEPTH_STENCILOP_DESC, D3D11_DEPTH_WRITE_MASK, D3D11_DEPTH_WRITE_MASK_ALL,
+                D3D11_DEPTH_WRITE_MASK_ZERO, D3D11_FILL_SOLID, D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+                D3D11_FLOAT32_MAX, D3D11_MAP_WRITE_DISCARD, D3D11_RASTERIZER_DESC,
+                D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, D3D11_SAMPLER_DESC, D3D11_STENCIL_OP_KEEP,
+                D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+                D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, ID3D11BlendState, ID3D11Buffer,
+                ID3D11DepthStencilState, ID3D11DepthStencilView, ID3D11Device, ID3D11DeviceContext,
+                ID3D11DeviceContext1, ID3D11PixelShader, ID3D11RasterizerState,
+                ID3D11RenderTargetView, ID3D11SamplerState, ID3D11ShaderResourceView,
+                ID3D11Texture2D, ID3D11VertexShader, ID3DUserDefinedAnnotation,
             },
             DirectComposition::{
                 DCompositionCreateDevice, IDCompositionDevice, IDCompositionTarget,
@@ -68,8 +70,11 @@ use crate::FontRenderingParams;
 use crate::directx_atlas::DirectXAtlas;
 use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
 use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
+use crate::space_renderer::SpaceRenderer;
 
 const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
+/// maynard: a sheet starts out black, like one without elements.
+const SHEET_BACKGROUND: [f32; 4] = [0., 0., 0., 1.];
 const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
 
 /// Where a renderer's frames go.
@@ -108,6 +113,10 @@ pub struct D3D11Renderer {
     direct_composition: Option<DirectComposition>,
     font_rendering_params: FontRenderingParams,
     invalidate_devices: Arc<AtomicBool>,
+    /// maynard: made when a frame first has a space, so windows without one pay nothing.
+    space_renderer: Option<SpaceRenderer>,
+    /// maynard: what the sheets of spaces are drawn into, one after the other.
+    sheet_target: Option<SheetTarget>,
 
     width: u32,
     height: u32,
@@ -145,6 +154,38 @@ struct DirectXResources {
 
     // Cached viewport
     viewport: D3D11_VIEWPORT,
+}
+
+/// maynard: stands in for the window while the elements on a sheet are drawn.
+struct SheetTarget {
+    size: Size<DevicePixels>,
+    resources: DirectXResources,
+    /// Reads what was drawn.
+    view: Option<ID3D11ShaderResourceView>,
+}
+
+impl SheetTarget {
+    fn new(devices: &DirectXRendererDevices, size: Size<DevicePixels>) -> Result<Self> {
+        let (width, height) = (size.width.0 as u32, size.height.0 as u32);
+        let resources = DirectXResources::with_swap_chain(devices, width, height, None)?;
+        let mut view = None;
+        // SAFETY: the texture belongs to this device, and `view` is valid during the call.
+        unsafe {
+            devices.device.CreateShaderResourceView(
+                resources
+                    .render_target
+                    .as_ref()
+                    .context("missing render target")?,
+                None,
+                Some(&mut view),
+            )?
+        };
+        Ok(Self {
+            size,
+            resources,
+            view,
+        })
+    }
 }
 
 struct DirectXRenderPipelines {
@@ -298,6 +339,8 @@ impl D3D11Renderer {
             direct_composition,
             font_rendering_params,
             invalidate_devices,
+            space_renderer: None,
+            sheet_target: None,
             width: 1,
             height: 1,
             skip_draws: false,
@@ -437,6 +480,8 @@ impl D3D11Renderer {
                 .log_err();
         }
 
+        self.space_renderer.take();
+        self.sheet_target.take();
         self.resources.take();
         self.direct_composition.take();
         self.devices.take();
@@ -499,6 +544,76 @@ impl D3D11Renderer {
     /// [`render_to_image`](Self::render_to_image) (which reads the target back
     /// instead), so the two cannot drift.
     pub(crate) fn render(&mut self, scene: &Scene, clear_color: [f32; 4]) -> Result<()> {
+        self.draw_spaces(scene)?;
+        self.render_elements(scene, clear_color)
+    }
+
+    /// maynard: draws the pictures of the frame's spaces, which the frame then lays into the
+    /// window.
+    fn draw_spaces(&mut self, scene: &Scene) -> Result<()> {
+        let tiles_changed = self.atlas.take_tiles_changed();
+        if scene.spaces.is_empty() && self.space_renderer.is_none() {
+            return Ok(());
+        }
+        // Taken out, so that a sheet's frame does not take the window's spaces for its own.
+        let mut space_renderer = match self.space_renderer.take() {
+            Some(space_renderer) => space_renderer,
+            None => {
+                let devices = self.devices.as_ref().context("devices missing")?;
+                SpaceRenderer::new(&devices.device, &devices.device_context)?
+            }
+        };
+        let window_size = Size {
+            width: DevicePixels(self.width as i32),
+            height: DevicePixels(self.height as i32),
+        };
+        let result = self
+            .draw_sheets(scene, tiles_changed, &mut space_renderer)
+            .and_then(|()| space_renderer.draw_pictures(&scene.spaces, window_size));
+        self.space_renderer = Some(space_renderer);
+        result.context("drawing spaces")
+    }
+
+    /// maynard: draws the elements on the sheets of the frame's spaces, as far as they changed,
+    /// each like a frame of its own.
+    fn draw_sheets(
+        &mut self,
+        scene: &Scene,
+        tiles_changed: bool,
+        space_renderer: &mut SpaceRenderer,
+    ) -> Result<()> {
+        // All are asked before one is drawn, since each may be the one the changed tiles are on.
+        let mut outdated = Vec::new();
+        for sheet in scene.spaces.iter().flat_map(|space| &space.sheets) {
+            if space_renderer.update_sheet(sheet, tiles_changed)? == SheetState::Outdated {
+                outdated.push(sheet);
+            }
+        }
+        for sheet in outdated {
+            let size = sheet.resolution();
+            let mut target = match self
+                .sheet_target
+                .take()
+                .filter(|target| target.size == size)
+            {
+                Some(target) => target,
+                None => SheetTarget::new(self.devices.as_ref().context("devices missing")?, size)?,
+            };
+            let window = self.resources.as_mut().context("resources missing")?;
+            mem::swap(window, &mut target.resources);
+            let rendered = self.render_elements(&sheet.scene(), SHEET_BACKGROUND);
+            let window = self.resources.as_mut().context("resources missing")?;
+            mem::swap(window, &mut target.resources);
+            if rendered.is_ok() {
+                space_renderer.take_sheet_picture(sheet, &target.view);
+            }
+            self.sheet_target = Some(target);
+            rendered?;
+        }
+        Ok(())
+    }
+
+    fn render_elements(&mut self, scene: &Scene, clear_color: [f32; 4]) -> Result<()> {
         let depth_scale = quad_depth_scale(scene.quads.len());
         self.pre_draw(&clear_color, depth_scale)?;
         self.upload_scene_buffers(scene)?;
@@ -562,6 +677,12 @@ impl D3D11Renderer {
                 PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range]),
                 // Native views are only composited on macOS.
                 PrimitiveBatch::NativeViews(_) => Ok(()),
+                PrimitiveBatch::Spaces(range) => {
+                    if let Some(space_renderer) = &self.space_renderer {
+                        range.for_each(|index| space_renderer.lay_into_window(index));
+                    }
+                    Ok(())
+                }
             }
             .with_context(|| {
                 format!(
@@ -1059,7 +1180,16 @@ impl DirectXResources {
             #[cfg(any(test, feature = "headless-renderer"))]
             RenderTargetKind::Offscreen => None,
         };
+        Self::with_swap_chain(devices, width, height, swap_chain)
+    }
 
+    /// Without a swap chain, frames are drawn into a plain texture.
+    fn with_swap_chain(
+        devices: &DirectXRendererDevices,
+        width: u32,
+        height: u32,
+        swap_chain: Option<IDXGISwapChain1>,
+    ) -> Result<Self> {
         let (
             render_target,
             render_target_view,
@@ -1330,7 +1460,11 @@ impl<T> PipelineState<T> {
             fragment,
             instances: StructuredBuffer::new(device, label, buffer_size)?,
             blend_state,
-            depth_stencil_state: create_depth_stencil_state(device, D3D11_DEPTH_WRITE_MASK_ZERO)?,
+            depth_stencil_state: create_depth_stencil_state(
+                device,
+                D3D11_DEPTH_WRITE_MASK_ZERO,
+                D3D11_COMPARISON_GREATER,
+            )?,
         })
     }
 
@@ -1432,7 +1566,11 @@ impl OpaqueQuadPipeline {
             vertex,
             fragment,
             blend_state: create_opaque_blend_state(device)?,
-            depth_stencil_state: create_depth_stencil_state(device, D3D11_DEPTH_WRITE_MASK_ALL)?,
+            depth_stencil_state: create_depth_stencil_state(
+                device,
+                D3D11_DEPTH_WRITE_MASK_ALL,
+                D3D11_COMPARISON_GREATER,
+            )?,
         })
     }
 
@@ -1622,7 +1760,8 @@ fn create_render_target_and_its_view(
                     Quality: 0,
                 },
                 Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                // maynard: a sheet's picture is made from it.
+                BindFlags: (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE).0 as u32,
                 CPUAccessFlags: 0,
                 MiscFlags: 0,
             };
@@ -1703,7 +1842,7 @@ fn create_rasterizer_state(device: &ID3D11Device) -> Result<ID3D11RasterizerStat
 
 // https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_blend_desc
 #[inline]
-fn create_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
+pub(crate) fn create_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
     let mut desc = D3D11_BLEND_DESC::default();
     desc.RenderTarget[0].BlendEnable = true.into();
     desc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
@@ -1739,9 +1878,10 @@ fn create_opaque_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> 
 }
 
 #[inline]
-fn create_depth_stencil_state(
+pub(crate) fn create_depth_stencil_state(
     device: &ID3D11Device,
     write_mask: D3D11_DEPTH_WRITE_MASK,
+    compare: D3D11_COMPARISON_FUNC,
 ) -> Result<ID3D11DepthStencilState> {
     let stencil_op = D3D11_DEPTH_STENCILOP_DESC {
         StencilFailOp: D3D11_STENCIL_OP_KEEP,
@@ -1752,7 +1892,7 @@ fn create_depth_stencil_state(
     let desc = D3D11_DEPTH_STENCIL_DESC {
         DepthEnable: true.into(),
         DepthWriteMask: write_mask,
-        DepthFunc: D3D11_COMPARISON_GREATER,
+        DepthFunc: compare,
         StencilEnable: false.into(),
         StencilReadMask: D3D11_DEFAULT_STENCIL_READ_MASK as u8,
         StencilWriteMask: D3D11_DEFAULT_STENCIL_WRITE_MASK as u8,
@@ -1788,7 +1928,10 @@ fn create_blend_state_for_subpixel_rendering(device: &ID3D11Device) -> Result<ID
 }
 
 #[inline]
-fn create_vertex_shader(device: &ID3D11Device, bytes: &[u8]) -> Result<ID3D11VertexShader> {
+pub(crate) fn create_vertex_shader(
+    device: &ID3D11Device,
+    bytes: &[u8],
+) -> Result<ID3D11VertexShader> {
     unsafe {
         let mut shader = None;
         device.CreateVertexShader(bytes, None, Some(&mut shader))?;
@@ -1797,7 +1940,10 @@ fn create_vertex_shader(device: &ID3D11Device, bytes: &[u8]) -> Result<ID3D11Ver
 }
 
 #[inline]
-fn create_fragment_shader(device: &ID3D11Device, bytes: &[u8]) -> Result<ID3D11PixelShader> {
+pub(crate) fn create_fragment_shader(
+    device: &ID3D11Device,
+    bytes: &[u8],
+) -> Result<ID3D11PixelShader> {
     unsafe {
         let mut shader = None;
         device.CreatePixelShader(bytes, None, Some(&mut shader))?;
@@ -1806,7 +1952,7 @@ fn create_fragment_shader(device: &ID3D11Device, bytes: &[u8]) -> Result<ID3D11P
 }
 
 #[inline]
-fn create_constant_buffer<T>(device: &ID3D11Device) -> Result<Option<ID3D11Buffer>> {
+pub(crate) fn create_constant_buffer<T>(device: &ID3D11Device) -> Result<Option<ID3D11Buffer>> {
     const { assert!(std::mem::size_of::<T>() != 0 && std::mem::size_of::<T>().is_multiple_of(16)) };
     let desc = D3D11_BUFFER_DESC {
         ByteWidth: std::mem::size_of::<T>() as u32,
@@ -1856,7 +2002,7 @@ fn create_buffer_view(
 }
 
 #[inline]
-fn update_buffer<T>(
+pub(crate) fn update_buffer<T>(
     device_context: &ID3D11DeviceContext,
     buffer: &ID3D11Buffer,
     data: &[T],
@@ -1945,6 +2091,8 @@ pub(crate) mod shader_resources {
         };
     }
 
+    pub(crate) use compiled_shader;
+
     pub(crate) fn shader_bytes(module: ShaderModule, stage: ShaderStage) -> Result<&'static [u8]> {
         let bytes: &'static [u8] = match (module, stage) {
             (ShaderModule::Quad, ShaderStage::Vertex) => compiled_shader!("quad_vs"),
@@ -1976,7 +2124,11 @@ pub(crate) mod shader_resources {
                 compiled_shader!("polychrome_sprite_ps")
             }
         };
-        // The build script emits empty placeholders when it cannot run fxc.exe.
+        compiled(bytes)
+    }
+
+    /// Takes the bytes of a shader, which are missing if the build script had to do without fxc.exe.
+    pub(crate) fn compiled(bytes: &'static [u8]) -> Result<&'static [u8]> {
         anyhow::ensure!(
             !bytes.is_empty(),
             "gpui_renderer_d3d11 was built without compiled shaders; see build.rs"

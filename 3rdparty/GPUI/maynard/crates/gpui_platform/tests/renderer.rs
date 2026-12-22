@@ -381,6 +381,93 @@ fn tiny_tile_churn_does_not_overlap_a_live_tile() -> Result<()> {
     Ok(())
 }
 
+// maynard: spaces, which the Metal renderer does not draw.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn spaces_have_shadows_and_near_objects_in_front() -> Result<()> {
+    use gpui::space::{
+        Camera, Lighting, LinearRgb, Material, Mesh, Object, PaintSpace, Space, Sun, Surroundings,
+        glam::{Affine3A, Vec3},
+    };
+    use std::sync::Arc;
+
+    let object = |side: f32, place: Vec3, color| -> Result<Object> {
+        Ok(Object {
+            mesh: Mesh::rectangle(side, side)?,
+            material: Material::matte(color),
+            placement: Affine3A::from_translation(place),
+        })
+    };
+    let dim = LinearRgb::WHITE.times(0.2);
+    let surroundings = Surroundings {
+        above: dim,
+        around: dim,
+        below: dim,
+    };
+    // The sun stands to the upper left of the viewer, so the shadow of the red square falls onto
+    // the wall to the lower right of it.
+    let sun = Sun::new(
+        Vec3::new(-1., 1., 1.),
+        LinearRgb::WHITE.times(0.4),
+        Sun::REAL_RADIUS,
+    );
+    let space = Space::new(
+        vec![
+            object(1., Vec3::Z, LinearRgb::new(1., 0., 0.))?,
+            object(8., Vec3::ZERO, LinearRgb::WHITE)?,
+        ],
+        Lighting::new(sun, surroundings, Vec::new())?,
+    );
+    let camera = Camera::new(Vec3::new(0., 0., 10.), Vec3::ZERO, 0.6).context("no camera")?;
+
+    const SIDE: usize = 120;
+    const EDGE: usize = 10;
+    let bounds = Bounds {
+        origin: Point {
+            x: (EDGE as f32).into(),
+            y: (EDGE as f32).into(),
+        },
+        size: Size {
+            width: (SIDE as f32).into(),
+            height: (SIDE as f32).into(),
+        },
+    };
+    let mut scene = Scene::default();
+    scene.insert_primitive(PaintSpace {
+        order: 0,
+        bounds,
+        content_mask: ContentMask { bounds },
+        opacity: 1.,
+        space: Arc::new(space),
+        camera,
+        sheets: Vec::new(),
+    });
+    scene.insert_primitive(solid_quad(0., 0., 20., 20., gpui::blue()));
+    scene.finish();
+
+    let mut renderer = headless_renderer()?;
+    let whole = (SIDE + 2 * EDGE) as i32;
+    // The second frame takes the picture of the first one.
+    for _ in 0..2 {
+        let image = renderer.render_scene_to_image(&scene, device_size(whole, whole))?;
+        let seen_at = |place: Vec3| {
+            let at = camera.seen_at(place, 1.).expect("in front of the viewer");
+            let pixel = |share: f32| EDGE + (share * SIDE as f32) as usize;
+            rgba_pixel(&image, pixel((at.x + 1.) / 2.), pixel((1. - at.y) / 2.))
+        };
+        let square = seen_at(Vec3::Z);
+        assert!(square[0] > 100 && square[1] < 60, "square: {square:?}");
+        let lit = seen_at(Vec3::new(-1.5, 1.5, 0.));
+        let shadow = seen_at(Vec3::new(1.2, -1.2, 0.));
+        assert!(lit[1] > shadow[1] + 40, "lit: {lit:?}, shadow: {shadow:?}");
+        assert!(shadow[1] > 60, "shadow: {shadow:?}");
+        // Outside of the space, and below what is painted after it.
+        assert_pixel(&image, whole as usize - 3, whole as usize - 3, BLACK);
+        assert_pixel(&image, EDGE + 5, EDGE + 5, BLUE);
+    }
+    Ok(())
+}
+
 fn device_size(width: i32, height: i32) -> Size<DevicePixels> {
     Size {
         width: DevicePixels(width),

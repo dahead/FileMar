@@ -1,10 +1,11 @@
 use crate::shaders::{ShaderModules, Variant};
+use crate::space_renderer::{MainPass, SpaceRenderer};
 use crate::{CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext};
 use anyhow::{Context as _, Result};
 use bytemuck::{Pod, Zeroable};
 use gpui::{
     AtlasTextureId, Bounds, DevicePixels, GpuSpecs, PaintedPath, PrimitiveBatch, ScaledPixels,
-    Scene, Size, get_gamma_correction_ratios, quad_depth, quad_depth_scale,
+    Scene, Size, get_gamma_correction_ratios, quad_depth, quad_depth_scale, space::SheetState,
 };
 use gpui_util::collections::FxHashMap;
 use log::warn;
@@ -12,6 +13,7 @@ use log::warn;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use smallvec::SmallVec;
 use std::cell::RefCell;
+use std::mem;
 use std::num::NonZeroU64;
 use std::ops::Range;
 use std::rc::Rc;
@@ -78,6 +80,13 @@ struct DepthTexture {
     view: wgpu::TextureView,
 }
 
+/// maynard: stands in for the window while the elements on a sheet are drawn.
+struct SheetTarget {
+    size: Size<DevicePixels>,
+    view: wgpu::TextureView,
+    depth_texture: Option<DepthTexture>,
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PodBounds {
@@ -135,6 +144,8 @@ struct WgpuPipelines {
     #[allow(dead_code)]
     surfaces: wgpu::RenderPipeline,
     premultiplied_alpha: bool,
+    // maynard: what the pipeline that lays a space's picture into this pass has to match.
+    main_pass: MainPass,
 }
 
 /// One frame allocation of instance data, ready to bind.
@@ -226,6 +237,10 @@ struct WgpuRendererCore {
     transient_attachments: bool,
     adapter_info: wgpu::AdapterInfo,
     depth_texture: Option<DepthTexture>,
+    /// maynard: made when a frame first has a space, so windows without one pay nothing.
+    space_renderer: Option<SpaceRenderer>,
+    /// maynard: what the sheets of spaces are drawn into, one after the other.
+    sheet_target: Option<SheetTarget>,
     /// Read by the headless renderer to create its render target.
     #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
     target_format: wgpu::TextureFormat,
@@ -1043,6 +1058,13 @@ impl WgpuRendererCore {
             poly_sprites,
             surfaces,
             premultiplied_alpha,
+            main_pass: MainPass {
+                color_format: surface_format,
+                blend: blend_mode,
+                premultiplied_alpha,
+                depth_format: DEPTH_FORMAT,
+                depth_compare: wgpu::CompareFunction::Greater,
+            },
         }
     }
 }
@@ -1351,6 +1373,8 @@ impl WgpuRendererCore {
             transient_attachments: context.supports_transient_attachments(),
             adapter_info: context.adapter.get_info(),
             depth_texture: None,
+            space_renderer: None,
+            sheet_target: None,
             #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
             target_format,
             max_texture_size,
@@ -1374,6 +1398,8 @@ impl WgpuRendererCore {
             self.dual_source_blending,
             self.uses_texture_instance_data,
         );
+        self.space_renderer = None;
+        self.sheet_target = None;
     }
 
     fn resources_mut(&mut self) -> &mut WgpuResources {
@@ -1399,7 +1425,7 @@ impl WgpuRendererCore {
             self.max_texture_size
         );
 
-        self.atlas.before_frame();
+        let tiles_changed = self.atlas.before_frame();
 
         let gamma_params = GammaParams {
             gamma_ratios: self.rendering_params.gamma_ratios,
@@ -1414,7 +1440,8 @@ impl WgpuRendererCore {
             bytemuck::bytes_of(&gamma_params),
         );
 
-        self.record_frame(scene, target_view, size, clear_color, queries)
+        self.draw_sheets(scene, tiles_changed)
+            .and_then(|()| self.record_frame(scene, target_view, size, clear_color, queries))
             .inspect_err(|_| {
                 // Queue writes are staged before encoding; flush them even if the frame fails.
                 self.resources.queue.submit(std::iter::empty());
@@ -1461,11 +1488,6 @@ impl WgpuRendererCore {
         );
         self.prepare_texture_bind_groups(scene);
         self.ensure_depth_texture(size);
-        let depth_view = &self
-            .depth_texture
-            .as_ref()
-            .context("depth texture missing")?
-            .view;
         // Quads are written first, so their instance indices are their
         // indices in `scene.quads` on both transports, which the quad depths
         // rely on.
@@ -1477,6 +1499,12 @@ impl WgpuRendererCore {
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("main_encoder"),
                 });
+        self.draw_spaces(scene, size, &mut encoder);
+        let depth_view = &self
+            .depth_texture
+            .as_ref()
+            .context("depth texture missing")?
+            .view;
 
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1609,6 +1637,14 @@ impl WgpuRendererCore {
                     PrimitiveBatch::Surfaces(_surfaces) => {}
                     // Native views are only composited by the Metal renderer.
                     PrimitiveBatch::NativeViews(_) => {}
+                    PrimitiveBatch::Spaces(range) => {
+                        if let Some(space_renderer) = &self.space_renderer {
+                            for index in range {
+                                space_renderer.lay_into_window(index, &mut pass);
+                            }
+                            pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
+                        }
+                    }
                 }
             }
             if let Some(queries) = queries {
@@ -1620,6 +1656,99 @@ impl WgpuRendererCore {
             .queue
             .submit(std::iter::once(encoder.finish()));
         Ok(())
+    }
+
+    /// maynard: draws the elements on the sheets of the frame's spaces, as far as they changed.
+    /// Each is a frame of its own, submitted before the window's writes its data into the same
+    /// buffers.
+    fn draw_sheets(&mut self, scene: &Scene, tiles_changed: bool) -> Result<()> {
+        if scene.spaces.iter().all(|space| space.sheets.is_empty()) {
+            return Ok(());
+        }
+        // Taken out, so that a sheet's frame does not take the window's spaces for unused.
+        let mut space_renderer = self
+            .space_renderer
+            .take()
+            .unwrap_or_else(|| self.new_space_renderer());
+        let result = scene
+            .spaces
+            .iter()
+            .flat_map(|space| &space.sheets)
+            .filter(|sheet| {
+                space_renderer.update_sheet(sheet, tiles_changed) == SheetState::Outdated
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .try_for_each(|sheet| {
+                let size = sheet.resolution();
+                let mut target = self
+                    .sheet_target
+                    .take()
+                    .filter(|target| target.size == size)
+                    .unwrap_or_else(|| self.new_sheet_target(size));
+                mem::swap(&mut self.depth_texture, &mut target.depth_texture);
+                let recorded =
+                    self.record_frame(&sheet.scene(), &target.view, size, wgpu::Color::BLACK, None);
+                mem::swap(&mut self.depth_texture, &mut target.depth_texture);
+                if recorded.is_ok() {
+                    space_renderer.take_sheet_picture(sheet, &target.view);
+                }
+                self.sheet_target = Some(target);
+                recorded
+            });
+        self.space_renderer = Some(space_renderer);
+        result
+    }
+
+    fn new_sheet_target(&self, size: Size<DevicePixels>) -> SheetTarget {
+        let resources = self.resources();
+        let texture = resources.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("sheet_target"),
+            size: wgpu::Extent3d {
+                width: size.width.0 as u32,
+                height: size.height.0 as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: resources.pipelines.main_pass.color_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        SheetTarget {
+            size,
+            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
+            depth_texture: None,
+        }
+    }
+
+    fn new_space_renderer(&self) -> SpaceRenderer {
+        let resources = self.resources();
+        SpaceRenderer::new(
+            Arc::clone(&resources.device),
+            Arc::clone(&resources.queue),
+            resources.pipelines.main_pass,
+        )
+    }
+
+    /// maynard: draws the pictures of the frame's spaces, which the main pass lays into the window.
+    fn draw_spaces(
+        &mut self,
+        scene: &Scene,
+        size: Size<DevicePixels>,
+        encoder: &mut wgpu::CommandEncoder,
+    ) {
+        if scene.spaces.is_empty() && self.space_renderer.is_none() {
+            return;
+        }
+        let mut space_renderer = self
+            .space_renderer
+            .take()
+            .unwrap_or_else(|| self.new_space_renderer());
+        space_renderer.draw_pictures(&scene.spaces, size, encoder);
+        self.space_renderer = Some(space_renderer);
     }
 
     fn ensure_depth_texture(&mut self, size: Size<DevicePixels>) {
@@ -3050,6 +3179,18 @@ mod tests {
         validate_wgsl(
             SUBPIXEL_WEBGL_SHADERS,
             naga::valid::Capabilities::DUAL_SOURCE_BLENDING,
+        );
+    }
+
+    #[test]
+    fn space_shaders_are_valid() {
+        validate_wgsl(
+            include_str!("space.wgsl"),
+            naga::valid::Capabilities::empty(),
+        );
+        validate_wgsl(
+            include_str!("space_picture.wgsl"),
+            naga::valid::Capabilities::empty(),
         );
     }
 

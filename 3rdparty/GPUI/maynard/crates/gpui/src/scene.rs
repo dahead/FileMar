@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AtlasTextureId, AtlasTile, Background, Bounds, Corners, Edges, Hsla, Path, PathCurve, PathTile,
-    Pixels, Point, ScaledPixels, TimedTransformation, TransformationMatrix, path::PathTiles,
+    Pixels, Point, ScaledPixels, TimedTransformation, TransformationMatrix,
+    path::PathTiles,
+    space::{LaidSheet, PaintSpace},
 };
 use smallvec::SmallVec;
 use std::{
@@ -93,6 +95,8 @@ pub struct Scene {
     pub polychrome_sprites: Vec<PolychromeSprite>,
     pub surfaces: Vec<PaintSurface>,
     pub native_views: Vec<PaintNativeView>,
+    // maynard: three-dimensional spaces.
+    pub spaces: Vec<PaintSpace>,
     animations: Vec<SpriteAnimation>,
 }
 
@@ -112,6 +116,7 @@ impl Scene {
         self.polychrome_sprites.clear();
         self.surfaces.clear();
         self.native_views.clear();
+        self.spaces.clear();
         self.animations.clear();
     }
 
@@ -141,6 +146,10 @@ impl Scene {
                     .min_frame_interval()
                     .unwrap_or_default()
             })
+            .chain(
+                self.sheets()
+                    .filter_map(|sheet| sheet.animation_frame_interval()),
+            )
             .min()
     }
 
@@ -155,6 +164,31 @@ impl Scene {
             sprite.transformation = pose.into_matrix(animation.center, animation.scale_factor);
             sprite.color = animation.base_color.opacity(pose.alpha_factor());
         }
+        for sheet in self.sheets() {
+            sheet.advance_animations(elapsed);
+        }
+    }
+
+    /// maynard: the sheets in this scene's spaces.
+    pub(crate) fn sheets(&self) -> impl Iterator<Item = &Rc<LaidSheet>> {
+        self.spaces.iter().flat_map(|space| &space.sheets)
+    }
+
+    /// maynard: whether this finished scene is painted just like `other`, so that a picture of one
+    /// is a picture of the other. Scenes with surfaces, native views or spaces never are.
+    pub fn is_painted_like(&self, other: &Self) -> bool {
+        let is_plain = |scene: &Self| {
+            scene.surfaces.is_empty() && scene.native_views.is_empty() && scene.spaces.is_empty()
+        };
+        is_plain(self)
+            && is_plain(other)
+            && self.quads == other.quads
+            && self.shadows == other.shadows
+            && self.underlines == other.underlines
+            && self.monochrome_sprites == other.monochrome_sprites
+            && self.subpixel_sprites == other.subpixel_sprites
+            && self.polychrome_sprites == other.polychrome_sprites
+            && self.paths == other.paths
     }
 
     pub fn len(&self) -> usize {
@@ -332,6 +366,10 @@ impl Scene {
                 order,
                 ..*native_view
             }),
+            Primitive::Space(space) => self.spaces.push(PaintSpace {
+                order,
+                ..space.clone()
+            }),
         }
     }
 
@@ -415,6 +453,9 @@ impl Scene {
 
     pub fn finish(&mut self) {
         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
+        for sheet in self.sheets() {
+            sheet.finish();
+        }
         let keys = &mut Vec::new();
         sort_in_place(&mut self.shadows, keys, |shadow| (shadow.order, 0));
         sort_in_place(&mut self.quads, keys, |quad| (quad.order, 0));
@@ -430,6 +471,7 @@ impl Scene {
             (sprite.order, sprite.tile.texture_id.index)
         });
         self.surfaces.sort_by_key(|surface| surface.order);
+        self.spaces.sort_by_key(|space| space.order);
         self.native_views
             .sort_by_key(|native_view| native_view.order);
         self.keep_first_painted_native_views();
@@ -499,6 +541,8 @@ impl Scene {
             surfaces_iter: self.surfaces.iter().peekable(),
             native_views_start: 0,
             native_views_iter: self.native_views.iter().peekable(),
+            spaces_start: 0,
+            spaces_iter: self.spaces.iter().peekable(),
         }
     }
 }
@@ -573,6 +617,7 @@ enum PrimitiveKind {
     PolychromeSprite,
     Surface,
     NativeView,
+    Space,
 }
 
 impl PrimitiveKind {
@@ -592,7 +637,8 @@ impl PrimitiveKind {
             | Self::Path
             | Self::Underline
             | Self::Surface
-            | Self::NativeView) => kind,
+            | Self::NativeView
+            | Self::Space) => kind,
         }
     }
 }
@@ -624,6 +670,7 @@ pub enum Primitive {
     PolychromeSprite(PolychromeSprite),
     Surface(PaintSurface),
     NativeView(PaintNativeView),
+    Space(PaintSpace),
 }
 
 #[expect(missing_docs)]
@@ -639,6 +686,7 @@ impl Primitive {
             Primitive::PolychromeSprite(_) => PrimitiveKind::PolychromeSprite,
             Primitive::Surface(_) => PrimitiveKind::Surface,
             Primitive::NativeView(_) => PrimitiveKind::NativeView,
+            Primitive::Space(_) => PrimitiveKind::Space,
         }
     }
 
@@ -653,6 +701,7 @@ impl Primitive {
             Primitive::PolychromeSprite(sprite) => &sprite.bounds,
             Primitive::Surface(surface) => &surface.bounds,
             Primitive::NativeView(native_view) => &native_view.bounds,
+            Primitive::Space(space) => &space.bounds,
         }
     }
 
@@ -666,7 +715,8 @@ impl Primitive {
             | Primitive::Underline(_)
             | Primitive::PolychromeSprite(_)
             | Primitive::Surface(_)
-            | Primitive::NativeView(_) => TransformationMatrix::unit(),
+            | Primitive::NativeView(_)
+            | Primitive::Space(_) => TransformationMatrix::unit(),
         }
     }
 
@@ -687,6 +737,7 @@ impl Primitive {
             Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
             Primitive::Surface(surface) => &surface.content_mask,
             Primitive::NativeView(native_view) => &native_view.content_mask,
+            Primitive::Space(space) => &space.content_mask,
         }
     }
 }
@@ -717,6 +768,8 @@ struct BatchIterator<'a> {
     surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
     native_views_start: usize,
     native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
+    spaces_start: usize,
+    spaces_iter: Peekable<slice::Iter<'a, PaintSpace>>,
 }
 
 impl<'a> Iterator for BatchIterator<'a> {
@@ -758,6 +811,10 @@ impl<'a> Iterator for BatchIterator<'a> {
                     .peek()
                     .map(|native_view| native_view.order),
                 PrimitiveKind::NativeView,
+            ),
+            (
+                self.spaces_iter.peek().map(|space| space.order),
+                PrimitiveKind::Space,
             ),
         ];
         orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
@@ -920,6 +977,20 @@ impl<'a> Iterator for BatchIterator<'a> {
                     native_views_start..native_views_end,
                 ))
             }
+            PrimitiveKind::Space => {
+                let spaces_start = self.spaces_start;
+                self.spaces_iter.next();
+                let mut spaces_end = spaces_start + 1;
+                while self
+                    .spaces_iter
+                    .next_if(|space| (space.order, batch_kind) < max_order_and_kind)
+                    .is_some()
+                {
+                    spaces_end += 1;
+                }
+                self.spaces_start = spaces_end;
+                Some(PrimitiveBatch::Spaces(spaces_start..spaces_end))
+            }
         }
     }
 }
@@ -953,6 +1024,7 @@ pub enum PrimitiveBatch {
     },
     Surfaces(Range<usize>),
     NativeViews(Range<usize>),
+    Spaces(Range<usize>),
 }
 
 impl PrimitiveBatch {
@@ -986,12 +1058,12 @@ impl PrimitiveBatch {
             }
             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
             Self::NativeViews(range) => format!("native views ({})", range.len()),
+            Self::Spaces(range) => format!("spaces ({})", range.len()),
         }
     }
 }
 
-#[derive(Default, Debug, Copy, Clone)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Default, Debug, Copy, Clone, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct Quad {
@@ -1011,8 +1083,7 @@ impl From<Quad> for Primitive {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Debug, Copy, Clone, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct Underline {
@@ -1034,8 +1105,7 @@ impl From<Underline> for Primitive {
     }
 }
 
-#[derive(Debug, Copy, Clone)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Debug, Copy, Clone, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct Shadow {
@@ -1068,7 +1138,7 @@ pub enum BorderStyle {
     Dashed = 1,
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct MonochromeSprite {
@@ -1133,7 +1203,7 @@ impl From<MonochromeSprite> for Primitive {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct SubpixelSprite {
@@ -1152,7 +1222,7 @@ impl From<SubpixelSprite> for Primitive {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct PolychromeSprite {
@@ -1186,6 +1256,12 @@ pub struct PaintSurface {
 impl From<PaintSurface> for Primitive {
     fn from(surface: PaintSurface) -> Self {
         Primitive::Surface(surface)
+    }
+}
+
+impl From<PaintSpace> for Primitive {
+    fn from(space: PaintSpace) -> Self {
+        Primitive::Space(space)
     }
 }
 
@@ -1253,8 +1329,7 @@ impl From<PaintNativeView> for Primitive {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 #[expect(missing_docs)]
 pub struct PathPaint {
@@ -1266,8 +1341,7 @@ pub struct PathPaint {
     pub pad: u32, // align to 8 bytes
 }
 
-#[derive(Clone, Debug)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Clone, Debug, PartialEq)]
 #[expect(missing_docs)]
 pub struct PaintedPath {
     order: DrawOrder,

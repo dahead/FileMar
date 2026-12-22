@@ -44,6 +44,8 @@ struct DirectXAtlasTextures {
     monochrome_textures: AtlasTextureList<DirectXAtlasTexture>,
     polychrome_textures: AtlasTextureList<DirectXAtlasTexture>,
     subpixel_textures: AtlasTextureList<DirectXAtlasTexture>,
+    /// maynard: whether tiles were added since the last frame.
+    tiles_changed: bool,
 }
 
 struct DirectXAtlasTexture {
@@ -66,6 +68,7 @@ impl DirectXAtlas {
             monochrome_textures: Default::default(),
             polychrome_textures: Default::default(),
             subpixel_textures: Default::default(),
+            tiles_changed: false,
         });
         let glyphs_invalidated = state.glyphs_invalidated_flag();
         DirectXAtlas {
@@ -85,6 +88,11 @@ impl DirectXAtlas {
         let lock = self.state.lock();
         let texture = lock.backend.texture(id)?;
         Some(texture.view.clone())
+    }
+
+    /// maynard: whether tiles changed since the last call, which can change pictures drawn earlier.
+    pub(crate) fn take_tiles_changed(&self) -> bool {
+        std::mem::take(&mut self.state.lock().backend.tiles_changed)
     }
 
     pub(crate) fn handle_device_lost(
@@ -157,6 +165,7 @@ impl AtlasBackend for DirectXAtlasTextures {
             .texture(tile.texture_id)
             .ok_or_else(|| anyhow::anyhow!("allocated tile refers to a missing texture"))?;
         texture.upload(&self.device_context, tile.bounds, bytes);
+        self.tiles_changed = true;
         Ok(tile)
     }
 

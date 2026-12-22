@@ -17,7 +17,37 @@ const SHADER_MODULES: [&str; 8] = [
 ];
 
 /// Pairs of (entry point suffix, compiled file suffix).
-const SHADER_STAGES: [(&str, &str); 2] = [("vertex", "vs"), ("fragment", "ps")];
+const SHADER_STAGES: [ShaderStage; 2] = [VERTEX, FRAGMENT];
+
+type ShaderStage = (&'static str, &'static str);
+const VERTEX: ShaderStage = ("vertex", "vs");
+const FRAGMENT: ShaderStage = ("fragment", "ps");
+
+const SHADER_FILE: &str = "shaders.hlsl";
+const SPACE_FILE: &str = "space.hlsl";
+const SPACE_PICTURE_FILE: &str = "space_picture.hlsl";
+const SHADER_FILES: [&str; 3] = [SHADER_FILE, SPACE_FILE, SPACE_PICTURE_FILE];
+
+// maynard: the shaders for three-dimensional spaces, of which many have only one stage.
+const SPACE_SHADERS: [(&str, &str, &[ShaderStage]); 8] = [
+    (SPACE_FILE, "space_shadow_map", &[VERTEX]),
+    (SPACE_FILE, "space_depth", &[VERTEX]),
+    (SPACE_FILE, "space_whole_picture", &[VERTEX]),
+    (SPACE_FILE, "space_openness", &[FRAGMENT]),
+    (SPACE_FILE, "space_smooth_openness", &[FRAGMENT]),
+    (SPACE_FILE, "space_surface", &SHADER_STAGES),
+    (SPACE_PICTURE_FILE, "space_sheet", &SHADER_STAGES),
+    (SPACE_PICTURE_FILE, "space_in_window", &SHADER_STAGES),
+];
+
+/// Every shader to compile, as its file, its module and its stage.
+fn shaders() -> impl Iterator<Item = (&'static str, &'static str, ShaderStage)> {
+    SHADER_MODULES
+        .iter()
+        .map(|module| (SHADER_FILE, *module, SHADER_STAGES.as_slice()))
+        .chain(SPACE_SHADERS)
+        .flat_map(|(file, module, stages)| stages.iter().map(move |stage| (file, module, *stage)))
+}
 
 const SHADER_DIGEST_FILE: &str = "shaders.sha256";
 
@@ -33,7 +63,9 @@ fn shader_object_name(module: &str, file_suffix: &str) -> String {
 /// `gpui_renderer_d3d11`'s `OUT_DIR` in a Windows build with the same HLSL sources.
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=src/shaders.hlsl");
+    for file in SHADER_FILES {
+        println!("cargo:rerun-if-changed=src/{file}");
+    }
     println!("cargo:rerun-if-env-changed=GPUI_FXC_PATH");
     println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
 
@@ -43,16 +75,15 @@ fn main() {
     }
     let debug_assertions = env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some();
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let shader_path =
-        PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("src/shaders.hlsl");
-    let expected_digest = compute_shader_digest(&shader_path);
+    let source_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("src");
+    let expected_digest = compute_shader_digest(&source_dir);
 
     if let Some(shaders_dir) = env::var_os("GPUI_SHADERS_DIR") {
         copy_precompiled_shaders(Path::new(&shaders_dir), &out_dir, &expected_digest);
     } else {
         #[cfg(windows)]
         {
-            shader_compilation::compile_shaders(&shader_path, &out_dir, debug_assertions);
+            shader_compilation::compile_shaders(&source_dir, &out_dir, debug_assertions);
             let digest_path = out_dir.join(SHADER_DIGEST_FILE);
             fs::write(&digest_path, format!("{expected_digest}\n"))
                 .unwrap_or_else(|e| panic!("Failed to write {}: {e}", digest_path.display()));
@@ -87,26 +118,29 @@ fn copy_precompiled_shaders(shaders_dir: &Path, out_dir: &Path, expected_digest:
             &expected_digest[..12],
         );
     }
-    for module in SHADER_MODULES {
-        for (_, file_suffix) in SHADER_STAGES {
-            let name = shader_object_name(module, file_suffix);
-            let source = shaders_dir.join(&name);
-            fs::copy(&source, out_dir.join(&name)).unwrap_or_else(|e| {
-                panic!(
-                    "Failed to copy {} from GPUI_SHADERS_DIR: {e}",
-                    source.display()
-                )
-            });
-        }
+    for (_, module, (_, file_suffix)) in shaders() {
+        let name = shader_object_name(module, file_suffix);
+        let source = shaders_dir.join(&name);
+        fs::copy(&source, out_dir.join(&name)).unwrap_or_else(|e| {
+            panic!(
+                "Failed to copy {} from GPUI_SHADERS_DIR: {e}",
+                source.display()
+            )
+        });
     }
 }
 
-/// Computes a line-ending-independent SHA-256 hex digest of `shaders.hlsl` so
+/// Computes a line-ending-independent SHA-256 hex digest of all shader files so
 /// precompiled `.cso` archives are verified against the exact HLSL source.
-fn compute_shader_digest(shader_path: &Path) -> String {
-    let bytes = fs::read(shader_path)
-        .unwrap_or_else(|e| panic!("Failed to read {}: {e}", shader_path.display()));
-    let normalized: Vec<u8> = bytes.into_iter().filter(|&b| b != b'\r').collect();
+fn compute_shader_digest(source_dir: &Path) -> String {
+    let normalized: Vec<u8> = SHADER_FILES
+        .iter()
+        .flat_map(|file| {
+            let path = source_dir.join(file);
+            fs::read(&path).unwrap_or_else(|e| panic!("Failed to read {}: {e}", path.display()))
+        })
+        .filter(|&b| b != b'\r')
+        .collect();
     sha256_hex(&normalized)
 }
 
@@ -185,12 +219,9 @@ fn sha256_hex(input: &[u8]) -> String {
 /// The resulting binary cannot create a D3D11 renderer.
 #[cfg(not(windows))]
 fn write_placeholder_shaders(out_dir: &Path) {
-    for module in SHADER_MODULES {
-        for (_, file_suffix) in SHADER_STAGES {
-            let path = out_dir.join(shader_object_name(module, file_suffix));
-            fs::write(&path, [])
-                .unwrap_or_else(|e| panic!("Failed to write {}: {e}", path.display()));
-        }
+    for (_, module, (_, file_suffix)) in shaders() {
+        let path = out_dir.join(shader_object_name(module, file_suffix));
+        fs::write(&path, []).unwrap_or_else(|e| panic!("Failed to write {}: {e}", path.display()));
     }
 }
 
@@ -201,7 +232,7 @@ mod shader_compilation {
         process::{self, Command},
     };
 
-    pub(super) fn compile_shaders(shader_path: &Path, out_dir: &Path, debug_assertions: bool) {
+    pub(super) fn compile_shaders(source_dir: &Path, out_dir: &Path, debug_assertions: bool) {
         let fxc_path = find_fxc_compiler();
 
         let optimization_flags: &[&str] = if debug_assertions {
@@ -210,31 +241,29 @@ mod shader_compilation {
             &["/O3"]
         };
 
-        for module in super::SHADER_MODULES {
-            for (entry_point_suffix, file_suffix) in super::SHADER_STAGES {
-                let entry_point = format!("{module}_{entry_point_suffix}");
-                let profile = format!("{file_suffix}_4_1");
-                let output_path = out_dir.join(super::shader_object_name(module, file_suffix));
-                let output = Command::new(&fxc_path)
-                    .args(["/nologo", "/T", &profile, "/E", &entry_point, "/Fo"])
-                    .arg(&output_path)
-                    .args(optimization_flags)
-                    .arg(&shader_path)
-                    .output();
+        for (file, module, (entry_point_suffix, file_suffix)) in super::shaders() {
+            let entry_point = format!("{module}_{entry_point_suffix}");
+            let profile = format!("{file_suffix}_4_1");
+            let output_path = out_dir.join(super::shader_object_name(module, file_suffix));
+            let output = Command::new(&fxc_path)
+                .args(["/nologo", "/T", &profile, "/E", &entry_point, "/Fo"])
+                .arg(&output_path)
+                .args(optimization_flags)
+                .arg(source_dir.join(file))
+                .output();
 
-                match output {
-                    Ok(result) if result.status.success() => {}
-                    Ok(result) => {
-                        println!(
-                            "cargo::error=Shader compilation failed for {entry_point}:\n{}",
-                            String::from_utf8_lossy(&result.stderr)
-                        );
-                        process::exit(1);
-                    }
-                    Err(e) => {
-                        println!("cargo::error=Failed to run fxc for {entry_point}: {e}");
-                        process::exit(1);
-                    }
+            match output {
+                Ok(result) if result.status.success() => {}
+                Ok(result) => {
+                    println!(
+                        "cargo::error=Shader compilation failed for {entry_point}:\n{}",
+                        String::from_utf8_lossy(&result.stderr)
+                    );
+                    process::exit(1);
+                }
+                Err(e) => {
+                    println!("cargo::error=Failed to run fxc for {entry_point}: {e}");
+                    process::exit(1);
                 }
             }
         }
