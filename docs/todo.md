@@ -344,3 +344,8 @@ projects differ at first sight from tasks and sticky notes, and it is clear what
 ## 69. Office: another alarm sound
 
 Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better one.
+
+## 70. Office: no "loading files" animation on the PC
+
+Reported on 2026-12-22: the PC in the office shows an animation for loading files, which is needless waiting. Wanted:
+it goes, and the files are there at once.
