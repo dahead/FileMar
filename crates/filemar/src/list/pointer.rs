@@ -6,7 +6,7 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
-use filemar_core::zoom::{ZoomChange, ZoomStep};
+use filemar_core::zoom::ZoomChange;
 use filemar_fs::listing::{Row, SelectMode};
 use filemar_ui_base::geom::V2;
 use filemar_view::pointer::DRAG_THRESHOLD;
@@ -232,20 +232,17 @@ impl FileList {
         &mut self,
         views: &mut ViewStates,
         delta: V2,
-        lines: f32,
+        notches: f32,
         mods: Modifiers,
         cx: &mut Context<Self>,
     ) {
         if mods.control || mods.platform {
-            self.core.pointer_mut().zoom_rest += lines;
-            if self.core.pointer().zoom_rest.abs() >= 1.0 {
-                let step = if self.core.pointer().zoom_rest > 0.0 { ZoomStep::In } else { ZoomStep::Out };
-                self.core.pointer_mut().zoom_rest -= self.core.pointer().zoom_rest.signum();
+            for step in self.core.pointer_mut().zoom_wheel.turned(notches) {
                 self.zoom(views, ZoomChange::Step(step), cx);
             }
             return;
         }
-        self.core.pointer_mut().zoom_rest = 0.0;
+        self.core.pointer_mut().zoom_wheel.clear();
         let sideways = mods.shift || matches!(self.core.viewport().layout(), filemar_view::layout::Layout::List { .. });
         let delta = if sideways && delta.x == 0.0 { V2 { x: delta.y, y: 0.0 } } else { delta };
         if self.core.viewport_mut().scroll_mut().by(delta) {

@@ -3,6 +3,7 @@
 
 use super::core::{ItemRef, NamedRef};
 use super::rows::{Band, GroupHit};
+use filemar_core::zoom::ZoomStep;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use std::time::Instant;
@@ -36,6 +37,33 @@ pub struct PointerState {
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip
     /// (read in render, before the next paint sets it again: resolved, so other items shown by then show none).
     pub tip: Option<(Rect, ItemRef)>,
-    /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
-    pub zoom_rest: f32,
+    pub zoom_wheel: ZoomWheel,
+}
+
+/// The wheel's turning with Ctrl held, collected until it makes whole notches of one zoom step each: a touchpad sends
+/// many small turns, a wheel turned fast several notches at once.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ZoomWheel {
+    /// The notches turned and not yet spent on a step (up is positive).
+    rest: f32,
+}
+
+impl ZoomWheel {
+    /// Takes a turn of `notches` (up is positive) and gives the zoom steps it completes. Turning back drops what was
+    /// collected the other way.
+    pub fn turned(&mut self, notches: f32) -> impl Iterator<Item = ZoomStep> + use<> {
+        if self.rest * notches < 0.0 {
+            self.rest = 0.0;
+        }
+        self.rest += notches;
+        let whole = self.rest.trunc();
+        self.rest -= whole;
+        let step = if whole > 0.0 { ZoomStep::In } else { ZoomStep::Out };
+        std::iter::repeat_n(step, whole.abs() as usize)
+    }
+
+    /// The wheel turned for something else: what was collected is dropped.
+    pub fn clear(&mut self) {
+        self.rest = 0.0;
+    }
 }
