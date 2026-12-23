@@ -4,7 +4,7 @@
 //! kind differ as well. Where two zones meet, their backgrounds blend over a few pixels, and each zone's background
 //! wears its tint faintly (`zone_tint`). A scenery is drawn column by column: what a column's pixels have in common
 //! (where hills end, which house stands there) is worked out once, and only what changes with the row is left for
-//! each pixel, as this is by far the most of a frame's work. The sceneries are drawn in [`outdoor`], [`gallery`], [`stage`],
+//! each pixel, as this is by far the most of a frame's work; the columns are shared out among a few threads. The sceneries are drawn in [`outdoor`], [`gallery`], [`stage`],
 //! [`warehouse`], [`board`] and [`cave`].
 
 mod board;
@@ -20,6 +20,9 @@ use super::zone_tint::ZoneTint;
 use crate::model::{Family, GROUND, Ground, TILE_PX, ZoneIx};
 use crate::theme as tp;
 use filemar_view::art::mix;
+use rayon::prelude::*;
+use rayon::{ThreadPool, ThreadPoolBuilder};
+use std::sync::OnceLock;
 
 const T: f32 = TILE_PX as f32;
 /// How far (tiles) a zone's background reaches into its neighbor's from their border.
@@ -181,39 +184,79 @@ impl ZoneBackdrop {
     }
 }
 
-/// What drawing the background works with, kept from frame to frame: the sky's rows, and a column of the zone's
-/// background and of its neighbor's before they go into the image.
+/// The most threads that draw the background at once.
+const MAX_THREADS: usize = 4;
+/// How many columns a thread draws in a row, and how many image rows it then puts together.
+const COLUMNS_AT_ONCE: usize = 32;
+const ROWS_AT_ONCE: usize = 16;
+
+/// The threads that draw the background, a pool of its own: the window waits for the image, so it must not queue
+/// behind the sorting of a large folder on rayon's shared pool (`None`: the pool could not be made).
+fn pool() -> Option<&'static ThreadPool> {
+    static POOL: OnceLock<Option<ThreadPool>> = OnceLock::new();
+    POOL.get_or_init(|| {
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_THREADS));
+        ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("backdrop {i}")).build().ok()
+    })
+    .as_ref()
+}
+
+/// What drawing the background works with, kept from frame to frame: the sky's rows, and the image column by column
+/// before it is turned into rows.
 #[derive(Default)]
 pub(crate) struct BackdropBuffers {
     sky: SkyRows,
-    here: Vec<u32>,
-    other: Vec<u32>,
+    columns: Vec<u32>,
 }
 
 pub(super) fn paint(c: &mut Canvas, s: &Scene, buffers: &mut BackdropBuffers) {
-    let t = &s.theme;
+    buffers.sky.fit(&s.theme, c.h, GROUND * T - s.cam.y);
+    buffers.columns.resize(c.w * c.h, 0);
+    let mut draw = || {
+        draw_columns(c.h, s, &buffers.sky, &mut buffers.columns);
+        turn_into_rows(&buffers.columns, c);
+    };
+    match pool() {
+        Some(pool) => pool.install(draw),
+        None => draw(),
+    }
+}
+
+/// Draws the background into `columns`, each `h` pixels high.
+fn draw_columns(h: usize, s: &Scene, sky: &SkyRows, columns: &mut [u32]) {
+    let (t, level, cam, folder) = (&s.theme, s.level, s.cam, s.seed);
     let on = if s.parallax > 0.0 { 1.0 } else { 0.0 };
-    let (far_x, near_x) = (s.cam.x * tp::PARALLAX_FAR * on, s.cam.x * tp::PARALLAX_NEAR * on);
-    let ground = GROUND * T - s.cam.y;
-    let seed = (s.seed % 1000) as f32;
-    let BackdropBuffers { sky, here: rows, other: other_rows } = buffers;
-    sky.fit(t, c.h, ground);
-    rows.resize(c.h, 0);
-    other_rows.resize(c.h, 0);
-    for x in 0..c.w {
-        let col = Column { fx: x as f32 + far_x, nx: x as f32 + near_x, ground, seed, h: c.h as f32, sky };
-        let meet = s.level.zone_mix((x as f32 + s.cam.x) / T, BLEND);
-        let here = ZoneBackdrop::of(t, meet.zone, s.seed);
-        let other = ZoneBackdrop::of(t, meet.other, s.seed);
-        here.draw(t, col, rows);
-        if meet.share > 0.0 && other != here {
-            other.draw(t, col, other_rows);
-            for (p, &q) in rows.iter_mut().zip(other_rows.iter()) {
-                *p = mix(*p, q, meet.share);
+    let (far_x, near_x) = (cam.x * tp::PARALLAX_FAR * on, cam.x * tp::PARALLAX_NEAR * on);
+    let ground = GROUND * T - cam.y;
+    let seed = (folder % 1000) as f32;
+    columns.par_chunks_mut(h).with_min_len(COLUMNS_AT_ONCE).enumerate().for_each_init(
+        || vec![0; h],
+        |other_rows, (x, rows)| {
+            let x = x as f32;
+            let col = Column { fx: x + far_x, nx: x + near_x, ground, seed, h: h as f32, sky };
+            let meet = level.zone_mix((x + cam.x) / T, BLEND);
+            let here = ZoneBackdrop::of(t, meet.zone, folder);
+            let other = ZoneBackdrop::of(t, meet.other, folder);
+            here.draw(t, col, rows);
+            if meet.share > 0.0 && other != here {
+                other.draw(t, col, other_rows);
+                for (p, &q) in rows.iter_mut().zip(other_rows.iter()) {
+                    *p = mix(*p, q, meet.share);
+                }
+            }
+        },
+    );
+}
+
+/// Puts the image together from its `columns`, a few rows at a time so that neighboring pixels stay in the cache.
+fn turn_into_rows(columns: &[u32], c: &mut Canvas) {
+    let (w, h) = (c.w, c.h);
+    c.px.par_chunks_mut(w * ROWS_AT_ONCE).enumerate().for_each(|(k, rows)| {
+        let y0 = k * ROWS_AT_ONCE;
+        for (x, column) in columns.chunks_exact(h).enumerate() {
+            for (line, &p) in rows.chunks_exact_mut(w).zip(&column[y0..]) {
+                line[x] = p;
             }
         }
-        for (line, &p) in c.px.chunks_exact_mut(c.w).zip(rows.iter()) {
-            line[x] = p;
-        }
-    }
+    });
 }

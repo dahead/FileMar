@@ -71,14 +71,11 @@ in a tab, no new tab is made; instead filemar jumps to the tab with that path.
 - Open: whether this applies only within the same window or also finds tabs of other windows, and whether it also
   applies to folders that come from outside (command line, second instance).
 
-## 47. Bug: platformer view, zoom stutters and the character does not stay centered
+## 47. Platformer view: the farthest zoom steps at 4K are still slow
 
-Reported on 2026-12-19. The zoom (Ctrl+wheel) is poorly integrated: it stutters, is very slow, and the character does
-not stay in the middle of the picture.
+What is left of the zoom bug reported on 2026-12-19.
 
-- Known from the code: each step changes the pixel size by a whole multiple of the screen's pixels, without a
-  transition; the camera then follows the character smoothly instead of centering it at once in the new scale. The
-  list counts wheel notches, so small touchpad movements only act after a whole notch.
-- Known from measuring on 2026-12-23: the time a frame takes grows with the number of the image's pixels, almost all of
-  it for the background, on one CPU core. At 4K three steps out take about 2.4 times as long as the standard size;
-  the background was made about twice as fast that day, further out it is still too slow for 120 pictures a second.
+- Measured on 2026-12-23 in a debug build at 4K, drawing the background with four threads: 1.6 ms a frame at the
+  standard size, 7 to 9 ms at 38 %, 17 to 20 ms at 25 % and about 61 ms at 13 % (8.3 ms would be 120 pictures a second).
+- The time grows with the number of the image's pixels, so the last two steps need another way of drawing: e.g. keep
+  the background and draw only the columns that come into view, or end the zoom earlier.
