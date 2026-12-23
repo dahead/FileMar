@@ -1,9 +1,9 @@
-//! What the switched-on computer shows ([`Desktop`]): after a short start a window with the files, the suggestions or the settings, and
+//! What the switched-on computer shows ([`Desktop`]): a window with the files, the suggestions or the settings, and
 //! below it the bar to change between them and to switch off. Left alone for a while it switches itself off.
 
 use super::files::Files;
 use super::suggestions::Suggestions;
-use super::{DARK, LIGHT, PALE, Visit, Wish, settings};
+use super::{DARK, LIGHT, Visit, Wish, settings};
 use crate::clockwork;
 use crate::editor::parts::button_over;
 use crate::input::history_key;
@@ -11,7 +11,6 @@ use crate::model::{Project, ProjectId};
 use crate::scout;
 use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_i18n::{t, tf};
-use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::{hex, hex_alpha};
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_host::ViewHost;
@@ -22,8 +21,6 @@ use gpui::{
 };
 use std::time::{Duration, Instant};
 
-/// How long it takes to start.
-const START: Duration = Duration::from_millis(1150);
 /// How long it stays on without being used.
 const REST: Duration = Duration::from_secs(180);
 
@@ -53,16 +50,9 @@ impl Page {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stage {
-    Starting,
-    Ready,
-}
-
 pub(super) struct Desktop {
     host: &'static dyn ViewHost,
     focus: FocusHandle,
-    stage: Stage,
     page: Page,
     files: Entity<Files>,
     suggestions: Entity<Suggestions>,
@@ -74,12 +64,7 @@ pub(super) struct Desktop {
 }
 
 impl Desktop {
-    pub(super) fn new(
-        host: &'static dyn ViewHost,
-        motion: Motion,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Desktop {
+    pub(super) fn new(host: &'static dyn ViewHost, window: &mut Window, cx: &mut Context<Self>) -> Desktop {
         let focus = cx.focus_handle();
         let files = cx.new(|cx| Files::new(host, focus.clone(), cx));
         let files_wish = cx
@@ -89,13 +74,7 @@ impl Desktop {
             cx.subscribe_in(&suggestions, window, |this: &mut Self, _, visit: &Visit, window, cx| {
                 this.visit(visit.clone(), window, cx);
             });
-        let stage = if motion.transitions_off() { Stage::Ready } else { Stage::Starting };
         cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(START).await;
-            let _ = this.update(cx, |this, cx| {
-                this.stage = Stage::Ready;
-                cx.notify();
-            });
             while let Ok(rest) = this.update(cx, |this, _| REST.saturating_sub(this.used.elapsed())) {
                 if rest.is_zero() {
                     let _ = this.update_in(cx, |this, window, _| this.ask(Wish::SwitchOff, window));
@@ -108,7 +87,6 @@ impl Desktop {
         Desktop {
             host,
             focus,
-            stage,
             page: Page::Files,
             files,
             suggestions,
@@ -136,9 +114,9 @@ impl Desktop {
 
     /// The project whose files are to be seen.
     pub(super) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
-        match (self.stage, self.page) {
-            (Stage::Ready, Page::Files) => self.files.read(cx).shown_project(cx).map(Project::id),
-            (Stage::Starting, _) | (Stage::Ready, Page::Suggestions | Page::Settings) => None,
+        match self.page {
+            Page::Files => self.files.read(cx).shown_project(cx).map(Project::id),
+            Page::Suggestions | Page::Settings => None,
         }
     }
 
@@ -237,15 +215,6 @@ impl Render for Desktop {
             .text_size(px(13.5));
         // What is dragged is let go over the view, which knows the project it is clipped to.
         let screen = if cx.has_active_drag() { screen } else { screen.occlude() };
-        if self.stage == Stage::Starting {
-            return screen
-                .items_center()
-                .justify_center()
-                .gap(px(6.0))
-                .text_color(PALE)
-                .child(div().text_size(px(26.0)).text_color(LIGHT).child("filemar OS"))
-                .child(t("office.pc_starting"));
-        }
         let page = match self.page {
             Page::Files => self.files.clone().into_any_element(),
             Page::Suggestions => self.suggestions.clone().into_any_element(),

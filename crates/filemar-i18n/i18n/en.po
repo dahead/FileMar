@@ -3059,9 +3059,6 @@ msgstr "Settings"
 msgid "office.pc_show_in_folder"
 msgstr "Show in folder"
 
-msgid "office.pc_starting"
-msgstr "Loading files …"
-
 msgid "office.pc_suggestions"
 msgstr "Suggestions"
 

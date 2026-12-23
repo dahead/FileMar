@@ -176,7 +176,7 @@ impl OfficeView {
         }
         if let Some(visit) = self.to_visit.take() {
             self.viewer.go(Stand::Near(Furnishing::Monitor));
-            self.computer.visit(visit, vcx.host(), self.motion, window, cx);
+            self.computer.visit(visit, vcx.host(), window, cx);
         }
         let project = self.board.shown_project();
         if self.looked_for != project {

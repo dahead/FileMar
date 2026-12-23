@@ -13,7 +13,6 @@ use crate::model::{ClockTime, ProjectId};
 use desktop::Desktop;
 use filemar_fs::path::{ItemPath, Place};
 use filemar_i18n::tn;
-use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::view_host::ViewHost;
@@ -81,15 +80,8 @@ impl Computer {
     }
 
     /// Shows what the user comes for, switched on if it is off, and takes the keys.
-    pub(crate) fn visit(
-        &mut self,
-        visit: Visit,
-        host: &'static dyn ViewHost,
-        motion: Motion,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let desktop = self.desktop.get_or_insert_with(|| cx.new(|cx| Desktop::new(host, motion, window, cx)));
+    pub(crate) fn visit(&mut self, visit: Visit, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
+        let desktop = self.desktop.get_or_insert_with(|| cx.new(|cx| Desktop::new(host, window, cx)));
         desktop.update(cx, |desktop, cx| desktop.visit(visit, window, cx));
     }
 
