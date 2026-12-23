@@ -22,12 +22,13 @@ use std::sync::Arc;
 
 const T: f32 = TILE_PX as f32;
 
-/// What a frame is drawn with: the canvas, the level image of the last frame (dropped from the atlas when the next
+/// What a frame is drawn with: the canvas, the background's buffers, the level image of the last frame (dropped from the atlas when the next
 /// one replaces it), the view's area, window pixels per image pixel, the objects and houses drawn, the theme and the
 /// load and content it was picked for.
 #[derive(Default)]
 pub(crate) struct PlatCanvas {
     pub(crate) canvas: render::Canvas,
+    backdrop: super::backdrop::BackdropBuffers,
     image: Option<Arc<RenderImage>>,
     pub(crate) area: Rect,
     pub(crate) px: f32,
@@ -139,7 +140,7 @@ impl Plat {
             accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,
         };
-        render::render(&mut self.paint.canvas, &scene);
+        render::render(&mut self.paint.canvas, &scene, &mut self.paint.backdrop);
         (self.paint.draws, self.paint.house_draws, self.exhibits.thumbs) = (draws, houses, thumbs);
         let image = self.paint.canvas.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {

@@ -152,8 +152,8 @@ impl Ink {
     }
 }
 
-pub(super) fn render(c: &mut Canvas, s: &Scene) {
-    super::backdrop::paint(c, s);
+pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::BackdropBuffers) {
+    super::backdrop::paint(c, s, buffers);
     let cam = v2(s.cam.x.round(), s.cam.y.round());
     let (cx, cy) = (cam.x, cam.y);
     super::ground::terrace(c, s, cam);

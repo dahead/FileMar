@@ -217,15 +217,9 @@ not stay in the middle of the picture.
 - Known from the code: each step changes the pixel size by a whole multiple of the screen's pixels, without a
   transition; the camera then follows the character smoothly instead of centering it at once in the new scale. The
   list counts wheel notches, so small touchpad movements only act after a whole notch.
-- Open: the cause of the slowness (each step rebuilds the canvas at the new size).
-
-## 48. Bug: platformer view, poor performance in normal movement
-
-Reported on 2026-12-19, urgent. The view is slow and stutters even in normal movement, not only when zooming.
-
-- Known from the code: every frame paints the whole image pixel by pixel on the CPU, copies it into a new image and
-  hands it to the window as a new texture (the old one is dropped); in debug builds the view's crate runs at
-  opt-level 1.
+- Known from measuring on 2026-12-23: the time a frame takes grows with the number of the image's pixels, almost all of
+  it for the background, on one CPU core. At 4K three steps out take about 2.4 times as long as the standard size;
+  the background was made about twice as fast that day, further out it is still too slow for 120 pictures a second.
 
 ## 49. Bug: favorites, folder colors and tags follow the wrong item when a batch rename shifts or swaps names
 
