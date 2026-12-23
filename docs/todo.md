@@ -239,12 +239,6 @@ end up on the wrong item.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
 
-## 50. Office: dark mode on the PC
-
-Wished for on 2026-12-22: the small "OS" on the office's PC gets a dark mode.
-
-- Decided on 2026-12-22: there is no switch for it. It comes on by itself when it is dark and no light is on.
-
 ## 52. Office: drag files from the computer into notes
 
 Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.

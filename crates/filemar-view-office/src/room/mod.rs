@@ -54,6 +54,22 @@ struct Lamps {
     desk: Lamp,
 }
 
+impl Lamps {
+    /// As one finds them when coming in.
+    fn found_in(daylight: Daylight) -> Lamps {
+        Lamps { ceiling: Lamp::found_in(daylight), desk: Lamp::Off }
+    }
+}
+
+/// Whether one sees well in the room.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Brightness {
+    /// By daylight or a lamp.
+    Lit,
+    /// It is dark outside, and no lamp is on.
+    Dark,
+}
+
 /// Something in the room that a click uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Thing {
@@ -143,6 +159,14 @@ pub(crate) struct Room {
 }
 
 impl Room {
+    /// How bright it is in `daylight` with the lamps as they are.
+    pub(crate) fn brightness(&self, daylight: Daylight) -> Brightness {
+        match self.lamps.unwrap_or_else(|| Lamps::found_in(daylight)) {
+            Lamps { ceiling: Lamp::Off, desk: Lamp::Off } if daylight.is_dark() => Brightness::Dark,
+            Lamps { ceiling: Lamp::On | Lamp::Off, desk: Lamp::On | Lamp::Off } => Brightness::Lit,
+        }
+    }
+
     /// The room in `daylight` with what hangs on the board, the computer, whose screen shows `screen`, and what goes by
     /// the clock on the `desk`.
     pub(crate) fn space(
@@ -153,8 +177,7 @@ impl Room {
         screen: Sheet,
         desk: DeskLook,
     ) -> Arc<Space> {
-        let found = || Lamps { ceiling: Lamp::found_in(daylight), desk: Lamp::Off };
-        let lamps = *self.lamps.get_or_insert_with(found);
+        let lamps = *self.lamps.get_or_insert_with(|| Lamps::found_in(daylight));
         if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamps) != (daylight, lamps)) {
             self.light(daylight, lamps);
         }

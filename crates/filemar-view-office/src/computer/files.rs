@@ -2,11 +2,12 @@
 //! folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
 //! new ones are made, and a folder's are clipped to a project. All can be dragged out.
 
+use super::look::{Colors, Look};
 use super::{PALE, Visit, Wish};
 use crate::board::paper::frame_color;
 use crate::clip::Clip;
 use crate::disk::{disk, look_for_files};
-use crate::editor::parts::{Choice, button_over, text_button};
+use crate::editor::parts::{Choice, button_over};
 use crate::keeper::keeper;
 use crate::model::{ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
 use filemar_fs::listing::{ItemKind, natural_cmp};
@@ -19,7 +20,7 @@ use filemar_view::view_host::{LocationKind, ViewHost};
 use filemar_view::view_roles::DraggedItem;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Rgba, ScrollStrategy, SharedString,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, ScrollStrategy, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, UniformListScrollHandle, Window, div, px, uniform_list,
 };
 use gpui_text_input::{InputEvent, TextInput};
@@ -28,9 +29,6 @@ use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
-const LINE: Rgba = hex_alpha(0x000000, 0.1);
-const SELECTED: Rgba = hex(0xCFE0F5);
-const FOLDER: Rgba = hex(0xD29A35);
 const ROW_HEIGHT: f32 = 27.0;
 
 /// A file or folder in the list.
@@ -140,6 +138,7 @@ pub(super) struct Files {
     host: &'static dyn ViewHost,
     /// The computer's focus: what takes the keys while no name is written.
     focus: FocusHandle,
+    look: Look,
     shown: Shown,
     /// The project shown last, which a folder's files are clipped to.
     project: Option<ProjectId>,
@@ -157,6 +156,7 @@ impl Files {
         Files {
             host,
             focus,
+            look: Look::Light,
             shown: Shown::Nothing,
             project: None,
             selected: HashSet::new(),
@@ -164,6 +164,11 @@ impl Files {
             note: None,
             scroll: UniformListScrollHandle::new(),
         }
+    }
+
+    pub(super) fn set_look(&mut self, look: Look, cx: &mut Context<Self>) {
+        self.look = look;
+        cx.notify();
     }
 
     pub(super) fn visit(&mut self, visit: Visit, cx: &mut Context<Self>) {
@@ -541,6 +546,7 @@ impl Files {
     fn places(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         const WIDTH: f32 = 190.0;
         const DOT: f32 = 9.0;
+        let colors = self.look.colors();
         let place = |id: (&'static str, usize), chosen: bool| {
             div()
                 .id(id)
@@ -552,11 +558,11 @@ impl Files {
                 .px(px(7.0))
                 .rounded(px(4.0))
                 .cursor_pointer()
-                .hover(|style| style.bg(hex_alpha(0x000000, 0.06)))
-                .bg(if chosen { SELECTED } else { hex_alpha(0x000000, 0.0) })
+                .hover(|style| style.bg(colors.inks.hover))
+                .bg(if chosen { colors.selected } else { hex_alpha(0x000000, 0.0) })
         };
         let heading = |text: &'static str| {
-            div().flex_none().px(px(7.0)).pt(px(6.0)).text_size(px(11.5)).text_color(PALE).child(text)
+            div().flex_none().px(px(7.0)).pt(px(6.0)).text_size(px(11.5)).text_color(colors.inks.soft).child(text)
         };
         let tags = &self.host.prefs(cx).tags;
         let projects: Vec<AnyElement> = keeper(cx)
@@ -586,7 +592,7 @@ impl Files {
                 let show = cx.listener(move |this: &mut Self, _, _, cx| this.show_folder(path.clone(), None, cx));
                 place(("folder", index), chosen)
                     .on_click(show)
-                    .child(item_icon(ItemKind::Folder))
+                    .child(item_icon(ItemKind::Folder, colors))
                     .child(div().min_w_0().truncate().child(location.label().into_owned()))
                     .into_any_element()
             })
@@ -600,7 +606,7 @@ impl Files {
             .flex_col()
             .p(px(5.0))
             .border_r_1()
-            .border_color(LINE)
+            .border_color(colors.line)
             .child(heading(t("office.pc_projects")))
             .children(projects)
             .child(heading(t("office.pc_folders")))
@@ -621,16 +627,17 @@ impl Files {
     }
 
     fn head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let inks = self.look.colors().inks;
         let up = match &self.shown {
             Shown::Folder(folder, _) if folder.folder().is_some() => {
                 let go = cx.listener(|this: &mut Self, _, _, cx| this.go_up(cx));
-                Some(text_button("folder-up", None, t("office.pc_up"), Choice::Open, go).h(px(24.0)))
+                Some(inks.text_button("folder-up", None, t("office.pc_up"), Choice::Open, go).h(px(24.0)))
             }
             Shown::Nothing | Shown::Project(_) | Shown::Folder(..) => None,
         };
         let new = |id: &'static str, label: &'static str, entry: NewEntry| {
             let make = cx.listener(move |this: &mut Self, _, window, cx| this.create(entry, window, cx));
-            text_button(id, None, label, Choice::Open, make).h(px(24.0))
+            inks.text_button(id, None, label, Choice::Open, make).h(px(24.0))
         };
         let new = self.folder_for_new(cx).is_some().then(|| {
             [
@@ -652,14 +659,16 @@ impl Files {
 
     /// The buttons for what can be done, or what the user is asked in their place.
     fn tools(&self, cx: &mut Context<Self>) -> Div {
+        let colors = self.look.colors();
+        let inks = colors.inks;
         let bar = div().flex().flex_none().items_center().gap(px(2.0)).h(px(32.0)).px(px(6.0));
-        let bar = bar.border_b_1().border_color(LINE);
+        let bar = bar.border_b_1().border_color(colors.line);
         let selected = self.selected_entries(cx);
         let cancel = cx.listener(|this: &mut Self, _, _, cx| {
             this.errand = Errand::None;
             cx.notify();
         });
-        let cancel = text_button("cancel", None, t("office.pc_cancel"), Choice::Open, cancel).h(px(25.0));
+        let cancel = inks.text_button("cancel", None, t("office.pc_cancel"), Choice::Open, cancel).h(px(25.0));
         match &self.errand {
             Errand::Delete => {
                 let delete = cx.listener(|this: &mut Self, _, window, cx| this.delete(window, cx));
@@ -675,13 +684,13 @@ impl Files {
                 let take = cx.listener(|this: &mut Self, _, _, cx| this.found_again(cx));
                 let is_folder = matches!(self.shown, Shown::Folder(..));
                 let take = (is_folder && selected.len() == 1)
-                    .then(|| text_button("found", None, t("office.pc_found"), Choice::Chosen, take).h(px(25.0)));
+                    .then(|| inks.text_button("found", None, t("office.pc_found"), Choice::Chosen, take).h(px(25.0)));
                 let name = from.name().unwrap_or_default().into_owned();
                 let ask = div().px(px(6.0)).min_w_0().truncate().child(tf!("office.pc_where_is", name));
                 bar.child(ask).children(take).child(cancel)
             }
             Errand::Rename(NameField { problem: Some(problem), .. }) => {
-                bar.child(div().px(px(6.0)).text_color(SIGNAL_RED).child(problem.message()))
+                bar.child(div().px(px(6.0)).text_color(colors.problem).child(problem.message()))
             }
             Errand::Rename(_) | Errand::None => {
                 let actions = Action::of(&self.shown).iter().enumerate().map(|(index, &action)| {
@@ -691,7 +700,7 @@ impl Files {
                         _ => action.label().to_owned(),
                     };
                     let takes = action.takes(&selected) && (action != Action::Clip || self.clip_target(cx).is_some());
-                    let button = text_button(("action", index), None, label, Choice::Open, act).h(px(25.0));
+                    let button = inks.text_button(("action", index), None, label, Choice::Open, act).h(px(25.0));
                     if takes { button } else { button.opacity(0.35).cursor_default() }
                 });
                 bar.children(actions.collect::<Vec<_>>())
@@ -723,6 +732,7 @@ impl Files {
     }
 
     fn row(&self, index: usize, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
+        let colors = self.look.colors();
         let path = entry.path.clone();
         let click = cx.listener(move |this: &mut Self, event: &ClickEvent, window, cx| {
             this.click(&path, event, window, cx);
@@ -738,7 +748,9 @@ impl Files {
                 .min_w_0()
                 .h(px(22.0))
                 .px(px(4.0))
+                // White in the dark too: the field's caret is made for the program's own colors.
                 .bg(hex(0xFFFFFF))
+                .text_color(hex(0x23262B))
                 .border_1()
                 .border_color(PALE)
                 .child(input),
@@ -762,16 +774,22 @@ impl Files {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .when_selected(self.is_selected(entry))
+            .when_selected(self.is_selected(entry), colors)
             .opacity(match entry.presence {
                 Presence::Present => 1.0,
                 Presence::Missing => 0.5,
             })
             .on_click(click)
-            .child(item_icon(entry.kind))
+            .child(item_icon(entry.kind, colors))
             .child(name)
             .children(remark.map(|remark| {
-                div().max_w(px(230.0)).min_w_0().truncate().text_size(px(11.5)).text_color(PALE).child(remark)
+                div()
+                    .max_w(px(230.0))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(11.5))
+                    .text_color(colors.inks.soft)
+                    .child(remark)
             }));
         if is_written || entry.presence == Presence::Missing {
             return row.into_any_element();
@@ -783,12 +801,12 @@ impl Files {
 
 /// How a row shows that it is selected.
 trait SelectedRow {
-    fn when_selected(self, selected: bool) -> Self;
+    fn when_selected(self, selected: bool, colors: &'static Colors) -> Self;
 }
 
 impl SelectedRow for gpui::Stateful<Div> {
-    fn when_selected(self, selected: bool) -> Self {
-        if selected { self.bg(SELECTED) } else { self.hover(|style| style.bg(hex_alpha(0x000000, 0.04))) }
+    fn when_selected(self, selected: bool, colors: &'static Colors) -> Self {
+        if selected { self.bg(colors.selected) } else { self.hover(|style| style.bg(colors.row_hover)) }
     }
 }
 
@@ -796,9 +814,9 @@ fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
     keeper(cx).change(ChangeId::new(), &mut f, cx);
 }
 
-pub(super) fn item_icon(kind: ItemKind) -> impl IntoElement {
+pub(super) fn item_icon(kind: ItemKind, colors: &Colors) -> impl IntoElement {
     const SIZE: f32 = 18.0;
-    let color = if kind.is_folder() { FOLDER } else { hex(0x6B7480) };
+    let color = if kind.is_folder() { colors.folder } else { colors.file };
     icon(SIZE, color, move |p| {
         if kind.is_folder() {
             p.fill(&[(-6.5, 5.0), (-6.5, -5.0), (-1.5, -5.0), (0.5, -3.0), (6.5, -3.0), (6.5, 5.0)]);
@@ -812,7 +830,7 @@ impl Render for Files {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.entries(cx).len();
         let list = if count == 0 {
-            let text = div().p(px(18.0)).text_color(hex(0x6B7480)).child(self.empty_text(cx));
+            let text = div().p(px(18.0)).text_color(self.look.colors().inks.soft).child(self.empty_text(cx));
             div().flex_1().min_w_0().child(text).into_any_element()
         } else {
             let rows = cx.processor(|this: &mut Self, range: Range<usize>, _, cx| this.rows(range, cx));

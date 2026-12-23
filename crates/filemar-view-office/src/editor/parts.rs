@@ -14,9 +14,29 @@ use gpui::{
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::rc::Rc;
 
-/// The ground of a button under the pointer, and of one that is chosen.
-const HOVER: Rgba = hex_alpha(0x000000, 0.06);
-const CHOSEN: Rgba = hex_alpha(0x000000, 0.13);
+/// The colors of what is read and clicked on a ground, made for that ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Inks {
+    pub(crate) ink: Rgba,
+    /// For what matters less.
+    pub(crate) soft: Rgba,
+    /// For a day the user does not work on.
+    pub(crate) free: Rgba,
+    pub(crate) today: Rgba,
+    /// The ground of a button under the pointer, and of one that is chosen.
+    pub(crate) hover: Rgba,
+    pub(crate) chosen: Rgba,
+}
+
+/// Those for the sheets of paper.
+pub(crate) const PAPER: Inks = Inks {
+    ink: INK,
+    soft: SOFT_INK,
+    free: hex_alpha(0x50463A, 0.6),
+    today: RED,
+    hover: hex_alpha(0x000000, 0.06),
+    chosen: hex_alpha(0x000000, 0.13),
+};
 
 /// A small drawing that stands for something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,20 +171,49 @@ pub(crate) fn button_over(
         .on_click(click)
 }
 
+impl Inks {
+    /// A piece of the ground that can be clicked.
+    pub(crate) fn button(
+        self,
+        id: impl Into<ElementId>,
+        choice: Choice,
+        click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        let button = button_over(id, self.hover, click);
+        match choice {
+            Choice::Chosen => button.bg(self.chosen),
+            Choice::Open => button,
+        }
+    }
+
+    /// A button with a text, and a symbol before it.
+    pub(crate) fn text_button(
+        self,
+        id: impl Into<ElementId>,
+        symbol: Option<Symbol>,
+        text: impl Into<SharedString>,
+        choice: Choice,
+        click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        self.button(id, choice, click)
+            .px(px(8.0))
+            .h(px(28.0))
+            .gap(px(6.0))
+            .children(symbol.map(|symbol| symbol.element(self.ink)))
+            .child(text.into())
+    }
+}
+
 /// A piece of the paper that can be clicked.
 pub(crate) fn button(
     id: impl Into<ElementId>,
     choice: Choice,
     click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let button = button_over(id, HOVER, click);
-    match choice {
-        Choice::Chosen => button.bg(CHOSEN),
-        Choice::Open => button,
-    }
+    PAPER.button(id, choice, click)
 }
 
-/// A button with a text, and a symbol before it.
+/// A button on paper with a text, and a symbol before it.
 pub(crate) fn text_button(
     id: impl Into<ElementId>,
     symbol: Option<Symbol>,
@@ -172,12 +221,7 @@ pub(crate) fn text_button(
     choice: Choice,
     click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    button(id, choice, click)
-        .px(px(8.0))
-        .h(px(28.0))
-        .gap(px(6.0))
-        .children(symbol.map(|symbol| symbol.element(INK)))
-        .child(text.into())
+    PAPER.text_button(id, symbol, text, choice, click)
 }
 
 /// What picking a day does; `None` is no day.
@@ -192,6 +236,7 @@ pub(crate) struct MonthPicker<'a> {
     pub(crate) month: Day,
     pub(crate) picked: Option<Day>,
     pub(crate) hours: &'a WorkingHours,
+    pub(crate) inks: Inks,
     /// The button for no day.
     pub(crate) none: SharedString,
     pub(crate) pick: PickDay,
@@ -207,7 +252,7 @@ impl MonthPicker<'_> {
         let weeks = days.last().days_since(first) / WEEKDAYS as i32 + 1;
         let turn = |id: &'static str, text: &'static str, months: i32| {
             let (turn, to) = (self.turn.clone(), days.first().plus_months(months));
-            text_button(id, None, text, Choice::Open, move |_, window, cx| turn(to, window, cx))
+            self.inks.text_button(id, None, text, Choice::Open, move |_, window, cx| turn(to, window, cx))
         };
         let head = div()
             .flex()
@@ -218,7 +263,7 @@ impl MonthPicker<'_> {
             .child(turn("month-on", "›", 1));
         let names = (0..WEEKDAYS as i32).map(|d| {
             let name = weekday_short(first.plus(d).weekday());
-            div().flex_1().flex().justify_center().text_size(px(11.0)).text_color(SOFT_INK).child(name)
+            div().flex_1().flex().justify_center().text_size(px(11.0)).text_color(self.inks.soft).child(name)
         });
         let today = Day::today();
         let rows = (0..weeks).map(|week| {
@@ -229,12 +274,13 @@ impl MonthPicker<'_> {
                 }
                 let pick = self.pick.clone();
                 let color = match () {
-                    () if Some(day) == today => RED,
-                    () if self.hours.works_on(day) => INK,
-                    () => hex_alpha(0x50463A, 0.6),
+                    () if Some(day) == today => self.inks.today,
+                    () if self.hours.works_on(day) => self.inks.ink,
+                    () => self.inks.free,
                 };
                 let choice = Choice::of(self.picked == Some(day));
-                button(SharedString::from(long_day(day)), choice, move |_, window, cx| pick(Some(day), window, cx))
+                self.inks
+                    .button(SharedString::from(long_day(day)), choice, move |_, window, cx| pick(Some(day), window, cx))
                     .flex_1()
                     .h(px(CELL))
                     .text_color(color)
@@ -244,9 +290,9 @@ impl MonthPicker<'_> {
             div().flex().children(cells)
         });
         let pick = self.pick.clone();
-        let none = self
-            .picked
-            .map(|_| text_button("no-day", None, self.none, Choice::Open, move |_, window, cx| pick(None, window, cx)));
+        let none = self.picked.map(|_| {
+            self.inks.text_button("no-day", None, self.none, Choice::Open, move |_, window, cx| pick(None, window, cx))
+        });
         div()
             .flex()
             .flex_col()

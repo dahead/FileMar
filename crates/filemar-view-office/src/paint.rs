@@ -82,10 +82,11 @@ impl ViewPaint for OfficeView {
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
-        let space = self.room.space(Daylight::now(), hung, self.computer.power(), screen, desk);
+        let daylight = Daylight::now();
+        let space = self.room.space(daylight, hung, self.computer.power(), screen, desk);
         let on_screen = match is_placing {
             true => self.computer.resting_element(suggestions),
-            false => self.computer.element(suggestions, cx),
+            false => self.computer.element(suggestions, self.room.brightness(daylight), cx),
         };
         let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);
         let is_close = self.viewer.stand() == Stand::Near(Furnishing::Timer) && !is_placing;

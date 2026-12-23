@@ -3,7 +3,7 @@
 //! is gone again when the sheet is put back.
 
 use super::Writing;
-use super::parts::{Choice, MonthPicker, PickDay, Symbol, button, text_button};
+use super::parts::{Choice, MonthPicker, PAPER, PickDay, Symbol, button, text_button};
 use super::subject::{Subject, Written};
 use crate::board::loose_spot;
 use crate::board::paper::{INK, RED, SOFT_INK, card_paper, frame_color};
@@ -534,7 +534,7 @@ impl SheetEditor {
             let _ = this.update(cx, |this, cx| set(this, day, cx));
         });
         let turn = Rc::new(move |month: Day, _: &mut Window, cx: &mut App| show_month(&turned, month, cx));
-        MonthPicker { month: self.month, picked, hours: &self.hours, none: none.into(), pick, turn }
+        MonthPicker { month: self.month, picked, hours: &self.hours, inks: PAPER, none: none.into(), pick, turn }
             .element()
             .into_any_element()
     }

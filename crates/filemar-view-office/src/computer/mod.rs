@@ -1,14 +1,16 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], and what
 //! filemar [suggests](suggestions); else a screen saver that stands still, so that it costs no frames, until the mouse moves over the monitor. When the timer has waited for long, it
-//! shows a [`question`]. What the user asks for
+//! shows a [`question`]. Its pages have a dark [`look`] while the room is dark. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
+mod look;
 mod question;
 mod suggestions;
 
 use crate::model::{ClockTime, ProjectId};
+use crate::room::Brightness;
 use desktop::Desktop;
 use filemar_fs::path::{ItemPath, Place};
 use filemar_i18n::tn;
@@ -20,6 +22,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, IntoElement as _, ParentElement as _, Rgba, Styled as _,
     Window, div, px, relative, size,
 };
+use look::Look;
 
 /// The size the screen is laid out in, in pixels.
 const SIZE: V2 = v2(800.0, 457.0);
@@ -168,13 +171,20 @@ impl Computer {
         saver(suggestions)
     }
 
-    /// What the screen shows. While it is off it still tells that `suggestions` wait.
-    pub(crate) fn element(&self, suggestions: usize, cx: &App) -> AnyElement {
+    /// What the screen shows in a room of this `brightness`. While it is off it still tells that `suggestions` wait.
+    pub(crate) fn element(&self, suggestions: usize, brightness: Brightness, cx: &mut App) -> AnyElement {
+        let look = Look::in_room(brightness);
         let shown = match self.desktop() {
-            Some(desktop) => desktop.clone().into_any_element(),
+            Some(desktop) => {
+                // Asked with every frame: a look first, so that nothing counts as changed.
+                if desktop.read(cx).look() != look {
+                    desktop.update(cx, |desktop, cx| desktop.set_look(look, cx));
+                }
+                desktop.clone().into_any_element()
+            }
             None => saver(suggestions),
         };
-        div().size_full().relative().child(shown).children(question::element(cx)).into_any_element()
+        div().size_full().relative().child(shown).children(question::element(look.colors(), cx)).into_any_element()
     }
 }
 

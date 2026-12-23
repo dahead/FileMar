@@ -2,6 +2,7 @@
 //! below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
+use super::look::Look;
 use super::suggestions::Suggestions;
 use super::{DARK, LIGHT, Visit, Wish};
 use crate::clockwork;
@@ -11,7 +12,7 @@ use crate::model::{Project, ProjectId};
 use crate::scout;
 use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_i18n::{t, tf};
-use filemar_ui_base::color::{hex, hex_alpha};
+use filemar_ui_base::color::hex_alpha;
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_host::ViewHost;
 use gpui::{
@@ -52,6 +53,7 @@ pub(super) struct Desktop {
     host: &'static dyn ViewHost,
     focus: FocusHandle,
     page: Page,
+    look: Look,
     files: Entity<Files>,
     suggestions: Entity<Suggestions>,
     wishes: Vec<Wish>,
@@ -86,6 +88,7 @@ impl Desktop {
             host,
             focus,
             page: Page::Files,
+            look: Look::Light,
             files,
             suggestions,
             wishes: Vec::new(),
@@ -108,6 +111,17 @@ impl Desktop {
             Visit::Project(_) | Visit::File(..) | Visit::Place(_) => self.page = Page::Files,
         }
         self.files.update(cx, |files, cx| files.visit(visit, cx));
+        cx.notify();
+    }
+
+    pub(super) fn look(&self) -> Look {
+        self.look
+    }
+
+    pub(super) fn set_look(&mut self, look: Look, cx: &mut Context<Self>) {
+        self.look = look;
+        self.files.update(cx, |files, cx| files.set_look(look, cx));
+        self.suggestions.update(cx, |suggestions, cx| suggestions.set_look(look, cx));
         cx.notify();
     }
 
@@ -229,8 +243,8 @@ impl Render for Desktop {
             .mb_0()
             .rounded(px(6.0))
             .overflow_hidden()
-            .bg(hex(0xF6F6F4))
-            .text_color(hex(0x23262B))
+            .bg(self.look.colors().page)
+            .text_color(self.look.colors().inks.ink)
             .child(page);
         screen.child(page).child(self.bar(cx))
     }

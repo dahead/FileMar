@@ -1,16 +1,16 @@
 //! The computer's page with what filemar suggests ([`Suggestions`]): each message says what was found and why, and is
 //! accepted, discarded or put off. Nothing happens by itself.
 
-use super::{PALE, Visit};
+use super::Visit;
+use super::look::Look;
 use crate::dates::{long_day, today};
-use crate::editor::parts::{Choice, MonthPicker, button, text_button};
+use crate::editor::parts::{Choice, MonthPicker};
 use crate::keeper::keeper;
 use crate::model::{Aim, ChangeId, Ground, Kinship, ProjectId, Reply, Subject, SuggestedItem, Suggestion};
 use crate::prefs::PREFS;
 use crate::scout::{self, Search};
 use filemar_fs::day::Day;
 use filemar_i18n::{t, tf, tn, tr_mark};
-use filemar_ui_base::color::{hex, hex_alpha};
 use filemar_view::view_host::ViewHost;
 use gpui::{
     AnyElement, App, Context, Div, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -33,6 +33,7 @@ struct Accepted {
 
 pub(super) struct Suggestions {
     host: &'static dyn ViewHost,
+    look: Look,
     putting_off: Option<PuttingOff>,
     accepted: Option<Accepted>,
 }
@@ -61,7 +62,12 @@ fn reason(suggestion: &Suggestion) -> String {
 
 impl Suggestions {
     pub(super) fn new(host: &'static dyn ViewHost) -> Suggestions {
-        Suggestions { host, putting_off: None, accepted: None }
+        Suggestions { host, look: Look::Light, putting_off: None, accepted: None }
+    }
+
+    pub(super) fn set_look(&mut self, look: Look, cx: &mut Context<Self>) {
+        self.look = look;
+        cx.notify();
     }
 
     /// The user comes back to the page: what was accepted before is no news any more.
@@ -94,6 +100,7 @@ impl Suggestions {
     }
 
     fn head(&self, cx: &mut Context<Self>) -> Div {
+        let colors = self.look.colors();
         let head = div()
             .flex()
             .flex_none()
@@ -102,14 +109,15 @@ impl Suggestions {
             .h(px(34.0))
             .px(px(12.0))
             .border_b_1()
-            .border_color(hex_alpha(0x000000, 0.1));
+            .border_color(colors.line);
         let title = |text: SharedString| div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(text);
         // An accepted project may be taken back or thrown away meanwhile.
         match self.accepted.as_ref().filter(|accepted| keeper(cx).office(cx).project(accepted.project).is_some()) {
             Some(Accepted { project, text }) => {
                 let project = *project;
                 let show = cx.listener(move |_: &mut Self, _, _, cx| cx.emit(Visit::Project(project)));
-                let show = text_button("show-project", None, t("office.suggest_show"), Choice::Chosen, show);
+                let show =
+                    colors.inks.text_button("show-project", None, t("office.suggest_show"), Choice::Chosen, show);
                 head.child(title(text.clone())).child(show.h(px(24.0)))
             }
             None => head.child(title(t("office.pc_suggestions").into())),
@@ -131,21 +139,26 @@ impl Suggestions {
     /// discarded alone.
     fn item(&self, id: (usize, usize), item: &SuggestedItem, aim: &Aim, cx: &mut Context<Self>) -> AnyElement {
         const ROW: f32 = 23.0;
+        let colors = self.look.colors();
         let (message, row) = id;
         let id = message * MOST_ROWS + row;
         let path = item.path.clone();
         let show = cx.listener(move |_: &mut Self, _, _, cx| cx.emit(Visit::Place(path.clone())));
         let name = item.path.name().map_or_else(|| item.path.to_string(), std::borrow::Cow::into_owned);
         let folder = item.path.parent().map(|folder| folder.to_string()).unwrap_or_default();
-        let remark = |text: SharedString| div().min_w_0().truncate().text_size(px(11.5)).text_color(PALE).child(text);
-        let place = button(("item", id), Choice::Open, show)
+        let remark = |text: SharedString| {
+            div().min_w_0().truncate().text_size(px(11.5)).text_color(colors.inks.soft).child(text)
+        };
+        let place = colors
+            .inks
+            .button(("item", id), Choice::Open, show)
             .flex_1()
             .min_w_0()
             .h(px(ROW))
             .px(px(5.0))
             .gap(px(8.0))
             .justify_start()
-            .child(super::files::item_icon(item.kind))
+            .child(super::files::item_icon(item.kind, colors))
             .child(div().flex_none().max_w(px(300.0)).truncate().child(name))
             .children(item.kinship.map(|kinship| remark(kinship_text(kinship).into()).flex_none()))
             .child(remark(folder.into()));
@@ -153,7 +166,7 @@ impl Suggestions {
             Aim::Files(project) => {
                 let subjects = [Subject::Kin { project: *project, item: item.path.clone() }];
                 let discard = cx.listener(move |this: &mut Self, _, _, cx| this.answer(&subjects, Reply::Never, cx));
-                Some(button(("leave-out", id), Choice::Open, discard).size(px(ROW)).child("✕"))
+                Some(colors.inks.button(("leave-out", id), Choice::Open, discard).size(px(ROW)).child("✕"))
             }
             Aim::NewProject { .. } => None,
         };
@@ -164,11 +177,12 @@ impl Suggestions {
     fn when(&self, index: usize, month: Option<Day>, subjects: &Rc<[Subject]>, cx: &mut Context<Self>) -> Div {
         const WEEK: i32 = 7;
         const PICKER_WIDTH: f32 = 230.0;
+        let inks = self.look.colors().inks;
         let today = today();
         let on = |id: &'static str, label: &'static str, day: Day| {
             let subjects = subjects.clone();
             let put_off = cx.listener(move |this: &mut Self, _, _, cx| this.answer(&subjects, Reply::Later(day), cx));
-            text_button((id, index), None, label, Choice::Open, put_off).h(px(25.0))
+            inks.text_button((id, index), None, label, Choice::Open, put_off).h(px(25.0))
         };
         let tomorrow = on("tomorrow", t("office.later_tomorrow"), today.plus(1));
         let week = on("in-a-week", t("office.later_week"), today.plus(WEEK));
@@ -181,7 +195,8 @@ impl Suggestions {
             }
             cx.notify();
         });
-        let date = text_button(("on-a-day", index), None, t("office.later_date"), Choice::of(month.is_some()), pick);
+        let date =
+            inks.text_button(("on-a-day", index), None, t("office.later_date"), Choice::of(month.is_some()), pick);
         let row = div().flex().gap(px(2.0)).child(tomorrow).child(week).child(date.h(px(25.0)));
         let picker = month.map(|month| {
             let (this, subjects) = (cx.entity(), subjects.clone());
@@ -201,13 +216,15 @@ impl Suggestions {
                 });
             });
             let prefs = PREFS.get(self.host.view_sections(cx));
-            let picker = MonthPicker { month, picked: None, hours: &prefs.hours, none: "".into(), pick, turn };
+            let picker = MonthPicker { month, picked: None, hours: &prefs.hours, inks, none: "".into(), pick, turn };
             div().w(px(PICKER_WIDTH)).child(picker.element())
         });
         div().flex().flex_col().gap(px(4.0)).child(row).children(picker)
     }
 
     fn message(&self, index: usize, suggestion: &Suggestion, cx: &mut Context<Self>) -> AnyElement {
+        let colors = self.look.colors();
+        let inks = colors.inks;
         let subjects: Rc<[Subject]> = suggestion.subjects().into();
         let putting_off = self.putting_off.as_ref().filter(|putting_off| putting_off.aim == suggestion.aim);
         let accepted = suggestion.clone();
@@ -222,18 +239,23 @@ impl Suggestions {
         let buttons = div()
             .flex()
             .gap(px(4.0))
-            .child(text_button(("accept", index), None, t("office.suggest_accept"), Choice::Chosen, accept).h(px(25.0)))
             .child(
-                text_button(("later", index), None, t("office.suggest_later"), Choice::of(is_open), later).h(px(25.0)),
+                inks.text_button(("accept", index), None, t("office.suggest_accept"), Choice::Chosen, accept)
+                    .h(px(25.0)),
             )
             .child(
-                text_button(("discard", index), None, t("office.suggest_discard"), Choice::Open, discard).h(px(25.0)),
+                inks.text_button(("later", index), None, t("office.suggest_later"), Choice::of(is_open), later)
+                    .h(px(25.0)),
+            )
+            .child(
+                inks.text_button(("discard", index), None, t("office.suggest_discard"), Choice::Open, discard)
+                    .h(px(25.0)),
             );
         let shown = suggestion.items.iter().take(MOST_ROWS).enumerate();
         let items: Vec<AnyElement> =
             shown.map(|(row, item)| self.item((index, row), item, &suggestion.aim, cx)).collect();
         let more = suggestion.items.len().saturating_sub(MOST_ROWS);
-        let more = (more > 0).then(|| div().px(px(5.0)).text_color(PALE).child(tn!("office.suggest_more", more)));
+        let more = (more > 0).then(|| div().px(px(5.0)).text_color(inks.soft).child(tn!("office.suggest_more", more)));
         let when = putting_off.map(|putting_off| self.when(index, putting_off.month, &subjects, cx));
         div()
             .flex()
@@ -242,11 +264,11 @@ impl Suggestions {
             .gap(px(4.0))
             .p(px(10.0))
             .rounded(px(5.0))
-            .bg(hex(0xFFFFFF))
+            .bg(colors.card)
             .border_1()
-            .border_color(hex_alpha(0x000000, 0.12))
+            .border_color(colors.card_edge)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(Self::heading(suggestion, cx)))
-            .child(div().text_color(hex(0x5D6570)).child(reason(suggestion)))
+            .child(div().text_color(inks.soft).child(reason(suggestion)))
             .child(div().flex().flex_col().children(items).children(more))
             .child(buttons)
             .children(when)
@@ -266,7 +288,7 @@ impl Render for Suggestions {
                 Search::Runs => tr_mark!("office.suggest_searching"),
                 Search::Done => tr_mark!("office.suggest_none"),
             });
-            div().p(px(18.0)).text_color(hex(0x6B7480)).child(text)
+            div().p(px(18.0)).text_color(self.look.colors().inks.soft).child(text)
         } else {
             let messages: Vec<AnyElement> =
                 suggestions.iter().enumerate().map(|(index, s)| self.message(index, s, cx)).collect();
