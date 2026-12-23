@@ -51,7 +51,10 @@ impl SettingsRows for ViewRows<'_, '_, '_, '_> {
     }
 
     fn help(&mut self, text: &str) {
-        self.rows.help(text);
+        // While searching only a line that matches, like every other row.
+        if self.rows.visible(&[text]) {
+            self.rows.help(text);
+        }
     }
 
     fn toggle(&mut self, label: &str, help: &str, value: bool, set: SetToggle) {

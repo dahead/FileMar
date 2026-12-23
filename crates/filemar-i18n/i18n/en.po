@@ -2293,7 +2293,7 @@ msgid "fps.keys"
 msgstr "3D FPS keys"
 
 msgid "fps.keys_help"
-msgstr "The arrow keys always walk and turn as well. Keys with Ctrl or Alt stay the window's commands."
+msgstr "The arrow keys always walk and turn as well, Shift runs and 1 to 4 pick a weapon. Keys with Ctrl or Alt stay the window's commands."
 
 msgid "fps.large"
 msgstr "Large"

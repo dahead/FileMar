@@ -2293,7 +2293,7 @@ msgid "fps.keys"
 msgstr "Tasten der 3D-FPS-Ansicht"
 
 msgid "fps.keys_help"
-msgstr "Die Pfeiltasten gehen und drehen immer zusätzlich. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+msgstr "Die Pfeiltasten gehen und drehen immer zusätzlich, Umschalt läuft schneller und 1 bis 4 wählen eine Waffe. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
 
 msgid "fps.large"
 msgstr "Groß"
