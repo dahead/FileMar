@@ -116,7 +116,7 @@ impl ViewPaint for OfficeView {
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
-        let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk);
+        let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk, cx);
         let brightness = self.room.brightness(daylight);
         let on_screen = self.computer.element(screen_use, extent, suggestions, brightness, self.motion, cx);
         let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);

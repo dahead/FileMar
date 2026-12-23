@@ -237,14 +237,6 @@ end up on the wrong item.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
 
-## 86. Office: a green landscape outside the window
-
-Wished for on 2026-12-23: the houses outside the window go, and a green meadow under the sky
-takes their place.
-
-- Seen in the user's picture: from close to the window the painted view ends too early, and black shows below it and at
-  its right side. The new view has to fill the window from every place one can stand at.
-
 ## 87. Bug: the office view stutters
 
 Reported on 2026-12-23, without details of when it does.

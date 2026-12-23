@@ -74,12 +74,16 @@ fn sun(daylight: Daylight) -> Option<Sun> {
     if daylight.sun() == 0.0 {
         return None;
     }
-    let height = daylight.height().clamp(SHOWN_HEIGHT.0, SHOWN_HEIGHT.1).to_radians();
-    let towards = Vec3::new(-1.0, height.tan(), mix(SUN_ASIDE, daylight.way()));
+    let towards = sun_towards(daylight, daylight.height().clamp(SHOWN_HEIGHT.0, SHOWN_HEIGHT.1));
     let warmth = ((daylight.height() - 2.0) / 14.0).clamp(0.0, 1.0);
     let color = Vec3::new(1.0, 0.5, 0.22).lerp(Vec3::new(1.0, 0.93, 0.82), warmth);
     // A little larger than the real one, so that shadows get as soft as one expects them in a room.
     Sun::new(towards, light(color, LIGHT * daylight.sun()), 2.0 * Sun::REAL_RADIUS)
+}
+
+/// Where the sun is seen from the room when it stands `height` degrees over the horizon.
+pub(super) fn sun_towards(daylight: Daylight, height: f32) -> Vec3 {
+    Vec3::new(-1.0, height.to_radians().tan(), mix(SUN_ASIDE, daylight.way()))
 }
 
 /// The light of a lamp at `lamp`, `half` its side in size, towards `towards`.

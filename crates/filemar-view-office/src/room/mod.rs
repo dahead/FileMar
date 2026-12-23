@@ -1,10 +1,13 @@
 //! The room ([`Room`]) in meters, x to the right, y up and z towards the viewer; the wall with the pinboard is at
-//! z = 0. Its [`models`] stay the same, the [`cables`] follow the computer, the [`light`] comes from the sun and the [`sky`] outside, which follow the
-//! time of day, and from the lamps. Its picture is built again only when one of these changes.
+//! z = 0. Its [`models`] stay the same, the [`cables`] follow the computer, the [`light`] comes from the sun and the sky
+//! [`outside`], which follow the time of day, and from the lamps. Its picture is built again only when one of these
+//! changes.
 
 mod cables;
 mod light;
+mod meadow;
 mod models;
+mod outside;
 mod screen;
 mod sky;
 
@@ -15,8 +18,10 @@ use crate::model::{Daylight, DeskPaper, Furnishing};
 use crate::papers::Papers;
 use crate::viewer::Stand;
 use cables::Cables;
+use gpui::App;
 use gpui::space::glam::Vec3;
 use gpui::space::{Body, Object, Ray, Sheet, SheetId, Space, Vertex};
+use meadow::Land;
 use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::f32::consts::TAU;
@@ -142,8 +147,12 @@ impl Thing {
 struct Scene {
     daylight: Daylight,
     lamps: Lamps,
-    /// Its parts and what they belong to, the sky last.
+    /// Its parts and what they belong to.
     parts: Vec<(Object, Option<Thing>)>,
+    /// The same for sky and land.
+    outside: [(Object, Option<Thing>); 3],
+    /// The land as far as it was painted then.
+    land: Land,
 }
 
 /// The room with all that is in it.
@@ -187,10 +196,13 @@ impl Room {
         power: Power,
         screen: Sheet,
         desk: DeskLook,
+        cx: &mut App,
     ) -> Arc<Space> {
         let lamps = *self.lamps.get_or_insert_with(|| Lamps::found_in(daylight));
-        if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamps) != (daylight, lamps)) {
-            self.light(daylight, lamps);
+        let land = Land::painted(cx);
+        let is_lit = |scene: &Scene| (scene.daylight, scene.lamps) == (daylight, lamps) && scene.land.is(&land);
+        if !self.scene.as_ref().is_some_and(is_lit) {
+            self.light(daylight, lamps, land);
         }
         let revisions: Vec<u64> = papers.iter().map(|papers| papers.revision).collect();
         let is_same = |furnished: &&Furnished| {
@@ -207,6 +219,7 @@ impl Room {
         };
         let cables = self.cables.insert(cables).objects().iter().map(|cable| (cable.clone(), None));
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
+        let outside = self.scene.iter().flat_map(|scene| scene.outside.iter().cloned());
         let screen_id = screen.id();
         let furnishings = Models::shipped().furnishings(&desk, lamps, power);
         let screen = (screen::object(screen, monitor), Thing::Standing(Furnishing::Monitor));
@@ -214,7 +227,7 @@ impl Room {
         let lying = papers.iter().flat_map(|papers| papers.parts.iter().cloned());
         let lying = lying.map(|(object, thing)| (object, Some(thing)));
         let (objects, things): (Vec<Object>, Vec<Option<Thing>>) =
-            room.chain(cables).chain(furnishings).chain(lying).unzip();
+            room.chain(outside).chain(cables).chain(furnishings).chain(lying).unzip();
         let lighting = light::lighting(daylight, lamps, desk.placement(Furnishing::DeskLamp));
         let space = Arc::new(Space::new(objects, lighting));
         self.furnished =
@@ -223,12 +236,15 @@ impl Room {
     }
 
     /// Makes the room's parts for another light.
-    fn light(&mut self, daylight: Daylight, lamps: Lamps) {
+    fn light(&mut self, daylight: Daylight, lamps: Lamps, land: Land) {
         // The sky is painted anew only for another light outside, not for the lamps.
-        let sky = self.scene.take().filter(|scene| scene.daylight == daylight).and_then(|mut scene| scene.parts.pop());
-        let mut parts = Models::shipped().parts(lamps.ceiling);
-        parts.push(sky.unwrap_or_else(|| (sky::outside(daylight), Some(Thing::Window))));
-        self.scene = Some(Scene { daylight, lamps, parts });
+        let outside = self
+            .scene
+            .take()
+            .filter(|scene| scene.daylight == daylight && scene.land.is(&land))
+            .map(|scene| scene.outside);
+        let outside = outside.unwrap_or_else(|| outside::outside(daylight, &land));
+        self.scene = Some(Scene { daylight, lamps, parts: Models::shipped().parts(lamps.ceiling), outside, land });
         self.furnished = None;
     }
 
