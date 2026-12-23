@@ -2820,6 +2820,11 @@ msgstr "Ändern"
 msgid "office.current_project"
 msgstr "Aktuelles Projekt"
 
+msgid "office.days"
+msgid_plural "office.days"
+msgstr[0] "{} Tag"
+msgstr[1] "{} Tage"
+
 msgid "office.drink_half_hour"
 msgstr "Nach 30 Min."
 
@@ -2955,6 +2960,12 @@ msgstr "Auf den Schreibtisch von „{}“ legen"
 
 msgid "office.long_day_pattern"
 msgstr "%-d. MONTH"
+
+msgid "office.lookback"
+msgstr "Zeitraum für Vorschläge"
+
+msgid "office.lookback_help"
+msgstr "So lange darf die letzte Änderung zurückliegen, damit filemar ein Projekt oder eine Datei vorschlägt."
 
 msgid "office.minutes"
 msgstr "{} Min."
@@ -3250,11 +3261,17 @@ msgstr "Wie oft filemar nach neuen Projekten und Dateien sucht, um sie vorzuschl
 msgid "office.search_never"
 msgstr "Nie"
 
+msgid "office.search_now"
+msgstr "Jetzt suchen"
+
 msgid "office.search_places"
 msgstr "Durchsuchte Ordner"
 
 msgid "office.search_places_help"
 msgstr "Darin sucht filemar nach Projekten und Dateien für Vorschläge."
+
+msgid "office.search_runs"
+msgstr "Sucht …"
 
 msgid "office.searching"
 msgstr "Suche: {}"
@@ -3347,10 +3364,12 @@ msgstr[0] "und {} weiteres"
 msgstr[1] "und {} weitere"
 
 msgid "office.suggest_none"
-msgstr "Zurzeit keine Vorschläge. filemar sucht im Hintergrund weiter."
+msgid_plural "office.suggest_none"
+msgstr[0] "Keine Vorschläge aus dem letzten {} Tag. Den Zeitraum ändern die Einstellungen."
+msgstr[1] "Keine Vorschläge aus den letzten {} Tagen. Den Zeitraum ändern die Einstellungen."
 
 msgid "office.suggest_off"
-msgstr "filemar sucht nicht nach Projekten. Das ändern die Einstellungen."
+msgstr "filemar sucht nicht von selbst nach Projekten. Das ändern die Einstellungen."
 
 msgid "office.suggest_project"
 msgstr "Neues Projekt: {}"

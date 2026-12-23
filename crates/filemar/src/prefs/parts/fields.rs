@@ -1,11 +1,13 @@
 //! The settings window's single fields, made when their row is first shown: the rsync program, the date pattern, the
-//! update sources and the two sliders of the View page with the values they edit.
+//! update sources, the two sliders of the View page with the values they edit, and those of the views ([`ViewSliders`]).
 
+use crate::prefs::setting_id::ViewSetting;
 use crate::widgets::TextInput;
 use crate::widgets::bounded::Bounded;
 use crate::widgets::slider::Slider;
 use filemar_core::settings::ScrollLines;
 use filemar_i18n::tn;
+use filemar_view::settings_rows::SetChoice;
 use gpui::{Entity, Subscription};
 
 /// A text field with its subscription.
@@ -78,6 +80,23 @@ impl Sliders {
     }
 }
 
+/// A slider of a view, whose values are what choosing them stores.
+pub(crate) type ViewSlider = Slider<SetChoice>;
+
+/// The sliders among the views' rows, by their row; they save when released.
+#[derive(Default)]
+pub(crate) struct ViewSliders(Vec<(ViewSetting, Entity<ViewSlider>, Subscription)>);
+
+impl ViewSliders {
+    pub(crate) fn find(&self, setting: ViewSetting) -> Option<&Entity<ViewSlider>> {
+        self.0.iter().find(|(of, ..)| *of == setting).map(|(_, slider, _)| slider)
+    }
+
+    pub(crate) fn add(&mut self, setting: ViewSetting, slider: Entity<ViewSlider>, stores: Subscription) {
+        self.0.push((setting, slider, stores));
+    }
+}
+
 /// The fields made when first shown (`None` until then, and again after an import replaced the settings).
 #[derive(Default)]
 pub(crate) struct Fields {
@@ -85,4 +104,5 @@ pub(crate) struct Fields {
     pub(crate) date_pattern: Option<Field>,
     pub(crate) update_url: Option<Field>,
     pub(crate) sliders: Option<Sliders>,
+    pub(crate) view_sliders: ViewSliders,
 }

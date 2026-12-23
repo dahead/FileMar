@@ -1,12 +1,11 @@
 //! Looks through the user's folders for what could be suggested ([`suggestions`]). A worker does it now and then, as
-//! often as the settings say, once the office is used ([`look_again`]); one search serves all windows.
+//! often as the settings say, once the office is used ([`look_again`]), and at once when the user asks for it
+//! ([`search_now`]); one search serves all windows.
 
 use crate::dates::today;
 use crate::keeper::keeper;
-use crate::model::{
-    Find, FolderSign, FoundFolder, LooseFile, Office, RootMark, SearchPlaces, Suggestion, Survey, Title,
-};
-use crate::prefs::PREFS;
+use crate::model::{Find, FolderSign, FoundFolder, Lookback, LooseFile, Office, RootMark, Suggestion, Survey, Title};
+use crate::prefs::{OfficePrefs, PREFS};
 use filemar_fs::day::Day;
 use filemar_fs::listing::{Attr, CloudState, DirReader, Ext, ItemMeta, Volumes};
 use filemar_fs::path::{LocalPath, PathCase};
@@ -21,7 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Where a worker looks.
+/// Where a worker looks, and for what.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Region {
     /// The folders it looks through.
@@ -30,15 +29,18 @@ struct Region {
     desks: Vec<LocalPath>,
     /// Those that hold all sorts of things.
     mixed: Vec<LocalPath>,
+    /// How long ago the last change of what it finds may be.
+    lookback: Lookback,
 }
 
 impl Region {
     /// `None` while the user's folders are not known yet.
-    fn of(places: &SearchPlaces, host: &'static dyn ViewHost, cx: &App) -> Option<Region> {
+    fn of(prefs: &OfficePrefs, host: &'static dyn ViewHost, cx: &App) -> Option<Region> {
         let home = host.home(cx)?;
         let case = host.path_case();
-        let searched = places.folders(Some(&home));
-        let mut region = Region { desks: searched.clone(), mixed: searched.clone(), searched: Vec::new() };
+        let searched = prefs.search_places.folders(Some(&home));
+        let mut region =
+            Region { desks: searched.clone(), mixed: searched.clone(), searched: Vec::new(), lookback: prefs.lookback };
         for location in host.locations(cx) {
             match location.kind {
                 LocationKind::Desktop | LocationKind::Documents => {
@@ -71,8 +73,18 @@ impl Region {
     }
 }
 
+/// Why a worker looks through the folders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cause {
+    /// It was time to.
+    Interval,
+    /// The user wanted it.
+    User,
+}
+
 /// What was found, and when.
 struct Found {
+    cause: Cause,
     region: Region,
     survey: Arc<Survey>,
     ended: Instant,
@@ -86,20 +98,32 @@ struct Shown {
     suggestions: Rc<[Suggestion]>,
 }
 
-/// Whether filemar looks for something to suggest.
+/// How far filemar is with looking for something to suggest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Search {
-    /// The user does not want it.
+    /// The user does not want it to happen by itself, and did not ask for it.
     Off,
-    /// The first look is not over yet.
+    /// The first look is still to come.
+    Awaited,
+    /// A worker looks through the folders.
     Runs,
-    Done,
+    /// It is over, and everything changed in this time was looked at.
+    Done(Lookback),
+}
+
+/// What the worker on its way does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Work {
+    Searches,
+    Compares,
 }
 
 struct Scouts {
     started: Instant,
-    /// Whether a worker is on its way.
-    works: bool,
+    /// `None`: no worker is on its way.
+    work: Option<Work>,
+    /// The user wants a search that has not begun yet.
+    is_asked: bool,
     found: Option<Found>,
     finds: Vec<Find>,
     /// The office's version the finds are for.
@@ -109,16 +133,49 @@ struct Scouts {
 
 impl Default for Scouts {
     fn default() -> Scouts {
-        Scouts { started: Instant::now(), works: false, found: None, finds: Vec::new(), compared: None, shown: None }
+        Scouts {
+            started: Instant::now(),
+            work: None,
+            is_asked: false,
+            found: None,
+            finds: Vec::new(),
+            compared: None,
+            shown: None,
+        }
     }
 }
 
 impl Global for Scouts {}
 
+impl Scouts {
+    /// What is to be done now that the office has this `version`; `wait` is the time between two looks.
+    fn errand(&mut self, region: Region, wait: Option<Duration>, version: u64) -> Option<Errand> {
+        /// A look through large folders takes at most one part in this many of the time.
+        const SHARE: u32 = 30;
+        if std::mem::take(&mut self.is_asked) {
+            return Some(Errand::Search(region, Cause::User));
+        }
+        let is_due = |found: &Found| {
+            wait.is_some_and(|wait| found.region != region || found.ended.elapsed() >= wait.max(found.took * SHARE))
+        };
+        match &self.found {
+            None => wait.map(|_| Errand::Search(region, Cause::Interval)),
+            Some(found) if is_due(found) => Some(Errand::Search(region, Cause::Interval)),
+            Some(found) if wait.is_none() && found.cause == Cause::Interval => {
+                self.found = None;
+                self.finds.clear();
+                self.shown = None;
+                None
+            }
+            Some(found) => (self.compared != Some(version)).then(|| Errand::Compare(found.survey.clone())),
+        }
+    }
+}
+
 /// What a worker is sent for.
 enum Errand {
     /// Look through the folders.
-    Search(Region),
+    Search(Region, Cause),
     /// The office changed: compare what was found with it again.
     Compare(Arc<Survey>),
 }
@@ -127,59 +184,65 @@ enum Errand {
 pub(crate) fn look_again(host: &'static dyn ViewHost, used: bool, cx: &mut App) {
     /// The start of the program is not held up, and the office is read by then.
     const PAUSE: Duration = Duration::from_secs(10);
-    /// A look through large folders takes at most one part in this many of the time.
-    const SHARE: u32 = 30;
     let version = keeper(cx).version(cx);
     let is_used = used || keeper(cx).office(cx).is_used();
     let scouts = cx.default_global::<Scouts>();
-    if !is_used || scouts.works || scouts.started.elapsed() < PAUSE {
+    let is_time = scouts.is_asked || (is_used && scouts.started.elapsed() >= PAUSE);
+    if !is_time || scouts.work.is_some() {
         return;
     }
     let prefs = PREFS.get(host.view_sections(cx));
-    let Some(wait) = prefs.search_interval.wait() else {
-        let scouts = cx.global_mut::<Scouts>();
-        scouts.found = None;
-        scouts.finds.clear();
-        scouts.shown = None;
-        return;
-    };
-    let Some(region) = Region::of(&prefs.search_places, host, cx) else { return };
+    let Some(region) = Region::of(&prefs, host, cx) else { return };
     let scouts = cx.global_mut::<Scouts>();
-    let errand = match &scouts.found {
-        Some(found) if found.region == region && found.ended.elapsed() < wait.max(found.took * SHARE) => {
-            if scouts.compared == Some(version) {
-                return;
-            }
-            Errand::Compare(found.survey.clone())
-        }
-        Some(_) | None => Errand::Search(region),
-    };
-    scouts.works = true;
-    let (office, reader, case) = (keeper(cx).office(cx).clone(), host.dir_reader(), host.path_case());
-    let work = move || errand.run(&office, &*reader, case);
-    filemar_ui_base::worker::run_app(cx, "office-scout", work, move |done, cx| {
-        let scouts = cx.global_mut::<Scouts>();
-        scouts.works = false;
-        scouts.compared = Some(version);
-        let Some((found, finds)) = done else { return };
-        if let Some(found) = found {
-            scouts.found = Some(found);
-        }
-        scouts.finds = finds;
-        scouts.shown = None;
+    let Some(errand) = scouts.errand(region, prefs.search_interval.wait(), version) else { return };
+    let work = errand.work();
+    scouts.work = Some(work);
+    if work == Work::Searches {
         cx.refresh_windows();
+    }
+    let (office, reader, case) = (keeper(cx).office(cx).clone(), host.dir_reader(), host.path_case());
+    let run = move || errand.run(&office, &*reader, case);
+    filemar_ui_base::worker::run_app(cx, "office-scout", run, move |done, cx| {
+        let scouts = cx.global_mut::<Scouts>();
+        scouts.work = None;
+        scouts.compared = Some(version);
+        if let Some((found, finds)) = done {
+            if let Some(found) = found {
+                scouts.found = Some(found);
+            }
+            scouts.finds = finds;
+            scouts.shown = None;
+        }
+        let is_asked = scouts.is_asked;
+        cx.refresh_windows();
+        if is_asked {
+            look_again(host, true, cx);
+        }
     });
 }
 
+/// Looks through the folders at once: the user wants it. One who switched the search off can do so too.
+pub(crate) fn search_now(host: &'static dyn ViewHost, cx: &mut App) {
+    cx.default_global::<Scouts>().is_asked = true;
+    look_again(host, true, cx);
+}
+
 impl Errand {
+    fn work(&self) -> Work {
+        match self {
+            Errand::Search(..) => Work::Searches,
+            Errand::Compare(_) => Work::Compares,
+        }
+    }
+
     /// Blocking: worker threads only.
     fn run(self, office: &Office, reader: &dyn DirReader, case: PathCase) -> (Option<Found>, Vec<Find>) {
         match self {
-            Errand::Search(region) => {
+            Errand::Search(region, cause) => {
                 let start = Instant::now();
                 let survey = Arc::new(survey(&region, reader, case));
                 let finds = survey.finds(office, case);
-                (Some(Found { region, survey, ended: Instant::now(), took: start.elapsed() }), finds)
+                (Some(Found { cause, region, survey, ended: Instant::now(), took: start.elapsed() }), finds)
             }
             Errand::Compare(survey) => (None, survey.finds(office, case)),
         }
@@ -201,22 +264,25 @@ pub(crate) fn suggestions(host: &'static dyn ViewHost, cx: &mut App) -> Rc<[Sugg
 
 pub(crate) fn search(host: &'static dyn ViewHost, cx: &App) -> Search {
     let is_off = PREFS.get(host.view_sections(cx)).search_interval.wait().is_none();
-    match cx.try_global::<Scouts>().and_then(|scouts| scouts.found.as_ref()) {
-        _ if is_off => Search::Off,
-        Some(_) => Search::Done,
-        None => Search::Runs,
+    let scouts = cx.try_global::<Scouts>();
+    if scouts.is_some_and(|scouts| scouts.is_asked || scouts.work == Some(Work::Searches)) {
+        return Search::Runs;
+    }
+    match scouts.and_then(|scouts| scouts.found.as_ref()) {
+        Some(found) => Search::Done(found.region.lookback),
+        None if is_off => Search::Off,
+        None => Search::Awaited,
     }
 }
 
 /// Looks through all of `region`. Only what was changed lately is found: the office is about current work.
 fn survey(region: &Region, reader: &dyn DirReader, case: PathCase) -> Survey {
-    const LATELY: Duration = Duration::from_secs(30 * 24 * 60 * 60);
     let mut look = Look {
         reader,
         case,
         volumes: Volumes::default(),
         special: HashMap::new(),
-        since: Timestamp::now().checked_sub(LATELY),
+        since: Timestamp::now().checked_sub(region.lookback.time()),
         survey: Survey { mixed: region.mixed.clone(), ..Survey::default() },
     };
     for folder in &region.mixed {

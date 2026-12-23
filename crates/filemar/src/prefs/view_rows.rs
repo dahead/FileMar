@@ -2,24 +2,29 @@
 //! `SettingsRows`, drawn here with the dialog's [`Rows`]; the dialog names no view.
 
 use super::dialog::SettingsDialog;
+use super::parts::fields::{ViewSlider, ViewSliders};
 use super::rows::{Offer, Rows};
 use super::setting_id::{SettingId, ViewPart, ViewSetting};
 use crate::app::view_host::HOST;
 use crate::app::views::registry;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::small_button;
+use crate::widgets::slider::{SliderEvent, Stop, Stops};
 use filemar_core::settings::{Settings, ViewId};
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
-use filemar_view::settings_rows::{AddFolder, ChoiceOption, FolderFacts, ListedFolder, SetToggle, SettingsRows};
+use filemar_view::settings_rows::{
+    AddFolder, ChoiceOption, FolderFacts, ListedFolder, SetChoice, SetToggle, SettingsRows,
+};
 use filemar_view::view_host::ViewHost as _;
-use gpui::{App, Context, ElementId, PathPromptOptions, StatefulInteractiveElement as _};
+use gpui::{App, AppContext as _, Context, ElementId, PathPromptOptions, StatefulInteractiveElement as _};
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// [`Rows`] as one view sees them for one part of its rows.
 struct ViewRows<'r, 'a, 'c, 'w> {
     rows: &'r mut Rows<'a>,
+    sliders: &'r mut ViewSliders,
     cx: &'c mut Context<'w, SettingsDialog>,
     view: ViewId,
     part: ViewPart,
@@ -28,11 +33,15 @@ struct ViewRows<'r, 'a, 'c, 'w> {
 }
 
 impl ViewRows<'_, '_, '_, '_> {
-    /// The id of the view's next row.
-    fn next_id(&mut self) -> SettingId {
-        let id = SettingId::View(ViewSetting { view: self.view, part: self.part, row: self.row });
+    /// The view's next row.
+    fn next_setting(&mut self) -> ViewSetting {
+        let setting = ViewSetting { view: self.view, part: self.part, row: self.row };
         self.row += 1;
-        id
+        setting
+    }
+
+    fn next_id(&mut self) -> SettingId {
+        SettingId::View(self.next_setting())
     }
 }
 
@@ -58,6 +67,33 @@ impl SettingsRows for ViewRows<'_, '_, '_, '_> {
         let drop_downs =
             drop_downs.into_iter().map(|options| (self.next_id(), options.into_iter().map(offer).collect())).collect();
         self.rows.choose_from_each(label, help, drop_downs, self.cx);
+    }
+
+    fn slider(&mut self, label: &str, help: &str, options: Vec<ChoiceOption>) {
+        let setting = self.next_setting();
+        let at = options.iter().position(|option| option.chosen).unwrap_or(0);
+        let stops = options.into_iter().map(|option| Stop { value: option.choose, text: option.label }).collect();
+        let Some(stops) = Stops::new(stops, at) else { return };
+        if !self.rows.visible(&[label, help]) {
+            return;
+        }
+        let slider = match self.sliders.find(setting) {
+            Some(slider) => {
+                slider.update(self.cx, |slider, cx| slider.follow(stops, cx));
+                slider.clone()
+            }
+            None => {
+                let slider = self.cx.new(|cx| ViewSlider::between(stops, cx));
+                let stores = self.cx.subscribe(&slider, |_, _, event: &SliderEvent<SetChoice>, cx| {
+                    if let SliderEvent::Committed(choose) = event {
+                        SettingsStore::update(cx, |s| choose(&mut s.views));
+                    }
+                });
+                self.sliders.add(setting, slider.clone(), stores);
+                slider
+            }
+        };
+        self.rows.setting(label, help, slider);
     }
 
     fn folders(&mut self, label: &str, help: &str, folders: Vec<ListedFolder>, add: AddFolder) {
@@ -102,20 +138,24 @@ fn add_folder(add: &AddFolder, cx: &mut App) {
 }
 
 /// Every view's section of the Special views page.
-pub(super) fn pages(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn pages(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    let sliders = &mut d.parts_mut().fields.view_sliders;
     for spec in registry().specs() {
         if let Some(settings) = &spec.settings {
-            let mut rows = ViewRows { rows: r, cx, view: spec.id, part: ViewPart::Page, row: 0 };
+            let mut rows =
+                ViewRows { rows: r, sliders: &mut *sliders, cx, view: spec.id, part: ViewPart::Page, row: 0 };
             (settings.page)(&mut rows, &s.views);
         }
     }
 }
 
 /// Every view's keys on the Keyboard shortcuts page.
-pub(super) fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn keys(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    let sliders = &mut d.parts_mut().fields.view_sliders;
     for spec in registry().specs() {
         if let Some(keys) = spec.settings.as_ref().and_then(|v| v.keys) {
-            let mut rows = ViewRows { rows: r, cx, view: spec.id, part: ViewPart::Keys, row: 0 };
+            let mut rows =
+                ViewRows { rows: r, sliders: &mut *sliders, cx, view: spec.id, part: ViewPart::Keys, row: 0 };
             keys(&mut rows, &s.views);
         }
     }

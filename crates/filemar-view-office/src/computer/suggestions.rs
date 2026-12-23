@@ -1,5 +1,6 @@
 //! The computer's page with what filemar suggests ([`Suggestions`]): each message says what was found and why, and is
-//! accepted, discarded or put off. Nothing happens by itself.
+//! accepted, discarded or put off. Nothing happens by itself. A
+//! button searches at once.
 
 use super::Visit;
 use super::files::{LINE_ICON, item_icon};
@@ -112,21 +113,35 @@ impl Suggestions {
             .px(px(12.0))
             .border_b_1()
             .border_color(colors.line);
+        let search = match scout::search(self.host, cx) {
+            Search::Runs => {
+                div().flex_none().text_color(colors.inks.soft).child(t("office.search_runs")).into_any_element()
+            }
+            Search::Off | Search::Awaited | Search::Done(_) => {
+                let host = self.host;
+                let search = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| scout::search_now(host, cx);
+                let button =
+                    colors.inks.text_button("search-now", None, t("office.search_now"), Choice::Chosen, search);
+                button.h(px(24.0)).flex_none().into_any_element()
+            }
+        };
         let title = |text: SharedString| div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(text);
         // An accepted project may be taken back or thrown away meanwhile.
-        match self.accepted.as_ref().filter(|accepted| keeper(cx).office(cx).project(accepted.project).is_some()) {
-            Some(Accepted { project, text }) => {
-                let project = *project;
-                let show = cx.listener(move |_: &mut Self, _, _, cx| {
-                    take_up(Board::Project(project), cx);
-                    cx.emit(Visit::Files);
-                });
-                let show =
-                    colors.inks.text_button("show-project", None, t("office.suggest_show"), Choice::Chosen, show);
-                head.child(title(text.clone())).child(show.h(px(24.0)))
-            }
-            None => head.child(title(t("office.pc_suggestions").into())),
-        }
+        let head =
+            match self.accepted.as_ref().filter(|accepted| keeper(cx).office(cx).project(accepted.project).is_some()) {
+                Some(Accepted { project, text }) => {
+                    let project = *project;
+                    let show = cx.listener(move |_: &mut Self, _, _, cx| {
+                        take_up(Board::Project(project), cx);
+                        cx.emit(Visit::Files);
+                    });
+                    let show =
+                        colors.inks.text_button("show-project", None, t("office.suggest_show"), Choice::Chosen, show);
+                    head.child(title(text.clone())).child(show.h(px(24.0)))
+                }
+                None => head.child(title(t("office.pc_suggestions").into())),
+            };
+        head.child(div().flex_1()).child(search)
     }
 
     fn heading(suggestion: &Suggestion, cx: &App) -> String {
@@ -298,11 +313,11 @@ impl Render for Suggestions {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let suggestions = scout::suggestions(self.host, cx);
         let content = if suggestions.is_empty() {
-            let text = t(match scout::search(self.host, cx) {
-                Search::Off => tr_mark!("office.suggest_off"),
-                Search::Runs => tr_mark!("office.suggest_searching"),
-                Search::Done => tr_mark!("office.suggest_none"),
-            });
+            let text = match scout::search(self.host, cx) {
+                Search::Off => t("office.suggest_off").to_owned(),
+                Search::Awaited | Search::Runs => t("office.suggest_searching").to_owned(),
+                Search::Done(lookback) => tn!("office.suggest_none", lookback.days()),
+            };
             div().p(px(18.0)).text_color(self.look.colors().inks.soft).child(text)
         } else {
             let messages: Vec<AnyElement> =

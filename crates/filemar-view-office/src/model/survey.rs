@@ -1,5 +1,6 @@
 //! What a look through the user's folders found ([`Survey`]), and what of it might belong into the office
-//! ([`Survey::finds`]). Where and how often filemar looks is up to the user ([`SearchPlaces`], [`SearchInterval`]).
+//! ([`Survey::finds`]). Where and how often filemar looks is up to the user ([`SearchPlaces`], [`SearchInterval`]),
+//! and so is how long ago a change may be ([`Lookback`]).
 
 use super::office::Office;
 use super::project::ProjectId;
@@ -49,6 +50,53 @@ impl SearchInterval {
             SearchInterval::FourHours => Some(4 * HOUR),
             SearchInterval::Day => Some(24 * HOUR),
         }
+    }
+}
+
+/// How long ago something may have been changed to be suggested, in days.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u16", into = "u16")]
+pub struct Lookback(u16);
+
+impl Lookback {
+    /// Those the user can choose from.
+    pub const ALL: [Lookback; 8] = [
+        Lookback(7),
+        Lookback(14),
+        Lookback(30),
+        Lookback(60),
+        Lookback(90),
+        Lookback(180),
+        Lookback(365),
+        Lookback(730),
+    ];
+
+    pub fn days(self) -> u16 {
+        self.0
+    }
+
+    pub fn time(self) -> Duration {
+        const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+        DAY * u32::from(self.0)
+    }
+}
+
+impl Default for Lookback {
+    fn default() -> Lookback {
+        Lookback(30)
+    }
+}
+
+impl From<u16> for Lookback {
+    /// The one nearest to `days`.
+    fn from(days: u16) -> Lookback {
+        Lookback::ALL.into_iter().min_by_key(|one| one.0.abs_diff(days)).unwrap_or_default()
+    }
+}
+
+impl From<Lookback> for u16 {
+    fn from(lookback: Lookback) -> u16 {
+        lookback.0
     }
 }
 

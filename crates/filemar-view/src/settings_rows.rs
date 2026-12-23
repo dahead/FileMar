@@ -1,7 +1,7 @@
 //! A view's rows on the settings pages: the view describes them through [`SettingsRows`] (sections, help, switches,
-//! drop-downs over its own section of the settings), the app draws them with its settings widgets. So the settings
+//! drop-downs and sliders over its own section of the settings), the app draws them with its settings widgets. So the settings
 //! dialog names no view; a view that has settings gives a [`SettingsSpec`] in its registration. A drop-down's
-//! options each carry what choosing them stores, so values are chosen by value, never by their position.
+//! or slider's options each carry what choosing them stores, so values are chosen by value, never by their position.
 
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::path::{LocalPath, PathCase};
@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 /// Stores a switch's new value into the views' sections of the settings.
 pub type SetToggle = Box<dyn Fn(&mut ViewSections, bool)>;
-/// Stores one option of a drop-down into the views' sections of the settings.
+/// Stores one option of a drop-down or slider into the views' sections of the settings.
 pub type SetChoice = Rc<dyn Fn(&mut ViewSections)>;
 
 /// Stores a folder the user chose into the views' sections of the settings.
@@ -32,7 +32,7 @@ pub struct FolderFacts {
     pub case: PathCase,
 }
 
-/// One option of a drop-down.
+/// One option of a drop-down or slider.
 pub struct ChoiceOption {
     pub label: SharedString,
     /// The option is the value the setting has.
@@ -55,6 +55,8 @@ pub trait SettingsRows {
     }
     /// Several drop-downs side by side that belong together, each with its options.
     fn choices(&mut self, label: &str, help: &str, drop_downs: Vec<Vec<ChoiceOption>>);
+    /// A slider over `options` in their order; it stores when it is let go.
+    fn slider(&mut self, label: &str, help: &str, options: Vec<ChoiceOption>);
     /// A list of folders, each of which can be removed, and a button to add one.
     fn folders(&mut self, label: &str, help: &str, folders: Vec<ListedFolder>, add: AddFolder);
     fn folder_facts(&self) -> FolderFacts;
@@ -85,7 +87,7 @@ pub fn choice_among<T: Copy + PartialEq + 'static>(
     rows.choice(label, help, options_of(value, options, set));
 }
 
-/// The options of a drop-down for `options` (value and label) showing `value`; `set` stores the chosen value.
+/// The options of a drop-down or slider for `options` (value and label) showing `value`; `set` stores the chosen value.
 pub fn options_of<T: Copy + PartialEq + 'static>(
     value: T,
     options: impl IntoIterator<Item = (T, SharedString)>,

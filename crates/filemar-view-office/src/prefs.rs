@@ -4,15 +4,15 @@
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
-    Arrangement, ClockTime, DrinkReminder, HolidayRegion, OnDesk, Rhythm, Rounds, SearchInterval, SearchPlaces,
-    Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
+    Arrangement, ClockTime, DrinkReminder, HolidayRegion, Lookback, OnDesk, Rhythm, Rounds, SearchInterval,
+    SearchPlaces, Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
 };
 use crate::wording::stretch_name;
 use chrono::Weekday;
 use filemar_audio::sound::Sound;
 use filemar_core::view_sections::{Section, ViewSections};
 use filemar_fs::path::LocalPath;
-use filemar_i18n::{t, tf, tr_mark};
+use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_view::settings_rows::{
     ChoiceOption, FolderFacts, ListedFolder, SettingsRows, SettingsSpec, choice_of, options_of,
 };
@@ -35,6 +35,8 @@ pub(crate) struct OfficePrefs {
     #[serde(skip_serializing_if = "SearchPlaces::are_usual")]
     pub(crate) search_places: SearchPlaces,
     pub(crate) search_interval: SearchInterval,
+    /// How long ago a change may be for something to be suggested.
+    pub(crate) lookback: Lookback,
     /// Where the user put the things in the room.
     pub(crate) desk: Arrangement,
 }
@@ -90,6 +92,9 @@ fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
         prefs.search_interval,
         |s, interval| _ = PREFS.change(s, |p| p.search_interval = interval),
     );
+    let spans = Lookback::ALL.map(|lookback| (lookback, tn!("office.days", lookback.days()).into()));
+    let spans = options_of(prefs.lookback, spans, |s, lookback| _ = PREFS.change(s, |p| p.lookback = lookback));
+    r.slider(t("office.lookback"), t("office.lookback_help"), spans);
     search_places(r, &prefs.search_places);
     r.help(t("office.work_days_help"));
     for weekday in prefs.hours.week_of_weekdays() {

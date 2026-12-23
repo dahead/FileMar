@@ -195,9 +195,9 @@ what is up today, what is planned for the next days.
   folders). A project is a folder with a
   recognizable root (git repo, `Cargo.toml`, `package.json` or the like) or a folder directly below a start folder.
   Similar names, keywords from text files and document titles help to put files together.
-- **Suggestions, still to build** (wished for on 2026-12-22): how far back a change may lie for something to be
-  suggested (fixed at 30 days so far) is set with a slider in filemar's settings, and a search button starts the
-  search for suggestions at once instead of waiting for the next interval.
+- **Suggestions, period and search button** (decided on 2026-12-23): how long ago a change may be for something to be
+  suggested is set with a slider in filemar's settings, from 7 days to two years, 30 days at first. A button on the
+  PC's page with the suggestions searches at once, also when the search by itself is switched off.
 - **In the normal list** (decided on 2026-12-19): no mark on files that belong to a project; the context menu names the
   projects with jumps to them and adds files to one.
 

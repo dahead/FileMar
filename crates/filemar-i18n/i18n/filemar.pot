@@ -2820,6 +2820,11 @@ msgstr ""
 msgid "office.current_project"
 msgstr ""
 
+msgid "office.days"
+msgid_plural "office.days"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "office.drink_half_hour"
 msgstr ""
 
@@ -2954,6 +2959,12 @@ msgid "office.lay_on_desk"
 msgstr ""
 
 msgid "office.long_day_pattern"
+msgstr ""
+
+msgid "office.lookback"
+msgstr ""
+
+msgid "office.lookback_help"
 msgstr ""
 
 msgid "office.minutes"
@@ -3250,10 +3261,16 @@ msgstr ""
 msgid "office.search_never"
 msgstr ""
 
+msgid "office.search_now"
+msgstr ""
+
 msgid "office.search_places"
 msgstr ""
 
 msgid "office.search_places_help"
+msgstr ""
+
+msgid "office.search_runs"
 msgstr ""
 
 msgid "office.searching"
@@ -3347,7 +3364,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "office.suggest_none"
-msgstr ""
+msgid_plural "office.suggest_none"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "office.suggest_off"
 msgstr ""

@@ -77,7 +77,7 @@ pub use spot::Spot;
 pub use status::Status;
 pub use sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};
 pub use suggestion::{Aim, Find, Ground, Kinship, Reply, Subject, SuggestedItem, Suggestion};
-pub use survey::{FolderSign, FoundFolder, LooseFile, RootMark, SearchInterval, SearchPlaces, Survey};
+pub use survey::{FolderSign, FoundFolder, Lookback, LooseFile, RootMark, SearchInterval, SearchPlaces, Survey};
 pub use task::{Task, TaskId};
 pub use task_tally::TaskTally;
 pub use time_sheet::{Correction, TimeEntry, TimeEntryId, TimeSheet, WorkTime};

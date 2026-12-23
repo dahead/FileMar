@@ -230,7 +230,7 @@ fn page_rows(
             dates::rows(r, s, d, window, cx);
         }
         Page::SpecialViews => {
-            view_rows::pages(r, s, cx);
+            view_rows::pages(r, s, d, cx);
         }
         Page::Navigation => {
             sections::sections(r, s);
@@ -256,7 +256,7 @@ fn page_rows(
         }
         Page::Shortcuts => {
             shortcuts::rows(d, r, s, window, cx);
-            view_rows::keys(r, s, cx);
+            view_rows::keys(r, s, d, cx);
         }
         Page::Commands => custom::rows(d, r, s, window, cx),
         Page::Expert => {

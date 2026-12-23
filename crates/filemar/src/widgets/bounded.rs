@@ -35,16 +35,6 @@ pub(crate) trait Bounded: Copy + PartialEq + 'static {
         Self::snapped(self.number().saturating_add(steps.saturating_mul(Self::STEP.max(1))))
     }
 
-    /// Where the value lies in the range, 0 at [`Bounded::MIN`] to 1 at [`Bounded::MAX`].
-    fn fraction(self) -> f32 {
-        if Self::MAX > Self::MIN { (self.number() - Self::MIN) as f32 / (Self::MAX - Self::MIN) as f32 } else { 0.0 }
-    }
-
-    /// The value at `fraction` of the range (0…1), on a step.
-    fn at_fraction(fraction: f32) -> Self {
-        Self::snapped(Self::MIN + ((Self::MAX - Self::MIN) as f32 * fraction.clamp(0.0, 1.0)).round() as i64)
-    }
-
     /// Whether a typed number is one of the values (inside the range).
     fn holds(n: i64) -> bool {
         (Self::MIN..=Self::MAX).contains(&n)
