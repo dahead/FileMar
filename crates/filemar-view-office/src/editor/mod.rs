@@ -96,7 +96,7 @@ impl Editor {
     pub(crate) fn pinned(&self, cx: &App) -> Option<Pinned> {
         match &self.kind {
             Kind::Sheet(editor) => Some(editor.read(cx).subject().pinned()),
-            Kind::Times(_) => Some(Pinned::Plate),
+            Kind::Times(_) => Some(Pinned::ProjectCard),
             Kind::StickyNote(editor) => editor.read(cx).note().map(Pinned::StickyNote),
         }
     }

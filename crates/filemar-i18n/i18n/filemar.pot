@@ -2971,6 +2971,9 @@ msgstr ""
 msgid "office.no_repeat"
 msgstr ""
 
+msgid "office.no_tasks"
+msgstr ""
+
 msgid "office.no_time"
 msgstr ""
 
@@ -3330,10 +3333,16 @@ msgstr ""
 msgid "office.sunday"
 msgstr ""
 
+msgid "office.tasks_done"
+msgstr ""
+
 msgid "office.thursday"
 msgstr ""
 
 msgid "office.time_hint"
+msgstr ""
+
+msgid "office.time_of_work"
 msgstr ""
 
 msgid "office.time_worked"

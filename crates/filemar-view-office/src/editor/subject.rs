@@ -97,7 +97,7 @@ impl Subject {
     pub(super) fn pinned(self) -> Pinned {
         match self {
             Subject::Task(id) => Pinned::Task(id),
-            Subject::Project(_) => Pinned::Plate,
+            Subject::Project(_) => Pinned::ProjectCard,
         }
     }
 

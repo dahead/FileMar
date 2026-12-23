@@ -17,8 +17,9 @@ impl Pinboard {
         match pinned {
             Pinned::Task(task) => Some(Sheet::Task(*task)),
             Pinned::StickyNote(note) => Some(Sheet::StickyNote(*note)),
-            Pinned::Plate => current(cx).project().map(Sheet::Project),
-            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor => None,
+            Pinned::ProjectCard => current(cx).project().map(Sheet::Project),
+            Pinned::FileTag | Pinned::Pin(_) | Pinned::SearchStrip => None,
+            Pinned::HeldProjectCard | Pinned::StickyPad | Pinned::Editor => None,
         }
     }
 
@@ -29,8 +30,11 @@ impl Pinboard {
         let is_found = |pinned: &Pinned| match pinned {
             Pinned::Task(id) => office.task(*id).is_some_and(|task| search.finds_task(office, task)),
             Pinned::StickyNote(id) => office.sticky_note(*id).is_some_and(|note| search.finds_note(note)),
-            Pinned::Plate => true,
-            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor => false,
+            Pinned::ProjectCard => true,
+            Pinned::FileTag => !search.is_on(),
+            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldProjectCard | Pinned::StickyPad | Pinned::Editor => {
+                false
+            }
         };
         let papers = self.papers().iter().map(|(_, paper)| paper.clone());
         papers.filter(is_found).collect()
@@ -45,8 +49,8 @@ impl Pinboard {
             (Pinned::Task(task), Turn::Up) => self.move_status(*task, Paging::Back, cx),
             (Pinned::Task(task), Turn::Down) => self.move_status(*task, Paging::On, cx),
             (Pinned::StickyNote(note), _) => push_note(*note, turn, cx),
-            (Pinned::Plate | Pinned::Pin(_) | Pinned::SearchStrip, _) => return false,
-            (Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor, _) => return false,
+            (Pinned::ProjectCard | Pinned::FileTag | Pinned::Pin(_) | Pinned::SearchStrip, _) => return false,
+            (Pinned::HeldProjectCard | Pinned::StickyPad | Pinned::Editor, _) => return false,
         }
         clockwork::play(Sound::Paper, cx);
         true

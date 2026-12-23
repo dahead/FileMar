@@ -1,4 +1,4 @@
-//! Clipping files to a project ([`Clip`]), the same for those chosen on the computer and those dropped on a name plate,
+//! Clipping files to a project ([`Clip`]), the same for those chosen on the computer and those dropped on a project,
 //! a project's board or the computer.
 
 use crate::keeper::keeper;

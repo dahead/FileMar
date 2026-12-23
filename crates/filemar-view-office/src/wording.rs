@@ -1,6 +1,6 @@
 //! What the office calls things, in the user's language.
 
-use crate::model::{Status, Stretch, Title};
+use crate::model::{Status, Stretch, TaskTally, Title};
 use filemar_i18n::{t, tf, tr_mark};
 use std::time::Duration;
 
@@ -39,6 +39,14 @@ pub(crate) fn length_text(length: Duration) -> String {
         (0, minutes) => tf!("office.minutes", minutes),
         (hours, 0) => tf!("office.hours", hours),
         (hours, minutes) => tf!("office.hours", format!("{hours}:{minutes:02}")),
+    }
+}
+
+/// How many of the tasks are done.
+pub(crate) fn tally_text(tasks: TaskTally) -> String {
+    match tasks.all() {
+        0 => t("office.no_tasks").to_owned(),
+        all => tf!("office.tasks_done", tasks.done(), all),
     }
 }
 

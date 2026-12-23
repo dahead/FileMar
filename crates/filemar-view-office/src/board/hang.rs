@@ -1,12 +1,12 @@
-//! The pinboard while it is hung ([`Hanging`]): a project's name plate, its tasks and sticky notes, the supply of pins
-//! and what the user holds.
+//! The pinboard while it is hung ([`Hanging`]): the project's card, its tasks and sticky notes, the number of its
+//! files, the supply of pins and what the user holds.
 
 use super::hand::{Hand, Held};
-use super::paper::{self, CARD_SIZE, Match, PLATE_SIZE, STICKY_SIZE, STRIP_SIZE};
+use super::paper::{self, FILE_TAG_SIZE, Match, PROJECT_CARD_SIZE, STICKY_SIZE, STRIP_SIZE, TASK_SIZE};
 use super::shapes::{self, CORK, Lie};
-use super::{CORK_AREA, HeldSheet, Hung, Look, Pinned, spot_area, supply};
+use super::{CORK_AREA, GRID, GRID_STEP, HeldSheet, Hung, Look, PROJECT_CARD, Pinned, spot_area, supply};
 use crate::badge::{Badge, project_color};
-use crate::model::{Office, StickyNoteId, Task, TaskId};
+use crate::model::{Board, Office, Project, StickyNoteId, Task, TaskId};
 use crate::papers::{Content, Papers, Sheets};
 use crate::print::Print;
 use crate::room::Thing;
@@ -16,13 +16,11 @@ use gpui::space::glam::Affine3A;
 use gpui::space::{Object, Sheet};
 use std::rc::Rc;
 
-/// The name plate, and the strip on the frame above the cork.
-const PLATE: V2 = v2(0.06, 0.07);
+/// The strip on the frame above the cork, and the tag with the number of files at the lower right.
 const STRIP: V2 = v2(0.03, -0.077);
-/// Where the tasks' cards hang.
-const CARDS: Rect = Rect { min: v2(0.81, 0.245), max: v2(1.8, 1.085) };
-/// The room between two cards that hang in full size.
-const CARD_GAP: V2 = v2(0.08, 0.09);
+const FILE_TAG: V2 = v2(1.43, 1.022);
+/// The tasks' sheets hang down to and right to here.
+const TASKS_END: V2 = v2(1.8, 1.0);
 
 /// How far from the wall things hang, and how much further each one that may cover another.
 const PAPER_HEIGHT: f32 = CORK + 0.003;
@@ -36,34 +34,35 @@ const FRAME_HEIGHT: f32 = 0.045;
 const DENSITY: f32 = 2400.0;
 
 const PIN: f32 = 1.2;
+/// How far below the upper edge of a paper its pin is.
+const PIN_BELOW: f32 = 0.012;
 
-/// Where the cards of `count` tasks hang so that they leave the places in `taken` free. The more there are, the
-/// smaller they are.
-fn card_places(count: usize, taken: &[Rect]) -> Vec<Rect> {
-    /// Cards in full size hang in two columns; with more columns than the last number they are hardly readable, so they
-    /// cover the sticky notes before that.
-    const FEWEST: usize = 2;
-    const MOST: usize = 5;
-    let places = |columns: usize| {
-        let scale = FEWEST as f32 / columns as f32;
-        let (size, step) = (CARD_SIZE * scale, (CARD_SIZE + CARD_GAP) * scale);
-        let rows = ((CARDS.height() + CARD_GAP.y * scale) / step.y) as usize;
-        (0..rows * columns).map(move |index| {
-            let cell = v2((index % columns) as f32 * step.x, (index / columns) as f32 * step.y);
-            Rect::from_min_size(CARDS.min + cell, size)
-        })
+/// Where the sheets of `count` tasks hang: over the whole board, but not where the project's card and the sticky `notes`
+/// hang. Where there is no room for all of them, they get smaller.
+fn task_places(count: usize, notes: &[Rect]) -> Vec<Rect> {
+    /// How much smaller they get at once, and from which size on they are hardly readable: then they rather hang over
+    /// the notes.
+    const SMALLER: f32 = 0.9;
+    const READABLE: f32 = 0.4;
+    let places = |scale: f32| {
+        let (size, step) = (TASK_SIZE * scale, GRID_STEP * scale);
+        let room = TASKS_END - GRID - size;
+        let fits = |room: f32, step: f32| (room / step + 1.0) as usize;
+        let (columns, rows) = (fits(room.x, step.x), fits(room.y, step.y));
+        let cells = (0..rows).flat_map(move |row| (0..columns).map(move |column| v2(column as f32, row as f32)));
+        cells
+            .map(move |cell| Rect::from_min_size(GRID + v2(cell.x * step.x, cell.y * step.y), size))
+            .filter(|place| !place.intersects(PROJECT_CARD))
     };
-    let is_free = |place: &Rect| !taken.iter().any(|other| other.intersects(*place));
-    for columns in FEWEST..=MOST {
-        let free: Vec<Rect> = places(columns).filter(is_free).take(count).collect();
+    let mut scale = 1.0;
+    loop {
+        let is_free = |place: &Rect| scale < READABLE || !notes.iter().any(|note| note.intersects(*place));
+        let free: Vec<Rect> = places(scale).filter(is_free).take(count).collect();
         if free.len() == count {
             return free;
         }
+        scale *= SMALLER;
     }
-    (MOST..)
-        .map(|columns| places(columns).take(count).collect::<Vec<_>>())
-        .find(|all| all.len() == count)
-        .unwrap_or_default()
 }
 
 /// How a paper hangs.
@@ -89,9 +88,10 @@ impl<'a> Hanging<'a> {
     }
 
     pub(super) fn finish(mut self, revision: u64) -> Hung {
-        self.plate();
-        self.cards();
+        self.project_card();
+        self.tasks();
         self.sticky_notes();
+        self.file_tag();
         self.supply();
         if !self.look.search.text().is_empty() {
             let hang = self.flat(Rect::from_min_size(STRIP, STRIP_SIZE), FRAME_HEIGHT);
@@ -138,18 +138,36 @@ impl<'a> Hanging<'a> {
         height
     }
 
-    fn plate(&mut self) {
+    fn project_card(&mut self) {
         let project = self.look.board.project().and_then(|id| self.office.project(id));
         let found = project.is_some_and(|project| self.look.search.finds_project(project));
         let found = Match::of(&self.look.search, found);
-        let area = Rect::from_min_size(PLATE, PLATE_SIZE);
-        let height =
-            self.hang(Pinned::Plate, paper::name_plate(Badge::of(project, &self.look.tags), found), area, found);
-        self.pin(v2(area.center().x, area.top() + 0.011), height, paper::RED, PIN, Pinned::Plate);
+        let print = self.card_of(project, found);
+        let height = self.hang(Pinned::ProjectCard, print, PROJECT_CARD, found);
+        let at = v2(PROJECT_CARD.center().x, PROJECT_CARD.top() + PIN_BELOW);
+        self.pin(at, height, paper::RED, PIN, Pinned::ProjectCard);
+    }
+
+    /// The card of `project`, or of what belongs to none.
+    fn card_of(&self, project: Option<&Project>, found: Match) -> Print {
+        let board = project.map_or(Board::General, |project| Board::Project(project.id()));
+        let badge = Badge::of(project, &self.look.tags);
+        paper::project_card(badge, project, self.office.tally(board), self.look.today, found)
+    }
+
+    /// Without a project there are no files.
+    fn file_tag(&mut self) {
+        /// Where its pin is, right of what stands on it.
+        const PIN_AT: f32 = 0.22;
+        let Some(project) = self.look.board.project().and_then(|id| self.office.project(id)) else { return };
+        let print = paper::file_tag(project, project_color(project, &self.look.tags));
+        let area = Rect::from_min_size(FILE_TAG, FILE_TAG_SIZE);
+        let height = self.hang(Pinned::FileTag, print, area, Match::Unasked);
+        self.pin(area.min + v2(PIN_AT, PIN_BELOW), height, paper::RED, PIN, Pinned::FileTag);
     }
 
     /// The tasks still to be done first, by their day; those without one after them.
-    fn cards(&mut self) {
+    fn tasks(&mut self) {
         let held = self.look.hand.as_ref().and_then(|hand| hand.held.task());
         let mut tasks: Vec<&Task> =
             self.office.tasks().filter(|task| task.project() == self.look.board.project()).collect();
@@ -158,7 +176,7 @@ impl<'a> Hanging<'a> {
             (task.status().is_done(), day.is_none(), day)
         });
         let notes: Vec<Rect> = self.notes().map(|(_, area)| area).collect();
-        let places = card_places(tasks.len(), &notes);
+        let places = task_places(tasks.len(), &notes);
         for (task, area) in tasks.into_iter().zip(places).filter(|(task, _)| Some(task.id()) != held) {
             self.card(task, area);
         }
@@ -176,7 +194,7 @@ impl<'a> Hanging<'a> {
             Some(project) => project_color(project, &self.look.tags),
             None => paper::frame_color(&task.tags, &self.look.tags),
         };
-        (paper::task_card(task, color, size, self.look.today, found), found)
+        (paper::task_sheet(task, color, size, self.look.today, found), found)
     }
 
     /// One pin for each tag, a red one without any.
@@ -186,10 +204,10 @@ impl<'a> Hanging<'a> {
         if colors.is_empty() {
             colors.push(paper::RED);
         }
-        let scale = area.width() / CARD_SIZE.x;
+        let scale = area.width() / TASK_SIZE.x;
         let first = area.center().x - (colors.len() - 1) as f32 * STEP * scale / 2.0;
         for (index, color) in colors.into_iter().enumerate() {
-            let at = v2(first + index as f32 * STEP * scale, area.top() + 0.012 * scale);
+            let at = v2(first + index as f32 * STEP * scale, area.top() + PIN_BELOW * scale);
             self.pin(at, height, color, PIN * scale.sqrt(), Pinned::Task(task.id()));
         }
     }
@@ -206,7 +224,7 @@ impl<'a> Hanging<'a> {
             let Some(note) = self.office.sticky_note(id) else { continue };
             let found = Match::of(&self.look.search, self.look.search.finds_note(note));
             let height = self.hang(Pinned::StickyNote(id), paper::sticky_note(note, found), area, found);
-            self.pin(v2(area.center().x, area.top() + 0.012), height, paper::RED, PIN, Pinned::StickyNote(id));
+            self.pin(v2(area.center().x, area.top() + PIN_BELOW), height, paper::RED, PIN, Pinned::StickyNote(id));
         }
     }
 
@@ -234,10 +252,9 @@ impl<'a> Hanging<'a> {
             Held::NewStickyNote => {
                 self.held_paper(Pinned::StickyPad, paper::blank_note(Default::default()), STICKY_SIZE, hand);
             }
-            Held::Plate(project) => {
-                let badge = Badge::of(self.office.project(*project), &self.look.tags);
-                let print = paper::name_plate(badge, Match::Unasked);
-                self.held_paper(Pinned::HeldPlate, print, PLATE_SIZE, hand);
+            Held::ProjectCard(project) => {
+                let print = self.card_of(self.office.project(*project), Match::Unasked);
+                self.held_paper(Pinned::HeldProjectCard, print, PROJECT_CARD_SIZE, hand);
             }
             Held::Pin(tag) => {
                 let color = paper::tag_color(tag, &self.look.tags);

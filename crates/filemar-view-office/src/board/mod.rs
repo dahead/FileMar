@@ -35,7 +35,7 @@ use gpui::space::{Ray, Sheet};
 pub(crate) use hand::HandPlace;
 use hand::{Hand, Held};
 use hang::{Hanging, is_on_cork};
-use paper::{PLATE_SIZE, STICKY_SIZE};
+use paper::{PROJECT_CARD_SIZE, STICKY_SIZE};
 use shapes::CORK;
 pub(crate) use shapes::{block, held_paper, linear, placed_paper, turned_mesh};
 use std::sync::Arc;
@@ -48,22 +48,30 @@ const SUPPLY_WIDTH: f32 = 0.7;
 const PIN_STEP: f32 = 0.055;
 /// How close to a pin of the supply it is taken.
 const PIN_REACH: f32 = 0.027;
-/// The cork below the name plate, for notes that were not stuck anywhere by hand.
-const FREE_CORK: Rect = Rect { min: v2(0.06, 0.24), max: v2(0.79, 1.08) };
+/// The project's card, in the upper left corner.
+const PROJECT_CARD: Rect = Rect { min: GRID, max: v2(GRID.x + PROJECT_CARD_SIZE.x, GRID.y + PROJECT_CARD_SIZE.y) };
+/// The board has columns and rows for the card, the tasks' sheets and the notes that were not stuck anywhere by hand:
+/// where the first ones begin, from one to the next, and how many there are.
+const GRID: V2 = v2(0.07, 0.1);
+const GRID_STEP: V2 = v2(0.29, 0.31);
+const COLUMNS: usize = 6;
+const ROWS: usize = 3;
 
 /// Something that hangs on the board or belongs to it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Pinned {
-    /// The name of the project whose things hang there.
-    Plate,
+    /// The card of the project whose things hang there, or of what belongs to none.
+    ProjectCard,
     Task(TaskId),
     StickyNote(StickyNoteId),
     /// A pin of the supply.
     Pin(TagId),
     /// Says what is looked for.
     SearchStrip,
-    /// A project's name plate in the hand.
-    HeldPlate,
+    /// Says how many files the project has.
+    FileTag,
+    /// A project's card in the hand.
+    HeldProjectCard,
     /// The stack of empty sticky notes on the desk.
     StickyPad,
     /// The sheet the user writes on.
@@ -150,9 +158,9 @@ static ROUTE: Route = Route {
     coming: Wave { first: 0.42, step: 0.07 },
     start: |at| Vec3::new(at.x, at.y + 0.9, 0.3),
     takes: |thing| match thing {
-        Thing::Pinned(Pinned::Plate | Pinned::Task(_) | Pinned::StickyNote(_)) => true,
+        Thing::Pinned(Pinned::ProjectCard | Pinned::Task(_) | Pinned::StickyNote(_) | Pinned::FileTag) => true,
         Thing::Pinned(
-            Pinned::Pin(_) | Pinned::StickyPad | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor,
+            Pinned::Pin(_) | Pinned::StickyPad | Pinned::SearchStrip | Pinned::HeldProjectCard | Pinned::Editor,
         )
         | Thing::LightSwitch
         | Thing::Window
@@ -272,10 +280,10 @@ impl Pinboard {
         match pinned {
             Pinned::Task(task) => Some(ToOpen::Task(*task, ChangeId::new())),
             Pinned::StickyNote(note) => Some(ToOpen::StickyNote(*note)),
-            Pinned::Plate => current(cx).project().map(|project| ToOpen::Project(project, ChangeId::new())),
+            Pinned::ProjectCard => current(cx).project().map(|project| ToOpen::Project(project, ChangeId::new())),
             Pinned::StickyPad => Some(ToOpen::NewStickyNote(current(cx), None)),
-            // The pins of the supply are only there to be stuck somewhere.
-            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
+            // The pins of the supply are only there to be stuck somewhere, and the tag leads to the desk.
+            Pinned::FileTag | Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldProjectCard | Pinned::Editor => None,
         }
     }
 
@@ -317,11 +325,11 @@ impl Pinboard {
         self.hand.is_some()
     }
 
-    /// The project of the task or the name plate in the hand.
+    /// The project of the task or of the card in the hand.
     pub(crate) fn carried_project(&self, office: &Office) -> Option<ProjectId> {
         match &self.hand.as_ref()?.held {
             Held::Task { task, .. } => office.task(*task)?.project(),
-            Held::Plate(project) => Some(*project),
+            Held::ProjectCard(project) => Some(*project),
             Held::StickyNote(_) | Held::NewStickyNote | Held::Pin(_) => None,
         }
     }
@@ -331,7 +339,7 @@ impl Pinboard {
         match &self.hand.as_ref()?.held {
             Held::Task { task, .. } => Some(Paper::Task(*task)),
             Held::StickyNote(note) => Some(Paper::StickyNote(*note)),
-            Held::Plate(project) => Some(Paper::Project(*project)),
+            Held::ProjectCard(project) => Some(Paper::Project(*project)),
             Held::NewStickyNote | Held::Pin(_) => None,
         }
     }
@@ -342,9 +350,9 @@ impl Pinboard {
         self.take(taken, ray, cx);
     }
 
-    /// Takes the name plate of `project`, listed where `ray` points, into the hand.
-    pub(crate) fn grab_plate(&mut self, project: ProjectId, ray: Ray, cx: &App) {
-        self.take(Some((Held::Plate(project), PLATE_SIZE * 0.5)), ray, cx);
+    /// Takes the card of `project`, listed where `ray` points, into the hand.
+    pub(crate) fn grab_project_card(&mut self, project: ProjectId, ray: Ray, cx: &App) {
+        self.take(Some((Held::ProjectCard(project), PROJECT_CARD_SIZE * 0.5)), ray, cx);
     }
 
     fn take(&mut self, taken: Option<(Held, V2)>, ray: Ray, cx: &App) {
@@ -373,8 +381,8 @@ impl Pinboard {
             Pinned::StickyNote(note) => Some((Held::StickyNote(*note), at - area()?.min)),
             Pinned::StickyPad => Some((Held::NewStickyNote, STICKY_SIZE * 0.5)),
             Pinned::Pin(tag) => Some((Held::Pin(tag.clone()), V2::ZERO)),
-            Pinned::Plate => Some((Held::Plate(current(cx).project()?), at - area()?.min)),
-            Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
+            Pinned::ProjectCard => Some((Held::ProjectCard(current(cx).project()?), at - area()?.min)),
+            Pinned::FileTag | Pinned::SearchStrip | Pinned::HeldProjectCard | Pinned::Editor => None,
         }
     }
 
@@ -395,12 +403,12 @@ impl Pinboard {
         }
         let spot = spot(hand.corner(), STICKY_SIZE);
         match hand.held {
-            // The cards hang in rows.
-            Held::Task { .. } | Held::Plate(_) => {}
+            // They hang in rows.
+            Held::Task { .. } | Held::ProjectCard(_) => {}
             Held::StickyNote(note) => change(cx, |office| _ = office.move_sticky_note(note, spot)),
             Held::NewStickyNote => return Some(Dropped::Open(ToOpen::NewStickyNote(current(cx), Some(spot)))),
             Held::Pin(tag) => match self.paper_at(hand.at) {
-                Some(Pinned::Plate) => {
+                Some(Pinned::ProjectCard) => {
                     if let Some(project) = current(cx).project() {
                         tag_project(project, &tag, cx);
                     }
@@ -437,7 +445,7 @@ impl Pinboard {
             (Held::NewStickyNote, CalendarPlace::Row(board)) => {
                 return Some(Dropped::Open(ToOpen::NewStickyNote(board, None)));
             }
-            (Held::Plate(project), CalendarPlace::Row(Board::Project(into))) if project != into => {
+            (Held::ProjectCard(project), CalendarPlace::Row(Board::Project(into))) if project != into => {
                 // While the project still has a time sheet, so that the time so far goes along.
                 if current(cx) == Board::Project(project) {
                     take_up(Board::Project(into), cx);
@@ -445,8 +453,11 @@ impl Pinboard {
                 change(cx, |office| _ = office.merge(project, into, case));
             }
             (Held::Pin(tag), CalendarPlace::Row(Board::Project(project))) => tag_project(project, &tag, cx),
-            (Held::Plate(_) | Held::Pin(_), CalendarPlace::Row(_)) => return None,
-            (Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) | Held::Pin(_), CalendarPlace::Day(_)) => {
+            (Held::ProjectCard(_) | Held::Pin(_), CalendarPlace::Row(_)) => return None,
+            (
+                Held::StickyNote(_) | Held::NewStickyNote | Held::ProjectCard(_) | Held::Pin(_),
+                CalendarPlace::Day(_),
+            ) => {
                 return None;
             }
         }
@@ -518,25 +529,30 @@ fn spot(corner: V2, size: V2) -> Spot {
     Spot::new(corner.x.clamp(0.0, most.x) / BOARD_WIDTH, corner.y.clamp(0.0, most.y) / BOARD_HEIGHT)
 }
 
-/// Where a paper of `size` hangs at `spot`, all of it on the cork.
+/// Where a paper of `size` hangs at `spot`, all of it on the cork and beside the project's card, which stays readable.
 fn spot_area(spot: Spot, size: V2) -> Rect {
+    const GAP: f32 = 0.04;
     let most = CORK_AREA.max - size;
-    Rect::from_min_size(v2((spot.x() * BOARD_WIDTH).min(most.x), (spot.y() * BOARD_HEIGHT).min(most.y)), size)
+    let corner = v2((spot.x() * BOARD_WIDTH).min(most.x), (spot.y() * BOARD_HEIGHT).min(most.y));
+    let area = Rect::from_min_size(corner, size);
+    if !area.intersects(PROJECT_CARD) {
+        return area;
+    }
+    let beside = PROJECT_CARD.max + v2(GAP, GAP) - corner;
+    // The shorter way.
+    let by = if beside.x < beside.y { v2(beside.x, 0.0) } else { v2(0.0, beside.y) };
+    Rect::from_min_size(corner + by, size)
 }
 
 /// Where a sticky note hangs that was not stuck anywhere by hand: where it covers as few others as possible.
 pub(crate) fn sticky_spot(office: &Office, board: Board) -> Spot {
-    const GAP: f32 = 0.02;
     let taken: Vec<Rect> = office.sticky_notes_on(board).map(|note| spot_area(note.spot(), STICKY_SIZE)).collect();
-    let step = STICKY_SIZE + v2(GAP, GAP);
-    let fits = |room: f32, step: f32| ((room + GAP) / step) as usize;
-    let (columns, rows) = (fits(FREE_CORK.width(), step.x).max(1), fits(FREE_CORK.height(), step.y).max(1));
-    let places = (0..rows * columns).map(|index| {
-        let cell = v2((index % columns) as f32 * step.x, (index / columns) as f32 * step.y);
-        Rect::from_min_size(FREE_CORK.min + cell, STICKY_SIZE)
-    });
+    // Below the card first, then on to the right.
+    let places = (0..COLUMNS).flat_map(|column| (1..ROWS).map(move |row| v2(column as f32, row as f32)));
+    let places =
+        places.map(|cell| Rect::from_min_size(GRID + v2(cell.x * GRID_STEP.x, cell.y * GRID_STEP.y), STICKY_SIZE));
     let best = places.min_by_key(|place| taken.iter().filter(|other| other.intersects(*place)).count());
-    spot(best.map_or(FREE_CORK.min, |place| place.min), STICKY_SIZE)
+    spot(best.map_or(GRID, |place| place.min), STICKY_SIZE)
 }
 
 /// The pins of the supply: one of each tag, with its place and color.

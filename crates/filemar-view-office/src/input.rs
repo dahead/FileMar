@@ -1,6 +1,6 @@
 //! Mouse and keys in the office. A click uses what it hits: the light switch, a day or a project on the calendar, a
 //! sheet to write on; calendar, pinboard and window come closer, and a click beside them leads back to the overview. A
-//! double click brings a thing close, and on free cork it makes a task. Dragging takes a sheet, a project or a pin
+//! double click brings a thing close. Before the pinboard a click on free cork makes a task, elsewhere a double click there. Dragging takes a sheet, a project or a pin
 //! along, elsewhere it looks around. The wheel walks towards what the pointer is on and back, and the pointer resting at
 //! the picture's edge turns the viewer, as the arrow keys do. Typing looks for projects and sheets, Page Up and Page
 //! Down turn the calendar's months, Home leads to today. Dragging the timer turns it. Close to it, where the winding key
@@ -60,6 +60,9 @@ impl ViewMouse for OfficeView {
     }
 
     fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+        if self.made_task && Clicks::of(e.click_count) == Clicks::Two {
+            return;
+        }
         if self.editor.is_some() {
             // Beside the sheet: it is put back, and that is all this press does, unless it is the second one on the stack
             // of sticky notes, whose first took the sheet.
@@ -125,7 +128,7 @@ impl ViewMouse for OfficeView {
                         Some(Thing::Pinned(pinned)) => self.board.grab(&pinned, sight, cx),
                         Some(Thing::Standing(Furnishing::WallCalendar)) => {
                             if let Some(project) = self.calendar.use_along(sight).and_then(CalendarUse::project) {
-                                self.board.grab_plate(project, sight, cx);
+                                self.board.grab_project_card(project, sight, cx);
                             }
                         }
                         Some(Thing::Standing(Furnishing::StickyPad)) => {
@@ -323,6 +326,8 @@ pub(crate) enum Use {
     Calendar(CalendarUse),
     /// Takes a sheet from the board to write on it.
     Write(ToOpen),
+    /// Hangs up a new task to write on it.
+    NewTask,
     Document(DocumentUse),
 }
 
@@ -335,7 +340,7 @@ impl Use {
             Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
             Use::Drink => sip(clockwork::water(cx).level()),
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
-            Use::Today | Use::FetchBack | Use::Write(_) | Use::Document(_) => Some(Sound::Paper),
+            Use::Today | Use::FetchBack | Use::Write(_) | Use::NewTask | Use::Document(_) => Some(Sound::Paper),
             Use::Calendar(calendar_use) => calendar_use.sound(),
             Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
             // The tape is heard however it is moved.
@@ -377,8 +382,19 @@ impl OfficeView {
                 let found = self.calendar.use_along(sight).map(Use::Calendar);
                 found.or_else(|| self.approach(Furnishing::WallCalendar))
             }
-            Thing::Pinned(pinned) => self.board.to_open(&pinned, cx).map(Use::Write).or_else(|| self.closer()),
+            Thing::Pinned(pinned) => self.use_of_pinned(&pinned, cx).or_else(|| self.closer()),
+            Thing::Standing(Furnishing::Pinboard) => {
+                self.closer().or_else(|| self.board.is_free(sight).then_some(Use::NewTask))
+            }
             thing => self.use_of(&thing, cx),
+        }
+    }
+
+    /// What using something on the board does: a sheet is written on, and the number of files leads to the desk.
+    fn use_of_pinned(&self, pinned: &Pinned, cx: &App) -> Option<Use> {
+        match pinned {
+            Pinned::FileTag => Some(Use::Go(Stand::Desk)),
+            pinned => self.board.to_open(pinned, cx).map(Use::Write),
         }
     }
 
@@ -473,14 +489,16 @@ impl OfficeView {
             }
             return self.viewer.go(stand);
         }
+        self.made_task = false;
         self.clicked = self.room.thing_at(sight);
         if self.is_placing() {
             self.free_click = false;
             return self.click_placing(sight, cx);
         }
         let found = self.use_along(sight, cx);
-        let is_free = !matches!(found, Some(Use::Write(_)));
+        let is_free = !matches!(found, Some(Use::Write(_) | Use::NewTask));
         self.free_click = is_free && self.board.is_free(sight);
+        self.made_task = found == Some(Use::NewTask);
         match found {
             Some(found) => self.perform(vcx, found, cx),
             // A click beside everything leads back, one on the free paper right before the eyes does not.
@@ -516,6 +534,7 @@ impl OfficeView {
             Use::Go(stand) => self.viewer.go(stand),
             Use::Calendar(calendar_use) => self.use_calendar(vcx, calendar_use, cx),
             Use::Write(sheet) => self.to_open = Some(sheet),
+            Use::NewTask => self.to_open = self.board.new_task(None, cx),
             Use::Document(document_use) => self.use_document(document_use, cx),
         }
     }
@@ -630,7 +649,7 @@ impl OfficeView {
         }
     }
 
-    /// Lets go of what is carried at the window point `at`. The timer starts for the project of a task or name plate
+    /// Lets go of what is carried at the window point `at`. The timer starts for the project of a task or a project's card
     /// that is let go over it, which goes back to where it was. A sheet let go over the waste basket is thrown away.
     fn let_go(&mut self, vcx: &mut ViewMut<'_>, at: V2, area: Rect, cx: &mut App) {
         if self.hand_place() == HandPlace::Basket {
@@ -693,7 +712,7 @@ impl OfficeView {
                 let found = match &self.chosen {
                     None => return false,
                     Some(Stop::Calendar(place)) => Some(Use::Calendar(*place)),
-                    Some(Stop::Board(pinned)) => self.board.to_open(pinned, cx).map(Use::Write),
+                    Some(Stop::Board(pinned)) => self.use_of_pinned(pinned, cx),
                     Some(Stop::Document(paper)) => {
                         let paper = paper.clone();
                         let used =

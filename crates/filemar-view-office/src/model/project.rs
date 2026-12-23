@@ -96,6 +96,12 @@ impl Project {
         self.times.append(other.times);
     }
 
+    /// Whether it still has to be done and there are only a few days left, or none.
+    pub fn is_due_soon(&self, today: Day) -> bool {
+        const DAYS: i32 = 7;
+        self.due.is_some_and(|due| due <= today.plus(DAYS)) && !self.status.is_done()
+    }
+
     /// Whether it still has to be done by `day`.
     pub fn is_due_on(&self, day: Day) -> bool {
         self.due == Some(day) && !self.status.is_done()

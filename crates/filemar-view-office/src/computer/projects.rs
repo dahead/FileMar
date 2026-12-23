@@ -58,8 +58,7 @@ struct Facts {
 
 impl Facts {
     fn of(project: Option<&Project>, office: &Office) -> Facts {
-        let id = project.map(Project::id);
-        let open = office.tasks().filter(|task| task.project() == id && !task.status().is_done()).count();
+        let open = office.tally(project.map_or(Board::General, |project| Board::Project(project.id()))).open();
         let tasks = if open > 0 { tn!("office.pc_open_tasks", open) } else { String::new() };
         let Some(project) = project else { return Facts { tasks, ..Facts::default() } };
         let (files, worked) = (project.files.iter().len(), project.times.total());

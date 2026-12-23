@@ -13,6 +13,7 @@ use super::status::Status;
 use super::sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};
 use super::suggestion::{Answer, Reply, Subject};
 use super::task::{Task, TaskId};
+use super::task_tally::TaskTally;
 use super::title::Title;
 use super::working_hours::WorkingHours;
 use filemar_fs::day::Day;
@@ -236,7 +237,7 @@ impl Office {
         self.projects.iter().map(Arc::as_ref)
     }
 
-    /// The projects as their name plates hang: the favorites first, the done ones last, else in the order they were
+    /// The projects as they are listed: the favorites first, the done ones last, else in the order they were
     /// made.
     pub fn projects_by_rank(&self) -> Vec<&Project> {
         let mut projects: Vec<&Project> = self.projects().collect();
@@ -288,6 +289,11 @@ impl Office {
     /// The tasks, in the order they were made.
     pub fn tasks(&self) -> impl Iterator<Item = &Task> {
         self.tasks.iter().map(Arc::as_ref)
+    }
+
+    /// How far the tasks on `board` are.
+    pub fn tally(&self, board: Board) -> TaskTally {
+        self.tasks().filter(|task| task.project() == board.project()).collect()
     }
 
     pub fn task(&self, id: TaskId) -> Option<&Task> {

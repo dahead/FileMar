@@ -33,6 +33,7 @@ pub mod keeper;
 mod list_view;
 pub mod model;
 mod paint;
+mod paper_font;
 mod papers;
 mod placing;
 mod pointer;
@@ -98,6 +99,8 @@ struct OfficeView {
     board: board::Pinboard,
     /// Whether the last click hit free cork: a second one makes a task there.
     free_click: bool,
+    /// The last click made a new task: the second one of a double click belongs to it.
+    made_task: bool,
     /// What the last click hit: a second one brings it close.
     clicked: Option<room::Thing>,
     /// The computer on the desk.

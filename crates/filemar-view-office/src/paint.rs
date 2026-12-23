@@ -80,7 +80,7 @@ impl ViewPaint for OfficeView {
         let held = self.editor.as_ref().map(|editor| {
             let place = editor.pinned(cx).and_then(|pinned| match pinned {
                 // Over the desk the project is described on the paper that lies there.
-                Pinned::Plate if self.viewer.stand() == Stand::Desk => self.documents.place_of(&DeskPaper::About),
+                Pinned::ProjectCard if self.viewer.stand() == Stand::Desk => self.documents.place_of(&DeskPaper::About),
                 pinned => self.board.place_of(&pinned),
             });
             editor.held(camera, area, place)

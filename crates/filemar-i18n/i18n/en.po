@@ -2971,6 +2971,9 @@ msgstr "No reminder"
 msgid "office.no_repeat"
 msgstr "Once"
 
+msgid "office.no_tasks"
+msgstr "No tasks"
+
 msgid "office.no_time"
 msgstr "No time"
 
@@ -3330,11 +3333,17 @@ msgstr "Show project"
 msgid "office.sunday"
 msgstr "Sunday"
 
+msgid "office.tasks_done"
+msgstr "{} of {} done"
+
 msgid "office.thursday"
 msgstr "Thursday"
 
 msgid "office.time_hint"
 msgstr "9:00"
+
+msgid "office.time_of_work"
+msgstr "{} of work"
 
 msgid "office.time_worked"
 msgstr "Time"

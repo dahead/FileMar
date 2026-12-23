@@ -1,6 +1,7 @@
 //! What stands on a sheet of paper ([`Print`]): a list of marks measured in meters from the sheet's upper left corner,
 //! as the room is, painted at any size. A print is made once and painted in every frame.
 
+use crate::paper_font::paper_font;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::view_host::Icon;
 use gpui::{
@@ -186,7 +187,7 @@ impl Print {
         let page = PrintedPage {
             origin: V2::from_point(bounds.origin),
             scale: f32::from(bounds.size.width) / width,
-            printed: window.text_style().font(),
+            printed: Font { family: paper_font(window), ..window.text_style().font() },
         };
         for mark in &self.marks {
             page.paint(mark, window, cx);

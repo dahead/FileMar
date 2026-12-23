@@ -33,8 +33,8 @@ pub(super) enum Held {
     StickyNote(StickyNoteId),
     /// One just taken from the stack on the desk.
     NewStickyNote,
-    /// The name plate of a project.
-    Plate(ProjectId),
+    /// The card of a project.
+    ProjectCard(ProjectId),
     /// A pin just taken from the supply.
     Pin(TagId),
 }
@@ -43,7 +43,7 @@ impl Held {
     /// What is heard when it is taken.
     pub(super) fn taken_sound(&self) -> Option<Sound> {
         match self {
-            Held::Task { .. } | Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) => Some(Sound::Paper),
+            Held::Task { .. } | Held::StickyNote(_) | Held::NewStickyNote | Held::ProjectCard(_) => Some(Sound::Paper),
             Held::Pin(_) => Some(Sound::Pin),
         }
     }
@@ -52,21 +52,21 @@ impl Held {
     pub(super) fn let_go_sound(&self) -> Sound {
         match self {
             Held::Task { .. } | Held::Pin(_) => Sound::Pin,
-            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) => Sound::Paper,
+            Held::StickyNote(_) | Held::NewStickyNote | Held::ProjectCard(_) => Sound::Paper,
         }
     }
 
     pub(super) fn task(&self) -> Option<TaskId> {
         match self {
             Held::Task { task, .. } => Some(*task),
-            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) | Held::Pin(_) => None,
+            Held::StickyNote(_) | Held::NewStickyNote | Held::ProjectCard(_) | Held::Pin(_) => None,
         }
     }
 
     pub(super) fn sticky_note(&self) -> Option<StickyNoteId> {
         match self {
             Held::StickyNote(note) => Some(*note),
-            Held::Task { .. } | Held::NewStickyNote | Held::Plate(_) | Held::Pin(_) => None,
+            Held::Task { .. } | Held::NewStickyNote | Held::ProjectCard(_) | Held::Pin(_) => None,
         }
     }
 }
