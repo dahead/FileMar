@@ -3,7 +3,7 @@
 
 use super::auto;
 use super::prefs::Prefs;
-use crate::model::{Action, Body, Facing, Input, Level};
+use crate::model::{Action, Body, Facing, Input, Level, Spot, TILE_PX};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
@@ -136,24 +136,27 @@ impl PlayerControl {
         self.pose = Some(Pose { kind, since: filemar_ui_base::anim::now() });
     }
 
-    /// Runs to `x` (tiles), to item `item`.
-    pub(crate) fn run_to(&mut self, x: f32, item: Option<NamedRef>, arrival: auto::Arrival) {
-        self.auto = Some(auto::Goal { x, item, arrival, started: filemar_ui_base::anim::now() });
+    /// Runs to `spot`, to item `item`.
+    pub(crate) fn run_to(&mut self, spot: Spot, item: Option<NamedRef>, arrival: auto::Arrival) {
+        self.auto = Some(auto::Goal { spot, item, arrival, started: filemar_ui_base::anim::now() });
         self.last = None;
     }
 
-    /// Puts the character at `x` after the level was rebuilt (`None`: where it is), inside the level; the camera
+    /// Puts the character at `spot` after the level was rebuilt (`None`: where it is), inside the level; the camera
     /// `cam` moves along.
-    pub(crate) fn keep_place(&mut self, level: &Level, x: Option<f32>, cam: &mut Option<V2>) {
-        let old = self.body.x();
-        let x = x.unwrap_or(old).clamp(1.0, (level.width - 1.0).max(1.0));
+    pub(crate) fn keep_place(&mut self, level: &Level, spot: Option<Spot>, cam: &mut Option<V2>) {
+        let old = self.body.spot();
+        let spot = spot.unwrap_or(old);
+        let x = spot.x.clamp(1.0, (level.width - 1.0).max(1.0));
         if self.body.grounded() {
-            self.body.place_on(level, x);
+            self.body.place_on(level, Spot { x, ..spot });
         } else {
             self.body.set_x(x);
         }
         if let Some(cam) = cam {
-            cam.x += (x - old) * crate::model::TILE_PX as f32;
+            let new = self.body.spot();
+            cam.x += (new.x - old.x) * TILE_PX as f32;
+            cam.y += (new.y - old.y) * TILE_PX as f32;
         }
     }
 

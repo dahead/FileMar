@@ -5,7 +5,7 @@
 
 use super::render::{Canvas, Scene};
 use super::zone_tint::ZoneTint;
-use crate::model::{GROUND, TERRACE, TILE_PX};
+use crate::model::{GROUND, TILE_PX};
 use filemar_ui_base::geom::V2;
 use filemar_view::art::{mix, noise, scale};
 
@@ -43,17 +43,20 @@ fn surface(s: &Scene, wx: i32, dy: i32) -> u32 {
     if dy < 16 { s.tiles.top.px[dy.max(0) as usize * 16 + tx] } else { s.tiles.fill.px[(dy % 16) as usize * 16 + tx] }
 }
 
-/// The terrace under each row of houses: from the ground up to the houses' feet, with a lighter rim.
+/// The terrace under each row of houses: from where the character stands up to the houses' feet, with a lighter rim.
 pub(super) fn terrace(c: &mut Canvas, s: &Scene, cam: V2) {
     let (cx, cy) = (cam.x, cam.y);
-    let (top, base) = (((GROUND - TERRACE) * T - cy).round() as i32, (GROUND * T - cy).round() as i32);
     let houses = &s.level.houses;
     let mut k = 0;
     while k < houses.len() {
         let mut end = k;
-        while end + 1 < houses.len() && (houses[end + 1].x0 - houses[end].x1).abs() < 0.01 {
+        while end + 1 < houses.len()
+            && houses[end + 1].base == houses[k].base
+            && (houses[end + 1].x0 - houses[end].x1).abs() < 0.01
+        {
             end += 1;
         }
+        let (top, base) = ((houses[k].base * T - cy).round() as i32, (houses[k].spot.y * T - cy).round() as i32);
         let (x0, x1) = ((houses[k].x0 * T - cx).round() as i32, (houses[end].x1 * T - cx).round() as i32);
         let stone = mix(scale(s.theme.stone, 0.8), s.theme.near, 0.35);
         for y in top.max(0)..base.min(c.h as i32) {

@@ -2,7 +2,8 @@
 //! moment before landing still comes (jump buffering), letting go early makes it lower, only the level's ends stop
 //! the character, and nothing hurts. Units are tiles and seconds, `y` grows downwards (the feet's height).
 
-use super::level::{GROUND, Level};
+use super::level::{GROUND, Level, WAY_REACH, WAY_UP};
+use super::spot::Spot;
 
 /// Walking and running speed, and how fast the speed follows the keys on the ground and in the air.
 pub(crate) const WALK: f32 = 7.0;
@@ -53,13 +54,6 @@ pub(crate) struct Input {
     pub jump_pressed: bool,
 }
 
-/// Where the feet were when a jump started.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Takeoff {
-    pub x: f32,
-    pub y: f32,
-}
-
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Events {
@@ -82,17 +76,22 @@ pub(crate) struct Body {
     /// Tiles walked (for the run animation).
     walked: f32,
     /// Where the jump in progress started (`None`: not jumping).
-    takeoff: Option<Takeoff>,
+    takeoff: Option<Spot>,
     buffer: f32,
 }
 
 impl Default for Body {
     fn default() -> Self {
-        Body::at(super::level::WAY_UP_X + 2.0)
+        Body::at(WAY_UP.beside(2.0))
     }
 }
 
 impl Body {
+    /// Where the feet are, standing or in the air.
+    pub(crate) fn spot(&self) -> Spot {
+        Spot { x: self.x, y: self.y }
+    }
+
     pub(crate) fn x(&self) -> f32 {
         self.x
     }
@@ -122,15 +121,15 @@ impl Body {
     }
 
     /// Where the jump in progress started (`None`: not jumping).
-    pub(crate) fn takeoff(&self) -> Option<Takeoff> {
+    pub(crate) fn takeoff(&self) -> Option<Spot> {
         self.takeoff
     }
 
-    /// The character standing on the ground at `x`.
-    pub(crate) fn at(x: f32) -> Self {
+    /// The character standing at `spot`.
+    pub(crate) fn at(spot: Spot) -> Self {
         Body {
-            x,
-            y: GROUND,
+            x: spot.x,
+            y: spot.y,
             vx: 0.0,
             vy: 0.0,
             grounded: true,
@@ -149,6 +148,11 @@ impl Body {
     /// Whether the character stands still on the ground.
     pub(crate) fn resting(&self) -> bool {
         self.grounded && self.vx == 0.0 && self.vy == 0.0
+    }
+
+    /// Whether the character stands close enough to the way at `way` to take it.
+    pub(crate) fn stands_at_way(&self, way: Spot) -> bool {
+        self.grounded && self.y == way.y && (self.x - way.x).abs() < WAY_REACH
     }
 
     /// Moves the character for `dt` seconds in `level`.
@@ -182,7 +186,7 @@ impl Body {
         if self.buffer > 0.0 && self.grounded {
             self.vy = -Self::jump_speed();
             (self.grounded, self.buffer) = (false, 0.0);
-            self.takeoff = Some(Takeoff { x: self.x, y: self.y });
+            self.takeoff = Some(self.spot());
             ev.jumped = true;
         }
         if !input.jump_held && self.vy < 0.0 {
@@ -217,9 +221,10 @@ impl Body {
         self.x = x;
     }
 
-    /// Puts the character down standing on the ground of `level` at `x` (inside the level).
-    pub(crate) fn place_on(&mut self, level: &Level, x: f32) {
+    /// Puts the character down standing at `spot` (moved inside `level`).
+    pub(crate) fn place_on(&mut self, level: &Level, spot: Spot) {
         let (facing, walked) = (self.facing, self.walked);
-        *self = Body { facing, walked, ..Body::at(x.clamp(HALF_W, (level.width - HALF_W).max(HALF_W))) };
+        let x = spot.x.clamp(HALF_W, (level.width - HALF_W).max(HALF_W));
+        *self = Body { facing, walked, ..Body::at(Spot { x, ..spot }) };
     }
 }

@@ -12,26 +12,28 @@
 use super::body::Facing;
 use super::house::{HOUSE_W, House};
 use super::size::SizeClass;
+use super::spot::Spot;
 use super::zone::ZoneName;
 use filemar_fs::listing::{ItemIx, Row, Rows};
 use std::ops::Index;
 
 /// Pixels per tile.
 pub(crate) const TILE_PX: usize = 16;
-/// The top of the ground: everything stands on it, the character and every file alike.
+/// The top of the level's ground.
 pub(crate) const GROUND: f32 = 11.0;
 /// How far the houses' terrace lies above the ground (as high as a file, so files hide none of a house).
 pub(crate) const TERRACE: f32 = 1.5;
-/// The space at the start (with the way up in its middle) and at the end (with the way on).
+/// The space at the start (with the way up in it) and at the end (with the way on).
 pub(super) const START: f32 = 7.0;
 pub(crate) const END: f32 = 7.0;
-pub(crate) const WAY_UP_X: f32 = 3.0;
+/// Where the way up (or back) stands.
+pub(crate) const WAY_UP: Spot = Spot::on_ground(3.0);
 /// The width of a file's slot.
 pub(crate) const FILE_W: f32 = 2.0;
 /// The most items in one part of a level.
 const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
-pub(crate) const WAY_REACH: f32 = 1.6;
+pub(super) const WAY_REACH: f32 = 1.6;
 
 /// A stretch of the level along `x`, from `x0` up to `x1` (tiles).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -164,8 +166,8 @@ pub(crate) struct Entry {
 pub(crate) struct Object {
     pub item: ItemIx,
     pub hidden: bool,
-    /// The middle of its slot.
-    pub x: f32,
+    /// Where it stands: the middle of its slot.
+    pub spot: Spot,
     /// Its slot.
     pub x0: f32,
     pub x1: f32,
@@ -187,6 +189,14 @@ pub(crate) struct Zone {
     pub pos: Row,
 }
 
+/// A secret area: a run of hidden files standing side by side at one height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Secret {
+    pub span: Span,
+    /// The top of what its files stand on.
+    pub floor: f32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Level {
     pub width: f32,
@@ -194,8 +204,7 @@ pub(crate) struct Level {
     pub houses: Vec<House>,
     /// The zones from the left; the first starts at 0.
     pub zones: Vec<Zone>,
-    /// The secret areas (runs of hidden files).
-    pub secrets: Vec<Span>,
+    pub secrets: Vec<Secret>,
 }
 
 impl Level {
@@ -219,7 +228,9 @@ impl Level {
                     let x0 = x.max(houses_end);
                     houses_end = x0 + HOUSE_W;
                     let x1 = houses_end;
-                    l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: f32::midpoint(x0, x1), pos });
+                    let spot = Spot::on_ground(f32::midpoint(x0, x1));
+                    let base = spot.y - TERRACE;
+                    l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, spot, base, pos });
                     continue;
                 }
                 EntryKind::File { size, count, fanned } => (size, count, fanned),
@@ -235,16 +246,19 @@ impl Level {
             last = Some(e.zone);
             let slot = Span { x0: x, x1: x + FILE_W };
             x = slot.x1;
+            let spot = Spot::on_ground(f32::midpoint(slot.x0, slot.x1));
             if e.hidden {
                 match l.secrets.last_mut() {
-                    Some(prev) if (prev.x1 - slot.x0).abs() < 0.01 => prev.x1 = slot.x1,
-                    _ => l.secrets.push(slot),
+                    Some(prev) if prev.floor == spot.y && (prev.span.x1 - slot.x0).abs() < 0.01 => {
+                        prev.span.x1 = slot.x1;
+                    }
+                    _ => l.secrets.push(Secret { span: slot, floor: spot.y }),
                 }
             }
             l.objects.push(Object {
                 item: e.item,
                 hidden: e.hidden,
-                x: f32::midpoint(slot.x0, slot.x1),
+                spot,
                 x0: slot.x0,
                 x1: slot.x1,
                 pos,
@@ -257,9 +271,9 @@ impl Level {
         l
     }
 
-    /// The x of the way on at the right end.
-    pub(crate) fn way_on_x(&self) -> f32 {
-        self.width - END / 2.0
+    /// Where the way on at the right end stands.
+    pub(crate) fn way_on(&self) -> Spot {
+        Spot::on_ground(self.width - END / 2.0)
     }
 
     /// The object whose slot holds `x`: the one the character standing there stands at.
@@ -271,8 +285,8 @@ impl Level {
     /// The next object beyond `x` the way `facing` goes, at least `gap` tiles away (`None`: none is left that way).
     pub(crate) fn object_beyond(&self, x: f32, facing: Facing, gap: f32) -> Option<&Object> {
         match facing {
-            Facing::Right => self.objects.iter().find(|o| o.x > x + gap),
-            Facing::Left => self.objects.iter().rev().find(|o| o.x < x - gap),
+            Facing::Right => self.objects.iter().find(|o| o.spot.x > x + gap),
+            Facing::Left => self.objects.iter().rev().find(|o| o.spot.x < x - gap),
         }
     }
 

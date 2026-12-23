@@ -3,7 +3,7 @@
 //! which item the character's place means; building it is in [`super::stacks`].
 
 use super::stacks::Stacks;
-use crate::model::{Bells, Ground, HouseIx, Level, ObjectIx, PartIx, Span};
+use crate::model::{Bells, Ground, HouseIx, Level, ObjectIx, PartIx, Span, Spot};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_view::built::ViewStamp;
@@ -52,8 +52,8 @@ impl Course {
     pub(crate) fn anchor(&self, x: f32) -> Option<Anchor> {
         let l = &self.level;
         let at = |pos: Row, middle: f32| Anchor { pos, dx: x - middle };
-        let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| at(o.pos, o.x));
-        let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| at(h.pos, h.x));
+        let file = l.objects.iter().rev().find(|o| o.spot.x <= x).map(|o| at(o.pos, o.spot.x));
+        let house = l.houses.iter().rev().find(|h| h.spot.x <= x).map(|h| at(h.pos, h.spot.x));
         match (file, house) {
             // The nearer one: the one the character is less far right of.
             (Some(f), Some(h)) => Some(if f.dx <= h.dx { f } else { h }),
@@ -78,21 +78,21 @@ impl Course {
         view.iter().position(|&i| vcx.core.listing().os_name(i) == name).map(Row::new)
     }
 
-    /// The x where the character stands at the item in list row `pos` of the shown part: its file's (or its
-    /// stack's, by `stacks`) middle, or its house's.
-    pub(crate) fn spot(&self, vcx: &ViewRead<'_>, pos: Row, stacks: Option<&Stacks>) -> Option<f32> {
+    /// Where the character stands at the item in list row `pos` of the shown part: at its file (or its stack, by
+    /// `stacks`), or in front of its house.
+    pub(crate) fn spot(&self, vcx: &ViewRead<'_>, pos: Row, stacks: Option<&Stacks>) -> Option<Spot> {
         let l = self.level_items(vcx)?;
         let item = pos.item(vcx.core.shown().view())?;
         let front = stacks.and_then(|s| s.stack_of(item)).map_or(item, |stack| stack.front);
-        let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
-        file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
+        let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.spot);
+        file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.spot))
     }
 
-    /// Where the file (or stack) or house of list item `item` stands in the level (tiles).
-    pub(crate) fn item_x(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<f32> {
+    /// Where the character stands at the file (or stack) or house of list item `item`.
+    pub(crate) fn item_spot(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Spot> {
         let l = self.level_items(vcx)?;
-        let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
-        file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x))
+        let file = l.objects.iter().find(|o| o.item == item).map(|o| o.spot);
+        file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.spot))
     }
 
     /// The level for what reads its files' and houses' list items: only while it was built for the items shown
@@ -137,6 +137,6 @@ impl Course {
     /// How many items into the shown part the character (at `x`) is, by the files and houses left of it.
     pub(crate) fn progress_in_part(&self, x: f32) -> f32 {
         let l = &self.level;
-        (l.objects.partition_point(|o| o.x < x) + l.houses.partition_point(|h| h.x < x)) as f32
+        (l.objects.partition_point(|o| o.spot.x < x) + l.houses.partition_point(|h| h.spot.x < x)) as f32
     }
 }

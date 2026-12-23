@@ -3,7 +3,7 @@
 
 use super::course::Course;
 use super::player::PlayerControl;
-use crate::model::{Facing, Input};
+use crate::model::{Facing, Input, Spot};
 use crate::theme as tp;
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
@@ -20,7 +20,7 @@ pub(crate) enum Arrival {
 /// Where the character runs to.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Goal {
-    pub(crate) x: f32,
+    pub(crate) spot: Spot,
     /// The item there.
     pub(crate) item: Option<NamedRef>,
     pub(crate) arrival: Arrival,
@@ -40,13 +40,13 @@ impl PlayerControl {
             return None;
         }
         if g.item != before {
-            if let Some(x) = target.flatten().and_then(|item| course.item_x(&vcx.read(), item)) {
-                g.x = x;
+            if let Some(spot) = target.flatten().and_then(|item| course.item_spot(&vcx.read(), item)) {
+                g.spot = spot;
             }
             self.auto = Some(g);
         }
         let b = self.body;
-        let dx = g.x - b.x();
+        let dx = g.spot.x - b.x();
         if (now - g.started) as f32 > tp::AUTO_MAX {
             self.auto = None;
             return None;

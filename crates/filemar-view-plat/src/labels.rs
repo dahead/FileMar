@@ -5,7 +5,7 @@
 
 use super::Stage;
 use super::prefs::Prefs;
-use crate::model::{GROUND, TILE_PX, WAY_UP_X};
+use crate::model::{TILE_PX, WAY_UP};
 use crate::theme as tp;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -43,7 +43,6 @@ impl Stage<'_> {
         let a = self.paint.area;
         let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
-        let ground = GROUND * T;
         let course = self.course;
         // The ways at both ends.
         let up = match course.part.prev() {
@@ -53,7 +52,7 @@ impl Stage<'_> {
                 if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
             }
         };
-        let at = self.screen_at(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
+        let at = self.screen_at(WAY_UP.x * T, WAY_UP.y * T - super::art::DOOR_H as f32 - 3.0);
         let arrow = if course.part.prev().is_some() { ARROW_BACK } else { ARROW_UP };
         paint_plate(
             pt,
@@ -64,8 +63,8 @@ impl Stage<'_> {
             tp::LABEL_MAX,
         );
         if let Some(on) = self.way_on_text(vcx) {
-            let x = course.level.way_on_x() * T;
-            let at = self.screen_at(x, ground - super::art::DOOR_H as f32 - 3.0);
+            let way_on = course.level.way_on();
+            let at = self.screen_at(way_on.x * T, way_on.y * T - super::art::DOOR_H as f32 - 3.0);
             paint_plate(
                 pt,
                 at,
@@ -77,9 +76,9 @@ impl Stage<'_> {
         }
         // Names show only at the target (in the info bubble) and under the pointer (its tooltip); a stack's count
         // stands at its top left corner.
-        for o in course.level.objects.iter().filter(|o| o.count > 1 && visible(o.x * T)) {
+        for o in course.level.objects.iter().filter(|o| o.count > 1 && visible(o.spot.x * T)) {
             let half = self.exhibit(vcx, o.item).height() / 2.0;
-            let corner = self.screen_at(o.x * T - half, GROUND * T - 2.0 * half);
+            let corner = self.screen_at(o.spot.x * T - half, o.spot.y * T - 2.0 * half);
             paint_badge(vcx, pt, corner, o.count);
         }
         paint_note(vcx, pt, a, self.prefs);

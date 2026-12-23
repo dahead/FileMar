@@ -6,6 +6,7 @@
 use super::bell;
 use super::body::{Body, Facing, Input};
 use super::level::{Level, ObjectIx};
+use super::spot::Spot;
 
 /// Seconds per simulated step, and the most simulated time per tile of the level.
 const DT: f32 = 1.0 / 60.0;
@@ -55,17 +56,17 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
         }
     }
     for (k, o) in level.objects_by_ix() {
-        if !rings_from_below(level, k, o.x) {
+        if !rings_from_below(level, k, o.spot) {
             out.push(Problem::BellOutOfReach { object: k });
         }
     }
     out
 }
 
-/// Whether a jump straight up from the middle of object `k`'s slot (at `x`) rings its bell.
-fn rings_from_below(level: &Level, k: ObjectIx, x: f32) -> bool {
+/// Whether a jump straight up from the middle of object `k`'s slot (at `spot`) rings its bell.
+fn rings_from_below(level: &Level, k: ObjectIx, spot: Spot) -> bool {
     let mut body = Body::default();
-    body.place_on(level, x);
+    body.place_on(level, spot);
     let mut input = Input { dir: None, run: false, jump_held: true, jump_pressed: true };
     for _ in 0..(2.0 / DT) as usize {
         let y_before = body.y();
@@ -90,7 +91,7 @@ fn traverse(level: &Level, dir: Facing, style: Style, each_step: &mut impl FnMut
         Facing::Left => (level.width - margin, margin),
     };
     let mut body = Body::default();
-    body.place_on(level, from);
+    body.place_on(level, Spot::on_ground(from));
     let d = dir.sign();
     let steps = (level.width * SECONDS_PER_TILE / DT) as usize + 600;
     let hop = matches!(style, Style::Hop | Style::RunHop);

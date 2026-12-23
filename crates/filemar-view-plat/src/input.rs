@@ -11,7 +11,7 @@ use super::act::Act;
 use super::auto::Arrival;
 use super::player::Lifted;
 use super::{Overlay, Plat, Stage};
-use crate::model::{GROUND, TERRACE, TILE_PX};
+use crate::model::{Spot, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, SelectMode};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -53,9 +53,8 @@ impl Stage<'_> {
         let q = self.level_point(p);
         let x = q.x / T;
         let h = l.house(l.house_at(x)?)?;
-        let base = GROUND - TERRACE;
-        let top = base - crate::model::house_height(self.watch.count(vcx, h.item));
-        let rect = Rect::from_min_max(v2(h.x0 * T, top * T), v2(h.x1 * T, base * T));
+        let top = h.top(self.watch.count(vcx, h.item));
+        let rect = Rect::from_min_max(v2(h.x0 * T, top * T), v2(h.x1 * T, h.base * T));
         rect.contains(q).then_some(ItemHit { item: h.item, rect })
     }
 
@@ -64,7 +63,7 @@ impl Stage<'_> {
         let q = self.level_point(p);
         let slack = 3.0;
         self.course.level.objects.iter().find_map(|o| {
-            let (x, y) = (o.x * T, GROUND * T);
+            let (x, y) = (o.spot.x * T, o.spot.y * T);
             let h = self.exhibit(vcx, o.item).height();
             let half = h / 2.0;
             let rect = Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack));
@@ -128,15 +127,17 @@ impl ViewMouse for Plat {
                             || (!r.core.has_selection() && self.course.focus_aims(&r, item));
                         vcx.core.pointer_mut().drag_armed = drags;
                         // Runs to the file (or stack) or house of the item (a double click opens or enters it there).
-                        let Some(x) = self.course.item_x(&vcx.read(), item) else { return vcx.notify() };
+                        let Some(spot) = self.course.item_spot(&vcx.read(), item) else {
+                            return vcx.notify();
+                        };
                         vcx.core.select().set_cursor(Some(item));
                         let arrival = if e.click_count >= 2 { Arrival::Use } else { Arrival::Select };
-                        self.player.run_to(x, Some(vcx.core.content().named_ref(item)), arrival);
+                        self.player.run_to(spot, Some(vcx.core.content().named_ref(item)), arrival);
                     }
                     None => {
                         let q = stage!(self).level_point(p);
                         let x = (q.x / T).clamp(1.0, self.course.level.width - 1.0);
-                        self.player.run_to(x, None, Arrival::Select);
+                        self.player.run_to(Spot::on_ground(x), None, Arrival::Select);
                     }
                 }
             }
@@ -160,7 +161,7 @@ impl ViewMouse for Plat {
         vcx.core.pointer_mut().drag_armed = false;
         if let Some(lifted) = self.player.lifted.take() {
             let x = stage!(self).level_point(lifted.at).x / T;
-            self.player.body.place_on(&self.course.level, x);
+            self.player.body.place_on(&self.course.level, Spot::on_ground(x));
             vcx.notify();
         }
         false

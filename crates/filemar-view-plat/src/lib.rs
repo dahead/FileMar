@@ -86,8 +86,7 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
-use crate::model::WAY_UP_X;
-use crate::model::{Body, Ground, PartIx};
+use crate::model::{Body, Ground, PartIx, Spot, WAY_UP};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
@@ -270,18 +269,18 @@ impl Plat {
         let r = vcx.read();
         let stacks = self.exhibits.stacks_now(&r);
         match arrival.and_then(|pos| self.course.spot(&r, pos, stacks)) {
-            Some(x) => {
-                self.player.body.place_on(&self.course.level, x);
+            Some(spot) => {
+                self.player.body.place_on(&self.course.level, spot);
                 self.camera.cam = None;
             }
             None if new_folder => {
-                self.player.body = Body::at(WAY_UP_X + 2.5);
+                self.player.body = Body::at(WAY_UP.beside(2.5));
                 self.camera.cam = None;
             }
             None => {
                 // Back where the anchor says after the level was rebuilt (the camera moves along).
-                let x = anchor.and_then(|a| self.course.spot(&r, a.pos, stacks).map(|x| x + a.dx));
-                self.player.keep_place(&self.course.level, x, &mut self.camera.cam);
+                let spot = anchor.and_then(|a| self.course.spot(&r, a.pos, stacks).map(|s| s.beside(a.dx)));
+                self.player.keep_place(&self.course.level, spot, &mut self.camera.cam);
             }
         }
     }
@@ -300,7 +299,7 @@ impl Plat {
             LevelEnd::Start => 1.0,
             LevelEnd::End => self.course.level.width - 1.0,
         };
-        self.player.body.place_on(&self.course.level, x);
+        self.player.body.place_on(&self.course.level, Spot::on_ground(x));
         self.camera.cam = None;
     }
 
@@ -314,8 +313,8 @@ impl Plat {
         self.sync(vcx);
         self.player.auto = None;
         let r = vcx.read();
-        if let Some(x) = self.course.spot(&r, pos, self.exhibits.stacks_now(&r)) {
-            self.player.body.place_on(&self.course.level, x);
+        if let Some(spot) = self.course.spot(&r, pos, self.exhibits.stacks_now(&r)) {
+            self.player.body.place_on(&self.course.level, spot);
             self.camera.cam = None;
         }
         vcx.core.select().set_cursor(Some(item));

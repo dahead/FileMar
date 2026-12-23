@@ -7,8 +7,8 @@
 use super::Stage;
 use super::finds::FindMark;
 use super::render::Canvas;
+use crate::model::TILE_PX;
 use crate::model::{self, HOUSE_W, HouseKind};
-use crate::model::{GROUND, TERRACE, TILE_PX};
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{V2, v2};
@@ -37,8 +37,9 @@ const BARS: u32 = 0xFF9AA0AA;
 /// A house as drawn this frame (level pixels).
 #[derive(Clone, Copy)]
 pub(super) struct HouseDraw {
-    /// The left edge of the house and its height without the roof.
+    /// The left edge of the house, its foot and its height without the roof.
     pub(crate) x: f32,
+    pub(crate) base: f32,
     pub(crate) h: f32,
     pub(crate) kind: HouseKind,
     pub(crate) lit: bool,
@@ -58,7 +59,7 @@ impl Stage<'_> {
     /// The top right corner of house `h`'s walls, under the roof's eaves (level pixels).
     pub(crate) fn wall_corner(&self, vcx: &ViewRead<'_>, h: &model::House) -> V2 {
         let right = h.x0 * T + (HOUSE_W * T + WIDE as f32) / 2.0;
-        let top = (GROUND - TERRACE - model::house_height(self.watch.count(vcx, h.item))) * T;
+        let top = h.top(self.watch.count(vcx, h.item)) * T;
         v2(right, top + ROOF as f32)
     }
 
@@ -73,6 +74,7 @@ impl Stage<'_> {
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
                 continue;
             }
+            let top = h.top(self.watch.count(vcx, h.item));
             let newest = self.watch.newest(vcx, h.item);
             let wall = match vcx.folder_color(h.item) {
                 Some(c) => c.to_pixel(),
@@ -81,7 +83,8 @@ impl Stage<'_> {
             };
             out.push(HouseDraw {
                 x,
-                h: model::house_height(self.watch.count(vcx, h.item)) * T - ROOF as f32,
+                base: h.base * T,
+                h: (h.base - top) * T - ROOF as f32,
                 kind: self.house_kind(vcx, h.item),
                 lit: model::house_lit(newest, now),
                 focused: (self.course.house == Some(k) && self.course.at.is_none()) || self.drop_house == Some(h.item),
@@ -89,7 +92,7 @@ impl Stage<'_> {
                 wall,
                 find: self.finds.mark(h.item),
                 width: WIDE as f32,
-                top: (GROUND - TERRACE - model::house_height(self.watch.count(vcx, h.item))) * T,
+                top: top * T,
             });
         }
     }
@@ -99,10 +102,10 @@ impl Stage<'_> {
 pub(super) fn paint(c: &mut Canvas, d: &HouseDraw, cam: V2, accent: u32) {
     let (cx, cy) = (cam.x, cam.y);
     let left = (d.x - cx).round() as i32;
-    let ground = ((GROUND - TERRACE) * T - cy).round() as i32;
+    let base = (d.base - cy).round() as i32;
     let body = d.h.round() as i32;
-    let top = ground - body - ROOF;
-    for y in (top - 1).max(0)..ground.min(c.h as i32) {
+    let top = base - body - ROOF;
+    for y in (top - 1).max(0)..base.min(c.h as i32) {
         for x in (left - EAVES - 1).max(0)..(left + WIDE + EAVES + 1).min(c.w as i32) {
             let (dx, dy) = (x - left, y - top);
             let p = match pixel(d, dx, dy, body) {

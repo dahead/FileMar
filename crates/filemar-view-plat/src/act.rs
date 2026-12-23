@@ -13,7 +13,7 @@ use super::hud::Rang;
 use super::player::{Brush, PoseKind};
 use super::{LevelEnd, Overlay, Plat, Then};
 use crate::model::{Action, Exhibit, Facing, HouseKind};
-use crate::model::{FILE_W, WAY_REACH, WAY_UP_X};
+use crate::model::{FILE_W, WAY_UP};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
@@ -87,10 +87,10 @@ impl Plat {
                 vcx.notify();
             }
             Act::Dash(facing) => {
-                let from = self.player.auto.map_or(self.player.body.x(), |goal| goal.x);
+                let from = self.player.auto.map_or(self.player.body.x(), |goal| goal.spot.x);
                 if let Some(o) = self.course.level.object_beyond(from, facing, tp::DASH_GAP) {
-                    let (x, item) = (o.x, vcx.core.content().named_ref(o.item));
-                    self.player.run_to(x, Some(item), Arrival::Select);
+                    let (spot, item) = (o.spot, vcx.core.content().named_ref(o.item));
+                    self.player.run_to(spot, Some(item), Arrival::Select);
                     self.screen.moved_once = true;
                 }
                 vcx.notify();
@@ -301,21 +301,18 @@ impl Plat {
         vcx.notify();
     }
 
-    /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
+    /// Takes the way up or on when the character stands at one; returns whether it did.
     fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> bool {
         let b = self.player.body;
-        if !b.grounded() {
-            return false;
-        }
         let part = self.course.part;
-        if (b.x() - WAY_UP_X).abs() < WAY_REACH {
+        if b.stands_at_way(WAY_UP) {
             match part.prev() {
                 Some(prev) => self.show_part(vcx, prev, LevelEnd::End),
                 None => self.act(vcx, Act::Parent, cx),
             }
             return true;
         }
-        if (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH {
+        if b.stands_at_way(self.course.level.way_on()) {
             if let Some(next) = part.next(vcx.core.shown().view().len()) {
                 self.show_part(vcx, next, LevelEnd::Start);
             } else if let Some(next) = self.watch.next_folder() {

@@ -6,9 +6,9 @@
 //! for every level it is given.
 
 use super::body::{Body, HALF_W, JUMP_HEIGHT};
-use super::level::{GROUND, Level, ObjectIx};
+use super::level::{Level, ObjectIx};
 
-/// The bell's bottom above the ground, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
+/// The bell's bottom above what its file stands on, and its height (tiles): a jump has to rise 4 of the 4.3 tiles.
 pub(crate) const RISE: f32 = 5.0;
 pub(crate) const SIZE: f32 = 0.75;
 /// How far the character's head (the antenna's bulb) is above its feet.
@@ -16,9 +16,6 @@ pub(super) const HEAD: f32 = 1.0;
 /// How far from the bell's middle the head may be, and the most sideways speed (tiles per second) of a ring.
 pub(crate) const HALF: f32 = 0.45;
 pub(super) const STILL: f32 = 1.5;
-
-/// The bell's bottom.
-const BOTTOM: f32 = GROUND - RISE;
 
 /// Whether a full jump from the ground reaches a bell at all (the constants above fit together).
 pub(super) const fn reachable() -> bool {
@@ -59,6 +56,7 @@ pub(super) fn rung(level: &Level, y_before: f32, body: &Body) -> Option<ObjectIx
     let k = level.object_at(from.x)?;
     let o = &level[k];
     let (head_before, head) = (y_before - HEAD, body.y() - HEAD);
-    let crossed = head_before > BOTTOM && head <= BOTTOM;
-    (crossed && (body.x() - o.x).abs() <= HALF && body.vx().abs() <= STILL).then_some(k)
+    let bottom = o.spot.y - RISE;
+    let crossed = head_before > bottom && head <= bottom;
+    (crossed && (body.x() - o.spot.x).abs() <= HALF && body.vx().abs() <= STILL).then_some(k)
 }

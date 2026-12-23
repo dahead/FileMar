@@ -2,6 +2,7 @@
 //! one entry is a small cottage, one of a thousand the tallest house), and its windows are lit when something in
 //! it changed within the last week.
 
+use super::spot::Spot;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::time::Timestamp;
 use std::time::Duration;
@@ -21,16 +22,26 @@ pub(crate) const LIT: Duration = Duration::from_secs(7 * 24 * 3600);
 pub(crate) struct House {
     pub item: ItemIx,
     pub hidden: bool,
-    /// Its slot and its middle.
+    /// Its slot.
     pub x0: f32,
     pub x1: f32,
-    pub x: f32,
+    /// Where the character stands in front of it: the middle of its slot.
+    pub spot: Spot,
+    /// The height of its own foot, on the terrace behind that spot.
+    pub base: f32,
     /// Its row in the list's order (over all parts).
     pub pos: Row,
 }
 
+impl House {
+    /// The top of its roof while its folder has `entries` entries (`None`: not counted yet).
+    pub(crate) fn top(&self, entries: Option<u32>) -> f32 {
+        self.base - height(entries)
+    }
+}
+
 /// The height (tiles) of the house of a folder with `entries` entries (`None`: not counted yet).
-pub(crate) fn height(entries: Option<u32>) -> f32 {
+fn height(entries: Option<u32>) -> f32 {
     let Some(n) = entries else { return LOW };
     let k = ((n as f32 + 1.0).log2() / (TALL_COUNT + 1.0).log2()).clamp(0.0, 1.0);
     LOW + (TALL - LOW) * k

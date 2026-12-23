@@ -6,7 +6,7 @@
 use super::Stage;
 use super::labels::{ARROW_UP as UP, parent_name};
 use crate::model::{Action, Exhibit, FileProblem, HouseKind};
-use crate::model::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
+use crate::model::{TILE_PX, WAY_UP};
 use crate::theme as tp;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::time::Timestamp;
@@ -49,7 +49,7 @@ impl Stage<'_> {
         let Plate { fill, text, dim } = self.prefs.plate;
         let k = |a| self.prefs.key_label(a);
         let b = self.player.body;
-        let on_ground = b.grounded() && b.y() >= GROUND - 0.01;
+        let way_on = self.course.level.way_on();
         let house = self.course.house.and_then(|h| self.course.level.house(h)).copied();
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
@@ -79,7 +79,7 @@ impl Stage<'_> {
                 filemar_ui_base::format::size_human(self.exhibits.stack_bytes(vcx, o.item), &mut total);
                 detail = tn!("plat.stack_detail", o.count as usize, o.count, total);
             }
-            (name, detail, hint, self.screen_at(o.x * T, GROUND * T - top - 4.0))
+            (name, detail, hint, self.screen_at(o.spot.x * T, o.spot.y * T - top - 4.0))
         } else if let Some(h) = house {
             let hint = match self.house_kind(vcx, h.item) {
                 HouseKind::Gate => t("plat.gate_hint").to_owned(),
@@ -90,21 +90,18 @@ impl Stage<'_> {
                     tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp))
                 }
             };
-            let top = GROUND - TERRACE - crate::model::house_height(self.watch.count(vcx, h.item));
+            let top = h.top(self.watch.count(vcx, h.item));
             let name = vcx.display_name(h.item).to_owned();
-            (name, self.detail(vcx, h.item), hint, self.screen_at(h.x * T, top * T - 4.0))
-        } else if on_ground && (b.x() - WAY_UP_X).abs() < WAY_REACH {
+            (name, self.detail(vcx, h.item), hint, self.screen_at(h.spot.x * T, top * T - 4.0))
+        } else if b.stands_at_way(WAY_UP) {
             let title = match self.course.part.prev() {
                 Some(prev) => tf!("plat.back_to_part", prev.number()),
                 None => tf!("plat.up_to", parent_name(vcx)),
             };
-            let at = self.screen_at(WAY_UP_X * T, GROUND * T - super::art::DOOR_H as f32 - 30.0);
+            let at = self.screen_at(WAY_UP.x * T, WAY_UP.y * T - super::art::DOOR_H as f32 - 30.0);
             (title, String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
-        } else if let Some(on) =
-            self.way_on_text(vcx).filter(|_| on_ground && (b.x() - self.course.level.way_on_x()).abs() < WAY_REACH)
-        {
-            let x = self.course.level.way_on_x() * T;
-            let at = self.screen_at(x, GROUND * T - super::art::DOOR_H as f32 - 30.0);
+        } else if let Some(on) = self.way_on_text(vcx).filter(|_| b.stands_at_way(way_on)) {
+            let at = self.screen_at(way_on.x * T, way_on.y * T - super::art::DOOR_H as f32 - 30.0);
             (tf!("plat.on_to", on), String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
         } else {
             return;
