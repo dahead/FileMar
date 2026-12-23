@@ -1,15 +1,17 @@
 //! One frame of the platformer view: the level follows the list, the character moves for the time since the last
 //! frame, the camera follows with a look ahead, the level is drawn into a small image that the screen shows at a
-//! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the zones' banners, the info bubble, the bars,
-//! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
+//! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the zones' signs, the folders' names, the
+//! plate over what the character stands at, the bars, open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{self, CharacterFrame, Theme};
-use super::camera::LevelWindow;
+use super::camera::{Extent, LevelWindow};
 use super::live::DropIn;
+use super::platforms::PlatformDraw;
 use super::player::PoseKind;
-use super::render::{self, ObjDraw, ObjLook, Scene, WayOn};
+use super::render::{self, ObjDraw, ObjLook, Scene};
+use super::zone_tint::ZoneTint;
 use super::{Overlay, Plat, Stage};
-use crate::model::{TILE_PX, ThemeId};
+use crate::model::{FILE_W, PlatPixels, Storeys, TILE_PX, ThemeId};
 use crate::theme as tp;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
@@ -24,7 +26,7 @@ use std::sync::Arc;
 const T: f32 = TILE_PX as f32;
 
 /// What a frame is drawn with: the canvas, the background's buffers, the level image of the last frame (dropped from the atlas when the next
-/// one replaces it), the view's area, window pixels per image pixel, the objects and houses drawn, the theme and the
+/// one replaces it), the view's area, window pixels per image pixel, the objects, openings and platforms drawn, the theme and the
 /// load and content it was picked for.
 #[derive(Default)]
 pub(crate) struct PlatCanvas {
@@ -36,7 +38,8 @@ pub(crate) struct PlatCanvas {
     /// Screen pixels per image pixel at the pixel-size setting's size, unzoomed.
     pub(crate) standard: f32,
     pub(crate) draws: Vec<render::ObjDraw>,
-    pub(crate) house_draws: Vec<super::houses::HouseDraw>,
+    pub(crate) opening_draws: Vec<super::openings::OpeningDraw>,
+    pub(crate) platform_draws: Vec<super::platforms::PlatformDraw>,
     pub(crate) theme: ThemeId,
     pub(crate) theme_for: Option<super::kind::ThemeFor>,
 }
@@ -56,6 +59,8 @@ impl Plat {
         vcx.core.viewport_mut().set_body(area);
         vcx.core.viewport_mut().set_origin(area.min);
         self.paint.area = area;
+        self.paint.standard = standard_multiple(area, window.scale_factor(), self.prefs.own.pixels);
+        self.course.arrangement.storeys = storeys_in(area, window.scale_factor(), self.paint.standard);
         self.sync(vcx);
         if let Some(first) = self.finds.update(vcx, &self.course, &self.exhibits) {
             self.act(vcx, super::act::Act::WarpTo(first), cx);
@@ -84,8 +89,6 @@ impl Plat {
         // The image: a whole multiple of its pixels fills the view (while the zoom glides, the size in between, and
         // one pixel more, as the image then starts up to a pixel outside the view).
         let scale = window.scale_factor();
-        let lines = self.prefs.own.pixels.lines() as f32;
-        self.paint.standard = (area.height() * scale / lines).floor().max(1.0);
         let k = self.camera.glide.multiple(self.camera.zoom, self.paint.standard, now, reduce);
         moving |= self.camera.glide.is_moving();
         let more = if self.camera.glide.is_moving() { 1.0 } else { 0.0 };
@@ -94,11 +97,12 @@ impl Plat {
         self.paint.canvas.resize(w as usize, h as usize);
         self.paint.px = k / scale;
         let shown = LevelWindow { size: size_shown, px: self.paint.px };
-        let width = self.course.level.width * T;
-        moving |= self.camera.follow(shown, self.player.body, width, now, reduce);
+        let extent = Extent::of(&self.course.level);
+        moving |= self.camera.follow(shown, self.player.body, extent, now, reduce);
+        moving |= self.flights.tick(now);
         let mut draws = std::mem::take(&mut self.paint.draws);
         draws.clear();
-        moving |= stage!(self).build_draws(&vcx.read(), now, reduce, self.screen.rang, &mut draws);
+        moving |= stage!(self).build_draws(&vcx.read(), now, reduce, &mut draws);
         moving |= self.watch.ghosts(now, vcx.core, &mut draws);
         let iris = self.camera.iris(vcx.is_loading(), now, reduce);
         moving |= iris.moving;
@@ -114,12 +118,13 @@ impl Plat {
         };
         let theme = Theme::on(self.paint.theme, self.course.ground);
         let tiles = art::art().tiles(self.paint.theme, self.course.ground);
-        let more_parts = self.course.part.next(vcx.core.shown().view().len()).is_some();
-        let way_on = if more_parts || self.watch.next_folder().is_some() { WayOn::Open } else { WayOn::None };
         moving |= self.exhibits.thumbnails(vcx, &draws, self.prefs.thumbnails, cx);
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
-        let mut houses = std::mem::take(&mut self.paint.house_draws);
-        stage!(self).house_draws(&vcx.read(), self.camera.cam.map_or(0.0, |c| c.x), w, &mut houses);
+        let mut openings = std::mem::take(&mut self.paint.opening_draws);
+        let mut platforms = std::mem::take(&mut self.paint.platform_draws);
+        stage!(self).opening_draws(&vcx.read(), &mut openings);
+        stage!(self).platform_draws(&vcx.read(), &mut platforms);
+        let feet = stage!(self).feet_shown(&vcx.read());
         let scene = Scene {
             level: &self.course.level,
             theme,
@@ -128,25 +133,24 @@ impl Plat {
             parallax: if reduce { 0.0 } else { 1.0 },
             seed: self.course.seed,
             objects: &draws,
-            bells: self.course.bells,
-            houses: &houses,
-            fanned: self.course.fanned_range(),
+            openings: &openings,
+            platforms: &platforms,
             thumbs: &thumbs,
             player: match &self.player.lifted {
                 // Held by the pointer: the character hangs from it.
                 Some(lifted) => stage!(self).level_point(lifted.at) + v2(0.0, tp::LIFT_HANG * T),
-                None => v2(b.x() * T, b.y() * T),
+                None => feet,
             },
             frame,
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),
-            way_on,
             iris: iris.opening,
             accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,
         };
         render::render(&mut self.paint.canvas, &scene, &mut self.paint.backdrop);
-        (self.paint.draws, self.paint.house_draws, self.exhibits.thumbs) = (draws, houses, thumbs);
+        (self.paint.draws, self.exhibits.thumbs) = (draws, thumbs);
+        (self.paint.opening_draws, self.paint.platform_draws) = (openings, platforms);
         let image = self.paint.canvas.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
@@ -161,11 +165,11 @@ impl Plat {
         pt.clipped(area, |pt| {
             let stage = stage!(self);
             let r = vcx.read();
-            stage.paint_banners(pt);
+            stage.paint_signs(pt);
             stage.paint_labels(&r, pt);
-            stage.paint_tag_marks(&r, pt);
+            stage.paint_marks(&r, pt);
             if matches!(self.screen.overlay, Overlay::None) && self.camera.transition.is_none() {
-                stage.paint_bubble(&r, pt, !self.pack.carried.is_empty());
+                stage.paint_name(&r, pt);
             }
             self.screen.paint_hud(&stage, &r, pt, self.pack.carried.len());
             self.screen.paint_overlay(&stage, &r, pt, self.pack.carried.files());
@@ -174,6 +178,17 @@ impl Plat {
             filemar_ui_base::anim::request_frame(window, cx);
         }
     }
+}
+
+/// Screen pixels per image pixel in a view over `area` with pixels as large as `pixels` says, unzoomed.
+fn standard_multiple(area: Rect, scale: f32, pixels: PlatPixels) -> f32 {
+    (area.height() * scale / pixels.lines() as f32).floor().max(1.0)
+}
+
+/// The storeys that fit a view over `area` between its bars at the unzoomed size `standard`, with a tile of ground.
+fn storeys_in(area: Rect, scale: f32, standard: f32) -> Storeys {
+    let free = area.height() - tp::HUD_HEIGHT - tp::BOTTOM_HEIGHT;
+    Storeys::fitting(free * scale / standard / T - 1.0)
 }
 
 impl PlatCanvas {
@@ -187,35 +202,27 @@ impl PlatCanvas {
     /// Where the rename field shows: over the object the character stands at, `height` high.
     pub(crate) fn field_rect(&self, height: f32) -> Rect {
         let a = self.area;
-        let w = tp::BUBBLE_W.min(a.width() - 32.0);
+        let w = tp::FIELD_W.min(a.width() - 32.0);
         let top = a.top() + tp::HUD_HEIGHT + 12.0;
         Rect::from_min_size(v2(a.center().x - w / 2.0, top), v2(w, height))
     }
 }
 
 impl Stage<'_> {
-    /// The objects in view as drawn this frame into `draws` (`rang`: the bell rung last and when); returns whether
-    /// one of them is still animating.
-    fn build_draws(
-        &self,
-        vcx: &ViewRead<'_>,
-        now: f64,
-        reduce: bool,
-        rang: Option<super::hud::Rang>,
-        draws: &mut Vec<ObjDraw>,
-    ) -> bool {
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
+    /// The objects in view as drawn this frame into `draws`;
+    /// returns whether one of them is still animating.
+    fn build_draws(&self, vcx: &ViewRead<'_>, now: f64, reduce: bool, draws: &mut Vec<ObjDraw>) -> bool {
         let today = Timestamp::now();
         let mut animating = false;
-        for (k, o) in self.course.level.objects_by_ix() {
-            let (x, floor) = (o.spot.x * T, o.spot.y * T);
-            if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
+        for (target, o) in self.course.level.objects_by_target() {
+            let spot = self.flights.shown(vcx, o.item, o.spot);
+            if !self.in_view(spot.x, FILE_W) {
                 continue;
             }
             let it = vcx.core.listing().item(o.item);
             let look = ObjLook {
                 tagged: self.exhibits.all_selected(vcx, o.item),
-                at: self.course.at == Some(k),
+                at: self.is_at(target),
                 hidden: o.hidden,
                 stack: o.count > 1,
                 age: FileAge::of(it.modified, today),
@@ -223,23 +230,40 @@ impl Stage<'_> {
             };
             let drop = if reduce { DropIn::LANDED } else { self.watch.drop_in(vcx, o.item, now) };
             animating |= drop.alpha < 1.0;
-            let rung = rang
-                .filter(|r| !reduce && vcx.core.content().resolve(r.item) == Some(o.item))
-                .map(|r| (now - r.at) as f32);
             draws.push(ObjDraw {
-                rung,
                 item: o.item,
                 exhibit: self.exhibit(vcx, o.item),
-                size: o.class,
-                x,
-                y: floor - drop.above * T,
-                floor,
+                x: spot.x * T,
+                y: (spot.y - drop.above) * T,
+                ceiling: self.course.level.floor_over(o.spot).map(|y| y * T),
                 look,
                 alpha: drop.alpha,
                 seed: o.item.as_u32().wrapping_mul(2_654_435_761),
             });
         }
         animating
+    }
+
+    /// The platforms in view this frame, put into `out`.
+    fn platform_draws(&self, vcx: &ViewRead<'_>, out: &mut Vec<PlatformDraw>) {
+        out.clear();
+        for p in self.course.level.platforms.iter().filter(|p| p.floats()) {
+            if self.in_view(f32::midpoint(p.span.x0, p.span.x1), p.span.x1 - p.span.x0) {
+                let (tint, grown) = (ZoneTint::of(p.zone), self.flights.grown(vcx, p));
+                out.push(PlatformDraw { x0: p.span.x0 * T, x1: p.span.x1 * T, top: p.y * T, tint, grown });
+            }
+        }
+    }
+
+    /// Where the character's feet show (level pixels): with the symbol it stands at while that flies to a new place.
+    fn feet_shown(&self, vcx: &ViewRead<'_>) -> V2 {
+        let feet = self.player.body.spot();
+        let at = self.course.level_items(vcx).and_then(|l| l.placed(self.course.at?));
+        let shift = at.map_or(V2::default(), |t| {
+            let shown = self.flights.shown(vcx, t.item, t.spot);
+            v2(shown.x - t.spot.x, shown.y - t.spot.y)
+        });
+        v2((feet.x + shift.x) * T, (feet.y + shift.y) * T)
     }
 
     /// The character's feet in window coordinates.

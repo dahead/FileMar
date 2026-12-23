@@ -1,25 +1,29 @@
-//! The character's movement over the level's flat ground, forgiving like the good platformers: a jump pressed a
-//! moment before landing still comes (jump buffering), letting go early makes it lower, only the level's ends stop
-//! the character, and nothing hurts. Units are tiles and seconds, `y` grows downwards (the feet's height).
+//! The character's movement over the level's floors, forgiving like the good platformers: a jump pressed a moment
+//! before landing or a moment after running off an edge still comes, letting go early makes it lower, floors are
+//! passed from below and dropped through on purpose, only the level's ends stop the character, and nothing hurts. Units are tiles and seconds, `y` grows downwards (the feet's height).
 
-use super::level::{GROUND, Level, WAY_REACH, WAY_UP};
+use super::level::{Level, WAY_UP};
 use super::spot::Spot;
 
 /// Walking and running speed, and how fast the speed follows the keys on the ground and in the air.
-pub(crate) const WALK: f32 = 7.0;
-pub(crate) const RUN: f32 = 11.5;
+const WALK: f32 = 7.0;
+const RUN: f32 = 11.5;
 const ACCEL_GROUND: f32 = 70.0;
 const ACCEL_AIR: f32 = 45.0;
 /// Gravity, the highest jump (tiles), the fastest fall, and the speed kept when the jump key is let go while
 /// rising.
 const GRAVITY: f32 = 62.0;
-pub(crate) const JUMP_HEIGHT: f32 = 4.3;
+pub(super) const JUMP_HEIGHT: f32 = 4.3;
 const FALL_MAX: f32 = 26.0;
 const CUT: f32 = 0.45;
 /// How long a jump press waits for the ground.
 const BUFFER: f32 = 0.13;
+/// How long after running off an edge a jump still counts.
+const GRACE: f32 = 0.08;
+/// How far a drop starts below the floor it goes through (tiles).
+const THROUGH: f32 = 0.02;
 /// Half the character's width: how close it comes to the level's ends.
-pub(crate) const HALF_W: f32 = 0.4;
+const HALF_W: f32 = 0.4;
 
 /// A way along the level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,13 +56,22 @@ pub(crate) struct Input {
     pub jump_held: bool,
     /// The jump key went down since the last step.
     pub jump_pressed: bool,
+    /// Drop through the floor to the one below.
+    pub drop: bool,
+}
+
+/// What carries the character.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Support {
+    /// It stands on a floor.
+    Floor,
+    /// It jumps or falls; a jump still counts for `grace` seconds (after running off an edge).
+    Air { grace: f32 },
 }
 
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Events {
-    pub jumped: bool,
-    pub landed: bool,
     /// The character pushes against this end of the level.
     pub edge: Option<Facing>,
 }
@@ -70,13 +83,10 @@ pub(crate) struct Body {
     y: f32,
     vx: f32,
     vy: f32,
-    /// Standing on the ground.
-    grounded: bool,
+    support: Support,
     facing: Facing,
     /// Tiles walked (for the run animation).
     walked: f32,
-    /// Where the jump in progress started (`None`: not jumping).
-    takeoff: Option<Spot>,
     buffer: f32,
 }
 
@@ -109,7 +119,7 @@ impl Body {
     }
 
     pub(crate) fn grounded(&self) -> bool {
-        self.grounded
+        self.support == Support::Floor
     }
 
     pub(crate) fn facing(&self) -> Facing {
@@ -120,11 +130,6 @@ impl Body {
         self.walked
     }
 
-    /// Where the jump in progress started (`None`: not jumping).
-    pub(crate) fn takeoff(&self) -> Option<Spot> {
-        self.takeoff
-    }
-
     /// The character standing at `spot`.
     pub(crate) fn at(spot: Spot) -> Self {
         Body {
@@ -132,10 +137,9 @@ impl Body {
             y: spot.y,
             vx: 0.0,
             vy: 0.0,
-            grounded: true,
+            support: Support::Floor,
             facing: Facing::Right,
             walked: 0.0,
-            takeoff: None,
             buffer: 0.0,
         }
     }
@@ -145,14 +149,9 @@ impl Body {
         (2.0 * GRAVITY * JUMP_HEIGHT).sqrt()
     }
 
-    /// Whether the character stands still on the ground.
+    /// Whether the character stands still on a floor.
     pub(crate) fn resting(&self) -> bool {
-        self.grounded && self.vx == 0.0 && self.vy == 0.0
-    }
-
-    /// Whether the character stands close enough to the way at `way` to take it.
-    pub(crate) fn stands_at_way(&self, way: Spot) -> bool {
-        self.grounded && self.y == way.y && (self.x - way.x).abs() < WAY_REACH
+        self.grounded() && self.vx == 0.0 && self.vy == 0.0
     }
 
     /// Moves the character for `dt` seconds in `level`.
@@ -161,7 +160,7 @@ impl Body {
         // Sideways: the speed follows the keys, quicker on the floor.
         let top = if input.run { RUN } else { WALK };
         let want = input.dir.map_or(0.0, Facing::sign) * top;
-        let accel = if self.grounded { ACCEL_GROUND } else { ACCEL_AIR } * dt;
+        let accel = if self.grounded() { ACCEL_GROUND } else { ACCEL_AIR } * dt;
         self.vx += (want - self.vx).clamp(-accel, accel);
         if let Some(dir) = input.dir {
             self.facing = dir;
@@ -178,31 +177,42 @@ impl Body {
             self.vx = 0.0;
             ev.edge = input.dir.filter(|&d| d == Facing::Right);
         }
-        if self.grounded {
+        if self.grounded() {
             self.walked += (self.x - x0).abs();
+        }
+        match self.support {
+            Support::Floor if input.drop && self.y < level.lowest_floor() => {
+                self.y += THROUGH;
+                self.support = Support::Air { grace: 0.0 };
+            }
+            Support::Floor if !level.carries(self.spot()) => self.support = Support::Air { grace: GRACE },
+            Support::Floor => {}
+            Support::Air { grace } => self.support = Support::Air { grace: (grace - dt).max(0.0) },
         }
         // Jumping: buffered presses, a lower jump when let go early.
         self.buffer = if input.jump_pressed { BUFFER } else { (self.buffer - dt).max(0.0) };
-        if self.buffer > 0.0 && self.grounded {
+        let can_jump = match self.support {
+            Support::Floor => true,
+            Support::Air { grace } => grace > 0.0,
+        };
+        if self.buffer > 0.0 && can_jump {
             self.vy = -Self::jump_speed();
-            (self.grounded, self.buffer) = (false, 0.0);
-            self.takeoff = Some(self.spot());
-            ev.jumped = true;
+            self.buffer = 0.0;
+            self.support = Support::Air { grace: 0.0 };
         }
         if !input.jump_held && self.vy < 0.0 {
             self.vy *= CUT.powf(dt * 30.0).max(CUT);
         }
-        if !self.grounded {
+        if !self.grounded() {
             // The mean of the speed before and after the step: a jump rises as high at any frame rate (with the
-            // speed after it alone, long frames of a slow machine cut every jump short of the bells).
+            // speed after it alone, long frames of a slow machine cut every jump short of the next storey).
             let v0 = self.vy;
             self.vy = (v0 + GRAVITY * dt).min(FALL_MAX);
             let to = self.y + f32::midpoint(v0, self.vy) * dt;
-            if self.vy >= 0.0 && to >= GROUND {
-                (self.y, self.vy, self.grounded, self.takeoff) = (GROUND, 0.0, true, None);
-                ev.landed = true;
-            } else {
-                self.y = to;
+            // Only who falls lands: floors are open from below.
+            match level.landing(self.x, self.y, to) {
+                Some(floor) => (self.y, self.vy, self.support) = (floor, 0.0, Support::Floor),
+                None => self.y = to,
             }
         }
         if self.vx.abs() < 0.01 && input.dir.is_none() {
@@ -216,15 +226,31 @@ impl Body {
         self.vx = 0.0;
     }
 
-    /// Moves the character sideways to `x` (in the air: it keeps falling from there).
-    pub(crate) fn set_x(&mut self, x: f32) {
-        self.x = x;
+    /// Moves the character along when what it stands at moved from `from` to `to`.
+    pub(crate) fn carry(&mut self, from: Spot, to: Spot) {
+        self.x += to.x - from.x;
+        self.y += to.y - from.y;
     }
 
-    /// Puts the character down standing at `spot` (moved inside `level`).
+    /// Fits the character into `level` after it was laid out anew: inside its ends, not under its lowest floor, and
+    /// falling where the floor it stood on is gone.
+    pub(crate) fn settle(&mut self, level: &Level) {
+        self.x = Self::inside(level, self.x);
+        self.y = self.y.min(level.lowest_floor());
+        if self.grounded() && !level.carries(self.spot()) {
+            self.support = Support::Air { grace: 0.0 };
+        }
+    }
+
+    /// Puts the character down on the floor at or under `spot` (moved inside `level`).
     pub(crate) fn place_on(&mut self, level: &Level, spot: Spot) {
         let (facing, walked) = (self.facing, self.walked);
-        let x = spot.x.clamp(HALF_W, (level.width - HALF_W).max(HALF_W));
-        *self = Body { facing, walked, ..Body::at(Spot { x, ..spot }) };
+        let spot = level.floor_under(Spot { x: Self::inside(level, spot.x), ..spot });
+        *self = Body { facing, walked, ..Body::at(spot) };
+    }
+
+    /// `x` moved inside the ends of `level`.
+    fn inside(level: &Level, x: f32) -> f32 {
+        x.clamp(HALF_W, (level.width - HALF_W).max(HALF_W))
     }
 }

@@ -1,19 +1,19 @@
 //! The watcher's changes in the level (a new file drops in from above at its sorted place, a removed one fades
 //! where it stood, the character stays where it is) and what a worker finds out once per folder: the subfolders'
-//! entry counts for their doors, which of them deny access (locked gates), which links are broken or lead back up
+//! entry counts and what they hold most of, which of them deny access (locked gates), which links are broken or lead back up
 //! to a folder above (loop portals), and the next folder beside this one for the way on. Search results, server
 //! folders, archives and virtual folders are not looked into.
 
 use super::Stage;
 use super::render::{ObjDraw, ObjLook};
-use crate::model::{Exhibit, FileProblem, HouseKind, TILE_PX};
+use crate::model::{Exhibit, FileProblem, OpeningKind, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{Hidden, LinkLeads, LinkTargets, next_folder_beside};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::time::Timestamp;
-use filemar_fs::tree::NodeFlag;
+use filemar_fs::tree::{FileClass, NodeFlag};
 use filemar_view::core::IndexStamp;
 use filemar_view::core::ListCore;
 use filemar_view::scan_job::{Feed, ScanJob};
@@ -99,14 +99,12 @@ impl Stage<'_> {
             draws.push(ObjDraw {
                 item: i,
                 exhibit: self.exhibit(vcx, i),
-                size: o.class,
                 x: o.spot.x * t,
                 y: o.spot.y * t,
-                floor: o.spot.y * t,
+                ceiling: None,
                 look: ObjLook::PLAIN,
                 alpha: 1.0,
                 seed: i.as_u32(),
-                rung: None,
             });
         }
         draws
@@ -116,7 +114,7 @@ impl Stage<'_> {
     pub(crate) fn exhibit(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Exhibit {
         let it = vcx.core.listing().item(item);
         if it.is_dir() {
-            return Exhibit::House(self.house_kind(vcx, item));
+            return Exhibit::Folder(self.opening_kind(vcx, item));
         }
         if self.course.cleanup() {
             if it.is_link() && self.watch.scan.link(vcx, item) == Some(LinkLeads::Nowhere) {
@@ -129,21 +127,21 @@ impl Stage<'_> {
                 return Exhibit::Problem(FileProblem::Duplicate);
             }
         }
-        Exhibit::File(filemar_fs::tree::FileClass::of(vcx.core.listing().ext(item)))
+        Exhibit::File(FileClass::of(vcx.core.listing().ext(item)))
     }
 
-    /// The door of the house of folder `item`.
-    pub(crate) fn house_kind(&self, vcx: &ViewRead<'_>, item: ItemIx) -> HouseKind {
+    /// What kind of opening folder `item` has.
+    pub(crate) fn opening_kind(&self, vcx: &ViewRead<'_>, item: ItemIx) -> OpeningKind {
         let it = vcx.core.listing().item(item);
         if it.is_link() {
             match self.watch.scan.link(vcx, item) {
-                Some(LinkLeads::Up) => HouseKind::Loop,
-                Some(LinkLeads::Nowhere | LinkLeads::Elsewhere) | None => HouseKind::Portal,
+                Some(LinkLeads::Up) => OpeningKind::Loop,
+                Some(LinkLeads::Nowhere | LinkLeads::Elsewhere) | None => OpeningKind::Portal,
             }
         } else if self.watch.denied(vcx, item) {
-            HouseKind::Gate
+            OpeningKind::Gate
         } else {
-            HouseKind::Door
+            OpeningKind::Pipe
         }
     }
 }
@@ -204,6 +202,11 @@ impl FolderWatch {
         self.node(vcx, item).and_then(|n| n.contents()).map(|c| c.entries)
     }
 
+    /// The kind of file folder `item` holds most of, once read.
+    pub(crate) fn main_class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<FileClass> {
+        self.scan.counts.main_class(vcx, item)
+    }
+
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
     pub(crate) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Timestamp> {
         let own = vcx.core.listing().item(item).modified;
@@ -243,7 +246,7 @@ impl FolderWatch {
             }
         }
         let Some(root) = vcx.core.local_folder().cloned() else { return };
-        let request = CountRequest::of(&vcx.read(), tops);
+        let request = CountRequest::of(&vcx.read(), tops).map(|r| r.with_files(tp::SCAN_FILES));
         let (_, control) = self.scan.job.start();
         let (send, reader) = (vcx.core.view_sender(super::ID), vcx.host().dir_reader());
         let hidden = Hidden::from_show_hidden(vcx.core.shown().show_hidden());

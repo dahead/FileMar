@@ -2,14 +2,15 @@
 //! level a small character runs and jumps through, drawn as pixel art in the style of the 8- and 16-bit consoles with
 //! every text crisp on top. The items stand in the list's own sort order, so folder, sort and selection are the same as
 //! in every other view and the window's commands work on them: files as the objects of their kind (a painting showing
-//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) side by side on flat ground,
-//! each with a small meter of its size class at its foot, related files as stacks, sparkling when changed today,
-//! weathered when untouched for years; folders as narrow houses in a row behind the files (taller for more entries,
-//! lit windows when something in them changed this week, a portal door for links, bars over the door where access is denied); the files of a group (of "Group by", or
-//! of the sort) in a zone with its own ground and a banner on the back wall; hidden items in secret alcoves. One target is highlighted at a time: the file the character stands at, else
-//! the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the
-//! parent folder, the right end on to the next part of a large folder or to the next folder beside this one. Nothing
-//! hurts: no pits, no enemies, no timer.
+//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on the ground and on
+//! platforms in several storeys above it, related files as stacks, sparkling when changed today, weathered when
+//! untouched for years; folders as round openings in tunnels under the ground (the kind of file they hold most of
+//! inside, bubbles when something in them changed this week, a sparkling rim for links, a grate where access is
+//! denied); the files of a group (of "Group by", or of the sort) on platforms in a tint of their own with a sign over
+//! the first; hidden items in secret alcoves. Whatever the character stands at is highlighted, and one key uses it.
+//! Floors are passed from below by jumping and dropped through; when the order changes, the symbols fly to their new
+//! places. The left end leads up to the parent folder, the right end on to the next part of a large folder, to the
+//! next folder beside this one or back to the start. Nothing hurts: no pits, no enemies, no timer.
 //!
 //! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
 //! character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition ([`camera`]),
@@ -17,8 +18,9 @@
 //! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
-//! by [`render`] (the level into a small image with [`backdrop`], [`ground`] (each zone in its [`zone_tint`]), [`houses`], [`sprites`], [`bells`] and
-//! [`art`]) and the [`Stage`] (the text on top: [`banners`], [`labels`], [`tag_marks`], [`bubble`]).
+//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] (in their [`zone_tint`]),
+//! [`openings`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
+//! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew.
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -32,8 +34,9 @@ macro_rules! stage {
             paint: &$p.paint,
             player: &$p.player,
             prefs: &$p.prefs,
-            drop_house: $p.drop_house,
+            drop_folder: $p.drop_folder,
             finds: &$p.finds,
+            flights: &$p.flights,
         }
     };
 }
@@ -43,15 +46,12 @@ mod art;
 mod auto;
 mod backdrop;
 mod backpack;
-mod banners;
-mod bells;
-mod bubble;
 mod camera;
 mod course;
 mod finds;
+mod flights;
 mod ground;
 mod help;
-mod houses;
 mod hud;
 mod input;
 mod keys;
@@ -60,17 +60,21 @@ mod labels;
 mod list_view;
 mod live;
 mod map;
+mod marks;
 mod model;
+mod nameplate;
+mod openings;
 mod paint;
 mod panels;
 mod pixels;
+mod platforms;
 mod player;
 mod prefs;
 mod render;
 mod settings;
+mod signs;
 mod sprites;
 mod stacks;
-mod tag_marks;
 mod theme;
 mod thumbs;
 mod trash;
@@ -86,7 +90,8 @@ pub(crate) enum PlatMsg {
     Trash(Box<trash::Checked>),
 }
 
-use crate::model::{Body, Ground, PartIx, Spot, WAY_UP};
+use crate::flights::Settling;
+use crate::model::{Body, Ground, LevelEnd, PartIx, WAY_UP};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
@@ -135,15 +140,6 @@ pub const SPEC: ViewSpec = ViewSpec {
     settings: Some(settings::SETTINGS),
     forget_widths: None,
 };
-
-/// An end of the level.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LevelEnd {
-    /// The left end, with the way up or back.
-    Start,
-    /// The right end, with the way on.
-    End,
-}
 
 /// What happens when a door's transition has closed.
 #[derive(Clone, Debug)]
@@ -200,10 +196,12 @@ pub(crate) struct Stage<'a> {
     pub(crate) player: &'a player::PlayerControl,
     /// The settings as the view reads them.
     pub(crate) prefs: &'a prefs::Prefs,
-    /// The folder (list item) of the house a drag would drop into.
-    pub(crate) drop_house: Option<filemar_fs::listing::ItemIx>,
+    /// The folder (list item) a drag would drop into.
+    pub(crate) drop_folder: Option<filemar_fs::listing::ItemIx>,
     /// The filter's matches in the level.
     pub(crate) finds: &'a finds::Finds,
+    /// The symbols on their way to new places.
+    pub(crate) flights: &'a flights::Flights,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -219,12 +217,16 @@ pub(crate) struct Plat {
     screen: hud::PlatHud,
     paint: paint::PlatCanvas,
     watch: live::FolderWatch,
-    /// The folder (list item) of the house a drag would drop into: it is outlined.
-    drop_house: Option<filemar_fs::listing::ItemIx>,
+    /// The folder (list item) a drag would drop into: it is outlined.
+    drop_folder: Option<filemar_fs::listing::ItemIx>,
     /// The filter's matches: selected, lit by a beam, the rest faded.
     finds: finds::Finds,
+    /// The symbols on their way to new places after the level was laid out anew.
+    flights: flights::Flights,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
     hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
+    /// The level was laid out from a folder read to its end (else nothing flies when more of it comes in).
+    level_whole: bool,
     /// The settings as the view reads them, from the last `settings_changed`.
     prefs: prefs::Prefs,
 }
@@ -239,6 +241,7 @@ impl Plat {
             content: vcx.core.content().version(),
             part: self.course.part,
             cleanup,
+            arrangement: self.course.arrangement,
         };
         if self.course.built == Some(key) {
             return;
@@ -253,6 +256,7 @@ impl Plat {
             self.watch.live = Default::default();
             self.player.auto = None;
             self.exhibits.fanned = None;
+            self.course.stand = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
             self.paint.theme_for = None;
             let depth = vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len());
@@ -260,13 +264,22 @@ impl Plat {
         }
         self.course.part = self.course.part.min(PartIx::last(vcx.core.shown().view().len()));
         let arrival = self.course.arrival(vcx);
-        if let Some(pos) = arrival {
+        // The item stood at takes the character along, into another part as well.
+        let stood = self.course.stand.and_then(|mut stand| Some((vcx.core.resolve_named(&mut stand.item)?, stand)));
+        let stood = stood.and_then(|(item, stand)| {
+            let row = filemar_fs::listing::row_of(vcx.core.shown().view(), item)?;
+            Some((row, stand))
+        });
+        if let Some(pos) = arrival.or(stood.map(|(row, _)| row)) {
             self.course.part = PartIx::of(pos);
         }
-        let anchor = if new_folder { None } else { self.course.anchor(self.player.body.x()) };
+        let same_part = self.course.built.is_some_and(|b| b.part == self.course.part);
+        let was_shown = std::mem::replace(&mut self.level_whole, !vcx.is_loading()) && !new_folder && same_part;
         self.course.build(vcx, &mut self.exhibits, cleanup);
         self.course.built = Some(course::BuiltFor { part: self.course.part, ..key });
         let r = vcx.read();
+        let still = !was_shown || self.prefs.motion.transitions_off();
+        self.flights.settle(&r, &self.course.level, if still { Settling::AtOnce } else { Settling::Moving });
         let stacks = self.exhibits.stacks_now(&r);
         match arrival.and_then(|pos| self.course.spot(&r, pos, stacks)) {
             Some(spot) => {
@@ -274,13 +287,18 @@ impl Plat {
                 self.camera.cam = None;
             }
             None if new_folder => {
-                self.player.body = Body::at(WAY_UP.beside(2.5));
+                self.player.body = Body::at(WAY_UP);
                 self.camera.cam = None;
             }
             None => {
-                // Back where the anchor says after the level was rebuilt (the camera moves along).
-                let spot = anchor.and_then(|a| self.course.spot(&r, a.pos, stacks).map(|s| s.beside(a.dx)));
-                self.player.keep_place(&self.course.level, spot, &mut self.camera.cam);
+                let to = stood.and_then(|(row, stand)| Some((stand, self.course.spot(&r, row, stacks)?)));
+                self.course.stand = to.map(|(stand, spot)| {
+                    self.player.body.carry(stand.spot, spot);
+                    course::Stand { spot, ..stand }
+                });
+                self.player.body.settle(&self.course.level);
+                // Fallen or carried along: the next frame looks where the character is now.
+                self.player.last = None;
             }
         }
     }
@@ -291,15 +309,13 @@ impl Plat {
         self.sync(vcx);
     }
 
-    /// Shows another part of the level with the character at its end `at`.
+    /// Shows another part of the level with the character at the way at its end `at`, in a tunnel when it was in one.
     fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: PartIx, at: LevelEnd) {
         self.course.part = part;
+        self.course.stand = None;
+        let y = self.player.body.y();
         self.rebuild(vcx);
-        let x = match at {
-            LevelEnd::Start => 1.0,
-            LevelEnd::End => self.course.level.width - 1.0,
-        };
-        self.player.body.place_on(&self.course.level, Spot::on_ground(x));
+        self.player.body.place_on(&self.course.level, self.course.level.way(at, y));
         self.camera.cam = None;
     }
 
@@ -308,6 +324,7 @@ impl Plat {
         let Some(item) = pos.item(vcx.core.shown().view()) else { return };
         if PartIx::of(pos) != self.course.part {
             self.course.part = PartIx::of(pos);
+            self.course.stand = None;
             self.course.built = None;
         }
         self.sync(vcx);

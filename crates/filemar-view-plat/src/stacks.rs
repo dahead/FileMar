@@ -1,12 +1,11 @@
 //! Building the shown part's level from the list, with related files (fs's `listing::stack_key`: one name with several
-//! extensions, versions of one name) as one stack in one slot: the newest file in front, a count badge, the size
-//! meter showing the size class of all its files together. Interacting with a stack fans it out: its files stand
-//! side by side in slots of their own (the level makes room, the character stays where it is) until the
-//! character walks away from them, when they gather into the stack again. Tagging, picking up and the context menu
-//! of a stack take all its files.
+//! extensions, versions of one name) as one stack in one slot: the newest file in front, a count badge. Using a stack
+//! fans it out: its files stand side by side in slots of their own (the level makes room, the character goes along)
+//! until the character walks away from them, when they gather into the stack again. Tagging, picking up and the
+//! context menu of a stack take all its files.
 
 use super::course::Course;
-use crate::model::{Entry, EntryKind, Level};
+use crate::model::{Entry, EntryKind};
 use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SelectMode};
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::core::{IndexStamp, ItemRef};
@@ -90,37 +89,33 @@ impl Course {
             let it = listing.item(i);
             let (hidden, zone) = (it.is_hidden(), zoning.name(listing, pos, i));
             if it.is_dir() {
-                entries.push(Entry { item: i, pos, hidden, zone, kind: EntryKind::House });
+                entries.push(Entry { item: i, pos, hidden, zone, kind: EntryKind::Folder });
                 continue;
             }
-            let file = |size: u64, count: u32, fanned: bool| EntryKind::File { size, count, fanned };
+            let file = |count: u32, fanned: bool| EntryKind::File { count, fanned };
             match st.stack_of(i) {
                 // A later file of a stack: it stands in its stack, at the place of the stack's first file.
                 Some(stack) if stack.first != i => {}
                 Some(stack) if fanned == Some(stack.front) => {
                     for m in &stack.members {
                         let mi = listing.item(m.item);
-                        let kind = file(mi.size, 1, true);
+                        let kind = file(1, true);
                         entries.push(Entry { item: m.item, pos: m.pos, hidden: mi.is_hidden(), zone, kind });
                     }
                 }
                 Some(stack) => {
-                    let size = stack.items().map(|m| listing.item(m).size).sum();
                     let hidden = stack.items().all(|m| listing.item(m).is_hidden());
-                    let kind = file(size, stack.len() as u32, false);
+                    let kind = file(stack.len() as u32, false);
                     entries.push(Entry { item: stack.front, pos, hidden, zone, kind });
                 }
-                None => entries.push(Entry { item: i, pos, hidden, zone, kind: file(it.size, 1, false) }),
+                None => entries.push(Entry { item: i, pos, hidden, zone, kind: file(1, false) }),
             }
         }
-        let before = Rows::new(Row::FIRST, rows.start()).items(view);
-        let file_before = before.iter().enumerate().rev().find(|&(_, &i)| !listing.item(i).is_dir());
-        let before = file_before.map(|(k, &i)| zoning.name(listing, Row::new(k), i));
-        self.level = Level::build(&entries, before);
+        self.level = self.arrangement.level(&entries, self.seed);
         if cfg!(debug_assertions) {
             self.check_level(&vcx.read());
         }
-        (self.at, self.house) = (None, None);
+        self.at = None;
         let marks = if cleanup { vcx.duplicate_marks() } else { ItemVec::new() };
         let st = exhibits.stacks.build(stamp);
         st.dupes.clear();

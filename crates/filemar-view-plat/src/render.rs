@@ -1,34 +1,22 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
-//! slower than the camera (parallax, still with reduced motion), the back row of houses on their terrace, the
-//! secret areas, the ways at both ends, the ground (`ground`), the objects with their looks (a flag
+//! slower than the camera (parallax, still with reduced motion), the ground with the tunnels under it (`ground`), the
+//! folders' openings in the tunnels' walls (`openings`), the platforms (`platforms`), the secret areas, the ways at both
+//! ends, the objects with their looks (a flag
 //! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
-//! see-through hidden ones, copies behind a stack) and the size meter set into the ground at each one's foot, the
-//! character, and the closing circle of a door's transition.
+//! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
 
-use super::art::{self, CRITTER_KEY, CharacterFrame, DOOR_H, DOOR_W, Theme, Tiles};
+use super::art::{self, CRITTER_KEY, CharacterFrame, Theme, Tiles, WAY_H, WAY_W};
 use super::finds::FindMark;
-use crate::model::{Bells, Exhibit, Facing, FileProblem, Level, Secret, SizeClass, Span, Spot, TILE_PX, WAY_UP};
+use crate::model::{Exhibit, Facing, FileProblem, Level, LevelEnd, Secret, Span, Spot, TILE_PX};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use filemar_view::file_age::FileAge;
 
 const T: f32 = TILE_PX as f32;
-/// The size meter: how far under the floor's top its plate starts, the padding around its bars, a bar's width,
-/// the gap between two bars, the lowest bar's height and how much higher each next one is (pixels); the plate's
-/// color and the bars' lit and unlit colors.
-const METER_DEPTH: i32 = 2;
-const METER_PAD: i32 = 1;
-const METER_BAR: i32 = 2;
-const METER_GAP: i32 = 1;
-const METER_BAR_H: i32 = 2;
-const METER_RISE: i32 = 1;
-const METER_PLATE: u32 = 0xFF1B1E24;
-const METER_LIT: u32 = 0xFFF0E6C8;
-const METER_DARK: u32 = 0xFF4A4E58;
 /// How high a secret alcove rises over the ground of its hidden files (tiles).
-const SECRET_H: f32 = 3.5;
+const SECRET_H: f32 = 2.2;
 
 /// The image the level is drawn into.
 pub(super) type Canvas = filemar_view::explore::pixel_canvas::PixelCanvas;
@@ -38,7 +26,8 @@ impl Exhibit {
     pub(super) fn height(self) -> f32 {
         match self {
             Exhibit::Problem(_) => 16.0 * crate::theme::CRITTER_SCALE,
-            Exhibit::File(_) | Exhibit::House(_) => super::sprites::SIZE as f32,
+            Exhibit::File(_) => super::sprites::SIZE as f32,
+            Exhibit::Folder(_) => super::openings::TALL,
         }
     }
 }
@@ -82,28 +71,15 @@ impl ObjLook {
 pub(super) struct ObjDraw {
     pub(crate) item: ItemIx,
     pub(crate) exhibit: Exhibit,
-    /// Its size class, shown by the meter at its foot.
-    pub(crate) size: SizeClass,
     /// The middle and the bottom (the floor it stands on, or above it while dropping in).
     pub(crate) x: f32,
     pub(crate) y: f32,
-    /// The top of the floor it stands on.
-    pub(crate) floor: f32,
+    /// The floor over it, where a beam over it starts (`None`: the open sky).
+    pub(crate) ceiling: Option<f32>,
     pub(crate) look: ObjLook,
     pub(crate) alpha: f32,
     /// A number that stays with the item (where its sparkles are).
     pub(crate) seed: u32,
-    /// Seconds since its bell was rung (`None`: it hangs still).
-    pub(crate) rung: Option<f32>,
-}
-
-/// What the right end holds.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum WayOn {
-    /// A plain end.
-    None,
-    /// The next part of the folder, or the next folder beside it.
-    Open,
 }
 
 pub(super) struct Scene<'a> {
@@ -116,11 +92,8 @@ pub(super) struct Scene<'a> {
     pub(crate) parallax: f32,
     pub(crate) seed: u32,
     pub(crate) objects: &'a [ObjDraw],
-    /// Whether the bells over the files are drawn.
-    pub(crate) bells: Bells,
-    pub(crate) houses: &'a [super::houses::HouseDraw],
-    /// The slots of the fanned-out stack's files.
-    pub(crate) fanned: Option<Span>,
+    pub(crate) openings: &'a [super::openings::OpeningDraw],
+    pub(crate) platforms: &'a [super::platforms::PlatformDraw],
     /// The paintings' pictures by item (`thumbs`).
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
@@ -128,7 +101,6 @@ pub(super) struct Scene<'a> {
     pub(crate) frame: CharacterFrame,
     pub(crate) facing: Facing,
     pub(crate) carrying: bool,
-    pub(crate) way_on: WayOn,
     /// The door transition's circle (1: open, 0: closed), around the character.
     pub(crate) iris: Option<f32>,
     pub(crate) accent: u32,
@@ -138,18 +110,18 @@ pub(super) struct Scene<'a> {
 
 /// How a texture is put down.
 #[derive(Clone, Copy)]
-struct Ink {
-    alpha: f32,
-    flip: bool,
+pub(super) struct Ink {
+    pub(crate) alpha: f32,
+    pub(crate) flip: bool,
     /// Every pixel in this color (an outline).
-    solid: Option<u32>,
-    weathered: bool,
-    accent: u32,
-    critter: u32,
+    pub(crate) solid: Option<u32>,
+    pub(crate) weathered: bool,
+    pub(crate) accent: u32,
+    pub(crate) critter: u32,
 }
 
 impl Ink {
-    fn new(accent: u32) -> Ink {
+    pub(crate) fn new(accent: u32) -> Ink {
         Ink { alpha: 1.0, flip: false, solid: None, weathered: false, accent, critter: 0 }
     }
 }
@@ -158,12 +130,20 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::B
     super::backdrop::paint(c, s, buffers);
     let cam = v2(s.cam.x.round(), s.cam.y.round());
     let (cx, cy) = (cam.x, cam.y);
-    super::ground::terrace(c, s, cam);
-    for h in s.houses {
-        super::houses::paint(c, h, cam, s.accent);
-        if h.find == FindMark::Match {
-            beam(c, h.x - cx + h.width / 2.0, h.top - cy, h.width / 2.0, s.accent);
+    super::ground::ground(c, s, cam);
+    for o in s.openings {
+        super::openings::paint(c, o, cam, s.accent, s.time);
+        if o.find == FindMark::Match {
+            let (top, bottom) = (o.ceiling - cy, o.floor - super::openings::TALL - cy);
+            beam(c, o.x - cx, (Some(top), bottom), super::openings::TALL / 2.0, s.accent);
         }
+        if o.tagged {
+            let half = super::openings::TALL / 2.0;
+            flag(c, o.x - cx + half + 1.0, o.floor - cy, 2.0 * half, s.accent, s.time);
+        }
+    }
+    for p in s.platforms {
+        super::platforms::paint(c, s, p, cam);
     }
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
     for &Secret { span: Span { x0, x1 }, floor } in &s.level.secrets {
@@ -173,16 +153,16 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::B
             if noise(x, y, 41) > 0.93 { scale(dark, 1.3) } else { dark }
         });
     }
+    super::ground::fan_rim(c, s, cam);
     let a = art::art();
     let ink = Ink::new(s.accent);
-    way(c, &a.way_up, WAY_UP, cam, ink);
-    if s.way_on == WayOn::Open {
-        way(c, &a.way_on, s.level.way_on(), cam, ink);
+    for floor in s.level.long_floors() {
+        way(c, &a.way_up, s.level.way(LevelEnd::Start, floor), cam, ink);
+        way(c, &a.way_on, s.level.way(LevelEnd::End, floor), cam, ink);
     }
-    super::ground::ground(c, s, cam);
     for o in s.objects.iter().filter(|o| o.look.find == FindMark::Match) {
         let half = object_size(o).0 / 2.0;
-        beam(c, o.x - cx, o.y - cy - object_size(o).1, half, s.accent);
+        beam(c, o.x - cx, (o.ceiling.map(|y| y - cy), o.y - cy - object_size(o).1), half, s.accent);
     }
     for o in s.objects {
         object(c, o, cam, s);
@@ -193,13 +173,13 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::B
     }
 }
 
-/// The door `tex` of a way standing at `at`.
+/// The pipe `tex` of a way standing at `at`.
 fn way(c: &mut Canvas, tex: &Tex, at: Spot, cam: V2, ink: Ink) {
-    blit(c, tex, at.x * T - cam.x - DOOR_W as f32 / 2.0, at.y * T - cam.y - DOOR_H as f32, 1.0, ink);
+    blit(c, tex, at.x * T - cam.x - WAY_W as f32 / 2.0, at.y * T - cam.y - WAY_H as f32, 1.0, ink);
 }
 
 /// Fills the image rectangle `x0..x1`, `y0..y1` (clipped) with `f(x, y)`.
-fn fill(c: &mut Canvas, x0: i32, y0: i32, x1: i32, y1: i32, f: impl Fn(usize, usize) -> u32) {
+pub(super) fn fill(c: &mut Canvas, x0: i32, y0: i32, x1: i32, y1: i32, f: impl Fn(usize, usize) -> u32) {
     let (x0, x1) = (x0.max(0) as usize, (x1.max(0) as usize).min(c.w));
     let (y0, y1) = (y0.max(0) as usize, (y1.max(0) as usize).min(c.h));
     for y in y0..y1 {
@@ -210,7 +190,7 @@ fn fill(c: &mut Canvas, x0: i32, y0: i32, x1: i32, y1: i32, f: impl Fn(usize, us
 }
 
 /// `tex` at `scale` with its top left at `(x, y)`, nearest-neighbor.
-fn blit(c: &mut Canvas, tex: &Tex, x: f32, y: f32, scale_by: f32, ink: Ink) {
+pub(super) fn blit(c: &mut Canvas, tex: &Tex, x: f32, y: f32, scale_by: f32, ink: Ink) {
     let (dw, dh) = ((tex.w as f32 * scale_by).round() as i32, (tex.h as f32 * scale_by).round() as i32);
     let (x0, y0) = (x.round() as i32, y.round() as i32);
     for dy in 0..dh {
@@ -265,12 +245,12 @@ fn paste(c: &mut Canvas, px: &[u32], w: usize, (x, y): (i32, i32), alpha: f32) {
     }
 }
 
-/// The texture of object `o` and the scale it is drawn at (`None`: a house, drawn on its own).
+/// The texture of object `o` and the scale it is drawn at (`None`: a folder's opening, drawn on its own).
 fn object_tex(o: &ObjDraw) -> Option<(&'static Tex, f32)> {
     match o.exhibit {
         Exhibit::File(class) => Some((super::sprites::sprites().of(class), 1.0)),
         Exhibit::Problem(_) => Some((&art::art().critter, crate::theme::CRITTER_SCALE)),
-        Exhibit::House(_) => None,
+        Exhibit::Folder(_) => None,
     }
 }
 
@@ -279,14 +259,16 @@ fn object_size(o: &ObjDraw) -> (f32, f32) {
     object_tex(o).map_or((0.0, 0.0), |(tex, k)| (tex.w as f32 * k, tex.h as f32 * k))
 }
 
-/// A beam of light in the accent color standing over a match of the filter's search: from the image's top down to
-/// `bottom` (the match's top), `half` wide on each side of `x`, fading out upwards, brightest along its middle.
-fn beam(c: &mut Canvas, x: f32, bottom: f32, half: f32, accent: u32) {
+/// A beam of light in the accent color standing over a match of the filter's search: from `top` (the floor over it,
+/// or the image's top) down to `bottom` (the match's top), `half` wide on each side of `x`, fading out upwards,
+/// brightest along its middle.
+fn beam(c: &mut Canvas, x: f32, (top, bottom): (Option<f32>, f32), half: f32, accent: u32) {
     let (x0, x1, bottom) = ((x - half).round() as i32, (x + half).round() as i32, bottom.round() as i32);
+    let top = top.map_or(0, |y| y.round() as i32);
     let (lo, hi) = (x0.max(0), x1.min(c.w as i32));
-    let height = bottom.max(1) as f32;
-    for py in 0..bottom.min(c.h as i32) {
-        let rise = py as f32 / height;
+    let height = (bottom - top).max(1) as f32;
+    for py in top.max(0)..bottom.min(c.h as i32) {
+        let rise = (py - top) as f32 / height;
         for px in lo..hi {
             let side = 1.0 - ((px as f32 - x).abs() / half.max(1.0)).min(1.0);
             let a = crate::theme::BEAM_ALPHA * rise * (0.35 + 0.65 * side);
@@ -304,7 +286,6 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
     if x + w < -8.0 || x > c.w as f32 + 8.0 {
         return;
     }
-    s.bells.paint(c, o, cam);
     let mut ink = Ink::new(s.accent);
     ink.alpha = o.alpha * if o.look.hidden { 0.6 } else { 1.0 } * o.look.find.opacity();
     if let Exhibit::Problem(problem) = o.exhibit {
@@ -338,45 +319,13 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
             sparkle(c, sx, sy, phase);
         }
     }
-    size_meter(c, o.size, o.x - cx, o.floor - cy, ink.alpha);
     if o.look.tagged {
         flag(c, x + w + 1.0, o.y - cy, h.max(16.0), s.accent, s.time);
     }
 }
 
-/// The size meter of a file of class `size` set into the floor under its middle `x` (`floor`: the floor's top):
-/// a dark plate with a bar per class, rising from left to right, lit up to the file's class.
-fn size_meter(c: &mut Canvas, size: SizeClass, x: f32, floor: f32, alpha: f32) {
-    let bars = SizeClass::BARS as i32;
-    let w = bars * METER_BAR + (bars - 1) * METER_GAP + 2 * METER_PAD;
-    let h = METER_BAR_H + (bars - 1) * METER_RISE + 2 * METER_PAD;
-    let (x0, y0) = ((x - w as f32 / 2.0).round() as i32, floor.round() as i32 + METER_DEPTH);
-    let lit = size.lit_bars() as i32;
-    let blend = |c: &mut Canvas, px: i32, py: i32, p: u32| {
-        if px >= 0 && py >= 0 && (px as usize) < c.w && (py as usize) < c.h {
-            let i = py as usize * c.w + px as usize;
-            c.px[i] = if alpha >= 1.0 { p } else { mix(c.px[i], p, alpha.max(0.0)) };
-        }
-    };
-    for py in y0..y0 + h {
-        for px in x0..x0 + w {
-            blend(c, px, py, METER_PLATE);
-        }
-    }
-    let bottom = y0 + h - METER_PAD;
-    for k in 0..bars {
-        let left = x0 + METER_PAD + k * (METER_BAR + METER_GAP);
-        let color = if k < lit { METER_LIT } else { METER_DARK };
-        for py in bottom - METER_BAR_H - k * METER_RISE..bottom {
-            for px in left..left + METER_BAR {
-                blend(c, px, py, color);
-            }
-        }
-    }
-}
-
 /// A four-pointed sparkle, small, large or off.
-fn sparkle(c: &mut Canvas, x: f32, y: f32, phase: u32) {
+pub(super) fn sparkle(c: &mut Canvas, x: f32, y: f32, phase: u32) {
     let (x, y) = (x.round() as i32, y.round() as i32);
     let arm = match phase {
         0 => 1,
@@ -396,7 +345,7 @@ pub(super) fn put(c: &mut Canvas, x: i32, y: i32, p: u32) {
 }
 
 /// The tag flag: a pole beside the object with a small flag in the accent color.
-fn flag(c: &mut Canvas, x: f32, floor: f32, height: f32, accent: u32, time: f32) {
+pub(super) fn flag(c: &mut Canvas, x: f32, floor: f32, height: f32, accent: u32, time: f32) {
     let (x, top, bottom) = (x.round() as i32, (floor - height - 6.0).round() as i32, floor.round() as i32);
     fill(c, x, top, x + 1, bottom, |_, _| 0xFF2A2A30);
     let wave = ((time * 4.0) as i32) & 1;

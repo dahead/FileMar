@@ -1,5 +1,5 @@
-//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up enters the house in
-//! front, Enter opens the file stood at, Shift runs, Ctrl+← and Ctrl+→ run to the previous and next file): moving and jumping last while held, the other actions happen
+//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Down drops through
+//! the floor, Enter uses what the character stands at, Shift runs, Ctrl+← and Ctrl+→ go to the previous and next item): moving and jumping last while held, the other actions happen
 //! once per press. A letter no action is bound to starts type-ahead: the character warps to the first item whose
 //! name starts with what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt
 //! and unbound keys go on to the window, so its commands (F2 renames, Delete, Ctrl+C, …) work here as in every
@@ -84,9 +84,8 @@ impl Plat {
         }
         let act = match action {
             Action::Interact => Act::Interact,
-            Action::Enter => Act::Enter,
             Action::Tag => Act::Tag,
-            Action::Bells => Act::ToggleBells,
+            Action::Turn => Act::Turn,
             Action::PickUp => Act::PickUp(drop_mode(m)),
             Action::Drop => Act::Drop(drop_mode(m)),
             Action::Discard => Act::Discard,
@@ -98,7 +97,7 @@ impl Plat {
             Action::Travel => Act::Open(Overlay::List(Finder::new(Source::Places))),
             Action::Parent => Act::Parent,
             Action::Leave => Act::Leave,
-            Action::Left | Action::Right | Action::Jump => Act::None,
+            Action::Left | Action::Right | Action::Jump | Action::Down => Act::None,
         };
         self.act(vcx, act, cx);
         true

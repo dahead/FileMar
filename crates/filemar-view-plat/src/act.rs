@@ -1,19 +1,18 @@
 //! What the character does: a step of movement (keys or click-to-move, the parts of a large folder joined at their
-//! ends), interacting (E opens the file stood at, an archive is looked into, a stack fans out; ↑ enters the house
-//! in front, a house with bars tells why it is locked; both take the ways at the ends), tagging (the tag key, or a
-//! jump straight up rings the bell over a file while the bells are shown: the item joins or leaves the selection,
-//! nothing else happens to it; held down, the tag key brushes the same state onto every item the character comes to),
-//! picking files up and dropping or throwing them away, the panels, the context menu and leaving the view. Keys,
-//! clicks, panels and commands all end in an [`Act`]. Entering closes a short circle around the character before
-//! the next level, skipped with reduced motion.
+//! ends), using what it stands at with one key (a file opens, an archive is looked into, a stack fans out, a folder is
+//! entered, one with a grate tells why it is locked, a way at either end is taken), tagging (the item joins or leaves
+//! the selection, nothing else happens to it; held down, the tag key brushes the same state onto every item the
+//! character comes to), turning the order's direction around, picking files up and dropping or throwing them away, the
+//! panels, the context menu and leaving the view. Keys, clicks, panels and commands all end in an [`Act`]. Entering
+//! closes a short circle around the character before the next level, skipped with reduced motion.
 
 use super::auto::Arrival;
 use super::camera::Transition;
-use super::hud::Rang;
+use super::course::Stand;
+use super::labels::WayOn;
 use super::player::{Brush, PoseKind};
-use super::{LevelEnd, Overlay, Plat, Then};
-use crate::model::{Action, Exhibit, Facing, HouseKind};
-use crate::model::{FILE_W, WAY_UP};
+use super::{Overlay, Plat, Then};
+use crate::model::{Arrangement, Exhibit, FILE_W, Facing, LevelEnd, OpeningKind, Spot};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
@@ -27,15 +26,13 @@ use gpui::App;
 
 /// What the user asked the view to do (a key, a click, a panel's row or button, a command).
 pub(crate) enum Act {
-    /// E: the file stood at.
+    /// Uses what the character stands at.
     Interact,
-    /// ↑: the house in front.
-    Enter,
     /// Tags the highlighted item.
     Tag,
-    /// Shows or hides the bells over the files.
-    ToggleBells,
-    /// Ctrl+← / Ctrl+→: runs to the previous or next file (from where a run already going ends).
+    /// Turns around which way the items fill the storeys.
+    Turn,
+    /// Ctrl+← / Ctrl+→: goes to the previous or next item in the list's order (from where a run already going ends).
     Dash(Facing),
     /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped,
     /// as a copy or a move.
@@ -70,7 +67,6 @@ impl Plat {
     pub(crate) fn act(&mut self, vcx: &mut ViewMut<'_>, act: Act, cx: &mut App) {
         match act {
             Act::Interact => self.interact(vcx, cx),
-            Act::Enter => self.go_in(vcx, cx),
             Act::Tag => {
                 match self.course.focus_item(&vcx.read()) {
                     Some(item) => {
@@ -87,23 +83,21 @@ impl Plat {
                 vcx.notify();
             }
             Act::Dash(facing) => {
-                let from = self.player.auto.map_or(self.player.body.x(), |goal| goal.spot.x);
-                if let Some(o) = self.course.level.object_beyond(from, facing, tp::DASH_GAP) {
-                    let (spot, item) = (o.spot, vcx.core.content().named_ref(o.item));
-                    self.player.run_to(spot, Some(item), Arrival::Select);
-                    self.screen.moved_once = true;
-                }
+                self.screen.moved_once = true;
+                self.dash(vcx, facing);
                 vcx.notify();
             }
-            Act::ToggleBells => {
-                self.course.bells = self.course.bells.toggled();
-                self.screen.toast(vcx, self.course.bells.toast().to_owned());
+            Act::Turn => {
+                let Arrangement { storeys, direction } = self.course.arrangement;
+                self.course.arrangement = Arrangement { storeys, direction: direction.turned() };
+                self.screen.toast(vcx, super::labels::direction_text(direction.turned()).to_owned());
+                self.rebuild(vcx);
                 vcx.notify();
             }
             Act::PickUp(mode) => {
                 let items = {
                     let r = vcx.read();
-                    match self.course.at_item(&r) {
+                    match self.course.focus_item(&r) {
                         Some(item) if r.core.sel().is_selected(item) => {
                             Some(r.core.sel().in_order(r.core.shown().view()).collect())
                         }
@@ -203,13 +197,7 @@ impl Plat {
         } else if let Some(auto) = self.player.auto_input(vcx, &self.course, now) {
             input = auto;
         }
-        let y_before = self.player.body.y();
         let ev = self.player.body.step(&self.course.level, input, dt);
-        if let Some(k) = self.course.bells.rung(&self.course.level, y_before, &self.player.body) {
-            let item = self.course.level[k].item;
-            self.exhibits.toggle(vcx, item);
-            self.screen.rang = Some(Rang { item: vcx.core.content().item_ref(item), at: now });
-        }
         if let Some(item) = self.player.pending_use.take() {
             self.use_aimed(vcx, item);
         }
@@ -222,19 +210,18 @@ impl Plat {
         if let Some((part, at)) = beside {
             self.show_part(vcx, part, at);
         }
-        // The fanned stack gathers again once the character is a slot away from its files.
-        if let Some(fanned) = self.course.fanned_range() {
-            let x = self.player.body.x();
-            if x < fanned.x0 - FILE_W * tp::GATHER_SLOTS || x > fanned.x1 + FILE_W * tp::GATHER_SLOTS {
-                self.exhibits.fanned = None;
-                self.rebuild(vcx);
-            }
+        let b = self.player.body;
+        // The fanned stack gathers again once the character has walked away from its files.
+        if b.grounded() && self.course.level.near_fanned(b.spot(), FILE_W * tp::GATHER_SLOTS) == Some(false) {
+            self.exhibits.fanned = None;
+            self.rebuild(vcx);
         }
         let b = self.player.body;
-        let at = if b.grounded() { self.course.level.object_at(b.x()) } else { self.course.at };
-        let house = self.course.level.house_at(b.x());
-        if (at, house) != (self.course.at, self.course.house) {
-            (self.course.at, self.course.house) = (at, house);
+        let at = if b.grounded() { self.course.level.target_at(b.spot()) } else { self.course.at };
+        if at != self.course.at {
+            self.course.at = at;
+            let placed = at.and_then(|at| self.course.level.placed(at));
+            self.course.stand = placed.map(|t| Stand { item: vcx.core.content().named_ref(t.item), spot: t.spot });
             if let Some(item) = self.course.focus_item(&vcx.read()) {
                 if let Some(brush) = self.player.brush {
                     self.exhibits.set_all(vcx, item, brush.tags());
@@ -242,10 +229,42 @@ impl Plat {
                 vcx.core.select().set_cursor(Some(item));
             }
         }
-        let ringing = self.screen.rang.is_some_and(|r| ((now - r.at) as f32) < tp::RING);
-        let moving = !b.resting() || self.player.auto.is_some() || self.player.moves_by_key() || ringing;
+        let moving = !b.resting() || self.player.auto.is_some() || self.player.moves_by_key();
         self.player.last = moving.then_some(now);
         moving
+    }
+
+    /// Goes to `spot`, to item `item`: runs there on the floor the character stands on, else it is put there at once.
+    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, spot: Spot, item: Option<ItemIx>, arrival: Arrival) {
+        let b = self.player.body;
+        if b.grounded() && self.course.level.same_floor(b.spot(), spot) {
+            let item = item.map(|item| vcx.core.content().named_ref(item));
+            return self.player.run_to(spot, item, arrival);
+        }
+        self.player.auto = None;
+        self.player.last = None;
+        self.player.body.place_on(&self.course.level, spot);
+        if let Some(item) = item {
+            vcx.core.select().set_cursor(Some(item));
+            match arrival {
+                Arrival::Select => {}
+                Arrival::Use => self.use_aimed(vcx, item),
+            }
+        }
+    }
+
+    /// Goes to the item before or after the one stood at (or run to); from between the items, to the nearest one.
+    fn dash(&mut self, vcx: &mut ViewMut<'_>, facing: Facing) {
+        let goal = self.player.auto.map(|goal| goal.spot);
+        let from = goal.unwrap_or(self.player.body.spot());
+        let level = &self.course.level;
+        let next = match level.target_at(from).and_then(|at| level.placed(at)) {
+            Some(here) => level.target_beside(here.pos, facing),
+            None => level.nearest(from),
+        };
+        if let Some(next) = next {
+            self.go_to(vcx, next.spot, Some(next.item), Arrival::Select);
+        }
     }
 
     /// What a closed door transition leads to.
@@ -260,72 +279,46 @@ impl Plat {
         vcx.notify();
     }
 
-    /// E: takes a way at either end, else opens the file stood at; in front of a house only, says that ↑ enters.
+    /// Uses what the character stands at: a way at either end, else the item.
     fn interact(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
         if self.camera.transition.is_some() {
             return;
         }
         self.player.pose(PoseKind::Interact);
-        if self.take_way(vcx, cx) {
-            return vcx.notify();
-        }
-        let (at, house) = {
-            let r = vcx.read();
-            (self.course.at_item(&r), self.course.house_item(&r))
-        };
-        match (at, house) {
-            (Some(item), _) => self.use_aimed(vcx, item),
-            (None, Some(house)) => {
-                let name = vcx.display_name(house).to_owned();
-                let key = self.prefs.key_label(Action::Enter);
-                self.screen.toast(vcx, tf!("plat.enter_with", key, name));
-            }
+        let b = self.player.body;
+        let way = self.course.level.way_at(b.spot()).filter(|_| b.grounded());
+        let item = self.course.focus_item(&vcx.read());
+        match (way, item) {
+            (Some(end), _) => self.take_way(vcx, end, cx),
+            (None, Some(item)) => self.use_aimed(vcx, item),
             (None, None) => self.screen.toast(vcx, t("plat.nothing_here").to_owned()),
         }
         vcx.notify();
     }
 
-    /// ↑: takes a way at either end, else enters the house in front.
-    fn go_in(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) {
-        if self.camera.transition.is_some() {
-            return;
-        }
-        self.player.pose(PoseKind::Interact);
-        if self.take_way(vcx, cx) {
-            return vcx.notify();
-        }
-        match self.course.house_item(&vcx.read()) {
-            Some(house) => self.use_aimed(vcx, house),
-            None => self.screen.toast(vcx, t("plat.no_house_here").to_owned()),
-        }
-        vcx.notify();
-    }
-
-    /// Takes the way up or on when the character stands at one; returns whether it did.
-    fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> bool {
-        let b = self.player.body;
-        let part = self.course.part;
-        if b.stands_at_way(WAY_UP) {
-            match part.prev() {
+    /// Takes the way at `end`: up or back to the part before, or on.
+    fn take_way(&mut self, vcx: &mut ViewMut<'_>, end: LevelEnd, cx: &mut App) {
+        match end {
+            LevelEnd::Start => match self.course.part.prev() {
                 Some(prev) => self.show_part(vcx, prev, LevelEnd::End),
                 None => self.act(vcx, Act::Parent, cx),
+            },
+            LevelEnd::End => {
+                let on = stage!(self).way_on(&vcx.read());
+                match on {
+                    WayOn::Part(next) => self.show_part(vcx, next, LevelEnd::Start),
+                    WayOn::Folder(next) => self.go(vcx, Then::Enter(next)),
+                    WayOn::Start => {
+                        let start = self.course.level.way(LevelEnd::Start, self.player.body.y());
+                        self.player.body.place_on(&self.course.level, start);
+                        self.camera.cam = None;
+                    }
+                }
             }
-            return true;
         }
-        if b.stands_at_way(self.course.level.way_on()) {
-            if let Some(next) = part.next(vcx.core.shown().view().len()) {
-                self.show_part(vcx, next, LevelEnd::Start);
-            } else if let Some(next) = self.watch.next_folder() {
-                self.go(vcx, Then::Enter(next));
-            } else {
-                self.screen.toast(vcx, t("plat.end_of_level").to_owned());
-            }
-            return true;
-        }
-        false
     }
 
-    /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
+    /// Enters folder `item`, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
     pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx) {
         if let Some(n) = self.exhibits.gathered(&vcx.read(), item).map(|stack| stack.len()) {
@@ -338,15 +331,15 @@ impl Plat {
         let name = vcx.display_name(item).to_owned();
         let exhibit = stage!(self).exhibit(&vcx.read(), item);
         match (exhibit, place) {
-            (Exhibit::House(HouseKind::Gate), _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
-            (Exhibit::House(HouseKind::Loop), Some(place)) => {
+            (Exhibit::Folder(OpeningKind::Gate), _) => self.screen.toast(vcx, tf!("plat.locked_gate", name)),
+            (Exhibit::Folder(OpeningKind::Loop), Some(place)) => {
                 self.screen.toast(vcx, tf!("plat.loop_portal", name));
                 self.go(vcx, Then::Enter(place));
             }
-            (Exhibit::House(HouseKind::Door | HouseKind::Portal), Some(place)) => {
+            (Exhibit::Folder(OpeningKind::Pipe | OpeningKind::Portal), Some(place)) => {
                 self.go(vcx, Then::Enter(place));
             }
-            (Exhibit::House(HouseKind::Loop | HouseKind::Door | HouseKind::Portal), None) => {}
+            (Exhibit::Folder(OpeningKind::Loop | OpeningKind::Pipe | OpeningKind::Portal), None) => {}
             // An archive is looked into like a folder (a file on a server is no place).
             (Exhibit::File(_) | Exhibit::Problem(_), Some(place @ Place::Archive(_))) => {
                 self.go(vcx, Then::Enter(place));
@@ -382,14 +375,14 @@ impl Plat {
         self.screen.toast(vcx, tn!("plat.picked_up", taken, taken));
     }
 
-    /// Empties the backpack into the house in front (its subfolder), else into the shown folder: copies its files,
+    /// Empties the backpack into the folder stood at, else into the shown folder: copies its files,
     /// or moves them.
     fn drop(&mut self, vcx: &mut ViewMut<'_>, mode: TransferMode, cx: &mut App) {
-        let house = {
+        let folder = {
             let r = vcx.read();
-            self.course.house_item(&r).map(|h| (h, stage!(self).house_kind(&r, h)))
+            self.course.folder_item(&r).map(|i| (i, stage!(self).opening_kind(&r, i)))
         };
-        match self.pack.drop(vcx, house, mode) {
+        match self.pack.drop(vcx, folder, mode) {
             Ok(dropped) => {
                 self.player.pose(PoseKind::Interact);
                 self.screen.toast_undoable(vcx, &dropped, cx);

@@ -1,8 +1,8 @@
-//! The zones of a level: which group a file belongs to, each group a stretch of the level with its own ground and
-//! background and a banner with its name on the back wall. While the list is grouped ("Group by") the zones are its groups; otherwise
+//! The zones of a level: which group a file belongs to, each group with platforms of its
+//! own, their tint and a sign with its name. While the list is grouped ("Group by") the zones are its groups; otherwise
 //! they follow the tab's sort key: sorted by name the first letters, by a date the years, by type the extensions, by
-//! size the size classes of "Group by" (Tiny up to 16 KB, Small up to 1 MB, …); folders form a group of their own
-//! wherever the sort puts them together.
+//! size the size classes of "Group by" (Tiny up to 16 KB, Small up to 1 MB, …); by type and size
+//! folders form a group of their own.
 
 use chrono::TimeZone;
 use filemar_core::settings::ColumnId;
@@ -10,7 +10,7 @@ use filemar_fs::listing::{DateKind, ExtId, GroupHead, GroupLabel, ItemIx, Listin
 use filemar_fs::time::Timestamp;
 use filemar_view::columns;
 
-/// What a zone is named after, as its banner says.
+/// What a zone is named after, as its sign says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ZoneName {
     /// No groups (sorted by tags or a comparison, and not grouped).
@@ -32,6 +32,23 @@ pub(crate) enum ZoneName {
     Size(SizeGroup),
     /// A group of "Group by", by its head's label.
     Group(GroupLabel),
+}
+
+impl ZoneName {
+    /// Whether the level shows the name: folders lie among themselves in their tunnels, so theirs says nothing.
+    pub(super) fn has_sign(self) -> bool {
+        match self {
+            ZoneName::None | ZoneName::Folders => false,
+            ZoneName::Letter(_)
+            | ZoneName::Digits
+            | ZoneName::Symbols
+            | ZoneName::Year(_)
+            | ZoneName::NoDate
+            | ZoneName::Ext(_)
+            | ZoneName::Size(_)
+            | ZoneName::Group(_) => true,
+        }
+    }
 }
 
 /// The first and the last year told apart.
@@ -114,7 +131,6 @@ impl Zoning {
                 0 => ZoneName::None,
                 k => ZoneName::Group(starts[k - 1].1),
             },
-            Rule::Names if it.is_dir() => ZoneName::Folders,
             Rule::Names => match l.name(i).chars().next() {
                 Some(c) if c.is_alphabetic() => ZoneName::Letter(c.to_uppercase().next().unwrap_or(c)),
                 Some(c) if c.is_ascii_digit() => ZoneName::Digits,

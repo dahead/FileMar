@@ -1,21 +1,28 @@
 //! The world's art, all of it made here or in `pixels`: the folder themes in five families (outdoor: meadow, dusk,
 //! snow, desert, forest, night; a gallery, a stage, a warehouse, a circuit board in three colorings each), each with
-//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), terrace stone
-//! and the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent
-//! and the way on; and the character's frames (the subfolders' houses are drawn in `houses`, the file objects in
-//! `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
+//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), the platforms' stone
+//! and the ground's surface, its fill and the tunnels' brick walls drawn by small procedures; the pipes of the way up to
+//! the parent and the way on; and the character's frames (the subfolders' openings are drawn in `openings`, the file
+//! objects in `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
-use crate::model::{Family, Ground, ThemeId};
+use crate::model::{Family, Ground, STOREY_H, TILE_PX, ThemeId};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use std::sync::OnceLock;
 
 /// The color a critter's body gets from its problem (replaced when drawing).
 pub(super) const CRITTER_KEY: u32 = 0xFF00FF02;
-/// Door textures: width and height (pixels), and the arch's radius.
-pub(super) const DOOR_W: usize = 32;
-pub(super) const DOOR_H: usize = 40;
-const ARCH: f32 = 16.0;
+/// The ways' pipes: width and height, and the height of the rim at the top (pixels).
+pub(super) const WAY_W: usize = 28;
+pub(super) const WAY_H: usize = 34;
+const WAY_RIM: usize = 9;
+/// The colors of the pipe up and of the one on.
+const PIPE_UP: u32 = 0xFF3FAE4E;
+const PIPE_ON: u32 = 0xFF3F86D9;
+/// The tunnels' wall: how long its pattern is before it repeats, and a brick's size (pixels).
+pub(super) const WALL_W: usize = 128;
+const BRICK_W: usize = 16;
+const BRICK_H: usize = 8;
 
 /// A folder theme's colors.
 #[derive(Clone, Copy)]
@@ -28,7 +35,7 @@ pub(super) struct Theme {
     /// The far and the near background silhouettes.
     pub(crate) far: u32,
     pub(crate) near: u32,
-    /// The ground's surface, its fill and the houses' terrace stone.
+    /// The ground's surface, its fill and the platforms' stone.
     pub(crate) top: u32,
     pub(crate) fill: u32,
     pub(crate) stone: u32,
@@ -134,6 +141,8 @@ pub(super) struct Tiles {
     /// The ground's top row and the ground below it.
     pub(crate) top: Tex,
     pub(crate) fill: Tex,
+    /// The wall behind a tunnel, one storey high.
+    pub(crate) wall: Tex,
 }
 
 /// A theme's tiles on the surface and as a cave.
@@ -300,36 +309,42 @@ fn tiles(t: &Theme, seed: u32) -> Tiles {
         let base = if stone { mix(t.fill, 0xFF9A9AA0, 0.35) } else { t.fill };
         scale(base, 0.8 + noise(x / 2, y / 2, seed + 4) * 0.3)
     });
-    Tiles { top, fill }
+    let wall = tex(WALL_W, (STOREY_H * TILE_PX as f32) as usize, |x, y| {
+        let course = y / BRICK_H;
+        let along = x + (course % 2) * BRICK_W / 2;
+        let joint = y.is_multiple_of(BRICK_H) || along.is_multiple_of(BRICK_W);
+        let brick = noise((along / BRICK_W) % (WALL_W / BRICK_W), course, seed + 5) * 0.1;
+        scale(t.fill, if joint { 0.3 } else { 0.46 } + brick)
+    });
+    Tiles { top, fill, wall }
 }
 
-/// An arched door texture: `inside(x, y)` paints the opening, `frame` its border (outside the arch: see-through).
-fn arched(frame: u32, inside: impl Fn(usize, usize) -> u32) -> Tex {
-    tex(DOOR_W, DOOR_H, |x, y| {
-        let (cx, cy) = (DOOR_W as f32 / 2.0 - 0.5, ARCH);
-        let d = if (y as f32) < cy { ((x as f32 - cx).powi(2) + (cy - y as f32).powi(2)).sqrt() } else { 0.0 };
-        if d > ARCH {
+/// A pipe of color `color` standing on the floor, its wider rim at the top, lit from the left.
+fn pipe(color: u32) -> Tex {
+    let inset = 3;
+    tex(WAY_W, WAY_H, |x, y| {
+        let rim = y < WAY_RIM;
+        let (x0, x1) = if rim { (0, WAY_W) } else { (inset, WAY_W - inset) };
+        if !(x0..x1).contains(&x) {
             return 0;
         }
-        let edge = d > ARCH - 2.5 || !(2..DOOR_W - 2).contains(&x);
-        if edge { scale(frame, 0.85 + noise(x / 2, y / 2, 31) * 0.3) } else { inside(x, y) }
+        if x == x0 || x == x1 - 1 || y == 0 || y + 1 == WAY_RIM {
+            return 0xFF1B1E24;
+        }
+        let across = (x - x0) as f32 / (x1 - x0) as f32;
+        let light = match across {
+            k if k < 0.12 => 0.75,
+            k if k < 0.3 => 1.35,
+            k if k < 0.38 => 1.6,
+            k if k < 0.62 => 1.0,
+            k if k < 0.85 => 0.78,
+            _ => 0.55,
+        };
+        scale(color, if y == 1 { light * 1.2 } else { light })
     })
 }
 
 fn build() -> Art {
-    let way_up = arched(0xFF6A6A70, |x, y| {
-        // Stairs climbing to the left, lit from above.
-        let step = 12 + (x / 4) * 3;
-        if y >= step {
-            return if y == step { 0xFFB0B0B8 } else { scale(0xFF7A7A82, 0.85 + noise(x, y, 23) * 0.2) };
-        }
-        mix(0xFF4A5A4A, 0xFF101414, (y as f32 / DOOR_H as f32).min(1.0))
-    });
-    let way_on = arched(0xFF4A5A70, |x, y| {
-        let (dx, dy) = (x as f32 - 15.5, y as f32 - 26.0);
-        let k = ((dx * dx + dy * dy).sqrt() / 18.0).min(1.0);
-        mix(0xFFB8D8FF, 0xFF0E1420, k)
-    });
     // Every theme's tiles have a pattern of their own: the seed counts the themes over all families.
     let mut made = 0;
     let mut family_tiles = |family: Family| -> Vec<GroundTiles> {
@@ -362,7 +377,7 @@ fn build() -> Art {
         },
         pack: letters(&PACK, 5),
         critter: letters(&CRITTER, 16),
-        way_up,
-        way_on,
+        way_up: pipe(PIPE_UP),
+        way_on: pipe(PIPE_ON),
     }
 }

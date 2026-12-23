@@ -910,9 +910,6 @@ msgstr "Pin shelf"
 msgid "cmd.plat_backpack"
 msgstr "Backpack"
 
-msgid "cmd.plat_bells"
-msgstr "Bells over the files"
-
 msgid "cmd.plat_cleanup"
 msgstr "Problem files as critters"
 
@@ -945,6 +942,9 @@ msgstr "Throw into the trash"
 
 msgid "cmd.plat_travel"
 msgstr "Fast travel …"
+
+msgid "cmd.plat_turn"
+msgstr "Fill the level from its far end"
 
 msgid "cmd.platformer"
 msgstr "2D platformer"
@@ -4046,12 +4046,6 @@ msgid_plural "plat.backpack_title"
 msgstr[0] "Backpack: {} file"
 msgstr[1] "Backpack: {} files"
 
-msgid "plat.bells_hidden"
-msgstr "Bells hidden"
-
-msgid "plat.bells_shown"
-msgstr "Bells shown: a jump straight up tags the file"
-
 msgid "plat.cannot_drop_here"
 msgstr "Files cannot be unpacked here"
 
@@ -4093,12 +4087,6 @@ msgstr[1] "Moving {} files here"
 msgid "plat.empty_level"
 msgstr "This folder is empty – nothing to find here"
 
-msgid "plat.end_of_level"
-msgstr "This is the end of the folder"
-
-msgid "plat.enter_with"
-msgstr "{} enters “{}”"
-
 msgid "plat.fanned_out"
 msgid_plural "plat.fanned_out"
 msgstr[0] "{} file fanned out: walk away to stack it again"
@@ -4110,11 +4098,17 @@ msgstr "Fast travel"
 msgid "plat.file_hint"
 msgstr "{} open · {} tag · {} pick up"
 
-msgid "plat.file_hint_bells"
-msgstr "{} open · jump straight up or {} tag · {} pick up"
+msgid "plat.folder_hint"
+msgstr "{} enter · {} tag · {} pick up"
+
+msgid "plat.folder_hint_drop"
+msgstr "{} enter · {} drop the backpack in here (Shift: move) · {} tag"
 
 msgid "plat.free"
 msgstr "{} free"
+
+msgid "plat.from_ground"
+msgstr "Filled from the ground: files upwards, folders downwards"
 
 msgid "plat.gate_hint"
 msgstr "Locked: no access to this folder"
@@ -4126,7 +4120,7 @@ msgid "plat.help_ctrl_click_keys"
 msgstr "Ctrl+click"
 
 msgid "plat.help_dash"
-msgstr "Run to the previous or next file"
+msgstr "Go to the previous or next item"
 
 msgid "plat.help_shift"
 msgstr "Run faster · when dropping: move instead of copy"
@@ -4144,40 +4138,28 @@ msgid "plat.high_contrast_help"
 msgstr "Names, bars and messages in white on solid black"
 
 msgid "plat.hint_act"
-msgstr "{} open · ↑ enter · {} tag · {} pick up · {} drop"
+msgstr "{} open or enter · {} tag · {} pick up · {} drop"
 
 msgid "plat.hint_click"
-msgstr "Click an item to run there, double-click opens it · typing a name warps there"
+msgstr "Click an item to go there, double-click opens it · typing a name warps there"
 
 msgid "plat.hint_more"
 msgstr "{} world map · {} warp to · {} overview · {} back to the classic view · {} all keys"
 
 msgid "plat.hint_move"
-msgstr "← → or {} {} run (Shift: faster) · {} jump"
-
-msgid "plat.house_behind"
-msgstr "{} enter “{}”"
-
-msgid "plat.house_hint"
-msgstr "{} enter · {} tag · {} pick up"
-
-msgid "plat.house_hint_drop"
-msgstr "{} enter · {} drop the backpack in here (Shift: move) · {} tag"
+msgstr "← → or {} {} run (Shift: faster) · {} jump up · ↓ or {} drop down"
 
 msgid "plat.key_backpack"
 msgstr "Backpack"
 
-msgid "plat.key_bells"
-msgstr "Show or hide the bells"
-
 msgid "plat.key_discard"
 msgstr "Throw into the trash"
 
-msgid "plat.key_drop"
-msgstr "Drop into the house in front"
+msgid "plat.key_down"
+msgstr "Drop down a storey"
 
-msgid "plat.key_enter"
-msgstr "Enter the house in front"
+msgid "plat.key_drop"
+msgstr "Drop into the folder you stand at"
 
 msgid "plat.key_find"
 msgstr "Warp to item"
@@ -4186,7 +4168,7 @@ msgid "plat.key_help"
 msgstr "Show every key"
 
 msgid "plat.key_interact"
-msgstr "Open the file"
+msgstr "Open the file, enter the folder or take the way"
 
 msgid "plat.key_jump"
 msgstr "Jump"
@@ -4218,11 +4200,14 @@ msgstr "Tag (select)"
 msgid "plat.key_travel"
 msgstr "Fast travel"
 
+msgid "plat.key_turn"
+msgstr "Turn the filling order around"
+
 msgid "plat.keys"
 msgstr "Platformer keys"
 
 msgid "plat.keys_help"
-msgstr "The arrow keys always move as well (Up enters the house in front) and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
+msgstr "The arrow keys always move as well (Down drops through the floor), Enter uses what you stand at and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
 
 msgid "plat.keys_title"
 msgstr "Keys"
@@ -4244,9 +4229,6 @@ msgstr "“{}” leads back to a folder above this one"
 
 msgid "plat.map_keys"
 msgstr "← → ↑ ↓ choose a folder · Enter or {} travel there · Esc or {} close"
-
-msgid "plat.no_house_here"
-msgstr "No house here to enter"
 
 msgid "plat.no_matches"
 msgstr "No matches"
@@ -4307,15 +4289,6 @@ msgstr "No date"
 msgid "plat.sign_no_extension"
 msgstr "No extension"
 
-msgid "plat.size_below"
-msgstr "< {}"
-
-msgid "plat.size_from"
-msgstr "≥ {}"
-
-msgid "plat.size_legend"
-msgstr "Size meter"
-
 msgid "plat.stack_detail"
 msgid_plural "plat.stack_detail"
 msgstr[0] "Stack of {} related file  ·  {} together"
@@ -4335,6 +4308,9 @@ msgid_plural "plat.thrown_away"
 msgstr[0] "Moving {} item to the trash"
 msgstr[1] "Moving {} items to the trash"
 
+msgid "plat.to_start"
+msgstr "Back to the start"
+
 msgid "plat.too_large_for_trash"
 msgstr "Too large for the trash, so nothing is thrown away: delete these in the classic view"
 
@@ -4343,6 +4319,9 @@ msgstr "This is the top level – there is no way further up"
 
 msgid "plat.top_level_short"
 msgstr "Top level"
+
+msgid "plat.towards_ground"
+msgstr "Filled from the far end towards the ground"
 
 msgid "plat.trash_ask"
 msgid_plural "plat.trash_ask"
@@ -4376,7 +4355,7 @@ msgid "plat.warp_to"
 msgstr "Warp to item"
 
 msgid "plat.way_hint"
-msgstr "{} or ↑ to go"
+msgstr "{} to go"
 
 msgid "plat.world_map"
 msgstr "World map"

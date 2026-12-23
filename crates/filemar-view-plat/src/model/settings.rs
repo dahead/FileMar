@@ -1,6 +1,6 @@
 //! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front),
-//! Enter opens the file stood at unless an action is bound to it, and Shift always runs.
+//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Down drops through
+//! the floor), Enter uses what the character stands at unless an action is bound to it, and Shift always runs.
 
 use filemar_core::keys::Key;
 use filemar_view::explore::keys::{ExploreAction, KeyBindings};
@@ -24,12 +24,8 @@ impl Default for PlatSettings {
 }
 
 /// How large the world's pixels are: the height of the image the level is drawn into (the screen shows it at a
-/// whole multiple, so it may come out a little taller). The largest pixels still fit the level's vertical budget,
-/// in tiles above the ground: a file (1.5), the bell over it (its bottom 5 and its top 5.75 tiles up), the
-/// character's highest reach (5.3), the houses on their terrace 1.5 tiles up (up to 8.5 tall, so 10 tiles) and a
-/// banner over the tallest roof: 165 pixels, and one tile of ground below. With the bars over and under the level
-/// (54 window pixels) it needs 208 image lines where the image is shown at twice its size and fewer where it is
-/// shown larger; 180 lines did not fit, so the largest pixels are 216 lines.
+/// whole multiple, so it may come out a little taller). A level has as many storeys as fit that height, at least
+/// three; where even those do not fit, the camera follows the character up and down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum PlatPixels {
     Large,
@@ -54,17 +50,18 @@ pub(crate) enum Action {
     Left,
     Right,
     Jump,
-    /// Opens the file the character stands at (an archive: looks into it), takes the way up or on.
+    /// Drops through the floor to the one below.
+    Down,
+    /// Uses what the character stands at: opens a file (an archive: looks into it), enters a folder, takes the way
+    /// up or on.
     Interact,
-    /// Enters the house (subfolder) the character stands in front of, takes the way up or on.
-    Enter,
     /// Toggles the item in the selection.
     Tag,
-    /// Shows or hides the bells over the files.
-    Bells,
+    /// Turns around which way the items fill the storeys.
+    Turn,
     /// Puts the item into the backpack, or (at no item) empties the backpack here: copy, with Shift move.
     PickUp,
-    /// Empties the backpack into the house in front (else into the shown folder): copy, with Shift move.
+    /// Empties the backpack into the folder stood at (else into the shown folder): copy, with Shift move.
     Drop,
     /// Throws the backpack's files (else the selection or the item stood at) into the system trash.
     Discard,
@@ -90,10 +87,10 @@ impl ExploreAction for Action {
         Action::Left,
         Action::Right,
         Action::Jump,
+        Action::Down,
         Action::Interact,
-        Action::Enter,
         Action::Tag,
-        Action::Bells,
+        Action::Turn,
         Action::PickUp,
         Action::Drop,
         Action::Discard,
@@ -112,10 +109,10 @@ impl ExploreAction for Action {
             Action::Left => "left",
             Action::Right => "right",
             Action::Jump => "jump",
+            Action::Down => "down",
             Action::Interact => "interact",
-            Action::Enter => "enter",
             Action::Tag => "tag",
-            Action::Bells => "bells",
+            Action::Turn => "turn",
             Action::PickUp => "pick_up",
             Action::Drop => "drop",
             Action::Discard => "discard",
@@ -135,10 +132,10 @@ impl ExploreAction for Action {
             Action::Left => Key::A,
             Action::Right => Key::D,
             Action::Jump => Key::Space,
+            Action::Down => Key::S,
             Action::Interact => Key::E,
-            Action::Enter => Key::W,
             Action::Tag => Key::F,
-            Action::Bells => Key::R,
+            Action::Turn => Key::V,
             Action::PickUp => Key::Q,
             Action::Drop => Key::G,
             Action::Discard => Key::X,
@@ -154,15 +151,15 @@ impl ExploreAction for Action {
     }
 
     fn held(self) -> bool {
-        matches!(self, Action::Left | Action::Right | Action::Jump)
+        matches!(self, Action::Left | Action::Right | Action::Jump | Action::Down)
     }
 
-    /// The arrow keys move, Up enters the house in front, Enter opens the file stood at like Interact.
+    /// The arrow keys move, Down drops through the floor, Enter uses what the character stands at like Interact.
     fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowLeft => Some(Action::Left),
             Key::ArrowRight => Some(Action::Right),
-            Key::ArrowUp => Some(Action::Enter),
+            Key::ArrowDown => Some(Action::Down),
             Key::Enter => Some(Action::Interact),
             _ => None,
         }

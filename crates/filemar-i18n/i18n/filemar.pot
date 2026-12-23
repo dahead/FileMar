@@ -910,9 +910,6 @@ msgstr ""
 msgid "cmd.plat_backpack"
 msgstr ""
 
-msgid "cmd.plat_bells"
-msgstr ""
-
 msgid "cmd.plat_cleanup"
 msgstr ""
 
@@ -944,6 +941,9 @@ msgid "cmd.plat_throw_away"
 msgstr ""
 
 msgid "cmd.plat_travel"
+msgstr ""
+
+msgid "cmd.plat_turn"
 msgstr ""
 
 msgid "cmd.platformer"
@@ -4046,12 +4046,6 @@ msgid_plural "plat.backpack_title"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "plat.bells_hidden"
-msgstr ""
-
-msgid "plat.bells_shown"
-msgstr ""
-
 msgid "plat.cannot_drop_here"
 msgstr ""
 
@@ -4093,12 +4087,6 @@ msgstr[1] ""
 msgid "plat.empty_level"
 msgstr ""
 
-msgid "plat.end_of_level"
-msgstr ""
-
-msgid "plat.enter_with"
-msgstr ""
-
 msgid "plat.fanned_out"
 msgid_plural "plat.fanned_out"
 msgstr[0] ""
@@ -4110,10 +4098,16 @@ msgstr ""
 msgid "plat.file_hint"
 msgstr ""
 
-msgid "plat.file_hint_bells"
+msgid "plat.folder_hint"
+msgstr ""
+
+msgid "plat.folder_hint_drop"
 msgstr ""
 
 msgid "plat.free"
+msgstr ""
+
+msgid "plat.from_ground"
 msgstr ""
 
 msgid "plat.gate_hint"
@@ -4155,28 +4149,16 @@ msgstr ""
 msgid "plat.hint_move"
 msgstr ""
 
-msgid "plat.house_behind"
-msgstr ""
-
-msgid "plat.house_hint"
-msgstr ""
-
-msgid "plat.house_hint_drop"
-msgstr ""
-
 msgid "plat.key_backpack"
-msgstr ""
-
-msgid "plat.key_bells"
 msgstr ""
 
 msgid "plat.key_discard"
 msgstr ""
 
-msgid "plat.key_drop"
+msgid "plat.key_down"
 msgstr ""
 
-msgid "plat.key_enter"
+msgid "plat.key_drop"
 msgstr ""
 
 msgid "plat.key_find"
@@ -4218,6 +4200,9 @@ msgstr ""
 msgid "plat.key_travel"
 msgstr ""
 
+msgid "plat.key_turn"
+msgstr ""
+
 msgid "plat.keys"
 msgstr ""
 
@@ -4243,9 +4228,6 @@ msgid "plat.loop_portal"
 msgstr ""
 
 msgid "plat.map_keys"
-msgstr ""
-
-msgid "plat.no_house_here"
 msgstr ""
 
 msgid "plat.no_matches"
@@ -4307,15 +4289,6 @@ msgstr ""
 msgid "plat.sign_no_extension"
 msgstr ""
 
-msgid "plat.size_below"
-msgstr ""
-
-msgid "plat.size_from"
-msgstr ""
-
-msgid "plat.size_legend"
-msgstr ""
-
 msgid "plat.stack_detail"
 msgid_plural "plat.stack_detail"
 msgstr[0] ""
@@ -4335,6 +4308,9 @@ msgid_plural "plat.thrown_away"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "plat.to_start"
+msgstr ""
+
 msgid "plat.too_large_for_trash"
 msgstr ""
 
@@ -4342,6 +4318,9 @@ msgid "plat.top_level"
 msgstr ""
 
 msgid "plat.top_level_short"
+msgstr ""
+
+msgid "plat.towards_ground"
 msgstr ""
 
 msgid "plat.trash_ask"

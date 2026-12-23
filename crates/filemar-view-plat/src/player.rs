@@ -3,7 +3,7 @@
 
 use super::auto;
 use super::prefs::Prefs;
-use crate::model::{Action, Body, Facing, Input, Level, Spot, TILE_PX};
+use crate::model::{Action, Body, Facing, Input, Spot};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
@@ -53,7 +53,7 @@ impl Brush {
 }
 
 /// The character picked up with the mouse: where the pointer holds it (window coordinates). It hangs there until the
-/// button goes up and is put down on the floor below that spot.
+/// button goes up and is put down on the floor below that spot, a platform or the ground.
 pub(crate) struct Lifted {
     pub(crate) at: V2,
 }
@@ -123,6 +123,7 @@ impl PlayerControl {
             run: self.run,
             jump_held: held.contains(Action::Jump),
             jump_pressed: pressed.contains(Action::Jump),
+            drop: pressed.contains(Action::Down),
         }
     }
 
@@ -140,24 +141,6 @@ impl PlayerControl {
     pub(crate) fn run_to(&mut self, spot: Spot, item: Option<NamedRef>, arrival: auto::Arrival) {
         self.auto = Some(auto::Goal { spot, item, arrival, started: filemar_ui_base::anim::now() });
         self.last = None;
-    }
-
-    /// Puts the character at `spot` after the level was rebuilt (`None`: where it is), inside the level; the camera
-    /// `cam` moves along.
-    pub(crate) fn keep_place(&mut self, level: &Level, spot: Option<Spot>, cam: &mut Option<V2>) {
-        let old = self.body.spot();
-        let spot = spot.unwrap_or(old);
-        let x = spot.x.clamp(1.0, (level.width - 1.0).max(1.0));
-        if self.body.grounded() {
-            self.body.place_on(level, Spot { x, ..spot });
-        } else {
-            self.body.set_x(x);
-        }
-        if let Some(cam) = cam {
-            let new = self.body.spot();
-            cam.x += (new.x - old.x) * TILE_PX as f32;
-            cam.y += (new.y - old.y) * TILE_PX as f32;
-        }
     }
 
     /// Whether letters typed now continue type-ahead.

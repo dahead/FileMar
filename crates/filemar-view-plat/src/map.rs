@@ -4,7 +4,7 @@
 //! accent color; a click travels there. The arrow keys choose a folder (the shown one at first; ← → its neighbors on
 //! the same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
 //! travels there. The overview shows the whole part at a glance: every item as a mark in its
-//! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged
+//! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), folders as rings, tagged
 //! ones ringed, the zones' names in between, the character's place marked; a click warps there.
 
 use super::act::Act;
@@ -297,7 +297,7 @@ impl PlatHud {
         let l = &stage.course.level;
         let files = l.objects.iter().map(|o| Mark { pos: o.pos, item: o.item, hidden: o.hidden });
         let mut marks: Vec<Mark> = files.collect();
-        marks.extend(l.houses.iter().map(|h| Mark { pos: h.pos, item: h.item, hidden: h.hidden }));
+        marks.extend(l.openings.iter().map(|o| Mark { pos: o.pos, item: o.item, hidden: o.hidden }));
         marks.sort_unstable_by_key(|m| m.pos);
         let n = marks.len();
         let parts = super::parts(vcx);
@@ -346,9 +346,8 @@ impl PlatHud {
                 Exhibit::Problem(problem) => {
                     pt.circle_filled(c, cell * 0.3, Rgba { a: alpha, ..gpui::rgb(problem.color() & 0xFF_FFFF) })
                 }
-                Exhibit::House(_) => {
-                    let house = Rect::from_center_size(c, v2(cell * 0.7, cell * 0.95));
-                    pt.rect(house, 1.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
+                Exhibit::Folder(_) => {
+                    pt.circle_stroke(c, cell * 0.36, 3.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
                 }
             }
             rows.push((Rect::from_center_size(c, v2(cell, cell)), PanelHit::Own(OwnHit::Item(item))));

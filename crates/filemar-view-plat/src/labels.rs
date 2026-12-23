@@ -1,12 +1,13 @@
-//! The crisp text over the level, at the screen's own resolution: the signs of the ways at both ends, the stacks'
-//! counts, and notes for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any
-//! background. Names show only at the target (the info bubble) and under the pointer (the
+//! The crisp text over the level, at the screen's own resolution: the signs of the ways at both ends, the
+//! folders' names over their openings, the stacks' counts, and notes for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any
+//! background. Files' names show only at the target (its plate) and under the pointer (the
 //! tooltip), so the level stays calm.
 
 use super::Stage;
 use super::prefs::Prefs;
-use crate::model::{TILE_PX, WAY_UP};
+use crate::model::{Direction, OPENING_W, PartIx, Spot, TILE_PX, WAY_UP};
 use crate::theme as tp;
+use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -16,9 +17,8 @@ use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
 use filemar_view::view_cx::ViewRead;
 
 const T: f32 = TILE_PX as f32;
-/// The arrows of the ways: up to the parent folder (also the Up key, which always enters), back to the part before
-/// and on to what comes next.
-pub(super) const ARROW_UP: &str = "↑";
+/// The arrows of the ways: up to the parent folder, back to the part before and on to what comes next.
+const ARROW_UP: &str = "↑";
 const ARROW_BACK: &str = "←";
 const ARROW_ON: &str = "→";
 
@@ -28,21 +28,64 @@ pub(super) fn parent_name(vcx: &ViewRead<'_>) -> String {
     vcx.core.parent(true).map(|p| p.label(&[]).into_owned()).unwrap_or_default()
 }
 
-impl Stage<'_> {
-    /// What the way on at the right end leads to (`None`: nowhere).
-    pub(super) fn way_on_text(&self, vcx: &ViewRead<'_>) -> Option<String> {
-        if let Some(next) = self.course.part.next(vcx.core.shown().view().len()) {
-            return Some(tf!("plat.part_of", next.number(), super::parts(vcx)));
+/// What the way on at the right end leads to: always somewhere.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum WayOn {
+    /// The next part of this folder.
+    Part(PartIx),
+    /// The next folder beside this one.
+    Folder(Place),
+    /// Back to the level's start.
+    Start,
+}
+
+impl WayOn {
+    /// What its sign says.
+    pub(super) fn name(&self, vcx: &ViewRead<'_>) -> String {
+        match self {
+            WayOn::Part(next) => tf!("plat.part_of", next.number(), super::parts(vcx)),
+            WayOn::Folder(place) => place.label(&[]).into_owned(),
+            WayOn::Start => t("plat.to_start").to_owned(),
         }
-        self.watch.next_folder().map(|p| p.label(&[]).into_owned())
     }
 
-    /// The ways' signs, the stacks' counts and the level's note.
+    /// What the plate over it says once the character stands there.
+    pub(super) fn title(&self, vcx: &ViewRead<'_>) -> String {
+        match self {
+            WayOn::Part(_) | WayOn::Folder(_) => tf!("plat.on_to", self.name(vcx)),
+            WayOn::Start => self.name(vcx),
+        }
+    }
+}
+
+/// The message after the order's direction was turned to `direction`.
+pub(super) fn direction_text(direction: Direction) -> &'static str {
+    match direction {
+        Direction::FromGround => t("plat.from_ground"),
+        Direction::TowardsGround => t("plat.towards_ground"),
+    }
+}
+
+impl Stage<'_> {
+    /// What the way on at the right end leads to.
+    pub(super) fn way_on(&self, vcx: &ViewRead<'_>) -> WayOn {
+        match (self.course.part.next(vcx.core.shown().view().len()), self.watch.next_folder()) {
+            (Some(next), _) => WayOn::Part(next),
+            (None, Some(folder)) => WayOn::Folder(folder),
+            (None, None) => WayOn::Start,
+        }
+    }
+
+    /// Whether something around `x`, up to `width` tiles wide, shows in the picture.
+    pub(super) fn in_view(&self, x: f32, width: f32) -> bool {
+        let (left, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
+        (x + width) * T >= left && (x - width) * T <= left + w
+    }
+
+    /// The ways' signs, the folders' names, the stacks' counts and the level's note.
     pub(super) fn paint_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
         let fill = self.prefs.plate.fill;
         let a = self.paint.area;
-        let (cam_x, w) = (self.camera.cam.map_or(0.0, |c| c.x), self.paint.canvas.w as f32);
-        let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
         let course = self.course;
         // The ways at both ends.
         let up = match course.part.prev() {
@@ -52,7 +95,7 @@ impl Stage<'_> {
                 if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
             }
         };
-        let at = self.screen_at(WAY_UP.x * T, WAY_UP.y * T - super::art::DOOR_H as f32 - 3.0);
+        let at = self.screen_at(WAY_UP.x * T, WAY_UP.y * T - super::art::WAY_H as f32 - 3.0);
         let arrow = if course.part.prev().is_some() { ARROW_BACK } else { ARROW_UP };
         paint_plate(
             pt,
@@ -62,24 +105,26 @@ impl Stage<'_> {
             PlateSide::Above,
             tp::LABEL_MAX,
         );
-        if let Some(on) = self.way_on_text(vcx) {
-            let way_on = course.level.way_on();
-            let at = self.screen_at(way_on.x * T, way_on.y * T - super::art::DOOR_H as f32 - 3.0);
-            paint_plate(
-                pt,
-                at,
-                &[PlateLine::new(&format!("{on} {ARROW_ON}"), Size::Body, tp::WAY_ON)],
-                fill,
-                PlateSide::Above,
-                tp::LABEL_MAX,
-            );
+        let (on, way_on) = (format!("{} {ARROW_ON}", self.way_on(vcx).name(vcx)), course.level.way_on());
+        let at = self.screen_at(way_on.x * T, way_on.y * T - super::art::WAY_H as f32 - 3.0);
+        let line = [PlateLine::new(&on, Size::Body, tp::WAY_ON)];
+        paint_plate(pt, at, &line, fill, PlateSide::Above, tp::LABEL_MAX);
+        // A folder's name always stands over its opening (the one stood at shows it on its own plate).
+        let room = OPENING_W * T * self.paint.px - 2.0 * tp::PLATE_PAD - 2.0;
+        for (target, o) in course.level.openings_by_target() {
+            let hidden = self.is_at(target) || self.flights.flies(vcx, o.item);
+            if room < tp::FOLDER_ROOM_MIN || hidden || !self.in_view(o.spot.x, OPENING_W) {
+                continue;
+            }
+            let at = self.screen_at(o.spot.x * T, o.spot.y * T - super::openings::TALL - 2.0);
+            let line = [PlateLine::new(vcx.display_name(o.item), Size::Small, self.prefs.plate.text)];
+            paint_plate(pt, at, &line, fill, PlateSide::Above, room);
         }
-        // Names show only at the target (in the info bubble) and under the pointer (its tooltip); a stack's count
-        // stands at its top left corner.
-        for o in course.level.objects.iter().filter(|o| o.count > 1 && visible(o.spot.x * T)) {
+        // A stack's count stands at its top left corner.
+        for o in course.level.objects.iter().filter(|o| o.count > 1 && self.in_view(o.spot.x, 1.0)) {
             let half = self.exhibit(vcx, o.item).height() / 2.0;
-            let corner = self.screen_at(o.spot.x * T - half, o.spot.y * T - 2.0 * half);
-            paint_badge(vcx, pt, corner, o.count);
+            let Spot { x, y } = self.flights.shown(vcx, o.item, o.spot);
+            paint_badge(vcx, pt, self.screen_at(x * T - half, y * T - 2.0 * half), o.count);
         }
         paint_note(vcx, pt, a, self.prefs);
     }

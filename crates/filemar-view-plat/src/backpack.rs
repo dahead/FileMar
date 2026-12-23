@@ -1,16 +1,16 @@
 //! The backpack: carried references to files (nothing is copied while they are carried), picked up where the
-//! character stands or from the selection, and dropped as an undoable copy (with Shift a move) into the house the
-//! character stands in front of without entering it, or into the shown folder when no house is there. Throwing the
+//! character stands or from the selection, and dropped as an undoable copy (with Shift a move) into the folder the
+//! character stands at without entering it, or into the shown folder when it stands at none. Throwing the
 //! carried files away is in [`super::trash`].
 
-use crate::model::HouseKind;
+use crate::model::OpeningKind;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
 use filemar_view::explore::carried::Carried;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 
-/// What emptying the backpack did: how many files went, into which house (its name; `None`: the shown folder), as
+/// What emptying the backpack did: how many files went, into which folder (its name; `None`: the shown folder), as
 /// a copy or a move. Worded by the HUD.
 pub(crate) struct Dropped {
     pub(crate) count: usize,
@@ -21,9 +21,9 @@ pub(crate) struct Dropped {
 /// Why the backpack was not emptied. Worded by the HUD.
 pub(crate) enum DropRefusal {
     Empty,
-    /// The shown folder (or the house's place) takes no files.
+    /// The shown folder (or the one stood at) takes no files.
     NotHere,
-    /// The house in front (its name) is a locked gate.
+    /// The folder stood at (its name) has a grate before it.
     Locked(String),
 }
 
@@ -45,12 +45,12 @@ impl Backpack {
         self.carried.take(vcx, items)
     }
 
-    /// Empties the backpack into `house` (the folder item in front and its kind), else into the shown folder:
+    /// Empties the backpack into `folder` (the one stood at and its kind of opening), else into the shown folder:
     /// copies its files, or moves them. Returns what was done, or why nothing was.
     pub(crate) fn drop(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        house: Option<(ItemIx, HouseKind)>,
+        folder: Option<(ItemIx, OpeningKind)>,
         mode: TransferMode,
     ) -> Result<Dropped, DropRefusal> {
         if self.carried.is_empty() {
@@ -59,7 +59,7 @@ impl Backpack {
         if !vcx.core.place_is(Place::takes_items) {
             return Err(DropRefusal::NotHere);
         }
-        let (target, into): (Option<Place>, Option<String>) = match house {
+        let (target, into): (Option<Place>, Option<String>) = match folder {
             Some((item, kind)) if !kind.takes_files() => {
                 return Err(DropRefusal::Locked(vcx.display_name(item).to_owned()));
             }

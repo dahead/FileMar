@@ -21,7 +21,7 @@ use gpui::App;
 pub(super) fn picture_area(exhibit: Exhibit) -> Option<SpriteArea> {
     match exhibit {
         Exhibit::File(class) => sprites().picture_area(class),
-        Exhibit::Problem(_) | Exhibit::House(_) => None,
+        Exhibit::Problem(_) | Exhibit::Folder(_) => None,
     }
 }
 
@@ -49,7 +49,7 @@ impl Exhibits {
         let mut more = false;
         with_icons(vcx.host(), cx, |icons, _| {
             let generation = vcx.core.icon_generation(icons);
-            // Paintings show thumbnails at one size, also where only houses are in view: thumbnails made ahead start
+            // Paintings show thumbnails at one size, also where only folders are in view: thumbnails made ahead start
             // there.
             icons.shows_thumbnails_at(tp::THUMB_PX, generation);
             if !wanted {

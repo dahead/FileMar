@@ -1,6 +1,6 @@
 //! The filter's matches in the level. While the filter has text the level keeps every item (the view marks the
 //! matches itself, as the FSN view does): when the text changes, the matches in the list are selected and the
-//! character warps to the first one; in the level a beam of light stands over every object and house with a match
+//! character warps to the first one; in the level a beam of light stands over every object and opening with a match
 //! (a stack has one when a file of it matches) and the rest fades. The matches are found once per text and level;
 //! a frame only asks.
 
@@ -11,7 +11,7 @@ use filemar_view::list_facts::FindQuery;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashSet;
 
-/// How the filter's search marks an object or a house.
+/// How the filter's search marks an object or an opening.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FindMark {
     /// No search: it looks as always.
@@ -35,7 +35,7 @@ impl FindMark {
 /// How opaque what does not match is drawn.
 const MISS_OPACITY: f32 = 0.35;
 
-/// The filter's matches: in the level (the front items of objects and the folders of houses) and their number among
+/// The filter's matches: in the level (the front items of objects and the folders of openings) and their number among
 /// the shown items, with the text and the level they were found for.
 #[derive(Default)]
 pub(crate) struct Finds {
@@ -74,8 +74,8 @@ impl Finds {
                 .iter()
                 .map(|o| o.item)
                 .filter(|&front| exhibits.members(&r, front).iter().any(|&m| matches(listing.lower(m))));
-            let houses = level.houses.iter().map(|h| h.item).filter(|&i| matches(listing.lower(i)));
-            self.in_level.extend(objects.chain(houses));
+            let folders = level.openings.iter().map(|o| o.item).filter(|&i| matches(listing.lower(i)));
+            self.in_level.extend(objects.chain(folders));
             shown
         };
         self.count = shown.len();
@@ -87,7 +87,7 @@ impl Finds {
         first
     }
 
-    /// How the search marks the object or house of `item`.
+    /// How the search marks the object or opening of `item`.
     pub(crate) fn mark(&self, item: ItemIx) -> FindMark {
         match (&self.sought, self.in_level.contains(&item)) {
             (None, _) => FindMark::Plain,

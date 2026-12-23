@@ -7,7 +7,7 @@ use super::view_cx::ViewRead;
 use filemar_fs::control::Control;
 use filemar_fs::listing::{DirReader, ItemIx};
 use filemar_fs::path::LocalPath;
-use filemar_fs::tree::{Limits, Node, NodeId, Tree, scan};
+use filemar_fs::tree::{FileClass, Limits, Node, NodeId, NodeKind, Tree, scan};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -18,6 +18,8 @@ pub struct CountRequest {
     folders: Vec<OsString>,
     reader: Arc<dyn DirReader>,
     show_hidden: bool,
+    /// How many of each folder's files are read by kind as well.
+    files: u32,
 }
 
 impl CountRequest {
@@ -30,7 +32,12 @@ impl CountRequest {
             return None;
         }
         let reader = vcx.host().dir_reader();
-        Some(Self { root, folders, reader, show_hidden: vcx.core.shown().show_hidden() })
+        Some(Self { root, folders, reader, show_hidden: vcx.core.shown().show_hidden(), files: 0 })
+    }
+
+    /// Up to `files` files of each folder are told by kind as well ([`SubfolderCounts::main_class`]).
+    pub fn with_files(self, files: u32) -> Self {
+        Self { files, ..self }
     }
 
     /// The first `max` folders among the shown items, in their order.
@@ -42,9 +49,9 @@ impl CountRequest {
     pub fn read(self, control: &Control) -> Option<Counted> {
         let limits = Limits {
             levels: 1,
-            files_per_dir: 0,
+            files_per_dir: self.files,
             dirs_per_dir: 0,
-            max_nodes: self.folders.len() as u32 + 1,
+            max_nodes: self.folders.len() as u32 * (self.files + 1) + 1,
             show_hidden: self.show_hidden,
             mounted_tops: true,
         };
@@ -84,6 +91,21 @@ impl SubfolderCounts {
     pub fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&Node> {
         let node = *self.nodes.get(vcx.core.listing().os_name(item))?;
         self.tree.as_deref()?.get(node)
+    }
+
+    /// The kind of file most of the files read of folder `item` are; `None` while it is not read, has no files or was
+    /// read without them.
+    pub fn main_class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<FileClass> {
+        let files = self.node(vcx, item)?.contents()?.files();
+        let tree = self.tree.as_deref()?;
+        let mut count = [0u32; FileClass::ALL.len()];
+        for node in (0..files.len()).filter_map(|k| tree.get(files.nth_node(k)?)) {
+            if let NodeKind::File(class) = node.kind {
+                count[class as usize] += 1;
+            }
+        }
+        let most = FileClass::ALL.into_iter().max_by_key(|&class| count[class as usize])?;
+        (count[most as usize] > 0).then_some(most)
     }
 
     /// The count of entries of folder `item`, once read.

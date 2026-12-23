@@ -1,6 +1,6 @@
 //! What an item of the level is shown as: a file by its class, a problem file of the cleanup mode (a harmless
-//! critter), or a subfolder's house by its door. The level's parts ask this one value instead of the item's
-//! picture: whether a house takes files, which hint a file gets, which mark it has in the overview.
+//! critter), or a subfolder's opening by its kind. The level's parts ask this one value instead of the item's
+//! picture: whether an opening takes files, which hint a file gets, which mark it has in the overview.
 
 use filemar_fs::tree::FileClass;
 
@@ -11,8 +11,8 @@ pub(crate) enum Exhibit {
     File(FileClass),
     /// A problem file in the cleanup mode: a critter.
     Problem(FileProblem),
-    /// A subfolder: a house in the back row.
-    House(HouseKind),
+    /// A subfolder: an opening in a tunnel's wall.
+    Folder(OpeningKind),
 }
 
 /// What is wrong with a file the cleanup mode points out.
@@ -24,12 +24,12 @@ pub(crate) enum FileProblem {
     Duplicate,
 }
 
-/// A house's door.
+/// What kind of opening a folder has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum HouseKind {
+pub(crate) enum OpeningKind {
     /// A folder that can be entered.
-    Door,
-    /// A folder that denies access: bars over the door.
+    Pipe,
+    /// A folder that denies access: a grate before it.
     Gate,
     /// A link to a folder.
     Portal,
@@ -37,12 +37,20 @@ pub(crate) enum HouseKind {
     Loop,
 }
 
-impl HouseKind {
-    /// Whether files can be dropped into the house (a barred one takes none).
+impl OpeningKind {
+    /// Whether the folder can be entered (and so shows what it holds).
+    pub(crate) fn can_enter(self) -> bool {
+        match self {
+            OpeningKind::Pipe | OpeningKind::Portal | OpeningKind::Loop => true,
+            OpeningKind::Gate => false,
+        }
+    }
+
+    /// Whether files can be dropped into it (a barred one takes none).
     pub(crate) fn takes_files(self) -> bool {
         match self {
-            HouseKind::Door | HouseKind::Portal | HouseKind::Loop => true,
-            HouseKind::Gate => false,
+            OpeningKind::Pipe | OpeningKind::Portal | OpeningKind::Loop => true,
+            OpeningKind::Gate => false,
         }
     }
 }

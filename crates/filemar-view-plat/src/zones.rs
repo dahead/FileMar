@@ -1,4 +1,4 @@
-//! The zones of the whole folder, for the progress strip, and the texts of all zone names, which the banners, the
+//! The zones of the whole folder, for the progress strip, and the texts of all zone names, which the signs, the
 //! strip and the overview read. Both are worked out again only when the list's order changed, and the texts also
 //! when a type name for a group of "Group by" was still missing in the icon cache (it comes later).
 
@@ -8,7 +8,7 @@ use filemar_i18n::t;
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_host::{ItemIcons, with_icons};
 use gpui::App;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The signs of names starting with a digit and with anything but a letter or a digit.
 const DIGITS: &str = "0–9";
@@ -33,6 +33,8 @@ struct ZonesFor {
 #[derive(Default)]
 pub(crate) struct FolderZones {
     starts: Vec<ZoneStart>,
+    /// The names of all zones, the folders' too.
+    names: HashSet<ZoneName>,
     texts: HashMap<ZoneName, String>,
     made_for: Option<ZonesFor>,
     /// A name asked the icon cache for a type name it did not have yet: the texts are written again next frame.
@@ -45,7 +47,7 @@ impl FolderZones {
         &self.starts
     }
 
-    /// What zone `name`'s banner says (empty: nothing).
+    /// What zone `name`'s sign says (empty: nothing).
     pub(crate) fn text(&self, name: ZoneName) -> &str {
         self.texts.get(&name).map_or("", String::as_str)
     }
@@ -64,14 +66,12 @@ impl FolderZones {
             return;
         }
         let list = vcx.core.list_id();
-        let mut texts = HashMap::with_capacity(self.starts.len());
+        let mut texts = HashMap::with_capacity(self.names.len());
         let missed = with_icons(vcx.host(), cx, |icons, _| {
-            for s in &self.starts {
-                texts.entry(s.name).or_insert_with(|| {
-                    let mut out = String::new();
-                    write_name(vcx, s.name, icons, &mut out);
-                    out
-                });
+            for &name in &self.names {
+                let mut out = String::new();
+                write_name(vcx, name, icons, &mut out);
+                texts.insert(name, out);
             }
             let missed = icons.take_missed();
             if missed {
@@ -83,18 +83,20 @@ impl FolderZones {
         self.texts_missed = missed;
     }
 
-    /// Where the zones of the whole folder start (folders, as houses, are in none).
+    /// Where the zones of the whole folder's files start, and the names of the folders' zones as well.
     fn find_starts(&mut self, vcx: &ViewRead<'_>) {
         self.starts.clear();
+        self.names.clear();
         let zoning = super::zoning(vcx);
         let mut last = None;
         let view = vcx.core.shown().view();
         for pos in Rows::all(view.len()) {
             let i = view[pos];
+            let name = zoning.name(vcx.core.listing(), pos, i);
+            self.names.insert(name);
             if vcx.core.listing().item(i).is_dir() {
                 continue;
             }
-            let name = zoning.name(vcx.core.listing(), pos, i);
             if name != ZoneName::None && last != Some(name) {
                 self.starts.push(ZoneStart { pos, name });
             }

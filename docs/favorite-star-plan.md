@@ -1,9 +1,9 @@
 # Plan: the favorite star in the remaining views (todo 7)
 
-Drafted on 2026-12-23, not started. The numbers stay fixed.
+Drafted on 2026-12-23; point 13 (platformer) is built, the rest is not started. The numbers stay fixed.
 
 **State:** the classic views, columns, music, video and the timeline (once its segments show icons) already have the
-star. The office lists no folder contents and is left out. Eleven views are open.
+star. The office lists no folder contents and is left out. Ten views are open, the platformer has it.
 
 ## Shared groundwork (first, no visible change)
 

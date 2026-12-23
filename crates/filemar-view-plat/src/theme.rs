@@ -2,7 +2,6 @@
 //! art (the `art` module); what is here is how the camera moves and how the crisp text on top looks.
 
 use filemar_ui_base::color::hex_alpha;
-use filemar_ui_base::geom::V2;
 use gpui::Rgba;
 
 /// The camera: how far it looks ahead in the walking direction (tiles), and how fast it follows sideways and up or
@@ -12,9 +11,8 @@ pub(crate) const FOLLOW_X: f32 = 6.0;
 pub(crate) const FOLLOW_Y: f32 = 4.0;
 /// How long the level takes to glide to another zoom (seconds).
 pub(crate) const ZOOM_GLIDE: f32 = 0.15;
-/// How much room (tiles) the camera keeps above the character's feet where the view is too low for the whole
-/// vertical budget.
-pub(crate) const HEAD_ROOM: f32 = 6.0;
+/// Where in the view's height the camera keeps the character's feet when not all storeys fit it (a share from the top).
+pub(crate) const FEET_AT: f32 = 0.6;
 /// Parallax: how fast the far and the near background layer move with the camera.
 pub(crate) const PARALLAX_FAR: f32 = 0.2;
 pub(crate) const PARALLAX_NEAR: f32 = 0.5;
@@ -46,14 +44,9 @@ pub(crate) const IRIS_WAITING: f32 = 0.12;
 pub(crate) const DROP_IN: f32 = 0.35;
 pub(crate) const FADE: f32 = 0.4;
 pub(crate) const POSE: f32 = 0.18;
-/// A rung bell: how long it swings (seconds), how fast (radians per second) and how far its mouth leans at first
-/// (pixels).
-pub(crate) const RING: f32 = 0.6;
-pub(crate) const RING_SPEED: f32 = 24.0;
-pub(crate) const RING_LEAN: f32 = 3.0;
 
 /// The bar along the top: height, padding, gap between fields, the free-space gauge; the progress strip along the
-/// bottom: height and the least room between two of its labels.
+/// bottom: height and the least room between two of its labels; the info bar over it, and both together.
 pub(crate) const HUD_HEIGHT: f32 = 30.0;
 pub(crate) const HUD_PAD: f32 = 10.0;
 pub(crate) const HUD_GAP: f32 = 18.0;
@@ -61,17 +54,16 @@ pub(crate) const GAUGE_W: f32 = 64.0;
 pub(crate) const GAUGE_H: f32 = 8.0;
 pub(crate) const STRIP_HEIGHT: f32 = 24.0;
 pub(crate) const STRIP_GAP: f32 = 6.0;
-/// The size legend: a meter bar's width and its height per step (window pixels), the gap between two bars, how
-/// much of the dim text's color an unlit bar keeps, the gap between entries.
-pub(crate) const LEGEND_BAR: f32 = 4.0;
-pub(crate) const LEGEND_BAR_GAP: f32 = 2.0;
-pub(crate) const LEGEND_UNLIT: f32 = 0.35;
-pub(crate) const LEGEND_GAP: f32 = 10.0;
-/// Label plates: padding, corner radius, widest name; the info bubble's width.
+pub(crate) const INFO_HEIGHT: f32 = 24.0;
+pub(crate) const BOTTOM_HEIGHT: f32 = STRIP_HEIGHT + INFO_HEIGHT;
+/// Label plates: padding, widest name; the plate with the name of what the character stands at: its widest, how
+/// opaque it is at least, how far above the symbol it lies (window pixels); the rename field's width.
 pub(crate) const PLATE_PAD: f32 = filemar_view::explore::plate::PAD;
-pub(crate) const PLATE_RADIUS: f32 = filemar_view::explore::plate::RADIUS;
 pub(crate) const LABEL_MAX: f32 = 220.0;
-pub(crate) const BUBBLE_W: f32 = 420.0;
+pub(crate) const NAME_MAX: f32 = 420.0;
+pub(crate) const NAME_FILL: f32 = 0.94;
+pub(crate) const NAME_ABOVE: f32 = 6.0;
+pub(crate) const FIELD_W: f32 = 420.0;
 /// The overlay lists (warp to, fast travel, backpack): width, row height, rows shown, the most matches kept.
 pub(crate) const LIST_W: f32 = filemar_view::explore::panel::WIDTH;
 pub(crate) const LIST_ROW: f32 = filemar_view::explore::panel::ROW;
@@ -89,8 +81,10 @@ pub(crate) const MAP_ROW: f32 = 64.0;
 pub(crate) const MAP_CHILDREN: usize = 40;
 pub(crate) const OVERVIEW_CELL: f32 = 14.0;
 pub(crate) const OVERVIEW_GAP: f32 = 3.0;
-/// The subfolders whose entry counts are read for their doors at most.
+/// The subfolders whose entry counts are read at most.
 pub(crate) const SCAN_FOLDERS: usize = 2000;
+/// How many files of each subfolder are looked at for the kind it holds most of.
+pub(crate) const SCAN_FILES: u32 = 40;
 
 /// Overlay colors: plates, their text, the high-contrast plate, the bars' background, outlines, the way-up and the
 /// way-on sign, the gauge, the shade under panels.
@@ -116,18 +110,18 @@ pub(crate) const LIFT_HANG: f32 = 0.6;
 pub(crate) const LIFT_REACH_X: f32 = 0.7;
 pub(crate) const LIFT_REACH_UP: f32 = 1.4;
 
-/// How far beyond the character (or the end of its run) the next file for Ctrl+← and Ctrl+→ must stand (tiles), so
-/// the file it stands at is not the next one.
-pub(crate) const DASH_GAP: f32 = 0.5;
-
-/// A zone's banner: how much of the plate's fill shows behind its name, the space around the name inside the
-/// banner and between the banner and its zone's ends or the view's edges (window pixels), its corners' radius, and
-/// how fast it moves against the camera (the near background layer's pace).
-pub(crate) const BANNER_FILL: f32 = 0.45;
-pub(crate) const BANNER_PAD: V2 = V2 { x: 18.0, y: 4.0 };
-pub(crate) const BANNER_MARGIN: f32 = 12.0;
-pub(crate) const BANNER_RADIUS: f32 = 6.0;
-pub(crate) const BANNER_PARALLAX: f32 = PARALLAX_NEAR;
+/// A zone's sign: its tag and the text on it (in tunnels the text on the floor has the tag's color), the space around
+/// the text, its corners' radius, how far above the files it hangs (level pixels), and the least room a name takes.
+pub(crate) const SIGN_FILL: Rgba = hex_alpha(0xFFF6DC, 0.92);
+pub(crate) const SIGN_TEXT: Rgba = hex_alpha(0x2B1C00, 1.0);
+pub(crate) const SIGN_PAD: f32 = 6.0;
+pub(crate) const SIGN_RADIUS: f32 = 3.0;
+pub(crate) const SIGN_ABOVE: f32 = 3.0;
+pub(crate) const SIGN_ROOM_MIN: f32 = 14.0;
+/// How far under a floor's top its edge has marks and names (level pixels), and the least room a folder's name takes
+/// (window pixels).
+pub(crate) const FLOOR_EDGE: f32 = 6.5;
+pub(crate) const FOLDER_ROOM_MIN: f32 = 40.0;
 
 /// How strongly the beam over a match of the filter's search tints what lies behind it, at its foot and middle.
 pub(crate) const BEAM_ALPHA: f32 = 0.55;

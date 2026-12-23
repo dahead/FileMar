@@ -1,6 +1,6 @@
 # Plan: real jump and run levels in the platformer view
 
-Drafted on 2026-12-23; phase 1 is built, phase 2 comes next. The numbers stay fixed.
+Drafted on 2026-12-23; phases 1 and 2 are built, phase 3 comes next. The numbers stay fixed.
 
 **Goals, in this order when they conflict:** (a) files are quick to see, reach and use; (b) the view looks and plays
 like a real platformer: platforms at several heights, reached by jumping, and a lift for the way up.
@@ -8,7 +8,7 @@ like a real platformer: platforms at several heights, reached by jumping, and a 
 **Scope:** this plan improves getting around and the look. New actions on files (moving, deleting and the like) come
 later; what works today keeps working.
 
-## State today
+## State before phase 2
 
 Looked at in a window of 1920 x 1080 with a folder of 8 folders and 96 files, standard pixel size:
 

@@ -1,114 +1,91 @@
-//! The bell check of a generated level, a pure function over it: the character crosses the level from one end to
-//! the other and back by walking, running and hopping the way a player and click-to-move do without ringing a single
-//! bell on the way, and a jump straight up from each file's slot rings its bell. Debug builds run it on every level
-//! they build and report what fails.
+//! The check of a generated level, a pure function over it: every platform can be reached from the ground by jumping
+//! alone (each jump is played with the character's own rules), the tunnels are entered by dropping and left by
+//! jumping, and every item has a floor under it. Debug builds run it on every level they build and report what fails.
 
-use super::bell;
-use super::body::{Body, Facing, Input};
-use super::level::{Level, ObjectIx};
+use super::body::{Body, Facing, Input, JUMP_HEIGHT};
+use super::level::{Level, Platform};
 use super::spot::Spot;
+use filemar_fs::listing::ItemIx;
 
-/// Seconds per simulated step, and the most simulated time per tile of the level.
+/// Seconds per simulated step, and how many steps a jump or a drop takes at most.
 const DT: f32 = 1.0 / 60.0;
-const SECONDS_PER_TILE: f32 = 0.6;
+const STEPS: usize = 120;
+/// How far inside a platform's end a jump starts, how far sideways one goes at most, and how near its goal the
+/// character stops steering (tiles).
+const INSET: f32 = 0.3;
+const SIDEWAYS: f32 = 3.0;
+const NEAR: f32 = 0.2;
 
 /// What the check found wrong.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Problem {
-    /// The highest jump does not reach the bells.
-    BellsTooHigh,
-    /// Moving toward `dir` (in the given style) the character did not reach the other end in time, it got to `x`.
-    Stuck { x: f32, dir: Facing, style: Style },
-    /// Crossing the level rang the bell of object `object` at `x`.
-    Rung { x: f32, object: ObjectIx, dir: Facing, style: Style },
-    /// A jump straight up from object `object`'s slot does not ring its bell.
-    BellOutOfReach { object: ObjectIx },
+    /// No jump leads to the platform that starts here.
+    PlatformOutOfReach(Spot),
+    /// Who drops through the floor here does not land on the next one below, or does not get back up.
+    TunnelCutOff(Spot),
+    /// The item stands on nothing.
+    ItemInAir(ItemIx),
 }
 
-/// How a traversal moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Style {
-    Walk,
-    Run,
-    /// Jumps again whenever it lands, holding the jump key.
-    Hop,
-    RunHop,
-}
-
-const STYLES: [Style; 4] = [Style::Walk, Style::Run, Style::Hop, Style::RunHop];
-
-/// Checks `level`; an empty result means every bell rings from below and none by accident.
+/// Checks `level`; an empty result means everything can be reached.
 pub(crate) fn check(level: &Level) -> Vec<Problem> {
-    let mut out = Vec::new();
-    if !bell::reachable() {
-        out.push(Problem::BellsTooHigh);
-    }
-    for dir in [Facing::Right, Facing::Left] {
-        for style in STYLES {
-            let mut rung = |body: &Body, y_before: f32| {
-                if let Some(object) = bell::rung(level, y_before, body) {
-                    out.push(Problem::Rung { x: body.x(), object, dir, style });
-                }
-            };
-            if let Some(x) = traverse(level, dir, style, &mut rung) {
-                out.push(Problem::Stuck { x, dir, style });
-            }
-        }
-    }
-    for (k, o) in level.objects_by_ix() {
-        if !rings_from_below(level, k, o.spot) {
-            out.push(Problem::BellOutOfReach { object: k });
-        }
-    }
-    out
-}
-
-/// Whether a jump straight up from the middle of object `k`'s slot (at `spot`) rings its bell.
-fn rings_from_below(level: &Level, k: ObjectIx, spot: Spot) -> bool {
-    let mut body = Body::default();
-    body.place_on(level, spot);
-    let mut input = Input { dir: None, run: false, jump_held: true, jump_pressed: true };
-    for _ in 0..(2.0 / DT) as usize {
-        let y_before = body.y();
-        body.step(level, input, DT);
-        input.jump_pressed = false;
-        if bell::rung(level, y_before, &body) == Some(k) {
-            return true;
-        }
-        if body.grounded() && body.takeoff().is_none() {
+    let mut problems = Vec::new();
+    let (mut reached, mut open): (Vec<&Platform>, Vec<&Platform>) = level.platforms.iter().partition(|p| !p.floats());
+    loop {
+        let jumps_to = |p: &Platform| {
+            let ground = Spot::on_ground(f32::midpoint(p.span.x0, p.span.x1));
+            jump_lands(level, ground, p) || reached.iter().any(|from| jump_lands(level, takeoff(from, p), p))
+        };
+        let (new, rest): (Vec<&Platform>, Vec<&Platform>) = open.iter().partition(|p| jumps_to(p));
+        open = rest;
+        if new.is_empty() {
             break;
         }
+        reached.extend(new);
     }
-    false
-}
-
-/// Moves from one end of `level` to the other, showing `each_step` the body after every step and the feet's height
-/// before it; returns where the character got to if it did not get there in time.
-fn traverse(level: &Level, dir: Facing, style: Style, each_step: &mut impl FnMut(&Body, f32)) -> Option<f32> {
-    let margin = 1.0;
-    let (from, to) = match dir {
-        Facing::Right => (margin, level.width - margin),
-        Facing::Left => (level.width - margin, margin),
-    };
-    let mut body = Body::default();
-    body.place_on(level, Spot::on_ground(from));
-    let d = dir.sign();
-    let steps = (level.width * SECONDS_PER_TILE / DT) as usize + 600;
-    let hop = matches!(style, Style::Hop | Style::RunHop);
-    for _ in 0..steps {
-        let press = hop && body.grounded();
-        let input = Input {
-            dir: Some(dir),
-            run: matches!(style, Style::Run | Style::RunHop),
-            jump_held: hop,
-            jump_pressed: press,
-        };
-        let y_before = body.y();
-        body.step(level, input, DT);
-        each_step(&body, y_before);
-        if (body.x() - to) * d >= 0.0 {
-            return None;
+    problems.extend(open.iter().map(|p| Problem::PlatformOutOfReach(Spot { x: p.span.x0, y: p.y })));
+    let x = level.width / 2.0;
+    for (upper, lower) in level.long_floors().zip(level.long_floors().skip(1)) {
+        let (upper, lower) = (Spot { x, y: upper }, Spot { x, y: lower });
+        let down = play(level, upper, x, Input { drop: true, ..Input::default() });
+        let up = play(level, lower, x, JUMP);
+        if down != Some(lower) || up != Some(upper) {
+            problems.push(Problem::TunnelCutOff(upper));
         }
     }
-    Some(body.x())
+    problems.extend(level.targets().filter(|t| !level.carries(t.spot)).map(|t| Problem::ItemInAir(t.item)));
+    problems
+}
+
+/// A full jump.
+const JUMP: Input = Input { dir: None, run: false, jump_held: true, jump_pressed: true, drop: false };
+
+/// Where on `from` a jump to `to` starts: as near to its middle as `from` goes.
+fn takeoff(from: &Platform, to: &Platform) -> Spot {
+    let middle = f32::midpoint(to.span.x0, to.span.x1);
+    Spot { x: middle.clamp(from.span.x0 + INSET, from.span.x1 - INSET), y: from.y }
+}
+
+/// Whether a jump from `from` towards the middle of `to` lands on it.
+fn jump_lands(level: &Level, from: Spot, to: &Platform) -> bool {
+    let middle = f32::midpoint(to.span.x0, to.span.x1);
+    let rise = from.y - to.y;
+    let in_range = rise > 0.0 && rise < JUMP_HEIGHT && (from.x - middle).abs() < SIDEWAYS;
+    in_range && play(level, from, middle, JUMP).is_some_and(|end| end.y == to.y)
+}
+
+/// Where the character lands that starts at `from` with `input` and steers to `x` in the air.
+fn play(level: &Level, from: Spot, x: f32, input: Input) -> Option<Spot> {
+    let mut body = Body::at(from);
+    let mut input = input;
+    for _ in 0..STEPS {
+        let dx = x - body.x();
+        input.dir = (dx.abs() > NEAR).then(|| Facing::of(dx));
+        body.step(level, input, DT);
+        (input.jump_pressed, input.drop) = (false, false);
+        if body.grounded() {
+            return Some(body.spot());
+        }
+    }
+    None
 }

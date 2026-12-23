@@ -2,6 +2,7 @@
 
 use super::act::Act;
 use super::{Overlay, Plat};
+use crate::model::Direction;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::{ItemIx, Row};
@@ -64,7 +65,7 @@ impl ViewKeys for Plat {
 }
 
 impl ViewDrop for Plat {
-    /// A house takes drops into its folder, the rest of the level into the shown one.
+    /// A folder's opening takes drops into it, the rest of the level into the shown one.
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         filemar_view::view_parts::track(self, vcx, p, dragged)
     }
@@ -78,26 +79,26 @@ impl DropView for Plat {
     type Key = ItemIx;
 
     fn drop_key(&self) -> Option<ItemIx> {
-        self.drop_house
+        self.drop_folder
     }
 
     fn forget_drop(&mut self) -> bool {
-        self.drop_house.take().is_some()
+        self.drop_folder.take().is_some()
     }
 
-    /// The house under `p` (not a file standing in front of it) takes the drop into its folder and is outlined;
+    /// The folder whose opening is under `p` takes the drop and is outlined;
     /// anywhere else the shown folder takes it. `None` refuses a folder dropped into itself or a folder below it.
     fn drop_target(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath]) -> Option<Place> {
-        let house = stage!(self).item_under(&vcx.read(), p).filter(|&i| vcx.core.listing().item(i).is_dir());
-        let into_house = house.and_then(|i| Some((i, vcx.item_place(i)?)));
-        let place = match &into_house {
+        let folder = stage!(self).item_under(&vcx.read(), p).filter(|&i| vcx.core.listing().item(i).is_dir());
+        let into_folder = folder.and_then(|i| Some((i, vcx.item_place(i)?)));
+        let place = match &into_folder {
             Some((_, place)) => place.clone(),
             None => vcx.core.place()?.clone(),
         };
         if filemar_view::view_parts::into_itself(&place, dragged, vcx.host().path_case()) {
             return None;
         }
-        self.drop_house = into_house.map(|(i, _)| i);
+        self.drop_folder = into_folder.map(|(i, _)| i);
         Some(place)
     }
 }
@@ -134,7 +135,7 @@ impl ViewCommands for Plat {
             PlatCmd::EmptyBackpack => Act::LetGo,
             // Throws the selected or carried files into the trash.
             PlatCmd::ThrowAway => Act::Discard,
-            PlatCmd::Bells => Act::ToggleBells,
+            PlatCmd::Turn => Act::Turn,
             // A setting the window flips.
             PlatCmd::Cleanup => return false,
         };
@@ -147,7 +148,7 @@ impl ViewCommands for Plat {
             PlatCmd::Map | PlatCmd::Overview | PlatCmd::Find | PlatCmd::Travel | PlatCmd::Backpack | PlatCmd::Keys => {
                 true
             }
-            PlatCmd::Cleanup | PlatCmd::Bells => true,
+            PlatCmd::Cleanup | PlatCmd::Turn => true,
             // A selection or the item the character stands at.
             PlatCmd::PickUp => {
                 vcx.core.mode() == crate::MODE && (vcx.core.sel().count() > 0 || self.course.focus_item(vcx).is_some())
@@ -159,10 +160,10 @@ impl ViewCommands for Plat {
         })
     }
 
-    /// The bells' command is checked while they are shown.
+    /// The command that turns the order around is checked while the items fill the storeys from the far end.
     fn checked(&self, vcx: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
-        (PlatCmd::of(cmd) == Some(PlatCmd::Bells))
-            .then(|| vcx.core.mode() == crate::MODE && self.course.bells == crate::model::Bells::Shown)
+        (PlatCmd::of(cmd) == Some(PlatCmd::Turn))
+            .then(|| vcx.core.mode() == crate::MODE && self.course.arrangement.direction == Direction::TowardsGround)
     }
 }
 
@@ -181,8 +182,8 @@ enum PlatCmd {
     ThrowAway,
     /// Cleaning up (a setting the window flips, answered here).
     Cleanup,
-    /// Shows or hides the bells over the files.
-    Bells,
+    /// Turns around which way the items fill the storeys.
+    Turn,
     /// Every key of the view.
     Keys,
 }
@@ -199,8 +200,8 @@ filemar_view::view_commands!(PlatCmd in crate::ID {
     [EmptyBackpack] = 8, "PlatEmptyBackpack", filemar_i18n::tr_mark!("cmd.plat_empty_backpack");
     [ThrowAway] = 9, "PlatThrowAway", filemar_i18n::tr_mark!("cmd.plat_throw_away");
     [Cleanup] = 10, "PlatCleanup", filemar_i18n::tr_mark!("cmd.plat_cleanup");
-    [Bells] = 11, "PlatBells", filemar_i18n::tr_mark!("cmd.plat_bells");
     [Keys] = 12, "PlatKeys", filemar_i18n::tr_mark!("cmd.plat_keys");
+    [Turn] = 13, "PlatTurn", filemar_i18n::tr_mark!("cmd.plat_turn");
 });
 
 /// The platformer's commands in View menu order.
@@ -217,7 +218,7 @@ pub(super) const COMMANDS: &[ViewCmdSpec] = &[
     PlatCmd::EmptyBackpack.spec().context(&[ContextSlot::Paste]),
     PlatCmd::ThrowAway.spec().on_items().context(&[ContextSlot::Paste]),
     PlatCmd::Cleanup.spec().toggles(filemar_view::setting_toggle!(super::PREFS, cleanup)).on_items(),
-    PlatCmd::Bells.spec().check(),
+    PlatCmd::Turn.spec().check(),
 ];
 
 impl ViewLife for Plat {
@@ -243,7 +244,6 @@ impl ViewLife for Plat {
         self.back_to = Some(from);
         self.course.built = None;
         self.course.folder = None;
-        self.course.bells = crate::model::Bells::Hidden;
         self.screen.overlay = Overlay::None;
         self.player.release_keys();
         self.course.start_at = vcx.core.sel().cursor().map(|c| vcx.core.content().item_ref(c));
@@ -308,9 +308,9 @@ impl ViewRename for Plat {
 
 impl ItemTargets for Plat {
     /// With nothing selected, the window's item commands act on the highlighted target: the file the character
-    /// stands at (all files of its stack), else the house in front.
+    /// stands at (all files of its stack), or the folder.
     fn picks(&self) -> bool {
-        self.course.at.is_some() || self.course.house.is_some()
+        self.course.at.is_some()
     }
 
     fn picked(&self, vcx: &ViewRead<'_>) -> Vec<Item> {

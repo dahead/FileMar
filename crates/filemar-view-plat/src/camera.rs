@@ -2,7 +2,7 @@
 //! closes a circle around the character before the next level and opens it again once that is read.
 
 use super::Then;
-use crate::model::{Body, TILE_PX};
+use crate::model::{Body, Level, TILE_PX, TOP_ROOM};
 use crate::theme as tp;
 use filemar_ui_base::geom::{V2, v2};
 
@@ -30,19 +30,33 @@ pub(crate) struct LevelWindow {
     pub(crate) px: f32,
 }
 
+/// How far a level reaches (level pixels): its width, the top of what stands on its highest floor, its lowest floor.
+#[derive(Clone, Copy)]
+pub(crate) struct Extent {
+    width: f32,
+    top: f32,
+    bottom: f32,
+}
+
+impl Extent {
+    pub(crate) fn of(level: &Level) -> Extent {
+        Extent { width: level.width * T, top: (level.highest_floor() - TOP_ROOM) * T, bottom: level.lowest_floor() * T }
+    }
+}
+
 impl LevelWindow {
-    /// Where the camera wants to be for the character `b` in a level `width` pixels wide (a look ahead where it
-    /// walks). Upright it holds the ground's top a tile above the bottom bar, so the files with their bells and the
-    /// houses fit above it (the vertical budget of the pixel-size setting); only where the view is too low for that
-    /// does it follow the character up.
-    fn goal(self, b: Body, width: f32) -> V2 {
+    /// Where the camera wants to be for the character `b` in a level reaching as far as `level` says (a look ahead
+    /// where it walks). Upright it holds the lowest floor a tile above the bars at the bottom; where not all storeys
+    /// fit the view, it follows the character up and down.
+    fn goal(self, b: Body, level: Extent) -> V2 {
         let (w, h, px) = (self.size.x, self.size.y, self.px.max(0.01));
         let ahead = if b.vx().abs() > 0.5 { b.facing().sign() * tp::LOOK_AHEAD * T } else { 0.0 };
         let x = b.x() * T + ahead - w / 2.0;
-        let x = if width <= w { (width - w) / 2.0 } else { x.clamp(0.0, width - w) };
-        let resting = crate::model::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
-        let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
-        v2(x, resting.min(head_room))
+        let x = if level.width <= w { (level.width - w) / 2.0 } else { x.clamp(0.0, level.width - w) };
+        let lowest = level.bottom + T + tp::BOTTOM_HEIGHT / px - h;
+        let highest = level.top - tp::HUD_HEIGHT / px;
+        let y = if highest >= lowest { lowest } else { (b.y() * T - h * tp::FEET_AT).clamp(highest, lowest) };
+        v2(x, y)
     }
 }
 
@@ -62,12 +76,12 @@ pub(crate) struct PlatCamera {
 }
 
 impl PlatCamera {
-    /// Moves the camera towards the character `b` in a level `width` pixels wide, of which the view shows `window`;
-    /// returns whether it still moves.
-    pub(crate) fn follow(&mut self, window: LevelWindow, b: Body, width: f32, now: f64, reduce: bool) -> bool {
-        let goal = window.goal(b, width);
+    /// Moves the camera towards the character `b` in a level reaching as far as `level`
+    /// says, of which the view shows `window`; returns whether it still moves.
+    pub(crate) fn follow(&mut self, window: LevelWindow, b: Body, level: Extent, now: f64, reduce: bool) -> bool {
+        let goal = window.goal(b, level);
         let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let at = match self.kept(window, b, width) {
+        let at = match self.kept(window, b, level) {
             Some(cam) if !reduce => {
                 let kx = 1.0 - (-tp::FOLLOW_X * dt).exp();
                 let ky = 1.0 - (-tp::FOLLOW_Y * dt).exp();
@@ -97,10 +111,10 @@ impl PlatCamera {
 
     /// The camera's place carried over to `window`: after a zoom or a change of the view's size it is as many window
     /// pixels away from its goal as before, so a settled camera stays settled and the character does not jump.
-    fn kept(&self, window: LevelWindow, b: Body, width: f32) -> Option<V2> {
+    fn kept(&self, window: LevelWindow, b: Body, level: Extent) -> Option<V2> {
         let cam = self.cam?;
         let Some(before) = self.window.filter(|&before| before != window) else { return Some(cam) };
-        let (was, goal) = (before.goal(b, width), window.goal(b, width));
+        let (was, goal) = (before.goal(b, level), window.goal(b, level));
         let k = before.px / window.px.max(0.01);
         Some(v2(goal.x + (cam.x - was.x) * k, goal.y + (cam.y - was.y) * k))
     }

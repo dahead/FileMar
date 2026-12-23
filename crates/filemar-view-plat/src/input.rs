@@ -1,17 +1,18 @@
-//! The mouse in the platformer view: a click on a file or a house makes the character run there by itself, a double
-//! click also opens the file or enters the house, Ctrl+click tags it,
-//! Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on free
-//! ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
-//! the middle button opens a clicked house in a new tab. A drag from a selected item carries the selection out
-//! of the level, one from the highlighted target (with nothing selected) carries that. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
-//! well; Ctrl+wheel zooms the level, the wheel scrolls an open list. Resting over an item shows its tooltip. A press on the character picks it
-//! up: it hangs from the pointer and is put down where the button goes up (zoomed out, across the level).
+//! The mouse in the platformer view: a click on an item makes the character go there by itself (run on its floor, else
+//! it is put there), a double click also opens the file or enters the folder, Ctrl+click tags it, Shift+click tags
+//! everything from the item tagged last to it (with Ctrl added to what is tagged), a click on a free spot goes to the
+//! floor below it; the right button opens the context menu of the clicked item (or of the folder), the middle button
+//! opens a clicked folder in a new tab. A drag from a selected item carries the selection out of the level, one from
+//! the highlighted target (with nothing selected) carries that. Clicks on the bars (breadcrumbs, progress strip) and
+//! on open panels work as well; Ctrl+wheel zooms the level, the wheel scrolls an open list. Resting over an item shows
+//! its tooltip. A press on the character picks it up: it hangs from the pointer and is put down on the floor below
+//! where the button goes up (zoomed out, across the level).
 
 use super::act::Act;
 use super::auto::Arrival;
 use super::player::Lifted;
 use super::{Overlay, Plat, Stage};
-use crate::model::{Spot, TILE_PX};
+use crate::model::{OPENING_W, Spot, TILE_PX};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, SelectMode};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -22,6 +23,8 @@ use gpui::App;
 use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta, ScrollEvent, Window};
 
 const T: f32 = TILE_PX as f32;
+/// How far around an item a click still hits it (level pixels).
+const SLACK: f32 = 3.0;
 
 /// An item drawn under the pointer and where it is drawn (level pixels).
 #[derive(Clone, Copy)]
@@ -39,36 +42,32 @@ impl Stage<'_> {
         Rect::from_min_max(v2(feet.x - dx, feet.y - up), v2(feet.x + dx, feet.y)).contains(p)
     }
 
-    /// The item drawn under window position `p`: a file in front, else a house behind.
+    /// The item drawn under window position `p`.
     pub(crate) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemIx> {
         self.item_hit(vcx, p).map(|hit| hit.item)
     }
 
-    /// The item drawn under window position `p` and where: a file in front, else a house behind.
+    /// The item drawn under window position `p` and where.
     pub(crate) fn item_hit(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemHit> {
-        let l = self.course.level_items(vcx)?;
-        if let Some(hit) = self.object_under(vcx, p) {
-            return Some(hit);
-        }
         let q = self.level_point(p);
-        let x = q.x / T;
-        let h = l.house(l.house_at(x)?)?;
-        let top = h.top(self.watch.count(vcx, h.item));
-        let rect = Rect::from_min_max(v2(h.x0 * T, top * T), v2(h.x1 * T, h.base * T));
-        rect.contains(q).then_some(ItemHit { item: h.item, rect })
+        self.course.level_items(vcx)?.targets().find_map(|t| {
+            let spot = self.flights.shown(vcx, t.item, t.spot);
+            let (x, y) = (spot.x * T, spot.y * T);
+            // Most items are ruled out by their place alone.
+            if (x - q.x).abs() > OPENING_W * T {
+                return None;
+            }
+            let h = self.exhibit(vcx, t.item).height();
+            let half = h / 2.0;
+            let rect = Rect::from_min_max(v2(x - half - SLACK, y - h - SLACK), v2(x + half + SLACK, y + SLACK));
+            rect.contains(q).then_some(ItemHit { item: t.item, rect })
+        })
     }
 
-    /// The object drawn under window position `p`.
-    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemHit> {
+    /// The spot under window position `p`, on the floor there or the next one below.
+    fn floor_at(&self, p: V2) -> Spot {
         let q = self.level_point(p);
-        let slack = 3.0;
-        self.course.level.objects.iter().find_map(|o| {
-            let (x, y) = (o.spot.x * T, o.spot.y * T);
-            let h = self.exhibit(vcx, o.item).height();
-            let half = h / 2.0;
-            let rect = Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack));
-            rect.contains(q).then_some(ItemHit { item: o.item, rect })
-        })
+        self.course.level.floor_under(Spot { x: q.x / T, y: q.y / T })
     }
 }
 
@@ -116,7 +115,7 @@ impl ViewMouse for Plat {
                         self.exhibits.select_range(vcx, item, if add { SelectMode::Add } else { SelectMode::Replace });
                     }
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.exhibits.toggle(vcx, item),
-                    Some(item) if e.click_count >= 2 && self.course.focus_aims(&vcx.read(), item) => {
+                    Some(item) if e.click_count >= 2 && self.course.focus_item(&vcx.read()) == Some(item) => {
                         self.use_aimed(vcx, item);
                     }
                     Some(item) => {
@@ -124,20 +123,20 @@ impl ViewMouse for Plat {
                         // highlighted target carries it.
                         let r = vcx.read();
                         let drags = r.core.sel().is_selected(item)
-                            || (!r.core.has_selection() && self.course.focus_aims(&r, item));
+                            || (!r.core.has_selection() && self.course.focus_item(&r) == Some(item));
                         vcx.core.pointer_mut().drag_armed = drags;
-                        // Runs to the file (or stack) or house of the item (a double click opens or enters it there).
+                        // Goes to the item (a double click opens or enters it there).
                         let Some(spot) = self.course.item_spot(&vcx.read(), item) else {
                             return vcx.notify();
                         };
                         vcx.core.select().set_cursor(Some(item));
                         let arrival = if e.click_count >= 2 { Arrival::Use } else { Arrival::Select };
-                        self.player.run_to(spot, Some(vcx.core.content().named_ref(item)), arrival);
+                        self.go_to(vcx, spot, Some(item), arrival);
                     }
                     None => {
-                        let q = stage!(self).level_point(p);
-                        let x = (q.x / T).clamp(1.0, self.course.level.width - 1.0);
-                        self.player.run_to(Spot::on_ground(x), None, Arrival::Select);
+                        let mut spot = stage!(self).floor_at(p);
+                        spot.x = spot.x.clamp(1.0, self.course.level.width - 1.0);
+                        self.go_to(vcx, spot, None, Arrival::Select);
                     }
                 }
             }
@@ -160,8 +159,9 @@ impl ViewMouse for Plat {
     fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, _: &MouseUpEvent, _: &mut App) -> bool {
         vcx.core.pointer_mut().drag_armed = false;
         if let Some(lifted) = self.player.lifted.take() {
-            let x = stage!(self).level_point(lifted.at).x / T;
-            self.player.body.place_on(&self.course.level, Spot::on_ground(x));
+            let spot = stage!(self).floor_at(lifted.at);
+            self.player.body.place_on(&self.course.level, spot);
+            self.player.last = None;
             vcx.notify();
         }
         false

@@ -1,7 +1,8 @@
 //! The bars over the level, every number with a meaning: along the top the path as breadcrumbs (a click goes
 //! there), the part of a large folder, the folder's items and size, the tagged and the carried count and the
 //! drive's free space as a gauge; along the bottom the progress strip, the zones of the whole folder spread
-//! by their position with a marker where the character is (a click warps there). Above the strip the last message,
+//! by their position with a marker where the character is (a click warps there), over it the info bar about what the
+//! character stands at. Above them the last message,
 //! in the middle the controls until the character moved once. The messages word the backpack's answers (what was
 //! dropped or thrown away, or why not). The panels over the level are in [`super::panels`].
 
@@ -20,7 +21,6 @@ use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_view::core::ItemRef;
 use filemar_view::explore::breadcrumbs::Breadcrumbs;
 use filemar_view::explore::panel::PanelHits;
 use filemar_view::explore::plate::{Plate, PlateLine, PlateSide, paint_plate};
@@ -51,22 +51,14 @@ pub(super) struct Hits {
     pub(crate) places: Vec<(Rect, Place)>,
 }
 
-/// The bell rung last: its file and when.
-#[derive(Clone, Copy)]
-pub(crate) struct Rang {
-    pub(crate) item: ItemRef,
-    pub(crate) at: f64,
-}
-
 /// What lies over the level: the HUD's hit areas, the toast, the overlay, the folders walked through (for the world
-/// map), the bell rung last (its item) and when, and whether the character moved once (the controls hint is gone).
+/// map), and whether the character moved once (the controls hint is gone).
 #[derive(Default)]
 pub(crate) struct PlatHud {
     pub(crate) hits: Hits,
     toast: Toast,
     pub(crate) overlay: Overlay,
     pub(crate) visited: Visited,
-    pub(crate) rang: Option<Rang>,
     pub(crate) moved_once: bool,
 }
 
@@ -137,15 +129,13 @@ impl PlatHud {
         }
         self.hits.crumbs.paint(vcx, pt, bar, right, tp::HUD_PAD, tp::PLATE_LOOK);
         self.paint_strip(stage, vcx, pt);
-        // The size legend would cover the size meters along the ground's left part: it shows only with the controls'
-        // hint and the key help.
+        let info = v2(a.right(), a.bottom() - tp::STRIP_HEIGHT);
+        let info = Rect::from_min_max(v2(a.left(), info.y - tp::INFO_HEIGHT), info);
+        stage.paint_info(vcx, pt, info, carried > 0);
         let introducing = !self.moved_once && matches!(self.overlay, Overlay::None);
-        if introducing || matches!(self.overlay, Overlay::Keys) {
-            paint_legend(a, stage.prefs, pt);
-        }
         if let Some(msg) = self.toast.text() {
             let Plate { fill, text: color, .. } = stage.prefs.plate;
-            let anchor = v2(a.center().x, a.bottom() - tp::STRIP_HEIGHT - 10.0);
+            let anchor = v2(a.center().x, a.bottom() - tp::BOTTOM_HEIGHT - 10.0);
             paint_plate(pt, anchor, &[PlateLine::new(msg, Size::Body, color)], fill, PlateSide::Above, tp::LIST_W);
         }
         if introducing {
@@ -179,13 +169,7 @@ impl PlatHud {
             let w = pt.text(v2(x + 2.0, y - 1.0), Align::Left, zones.text(name), Size::Small, tp::PLATE_DIM);
             free_from = x + w + tp::STRIP_GAP + 2.0;
         }
-        let c = stage.course;
-        let at = c.at.and_then(|k| c.level.object(k)).map(|o| o.pos);
-        let here = at.or_else(|| c.house.and_then(|k| c.level.house(k)).map(|h| h.pos)).map_or_else(
-            || c.part.first_row().as_usize() as f32 + c.progress_in_part(stage.player.body.x()),
-            |pos| pos.as_usize() as f32,
-        );
-        let x = x_of(here);
+        let x = x_of(stage.course.row_at(stage.player.body.spot()).as_usize() as f32);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
         pt.polygon(&marker, vcx.core.palette().accent);
         pt.rect(
@@ -209,54 +193,9 @@ impl PlatHud {
             self.moved_once = true;
             return Some(Act::WarpPos(Row::new(pos)));
         }
-        // The top bar takes its clicks.
-        (p.y < area.top() + tp::HUD_HEIGHT).then_some(Act::None)
-    }
-}
-
-/// The legend of the size classes at the bottom left of `a`, over the strip (and over the size meters there): each class's size meter (its bars
-/// lit up to the class) with the sizes it stands for.
-fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
-    use crate::model::SizeClass;
-    use gpui::Rgba;
-    let Plate { fill, text, dim } = prefs.plate;
-    let mut size = String::new();
-    let mut label = |class: SizeClass| match class.upper_bound() {
-        Some(end) => {
-            filemar_ui_base::format::size_human(end, &mut size);
-            tf!("plat.size_below", size)
-        }
-        None => {
-            filemar_ui_base::format::size_human(class.lower_bound(), &mut size);
-            tf!("plat.size_from", size)
-        }
-    };
-    let labels: Vec<(SizeClass, String)> = SizeClass::ALL.into_iter().map(|c| (c, label(c))).collect();
-    let title = t("plat.size_legend");
-    let gap = tp::LEGEND_GAP;
-    let widths: Vec<f32> = labels.iter().map(|(_, l)| f32::from(pt.shape(l, Size::Small, dim).width())).collect();
-    let title_w = f32::from(pt.shape(title, Size::Small, text).width());
-    let bars = SizeClass::BARS as f32;
-    let meter_w = bars * tp::LEGEND_BAR + (bars - 1.0) * tp::LEGEND_BAR_GAP;
-    let inner: f32 = title_w + widths.iter().map(|w| w + meter_w + 4.0 + gap).sum::<f32>();
-    let h = tp::LEGEND_BAR * bars + 2.0 * tp::PLATE_PAD;
-    let r = Rect::from_min_size(
-        v2(a.left() + 8.0, a.bottom() - tp::STRIP_HEIGHT - 8.0 - h),
-        v2(inner + 2.0 * tp::PLATE_PAD, h),
-    );
-    pt.rect(r, tp::PLATE_RADIUS, fill);
-    let base = r.bottom() - tp::PLATE_PAD;
-    let mut x = r.left() + tp::PLATE_PAD;
-    x += pt.text(v2(x, base - 6.0), Align::Left, title, Size::Small, text) + gap;
-    for (class, label) in &labels {
-        for k in 0..SizeClass::BARS {
-            let bar_h = tp::LEGEND_BAR * (k + 1) as f32;
-            let color = if k < class.lit_bars() { text } else { Rgba { a: dim.a * tp::LEGEND_UNLIT, ..dim } };
-            pt.rect(Rect::from_min_size(v2(x, base - bar_h), v2(tp::LEGEND_BAR, bar_h)), 1.0, color);
-            x += tp::LEGEND_BAR + tp::LEGEND_BAR_GAP;
-        }
-        x += 4.0 - tp::LEGEND_BAR_GAP;
-        x += pt.text(v2(x, base - 6.0), Align::Left, label, Size::Small, dim) + gap;
+        // The top bar and the info bar take their clicks.
+        let on_bars = p.y < area.top() + tp::HUD_HEIGHT || p.y > area.bottom() - tp::BOTTOM_HEIGHT;
+        on_bars.then_some(Act::None)
     }
 }
 
@@ -264,7 +203,7 @@ fn paint_legend(a: Rect, prefs: &Prefs, pt: &mut Painter) {
 fn paint_hint(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     let k = |a| prefs.key_label(a);
     let lines = [
-        tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump)),
+        tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump), k(Action::Down)),
         tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp), k(Action::Drop)),
         tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave), k(Action::Help)),
         t("plat.hint_click").to_owned(),
