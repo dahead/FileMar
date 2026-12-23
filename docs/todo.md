@@ -301,10 +301,6 @@ surfaces show through each other.
 
 Reported on 2026-12-22, with the light on. When the mouse moves, a dark gray bar flickers above the window sill.
 
-## 63. Office: moving the mouse over the monitor ends the screen saver
-
-Wished for on 2026-12-22: the monitor leaves the screen saver not only on a click but also when the mouse moves over it.
-
 ## 64. Office: redesign the project board
 
 Reported on 2026-12-22: the project's board is bad, illogical, unintuitive and wastes space. In the user's picture the

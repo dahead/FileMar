@@ -161,10 +161,12 @@ impl OfficeView {
                     self.viewer.go(Stand::Overview);
                 }
                 Wish::SwitchOff => {
-                    if self.computer.has_keys(window, cx) {
-                        window.focus(vcx.core.focus(), cx);
-                    }
+                    self.take_keys_back(vcx, window, cx);
                     self.computer.switch_off();
+                }
+                Wish::Sleep => {
+                    self.take_keys_back(vcx, window, cx);
+                    self.computer.sleep();
                 }
                 Wish::OpenFiles(files) => {
                     let places = files.iter().cloned().map(ItemLocation::from).collect();
@@ -174,6 +176,7 @@ impl OfficeView {
                 Wish::OpenPlace(place) => vcx.emit(ViewEvent::OpenInNewTab(place)),
             }
         }
+        self.computer.wake(vcx.host(), window, cx);
         if let Some(visit) = self.to_visit.take() {
             self.viewer.go(Stand::Near(Furnishing::Monitor));
             self.computer.visit(visit, vcx.host(), window, cx);
@@ -184,6 +187,13 @@ impl OfficeView {
             if let Some(project) = project {
                 look_for_files(project, cx);
             }
+        }
+    }
+
+    /// The keys go to the office again if the computer had them.
+    fn take_keys_back(&self, vcx: &ViewMut<'_>, window: &mut Window, cx: &mut App) {
+        if self.computer.has_keys(window, cx) {
+            window.focus(vcx.core.focus(), cx);
         }
     }
 

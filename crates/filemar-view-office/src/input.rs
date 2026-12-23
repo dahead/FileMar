@@ -93,6 +93,7 @@ impl ViewMouse for OfficeView {
         let area = vcx.core.viewport().body();
         if !over && !self.pointer.drags() {
             self.pointer.left();
+            self.computer.pointer_moved(false);
             return None;
         }
         let (at, now) = (V2::from_point(e.position), anim::now());
@@ -101,6 +102,8 @@ impl ViewMouse for OfficeView {
             Motion::Over => {
                 self.viewer.turn_head(in_picture(at, area));
                 if !self.is_placing() {
+                    let thing = self.sight(at, area).and_then(|sight| self.room.thing_at(sight));
+                    self.computer.pointer_moved(thing == Some(Thing::Standing(Furnishing::Monitor)));
                     self.stroke_leaf(before, at, area);
                 }
             }

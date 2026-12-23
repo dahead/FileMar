@@ -1,5 +1,5 @@
 //! What the switched-on computer shows ([`Desktop`]): a window with the files, the suggestions or the settings, and
-//! below it the bar to change between them and to switch off. Left alone for a while it switches itself off.
+//! below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
 use super::suggestions::Suggestions;
@@ -77,7 +77,7 @@ impl Desktop {
         cx.spawn_in(window, async move |this, cx| {
             while let Ok(rest) = this.update(cx, |this, _| REST.saturating_sub(this.used.elapsed())) {
                 if rest.is_zero() {
-                    let _ = this.update_in(cx, |this, window, _| this.ask(Wish::SwitchOff, window));
+                    let _ = this.update_in(cx, |this, window, _| this.ask(Wish::Sleep, window));
                     break;
                 }
                 cx.background_executor().timer(rest).await;
@@ -98,8 +98,13 @@ impl Desktop {
     }
 
     pub(super) fn visit(&mut self, visit: Visit, window: &mut Window, cx: &mut Context<Self>) {
-        self.used = Instant::now();
         window.focus(&self.focus, cx);
+        self.show(visit, cx);
+    }
+
+    /// Shows what the user comes for.
+    pub(super) fn show(&mut self, visit: Visit, cx: &mut Context<Self>) {
+        self.used = Instant::now();
         match visit {
             Visit::Look => {}
             Visit::Project(_) | Visit::File(..) | Visit::Place(_) => self.page = Page::Files,

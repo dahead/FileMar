@@ -1,5 +1,5 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], what
-//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames. When the timer has waited for long, it
+//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames, until the mouse moves over the monitor. When the timer has waited for long, it
 //! shows a [`question`]. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
@@ -55,23 +55,75 @@ pub(crate) enum Wish {
     Approach,
     Leave,
     SwitchOff,
+    /// Nobody has used it for a while: the screen saver.
+    Sleep,
     /// Open these files with their programs.
     OpenFiles(Vec<ItemPath>),
     /// Show this folder in filemar itself.
     OpenPlace(Place),
 }
 
+/// What the computer does.
+#[derive(Default)]
+enum Activity {
+    /// The screen saver runs until the pointer moves over the monitor.
+    #[default]
+    Asleep,
+    /// The user switched it off with the pointer maybe still on the monitor: only once that has left it does the screen
+    /// saver run.
+    SwitchedOff,
+    /// The pointer moved over the monitor: the next frame shows the desktop.
+    Waking,
+    Used(Entity<Desktop>),
+}
+
 #[derive(Default)]
 pub(crate) struct Computer {
     /// Made with the first frame.
     screen: Option<Sheet>,
-    /// `None` while it is off.
-    desktop: Option<Entity<Desktop>>,
+    activity: Activity,
 }
 
 impl Computer {
     pub(crate) fn power(&self) -> Power {
-        if self.desktop.is_some() { Power::On } else { Power::Off }
+        if self.desktop().is_some() { Power::On } else { Power::Off }
+    }
+
+    fn desktop(&self) -> Option<&Entity<Desktop>> {
+        match &self.activity {
+            Activity::Used(desktop) => Some(desktop),
+            Activity::Asleep | Activity::SwitchedOff | Activity::Waking => None,
+        }
+    }
+
+    /// The desktop, switched on if it is off.
+    fn switched_on(&mut self, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) -> Entity<Desktop> {
+        if let Some(desktop) = self.desktop() {
+            return desktop.clone();
+        }
+        let desktop = cx.new(|cx| Desktop::new(host, window, cx));
+        self.activity = Activity::Used(desktop.clone());
+        desktop
+    }
+
+    /// The pointer moved, `over_monitor` or elsewhere.
+    pub(crate) fn pointer_moved(&mut self, over_monitor: bool) {
+        match (&self.activity, over_monitor) {
+            (Activity::Asleep, true) => self.activity = Activity::Waking,
+            (Activity::SwitchedOff, false) => self.activity = Activity::Asleep,
+            (Activity::Asleep | Activity::SwitchedOff | Activity::Waking | Activity::Used(_), _) => {}
+        }
+    }
+
+    /// Shows the desktop if the pointer woke it. The keys stay where they are.
+    pub(crate) fn wake(&mut self, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
+        match self.activity {
+            Activity::Waking => {
+                let desktop = self.switched_on(host, window, cx);
+                desktop.update(cx, |desktop, cx| desktop.show(Visit::Look, cx));
+            }
+            Activity::Asleep | Activity::SwitchedOff | Activity::Used(_) => {}
+        }
     }
 
     /// The sheet on its screen.
@@ -81,27 +133,31 @@ impl Computer {
 
     /// Shows what the user comes for, switched on if it is off, and takes the keys.
     pub(crate) fn visit(&mut self, visit: Visit, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
-        let desktop = self.desktop.get_or_insert_with(|| cx.new(|cx| Desktop::new(host, window, cx)));
+        let desktop = self.switched_on(host, window, cx);
         desktop.update(cx, |desktop, cx| desktop.visit(visit, window, cx));
     }
 
     pub(crate) fn switch_off(&mut self) {
-        self.desktop = None;
+        self.activity = Activity::SwitchedOff;
+    }
+
+    pub(crate) fn sleep(&mut self) {
+        self.activity = Activity::Asleep;
     }
 
     /// Whether the keys go to it.
     pub(crate) fn has_keys(&self, window: &Window, cx: &App) -> bool {
-        self.desktop.as_ref().is_some_and(|desktop| desktop.read(cx).has_keys(window, cx))
+        self.desktop().is_some_and(|desktop| desktop.read(cx).has_keys(window, cx))
     }
 
     /// The project whose files it shows.
     pub(crate) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
-        self.desktop.as_ref()?.read(cx).shown_project(cx)
+        self.desktop()?.read(cx).shown_project(cx)
     }
 
     /// What the user wants since the last call.
     pub(crate) fn take_wishes(&self, cx: &mut App) -> Vec<Wish> {
-        match &self.desktop {
+        match self.desktop() {
             // Asked with every frame: a look first, so that nothing counts as changed.
             Some(desktop) if desktop.read(cx).has_wishes() => desktop.update(cx, |desktop, _| desktop.take_wishes()),
             Some(_) | None => Vec::new(),
@@ -115,7 +171,7 @@ impl Computer {
 
     /// What the screen shows. While it is off it still tells that `suggestions` wait.
     pub(crate) fn element(&self, suggestions: usize, cx: &App) -> AnyElement {
-        let shown = match &self.desktop {
+        let shown = match self.desktop() {
             Some(desktop) => desktop.clone().into_any_element(),
             None => saver(suggestions),
         };
