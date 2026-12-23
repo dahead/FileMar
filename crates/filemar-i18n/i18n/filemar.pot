@@ -2950,6 +2950,9 @@ msgstr ""
 msgid "office.later_week"
 msgstr ""
 
+msgid "office.lay_on_desk"
+msgstr ""
+
 msgid "office.long_day_pattern"
 msgstr ""
 

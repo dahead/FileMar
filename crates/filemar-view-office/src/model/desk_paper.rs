@@ -1,11 +1,11 @@
 //! The papers of a project on the desk ([`LyingPaper`]): its description and its files, of which many of one
-//! [`DocumentKind`] lie as one pile. Where the user put them is their [`DeskSpot`], kept with the project
-//! ([`DeskSpots`]).
+//! [`DocumentKind`] lie as one pile, except those the user put somewhere themselves. Where that is is their [`DeskSpot`],
+//! kept with the project ([`DeskSpots`]).
 
 use super::join::{self, Record};
 use super::project::Project;
 use super::project_file::{Presence, ProjectFile};
-use filemar_fs::listing::Ext;
+use filemar_fs::listing::{Ext, ItemKind};
 use filemar_fs::path::{ItemKey, ItemPath, PathCase};
 use filemar_fs::transfer::Move;
 use filemar_fs::tree::FileClass;
@@ -139,6 +139,12 @@ impl DeskSpot {
         DeskSpot { x: within(x, Self::ACROSS), z: within(z, Self::NEAR), turn }
     }
 
+    /// The spot around `x` and `z` for a paper laid down straight; `None` beside the part of the desk papers lie on.
+    pub fn on_desk(x: f32, z: f32) -> Option<DeskSpot> {
+        let within = |value: f32, (low, high): (f32, f32)| (low..=high).contains(&value);
+        (within(x, Self::ACROSS) && within(z, Self::NEAR)).then(|| DeskSpot::new(x, z, 0.0))
+    }
+
     pub fn x(self) -> f32 {
         self.x
     }
@@ -155,6 +161,17 @@ impl DeskSpot {
     #[must_use]
     pub fn at(self, x: f32, z: f32) -> DeskSpot {
         DeskSpot::new(x, z, self.turn)
+    }
+
+    /// Where the papers lie that are laid down here together, the first one lowest: each a bit further to the side, so
+    /// that all are seen.
+    fn fanned(self) -> impl Iterator<Item = DeskSpot> {
+        const APART: (f32, f32) = (0.07, 0.015);
+        const TURNS: [f32; 4] = [0.03, -0.04, 0.05, -0.02];
+        TURNS.into_iter().cycle().enumerate().map(move |(index, turn)| {
+            let index = index as f32;
+            DeskSpot::new(self.x + index * APART.0, self.z + index * APART.1, self.turn + turn)
+        })
     }
 
     /// Where papers of `sizes` lie beside the description until the user puts them elsewhere: next to each other, as
@@ -177,11 +194,23 @@ impl DeskSpot {
     }
 }
 
+/// Where a paper that the user put somewhere was before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum TakenFrom {
+    /// The row in which papers come to lie by themselves: its gap there stays, so that the others do not move.
+    #[default]
+    Row,
+    /// Not on the desk, or in a pile: the row never had a place for it.
+    Elsewhere,
+}
+
 /// A paper the user put somewhere.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PutPaper {
     pub(super) paper: DeskPaper,
     pub(super) spot: DeskSpot,
+    pub(super) taken_from: TakenFrom,
 }
 
 impl Record for PutPaper {
@@ -195,6 +224,7 @@ impl Record for PutPaper {
         PutPaper {
             paper: join::value(&base.paper, &mine.paper, &theirs.paper),
             spot: join::value(&base.spot, &mine.spot, &theirs.spot),
+            taken_from: join::value(&base.taken_from, &mine.taken_from, &theirs.taken_from),
         }
     }
 }
@@ -212,25 +242,34 @@ impl DeskSpots {
         DeskSpots(join::records(&base.0, &mine.0, &theirs.0, case))
     }
 
-    fn of(&self, paper: &DeskPaper, case: PathCase) -> Option<DeskSpot> {
+    fn of(&self, paper: &DeskPaper, case: PathCase) -> Option<&PutPaper> {
         let key = paper.key(case);
-        self.0.iter().find(|put| put.key(case) == key).map(|put| put.spot)
+        self.0.iter().find(|put| put.key(case) == key)
     }
 
+    /// Moves `paper`, which lies on the desk, to `spot`.
     pub fn put(&mut self, paper: DeskPaper, spot: DeskSpot, case: PathCase) {
-        let key = paper.key(case);
-        self.0.retain(|put| put.key(case) != key);
-        self.0.push(PutPaper { paper, spot });
+        let taken_from = self.of(&paper, case).map(|put| put.taken_from).unwrap_or_default();
+        self.add(PutPaper { paper, spot, taken_from }, case);
+    }
+
+    /// Adds `put` in place of where its paper was put before.
+    pub(super) fn add(&mut self, put: PutPaper, case: PathCase) {
+        let key = put.key(case);
+        self.0.retain(|other| other.key(case) != key);
+        self.0.push(put);
     }
 
     /// Points the papers of files `moves` moved to where these are now.
     pub(super) fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
         for put in std::mem::take(&mut self.0) {
-            let paper = match put.paper {
-                DeskPaper::File(path) => DeskPaper::File(Move::follow(moves, &path, case).unwrap_or(path)),
-                paper @ (DeskPaper::About | DeskPaper::Pile(_)) => paper,
+            let paper = match &put.paper {
+                DeskPaper::File(path) => {
+                    DeskPaper::File(Move::follow(moves, path, case).unwrap_or_else(|| path.clone()))
+                }
+                paper @ (DeskPaper::About | DeskPaper::Pile(_)) => paper.clone(),
             };
-            self.put(paper, put.spot, case);
+            self.add(PutPaper { paper, ..put }, case);
         }
     }
 }
@@ -244,11 +283,20 @@ pub enum PaperContents<'a> {
     Pile(DocumentKind, Vec<&'a ProjectFile>),
 }
 
+/// Who chose where a paper lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaidBy {
+    User,
+    /// It came to lie there by itself.
+    Nobody,
+}
+
 /// A paper of a project as it lies on the desk.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LyingPaper<'a> {
     pub contents: PaperContents<'a>,
     pub spot: DeskSpot,
+    pub laid_by: LaidBy,
 }
 
 impl<'a> PaperContents<'a> {
@@ -281,44 +329,78 @@ impl<'a> PaperContents<'a> {
 }
 
 impl Project {
+    /// Lays the `items`, which are there, on the desk around `spot`; those it did not have yet belong to it then. More
+    /// than a handful come to lie by themselves, as they would hide the desk.
+    pub fn lay_down(&mut self, items: &[(ItemPath, ItemKind)], spot: DeskSpot, case: PathCase) {
+        const HANDFUL: usize = 5;
+        let lying: Vec<PaperKey> = self.papers(case).iter().map(|lying| lying.contents.paper().key(case)).collect();
+        for (path, kind) in items {
+            self.files.add(path.clone(), *kind, case);
+        }
+        if items.len() > HANDFUL {
+            return;
+        }
+        for ((path, _), spot) in items.iter().zip(spot.fanned()) {
+            let paper = DeskPaper::File(path.clone());
+            if lying.contains(&paper.key(case)) {
+                self.desk.put(paper, spot, case);
+            } else {
+                self.desk.add(PutPaper { paper, spot, taken_from: TakenFrom::Elsewhere }, case);
+            }
+        }
+    }
+
     /// The papers it has on the desk, the description first. Where there are too many files, those of the most
-    /// frequent kinds lie in piles.
-    pub fn papers(&self, case: PathCase) -> Vec<LyingPaper<'_>> {
+    /// frequent kinds lie in piles, without those the user put somewhere themselves.
+    pub fn papers<'a>(&'a self, case: PathCase) -> Vec<LyingPaper<'a>> {
         /// More papers would hide each other.
         const MOST: usize = 8;
         let mut files: Vec<PaperContents<'_>> = self.files.iter().map(PaperContents::File).collect();
         while files.len() + 1 > MOST {
-            let Some(kind) = most_frequent(&files) else { break };
-            let is_of_kind = |paper: &PaperContents<'_>| match paper {
-                PaperContents::File(file) => DocumentKind::of(file) == kind,
-                PaperContents::About | PaperContents::Pile(..) => false,
+            let Some(kind) = most_frequent(files.iter().filter_map(|paper| self.for_a_pile(paper, case))) else {
+                break;
             };
-            let first = files.iter().position(is_of_kind).unwrap_or_default();
-            let pile: Vec<&ProjectFile> = self.files.iter().filter(|file| DocumentKind::of(file) == kind).collect();
-            files.retain(|paper| !is_of_kind(paper));
+            let goes = |paper: &PaperContents<'_>| self.for_a_pile(paper, case) == Some(kind);
+            let first = files.iter().position(goes).unwrap_or_default();
+            let pile = files.iter().filter(|paper| goes(paper)).filter_map(PaperContents::uppermost).collect();
+            files.retain(|paper| !goes(paper));
             files.insert(first, PaperContents::Pile(kind, pile));
         }
-        let sizes: Vec<PaperSize> = files.iter().map(PaperContents::size).collect();
-        let row = DeskSpot::in_row(&sizes);
-        let papers = [PaperContents::About].into_iter().chain(files).zip([DeskSpot::ABOUT].into_iter().chain(row));
-        papers
-            .map(|(contents, usual)| {
-                let spot = self.desk.of(&contents.paper(), case).unwrap_or(usual);
-                LyingPaper { contents, spot }
-            })
-            .collect()
+        let put = |contents: &PaperContents<'_>| self.desk.of(&contents.paper(), case);
+        let has_place = |contents: &PaperContents<'_>| match put(contents).map(|put| put.taken_from) {
+            Some(TakenFrom::Row) | None => true,
+            Some(TakenFrom::Elsewhere) => false,
+        };
+        let sizes: Vec<PaperSize> =
+            files.iter().filter(|contents| has_place(contents)).map(PaperContents::size).collect();
+        let mut row = DeskSpot::in_row(&sizes).into_iter();
+        let about = (PaperContents::About, Some(DeskSpot::ABOUT));
+        let files = files.into_iter().map(|contents| {
+            let place = if has_place(&contents) { row.next() } else { None };
+            (contents, place)
+        });
+        let lay = |(contents, place): (PaperContents<'a>, Option<DeskSpot>)| {
+            let (spot, laid_by) = match put(&contents) {
+                Some(put) => (put.spot, LaidBy::User),
+                None => (place?, LaidBy::Nobody),
+            };
+            Some(LyingPaper { contents, spot, laid_by })
+        };
+        std::iter::once(about).chain(files).filter_map(lay).collect()
+    }
+
+    /// The kind of pile `paper` can go into, if it can.
+    fn for_a_pile(&self, paper: &PaperContents<'_>, case: PathCase) -> Option<DocumentKind> {
+        match paper {
+            PaperContents::File(file) if self.desk.of(&paper.paper(), case).is_none() => Some(DocumentKind::of(file)),
+            PaperContents::File(_) | PaperContents::About | PaperContents::Pile(..) => None,
+        }
     }
 }
 
-/// The kind of which most files lie on their own, two at least; the one that comes first of several.
-fn most_frequent(papers: &[PaperContents<'_>]) -> Option<DocumentKind> {
-    let kinds: Vec<DocumentKind> = papers
-        .iter()
-        .filter_map(|paper| match paper {
-            PaperContents::File(file) => Some(DocumentKind::of(file)),
-            PaperContents::About | PaperContents::Pile(..) => None,
-        })
-        .collect();
+/// The kind that is most often among `kinds`, twice at least; the one that comes first of several.
+fn most_frequent(kinds: impl Iterator<Item = DocumentKind>) -> Option<DocumentKind> {
+    let kinds: Vec<DocumentKind> = kinds.collect();
     let count = |kind: DocumentKind| kinds.iter().filter(|other| **other == kind).count();
     // `max_by_key` takes the last one of several.
     kinds.iter().rev().copied().max_by_key(|kind| count(*kind)).filter(|kind| count(*kind) > 1)

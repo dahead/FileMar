@@ -2950,6 +2950,9 @@ msgstr "Tomorrow"
 msgid "office.later_week"
 msgstr "In a week"
 
+msgid "office.lay_on_desk"
+msgstr "Put on the desk of “{}”"
+
 msgid "office.long_day_pattern"
 msgstr "MONTH %-d"
 

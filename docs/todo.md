@@ -138,9 +138,11 @@ what is up today, what is planned for the next days.
   description lies on the desk; in the hand it leads to the sheet on which the project is edited and to the time
   worked on it. Dropping one project on another in the calendar's list makes it a part of that one.
 - **Files of a project** (changed on 2026-12-23): they lie on the desk as papers that show their thumbnail or, without
-  one, what their kind looks like; many files of a kind lie as one pile. A click takes a paper into the hand, a double
-  click shows it on the PC, and dragging moves it on the desk, where it stays. They are managed on the PC (add, open,
-  rename, show in the folder, remove). Removing only takes the file out of the project; really deleting is a separate
+  one, what their kind looks like; many files of a kind lie as one pile, except those the user put somewhere themselves.
+  A click takes a paper into the hand, a double click shows it on the PC, and dragging moves it on the desk, where it
+  stays. Files are also dragged from the PC onto the desk: at the picture's lower edge the user looks at the desk, and
+  the file lies where it is let go, belonging to the project. They are managed on the PC (add, open, rename, show in the
+  folder, remove). Removing only takes the file out of the project; really deleting is a separate
   warning button. The PC shows all files and skips none. A project only gathers files and folders that exist
   already; the office makes no new ones on the disk. Files can be dragged in from filemar's sidebar. Missing files
   stay, shown pale, until the user removes them or points to the new location.
@@ -233,11 +235,6 @@ end up on the wrong item.
   from 1 to 2 is taken on to 3.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
-
-## 52. Office: drag files from the computer onto the desk
-
-Wished for on 2026-12-22, changed on 2026-12-23: files are dragged from the PC onto the desk, where the project's
-documents lie, and belong to the project then. Notes and tasks hold no files.
 
 ## 66. Office: previews of files
 

@@ -2,7 +2,7 @@
 //! cannot read costs its own field only; a record without what makes it one (its id, a project's name) is left out.
 
 use super::clock::TimeSlot;
-use super::desk_paper::{DeskPaper, DeskSpot, DeskSpots};
+use super::desk_paper::{DeskPaper, DeskSpot, DeskSpots, PutPaper, TakenFrom};
 use super::note::{Note, Notes};
 use super::office::Office;
 use super::project::{Project, ProjectId};
@@ -129,7 +129,7 @@ impl StoredProject {
         let mut desk = DeskSpots::default();
         for stored in self.desk {
             if let (Some(paper), Some(spot)) = (stored.paper, stored.spot) {
-                desk.put(paper, spot, case);
+                desk.add(PutPaper { paper, spot, taken_from: stored.taken_from }, case);
             }
         }
         Some(Project {
@@ -186,6 +186,7 @@ impl StoredTime {
 struct StoredPaper {
     paper: Option<DeskPaper>,
     spot: Option<DeskSpot>,
+    taken_from: TakenFrom,
 }
 
 impl StoredPaper {
@@ -196,7 +197,12 @@ impl StoredPaper {
             DeskPaper::About | DeskPaper::Pile(_) => true,
         };
         let put = project.desk.iter().filter(|put| is_there(&put.paper));
-        put.map(|put| StoredPaper { paper: Some(put.paper.clone()), spot: Some(put.spot) }).collect()
+        let stored = |put: &PutPaper| StoredPaper {
+            paper: Some(put.paper.clone()),
+            spot: Some(put.spot),
+            taken_from: put.taken_from,
+        };
+        put.map(stored).collect()
     }
 }
 

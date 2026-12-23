@@ -1,9 +1,9 @@
 //! The office behind `ListView`. It shows none of the folder's items, so no command may act on them unseen: it names
 //! no targets, takes no drops into the folder and has no row under the pointer. Files dropped on a project are
-//! clipped to it.
+//! clipped to it, and those dropped on the desk lie there then.
 
 use crate::OfficeView;
-use crate::clip::Clip;
+use crate::clip::{Clip, LayDown};
 use crate::desk::Handling;
 use crate::prefs::PREFS;
 use filemar_core::settings::ModeId;
@@ -24,8 +24,12 @@ impl ViewDrop for OfficeView {
         if self.editor.is_some() || self.desk.handling() == Handling::Placing || !area.contains(p) {
             return None;
         }
-        let project = self.project_along(self.sight(p, area)?, cx)?;
-        Some(Rc::new(Clip::to(project, vcx.host().path_case(), cx)?))
+        let sight = self.sight(p, area)?;
+        let clip = Clip::to(self.project_along(sight, cx)?, vcx.host().path_case(), cx)?;
+        Some(match self.desk_spot_along(sight) {
+            Some(spot) => Rc::new(LayDown { clip, spot }),
+            None => Rc::new(clip),
+        })
     }
 
     fn drag_over(&mut self, _: &mut ViewMut<'_>, _: V2, _: &[ItemPath], _: &mut App) -> DragOver {

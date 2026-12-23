@@ -11,7 +11,7 @@ use crate::desk::{TABLE, seen_from, seen_place};
 use crate::exchange::{Exchange, RATE, Route, Wave};
 use crate::keeper::keeper;
 use crate::model::{
-    Base, Board, ChangeId, DeskPaper, DeskSpot, DocumentKind, LyingPaper, PaperContents, Project, ProjectId,
+    Base, Board, ChangeId, DeskPaper, DeskSpot, DocumentKind, LaidBy, LyingPaper, PaperContents, Project, ProjectId,
 };
 use crate::papers::{Content, Papers, Sheets};
 use crate::print::Picture;
@@ -150,6 +150,7 @@ struct Printed {
     kind: Stack,
     size: V2,
     spot: DeskSpot,
+    laid_by: LaidBy,
     /// `None` where no picture could be made.
     sheet: Option<Sheet>,
     printed: DocumentSheet,
@@ -277,6 +278,15 @@ impl Documents {
         self.raised.retain(&is_there);
         self.held = self.held.take().filter(&is_there);
         self.dragged = self.dragged.take().filter(|dragged| is_there(&dragged.paper));
+        if let Some((before, lying)) = self.printed.take()
+            && before.project == look.project
+        {
+            let lay_so = |one: &Printed| lying.iter().any(|old| old.paper == one.paper && old.spot == one.spot);
+            // What was just laid down is uppermost.
+            for one in printed.iter().filter(|one| one.laid_by == LaidBy::User && !lay_so(one)) {
+                self.raise(&one.paper);
+            }
+        }
         self.printed = Some((look, printed));
         // So that they are put together anew.
         self.shown_poses.clear();
@@ -292,6 +302,7 @@ impl Documents {
             sheet: self.sheets.of(paper.clone(), size, PIXELS_HIGH / size.y, look.scale),
             kind: Stack::of(&lying.contents),
             spot: lying.spot,
+            laid_by: lying.laid_by,
             content: Rc::new(Content { print: printed.print.clone(), width: size.x }),
             printed,
             size,

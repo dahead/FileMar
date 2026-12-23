@@ -2950,6 +2950,9 @@ msgstr "Morgen"
 msgid "office.later_week"
 msgstr "In einer Woche"
 
+msgid "office.lay_on_desk"
+msgstr "Auf den Schreibtisch von „{}“ legen"
+
 msgid "office.long_day_pattern"
 msgstr "%-d. MONTH"
 

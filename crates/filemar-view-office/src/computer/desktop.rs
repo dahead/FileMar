@@ -1,5 +1,6 @@
-//! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files or the
-//! suggestions, above it what the user works on, and below it the bar to change between them, to let the screen fill the picture (also Alt+Enter) and to switch off. Left alone for a while it gives way to the screen saver.
+//! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files or the suggestions, above it
+//! what the user works on, and below it the bar to change between them, to let the screen fill the picture (also
+//! Alt+Enter) and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
 use super::look::Look;

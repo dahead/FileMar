@@ -15,12 +15,14 @@ use crate::board::{Dropped, Found, HandPlace, Pinned, ToOpen};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
 use crate::current::{current, start_project, take_up};
-use crate::desk::{Grip, PlantPart, take_up_neighbor};
+use crate::desk::{Grip, PlantPart, seen_place, take_up_neighbor};
 use crate::disk::disk;
 use crate::documents::{AboutLink, DocumentUse};
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{Board, ChangeId, DeskPaper, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength};
+use crate::model::{
+    Base, Board, ChangeId, DeskPaper, DeskSpot, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength,
+};
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
 use crate::pointer::Motion;
@@ -458,6 +460,18 @@ impl OfficeView {
             Thing::Document(_) | Thing::Table => current(cx).project(),
             Thing::Standing(Furnishing::WallCalendar) => self.calendar.use_along(sight)?.project(),
             Thing::Standing(_) | Thing::LightSwitch | Thing::Window => None,
+            Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
+        }
+    }
+
+    /// Where a paper comes to lie that is let go along `sight`, if that meets the desk or what lies on it.
+    pub(crate) fn desk_spot_along(&self, sight: Ray) -> Option<DeskSpot> {
+        match self.room.thing_at(sight)? {
+            Thing::Table | Thing::Document(_) => {
+                let at = seen_place(Base::Table, sight)?;
+                DeskSpot::on_desk(at.x, at.y)
+            }
+            Thing::LightSwitch | Thing::Window | Thing::Standing(_) | Thing::Pinned(_) => None,
             Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
         }
     }

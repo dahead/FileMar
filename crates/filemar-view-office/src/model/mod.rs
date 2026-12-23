@@ -59,7 +59,7 @@ pub use changes::{ChangedFiles, Places};
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
 pub use coffee::CoffeeCup;
 pub use daylight::Daylight;
-pub use desk_paper::{DeskPaper, DeskSpot, DeskSpots, DocumentKind, LyingPaper, PaperContents, PaperSize};
+pub use desk_paper::{DeskPaper, DeskSpot, DeskSpots, DocumentKind, LaidBy, LyingPaper, PaperContents, PaperSize};
 pub use furnishing::{Arrangement, Base, Furnishing, Place};
 pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};
