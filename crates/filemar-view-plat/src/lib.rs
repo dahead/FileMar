@@ -14,14 +14,16 @@
 //! next folder beside this one or back to the start. Nothing hurts: no pits, no enemies, no timer.
 //!
 //! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
-//! character and its controls ([`player`], [`auto`] click-to-move), the camera and the door transition ([`camera`]),
+//! character and its controls ([`player`], [`auto`] the way it finds by itself to a click), the camera and the door transition ([`camera`]),
 //! the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown items
-//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]), the bars and panels over the level ([`hud`],
+//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]) and the
+//! dog that leads to them ([`search_dog`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
 //! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] (in their [`zone_tint`]),
 //! [`openings`], [`lifts`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
-//! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew.
+//! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew, [`puffs`] are the clouds of who
+//! vanishes and appears elsewhere.
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -38,6 +40,7 @@ macro_rules! stage {
             drop_folder: $p.drop_folder,
             finds: &$p.finds,
             flights: &$p.flights,
+            dog: &$p.dog,
         }
     };
 }
@@ -72,7 +75,9 @@ mod pixels;
 mod platforms;
 mod player;
 mod prefs;
+mod puffs;
 mod render;
+mod search_dog;
 mod settings;
 mod signs;
 mod sprites;
@@ -204,6 +209,8 @@ pub(crate) struct Stage<'a> {
     pub(crate) finds: &'a finds::Finds,
     /// The symbols on their way to new places.
     pub(crate) flights: &'a flights::Flights,
+    /// The search dog.
+    pub(crate) dog: &'a search_dog::SearchDog,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -225,6 +232,10 @@ pub(crate) struct Plat {
     finds: finds::Finds,
     /// The symbols on their way to new places after the level was laid out anew.
     flights: flights::Flights,
+    /// Runs ahead to the filter's matches.
+    dog: search_dog::SearchDog,
+    /// The clouds where the character or the dog vanished and appeared.
+    puffs: puffs::Puffs,
     /// Where the lifts' cabins are.
     cabins: lifts::Cabins,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
@@ -259,6 +270,7 @@ impl Plat {
             self.course.part = PartIx::default();
             self.watch.live = Default::default();
             self.player.auto = None;
+            self.dog.call_back();
             self.exhibits.fanned = None;
             self.course.stand = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
@@ -284,6 +296,14 @@ impl Plat {
         let r = vcx.read();
         let still = !was_shown || self.prefs.motion.transitions_off();
         self.flights.settle(&r, &self.course.level, if still { Settling::AtOnce } else { Settling::Moving });
+        if let Some(goal) = &mut self.player.auto {
+            goal.plan_anew();
+        }
+        if same_part {
+            self.dog.settle(&self.course.level);
+        } else {
+            self.dog.call_back();
+        }
         let stacks = self.exhibits.stacks_now(&r);
         match arrival.and_then(|pos| self.course.spot(&r, pos, stacks)) {
             Some(spot) => {

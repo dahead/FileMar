@@ -1,4 +1,4 @@
-//! What the character does: a step of movement (keys or click-to-move, the parts of a large folder joined at their
+//! What the character does: a step of movement (keys or the way it finds by itself to a goal, the parts of a large folder joined at their
 //! ends), using what it stands at with one key (a file opens, an archive is looked into, a stack fans out, a folder is
 //! entered, one with a grate tells why it is locked, a way at either end is taken), tagging (the item joins or leaves
 //! the selection, nothing else happens to it; held down, the tag key brushes the same state onto every item the
@@ -6,13 +6,12 @@
 //! panels, the context menu and leaving the view. Keys, clicks, panels and commands all end in an [`Act`]. Entering
 //! closes a short circle around the character before the next level, skipped with reduced motion.
 
-use super::auto::Arrival;
 use super::camera::Transition;
 use super::course::Stand;
 use super::labels::WayOn;
 use super::player::{Brush, PoseKind};
 use super::{Overlay, Plat, Then};
-use crate::model::{Arrangement, Exhibit, FILE_W, Facing, LevelEnd, OpeningKind, Pace, Spot};
+use crate::model::{Arrangement, Climb, Exhibit, FILE_W, Facing, LevelEnd, OpeningKind, Placed, Spot};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
@@ -32,8 +31,13 @@ pub(crate) enum Act {
     Tag,
     /// Turns around which way the items fill the storeys.
     Turn,
-    /// Ctrl+← / Ctrl+→: goes to the previous or next item in the list's order (from where a run already going ends).
+    /// Ctrl+← / Ctrl+→: goes to the previous or next item in the list's order (from where a run already going ends),
+    /// with a filter to the previous or next match.
     Dash(Facing),
+    /// Ctrl+↑ / Ctrl+↓: goes to the nearest item one storey up or down.
+    Storey(Climb),
+    /// Goes to the match the search dog leads to.
+    FollowDog,
     /// The pick-up key: the item stood at (all tagged ones when it is tagged); at no item the backpack is dropped,
     /// as a copy or a move.
     PickUp(TransferMode),
@@ -85,6 +89,18 @@ impl Plat {
             Act::Dash(facing) => {
                 self.screen.moved_once = true;
                 self.dash(vcx, facing);
+                vcx.notify();
+            }
+            Act::Storey(climb) => {
+                self.screen.moved_once = true;
+                let next = self.course.level.target_on_next_storey(self.heading(), climb);
+                self.go_to_target(vcx, next);
+                vcx.notify();
+            }
+            Act::FollowDog => {
+                self.screen.moved_once = true;
+                let goal = self.dog.goal(vcx, &self.course);
+                self.go_to_target(vcx, goal);
                 vcx.notify();
             }
             Act::Turn => {
@@ -190,18 +206,15 @@ impl Plat {
             return true;
         }
         let dt = self.player.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let pace = if self.prefs.motion.transitions_off() { Pace::AtOnce } else { Pace::Moving };
+        let pace = self.prefs.pace();
         let mut input = self.player.key_input(pace);
         if input.dir.is_some() || input.jump_pressed || input.climb.is_some() {
             self.player.auto = None;
             self.screen.moved_once = true;
-        } else if let Some(auto) = self.player.auto_input(vcx, &self.course, now) {
+        } else if let Some(auto) = self.player.auto_input(vcx, &self.course, (pace, dt), &mut self.puffs) {
             input = auto;
         }
         let ev = self.player.body.step(&self.course.level, input, dt);
-        if let Some(item) = self.player.pending_use.take() {
-            self.use_aimed(vcx, item);
-        }
         let part = self.course.part;
         let beside = match ev.edge {
             Some(Facing::Right) => part.next(vcx.core.shown().view().len()).map(|next| (next, LevelEnd::Start)),
@@ -217,6 +230,15 @@ impl Plat {
             self.exhibits.fanned = None;
             self.rebuild(vcx);
         }
+        self.look_around(vcx);
+        let b = self.player.body;
+        let moving = !b.resting() || self.player.auto.is_some() || self.player.moves_by_key();
+        self.player.last = moving.then_some(now);
+        moving
+    }
+
+    /// Notes what the character stands at now: it becomes the cursor, and the tag key held down tags it.
+    fn look_around(&mut self, vcx: &mut ViewMut<'_>) {
         let b = self.player.body;
         let at = if b.grounded() { self.course.level.target_at(b.spot()) } else { self.course.at };
         if at != self.course.at {
@@ -230,42 +252,52 @@ impl Plat {
                 vcx.core.select().set_cursor(Some(item));
             }
         }
-        let moving = !b.resting() || self.player.auto.is_some() || self.player.moves_by_key();
-        self.player.last = moving.then_some(now);
-        moving
     }
 
-    /// Goes to `spot`, to item `item`: runs there on the floor the character stands on, else it is put there at once.
-    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, spot: Spot, item: Option<ItemIx>, arrival: Arrival) {
-        let b = self.player.body;
-        if b.grounded() && self.course.level.same_floor(b.spot(), spot) {
-            let item = item.map(|item| vcx.core.content().named_ref(item));
-            return self.player.run_to(spot, item, arrival);
+    /// Goes to `spot`, to item `item`, by itself.
+    pub(super) fn go_to(&mut self, vcx: &ViewMut<'_>, spot: Spot, item: Option<ItemIx>) {
+        self.player.go_to(spot, item.map(|item| vcx.core.content().named_ref(item)));
+    }
+
+    /// Goes to target `to`, if there is one.
+    fn go_to_target(&mut self, vcx: &ViewMut<'_>, to: Option<Placed>) {
+        if let Some(to) = to {
+            self.go_to(vcx, to.spot, Some(to.item));
+        }
+    }
+
+    /// Uses `item`, whose place is `spot`, at once: the character appears there without walking.
+    pub(super) fn use_there(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, spot: Spot) {
+        if self.course.focus_item(&vcx.read()) != Some(item) || !self.player.body.grounded() {
+            self.player.appear_at(&self.course.level, spot, self.prefs.pace(), &mut self.puffs);
+            self.look_around(vcx);
         }
         self.player.auto = None;
-        self.player.last = None;
-        self.player.body.place_on(&self.course.level, spot);
-        if let Some(item) = item {
-            vcx.core.select().set_cursor(Some(item));
-            match arrival {
-                Arrival::Select => {}
-                Arrival::Use => self.use_aimed(vcx, item),
-            }
-        }
+        vcx.core.select().set_cursor(Some(item));
+        self.use_aimed(vcx, item);
     }
 
-    /// Goes to the item before or after the one stood at (or run to); from between the items, to the nearest one.
-    fn dash(&mut self, vcx: &mut ViewMut<'_>, facing: Facing) {
-        let goal = self.player.auto.map(|goal| goal.spot);
-        let from = goal.unwrap_or(self.player.body.spot());
+    /// Where the character is, or where it is going by itself.
+    fn heading(&self) -> Spot {
+        self.player.auto.as_ref().map_or(self.player.body.spot(), super::auto::Goal::spot)
+    }
+
+    /// Goes to the item before or after the one stood at (or gone to), with a filter to the match; from between the
+    /// items, to the nearest one.
+    fn dash(&mut self, vcx: &ViewMut<'_>, facing: Facing) {
+        let from = self.heading();
         let level = &self.course.level;
-        let next = match level.target_at(from).and_then(|at| level.placed(at)) {
-            Some(here) => level.target_beside(here.pos, facing),
-            None => level.nearest(from),
+        let here = level.target_at(from).and_then(|at| level.placed(at));
+        let next = if self.finds.searching() {
+            let pos = here.or_else(|| level.nearest(from)).map_or(self.course.part.first_row(), |t| t.pos);
+            self.finds.beside(level, pos, facing)
+        } else {
+            match here {
+                Some(here) => level.target_beside(here.pos, facing),
+                None => level.nearest(from),
+            }
         };
-        if let Some(next) = next {
-            self.go_to(vcx, next.spot, Some(next.item), Arrival::Select);
-        }
+        self.go_to_target(vcx, next);
     }
 
     /// What a closed door transition leads to.

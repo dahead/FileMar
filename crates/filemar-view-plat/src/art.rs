@@ -2,10 +2,10 @@
 //! snow, desert, forest, night; a gallery, a stage, a warehouse, a circuit board in three colorings each), each with
 //! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), the platforms' stone
 //! and the ground's surface, its fill and the tunnels' brick walls drawn by small procedures; the pipes of the way up to
-//! the parent and the way on; and the character's frames (the subfolders' openings are drawn in `openings`, the file
+//! the parent and the way on; and the character's and the search dog's frames (the subfolders' openings are drawn in `openings`, the file
 //! objects in `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
-use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
+use super::pixels::{AIR, BLINK, BODY, CRITTER, DOG_LEAP, DOG_PASS, DOG_SIT, PACK, PASS, STAND, STRIDE};
 use crate::model::{Family, Ground, STOREY_H, TILE_PX, ThemeId};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use std::sync::OnceLock;
@@ -181,6 +181,34 @@ struct Frames {
     interacting: Tex,
 }
 
+/// The search dog's frames.
+struct DogFrames {
+    sitting: Tex,
+    leaping: Tex,
+    passing: Tex,
+}
+
+/// The size of the search dog's frames (pixels).
+pub(super) const DOG_W: usize = 16;
+pub(super) const DOG_H: usize = 11;
+
+/// Which frame the search dog shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DogFrame {
+    Sitting,
+    /// Its legs stretched: in the air, and in every other step of a run.
+    Leaping,
+    /// Its legs together, in the steps between.
+    Passing,
+}
+
+impl DogFrame {
+    /// The frame of the run after `walked` tiles.
+    pub(crate) fn running(walked: f32) -> DogFrame {
+        if ((walked * 1.6) as usize).is_multiple_of(2) { DogFrame::Leaping } else { DogFrame::Passing }
+    }
+}
+
 /// Which frame the character shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CharacterFrame {
@@ -203,6 +231,7 @@ pub(super) struct Art {
     /// Each family's themes in their order.
     tiles: ByFamily<Vec<GroundTiles>>,
     frames: Frames,
+    dog: DogFrames,
     pub(crate) pack: Tex,
     pub(crate) critter: Tex,
     pub(crate) way_up: Tex,
@@ -223,6 +252,15 @@ impl Art {
         match ground {
             Ground::Surface => &t.surface,
             Ground::Cave => &t.cave,
+        }
+    }
+
+    /// The search dog's frame `frame`.
+    pub(crate) fn dog(&self, frame: DogFrame) -> &Tex {
+        match frame {
+            DogFrame::Sitting => &self.dog.sitting,
+            DogFrame::Leaping => &self.dog.leaping,
+            DogFrame::Passing => &self.dog.passing,
         }
     }
 
@@ -374,6 +412,11 @@ fn build() -> Art {
             ],
             in_air: frame(false, &AIR, 0),
             interacting: frame(true, &STAND, 1),
+        },
+        dog: DogFrames {
+            sitting: letters(&DOG_SIT, DOG_W),
+            leaping: letters(&DOG_LEAP, DOG_W),
+            passing: letters(&DOG_PASS, DOG_W),
         },
         pack: letters(&PACK, 5),
         critter: letters(&CRITTER, 16),

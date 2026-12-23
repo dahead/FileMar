@@ -1,7 +1,7 @@
 //! What the view keeps of the settings ([`Prefs`]): read when the settings are new to the view, so painting and
 //! input derive nothing from them.
 
-use crate::model::{Action, PlatSettings};
+use crate::model::{Action, Pace, PlatSettings};
 use crate::theme as tp;
 use filemar_ui_base::anim::Motion;
 use filemar_view::explore::plate::Plate;
@@ -39,6 +39,11 @@ impl Prefs {
     pub(crate) fn read(vcx: &ViewMut<'_>, cx: &App) -> Prefs {
         let (host, general) = (vcx.host(), vcx.host().prefs(cx));
         Prefs::of(crate::PREFS.get(host.view_sections(cx)), general.motion, general.thumbnails)
+    }
+
+    /// Whether the character, lifts, springs and the search dog take their time (with reduced motion they do not).
+    pub(crate) fn pace(&self) -> Pace {
+        if self.motion.transitions_off() { Pace::AtOnce } else { Pace::Moving }
     }
 
     /// The key bound to `a`, as shown to the user.

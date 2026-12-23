@@ -1,69 +1,77 @@
-//! Click-to-move: the character runs by itself to a clicked item or spot on the floor it stands on (a goal on
-//! another floor it is put to directly). Any movement key takes over again; a goal not reached in a few seconds is given up.
+//! Click-to-move: the character finds its way by itself to a clicked item or spot, over platforms, jumps, lifts and
+//! springs ([`Trip`]); a goal too far for that it vanishes to and appears at. Any movement key takes over again.
 
 use super::course::Course;
 use super::player::PlayerControl;
-use crate::model::{Facing, Input, Spot};
-use crate::theme as tp;
+use super::puffs::Puffs;
+use crate::model::{Guidance, Input, Level, Pace, QUICK, Spot, Trip};
 use filemar_view::core::NamedRef;
 use filemar_view::view_cx::ViewMut;
 
-/// What happens to the item the character runs to once it is there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Arrival {
-    /// It becomes the cursor.
-    Select,
-    /// It becomes the cursor and is opened or entered.
-    Use,
+/// Where the character goes by itself.
+#[derive(Clone, Debug)]
+pub(super) struct Goal {
+    trip: Trip,
+    /// The item there.
+    item: Option<NamedRef>,
 }
 
-/// Where the character runs to.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Goal {
-    pub(crate) spot: Spot,
-    /// The item there.
-    pub(crate) item: Option<NamedRef>,
-    pub(crate) arrival: Arrival,
-    pub(crate) started: f64,
+impl Goal {
+    pub(crate) fn spot(&self) -> Spot {
+        self.trip.goal()
+    }
+
+    /// The level was laid out anew.
+    pub(crate) fn plan_anew(&mut self) {
+        self.trip.plan_anew();
+    }
 }
 
 impl PlayerControl {
-    /// The input of the auto-walk this step in `course`'s level (`None`: none is running, or it just ended).
-    pub(crate) fn auto_input(&mut self, vcx: &mut ViewMut<'_>, course: &Course, now: f64) -> Option<Input> {
-        let mut g = self.auto?;
+    /// Goes to `spot`, to item `item`.
+    pub(crate) fn go_to(&mut self, spot: Spot, item: Option<NamedRef>) {
+        self.auto = Some(Goal { trip: Trip::new(spot, QUICK), item });
+        self.last = None;
+    }
+
+    /// Vanishes and appears at `spot`.
+    pub(crate) fn appear_at(&mut self, level: &Level, spot: Spot, pace: Pace, puffs: &mut Puffs) {
+        let from = self.body.spot();
+        self.auto = None;
+        self.body.place_on(level, spot);
+        puffs.jump(from, self.body.spot(), pace);
+    }
+
+    /// The input of the walk to the goal for a step of `dt` seconds in `course`'s level (`None`: there is no goal, or
+    /// the character just came to it).
+    pub(crate) fn auto_input(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        course: &Course,
+        (pace, dt): (Pace, f32),
+        puffs: &mut Puffs,
+    ) -> Option<Input> {
+        let mut goal = self.auto.take()?;
         // The target file was removed: the walk stops. A refresh that renumbers the items finds it again by its name,
         // and the walk goes on to where it stands in the level now.
-        let target = g.item.as_mut().map(|r| vcx.core.resolve_named(r));
-        if target == Some(None) {
-            self.auto = None;
-            return None;
+        let target = match goal.item.as_mut() {
+            Some(item) => Some(vcx.core.resolve_named(item)?),
+            None => None,
+        };
+        if let Some(spot) = target.and_then(|item| course.item_spot(&vcx.read(), item)) {
+            goal.trip.turn_to(spot);
         }
-        if let Some(spot) = target.flatten().and_then(|item| course.item_spot(&vcx.read(), item)) {
-            g.spot = spot;
-        }
-        self.auto = Some(g);
-        if self.body.grounded() && !course.level.same_floor(self.body.spot(), g.spot) {
-            self.body.place_on(&course.level, g.spot);
-        }
-        let b = self.body;
-        let dx = g.spot.x - b.x();
-        if (now - g.started) as f32 > tp::AUTO_MAX {
-            self.auto = None;
-            return None;
-        }
-        if dx.abs() < tp::AUTO_NEAR && b.grounded() {
-            self.auto = None;
-            self.body.halt();
-            if let Some(item) = target.flatten() {
-                vcx.core.select().set_cursor(Some(item));
-                match g.arrival {
-                    Arrival::Select => {}
-                    Arrival::Use => self.pending_use = Some(item),
-                }
+        match goal.trip.guide(&course.level, &self.body, pace, dt) {
+            Guidance::Go(input) => {
+                self.auto = Some(goal);
+                return Some(input);
             }
-            return None;
+            Guidance::There => self.body.halt(),
+            Guidance::Off => self.appear_at(&course.level, goal.spot(), pace, puffs),
         }
-        let dir = (dx.abs() > tp::AUTO_NEAR).then(|| Facing::of(dx));
-        Some(Input { dir, run: dx.abs() > 3.0, jump_held: !b.grounded() && b.vy() < 0.0, ..Input::default() })
+        if let Some(item) = target {
+            vcx.core.select().set_cursor(Some(item));
+        }
+        None
     }
 }

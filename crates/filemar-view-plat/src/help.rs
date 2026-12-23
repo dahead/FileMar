@@ -43,6 +43,7 @@ fn rows(prefs: &Prefs) -> Vec<HelpRow> {
         HelpRow { keys: t("plat.help_ctrl_click_keys").to_owned(), does: t("plat.help_ctrl_click") },
         HelpRow { keys: t("plat.help_shift_click_keys").to_owned(), does: t("plat.help_shift_click") },
         HelpRow { keys: format!("{0}+← / {0}+→", t("cmd.ctrl")), does: t("plat.help_dash") },
+        HelpRow { keys: format!("{0}+↑ / {0}+↓", t("cmd.ctrl")), does: t("plat.help_storey") },
     ];
     actions.chain(extra).collect()
 }

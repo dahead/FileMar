@@ -1,10 +1,11 @@
 //! The check of a generated level, a pure function over it: every platform can be reached from the ground by jumping
 //! alone (each jump is played with the character's own rules), the tunnels are entered by dropping and left by
-//! jumping, every lift goes to its top and back, every spring throws onto its platform, and every item has a floor
-//! under it. Debug builds run it on every level they build and report what fails.
+//! jumping, every lift goes to its top and back, every spring throws onto its platform, every item has a floor under
+//! it, and a route leads to it that arrives when it is run. Debug builds run it on every level they build and report what fails.
 
 use super::body::{Body, Facing, Input, JUMP_HEIGHT, Pace};
 use super::level::{Level, Platform, SHAFT_W, START, STRETCH_W};
+use super::route::{Guidance, QUICK, Route, Trip};
 use super::section::{Climb, Lift, Spring};
 use super::spot::Spot;
 use filemar_fs::listing::ItemIx;
@@ -33,6 +34,10 @@ pub(crate) enum Problem {
     SpringMisses(Spot),
     /// The item stands on nothing.
     ItemInAir(ItemIx),
+    /// No route leads to the item from the ground or a tunnel.
+    NoRoute(ItemIx),
+    /// The route to the item does not arrive from here.
+    RouteFails(ItemIx, Spot),
 }
 
 /// Checks `level`; an empty result means everything can be reached.
@@ -71,6 +76,19 @@ pub(crate) fn check(level: &Level) -> Vec<Problem> {
         }
     }
     problems.extend(level.targets().filter(|t| !level.carries(t.spot)).map(|t| Problem::ItemInAir(t.item)));
+    // To each item from the ground, and from the item before it as with Ctrl+→.
+    let mut before: Option<Spot> = None;
+    for t in level.targets() {
+        let ground = Spot::on_ground(t.spot.x);
+        if Route::find(level, ground, t.spot, f32::INFINITY).is_none() {
+            problems.push(Problem::NoRoute(t.item));
+        }
+        for from in before.replace(t.spot).into_iter().chain([ground]) {
+            if Route::find(level, from, t.spot, QUICK).is_some() && !arrives(level, from, t.spot) {
+                problems.push(Problem::RouteFails(t.item, from));
+            }
+        }
+    }
     problems
 }
 
@@ -85,6 +103,18 @@ const JUMP: Input = Input {
     up_pressed: false,
     pace: Pace::Moving,
 };
+
+/// Whether a trip from `from` ends at `to`.
+fn arrives(level: &Level, from: Spot, to: Spot) -> bool {
+    let (mut body, mut trip) = (Body::at(from), Trip::new(to, QUICK));
+    loop {
+        match trip.guide(level, &body, Pace::Moving, DT) {
+            Guidance::Go(input) => _ = body.step(level, input, DT),
+            Guidance::There => return true,
+            Guidance::Off => return false,
+        }
+    }
+}
 
 /// Whether `lift` takes the character from its lowest stop to its top and back while the key is held.
 fn lift_goes(level: &Level, lift: &Lift) -> bool {

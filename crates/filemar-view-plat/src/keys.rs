@@ -1,5 +1,6 @@
 //! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up and Down
-//! take the lift, Down elsewhere drops through the floor, Enter uses what the character stands at, Shift runs, Ctrl+← and Ctrl+→ go to the previous and next item): moving and jumping last while held, the other actions happen
+//! take the lift, Down elsewhere drops through the floor, Enter uses what the character stands at, Shift runs, Ctrl+← and Ctrl+→ go to the previous and next item,
+//! Ctrl+↑ and Ctrl+↓ to the nearest one a storey up or down): moving and jumping last while held, the other actions happen
 //! once per press. A letter no action is bound to starts type-ahead: the character warps to the first item whose
 //! name starts with what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt
 //! and unbound keys go on to the window, so its commands (F2 renames, Delete, Ctrl+C, …) work here as in every
@@ -7,7 +8,7 @@
 
 use super::act::Act;
 use super::{Overlay, Plat};
-use crate::model::{Action, Facing};
+use crate::model::{Action, Climb, Facing};
 use filemar_core::keys::Key;
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::tf;
@@ -36,13 +37,15 @@ impl Plat {
             return true;
         }
         let m = ks.modifiers;
-        let dash = match Key::of(ks) {
-            Some(Key::ArrowLeft) => Some(Facing::Left),
-            Some(Key::ArrowRight) => Some(Facing::Right),
+        let goes = match Key::of(ks) {
+            Some(Key::ArrowLeft) => Some(Act::Dash(Facing::Left)),
+            Some(Key::ArrowRight) => Some(Act::Dash(Facing::Right)),
+            Some(Key::ArrowUp) => Some(Act::Storey(Climb::Up)),
+            Some(Key::ArrowDown) => Some(Act::Storey(Climb::Down)),
             _ => None,
         };
-        if let Some(facing) = dash.filter(|_| (m.control || m.platform) && !m.alt && !m.shift) {
-            self.act(vcx, Act::Dash(facing), cx);
+        if let Some(act) = goes.filter(|_| (m.control || m.platform) && !m.alt && !m.shift) {
+            self.act(vcx, act, cx);
             return true;
         }
         if m.control || m.platform || m.alt {

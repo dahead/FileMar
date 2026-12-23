@@ -1,6 +1,6 @@
 # Plan: real jump and run levels in the platformer view
 
-Drafted on 2026-12-23; phases 1 to 3 are built, phase 4 comes next. The numbers stay fixed.
+Drafted on 2026-12-23; phases 1 to 4 are built, phase 5 comes next. The numbers stay fixed.
 
 **Goals, in this order when they conflict:** (a) files are quick to see, reach and use; (b) the view looks and plays
 like a real platformer: platforms at several heights, reached by jumping, and a lift for the way up.
@@ -109,8 +109,8 @@ Ctrl+arrow and by typing its name.
     at the platform above. A stack that fans out moves what comes after it, as today.
 17. **Put down by mouse:** the lifted character lands on the platform below the pointer.
 49. **Search dog:** while the filter has text, a small dog runs ahead to the next match in the list's order, sits down
-    there and barks (a small speech bubble, no sound). When the character reaches it, it runs on to the next match,
-    after the last one to the first. If the match is outside the picture, it waits at the picture's edge and looks
+    there and barks (a small speech bubble, no sound). When the character reaches a match, it runs on to the one after
+    it, after the last one to the first. If the match is outside the picture, it waits at the picture's edge and looks
     that way. A click on the dog brings the character to its match, and with a filter Ctrl+←/→ goes from match to
     match. As today the character starts at the first match, and beams stay over all of them. Without a match the dog
     sits beside the character and shakes its head. With "Reduce motion" it appears at its place without running.

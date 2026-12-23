@@ -29,6 +29,16 @@ impl Storey {
         Storey(-(n as i8))
     }
 
+    /// The storey whose floor, or a platform raised a little above it, is at height `y`.
+    pub(super) fn at(y: f32) -> Storey {
+        Storey(((GROUND - y) / STOREY_H).round() as i8)
+    }
+
+    /// How many storeys lie between it and `other`, counting one of them.
+    pub(super) fn apart(self, other: Storey) -> u8 {
+        self.0.abs_diff(other.0)
+    }
+
     /// The height of its floor (tiles, growing downwards).
     pub(crate) fn floor(self) -> f32 {
         GROUND - f32::from(self.0) * STOREY_H

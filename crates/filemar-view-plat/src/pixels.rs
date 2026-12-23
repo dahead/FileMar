@@ -1,6 +1,6 @@
 //! The view's own pixel art as letters, one per pixel (`.` is see-through, the colors are in `art::color`): the
 //! character (a small teal round courier with an antenna whose bulb takes the accent color) as a body and leg
-//! poses, its backpack and the critter of the cleanup mode. Drawn facing right.
+//! poses, its backpack, the search dog and the critter of the cleanup mode. Drawn facing right.
 
 /// The body, 16 wide, without legs (rows 0 to 12 of a frame).
 pub(super) const BODY: [&str; 13] = [
@@ -44,4 +44,45 @@ pub(super) const CRITTER: [&str; 11] = [
     "...#cccccccc#...",
     "....#c#cc#c#....",
     "....##.##.##....",
+];
+
+/// The search dog sitting, and running with its legs stretched and together.
+pub(super) const DOG_SIT: [&str; 11] = [
+    ".......##.##....",
+    "......#PP#pp#...",
+    "......#PPpkpp##.",
+    "......#PPppppkk#",
+    ".......#pppww##.",
+    "......#mmmmm#...",
+    "##...#pppwww#...",
+    "#p#.#ppppwww#...",
+    "#pp##ppPppp#....",
+    ".#ppppPPpp#p#...",
+    "..##########....",
+];
+pub(super) const DOG_LEAP: [&str; 11] = [
+    ".........##.##..",
+    "#.......#PP#pp#.",
+    "p#......#PPpkpp#",
+    "#p#.....#PPpppk#",
+    ".#p######mppww#.",
+    "..#pppppppmm##..",
+    "..#pppppppww#...",
+    ".#ppp####ppp#...",
+    "#PP##...#P##P#..",
+    "###......##.##..",
+    "................",
+];
+pub(super) const DOG_PASS: [&str; 11] = [
+    "................",
+    ".........##.##..",
+    "..#.....#PP#pp#.",
+    ".#p#....#PPpkpp#",
+    ".#p#....#PPpppk#",
+    "..#p#####mppww#.",
+    "..#pppppppmm##..",
+    "..#pppppppww#...",
+    "...#ppp##ppp#...",
+    "....#PP#PP#.....",
+    "....##.###......",
 ];

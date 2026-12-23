@@ -4058,6 +4058,9 @@ msgstr "Leere Dateien, kaputte Verknüpfungen und Duplikate eines Vergleichs ers
 msgid "plat.critter_hint"
 msgstr "Eine Problemdatei: {} markiert sie zur Durchsicht"
 
+msgid "plat.dog_barks"
+msgstr "Wuff!"
+
 msgid "plat.drop_copy"
 msgstr "Hier auspacken (kopieren)"
 
@@ -4120,7 +4123,7 @@ msgid "plat.help_ctrl_click_keys"
 msgstr "Strg+Klick"
 
 msgid "plat.help_dash"
-msgstr "Zum vorigen oder nächsten Element"
+msgstr "Zum vorigen oder nächsten Element (mit Filter: Treffer)"
 
 msgid "plat.help_shift"
 msgstr "Schneller laufen · beim Ablegen: verschieben statt kopieren"
@@ -4130,6 +4133,9 @@ msgstr "Alles vom zuletzt markierten Objekt bis hier markieren"
 
 msgid "plat.help_shift_click_keys"
 msgstr "Umschalt+Klick"
+
+msgid "plat.help_storey"
+msgstr "Zum nächsten Element eine Etage höher oder tiefer"
 
 msgid "plat.high_contrast"
 msgstr "Beschriftungen mit hohem Kontrast"
@@ -4141,7 +4147,7 @@ msgid "plat.hint_act"
 msgstr "{} öffnen oder hineingehen · {} markieren · {} aufheben · {} ablegen"
 
 msgid "plat.hint_click"
-msgstr "Element anklicken geht hin, Doppelklick öffnet · einen Namen tippen springt hin"
+msgstr "Element anklicken geht hin, Doppelklick öffnet sofort · einen Namen tippen springt hin"
 
 msgid "plat.hint_more"
 msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht · {} alle Tasten"

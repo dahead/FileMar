@@ -8,7 +8,7 @@
 
 use super::body::Facing;
 use super::opening::Opening;
-use super::section::{Lift, Section, Spring};
+use super::section::{Climb, Lift, Section, Spring};
 use super::spot::Spot;
 use super::storey::{GROUND, SAME_HEIGHT, STOREY_H, Storey};
 use super::zone::ZoneName;
@@ -32,9 +32,9 @@ const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
 const WAY_REACH: f32 = 1.6;
 /// How far beyond a platform's end the character still stands on it.
-const LEDGE: f32 = 0.25;
+pub(super) const LEDGE: f32 = 0.25;
 /// How far up or down a step to a neighboring floor may go (tiles): half a tile a platform may be raised.
-const STEP: f32 = 0.5 + SAME_HEIGHT;
+pub(super) const STEP: f32 = 0.5 + SAME_HEIGHT;
 
 /// A stretch of the level along `x`, from `x0` up to `x1` (tiles).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,7 +50,7 @@ impl Span {
     }
 
     /// Whether a floor along the stretch carries who stands at `x`: a little beyond its ends as well.
-    fn carries(self, x: f32) -> bool {
+    pub(super) fn carries(self, x: f32) -> bool {
         x > self.x0 - LEDGE && x < self.x1 + LEDGE
     }
 }
@@ -300,9 +300,28 @@ impl Level {
         self.platforms.iter().map(|p| p.y).fold(GROUND, f32::min)
     }
 
+    /// The lifts from the left to the right.
+    pub(super) fn lifts(&self) -> impl Iterator<Item = &Lift> {
+        self.sections.iter().filter_map(|s| s.lift.as_ref())
+    }
+
     /// The lift whose shaft `x` lies in.
     pub(crate) fn lift_at(&self, x: f32) -> Option<&Lift> {
-        self.sections.iter().filter_map(|s| s.lift.as_ref()).find(|l| l.shaft.contains(x))
+        self.lifts().find(|l| l.shaft.contains(x))
+    }
+
+    /// `x`, or when a lift's shaft or the spring beside it is there the nearest place `gap` tiles beside them: there
+    /// one jumps and drops between the ground and the tunnels.
+    pub(super) fn beside_shaft(&self, x: f32, gap: f32) -> f32 {
+        let taken = self.sections.iter().filter_map(|s| {
+            let shaft = s.lift.as_ref()?.shaft;
+            Some(Span { x0: shaft.x0 - gap, x1: s.spring.map_or(shaft.x1, |spring| spring.slot.x1) + gap })
+        });
+        match taken.into_iter().find(|t| t.contains(x)) {
+            Some(t) if x < f32::midpoint(t.x0, t.x1) => t.x0,
+            Some(t) => t.x1,
+            None => x,
+        }
     }
 
     /// The spring who stands at `spot` stands on.
@@ -354,29 +373,6 @@ impl Level {
         self.floors_at(spot.x).filter(|&y| y < spot.y - SAME_HEIGHT).max_by(f32::total_cmp)
     }
 
-    /// Whether one can walk from `a` to `b` without leaving the floor (through a shaft in its cabin).
-    pub(crate) fn same_floor(&self, a: Spot, b: Spot) -> bool {
-        let level = |y: f32| (y - a.y).abs() < SAME_HEIGHT;
-        if !level(b.y) {
-            return false;
-        }
-        if self.long_floors().any(level) {
-            return true;
-        }
-        let platforms = self.platforms.iter().filter(|p| level(p.y)).map(|p| p.span);
-        let lifts = self.sections.iter().filter_map(|s| s.lift.as_ref());
-        let spans: Vec<Span> = platforms.chain(lifts.filter(|l| l.stops().any(level)).map(|l| l.shaft)).collect();
-        // From the left one on, as far as each floor leads to the next.
-        let (mut x, goal) = (a.x.min(b.x), a.x.max(b.x));
-        while x < goal {
-            let Some(end) = spans.iter().filter(|s| s.carries(x)).map(|s| s.x1 + LEDGE).max_by(f32::total_cmp) else {
-                return false;
-            };
-            x = end;
-        }
-        true
-    }
-
     /// What the character standing at `spot` stands at.
     pub(crate) fn target_at(&self, spot: Spot) -> Option<Target> {
         let here = |at: Spot, slot: Span| (at.y - spot.y).abs() < SAME_HEIGHT && slot.contains(spot.x);
@@ -411,6 +407,20 @@ impl Level {
             Facing::Right => self.targets().filter(|t| t.pos > pos).min_by_key(|t| t.pos),
             Facing::Left => self.targets().filter(|t| t.pos < pos).max_by_key(|t| t.pos),
         }
+    }
+
+    /// The target nearest to `spot` along the level, one storey up or down (where nothing stands on that one, on the
+    /// next that has something).
+    pub(crate) fn target_on_next_storey(&self, spot: Spot, climb: Climb) -> Option<Placed> {
+        let here = Storey::at(spot.y);
+        let that_way = |t: &Placed| match climb {
+            Climb::Up => Storey::at(t.spot.y) > here,
+            Climb::Down => Storey::at(t.spot.y) < here,
+        };
+        let away = |t: &Placed| Storey::at(t.spot.y).apart(here);
+        let beside = |t: &Placed| (t.spot.x - spot.x).abs();
+        let nearer = |a: &Placed, b: &Placed| away(a).cmp(&away(b)).then(beside(a).total_cmp(&beside(b)));
+        self.targets().filter(that_way).min_by(nearer)
     }
 
     /// Object `ix`; `None` when the level was built anew with fewer objects since `ix` was found.

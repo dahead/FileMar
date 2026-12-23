@@ -9,6 +9,7 @@ use super::live::DropIn;
 use super::platforms::PlatformDraw;
 use super::player::PoseKind;
 use super::render::{self, ObjDraw, ObjLook, Scene};
+use super::search_dog::Search;
 use super::zone_tint::ZoneTint;
 use super::{Overlay, Plat, Stage};
 use crate::model::{FILE_W, PlatPixels, Storeys, TILE_PX, ThemeId};
@@ -62,8 +63,11 @@ impl Plat {
         self.paint.standard = standard_multiple(area, window.scale_factor(), self.prefs.own.pixels);
         self.course.arrangement.storeys = storeys_in(area, window.scale_factor(), self.paint.standard);
         self.sync(vcx);
-        if let Some(first) = self.finds.update(vcx, &self.course, &self.exhibits) {
-            self.act(vcx, super::act::Act::WarpTo(first), cx);
+        if let Some(search) = self.finds.update(vcx, &self.course, &self.exhibits) {
+            self.dog.search_anew();
+            if let Some(first) = search.first {
+                self.act(vcx, super::act::Act::WarpTo(first), cx);
+            }
         }
         self.paint.pick_theme(vcx, self.course.seed, cx);
         self.watch.zones.update(&vcx.read(), cx);
@@ -72,7 +76,35 @@ impl Plat {
             self.player.release_keys();
         }
         self.player.run = window.modifiers().shift;
-        self.step(vcx, now)
+        let moving = self.step(vcx, now);
+        moving | self.move_dog(vcx, now)
+    }
+
+    /// Moves the search dog on to the frame at `now`; returns whether the next frame moves on.
+    fn move_dog(&mut self, vcx: &mut ViewMut<'_>, now: f64) -> bool {
+        if self.camera.transition.is_some() {
+            return false;
+        }
+        let search = Search {
+            course: &self.course,
+            finds: &self.finds,
+            character: &self.player.body,
+            picture: self.dog_picture(),
+            pace: self.prefs.pace(),
+        };
+        self.dog.follow(vcx, &search, now, &mut self.puffs)
+    }
+
+    /// The part of the level the last frame showed between the bars (tiles), as far as the dog is wholly in it there;
+    /// `None`: the camera is about to jump.
+    fn dog_picture(&self) -> Option<Rect> {
+        let (cam, px) = (self.camera.cam?, self.paint.px.max(0.01));
+        let (w, h) = (self.paint.canvas.w as f32, self.paint.canvas.h as f32);
+        // It may stop a tile short of its place at the edge.
+        let side = 2.0 * super::art::DOG_W as f32;
+        let min = v2(cam.x + side, cam.y + tp::HUD_HEIGHT / px + super::art::DOG_H as f32);
+        let max = v2(cam.x + w - side, cam.y + h - tp::BOTTOM_HEIGHT / px);
+        Some(Rect::from_min_max(min * (1.0 / T), max * (1.0 / T)))
     }
 
     /// Draws the frame [`Self::advance_frame`] moved on (`moving`: the next frame moves on).
@@ -103,6 +135,7 @@ impl Plat {
         moving |= self.cabins.follow(&self.course.level, &self.player.body, now, at_once);
         moving |= self.camera.follow(shown, self.player.body, extent, now, reduce);
         moving |= self.flights.tick(now);
+        moving |= self.puffs.tick(now);
         let mut draws = std::mem::take(&mut self.paint.draws);
         draws.clear();
         moving |= stage!(self).build_draws(&vcx.read(), now, reduce, &mut draws);
@@ -149,6 +182,8 @@ impl Plat {
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),
             launched: b.launched(),
+            dog: self.dog.draw(self.prefs.pace()),
+            puffs: &self.puffs,
             iris: iris.opening,
             accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,
@@ -173,6 +208,7 @@ impl Plat {
             stage.paint_signs(pt);
             stage.paint_labels(&r, pt);
             stage.paint_marks(&r, pt);
+            stage.paint_bark(&r, pt);
             if matches!(self.screen.overlay, Overlay::None) && self.camera.transition.is_none() {
                 stage.paint_name(&r, pt);
             }

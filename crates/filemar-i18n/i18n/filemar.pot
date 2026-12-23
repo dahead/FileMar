@@ -4058,6 +4058,9 @@ msgstr ""
 msgid "plat.critter_hint"
 msgstr ""
 
+msgid "plat.dog_barks"
+msgstr ""
+
 msgid "plat.drop_copy"
 msgstr ""
 
@@ -4129,6 +4132,9 @@ msgid "plat.help_shift_click"
 msgstr ""
 
 msgid "plat.help_shift_click_keys"
+msgstr ""
+
+msgid "plat.help_storey"
 msgstr ""
 
 msgid "plat.high_contrast"

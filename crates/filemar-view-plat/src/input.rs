@@ -1,5 +1,5 @@
-//! The mouse in the platformer view: a click on an item makes the character go there by itself (run on its floor, else
-//! it is put there), a double click also opens the file or enters the folder, Ctrl+click tags it, Shift+click tags
+//! The mouse in the platformer view: a click on an item makes the character find its way there by itself, a double
+//! click opens the file or enters the folder at once, a click on the search dog goes to its match, Ctrl+click tags it, Shift+click tags
 //! everything from the item tagged last to it (with Ctrl added to what is tagged), a click on a free spot goes to the
 //! floor below it; the right button opens the context menu of the clicked item (or of the folder), the middle button
 //! opens a clicked folder in a new tab. A drag from a selected item carries the selection out of the level, one from
@@ -9,7 +9,6 @@
 //! where the button goes up (zoomed out, across the level).
 
 use super::act::Act;
-use super::auto::Arrival;
 use super::player::Lifted;
 use super::{Overlay, Plat, Stage};
 use crate::model::{OPENING_W, Spot, TILE_PX};
@@ -109,15 +108,21 @@ impl ViewMouse for Plat {
         match e.button {
             MouseButton::Left => {
                 self.screen.moved_once = true;
+                let plain = !(e.modifiers.shift || e.modifiers.control || e.modifiers.platform);
+                // The dog leads to its match, also from before another item.
+                if plain && stage!(self).dog_under(p) {
+                    let goal = self.dog.goal(vcx, &self.course).map(|t| t.item);
+                    if goal.is_some() && goal != hit {
+                        self.act(vcx, Act::FollowDog, cx);
+                        return;
+                    }
+                }
                 match hit {
                     Some(item) if e.modifiers.shift => {
                         let add = e.modifiers.control || e.modifiers.platform;
                         self.exhibits.select_range(vcx, item, if add { SelectMode::Add } else { SelectMode::Replace });
                     }
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.exhibits.toggle(vcx, item),
-                    Some(item) if e.click_count >= 2 && self.course.focus_item(&vcx.read()) == Some(item) => {
-                        self.use_aimed(vcx, item);
-                    }
                     Some(item) => {
                         // A drag from a selected item carries the selection; with nothing selected, one from the
                         // highlighted target carries it.
@@ -125,18 +130,20 @@ impl ViewMouse for Plat {
                         let drags = r.core.sel().is_selected(item)
                             || (!r.core.has_selection() && self.course.focus_item(&r) == Some(item));
                         vcx.core.pointer_mut().drag_armed = drags;
-                        // Goes to the item (a double click opens or enters it there).
                         let Some(spot) = self.course.item_spot(&vcx.read(), item) else {
                             return vcx.notify();
                         };
                         vcx.core.select().set_cursor(Some(item));
-                        let arrival = if e.click_count >= 2 { Arrival::Use } else { Arrival::Select };
-                        self.go_to(vcx, spot, Some(item), arrival);
+                        if e.click_count >= 2 {
+                            self.use_there(vcx, item, spot);
+                        } else {
+                            self.go_to(vcx, spot, Some(item));
+                        }
                     }
                     None => {
                         let mut spot = stage!(self).floor_at(p);
                         spot.x = spot.x.clamp(1.0, self.course.level.width - 1.0);
-                        self.go_to(vcx, spot, None, Arrival::Select);
+                        self.go_to(vcx, spot, None);
                     }
                 }
             }

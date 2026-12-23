@@ -4058,6 +4058,9 @@ msgstr "Empty files, broken links and duplicates of a comparison show as harmles
 msgid "plat.critter_hint"
 msgstr "A problem file: {} tags it for review"
 
+msgid "plat.dog_barks"
+msgstr "Woof!"
+
 msgid "plat.drop_copy"
 msgstr "Unpack here (copy)"
 
@@ -4120,7 +4123,7 @@ msgid "plat.help_ctrl_click_keys"
 msgstr "Ctrl+click"
 
 msgid "plat.help_dash"
-msgstr "Go to the previous or next item"
+msgstr "Go to the previous or next item (with a filter: match)"
 
 msgid "plat.help_shift"
 msgstr "Run faster · when dropping: move instead of copy"
@@ -4130,6 +4133,9 @@ msgstr "Tag everything from the item tagged last to here"
 
 msgid "plat.help_shift_click_keys"
 msgstr "Shift+click"
+
+msgid "plat.help_storey"
+msgstr "Go to the nearest item a storey up or down"
 
 msgid "plat.high_contrast"
 msgstr "High-contrast labels"
@@ -4141,7 +4147,7 @@ msgid "plat.hint_act"
 msgstr "{} open or enter · {} tag · {} pick up · {} drop"
 
 msgid "plat.hint_click"
-msgstr "Click an item to go there, double-click opens it · typing a name warps there"
+msgstr "Click an item to go there, double-click opens it at once · typing a name warps there"
 
 msgid "plat.hint_more"
 msgstr "{} world map · {} warp to · {} overview · {} back to the classic view · {} all keys"

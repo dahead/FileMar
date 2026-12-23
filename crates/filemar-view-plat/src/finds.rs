@@ -1,12 +1,13 @@
 //! The filter's matches in the level. While the filter has text the level keeps every item (the view marks the
-//! matches itself, as the FSN view does): when the text changes, the matches in the list are selected and the
+//! matches itself, as the FSN view does), the search dog runs ahead from match to match: when the text changes, the matches in the list are selected and the
 //! character warps to the first one; in the level a beam of light stands over every object and opening with a match
 //! (a stack has one when a file of it matches) and the rest fades. The matches are found once per text and level;
 //! a frame only asks.
 
 use super::course::{BuiltFor, Course};
 use super::stacks::Exhibits;
-use filemar_fs::listing::ItemIx;
+use crate::model::{Facing, Level, Placed};
+use filemar_fs::listing::{ItemIx, Row};
 use filemar_view::list_facts::FindQuery;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use std::collections::HashSet;
@@ -32,6 +33,13 @@ impl FindMark {
     }
 }
 
+/// A search for another text began.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct NewSearch {
+    /// The first match in the list's order: the character starts there.
+    pub(crate) first: Option<ItemIx>,
+}
+
 /// How opaque what does not match is drawn.
 const MISS_OPACITY: f32 = 0.35;
 
@@ -46,9 +54,9 @@ pub(crate) struct Finds {
 }
 
 impl Finds {
-    /// Finds the matches again when the filter's text or the level changed; returns the first match in the list's
-    /// order to warp to when the text changed (its matches are selected then).
-    pub(crate) fn update(&mut self, vcx: &mut ViewMut<'_>, course: &Course, exhibits: &Exhibits) -> Option<ItemIx> {
+    /// Finds the matches again when the filter's text or the level changed; returns the search that
+    /// began when the text changed (its matches are selected then).
+    pub(crate) fn update(&mut self, vcx: &mut ViewMut<'_>, course: &Course, exhibits: &Exhibits) -> Option<NewSearch> {
         let text = match vcx.status().find_query {
             Some(FindQuery::Filter(text)) => Some(text.to_owned()),
             Some(FindQuery::TypeAhead(_)) | None => None,
@@ -84,7 +92,30 @@ impl Finds {
         }
         let first = shown.first().copied();
         vcx.core.select().exactly(shown);
-        first
+        Some(NewSearch { first })
+    }
+
+    /// Whether the filter has text.
+    pub(crate) fn searching(&self) -> bool {
+        self.sought.is_some()
+    }
+
+    /// Whether the matches are those of the level `course` has now.
+    pub(crate) fn fits(&self, course: &Course) -> bool {
+        self.built == course.built
+    }
+
+    /// The match after (to the right) or before list row `pos` in the list's order, after the last one the first.
+    pub(crate) fn beside(&self, level: &Level, pos: Row, way: Facing) -> Option<Placed> {
+        let matches = || level.targets().filter(|t| self.in_level.contains(&t.item));
+        match way {
+            Facing::Right => {
+                matches().filter(|t| t.pos > pos).min_by_key(|t| t.pos).or_else(|| matches().min_by_key(|t| t.pos))
+            }
+            Facing::Left => {
+                matches().filter(|t| t.pos < pos).max_by_key(|t| t.pos).or_else(|| matches().max_by_key(|t| t.pos))
+            }
+        }
     }
 
     /// How the search marks the object or opening of `item`.

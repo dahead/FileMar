@@ -3,13 +3,12 @@
 
 use super::auto;
 use super::prefs::Prefs;
-use crate::model::{Action, Body, Climb, Facing, Input, Pace, Spot};
+use crate::model::{Action, Body, Climb, Facing, Input, Pace};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::keys::Pressed;
-use filemar_view::core::NamedRef;
 use filemar_view::explore::keys::{ActionSet, ExploreAction};
 use filemar_view::view_cx::ViewRead;
 use gpui::Keystroke;
@@ -66,8 +65,7 @@ struct Typed {
 
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
 /// last step (jump, up, drop), whether it runs, when the last frame moved something (`None`: standing still), the
-/// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last,
-/// type-ahead, whether the mouse holds it, and the brush of the tag key held down.
+/// click-to-move goal, the pose struck last, type-ahead, whether the mouse holds it, and the brush of the tag key held down.
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,
@@ -76,7 +74,6 @@ pub(crate) struct PlayerControl {
     pub(crate) run: bool,
     pub(crate) last: Option<f64>,
     pub(crate) auto: Option<auto::Goal>,
-    pub(crate) pending_use: Option<ItemIx>,
     pub(crate) pose: Option<Pose>,
     typed: Option<Typed>,
     pub(crate) lifted: Option<Lifted>,
@@ -146,12 +143,6 @@ impl PlayerControl {
     /// Strikes a pose.
     pub(crate) fn pose(&mut self, kind: PoseKind) {
         self.pose = Some(Pose { kind, since: filemar_ui_base::anim::now() });
-    }
-
-    /// Runs to `spot`, to item `item`.
-    pub(crate) fn run_to(&mut self, spot: Spot, item: Option<NamedRef>, arrival: auto::Arrival) {
-        self.auto = Some(auto::Goal { spot, item, arrival, started: filemar_ui_base::anim::now() });
-        self.last = None;
     }
 
     /// Whether letters typed now continue type-ahead.

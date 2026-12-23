@@ -11,7 +11,7 @@ use super::spot::Spot;
 
 /// Walking and running speed, and how fast the speed follows the keys on the ground and in the air.
 const WALK: f32 = 7.0;
-const RUN: f32 = 11.5;
+pub(super) const RUN: f32 = 11.5;
 const ACCEL_GROUND: f32 = 70.0;
 const ACCEL_AIR: f32 = 45.0;
 /// Gravity, the highest jump (tiles), the fastest fall, and the speed kept when the jump key is let go while
@@ -29,7 +29,7 @@ const THROUGH: f32 = 0.02;
 /// Half the character's width: how close it comes to the level's ends and to the walls of a lift.
 const HALF_W: f32 = 0.4;
 /// How fast a lift goes: from the ground to the top of a level in about 1.5 seconds.
-const LIFT_SPEED: f32 = 8.5;
+pub(super) const LIFT_SPEED: f32 = 8.5;
 /// How far above its goal a spring throws the character (tiles).
 const OVERSHOOT: f32 = 0.7;
 
@@ -46,6 +46,14 @@ impl Facing {
         match self {
             Facing::Left => -1.0,
             Facing::Right => 1.0,
+        }
+    }
+
+    /// The other way.
+    pub(crate) fn turned(self) -> Facing {
+        match self {
+            Facing::Left => Facing::Right,
+            Facing::Right => Facing::Left,
         }
     }
 
@@ -219,6 +227,22 @@ impl Body {
         (2.0 * GRAVITY * height).sqrt()
     }
 
+    /// How long a jump `height` tiles high is in the air until it lands `rise` tiles above its start (seconds).
+    pub(super) fn air_time(height: f32, rise: f32) -> f32 {
+        Self::speed_to_rise(height) / GRAVITY + (2.0 * (height - rise).max(0.0) / GRAVITY).sqrt()
+    }
+
+    /// How long a spring's throw onto a platform `rise` tiles above it takes (seconds).
+    pub(super) fn launch_time(rise: f32) -> f32 {
+        Self::air_time(rise + OVERSHOOT, rise)
+    }
+
+    /// How far it still goes when it stops walking (tiles).
+    pub(super) fn braking_distance(&self) -> f32 {
+        let slowing = if self.grounded() { ACCEL_GROUND } else { ACCEL_AIR };
+        self.vx * self.vx / (2.0 * slowing)
+    }
+
     /// Whether the character stands still on a floor.
     pub(crate) fn resting(&self) -> bool {
         self.grounded() && self.vx == 0.0 && self.vy == 0.0
@@ -387,6 +411,11 @@ impl Body {
             }
             Pace::AtOnce => (self.y, self.vy, self.support) = (spring.top, 0.0, Support::Floor),
         }
+    }
+
+    /// Turns the character without a step.
+    pub(super) fn face(&mut self, facing: Facing) {
+        self.facing = facing;
     }
 
     /// Stops the horizontal motion.

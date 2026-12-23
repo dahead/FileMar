@@ -30,9 +30,6 @@ pub(crate) const THUMB_PX: u32 = 64;
 pub(crate) const THUMBS_PER_FRAME: usize = 6;
 /// A fanned-out stack gathers again once the character is this many slots away from its files.
 pub(crate) const GATHER_SLOTS: f32 = 1.0;
-/// Click-to-move: how close to its goal the character stops (tiles), and how long it tries at most (seconds).
-pub(crate) const AUTO_NEAR: f32 = 0.15;
-pub(crate) const AUTO_MAX: f32 = 8.0;
 /// Type-ahead: letters typed within this many seconds of the last one continue the name.
 pub(crate) const TYPE_AHEAD: f64 = 1.0;
 

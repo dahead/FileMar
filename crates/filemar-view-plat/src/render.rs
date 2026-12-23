@@ -3,7 +3,7 @@
 //! folders' openings in the tunnels' walls (`openings`), the lifts and springs (`lifts`), the platforms (`platforms`), the secret areas, the ways at both
 //! ends, the objects with their looks (a flag
 //! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
-//! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
+//! see-through hidden ones, copies behind a stack), the search dog, the character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, Theme, Tiles, WAY_H, WAY_W};
@@ -105,6 +105,8 @@ pub(super) struct Scene<'a> {
     pub(crate) carrying: bool,
     /// A spring is throwing it up.
     pub(crate) launched: bool,
+    pub(crate) dog: Option<super::search_dog::DogDraw>,
+    pub(crate) puffs: &'a super::puffs::Puffs,
     /// The door transition's circle (1: open, 0: closed), around the character.
     pub(crate) iris: Option<f32>,
     pub(crate) accent: u32,
@@ -172,7 +174,11 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::B
     for o in s.objects {
         object(c, o, cam, s);
     }
+    if let Some(dog) = &s.dog {
+        super::search_dog::paint(c, dog, cam, s.accent);
+    }
     player(c, s, cam);
+    s.puffs.paint(c, cam);
     if let Some(k) = s.iris {
         iris(c, v2(s.player.x - cx, s.player.y - cy - T / 2.0), k);
     }

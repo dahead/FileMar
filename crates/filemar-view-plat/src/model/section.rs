@@ -34,6 +34,11 @@ impl Lift {
         self.stops.iter().copied()
     }
 
+    /// The middle of its shaft.
+    pub(super) fn middle(&self) -> f32 {
+        f32::midpoint(self.shaft.x0, self.shaft.x1)
+    }
+
     /// The highest stop.
     pub(crate) fn top(&self) -> f32 {
         self.stops[0]
