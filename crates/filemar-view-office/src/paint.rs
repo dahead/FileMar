@@ -3,14 +3,15 @@
 //! outside or a clock on the desk changes.
 
 use crate::OfficeView;
-use crate::board::HandPlace;
+use crate::board::{HandPlace, Pinned};
 use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::Wish;
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
+use crate::documents::Onlooker;
 use crate::editor::{Editor, Writing};
-use crate::model::{Board, Daylight, Furnishing};
+use crate::model::{Board, Daylight, DeskPaper, Furnishing};
 use crate::scout;
 use crate::viewer::{Gait, Progress, Stand};
 use crate::wall_calendar::Surroundings;
@@ -52,8 +53,12 @@ impl ViewPaint for OfficeView {
             // With the glasses on, the edges show the rest of the board.
             && self.viewer.stand() != Stand::Reading
             && self.editor.is_none()
+            && !self.documents.is_held()
         {
             self.viewer.turn(turn);
+        }
+        if self.viewer.stand() != Stand::Desk {
+            self.documents.put_back();
         }
         self.viewer.find(self.desk.arrangement());
         let progress = self.viewer.step(now, aspect(area), gait(self.motion));
@@ -71,12 +76,21 @@ impl ViewPaint for OfficeView {
         self.change_editor(vcx, window, cx);
         let Some(camera) = self.viewer.camera() else { return };
         let held = self.editor.as_ref().map(|editor| {
-            let place = editor.pinned(cx).and_then(|pinned| self.board.place_of(&pinned));
+            let place = editor.pinned(cx).and_then(|pinned| match pinned {
+                // Over the desk the project is described on the paper that lies there.
+                Pinned::Plate if self.viewer.stand() == Stand::Desk => self.documents.place_of(&DeskPaper::About),
+                pinned => self.board.place_of(&pinned),
+            });
             editor.held(camera, area, place)
         });
         // While things are placed, nothing on them can be used.
         let is_placing = self.is_placing();
         let scale = window.scale_factor();
+        let onlooker = Onlooker { camera, area, scale, now, motion: self.motion, tags: self.board.tags() };
+        let (documents, papers_move) = self.documents.lay(self.board.board(cx), &onlooker, vcx, cx);
+        if papers_move {
+            self.unrest.stir(now);
+        }
         let around = Surroundings {
             board: self.board.board(cx),
             search: self.board.search(),
@@ -85,7 +99,7 @@ impl ViewPaint for OfficeView {
         };
         let calendar = self.calendar.hang(around, self.desk.placement(Furnishing::WallCalendar), scale, cx);
         let pinboard = self.board.hang(scale, held, self.desk.placement(Furnishing::Pinboard), cx);
-        let papers = [calendar, pinboard];
+        let papers = [calendar, pinboard, documents];
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
@@ -114,7 +128,8 @@ impl ViewPaint for OfficeView {
         }
         let mut element = view.into_any_element();
         element.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
-        self.frame = Some(Picture { element, goes_on: progress != Progress::Arrived || pace == Pace::Moving });
+        let goes_on = progress != Progress::Arrived || papers_move || pace == Pace::Moving;
+        self.frame = Some(Picture { element, goes_on });
     }
 
     fn paint(
@@ -231,7 +246,12 @@ impl OfficeView {
     }
 
     fn cursor(&self, area: Rect, cx: &App) -> Option<CursorStyle> {
-        if self.pointer.drags() || self.board.is_carrying() || self.desk.is_moving() || self.grip.is_some() {
+        if self.pointer.drags()
+            || self.board.is_carrying()
+            || self.documents.is_dragged()
+            || self.desk.is_moving()
+            || self.grip.is_some()
+        {
             return Some(CursorStyle::ClosedHand);
         }
         let sight = self.sight(self.pointer.at()?, area)?;

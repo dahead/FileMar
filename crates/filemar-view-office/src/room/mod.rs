@@ -10,7 +10,7 @@ mod sky;
 use crate::board::Pinned;
 use crate::computer::Power;
 use crate::desk::{DeskLook, LeafId};
-use crate::model::{Daylight, Furnishing};
+use crate::model::{Daylight, DeskPaper, Furnishing};
 use crate::papers::Papers;
 use crate::viewer::Stand;
 use gpui::space::glam::Vec3;
@@ -85,6 +85,10 @@ pub(crate) enum Thing {
     Leaf(LeafId),
     /// Something that hangs on the pinboard.
     Pinned(Pinned),
+    /// A paper of the project on the desk.
+    Document(DeskPaper),
+    /// The table itself.
+    Table,
 }
 
 impl Thing {
@@ -93,7 +97,8 @@ impl Thing {
         match self {
             Thing::WindingKey | Thing::LightSwitch => true,
             Thing::Standing(thing) => matches!(thing, Furnishing::Glasses | Furnishing::Mouse | Furnishing::Basket),
-            Thing::Window | Thing::TimerCard | Thing::Leaf(_) | Thing::Pinned(_) => false,
+            Thing::Window | Thing::TimerCard | Thing::Leaf(_) => false,
+            Thing::Pinned(_) | Thing::Document(_) | Thing::Table => false,
         }
     }
 
@@ -104,17 +109,18 @@ impl Thing {
             Thing::WindingKey | Thing::TimerCard => Some(Furnishing::Timer),
             Thing::Leaf(_) => Some(Furnishing::Plant),
             Thing::Pinned(_) => Some(Furnishing::Pinboard),
-            Thing::LightSwitch | Thing::Window => None,
+            Thing::LightSwitch | Thing::Window | Thing::Document(_) | Thing::Table => None,
         }
     }
 
-    /// Where one stands close to it; `None` for a sheet on the board, which is used itself.
+    /// Where one stands close to it; `None` for a sheet on the board or the desk, which is used itself.
     pub(crate) fn close_stand(&self) -> Option<Stand> {
         match self {
             Thing::LightSwitch => Some(Stand::Door),
             Thing::Window => Some(Stand::Window),
             Thing::Standing(Furnishing::Pinboard) => Some(Stand::Pinboard),
-            Thing::Pinned(_) => None,
+            Thing::Pinned(_) | Thing::Document(_) => None,
+            Thing::Table => Some(Stand::Desk),
             Thing::Standing(_) | Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => {
                 self.furnishing().map(Stand::Near)
             }

@@ -95,7 +95,6 @@ pub(crate) enum ToOpen {
     /// A project, and the change its writing belongs to.
     Project(ProjectId, ChangeId),
     /// The time worked on a project.
-    #[expect(dead_code, reason = "the description on the desk is going to lead there")]
     Times(ProjectId),
     StickyNote(StickyNoteId),
     /// An empty sticky note for a board that is stuck here once something is written on it, or where there is room

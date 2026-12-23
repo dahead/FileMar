@@ -5,7 +5,7 @@
 //! icons of a list that shows other items come into view ([`IconReveal`]): those that arrive ([`Arrival`]) are
 //! held back briefly and fade in together, later ones each on their own.
 
-use filemar_fs::listing::FileItem;
+use filemar_fs::listing::{FileItem, ItemMeta};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::time::Timestamp;
 use filemar_platform::PlaceIcon;
@@ -154,6 +154,11 @@ impl ThumbStamp {
     /// for a folder and for a file that lies only in the cloud (reading it would download it).
     pub fn for_thumbnail(item: &FileItem) -> Option<ThumbStamp> {
         item.is_readable_file().then(|| ThumbStamp::of(item))
+    }
+
+    /// The same for an item read by its path, without a list.
+    pub fn for_thumbnail_of(meta: &ItemMeta) -> Option<ThumbStamp> {
+        meta.is_readable_file().then_some(ThumbStamp { modified: meta.modified, size: meta.size })
     }
 }
 

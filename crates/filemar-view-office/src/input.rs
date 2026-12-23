@@ -7,17 +7,19 @@
 //! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down what for. Sheets are
 //! dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab goes through the
 //! sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete
-//! throws it away, and Insert makes a task. Esc ends what is going on, then it leads back to the overview.
+//! throws it away, and Insert makes a task. A click on the desk leads to the papers on it: one takes a paper into the hand
+//! and puts it back, a double click opens it, and dragging moves it. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
-use crate::board::{BoardUse, Dropped, Found, HandPlace, Pinned, new_project};
+use crate::board::{BoardUse, Dropped, Found, HandPlace, Pinned, ToOpen, new_project};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
 use crate::desk::{Grip, PlantPart, serve_neighbor};
 use crate::disk::disk;
+use crate::documents::{AboutLink, DocumentUse};
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{Board, ChangeId, Furnishing, OnDesk, Paging, ProjectId, Stepped, Stretch, TimerLength};
+use crate::model::{Board, ChangeId, DeskPaper, Furnishing, OnDesk, Paging, ProjectId, Stepped, Stretch, TimerLength};
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
 use crate::pointer::Motion;
@@ -85,6 +87,7 @@ impl ViewMouse for OfficeView {
             self.pointer.release();
             self.grip = None;
             self.desk.cancel();
+            self.documents.cancel();
             if self.board.is_carrying() {
                 self.board.cancel();
                 self.come_back();
@@ -126,6 +129,9 @@ impl ViewMouse for OfficeView {
                         Some(Thing::Standing(Furnishing::StickyPad)) => {
                             self.board.grab(&Pinned::StickyPad, sight, cx);
                         }
+                        Some(Thing::Document(paper)) if self.viewer.stand() == Stand::Desk => {
+                            self.documents.grab(&paper, sight);
+                        }
                         Some(Thing::Standing(Furnishing::Timer)) => {
                             self.grip = Grip::at(sight, self.desk.placement(Furnishing::Timer), cx);
                         }
@@ -138,7 +144,7 @@ impl ViewMouse for OfficeView {
                 self.unrest.stir(now);
                 if self.grip.is_some() {
                     self.turn_timer(at, area, cx);
-                } else if self.board.is_carrying() || self.desk.is_moving() {
+                } else if self.board.is_carrying() || self.desk.is_moving() || self.documents.is_dragged() {
                     self.carry(at, area);
                 } else {
                     self.viewer.look_to(look);
@@ -160,6 +166,8 @@ impl ViewMouse for OfficeView {
                 // The timer stays as it was turned.
             } else if self.put_down(vcx, cx) {
                 // It stands where there is room for it.
+            } else if self.documents.drop(vcx.host().path_case(), cx) {
+                clockwork::play(Sound::Paper, cx);
             } else if self.board.is_carrying() {
                 let at = V2::from_point(e.position);
                 self.carry(at, area);
@@ -312,6 +320,7 @@ pub(crate) enum Use {
     Go(Stand),
     Calendar(CalendarUse),
     Board(BoardUse),
+    Document(DocumentUse),
 }
 
 impl Use {
@@ -323,7 +332,7 @@ impl Use {
             Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
             Use::Drink => sip(clockwork::water(cx).level()),
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
-            Use::Today | Use::FetchBack => Some(Sound::Paper),
+            Use::Today | Use::FetchBack | Use::Document(_) => Some(Sound::Paper),
             Use::Calendar(calendar_use) => calendar_use.sound(),
             Use::Board(board_use) => board_use.sound(),
             Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
@@ -355,7 +364,13 @@ impl OfficeView {
 
     /// What a click along `sight` does from where the viewer is; `None`: nothing is there to be used.
     pub(crate) fn use_along(&self, sight: Ray, cx: &App) -> Option<Use> {
-        match self.room.thing_at(sight)? {
+        let thing = self.room.thing_at(sight);
+        if self.viewer.stand() == Stand::Desk
+            && let Some(document_use) = self.documents.use_along(sight, thing.as_ref())
+        {
+            return Some(Use::Document(document_use));
+        }
+        match thing? {
             Thing::Standing(Furnishing::Pinboard) => {
                 self.board.pin_use(sight).map(Use::Board).or_else(|| self.closer())
             }
@@ -384,6 +399,9 @@ impl OfficeView {
                 .then_some(Use::Go(Stand::Near(Furnishing::Timer))),
             Thing::Leaf(leaf) => Some(Use::Stroke(PlantPart::Leaf(*leaf))),
             Thing::Pinned(_) => self.closer(),
+            Thing::Document(_) => Some(Use::Go(Stand::Desk)),
+            Thing::Table if self.viewer.stand() == Stand::Overview => Some(Use::Go(Stand::Desk)),
+            Thing::Table => Some(Use::Go(Stand::Overview)),
         }
     }
 
@@ -415,14 +433,15 @@ impl OfficeView {
         }
     }
 
-    /// The project that what `sight` meets belongs to: its row on the calendar, its
-    /// board, or the computer that shows its files.
+    /// The project that what `sight` meets belongs to: its row on the calendar, its board, the desk with its papers, or
+    /// the computer that shows its files.
     pub(crate) fn project_along(&self, sight: Ray, cx: &App) -> Option<ProjectId> {
         match self.room.thing_at(sight)? {
             Thing::Standing(Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse) => {
                 self.computer.shown_project(cx)
             }
             Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => self.board.board(cx).project(),
+            Thing::Document(_) | Thing::Table => self.board.board(cx).project(),
             Thing::Standing(Furnishing::WallCalendar) => self.calendar.use_along(sight)?.project(),
             Thing::Standing(_) | Thing::LightSwitch | Thing::Window => None,
             Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
@@ -437,6 +456,13 @@ impl OfficeView {
             self.to_open = self.board.new_task(None, cx);
             clockwork::play(Sound::Paper, cx);
             return;
+        }
+        if clicks == Clicks::Two
+            && let Some(Thing::Document(paper)) = &self.clicked
+        {
+            let paper = paper.clone();
+            self.clicked = None;
+            return self.open_document(paper, cx);
         }
         if clicks == Clicks::Two
             && let Some(clicked) = self.clicked.take()
@@ -491,6 +517,32 @@ impl OfficeView {
             Use::Go(stand) => self.viewer.go(stand),
             Use::Calendar(calendar_use) => self.use_calendar(vcx, calendar_use, cx),
             Use::Board(board_use) => self.use_board(board_use),
+            Use::Document(document_use) => self.use_document(document_use, cx),
+        }
+    }
+
+    fn use_document(&mut self, document_use: DocumentUse, cx: &App) {
+        match document_use {
+            DocumentUse::Take(paper) => self.documents.take(paper),
+            DocumentUse::PutBack => _ = self.documents.put_back(),
+            DocumentUse::Follow(link) => {
+                self.documents.put_back();
+                self.to_open = self.board.board(cx).project().map(|project| match link {
+                    AboutLink::Edit => ToOpen::Project(project, ChangeId::new()),
+                    AboutLink::Times => ToOpen::Times(project),
+                });
+            }
+        }
+    }
+
+    /// Opens what lies on the desk: the description to write on it, files on the computer.
+    fn open_document(&mut self, paper: DeskPaper, cx: &App) {
+        self.documents.put_back();
+        let Some(project) = self.board.board(cx).project() else { return };
+        match paper {
+            DeskPaper::About => self.to_open = Some(ToOpen::Project(project, ChangeId::new())),
+            DeskPaper::File(path) => self.to_visit = Some(Visit::File(project, path)),
+            DeskPaper::Pile(_) => self.to_visit = Some(Visit::Project(project)),
         }
     }
 
@@ -553,6 +605,7 @@ impl OfficeView {
         if let Some(sight) = self.sight(at, area) {
             self.board.carry(sight, place);
             self.desk.carry(sight);
+            self.documents.drag(sight);
         }
     }
 
@@ -648,11 +701,21 @@ impl OfficeView {
                     None => return false,
                     Some(Stop::Calendar(place)) => Some(Use::Calendar(*place)),
                     Some(Stop::Board(pinned)) => self.board.use_of(pinned, cx).map(Use::Board),
+                    Some(Stop::Document(paper)) => {
+                        let paper = paper.clone();
+                        let used =
+                            if self.documents.is_held() { DocumentUse::PutBack } else { DocumentUse::Take(paper) };
+                        self.viewer.go(Stand::Desk);
+                        Some(Use::Document(used))
+                    }
                     Some(Stop::Thing(thing)) => self.use_of(thing, cx),
                 };
                 if let Some(found) = found {
                     self.perform(vcx, found, cx);
                 }
+            }
+            (Key::Enter, true) if let Some(Stop::Document(paper)) = &self.chosen => {
+                self.open_document(paper.clone(), cx);
             }
             (Key::Enter, true) => {
                 let Some(Stop::Thing(thing)) = &self.chosen else { return false };
@@ -671,6 +734,13 @@ impl OfficeView {
                 match self.chosen.clone() {
                     None => return false,
                     Some(Stop::Board(pinned)) => return self.board.nudge(&pinned, turn, self.calendar.day(), cx),
+                    Some(Stop::Document(paper)) => {
+                        let moved = self.documents.nudge(&paper, turn, vcx.host().path_case(), cx);
+                        if moved {
+                            clockwork::play(Sound::Paper, cx);
+                        }
+                        return moved;
+                    }
                     Some(Stop::Calendar(_) | Stop::Thing(_)) => return false,
                 }
             }
@@ -697,6 +767,9 @@ impl OfficeView {
                 clockwork::play(Sound::Paper, cx);
             }
             Key::Escape => {
+                if self.documents.cancel() || self.documents.put_back() {
+                    return true;
+                }
                 if self.chosen.take().is_some() || self.desk.cancel() {
                     return true;
                 }

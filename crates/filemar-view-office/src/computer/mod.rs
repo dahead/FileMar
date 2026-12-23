@@ -45,7 +45,6 @@ pub(crate) enum Visit {
     /// The files of a project.
     Project(ProjectId),
     /// One of them.
-    #[expect(dead_code, reason = "the documents on the desk are going to lead there")]
     File(ProjectId, ItemPath),
     /// An item where it lies on the disk.
     Place(ItemPath),

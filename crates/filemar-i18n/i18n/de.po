@@ -2787,6 +2787,21 @@ msgstr "{} kann nicht getrennt werden: {}"
 msgid "number.marks"
 msgstr "1.234,5"
 
+msgid "office.about_due"
+msgstr "Fällig"
+
+msgid "office.about_edit"
+msgstr "Bearbeiten"
+
+msgid "office.about_notes"
+msgstr "Beschreibung"
+
+msgid "office.about_status"
+msgstr "Status"
+
+msgid "office.about_times"
+msgstr "Arbeitszeit"
+
 msgid "office.add_note"
 msgstr "Notiz hinzufügen"
 
@@ -3072,6 +3087,24 @@ msgstr "Übergeordneter Ordner"
 
 msgid "office.pc_where_is"
 msgstr "Wo ist „{}“ jetzt?"
+
+msgid "office.pile_folders"
+msgstr "Ordner"
+
+msgid "office.pile_others"
+msgstr "Andere Dateien"
+
+msgid "office.pile_photos"
+msgstr "Bilder"
+
+msgid "office.pile_plans"
+msgstr "Pläne"
+
+msgid "office.pile_tables"
+msgstr "Tabellen"
+
+msgid "office.pile_texts"
+msgstr "Texte"
 
 msgid "office.project_name_hint"
 msgstr "Wie heißt das Projekt?"

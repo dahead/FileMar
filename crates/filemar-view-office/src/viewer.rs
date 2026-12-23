@@ -1,7 +1,7 @@
 //! The user in the office ([`Viewer`]): they stand at one of a few places ([`Stand`]), walk on from there with the
 //! wheel, look around by dragging, and their head follows the mouse a little. Moving to another place takes a moment.
 
-use crate::desk::placement;
+use crate::desk::{TABLE, placement};
 use crate::model::{Arrangement, Base, Furnishing};
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, LEFT_WALL, SCREEN_SIZE, screen_front, screen_middle};
 use filemar_core::keys::Key;
@@ -61,7 +61,7 @@ pub(crate) enum Stand {
     Pinboard,
     /// With the reading glasses on: closer to the pinboard, where the head goes along with the mouse.
     Reading,
-    /// Bent over the desk.
+    /// Bent over the desk with the papers on it.
     Desk,
     /// Close to one of the furnishings; before the monitor with the calendar still in view beside it.
     Near(Furnishing),
@@ -156,7 +156,21 @@ impl Stand {
                 let eye = screen_middle(monitor) + front * away + Vec3::Y * 0.09;
                 Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
-            Stand::Desk => pose([-0.1 + head.x * 0.1, 1.4, 1.95], [-0.1 + head.x * 0.3, 0.8 - head.y * 0.08, 0.42]),
+            Stand::Desk => {
+                /// The middle of the papers, how much of the desk is seen (across and up in the picture), and how
+                /// far (radians) one looks down on it.
+                const MIDDLE: Vec3 = Vec3::new(0.27, TABLE, 0.55);
+                const SIZE: V2 = v2(1.72, 0.86);
+                const DOWN: f32 = 0.977;
+                /// Further off the eyes would be in the lamp. What a narrow picture has no room for then comes into
+                /// view with the head.
+                const FARTHEST: f32 = 1.45;
+                let away = (SIZE.x / across).max(SIZE.y / seen).min(FARTHEST);
+                let aside = ((SIZE.x - away * across) / 2.0).max(0.0) * head.x;
+                let target = MIDDLE + Vec3::new(aside + head.x * 0.05, 0.0, head.y * 0.03);
+                let above = Vec3::new(aside + head.x * 0.1, DOWN.sin() * away, DOWN.cos() * away);
+                Pose { eye: MIDDLE + above, target }
+            }
             Stand::Near(Furnishing::Timer) => {
                 const EYE: Vec3 = Vec3::new(-0.04, 0.17, 0.31);
                 const TARGET: Vec3 = Vec3::new(-0.045, 0.03, 0.02);
@@ -452,6 +466,16 @@ impl Viewer {
         let (pose, _) = self.now?;
         Camera::new(pose.eye, pose.target, FIELD_OF_VIEW.to_radians())
     }
+}
+
+/// Where the middle of a paper of `size` meters is held before the eyes of `camera`, so that it fills most of the picture
+/// in `area`.
+pub(crate) fn in_hand(camera: Camera, area: Rect, size: V2) -> Affine3A {
+    /// The parts of the picture's width and height it takes at most.
+    const PART: V2 = v2(0.9, 0.82);
+    let seen = camera.half_size(area.width() / area.height()) * 2.0;
+    let away = (size.x / PART.x / seen.x).max(size.y / PART.y / seen.y);
+    Affine3A::from_mat4(camera.view()).inverse() * Affine3A::from_translation(Vec3::Z * -away)
 }
 
 /// Where a paper is held before the eyes of `camera` so that it takes `window`, a part of the picture in `area`: its

@@ -201,7 +201,7 @@ impl Models {
             Lamp::Off => -ROCKER_TIP,
         };
         let pressed = Affine3A::from_translation(ROCKER) * Affine3A::from_rotation_x(tip);
-        let still = [(&self.room, None), (&self.window, Some(Thing::Window)), (&self.desk, None)];
+        let still = [(&self.room, None), (&self.window, Some(Thing::Window)), (&self.desk, Some(Thing::Table))];
         let still = still
             .into_iter()
             .flat_map(|(objects, thing)| objects.iter().map(move |object| (object.clone(), thing.clone())));

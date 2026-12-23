@@ -26,8 +26,7 @@ use gpui::space::glam::{Affine3A, Vec2, Vec3};
 use gpui::space::{LinearRgb, Object, Ray, Sheet};
 use gpui::{AnyElement, App, px, size};
 pub(crate) use plant::{LeafId, PlantPart};
-use standing::seen_place;
-pub(crate) use standing::{from_home, placement, seen_from};
+pub(crate) use standing::{TABLE, from_home, placement, seen_from, seen_place};
 use std::time::Duration;
 pub(crate) use timer::{Grip, serve_neighbor};
 

@@ -2,6 +2,7 @@
 //! cannot read costs its own field only; a record without what makes it one (its id, a project's name) is left out.
 
 use super::clock::TimeSlot;
+use super::desk_paper::{DeskPaper, DeskSpot, DeskSpots};
 use super::note::{Note, Notes};
 use super::office::Office;
 use super::project::{Project, ProjectId};
@@ -94,6 +95,9 @@ struct StoredProject {
     favorite: bool,
     files: Vec<StoredFileEntry>,
     times: Vec<StoredTime>,
+    /// Where the user put its papers on the desk.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    desk: Vec<StoredPaper>,
 }
 
 impl StoredProject {
@@ -108,6 +112,7 @@ impl StoredProject {
             favorite: project.favorite,
             files: project.files.iter().map(StoredFileEntry::of).collect(),
             times: project.times.iter().map(StoredTime::of).collect(),
+            desk: StoredPaper::all_of(project),
         }
     }
 
@@ -121,6 +126,12 @@ impl StoredProject {
         }
         let mut times = TimeSheet::default();
         self.times.into_iter().filter_map(StoredTime::read).for_each(|entry| times.add(entry));
+        let mut desk = DeskSpots::default();
+        for stored in self.desk {
+            if let (Some(paper), Some(spot)) = (stored.paper, stored.spot) {
+                desk.put(paper, spot, case);
+            }
+        }
         Some(Project {
             id: self.id?,
             name: Title::parse(&self.name)?,
@@ -131,6 +142,7 @@ impl StoredProject {
             favorite: self.favorite,
             files,
             times,
+            desk,
         })
     }
 }
@@ -166,6 +178,25 @@ impl StoredTime {
 
     fn read(self) -> Option<TimeEntry> {
         Some(TimeEntry { id: self.id?, day: self.day?, worked: WorkTime::new(Duration::from_secs(self.seconds))? })
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct StoredPaper {
+    paper: Option<DeskPaper>,
+    spot: Option<DeskSpot>,
+}
+
+impl StoredPaper {
+    /// Without those of files that left the project.
+    fn all_of(project: &Project) -> Vec<StoredPaper> {
+        let is_there = |paper: &DeskPaper| match paper {
+            DeskPaper::File(path) => project.files.iter().any(|file| file.path() == path),
+            DeskPaper::About | DeskPaper::Pile(_) => true,
+        };
+        let put = project.desk.iter().filter(|put| is_there(&put.paper));
+        put.map(|put| StoredPaper { paper: Some(put.paper.clone()), spot: Some(put.spot) }).collect()
     }
 }
 

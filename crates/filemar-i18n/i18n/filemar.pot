@@ -2787,6 +2787,21 @@ msgstr ""
 msgid "number.marks"
 msgstr ""
 
+msgid "office.about_due"
+msgstr ""
+
+msgid "office.about_edit"
+msgstr ""
+
+msgid "office.about_notes"
+msgstr ""
+
+msgid "office.about_status"
+msgstr ""
+
+msgid "office.about_times"
+msgstr ""
+
 msgid "office.add_note"
 msgstr ""
 
@@ -3071,6 +3086,24 @@ msgid "office.pc_up"
 msgstr ""
 
 msgid "office.pc_where_is"
+msgstr ""
+
+msgid "office.pile_folders"
+msgstr ""
+
+msgid "office.pile_others"
+msgstr ""
+
+msgid "office.pile_photos"
+msgstr ""
+
+msgid "office.pile_plans"
+msgstr ""
+
+msgid "office.pile_tables"
+msgstr ""
+
+msgid "office.pile_texts"
 msgstr ""
 
 msgid "office.project_name_hint"

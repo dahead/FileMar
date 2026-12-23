@@ -1,5 +1,6 @@
 //! `Project`: a piece of work with files, notes and the time spent on it. Its tasks name it, not the other way round.
 
+use super::desk_paper::DeskSpots;
 use super::join::{self, Record};
 use super::note::Notes;
 use super::project_file::ProjectFiles;
@@ -8,15 +9,16 @@ use super::time_sheet::TimeSheet;
 use super::title::Title;
 use filemar_core::tags::{ItemTags, TagChange};
 use filemar_fs::day::Day;
-use filemar_fs::path::PathCase;
+use filemar_fs::path::{ItemPath, PathCase};
 use filemar_fs::tags::TagId;
+use filemar_fs::transfer::Move;
 
 filemar_fs::uid_type!(
     /// A project's id.
     pub ProjectId
 );
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Project {
     pub(super) id: ProjectId,
     pub name: Title,
@@ -28,6 +30,8 @@ pub struct Project {
     pub favorite: bool,
     pub files: ProjectFiles,
     pub times: TimeSheet,
+    /// Where its papers lie on the desk.
+    pub desk: DeskSpots,
 }
 
 impl Record for Project {
@@ -48,6 +52,7 @@ impl Record for Project {
             favorite: join::value(&base.favorite, &mine.favorite, &theirs.favorite),
             files: ProjectFiles::joined(&base.files, &mine.files, &theirs.files, case),
             times: TimeSheet::joined(&base.times, &mine.times, &theirs.times, case),
+            desk: DeskSpots::joined(&base.desk, &mine.desk, &theirs.desk, case),
         }
     }
 }
@@ -64,11 +69,18 @@ impl Project {
             favorite: false,
             files: ProjectFiles::default(),
             times: TimeSheet::default(),
+            desk: DeskSpots::default(),
         }
     }
 
     pub fn id(&self) -> ProjectId {
         self.id
+    }
+
+    /// Points its files and their papers to where `moves` moved them.
+    pub(super) fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
+        self.files.follow(moves, case);
+        self.desk.follow(moves, case);
     }
 
     /// Takes over all that belongs to `other`: its tags, notes, files and times, and its due date where this one has

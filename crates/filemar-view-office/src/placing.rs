@@ -35,6 +35,7 @@ impl OfficeView {
     pub(crate) fn switch_placing(&mut self, cx: &App) {
         self.chosen = None;
         self.turning = None;
+        self.documents.put_back();
         let sound = match self.desk.switch_handling() {
             Handling::Placing => Sound::TapeOut,
             Handling::Using => Sound::TapeBack,
@@ -95,7 +96,7 @@ impl OfficeView {
         let Modifiers { ctrl: false, alt: false, shift } = shortcut.modifiers else { return false };
         let chosen = match &self.chosen {
             Some(Stop::Thing(thing)) => thing.furnishing(),
-            Some(Stop::Calendar(_) | Stop::Board(_)) | None => None,
+            Some(Stop::Calendar(_) | Stop::Board(_) | Stop::Document(_)) | None => None,
         };
         match (shortcut.key, shift) {
             (Key::Tab, false) => self.choose_neighbor(Paging::On, area, cx),

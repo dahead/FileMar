@@ -109,7 +109,7 @@ impl Discarded {
     pub(super) fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
         match self {
             Discarded::Task(_) | Discarded::StickyNote(_) => {}
-            Discarded::Project { project, .. } => project.files.follow(moves, case),
+            Discarded::Project { project, .. } => project.follow(moves, case),
         }
     }
 
@@ -181,7 +181,7 @@ impl Office {
     pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
         let mut followed = false;
         for project in self.projects.iter_mut().filter(|p| p.files.moved_by(moves, case)) {
-            Arc::make_mut(project).files.follow(moves, case);
+            Arc::make_mut(project).follow(moves, case);
             followed = true;
         }
         for answer in &mut self.answers {

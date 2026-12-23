@@ -3,7 +3,7 @@
 
 use crate::OfficeView;
 use crate::board::{Pinboard, Pinned};
-use crate::model::{Furnishing, Paging, Sheet};
+use crate::model::{DeskPaper, Furnishing, Paging, Sheet};
 use crate::paint::{aspect, gait};
 use crate::room::Thing;
 use crate::viewer::Stand;
@@ -18,6 +18,8 @@ pub(crate) enum Stop {
     Calendar(CalendarUse),
     /// Something on the pinboard.
     Board(Pinned),
+    /// A paper on the desk.
+    Document(DeskPaper),
     Thing(Thing),
 }
 
@@ -53,6 +55,7 @@ impl Stop {
             Stop::Thing(Thing::Window) => Stand::Window,
             Stop::Thing(Thing::LightSwitch) => Stand::Door,
             Stop::Calendar(_) => Stand::Near(Furnishing::WallCalendar),
+            Stop::Document(_) => Stand::Desk,
             Stop::Thing(_) | Stop::Board(_) => Stand::Overview,
         }
     }
@@ -62,7 +65,7 @@ impl Stop {
         match self {
             Stop::Calendar(place) => place.project().map(Sheet::Project),
             Stop::Board(pinned) => board.sheet_of(pinned, cx),
-            Stop::Thing(_) => None,
+            Stop::Document(_) | Stop::Thing(_) => None,
         }
     }
 }
@@ -79,7 +82,8 @@ impl OfficeView {
         });
         let on_calendar = self.calendar.stops().into_iter().map(Stop::Calendar);
         let on_board = self.board.stops(cx).into_iter().map(Stop::Board);
-        on_calendar.chain(on_board).chain(things.map(Stop::Thing)).collect()
+        let on_desk = self.documents.stops().into_iter().map(Stop::Document);
+        on_calendar.chain(on_board).chain(on_desk).chain(things.map(Stop::Thing)).collect()
     }
 
     /// Chooses the next or the one before; the first key starts at an end.
@@ -87,13 +91,19 @@ impl OfficeView {
         let stops = self.stops(cx);
         let at = self.chosen.as_ref().and_then(|chosen| stops.iter().position(|stop| stop == chosen));
         let next = match (at, paging) {
-            (None, Paging::On) => 0,
+            (None, Paging::On) => self.first_stop(&stops),
             (None, Paging::Back) => stops.len() - 1,
             (Some(at), Paging::On) => (at + 1) % stops.len(),
             (Some(at), Paging::Back) => (at + stops.len() - 1) % stops.len(),
         };
         self.chosen = stops.into_iter().nth(next);
         self.see_chosen(area);
+    }
+
+    /// Where the keyboard begins: over the desk with its papers.
+    fn first_stop(&self, stops: &[Stop]) -> usize {
+        let is_seen_first = |stop: &Stop| self.viewer.stand() == Stand::Desk && stop.stand() == Stand::Desk;
+        stops.iter().position(is_seen_first).unwrap_or(0)
     }
 
     /// Chooses what is left beside the chosen one, before that goes away.
@@ -128,6 +138,7 @@ impl OfficeView {
             Stop::Thing(thing) => self.room.points(thing),
             Stop::Calendar(place) => self.calendar.corners(*place).map(Vec::from).unwrap_or_default(),
             Stop::Board(pinned) => self.room.points(&Thing::Pinned(pinned.clone())),
+            Stop::Document(paper) => self.room.points(&Thing::Document(paper.clone())),
         }
     }
 

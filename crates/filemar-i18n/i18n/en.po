@@ -2787,6 +2787,21 @@ msgstr "Cannot disconnect {}: {}"
 msgid "number.marks"
 msgstr "1,234.5"
 
+msgid "office.about_due"
+msgstr "Due"
+
+msgid "office.about_edit"
+msgstr "Edit"
+
+msgid "office.about_notes"
+msgstr "Description"
+
+msgid "office.about_status"
+msgstr "Status"
+
+msgid "office.about_times"
+msgstr "Time worked"
+
 msgid "office.add_note"
 msgstr "Add a note"
 
@@ -3072,6 +3087,24 @@ msgstr "Up one folder"
 
 msgid "office.pc_where_is"
 msgstr "Where is “{}” now?"
+
+msgid "office.pile_folders"
+msgstr "Folders"
+
+msgid "office.pile_others"
+msgstr "Other files"
+
+msgid "office.pile_photos"
+msgstr "Pictures"
+
+msgid "office.pile_plans"
+msgstr "Plans"
+
+msgid "office.pile_tables"
+msgstr "Tables"
+
+msgid "office.pile_texts"
+msgstr "Texts"
 
 msgid "office.project_name_hint"
 msgstr "What is the project called?"

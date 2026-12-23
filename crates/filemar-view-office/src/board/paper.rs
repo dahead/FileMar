@@ -23,8 +23,8 @@ pub(crate) const PAPER: Rgba = hex(0xFFFFFF);
 /// The frame of a sheet without a tag.
 const NO_TAG: Rgba = hex(0x9A8F80);
 pub(crate) const WHITE: Rgba = hex(0xFFFFFF);
-/// What is not among the sheets looked for fades to this.
-const FADED: Rgba = hex_alpha(0xE4E4E6, 0.85);
+/// What is not among the sheets looked for fades to this, and a file that is missing.
+pub(crate) const FADED: Rgba = hex_alpha(0xE4E4E6, 0.85);
 
 /// The size of a sticky note, of a task's card, of a project's name plate and of the strip over the board.
 pub(super) const STICKY_SIZE: V2 = v2(0.22, 0.22);

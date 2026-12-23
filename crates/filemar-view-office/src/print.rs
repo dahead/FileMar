@@ -2,11 +2,14 @@
 //! as the room is, painted at any size. A print is made once and painted in every frame.
 
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_view::view_host::Icon;
 use gpui::{
-    App, Bounds, Font, FontWeight, Hsla, PathBuilder, Pixels, Rgba, ShapedLine, StrikethroughStyle, TextAlign, TextRun,
-    Window, fill, point, px,
+    App, Bounds, ContentMask, Corners, Font, FontWeight, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine,
+    StrikethroughStyle, TextAlign, TextRun, Window, fill, point, px,
 };
 use std::f32::consts::TAU;
+use std::fmt;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Ink {
@@ -48,6 +51,13 @@ pub(crate) struct Passage {
     pub(crate) gap: f32,
 }
 
+/// A small square before a text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Bullet {
+    size: f32,
+    color: Rgba,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Mark {
     Fill {
@@ -71,11 +81,46 @@ enum Mark {
         ink: Ink,
         width: f32,
     },
+    /// A picture that fills `area`; what does not fit is cut off.
+    Image {
+        area: Rect,
+        image: Picture,
+    },
     /// Texts below each other, wrapped at the area's width, as far as it reaches.
     Flow {
         area: Rect,
         passages: Vec<Passage>,
+        /// Stands before each of them.
+        bullet: Option<Bullet>,
     },
+}
+
+/// A picture of pixels.
+#[derive(Clone)]
+pub(crate) struct Picture {
+    image: Arc<RenderImage>,
+    /// How many times it is as wide as high.
+    pub(crate) aspect: f32,
+}
+
+impl Picture {
+    /// `None` for one without an area.
+    pub(crate) fn of(icon: &Icon) -> Option<Picture> {
+        (icon.width > 0 && icon.height > 0)
+            .then(|| Picture { image: icon.image.clone(), aspect: icon.width as f32 / icon.height as f32 })
+    }
+}
+
+impl PartialEq for Picture {
+    fn eq(&self, other: &Picture) -> bool {
+        self.image.id == other.image.id
+    }
+}
+
+impl fmt::Debug for Picture {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Picture({})", self.aspect)
+    }
 }
 
 /// What stands on a sheet.
@@ -122,8 +167,18 @@ impl Print {
         self.marks.push(Mark::Words { text: text.into(), at, side, ink, width });
     }
 
+    /// `image` over all of `area`, its edges cut off where it has another shape.
+    pub(crate) fn image(&mut self, area: Rect, image: Picture) {
+        self.marks.push(Mark::Image { area, image });
+    }
+
     pub(crate) fn flow(&mut self, area: Rect, passages: Vec<Passage>) {
-        self.marks.push(Mark::Flow { area, passages });
+        self.marks.push(Mark::Flow { area, passages, bullet: None });
+    }
+
+    /// Texts below each other as [`Print::flow`] has them, each behind a square of `size` meters.
+    pub(crate) fn bullets(&mut self, area: Rect, passages: Vec<Passage>, size: f32, color: Rgba) {
+        self.marks.push(Mark::Flow { area, passages, bullet: Some(Bullet { size, color }) });
     }
 
     /// Paints the marks in `bounds`, which shows a sheet `width` meters wide.
@@ -182,8 +237,18 @@ impl PrintedPage {
                 };
                 paint_line(&line, v2(x, at.y), window, cx);
             }
-            Mark::Flow { area, passages } => self.flow(self.area(*area), passages, window, cx),
+            Mark::Image { area, image } => self.image(self.area(*area), image, window),
+            Mark::Flow { area, passages, bullet } => self.flow(self.area(*area), passages, *bullet, window, cx),
         }
+    }
+
+    fn image(&self, area: Rect, picture: &Picture, window: &mut Window) {
+        let high = (area.width() / picture.aspect).max(area.height());
+        let whole = Rect::from_center_size(area.center(), v2(high * picture.aspect, high));
+        // One that cannot be painted leaves its place empty.
+        let _ = window.with_content_mask(Some(ContentMask { bounds: area.bounds() }), |window| {
+            window.paint_image(whole.bounds(), whole.bounds(), Corners::default(), picture.image.clone(), 0, false)
+        });
     }
 
     fn path(&self, mut path: PathBuilder, points: &[V2], color: Rgba, window: &mut Window) {
@@ -255,19 +320,29 @@ impl PrintedPage {
         lines
     }
 
-    fn flow(&self, area: Rect, passages: &[Passage], window: &mut Window, cx: &mut App) {
+    fn flow(&self, area: Rect, passages: &[Passage], bullet: Option<Bullet>, window: &mut Window, cx: &mut App) {
         /// The height of a line, and of it the part above the baseline, in heights of the letters.
         const LINE: f32 = 1.12;
         const RISE: f32 = 0.92;
+        /// The middle of a bullet in the height of a line, and the text behind it in sizes of the bullet.
+        const MIDDLE: f32 = 0.62;
+        const INDENT: f32 = 2.5;
+        let left = area.left() + bullet.map_or(0.0, |bullet| bullet.size * self.scale * INDENT);
         let mut top = area.top();
         for passage in passages {
             let size = passage.ink.size * self.scale;
             top += passage.gap * self.scale;
-            for line in self.wrapped(passage, area.width(), window) {
+            let lines = self.wrapped(passage, area.right() - left, window);
+            for (index, line) in lines.into_iter().enumerate() {
                 if top + size > area.bottom() {
                     return;
                 }
-                paint_line(&line, v2(area.left(), top + size * RISE), window, cx);
+                if let (0, Some(bullet)) = (index, bullet) {
+                    let long = bullet.size * self.scale;
+                    let square = v2(area.left(), top + size * MIDDLE - long / 2.0);
+                    window.paint_quad(fill(Rect::from_min_size(square, v2(long, long)).bounds(), bullet.color));
+                }
+                paint_line(&line, v2(left, top + size * RISE), window, cx);
                 top += size * LINE;
             }
         }

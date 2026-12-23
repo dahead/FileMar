@@ -9,7 +9,7 @@
 //! on the pinboard ([`board`]). Both are [`papers`], and what stands on them is a [`print`]. [`editor`] is the sheet the
 //! user writes on. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`], and more, which
 //! the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the
-//! projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
+//! projects' files, and those of the project on the desk lie there as papers ([`documents`]). Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
@@ -20,6 +20,7 @@ mod computer;
 mod dates;
 mod desk;
 pub mod disk;
+mod documents;
 mod editor;
 mod focus;
 mod input;
@@ -98,6 +99,8 @@ struct OfficeView {
     computer: computer::Computer,
     /// The things on the desk and under it.
     desk: desk::Desk,
+    /// The papers on the desk.
+    documents: documents::Documents,
     /// The furnishing the user turns.
     turning: Option<placing::Turning>,
     /// What the keyboard is on.

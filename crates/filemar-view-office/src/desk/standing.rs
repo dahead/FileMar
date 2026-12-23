@@ -4,8 +4,9 @@ use crate::model::{Arrangement, Base, Furnishing};
 use gpui::space::Ray;
 use gpui::space::glam::{Affine3A, Vec2, Vec3};
 
-/// The height of the table top and of the ceiling, where places on the wall are measured from.
-const TABLE: f32 = 0.74;
+/// The height of the table top.
+pub(crate) const TABLE: f32 = 0.74;
+/// The height of the ceiling, from which places on the wall are measured.
 const CEILING: f32 = 2.65;
 
 /// Moves `thing` from the origin, around which its model is made, to where it is.
@@ -31,7 +32,7 @@ pub(crate) fn seen_from(ray: Ray, placement: Affine3A) -> Ray {
 }
 
 /// Where `sight` meets `base`, also beside it: x and z of a place there.
-pub(super) fn seen_place(base: Base, sight: Ray) -> Option<Vec2> {
+pub(crate) fn seen_place(base: Base, sight: Ray) -> Option<Vec2> {
     let far = match base {
         Base::Table => (TABLE - sight.origin.y) / sight.direction.y,
         Base::Floor => -sight.origin.y / sight.direction.y,

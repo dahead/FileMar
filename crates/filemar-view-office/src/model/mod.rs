@@ -1,7 +1,7 @@
 //! The office's domain, UI-free. The [`Office`] holds the [`Project`]s, the [`Task`]s (sheets of paper, in a project
 //! or not) and the [`StickyNote`]s. A task is planned for a day or not ([`Schedule`]), on a day with a time, a
 //! [`Reminder`] and a [`Recurrence`] if wanted. What the user works on is [`OnDesk`], and its notes and tasks hang on the
-//! [`Board`]. A project has [`ProjectFile`]s and a [`TimeSheet`].
+//! [`Board`]. A project has [`ProjectFile`]s and a [`TimeSheet`], and lies on the desk as [`DeskPaper`]s.
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows a
 //! [`Spread`] of three months, on which the user chooses a [`Period`], and lists what the projects have then
 //! ([`AgendaEntry`]). A [`Search`] finds projects, tasks and notes. [`Daylight`] is what the time of day looks like outside.
@@ -22,6 +22,7 @@ mod changes;
 mod clock;
 mod coffee;
 mod daylight;
+mod desk_paper;
 mod furnishing;
 mod history;
 mod holiday;
@@ -57,6 +58,7 @@ pub use changes::{ChangedFiles, Places};
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
 pub use coffee::CoffeeCup;
 pub use daylight::Daylight;
+pub use desk_paper::{DeskPaper, DeskSpot, DeskSpots, DocumentKind, LyingPaper, PaperContents, PaperSize};
 pub use furnishing::{Arrangement, Base, Furnishing, Place};
 pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};

@@ -55,6 +55,7 @@ impl ViewLife for OfficeView {
         self.room.leave();
         self.calendar = Default::default();
         self.board.leave();
+        self.documents = Default::default();
         self.free_click = false;
         self.computer = Default::default();
         self.grip = None;
