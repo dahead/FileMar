@@ -581,16 +581,20 @@ impl Object {
         self.material.picture.as_ref().and_then(Picture::sheet)
     }
 
+    /// The distance at which `ray` comes into the box around the mesh, if it does.
+    fn nearest_possible(&self, ray: Ray) -> Option<f32> {
+        self.seen_from_mesh(ray)?.enters(self.mesh.0.extent)
+    }
+
+    /// `ray` as the mesh sees it; there is none if the object is squeezed flat. Distances stay the
+    /// same, since the ray's direction is scaled along.
+    fn seen_from_mesh(&self, ray: Ray) -> Option<Ray> {
+        (self.placement.matrix3.determinant() != 0.).then(|| ray.moved(self.placement.inverse()))
+    }
+
     /// The distance to where `ray` first meets the object, and the texture coordinates there.
     fn meet(&self, ray: Ray) -> Option<(f32, Vec2)> {
-        if self.placement.matrix3.determinant() == 0. {
-            return None;
-        }
-        // Distances stay the same, since the ray's direction is scaled along.
-        let ray = ray.moved(self.placement.inverse());
-        if !ray.meets(self.mesh.0.extent) {
-            return None;
-        }
+        let ray = self.seen_from_mesh(ray)?;
         let sides = self.visible_sides();
         self.mesh
             .triangles()
@@ -692,13 +696,17 @@ impl Ray {
         }
     }
 
-    fn meets(self, extent: Extent) -> bool {
+    /// The distance at which it comes into `extent`, 0 if it starts there.
+    fn enters(self, extent: Extent) -> Option<f32> {
         let to_min = (extent.min - self.origin) / self.direction;
         let to_max = (extent.max - self.origin) / self.direction;
         // `min` and `max` drop the NaN of a ray that runs inside one of the box's sides.
         let nearest = to_min.min(to_max).max_element().max(0.);
         let farthest = to_min.max(to_max).min_element();
-        nearest <= farthest || farthest.is_nan() || nearest.is_nan()
+        if farthest.is_nan() || nearest.is_nan() {
+            return Some(0.);
+        }
+        (nearest <= farthest).then_some(nearest)
     }
 
     /// The distance to a triangle and the shares of its second and third corner in the place met.
@@ -931,19 +939,31 @@ impl Space {
 
     /// The nearest visible surface `ray` meets.
     pub fn hit(&self, ray: Ray) -> Option<Hit> {
-        self.objects
+        let mut near: Vec<(f32, usize)> = self
+            .objects
             .iter()
             .enumerate()
             .filter(|(_, object)| object.material.body.stops_rays())
-            .filter_map(|(object, shape)| {
-                let (distance, uv) = shape.meet(ray)?;
-                Some(Hit {
+            .filter_map(|(index, object)| Some((object.nearest_possible(ray)?, index)))
+            .collect();
+        near.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+        let mut found: Option<Hit> = None;
+        for (nearest, object) in near {
+            // Nothing in this box or a later one is nearer than what was met already.
+            if found.is_some_and(|hit| hit.distance < nearest) {
+                break;
+            }
+            if let Some((distance, uv)) = self.objects[object].meet(ray)
+                && found.is_none_or(|hit| (distance, object) < (hit.distance, hit.object))
+            {
+                found = Some(Hit {
                     object,
                     distance,
                     uv,
-                })
-            })
-            .min_by(|one, other| one.distance.total_cmp(&other.distance))
+                });
+            }
+        }
+        found
     }
 
     /// Whether its shadows are the same as those of `other`.

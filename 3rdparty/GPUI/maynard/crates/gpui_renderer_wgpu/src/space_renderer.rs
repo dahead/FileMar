@@ -399,8 +399,13 @@ impl SpaceRenderer {
             .redraw(&painted.space, painted.camera, painted.pace, versions);
         if redraw != Redraw::Nothing {
             let shadow_map_size = PictureSize::of_shadow_map(self.max_texture_size).width();
-            let frame =
-                FrameValues::new(&painted.space, painted.camera, drawn_size, shadow_map_size);
+            let frame = FrameValues::new(
+                &painted.space,
+                painted.camera,
+                painted.pace,
+                drawn_size,
+                shadow_map_size,
+            );
             self.queue
                 .write_buffer(&view.frame, 0, bytemuck::bytes_of(&frame));
             if let Redraw::All(layers) = redraw {

@@ -236,9 +236,3 @@ end up on the wrong item.
   from 1 to 2 is taken on to 3.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
-
-## 87. Bug: the office view stutters
-
-Reported on 2026-12-23, without details of when it does.
-
-- Open: the cause; nothing was measured yet.

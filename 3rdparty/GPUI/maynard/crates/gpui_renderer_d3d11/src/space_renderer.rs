@@ -464,6 +464,7 @@ impl SpaceRenderer {
             let values = FrameValues::new(
                 &painted.space,
                 painted.camera,
+                painted.pace,
                 drawn_size,
                 shadow_map_size.width(),
             );

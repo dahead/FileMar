@@ -29,7 +29,8 @@ struct Frame {
     above: vec4<f32>,
     around: vec4<f32>,
     below: vec4<f32>,
-    // x: near distance, y: number of panels.
+    // x: near distance, y: number of panels, z and w: samples of a shadow for what covers the sun
+    // and for the soft edge.
     limits: vec4<f32>,
     panels: array<Panel, MAX_PANELS>,
 }
@@ -224,14 +225,14 @@ fn on_disk(index: i32, count: i32, turn: f32) -> vec2<f32> {
     return sqrt((f32(index) + 0.5) / f32(count)) * vec2<f32>(cos(angle), sin(angle));
 }
 
-const BLOCKER_SAMPLES = 16;
-const SHADOW_SAMPLES = 20;
 // How far a shadow's soft edge may reach.
 const MAX_SOFTNESS = 0.08;
 
 // How much of the sun is visible from `place`, 0 to 1. The farther away what covers it, the softer
 // is the shadow's edge.
 fn sun_visibility(place: vec3<f32>, facing: vec3<f32>, noise: f32) -> f32 {
+    let blocker_samples = i32(frame.limits.z);
+    let edge_samples = i32(frame.limits.w);
     let texel = max(frame.sun_size.x, frame.sun_size.y) / frame.sun_size.w;
     let slope = 1.0 - clamp(dot(facing, frame.sun.xyz), 0.0, 1.0);
     let lifted = place + facing * texel * (1.0 + 2.5 * slope);
@@ -243,8 +244,8 @@ fn sun_visibility(place: vec3<f32>, facing: vec3<f32>, noise: f32) -> f32 {
 
     var blockers = 0.0;
     var blocker_depth = 0.0;
-    for (var i = 0; i < BLOCKER_SAMPLES; i++) {
-        let offset = on_disk(i, BLOCKER_SAMPLES, turn) * search;
+    for (var i = 0; i < blocker_samples; i++) {
+        let offset = on_disk(i, blocker_samples, turn) * search;
         let pixel = vec2<i32>((at + offset * per_meter) * frame.sun_size.w);
         let depth = textureLoad(shadow_depths, clamp(pixel, vec2<i32>(0), vec2<i32>(i32(frame.sun_size.w) - 1)), 0).r;
         // A tilted surface must not cover itself.
@@ -257,19 +258,19 @@ fn sun_visibility(place: vec3<f32>, facing: vec3<f32>, noise: f32) -> f32 {
     if blockers == 0.0 {
         return 1.0;
     }
-    if blockers == f32(BLOCKER_SAMPLES) {
+    if blockers == f32(blocker_samples) {
         // The soft edge is never wider than the search, so this place lies behind it.
         return 0.0;
     }
     let gap = (seen.z - blocker_depth / blockers) * frame.sun_size.z;
     let softness = clamp(gap * frame.sun.w, 1.2 * texel, MAX_SOFTNESS);
     var visible = 0.0;
-    for (var i = 0; i < SHADOW_SAMPLES; i++) {
-        let offset = on_disk(i, SHADOW_SAMPLES, turn) * softness;
+    for (var i = 0; i < edge_samples; i++) {
+        let offset = on_disk(i, edge_samples, turn) * softness;
         let bias = (0.3 * texel + length(offset) * 0.25 * slope) / frame.sun_size.z;
         visible += textureSampleCompareLevel(shadow_map, shadow_sampler, at + offset * per_meter, seen.z - bias);
     }
-    return visible / f32(SHADOW_SAMPLES);
+    return visible / f32(edge_samples);
 }
 
 fn mirrored_share(f0: vec3<f32>, cosine: f32) -> vec3<f32> {

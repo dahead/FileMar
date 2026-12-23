@@ -51,8 +51,8 @@ impl Land {
     fn paint(width: usize, height: usize) -> Land {
         let dome = Dome {
             radius: 80.0,
-            columns: 240,
-            rows: 24,
+            columns: 120,
+            rows: 10,
             up: |share| up(share).to_radians(),
             top: |aside| share(mountains(aside.to_degrees())),
         };

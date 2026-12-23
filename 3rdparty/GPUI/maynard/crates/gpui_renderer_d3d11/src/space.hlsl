@@ -31,7 +31,8 @@ cbuffer Frame : register(b0) {
     float4 frame_above;
     float4 frame_around;
     float4 frame_below;
-    // x: near distance, y: number of panels.
+    // x: near distance, y: number of panels, z and w: samples of a shadow for what covers the sun
+    // and for the soft edge.
     float4 frame_limits;
     Panel frame_panels[MAX_PANELS];
 };
@@ -214,14 +215,14 @@ float2 on_disk(int index, int count, float turn) {
     return sqrt((float(index) + 0.5) / float(count)) * float2(cos(angle), sin(angle));
 }
 
-static const int BLOCKER_SAMPLES = 16;
-static const int SHADOW_SAMPLES = 20;
 // How far a shadow's soft edge may reach.
 static const float MAX_SOFTNESS = 0.08;
 
 // How much of the sun is visible from `place`, 0 to 1. The farther away what covers it, the softer
 // is the shadow's edge.
 float sun_visibility(float3 place, float3 facing, float noise) {
+    int blocker_samples = int(frame_limits.z);
+    int edge_samples = int(frame_limits.w);
     float texel = max(frame_sun_size.x, frame_sun_size.y) / frame_sun_size.w;
     float slope = 1.0 - saturate(dot(facing, frame_sun.xyz));
     float3 lifted = place + facing * texel * (1.0 + 2.5 * slope);
@@ -235,8 +236,8 @@ float sun_visibility(float3 place, float3 facing, float noise) {
     float blockers = 0.0;
     float blocker_depth = 0.0;
     [loop]
-    for (int i = 0; i < BLOCKER_SAMPLES; i++) {
-        float2 offset = on_disk(i, BLOCKER_SAMPLES, turn) * search;
+    for (int i = 0; i < blocker_samples; i++) {
+        float2 offset = on_disk(i, blocker_samples, turn) * search;
         int2 pixel = int2((at + offset * per_meter) * frame_sun_size.w);
         float depth = shadow_map.Load(int3(clamp(pixel, int2(0, 0), int2(last, last)), 0));
         // A tilted surface must not cover itself.
@@ -249,7 +250,7 @@ float sun_visibility(float3 place, float3 facing, float noise) {
     if (blockers == 0.0) {
         return 1.0;
     }
-    if (blockers == float(BLOCKER_SAMPLES)) {
+    if (blockers == float(blocker_samples)) {
         // The soft edge is never wider than the search, so this place lies behind it.
         return 0.0;
     }
@@ -257,12 +258,12 @@ float sun_visibility(float3 place, float3 facing, float noise) {
     float softness = clamp(gap * frame_sun.w, 1.2 * texel, MAX_SOFTNESS);
     float visible = 0.0;
     [loop]
-    for (int j = 0; j < SHADOW_SAMPLES; j++) {
-        float2 offset = on_disk(j, SHADOW_SAMPLES, turn) * softness;
+    for (int j = 0; j < edge_samples; j++) {
+        float2 offset = on_disk(j, edge_samples, turn) * softness;
         float bias = (0.3 * texel + length(offset) * 0.25 * slope) / frame_sun_size.z;
         visible += shadow_map.SampleCmpLevelZero(shadow_sampler, at + offset * per_meter, seen.z - bias);
     }
-    return visible / float(SHADOW_SAMPLES);
+    return visible / float(edge_samples);
 }
 
 float3 mirrored_share(float3 f0, float cosine) {

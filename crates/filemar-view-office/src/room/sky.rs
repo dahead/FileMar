@@ -19,8 +19,8 @@ const STARS_UNTIL: f32 = 0.6;
 pub(super) fn sky(daylight: Daylight) -> Object {
     static DOME: LazyLock<Dome> = LazyLock::new(|| Dome {
         radius: 90.0,
-        columns: 48,
-        rows: 26,
+        columns: 24,
+        rows: 12,
         up: |share| (90.0 - share * HEIGHT as f32 / DENSITY).to_radians(),
         top: |_| 0.0,
     });

@@ -20,6 +20,30 @@ pub const SURFACE_ANISOTROPY: u16 = 8;
 /// The side of the sun's view of a space in pixels, if the GPU can have textures that large.
 const SHADOW_MAP_SIZE: u32 = 4096;
 
+/// How often the sun's view is read for one pixel.
+struct ShadowSamples {
+    /// To find what covers the sun.
+    blockers: u8,
+    /// For the shadow's soft edge.
+    edge: u8,
+}
+
+impl ShadowSamples {
+    /// A moving picture gets by with fewer: its shadows are a little grainier at their edges.
+    fn at(pace: Pace) -> Self {
+        match pace {
+            Pace::Still => Self {
+                blockers: 16,
+                edge: 20,
+            },
+            Pace::Moving => Self {
+                blockers: 8,
+                edge: 8,
+            },
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PanelValues {
@@ -49,9 +73,16 @@ pub struct FrameValues {
 }
 
 impl FrameValues {
-    /// The values for a picture of `space` seen through `camera`. `shadow_map_size` is the side of
-    /// the sun's view in pixels.
-    pub fn new(space: &Space, camera: Camera, size: PictureSize, shadow_map_size: u32) -> Self {
+    /// The values for a picture of `space` seen through `camera` at `pace`. `shadow_map_size` is
+    /// the side of the sun's view in pixels.
+    pub fn new(
+        space: &Space,
+        camera: Camera,
+        pace: Pace,
+        size: PictureSize,
+        shadow_map_size: u32,
+    ) -> Self {
+        let samples = ShadowSamples::at(pace);
         let lighting = space.lighting();
         let aspect = size.width as f32 / size.height as f32;
         let half = camera.half_size(aspect);
@@ -83,7 +114,12 @@ impl FrameValues {
             above: surroundings.above.to_vec3().extend(0.),
             around: surroundings.around.to_vec3().extend(0.),
             below: surroundings.below.to_vec3().extend(0.),
-            limits: Vec4::new(Camera::NEAR, lighting.panels().len() as f32, 0., 0.),
+            limits: Vec4::new(
+                Camera::NEAR,
+                lighting.panels().len() as f32,
+                f32::from(samples.blockers),
+                f32::from(samples.edge),
+            ),
             panels,
         }
     }
@@ -178,8 +214,9 @@ impl PictureSize {
 
     /// The size a picture of this size is drawn in at `pace`; it is stretched afterwards.
     pub fn at(self, pace: Pace) -> Self {
-        /// The most pixels of a moving picture.
-        const MOVING_PIXELS: f32 = 2560. * 1440.;
+        /// The most pixels of a moving picture: what the graphics unit of a processor draws 120
+        /// times a second.
+        const MOVING_PIXELS: f32 = 1920. * 1080.;
         let pixels = self.width as f32 * self.height as f32;
         match pace {
             Pace::Moving if pixels > MOVING_PIXELS => {
@@ -284,7 +321,7 @@ impl SheetVersions {
 
 /// What the picture of a space shows, as long as the space stays the same.
 #[derive(Debug, Default)]
-pub struct DrawnSpace(Option<(Camera, SheetVersions, Layers)>);
+pub struct DrawnSpace(Option<(Camera, Pace, SheetVersions, Layers)>);
 
 impl DrawnSpace {
     /// The space changed, so the picture has to be drawn anew.
@@ -302,7 +339,13 @@ impl DrawnSpace {
         versions: SheetVersions,
     ) -> Redraw {
         let redraw = match &self.0 {
-            Some((drawn, sheets, layers)) if *drawn == camera && sheets.solid == versions.solid => {
+            // It came to rest, and its shadows were drawn for a moving picture.
+            Some((_, Pace::Moving, ..)) if pace == Pace::Still => {
+                Redraw::All(Layers::for_pace(space, pace))
+            }
+            Some((drawn, _, sheets, layers))
+                if *drawn == camera && sheets.solid == versions.solid =>
+            {
                 match layers {
                     _ if sheets.see_through == versions.see_through => Redraw::Nothing,
                     Layers::Apart => Redraw::SeeThrough,
@@ -313,8 +356,8 @@ impl DrawnSpace {
         };
         match redraw {
             Redraw::Nothing => {}
-            Redraw::SeeThrough => self.0 = Some((camera, versions, Layers::Apart)),
-            Redraw::All(layers) => self.0 = Some((camera, versions, layers)),
+            Redraw::SeeThrough => self.0 = Some((camera, pace, versions, Layers::Apart)),
+            Redraw::All(layers) => self.0 = Some((camera, pace, versions, layers)),
         }
         redraw
     }
@@ -428,7 +471,7 @@ mod tests {
         };
         assert_eq!(large.at(Pace::Still), large);
         let moving = large.at(Pace::Moving);
-        assert_eq!((moving.width, moving.height), (2560, 1440));
+        assert_eq!((moving.width, moving.height), (1920, 1080));
         assert_eq!(moving.at(Pace::Moving), moving);
     }
 
@@ -467,8 +510,9 @@ mod tests {
         let together = Redraw::All(Layers::Together);
         let apart = Redraw::All(Layers::Apart);
         assert_eq!(redraw(Pace::Moving, 1, 1), together);
+        assert_eq!(redraw(Pace::Moving, 1, 1), Redraw::Nothing);
+        assert_eq!(redraw(Pace::Still, 1, 1), apart);
         assert_eq!(redraw(Pace::Still, 1, 1), Redraw::Nothing);
-        assert_eq!(redraw(Pace::Still, 1, 2), apart);
         assert_eq!(redraw(Pace::Still, 1, 3), Redraw::SeeThrough);
         assert_eq!(redraw(Pace::Still, 2, 3), apart);
     }
