@@ -114,15 +114,20 @@ what is up today, what is planned for the next days.
   project, and a chosen day can be marked as free.
 - **Working time** (decided on 2026-12-22): first day of the week, working days, and start and end of work per weekday
   are settings. Public holidays and days off are shown.
-- **Tasks** (decided on 2026-12-22): sheets of paper held by pins, with a colored frame. A task has a title, any
+- **Tasks** (changed on 2026-12-23): upright white sheets held by pins, with an edge in the project's color. A task has a title, any
   number of separate notes, and optionally a day, a time with duration, a due date, a reminder, a status (none,
   planned, in progress, waiting, paused, done), a repetition and a project. Planned day and due date are separate.
   Dragging it onto a day of the calendar plans it for that day. It holds no files, those belong to the project.
 - **Pausing** (decided on 2026-12-22): a click on the Pomodoro timer interrupts the time, another one goes on. To put
   something aside, a task or project gets the status "paused", if wanted until a date: its sheet turns pale, the
   timer stops, and on the date it reports back. "Waiting" means that someone else has to act.
-- **Editing a task** (decided on 2026-12-22): written directly on the sheet, symbols instead of text buttons, rarely
-  needed fields such as time and duration fold out on demand.
+- **Editing a task** (changed on 2026-12-23): written directly on a bright white sheet in a plain font; long titles and
+  notes wrap. Symbols with a word below each show what is set, and what can be chosen folds out.
+- **Pinboard** (decided on 2026-12-23): in place of a name plate hangs the project's card, lying on its side with a broad
+  head in the project's color; below stand status, due date, tasks done, number of files and time worked. A click takes
+  it into the hand to edit all of this. The tasks fill the rest of the board, give way to card and sticky notes, and get
+  smaller when there are many. A tag at the lower right says how many files there are and leads to the desk. A click on
+  free cork makes a task.
 - **Pins** (decided on 2026-12-22): the colors are filemar's tag colors; a task or project can have several. One pin of
   each color sticks in a corner of the board: taking it and sticking it in creates a task, or adds the tag to an
   existing sheet, and a new pin grows in its place. The pins that hold the calendar are black.
@@ -233,37 +238,12 @@ end up on the wrong item.
 Wished for on 2026-12-22, changed on 2026-12-23: files are dragged from the PC onto the desk, where the project's
 documents lie, and belong to the project then. Notes and tasks hold no files.
 
-## 54. Office: the editing sheet is too pale
-
-Reported on 2026-12-22 for the sheet on which a task is edited in the calendar: beige paper, pale color dots, thin
-gray symbols and light gray hints hardly stand out from each other. Its font is ugly too. Wanted: clear contrast and
-stronger colors.
-
 ## 66. Office: previews of files
 
 Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name. The papers
 on the desk have them, the lists on the PC do not.
 
 - Open: whether the PC gets them too.
-
-## 67. Office: better editing of projects
-
-Reported on 2026-12-22: editing a project is unattractive and not thought through. It needs a design of its own.
-
-## 68. Office: make clear what a project is
-
-Reported on 2026-12-22: it is unclear what is a project and what is not, both in looks and in functions. Wanted:
-projects differ at first sight from tasks and sticky notes, and it is clear what can be done with each.
-
-- A project's sheet and a task's sheet look the same but for the symbols at the edge (2026-12-23). A project's has to
-  look different from a task's.
-- Agreed on 2026-12-23: a project's sheet becomes a card lying on its side with a broad colored head, on which status,
-  due date, tasks, number of files and time worked stand; a task's stays an upright sheet. A mockup comes first.
-
-## 75. Office: use the free room on the pinboard
-
-Wished for on 2026-12-23: the project's tasks also use the room below the name plate, which is empty so far, and the
-number of the project's files is shown at the bottom right of the board.
 
 ## 78. Office PC: full screen
 

@@ -1,5 +1,5 @@
-//! The pinboard ([`Pinboard`]): on it hang the notes and tasks of the project on the desk, or those that belong to no
-//! project, and in a corner one pin of each tag. A sheet is taken in the [`hand`] and let go on the board or on the
+//! The pinboard ([`Pinboard`]): on it hang the card, the notes and the tasks of the project on the desk and the number of
+//! its files, or what belongs to no project, and in a corner one pin of each tag. A sheet is taken in the [`hand`] and let go on the board or on the
 //! calendar beside it. [`paper`] says what the papers look like, [`shapes`] how they are made, and [`hang`] hangs them.
 
 mod hand;
