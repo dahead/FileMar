@@ -2,7 +2,8 @@
 //! are in meters from its upper left corner.
 
 use super::{CalendarUse, Look};
-use crate::board::paper::{INK, RED, SOFT_INK, WHITE, project_color, star};
+use crate::badge::Badge;
+use crate::board::paper::{INK, RED, SOFT_INK, WHITE, star};
 use crate::dates::{day_of_month, long_day, month_and_year, month_name, short_day, week_number, weekday_short};
 use crate::model::{AgendaEntry, Board, Office, Period, Project};
 use crate::print::{Ink, Print, Side, arc};
@@ -30,8 +31,6 @@ const OTHER_MONTH: Rgba = hex(0xECECEF);
 const PALE: Rgba = hex(0x77777F);
 const BLUE: Rgba = hex(0x1565D8);
 const PALE_BLUE: Rgba = hex(0xDBE9FF);
-/// What belongs to no project.
-const GENERAL: Rgba = hex(0x6B7078);
 
 pub(super) struct Contents<'a> {
     pub(super) look: &'a Look,
@@ -50,26 +49,17 @@ pub(super) struct CalendarSheet {
 /// A line of the list.
 struct Row {
     board: Board,
-    name: String,
-    color: Rgba,
-    favorite: bool,
+    badge: Badge,
     says: String,
 }
 
 impl Row {
     fn of_project(project: &Project, says: String, tags: &TagList) -> Row {
-        Row {
-            board: Board::Project(project.id()),
-            name: project.name.to_string(),
-            color: project_color(project, tags),
-            favorite: project.favorite,
-            says,
-        }
+        Row { board: Board::Project(project.id()), badge: Badge::of(Some(project), tags), says }
     }
 
-    fn general(says: String) -> Row {
-        let name = t("office.without_project").to_owned();
-        Row { board: Board::General, name, color: GENERAL, favorite: false, says }
+    fn general(says: String, tags: &TagList) -> Row {
+        Row { board: Board::General, badge: Badge::of(None, tags), says }
     }
 
     fn of_entry(entry: &AgendaEntry<'_>, tags: &TagList) -> Row {
@@ -81,13 +71,14 @@ impl Row {
         let says = changed.into_iter().chain(tasks).chain(due).collect::<Vec<_>>().join(", ");
         match entry.project {
             Some(project) => Row::of_project(project, says, tags),
-            None => Row::general(says),
+            None => Row::general(says, tags),
         }
     }
 }
 
 impl Contents<'_> {
-    /// What is listed: what the search finds, or what has something on the chosen days and what has no date.
+    /// What is listed: what the search finds, or what has something on the chosen days, what has no date, and in any case
+    /// what the user works on.
     fn rows(&self) -> Vec<Row> {
         let Look { search, tags, .. } = self.look;
         if search.is_on() {
@@ -102,7 +93,15 @@ impl Contents<'_> {
             }
         }
         if self.office.is_board_used(Board::General) && !rows.iter().any(|row| row.board == Board::General) {
-            rows.push(Row::general(String::new()));
+            rows.push(Row::general(String::new(), tags));
+        }
+        let board = self.look.board;
+        if !rows.iter().any(|row| row.board == board) {
+            let project = board.project().and_then(|id| self.office.project(id));
+            rows.insert(
+                0,
+                Row { board, badge: Badge::of(project, tags), says: t("office.current_project").to_owned() },
+            );
         }
         rows
     }
@@ -198,7 +197,7 @@ impl CalendarSheet {
         const GAP: f32 = 0.005;
         const LOW_GAP: f32 = 0.0045;
         let room = MONTHS_TOP - ROWS_TOP;
-        let rows = contents.rows();
+        let mut rows = contents.rows();
         let mut top = ROWS_TOP;
         let mut left_over = room;
         if contents.look.search.is_on() && rows.is_empty() || !contents.look.search.is_on() && !contents.has_agenda() {
@@ -215,6 +214,12 @@ impl CalendarSheet {
         let places = fitting(height, gap);
         self.rows = rows.len();
         self.rows_shown = if rows.len() > places { places - 1 } else { rows.len() };
+        // What the user works on is not among those there is no room for.
+        if let Some(at) = rows.iter().position(|row| row.board == contents.look.board)
+            && at >= self.rows_shown
+        {
+            rows[..=at].rotate_right(1);
+        }
         let skipped = if contents.look.skipped < rows.len() { contents.look.skipped } else { 0 };
         for row in rows.iter().skip(skipped).take(self.rows_shown) {
             let area = Rect::from_min_size(v2(LEFT, top), v2(RIGHT - LEFT, height));
@@ -238,15 +243,15 @@ impl CalendarSheet {
         /// Rows lower than this have one line.
         const LOW: f32 = 0.035;
         let (ink, soft) = if is_on_desk {
-            self.print.fill(area, row.color);
-            (row.color.text_on(), row.color.text_on())
+            self.print.fill(area, row.badge.color);
+            (row.badge.color.text_on(), row.badge.color.text_on())
         } else {
             self.print.frame(area, 0.001, RULE);
-            self.print.fill(Rect::from_min_size(area.min, v2(STRIP, area.height())), row.color);
+            self.print.fill(Rect::from_min_size(area.min, v2(STRIP, area.height())), row.badge.color);
             (INK, SOFT_INK)
         };
         let mut right = area.right() - 0.01;
-        if row.favorite {
+        if row.badge.favorite {
             star(&mut self.print, v2(right - STAR, area.top() + 0.0135), STAR, ink);
             right -= 0.024;
         }
@@ -255,12 +260,24 @@ impl CalendarSheet {
             let share = if row.says.is_empty() { 1.0 } else { 0.5 };
             let base = area.top() + 0.0195;
             let width = (right - left) * share;
-            self.print.words(row.name.clone(), v2(left, base), Side::Start, Ink::strong(0.0175, ink), width - 0.01);
+            self.print.words(
+                row.badge.name.clone(),
+                v2(left, base),
+                Side::Start,
+                Ink::strong(0.0175, ink),
+                width - 0.01,
+            );
             let says = Ink::printed(0.0135, soft);
             self.print.words(row.says.clone(), v2(right, base), Side::End, says, right - left - width);
         } else {
             let base = if row.says.is_empty() { area.center().y + 0.0075 } else { area.top() + 0.021 };
-            self.print.words(row.name.clone(), v2(left, base), Side::Start, Ink::strong(0.021, ink), right - left);
+            self.print.words(
+                row.badge.name.clone(),
+                v2(left, base),
+                Side::Start,
+                Ink::strong(0.021, ink),
+                right - left,
+            );
             let at = v2(left, area.top() + 0.037);
             self.print.words(row.says.clone(), at, Side::Start, Ink::printed(0.014, soft), area.right() - left - 0.01);
         }
@@ -276,7 +293,7 @@ impl CalendarSheet {
         self.print.fill(Rect::from_min_size(area.min, v2(area.width(), 0.0014)), hex(0x9A9AA2));
         let name = NAME.translate(area.min);
         if look.chosen == Period::Month(month.first()) {
-            self.mark(Rect::from_center_size(name.center(), v2(0.24, 0.033)));
+            self.mark(Rect::from_center_size(name.center(), v2(0.24, 0.033)), PALE_BLUE);
         }
         let year = month.first().year().number().to_string();
         self.print.words(year, v2(0.02, top + 0.03), Side::Start, Ink::strong(0.017, SOFT_INK), 0.08);
@@ -304,7 +321,7 @@ impl CalendarSheet {
             let middle = week.first().plus(WEEKDAYS as i32 / 2);
             let number = Rect::from_min_size(v2(0.012, y + 0.002), v2(0.042, 0.036));
             if matches!(look.chosen, Period::Week(day) if week.contains(day)) {
-                self.mark(number);
+                self.mark(number, PALE_BLUE);
             }
             let at = v2(0.032, y + 0.024);
             self.print.words(week_number(middle).to_string(), at, Side::Middle, Ink::printed(0.013, NUMBER), 0.04);
@@ -320,32 +337,47 @@ impl CalendarSheet {
         }
     }
 
-    /// The number of a day with a bar for each project that has something then.
+    /// The number of a day with a bar for each project that has something then. The days of what the user works on are
+    /// filled with its color.
     fn day(&mut self, day: Day, at: V2, contents: &Contents<'_>) {
         const FIELD: V2 = v2(0.066, 0.037);
         const BARS: usize = 4;
         const BAR: V2 = v2(0.014, 0.0045);
         let look = contents.look;
         let field = Rect::from_min_size(at + v2(-FIELD.x / 2.0, 0.0015), FIELD);
+        let agenda = contents.office.agenda(DayRange::single(day), &look.changed);
+        let own = agenda.iter().find(|entry| entry.board() == look.board);
+        let own = own.map(|entry| Badge::of(entry.project, &look.tags).color);
+        let inner = Rect::from_min_max(field.min + v2(0.003, 0.002), field.max - v2(0.003, 0.002));
+        if let Some(color) = own {
+            self.print.fill(inner, color);
+        }
         if look.chosen == Period::Day(day) {
-            self.mark(Rect::from_min_max(field.min + v2(0.003, 0.002), field.max - v2(0.003, 0.002)));
+            self.mark(inner, own.unwrap_or(PALE_BLUE));
         }
         if day == look.today {
             self.print.frame(field, 0.0032, RED);
         }
-        let color = match day.weekday() {
+        let usual = match day.weekday() {
             _ if look.hours.holiday(day).is_some() => RED,
             Weekday::Sun => RED,
             _ if look.hours.is_day_off(day) => PALE,
             Weekday::Sat => PALE,
             Weekday::Mon | Weekday::Tue | Weekday::Wed | Weekday::Thu | Weekday::Fri => INK,
         };
+        let color = own.map_or(usual, |own| own.text_on());
         let number = day_of_month(day).to_string();
         self.print.words(number, at + v2(0.0, 0.025), Side::Middle, Ink::strong(0.023, color), FIELD.x);
-        let agenda = contents.office.agenda(DayRange::single(day), &look.changed);
-        let count = agenda.len().min(BARS);
-        for (index, entry) in agenda.iter().take(BARS).enumerate() {
-            let color = entry.project.map_or(GENERAL, |project| project_color(project, &look.tags));
+        let others: Vec<&AgendaEntry<'_>> =
+            agenda.iter().filter(|entry| entry.board() != look.board).take(BARS).collect();
+        if own.is_some() && !others.is_empty() {
+            // So that the bars stand out from the color of the day.
+            let ground = v2(others.len() as f32 * (BAR.x + 0.002) + 0.002, BAR.y + 0.003);
+            self.print.fill(Rect::from_min_size(at + v2(-ground.x / 2.0, 0.029), ground), WHITE);
+        }
+        let count = others.len();
+        for (index, entry) in others.into_iter().enumerate() {
+            let color = Badge::of(entry.project, &look.tags).color;
             let step = BAR.x + 0.002;
             let corner = at + v2(-(count as f32) * step / 2.0 + index as f32 * step + 0.001, 0.0305);
             self.print.fill(Rect::from_min_size(corner, BAR), color);
@@ -353,8 +385,8 @@ impl CalendarSheet {
         self.uses.push((field, CalendarUse::Choose(Period::Day(day))));
     }
 
-    /// Marks what is chosen: pale blue with a rounded blue outline.
-    fn mark(&mut self, area: Rect) {
+    /// Marks what is chosen: a rounded blue outline on `ground`.
+    fn mark(&mut self, area: Rect, ground: Rgba) {
         const RADIUS: f32 = 0.007;
         let (l, t, r, b) = (area.left(), area.top(), area.right(), area.bottom());
         let corners = [
@@ -365,7 +397,7 @@ impl CalendarSheet {
         ];
         let mut outline: Vec<V2> =
             corners.into_iter().flat_map(|(middle, from)| arc(middle, RADIUS, from, from + FRAC_PI_2)).collect();
-        self.print.shape(outline.clone(), PALE_BLUE);
+        self.print.shape(outline.clone(), ground);
         outline.push(outline[0]);
         self.print.stroke(outline, 0.002, BLUE);
     }

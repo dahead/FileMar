@@ -3,9 +3,10 @@
 //! settings ([`set_up`]) and lets it end before the office is saved ([`finish`]). A call is seen on the radio, heard,
 //! and told in the status bar while the office is not to be seen.
 
+use crate::current::current;
 use crate::dates::{long_day, today};
 use crate::keeper::keeper;
-use crate::model::{Call, CoffeeCup, Office, Pomodoro, ProjectId, Purpose, Stretch, TimerLength, WaterGlass, Worked};
+use crate::model::{Call, CoffeeCup, Office, Pomodoro, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::wording::stretch_over;
 use filemar_audio::sound::Sound;
@@ -52,7 +53,7 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
     let prefs = PREFS.get(host.view_sections(cx));
     cx.set_global(Clockwork {
         host,
-        timer: Pomodoro::new(prefs.rhythm, prefs.purpose),
+        timer: Pomodoro::new(prefs.rhythm),
         calls: Vec::new(),
         looked: None,
         version: 0,
@@ -128,8 +129,12 @@ fn look_for_reminders(cx: &mut App) {
     }
 }
 
-fn prefs(cx: &App) -> std::sync::Arc<OfficePrefs> {
-    PREFS.get(cx.global::<Clockwork>().host.view_sections(cx))
+pub(crate) fn host(cx: &App) -> &'static dyn ViewHost {
+    cx.global::<Clockwork>().host
+}
+
+pub(crate) fn prefs(cx: &App) -> std::sync::Arc<OfficePrefs> {
+    PREFS.get(host(cx).view_sections(cx))
 }
 
 /// Lets something in the office be heard, unless the user switched its sounds off.
@@ -220,8 +225,10 @@ pub(crate) fn is_seen(cx: &mut App) {
     cx.global_mut::<Clockwork>().seen = Some(Instant::now());
 }
 
-/// The office may have changed: calls about what is gone or done end, and the timer stops for a project put aside.
+/// The office may have changed: the timer measures for what is current, calls about what is gone or done end, and the
+/// timer stops for a project put aside.
 pub(crate) fn follow_office(cx: &mut App) {
+    follow_current(cx);
     let keeper = keeper(cx);
     let version = keeper.version(cx);
     if std::mem::replace(&mut cx.global_mut::<Clockwork>().version, version) == version {
@@ -230,18 +237,26 @@ pub(crate) fn follow_office(cx: &mut App) {
     let calls = std::mem::take(&mut cx.global_mut::<Clockwork>().calls);
     let office = keeper.office(cx);
     let open = calls.into_iter().filter(|calling| calling.call.is_open(office)).collect();
-    let project = timer(cx).purpose().project();
-    let (is_gone, is_paused) = match project.map(|id| office.project(id)) {
-        Some(None) => (true, false),
-        Some(Some(project)) => (false, project.status.is_paused()),
-        None => (false, false),
-    };
+    let project = timer(cx).serves().project().and_then(|id| office.project(id));
+    let is_paused = project.is_some_and(|project| project.status.is_paused());
     cx.global_mut::<Clockwork>().calls = open;
-    if is_gone {
-        serve(Purpose::Breaks, cx);
-    } else if is_paused && timer(cx).is_running() && timer(cx).stretch() == Stretch::Work {
+    if is_paused && timer(cx).is_running() && timer(cx).stretch() == Stretch::Work {
         use_timer(cx, |timer, now, _| timer.interrupt(now));
     }
+}
+
+/// The timer measures for what is current. It stops where the project it ran for is gone: the one that is current
+/// instead was not chosen by the user.
+pub(crate) fn follow_current(cx: &mut App) {
+    let (served, board) = (timer(cx).serves(), current(cx));
+    if served == board {
+        return;
+    }
+    let is_gone = served.project().is_some_and(|id| keeper(cx).office(cx).project(id).is_none());
+    let (now, timer) = (Instant::now(), &mut cx.global_mut::<Clockwork>().timer);
+    let unfinished = if is_gone { timer.interrupt(now) } else { None };
+    let worked = timer.serve(board, now, today());
+    write_down(unfinished.or(worked), cx);
 }
 
 pub(crate) fn timer(cx: &App) -> &Pomodoro {
@@ -284,7 +299,7 @@ fn write_down(worked: Option<Worked>, cx: &mut App) {
     }
 }
 
-/// The user does something with the timer: that answers its ringing and its question, and its times and purpose are remembered.
+/// The user does something with the timer: that answers its ringing and its question, and its times are remembered.
 fn use_timer(cx: &mut App, f: impl FnOnce(&mut Pomodoro, Instant, Day) -> Option<Worked>) {
     let looks = looks(cx);
     let clockwork = cx.global_mut::<Clockwork>();
@@ -292,9 +307,9 @@ fn use_timer(cx: &mut App, f: impl FnOnce(&mut Pomodoro, Instant, Day) -> Option
     clockwork.timer.is_heeded(now);
     let worked = f(&mut clockwork.timer, now, today());
     clockwork._looks = looks;
-    let (host, rhythm, purpose) = (clockwork.host, *clockwork.timer.rhythm(), clockwork.timer.purpose());
+    let (host, rhythm) = (clockwork.host, *clockwork.timer.rhythm());
     write_down(worked, cx);
-    host.change_views(cx, &mut |views| PREFS.change(views, |p| (p.rhythm, p.purpose) = (rhythm, purpose)));
+    host.change_views(cx, &mut |views| PREFS.change(views, |p| p.rhythm = rhythm));
     cx.refresh_windows();
 }
 
@@ -312,19 +327,11 @@ pub(crate) fn choose(stretch: Stretch, cx: &mut App) {
     use_timer(cx, |timer, now, _| timer.choose(stretch, now));
 }
 
-pub(crate) fn serve(purpose: Purpose, cx: &mut App) {
-    use_timer(cx, |timer, now, today| timer.serve(purpose, now, today));
-}
-
-/// Starts work on a project.
-pub(crate) fn start_for(project: ProjectId, cx: &mut App) {
+/// Starts work on what is current.
+pub(crate) fn start_work(cx: &mut App) {
     play(Sound::Click, cx);
-    use_timer(cx, |timer, now, today| timer.start_for(Purpose::Project(project), now, today));
-}
-
-/// The project `from` becomes a part of `into`: the timer goes on for that.
-pub(crate) fn merges(from: ProjectId, into: ProjectId, cx: &mut App) {
-    if timer(cx).purpose() == Purpose::Project(from) {
-        serve(Purpose::Project(into), cx);
-    }
+    use_timer(cx, |timer, now, today| {
+        timer.start_work(now, today);
+        None
+    });
 }

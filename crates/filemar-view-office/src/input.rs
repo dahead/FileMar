@@ -4,22 +4,23 @@
 //! along, elsewhere it looks around. The wheel walks towards what the pointer is on and back, and the pointer resting at
 //! the picture's edge turns the viewer, as the arrow keys do. Typing looks for projects and sheets, Page Up and Page
 //! Down turn the calendar's months, Home leads to today. Dragging the timer turns it. Close to it, where the winding key
-//! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down what for. Sheets are
+//! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down the current project. Sheets are
 //! dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab goes through the
 //! sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete
 //! throws it away, and Insert makes a task. A click on the desk leads to the papers on it: one takes a paper into the hand
 //! and puts it back, a double click opens it, and dragging moves it. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
-use crate::board::{Dropped, Found, HandPlace, Pinned, ToOpen, new_project};
+use crate::board::{Dropped, Found, HandPlace, Pinned, ToOpen};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
-use crate::desk::{Grip, PlantPart, serve_neighbor};
+use crate::current::{current, start_project, take_up};
+use crate::desk::{Grip, PlantPart, take_up_neighbor};
 use crate::disk::disk;
 use crate::documents::{AboutLink, DocumentUse};
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{Board, ChangeId, DeskPaper, Furnishing, OnDesk, Paging, ProjectId, Stepped, Stretch, TimerLength};
+use crate::model::{Board, ChangeId, DeskPaper, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength};
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
 use crate::pointer::Motion;
@@ -27,6 +28,7 @@ use crate::prefs::{OfficePrefs, PREFS};
 use crate::room::Thing;
 use crate::viewer::{Stand, Turn};
 use crate::wall_calendar::CalendarUse;
+use crate::wording::unnamed_project;
 use filemar_audio::sound::Sound;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_ui_base::anim;
@@ -253,7 +255,7 @@ pub(crate) fn history_key(
 }
 
 /// Close to the timer the arrow keys turn it, Enter and the space bar press it, the digits choose what it measures, and
-/// Page Up and Page Down what for.
+/// Page Up and Page Down the current project.
 fn timer_key(e: &KeyDownEvent, cx: &mut App) -> bool {
     const FEW: i8 = 1;
     const MANY: i8 = 5;
@@ -268,8 +270,8 @@ fn timer_key(e: &KeyDownEvent, cx: &mut App) -> bool {
         Some(Key::ArrowUp) => turn(MANY, cx),
         Some(Key::ArrowDown) => turn(-MANY, cx),
         Some(Key::Enter | Key::Space) => clockwork::press_timer(cx),
-        Some(Key::PageUp) => serve_neighbor(Paging::Back, cx),
-        Some(Key::PageDown) => serve_neighbor(Paging::On, cx),
+        Some(Key::PageUp) => take_up_neighbor(Paging::Back, cx),
+        Some(Key::PageDown) => take_up_neighbor(Paging::On, cx),
         Some(key) => {
             let stretch = key.digit().and_then(|digit| Stretch::ALL.get(usize::from(digit).checked_sub(1)?));
             let Some(stretch) = stretch else { return false };
@@ -437,8 +439,8 @@ impl OfficeView {
             Thing::Standing(Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse) => {
                 self.computer.shown_project(cx)
             }
-            Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => self.board.board(cx).project(),
-            Thing::Document(_) | Thing::Table => self.board.board(cx).project(),
+            Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => current(cx).project(),
+            Thing::Document(_) | Thing::Table => current(cx).project(),
             Thing::Standing(Furnishing::WallCalendar) => self.calendar.use_along(sight)?.project(),
             Thing::Standing(_) | Thing::LightSwitch | Thing::Window => None,
             Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
@@ -524,7 +526,7 @@ impl OfficeView {
             DocumentUse::PutBack => _ = self.documents.put_back(),
             DocumentUse::Follow(link) => {
                 self.documents.put_back();
-                self.to_open = self.board.board(cx).project().map(|project| match link {
+                self.to_open = current(cx).project().map(|project| match link {
                     AboutLink::Edit => ToOpen::Project(project, ChangeId::new()),
                     AboutLink::Times => ToOpen::Times(project),
                 });
@@ -535,25 +537,25 @@ impl OfficeView {
     /// Opens what lies on the desk: the description to write on it, files on the computer.
     fn open_document(&mut self, paper: DeskPaper, cx: &App) {
         self.documents.put_back();
-        let Some(project) = self.board.board(cx).project() else { return };
         match paper {
-            DeskPaper::About => self.to_open = Some(ToOpen::Project(project, ChangeId::new())),
-            DeskPaper::File(path) => self.to_visit = Some(Visit::File(project, path)),
-            DeskPaper::Pile(_) => self.to_visit = Some(Visit::Project(project)),
+            DeskPaper::About => {
+                self.to_open = current(cx).project().map(|project| ToOpen::Project(project, ChangeId::new()));
+            }
+            DeskPaper::File(path) => self.to_visit = Some(Visit::File(path)),
+            DeskPaper::Pile(_) => self.to_visit = Some(Visit::Files),
         }
     }
 
     fn use_calendar(&mut self, vcx: &mut ViewMut<'_>, calendar_use: CalendarUse, cx: &mut App) {
         match calendar_use {
             CalendarUse::Choose(period) => match self.calendar.choose(period, self.board.hours(), cx) {
-                Some(board) => self.take_up(vcx, board, cx),
+                Some(board) => self.put_on_desk(board, cx),
                 None => self.viewer.go(Stand::Near(Furnishing::WallCalendar)),
             },
-            CalendarUse::PutOnDesk(board) => self.take_up(vcx, board, cx),
+            CalendarUse::PutOnDesk(board) => self.put_on_desk(board, cx),
             CalendarUse::NewProject => {
-                let (sheet, on_desk) = new_project(cx);
-                change_prefs(vcx, cx, |prefs| prefs.on_desk = on_desk);
-                self.to_open = Some(sheet);
+                let (project, change) = start_project(unnamed_project(), cx);
+                self.to_open = Some(ToOpen::Project(project, change));
             }
             CalendarUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
             CalendarUse::ShowMore => self.calendar.show_more(),
@@ -561,16 +563,15 @@ impl OfficeView {
     }
 
     /// Puts what belongs to `board` on the desk and goes to where all of it is seen.
-    fn take_up(&mut self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
-        self.put_on_desk(vcx, board, cx);
+    fn put_on_desk(&mut self, board: Board, cx: &mut App) {
+        self.switch_to(board, cx);
         self.viewer.go(Stand::Overview);
     }
 
-    /// Puts what belongs to `board` on the desk: its notes and tasks hang on the pinboard then, and the computer shows a
-    /// project's files.
-    pub(crate) fn put_on_desk(&mut self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
-        change_prefs(vcx, cx, |prefs| prefs.on_desk = OnDesk::from(board));
-        self.to_show = board.project().map(Visit::Project);
+    /// Takes up `board`; the computer shows its files then.
+    pub(crate) fn switch_to(&mut self, board: Board, cx: &mut App) {
+        take_up(board, cx);
+        self.to_show = board.project().map(|_| Visit::Files);
     }
 
     fn turn_calendar(&mut self, paging: Paging, cx: &App) {
@@ -646,7 +647,8 @@ impl OfficeView {
             == Some(Thing::Standing(Furnishing::Timer));
         if over_timer && let Some(project) = self.board.carried_project(keeper(cx).office(cx)) {
             self.board.cancel();
-            clockwork::start_for(project, cx);
+            take_up(Board::Project(project), cx);
+            clockwork::start_work(cx);
             return;
         }
         self.carried_from = None;
@@ -657,7 +659,6 @@ impl OfficeView {
         };
         match dropped {
             Some(Dropped::Open(to_open)) => self.to_open = Some(to_open),
-            Some(Dropped::BecamePartOf(project)) => self.put_on_desk(vcx, Board::Project(project), cx),
             Some(Dropped::Done) | None => {}
         }
     }
@@ -754,7 +755,7 @@ impl OfficeView {
             Key::Home => self.perform(vcx, Use::Today, cx),
             Key::Enter => {
                 let Some(Found { board, sheet }) = self.board.first_found(cx) else { return false };
-                self.put_on_desk(vcx, board, cx);
+                self.switch_to(board, cx);
                 self.to_open = sheet;
                 clockwork::play(Sound::Paper, cx);
             }

@@ -1,16 +1,17 @@
-//! The computer's window with files and folders ([`Files`]): those of a project, wherever they lie, or all that a
-//! folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
+//! The computer's window with files and folders ([`Files`]): those of the current project, wherever they lie, or all
+//! that a folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
 //! and a folder's are clipped to a project. All can be dragged out. A project only gathers what is there already: no new
 //! files or folders are made here.
 
 use super::look::{Colors, Look};
 use super::{PALE, Visit, Wish};
-use crate::board::paper::frame_color;
+use crate::badge::Badge;
 use crate::clip::Clip;
+use crate::current::{current, take_up};
 use crate::disk::{disk, look_for_files};
 use crate::editor::parts::{Choice, button_over};
 use crate::keeper::keeper;
-use crate::model::{ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
+use crate::model::{Board, ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
 use filemar_fs::listing::{ItemKind, natural_cmp};
 use filemar_fs::path::{FileName, ItemKey, ItemPath, LocalPath, NameProblem, NameShape, Place, rename_selection};
 use filemar_i18n::{t, tf, tn, tr_mark};
@@ -63,9 +64,8 @@ enum Contents {
 /// What the list shows.
 #[derive(Clone, Debug)]
 enum Shown {
-    /// There is no project yet and no folder was chosen.
-    Nothing,
-    Project(ProjectId),
+    /// The files of the current project, whichever that is.
+    Project,
     Folder(LocalPath, Contents),
 }
 
@@ -102,8 +102,7 @@ enum Action {
 impl Action {
     fn of(shown: &Shown) -> &'static [Action] {
         match shown {
-            Shown::Nothing => &[],
-            Shown::Project(_) => {
+            Shown::Project => {
                 &[Action::Open, Action::Rename, Action::ShowInFolder, Action::FindAgain, Action::Unlink, Action::Delete]
             }
             Shown::Folder(..) => &[Action::Open, Action::Clip],
@@ -140,8 +139,6 @@ pub(super) struct Files {
     focus: FocusHandle,
     look: Look,
     shown: Shown,
-    /// The project shown last, which a folder's files are clipped to.
-    project: Option<ProjectId>,
     selected: HashSet<ItemKey>,
     errand: Errand,
     /// What was done last, for the user to read until they do something else.
@@ -157,8 +154,7 @@ impl Files {
             host,
             focus,
             look: Look::Light,
-            shown: Shown::Nothing,
-            project: None,
+            shown: Shown::Project,
             selected: HashSet::new(),
             errand: Errand::None,
             note: None,
@@ -173,16 +169,10 @@ impl Files {
 
     pub(super) fn visit(&mut self, visit: Visit, cx: &mut Context<Self>) {
         match visit {
-            Visit::Look if matches!(self.shown, Shown::Nothing) => {
-                let first = keeper(cx).office(cx).projects_by_rank().first().map(|project| project.id());
-                if let Some(project) = first {
-                    self.show_project(project, cx);
-                }
-            }
             Visit::Look => {}
-            Visit::Project(project) => self.show_project(project, cx),
-            Visit::File(project, file) => {
-                self.show_project(project, cx);
+            Visit::Files => self.show_project(cx),
+            Visit::File(file) => {
+                self.show_project(cx);
                 self.selected.insert(file.key(self.host.path_case()));
                 self.scroll_to_selected(cx);
             }
@@ -199,11 +189,13 @@ impl Files {
         cx.notify();
     }
 
-    fn show_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+    /// Shows the files of the current project.
+    fn show_project(&mut self, cx: &mut Context<Self>) {
         self.errand = Errand::None;
-        self.project = Some(project);
-        self.show(Shown::Project(project), cx);
-        look_for_files(project, cx);
+        self.show(Shown::Project, cx);
+        if let Some(project) = current(cx).project() {
+            look_for_files(project, cx);
+        }
     }
 
     /// Shows a folder, with `select` selected once it is read. Looking for a file goes on there.
@@ -246,22 +238,22 @@ impl Files {
         });
     }
 
-    /// The shown project, while there is one.
+    /// The current project, while its files are shown.
     pub(super) fn shown_project<'a>(&self, cx: &'a App) -> Option<&'a Project> {
         match self.shown {
-            Shown::Project(project) => keeper(cx).office(cx).project(project),
-            Shown::Nothing | Shown::Folder(..) => None,
+            Shown::Project => project(cx),
+            Shown::Folder(..) => None,
         }
     }
 
     fn entries(&self, cx: &App) -> Rc<[Entry]> {
         match &self.shown {
             Shown::Folder(_, Contents::Read(entries)) => entries.clone(),
-            Shown::Project(_) => {
+            Shown::Project => {
                 let files = self.shown_project(cx).into_iter().flat_map(|project| project.files.iter());
                 files.map(|file| Entry::new(file.path().clone(), file.kind(), file.presence())).collect()
             }
-            Shown::Nothing | Shown::Folder(..) => Rc::new([]),
+            Shown::Folder(..) => Rc::new([]),
         }
     }
 
@@ -358,7 +350,7 @@ impl Files {
             Action::Rename => self.write_name(&selected[0], window, cx),
             Action::ShowInFolder => self.show_where(&selected[0].path, cx),
             Action::FindAgain => {
-                if let Shown::Project(project) = self.shown {
+                if let Some(project) = self.shown_project(cx).map(Project::id) {
                     self.errand = Errand::FindAgain(project, selected[0].path.clone());
                 }
             }
@@ -393,7 +385,7 @@ impl Files {
     }
 
     fn unlink(&mut self, selected: &[Entry], cx: &mut Context<Self>) {
-        let Shown::Project(project) = self.shown else { return };
+        let Some(project) = self.shown_project(cx).map(Project::id) else { return };
         let case = self.host.path_case();
         change(cx, |office| {
             if let Some(project) = office.project_mut(project) {
@@ -408,7 +400,9 @@ impl Files {
     }
 
     fn clip(&mut self, selected: &[Entry], cx: &mut Context<Self>) {
-        let Some(clip) = self.project.and_then(|project| Clip::to(project, self.host.path_case(), cx)) else { return };
+        let Some(clip) = current(cx).project().and_then(|project| Clip::to(project, self.host.path_case(), cx)) else {
+            return;
+        };
         let items: Vec<DraggedItem> = selected.iter().map(Entry::dragged).collect();
         self.note = Some(match clip.add(&items, cx) {
             0 => t("office.pc_clipped_already").into(),
@@ -437,7 +431,7 @@ impl Files {
                 project.files.relocate(&from, to.clone(), case);
             }
         });
-        self.show_project(project, cx);
+        self.show_project(cx);
         self.selected.insert(to.key(case));
     }
 
@@ -526,12 +520,17 @@ impl Files {
             .enumerate()
             .map(|(index, project)| {
                 let id = project.id();
-                let show = cx.listener(move |this: &mut Self, _, _, cx| this.show_project(id, cx));
-                let dot = div().size(px(DOT)).flex_none().rounded_full().bg(frame_color(&project.tags, tags));
-                place(("project", index), matches!(self.shown, Shown::Project(shown) if shown == id))
+                let show = cx.listener(move |this: &mut Self, _, _, cx| {
+                    take_up(Board::Project(id), cx);
+                    this.show_project(cx);
+                });
+                let badge = Badge::of(Some(project), tags);
+                let dot = div().size(px(DOT)).flex_none().rounded_full().bg(badge.color);
+                let is_shown = matches!(self.shown, Shown::Project) && current(cx) == Board::Project(id);
+                place(("project", index), is_shown)
                     .on_click(show)
                     .child(dot)
-                    .child(div().min_w_0().truncate().child(project.name.to_string()))
+                    .child(div().min_w_0().truncate().child(badge.name))
                     .into_any_element()
             })
             .collect();
@@ -567,37 +566,25 @@ impl Files {
             .children(folders)
     }
 
-    fn title(&self, cx: &App) -> SharedString {
-        if let Some(note) = &self.note {
-            return note.clone();
-        }
-        match &self.shown {
-            Shown::Nothing => t("office.files").into(),
-            Shown::Project(_) => {
-                self.shown_project(cx).map(|project| project.name.to_string()).unwrap_or_default().into()
-            }
-            Shown::Folder(folder, _) => folder.as_path().display().to_string().into(),
-        }
-    }
-
-    fn head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// Which folder is shown. The name of the project stands above all pages.
+    fn folder_head(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let Shown::Folder(folder, _) = &self.shown else { return None };
         let inks = self.look.colors().inks;
-        let up = match &self.shown {
-            Shown::Folder(folder, _) if folder.folder().is_some() => {
-                let go = cx.listener(|this: &mut Self, _, _, cx| this.go_up(cx));
-                Some(inks.text_button("folder-up", None, t("office.pc_up"), Choice::Open, go).h(px(24.0)))
-            }
-            Shown::Nothing | Shown::Project(_) | Shown::Folder(..) => None,
-        };
-        div()
+        let up = folder.folder().map(|_| {
+            let go = cx.listener(|this: &mut Self, _, _, cx| this.go_up(cx));
+            inks.text_button("folder-up", None, t("office.pc_up"), Choice::Open, go).h(px(24.0))
+        });
+        let path = folder.as_path().display().to_string();
+        let head = div()
             .flex()
             .flex_none()
             .items_center()
             .gap(px(8.0))
             .h(px(34.0))
             .px(px(12.0))
-            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(self.title(cx)))
-            .children(up)
+            .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(path))
+            .children(up);
+        Some(head)
     }
 
     /// The buttons for what can be done with the selected entries, or what the user is asked in their place.
@@ -636,9 +623,11 @@ impl Files {
                 bar.child(div().px(px(6.0)).text_color(colors.problem).child(problem.message()))
             }
             Errand::Rename(_) | Errand::None => {
+                let says = |text: SharedString| div().px(px(6.0)).min_w_0().truncate().child(text);
+                let note = self.note.clone().map(|note| says(note).font_weight(FontWeight::SEMIBOLD));
                 if selected.is_empty() {
-                    let hint = (!self.entries(cx).is_empty()).then(|| t("office.pc_select_first"));
-                    return bar.children(hint.map(|hint| div().px(px(6.0)).text_color(inks.soft).child(hint)));
+                    let hint = || says(t("office.pc_select_first").into()).text_color(inks.soft);
+                    return bar.children(note.or_else(|| (!self.entries(cx).is_empty()).then(hint)));
                 }
                 let target = self.clip_target(cx);
                 let actions = Action::of(&self.shown).iter().enumerate().filter_map(|(index, &action)| {
@@ -651,22 +640,21 @@ impl Files {
                     let button = || inks.text_button(("action", index), None, label, Choice::Open, act).h(px(25.0));
                     action.takes(&selected).then(button)
                 });
-                bar.children(actions.collect::<Vec<_>>())
+                bar.children(actions.collect::<Vec<_>>()).children(note)
             }
         }
     }
 
     /// The name of the project a folder's files are clipped to.
     fn clip_target(&self, cx: &App) -> Option<String> {
-        Some(keeper(cx).office(cx).project(self.project?)?.name.to_string())
+        Some(project(cx)?.name.to_string())
     }
 
     /// What is said where no entry is to be seen.
     fn empty_text(&self, cx: &App) -> SharedString {
         match &self.shown {
-            Shown::Nothing => t("office.pc_no_project").into(),
-            Shown::Project(_) if self.shown_project(cx).is_none() => t("office.pc_no_project").into(),
-            Shown::Project(_) => t("office.pc_no_files").into(),
+            Shown::Project if project(cx).is_none() => t("office.pc_no_project").into(),
+            Shown::Project => t("office.pc_no_files").into(),
             Shown::Folder(_, Contents::Reading) => t("office.pc_reading").into(),
             Shown::Folder(_, Contents::Failed(reason)) => reason.clone(),
             Shown::Folder(_, Contents::Read(_)) => t("office.pc_empty").into(),
@@ -704,15 +692,12 @@ impl Files {
                 .child(input),
             None => div().flex_1().min_w_0().truncate().child(entry.name.clone()),
         };
-        let is_clipped = || {
-            let project = self.project.and_then(|id| keeper(cx).office(cx).project(id));
-            project.is_some_and(|project| project.files.contains(&entry.path, self.host.path_case()))
-        };
+        let is_clipped =
+            || project(cx).is_some_and(|project| project.files.contains(&entry.path, self.host.path_case()));
         let remark = match (&self.shown, entry.presence) {
-            (Shown::Project(_), Presence::Missing) => Some(t("office.file_missing").to_owned()),
-            (Shown::Project(_), Presence::Present) => entry.path.parent().map(|folder| folder.to_string()),
+            (Shown::Project, Presence::Missing) => Some(t("office.file_missing").to_owned()),
+            (Shown::Project, Presence::Present) => entry.path.parent().map(|folder| folder.to_string()),
             (Shown::Folder(..), _) => is_clipped().then(|| t("office.pc_is_clipped").to_owned()),
-            (Shown::Nothing, _) => None,
         };
         let row = div()
             .id(("file", index))
@@ -758,6 +743,11 @@ impl SelectedRow for gpui::Stateful<Div> {
     }
 }
 
+/// The current project, unless that is what belongs to none.
+fn project(cx: &App) -> Option<&Project> {
+    keeper(cx).office(cx).project(current(cx).project()?)
+}
+
 fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
     keeper(cx).change(ChangeId::new(), &mut f, cx);
 }
@@ -788,7 +778,7 @@ impl Render for Files {
             .size_full()
             .flex()
             .flex_col()
-            .child(self.head(cx))
+            .children(self.folder_head(cx))
             .child(self.tools(cx))
             .child(div().flex().flex_1().min_h_0().child(self.places(cx)).child(list))
     }

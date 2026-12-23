@@ -1,22 +1,24 @@
-//! What the switched-on computer shows ([`Desktop`]): a window with the files, or the suggestions, and
-//! below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
+//! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files or the
+//! suggestions, above it what the user works on, and below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
 use super::look::Look;
+use super::projects::Projects;
 use super::suggestions::Suggestions;
 use super::{DARK, LIGHT, Visit, Wish};
 use crate::clockwork;
-use crate::editor::parts::button_over;
+use crate::current::badge;
+use crate::editor::parts::{Symbol, button_over};
 use crate::input::history_key;
 use crate::model::{Project, ProjectId};
 use crate::scout;
 use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_i18n::{t, tf};
-use filemar_ui_base::color::hex_alpha;
+use filemar_ui_base::color::{RgbaExt as _, hex_alpha};
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_host::ViewHost;
 use gpui::{
-    App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
+    App, AppContext as _, Context, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, Render, Rgba, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
     div, px,
 };
@@ -32,16 +34,18 @@ const ESCAPE: &str = "escape";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
+    Projects,
     Files,
     Suggestions,
 }
 
 impl Page {
-    const ALL: [Page; 2] = [Page::Files, Page::Suggestions];
+    const ALL: [Page; 3] = [Page::Projects, Page::Files, Page::Suggestions];
 
     /// Its name on the bar, where so many `suggestions` wait.
     fn label(self, suggestions: usize) -> String {
         match self {
+            Page::Projects => t("office.pc_projects").to_owned(),
             Page::Files => t("office.pc_files").to_owned(),
             Page::Suggestions if suggestions == 0 => t("office.pc_suggestions").to_owned(),
             Page::Suggestions => tf!("office.pc_suggestions_count", suggestions),
@@ -54,13 +58,15 @@ pub(super) struct Desktop {
     focus: FocusHandle,
     page: Page,
     look: Look,
+    projects: Entity<Projects>,
     files: Entity<Files>,
     suggestions: Entity<Suggestions>,
     wishes: Vec<Wish>,
     /// When the user last did something here.
     used: Instant,
     _files_wish: Subscription,
-    _suggestions_visit: Subscription,
+    /// Where the user wants to go from another page.
+    _visits: [Subscription; 2],
 }
 
 impl Desktop {
@@ -70,10 +76,15 @@ impl Desktop {
         let files_wish = cx
             .subscribe_in(&files, window, |this: &mut Self, _, wish: &Wish, window, _| this.ask(wish.clone(), window));
         let suggestions = cx.new(|_| Suggestions::new(host));
-        let suggestions_visit =
+        let projects = cx.new(|_| Projects::new(host, focus.clone()));
+        let visits = [
             cx.subscribe_in(&suggestions, window, |this: &mut Self, _, visit: &Visit, window, cx| {
                 this.visit(visit.clone(), window, cx);
-            });
+            }),
+            cx.subscribe_in(&projects, window, |this: &mut Self, _, visit: &Visit, window, cx| {
+                this.visit(visit.clone(), window, cx);
+            }),
+        ];
         cx.spawn_in(window, async move |this, cx| {
             while let Ok(rest) = this.update(cx, |this, _| REST.saturating_sub(this.used.elapsed())) {
                 if rest.is_zero() {
@@ -89,12 +100,13 @@ impl Desktop {
             focus,
             page: Page::Files,
             look: Look::Light,
+            projects,
             files,
             suggestions,
             wishes: Vec::new(),
             used: Instant::now(),
             _files_wish: files_wish,
-            _suggestions_visit: suggestions_visit,
+            _visits: visits,
         }
     }
 
@@ -108,7 +120,7 @@ impl Desktop {
         self.used = Instant::now();
         match visit {
             Visit::Look => {}
-            Visit::Project(_) | Visit::File(..) | Visit::Place(_) => self.page = Page::Files,
+            Visit::Files | Visit::File(_) | Visit::Place(_) => self.page = Page::Files,
         }
         self.files.update(cx, |files, cx| files.visit(visit, cx));
         cx.notify();
@@ -120,6 +132,7 @@ impl Desktop {
 
     pub(super) fn set_look(&mut self, look: Look, cx: &mut Context<Self>) {
         self.look = look;
+        self.projects.update(cx, |projects, cx| projects.set_look(look, cx));
         self.files.update(cx, |files, cx| files.set_look(look, cx));
         self.suggestions.update(cx, |suggestions, cx| suggestions.set_look(look, cx));
         cx.notify();
@@ -129,11 +142,11 @@ impl Desktop {
         self.focus.contains_focused(window, cx)
     }
 
-    /// The project whose files are to be seen.
+    /// The current project, while its files are to be seen.
     pub(super) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
         match self.page {
             Page::Files => self.files.read(cx).shown_project(cx).map(Project::id),
-            Page::Suggestions => None,
+            Page::Projects | Page::Suggestions => None,
         }
     }
 
@@ -166,6 +179,7 @@ impl Desktop {
                 history_key(self.host, shortcut, window, cx)
             }
             _ => match self.page {
+                Page::Projects => self.projects.update(cx, |projects, cx| projects.key(event, window, cx)),
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),
                 Page::Suggestions => false,
             },
@@ -176,6 +190,26 @@ impl Desktop {
             return;
         }
         cx.stop_propagation();
+    }
+
+    /// What the user works on, above every page.
+    fn title(cx: &App) -> impl IntoElement + use<> {
+        const HEIGHT: f32 = 32.0;
+        let badge = badge(cx);
+        let ink = badge.color.text_on();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(7.0))
+            .h(px(HEIGHT))
+            .px(px(12.0))
+            .bg(badge.color)
+            .text_color(ink)
+            .text_size(px(16.0))
+            .font_weight(FontWeight::BOLD)
+            .child(div().min_w_0().truncate().child(badge.name))
+            .children(badge.favorite.then(|| Symbol::Favorite.element(ink)))
     }
 
     fn bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -233,6 +267,7 @@ impl Render for Desktop {
         // What is dragged is let go over the view, which knows the project it is clipped to.
         let screen = if cx.has_active_drag() { screen } else { screen.occlude() };
         let page = match self.page {
+            Page::Projects => self.projects.clone().into_any_element(),
             Page::Files => self.files.clone().into_any_element(),
             Page::Suggestions => self.suggestions.clone().into_any_element(),
         };
@@ -243,9 +278,12 @@ impl Render for Desktop {
             .mb_0()
             .rounded(px(6.0))
             .overflow_hidden()
+            .flex()
+            .flex_col()
             .bg(self.look.colors().page)
             .text_color(self.look.colors().inks.ink)
-            .child(page);
+            .child(Self::title(cx))
+            .child(div().flex_1().min_h_0().child(page));
         screen.child(page).child(self.bar(cx))
     }
 }

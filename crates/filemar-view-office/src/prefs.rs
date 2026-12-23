@@ -4,8 +4,8 @@
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
-    Arrangement, ClockTime, DrinkReminder, HolidayRegion, OnDesk, Purpose, Rhythm, Rounds, SearchInterval,
-    SearchPlaces, Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
+    Arrangement, ClockTime, DrinkReminder, HolidayRegion, OnDesk, Rhythm, Rounds, SearchInterval, SearchPlaces,
+    Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
 };
 use crate::wording::stretch_name;
 use chrono::Weekday;
@@ -24,12 +24,11 @@ pub(crate) const PREFS: Section<OfficePrefs> = Section::new(SPEC.id);
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct OfficePrefs {
-    /// What the user works on.
+    /// What the user works on, in the whole office.
     pub(crate) on_desk: OnDesk,
     pub(crate) hours: WorkingHours,
-    /// The timer's times, and what it ran for last.
+    /// The timer's times.
     pub(crate) rhythm: Rhythm,
-    pub(crate) purpose: Purpose,
     pub(crate) sounds: Sounds,
     pub(crate) drinking: DrinkReminder,
     /// Where and how often filemar looks for what it could suggest.

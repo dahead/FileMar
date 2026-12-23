@@ -1,12 +1,15 @@
 //! What a sheet to write on is about ([`Subject`]): a task or a project. Both have a title, notes, pins, a status and a
 //! due date, which are read and changed here the same way.
 
+use crate::badge::project_color;
 use crate::board::Pinned;
+use crate::board::paper::frame_color;
 use crate::model::{Notes, Office, Project, ProjectId, Sheet, Status, Task, TaskId, Title, WorkingHours};
 use crate::wording::unnamed_project;
-use filemar_core::tags::{ItemTags, TagChange};
+use filemar_core::tags::{ItemTags, TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_i18n::t;
+use gpui::Rgba;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Subject {
@@ -20,31 +23,32 @@ pub(super) struct Written {
     pub(super) title: String,
     pub(super) notes: Notes,
     pub(super) tags: ItemTags,
-    /// The tags that color the sheet.
-    pub(super) colors: ItemTags,
+    /// The color of the sheet: that of a task's own tag or else of its project.
+    pub(super) color: Rgba,
     pub(super) status: Status,
     pub(super) due: Option<Day>,
 }
 
 impl Written {
-    fn of_task(task: &Task, office: &Office) -> Written {
+    fn of_task(task: &Task, office: &Office, list: &TagList) -> Written {
+        let project = task.project().and_then(|id| office.project(id)).filter(|_| task.tags.is_empty());
         Written {
             title: task.title.as_ref().map(Title::to_string).unwrap_or_default(),
             notes: task.notes.clone(),
             tags: task.tags.clone(),
-            colors: office.colors_of(task).clone(),
+            color: project.map_or_else(|| frame_color(&task.tags, list), |project| project_color(project, list)),
             status: task.status(),
             due: task.due,
         }
     }
 
-    fn of_project(project: &Project) -> Written {
+    fn of_project(project: &Project, list: &TagList) -> Written {
         let named = project.name != unnamed_project();
         Written {
             title: if named { project.name.to_string() } else { String::new() },
             notes: project.notes.clone(),
             tags: project.tags.clone(),
-            colors: project.tags.clone(),
+            color: project_color(project, list),
             status: project.status,
             due: project.due,
         }
@@ -53,10 +57,10 @@ impl Written {
 
 impl Subject {
     /// `None` where it is gone from the office.
-    pub(super) fn written(self, office: &Office) -> Option<Written> {
+    pub(super) fn written(self, office: &Office, list: &TagList) -> Option<Written> {
         match self {
-            Subject::Task(id) => office.task(id).map(|task| Written::of_task(task, office)),
-            Subject::Project(id) => office.project(id).map(Written::of_project),
+            Subject::Task(id) => office.task(id).map(|task| Written::of_task(task, office, list)),
+            Subject::Project(id) => office.project(id).map(|project| Written::of_project(project, list)),
         }
     }
 

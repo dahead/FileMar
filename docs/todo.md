@@ -103,6 +103,11 @@ what is up today, what is planned for the next days.
 - **Wall and desk** (changed on 2026-12-23): calendar, pinboard and desk are three things. The calendar chooses the
   project, the pinboard to its right shows that project's notes and tasks, and its description and files lie on the
   desk as papers. When another project is chosen, the old papers and notes leave and the new ones come.
+- **Current project** (decided on 2026-12-23): there is one for the whole office, known everywhere by its color and
+  name; choosing another one on the calendar, the PC or the Pomodoro timer holds for the whole room at once. The PC has a
+  title bar in its color, the calendar lists it in any case and fills its days with its color, the edge of the desk pad
+  has its color and name, and so has the timer's card. The alarm clock shows no project. When the project changes while
+  the timer runs, the time so far goes to the old project and the timer goes on for the new one.
 - **Calendar** (changed on 2026-12-23): a three-month wall calendar. A day, a week or a month is chosen on it, and the
   empty area at its top lists the projects of that time and those without a date; a day with only one project puts it
   on the desk at once. A row "No project" stands for the tasks and notes that belong to none. A plus sign makes a new
@@ -135,7 +140,8 @@ what is up today, what is planned for the next days.
   stay, shown pale, until the user removes them or points to the new location.
 - **PC** (decided on 2026-12-22): monitor on the desk, tower under it. It boots into a small "OS" with a file and folder
   view when an action needs files, otherwise it shows a screen saver. It also holds the project suggestions, but no
-  settings: those are only in filemar's own settings (changed on 2026-12-22).
+  settings: those are only in filemar's own settings (changed on 2026-12-22). A page lists all projects with status, due
+  date, open tasks, files and time worked; a click makes one the current one, and new ones are made there (2026-12-23).
 - **Time tracking** (decided on 2026-12-22): the Pomodoro timer on the desk starts and stops the time per project; a
   time sheet, reached from the project's description on the desk, allows corrections. The clock radio shows the time and
   blinks for reminders; it has nothing to do with the Pomodoro timer, they are two separate devices (changed on
@@ -251,35 +257,17 @@ projects differ at first sight from tasks and sticky notes, and it is clear what
 
 - A project's sheet and a task's sheet look the same but for the symbols at the edge (2026-12-23). A project's has to
   look different from a task's.
+- Agreed on 2026-12-23: a project's sheet becomes a card lying on its side with a broad colored head, on which status,
+  due date, tasks, number of files and time worked stand; a task's stays an upright sheet. A mockup comes first.
 
 ## 75. Office: use the free room on the pinboard
 
 Wished for on 2026-12-23: the project's tasks also use the room below the name plate, which is empty so far, and the
 number of the project's files is shown at the bottom right of the board.
 
-## 77. Office PC: list of all projects, and making new ones
-
-Wished for on 2026-12-23: the PC shows a list of all projects, and a new project can be made there.
-
 ## 78. Office PC: full screen
 
 Wished for on 2026-12-23: one more step closer to the PC, in which its screen fills the view.
-
-## 81. Office: the current project is seen and changed everywhere
-
-Wished for on 2026-12-23: the user always sees which project they are in, and can manage it on the PC and with
-pinboard, calendar, Pomodoro timer and desk pad (files). Agreed the same day:
-
-- There is one current project for the whole office, known everywhere by its color and name. Changing it on the PC or the
-  calendar holds for the whole room at once. So far the desk, the PC and the timer each have their own.
-- PC: title bar in the project's color, list of all projects. Pinboard: a strong name plate that opens the project's
-  sheet. Calendar: the project stands out in the list, its days are in its color. Desk pad: edge in the project's color,
-  its name on the front edge, files are dropped there. Pomodoro timer: its card shows name and color.
-- The alarm clock shows no project: the other places are enough.
-- When the project changes while the timer runs, the time so far goes to the old project and the timer goes on for the
-  new one.
-- A project's sheet becomes a card lying on its side with a broad colored head, on which status, due date, tasks,
-  number of files and time worked stand; a task's stays an upright sheet. A mockup comes first.
 
 ## 82. Office: cables for the PC and the monitor
 

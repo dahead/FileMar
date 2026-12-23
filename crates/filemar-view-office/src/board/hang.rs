@@ -5,6 +5,7 @@ use super::hand::{Hand, Held};
 use super::paper::{self, CARD_SIZE, Match, PLATE_SIZE, STICKY_SIZE, STRIP_SIZE};
 use super::shapes::{self, CORK, Lie};
 use super::{CORK_AREA, HeldSheet, Hung, Look, Pinned, spot_area, supply};
+use crate::badge::{Badge, project_color};
 use crate::model::{Office, StickyNoteId, Task, TaskId};
 use crate::papers::{Content, Papers, Sheets};
 use crate::print::Print;
@@ -142,7 +143,8 @@ impl<'a> Hanging<'a> {
         let found = project.is_some_and(|project| self.look.search.finds_project(project));
         let found = Match::of(&self.look.search, found);
         let area = Rect::from_min_size(PLATE, PLATE_SIZE);
-        let height = self.hang(Pinned::Plate, paper::name_plate(project, &self.look.tags, found), area, found);
+        let height =
+            self.hang(Pinned::Plate, paper::name_plate(Badge::of(project, &self.look.tags), found), area, found);
         self.pin(v2(area.center().x, area.top() + 0.011), height, paper::RED, PIN, Pinned::Plate);
     }
 
@@ -171,7 +173,7 @@ impl<'a> Hanging<'a> {
     fn card_print(&self, task: &Task, size: V2) -> (Print, Match) {
         let found = Match::of(&self.look.search, self.look.search.finds_task(self.office, task));
         let color = match task.project().and_then(|id| self.office.project(id)) {
-            Some(project) => paper::project_color(project, &self.look.tags),
+            Some(project) => project_color(project, &self.look.tags),
             None => paper::frame_color(&task.tags, &self.look.tags),
         };
         (paper::task_card(task, color, size, self.look.today, found), found)
@@ -233,7 +235,8 @@ impl<'a> Hanging<'a> {
                 self.held_paper(Pinned::StickyPad, paper::blank_note(Default::default()), STICKY_SIZE, hand);
             }
             Held::Plate(project) => {
-                let print = paper::name_plate(self.office.project(*project), &self.look.tags, Match::Unasked);
+                let badge = Badge::of(self.office.project(*project), &self.look.tags);
+                let print = paper::name_plate(badge, Match::Unasked);
                 self.held_paper(Pinned::HeldPlate, print, PLATE_SIZE, hand);
             }
             Held::Pin(tag) => {

@@ -1,11 +1,12 @@
-//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], and what
-//! filemar [suggests](suggestions); else a [screen saver](saver) until the mouse moves over the monitor. When the timer
+//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with all [`projects`], the [`files`]
+//! of the current one, and what filemar [suggests](suggestions); else a [screen saver](saver) until the mouse moves over the monitor. When the timer
 //! has waited for long, it shows a [`question`]. Its pages have a dark [`look`] while the room is dark. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
 mod look;
+mod projects;
 mod question;
 mod saver;
 mod suggestions;
@@ -42,12 +43,12 @@ pub(crate) enum Power {
 /// What the user comes to the computer for.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Visit {
-    /// Nothing special: it shows what it showed last, or the files of a project.
+    /// Nothing special: it shows what it showed last, at first the files of the current project.
     Look,
-    /// The files of a project.
-    Project(ProjectId),
+    /// The files of the current project.
+    Files,
     /// One of them.
-    File(ProjectId, ItemPath),
+    File(ItemPath),
     /// An item where it lies on the disk.
     Place(ItemPath),
 }
@@ -165,7 +166,7 @@ impl Computer {
         self.desktop().is_some_and(|desktop| desktop.read(cx).has_keys(window, cx))
     }
 
-    /// The project whose files it shows.
+    /// The current project, while its files are to be seen.
     pub(crate) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
         self.desktop()?.read(cx).shown_project(cx)
     }

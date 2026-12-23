@@ -2,20 +2,24 @@
 //! it that says what it runs for and how long still, on which the user, close to it, chooses that.
 
 use super::{Reach, seen_from};
+use crate::badge::Badge;
 use crate::board::held_paper;
 use crate::board::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::clockwork;
+use crate::current::{badge, current, take_up};
 use crate::dates::today;
-use crate::editor::parts::{Choice, button, text_button};
+use crate::editor::parts::{Choice, button, button_over};
 use crate::keeper::keeper;
-use crate::model::{Office, Paging, Pomodoro, Purpose, Stretch, TimerLength};
+use crate::model::{Board, Office, Paging, Pomodoro, Stretch, TimerLength};
 use crate::wording::{length_text, stretch_name, stretch_over};
-use filemar_i18n::{t, tf};
+use filemar_i18n::tf;
+use filemar_ui_base::color::{RgbaExt as _, hex_alpha};
 use filemar_ui_base::geom::{V2, v2};
 use gpui::space::glam::{Affine3A, Quat, Vec3};
 use gpui::space::{Object, Ray, Sheet};
 use gpui::{
-    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _, div, px,
+    AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Styled as _,
+    div, px,
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::time::{Duration, Instant};
@@ -81,20 +85,20 @@ fn beside(sight: Ray, timer: Affine3A) -> Option<f32> {
     (far > 0.0 && far.is_finite()).then_some(sight.origin.x + sight.direction.x * far)
 }
 
-/// Chooses what the timer runs for: the purpose before or after the one it has.
-pub(crate) fn serve_neighbor(paging: Paging, cx: &mut App) {
-    let to = neighbor(clockwork::timer(cx).purpose(), &purposes(keeper(cx).office(cx)), paging);
-    clockwork::serve(to, cx);
+/// Takes up what comes before or after the current project.
+pub(crate) fn take_up_neighbor(paging: Paging, cx: &mut App) {
+    let to = neighbor(current(cx), &choices(keeper(cx).office(cx)), paging);
+    take_up(to, cx);
 }
 
-/// The purpose before or after `purpose`, around the ends.
-fn neighbor(purpose: Purpose, purposes: &[Purpose], paging: Paging) -> Purpose {
-    let at = purposes.iter().position(|other| *other == purpose).unwrap_or(0);
+/// What comes before or after `board`, around the ends.
+fn neighbor(board: Board, choices: &[Board], paging: Paging) -> Board {
+    let at = choices.iter().position(|other| *other == board).unwrap_or(0);
     let to = match paging {
-        Paging::Back => at + purposes.len() - 1,
+        Paging::Back => at + choices.len() - 1,
         Paging::On => at + 1,
     };
-    purposes[to % purposes.len()]
+    choices[to % choices.len()]
 }
 
 /// The card, which stands beside the timer at `timer`.
@@ -109,15 +113,10 @@ pub(super) fn card(sheet: Sheet, timer: Affine3A) -> Object {
     held_paper(sheet, CARD, placement)
 }
 
-/// The purposes to choose from: breaks alone, then the projects that are not done.
-fn purposes(office: &Office) -> Vec<Purpose> {
+/// What can be worked on: what belongs to no project, then the projects that are not done.
+fn choices(office: &Office) -> Vec<Board> {
     let projects = office.projects_by_rank().into_iter().filter(|project| !project.status.is_done());
-    std::iter::once(Purpose::Breaks).chain(projects.map(|project| Purpose::Project(project.id()))).collect()
-}
-
-fn purpose_name(purpose: Purpose, office: &Office) -> String {
-    let project = purpose.project().and_then(|id| office.project(id));
-    project.map_or_else(|| t("office.without_project").to_owned(), |project| project.name.to_string())
+    std::iter::once(Board::General).chain(projects.map(|project| Board::Project(project.id()))).collect()
 }
 
 /// The minutes and seconds the timer has left.
@@ -128,17 +127,17 @@ fn time_left(timer: &Pomodoro) -> String {
     format!("{:02}:{:02}", left / MINUTE, left % MINUTE)
 }
 
-/// What the timer runs for; for a project with the time worked on it today.
-fn purpose_with_time(timer: &Pomodoro, office: &Office) -> String {
-    let name = purpose_name(timer.purpose(), office);
-    let Some(project) = timer.purpose().project().and_then(|id| office.project(id)) else { return name };
+/// `name`, that of what the timer runs for, with the time worked on it today if it is a project.
+fn name_with_time(name: String, timer: &Pomodoro, office: &Office) -> String {
+    let Some(project) = timer.serves().project().and_then(|id| office.project(id)) else { return name };
     let unwritten = timer.unwritten(Instant::now()).map_or(Duration::ZERO, |(_, time)| time);
     format!("{name} · {}", length_text(project.times.total_on(today()) + unwritten))
 }
 
 pub(super) fn card_element(reach: Reach, cx: &App) -> AnyElement {
-    let (timer, office) = (clockwork::timer(cx), keeper(cx).office(cx));
-    let ground = div().size_full().flex().flex_col().p(px(16.0)).bg(PAPER).text_color(INK);
+    let (timer, office, badge) = (clockwork::timer(cx), keeper(cx).office(cx), badge(cx));
+    let card = div().size_full().flex().flex_col().bg(PAPER).text_color(INK);
+    let body = div().flex_1().min_h_0().flex().flex_col();
     match reach {
         Reach::Far => {
             let line = |text: String| div().max_w_full().truncate().text_size(px(30.0)).child(text);
@@ -150,24 +149,29 @@ pub(super) fn card_element(reach: Reach, cx: &App) -> AnyElement {
                 None => line(stretch_name(timer.stretch()).to_owned()).text_color(SOFT_INK),
             };
             let left = div().text_size(px(84.0)).line_height(px(92.0)).font_weight(FontWeight::SEMIBOLD);
-            ground
-                .justify_center()
-                .items_center()
-                .gap(px(4.0))
-                .child(head)
-                .child(left.child(time_left(timer)))
-                .child(line(purpose_with_time(timer, office)).font_weight(FontWeight::SEMIBOLD))
+            let name = name_with_time(badge.name, timer, office);
+            let foot = foot(badge.color).justify_center().px(px(12.0)).text_size(px(30.0));
+            let body = body.px(px(16.0)).justify_center().items_center().gap(px(4.0));
+            card.child(body.child(head).child(left.child(time_left(timer))))
+                .child(foot.child(div().min_w_0().truncate().child(name)))
                 .into_any_element()
         }
-        Reach::Close => ground
-            .occlude()
-            .gap(px(4.0))
-            .text_size(px(19.0))
-            .children(Stretch::ALL.into_iter().enumerate().map(|(index, stretch)| stretch_row(index, stretch, timer)))
-            .child(div().flex_1())
-            .child(purpose_row(timer.purpose(), office))
-            .into_any_element(),
+        Reach::Close => {
+            let rows = Stretch::ALL.into_iter().enumerate().map(|(index, stretch)| stretch_row(index, stretch, timer));
+            card.occlude()
+                .text_size(px(19.0))
+                .child(body.p(px(14.0)).gap(px(4.0)).justify_center().children(rows))
+                .child(choice_row(badge, timer.serves(), office))
+                .into_any_element()
+        }
     }
+}
+
+/// The lower part of the card, in the `color` of the current project.
+fn foot(color: Rgba) -> Div {
+    const HEIGHT: f32 = 58.0;
+    let foot = div().flex().flex_none().items_center().h(px(HEIGHT)).bg(color);
+    foot.text_color(color.text_on()).font_weight(FontWeight::SEMIBOLD)
 }
 
 /// A kind of stretch with its length; the one with work also says how many rounds are done.
@@ -195,27 +199,19 @@ fn stretch_row(index: usize, stretch: Stretch, timer: &Pomodoro) -> AnyElement {
         .into_any_element()
 }
 
-/// What the work is for, between buttons to the one before and after.
-fn purpose_row(purpose: Purpose, office: &Office) -> AnyElement {
-    let purposes = purposes(office);
+/// What the work is for, between buttons to what comes before and after.
+fn choice_row(badge: Badge, board: Board, office: &Office) -> Div {
+    const HOVER: Rgba = hex_alpha(0xFFFFFF, 0.25);
+    let choices = choices(office);
     let step = |id: &'static str, text: &'static str, paging: Paging| {
-        let to = neighbor(purpose, &purposes, paging);
-        text_button(id, None, text, Choice::Open, move |_, _, cx| clockwork::serve(to, cx))
-            .h(px(40.0))
-            .w(px(40.0))
-            .text_size(px(28.0))
+        let to = neighbor(board, &choices, paging);
+        let step = button_over(id, HOVER, move |_, _, cx| take_up(to, cx));
+        step.h(px(44.0)).w(px(44.0)).text_size(px(30.0)).child(text)
     };
-    let name = div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .justify_center()
-        .child(div().truncate().font_weight(FontWeight::SEMIBOLD).child(purpose_name(purpose, office)));
-    div()
-        .flex()
-        .items_center()
-        .child(step("purpose-back", "‹", Paging::Back))
-        .child(name)
-        .child(step("purpose-on", "›", Paging::On))
-        .into_any_element()
+    let name = div().flex_1().min_w_0().flex().justify_center().child(div().truncate().child(badge.name));
+    foot(badge.color).px(px(8.0)).child(step("choice-back", "‹", Paging::Back)).child(name).child(step(
+        "choice-on",
+        "›",
+        Paging::On,
+    ))
 }

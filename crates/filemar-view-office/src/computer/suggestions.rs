@@ -3,10 +3,11 @@
 
 use super::Visit;
 use super::look::Look;
+use crate::current::take_up;
 use crate::dates::{long_day, today};
 use crate::editor::parts::{Choice, MonthPicker};
 use crate::keeper::keeper;
-use crate::model::{Aim, ChangeId, Ground, Kinship, ProjectId, Reply, Subject, SuggestedItem, Suggestion};
+use crate::model::{Aim, Board, ChangeId, Ground, Kinship, ProjectId, Reply, Subject, SuggestedItem, Suggestion};
 use crate::prefs::PREFS;
 use crate::scout::{self, Search};
 use filemar_fs::day::Day;
@@ -115,7 +116,10 @@ impl Suggestions {
         match self.accepted.as_ref().filter(|accepted| keeper(cx).office(cx).project(accepted.project).is_some()) {
             Some(Accepted { project, text }) => {
                 let project = *project;
-                let show = cx.listener(move |_: &mut Self, _, _, cx| cx.emit(Visit::Project(project)));
+                let show = cx.listener(move |_: &mut Self, _, _, cx| {
+                    take_up(Board::Project(project), cx);
+                    cx.emit(Visit::Files);
+                });
                 let show =
                     colors.inks.text_button("show-project", None, t("office.suggest_show"), Choice::Chosen, show);
                 head.child(title(text.clone())).child(show.h(px(24.0)))

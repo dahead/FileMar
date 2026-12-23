@@ -193,6 +193,11 @@ impl WallCalendar {
             placement,
         };
         if self.hung.as_ref().is_none_or(|(hung, ..)| *hung != look) {
+            // Another project was chosen, wherever that was: the list begins anew, so that it is to be seen.
+            if self.hung.as_ref().is_some_and(|(hung, ..)| hung.board != look.board) {
+                self.skipped = 0;
+            }
+            let look = Look { skipped: self.skipped, ..look };
             let (sheet, papers) = self.print(&look, keeper.office(cx));
             self.hung = Some((look, sheet, papers));
         }

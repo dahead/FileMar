@@ -5,7 +5,8 @@
 use super::Writing;
 use super::parts::{Choice, MonthPicker, PAPER, PickDay, Symbol, button, text_button};
 use super::subject::{Subject, Written};
-use crate::board::paper::{INK, RED, SOFT_INK, card_paper, frame_color};
+use crate::badge::project_color;
+use crate::board::paper::{INK, RED, SOFT_INK, card_paper};
 use crate::clockwork;
 use crate::dates::short_day;
 use crate::keeper::keeper;
@@ -144,7 +145,7 @@ impl SheetEditor {
         let office = keeper(cx).office(cx);
         let task = subject.task().and_then(|id| office.task(id));
         let slot = task.and_then(|task| task.schedule.appointment()?.slot);
-        let written = subject.written(office);
+        let written = subject.written(office, &tags);
         let title = written.as_ref().map(|written| written.title.clone()).unwrap_or_default();
         let notes: Vec<String> = written.iter().flat_map(|w| w.notes.iter().map(Note::to_string)).collect();
         let time = slot.map(|slot| slot.start().to_string()).unwrap_or_default();
@@ -371,7 +372,7 @@ impl SheetEditor {
     fn open_drawer(&mut self, drawer: Drawer, window: &mut Window, cx: &mut Context<Self>) {
         self.drawer = if self.drawer == Some(drawer) { None } else { Some(drawer) };
         let shown = match drawer {
-            Drawer::Due => self.subject.written(keeper(cx).office(cx)).and_then(|written| written.due),
+            Drawer::Due => self.subject.written(keeper(cx).office(cx), &self.tags).and_then(|written| written.due),
             Drawer::Day | Drawer::Time | Drawer::Reminder | Drawer::Recurrence | Drawer::Project | Drawer::Status => {
                 self.read(cx, |task| task.schedule.day()).flatten()
             }
@@ -434,7 +435,7 @@ impl SheetEditor {
         let office = keeper(cx).office(cx);
         let projects = office.projects_by_rank().into_iter().enumerate().map(|(index, project)| {
             let id = project.id();
-            let color = div().flex_none().size(px(COLOR)).bg(frame_color(&project.tags, &self.tags));
+            let color = div().flex_none().size(px(COLOR)).bg(project_color(project, &self.tags));
             button(("project", index), Choice::of(set == Some(id)), assign(Some(id)))
                 .max_w_full()
                 .h(px(28.0))
@@ -714,9 +715,9 @@ impl Render for SheetEditor {
         const BORDER: f32 = 4.0;
         let office = keeper(cx).office(cx);
         // One that was thrown away is put back before the next frame.
-        let Some(written) = self.subject.written(office) else { return div() };
+        let Some(written) = self.subject.written(office, &self.tags) else { return div() };
         let task = self.subject.task().and_then(|id| office.task(id)).cloned();
-        let frame = frame_color(&written.colors, &self.tags);
+        let frame = written.color;
         let drawer = self.drawer.map(|drawer| {
             div().rounded(px(4.0)).bg(hex_alpha(0xFFFFFF, 0.55)).p(px(6.0)).child(self.drawer(
                 drawer,

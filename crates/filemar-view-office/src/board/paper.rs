@@ -1,8 +1,9 @@
 //! What the papers in the office look like: their colors, and the prints of a task's card, a sticky note, a project's
 //! name plate and the strip that says what is looked for.
 
+use crate::badge::Badge;
 use crate::dates::weekday_and_day;
-use crate::model::{Project, Search, Status, StickyColor, StickyNote, Task};
+use crate::model::{Search, Status, StickyColor, StickyNote, Task};
 use crate::print::{Ink, Passage, Print, Side, arc};
 use filemar_core::tags::{ItemTags, TagList};
 use filemar_fs::day::Day;
@@ -13,7 +14,6 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::mix;
 use gpui::Rgba;
 use std::f32::consts::{FRAC_PI_2, TAU};
-use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
 pub(crate) const INK: Rgba = hex(0x1B1B1D);
 /// For what matters less.
@@ -129,30 +129,18 @@ pub(crate) fn star(print: &mut Print, at: V2, radius: f32, color: Rgba) {
     print.shape((0..2 * TIPS).map(corner).collect(), color);
 }
 
-/// The color a project is known by: that of its first tag, or without one a color of its own.
-pub(crate) fn project_color(project: &Project, list: &TagList) -> Rgba {
-    const OWN: [Rgba; 6] = [hex(0x2F8F4E), hex(0xD9480F), hex(0x1C63C9), hex(0x8A3FC4), hex(0xB3266B), hex(0x0B7A83)];
-    tag_colors(&project.tags, list).next().unwrap_or_else(|| {
-        let mut hasher = DefaultHasher::new();
-        project.id().hash(&mut hasher);
-        OWN[(hasher.finish() % OWN.len() as u64) as usize]
-    })
-}
-
-/// The name plate of `project`, or of the board for what belongs to none.
-pub(super) fn name_plate(project: Option<&Project>, list: &TagList, found: Match) -> Print {
+/// The name plate of what is known by `badge`.
+pub(super) fn name_plate(badge: Badge, found: Match) -> Print {
     const STAR: f32 = 0.02;
     const MARGIN: f32 = 0.03;
     let mut print = Print::default();
-    let color = project.map_or(NO_TAG, |project| project_color(project, list));
-    print.fill(Rect::from_min_size(V2::ZERO, PLATE_SIZE), color);
-    let ink = color.text_on();
-    if project.is_some_and(|project| project.favorite) {
+    print.fill(Rect::from_min_size(V2::ZERO, PLATE_SIZE), badge.color);
+    let ink = badge.color.text_on();
+    if badge.favorite {
         star(&mut print, v2(MARGIN + STAR / 2.0, PLATE_SIZE.y / 2.0), STAR, ink);
     }
-    let name = project.map_or_else(|| t("office.without_project").to_owned(), |project| project.name.to_string());
     let at = v2(PLATE_SIZE.x / 2.0, PLATE_SIZE.y * 0.68);
-    print.words(name, at, Side::Middle, Ink::strong(PLATE_SIZE.y * 0.52, ink), PLATE_SIZE.x - 4.0 * MARGIN);
+    print.words(badge.name, at, Side::Middle, Ink::strong(PLATE_SIZE.y * 0.52, ink), PLATE_SIZE.x - 4.0 * MARGIN);
     found.fade(&mut print, PLATE_SIZE);
     print
 }

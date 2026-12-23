@@ -2,6 +2,7 @@
 
 use super::{Pinboard, Pinned, STICKY_SIZE, change, spot, spot_area};
 use crate::clockwork;
+use crate::current::current;
 use crate::keeper::keeper;
 use crate::model::{Paging, Sheet, StickyNoteId, TaskId};
 use crate::viewer::Turn;
@@ -16,7 +17,7 @@ impl Pinboard {
         match pinned {
             Pinned::Task(task) => Some(Sheet::Task(*task)),
             Pinned::StickyNote(note) => Some(Sheet::StickyNote(*note)),
-            Pinned::Plate => self.board(cx).project().map(Sheet::Project),
+            Pinned::Plate => current(cx).project().map(Sheet::Project),
             Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor => None,
         }
     }

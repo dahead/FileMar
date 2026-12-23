@@ -2811,6 +2811,9 @@ msgstr ""
 msgid "office.break_over"
 msgstr ""
 
+msgid "office.current_project"
+msgstr ""
+
 msgid "office.drink_half_hour"
 msgstr ""
 
@@ -2830,9 +2833,6 @@ msgid "office.due_on"
 msgstr ""
 
 msgid "office.file_missing"
-msgstr ""
-
-msgid "office.files"
 msgstr ""
 
 msgid "office.files_changed"
@@ -3020,6 +3020,11 @@ msgstr[1] ""
 msgid "office.pc_empty"
 msgstr ""
 
+msgid "office.pc_file_count"
+msgid_plural "office.pc_file_count"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "office.pc_files"
 msgstr ""
 
@@ -3035,6 +3040,9 @@ msgstr ""
 msgid "office.pc_is_clipped"
 msgstr ""
 
+msgid "office.pc_make"
+msgstr ""
+
 msgid "office.pc_no_files"
 msgstr ""
 
@@ -3043,6 +3051,11 @@ msgstr ""
 
 msgid "office.pc_open"
 msgstr ""
+
+msgid "office.pc_open_tasks"
+msgid_plural "office.pc_open_tasks"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "office.pc_projects"
 msgstr ""

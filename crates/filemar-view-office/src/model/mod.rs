@@ -65,7 +65,7 @@ pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};
 pub use office::{Discarded, Due, MergeError, NoSuchProject, Office, Sheet};
 pub use on_desk::OnDesk;
-pub use pomodoro::{Pomodoro, Purpose, Rhythm, Rounds, Stretch, TimerLength, Worked};
+pub use pomodoro::{Pomodoro, Rhythm, Rounds, Stretch, TimerLength, Worked};
 pub use project::{Project, ProjectId};
 pub use project_file::{Presence, ProjectFile, ProjectFiles};
 pub use recurrence::{MonthDay, NoMonthDay, Recurrence};

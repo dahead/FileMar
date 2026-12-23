@@ -7,6 +7,7 @@ use crate::board::{HandPlace, Pinned};
 use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::{ScreenUse, Wish};
+use crate::current::{badge, current};
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::documents::Onlooker;
@@ -89,9 +90,9 @@ impl ViewPaint for OfficeView {
         let screen_use = self.screen_use();
         let scale = window.scale_factor();
         let onlooker = Onlooker { camera, area, scale, now, motion: self.motion, tags: self.board.tags() };
-        let (documents, papers_move) = self.documents.lay(self.board.board(cx), &onlooker, vcx, cx);
+        let (documents, papers_move) = self.documents.lay(current(cx), &onlooker, vcx, cx);
         let around = Surroundings {
-            board: self.board.board(cx),
+            board: current(cx),
             search: self.board.search(),
             hours: self.board.hours(),
             tags: self.board.tags(),
@@ -103,7 +104,8 @@ impl ViewPaint for OfficeView {
         if papers_move {
             self.unrest.stir(now);
         }
-        let papers = [calendar, pinboard, documents];
+        let pad = self.pad.lay(badge(cx), scale);
+        let papers = [calendar, pinboard, documents, pad];
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
@@ -216,7 +218,7 @@ impl OfficeView {
             self.viewer.go(Stand::Near(Furnishing::Monitor));
             self.computer.visit(visit, vcx.host(), window, cx);
         }
-        let project = self.board.board(cx).project();
+        let project = current(cx).project();
         if self.looked_for != project {
             self.looked_for = project;
             if let Some(project) = project {
@@ -239,7 +241,7 @@ impl OfficeView {
             Some(Writing::Done) => self.close_editor(vcx, window, cx),
             Some(Writing::Leads(project)) => {
                 self.close_editor(vcx, window, cx);
-                self.put_on_desk(vcx, Board::Project(project), cx);
+                self.switch_to(Board::Project(project), cx);
             }
         }
         if let Some(to_open) = self.to_open.take() {

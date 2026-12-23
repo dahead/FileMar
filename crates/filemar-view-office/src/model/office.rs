@@ -15,7 +15,6 @@ use super::suggestion::{Answer, Reply, Subject};
 use super::task::{Task, TaskId};
 use super::title::Title;
 use super::working_hours::WorkingHours;
-use filemar_core::tags::ItemTags;
 use filemar_fs::day::Day;
 use filemar_fs::path::{ItemPath, PathCase};
 use filemar_fs::transfer::Move;
@@ -359,14 +358,6 @@ impl Office {
     pub fn due_on(&self, day: Day) -> impl Iterator<Item = Due<'_>> {
         let projects = self.projects().filter(move |p| p.is_due_on(day)).map(Due::Project);
         projects.chain(self.tasks().filter(move |t| t.is_due_on(day)).map(Due::Task))
-    }
-
-    /// The tags that color a task's sheet: its own, or its project's where it has none.
-    pub fn colors_of<'a>(&'a self, task: &'a Task) -> &'a ItemTags {
-        match task.project().and_then(|id| self.project(id)) {
-            Some(project) if task.tags.is_empty() => &project.tags,
-            _ => &task.tags,
-        }
     }
 
     /// The sticky notes of all boards, the topmost last.

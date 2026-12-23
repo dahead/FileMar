@@ -28,7 +28,7 @@ use gpui::{AnyElement, App, px, size};
 pub(crate) use plant::{LeafId, PlantPart};
 pub(crate) use standing::{TABLE, from_home, placement, seen_from, seen_place};
 use std::time::Duration;
-pub(crate) use timer::{Grip, serve_neighbor};
+pub(crate) use timer::{Grip, take_up_neighbor};
 
 /// The sheets on which something is shown.
 #[derive(Clone, Copy, Debug)]

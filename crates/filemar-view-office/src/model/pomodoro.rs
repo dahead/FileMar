@@ -3,6 +3,7 @@
 //! is comes from the caller. The time stands still while the computer sleeps, as far as the system's clock does.
 
 use super::project::ProjectId;
+use super::sticky_note::Board;
 use super::time_sheet::TimeEntryId;
 use filemar_fs::day::Day;
 use serde::{Deserialize, Serialize};
@@ -149,26 +150,6 @@ impl Rhythm {
     }
 }
 
-/// What the time of work is for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Purpose {
-    /// Nothing that is written down: the timer only reminds of breaks.
-    #[default]
-    Breaks,
-    /// It goes to the time sheet of a project.
-    Project(ProjectId),
-}
-
-impl Purpose {
-    pub fn project(self) -> Option<ProjectId> {
-        match self {
-            Purpose::Breaks => None,
-            Purpose::Project(id) => Some(id),
-        }
-    }
-}
-
 /// Time worked on a project that no time sheet has yet.
 #[must_use = "it has to go to the project's time sheet"]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,7 +191,8 @@ enum Waiting {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pomodoro {
     rhythm: Rhythm,
-    purpose: Purpose,
+    /// What the time of work is for: that of a project goes to its time sheet, else the timer only reminds of breaks.
+    serves: Board,
     stretch: Stretch,
     /// The stretches of work done since the last long break.
     worked: u8,
@@ -225,10 +207,10 @@ impl Pomodoro {
     /// After waiting this long the user is asked whether they still work.
     const PATIENCE: Duration = Duration::from_secs(30 * 60);
 
-    pub fn new(rhythm: Rhythm, purpose: Purpose) -> Pomodoro {
+    pub fn new(rhythm: Rhythm) -> Pomodoro {
         Pomodoro {
             rhythm,
-            purpose,
+            serves: Board::General,
             stretch: Stretch::Work,
             worked: 0,
             hand: Hand::Set,
@@ -247,8 +229,9 @@ impl Pomodoro {
         &self.rhythm
     }
 
-    pub fn purpose(&self) -> Purpose {
-        self.purpose
+    /// What the time of work is for.
+    pub fn serves(&self) -> Board {
+        self.serves
     }
 
     pub fn stretch(&self) -> Stretch {
@@ -281,7 +264,7 @@ impl Pomodoro {
     /// The project time runs for at the moment, and how much of it is not on the time sheet yet.
     pub fn unwritten(&self, now: Instant) -> Option<(ProjectId, Duration)> {
         let Hand::Running { left, .. } = self.hand else { return None };
-        let project = self.purpose.project().filter(|_| self.stretch == Stretch::Work)?;
+        let project = self.serves.project().filter(|_| self.stretch == Stretch::Work)?;
         Some((project, left - self.left(now)))
     }
 
@@ -368,13 +351,13 @@ impl Pomodoro {
     }
 
     /// The time of work is for something else from now on; it goes on as it was.
-    pub fn serve(&mut self, purpose: Purpose, now: Instant, today: Day) -> Option<Worked> {
-        if purpose == self.purpose {
+    pub fn serve(&mut self, board: Board, now: Instant, today: Day) -> Option<Worked> {
+        if board == self.serves {
             return None;
         }
         let ran = self.is_running();
         let worked = self.hold(now);
-        self.purpose = purpose;
+        self.serves = board;
         self.line = None;
         if ran {
             self.run(now, today);
@@ -382,16 +365,14 @@ impl Pomodoro {
         worked
     }
 
-    /// Runs for `purpose` as work, at once.
-    pub fn start_for(&mut self, purpose: Purpose, now: Instant, today: Day) -> Option<Worked> {
-        let worked = self.serve(purpose, now, today);
+    /// Runs as work, at once.
+    pub fn start_work(&mut self, now: Instant, today: Day) {
         if self.stretch != Stretch::Work {
             self.set(Stretch::Work);
         }
         if !self.is_running() {
             self.run(now, today);
         }
-        worked
     }
 
     /// When it rings.

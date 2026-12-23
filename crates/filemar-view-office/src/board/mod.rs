@@ -9,19 +9,19 @@ mod shapes;
 mod stop;
 
 use crate::clockwork;
+use crate::current::{current, take_up};
 use crate::dates::today;
 use crate::desk::{placement, seen_from};
 use crate::exchange::{Exchange, Route, Wave};
 use crate::keeper::keeper;
 use crate::model::{
-    Board, ChangeId, Furnishing, Office, OnDesk, ProjectId, Schedule, Search, Sheet as Paper, Spot, Status,
-    StickyNoteId, TaskId, WorkingHours,
+    Board, ChangeId, Furnishing, Office, ProjectId, Schedule, Search, Sheet as Paper, Spot, Status, StickyNoteId,
+    TaskId, WorkingHours,
 };
 use crate::papers::{Papers, Sheets};
 use crate::prefs::OfficePrefs;
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, Thing};
 use crate::wall_calendar::CalendarPlace;
-use crate::wording::unnamed_project;
 use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
@@ -90,8 +90,6 @@ pub(crate) enum ToOpen {
 pub(crate) enum Dropped {
     Done,
     Open(ToOpen),
-    /// The project on the desk became a part of this one.
-    BecamePartOf(ProjectId),
 }
 
 /// The sheet the user writes on, before their eyes.
@@ -190,11 +188,6 @@ impl Pinboard {
         &mut self.search
     }
 
-    /// Whose notes and tasks hang there.
-    pub(crate) fn board(&self, cx: &App) -> Board {
-        self.prefs.on_desk.board(keeper(cx).office(cx))
-    }
-
     /// Lets go of the pictures and of what is in the hand.
     pub(crate) fn leave(&mut self) {
         self.hand = None;
@@ -222,7 +215,7 @@ impl Pinboard {
         let keeper = keeper(cx);
         let look = Look {
             version: keeper.version(cx),
-            board: self.board(cx),
+            board: current(cx),
             search: self.search.clone(),
             hand: self.hand.clone(),
             tags: self.tags.clone(),
@@ -279,8 +272,8 @@ impl Pinboard {
         match pinned {
             Pinned::Task(task) => Some(ToOpen::Task(*task, ChangeId::new())),
             Pinned::StickyNote(note) => Some(ToOpen::StickyNote(*note)),
-            Pinned::Plate => self.board(cx).project().map(|project| ToOpen::Project(project, ChangeId::new())),
-            Pinned::StickyPad => Some(ToOpen::NewStickyNote(self.board(cx), None)),
+            Pinned::Plate => current(cx).project().map(|project| ToOpen::Project(project, ChangeId::new())),
+            Pinned::StickyPad => Some(ToOpen::NewStickyNote(current(cx), None)),
             // The pins of the supply are only there to be stuck somewhere.
             Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
         }
@@ -295,7 +288,7 @@ impl Pinboard {
 
     /// Hangs up a new task, with the pin `tag` if there is one.
     pub(crate) fn new_task(&self, tag: Option<&TagId>, cx: &mut App) -> Option<ToOpen> {
-        let (change, board) = (ChangeId::new(), self.board(cx));
+        let (change, board) = (ChangeId::new(), current(cx));
         let mut made = None;
         keeper(cx).change(
             change,
@@ -380,7 +373,7 @@ impl Pinboard {
             Pinned::StickyNote(note) => Some((Held::StickyNote(*note), at - area()?.min)),
             Pinned::StickyPad => Some((Held::NewStickyNote, STICKY_SIZE * 0.5)),
             Pinned::Pin(tag) => Some((Held::Pin(tag.clone()), V2::ZERO)),
-            Pinned::Plate => Some((Held::Plate(self.board(cx).project()?), at - area()?.min)),
+            Pinned::Plate => Some((Held::Plate(current(cx).project()?), at - area()?.min)),
             Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
         }
     }
@@ -405,10 +398,10 @@ impl Pinboard {
             // The cards hang in rows.
             Held::Task { .. } | Held::Plate(_) => {}
             Held::StickyNote(note) => change(cx, |office| _ = office.move_sticky_note(note, spot)),
-            Held::NewStickyNote => return Some(Dropped::Open(ToOpen::NewStickyNote(self.board(cx), Some(spot)))),
+            Held::NewStickyNote => return Some(Dropped::Open(ToOpen::NewStickyNote(current(cx), Some(spot)))),
             Held::Pin(tag) => match self.paper_at(hand.at) {
                 Some(Pinned::Plate) => {
-                    if let Some(project) = self.board(cx).project() {
+                    if let Some(project) = current(cx).project() {
                         tag_project(project, &tag, cx);
                     }
                 }
@@ -445,10 +438,11 @@ impl Pinboard {
                 return Some(Dropped::Open(ToOpen::NewStickyNote(board, None)));
             }
             (Held::Plate(project), CalendarPlace::Row(Board::Project(into))) if project != into => {
-                let was_on_desk = self.board(cx) == Board::Project(project);
-                clockwork::merges(project, into, cx);
+                // While the project still has a time sheet, so that the time so far goes along.
+                if current(cx) == Board::Project(project) {
+                    take_up(Board::Project(into), cx);
+                }
                 change(cx, |office| _ = office.merge(project, into, case));
-                return Some(if was_on_desk { Dropped::BecamePartOf(into) } else { Dropped::Done });
             }
             (Held::Pin(tag), CalendarPlace::Row(Board::Project(project))) => tag_project(project, &tag, cx),
             (Held::Plate(_) | Held::Pin(_), CalendarPlace::Row(_)) => return None,
@@ -504,15 +498,6 @@ pub(crate) struct Found {
     pub(crate) board: Board,
     /// The sheet on the board, if it is not the project itself that was found.
     pub(crate) sheet: Option<ToOpen>,
-}
-
-/// Makes a project; returns its sheet and what to put on the desk.
-pub(crate) fn new_project(cx: &mut App) -> (ToOpen, OnDesk) {
-    let id = ChangeId::new();
-    let mut made = None;
-    keeper(cx).change(id, &mut |office| made = Some(office.add_project(unnamed_project())), cx);
-    let project = made.expect("the keeper runs the change");
-    (ToOpen::Project(project, id), OnDesk::Project(project))
 }
 
 fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {

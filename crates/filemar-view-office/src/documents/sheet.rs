@@ -3,7 +3,8 @@
 //! corner.
 
 use super::AboutLink;
-use crate::board::paper::{FADED, INK, SOFT_INK, WHITE, project_color};
+use crate::badge::project_color;
+use crate::board::paper::{FADED, INK, SOFT_INK, WHITE};
 use crate::dates::weekday_and_day;
 use crate::model::{DocumentKind, PaperContents, PaperSize, Presence, Project};
 use crate::print::{Ink, Passage, Picture, Print, Side, arc};

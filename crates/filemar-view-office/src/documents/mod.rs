@@ -1,6 +1,8 @@
 //! The papers of the project on the desk ([`Documents`]): its description and its files, which the user moves about,
-//! takes into the hand and opens. [`sheet`] says what they look like, [`pictures`] has their thumbnails.
+//! takes into the hand and opens. [`sheet`] says what they look like, [`pictures`] has their thumbnails. The [`pad`] below
+//! them says whose they are.
 
+pub(crate) mod pad;
 mod pictures;
 mod sheet;
 
