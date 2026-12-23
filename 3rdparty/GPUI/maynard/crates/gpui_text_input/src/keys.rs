@@ -123,6 +123,19 @@ fn ctrl_only(m: Modifiers) -> bool {
     m.control && !m.alt
 }
 
+/// The rows Up / Down moves the caret by in a paragraph, if `e` is one of them.
+pub(super) fn row_step(e: &KeyDownEvent) -> Option<isize> {
+    let m = e.keystroke.modifiers;
+    if m.control || m.alt || m.platform {
+        return None;
+    }
+    match Key::of(&e.keystroke) {
+        Some(Key::ArrowUp) => Some(-1),
+        Some(Key::ArrowDown) => Some(1),
+        _ => None,
+    }
+}
+
 /// What `e` does in a field holding `buffer`; `rows`: the visible lines of a multi-line field.
 pub(super) fn key_action(
     e: &KeyDownEvent,

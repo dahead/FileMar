@@ -2,9 +2,9 @@
 
 use super::{InputEvent, TextInput};
 use gpui::{
-    AppContext as _, Context, Entity, Focusable as _, IntoElement, Modifiers, MouseButton,
-    ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point,
-    px, size,
+    AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
+    Modifiers, MouseButton, ParentElement as _, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, div, point, px, size,
 };
 use gpui_popup::Layer;
 
@@ -149,4 +149,76 @@ fn a_field_reached_by_tab_is_moved_into_view(cx: &mut TestAppContext) {
     cx.update(|window, cx| assert!(last.focus_handle(cx).is_focused(window)));
     // The area scrolls to its end: 24 + 250 + 24 - 100.
     scrolled.read_with(&cx, |s, _| assert_eq!(s.area.offset().y, px(-198.)));
+}
+
+/// A view with a paragraph in a narrow column.
+struct Column {
+    field: Entity<TextInput>,
+    events: Vec<InputEvent>,
+}
+
+impl Render for Column {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            div()
+                .w(px(120.))
+                .flex()
+                .child(self.field.clone())
+                .debug_selector(|| "column".into()),
+        )
+    }
+}
+
+/// A window with a paragraph holding `text`, the caret at its end.
+fn column(text: &str, cx: &mut TestAppContext) -> (Entity<Column>, VisualTestContext) {
+    let text = text.to_string();
+    let window = cx.open_window(size(px(800.), px(600.)), move |window, cx| {
+        let field = cx.new(|cx| {
+            let mut field = TextInput::new(window, cx).paragraph();
+            field.options_mut().forward_keys = true;
+            field.set_text(text, cx);
+            field
+        });
+        cx.subscribe(&field, |column: &mut Column, _, e: &InputEvent, _| {
+            column.events.push(e.clone())
+        })
+        .detach();
+        window.focus(&field.focus_handle(cx), cx);
+        Column {
+            field,
+            events: Vec::new(),
+        }
+    });
+    let column = window.root(cx).unwrap();
+    let cx = VisualTestContext::from_window(window.into(), cx);
+    cx.run_until_parked();
+    (column, cx)
+}
+
+#[gpui::test]
+fn a_paragraph_is_as_tall_as_its_rows(cx: &mut TestAppContext) {
+    let (_, mut short) = column("one", cx);
+    let one = short.debug_bounds("column").unwrap().size.height;
+    let (_, mut long) = column("one two three four five six seven eight nine ten", cx);
+    let many = long.debug_bounds("column").unwrap().size.height;
+    assert!(many >= one * 2., "{many} against {one}");
+}
+
+#[gpui::test]
+fn up_moves_between_the_rows_and_leaves_from_the_first(cx: &mut TestAppContext) {
+    let (column, mut cx) = column("one two three four five six seven eight nine ten", cx);
+    cx.simulate_keystrokes("up");
+    column.read_with(&cx, |column, _| assert!(column.events.is_empty()));
+    cx.simulate_input("X");
+    let text = column.read_with(&cx, |column, cx| column.field.read(cx).text().to_owned());
+    assert!(text.contains('X') && !text.ends_with('X'), "{text}");
+    cx.simulate_keystrokes("up up up up up up up up up up");
+    column.read_with(&cx, |column, _| {
+        assert!(
+            column
+                .events
+                .iter()
+                .any(|e| matches!(e, InputEvent::Key(super::ForwardedKey::Up)))
+        );
+    });
 }

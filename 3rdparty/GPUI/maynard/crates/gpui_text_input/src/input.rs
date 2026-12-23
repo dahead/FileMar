@@ -11,6 +11,7 @@ use super::keys::{self, KeyAction};
 use super::menu::{FieldAction, FieldTexts};
 use super::options::FieldOptions;
 use super::painted::{Painted, PaintedLine};
+use super::paragraph::Paragraph;
 use super::shape::Shape;
 use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
@@ -26,7 +27,7 @@ pub struct TextInput {
     placeholder: SharedString,
     buffer: EditBuffer,
     painted: Painted,
-    /// One line, or several ([`TextInput::multiline`]).
+    /// One line, several ([`TextInput::multiline`]) or a paragraph ([`TextInput::paragraph`]).
     shape: Shape,
     options: FieldOptions,
     /// The left button went down in the field and selects while it moves.
@@ -103,6 +104,14 @@ impl TextInput {
     /// not wrap, they move sideways together to keep the caret in view, and the field scrolls vertically.
     pub fn multiline(mut self, rows: usize) -> Self {
         self.shape = Shape::Area(Area::new(rows));
+        self
+    }
+
+    /// A field of one paragraph: the text wraps at the field's width and the field is as tall as its rows. Enter
+    /// submits as in a one-line field; Up / Down move between the rows, and from the first and the last one they are
+    /// the owner's.
+    pub fn paragraph(mut self) -> Self {
+        self.shape = Shape::Paragraph(Paragraph::default());
         self
     }
 
@@ -198,6 +207,10 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.move_row(e, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let action = keys::key_action(
             e,
             &self.buffer,
@@ -207,6 +220,27 @@ impl TextInput {
         if self.apply(action, window, cx) {
             cx.stop_propagation();
         }
+    }
+
+    /// Up / Down in a paragraph, as far as it has rows there; false when the key is for something else.
+    fn move_row(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some(by) = keys::row_step(e) else {
+            return false;
+        };
+        let Some((to, goal)) = self
+            .shape
+            .paragraph()
+            .and_then(|paragraph| paragraph.row_move(&self.buffer, by))
+        else {
+            return false;
+        };
+        self.buffer
+            .caret_to(to, CaretMove::of(e.keystroke.modifiers));
+        self.moved(cx);
+        if let Some(paragraph) = self.shape.paragraph_mut() {
+            paragraph.set_goal(goal);
+        }
+        true
     }
 
     /// Carries out what a key does; false when the key is not the field's.

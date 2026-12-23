@@ -122,7 +122,12 @@ impl Element for AreaElement {
         let lh = window.line_height();
         let empty = content.is_empty();
         let (text, color): (&str, Hsla) = if empty {
-            (input.placeholder.as_ref(), colors.placeholder)
+            (
+                input.placeholder.as_ref(),
+                input
+                    .options
+                    .placeholder_color(style.color, colors.placeholder),
+            )
         } else {
             (content, style.color)
         };

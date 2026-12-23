@@ -6,6 +6,8 @@ use super::area_element::AreaElement;
 use super::host::{FieldColors, host};
 use super::input::TextInput;
 use super::painted::{CARET, scroll_for};
+use super::paragraph_element::ParagraphElement;
+use super::shape::Shape;
 use gpui::{
     App, Axis, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler,
     Entity, GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
@@ -70,7 +72,12 @@ impl Element for TextElement {
         let style = window.text_style();
         let colors = self.colors;
         let (text, color) = if content.is_empty() {
-            (input.placeholder.clone(), colors.placeholder)
+            (
+                input.placeholder.clone(),
+                input
+                    .options
+                    .placeholder_color(style.color, colors.placeholder),
+            )
         } else if input.options.masked {
             // One star per byte keeps every cursor position of the text a position of the stars.
             ("*".repeat(content.len()).into(), style.color)
@@ -216,9 +223,9 @@ impl Render for TextInput {
             .as_ref()
             .map_or_else(FieldColors::default, |h| h.colors(window, cx));
         let parts = self.parts();
-        let field = match parts.shape.area() {
+        let field = match parts.shape {
             // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
-            Some(area) => div().h_full().child(
+            Shape::Area(area) => div().h_full().child(
                 div()
                     .relative()
                     .size_full()
@@ -240,7 +247,11 @@ impl Render for TextInput {
                         colors.scrollbar,
                     )),
             ),
-            None => div().items_center().child(TextElement {
+            Shape::Line(_) => div().items_center().child(TextElement {
+                input: cx.entity(),
+                colors,
+            }),
+            Shape::Paragraph(_) => div().child(ParagraphElement {
                 input: cx.entity(),
                 colors,
             }),

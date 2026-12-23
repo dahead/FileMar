@@ -4,7 +4,7 @@ version.workspace = true
 publish.workspace = true
 edition.workspace = true
 license = "Apache-2.0"
-description = "A text field for GPUI, one line or several: input methods, selection, clipboard, undo and a context menu; no platform code."
+description = "A text field for GPUI, one line, several or a paragraph that wraps: input methods, selection, clipboard, undo and a context menu; no platform code."
 
 [lib]
 path = "src/gpui_text_input.rs"
