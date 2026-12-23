@@ -9,8 +9,9 @@
 //! does a click on the paused tile beside it. A double click opens the item in its program, as in every view, and
 //! takes back what its first click did to the player ([`ByClick`]). Esc ends the track, and so does leaving the folder or the view or closing the tab ([`Started`]);
 //! showing another tab pauses it, scrolling changes nothing. The tile of the track in
-//! the player shows the track's waveform along its lower edge as its progress line, and a click into it jumps to
-//! that place ([`waves`]); a tile the pointer rests on shows its waveform too. Nothing sounds on hovering. The
+//! the player shows along its lower edge the spectrum of what sounds just now ([`meter`]) above a progress line, or,
+//! as the user chooses, the track's waveform as its progress line; a click there jumps to that place in the track.
+//! Another track's tile the pointer rests on shows its waveform ([`waves`]). Nothing sounds on hovering. The
 //! view scans nothing: items, order and selection are the list's, and its tiles are the list's own grid
 //! (`filemar_view::media_tiles`), so selecting, the rubber band, dragging, dropping, the keyboard and scrolling
 //! work as in the icon views. Zooming steps through the view's own tile widths, kept in its section of the
@@ -18,6 +19,7 @@
 //! settings pages, [`theme`] its sizes and colors.
 
 mod list_view;
+mod meter;
 mod model;
 mod paint;
 mod settings;
@@ -25,6 +27,7 @@ mod theme;
 mod tracks;
 mod waves;
 
+use crate::meter::Meter;
 use crate::model::{AudioPrefs, TrackKey, VolumeWheel};
 use crate::tracks::Tracks;
 use crate::waves::Waves;
@@ -66,7 +69,7 @@ pub const SPEC: ViewSpec = ViewSpec {
         submenu: Some(filemar_view::view_submenu::ViewSubmenu::MediaViews),
         part: SubmenuPart::First,
     }],
-    commands: &[],
+    commands: list_view::COMMANDS,
     make: make_of::<AudioWall>,
     empty: empty_of::<AudioWall>,
     folder_look: false,
@@ -90,6 +93,8 @@ pub(crate) struct AudioWall {
     tracks: Tracks,
     /// The waveforms of the track in the player and of the hovered one.
     waves: Waves,
+    /// The spectrum's bars of the track in the player.
+    meter: Meter,
     /// The track this view put into the player.
     started: Option<Started>,
     /// The track whose button the pointer went down on and has not come up from yet.

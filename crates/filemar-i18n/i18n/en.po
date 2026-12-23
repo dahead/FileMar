@@ -205,6 +205,15 @@ msgstr "“{}” cannot be read: {}"
 msgid "audio.no_device"
 msgstr "No audio device was found: music cannot be played"
 
+msgid "audio.picture"
+msgstr "In the playing tile"
+
+msgid "audio.picture_help"
+msgstr "The spectrum moves with the music, the waveform shows the whole track; a click there jumps to that place either way"
+
+msgid "audio.spectrum"
+msgstr "Spectrum"
+
 msgid "audio.unsupported"
 msgstr "“{}” cannot be played: its format is not supported"
 
@@ -213,6 +222,9 @@ msgstr "Volume"
 
 msgid "audio.volume_help"
 msgstr "How loud a clicked track plays in its tile"
+
+msgid "audio.waveform"
+msgstr "Waveform"
 
 msgid "calendar.friday"
 msgstr "Fri"
@@ -816,6 +828,9 @@ msgstr "Move to …"
 
 msgid "cmd.music"
 msgstr "Music"
+
+msgid "cmd.music_spectrum"
+msgstr "Spectrum in the music view"
 
 msgid "cmd.new_saved_search"
 msgstr "New saved search …"

@@ -1,13 +1,15 @@
 //! filemar's sound, without UI and without platform code: the one player of the program ([`player`]: a file plays
 //! from its start, pauses, jumps and stops; decoding and output are rodio's, on Windows and Linux alike), what a
 //! track's file says about it ([`tags`]: title, artist, album, length and the cover picture kept in the file) and
-//! its loudness over its length ([`waveform`], kept in a folder of the system's cache). Short sounds that come from no
+//! its loudness over its length ([`waveform`], kept in a folder of the system's cache). What sounds just now is told
+//! from the low to the high notes ([`spectrum`]). Short sounds that come from no
 //! file are a [`sound`]. The values they share are
 //! here: a place in a track ([`TrackPosition`]), the loudness of the output ([`Volume`]) and why a track cannot be
 //! read or played ([`AudioError`]).
 
 pub mod player;
 pub mod sound;
+pub mod spectrum;
 pub mod tags;
 pub mod waveform;
 

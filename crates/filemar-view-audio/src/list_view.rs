@@ -5,13 +5,14 @@
 //! settings, the place of the rename field on a tile, its workers' answers, and the player: a plain click on a
 //! track's tile plays it from the start beside selecting it, the round button of the tile in the player pauses
 //! the track or lets it go on (the press is the button's alone, so it neither selects nor opens the item), a
-//! plain click on the paused tile lets it go on too, one into the waveform of the track in the player jumps to
-//! that place, Esc ends what plays, a double click (which opens the item in its program) ends the track its
-//! first click started and pauses any other, the list's tab giving way to another one pauses the track the view started, and leaving the folder or the view ends it
-//! (by dropping its `Started`).
+//! plain click on the paused tile lets it go on too, one into the waveform or the spectrum of the track in the
+//! player jumps to that place, Esc ends what plays, a double click (which opens the item in its program) ends the
+//! track its first click started and pauses any other, the list's tab giving way to another one pauses the track
+//! the view started, and leaving the folder or the view ends it (by dropping its `Started`). Its one command flips
+//! between spectrum and waveform.
 
 use super::{AudioWall, ByClick, PREFS, Started};
-use crate::model::{AudioPrefs, TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
+use crate::model::{AudioPrefs, SoundPicture, TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
 use crate::paint::{button_sign, track_in, wave_hit};
 use crate::tracks::TrackMsg;
 use crate::waves::WaveMsg;
@@ -21,6 +22,7 @@ use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
 use filemar_view::media_tiles::{self, ButtonSign, TileWidth};
+use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{Phase, TrackPosition};
 use filemar_view::view_link::ViewMsg;
@@ -162,8 +164,8 @@ impl AudioWall {
 
     /// A plain click on the tile in `row`, released at `at`, beside what the list does with it (it selects the
     /// item); returns what it did to the player. A track that is not in the player plays from its start. In the
-    /// tile of the track in the player a click into the waveform jumps to the place clicked; elsewhere it lets a
-    /// paused track go on and leaves a playing one alone, which only its button pauses.
+    /// tile of the track in the player a click into the waveform or the spectrum jumps to the place clicked;
+    /// elsewhere it lets a paused track go on and leaves a playing one alone, which only its button pauses.
     fn clicked(&mut self, vcx: &mut ViewMut<'_>, row: Row, at: V2) -> Option<ByClick> {
         let key = track_in(vcx, row)?;
         let audio = vcx.host().audio();
@@ -233,7 +235,28 @@ impl ViewCommands for AudioWall {
     fn zoom_level(&self, _: &ViewRead<'_>) -> Option<ZoomLevel> {
         Some(ZoomLevel::of(self.prefs.tile().as_points(), AudioPrefs::default().tile().as_points()))
     }
+
+    fn command_state(&self, _: &ViewRead<'_>, cmd: ViewCmd) -> Option<bool> {
+        AudioCmd::of(cmd).map(|AudioCmd::Spectrum| true)
+    }
 }
+
+/// The audio view's commands.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum AudioCmd {
+    /// The spectrum in place of the waveform (a setting the window flips).
+    Spectrum,
+}
+
+filemar_view::view_commands!(AudioCmd in crate::ID {
+    [Spectrum] = 0, "MusicSpectrum", filemar_i18n::tr_mark!("cmd.music_spectrum");
+});
+
+/// The audio view's commands in View menu order.
+pub(super) const COMMANDS: &[ViewCmdSpec] = &[AudioCmd::Spectrum
+    .spec()
+    .context(&[ContextSlot::Look])
+    .toggles(filemar_view::setting_toggle!(PREFS, picture is SoundPicture::Spectrum))];
 
 impl ViewLife for AudioWall {
     /// The loudness is the player's from here on, also for a track that plays.

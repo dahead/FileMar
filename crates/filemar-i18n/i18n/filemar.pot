@@ -205,6 +205,15 @@ msgstr ""
 msgid "audio.no_device"
 msgstr ""
 
+msgid "audio.picture"
+msgstr ""
+
+msgid "audio.picture_help"
+msgstr ""
+
+msgid "audio.spectrum"
+msgstr ""
+
 msgid "audio.unsupported"
 msgstr ""
 
@@ -212,6 +221,9 @@ msgid "audio.volume"
 msgstr ""
 
 msgid "audio.volume_help"
+msgstr ""
+
+msgid "audio.waveform"
 msgstr ""
 
 msgid "calendar.friday"
@@ -815,6 +827,9 @@ msgid "cmd.move_to"
 msgstr ""
 
 msgid "cmd.music"
+msgstr ""
+
+msgid "cmd.music_spectrum"
 msgstr ""
 
 msgid "cmd.new_saved_search"

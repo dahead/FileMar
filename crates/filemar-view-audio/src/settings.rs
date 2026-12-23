@@ -1,12 +1,12 @@
-//! The audio view's rows on the settings pages: its section of the Special views page, with how loud the tracks
-//! play. There is one decoder on every system, so no choice of it is shown.
+//! The audio view's rows on the settings pages: its section of the Special views page, with what the
+//! tile of the track in the player shows of its sound and how loud the tracks play. There is one decoder on every system, so no choice of it is shown.
 
 use super::PREFS;
 use crate::model::VOLUMES;
 use filemar_audio::Volume;
 use filemar_core::view_sections::ViewSections;
 use filemar_i18n::{t, tf};
-use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_among};
+use filemar_view::settings_rows::{SettingsRows, SettingsSpec, choice_among, choice_of};
 
 /// The view's rows on the settings pages.
 pub(super) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: None };
@@ -15,6 +15,7 @@ pub(super) const SETTINGS: SettingsSpec = SettingsSpec { page, keys: None };
 fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     r.section(t(super::SPEC.modes[0].label));
     let p = PREFS.get(views);
+    choice_of(r, t("audio.picture"), t("audio.picture_help"), p.picture, |s, v| _ = PREFS.change(s, |p| p.picture = v));
     // The steps, and the stored loudness also where it is none of them (a file another version wrote), so the
     // row shows what is stored.
     let mut volumes = VOLUMES.to_vec();

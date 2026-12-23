@@ -1,6 +1,6 @@
 [package]
 name = "filemar-view-audio"
-description = "filemar's audio view: a folder's music as a wall of square tiles showing the tracks' covers, playing a clicked track through the program's one player with its waveform as the progress line; the player is the app's, reached through the views' host, tags and waveforms come from filemar-audio"
+description = "filemar's audio view: a folder's music as a wall of square tiles showing the tracks' covers, playing a clicked track through the program's one player with its spectrum or its waveform along the tile; the player is the app's, reached through the views' host, tags, waveforms and spectra come from filemar-audio"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

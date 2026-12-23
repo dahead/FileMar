@@ -9,14 +9,6 @@ Open work. The numbers stay fixed: finished points are removed, the others keep 
   Linux software against hardware (time per thumbnail over a folder of mixed videos), then on Windows. Only with the
   numbers is it decided whether it gets switched on.
 
-## 3. View for audio folders
-
-- **Spectrum:** decided on 2026-12-18: it gets built, as a second mode next to the waveform, with a switch between
-  the two.
-- **WMA and Opus:** confirmed on 2026-12-11: no second decoder as long as the formats are not missed in use. If they
-  are, a second decoder is added (on Windows Media Foundation's Source Reader in the platform crate), and the user
-  picks the decoder in the settings.
-
 ## 5. Custom commands as buttons on a user bar
 
 The custom commands (Tools → custom commands) appear as buttons on a bar of the user's own, which can be shown and

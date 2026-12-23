@@ -21,7 +21,7 @@ pub(crate) const DRAWN_ARTIST: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 0.72 };
 /// The room between a drawn tile's title and its artist.
 pub(crate) const DRAWN_GAP: f32 = 2.0;
 
-/// The height of the band along a tile's lower edge that holds the waveform, and the part of a low tile's height
+/// The height of the band along a tile's lower edge that holds the waveform or the spectrum, and the part of a low tile's height
 /// it takes at most.
 pub(crate) const WAVE_BAND: f32 = 40.0;
 pub(crate) const WAVE_BAND_MOST: f32 = 0.3;
@@ -32,6 +32,12 @@ pub(crate) const WAVE_BAR: f32 = 2.0;
 pub(crate) const WAVE_GAP: f32 = 1.0;
 /// The height of a bar of silence.
 pub(crate) const WAVE_LEAST: f32 = 1.5;
+/// A bar of the spectrum, the gap to the next one, and the height of the cap above it.
+pub(crate) const SPECTRUM_BAR: f32 = 3.0;
+pub(crate) const SPECTRUM_GAP: f32 = 1.0;
+pub(crate) const SPECTRUM_CAP: f32 = 1.0;
+/// The spectrum's bars; their caps are white.
+pub(crate) const SPECTRUM: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 0.8 };
 /// How dark the band is behind the waveform.
 pub(crate) const WAVE_SHADE: f32 = 0.78;
 /// How far above the band its shade begins to fade in where no text stands above it.

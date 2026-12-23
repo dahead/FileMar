@@ -205,6 +205,15 @@ msgstr "„{}“ kann nicht gelesen werden: {}"
 msgid "audio.no_device"
 msgstr "Kein Audiogerät gefunden: Musik kann nicht abgespielt werden"
 
+msgid "audio.picture"
+msgstr "In der spielenden Kachel"
+
+msgid "audio.picture_help"
+msgstr "Das Spektrum bewegt sich mit der Musik, die Wellenform zeigt das ganze Stück; ein Klick darauf springt in beiden an die Stelle"
+
+msgid "audio.spectrum"
+msgstr "Spektrum"
+
 msgid "audio.unsupported"
 msgstr "„{}“ kann nicht abgespielt werden: das Format wird nicht unterstützt"
 
@@ -213,6 +222,9 @@ msgstr "Lautstärke"
 
 msgid "audio.volume_help"
 msgstr "Wie laut ein angeklicktes Stück in seiner Kachel spielt"
+
+msgid "audio.waveform"
+msgstr "Wellenform"
 
 msgid "calendar.friday"
 msgstr "Fr"
@@ -816,6 +828,9 @@ msgstr "Verschieben nach …"
 
 msgid "cmd.music"
 msgstr "Musik"
+
+msgid "cmd.music_spectrum"
+msgstr "Spektrum in der Musikansicht"
 
 msgid "cmd.new_saved_search"
 msgstr "Neue gespeicherte Suche …"

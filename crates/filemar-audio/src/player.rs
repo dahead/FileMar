@@ -7,6 +7,7 @@
 //! asked for, so the thread never waits for a device that may be gone. A track that cannot be played is told as
 //! a [`Failure`], once.
 
+use crate::spectrum::{Sounding, Tap, Tapped};
 use crate::{AudioError, TrackPosition, Volume};
 use filemar_fs::path::LocalPath;
 use rodio::cpal::ErrorKind;
@@ -41,6 +42,8 @@ pub trait Audio: Sync {
     fn set_volume(&self, volume: Volume);
     /// What plays.
     fn state(&self) -> PlayerState;
+    /// What sounds just now; silence while nothing plays or the track is paused.
+    fn sounding(&self) -> Sounding;
     /// The track that could not be played since the last call, and why.
     fn take_failure(&self) -> Option<Failure>;
 }
@@ -145,6 +148,8 @@ struct Shared {
 /// The program's player. Made once; its thread starts with the first order and lives as long as the program.
 pub struct Player {
     shared: Arc<Mutex<Shared>>,
+    /// The last samples sent to the device.
+    tap: Arc<Tap>,
     thread: Mutex<Option<Sender<Msg>>>,
 }
 
@@ -157,7 +162,7 @@ impl Default for Player {
 impl Player {
     pub fn new() -> Player {
         let shared = Shared { state: PlayerState::Idle, failure: None, volume: Volume::FULL, issued: 0 };
-        Player { shared: Arc::new(Mutex::new(shared)), thread: Mutex::new(None) }
+        Player { shared: Arc::new(Mutex::new(shared)), tap: Arc::new(Tap::new()), thread: Mutex::new(None) }
     }
 
     /// Changes the shared state as `order` will and hands the order to the thread. Without a thread (it could
@@ -173,7 +178,7 @@ impl Player {
             Some(tx) => tx.clone(),
             None => {
                 let (tx, rx) = channel();
-                let worker = Worker::new(self.shared.clone(), tx.clone(), rx);
+                let worker = Worker::new(self.shared.clone(), self.tap.clone(), tx.clone(), rx);
                 let started = std::thread::Builder::new().name("audio-player".into()).spawn(move || worker.run());
                 if started.is_ok() {
                     *thread = Some(tx.clone());
@@ -246,6 +251,13 @@ impl Audio for Player {
         lock(&self.shared).state.clone()
     }
 
+    fn sounding(&self) -> Sounding {
+        match lock(&self.shared).state.active().map(NowPlaying::phase) {
+            Some(Phase::Playing) => self.tap.sounding(),
+            Some(Phase::Starting | Phase::Paused) | None => Sounding::SILENCE,
+        }
+    }
+
     fn take_failure(&self) -> Option<Failure> {
         lock(&self.shared).failure.take()
     }
@@ -296,14 +308,14 @@ impl Opened {
         Ok(Opened { decoder, length, at: from })
     }
 
-    /// Lets it sound on `sink` at `volume`, paused or playing.
-    fn play_on(self, sink: &MixerDeviceSink, volume: Volume, paused: bool) -> rodio::Player {
+    /// Lets it sound on `sink` at `volume`, paused or playing, its samples passing `tap`.
+    fn play_on(self, sink: &MixerDeviceSink, tap: &Arc<Tap>, volume: Volume, paused: bool) -> rodio::Player {
         let player = rodio::Player::connect_new(sink.mixer());
         player.set_volume(volume.gain());
         if paused {
             player.pause();
         }
-        player.append(self.decoder);
+        player.append(Tapped::new(self.decoder, tap.clone()));
         player
     }
 }
@@ -311,6 +323,7 @@ impl Opened {
 /// The player's thread: the session and the orders that change it.
 struct Worker {
     shared: Arc<Mutex<Shared>>,
+    tap: Arc<Tap>,
     /// The sending end of its own channel, for the devices' error callbacks.
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
@@ -323,9 +336,9 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(shared: Arc<Mutex<Shared>>, tx: Sender<Msg>, rx: Receiver<Msg>) -> Worker {
+    fn new(shared: Arc<Mutex<Shared>>, tap: Arc<Tap>, tx: Sender<Msg>, rx: Receiver<Msg>) -> Worker {
         let volume = lock(&shared).volume;
-        Worker { shared, tx, rx, session: None, volume, outputs: 0, done: 0 }
+        Worker { shared, tap, tx, rx, session: None, volume, outputs: 0, done: 0 }
     }
 
     /// Takes messages for as long as the program runs; while a track plays it also looks at it every [`TICK`].
@@ -388,7 +401,7 @@ impl Worker {
                 {
                     // The old player ends as it is dropped.
                     session.base = opened.at;
-                    session.player = opened.play_on(&session.sink, self.volume, session.paused);
+                    session.player = opened.play_on(&session.sink, &self.tap, self.volume, session.paused);
                 }
             }
             Order::Stop => self.session = None,
@@ -422,7 +435,8 @@ impl Worker {
             .map_err(device_error)?;
         sink.log_on_drop(false);
         let (length, base) = (opened.length, opened.at);
-        let player = opened.play_on(&sink, self.volume, paused);
+        self.tap.clear();
+        let player = opened.play_on(&sink, &self.tap, self.volume, paused);
         Ok(Session { track: track.clone(), length, paused, output, base, player, sink })
     }
 

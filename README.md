@@ -45,7 +45,7 @@
   or Terracotta, or simply the system's setting.
 - **Group by** – group a folder by type, size, a date or tag in details, list, tiles, icons, columns and the music and
   video views, with group heads that collapse their group or select all of it.
-- **Music and video** – a music view of cover tiles that plays a track with its waveform as the progress line, and a video
+- **Music and video** – a music view of cover tiles that shows the playing track's spectrum or waveform, and a video
   view that shows stills as the pointer moves over a video and plays it right in its tile.
 - **Servers** – SFTP, FTP and FTPS built in on both systems, plus SMB and WebDAV; passwords are never written to disk.
 - **Archives** – open ZIP and tar archives like folders, extract them (also 7z), and compress to ZIP or tar.

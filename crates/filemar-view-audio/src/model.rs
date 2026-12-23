@@ -1,6 +1,6 @@
 //! The audio view's model (mode `"Music"`): what a tile shows ([`Tile`]), the widths the tiles zoom through
-//! ([`TILE_SIZES`]), what the view keeps in its section of the settings ([`AudioPrefs`]), what a track is known
-//! by ([`TrackKey`]) and what was read of it ([`TrackInfo`]), a cover picture's identity ([`CoverId`]) and which
+//! ([`TILE_SIZES`]), what the view keeps in its section of the settings ([`AudioPrefs`], with what is shown of
+//! the playing track's sound, [`SoundPicture`]), what a track is known by ([`TrackKey`]) and what was read of it ([`TrackInfo`]), a cover picture's identity ([`CoverId`]) and which
 //! file of a folder is its cover ([`FolderCover`]), the hue of a tile without a picture ([`Hue`]), the loudness
 //! steps of the settings ([`VOLUMES`]) and a track's artist and length as text ([`facts_text`]).
 
@@ -9,6 +9,7 @@ use filemar_audio::tags::TrackTags;
 use filemar_fs::listing::FileType;
 use filemar_fs::path::LocalPath;
 use filemar_fs::tree::FileClass;
+use filemar_i18n::{Choice, tr_mark};
 use filemar_view::media_tiles::{TileSizes, TileWidth};
 use filemar_view::view_host::ThumbStamp;
 use serde::{Deserialize, Serialize};
@@ -137,6 +138,36 @@ impl VolumeWheel {
     }
 }
 
+/// What the tile of the track in the player shows of its sound.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum SoundPicture {
+    /// How loud the low to the high notes are just now, moving with the music.
+    #[default]
+    Spectrum,
+    /// The loudness over the track's whole length.
+    Waveform,
+}
+
+impl SoundPicture {
+    pub(crate) fn flipped(self) -> SoundPicture {
+        match self {
+            SoundPicture::Spectrum => SoundPicture::Waveform,
+            SoundPicture::Waveform => SoundPicture::Spectrum,
+        }
+    }
+}
+
+impl Choice for SoundPicture {
+    const ALL: &'static [SoundPicture] = &[SoundPicture::Spectrum, SoundPicture::Waveform];
+
+    fn label(self) -> &'static str {
+        match self {
+            SoundPicture::Spectrum => tr_mark!("audio.spectrum"),
+            SoundPicture::Waveform => tr_mark!("audio.waveform"),
+        }
+    }
+}
+
 /// The audio view's section of the settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -145,11 +176,13 @@ pub(crate) struct AudioPrefs {
     tile: TileWidth,
     /// How loud the tracks play.
     pub(crate) volume: Volume,
+    /// What the tile of the track in the player shows of its sound.
+    pub(crate) picture: SoundPicture,
 }
 
 impl Default for AudioPrefs {
     fn default() -> Self {
-        AudioPrefs { tile: TileWidth::points(200), volume: Volume::FULL }
+        AudioPrefs { tile: TileWidth::points(200), volume: Volume::FULL, picture: SoundPicture::default() }
     }
 }
 
