@@ -5,8 +5,9 @@
 //! ([`TagIndex::join`]).
 
 use super::item::ItemTags;
-use filemar_fs::path::{FileName, LocalPath, PathCase, PathKey};
+use filemar_fs::path::{FileName, ItemPath, LocalPath, PathCase, PathKey};
 use filemar_fs::tags::TagId;
+use filemar_fs::transfer::Move;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -137,16 +138,19 @@ impl TagIndex {
             .map(|(k, _)| k.clone())
     }
 
-    /// `from` (an item, or a folder with everything below it) was moved or renamed to `to`.
-    pub fn move_path(&mut self, from: &LocalPath, to: &LocalPath) {
-        let from_key = self.case.path_key(from);
-        let mut keys: Vec<PathKey> = self.children_of(&from_key).collect();
-        if self.items.contains_key(&from_key) {
-            keys.push(from_key.clone());
+    /// Items (folders with everything below them) were renamed or moved by `moves`, those of one folder at once
+    /// ([`Move::follow`]).
+    pub fn follow(&mut self, moves: &[Move<ItemPath>]) {
+        let mut keys: BTreeSet<PathKey> = BTreeSet::new();
+        for step in moves {
+            let from = self.case.path_key(&step.from.to_path_buf());
+            keys.extend(self.children_of(&from));
+            keys.insert(from);
         }
-        for key in keys {
-            let item = self.items.remove(&key).expect("key listed above");
-            if let Some(new) = item.path.rebased(from, to, self.case) {
+        // All leave their old paths before the first takes its new one, which may be another's old one.
+        let taken: Vec<Tagged> = keys.iter().filter_map(|key| self.items.remove(key)).collect();
+        for item in taken {
+            if let Some(new) = Move::follow(moves, &item.path, self.case) {
                 self.set(&new, &item.tags);
             }
         }

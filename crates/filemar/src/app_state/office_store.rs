@@ -71,9 +71,7 @@ impl OfficeStore {
 
     /// filemar moved or renamed items on this computer: the projects' files among them follow.
     pub(crate) fn follow_local(moves: &[Move<LocalPath>], cx: &mut App) {
-        let item = |path: &LocalPath| ItemPath::Local(path.clone());
-        let moves: Vec<_> = moves.iter().map(|m| Move { from: item(&m.from), to: item(&m.to) }).collect();
-        Self::follow(&moves, cx);
+        Self::follow(&Move::of_items(moves), cx);
     }
 
     /// filemar moved or renamed the items at these paths, on this computer or on servers. A path that is neither (one

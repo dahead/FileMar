@@ -90,14 +90,3 @@ not stay in the middle of the picture.
 - Known from measuring on 2026-12-23: the time a frame takes grows with the number of the image's pixels, almost all of
   it for the background, on one CPU core. At 4K three steps out take about 2.4 times as long as the standard size;
   the background was made about twice as fast that day, further out it is still too slow for 120 pictures a second.
-
-## 49. Bug: favorites, folder colors and tags follow the wrong item when a batch rename shifts or swaps names
-
-Found on 2026-12-22 by reading the code, not tried out yet. When several items of a folder are renamed at once so that
-one takes another's old name (1 to 2 and 2 to 3, or two names swapped), favorites, folder colors and the tag index can
-end up on the wrong item.
-
-- Known from the code: they apply the renames one after the other, although they happen at once, so an item that went
-  from 1 to 2 is taken on to 3.
-- The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
-  others can use it too.

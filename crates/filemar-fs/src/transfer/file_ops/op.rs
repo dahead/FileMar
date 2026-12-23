@@ -1,7 +1,6 @@
 //! What a file operation is asked to do, what it needs from its surroundings and what it did.
 
-use crate::path::ItemPath;
-use crate::path::PathCase;
+use crate::path::{ItemPath, LocalPath, PathCase, PathKey, Place};
 use crate::vfs::Files;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -168,21 +167,64 @@ pub struct Move<P> {
     pub to: P,
 }
 
+impl Move<LocalPath> {
+    /// `moves` of items on this computer as moves of items anywhere, for [`Move::follow`].
+    pub fn of_items(moves: &[Move<LocalPath>]) -> Vec<Move<ItemPath>> {
+        moves
+            .iter()
+            .map(|m| Move { from: ItemPath::Local(m.from.clone()), to: ItemPath::Local(m.to.clone()) })
+            .collect()
+    }
+}
+
+/// Something that names an item by its path and goes along when the item, or a folder it lies in, is renamed or moved.
+pub trait Follower: Sized {
+    /// What it is after the one move `step`; `None` when that moved neither its item nor a folder the item lies in.
+    fn after(&self, step: &Move<ItemPath>, case: PathCase) -> Option<Self>;
+}
+
+impl Follower for ItemPath {
+    /// Below a folder that went from this computer to a server or back, an item is not followed.
+    fn after(&self, Move { from, to }: &Move<ItemPath>, case: PathCase) -> Option<Self> {
+        if self.same(from, case) { Some(to.clone()) } else { self.rebased(from, to, case) }
+    }
+}
+
+impl Follower for Place {
+    fn after(&self, Move { from, to }: &Move<ItemPath>, case: PathCase) -> Option<Self> {
+        self.rebased(from, to, case)
+    }
+}
+
+impl Follower for LocalPath {
+    /// An item that went to a server has no path on this computer any more, so it is not followed there.
+    fn after(&self, step: &Move<ItemPath>, case: PathCase) -> Option<Self> {
+        match (&step.from, &step.to) {
+            (ItemPath::Local(from), ItemPath::Local(to)) => self.rebased(from, to, case),
+            (ItemPath::Local(_) | ItemPath::Remote(_), _) => None,
+        }
+    }
+}
+
+impl Follower for PathKey {
+    fn after(&self, step: &Move<ItemPath>, case: PathCase) -> Option<Self> {
+        let (from, to) = (step.from.to_path_buf(), step.to.to_path_buf());
+        case.rebase(self.as_path(), &from, &to).map(|path| case.path_key(&path))
+    }
+}
+
 impl Move<ItemPath> {
-    /// Where the item at `path` is after `moves` were made, in that order; `None` when none of them moved it or a
-    /// folder it lies in.
+    /// What `item` is after `moves` were made, in that order; `None` when none of them moved it or a folder it lies
+    /// in.
     ///
     /// Renames of several items of one folder happen at once (`1` to `2` and `2` to `3`, or two names swapped), so an
-    /// item takes at most one of the moves out of each folder. Below a folder that went from this computer to a server
-    /// or back, an item is not followed.
-    pub fn follow(moves: &[Move<ItemPath>], path: &ItemPath, case: PathCase) -> Option<ItemPath> {
-        let mut now: Option<ItemPath> = None;
+    /// item takes at most one of the moves out of each folder.
+    pub fn follow<T: Follower>(moves: &[Move<ItemPath>], item: &T, case: PathCase) -> Option<T> {
+        let mut now: Option<T> = None;
         let mut left: Vec<Option<ItemPath>> = Vec::new();
-        for Move { from, to } in moves {
-            let at = now.as_ref().unwrap_or(path);
-            let next = if at.same(from, case) { Some(to.clone()) } else { at.rebased(from, to, case) };
-            let Some(next) = next else { continue };
-            let folder = from.parent();
+        for step in moves {
+            let Some(next) = now.as_ref().unwrap_or(item).after(step, case) else { continue };
+            let folder = step.from.parent();
             if !left.contains(&folder) {
                 now = Some(next);
                 left.push(folder);

@@ -5,6 +5,7 @@
 use super::sidebar::move_entry;
 use filemar_fs::listing::ItemKind;
 use filemar_fs::path::{ItemPath, PathCase, Place};
+use filemar_fs::transfer::{Follower, Move};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -49,13 +50,13 @@ impl FavoriteTarget {
             },
         }
     }
+}
 
-    /// Where the target is after the item `from` was renamed or moved to `to`; `None` when it is neither `from` nor
-    /// below it.
-    fn rebased(&self, from: &ItemPath, to: &ItemPath, case: PathCase) -> Option<FavoriteTarget> {
+impl Follower for FavoriteTarget {
+    fn after(&self, step: &Move<ItemPath>, case: PathCase) -> Option<Self> {
         match self {
-            FavoriteTarget::Folder(place) => place.rebased(from, to, case).map(FavoriteTarget::Folder),
-            FavoriteTarget::File(path) => path.rebased(from, to, case).map(FavoriteTarget::File),
+            FavoriteTarget::Folder(place) => place.after(step, case).map(FavoriteTarget::Folder),
+            FavoriteTarget::File(path) => path.after(step, case).map(FavoriteTarget::File),
         }
     }
 }
@@ -286,12 +287,12 @@ impl FavoriteList {
         move_entry(&mut self.entries, from, to)
     }
 
-    /// The item `from` was renamed or moved to `to`: the favorites at or below it (and the hidden ones) follow it.
-    /// Returns whether any changed.
-    pub fn follow_move(&mut self, from: &ItemPath, to: &ItemPath, case: PathCase) -> bool {
+    /// Items were renamed or moved by `moves`, those of one folder at once ([`Move::follow`]): the favorites at or
+    /// below them (and the hidden ones) follow. Returns whether any changed.
+    pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
         let mut changed = false;
         for target in self.entries.iter_mut().map(|f| &mut f.target).chain(&mut self.hidden) {
-            if let Some(new) = target.rebased(from, to, case) {
+            if let Some(new) = Move::follow(moves, target, case) {
                 *target = new;
                 changed = true;
             }

@@ -1,6 +1,7 @@
 //! Folder colors: a color per folder path, inherited by all subfolders. Tabs show the inherited color.
 
-use filemar_fs::path::{PathCase, PathKey};
+use filemar_fs::path::{ItemPath, PathCase, PathKey};
+use filemar_fs::transfer::Move;
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -203,7 +204,19 @@ impl FolderColors {
         self.version += 1;
     }
 
-    /// A folder was renamed or moved: its color and the colors of its subfolders move along.
+    /// Folders were renamed or moved by `moves`, those of one folder at once ([`Move::follow`]): their colors and the
+    /// colors of their subfolders move along.
+    pub fn follow(&mut self, moves: &[Move<ItemPath>]) {
+        let moved: Vec<(PathKey, PathKey)> =
+            self.colors.keys().filter_map(|k| Some((k.clone(), Move::follow(moves, k, self.case)?))).collect();
+        // All leave their old paths before the first takes its new one, which may be another's old one.
+        let taken: Vec<(PathKey, Rgb)> =
+            moved.into_iter().filter_map(|(old, new)| Some((new, self.colors.remove(&old)?))).collect();
+        self.colors.extend(taken);
+        self.version += 1;
+    }
+
+    /// One folder was renamed or moved: its color and the colors of its subfolders move along.
     pub fn move_path(&mut self, from: &Path, to: &Path) {
         let moved: Vec<(PathKey, std::path::PathBuf)> =
             self.colors.keys().filter_map(|k| Some((k.clone(), self.case.rebase(k.as_path(), from, to)?))).collect();

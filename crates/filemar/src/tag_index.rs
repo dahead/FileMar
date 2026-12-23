@@ -8,9 +8,10 @@ use crate::app_state::notices::{StoreNotice, StoreNotices};
 use filemar_core::store;
 use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_core::tags::{ItemTags, TagIndex};
-use filemar_fs::path::{FileName, LocalPath, PathCase};
+use filemar_fs::path::{FileName, ItemPath, LocalPath, PathCase};
 use filemar_fs::stamp::FileStamp;
 use filemar_fs::tags::TagId;
+use filemar_fs::transfer::Move;
 use futures::channel::oneshot;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
@@ -27,8 +28,8 @@ pub(crate) enum Msg {
     SyncFolder(LocalPath, Vec<(FileName, ItemTags)>),
     /// An item's tags (empty: none any more).
     Set(LocalPath, ItemTags),
-    /// An item or folder was moved or renamed.
-    Move(LocalPath, LocalPath),
+    /// Items or folders were moved or renamed, those of one folder at once.
+    Moved(Vec<Move<ItemPath>>),
     /// An item or folder is gone.
     Remove(LocalPath),
     /// The items carrying the tag, sent back on the channel.
@@ -178,7 +179,7 @@ fn handle(index: &mut TagIndex, disk: &mut OnDisk, msg: Msg) {
         Msg::Set(path, tags) => {
             index.set(&path, &tags);
         }
-        Msg::Move(from, to) => index.move_path(&from, &to),
+        Msg::Moved(moves) => index.follow(&moves),
         Msg::Remove(path) => index.remove(&path),
         Msg::Clear => index.clear(),
         Msg::With(tag, reply) => {

@@ -24,7 +24,7 @@ use crate::tabs::{TabId, TabScope};
 use crate::window_list::GroupCmd;
 use filemar_core::navigation::HistoryStep;
 use filemar_core::session::GroupId;
-use filemar_fs::path::{ItemPath, LocalPath, Place};
+use filemar_fs::path::{ItemPath, Place};
 use filemar_fs::transfer::{JobId, Move};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{App, Context, Entity, Window};
@@ -92,15 +92,11 @@ impl Workspace {
 
     /// The tabs showing a renamed or moved folder  or one below it show it under its new path, a tab
     /// not shown yet reads it there, and Back / Forward follow it.
-    pub(super) fn lists_follow(&mut self, moved: &[Move<LocalPath>], wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    pub(super) fn lists_follow(&mut self, moves: &[Move<ItemPath>], wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let case = filemar_platform::current().path_case();
-        let moved_items: Vec<(ItemPath, ItemPath)> =
-            moved.iter().map(|m| (ItemPath::Local(m.from.clone()), ItemPath::Local(m.to.clone()))).collect();
         for tab in self.tabs.strip_mut().tabs_mut() {
-            for (from, to) in &moved_items {
-                tab.history_mut().moved(from, to, case);
-            }
-            let moved_to = moved_items.iter().find_map(|(from, to)| tab.place().rebased(from, to, case));
+            tab.history_mut().follow(moves, case);
+            let moved_to = Move::follow(moves, tab.place(), case);
             if tab.content().list().is_none()
                 && tab.kind().shows_place()
                 && let Some(new) = moved_to
@@ -113,10 +109,7 @@ impl Workspace {
             self.tabs.strip().tabs().iter().filter_map(|t| t.content().pane().cloned()).collect();
         for pane in panes {
             let shown = pane.read(wcx.cx).list().read(wcx.cx).place();
-            let Some(new) = shown.and_then(|p| moved_items.iter().find_map(|(from, to)| p.rebased(from, to, case)))
-            else {
-                continue;
-            };
+            let Some(new) = shown.and_then(|p| Move::follow(moves, p, case)) else { continue };
             pane.update(wcx.cx, |p, cx| p.show_folder(new, cx));
         }
     }

@@ -217,12 +217,10 @@ impl Transfers {
 
     /// Folder colors, favorites, tags and the window's tabs follow renamed items.
     pub(super) fn renames_follow(renamed: Vec<Move<LocalPath>>, wcx: &mut WinCx<'_, '_>) {
-        settings_follow(&renamed, wcx.cx);
-        let index = TagIndexService::get(wcx.cx);
-        for m in &renamed {
-            index.send(crate::tag_index::Msg::Move(m.from.clone(), m.to.clone()));
-        }
-        wcx.later(workspace::at, move |w, wcx| w.lists_follow(&renamed, wcx));
+        let moves = Move::of_items(&renamed);
+        settings_follow(&moves, wcx.cx);
+        TagIndexService::get(wcx.cx).send(crate::tag_index::Msg::Moved(moves.clone()));
+        wcx.later(workspace::at, move |w, wcx| w.lists_follow(&moves, wcx));
     }
 
     /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors,
@@ -273,19 +271,14 @@ impl Root {
 }
 
 /// Folder colors and favorites at or below the renamed or moved items follow them.
-pub(super) fn settings_follow(moved: &[Move<LocalPath>], cx: &mut App) {
+fn settings_follow(moves: &[Move<ItemPath>], cx: &mut App) {
     let case = filemar_platform::current().path_case();
     SettingsStore::change_if(cx, |settings| {
         let colored = !settings.list.folder_colors.is_empty();
-        let mut changed = colored;
-        for m in moved {
-            if colored {
-                settings.list.folder_colors.move_path(m.from.as_path(), m.to.as_path());
-            }
-            let (from, to) = (ItemPath::Local(m.from.clone()), ItemPath::Local(m.to.clone()));
-            changed |= settings.navigation.favorites.follow_move(&from, &to, case);
+        if colored {
+            settings.list.folder_colors.follow(moves);
         }
-        changed
+        settings.navigation.favorites.follow(moves, case) || colored
     });
 }
 
@@ -297,6 +290,7 @@ super::part::part_at!(
 /// The item at `from` is at `to` now: the tag index follows (it keeps only items on this computer).
 fn tags_follow(from: &Path, to: &Path, cx: &App) {
     if let (Some(from), Some(to)) = (crate::archive::local_path(from), crate::archive::local_path(to)) {
-        TagIndexService::get(cx).send(crate::tag_index::Msg::Move(from, to));
+        let step = Move { from: ItemPath::Local(from), to: ItemPath::Local(to) };
+        TagIndexService::get(cx).send(crate::tag_index::Msg::Moved(vec![step]));
     }
 }

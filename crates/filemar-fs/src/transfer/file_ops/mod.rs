@@ -39,7 +39,9 @@ pub use conflict::{
 };
 pub use engine::move_as;
 pub use links::{LinkName, NewLink, links_job};
-pub use op::{Move, OpContext, OpError, OpKind, OpOutcome, OpRequest, Removal, TransferMode, Trash, into_itself};
+pub use op::{
+    Follower, Move, OpContext, OpError, OpKind, OpOutcome, OpRequest, Removal, TransferMode, Trash, into_itself,
+};
 pub use progress::{Phase, Progress, ProgressSnapshot};
 pub use run::run;
 pub use totals::Totals;

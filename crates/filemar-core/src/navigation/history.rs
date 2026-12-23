@@ -2,6 +2,7 @@
 //! typed into the search box), the recent folders and the recently opened files.
 
 use filemar_fs::path::{ItemPath, PathCase, Place};
+use filemar_fs::transfer::{Follower, Move};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::VecDeque;
 use std::fmt::Display;
@@ -64,13 +65,14 @@ impl HistoryStep {
             (HistoryStep::Place(_), HistoryStep::Search(_)) | (HistoryStep::Search(_), HistoryStep::Place(_)) => false,
         }
     }
+}
 
-    /// The step after the item `from` was renamed or moved to `to`, when it names it or a folder below it.
-    fn rebased(&self, from: &ItemPath, to: &ItemPath, case: PathCase) -> Option<HistoryStep> {
+impl Follower for HistoryStep {
+    fn after(&self, step: &Move<ItemPath>, case: PathCase) -> Option<Self> {
         match self {
-            HistoryStep::Place(place) => place.rebased(from, to, case).map(HistoryStep::Place),
+            HistoryStep::Place(place) => place.after(step, case).map(HistoryStep::Place),
             HistoryStep::Search(search) => {
-                let folder = search.folder.rebased(from, to, case)?;
+                let folder = search.folder.after(step, case)?;
                 Some(HistoryStep::Search(SearchStep { folder, ..search.clone() }))
             }
         }
@@ -137,10 +139,11 @@ impl History {
         steps.iter().rev()
     }
 
-    /// The item `from` was renamed or moved to `to`: the entries naming it or a folder below it follow.
-    pub fn moved(&mut self, from: &ItemPath, to: &ItemPath, case: PathCase) {
+    /// Items were renamed or moved by `moves`, those of one folder at once ([`Move::follow`]): the entries naming them
+    /// or a folder below them follow.
+    pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) {
         for entry in self.back.iter_mut().chain(&mut self.forward) {
-            if let Some(new) = entry.rebased(from, to, case) {
+            if let Some(new) = Move::follow(moves, entry, case) {
                 *entry = new;
             }
         }

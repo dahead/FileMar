@@ -110,12 +110,11 @@ impl Env<'_> {
         let reversed: Vec<Rename> = renames.iter().rev().map(Rename::reversed).collect();
         let result = filemar_fs::rename::execute(folder, &reversed, self.case);
         self.errors.extend(result.errors);
+        let reverted = UndoEntry::Rename { folder: folder.clone(), renames: result.done };
         if let Some(colors) = self.colors.as_deref_mut() {
-            for Rename { old, new } in &result.done {
-                colors.move_path(&folder.join(old), &folder.join(new));
-            }
+            colors.follow(&Move::of_items(&reverted.renamed()));
         }
-        UndoEntry::Rename { folder: folder.clone(), renames: result.done }
+        reverted
     }
 
     fn moves(&mut self, moves: &[Move<LocalPath>]) -> UndoEntry {
