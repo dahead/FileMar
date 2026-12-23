@@ -436,8 +436,7 @@ impl OfficeView {
                 lying.map(|_| Use::FetchBack).or_else(|| self.approach(furnishing))
             }
             Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse => {
-                let is_there =
-                    self.viewer.stand() == Stand::Near(Furnishing::Monitor) && self.computer.power() == Power::On;
+                let is_there = self.viewer.stand().is_at_computer() && self.computer.power() == Power::On;
                 (!is_there).then_some(Use::Computer)
             }
             Furnishing::Tower => Some(Use::Tower),

@@ -14,7 +14,7 @@ use crate::model::{Daylight, DeskPaper, Furnishing};
 use crate::papers::Papers;
 use crate::viewer::Stand;
 use gpui::space::glam::Vec3;
-use gpui::space::{Body, Object, Ray, Sheet, Space, Vertex};
+use gpui::space::{Body, Object, Ray, Sheet, SheetId, Space, Vertex};
 use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::f32::consts::TAU;
@@ -149,6 +149,7 @@ struct Furnished {
     /// The revisions of the papers in it.
     papers: Vec<u64>,
     power: Power,
+    screen: SheetId,
     desk: DeskLook,
     space: Arc<Space>,
     /// What each of the space's objects belongs to.
@@ -189,12 +190,14 @@ impl Room {
         }
         let revisions: Vec<u64> = papers.iter().map(|papers| papers.revision).collect();
         let is_same = |furnished: &&Furnished| {
-            furnished.papers == revisions && furnished.power == power && furnished.desk == desk
+            let is_same_screen = furnished.power == power && furnished.screen == screen.id();
+            furnished.papers == revisions && is_same_screen && furnished.desk == desk
         };
         if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
         }
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
+        let screen_id = screen.id();
         let furnishings = Models::shipped().furnishings(&desk, lamps, power);
         let screen =
             (screen::object(screen, desk.placement(Furnishing::Monitor)), Thing::Standing(Furnishing::Monitor));
@@ -204,7 +207,8 @@ impl Room {
         let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(furnishings).chain(lying).unzip();
         let lighting = light::lighting(daylight, lamps, desk.placement(Furnishing::DeskLamp));
         let space = Arc::new(Space::new(objects, lighting));
-        self.furnished = Some(Furnished { papers: revisions, power, desk, space: space.clone(), things });
+        self.furnished =
+            Some(Furnished { papers: revisions, power, screen: screen_id, desk, space: space.clone(), things });
         space
     }
 

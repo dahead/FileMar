@@ -6,7 +6,7 @@ use crate::OfficeView;
 use crate::board::{HandPlace, Pinned, ToOpen};
 use crate::changes::look_again;
 use crate::clockwork;
-use crate::computer::{ScreenUse, Wish};
+use crate::computer::{Extent, ScreenUse, Wish};
 use crate::current::{badge, current};
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
@@ -14,7 +14,7 @@ use crate::documents::Onlooker;
 use crate::editor::{Editor, Writing};
 use crate::model::{Board, Daylight, DeskPaper, Furnishing};
 use crate::scout;
-use crate::viewer::{Gait, Progress, Stand};
+use crate::viewer::{Gait, Hand, Progress, Stand};
 use crate::wall_calendar::Surroundings;
 use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
@@ -51,13 +51,11 @@ impl ViewPaint for OfficeView {
         self.use_computer(vcx, window, cx);
         let now = anim::now();
         if let Some(turn) = self.pointer.turn(now)
-            && self.viewer.is_settled()
-            // With the glasses on, the edges show the rest of the board.
-            && self.viewer.stand() != Stand::Reading
             && self.editor.is_none()
             && !self.documents.is_held()
         {
-            self.viewer.turn(turn);
+            let hand = if cx.has_active_drag() { Hand::Files } else { Hand::Free };
+            self.viewer.turn_at_edge(turn, hand);
         }
         if self.viewer.stand() != Stand::Desk {
             self.documents.put_back();
@@ -106,14 +104,18 @@ impl ViewPaint for OfficeView {
         }
         let pad = self.pad.lay(badge(cx), scale);
         let papers = [calendar, pinboard, documents, pad];
-        let screen = self.computer.screen();
+        let extent = match self.viewer.stand() {
+            Stand::Screen => Extent::Full(area.size()),
+            _ => Extent::InRoom,
+        };
+        let screen = self.computer.screen(extent);
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
         let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk);
         let brightness = self.room.brightness(daylight);
-        let on_screen = self.computer.element(screen_use, suggestions, brightness, self.motion, cx);
+        let on_screen = self.computer.element(screen_use, extent, suggestions, brightness, self.motion, cx);
         let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);
         let is_close = self.viewer.stand() == Stand::Near(Furnishing::Timer) && !is_placing;
         let reach = if is_close { Reach::Close } else { Reach::Far };
@@ -188,8 +190,15 @@ impl OfficeView {
     fn use_computer(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut App) {
         for wish in self.computer.take_wishes(cx) {
             match wish {
-                Wish::Approach if self.viewer.stand() == Stand::Near(Furnishing::Monitor) => {}
+                Wish::Approach if self.viewer.stand().is_at_computer() => {}
                 Wish::Approach => self.viewer.go(Stand::Near(Furnishing::Monitor)),
+                Wish::SwitchExtent if self.viewer.stand() == Stand::Screen => {
+                    self.viewer.go(Stand::Near(Furnishing::Monitor));
+                }
+                Wish::SwitchExtent => self.viewer.go(Stand::Screen),
+                Wish::Leave if self.viewer.stand() == Stand::Screen => {
+                    self.viewer.go(Stand::Near(Furnishing::Monitor));
+                }
                 Wish::Leave => {
                     window.focus(vcx.core.focus(), cx);
                     self.viewer.go(Stand::Overview);
@@ -197,6 +206,9 @@ impl OfficeView {
                 Wish::SwitchOff => {
                     self.take_keys_back(vcx, window, cx);
                     self.computer.switch_off();
+                    if self.viewer.stand() == Stand::Screen {
+                        self.viewer.go(Stand::Near(Furnishing::Monitor));
+                    }
                 }
                 Wish::Sleep => {
                     self.take_keys_back(vcx, window, cx);
@@ -215,7 +227,10 @@ impl OfficeView {
             self.computer.show(visit, vcx.host(), window, cx);
         }
         if let Some(visit) = self.to_visit.take() {
-            self.viewer.go(Stand::Near(Furnishing::Monitor));
+            // Before the full screen the user sees all of it already.
+            if self.viewer.stand() != Stand::Screen {
+                self.viewer.go(Stand::Near(Furnishing::Monitor));
+            }
             self.computer.visit(visit, vcx.host(), window, cx);
         }
         let project = current(cx).project();

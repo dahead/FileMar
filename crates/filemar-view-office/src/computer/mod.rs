@@ -1,7 +1,8 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with all [`projects`], the [`files`]
 //! of the current one, and what filemar [suggests](suggestions); else a [screen saver](saver) until the mouse moves over the monitor. When the timer
-//! has waited for long, it shows a [`question`]. Its pages have a dark [`look`] while the room is dark. What the user asks for
-//! on the screen and what is not up to the computer reaches the view as a [`Wish`].
+//! has waited for long, it shows a [`question`]. Its pages have a dark [`look`] while the room is dark, and more room while
+//! the screen fills the picture ([`Extent`]). What the user asks for on the screen and what is not up to the computer
+//! reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
@@ -27,8 +28,29 @@ use gpui::{
 use look::Look;
 use std::time::Duration;
 
-/// The size the screen is laid out in, in pixels.
+/// The size the screen is laid out in while it is one thing of the room among others, in pixels.
 const SIZE: V2 = v2(800.0, 457.0);
+
+/// How much of the picture the screen takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Extent {
+    /// It is seen with the room around it.
+    #[default]
+    InRoom,
+    /// It fills a picture of this size.
+    Full(V2),
+}
+
+impl Extent {
+    /// The size the screen is laid out in. One that fills the picture has as many pixels as are seen of it, so that it
+    /// is sharp and shows more, but never fewer than usual.
+    fn size(self) -> V2 {
+        match self {
+            Extent::InRoom => SIZE,
+            Extent::Full(picture) => SIZE * (picture.x / SIZE.x).min(picture.y / SIZE.y).max(1.0),
+        }
+    }
+}
 
 const DARK: Rgba = hex(0x14171C);
 const PALE: Rgba = hex(0x8A93A0);
@@ -58,7 +80,10 @@ pub(crate) enum Visit {
 pub(crate) enum Wish {
     /// They clicked the screen from afar.
     Approach,
+    /// One step back: from the full screen to the monitor, from there to the overview.
     Leave,
+    /// The screen shall fill the picture, or no longer.
+    SwitchExtent,
     SwitchOff,
     /// Nobody has used it for a while: the screen saver.
     Sleep,
@@ -92,7 +117,7 @@ pub(crate) enum ScreenUse {
 
 #[derive(Default)]
 pub(crate) struct Computer {
-    /// Made with the first frame.
+    /// Made with the first frame, and anew for another size.
     screen: Option<Sheet>,
     activity: Activity,
 }
@@ -136,9 +161,14 @@ impl Computer {
         }
     }
 
-    /// The sheet on its screen.
-    pub(crate) fn screen(&mut self) -> Sheet {
-        *self.screen.get_or_insert_with(|| Sheet::new(size(px(SIZE.x), px(SIZE.y))).expect("the screen has an area"))
+    /// The sheet on its screen, which takes up `extent`.
+    pub(crate) fn screen(&mut self, extent: Extent) -> Sheet {
+        let wanted = extent.size();
+        let wanted = size(px(wanted.x), px(wanted.y));
+        match self.screen {
+            Some(screen) if screen.size() == wanted => screen,
+            Some(_) | None => *self.screen.insert(Sheet::new(wanted).expect("the screen has an area")),
+        }
     }
 
     /// Shows what the user comes for, switched on if it is off, and takes the keys.
@@ -200,6 +230,7 @@ impl Computer {
     pub(crate) fn element(
         &self,
         screen_use: ScreenUse,
+        extent: Extent,
         suggestions: usize,
         brightness: Brightness,
         motion: Motion,
@@ -211,6 +242,9 @@ impl Computer {
                 // Asked with every frame: a look first, so that nothing counts as changed.
                 if desktop.read(cx).look() != look {
                     desktop.update(cx, |desktop, cx| desktop.set_look(look, cx));
+                }
+                if desktop.read(cx).extent() != extent {
+                    desktop.update(cx, |desktop, cx| desktop.set_extent(extent, cx));
                 }
                 desktop.clone().into_any_element()
             }

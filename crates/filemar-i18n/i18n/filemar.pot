@@ -3054,7 +3054,13 @@ msgstr ""
 msgid "office.pc_found"
 msgstr ""
 
+msgid "office.pc_full_screen"
+msgstr ""
+
 msgid "office.pc_is_clipped"
+msgstr ""
+
+msgid "office.pc_leave_full_screen"
 msgstr ""
 
 msgid "office.pc_make"

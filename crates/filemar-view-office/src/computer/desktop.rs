@@ -1,19 +1,19 @@
 //! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files or the
-//! suggestions, above it what the user works on, and below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
+//! suggestions, above it what the user works on, and below it the bar to change between them, to let the screen fill the picture (also Alt+Enter) and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
 use super::look::Look;
 use super::projects::Projects;
 use super::suggestions::Suggestions;
-use super::{DARK, LIGHT, Visit, Wish};
+use super::{DARK, Extent, LIGHT, Visit, Wish};
 use crate::clockwork;
 use crate::current::badge;
 use crate::editor::parts::{Symbol, button_over};
 use crate::input::history_key;
 use crate::model::{Project, ProjectId};
 use crate::scout;
-use filemar_core::keys::{Key, KeyboardShortcut};
-use filemar_i18n::{t, tf};
+use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_i18n::{t, tf, tr_mark};
 use filemar_ui_base::color::{RgbaExt as _, hex_alpha};
 use filemar_ui_base::keys::Pressed as _;
 use filemar_view::view_host::ViewHost;
@@ -58,6 +58,7 @@ pub(super) struct Desktop {
     focus: FocusHandle,
     page: Page,
     look: Look,
+    extent: Extent,
     projects: Entity<Projects>,
     files: Entity<Files>,
     suggestions: Entity<Suggestions>,
@@ -100,6 +101,7 @@ impl Desktop {
             focus,
             page: Page::Files,
             look: Look::Light,
+            extent: Extent::default(),
             projects,
             files,
             suggestions,
@@ -138,6 +140,15 @@ impl Desktop {
         cx.notify();
     }
 
+    pub(super) fn extent(&self) -> Extent {
+        self.extent
+    }
+
+    pub(super) fn set_extent(&mut self, extent: Extent, cx: &mut Context<Self>) {
+        self.extent = extent;
+        cx.notify();
+    }
+
     pub(super) fn has_keys(&self, window: &Window, cx: &App) -> bool {
         self.focus.contains_focused(window, cx)
     }
@@ -173,6 +184,13 @@ impl Desktop {
         let used = match shortcut {
             Some(KeyboardShortcut { key: Key::Enter, .. }) if clockwork::timer(cx).asks() => {
                 clockwork::work_on(cx);
+                true
+            }
+            Some(KeyboardShortcut {
+                key: Key::Enter,
+                modifiers: Modifiers { ctrl: false, alt: true, shift: false },
+            }) => {
+                self.ask(Wish::SwitchExtent, window);
                 true
             }
             Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => {
@@ -223,6 +241,16 @@ impl Desktop {
             let ground = hex_alpha(0xFFFFFF, if self.page == page { 0.2 } else { 0.0 });
             button_over(("page", index), HOVER, show).px(px(14.0)).h(px(28.0)).bg(ground).child(page.label(suggestions))
         });
+        let extent = cx.listener(|this: &mut Self, _, window, cx| {
+            // The click is not one that leads closer.
+            cx.stop_propagation();
+            this.ask(Wish::SwitchExtent, window);
+        });
+        let extent_label = t(match self.extent {
+            Extent::InRoom => tr_mark!("office.pc_full_screen"),
+            Extent::Full(_) => tr_mark!("office.pc_leave_full_screen"),
+        });
+        let extent = button_over("extent", HOVER, extent).px(px(14.0)).h(px(28.0)).child(extent_label);
         let off = cx.listener(|this: &mut Self, _, window, cx| {
             // The click is not one that leads closer.
             cx.stop_propagation();
@@ -239,6 +267,7 @@ impl Desktop {
             .text_color(LIGHT)
             .children(pages)
             .child(div().flex_1())
+            .child(extent)
             .child(off)
     }
 }

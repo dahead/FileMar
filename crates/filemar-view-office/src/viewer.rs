@@ -65,6 +65,8 @@ pub(crate) enum Stand {
     Desk,
     /// Close to one of the furnishings; before the monitor with the calendar still in view beside it.
     Near(Furnishing),
+    /// So close to the monitor that its screen fills the picture.
+    Screen,
     /// Looking under the desk.
     UnderDesk,
     /// Turned to the window.
@@ -78,6 +80,8 @@ impl Stand {
     fn turned(self, turn: Turn) -> Option<Stand> {
         use Stand::*;
         match (self, turn) {
+            (Screen, Turn::Down) => Some(Desk),
+            (Screen, Turn::Left | Turn::Right | Turn::Up) => Some(Near(Furnishing::Monitor)),
             (Near(Furnishing::Monitor), Turn::Left) => Some(Window),
             (Near(Furnishing::Monitor), Turn::Right | Turn::Up) => Some(Overview),
             (Near(Furnishing::WallCalendar), Turn::Left) => Some(Window),
@@ -98,6 +102,28 @@ impl Stand {
             (Overview | Window | Door, Turn::Up) | (UnderDesk, Turn::Down) => None,
             (Window, Turn::Left) | (Door, Turn::Right) => None,
         }
+    }
+
+    /// Whether the pointer at the picture's edge turns the viewer away, while they drag files or not.
+    fn turns_at_edges(self, hand: Hand) -> bool {
+        match self {
+            // With the glasses on, the edges show the rest of the board.
+            Stand::Reading => false,
+            // What is at the edges of the screen is used, but files are taken from it to the desk.
+            Stand::Screen => hand == Hand::Files,
+            Stand::Overview | Stand::Pinboard | Stand::Desk | Stand::Near(_) => true,
+            Stand::UnderDesk | Stand::Window | Stand::Door => true,
+        }
+    }
+
+    /// Whether one uses the computer from here.
+    pub(crate) fn is_at_computer(self) -> bool {
+        matches!(self, Stand::Near(Furnishing::Monitor) | Stand::Screen)
+    }
+
+    /// Whether the wheel leads on from here: before the full screen it would only blur it.
+    fn lets_walk(self) -> bool {
+        self != Stand::Screen
     }
 
     /// Where the eyes are and look, for a picture `aspect` times as wide as high and the head turned to `head`
@@ -156,6 +182,12 @@ impl Stand {
                 let eye = screen_middle(monitor) + front * away + Vec3::Y * 0.09;
                 Pose { eye, target: eye + Vec3::new(turned.sin() * FAR, up, -turned.cos() * FAR) }
             }
+            Stand::Screen => {
+                let away = (SCREEN_SIZE.x / across).max(SCREEN_SIZE.y / seen);
+                let monitor = placement(Furnishing::Monitor, arrangement);
+                let target = screen_middle(monitor);
+                Pose { eye: target + screen_front(monitor) * away, target }
+            }
             Stand::Desk => {
                 /// The middle of the papers, how much of the desk is seen (across and up in the picture), and how
                 /// far (radians) one looks down on it.
@@ -194,6 +226,14 @@ impl Stand {
             Stand::Door => pose([0.55, 1.36, 2.2], [1.75 + head.x * 0.3, 1.2 - head.y * 0.15, 0.0]),
         }
     }
+}
+
+/// What the user has in their hand while the pointer moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Hand {
+    Free,
+    /// Files they drag.
+    Files,
 }
 
 /// A part of the wall to look at from straight before it.
@@ -387,6 +427,13 @@ impl Viewer {
         next.is_some()
     }
 
+    /// The pointer rests at the edge towards `turn` with this in the `hand`: turns there if that is meant.
+    pub(crate) fn turn_at_edge(&mut self, turn: Turn, hand: Hand) {
+        if self.is_settled() && self.stand.turns_at_edges(hand) {
+            self.turn(turn);
+        }
+    }
+
     /// Whether they stand at their place, neither walked on nor turned away.
     pub(crate) fn is_settled(&self) -> bool {
         self.walked == Vec3::ZERO && self.look == Look::default()
@@ -403,7 +450,7 @@ impl Viewer {
 
     /// Walks `notches` of the wheel along `towards`, or back, as far as the room allows.
     pub(crate) fn walk(&mut self, towards: Vec3, notches: f32, aspect: f32, gait: Gait) {
-        let Some(towards) = towards.try_normalize() else { return };
+        let Some(towards) = towards.try_normalize().filter(|_| self.stand.lets_walk()) else { return };
         let from = self.goal(aspect, gait).eye;
         let mut length = notches.clamp(-MOST_NOTCHES, MOST_NOTCHES) * STRIDE * (from.z + STRIDE_FROM);
         let (low, high) = WALKABLE;

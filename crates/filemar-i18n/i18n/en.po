@@ -3054,8 +3054,14 @@ msgstr "Disk"
 msgid "office.pc_found"
 msgstr "This is it"
 
+msgid "office.pc_full_screen"
+msgstr "Full screen"
+
 msgid "office.pc_is_clipped"
 msgstr "in the project"
+
+msgid "office.pc_leave_full_screen"
+msgstr "Leave full screen"
 
 msgid "office.pc_make"
 msgstr "Make"

@@ -97,9 +97,10 @@ what is up today, what is planned for the next days.
   front of them. On the left a window whose sun, dusk or night follows the time of day and lights the room, on the
   right a light switch that works. The head follows the mouse slightly (parallax) and turns to the sides, down to the
   desk and under it.
-- **Camera** (decided on 2026-12-22): PC and calendar are visible and usable at the same time, neither needs a full
-  screen mode, and a calendar entry is edited where it hangs. A click on the PC or the pinboard focuses it. The mouse
-  wheel moves the user forward and back, it does not page the calendar.
+- **Camera** (changed on 2026-12-23): PC and calendar are visible and usable at the same time, and a calendar entry is
+  edited where it hangs. A click on the PC or the pinboard focuses it. The PC's screen can also fill the view: a button on
+  its bar or Alt+Enter goes one step closer and back, and Esc goes back. It shows more then. The mouse wheel moves the user
+  forward and back, it does not page the calendar.
 - **Wall and desk** (changed on 2026-12-23): calendar, pinboard and desk are three things. The calendar chooses the
   project, the pinboard to its right shows that project's notes and tasks, and its description and files lie on the
   desk as papers. When another project is chosen, the old papers and notes leave and the new ones come.
@@ -244,10 +245,6 @@ Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of onl
 on the desk have them, the lists on the PC do not.
 
 - Open: whether the PC gets them too.
-
-## 78. Office PC: full screen
-
-Wished for on 2026-12-23: one more step closer to the PC, in which its screen fills the view.
 
 ## 82. Office: cables for the PC and the monitor
 
