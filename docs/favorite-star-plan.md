@@ -40,7 +40,7 @@ star. The office lists no folder contents and is left out. Eleven views are open
     levels. Each once build, clippy and fmt are clean, looked at in the headless sway.
 16. Once all of them are built, point 7 leaves `docs/todo.md`.
 
-## Open decision
+## Decided
 
-17. Metro, icicle, treemap, sunburst, FSN, landscape, calendar and library also show deeper levels. Proposal: the star
-    appears there too, not only on the entries of the open folder.
+17. Decided by the user on 2026-12-23: metro, icicle, treemap, sunburst, FSN, landscape, calendar and library also show
+    deeper levels, and the star appears there too, not only on the entries of the open folder.
