@@ -3,7 +3,7 @@
 //! which item the character's place means; building it is in [`super::stacks`].
 
 use super::stacks::Stacks;
-use crate::model::{Arrangement, Ground, Level, PartIx, Spot, Target};
+use crate::model::{Arrangement, Level, PartIx, Spot, Target, World};
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
 use filemar_view::built::ViewStamp;
@@ -32,7 +32,7 @@ pub(crate) struct Stand {
 /// The level and what it was built for: the level, the part shown, what it was built for, the folder it shows
 /// (another one starts the character at the left end), the folder just left upwards (the character comes out of
 /// its opening once it is in the level), the item the character starts at when the view is switched on (the list's cursor),
-/// the seed and whether it lies on the surface or in a cave, what the character stands at (as a target of this level,
+/// the seed and the world it lies in, what the character stands at (as a target of this level,
 /// and as an item that outlasts it), and how the items are arranged.
 #[derive(Default)]
 pub(crate) struct Course {
@@ -43,7 +43,7 @@ pub(crate) struct Course {
     pub(crate) came_from: Option<Place>,
     pub(crate) start_at: Option<ItemRef>,
     pub(crate) seed: u32,
-    pub(crate) ground: Ground,
+    pub(crate) world: World,
     pub(crate) at: Option<Target>,
     pub(crate) stand: Option<Stand>,
     pub(crate) arrangement: Arrangement,

@@ -111,11 +111,21 @@ enum Flight {
     Launch,
 }
 
+/// The character came down on a floor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Touchdown {
+    pub at: Spot,
+    /// How fast it fell (tiles per second).
+    pub speed: f32,
+}
+
 /// What happened in a step.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Events {
     /// The character pushes against this end of the level.
     pub edge: Option<Facing>,
+    /// It came down on a floor and stays there (a spring throws it on at once).
+    pub landed: Option<Touchdown>,
 }
 
 /// Where a lift's cabin belongs.
@@ -330,9 +340,12 @@ impl Body {
             match level.landing(self.x, self.y, to, self.stood) {
                 Some(floor) => {
                     let jumped = self.support == Support::Air(Flight::Jump);
+                    let speed = self.vy;
                     (self.y, self.vy, self.support) = (floor, 0.0, Support::Floor);
                     if let Some(spring) = level.spring_at(self.spot()).filter(|_| jumped) {
                         self.launch(spring, input.pace);
+                    } else {
+                        ev.landed = Some(Touchdown { at: self.spot(), speed });
                     }
                 }
                 None => self.y = to,

@@ -1,12 +1,12 @@
 //! The views' ports to the app (dependency inversion): what a view needs of the app – the general settings as the
-//! views read them and their own sections, the recently visited folders, shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
+//! views read them and their own sections, the recently visited folders and opened files, shortcut labels, the cut items, the tag index, where paths lie, the icon cache, how this system reads folders,
 //! compares paths, decodes videos, the program's one audio player and how much its trash takes – it asks a [`ViewHost`], which the app implements once and hands to every list. The views name no app module; the app adapts.
 
 use super::view_cmd::WindowCmd;
 use super::view_prefs::ViewPrefs;
 use crate::columns::ColumnRegistry;
 use filemar_core::folder_colors::Rgb;
-use filemar_core::navigation::RecentPlaces;
+use filemar_core::navigation::{RecentFiles, RecentPlaces};
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
@@ -42,6 +42,9 @@ pub trait ViewHost: Sync {
 
     /// The recently visited folders, newest first.
     fn recent_folders<'a>(&self, cx: &'a App) -> &'a RecentPlaces;
+
+    /// The files opened from filemar last, newest first.
+    fn recent_files<'a>(&self, cx: &'a App) -> &'a RecentFiles;
 
     /// The sidebar's locations (empty while they are still being read).
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location];

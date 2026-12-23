@@ -7,7 +7,8 @@
 //! untouched for years; folders as round openings in tunnels under the ground (the kind of file they hold most of
 //! inside, bubbles when something in them changed this week, a sparkling rim for links, a grate where access is
 //! denied); the files of a group (of "Group by", or of the sort) on platforms in a tint of their own with a sign over
-//! the first; hidden items in secret alcoves. Whatever the character stands at is highlighted, and one key uses it.
+//! the first; hidden items in secret alcoves; a checkered flag on the file opened last. The deeper the folder, the deeper its
+//! world (meadow, mushroom forest, cave), and outdoors the sky follows the clock. Whatever the character stands at is highlighted, and one key uses it.
 //! Floors are passed from below by jumping and dropped through; each section of the level has a lift through all its
 //! storeys and a spring that throws the character up to the top one; when the order changes, the symbols fly to their new
 //! places. The left end leads up to the parent folder, the right end on to the next part of a large folder, to the
@@ -20,10 +21,11 @@
 //! dog that leads to them ([`search_dog`]), the bars and panels over the level ([`hud`],
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
-//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] (in their [`zone_tint`]),
+//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] of a [`material`] (in their [`zone_tint`]),
 //! [`openings`], [`lifts`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
 //! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew, [`puffs`] are the clouds of who
-//! vanishes and appears elsewhere.
+//! vanishes and appears elsewhere and the dust of a landing, [`landings`] how it is felt; [`depth`] says which world the
+//! folder lies in, [`last_opened`] which file carries the checkered flag.
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
@@ -41,6 +43,8 @@ macro_rules! stage {
             finds: &$p.finds,
             flights: &$p.flights,
             dog: &$p.dog,
+            last_opened: &$p.last_opened,
+            landings: &$p.landings,
         }
     };
 }
@@ -52,6 +56,7 @@ mod backdrop;
 mod backpack;
 mod camera;
 mod course;
+mod depth;
 mod finds;
 mod flights;
 mod ground;
@@ -61,11 +66,14 @@ mod input;
 mod keys;
 mod kind;
 mod labels;
+mod landings;
+mod last_opened;
 mod lifts;
 mod list_view;
 mod live;
 mod map;
 mod marks;
+mod material;
 mod model;
 mod nameplate;
 mod openings;
@@ -98,7 +106,7 @@ pub(crate) enum PlatMsg {
 }
 
 use crate::flights::Settling;
-use crate::model::{Body, Ground, LevelEnd, PartIx, WAY_UP};
+use crate::model::{Body, LevelEnd, PartIx, WAY_UP};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
@@ -211,6 +219,10 @@ pub(crate) struct Stage<'a> {
     pub(crate) flights: &'a flights::Flights,
     /// The search dog.
     pub(crate) dog: &'a search_dog::SearchDog,
+    /// The file opened last in the folder.
+    pub(crate) last_opened: &'a last_opened::LastOpened,
+    /// How the character's last landing is felt.
+    pub(crate) landings: &'a landings::Landings,
 }
 
 /// The view's state: the composition of its parts; the logic lives in the parts, the state routes between them.
@@ -238,6 +250,10 @@ pub(crate) struct Plat {
     puffs: puffs::Puffs,
     /// Where the lifts' cabins are.
     cabins: lifts::Cabins,
+    /// The file opened last in the folder: it carries a checkered flag.
+    last_opened: last_opened::LastOpened,
+    /// How the character's last landing is felt.
+    landings: landings::Landings,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
     hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
     /// The level was laid out from a folder read to its end (else nothing flies when more of it comes in).
@@ -275,8 +291,6 @@ impl Plat {
             self.course.stand = None;
             self.course.seed = hash_of(vcx.core.folder()) as u32;
             self.paint.theme_for = None;
-            let depth = vcx.core.place().map_or(0, |p| filemar_view::explore::breadcrumbs::Breadcrumbs::chain(p).len());
-            self.course.ground = if depth > crate::theme::UNDERGROUND { Ground::Cave } else { Ground::Surface };
         }
         self.course.part = self.course.part.min(PartIx::last(vcx.core.shown().view().len()));
         let arrival = self.course.arrival(vcx);

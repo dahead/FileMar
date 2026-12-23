@@ -54,16 +54,16 @@ impl Cloud {
     }
 }
 
-/// The open sky: stars at night, else clouds.
+/// The open sky: clouds, and stars as far as it is night.
 fn open_sky(t: &Theme, c: Column) -> impl Fn(f32) -> u32 {
     let stars = t.stars;
-    let cloud = if stars { None } else { Cloud::over(c) };
+    let cloud = if stars < 1.0 { Cloud::over(c) } else { None };
     move |y| {
         let sky = c.sky(y);
-        if stars && noise(c.fx as usize, y as usize, 3) > STAR_RARE {
-            return STAR;
+        if let Some(cloud) = cloud.as_ref().and_then(|cloud| cloud.at(c.up(y), sky)) {
+            return mix(cloud, sky, stars);
         }
-        cloud.as_ref().and_then(|cloud| cloud.at(c.up(y), sky)).unwrap_or(sky)
+        if stars > 0.0 && noise(c.fx as usize, y as usize, 3) > STAR_RARE { mix(sky, STAR, stars) } else { sky }
     }
 }
 
@@ -177,7 +177,7 @@ fn window(at: f32, every: (f32, f32), n: usize) -> impl Fn(f32) -> Option<bool> 
 pub(super) fn town(t: &Theme, c: Column) -> impl Fn(f32) -> u32 {
     let pane = |wall: u32| {
         let dark = scale(wall, 0.7);
-        let light = if t.stars { LIT } else { dark };
+        let light = mix(dark, LIT, t.stars);
         move |lit: Option<bool>| lit.map_or(wall, |lit| if lit { light } else { dark })
     };
     let (near_pane, far_pane) = (pane(t.near), pane(t.far));

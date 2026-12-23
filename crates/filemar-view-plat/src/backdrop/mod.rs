@@ -1,21 +1,22 @@
 //! The background behind the level, in two layers that move slower than the camera (parallax, still with reduced
-//! motion). Each section shows a [`Scenery`] of its own: the theme's family (`model::kind`) has several, deep folders
-//! (caves) theirs, and the sections of a level take them in turn from where the folder's seed says, so folders of one
+//! motion). Each section shows a [`Scenery`] of its own: the theme's family (`model::kind`) has several, the worlds of deeper
+//! folders (mushroom forest, caves) theirs, and the sections of a level take them in turn from where the folder's seed says, so folders of one
 //! kind differ as well. Where two sections meet, their backgrounds blend over a few pixels. A scenery is drawn column by column: what a column's pixels have in common
 //! (where hills end, which house stands there) is worked out once, and only what changes with the row is left for
 //! each pixel, as this is by far the most of a frame's work; the columns are shared out among a few threads. The sceneries are drawn in [`outdoor`], [`gallery`], [`stage`],
-//! [`warehouse`], [`board`] and [`cave`].
+//! [`warehouse`], [`board`], [`mushrooms`] and [`cave`]. Outdoors the sky and the land have the light of the hour (`art`).
 
 mod board;
 mod cave;
 mod gallery;
+mod mushrooms;
 mod outdoor;
 mod stage;
 mod warehouse;
 
 use super::art::Theme;
 use super::render::{Canvas, Scene};
-use crate::model::{Family, GROUND, Ground, SectionIx, TILE_PX};
+use crate::model::{Family, GROUND, SectionIx, TILE_PX, World};
 use crate::theme as tp;
 use filemar_view::art::mix;
 use rayon::prelude::*;
@@ -99,6 +100,10 @@ enum Scenery {
     Traces,
     Parts,
     Chip,
+    /// The mushroom forest: a glade of giant mushrooms, trunks with glowing shelves, vines over a thicket.
+    Glade,
+    Trunks,
+    Thicket,
     /// A cave: a wall of rock blocks, glowing crystals, a mine's timbering with lanterns.
     Rock,
     Crystals,
@@ -111,17 +116,19 @@ impl Scenery {
     const STAGE: [Scenery; 3] = [Scenery::Curtain, Scenery::NightSet, Scenery::LightRig];
     const WAREHOUSE: [Scenery; 3] = [Scenery::Racks, Scenery::Gates, Scenery::Bricks];
     const FACTORY: [Scenery; 3] = [Scenery::Traces, Scenery::Parts, Scenery::Chip];
+    const MUSHROOM_FOREST: [Scenery; 3] = [Scenery::Glade, Scenery::Trunks, Scenery::Thicket];
     const CAVE: [Scenery; 3] = [Scenery::Rock, Scenery::Crystals, Scenery::Mine];
 
     /// The sceneries of theme `t`, in the order the sections take them.
     fn of_theme(t: &Theme) -> &'static [Scenery] {
-        match (t.ground, t.family) {
-            (Ground::Cave, _) => &Scenery::CAVE,
-            (Ground::Surface, Family::Outdoor) => &Scenery::OUTDOOR,
-            (Ground::Surface, Family::Gallery) => &Scenery::GALLERY,
-            (Ground::Surface, Family::Stage) => &Scenery::STAGE,
-            (Ground::Surface, Family::Warehouse) => &Scenery::WAREHOUSE,
-            (Ground::Surface, Family::Factory) => &Scenery::FACTORY,
+        match (t.world, t.family) {
+            (World::Cave(_), _) => &Scenery::CAVE,
+            (World::MushroomForest, _) => &Scenery::MUSHROOM_FOREST,
+            (World::Meadow, Family::Outdoor) => &Scenery::OUTDOOR,
+            (World::Meadow, Family::Gallery) => &Scenery::GALLERY,
+            (World::Meadow, Family::Stage) => &Scenery::STAGE,
+            (World::Meadow, Family::Warehouse) => &Scenery::WAREHOUSE,
+            (World::Meadow, Family::Factory) => &Scenery::FACTORY,
         }
     }
 
@@ -150,6 +157,9 @@ impl Scenery {
             Scenery::Traces => fill(rows, board::traces(t, c)),
             Scenery::Parts => fill(rows, board::parts(t, c)),
             Scenery::Chip => fill(rows, board::chip(t, c)),
+            Scenery::Glade => fill(rows, mushrooms::glade(t, c)),
+            Scenery::Trunks => fill(rows, mushrooms::trunks(t, c)),
+            Scenery::Thicket => fill(rows, mushrooms::thicket(t, c)),
             Scenery::Rock => fill(rows, cave::rock(t, c)),
             Scenery::Crystals => fill(rows, cave::crystals(t, c)),
             Scenery::Mine => fill(rows, cave::mine(t, c)),

@@ -2,7 +2,7 @@
 //! slower than the camera (parallax, still with reduced motion), the ground with the tunnels under it (`ground`), the
 //! folders' openings in the tunnels' walls (`openings`), the lifts and springs (`lifts`), the platforms (`platforms`), the secret areas, the ways at both
 //! ends, the objects with their looks (a flag
-//! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
+//! on tagged ones, a checkered one on the file opened last, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
 //! see-through hidden ones, copies behind a stack), the search dog, the character, and the closing circle of a door's transition.
 //! Nothing here allocates once the image has its size.
 
@@ -58,12 +58,21 @@ pub(super) struct ObjLook {
     pub(crate) age: FileAge,
     /// The filter's search: a beam over a match, a miss fades.
     pub(crate) find: FindMark,
+    /// The file opened last in the folder: a checkered flag.
+    pub(crate) opened_last: bool,
 }
 
 impl ObjLook {
     /// A file with nothing to show about it.
-    pub(crate) const PLAIN: ObjLook =
-        ObjLook { tagged: false, at: false, hidden: false, stack: false, age: FileAge::Normal, find: FindMark::Plain };
+    pub(crate) const PLAIN: ObjLook = ObjLook {
+        tagged: false,
+        at: false,
+        hidden: false,
+        stack: false,
+        age: FileAge::Normal,
+        find: FindMark::Plain,
+        opened_last: false,
+    };
 }
 
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
@@ -103,6 +112,8 @@ pub(super) struct Scene<'a> {
     pub(crate) frame: CharacterFrame,
     pub(crate) facing: Facing,
     pub(crate) carrying: bool,
+    /// Its width and height as shares of its own (it is squashed when it lands).
+    pub(crate) squash: V2,
     /// A spring is throwing it up.
     pub(crate) launched: bool,
     pub(crate) dog: Option<super::search_dog::DogDraw>,
@@ -200,22 +211,27 @@ pub(super) fn fill(c: &mut Canvas, x0: i32, y0: i32, x1: i32, y1: i32, f: impl F
     }
 }
 
-/// `tex` at `scale` with its top left at `(x, y)`, nearest-neighbor.
+/// `tex` at `scale_by` with its top left at `(x, y)`, nearest-neighbor.
 pub(super) fn blit(c: &mut Canvas, tex: &Tex, x: f32, y: f32, scale_by: f32, ink: Ink) {
-    let (dw, dh) = ((tex.w as f32 * scale_by).round() as i32, (tex.h as f32 * scale_by).round() as i32);
+    blit_stretched(c, tex, v2(x, y), v2(scale_by, scale_by), ink);
+}
+
+/// `tex` stretched by `by` in width and height with its top left at `(x, y)`, nearest-neighbor.
+fn blit_stretched(c: &mut Canvas, tex: &Tex, V2 { x, y }: V2, by: V2, ink: Ink) {
+    let (dw, dh) = ((tex.w as f32 * by.x).round() as i32, (tex.h as f32 * by.y).round() as i32);
     let (x0, y0) = (x.round() as i32, y.round() as i32);
     for dy in 0..dh {
         let py = y0 + dy;
         if py < 0 || py >= c.h as i32 {
             continue;
         }
-        let sy = ((dy as f32 / scale_by) as usize).min(tex.h - 1);
+        let sy = ((dy as f32 / by.y) as usize).min(tex.h - 1);
         for dx in 0..dw {
             let px = x0 + dx;
             if px < 0 || px >= c.w as i32 {
                 continue;
             }
-            let mut sx = ((dx as f32 / scale_by) as usize).min(tex.w - 1);
+            let mut sx = ((dx as f32 / by.x) as usize).min(tex.w - 1);
             if ink.flip {
                 sx = tex.w - 1 - sx;
             }
@@ -330,6 +346,9 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
             sparkle(c, sx, sy, phase);
         }
     }
+    if o.look.opened_last {
+        super::last_opened::flag(c, x, o.y - cy, h, s.time);
+    }
     if o.look.tagged {
         flag(c, x + w + 1.0, o.y - cy, h.max(16.0), s.accent, s.time);
     }
@@ -369,7 +388,8 @@ pub(super) fn flag(c: &mut Canvas, x: f32, floor: f32, height: f32, accent: u32,
 fn player(c: &mut Canvas, s: &Scene, cam: V2) {
     let a = art::art();
     let tex = a.frame(s.frame);
-    let (x, y) = ((s.player.x - cam.x - 8.0).round(), (s.player.y - cam.y - 16.0).round());
+    let size = v2((tex.w as f32 * s.squash.x).round(), (tex.h as f32 * s.squash.y).round());
+    let (x, y) = ((s.player.x - cam.x - size.x / 2.0).round(), (s.player.y - cam.y - size.y).round());
     let mut ink = Ink::new(s.accent);
     // The art faces right.
     ink.flip = s.facing == Facing::Left;
@@ -377,7 +397,7 @@ fn player(c: &mut Canvas, s: &Scene, cam: V2) {
         let px = if ink.flip { x + 12.0 } else { x - 1.0 };
         blit(c, &a.pack, px, y + 6.0, 1.0, ink);
     }
-    blit(c, tex, x, y, 1.0, ink);
+    blit_stretched(c, tex, v2(x, y), s.squash, ink);
 }
 
 /// Darkens everything outside a circle around `(x, y)` that is `k` of the way open.

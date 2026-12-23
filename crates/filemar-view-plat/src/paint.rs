@@ -3,7 +3,7 @@
 //! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the zones' signs, the folders' names, the
 //! plate over what the character stands at, the bars, open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
-use super::art::{self, CharacterFrame, Theme};
+use super::art::{CharacterFrame, Look};
 use super::camera::{Extent, LevelWindow};
 use super::live::DropIn;
 use super::platforms::PlatformDraw;
@@ -12,7 +12,7 @@ use super::render::{self, ObjDraw, ObjLook, Scene};
 use super::search_dog::Search;
 use super::zone_tint::ZoneTint;
 use super::{Overlay, Plat, Stage};
-use crate::model::{FILE_W, PlatPixels, Storeys, TILE_PX, ThemeId};
+use crate::model::{Daylight, FILE_W, PlatPixels, Spot, Storeys, TILE_PX, ThemeId, World};
 use crate::theme as tp;
 use filemar_fs::time::Timestamp;
 use filemar_ui_base::color::RgbaExt as _;
@@ -27,8 +27,8 @@ use std::sync::Arc;
 const T: f32 = TILE_PX as f32;
 
 /// What a frame is drawn with: the canvas, the background's buffers, the level image of the last frame (dropped from the atlas when the next
-/// one replaces it), the view's area, window pixels per image pixel, the objects, openings and platforms drawn, the theme and the
-/// load and content it was picked for.
+/// one replaces it), the view's area, window pixels per image pixel, the objects, openings and platforms drawn, the theme, the
+/// load and content it was picked for, its look, and when the view repaints by itself for the sky.
 #[derive(Default)]
 pub(crate) struct PlatCanvas {
     pub(crate) canvas: render::Canvas,
@@ -43,6 +43,8 @@ pub(crate) struct PlatCanvas {
     pub(crate) platform_draws: Vec<super::platforms::PlatformDraw>,
     pub(crate) theme: ThemeId,
     pub(crate) theme_for: Option<super::kind::ThemeFor>,
+    look: Option<Look>,
+    sky_due: Option<f64>,
 }
 
 impl Plat {
@@ -70,6 +72,8 @@ impl Plat {
             }
         }
         self.paint.pick_theme(vcx, self.course.seed, cx);
+        self.course.world = vcx.core.place().map_or(World::default(), |p| super::depth::world_of(p, vcx.host(), cx));
+        self.last_opened.update(&vcx.read(), cx);
         self.watch.zones.update(&vcx.read(), cx);
         self.watch.scan(vcx);
         if !vcx.core.focus().is_focused(window) {
@@ -136,6 +140,7 @@ impl Plat {
         moving |= self.camera.follow(shown, self.player.body, extent, now, reduce);
         moving |= self.flights.tick(now);
         moving |= self.puffs.tick(now);
+        moving |= self.landings.tick(now);
         let mut draws = std::mem::take(&mut self.paint.draws);
         draws.clear();
         moving |= stage!(self).build_draws(&vcx.read(), now, reduce, &mut draws);
@@ -152,8 +157,11 @@ impl Plat {
             None if b.vx().abs() > 0.5 => CharacterFrame::running(b.walked()),
             None => CharacterFrame::Standing,
         };
-        let theme = Theme::on(self.paint.theme, self.course.ground);
-        let tiles = art::art().tiles(self.paint.theme, self.course.ground);
+        let look = Look::fitting(self.paint.look.take(), self.paint.theme, self.course.world);
+        let light = Daylight::at(chrono::Local::now().time());
+        if look.theme.open_sky() {
+            self.paint.follow_sky(vcx, light, now);
+        }
         moving |= self.exhibits.thumbnails(vcx, &draws, self.prefs.thumbnails, cx);
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
         let mut openings = std::mem::take(&mut self.paint.opening_draws);
@@ -163,8 +171,8 @@ impl Plat {
         let feet = stage!(self).feet_shown(&vcx.read());
         let scene = Scene {
             level: &self.course.level,
-            theme,
-            tiles,
+            theme: look.theme.lit(light),
+            tiles: &look.tiles,
             cam: self.camera.image_corner(),
             parallax: if reduce { 0.0 } else { 1.0 },
             seed: self.course.seed,
@@ -182,6 +190,7 @@ impl Plat {
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),
             launched: b.launched(),
+            squash: if b.grounded() { self.landings.squash() } else { v2(1.0, 1.0) },
             dog: self.dog.draw(self.prefs.pace()),
             puffs: &self.puffs,
             iris: iris.opening,
@@ -191,6 +200,7 @@ impl Plat {
         render::render(&mut self.paint.canvas, &scene, &mut self.paint.backdrop);
         (self.paint.draws, self.exhibits.thumbs) = (draws, thumbs);
         (self.paint.opening_draws, self.paint.platform_draws) = (openings, platforms);
+        self.paint.look = Some(look);
         let image = self.paint.canvas.image();
         if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
@@ -240,6 +250,15 @@ impl PlatCanvas {
         }
     }
 
+    /// Has the view repaint by itself, at `now`, when the sky in `light` changes: once at a time, whatever it paints
+    /// until then.
+    fn follow_sky(&mut self, vcx: &mut ViewMut<'_>, light: Daylight, now: f64) {
+        if self.sky_due.is_none_or(|due| now >= due) {
+            self.sky_due = Some(now + light.lasts().as_secs_f64());
+            vcx.repaint_after(light.lasts());
+        }
+    }
+
     /// Where the rename field shows: over the object the character stands at, `height` high.
     pub(crate) fn field_rect(&self, height: f32) -> Rect {
         let a = self.area;
@@ -255,6 +274,7 @@ impl Stage<'_> {
     fn build_draws(&self, vcx: &ViewRead<'_>, now: f64, reduce: bool, draws: &mut Vec<ObjDraw>) -> bool {
         let today = Timestamp::now();
         let mut animating = false;
+        let opened_last = self.last_opened.item().map(|item| self.exhibits.shown_as(vcx, item));
         for (target, o) in self.course.level.objects_by_target() {
             let spot = self.flights.shown(vcx, o.item, o.spot);
             if !self.in_view(spot.x, FILE_W) {
@@ -268,6 +288,7 @@ impl Stage<'_> {
                 stack: o.count > 1,
                 age: FileAge::of(it.modified, today),
                 find: self.finds.mark(o.item),
+                opened_last: opened_last == Some(o.item),
             };
             let drop = if reduce { DropIn::LANDED } else { self.watch.drop_in(vcx, o.item, now) };
             animating |= drop.alpha < 1.0;
@@ -275,7 +296,7 @@ impl Stage<'_> {
                 item: o.item,
                 exhibit: self.exhibit(vcx, o.item),
                 x: spot.x * T,
-                y: (spot.y - drop.above) * T,
+                y: (spot.y - drop.above) * T + self.landings.give(o.spot),
                 ceiling: self.course.level.floor_over(o.spot).map(|y| y * T),
                 look,
                 alpha: drop.alpha,
@@ -291,7 +312,8 @@ impl Stage<'_> {
         for p in self.course.level.platforms.iter().filter(|p| p.floats()) {
             if self.in_view(f32::midpoint(p.span.x0, p.span.x1), p.span.x1 - p.span.x0) {
                 let (tint, grown) = (ZoneTint::of(p.zone), self.flights.grown(vcx, p));
-                out.push(PlatformDraw { x0: p.span.x0 * T, x1: p.span.x1 * T, top: p.y * T, tint, grown });
+                let top = p.y * T + self.landings.give(Spot { x: p.span.x0, y: p.y });
+                out.push(PlatformDraw { x0: p.span.x0 * T, x1: p.span.x1 * T, top, tint, grown });
             }
         }
     }
@@ -304,7 +326,7 @@ impl Stage<'_> {
             let shown = self.flights.shown(vcx, t.item, t.spot);
             v2(shown.x - t.spot.x, shown.y - t.spot.y)
         });
-        v2((feet.x + shift.x) * T, (feet.y + shift.y) * T)
+        v2((feet.x + shift.x) * T, (feet.y + shift.y) * T + self.landings.give(feet))
     }
 
     /// The character's feet in window coordinates.

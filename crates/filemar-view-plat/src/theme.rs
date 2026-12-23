@@ -18,8 +18,6 @@ pub(crate) const PARALLAX_FAR: f32 = 0.2;
 pub(crate) const PARALLAX_NEAR: f32 = 0.5;
 /// The longest step one frame simulates (seconds).
 pub(crate) const STEP_MAX: f32 = 0.05;
-/// Folders at least this deep below their drive look underground.
-pub(crate) const UNDERGROUND: usize = 4;
 /// How many times the cleanup mode's 16-pixel critters are drawn (as large as the files' own sprites), and how far
 /// behind a stack's front file its other files show
 /// (pixels).

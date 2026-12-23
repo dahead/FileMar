@@ -215,6 +215,9 @@ impl Plat {
             input = auto;
         }
         let ev = self.player.body.step(&self.course.level, input, dt);
+        if let Some(down) = ev.landed {
+            self.landings.land(&self.course.level, down, now, pace, &mut self.puffs);
+        }
         let part = self.course.part;
         let beside = match ev.edge {
             Some(Facing::Right) => part.next(vcx.core.shown().view().len()).map(|next| (next, LevelEnd::Start)),

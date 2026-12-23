@@ -173,6 +173,12 @@ impl Exhibits {
         }
     }
 
+    /// The item that shows file `item` in the level: its stack's front file, unless the stack is fanned out.
+    pub(crate) fn shown_as(&self, vcx: &ViewRead<'_>, item: ItemIx) -> ItemIx {
+        let stack = self.stacks_now(vcx).and_then(|st| st.stack_of(item));
+        stack.map(|stack| stack.front).filter(|&front| self.fanned_now(vcx) != Some(front)).unwrap_or(item)
+    }
+
     /// The bytes of all files item `item` stands for.
     pub(crate) fn stack_bytes(&self, vcx: &ViewRead<'_>, item: ItemIx) -> u64 {
         self.members(vcx, item).iter().map(|&m| vcx.core.listing().item(m).size).sum()

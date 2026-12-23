@@ -1,4 +1,4 @@
-//! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and the locations from their stores,
+//! The app's side of the views' port ([`ViewHost`]): the views' preferences and sections, the recent folders and files and the locations from their stores,
 //! shortcut labels from the keymap, the cut items from the clipboard's mark, the places with icons of their own, the tag index, the archive place
 //! rules, the platform's folder reader, path comparison, trash and video decoding, the program's one audio player ([`PLAYER`]), and the icon cache, which is the views' [`ItemIcons`].
 
@@ -11,7 +11,7 @@ use crate::icons::{Icon, Icons, ItemAt, LocalItem};
 use crate::network::NetworkMonitor;
 use crate::ops::clip::CutMark;
 use filemar_core::folder_colors::Rgb;
-use filemar_core::navigation::RecentPlaces;
+use filemar_core::navigation::{RecentFiles, RecentPlaces};
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
@@ -49,6 +49,10 @@ impl ViewHost for AppViewHost {
 
     fn recent_folders<'a>(&self, cx: &'a App) -> &'a RecentPlaces {
         &SessionStore::read(cx).recent_folders
+    }
+
+    fn recent_files<'a>(&self, cx: &'a App) -> &'a RecentFiles {
+        &SessionStore::read(cx).recent_files
     }
 
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location] {

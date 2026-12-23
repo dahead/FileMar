@@ -43,14 +43,6 @@ impl ThemeId {
     }
 }
 
-/// Where a level lies: folders deep below their drive are caves.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Ground {
-    #[default]
-    Surface,
-    Cave,
-}
-
 /// What a folder holds, as far as its kind goes.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Content {

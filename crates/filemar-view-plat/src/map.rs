@@ -1,6 +1,6 @@
 //! The world map and the overview. The world map shows the folder tree as levels on paths: the folders above the
-//! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down (the underground
-//! darker), walked-through levels filled in the default theme's color of their path, the shown one ringed in the
+//! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down, walked-through
+//! levels filled in the default theme's color of their path in the world they lie in, the shown one ringed in the
 //! accent color; a click travels there. The arrow keys choose a folder (the shown one at first; ← → its neighbors on
 //! the same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
 //! travels there. The overview shows the whole part at a glance: every item as a mark in its
@@ -33,7 +33,6 @@ use std::collections::HashMap;
 
 const PATH: Rgba = Rgba { r: 0.85, g: 0.72, b: 0.45, a: 0.8 };
 const UNVISITED: Rgba = Rgba { r: 0.55, g: 0.57, b: 0.6, a: 1.0 };
-const UNDERGROUND: Rgba = Rgba { r: 0.1, g: 0.08, b: 0.06, a: 0.55 };
 
 /// The color of a file class's mark (Okabe–Ito, readable with color blindness).
 fn mark_color(class: FileClass) -> Rgba {
@@ -213,10 +212,6 @@ impl PlatHud {
         let slot = inner.width() / leaves;
         let row = (inner.height() / depths as f32).min(tp::MAP_ROW);
         let at = |p: &MapNode| v2(inner.left() + (p.x + 0.5) * slot, inner.top() + (p.depth as f32 + 0.3) * row);
-        if depths > tp::UNDERGROUND {
-            let y = inner.top() + (tp::UNDERGROUND as f32) * row;
-            pt.rect(Rect::from_min_max(v2(a.left(), y), a.max), 0.0, UNDERGROUND);
-        }
         for p in &places {
             if let Some(up) = p.parent {
                 let (from, to) = (at(&places[up]), at(p));
@@ -231,7 +226,8 @@ impl PlatHud {
             let is_chosen = chosen == Some(k);
             let visited = self.visited.contains(&p.place);
             if visited {
-                let fill = super::art::Theme::of(super::kind::theme_of(&p.place.to_path())).top;
+                let world = super::depth::world_of(&p.place, vcx.host(), pt.cx);
+                let fill = super::art::Theme::of(super::kind::theme_of(&p.place.to_path()), world).top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
             } else {
                 pt.circle_filled(c, tp::MAP_NODE, tp::PLATE_SOLID);

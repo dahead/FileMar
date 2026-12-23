@@ -203,6 +203,11 @@ impl Platform {
     pub(crate) fn floats(&self) -> bool {
         self.storey > Storey::GROUND
     }
+
+    /// Whether who stands at `spot` stands on it.
+    pub(crate) fn bears(&self, spot: Spot) -> bool {
+        (self.y - spot.y).abs() < SAME_HEIGHT && self.span.carries(spot.x)
+    }
 }
 
 /// A zone of the level's files.
@@ -322,6 +327,11 @@ impl Level {
             Some(t) => t.x1,
             None => x,
         }
+    }
+
+    /// The platform in the air that who stands at `spot` stands on.
+    pub(crate) fn platform_under(&self, spot: Spot) -> Option<Platform> {
+        self.platforms.iter().copied().find(|p| p.floats() && p.bears(spot))
     }
 
     /// The spring who stands at `spot` stands on.

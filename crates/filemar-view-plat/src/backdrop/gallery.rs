@@ -91,19 +91,19 @@ pub(super) fn columns(t: &Theme, c: Column) -> impl Fn(f32) -> u32 {
     let (_, at) = cell(c.nx, 90.0);
     let flute = ((at - 4.0) as i32).rem_euclid(5) == 0;
     let round = 0.85 + 0.3 * ((at - 4.0) / 20.0 * std::f32::consts::PI).sin();
-    let shaft = scale(t.stone, if flute { 0.78 } else { round });
+    let shaft = scale(t.slab.stone, if flute { 0.78 } else { round });
     move |y| {
         let up = c.up(y);
         if (shaft_top + 12.0..beam_top).contains(&up) {
             let dentil = up < shaft_top + 16.0 && gap;
-            return scale(t.stone, if dentil { 0.75 } else { 0.9 });
+            return scale(t.slab.stone, if dentil { 0.75 } else { 0.9 });
         }
         if up >= 0.0 {
             if (shaft_top..shaft_top + 12.0).contains(&up) && at < 28.0 {
-                return scale(t.stone, if up < shaft_top + 3.0 { 0.8 } else { 1.0 });
+                return scale(t.slab.stone, if up < shaft_top + 3.0 { 0.8 } else { 1.0 });
             }
             if up < 8.0 && (1.0..27.0).contains(&at) {
-                return scale(t.stone, if up > 6.0 { 1.05 } else { 0.85 });
+                return scale(t.slab.stone, if up > 6.0 { 1.05 } else { 0.85 });
             }
             if up < shaft_top && (4.0..24.0).contains(&at) {
                 return shaft;

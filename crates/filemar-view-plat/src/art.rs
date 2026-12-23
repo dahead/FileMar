@@ -1,12 +1,13 @@
-//! The world's art, all of it made here or in `pixels`: the folder themes in five families (outdoor: meadow, dusk,
-//! snow, desert, forest, night; a gallery, a stage, a warehouse, a circuit board in three colorings each), each with
-//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), the platforms' stone
-//! and the ground's surface, its fill and the tunnels' brick walls drawn by small procedures; the pipes of the way up to
+//! The world's art, all of it made here or in `pixels`: the folder themes in five families (outdoor: meadow, snow,
+//! desert, forest; a gallery, a stage, a warehouse, a circuit board in three colorings each) and how they look in the
+//! deeper worlds (mushroom forest, cave) and, under the open sky, by the hour, with their sky, background silhouettes
+//! (drawn in `backdrop`), the platforms' colors (drawn in `material`) and the ground's surface, its fill and the
+//! tunnels' brick walls drawn by small procedures; the pipes of the way up to
 //! the parent and the way on; and the character's and the search dog's frames (the subfolders' openings are drawn in `openings`, the file
-//! objects in `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
+//! objects in `sprites`). Built once per process, a theme's tiles when a level with it is shown; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::pixels::{AIR, BLINK, BODY, CRITTER, DOG_LEAP, DOG_PASS, DOG_SIT, PACK, PASS, STAND, STRIDE};
-use crate::model::{Family, Ground, STOREY_H, TILE_PX, ThemeId};
+use crate::model::{DayTime, Daylight, Family, STOREY_H, TILE_PX, ThemeId, World};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use std::sync::OnceLock;
 
@@ -24,6 +25,13 @@ pub(super) const WALL_W: usize = 128;
 const BRICK_W: usize = 16;
 const BRICK_H: usize = 8;
 
+/// The colors of the platforms: their surface and their stone.
+#[derive(Clone, Copy)]
+pub(super) struct SlabColors {
+    pub(crate) top: u32,
+    pub(crate) stone: u32,
+}
+
 /// A folder theme's colors.
 #[derive(Clone, Copy)]
 pub(super) struct Theme {
@@ -35,56 +43,54 @@ pub(super) struct Theme {
     /// The far and the near background silhouettes.
     pub(crate) far: u32,
     pub(crate) near: u32,
-    /// The ground's surface, its fill and the platforms' stone.
+    /// The ground's surface and its fill.
     pub(crate) top: u32,
     pub(crate) fill: u32,
-    pub(crate) stone: u32,
-    pub(crate) stars: bool,
-    /// Underground: rock walls instead of the sky, stalactites instead of hills.
-    pub(crate) ground: Ground,
+    pub(crate) slab: SlabColors,
+    /// How far it is night: how bright the stars and the lit windows are (0 to 1).
+    pub(crate) stars: f32,
+    pub(crate) world: World,
 }
 
-const fn theme(family: Family, sky: [u32; 2], back: [u32; 2], ground: [u32; 3], stars: bool) -> Theme {
+const fn theme(family: Family, sky: [u32; 2], back: [u32; 2], ground: [u32; 3]) -> Theme {
     let [far, near] = back;
     let [top, fill, stone] = ground;
-    Theme { family, sky, far, near, top, fill, stone, stars, ground: Ground::Surface }
+    Theme { family, sky, far, near, top, fill, slab: SlabColors { top, stone }, stars: 0.0, world: World::Meadow }
 }
 
 use Family::{Factory, Gallery, Outdoor, Stage, Warehouse};
 
 /// The themes of each family: sky, far and near silhouettes, ground surface, fill and stone.
-/// Outdoor: meadow, dusk, snow, desert, forest, night.
-const OUTDOOR: [Theme; 6] = [
-    theme(Outdoor, [0xFF5EA8F0, 0xFFC8E8FF], [0xFF8AB0D8, 0xFF4FA05A], [0xFF5CC04A, 0xFF8A5A34, 0xFFB07A44], false),
-    theme(Outdoor, [0xFF3A2A6A, 0xFFF09060], [0xFF6A4A8A, 0xFF4A3060], [0xFFC86A4A, 0xFF6A3A34, 0xFFA05A4A], false),
-    theme(Outdoor, [0xFF8EC8F0, 0xFFF0F8FF], [0xFFB8D0E8, 0xFF8AA8C8], [0xFFF4F8FF, 0xFF7A8AA0, 0xFFA8C0D8], false),
-    theme(Outdoor, [0xFFF0A040, 0xFFFFE0A0], [0xFFE0A070, 0xFFC08048], [0xFFF0C878, 0xFFB07A44, 0xFFD8A060], false),
-    theme(Outdoor, [0xFF3A8A8A, 0xFFB8E0C8], [0xFF3A7060, 0xFF1E4A34], [0xFF3A8A3A, 0xFF5A4028, 0xFF7A5A34], false),
-    theme(Outdoor, [0xFF0A1028, 0xFF2A3A6A], [0xFF1A2448, 0xFF141A34], [0xFF5A6A8A, 0xFF2A3044, 0xFF6A7890], true),
+/// Outdoor by day: meadow, snow, desert, forest.
+const OUTDOOR: [Theme; 4] = [
+    theme(Outdoor, [0xFF5EA8F0, 0xFFC8E8FF], [0xFF8AB0D8, 0xFF4FA05A], [0xFF5CC04A, 0xFF8A5A34, 0xFFB07A44]),
+    theme(Outdoor, [0xFF8EC8F0, 0xFFF0F8FF], [0xFFB8D0E8, 0xFF8AA8C8], [0xFFF4F8FF, 0xFF7A8AA0, 0xFFA8C0D8]),
+    theme(Outdoor, [0xFFF0A040, 0xFFFFE0A0], [0xFFE0A070, 0xFFC08048], [0xFFF0C878, 0xFFB07A44, 0xFFD8A060]),
+    theme(Outdoor, [0xFF3A8A8A, 0xFFB8E0C8], [0xFF3A7060, 0xFF1E4A34], [0xFF3A8A3A, 0xFF5A4028, 0xFF7A5A34]),
 ];
 /// Gallery: cream, velvet and slate walls with gilded frames, parquet and marble.
 const GALLERY: [Theme; 3] = [
-    theme(Gallery, [0xFFE8DCC0, 0xFFD8C8A8], [0xFFB89868, 0xFF7A5A3A], [0xFFA0703C, 0xFF6A4A2C, 0xFFE0DCD4], false),
-    theme(Gallery, [0xFF7A2A30, 0xFF5A1E24], [0xFFD8B050, 0xFF3A1A1E], [0xFF8A5A34, 0xFF4A2E1C, 0xFFD8D4CC], false),
-    theme(Gallery, [0xFF4A5A6A, 0xFF3A4A58], [0xFFC0C8D0, 0xFF2A323C], [0xFF6A6058, 0xFF3A342E, 0xFFC8CCD0], false),
+    theme(Gallery, [0xFFE8DCC0, 0xFFD8C8A8], [0xFFB89868, 0xFF7A5A3A], [0xFFA0703C, 0xFF6A4A2C, 0xFFE0DCD4]),
+    theme(Gallery, [0xFF7A2A30, 0xFF5A1E24], [0xFFD8B050, 0xFF3A1A1E], [0xFF8A5A34, 0xFF4A2E1C, 0xFFD8D4CC]),
+    theme(Gallery, [0xFF4A5A6A, 0xFF3A4A58], [0xFFC0C8D0, 0xFF2A323C], [0xFF6A6058, 0xFF3A342E, 0xFFC8CCD0]),
 ];
 /// Stage: red, violet and blue curtains over dark boards.
 const STAGE: [Theme; 3] = [
-    theme(Stage, [0xFF0A0A14, 0xFF241A30], [0xFF8A1A24, 0xFF2A1A14], [0xFF6A4A2A, 0xFF2A1E14, 0xFF4A4A52], false),
-    theme(Stage, [0xFF0C0814, 0xFF2A1438], [0xFF5A2A7A, 0xFF1E1420], [0xFF5A4030, 0xFF2A1E16, 0xFF5A5866], false),
-    theme(Stage, [0xFF080C18, 0xFF142440], [0xFF2A4A8A, 0xFF141A24], [0xFF5A4A3A, 0xFF261E18, 0xFF505A66], false),
+    theme(Stage, [0xFF0A0A14, 0xFF241A30], [0xFF8A1A24, 0xFF2A1A14], [0xFF6A4A2A, 0xFF2A1E14, 0xFF4A4A52]),
+    theme(Stage, [0xFF0C0814, 0xFF2A1438], [0xFF5A2A7A, 0xFF1E1420], [0xFF5A4030, 0xFF2A1E16, 0xFF5A5866]),
+    theme(Stage, [0xFF080C18, 0xFF142440], [0xFF2A4A8A, 0xFF141A24], [0xFF5A4A3A, 0xFF261E18, 0xFF505A66]),
 ];
 /// Warehouse: concrete halls with racks and crates.
 const WAREHOUSE: [Theme; 3] = [
-    theme(Warehouse, [0xFF8A8C90, 0xFFB8B8B4], [0xFF5A6A7A, 0xFFA07840], [0xFF9A9A96, 0xFF5A5A58, 0xFFB0A898], false),
-    theme(Warehouse, [0xFF6A7078, 0xFF9098A0], [0xFF3A4A5A, 0xFF8A6A3A], [0xFF8A8C88, 0xFF4A4C4A, 0xFFA8A8A0], false),
-    theme(Warehouse, [0xFF907A64, 0xFFC0A888], [0xFF6A4A34, 0xFF9A7040], [0xFFA09080, 0xFF5A4C40, 0xFFB8AC98], false),
+    theme(Warehouse, [0xFF8A8C90, 0xFFB8B8B4], [0xFF5A6A7A, 0xFFA07840], [0xFF9A9A96, 0xFF5A5A58, 0xFFB0A898]),
+    theme(Warehouse, [0xFF6A7078, 0xFF9098A0], [0xFF3A4A5A, 0xFF8A6A3A], [0xFF8A8C88, 0xFF4A4C4A, 0xFFA8A8A0]),
+    theme(Warehouse, [0xFF907A64, 0xFFC0A888], [0xFF6A4A34, 0xFF9A7040], [0xFFA09080, 0xFF5A4C40, 0xFFB8AC98]),
 ];
 /// Factory: green, blue and black circuit boards with copper traces and chips.
 const FACTORY: [Theme; 3] = [
-    theme(Factory, [0xFF0E3A24, 0xFF14502E], [0xFFC89040, 0xFF1A1A1E], [0xFF2A7A4A, 0xFF0E2A1A, 0xFF8A8C90], false),
-    theme(Factory, [0xFF0E2440, 0xFF163460], [0xFFD8C070, 0xFF141418], [0xFF2A5A9A, 0xFF0E1A2E, 0xFF9A9CA4], false),
-    theme(Factory, [0xFF101214, 0xFF1C2024], [0xFFD0A050, 0xFF2A2A30], [0xFF3A3E44, 0xFF141618, 0xFFA0A4AA], false),
+    theme(Factory, [0xFF0E3A24, 0xFF14502E], [0xFFC89040, 0xFF1A1A1E], [0xFF2A7A4A, 0xFF0E2A1A, 0xFF8A8C90]),
+    theme(Factory, [0xFF0E2440, 0xFF163460], [0xFFD8C070, 0xFF141418], [0xFF2A5A9A, 0xFF0E1A2E, 0xFF9A9CA4]),
+    theme(Factory, [0xFF101214, 0xFF1C2024], [0xFFD0A050, 0xFF2A2A30], [0xFF3A3E44, 0xFF141618, 0xFFA0A4AA]),
 ];
 
 /// The themes of `family`.
@@ -104,34 +110,139 @@ pub(super) fn theme_for(family: Family, seed: u32) -> ThemeId {
     ThemeId::pick(family, seed, themes(family).len())
 }
 
-impl Theme {
-    /// The colors of theme `id` on the surface.
-    pub(crate) fn of(id: ThemeId) -> Theme {
-        let all = themes(id.family());
-        all[id.variant() % all.len()]
-    }
+/// The mushroom forest: its mist at the top and at the horizon, its silhouettes, its ground's surface, fill and stone,
+/// and how much of the folder's own theme shows in them.
+const FOREST_MIST: [u32; 2] = [0xFF2C2454, 0xFFA8627E];
+const FOREST_FAR: u32 = 0xFF77508F;
+const FOREST_NEAR: u32 = 0xFF4A3060;
+const FOREST_TOP: u32 = 0xFFC86A8A;
+const FOREST_FILL: u32 = 0xFF5A344A;
+const FOREST_STONE: u32 = 0xFF8A5468;
+const FOREST_OWN: f32 = 0.12;
+/// How much of the light the darkest cave has lost.
+const DARKEST: f32 = 0.55;
 
-    /// The colors of theme `id` in a level on `ground`.
-    pub(crate) fn on(id: ThemeId, ground: Ground) -> Theme {
-        match ground {
-            Ground::Surface => Theme::of(id),
-            Ground::Cave => Theme::of(id).cave(),
+/// How a time of day colors the open sky and the land before it: the sky at the top and at the horizon and how much
+/// of it shows, the far and the near land and how much of it shows, how bright the stars are.
+struct SkyLight {
+    sky: [u32; 2],
+    of_sky: f32,
+    land: [u32; 2],
+    of_land: f32,
+    stars: f32,
+}
+
+impl SkyLight {
+    const MORNING: SkyLight = SkyLight {
+        sky: [0xFF6A8ED0, 0xFFFFCFA8],
+        of_sky: 0.75,
+        land: [0xFFC8A0B0, 0xFF6A7878],
+        of_land: 0.35,
+        stars: 0.0,
+    };
+    /// The theme's own colors.
+    const DAY: SkyLight = SkyLight { sky: [0; 2], of_sky: 0.0, land: [0; 2], of_land: 0.0, stars: 0.0 };
+    const EVENING: SkyLight = SkyLight {
+        sky: [0xFF3A2A6A, 0xFFF09060],
+        of_sky: 0.88,
+        land: [0xFF6A4A8A, 0xFF4A3060],
+        of_land: 0.75,
+        stars: 0.0,
+    };
+    const NIGHT: SkyLight = SkyLight {
+        sky: [0xFF0A1028, 0xFF2A3A6A],
+        of_sky: 0.94,
+        land: [0xFF1A2448, 0xFF141A34],
+        of_land: 0.86,
+        stars: 1.0,
+    };
+
+    fn of(time: DayTime) -> SkyLight {
+        match time {
+            DayTime::Morning => Self::MORNING,
+            DayTime::Day => Self::DAY,
+            DayTime::Evening => Self::EVENING,
+            DayTime::Night => Self::NIGHT,
+        }
+    }
+}
+
+impl Theme {
+    /// The colors of theme `id` in `world`, by day.
+    pub(crate) fn of(id: ThemeId, world: World) -> Theme {
+        let all = themes(id.family());
+        let own = all[id.variant() % all.len()];
+        match world {
+            World::Meadow => own,
+            World::MushroomForest => own.mushroom_forest(),
+            World::Cave(darkness) => own.cave(world, 1.0 - DARKEST * darkness.share()),
         }
     }
 
-    /// The cave variant: the same hues, deep under the ground.
-    pub(crate) fn cave(self) -> Theme {
-        let dark = |c: u32, k: f32| mix(c, 0xFF000000, k);
+    /// Whether one sees the open sky: outdoors in the first world.
+    pub(crate) fn open_sky(&self) -> bool {
+        self.world == World::Meadow && self.family == Outdoor
+    }
+
+    /// The colors under the open sky in the light `light`; only the scenery's change.
+    pub(crate) fn lit(self, light: Daylight) -> Theme {
+        if !self.open_sky() {
+            return self;
+        }
+        let at = |time: DayTime| {
+            let l = SkyLight::of(time);
+            Theme {
+                sky: [mix(self.sky[0], l.sky[0], l.of_sky), mix(self.sky[1], l.sky[1], l.of_sky)],
+                far: mix(self.far, l.land[0], l.of_land),
+                near: mix(self.near, l.land[1], l.of_land),
+                stars: l.stars,
+                ..self
+            }
+        };
+        light.blend(at, |a, b, k| Theme {
+            sky: [mix(a.sky[0], b.sky[0], k), mix(a.sky[1], b.sky[1], k)],
+            far: mix(a.far, b.far, k),
+            near: mix(a.near, b.near, k),
+            stars: a.stars + (b.stars - a.stars) * k,
+            ..b
+        })
+    }
+
+    /// The platforms' colors in a deeper world, whose own are `world`: outdoors those, else what the folder holds.
+    fn slab_in(self, world: SlabColors) -> SlabColors {
+        if self.family == Outdoor { world } else { self.slab }
+    }
+
+    /// In the mushroom forest: its colors with a touch of the theme's own.
+    fn mushroom_forest(self) -> Theme {
+        let touch = |c: u32, own: u32| mix(c, own, FOREST_OWN);
+        let top = touch(FOREST_TOP, self.top);
         Theme {
-            sky: [0xFF08070C, dark(self.fill, 0.7)],
-            far: dark(self.fill, 0.55),
-            near: dark(self.fill, 0.35),
-            top: mix(self.fill, 0xFF8A8A90, 0.45),
-            fill: dark(self.fill, 0.3),
-            stone: mix(self.stone, 0xFF707078, 0.5),
-            stars: false,
-            ground: Ground::Cave,
-            family: self.family,
+            sky: [touch(FOREST_MIST[0], self.sky[0]), touch(FOREST_MIST[1], self.sky[1])],
+            far: touch(FOREST_FAR, self.far),
+            near: touch(FOREST_NEAR, self.near),
+            top,
+            fill: touch(FOREST_FILL, self.fill),
+            slab: self.slab_in(SlabColors { top, stone: FOREST_STONE }),
+            world: World::MushroomForest,
+            ..self
+        }
+    }
+
+    /// In a cave (`world`) with `light` left (0 to 1): the same hues, deep under the ground. Only the rock gets darker
+    /// with the depth, not what one stands on.
+    fn cave(self, world: World, light: f32) -> Theme {
+        let dark = |c: u32, k: f32| mix(c, 0xFF000000, k);
+        let top = mix(self.fill, 0xFF8A8A90, 0.45);
+        Theme {
+            sky: [scale(0xFF08070C, light), scale(dark(self.fill, 0.7), light)],
+            far: scale(dark(self.fill, 0.55), light),
+            near: scale(dark(self.fill, 0.35), light),
+            top,
+            fill: scale(dark(self.fill, 0.3), f32::midpoint(1.0, light)),
+            slab: self.slab_in(SlabColors { top, stone: mix(self.slab.stone, 0xFF707078, 0.5) }),
+            world,
+            ..self
         }
     }
 }
@@ -145,30 +256,24 @@ pub(super) struct Tiles {
     pub(crate) wall: Tex,
 }
 
-/// A theme's tiles on the surface and as a cave.
-struct GroundTiles {
-    surface: Tiles,
-    cave: Tiles,
+/// How many patterns of their own a theme's tiles have.
+const PATTERNS: u32 = 10;
+
+/// A theme in a world with its tiles, kept while a level shows it.
+pub(super) struct Look {
+    id: ThemeId,
+    /// Its colors by day.
+    pub(crate) theme: Theme,
+    pub(crate) tiles: Tiles,
 }
 
-/// One value per theme family.
-struct ByFamily<T> {
-    outdoor: T,
-    gallery: T,
-    stage: T,
-    warehouse: T,
-    factory: T,
-}
-
-impl<T> ByFamily<T> {
-    fn get(&self, family: Family) -> &T {
-        match family {
-            Outdoor => &self.outdoor,
-            Gallery => &self.gallery,
-            Stage => &self.stage,
-            Warehouse => &self.warehouse,
-            Factory => &self.factory,
-        }
+impl Look {
+    /// The look of theme `id` in `world`: `kept` where it is that one.
+    pub(crate) fn fitting(kept: Option<Look>, id: ThemeId, world: World) -> Look {
+        kept.filter(|look| look.id == id && look.theme.world == world).unwrap_or_else(|| {
+            let theme = Theme::of(id, world);
+            Look { id, tiles: tiles(&theme, id.variant() as u32 * PATTERNS), theme }
+        })
     }
 }
 
@@ -228,8 +333,6 @@ impl CharacterFrame {
 }
 
 pub(super) struct Art {
-    /// Each family's themes in their order.
-    tiles: ByFamily<Vec<GroundTiles>>,
     frames: Frames,
     dog: DogFrames,
     pub(crate) pack: Tex,
@@ -245,16 +348,6 @@ pub(super) fn art() -> &'static Art {
 }
 
 impl Art {
-    /// The tiles of theme `id` for a level on `ground`.
-    pub(crate) fn tiles(&self, id: ThemeId, ground: Ground) -> &Tiles {
-        let of_family = self.tiles.get(id.family());
-        let t = &of_family[id.variant() % of_family.len()];
-        match ground {
-            Ground::Surface => &t.surface,
-            Ground::Cave => &t.cave,
-        }
-    }
-
     /// The search dog's frame `frame`.
     pub(crate) fn dog(&self, frame: DogFrame) -> &Tex {
         match frame {
@@ -383,24 +476,7 @@ fn pipe(color: u32) -> Tex {
 }
 
 fn build() -> Art {
-    // Every theme's tiles have a pattern of their own: the seed counts the themes over all families.
-    let mut made = 0;
-    let mut family_tiles = |family: Family| -> Vec<GroundTiles> {
-        let of_family = themes(family).iter().map(|t| {
-            let seed = made * 10;
-            made += 1;
-            GroundTiles { surface: tiles(t, seed), cave: tiles(&t.cave(), seed + 5) }
-        });
-        of_family.collect()
-    };
     Art {
-        tiles: ByFamily {
-            outdoor: family_tiles(Outdoor),
-            gallery: family_tiles(Gallery),
-            stage: family_tiles(Stage),
-            warehouse: family_tiles(Warehouse),
-            factory: family_tiles(Factory),
-        },
         frames: Frames {
             standing: frame(false, &STAND, 0),
             blinking: frame(true, &STAND, 0),

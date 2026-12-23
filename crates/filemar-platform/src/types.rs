@@ -316,6 +316,25 @@ pub enum LocationKind {
 }
 
 impl LocationKind {
+    /// A drive or mount of its own, no folder on one.
+    pub fn is_drive(self) -> bool {
+        match self {
+            LocationKind::FixedDrive
+            | LocationKind::RemovableDrive
+            | LocationKind::OpticalDrive
+            | LocationKind::NetworkDrive { .. } => true,
+            LocationKind::Home
+            | LocationKind::Desktop
+            | LocationKind::Documents
+            | LocationKind::Downloads
+            | LocationKind::Pictures
+            | LocationKind::Music
+            | LocationKind::Videos
+            | LocationKind::Folder
+            | LocationKind::Cloud(_) => false,
+        }
+    }
+
     /// A drive whose medium can be taken out: it offers "Eject".
     pub fn ejectable(self) -> bool {
         matches!(self, LocationKind::RemovableDrive | LocationKind::OpticalDrive)

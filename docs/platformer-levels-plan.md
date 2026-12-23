@@ -1,6 +1,6 @@
 # Plan: real jump and run levels in the platformer view
 
-Drafted on 2026-12-23; phases 1 to 4 are built, phase 5 comes next. The numbers stay fixed.
+Drafted on 2026-12-23; phases 1 to 5 are built, phase 6 comes next. The numbers stay fixed.
 
 **Goals, in this order when they conflict:** (a) files are quick to see, reach and use; (b) the view looks and plays
 like a real platformer: platforms at several heights, reached by jumping, and a lift for the way up.
@@ -169,7 +169,9 @@ One commit per phase, each once build, clippy and fmt are clean and it was looke
 29. **Phase 3, lift and spring:** shafts, cabins, ↑ and ↓; the springs (point 48).
 30. **Phase 4, routes:** click, double click, Ctrl+arrows; the search dog (point 49), which needs the routes.
 31. **Phase 5, look:** platforms and lifts per theme, feel, worlds by depth, flag, sky by the clock (points 42, 43,
-    50); measure the time per frame against today, since about three times as many objects are in view.
+    50); measure the time per frame against today, since about three times as many objects are in view. Measured on
+    2026-12-23 in a debug build at 1920 x 1080, drawing the level's image: 1.1 to 1.9 ms a frame, 1.7 to 2.3 ms before
+    this phase (other sceneries, so only roughly comparable).
 32. **Phase 6, finish:** key help, start hint, settings rows, English and German texts, module docs.
 
 ## Risks

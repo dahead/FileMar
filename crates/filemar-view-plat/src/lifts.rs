@@ -1,8 +1,9 @@
 //! The lifts and springs: where each cabin is this frame ([`Cabins`]: it waits at the storey the character is at and
 //! follows them there quickly), and their picture: a dark shaft cut through ground and tunnels with rails at its sides,
-//! a rope from the wheel at the top, the open cabin in the theme's stone and surface colors, and the spring with its
+//! a rope from the wheel at the top, the open cabin in the colors of what the platforms are made of, and the spring with its
 //! pad, pressed together while it waits and stretched while it throws the character.
 
+use super::material::{LiftColors, Material};
 use super::render::{Canvas, Scene, fill, put};
 use crate::model::{Body, Cabin, Level, Lift, Spring, TILE_PX};
 use filemar_ui_base::geom::V2;
@@ -95,9 +96,10 @@ fn paint_lift(c: &mut Canvas, s: &Scene, cam: V2, lift: &Lift, height: f32) {
     let row = |y: f32| (y * T - cam.y).round() as i32;
     let (top, bottom, floor) = (row(lift.top()) - HEADROOM, row(lift.bottom()), row(height));
     let middle = i32::midpoint(x0, x1);
+    let LiftColors { rail, frame, floor: planks } = Material::of(&s.theme).lift(&s.theme);
     shade(c, (x0, top), (x1, bottom), SHAFT_SHADE);
     for x in [x0 + RAIL_IN, x1 - RAIL_IN - RAIL_W] {
-        fill(c, x, top, x + RAIL_W, bottom, |_, _| STEEL);
+        fill(c, x, top, x + RAIL_W, bottom, |_, _| rail);
         // Counted from the shaft's top, so the bolts stay on the rail while the camera moves.
         for y in (top..bottom).step_by(BOLT_EVERY as usize) {
             fill(c, x - 1, y, x + RAIL_W + 1, y + 2, |_, _| EDGE);
@@ -105,8 +107,8 @@ fn paint_lift(c: &mut Canvas, s: &Scene, cam: V2, lift: &Lift, height: f32) {
     }
     // Where it stops, a mark at both sides.
     for stop in lift.stops().map(row) {
-        fill(c, x0, stop, x0 + RAIL_IN + RAIL_W, stop + 2, |_, _| s.theme.top);
-        fill(c, x1 - RAIL_IN - RAIL_W, stop, x1, stop + 2, |_, _| s.theme.top);
+        fill(c, x0, stop, x0 + RAIL_IN + RAIL_W, stop + 2, |_, _| s.theme.slab.top);
+        fill(c, x1 - RAIL_IN - RAIL_W, stop, x1, stop + 2, |_, _| s.theme.slab.top);
     }
     let roof = floor - CABIN_H;
     fill(c, middle, top, middle + 1, roof, |_, _| ROPE);
@@ -122,12 +124,12 @@ fn paint_lift(c: &mut Canvas, s: &Scene, cam: V2, lift: &Lift, height: f32) {
     let (left, right) = (x0 + POST_IN, x1 - POST_IN);
     shade(c, (left, roof), (right, floor), CABIN_SHADE);
     for x in [left, right - POST_W] {
-        fill(c, x, roof, x + POST_W, floor, |_, _| s.theme.stone);
+        fill(c, x, roof, x + POST_W, floor, |_, _| frame);
     }
-    fill(c, left - 2, roof - ROOF_H, right + 2, roof, |_, _| s.theme.stone);
+    fill(c, left - 2, roof - ROOF_H, right + 2, roof, |_, _| frame);
     fill(c, left - 2, roof - ROOF_H - 1, right + 2, roof - ROOF_H, |_, _| EDGE);
-    fill(c, x0, floor, x1, floor + FLOOR_H, |_, _| scale(s.theme.stone, 0.9));
-    fill(c, x0, floor, x1, floor + 1, |_, _| scale(s.theme.top, 1.2));
+    fill(c, x0, floor, x1, floor + FLOOR_H, |_, _| planks);
+    fill(c, x0, floor, x1, floor + 1, |_, _| scale(planks, 1.3));
     fill(c, x0, floor + FLOOR_H, x1, floor + FLOOR_H + 1, |_, _| EDGE);
 }
 
