@@ -124,7 +124,8 @@ float space_openness_fragment(float4 position : SV_Position) : SV_Target {
     float3 facing = normalize(cross(right, up));
 
     float height = float(size_of(depth_map).y);
-    float reach = min(OPENNESS_RADIUS / (-place.z * frame_lens.y) * 0.5 * height, 0.25 * height);
+    float whole_reach = OPENNESS_RADIUS / (-place.z * frame_lens.y) * 0.5 * height;
+    float reach = min(whole_reach, 0.25 * height);
     // Sixteen starting angles in blocks of 4 x 4 pixels, which the blur averages again.
     float turn = float((((pixel.x ^ pixel.y) & 3) << 2) | (pixel.y & 3)) / 16.0;
     float radius_squared = OPENNESS_RADIUS * OPENNESS_RADIUS;
@@ -140,7 +141,8 @@ float space_openness_fragment(float4 position : SV_Position) : SV_Target {
         float nearness = max(radius_squared - distance_squared, 0.0) / radius_squared;
         hidden += nearness * nearness * nearness * max(rise, 0.0) / (distance_squared + 0.0004) * OPENNESS_RADIUS;
     }
-    return saturate(1.0 - 1.1 * hidden / float(OPENNESS_SAMPLES));
+    // Close up, the radius is cut off: the samples then stand for that smaller part of it.
+    return saturate(1.0 - 1.1 * hidden * (reach / whole_reach) / float(OPENNESS_SAMPLES));
 }
 
 float space_smooth_openness_fragment(float4 position : SV_Position) : SV_Target {

@@ -127,7 +127,8 @@ fn fs_openness(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
     let facing = normalize(cross(right, up));
 
     let height = f32(textureDimensions(depth_map).y);
-    let reach = min(OPENNESS_RADIUS / (-place.z * frame.lens.y) * 0.5 * height, 0.25 * height);
+    let whole_reach = OPENNESS_RADIUS / (-place.z * frame.lens.y) * 0.5 * height;
+    let reach = min(whole_reach, 0.25 * height);
     // Sixteen starting angles in blocks of 4 x 4 pixels, which the blur averages again.
     let turn = f32((((pixel.x ^ pixel.y) & 3) << 2u) | (pixel.y & 3)) / 16.0;
     let radius_squared = OPENNESS_RADIUS * OPENNESS_RADIUS;
@@ -142,7 +143,8 @@ fn fs_openness(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32>
         let nearness = max(radius_squared - distance_squared, 0.0) / radius_squared;
         hidden += nearness * nearness * nearness * max(rise, 0.0) / (distance_squared + 0.0004) * OPENNESS_RADIUS;
     }
-    let openness = 1.0 - 1.1 * hidden / f32(OPENNESS_SAMPLES);
+    // Close up, the radius is cut off: the samples then stand for that smaller part of it.
+    let openness = 1.0 - 1.1 * hidden * (reach / whole_reach) / f32(OPENNESS_SAMPLES);
     return vec4<f32>(clamp(openness, 0.0, 1.0));
 }
 
