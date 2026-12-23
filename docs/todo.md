@@ -130,9 +130,9 @@ what is up today, what is planned for the next days.
   one, what their kind looks like; many files of a kind lie as one pile. A click takes a paper into the hand, a double
   click shows it on the PC, and dragging moves it on the desk, where it stays. They are managed on the PC (add, open,
   rename, show in the folder, remove). Removing only takes the file out of the project; really deleting is a separate
-  warning button. The PC shows all files and skips none. New documents (real files) can be created in a project, and
-  files can be dragged in from filemar's sidebar. Missing files stay, shown pale, until the user removes them or
-  points to the new location.
+  warning button. The PC shows all files and skips none. A project only gathers files and folders that exist
+  already; the office makes no new ones on the disk. Files can be dragged in from filemar's sidebar. Missing files
+  stay, shown pale, until the user removes them or points to the new location.
 - **PC** (decided on 2026-12-22): monitor on the desk, tower under it. It boots into a small "OS" with a file and folder
   view when an action needs files, otherwise it shows a screen saver. It also holds the project suggestions, but no
   settings: those are only in filemar's own settings (changed on 2026-12-22).
@@ -222,12 +222,10 @@ end up on the wrong item.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
 
-## 52. Office: drag files from the computer into notes
+## 52. Office: drag files from the computer onto the desk
 
-Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.
-
-- Open: whether this means the notes on a task's sheet, the sticky notes or both. So far a task holds no files, only
-  its project does.
+Wished for on 2026-12-22, changed on 2026-12-23: files are dragged from the PC onto the desk, where the project's
+documents lie, and belong to the project then. Notes and tasks hold no files.
 
 ## 54. Office: the editing sheet is too pale
 
@@ -260,3 +258,67 @@ Reported on 2026-12-22: editing a project is unattractive and not thought throug
 Reported on 2026-12-22: it is unclear what is a project and what is not, both in looks and in functions. Wanted:
 projects differ at first sight from tasks and sticky notes, and it is clear what can be done with each.
 
+- A project's sheet and a task's sheet look the same but for the symbols at the edge (2026-12-23). A project's has to
+  look different from a task's.
+
+## 75. Office: use the free room on the pinboard
+
+Wished for on 2026-12-23: the project's tasks also use the room below the name plate, which is empty so far, and the
+number of the project's files is shown at the bottom right of the board.
+
+## 76. Office: everything on the pinboard is pale and hard to read
+
+Reported on 2026-12-23: name plate, sticky notes and some cards are very pale, the notes much more so than their stack
+on the desk.
+
+- Known from the code: a click on a pin of the supply looks for its color and covers everything without it with a pale
+  gray, sticky notes always, as they have no pins. In the reported pictures the orange pin is enlarged, so this was on.
+  Nothing but the larger pin says so.
+
+## 77. Office PC: list of all projects, and making new ones
+
+Wished for on 2026-12-23: the PC shows a list of all projects, and a new project can be made there.
+
+## 78. Office PC: full screen
+
+Wished for on 2026-12-23: one more step closer to the PC, in which its screen fills the view.
+
+## 79. Bug: office PC, the buttons at the top do nothing
+
+Reported on 2026-12-23 for Open, Rename, Show in folder, Find again, Remove from project and Delete.
+
+- Known from the code: they need a selected file and are only grayed out without one; nothing says why.
+
+## 80. Office PC: no new files and folders
+
+Decided on 2026-12-23: "New text document" and "New folder" go away. A project is a virtual folder of files and folders
+that exist already. A new folder seemed to be made in the project but was made in Downloads.
+
+## 81. Office: the current project is seen and changed everywhere
+
+Wished for on 2026-12-23: the user always sees which project they are in, and can manage it on the PC and with
+pinboard, calendar, alarm clock, Pomodoro timer and desk pad (files).
+
+- Known from the code: the project on the desk, the one shown on the PC and the one the timer runs for are three
+  separate choices. Choosing a project on the PC changes neither desk nor pinboard.
+- Open: how it looks, and what a running timer does when the project changes.
+
+## 82. Office: cables for the PC and the monitor
+
+Reported on 2026-12-23: both lack a cable.
+
+## 83. Office: the colon of the clock radio blinks
+
+Reported on 2026-12-23: the colon has to go on and off every second, as on a real Casio clock radio. So far it is
+always lit.
+
+## 84. Office PC: the screen saver moves
+
+Reported on 2026-12-23: it stands still. It has to drift and bounce off the edges like the DVD screen saver.
+
+- Known from the code: it stands still on purpose, to cost no frames, and changes its place every five minutes.
+
+## 85. Office: picture frames on the desk
+
+Wished for on 2026-12-23, for later: up to three picture frames on the desk, for each of which the user chooses a
+picture from their files.
