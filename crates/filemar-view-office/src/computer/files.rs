@@ -1,6 +1,6 @@
 //! The computer's window with files and folders ([`Files`]): those of the current project, wherever they lie, or all
 //! that a folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
-//! and a folder's are clipped to a project. Each shows its thumbnail if it has one. All can be dragged out. A project only gathers what is there already: no new
+//! and a folder's are clipped to a project. A picture for a frame on the desk is chosen here too. Each shows its thumbnail if it has one. All can be dragged out. A project only gathers what is there already: no new
 //! files or folders are made here.
 
 use super::look::{Colors, Look};
@@ -11,14 +11,15 @@ use crate::current::{current, take_up};
 use crate::disk::{disk, look_for_files};
 use crate::editor::parts::{Choice, button_over};
 use crate::keeper::keeper;
-use crate::model::{Board, ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
+use crate::model::{Board, ChangeId, Course, Frame, Office, Presence, Project, ProjectId, Renaming};
 use crate::thumbnails::{self, thumbnails};
-use filemar_fs::listing::{ItemKind, natural_cmp};
+use filemar_fs::listing::{Ext, ItemKind, natural_cmp};
 use filemar_fs::path::{FileName, ItemKey, ItemPath, LocalPath, NameProblem, NameShape, Place, rename_selection};
+use filemar_fs::tree::FileClass;
 use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_ui_base::color::{SIGNAL_RED, hex, hex_alpha};
 use filemar_ui_base::pen::icon;
-use filemar_view::view_host::{Icon, ViewHost, with_icons};
+use filemar_view::view_host::{Icon, LocationKind, ViewHost};
 use filemar_view::view_roles::DraggedItem;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
@@ -60,6 +61,12 @@ impl Entry {
         }
     }
 
+    /// Whether it is a picture on this computer, which a frame can take.
+    fn is_picture(&self) -> bool {
+        let ext = Ext::of_name(&self.name);
+        self.pictured().is_some() && FileClass::of(ext.as_ref()) == FileClass::Image
+    }
+
     fn dragged(&self) -> DraggedItem {
         DraggedItem { path: self.path.clone(), kind: self.kind }
     }
@@ -98,6 +105,18 @@ enum Errand {
     Delete,
     /// They look for the place a project's missing file is at now.
     FindAgain(ProjectId, ItemPath),
+    /// They choose the picture for this frame.
+    Picture(Frame),
+}
+
+impl Errand {
+    /// Whether it goes on while the user looks into other folders for it.
+    fn goes_along(&self) -> bool {
+        match self {
+            Errand::FindAgain(..) | Errand::Picture(_) => true,
+            Errand::None | Errand::Rename(_) | Errand::Delete => false,
+        }
+    }
 }
 
 /// What can be done with the selected entries.
@@ -163,16 +182,11 @@ pub(super) struct Files {
 
 impl EventEmitter<Wish> for Files {}
 
+/// Where the user wants to go from here.
+impl EventEmitter<Visit> for Files {}
+
 impl Files {
     pub(super) fn new(host: &'static dyn ViewHost, focus: FocusHandle, cx: &mut Context<Self>) -> Files {
-        let entity = cx.entity_id();
-        let generation = with_icons(host, cx, |icons, _| Some(icons.new_folder(None)));
-        cx.on_release(move |_, cx| {
-            if let Some(generation) = generation {
-                with_icons(host, cx, |icons, _| icons.release(generation));
-            }
-        })
-        .detach();
         Files {
             host,
             focus,
@@ -182,7 +196,7 @@ impl Files {
             errand: Errand::None,
             note: None,
             scroll: UniformListScrollHandle::new(),
-            thumbnails: generation.map(|generation| thumbnails::Viewer { entity, generation }),
+            thumbnails: thumbnails::Viewer::of_entity(host, cx),
         }
     }
 
@@ -193,15 +207,31 @@ impl Files {
 
     pub(super) fn visit(&mut self, visit: Visit, cx: &mut Context<Self>) {
         match visit {
-            Visit::Look => {}
-            Visit::Files => self.show_project(cx),
+            Visit::Look | Visit::Frames => {}
+            Visit::Files => {
+                self.errand = Errand::None;
+                self.show_project(cx);
+            }
             Visit::File(file) => {
+                self.errand = Errand::None;
                 self.show_project(cx);
                 self.selected.insert(file.key(self.host.path_case()));
                 self.scroll_to_selected(cx);
             }
             Visit::Place(item) => self.show_where(&item, cx),
+            Visit::Picture(frame) => {
+                self.errand = Errand::Picture(frame);
+                let now = keeper(cx).office(cx).frames.picture(frame).filter(|picture| picture.is_local()).cloned();
+                let folder = |kind| self.host.locations(cx).iter().find(|at| at.kind == kind).map(|at| at.path.clone());
+                let pictures = folder(LocationKind::Pictures).or_else(|| self.host.home(cx));
+                match (now, pictures) {
+                    (Some(now), _) => self.show_where(&now, cx),
+                    (None, Some(pictures)) => self.show_folder(pictures, None, cx),
+                    (None, None) => {}
+                }
+            }
         }
+        cx.notify();
     }
 
     /// Starts anew with something else to look at.
@@ -213,18 +243,20 @@ impl Files {
         cx.notify();
     }
 
-    /// Shows the files of the current project.
+    /// Shows the files of the current project. A picture may be among them.
     fn show_project(&mut self, cx: &mut Context<Self>) {
-        self.errand = Errand::None;
+        if !matches!(self.errand, Errand::Picture(_)) {
+            self.errand = Errand::None;
+        }
         self.show(Shown::Project, cx);
         if let Some(project) = current(cx).project() {
             look_for_files(project, cx);
         }
     }
 
-    /// Shows a folder, with `select` selected once it is read. Looking for a file goes on there.
+    /// Shows a folder, with `select` selected once it is read.
     fn show_folder(&mut self, folder: LocalPath, select: Option<ItemPath>, cx: &mut Context<Self>) {
-        if !matches!(self.errand, Errand::FindAgain(..)) {
+        if !self.errand.goes_along() {
             self.errand = Errand::None;
         }
         self.show(Shown::Folder(folder.clone(), Contents::Reading), cx);
@@ -308,7 +340,7 @@ impl Files {
         } else {
             self.selected = HashSet::from([key]);
             if event.click_count() == DOUBLE {
-                self.act(Action::Open, window, cx);
+                self.use_selected(window, cx);
             }
         }
         cx.notify();
@@ -338,7 +370,7 @@ impl Files {
         match event.keystroke.key.as_str() {
             "down" => self.step(1, cx),
             "up" => self.step(-1, cx),
-            "enter" => self.act(Action::Open, window, cx),
+            "enter" => self.use_selected(window, cx),
             "f2" => self.act(Action::Rename, window, cx),
             "delete" => self.act(Action::Unlink, window, cx),
             "backspace" => self.go_up(cx),
@@ -346,11 +378,38 @@ impl Files {
                 if matches!(self.errand, Errand::None) {
                     return false;
                 }
-                self.errand = Errand::None;
-                cx.notify();
+                self.give_up(cx);
             }
             _ => return false,
         }
+        true
+    }
+
+    /// Ends the errand without having done it.
+    fn give_up(&mut self, cx: &mut Context<Self>) {
+        if matches!(std::mem::replace(&mut self.errand, Errand::None), Errand::Picture(_)) {
+            cx.emit(Visit::Frames);
+        }
+        cx.notify();
+    }
+
+    /// Opens what is selected, or takes it if it is the picture that is chosen.
+    fn use_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.take_picture(cx) {
+            self.act(Action::Open, window, cx);
+        }
+    }
+
+    /// Puts the selected picture into the frame one is chosen for; returns whether there are both.
+    fn take_picture(&mut self, cx: &mut Context<Self>) -> bool {
+        let Errand::Picture(frame) = self.errand else { return false };
+        let [picture] = &self.selected_entries(cx)[..] else { return false };
+        if !picture.is_picture() {
+            return false;
+        }
+        change(cx, |office| office.frames.put(frame, picture.path.clone()));
+        self.errand = Errand::None;
+        cx.emit(Visit::Frames);
         true
     }
 
@@ -618,10 +677,7 @@ impl Files {
         let bar = div().flex().flex_none().items_center().gap(px(2.0)).h(px(32.0)).px(px(6.0));
         let bar = bar.border_b_1().border_color(colors.line);
         let selected = self.selected_entries(cx);
-        let cancel = cx.listener(|this: &mut Self, _, _, cx| {
-            this.errand = Errand::None;
-            cx.notify();
-        });
+        let cancel = cx.listener(|this: &mut Self, _, _, cx| this.give_up(cx));
         let cancel = inks.text_button("cancel", None, t("office.pc_cancel"), Choice::Open, cancel).h(px(25.0));
         match &self.errand {
             Errand::Delete => {
@@ -642,6 +698,15 @@ impl Files {
                 let name = from.name().unwrap_or_default().into_owned();
                 let ask = div().px(px(6.0)).min_w_0().truncate().child(tf!("office.pc_where_is", name));
                 bar.child(ask).children(take).child(cancel)
+            }
+            Errand::Picture(frame) => {
+                let take = cx.listener(|this: &mut Self, _, _, cx| _ = this.take_picture(cx));
+                let is_picture = matches!(&selected[..], [entry] if entry.is_picture());
+                let take = is_picture.then(|| {
+                    inks.text_button("take", None, t("office.pc_take_picture"), Choice::Chosen, take).h(px(25.0))
+                });
+                let ask = tf!("office.pc_which_picture", frame.number());
+                bar.child(div().px(px(6.0)).min_w_0().truncate().child(ask)).children(take).child(cancel)
             }
             Errand::Rename(NameField { problem: Some(problem), .. }) => {
                 bar.child(div().px(px(6.0)).text_color(colors.problem).child(problem.message()))
@@ -792,7 +857,8 @@ fn project(cx: &App) -> Option<&Project> {
     keeper(cx).office(cx).project(current(cx).project()?)
 }
 
-fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
+/// Changes the office as one change of its own.
+pub(super) fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
     keeper(cx).change(ChangeId::new(), &mut f, cx);
 }
 

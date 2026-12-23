@@ -1,6 +1,7 @@
 //! The things in the office that have a place the user can choose ([`Furnishing`]), and where they are ([`Arrangement`]).
 //! What stands on the same [`Base`] never stands in each other.
 
+use super::picture_frame::{Frame, FrameCount};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::f32::consts::{PI, TAU};
@@ -160,6 +161,10 @@ pub enum Furnishing {
     Glasses,
     /// The tape measure, with which the user begins and ends placing things.
     TapeMeasure,
+    /// The picture frames; how many of them are there is up to the user.
+    FirstFrame,
+    SecondFrame,
+    ThirdFrame,
     /// The computer's tower under the desk.
     Tower,
     /// The waste basket.
@@ -171,7 +176,7 @@ pub enum Furnishing {
 }
 
 impl Furnishing {
-    pub const ALL: [Furnishing; 17] = [
+    pub const ALL: [Furnishing; 20] = [
         Furnishing::Monitor,
         Furnishing::Keyboard,
         Furnishing::Mouse,
@@ -185,6 +190,9 @@ impl Furnishing {
         Furnishing::Water,
         Furnishing::Glasses,
         Furnishing::TapeMeasure,
+        Furnishing::FirstFrame,
+        Furnishing::SecondFrame,
+        Furnishing::ThirdFrame,
         Furnishing::Tower,
         Furnishing::Basket,
         Furnishing::WallCalendar,
@@ -198,9 +206,15 @@ impl Furnishing {
             Furnishing::Plant | Furnishing::Cup | Furnishing::Water | Furnishing::Glasses | Furnishing::TapeMeasure => {
                 Base::Table
             }
+            Furnishing::FirstFrame | Furnishing::SecondFrame | Furnishing::ThirdFrame => Base::Table,
             Furnishing::Tower | Furnishing::Basket => Base::Floor,
             Furnishing::WallCalendar | Furnishing::Pinboard => Base::Wall,
         }
+    }
+
+    /// Which picture frame it is, if it is one.
+    pub fn frame(self) -> Option<Frame> {
+        Frame::ALL.into_iter().find(|frame| frame.furnishing() == self)
     }
 
     /// Whether it can be turned: what hangs on the wall cannot.
@@ -227,6 +241,9 @@ impl Furnishing {
             Furnishing::Water => Place::new(-0.2, 0.24),
             Furnishing::Glasses => Place::new(-0.72, 0.84),
             Furnishing::TapeMeasure => Place::new(-0.75, 0.5),
+            Furnishing::FirstFrame => Place::new(0.03, 0.17),
+            Furnishing::SecondFrame => Place::new(-0.64, 0.17),
+            Furnishing::ThirdFrame => Place::new(1.21, 0.42),
             Furnishing::Tower => Place::new(-1.48, 0.5),
             Furnishing::Basket => Place::new(0.98, 0.5),
             Furnishing::WallCalendar => Place::new(-0.9, 1.15),
@@ -263,6 +280,27 @@ impl Furnishing {
             Furnishing::Water => const { &round(0.045) },
             Furnishing::Glasses => const { &round(0.085) },
             Furnishing::TapeMeasure => const { &round(0.045) },
+            // Each stands turned a little towards the user already, with a strut behind it.
+            Furnishing::FirstFrame | Furnishing::SecondFrame => {
+                const {
+                    &[
+                        Footing::new(-0.058, 0.014, 0.04),
+                        Footing::new(0.0, 0.0, 0.04),
+                        Footing::new(0.058, -0.014, 0.04),
+                        Footing::new(-0.01, -0.05, 0.035),
+                    ]
+                }
+            }
+            Furnishing::ThirdFrame => {
+                const {
+                    &[
+                        Footing::new(-0.054, -0.026, 0.04),
+                        Footing::new(0.0, 0.0, 0.04),
+                        Footing::new(0.054, 0.026, 0.04),
+                        Footing::new(0.022, -0.045, 0.035),
+                    ]
+                }
+            }
             Furnishing::Tower => {
                 const { &[Footing::new(-0.02, -0.12, 0.13), Footing::new(0.0, 0.0, 0.13), Footing::new(0.02, 0.12, 0.13)] }
             }
@@ -324,12 +362,14 @@ impl Arrangement {
         self
     }
 
-    /// The places after `thing` was put down at `place`, or where there is room beside it.
+    /// The places after `thing` was put down at `place`, or where there is room beside it. Of the picture frames only
+    /// `frames` are there and take room.
     #[must_use]
-    pub fn put(self, thing: Furnishing, place: Place) -> Arrangement {
+    pub fn put(self, thing: Furnishing, place: Place, frames: FrameCount) -> Arrangement {
         /// Pushed on from one thing it may stand in the next; in a corner that finds no end.
         const PUSHES: usize = 60;
         let others = Furnishing::ALL.into_iter().filter(|other| *other != thing && other.base() == thing.base());
+        let others = others.filter(|other| frames.is_there(*other));
         let taken: Vec<Footing> =
             others.flat_map(|other| other.footings().iter().map(move |part| part.at(self.of(other)))).collect();
         let mut at = thing.on_base(place);
@@ -361,7 +401,7 @@ impl<'de> Deserialize<'de> for Arrangement {
         Ok(stored.into_iter().fold(Arrangement::default(), |places, (thing, place)| match thing.base() {
             Base::Table | Base::Floor => places.held(thing, place),
             // Hung when there was no calendar beside it, the pinboard may be in its way.
-            Base::Wall => places.put(thing, place),
+            Base::Wall => places.put(thing, place, FrameCount::default()),
         }))
     }
 }

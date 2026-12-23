@@ -5,6 +5,7 @@ use super::clock::TimeSlot;
 use super::desk_paper::{DeskPaper, DeskSpot, DeskSpots, PutPaper, TakenFrom};
 use super::note::{Note, Notes};
 use super::office::Office;
+use super::picture_frame::PictureFrames;
 use super::project::{Project, ProjectId};
 use super::project_file::{Presence, ProjectFile, ProjectFiles};
 use super::recurrence::Recurrence;
@@ -49,6 +50,7 @@ struct StoredOffice {
     sticky_notes: Vec<StoredStickyNote>,
     /// The suggestions the user discarded or put off.
     answers: Vec<StoredAnswer>,
+    frames: PictureFrames,
 }
 
 impl StoredOffice {
@@ -58,6 +60,7 @@ impl StoredOffice {
             tasks: office.tasks().map(StoredTask::of).collect(),
             sticky_notes: office.sticky_notes().map(StoredStickyNote::of).collect(),
             answers: office.answers().map(StoredAnswer::of).collect(),
+            frames: office.frames.clone(),
         }
     }
 
@@ -67,6 +70,7 @@ impl StoredOffice {
             self.tasks.into_iter().filter_map(StoredTask::read),
             self.sticky_notes.into_iter().filter_map(StoredStickyNote::read),
             self.answers.into_iter().filter_map(StoredAnswer::read),
+            self.frames,
         )
     }
 }

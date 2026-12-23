@@ -3026,6 +3026,9 @@ msgstr "Pausiert bis"
 msgid "office.pc_cancel"
 msgstr "Abbrechen"
 
+msgid "office.pc_choose_picture"
+msgstr "Bild wählen …"
+
 msgid "office.pc_clip"
 msgstr "An Projekt klammern"
 
@@ -3068,6 +3071,15 @@ msgstr "Festplatte"
 msgid "office.pc_found"
 msgstr "Das ist sie"
 
+msgid "office.pc_frame"
+msgstr "Rahmen {}"
+
+msgid "office.pc_frame_count"
+msgstr "Bilderrahmen auf dem Schreibtisch:"
+
+msgid "office.pc_frames"
+msgstr "Bilderrahmen"
+
 msgid "office.pc_full_screen"
 msgstr "Vollbild"
 
@@ -3082,6 +3094,12 @@ msgstr "Anlegen"
 
 msgid "office.pc_no_files"
 msgstr "Noch keine Dateien. Links einen Ordner der Festplatte öffnen und Dateien anklammern."
+
+msgid "office.pc_no_frames"
+msgstr "Oben wählst du, wie viele Bilderrahmen auf dem Schreibtisch stehen."
+
+msgid "office.pc_no_picture"
+msgstr "Noch kein Bild"
 
 msgid "office.pc_no_project"
 msgstr "Dateien gehören zu einem Projekt. Links eines wählen oder auf der Seite „Projekte“ eines anlegen."
@@ -3099,6 +3117,9 @@ msgstr "Projekte"
 
 msgid "office.pc_reading"
 msgstr "Ordner wird gelesen …"
+
+msgid "office.pc_remove_picture"
+msgstr "Entfernen"
 
 msgid "office.pc_rename"
 msgstr "Umbenennen"
@@ -3123,6 +3144,9 @@ msgstr[1] "{} Vorschläge"
 msgid "office.pc_switch_off"
 msgstr "Ausschalten"
 
+msgid "office.pc_take_picture"
+msgstr "Dieses nehmen"
+
 msgid "office.pc_unlink"
 msgstr "Aus Projekt entfernen"
 
@@ -3134,6 +3158,9 @@ msgstr "Übergeordneter Ordner"
 
 msgid "office.pc_where_is"
 msgstr "Wo ist „{}“ jetzt?"
+
+msgid "office.pc_which_picture"
+msgstr "Welches Bild kommt in Rahmen {}?"
 
 msgid "office.pile_folders"
 msgstr "Ordner"

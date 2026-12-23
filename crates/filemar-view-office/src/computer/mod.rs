@@ -1,18 +1,19 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with all [`projects`], the [`files`]
-//! of the current one, and what filemar [suggests](suggestions); else a [screen saver](saver) until the mouse moves over the monitor. When the timer
+//! of the current one, what filemar [suggests](suggestions), and the pictures in the [`frames`] on the desk; else a [screen saver](saver) until the mouse moves over the monitor. When the timer
 //! has waited for long, it shows a [`question`]. Its pages have a dark [`look`] while the room is dark, and more room while
 //! the screen fills the picture ([`Extent`]). What the user asks for on the screen and what is not up to the computer
 //! reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
+mod frames;
 mod look;
 mod projects;
 mod question;
 mod saver;
 mod suggestions;
 
-use crate::model::ProjectId;
+use crate::model::{Frame, ProjectId};
 use crate::room::Brightness;
 use desktop::Desktop;
 use filemar_fs::path::{ItemPath, Place};
@@ -73,6 +74,10 @@ pub(crate) enum Visit {
     File(ItemPath),
     /// An item where it lies on the disk.
     Place(ItemPath),
+    /// The picture frames.
+    Frames,
+    /// A picture for this frame, to be chosen among the files.
+    Picture(Frame),
 }
 
 /// What the user wants that the view has to do.

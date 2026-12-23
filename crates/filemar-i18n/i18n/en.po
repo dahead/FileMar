@@ -3026,6 +3026,9 @@ msgstr "Paused until"
 msgid "office.pc_cancel"
 msgstr "Cancel"
 
+msgid "office.pc_choose_picture"
+msgstr "Choose picture …"
+
 msgid "office.pc_clip"
 msgstr "Add to project"
 
@@ -3068,6 +3071,15 @@ msgstr "Disk"
 msgid "office.pc_found"
 msgstr "This is it"
 
+msgid "office.pc_frame"
+msgstr "Frame {}"
+
+msgid "office.pc_frame_count"
+msgstr "Picture frames on the desk:"
+
+msgid "office.pc_frames"
+msgstr "Picture frames"
+
 msgid "office.pc_full_screen"
 msgstr "Full screen"
 
@@ -3082,6 +3094,12 @@ msgstr "Make"
 
 msgid "office.pc_no_files"
 msgstr "No files yet. Open a folder of the disk on the left and add files from there."
+
+msgid "office.pc_no_frames"
+msgstr "Choose above how many picture frames stand on the desk."
+
+msgid "office.pc_no_picture"
+msgstr "No picture yet"
 
 msgid "office.pc_no_project"
 msgstr "Files belong to a project. Choose one on the left, or make one on the page “Projects”."
@@ -3099,6 +3117,9 @@ msgstr "Projects"
 
 msgid "office.pc_reading"
 msgstr "Reading the folder …"
+
+msgid "office.pc_remove_picture"
+msgstr "Remove"
 
 msgid "office.pc_rename"
 msgstr "Rename"
@@ -3123,6 +3144,9 @@ msgstr[1] "{} suggestions"
 msgid "office.pc_switch_off"
 msgstr "Switch off"
 
+msgid "office.pc_take_picture"
+msgstr "Take this one"
+
 msgid "office.pc_unlink"
 msgstr "Remove from project"
 
@@ -3134,6 +3158,9 @@ msgstr "Up one folder"
 
 msgid "office.pc_where_is"
 msgstr "Where is “{}” now?"
+
+msgid "office.pc_which_picture"
+msgstr "Which picture goes into frame {}?"
 
 msgid "office.pile_folders"
 msgstr "Folders"

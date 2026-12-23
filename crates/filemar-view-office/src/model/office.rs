@@ -1,9 +1,10 @@
-//! `Office`: all projects, tasks and sticky notes, and what holds between them: a task or note only ever names a
+//! `Office`: all projects, tasks and sticky notes, the pictures in the frames, and what holds between them: a task or note only ever names a
 //! project there is. The records are shared between copies of the office, so keeping a copy (for undoing, for what the
 //! file holds) costs little.
 
 use super::join;
 use super::note::Note;
+use super::picture_frame::PictureFrames;
 use super::pomodoro::Worked;
 use super::project::{Project, ProjectId};
 use super::project_file::{Presence, ProjectFile};
@@ -33,6 +34,7 @@ pub struct Office {
     sticky_notes: Vec<Arc<StickyNote>>,
     /// What the user said to suggestions they did not accept.
     answers: Vec<Arc<Answer>>,
+    pub frames: PictureFrames,
 }
 
 /// The office has no project with the id.
@@ -135,6 +137,7 @@ impl Office {
         tasks: impl Iterator<Item = Task>,
         sticky_notes: impl Iterator<Item = StickyNote>,
         answers: impl Iterator<Item = Answer>,
+        frames: PictureFrames,
     ) -> Office {
         let (mut project_ids, mut task_ids, mut note_ids) = (HashSet::new(), HashSet::new(), HashSet::new());
         let mut office = Office {
@@ -142,6 +145,7 @@ impl Office {
             tasks: tasks.filter(|t| task_ids.insert(t.id())).map(Arc::new).collect(),
             sticky_notes: sticky_notes.filter(|n| note_ids.insert(n.id())).map(Arc::new).collect(),
             answers: Vec::new(),
+            frames,
         };
         // What was said about a project that is gone is of no use any more.
         let is_of_use = |answer: &Answer| answer.subject.project().is_none_or(|id| project_ids.contains(&id));
@@ -158,6 +162,7 @@ impl Office {
             tasks: join::records(&base.tasks, &mine.tasks, &theirs.tasks, case),
             sticky_notes: join::records(&base.sticky_notes, &mine.sticky_notes, &theirs.sticky_notes, case),
             answers: join::records(&base.answers, &mine.answers, &theirs.answers, case),
+            frames: PictureFrames::joined(&base.frames, &mine.frames, &theirs.frames),
         };
         office.let_go_of_missing_projects();
         office
@@ -177,9 +182,9 @@ impl Office {
     }
 
     /// Files were moved or renamed: the projects they belong to have them where they are now, and what the user said
-    /// about them still counts. Returns whether the office knew one of them.
+    /// about them still counts; the pictures in the frames stay there. Returns whether the office knew one of them.
     pub fn follow(&mut self, moves: &[Move<ItemPath>], case: PathCase) -> bool {
-        let mut followed = false;
+        let mut followed = self.frames.follow(moves, case);
         for project in self.projects.iter_mut().filter(|p| p.files.moved_by(moves, case)) {
             Arc::make_mut(project).follow(moves, case);
             followed = true;
@@ -193,9 +198,10 @@ impl Office {
         followed
     }
 
-    /// The items at `paths` were deleted for good by the user: no project has them any longer. Returns whether one had.
+    /// The items at `paths` were deleted for good by the user: no project and no frame has them any longer. Returns whether one
+    /// had.
     pub fn forget(&mut self, paths: &[ItemPath], case: PathCase) -> bool {
-        let mut forgot = false;
+        let mut forgot = self.frames.forget(paths, case);
         for project in self.projects.iter_mut().filter(|p| p.files.has_any(paths, case)) {
             Arc::make_mut(project).files.forget(paths, case);
             forgot = true;

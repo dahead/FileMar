@@ -287,6 +287,7 @@ impl CloseUp {
             Furnishing::Water => (0.055, 0.36, UPRIGHT),
             Furnishing::Glasses => (0.02, 0.42, FLAT),
             Furnishing::TapeMeasure => (0.03, 0.3, UPRIGHT),
+            Furnishing::FirstFrame | Furnishing::SecondFrame | Furnishing::ThirdFrame => (0.095, 0.4, UPRIGHT),
             Furnishing::Tower => (0.22, 1.0, UPRIGHT),
             Furnishing::Basket => (0.16, 0.85, UPRIGHT),
             Furnishing::WallCalendar => (0.0, 0.8, 0.0),

@@ -5,7 +5,7 @@
 //! the picture's edge turns the viewer, as the arrow keys do. Typing looks for projects and sheets, Page Up and Page
 //! Down turn the calendar's months, Home leads to today. Dragging the timer turns it. Close to it, where the winding key
 //! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down the current project. Sheets are
-//! dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab goes through the
+//! dragged into the waste basket. A picture frame comes close, and an empty one or a second click leads to where its picture is chosen. The tape measure begins and ends placing the things themselves. Tab goes through the
 //! sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete
 //! throws it away, and Insert makes a task. A click on the desk leads to the papers on it: one takes a paper into the hand
 //! and puts it back, a double click opens it, and dragging moves it. Esc ends what is going on, then it leads back to the overview.
@@ -307,6 +307,8 @@ pub(crate) enum Use {
     DeskLamp,
     /// Goes to the computer, switched on.
     Computer,
+    /// Goes to the computer to choose the pictures in the frames.
+    ChoosePictures,
     /// Switches the computer on or off.
     Tower,
     /// Starts the timer or interrupts it.
@@ -344,7 +346,8 @@ impl Use {
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
             Use::Today | Use::FetchBack | Use::Write(_) | Use::NewTask | Use::Document(_) => Some(Sound::Paper),
             Use::Calendar(calendar_use) => calendar_use.sound(),
-            Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
+            Use::Computer | Use::ChoosePictures => None,
+            Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
             // The tape is heard however it is moved.
             Use::PlaceThings => None,
         }
@@ -441,6 +444,11 @@ impl OfficeView {
                 let is_there = self.viewer.stand().is_at_computer() && self.computer.power() == Power::On;
                 (!is_there).then_some(Use::Computer)
             }
+            Furnishing::FirstFrame | Furnishing::SecondFrame | Furnishing::ThirdFrame => {
+                let frames = &keeper(cx).office(cx).frames;
+                let has_picture = furnishing.frame().is_some_and(|frame| frames.picture(frame).is_some());
+                has_picture.then(|| self.approach(furnishing)).flatten().or(Some(Use::ChoosePictures))
+            }
             Furnishing::Tower => Some(Use::Tower),
             Furnishing::Timer => Some(Use::Timer),
             Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio).or_else(|| self.approach(furnishing)),
@@ -528,6 +536,7 @@ impl OfficeView {
             Use::CeilingLamp => self.room.switch_ceiling_lamp(),
             Use::DeskLamp => self.room.switch_desk_lamp(),
             Use::Computer => self.to_visit = Some(Visit::Look),
+            Use::ChoosePictures => self.to_visit = Some(Visit::Frames),
             Use::Tower => match self.computer.power() {
                 Power::On => self.computer.switch_off(),
                 Power::Off => self.to_visit = Some(Visit::Look),

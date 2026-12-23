@@ -12,6 +12,7 @@ use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::documents::Onlooker;
 use crate::editor::{Editor, Writing};
+use crate::keeper::keeper;
 use crate::model::{Board, Daylight, DeskPaper, Furnishing};
 use crate::scout;
 use crate::viewer::{Gait, Hand, Progress, Stand};
@@ -60,6 +61,7 @@ impl ViewPaint for OfficeView {
         if self.viewer.stand() != Stand::Desk {
             self.documents.put_back();
         }
+        self.desk.set_frames(keeper(cx).office(cx).frames.count);
         self.viewer.find(self.desk.arrangement());
         let progress = self.viewer.step(now, aspect(area), gait(self.motion));
         if progress == Progress::Going {
@@ -103,7 +105,8 @@ impl ViewPaint for OfficeView {
             self.unrest.stir(now);
         }
         let pad = self.pad.lay(badge(cx), scale);
-        let papers = [calendar, pinboard, documents, pad];
+        let pictures = self.pictures.stand(&self.desk, scale, vcx, cx);
+        let papers = [calendar, pinboard, documents, pad, pictures];
         let extent = match self.viewer.stand() {
             Stand::Screen => Extent::Full(area.size()),
             _ => Extent::InRoom,

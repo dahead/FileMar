@@ -24,7 +24,7 @@ pub(crate) enum Stop {
 }
 
 /// The things of the room in the order the keyboard goes through them, after what hangs on the wall.
-const THINGS: [Thing; 20] = [
+const THINGS: [Thing; 23] = [
     Thing::Standing(Furnishing::StickyPad),
     Thing::Standing(Furnishing::WallCalendar),
     Thing::Standing(Furnishing::Pinboard),
@@ -41,6 +41,9 @@ const THINGS: [Thing; 20] = [
     Thing::Standing(Furnishing::Keyboard),
     Thing::Standing(Furnishing::Mouse),
     Thing::Standing(Furnishing::TapeMeasure),
+    Thing::Standing(Furnishing::FirstFrame),
+    Thing::Standing(Furnishing::SecondFrame),
+    Thing::Standing(Furnishing::ThirdFrame),
     Thing::Standing(Furnishing::Tower),
     Thing::Standing(Furnishing::Basket),
     Thing::Window,
@@ -73,11 +76,13 @@ impl Stop {
 impl OfficeView {
     fn stops(&self, cx: &App) -> Vec<Stop> {
         if self.is_placing() {
-            return Furnishing::ALL.into_iter().map(|thing| Stop::Thing(Thing::Standing(thing))).collect();
+            let there = Furnishing::ALL.into_iter().filter(|thing| self.desk.has(*thing));
+            return there.map(|thing| Stop::Thing(Thing::Standing(thing))).collect();
         }
         let things = THINGS.into_iter().filter(|thing| match thing {
             // They are on the user's nose.
             Thing::Standing(Furnishing::Glasses) => self.viewer.stand() != Stand::Reading,
+            Thing::Standing(thing) => self.desk.has(*thing),
             _ => true,
         });
         let on_calendar = self.calendar.stops().into_iter().map(Stop::Calendar);

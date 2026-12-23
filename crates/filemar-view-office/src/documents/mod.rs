@@ -14,7 +14,7 @@ use crate::model::{
 use crate::papers::{Content, Papers, Sheets};
 use crate::print::Picture;
 use crate::room::Thing;
-use crate::thumbnails::{self, thumbnails};
+use crate::thumbnails::pictures;
 use crate::viewer::{Turn, in_hand};
 use filemar_core::tags::TagList;
 use filemar_fs::path::{LocalPath, PathCase};
@@ -22,10 +22,10 @@ use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_host::{Icon, with_icons};
 use gpui::App;
 use gpui::space::glam::{Affine3A, Quat, Vec2, Vec3};
 use gpui::space::{Camera, Object, Ray, Sheet};
+pub(crate) use sheet::no_picture;
 use sheet::{DocumentSheet, FOLDER, Reading, extent};
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
@@ -504,21 +504,6 @@ impl Documents {
         papers.sort_by(|one, other| one.spot.x().total_cmp(&other.spot.x()));
         papers.into_iter().map(|one| one.paper.clone()).collect()
     }
-}
-
-/// The thumbnails on the papers, those that are there; the view is painted again when others arrive.
-fn pictures(files: &[(DeskPaper, LocalPath)], vcx: &mut ViewMut<'_>, cx: &mut App) -> Vec<(DeskPaper, Picture)> {
-    /// The size they are asked for in: about as large as they are seen in the hand.
-    const PIXELS: u32 = 512;
-    let host = vcx.host();
-    let generation = with_icons(host, cx, |icons, _| Some(vcx.core.icon_generation(icons)));
-    let Some(generation) = generation else { return Vec::new() };
-    let viewer = thumbnails::Viewer { entity: vcx.core.list_id(), generation };
-    let paths: Vec<&LocalPath> = files.iter().map(|(_, path)| path).collect();
-    let icons = thumbnails(&paths, PIXELS, viewer, host, cx);
-    let picture =
-        |((paper, _), icon): (&(DeskPaper, LocalPath), Option<Icon>)| Some((paper.clone(), Picture::of(&icon?)?));
-    files.iter().zip(icons).filter_map(picture).collect()
 }
 
 /// The files on this computer that are to be seen on `papers`; a folder has no thumbnail.

@@ -1,10 +1,12 @@
 //! The [`thumbnails`] of files, on the papers on the desk and in the computer's lists. What a file is like has to be known
 //! for that; a worker reads it.
 
+use crate::print::Picture;
 use filemar_fs::listing::stat_std;
 use filemar_fs::path::LocalPath;
+use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, IconGeneration, LocalItem, ThumbStamp, ViewHost, with_icons};
-use gpui::{App, EntityId, Global};
+use gpui::{App, Context, EntityId, Global};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -85,6 +87,32 @@ pub(crate) struct Viewer {
     pub(crate) entity: EntityId,
     /// What its requests to the icon cache belong to.
     pub(crate) generation: IconGeneration,
+}
+
+impl Viewer {
+    /// One for the entity of `cx`, for as long as it lives.
+    pub(crate) fn of_entity<T: 'static>(host: &'static dyn ViewHost, cx: &mut Context<T>) -> Option<Viewer> {
+        let entity = cx.entity_id();
+        let generation = with_icons(host, cx, |icons, _| Some(icons.new_folder(None)))?;
+        cx.on_release(move |_, cx| with_icons(host, cx, |icons, _| icons.release(generation))).detach();
+        Some(Viewer { entity, generation })
+    }
+}
+
+/// The size pictures in the room are asked for in: about as large as they are seen from nearby.
+pub(crate) const ROOM_PIXELS: u32 = 512;
+
+/// The thumbnails of what is in the room, by what each belongs to, those that are there; the view is painted again when
+/// others arrive.
+pub(crate) fn pictures<K: Clone>(files: &[(K, LocalPath)], vcx: &mut ViewMut<'_>, cx: &mut App) -> Vec<(K, Picture)> {
+    let host = vcx.host();
+    let generation = with_icons(host, cx, |icons, _| Some(vcx.core.icon_generation(icons)));
+    let Some(generation) = generation else { return Vec::new() };
+    let viewer = Viewer { entity: vcx.core.list_id(), generation };
+    let paths: Vec<&LocalPath> = files.iter().map(|(_, path)| path).collect();
+    let icons = thumbnails(&paths, ROOM_PIXELS, viewer, host, cx);
+    let picture = |((key, _), icon): (&(K, LocalPath), Option<Icon>)| Some((key.clone(), Picture::of(&icon?)?));
+    files.iter().zip(icons).filter_map(picture).collect()
 }
 
 /// The thumbnail of each of `files` in a size of about `pixels`, as far as they are there.

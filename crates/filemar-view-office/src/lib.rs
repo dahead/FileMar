@@ -10,7 +10,8 @@
 //! sheet the user writes on. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`], and
 //! more, which the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. All of it is about the
 //! [`current`] project, which has one [`badge`] everywhere. The [`computer`] on the desk manages the projects and their
-//! files, and those of the project on the desk lie there as papers too ([`documents`]), both with their [`thumbnails`]. When the user takes up another
+//! files, and those of the project on the desk lie there as papers too ([`documents`]), both with their [`thumbnails`]; the user's own
+//! [`pictures`] stand there in frames. When the user takes up another
 //! project, its papers and notes take the place of the old ones in an [`exchange`]. Files are clipped to a project with
 //! a [`clip`]. The app keeps the office for all windows ([`keeper`]) and works on the files ([`disk`]).
 
@@ -35,6 +36,7 @@ pub mod model;
 mod paint;
 mod paper_font;
 mod papers;
+mod pictures;
 mod placing;
 mod pointer;
 mod prefs;
@@ -112,6 +114,8 @@ struct OfficeView {
     documents: documents::Documents,
     /// The desk pad below them.
     pad: documents::pad::DeskPad,
+    /// The picture frames on the desk.
+    pictures: pictures::FramedPictures,
     /// The furnishing the user turns.
     turning: Option<placing::Turning>,
     /// What the keyboard is on.

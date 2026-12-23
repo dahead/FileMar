@@ -8,7 +8,8 @@
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
 //! the clock radio calls the user for. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
 //! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by project and day.
-//! The [`Furnishing`]s are the things in the room, whose places are their [`Arrangement`].
+//! The [`Furnishing`]s are the things in the room, whose places are their [`Arrangement`]; the [`PictureFrames`] among
+//! them are as many as the user wants.
 //! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
@@ -30,6 +31,7 @@ mod join;
 mod note;
 mod office;
 mod on_desk;
+mod picture_frame;
 mod pomodoro;
 mod project;
 mod project_file;
@@ -66,6 +68,7 @@ pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};
 pub use office::{Discarded, Due, MergeError, NoSuchProject, Office, Sheet};
 pub use on_desk::OnDesk;
+pub use picture_frame::{Frame, FrameCount, PictureFrames};
 pub use pomodoro::{Pomodoro, Rhythm, Rounds, Stretch, TimerLength, Worked};
 pub use project::{Project, ProjectId};
 pub use project_file::{Presence, ProjectFile, ProjectFiles};

@@ -18,7 +18,7 @@ mod timer;
 mod water;
 
 use crate::clockwork;
-use crate::model::{Arrangement, Furnishing, Place};
+use crate::model::{Arrangement, FrameCount, Furnishing, Place};
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::V2;
 pub(crate) use glasses::Glasses;
@@ -185,6 +185,8 @@ pub(crate) struct Desk {
     /// Made with the first frame.
     sheets: Option<DeskSheets>,
     arrangement: Arrangement,
+    /// How many picture frames there are; the others take no room.
+    frames: FrameCount,
     moving: Option<Moving>,
     handling: Handling,
     tape: tape_measure::Tape,
@@ -198,6 +200,16 @@ impl Desk {
 
     pub(crate) fn set_up(&mut self, arrangement: Arrangement) {
         self.arrangement = arrangement;
+    }
+
+    /// So many picture frames are there from now on.
+    pub(crate) fn set_frames(&mut self, frames: FrameCount) {
+        self.frames = frames;
+    }
+
+    /// Whether `thing` is in the room.
+    pub(crate) fn has(&self, thing: Furnishing) -> bool {
+        self.frames.is_there(thing)
     }
 
     pub(crate) fn handling(&self) -> Handling {
@@ -307,7 +319,7 @@ impl Desk {
     /// Puts `thing` at `place`, or where there is room beside it.
     fn put(&mut self, thing: Furnishing, place: Place) -> Option<Moved> {
         let before = self.arrangement.of(thing);
-        self.arrangement = self.arrangement.put(thing, place);
+        self.arrangement = self.arrangement.put(thing, place, self.frames);
         let after = self.arrangement.of(thing);
         (before != after).then_some(Moved { thing, before, after })
     }

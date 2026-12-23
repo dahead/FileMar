@@ -237,15 +237,9 @@ end up on the wrong item.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
 
-## 85. Office: picture frames on the desk
-
-Wished for on 2026-12-23, the next thing to build: up to three picture frames on the desk, for each of which the user
-chooses a picture from their files. They are set on the office's PC (decided on 2026-12-23): how many there are (0 to 3),
-and the picture of each.
-
 ## 86. Office: a green landscape outside the window
 
-Wished for on 2026-12-23, after the picture frames: the houses outside the window go, and a green meadow under the sky
+Wished for on 2026-12-23: the houses outside the window go, and a green meadow under the sky
 takes their place.
 
 - Seen in the user's picture: from close to the window the painted view ends too early, and black shows below it and at

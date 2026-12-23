@@ -265,13 +265,18 @@ fn plan(print: &mut Print, title: &str, size: V2) {
     print.words(title, block.min + v2(0.005, 0.021), Side::Start, Ink::strong(0.01, INK), BLOCK.x - 0.01);
 }
 
-/// A print with a white edge; without a picture it shows a landscape in gray.
+/// A print with a white edge.
 fn photo(print: &mut Print, whole: Rect, picture: Option<Picture>) {
     const EDGE: f32 = 0.006;
     let area = Rect::from_min_max(whole.min + v2(EDGE, EDGE), whole.max - v2(EDGE, EDGE));
-    if let Some(picture) = picture {
-        return print.image(area, picture);
+    match picture {
+        Some(picture) => print.image(area, picture),
+        None => no_picture(print, area),
     }
+}
+
+/// Stands in `area` for a picture that is not there: a landscape in gray.
+pub(crate) fn no_picture(print: &mut Print, area: Rect) {
     let at = |x: f32, y: f32| area.min + v2(area.width() * x, area.height() * y);
     print.fill(area, hex(0xD9DEE4));
     print.shape(arc(at(0.76, 0.27), 0.011, 0.0, 2.0 * PI), hex(0xF4F6F8));

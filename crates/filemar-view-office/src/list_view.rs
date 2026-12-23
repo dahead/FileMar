@@ -61,6 +61,7 @@ impl ViewLife for OfficeView {
         self.board.leave();
         self.documents = Default::default();
         self.pad = Default::default();
+        self.pictures = Default::default();
         self.free_click = false;
         self.computer = Default::default();
         self.grip = None;

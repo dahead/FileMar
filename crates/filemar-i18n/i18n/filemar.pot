@@ -3026,6 +3026,9 @@ msgstr ""
 msgid "office.pc_cancel"
 msgstr ""
 
+msgid "office.pc_choose_picture"
+msgstr ""
+
 msgid "office.pc_clip"
 msgstr ""
 
@@ -3068,6 +3071,15 @@ msgstr ""
 msgid "office.pc_found"
 msgstr ""
 
+msgid "office.pc_frame"
+msgstr ""
+
+msgid "office.pc_frame_count"
+msgstr ""
+
+msgid "office.pc_frames"
+msgstr ""
+
 msgid "office.pc_full_screen"
 msgstr ""
 
@@ -3081,6 +3093,12 @@ msgid "office.pc_make"
 msgstr ""
 
 msgid "office.pc_no_files"
+msgstr ""
+
+msgid "office.pc_no_frames"
+msgstr ""
+
+msgid "office.pc_no_picture"
 msgstr ""
 
 msgid "office.pc_no_project"
@@ -3098,6 +3116,9 @@ msgid "office.pc_projects"
 msgstr ""
 
 msgid "office.pc_reading"
+msgstr ""
+
+msgid "office.pc_remove_picture"
 msgstr ""
 
 msgid "office.pc_rename"
@@ -3123,6 +3144,9 @@ msgstr[1] ""
 msgid "office.pc_switch_off"
 msgstr ""
 
+msgid "office.pc_take_picture"
+msgstr ""
+
 msgid "office.pc_unlink"
 msgstr ""
 
@@ -3133,6 +3157,9 @@ msgid "office.pc_up"
 msgstr ""
 
 msgid "office.pc_where_is"
+msgstr ""
+
+msgid "office.pc_which_picture"
 msgstr ""
 
 msgid "office.pile_folders"

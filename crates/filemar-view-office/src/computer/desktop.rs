@@ -1,8 +1,9 @@
-//! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files or the suggestions, above it
+//! What the switched-on computer shows ([`Desktop`]): a window with the projects, the files, the suggestions or the picture frames, above it
 //! what the user works on, and below it the bar to change between them, to let the screen fill the picture (also
 //! Alt+Enter) and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
+use super::frames::Frames;
 use super::look::Look;
 use super::projects::Projects;
 use super::suggestions::Suggestions;
@@ -38,10 +39,11 @@ enum Page {
     Projects,
     Files,
     Suggestions,
+    Frames,
 }
 
 impl Page {
-    const ALL: [Page; 3] = [Page::Projects, Page::Files, Page::Suggestions];
+    const ALL: [Page; 4] = [Page::Projects, Page::Files, Page::Suggestions, Page::Frames];
 
     /// Its name on the bar, where so many `suggestions` wait.
     fn label(self, suggestions: usize) -> String {
@@ -50,6 +52,7 @@ impl Page {
             Page::Files => t("office.pc_files").to_owned(),
             Page::Suggestions if suggestions == 0 => t("office.pc_suggestions").to_owned(),
             Page::Suggestions => tf!("office.pc_suggestions_count", suggestions),
+            Page::Frames => t("office.pc_frames").to_owned(),
         }
     }
 }
@@ -63,12 +66,13 @@ pub(super) struct Desktop {
     projects: Entity<Projects>,
     files: Entity<Files>,
     suggestions: Entity<Suggestions>,
+    frames: Entity<Frames>,
     wishes: Vec<Wish>,
     /// When the user last did something here.
     used: Instant,
     _files_wish: Subscription,
     /// Where the user wants to go from another page.
-    _visits: [Subscription; 2],
+    _visits: [Subscription; 4],
 }
 
 impl Desktop {
@@ -79,7 +83,14 @@ impl Desktop {
             .subscribe_in(&files, window, |this: &mut Self, _, wish: &Wish, window, _| this.ask(wish.clone(), window));
         let suggestions = cx.new(|_| Suggestions::new(host));
         let projects = cx.new(|_| Projects::new(host, focus.clone()));
+        let frames = cx.new(|cx| Frames::new(host, cx));
         let visits = [
+            cx.subscribe_in(&files, window, |this: &mut Self, _, visit: &Visit, window, cx| {
+                this.visit(visit.clone(), window, cx);
+            }),
+            cx.subscribe_in(&frames, window, |this: &mut Self, _, visit: &Visit, window, cx| {
+                this.visit(visit.clone(), window, cx);
+            }),
             cx.subscribe_in(&suggestions, window, |this: &mut Self, _, visit: &Visit, window, cx| {
                 this.visit(visit.clone(), window, cx);
             }),
@@ -106,6 +117,7 @@ impl Desktop {
             projects,
             files,
             suggestions,
+            frames,
             wishes: Vec::new(),
             used: Instant::now(),
             _files_wish: files_wish,
@@ -123,7 +135,8 @@ impl Desktop {
         self.used = Instant::now();
         match visit {
             Visit::Look => {}
-            Visit::Files | Visit::File(_) | Visit::Place(_) => self.page = Page::Files,
+            Visit::Files | Visit::File(_) | Visit::Place(_) | Visit::Picture(_) => self.page = Page::Files,
+            Visit::Frames => self.page = Page::Frames,
         }
         self.files.update(cx, |files, cx| files.visit(visit, cx));
         cx.notify();
@@ -138,6 +151,7 @@ impl Desktop {
         self.projects.update(cx, |projects, cx| projects.set_look(look, cx));
         self.files.update(cx, |files, cx| files.set_look(look, cx));
         self.suggestions.update(cx, |suggestions, cx| suggestions.set_look(look, cx));
+        self.frames.update(cx, |frames, cx| frames.set_look(look, cx));
         cx.notify();
     }
 
@@ -158,7 +172,7 @@ impl Desktop {
     pub(super) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
         match self.page {
             Page::Files => self.files.read(cx).shown_project(cx).map(Project::id),
-            Page::Projects | Page::Suggestions => None,
+            Page::Projects | Page::Suggestions | Page::Frames => None,
         }
     }
 
@@ -200,7 +214,7 @@ impl Desktop {
             _ => match self.page {
                 Page::Projects => self.projects.update(cx, |projects, cx| projects.key(event, window, cx)),
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),
-                Page::Suggestions => false,
+                Page::Suggestions | Page::Frames => false,
             },
         };
         if !used && event.keystroke.key == ESCAPE {
@@ -300,6 +314,7 @@ impl Render for Desktop {
             Page::Projects => self.projects.clone().into_any_element(),
             Page::Files => self.files.clone().into_any_element(),
             Page::Suggestions => self.suggestions.clone().into_any_element(),
+            Page::Frames => self.frames.clone().into_any_element(),
         };
         let page = div()
             .flex_1()
