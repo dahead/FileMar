@@ -4,6 +4,7 @@
 //! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{self, CharacterFrame, Theme};
+use super::camera::LevelWindow;
 use super::live::DropIn;
 use super::player::PoseKind;
 use super::render::{self, ObjDraw, ObjLook, Scene, WayOn};
@@ -88,9 +89,10 @@ impl Plat {
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
         self.paint.canvas.resize(w as usize, h as usize);
         self.paint.px = k / scale;
-        let (cw, ch) = (self.paint.canvas.w as f32, self.paint.canvas.h as f32);
+        let size_shown = v2(self.paint.canvas.w as f32, self.paint.canvas.h as f32);
+        let shown = LevelWindow { size: size_shown, px: self.paint.px };
         let width = self.course.level.width * T;
-        moving |= self.camera.follow((cw, ch), self.paint.px, self.player.body, width, now, reduce);
+        moving |= self.camera.follow(shown, self.player.body, width, now, reduce);
         let mut draws = std::mem::take(&mut self.paint.draws);
         draws.clear();
         moving |= stage!(self).build_draws(&vcx.read(), now, reduce, self.screen.rang, &mut draws);
