@@ -194,6 +194,7 @@ impl Models {
         show(&desk.tape(), Thing::Standing(Furnishing::TapeMeasure));
         show(&[desk.card()], Thing::TimerCard);
         show(&[desk.display()], Thing::Standing(Furnishing::Radio));
+        show(&desk.wall_clock(), Thing::Standing(Furnishing::WallClock));
         show(&[desk.calendar_leaf()], Thing::Standing(Furnishing::TearCalendar));
         parts
     }

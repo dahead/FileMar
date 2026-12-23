@@ -37,7 +37,7 @@ use hand::{Hand, Held};
 use hang::{Hanging, is_on_cork};
 use paper::{PROJECT_CARD_SIZE, STICKY_SIZE};
 use shapes::CORK;
-pub(crate) use shapes::{block, held_paper, linear, placed_paper, turned_mesh};
+pub(crate) use shapes::{block, held_paper, linear, paper_material, placed_paper, turned_mesh};
 use std::sync::Arc;
 
 /// The board's upper left corner to its lower right one.

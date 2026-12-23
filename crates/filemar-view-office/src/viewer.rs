@@ -292,6 +292,8 @@ impl CloseUp {
             Furnishing::Basket => (0.16, 0.85, UPRIGHT),
             Furnishing::WallCalendar => (0.0, 0.8, 0.0),
             Furnishing::Pinboard => (0.0, 1.5, 0.0),
+            Furnishing::WallClock => (0.0, 0.7, 0.0),
+            Furnishing::SeasonsPicture => (0.0, 0.75, 0.0),
         };
         CloseUp { height, away, up }
     }

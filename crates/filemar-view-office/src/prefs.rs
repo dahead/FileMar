@@ -1,11 +1,11 @@
 //! What the user set up for the office ([`OfficePrefs`]): its section of the settings with the working hours, the
-//! timer's times, the sounds, the reminder to drink, the search for suggestions and where things stand on the desk, and its rows on the settings page.
+//! timer's times, the season outside, the sounds, the reminder to drink, the search for suggestions and where things stand on the desk, and its rows on the settings page.
 
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
     Arrangement, ClockTime, DrinkReminder, HolidayRegion, Lookback, OnDesk, Rhythm, Rounds, SearchInterval,
-    SearchPlaces, Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
+    SearchPlaces, SeasonChoice, Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
 };
 use crate::wording::stretch_name;
 use chrono::Weekday;
@@ -29,6 +29,8 @@ pub(crate) struct OfficePrefs {
     pub(crate) hours: WorkingHours,
     /// The timer's times.
     pub(crate) rhythm: Rhythm,
+    /// The season outside the window.
+    pub(crate) season: SeasonChoice,
     pub(crate) sounds: Sounds,
     pub(crate) drinking: DrinkReminder,
     /// Where and how often filemar looks for what it could suggest.
@@ -74,6 +76,9 @@ fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     );
     choice_of::<WeekStart>(r, t("office.week_start"), "", prefs.hours.week_start(), |s, start| {
         _ = PREFS.change(s, |p| p.hours.set_week_start(start));
+    });
+    choice_of::<SeasonChoice>(r, t("office.season"), t("office.season_help"), prefs.season, |s, season| {
+        _ = PREFS.change(s, |p| p.season = season);
     });
     r.toggle(
         t("office.sounds"),

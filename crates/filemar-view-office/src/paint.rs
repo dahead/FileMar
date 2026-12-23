@@ -8,6 +8,7 @@ use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::{Extent, ScreenUse, Wish};
 use crate::current::{badge, current};
+use crate::dates::today;
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::documents::Onlooker;
@@ -106,7 +107,9 @@ impl ViewPaint for OfficeView {
         }
         let pad = self.pad.lay(badge(cx), scale);
         let pictures = self.pictures.stand(&self.desk, scale, vcx, cx);
-        let papers = [calendar, pinboard, documents, pad, pictures];
+        let season = clockwork::prefs(cx).season;
+        let seasons = self.seasons.hang(self.desk.placement(Furnishing::SeasonsPicture), season, scale, cx);
+        let papers = [calendar, pinboard, documents, pad, pictures, seasons];
         let extent = match self.viewer.stand() {
             Stand::Screen => Extent::Full(area.size()),
             _ => Extent::InRoom,
@@ -116,7 +119,8 @@ impl ViewPaint for OfficeView {
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
-        let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk, cx);
+        let space =
+            self.room.space((daylight, season.season(today())), &papers, self.computer.power(), screen, desk, cx);
         let brightness = self.room.brightness(daylight);
         let on_screen = self.computer.element(screen_use, extent, suggestions, brightness, self.motion, cx);
         let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);

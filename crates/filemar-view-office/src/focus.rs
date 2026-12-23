@@ -24,10 +24,12 @@ pub(crate) enum Stop {
 }
 
 /// The things of the room in the order the keyboard goes through them, after what hangs on the wall.
-const THINGS: [Thing; 23] = [
+const THINGS: [Thing; 25] = [
     Thing::Standing(Furnishing::StickyPad),
     Thing::Standing(Furnishing::WallCalendar),
     Thing::Standing(Furnishing::Pinboard),
+    Thing::Standing(Furnishing::WallClock),
+    Thing::Standing(Furnishing::SeasonsPicture),
     Thing::Standing(Furnishing::Water),
     Thing::Standing(Furnishing::Cup),
     Thing::Standing(Furnishing::Glasses),

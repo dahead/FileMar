@@ -173,10 +173,14 @@ pub enum Furnishing {
     WallCalendar,
     /// The pinboard with all that hangs on it.
     Pinboard,
+    /// The clock with hands on the wall.
+    WallClock,
+    /// The picture of the four seasons, on which the user chooses the one outside.
+    SeasonsPicture,
 }
 
 impl Furnishing {
-    pub const ALL: [Furnishing; 20] = [
+    pub const ALL: [Furnishing; 22] = [
         Furnishing::Monitor,
         Furnishing::Keyboard,
         Furnishing::Mouse,
@@ -197,6 +201,8 @@ impl Furnishing {
         Furnishing::Basket,
         Furnishing::WallCalendar,
         Furnishing::Pinboard,
+        Furnishing::WallClock,
+        Furnishing::SeasonsPicture,
     ];
 
     pub fn base(self) -> Base {
@@ -209,6 +215,7 @@ impl Furnishing {
             Furnishing::FirstFrame | Furnishing::SecondFrame | Furnishing::ThirdFrame => Base::Table,
             Furnishing::Tower | Furnishing::Basket => Base::Floor,
             Furnishing::WallCalendar | Furnishing::Pinboard => Base::Wall,
+            Furnishing::WallClock | Furnishing::SeasonsPicture => Base::Wall,
         }
     }
 
@@ -248,6 +255,8 @@ impl Furnishing {
             Furnishing::Basket => Place::new(0.98, 0.5),
             Furnishing::WallCalendar => Place::new(-0.9, 1.15),
             Furnishing::Pinboard => Place::new(0.44, 1.17),
+            Furnishing::WallClock => Place::new(-1.98, 0.5),
+            Furnishing::SeasonsPicture => Place::new(-1.55, 0.95),
         }
     }
 
@@ -311,6 +320,8 @@ impl Furnishing {
             Furnishing::Pinboard => {
                 const { &[Footing::new(-0.36, 0.0, 0.62), Footing::new(0.0, 0.0, 0.62), Footing::new(0.36, 0.0, 0.62)] }
             }
+            Furnishing::WallClock => const { &round(0.16) },
+            Furnishing::SeasonsPicture => const { &round(0.23) },
         }
     }
 
@@ -398,10 +409,10 @@ impl Serialize for Arrangement {
 impl<'de> Deserialize<'de> for Arrangement {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Arrangement, D::Error> {
         let stored = BTreeMap::<Furnishing, Place>::deserialize(deserializer)?;
-        Ok(stored.into_iter().fold(Arrangement::default(), |places, (thing, place)| match thing.base() {
-            Base::Table | Base::Floor => places.held(thing, place),
-            // Hung when there was no calendar beside it, the pinboard may be in its way.
-            Base::Wall => places.put(thing, place, FrameCount::default()),
-        }))
+        let places = stored.iter().fold(Arrangement::default(), |places, (thing, place)| places.held(*thing, *place));
+        // What the user hung somewhere may be where another thing, new since then, would hang: that one gives way.
+        let at_home =
+            Furnishing::ALL.into_iter().filter(|thing| thing.base() == Base::Wall && !stored.contains_key(thing));
+        Ok(at_home.fold(places, |places, thing| places.put(thing, thing.home(), FrameCount::default())))
     }
 }

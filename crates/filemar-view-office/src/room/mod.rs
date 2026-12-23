@@ -1,6 +1,6 @@
 //! The room ([`Room`]) in meters, x to the right, y up and z towards the viewer; the wall with the pinboard is at
 //! z = 0. Its [`models`] stay the same, the [`cables`] follow the computer, the [`light`] comes from the sun and the sky
-//! [`outside`], which follow the time of day, and from the lamps. Its picture is built again only when one of these
+//! [`outside`], which follow the time of day and the season, and from the lamps. Its picture is built again only when one of these
 //! changes.
 
 mod cables;
@@ -9,12 +9,15 @@ mod meadow;
 mod models;
 mod outside;
 mod screen;
+mod season_look;
 mod sky;
+mod tree;
+mod vignette;
 
 use crate::board::Pinned;
 use crate::computer::Power;
 use crate::desk::{DeskLook, LeafId};
-use crate::model::{Daylight, DeskPaper, Furnishing};
+use crate::model::{Daylight, DeskPaper, Furnishing, Season};
 use crate::papers::Papers;
 use crate::viewer::Stand;
 use cables::Cables;
@@ -26,6 +29,7 @@ use models::Models;
 pub(crate) use screen::{SCREEN_SIZE, pane, screen_front, screen_middle};
 use std::f32::consts::TAU;
 use std::sync::Arc;
+pub(crate) use vignette::vignette;
 
 /// Where the left wall with the window stands.
 pub(crate) const LEFT_WALL: f32 = -2.5;
@@ -187,11 +191,11 @@ impl Room {
         }
     }
 
-    /// The room in `daylight` with the `papers` in it, the computer, whose screen shows `screen`, and what goes by
+    /// The room in `daylight` and `season` with the `papers` in it, the computer, whose screen shows `screen`, and what goes by
     /// the clock on the `desk`.
     pub(crate) fn space(
         &mut self,
-        daylight: Daylight,
+        (daylight, season): (Daylight, Season),
         papers: &[&Papers],
         power: Power,
         screen: Sheet,
@@ -199,7 +203,7 @@ impl Room {
         cx: &mut App,
     ) -> Arc<Space> {
         let lamps = *self.lamps.get_or_insert_with(|| Lamps::found_in(daylight));
-        let land = Land::painted(cx);
+        let land = Land::painted(season, cx);
         let is_lit = |scene: &Scene| (scene.daylight, scene.lamps) == (daylight, lamps) && scene.land.is(&land);
         if !self.scene.as_ref().is_some_and(is_lit) {
             self.light(daylight, lamps, land);

@@ -1,8 +1,11 @@
 //! The green landscape outside the window: a meadow with flowers and a few trees that rises to hills, with woods and
-//! mountains behind ([`Land`]). It is painted once; the light of the day only changes how bright and warm it is.
+//! mountains behind ([`Land`]), as they are in a season. It is painted once for that; the light of the day only changes
+//! how bright and warm it is.
 
 use super::outside::{Dome, Scatter, aside, color, texture};
-use crate::model::Daylight;
+use super::season_look::{SeasonLook, Strewn};
+use super::tree::{Detail, Tree};
+use crate::model::{Daylight, Season};
 use gpui::space::glam::{Vec2, Vec3};
 use gpui::space::{LinearRgb, Object};
 use gpui::{App, Global};
@@ -17,38 +20,50 @@ const DENSER: f32 = 0.42;
 /// How high (meters) the eyes are over the meadow.
 const EYES: f32 = 3.4;
 
-/// The painted landscape, the same for all windows. Cloning shares it.
+/// A painted landscape. Cloning shares it.
 #[derive(Clone)]
 pub(super) struct Land(Object);
 
-impl Global for Land {}
+/// The landscape all windows show.
+struct Shown {
+    season: Season,
+    land: Land,
+    /// Whether a worker paints another one.
+    is_painting: bool,
+}
+
+impl Global for Shown {}
 
 impl Land {
-    /// The landscape as far as it is painted. That takes a while and is done once by a worker; until then it is seen
-    /// roughly, and the windows are painted again when it is there.
-    pub(super) fn painted(cx: &mut App) -> Land {
+    /// The landscape in `season` as far as it is painted. That takes a while and is done by a worker; until then the one
+    /// painted before is seen, or a rough one, and the windows are painted again when it is there.
+    pub(super) fn painted(season: Season, cx: &mut App) -> Land {
         /// How many times fewer pixels a rough picture is wide and high.
         const ROUGHER: usize = 12;
-        if let Some(land) = cx.try_global::<Land>() {
-            return land.clone();
-        }
-        let rough = Land::paint(WIDTH / ROUGHER, HEIGHT / ROUGHER);
-        cx.set_global(rough.clone());
+        let shown = cx.try_global::<Shown>().map(|shown| (shown.season, shown.is_painting, shown.land.clone()));
+        let land = match shown {
+            Some((of, false, land)) if of == season => return land,
+            Some((_, true, land)) => return land,
+            Some((_, false, land)) => land,
+            None => Land::paint(season, WIDTH / ROUGHER, HEIGHT / ROUGHER),
+        };
+        cx.set_global(Shown { season, land: land.clone(), is_painting: true });
         filemar_ui_base::worker::run_app(
             cx,
             "office-meadow",
-            || Land::paint(WIDTH, HEIGHT),
-            |land, cx| {
+            move || Land::paint(season, WIDTH, HEIGHT),
+            move |land, cx| {
                 if let Some(land) = land {
-                    cx.set_global(land);
+                    // If the season was changed meanwhile, the next frame asks for that one.
+                    cx.set_global(Shown { season, land, is_painting: false });
                     cx.refresh_windows();
                 }
             },
         );
-        rough
+        land
     }
 
-    fn paint(width: usize, height: usize) -> Land {
+    fn paint(season: Season, width: usize, height: usize) -> Land {
         let dome = Dome {
             radius: 80.0,
             columns: 120,
@@ -56,7 +71,7 @@ impl Land {
             up: |share| up(share).to_radians(),
             top: |aside| share(mountains(aside.to_degrees())),
         };
-        Land(dome.object(texture(width, &painted(width, height))))
+        Land(dome.object(texture(width, &painted(&SeasonLook::of(season), width, height))))
     }
 
     pub(super) fn is(&self, other: &Land) -> bool {
@@ -127,10 +142,10 @@ fn scattered(cell: Vec2) -> f32 {
 }
 
 /// The pixels of a picture of this size, row by row from the top.
-fn painted(width: usize, height: usize) -> Vec<Vec3> {
+fn painted(look: &SeasonLook, width: usize, height: usize) -> Vec<Vec3> {
     /// Painters that share the work.
     const PAINTERS: usize = 4;
-    let trees = trees();
+    let trees = trees(look);
     let mut pixels = vec![Vec3::ZERO; width * height];
     let band = height.div_ceil(PAINTERS);
     std::thread::scope(|scope| {
@@ -141,8 +156,9 @@ fn painted(width: usize, height: usize) -> Vec<Vec3> {
                     let (x, y) = (offset % width, index * band + offset / width);
                     let at = Vec2::new((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
                     let (aside, up) = (aside(at.x).to_degrees(), up(at.y));
-                    let land = land(aside, up);
-                    *pixel = trees.iter().fold(land, |below, tree| tree.over(below, aside, up)).min(Vec3::ONE);
+                    let land = land(look, aside, up);
+                    *pixel =
+                        trees.iter().fold(land, |below, tree| tree.over(below, Vec2::new(aside, up))).min(Vec3::ONE);
                 }
             });
         }
@@ -151,31 +167,31 @@ fn painted(width: usize, height: usize) -> Vec<Vec3> {
 }
 
 /// The color of the land without its trees.
-fn land(aside: f32, up: f32) -> Vec3 {
+fn land(look: &SeasonLook, aside: f32, up: f32) -> Vec3 {
     /// How soft (degrees) an edge is.
     const EDGE: f32 = 0.06;
     let below = |edge: f32| ((edge - up) / EDGE + 0.5).clamp(0.0, 1.0);
-    let mut seen = color(0x9db7cf).lerp(color(0xb9ccd9), ((mountains(aside) - up) / 5.0).clamp(0.0, 1.0));
+    let mut seen = look.mountains.at(1.0 - ((mountains(aside) - up) / 5.0).clamp(0.0, 1.0));
     let in_woods = below(woods(aside));
     if in_woods > 0.0 {
         let light = noise(Vec2::new(aside * 3.4, up * 5.0)) * 0.6 + noise(Vec2::new(aside * 9.0, up * 14.0)) * 0.4;
-        let wood = color(0x4f7a62).lerp(color(0x7fa487), light);
+        let between = ((noise(Vec2::new(aside * 2.1 + 70.0, up * 3.5)) - 0.5) * 6.0).clamp(0.0, 1.0);
+        let wood = look.woods.at(light).lerp(look.between.at(light), between);
         seen = seen.lerp(wood, in_woods);
     }
     let on_hills = below(hills(aside));
     if on_hills > 0.0 {
         // Fields of different greens.
         let field = noise(Vec2::new(aside * 0.16, up * 0.9 + aside * 0.02));
-        let hill =
-            color(0x86b368).lerp(color(0xb4cc7c), field) * (0.95 + 0.08 * noise(Vec2::new(aside * 5.0, up * 9.0)));
+        let hill = look.hills.at(field) * (0.95 + 0.08 * noise(Vec2::new(aside * 5.0, up * 9.0)));
         seen = seen.lerp(hill, on_hills);
     }
     let on_meadow = below(crest(aside));
-    if on_meadow > 0.0 { seen.lerp(grass(aside, up), on_meadow) } else { seen }
+    if on_meadow > 0.0 { seen.lerp(grass(look, aside, up), on_meadow) } else { seen }
 }
 
 /// The meadow `aside` degrees to the right and `up` over the horizon, where that is below its crest.
-fn grass(aside: f32, up: f32) -> Vec3 {
+fn grass(look: &SeasonLook, aside: f32, up: f32) -> Vec3 {
     let far = EYES / (-up).max(0.4).to_radians().tan().max(0.001);
     let (sin, cos) = aside.to_radians().sin_cos();
     let at = Vec2::new(far * sin, far * cos);
@@ -185,41 +201,35 @@ fn grass(aside: f32, up: f32) -> Vec3 {
     let tufts = (noise(at / 0.45) - 0.5) * seen(0.45);
     // Blades stand upright: they are seen as strokes away from the viewer.
     let blades = (noise(Vec2::new(aside * 5.5, far * 5.0 + noise(at * 3.0) * 4.0)) - 0.5) * seen(0.6);
-    let green = color(0x4f8f36).lerp(color(0x86bb4c), patches);
-    let green = green * (1.0 + 0.22 * tufts + 0.3 * blades);
+    let ground = look.meadow.at(patches) * (1.0 + (0.22 * tufts + 0.3 * blades) * look.blades);
     let haze = (far / 190.0).min(1.0) * 0.45;
-    flowers(at, seen(0.35)).unwrap_or(green).lerp(color(0xa9c987), haze)
+    strewn(look.strewn, at, seen(0.35)).unwrap_or(ground).lerp(look.haze, haze)
 }
 
-/// The flower that grows at a place (meters) of the meadow, if one does.
-fn flowers(at: Vec2, seen: f32) -> Option<Vec3> {
+/// The color of the flower or leaf at a place (meters) of the meadow, if one is there.
+fn strewn(strewn: Strewn, at: Vec2, seen: f32) -> Option<Vec3> {
     const CELL: f32 = 0.34;
-    const COLORS: [u32; 4] = [0xfdfbf2, 0xffd93b, 0xfdfbf2, 0xe8608a];
+    const YELLOW: u32 = 0xe9b021;
+    let (colors, many, middle_color) = match strewn {
+        Strewn::Flowers { colors, many } => (colors, many, Some(YELLOW)),
+        Strewn::Leaves { colors, many } => (colors, many, None),
+        Strewn::Nothing => return None,
+    };
     let cell = (at / CELL).floor();
     // They grow in groups.
-    let grows = scattered(cell + 500.0) < 0.42 * noise(at / 3.1 + 90.0).powi(2) * 1.6;
+    let grows = scattered(cell + 500.0) < 0.42 * noise(at / 3.1 + 90.0).powi(2) * 1.6 * many;
     if !grows || seen < 0.2 {
         return None;
     }
     let middle = (cell + 0.25 + 0.5 * Vec2::new(scattered(cell + 11.0), scattered(cell + 77.0))) * CELL;
     let radius = 0.035 + 0.03 * scattered(cell + 131.0);
-    let which = (scattered(cell + 211.0) * COLORS.len() as f32) as usize % COLORS.len();
+    let which = (scattered(cell + 211.0) * colors.len() as f32) as usize % colors.len();
     let away = at.distance(middle);
-    (away < radius).then(|| if away < radius * 0.35 { color(0xe9b021) } else { color(COLORS[which]) })
+    (away < radius).then(|| color(middle_color.filter(|_| away < radius * 0.35).unwrap_or(colors[which])))
 }
 
-/// A tree on the meadow, seen from the window; all in degrees.
-struct Tree {
-    aside: f32,
-    /// Where it stands, and how high it is.
-    foot: f32,
-    height: f32,
-    /// The balls of its crown as shares of its height from its foot, with their radius and how light they are.
-    crown: Vec<(Vec2, f32, f32)>,
-}
-
-/// The farthest first.
-fn trees() -> Vec<Tree> {
+/// The trees on the meadow as they are seen from the window, in degrees; the farthest first.
+fn trees(look: &SeasonLook) -> Vec<Tree> {
     /// Degrees to the right, the distance and the height in meters.
     const TREES: [(f32, f32, f32); 13] = [
         (-71.0, 120.0, 9.0),
@@ -236,46 +246,11 @@ fn trees() -> Vec<Tree> {
         (-8.0, 58.0, 5.5),
         (52.0, 52.0, 6.0),
     ];
-    const BALLS: usize = 34;
     let mut scatter = Scatter(5);
     let tree = |(aside, far, meters): (f32, f32, f32)| {
-        let mut ball = |_| {
-            let turn = scatter.next() * std::f32::consts::TAU;
-            let out = scatter.next().sqrt();
-            let at = Vec2::new(turn.cos() * 0.3, turn.sin() * 0.27) * out + Vec2::Y * 0.64;
-            // Light from above and from the left.
-            let light = 0.5 + (at.y - 0.64) * 1.1 - at.x * 0.5 + (scatter.next() - 0.5) * 0.25;
-            (at, 0.09 + 0.05 * scatter.next(), light.clamp(0.0, 1.0))
-        };
-        let mut crown: Vec<(Vec2, f32, f32)> = (0..BALLS).map(&mut ball).collect();
-        // The dark ones are behind.
-        crown.sort_by(|one, other| one.2.total_cmp(&other.2));
         let foot = -(EYES / far).atan().to_degrees();
-        Tree { aside, foot, height: ((meters - EYES) / far).atan().to_degrees() - foot, crown }
+        let height = ((meters - EYES) / far).atan().to_degrees() - foot;
+        Tree::grown(Vec2::new(aside, foot), height, Detail::Far, look.trees, &mut scatter)
     };
     TREES.into_iter().map(tree).collect()
-}
-
-impl Tree {
-    /// The color `aside` degrees to the right and `up` over the horizon, where `below` is seen without the tree.
-    fn over(&self, below: Vec3, aside: f32, up: f32) -> Vec3 {
-        const TRUNK: f32 = 0.032;
-        /// How soft an edge is, as a share of the height.
-        const EDGE: f32 = 0.02;
-        let at = Vec2::new(aside - self.aside, up - self.foot) / self.height;
-        if at.x.abs() > 0.6 || !(-0.08..1.1).contains(&at.y) {
-            return below;
-        }
-        let cover = |inside: f32| (inside / EDGE + 0.5).clamp(0.0, 1.0);
-        let shadow = 1.0 - (at / Vec2::new(0.4, 0.06)).length();
-        let mut seen = below * (1.0 - 0.35 * (shadow * 3.0).clamp(0.0, 1.0));
-        if at.y > 0.0 && at.y < 0.6 {
-            seen = seen.lerp(color(0x5c4630), cover(TRUNK - at.x.abs()));
-        }
-        for &(middle, radius, light) in &self.crown {
-            let leaves = color(0x2f5f2c).lerp(color(0x7eab45), light);
-            seen = seen.lerp(leaves, cover(radius - at.distance(middle)));
-        }
-        seen
-    }
 }

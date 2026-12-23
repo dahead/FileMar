@@ -97,6 +97,12 @@ what is up today, what is planned for the next days.
   front of them. On the left a window whose sun, dusk or night follows the time of day and lights the room, on the
   right a light switch that works. The head follows the mouse slightly (parallax) and turns to the sides, down to the
   desk and under it.
+- **Seasons** (decided on 2026-12-23): the landscape outside the window looks like spring, summer, autumn or winter. It
+  follows the date by itself, or stays at the season chosen in filemar's settings or on the picture of the four seasons
+  on the wall. There the season outside is marked, a click on another one keeps that, and the plate "Automatic" below
+  lets the date decide again.
+- **Wall clock** (decided on 2026-12-23): a clock with hands hangs at the upper left and shows the time. Like the picture
+  of the seasons, it can be placed elsewhere on the wall.
 - **Camera** (changed on 2026-12-23): PC and calendar are visible and usable at the same time, and a calendar entry is
   edited where it hangs. A click on the PC or the pinboard focuses it. The PC's screen can also fill the view: a button on
   its bar or Alt+Enter goes one step closer and back, and Esc goes back. It shows more then. The mouse wheel moves the user

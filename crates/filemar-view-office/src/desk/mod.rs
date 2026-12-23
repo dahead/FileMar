@@ -1,7 +1,7 @@
 //! What stands on the desk and under it, and changes ([`Desk`]), and where ([`standing`]): the kitchen timer with
 //! its winding key and the card that says what it runs for ([`timer`]), the clock [`radio`], a glass of [`water`],
 //! a cup of [`coffee`], the reading [`glasses`], the calendar to tear off ([`tear_calendar`]), a [`plant`], the
-//! [`sticky_pad`], the [`tape_measure`], and the waste [`basket`]. Each of them can be moved and turned while the
+//! [`sticky_pad`], the [`tape_measure`], and the waste [`basket`]. The [`wall_clock`] hangs above it. Each of them can be moved and turned while the
 //! user places things ([`Handling`]).
 
 mod basket;
@@ -15,6 +15,7 @@ mod sticky_pad;
 mod tape_measure;
 mod tear_calendar;
 mod timer;
+mod wall_clock;
 mod water;
 
 use crate::clockwork;
@@ -39,6 +40,7 @@ struct DeskSheets {
     leaf: Sheet,
     tape: Sheet,
     label: Sheet,
+    clock: Sheet,
 }
 
 impl DeskSheets {
@@ -51,6 +53,7 @@ impl DeskSheets {
             leaf: sheet(tear_calendar::PIXELS),
             tape: sheet(tape_measure::TAPE_PIXELS),
             label: sheet(tape_measure::LABEL_PIXELS),
+            clock: sheet(wall_clock::PIXELS),
         }
     }
 }
@@ -95,6 +98,11 @@ impl DeskLook {
     /// The radio's display.
     pub(crate) fn display(&self) -> Object {
         radio::display(self.sheets.radio, self.placement(Furnishing::Radio))
+    }
+
+    /// The clock on the wall.
+    pub(crate) fn wall_clock(&self) -> [Object; 2] {
+        wall_clock::objects(self.sheets.clock, self.placement(Furnishing::WallClock))
     }
 
     pub(crate) fn glass(&self) -> [Object; 3] {
@@ -277,7 +285,7 @@ impl Desk {
     }
 
     /// What is on the sheets; the card of the timer can be used from `card`.
-    pub(crate) fn elements(&mut self, card: Reach, motion: Motion, cx: &App) -> [(Sheet, AnyElement); 6] {
+    pub(crate) fn elements(&mut self, card: Reach, motion: Motion, cx: &App) -> [(Sheet, AnyElement); 7] {
         let sheets = self.sheets();
         [
             (sheets.radio, radio::element(motion, cx)),
@@ -286,6 +294,7 @@ impl Desk {
             (sheets.leaf, tear_calendar::element()),
             (sheets.tape, tape_measure::tape_element()),
             (sheets.label, tape_measure::label_element()),
+            (sheets.clock, wall_clock::element(motion)),
         ]
     }
 
@@ -360,8 +369,15 @@ impl Desk {
         const SECOND: Duration = Duration::from_secs(1);
         let timer = clockwork::timer(cx).is_running().then_some(SECOND);
         let leaves = (!self.plant.is_still()).then_some(plant::FRAME);
-        let moving =
-            [timer, water::lasts(motion, cx), coffee::lasts(motion, cx), leaves, self.tape.lasts(anim::now(), motion)];
+        let hands = Some(wall_clock::lasts(motion));
+        let moving = [
+            hands,
+            timer,
+            water::lasts(motion, cx),
+            coffee::lasts(motion, cx),
+            leaves,
+            self.tape.lasts(anim::now(), motion),
+        ];
         moving.into_iter().flatten().fold(radio::lasts(motion, cx), Duration::min)
     }
 }

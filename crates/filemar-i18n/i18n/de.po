@@ -3303,6 +3303,27 @@ msgstr "Sucht …"
 msgid "office.searching"
 msgstr "Suche: {}"
 
+msgid "office.season"
+msgstr "Jahreszeit vor dem Fenster"
+
+msgid "office.season_automatic"
+msgstr "Automatisch"
+
+msgid "office.season_autumn"
+msgstr "Herbst"
+
+msgid "office.season_help"
+msgstr "Automatisch richtet sich nach dem Datum; auch ein Klick auf das Jahreszeitenbild im Büro stellt sie um"
+
+msgid "office.season_spring"
+msgstr "Frühling"
+
+msgid "office.season_summer"
+msgstr "Sommer"
+
+msgid "office.season_winter"
+msgstr "Winter"
+
 msgid "office.short_day_pattern"
 msgstr "%-d.%-m."
 

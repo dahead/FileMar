@@ -154,7 +154,7 @@ static SHAPES: LazyLock<Shapes> = LazyLock::new(|| {
     Shapes { flat: paper_mesh(0.0), curled: paper_mesh(CURL), pin: pin_mesh(), block: box_mesh() }
 });
 
-fn paper_material(sheet: Sheet) -> Material {
+pub(crate) fn paper_material(sheet: Sheet) -> Material {
     /// How much light paper gives back: less than all, so that the sun on it does not outshine what is written.
     const WHITENESS: f32 = 0.6;
     /// The paper gives off a little light of its own, so that it is white in the shade too.

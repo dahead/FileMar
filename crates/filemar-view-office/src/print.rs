@@ -3,6 +3,7 @@
 
 use crate::paper_font::paper_font;
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_view::explore::pixel_canvas::PixelCanvas;
 use filemar_view::view_host::Icon;
 use gpui::{
     App, Bounds, ContentMask, Corners, Font, FontWeight, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine,
@@ -105,6 +106,11 @@ pub(crate) struct Picture {
 }
 
 impl Picture {
+    /// A painting that has an area.
+    pub(crate) fn painted(canvas: &PixelCanvas) -> Picture {
+        Picture { image: canvas.image(), aspect: canvas.w as f32 / canvas.h as f32 }
+    }
+
     /// `None` for one without an area.
     pub(crate) fn of(icon: &Icon) -> Option<Picture> {
         (icon.width > 0 && icon.height > 0)

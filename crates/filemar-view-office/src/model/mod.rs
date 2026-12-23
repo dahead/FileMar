@@ -4,7 +4,8 @@
 //! [`Board`]. A project has [`ProjectFile`]s and a [`TimeSheet`], and lies on the desk as [`DeskPaper`]s.
 //! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows a
 //! [`Spread`] of three months, on which the user chooses a [`Period`], and lists what the projects have then
-//! ([`AgendaEntry`]). A [`Search`] finds projects, tasks and notes. [`Daylight`] is what the time of day looks like outside.
+//! ([`AgendaEntry`]). A [`Search`] finds projects, tasks and notes. [`Daylight`] is what the time of day looks like outside, in a
+//! [`Season`].
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
 //! the clock radio calls the user for. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
 //! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by project and day.
@@ -39,6 +40,7 @@ mod recurrence;
 mod reminder;
 mod schedule;
 mod search;
+mod season;
 mod spot;
 mod status;
 mod sticky_note;
@@ -76,6 +78,7 @@ pub use recurrence::{MonthDay, NoMonthDay, Recurrence};
 pub use reminder::Reminder;
 pub use schedule::{Appointment, Schedule};
 pub use search::Search;
+pub use season::{Season, SeasonChoice};
 pub use spot::Spot;
 pub use status::Status;
 pub use sticky_note::{Board, StickyColor, StickyNote, StickyNoteId};

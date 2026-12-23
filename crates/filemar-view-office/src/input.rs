@@ -5,7 +5,7 @@
 //! the picture's edge turns the viewer, as the arrow keys do. Typing looks for projects and sheets, Page Up and Page
 //! Down turn the calendar's months, Home leads to today. Dragging the timer turns it. Close to it, where the winding key
 //! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down the current project. Sheets are
-//! dragged into the waste basket. A picture frame comes close, and an empty one or a second click leads to where its picture is chosen. The tape measure begins and ends placing the things themselves. Tab goes through the
+//! dragged into the waste basket. A click on the picture of the seasons chooses the one outside. A picture frame comes close, and an empty one or a second click leads to where its picture is chosen. The tape measure begins and ends placing the things themselves. Tab goes through the
 //! sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete
 //! throws it away, and Insert makes a task. A click on the desk leads to the papers on it: one takes a paper into the hand
 //! and puts it back, a double click opens it, and dragging moves it. Esc ends what is going on, then it leads back to the overview.
@@ -21,7 +21,8 @@ use crate::documents::{AboutLink, DocumentUse};
 use crate::focus::Stop;
 use crate::keeper::keeper;
 use crate::model::{
-    Base, Board, ChangeId, DeskPaper, DeskSpot, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength,
+    Base, Board, ChangeId, DeskPaper, DeskSpot, Furnishing, Paging, ProjectId, SeasonChoice, Stepped, Stretch,
+    TimerLength,
 };
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
@@ -321,6 +322,8 @@ pub(crate) enum Use {
     Drink,
     /// Takes a sip of coffee, or pours a new one.
     SipCoffee,
+    /// Lets another season be seen outside.
+    Season(SeasonChoice),
     /// Leads the calendar back to today.
     Today,
     Stroke(PlantPart),
@@ -342,6 +345,7 @@ impl Use {
         let sip = |level: f32| (level > 0.0).then_some(Sound::Sip);
         match self {
             Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
+            Use::Season(_) => Some(Sound::Click),
             Use::Drink => sip(clockwork::water(cx).level()),
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
             Use::Today | Use::FetchBack | Use::Write(_) | Use::NewTask | Use::Document(_) => Some(Sound::Paper),
@@ -386,6 +390,10 @@ impl OfficeView {
             Thing::Standing(Furnishing::WallCalendar) => {
                 let found = self.calendar.use_along(sight).map(Use::Calendar);
                 found.or_else(|| self.approach(Furnishing::WallCalendar))
+            }
+            Thing::Standing(Furnishing::SeasonsPicture) => {
+                let chosen = self.seasons.choice_along(sight, self.desk.placement(Furnishing::SeasonsPicture));
+                chosen.map(Use::Season).or_else(|| self.approach(Furnishing::SeasonsPicture))
             }
             Thing::Pinned(pinned) => self.use_of_pinned(&pinned, cx).or_else(|| self.closer()),
             Thing::Standing(Furnishing::Pinboard) => {
@@ -452,7 +460,9 @@ impl OfficeView {
             Furnishing::Tower => Some(Use::Tower),
             Furnishing::Timer => Some(Use::Timer),
             Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio).or_else(|| self.approach(furnishing)),
-            Furnishing::WallCalendar => self.approach(furnishing),
+            Furnishing::WallCalendar | Furnishing::WallClock => self.approach(furnishing),
+            // Without a place on it, one after the other is chosen.
+            Furnishing::SeasonsPicture => Some(Use::Season(clockwork::prefs(cx).season.next())),
             Furnishing::Pinboard => self.closer(),
         }
     }
@@ -546,6 +556,7 @@ impl OfficeView {
             Use::PlaceThings => self.switch_placing(cx),
             Use::Drink => clockwork::drink(cx),
             Use::SipCoffee => clockwork::sip_coffee(cx),
+            Use::Season(season) => change_prefs(vcx, cx, |prefs| prefs.season = season),
             Use::Today => self.calendar.show_today(),
             Use::Stroke(part) => {
                 /// As far (pixels) as a hand strokes with a click.

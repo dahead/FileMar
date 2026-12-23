@@ -3303,6 +3303,27 @@ msgstr ""
 msgid "office.searching"
 msgstr ""
 
+msgid "office.season"
+msgstr ""
+
+msgid "office.season_automatic"
+msgstr ""
+
+msgid "office.season_autumn"
+msgstr ""
+
+msgid "office.season_help"
+msgstr ""
+
+msgid "office.season_spring"
+msgstr ""
+
+msgid "office.season_summer"
+msgstr ""
+
+msgid "office.season_winter"
+msgstr ""
+
 msgid "office.short_day_pattern"
 msgstr ""
 
