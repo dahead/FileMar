@@ -87,8 +87,8 @@ planner, worked out in a clickable mockup, and the earlier concept (rows of fann
 what is up today, what is planned for the next days.
 
 - **Kind of view** (decided on 2026-12-22): a view like FPS or Platformer, not a virtual place like a tag and not a tab
-  kind of its own. It always shows the whole office with all projects, whatever folder it was opened from; the calendar
-  on the pinboard shows what is current. What GPUI lacks for it is built in maynard. It gets a crate of its own,
+  kind of its own. It always shows the whole office with all projects, whatever folder it was opened from; the wall
+  calendar shows what is current. What GPUI lacks for it is built in maynard. It gets a crate of its own,
   `filemar-view-office`, whose types have plain names without a prefix (`Project`, `Task`, `StickyNote`).
 - **Principle** (decided on 2026-12-22): a realistic, playful room in first person instead of an interface. Everything
   is operated through objects in the room; no permanent bars, buttons or sliders laid over it, and no tooltips on
@@ -100,21 +100,19 @@ what is up today, what is planned for the next days.
 - **Camera** (decided on 2026-12-22): PC and calendar are visible and usable at the same time, neither needs a full
   screen mode, and a calendar entry is edited where it hangs. A click on the PC or the pinboard focuses it. The mouse
   wheel moves the user forward and back, it does not page the calendar.
-- **Wall** (changed on 2026-12-22): calendar and pinboard are separate things. The calendar hangs on the left of the
-  wall and is a three-month wall calendar on which a day or period is chosen; the pinboard to its right shows the
-  projects and notes of what was chosen. Where the points below still speak of a calendar on the pinboard, this one
-  holds.
-- **Calendar** (decided on 2026-12-22, replaced by the new wall): a paper calendar on the pinboard with four sheets:
-  day, 3 weeks (previous, current, next; the current one in the middle and highlighted), 3 months and year. The sheets
-  are changed through objects on the wall or desk; in the mockup small sheets on hooks, folded paper corners for paging
-  and a red date slider. A strip of paper shows the path (year › month › week › day or project). Only the day has a
-  time axis.
+- **Wall and desk** (changed on 2026-12-23): calendar, pinboard and desk are three things. The calendar chooses the
+  project, the pinboard to its right shows that project's notes and tasks, and its description and files lie on the
+  desk as papers. When another project is chosen, the old papers and notes leave and the new ones come.
+- **Calendar** (changed on 2026-12-23): a three-month wall calendar. A day, a week or a month is chosen on it, and the
+  empty area at its top lists the projects of that time and those without a date; a day with only one project puts it
+  on the desk at once. A row "No project" stands for the tasks and notes that belong to none. A plus sign makes a new
+  project, and a chosen day can be marked as free.
 - **Working time** (decided on 2026-12-22): first day of the week, working days, and start and end of work per weekday
-  are settings; free days can be hidden, time outside work is shaded. Public holidays and days off are shown.
+  are settings. Public holidays and days off are shown.
 - **Tasks** (decided on 2026-12-22): sheets of paper held by pins, with a colored frame. A task has a title, any
   number of separate notes, and optionally a day, a time with duration, a due date, a reminder, a status (none,
   planned, in progress, waiting, paused, done), a repetition and a project. Planned day and due date are separate.
-  Dragging moves it to another day. It holds no files, those belong to the project.
+  Dragging it onto a day of the calendar plans it for that day. It holds no files, those belong to the project.
 - **Pausing** (decided on 2026-12-22): a click on the Pomodoro timer interrupts the time, another one goes on. To put
   something aside, a task or project gets the status "paused", if wanted until a date: its sheet turns pale, the
   timer stops, and on the date it reports back. "Waiting" means that someone else has to act.
@@ -125,10 +123,12 @@ what is up today, what is planned for the next days.
   existing sheet, and a new pin grows in its place. The pins that hold the calendar are black.
 - **Sticky notes** (decided on 2026-12-22): a stack on the desk for quick notes without a date, placed and stacked
   freely on the cork.
-- **Projects** (decided on 2026-12-22): a stored object with name, tags, status, notes, due date and favorite. Name
-  plates hang below the calendar, an empty one creates a project. Opening one fades to a pinboard of its own with its
-  tasks by status, notes, files and time sheet.
-- **Files of a project** (decided on 2026-12-22): listed on the project's board and managed on the PC (add, open,
+- **Projects** (changed on 2026-12-23): a stored object with name, tags, status, notes, due date and favorite. The
+  description lies on the desk; in the hand it leads to the sheet on which the project is edited and to the time
+  worked on it. Dropping one project on another in the calendar's list makes it a part of that one.
+- **Files of a project** (changed on 2026-12-23): they lie on the desk as papers that show their thumbnail or, without
+  one, what their kind looks like; many files of a kind lie as one pile. A click takes a paper into the hand, a double
+  click shows it on the PC, and dragging moves it on the desk, where it stays. They are managed on the PC (add, open,
   rename, show in the folder, remove). Removing only takes the file out of the project; really deleting is a separate
   warning button. The PC shows all files and skips none. New documents (real files) can be created in a project, and
   files can be dragged in from filemar's sidebar. Missing files stay, shown pale, until the user removes them or
@@ -137,8 +137,9 @@ what is up today, what is planned for the next days.
   view when an action needs files, otherwise it shows a screen saver. It also holds the project suggestions, but no
   settings: those are only in filemar's own settings (changed on 2026-12-22).
 - **Time tracking** (decided on 2026-12-22): the Pomodoro timer on the desk starts and stops the time per project; a
-  time sheet on the project's board allows corrections. The clock radio shows the time and blinks for reminders; it has
-  nothing to do with the Pomodoro timer, they are two separate devices (changed on 2026-12-22).
+  time sheet, reached from the project's description on the desk, allows corrections. The clock radio shows the time and
+  blinks for reminders; it has nothing to do with the Pomodoro timer, they are two separate devices (changed on
+  2026-12-22).
 - **Pomodoro timer** (decided on 2026-12-22): one timer for everything, in place of the mockup's analog stopwatch: a
   kitchen timer on the desk in the shape of a red tomato with green leaves and a stalk. A seam runs around its middle,
   above it a scale of minutes, below it a small triangle that marks the time. It is always ready: a click starts it
@@ -187,7 +188,6 @@ what is up today, what is planned for the next days.
 
 Open, to be settled before building:
 
-- Whether merging two projects (decided on 2026-12-19 for the card concept) is still wanted.
 - Which document formats are read for titles (proposed: text files first, Word and PDF later).
 - Where the 3D models come from, and what maynard needs for the scene (perspective, light, shadows, usable text and
   controls on tilted surfaces).
@@ -227,7 +227,7 @@ end up on the wrong item.
 Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.
 
 - Open: whether this means the notes on a task's sheet, the sticky notes or both. So far a task holds no files, only
-  its project does. To be settled after point 64, because it depends on how projects look.
+  its project does.
 
 ## 54. Office: the editing sheet is too pale
 
@@ -244,32 +244,12 @@ surfaces show through each other.
 
 Reported on 2026-12-22, with the light on. When the mouse moves, a dark gray bar flickers above the window sill.
 
-## 64. Office: redesign the project board
-
-Reported on 2026-12-22: the project's board is bad, illogical, unintuitive and wastes space. In the user's picture the
-sheets for the project, its files and its time are squeezed to the edges, while the six status headings (no status,
-planned, in progress, waiting, paused, done) stand over a huge empty area of cork.
-
-- To be settled first, before points 52, 67 and 68 (decided on 2026-12-22): how a project looks.
-- The way it is used is bad above all: illogical and unintuitive (said on 2026-12-22).
-- Wanted (said on 2026-12-22): a simple, flexible view that covers all functions of the projects, modelled on how
-  project leaders and architects brought large plans, files, documents, dates and notes together before there were PCs.
-- Decided on 2026-12-23: calendar and pinboard become two separate things, and the current project lies on the desk. The
-  calendar chooses the project, the pinboard shows the notes on it, and its documents and descriptions lie on the
-  desk. A new view shows the desk from the user's eyes, slightly from above, with the documents on it.
-- Clickable mockup, approved on 2026-12-23, to be built exactly like that: https://claude.ai/artifact/ThxnP9PyMCg1SftUYhme9V
-- Part of it (decided on 2026-12-23): the calendar's empty area at the top lists the projects of the chosen day and
-  those without a date; a day with only one project puts it on the desk at once; the project's tasks hang on the
-  pinboard beside its notes; many files of a kind lie as one pile; a click takes a sheet into the hand.
-- Turned down: a folder, a free pinboard, three status columns, a string along time, a poster, a box, a wall of photos,
-  a sketchbook. Undecided: a rack of slotted cards (fits time, not the work on a project) and a large plan sheet for
-  each project with documents, open points, a bar chart of dates and a title block.
-
 ## 66. Office: previews of files
 
-Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name.
+Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name. The papers
+on the desk have them, the lists on the PC do not.
 
-- Open: whether on the project's board, on the PC or both.
+- Open: whether the PC gets them too.
 
 ## 67. Office: better editing of projects
 

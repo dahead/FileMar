@@ -6,11 +6,13 @@
 //! in it, walks and looks around, and the [`pointer`]. While much moves ([`unrest`]), the picture is less sharp.
 //! [`paint`] draws a frame, [`input`] turns mouse and keys into steps of the viewer and uses of the room's things. The
 //! [`wall_calendar`] shows what the projects have when, and chooses the one the user works on; its notes and tasks hang
-//! on the pinboard ([`board`]). Both are [`papers`], and what stands on them is a [`print`]. [`editor`] is the sheet the
-//! user writes on. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`], and more, which
-//! the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the
-//! projects' files, and those of the project on the desk lie there as papers ([`documents`]). Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
-//! ([`keeper`]) and works on the files ([`disk`]).
+//! on the pinboard ([`board`]). The sheets are [`papers`], and what stands on them is a [`print`]. [`editor`] is the
+//! sheet the user writes on. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`], and
+//! more, which the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the
+//! desk manages the projects' files, and those of the project on the desk lie there as papers too ([`documents`]). When
+//! the user takes up another project, its papers and notes take the place of the old ones in an [`exchange`]. Files are
+//! clipped to a project with a [`clip`]. The app keeps the office for all windows ([`keeper`]) and works on the files
+//! ([`disk`]).
 
 mod board;
 mod changes;
