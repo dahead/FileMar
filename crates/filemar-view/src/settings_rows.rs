@@ -4,6 +4,7 @@
 //! options each carry what choosing them stores, so values are chosen by value, never by their position.
 
 use filemar_core::view_sections::ViewSections;
+use filemar_fs::path::{LocalPath, PathCase};
 use filemar_i18n::{Choice, t};
 use gpui::SharedString;
 use std::rc::Rc;
@@ -12,6 +13,24 @@ use std::rc::Rc;
 pub type SetToggle = Box<dyn Fn(&mut ViewSections, bool)>;
 /// Stores one option of a drop-down into the views' sections of the settings.
 pub type SetChoice = Rc<dyn Fn(&mut ViewSections)>;
+
+/// Stores a folder the user chose into the views' sections of the settings.
+pub type AddFolder = Rc<dyn Fn(&mut ViewSections, LocalPath)>;
+
+/// A folder in a list of them.
+pub struct ListedFolder {
+    pub path: LocalPath,
+    /// What removing it from the list stores.
+    pub remove: SetChoice,
+}
+
+/// The user's folders and how paths compare, for settings about folders.
+#[derive(Clone, Debug)]
+pub struct FolderFacts {
+    /// `None` while it is not known yet.
+    pub home: Option<LocalPath>,
+    pub case: PathCase,
+}
 
 /// One option of a drop-down.
 pub struct ChoiceOption {
@@ -31,7 +50,14 @@ pub trait SettingsRows {
     /// A switch.
     fn toggle(&mut self, label: &str, help: &str, value: bool, set: SetToggle);
     /// A drop-down of `options` (none of them chosen: the button shows no value).
-    fn choice(&mut self, label: &str, help: &str, options: Vec<ChoiceOption>);
+    fn choice(&mut self, label: &str, help: &str, options: Vec<ChoiceOption>) {
+        self.choices(label, help, vec![options]);
+    }
+    /// Several drop-downs side by side that belong together, each with its options.
+    fn choices(&mut self, label: &str, help: &str, drop_downs: Vec<Vec<ChoiceOption>>);
+    /// A list of folders, each of which can be removed, and a button to add one.
+    fn folders(&mut self, label: &str, help: &str, folders: Vec<ListedFolder>, add: AddFolder);
+    fn folder_facts(&self) -> FolderFacts;
 }
 
 /// A drop-down of every value of `T` showing `value`; `set` stores the chosen value.
@@ -55,19 +81,24 @@ pub fn choice_among<T: Copy + PartialEq + 'static>(
     options: &[(T, &str)],
     set: impl Fn(&mut ViewSections, T) + 'static,
 ) {
+    let options = options.iter().map(|&(v, text)| (v, SharedString::from(text.to_owned())));
+    rows.choice(label, help, options_of(value, options, set));
+}
+
+/// The options of a drop-down for `options` (value and label) showing `value`; `set` stores the chosen value.
+pub fn options_of<T: Copy + PartialEq + 'static>(
+    value: T,
+    options: impl IntoIterator<Item = (T, SharedString)>,
+    set: impl Fn(&mut ViewSections, T) + 'static,
+) -> Vec<ChoiceOption> {
     let set = Rc::new(set);
-    let options = options
-        .iter()
-        .map(|&(v, text)| {
+    options
+        .into_iter()
+        .map(|(v, label)| {
             let set = set.clone();
-            ChoiceOption {
-                label: SharedString::from(text.to_owned()),
-                chosen: v == value,
-                choose: Rc::new(move |s| set(s, v)),
-            }
+            ChoiceOption { label, chosen: v == value, choose: Rc::new(move |s| set(s, v)) }
         })
-        .collect();
-    rows.choice(label, help, options);
+        .collect()
 }
 
 /// The rows a view adds to the settings pages, from the settings' view sections.

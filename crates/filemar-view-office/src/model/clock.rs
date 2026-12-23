@@ -17,6 +17,9 @@ const MINUTES_PER_DAY: u16 = 24 * MINUTES_PER_HOUR;
 pub struct ClockTime(u16);
 
 impl ClockTime {
+    /// The midnight a day ends with, in minutes since the one it begins with.
+    pub const DAY_END: u16 = MINUTES_PER_DAY;
+
     /// The time `hour`:`minute`; `None` where no clock shows it.
     pub fn new(hour: u16, minute: u16) -> Option<ClockTime> {
         (hour < MINUTES_PER_DAY / MINUTES_PER_HOUR && minute < MINUTES_PER_HOUR)

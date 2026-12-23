@@ -1,9 +1,9 @@
-//! What the switched-on computer shows ([`Desktop`]): a window with the files, the suggestions or the settings, and
+//! What the switched-on computer shows ([`Desktop`]): a window with the files, or the suggestions, and
 //! below it the bar to change between them and to switch off. Left alone for a while it gives way to the screen saver.
 
 use super::files::Files;
 use super::suggestions::Suggestions;
-use super::{DARK, LIGHT, Visit, Wish, settings};
+use super::{DARK, LIGHT, Visit, Wish};
 use crate::clockwork;
 use crate::editor::parts::button_over;
 use crate::input::history_key;
@@ -33,11 +33,10 @@ const ESCAPE: &str = "escape";
 enum Page {
     Files,
     Suggestions,
-    Settings,
 }
 
 impl Page {
-    const ALL: [Page; 3] = [Page::Files, Page::Suggestions, Page::Settings];
+    const ALL: [Page; 2] = [Page::Files, Page::Suggestions];
 
     /// Its name on the bar, where so many `suggestions` wait.
     fn label(self, suggestions: usize) -> String {
@@ -45,7 +44,6 @@ impl Page {
             Page::Files => t("office.pc_files").to_owned(),
             Page::Suggestions if suggestions == 0 => t("office.pc_suggestions").to_owned(),
             Page::Suggestions => tf!("office.pc_suggestions_count", suggestions),
-            Page::Settings => t("office.pc_settings").to_owned(),
         }
     }
 }
@@ -121,7 +119,7 @@ impl Desktop {
     pub(super) fn shown_project(&self, cx: &App) -> Option<ProjectId> {
         match self.page {
             Page::Files => self.files.read(cx).shown_project(cx).map(Project::id),
-            Page::Suggestions | Page::Settings => None,
+            Page::Suggestions => None,
         }
     }
 
@@ -155,7 +153,7 @@ impl Desktop {
             }
             _ => match self.page {
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),
-                Page::Suggestions | Page::Settings => false,
+                Page::Suggestions => false,
             },
         };
         if !used && event.keystroke.key == ESCAPE {
@@ -223,7 +221,6 @@ impl Render for Desktop {
         let page = match self.page {
             Page::Files => self.files.clone().into_any_element(),
             Page::Suggestions => self.suggestions.clone().into_any_element(),
-            Page::Settings => settings::page(self.host, cx).into_any_element(),
         };
         let page = div()
             .flex_1()

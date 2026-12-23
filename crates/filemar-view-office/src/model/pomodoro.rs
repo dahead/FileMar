@@ -46,6 +46,11 @@ impl TimerLength {
     /// The minutes once around the scale.
     pub const LONGEST: u8 = 60;
 
+    /// Every time on the scale, the shortest first.
+    pub fn all() -> impl Iterator<Item = TimerLength> {
+        (1..=Self::LONGEST).map(TimerLength)
+    }
+
     /// The time on the scale closest to `minutes`.
     pub fn nearest(minutes: f32) -> TimerLength {
         TimerLength(minutes.round().clamp(1.0, f32::from(Self::LONGEST)) as u8)
@@ -90,9 +95,9 @@ impl Rounds {
         self.0
     }
 
-    #[must_use]
-    pub fn plus(self, rounds: i8) -> Rounds {
-        Rounds::from(self.0.saturating_add_signed(rounds))
+    /// Every number of rounds there can be, the smallest first.
+    pub fn all() -> impl Iterator<Item = Rounds> {
+        (1..=Self::MOST).map(Rounds)
     }
 }
 

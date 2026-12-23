@@ -46,6 +46,11 @@ pub trait ViewHost: Sync {
     /// The sidebar's locations (empty while they are still being read).
     fn locations<'a>(&self, cx: &'a App) -> &'a [Location];
 
+    /// The user's home folder; `None` while the locations are not known yet.
+    fn home(&self, cx: &App) -> Option<LocalPath> {
+        self.locations(cx).iter().find(|location| location.kind == LocationKind::Home).map(|home| home.path.clone())
+    }
+
     /// The shortcut of `cmd` as the user reads it (the user's own binding first), if it has one.
     fn shortcut_label(&self, cmd: WindowCmd, cx: &App) -> Option<String>;
 

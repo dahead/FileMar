@@ -2831,6 +2831,9 @@ msgstr[1] "{} Dateien geändert"
 msgid "office.fold_free_days"
 msgstr "Freie Tage wegklappen"
 
+msgid "office.free"
+msgstr "Frei"
+
 msgid "office.free_day"
 msgstr "Freier Tag"
 
@@ -2980,9 +2983,6 @@ msgstr "Ohne Ende"
 msgid "office.paused_until"
 msgstr "Pausiert bis"
 
-msgid "office.pc_calendar"
-msgstr "Kalender"
-
 msgid "office.pc_cancel"
 msgstr "Abbrechen"
 
@@ -3032,9 +3032,6 @@ msgstr "Neuer Ordner"
 msgid "office.pc_new_text"
 msgstr "Neues Textdokument"
 
-msgid "office.pc_no"
-msgstr "Nein"
-
 msgid "office.pc_no_files"
 msgstr "Noch keine Dateien. Links einen Ordner der Festplatte öffnen und Dateien anklammern."
 
@@ -3053,9 +3050,6 @@ msgstr "Ordner wird gelesen …"
 msgid "office.pc_rename"
 msgstr "Umbenennen"
 
-msgid "office.pc_settings"
-msgstr "Einstellungen"
-
 msgid "office.pc_show_in_folder"
 msgstr "Im Ordner zeigen"
 
@@ -3073,9 +3067,6 @@ msgstr[1] "{} Vorschläge"
 msgid "office.pc_switch_off"
 msgstr "Ausschalten"
 
-msgid "office.pc_timer"
-msgstr "Timer und Geräusche"
-
 msgid "office.pc_unlink"
 msgstr "Aus Projekt entfernen"
 
@@ -3087,12 +3078,6 @@ msgstr "Übergeordneter Ordner"
 
 msgid "office.pc_where_is"
 msgstr "Wo ist „{}“ jetzt?"
-
-msgid "office.pc_working_time"
-msgstr "Arbeitszeit"
-
-msgid "office.pc_yes"
-msgstr "Ja"
 
 msgid "office.project_name_hint"
 msgstr "Wie heißt das Projekt?"
@@ -3176,13 +3161,13 @@ msgid "office.repeat_work_days"
 msgstr "An Arbeitstagen"
 
 msgid "office.rounds"
-msgstr "Runden"
+msgstr "Runden bis zur langen Pause"
+
+msgid "office.rounds_help"
+msgstr "Eine Runde ist eine Arbeitszeit mit der kurzen Pause danach."
 
 msgid "office.saturday"
 msgstr "Samstag"
-
-msgid "office.search_add"
-msgstr "Ordner hinzufügen …"
 
 msgid "office.search_day"
 msgstr "Einmal am Tag"
@@ -3203,10 +3188,10 @@ msgid "office.search_never"
 msgstr "Nie"
 
 msgid "office.search_places"
-msgstr "Durchsuchte Ordner:"
+msgstr "Durchsuchte Ordner"
 
-msgid "office.search_remove"
-msgstr "Entfernen"
+msgid "office.search_places_help"
+msgstr "Darin sucht filemar nach Projekten und Dateien für Vorschläge."
 
 msgid "office.searching"
 msgstr "Suche: {}"
@@ -3341,6 +3326,9 @@ msgstr "9:00"
 msgid "office.time_worked"
 msgstr "Zeit"
 
+msgid "office.timer_length"
+msgstr "Timer: {}"
+
 msgid "office.title_hint"
 msgstr "Was steht an?"
 
@@ -3375,13 +3363,16 @@ msgid "office.without_time"
 msgstr "Ohne Uhrzeit"
 
 msgid "office.work_days_help"
-msgstr "Tage, an denen du arbeitest. Beginn und Ende der Arbeit stellst du auf dem Tagesblatt des Kalenders ein, indem du die braunen Linien ziehst."
+msgstr "Tage, an denen du arbeitest, und von wann bis wann. Die Zeiten lassen sich auch auf dem Tagesblatt des Kalenders einstellen, indem du die braunen Linien ziehst."
 
 msgid "office.work_over"
 msgstr "Zeit für eine Pause"
 
 msgid "office.working_time"
 msgstr "Arbeitszeit {} bis {}"
+
+msgid "office.works"
+msgstr "Arbeit"
 
 msgid "openwith.cannot_open"
 msgstr "„{}“ kann nicht mit {} geöffnet werden: {}"
@@ -4410,6 +4401,9 @@ msgstr "Falscher Benutzername oder falsches Passwort"
 
 msgid "prefs.add_command"
 msgstr "Befehl hinzufügen"
+
+msgid "prefs.add_folder"
+msgstr "Ordner hinzufügen …"
 
 msgid "prefs.add_folders_files_add"
 msgstr "Ordner und Dateien kommen mit „Zu Favoriten hinzufügen“ in ihrem Kontextmenü hinzu. Zum Ändern der Reihenfolge einen Eintrag ziehen oder die Pfeile verwenden."

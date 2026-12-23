@@ -161,13 +161,13 @@ impl WorkingHours {
         self.week[weekday.num_days_from_monday() as usize] = day;
     }
 
-    /// Makes a weekday one of work or a free one.
-    pub fn switch_weekday(&mut self, weekday: Weekday) {
-        let switched = match self.weekday(weekday) {
-            WorkDay::Free => WorkDay::usual(),
-            WorkDay::Working(_) => WorkDay::Free,
-        };
-        self.set_weekday(weekday, switched);
+    /// Makes a weekday one of work or a free one. A day of work that stays one keeps its times.
+    pub fn set_works(&mut self, weekday: Weekday, works: bool) {
+        match (works, self.weekday(weekday)) {
+            (true, WorkDay::Free) => self.set_weekday(weekday, WorkDay::usual()),
+            (true, WorkDay::Working(_)) => {}
+            (false, _) => self.set_weekday(weekday, WorkDay::Free),
+        }
     }
 
     /// Moves an end of a weekday's working time to `minutes` since midnight, unless too little time would be left.
@@ -180,6 +180,20 @@ impl WorkingHours {
         if let Some(slot) = moved.filter(|slot| slot.minutes() >= Self::SHORTEST) {
             self.set_weekday(weekday, WorkDay::Working(slot));
         }
+    }
+
+    /// The times (minutes since midnight) an end of a weekday's working time can be moved to in the settings, the one it
+    /// has among them; none for a free day.
+    pub fn ends_to_choose(&self, weekday: Weekday, end: WorkEnd) -> Vec<u16> {
+        const STEP: usize = 30;
+        let WorkDay::Working(slot) = self.weekday(weekday) else { return Vec::new() };
+        let range = match end {
+            WorkEnd::Start => 0..=slot.end_minutes() - Self::SHORTEST.min(slot.minutes()),
+            WorkEnd::Stop => slot.start().minutes() + Self::SHORTEST.min(slot.minutes())..=ClockTime::DAY_END,
+        };
+        let full = (0..=ClockTime::DAY_END).step_by(STEP).filter(|minutes| range.contains(minutes));
+        let times: BTreeSet<u16> = full.chain([end.minutes(slot)]).collect();
+        times.into_iter().collect()
     }
 
     /// Whether the user works on any weekday at all.

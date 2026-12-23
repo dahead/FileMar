@@ -2831,6 +2831,9 @@ msgstr[1] ""
 msgid "office.fold_free_days"
 msgstr ""
 
+msgid "office.free"
+msgstr ""
+
 msgid "office.free_day"
 msgstr ""
 
@@ -2980,9 +2983,6 @@ msgstr ""
 msgid "office.paused_until"
 msgstr ""
 
-msgid "office.pc_calendar"
-msgstr ""
-
 msgid "office.pc_cancel"
 msgstr ""
 
@@ -3032,9 +3032,6 @@ msgstr ""
 msgid "office.pc_new_text"
 msgstr ""
 
-msgid "office.pc_no"
-msgstr ""
-
 msgid "office.pc_no_files"
 msgstr ""
 
@@ -3051,9 +3048,6 @@ msgid "office.pc_reading"
 msgstr ""
 
 msgid "office.pc_rename"
-msgstr ""
-
-msgid "office.pc_settings"
 msgstr ""
 
 msgid "office.pc_show_in_folder"
@@ -3073,9 +3067,6 @@ msgstr[1] ""
 msgid "office.pc_switch_off"
 msgstr ""
 
-msgid "office.pc_timer"
-msgstr ""
-
 msgid "office.pc_unlink"
 msgstr ""
 
@@ -3086,12 +3077,6 @@ msgid "office.pc_up"
 msgstr ""
 
 msgid "office.pc_where_is"
-msgstr ""
-
-msgid "office.pc_working_time"
-msgstr ""
-
-msgid "office.pc_yes"
 msgstr ""
 
 msgid "office.project_name_hint"
@@ -3178,10 +3163,10 @@ msgstr ""
 msgid "office.rounds"
 msgstr ""
 
-msgid "office.saturday"
+msgid "office.rounds_help"
 msgstr ""
 
-msgid "office.search_add"
+msgid "office.saturday"
 msgstr ""
 
 msgid "office.search_day"
@@ -3205,7 +3190,7 @@ msgstr ""
 msgid "office.search_places"
 msgstr ""
 
-msgid "office.search_remove"
+msgid "office.search_places_help"
 msgstr ""
 
 msgid "office.searching"
@@ -3341,6 +3326,9 @@ msgstr ""
 msgid "office.time_worked"
 msgstr ""
 
+msgid "office.timer_length"
+msgstr ""
+
 msgid "office.title_hint"
 msgstr ""
 
@@ -3381,6 +3369,9 @@ msgid "office.work_over"
 msgstr ""
 
 msgid "office.working_time"
+msgstr ""
+
+msgid "office.works"
 msgstr ""
 
 msgid "openwith.cannot_open"
@@ -4409,6 +4400,9 @@ msgid "platform.wrong_user_name_password"
 msgstr ""
 
 msgid "prefs.add_command"
+msgstr ""
+
+msgid "prefs.add_folder"
 msgstr ""
 
 msgid "prefs.add_folders_files_add"

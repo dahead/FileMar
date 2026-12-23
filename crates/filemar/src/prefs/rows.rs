@@ -397,18 +397,37 @@ impl<'a> Rows<'a> {
         offers: Vec<Offer>,
         cx: &mut Context<SettingsDialog>,
     ) {
+        self.choose_from_each(label, help, vec![(id, offers)], cx);
+    }
+
+    /// Drop-downs side by side that share a row's width, each with the setting it is for.
+    pub(crate) fn choose_from_each(
+        &mut self,
+        label: &str,
+        help: &str,
+        drop_downs: Vec<(SettingId, Vec<Offer>)>,
+        cx: &mut Context<SettingsDialog>,
+    ) {
         let mut texts: Vec<&str> = vec![label, help];
-        texts.extend(offers.iter().map(|o| o.label.as_ref()));
+        texts.extend(drop_downs.iter().flat_map(|(_, offers)| offers).map(|o| o.label.as_ref()));
         if !self.visible(&texts) {
             return;
         }
+        let gaps = m::SETTINGS_SPACE_M * drop_downs.len().saturating_sub(1) as f32;
+        let width = (m::SETTINGS_CHOICE_WIDTH - gaps) / drop_downs.len().max(1) as f32;
+        let controls: Vec<AnyElement> =
+            drop_downs.into_iter().map(|(id, offers)| self.drop_down(id, offers, width, cx)).collect();
+        self.setting(label, help, div().flex().flex_none().gap(px(m::SETTINGS_SPACE_M)).children(controls));
+    }
+
+    fn drop_down(&self, id: SettingId, offers: Vec<Offer>, width: f32, cx: &mut Context<SettingsDialog>) -> AnyElement {
         let current = offers.iter().find(|o| o.chosen).map(|o| o.label.clone()).unwrap_or_default();
         let offers = Rc::new(offers);
-        let control = dropdown(
+        dropdown(
             &self.menus,
             SettingsMenu::Setting(id),
             current,
-            m::SETTINGS_CHOICE_WIDTH,
+            width,
             self.p,
             SettingsDialog::menus_mut,
             move |_| {
@@ -422,8 +441,7 @@ impl<'a> Rows<'a> {
                     .collect()
             },
             cx,
-        );
-        self.setting(label, help, control);
+        )
     }
 }
 

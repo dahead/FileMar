@@ -245,14 +245,6 @@ Wished for on 2026-12-22: the small "OS" on the office's PC gets a dark mode.
 
 - Decided on 2026-12-22: there is no switch for it. It comes on by itself when it is dark and no light is on.
 
-## 51. Office: remove the settings from the PC
-
-Decided on 2026-12-22: the PC in the office has no settings. All of the office's settings (working time, timer,
-suggestions, calendar, sounds and so on) are only in filemar's own settings.
-
-- The settings on the PC are removed, not kept as a second way in. No duplicated code: each setting has one
-  implementation, in one place.
-
 ## 52. Office: drag files from the computer into notes
 
 Wished for on 2026-12-22: files can be added to notes by dragging them from the computer and dropping them there.

@@ -32,15 +32,10 @@ struct Region {
     mixed: Vec<LocalPath>,
 }
 
-/// The user's home folder.
-pub(crate) fn home(host: &'static dyn ViewHost, cx: &App) -> Option<LocalPath> {
-    host.locations(cx).iter().find(|location| location.kind == LocationKind::Home).map(|home| home.path.clone())
-}
-
 impl Region {
     /// `None` while the user's folders are not known yet.
     fn of(places: &SearchPlaces, host: &'static dyn ViewHost, cx: &App) -> Option<Region> {
-        let home = home(host, cx)?;
+        let home = host.home(cx)?;
         let case = host.path_case();
         let searched = places.folders(Some(&home));
         let mut region = Region { desks: searched.clone(), mixed: searched.clone(), searched: Vec::new() };

@@ -2831,6 +2831,9 @@ msgstr[1] "{} files changed"
 msgid "office.fold_free_days"
 msgstr "Fold free days away"
 
+msgid "office.free"
+msgstr "Free"
+
 msgid "office.free_day"
 msgstr "Free day"
 
@@ -2980,9 +2983,6 @@ msgstr "No end"
 msgid "office.paused_until"
 msgstr "Paused until"
 
-msgid "office.pc_calendar"
-msgstr "Calendar"
-
 msgid "office.pc_cancel"
 msgstr "Cancel"
 
@@ -3032,9 +3032,6 @@ msgstr "New folder"
 msgid "office.pc_new_text"
 msgstr "New text document"
 
-msgid "office.pc_no"
-msgstr "No"
-
 msgid "office.pc_no_files"
 msgstr "No files yet. Open a folder of the disk on the left and add files from there."
 
@@ -3053,9 +3050,6 @@ msgstr "Reading the folder …"
 msgid "office.pc_rename"
 msgstr "Rename"
 
-msgid "office.pc_settings"
-msgstr "Settings"
-
 msgid "office.pc_show_in_folder"
 msgstr "Show in folder"
 
@@ -3073,9 +3067,6 @@ msgstr[1] "{} suggestions"
 msgid "office.pc_switch_off"
 msgstr "Switch off"
 
-msgid "office.pc_timer"
-msgstr "Timer and sounds"
-
 msgid "office.pc_unlink"
 msgstr "Remove from project"
 
@@ -3087,12 +3078,6 @@ msgstr "Up one folder"
 
 msgid "office.pc_where_is"
 msgstr "Where is “{}” now?"
-
-msgid "office.pc_working_time"
-msgstr "Working time"
-
-msgid "office.pc_yes"
-msgstr "Yes"
 
 msgid "office.project_name_hint"
 msgstr "What is the project called?"
@@ -3176,13 +3161,13 @@ msgid "office.repeat_work_days"
 msgstr "On work days"
 
 msgid "office.rounds"
-msgstr "Rounds"
+msgstr "Rounds up to the long break"
+
+msgid "office.rounds_help"
+msgstr "A round is a stretch of work and the short break after it."
 
 msgid "office.saturday"
 msgstr "Saturday"
-
-msgid "office.search_add"
-msgstr "Add folder …"
 
 msgid "office.search_day"
 msgstr "Once a day"
@@ -3203,10 +3188,10 @@ msgid "office.search_never"
 msgstr "Never"
 
 msgid "office.search_places"
-msgstr "Folders that are looked through:"
+msgstr "Folders that are looked through"
 
-msgid "office.search_remove"
-msgstr "Remove"
+msgid "office.search_places_help"
+msgstr "filemar looks for projects and files to suggest in them."
 
 msgid "office.searching"
 msgstr "Search: {}"
@@ -3341,6 +3326,9 @@ msgstr "9:00"
 msgid "office.time_worked"
 msgstr "Time"
 
+msgid "office.timer_length"
+msgstr "Timer: {}"
+
 msgid "office.title_hint"
 msgstr "What is up?"
 
@@ -3375,13 +3363,16 @@ msgid "office.without_time"
 msgstr "No time"
 
 msgid "office.work_days_help"
-msgstr "Days you work on. When work starts and ends is set on the calendar's day sheet, by dragging the brown lines."
+msgstr "Days you work on, and from when to when. The times can also be set on the calendar's day sheet, by dragging the brown lines."
 
 msgid "office.work_over"
 msgstr "Time for a break"
 
 msgid "office.working_time"
 msgstr "Working time {} to {}"
+
+msgid "office.works"
+msgstr "Work"
 
 msgid "openwith.cannot_open"
 msgstr "Cannot open “{}” with {}: {}"
@@ -4410,6 +4401,9 @@ msgstr "Wrong user name or password"
 
 msgid "prefs.add_command"
 msgstr "Add command"
+
+msgid "prefs.add_folder"
+msgstr "Add folder …"
 
 msgid "prefs.add_folders_files_add"
 msgstr "Add folders and files with “Add to favorites” in their context menu. Drag an entry or use the arrows to change the order."

@@ -1,12 +1,11 @@
-//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], what
-//! filemar [suggests](suggestions) and the office's [`settings`]; else a screen saver that stands still, so that it costs no frames, until the mouse moves over the monitor. When the timer has waited for long, it
+//! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], and what
+//! filemar [suggests](suggestions); else a screen saver that stands still, so that it costs no frames, until the mouse moves over the monitor. When the timer has waited for long, it
 //! shows a [`question`]. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
 mod question;
-mod settings;
 mod suggestions;
 
 use crate::model::{ClockTime, ProjectId};
