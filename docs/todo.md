@@ -239,5 +239,20 @@ end up on the wrong item.
 
 ## 85. Office: picture frames on the desk
 
-Wished for on 2026-12-23, for later: up to three picture frames on the desk, for each of which the user chooses a
-picture from their files.
+Wished for on 2026-12-23, the next thing to build: up to three picture frames on the desk, for each of which the user
+chooses a picture from their files. They are set on the office's PC (decided on 2026-12-23): how many there are (0 to 3),
+and the picture of each.
+
+## 86. Office: a green landscape outside the window
+
+Wished for on 2026-12-23, after the picture frames: the houses outside the window go, and a green meadow under the sky
+takes their place.
+
+- Seen in the user's picture: from close to the window the painted view ends too early, and black shows below it and at
+  its right side. The new view has to fill the window from every place one can stand at.
+
+## 87. Bug: the office view stutters
+
+Reported on 2026-12-23, without details of when it does.
+
+- Open: the cause; nothing was measured yet.
