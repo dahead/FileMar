@@ -146,7 +146,8 @@ what is up today, what is planned for the next days.
   warning button. The PC shows all files and skips none. A project only gathers files and folders that exist
   already; the office makes no new ones on the disk. Files can be dragged in from filemar's sidebar. Missing files
   stay, shown pale, until the user removes them or points to the new location.
-- **PC** (decided on 2026-12-22): monitor on the desk, tower under it. It boots into a small "OS" with a file and folder
+- **PC** (decided on 2026-12-22): monitor on the desk, tower under it, with cables to each other and to a socket on the
+  wall that follow when they are placed elsewhere (2026-12-23). It boots into a small "OS" with a file and folder
   view when an action needs files, otherwise it shows a screen saver. It also holds the project suggestions, but no
   settings: those are only in filemar's own settings (changed on 2026-12-22). A page lists all projects with status, due
   date, open tasks, files and time worked; a click makes one the current one, and new ones are made there (2026-12-23).
@@ -235,10 +236,6 @@ end up on the wrong item.
   from 1 to 2 is taken on to 3.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
-
-## 82. Office: cables for the PC and the monitor
-
-Reported on 2026-12-23: both lack a cable.
 
 ## 85. Office: picture frames on the desk
 

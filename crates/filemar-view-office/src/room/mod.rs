@@ -1,7 +1,8 @@
 //! The room ([`Room`]) in meters, x to the right, y up and z towards the viewer; the wall with the pinboard is at
-//! z = 0. Its [`models`] stay the same, the [`light`] comes from the sun and the [`sky`] outside, which follow the
+//! z = 0. Its [`models`] stay the same, the [`cables`] follow the computer, the [`light`] comes from the sun and the [`sky`] outside, which follow the
 //! time of day, and from the lamps. Its picture is built again only when one of these changes.
 
+mod cables;
 mod light;
 mod models;
 mod screen;
@@ -13,6 +14,7 @@ use crate::desk::{DeskLook, LeafId};
 use crate::model::{Daylight, DeskPaper, Furnishing};
 use crate::papers::Papers;
 use crate::viewer::Stand;
+use cables::Cables;
 use gpui::space::glam::Vec3;
 use gpui::space::{Body, Object, Ray, Sheet, SheetId, Space, Vertex};
 use models::Models;
@@ -163,6 +165,8 @@ pub(crate) struct Room {
     scene: Option<Scene>,
     /// `None` after the light changed.
     furnished: Option<Furnished>,
+    /// Those of the computer as it was placed last.
+    cables: Option<Cables>,
 }
 
 impl Room {
@@ -196,15 +200,21 @@ impl Room {
         if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
         }
+        let (monitor, tower) = (desk.placement(Furnishing::Monitor), desk.placement(Furnishing::Tower));
+        let cables = match self.cables.take().filter(|cables| cables.connect(monitor, tower)) {
+            Some(cables) => cables,
+            None => Cables::between(monitor, tower),
+        };
+        let cables = self.cables.insert(cables).objects().iter().map(|cable| (cable.clone(), None));
         let room = self.scene.iter().flat_map(|scene| scene.parts.iter().cloned());
         let screen_id = screen.id();
         let furnishings = Models::shipped().furnishings(&desk, lamps, power);
-        let screen =
-            (screen::object(screen, desk.placement(Furnishing::Monitor)), Thing::Standing(Furnishing::Monitor));
+        let screen = (screen::object(screen, monitor), Thing::Standing(Furnishing::Monitor));
         let furnishings = furnishings.into_iter().chain([screen]).map(|(object, thing)| (object, Some(thing)));
         let lying = papers.iter().flat_map(|papers| papers.parts.iter().cloned());
         let lying = lying.map(|(object, thing)| (object, Some(thing)));
-        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(furnishings).chain(lying).unzip();
+        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) =
+            room.chain(cables).chain(furnishings).chain(lying).unzip();
         let lighting = light::lighting(daylight, lamps, desk.placement(Furnishing::DeskLamp));
         let space = Arc::new(Space::new(objects, lighting));
         self.furnished =
@@ -284,5 +294,6 @@ impl Room {
     pub(crate) fn leave(&mut self) {
         self.scene = None;
         self.furnished = None;
+        self.cables = None;
     }
 }
