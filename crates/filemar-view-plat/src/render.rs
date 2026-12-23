@@ -1,6 +1,6 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
 //! slower than the camera (parallax, still with reduced motion), the ground with the tunnels under it (`ground`), the
-//! folders' openings in the tunnels' walls (`openings`), the platforms (`platforms`), the secret areas, the ways at both
+//! folders' openings in the tunnels' walls (`openings`), the lifts and springs (`lifts`), the platforms (`platforms`), the secret areas, the ways at both
 //! ends, the objects with their looks (a flag
 //! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
 //! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
@@ -94,6 +94,8 @@ pub(super) struct Scene<'a> {
     pub(crate) objects: &'a [ObjDraw],
     pub(crate) openings: &'a [super::openings::OpeningDraw],
     pub(crate) platforms: &'a [super::platforms::PlatformDraw],
+    /// Where the lifts' cabins are.
+    pub(crate) cabins: &'a super::lifts::Cabins,
     /// The paintings' pictures by item (`thumbs`).
     pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
@@ -101,6 +103,8 @@ pub(super) struct Scene<'a> {
     pub(crate) frame: CharacterFrame,
     pub(crate) facing: Facing,
     pub(crate) carrying: bool,
+    /// A spring is throwing it up.
+    pub(crate) launched: bool,
     /// The door transition's circle (1: open, 0: closed), around the character.
     pub(crate) iris: Option<f32>,
     pub(crate) accent: u32,
@@ -142,6 +146,7 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, buffers: &mut super::backdrop::B
             flag(c, o.x - cx + half + 1.0, o.floor - cy, 2.0 * half, s.accent, s.time);
         }
     }
+    super::lifts::paint(c, s, cam);
     for p in s.platforms {
         super::platforms::paint(c, s, p, cam);
     }

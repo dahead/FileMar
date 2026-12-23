@@ -2,14 +2,15 @@
 //! stand on the ground and on platforms above it, the folders are openings in tunnels under it; the ground and the
 //! tunnels run from one end of the level to the other without gaps, so nobody falls out of it. Every floor is open
 //! from below: who jumps passes it and lands on top. Along its length a level is a row of sections, each with its own
-//! background. At the left end is the way up to the parent folder (or back to the previous part), at the right end the
+//! lift, spring (`section`) and background. At the left end is the way up to the parent folder (or back to the previous part), at the right end the
 //! way on (the next part, the next folder beside this one or the level's start), on the ground and in every tunnel.
 //! The level only answers questions about itself; [`Arrangement`](super::plan::Arrangement) lays it out.
 
 use super::body::Facing;
 use super::opening::Opening;
+use super::section::{Lift, Section, Spring};
 use super::spot::Spot;
-use super::storey::{GROUND, STOREY_H, Storey};
+use super::storey::{GROUND, SAME_HEIGHT, STOREY_H, Storey};
 use super::zone::ZoneName;
 use filemar_fs::listing::{ItemIx, Row, Rows};
 
@@ -32,8 +33,8 @@ const PART_ITEMS: usize = 200;
 const WAY_REACH: f32 = 1.6;
 /// How far beyond a platform's end the character still stands on it.
 const LEDGE: f32 = 0.25;
-/// How far apart two heights count as the same.
-const SAME_HEIGHT: f32 = 0.01;
+/// How far up or down a step to a neighboring floor may go (tiles): half a tile a platform may be raised.
+const STEP: f32 = 0.5 + SAME_HEIGHT;
 
 /// A stretch of the level along `x`, from `x0` up to `x1` (tiles).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +47,11 @@ impl Span {
     /// Whether `x` lies in the stretch.
     pub(crate) fn contains(self, x: f32) -> bool {
         x >= self.x0 && x < self.x1
+    }
+
+    /// Whether a floor along the stretch carries who stands at `x`: a little beyond its ends as well.
+    fn carries(self, x: f32) -> bool {
+        x > self.x0 - LEDGE && x < self.x1 + LEDGE
     }
 }
 
@@ -197,10 +203,6 @@ impl Platform {
     pub(crate) fn floats(&self) -> bool {
         self.storey > Storey::GROUND
     }
-
-    fn carries(&self, x: f32) -> bool {
-        x > self.span.x0 - LEDGE && x < self.span.x1 + LEDGE
-    }
 }
 
 /// A zone of the level's files.
@@ -243,7 +245,8 @@ pub(crate) struct Level {
     pub width: f32,
     /// How many tunnels lie under the ground.
     pub tunnels: usize,
-    pub(super) sections: usize,
+    /// From the left to the right.
+    pub sections: Vec<Section>,
     /// The files and the folders, each in the list's order.
     pub objects: Vec<Object>,
     pub openings: Vec<Opening>,
@@ -297,14 +300,42 @@ impl Level {
         self.platforms.iter().map(|p| p.y).fold(GROUND, f32::min)
     }
 
-    /// The heights of all floors at `x`.
-    fn floors_at(&self, x: f32) -> impl Iterator<Item = f32> + '_ {
-        self.long_floors().chain(self.platforms.iter().filter(move |p| p.carries(x)).map(|p| p.y))
+    /// The lift whose shaft `x` lies in.
+    pub(crate) fn lift_at(&self, x: f32) -> Option<&Lift> {
+        self.sections.iter().filter_map(|s| s.lift.as_ref()).find(|l| l.shaft.contains(x))
     }
 
-    /// The first floor someone falling at `x` from height `from` to `to` meets.
-    pub(super) fn landing(&self, x: f32, from: f32, to: f32) -> Option<f32> {
-        self.floors_at(x).filter(|&y| y >= from && y <= to).min_by(f32::total_cmp)
+    /// The spring who stands at `spot` stands on.
+    pub(super) fn spring_at(&self, spot: Spot) -> Option<Spring> {
+        let on = |s: &Spring| (s.spot.y - spot.y).abs() < SAME_HEIGHT && s.slot.contains(spot.x);
+        self.sections.iter().filter_map(|s| s.spring).find(on)
+    }
+
+    /// The heights of the floors at `x` that are always there: all but the lifts' cabins.
+    fn fixed_floors_at(&self, x: f32) -> impl Iterator<Item = f32> + '_ {
+        self.long_floors().chain(self.platforms.iter().filter(move |p| p.span.carries(x)).map(|p| p.y))
+    }
+
+    /// The heights one can stand at at `x`. In a shaft these are all stops, as the cabin comes along.
+    fn floors_at(&self, x: f32) -> impl Iterator<Item = f32> + '_ {
+        self.fixed_floors_at(x).chain(self.lift_at(x).into_iter().flat_map(Lift::stops))
+    }
+
+    /// The first floor someone falling at `x` from height `from` to `to` meets, who stood at height `stood` last. In
+    /// a shaft that is the cabin waiting at that height, or one coming to a stop below it; never one above, so a jump
+    /// in the shaft ends where it began.
+    pub(super) fn landing(&self, x: f32, from: f32, to: f32, stood: f32) -> Option<f32> {
+        let cabin = self.lift_at(x).into_iter().flat_map(|l| {
+            let waiting = l.waiting(stood);
+            l.stops().filter(move |&y| y >= waiting)
+        });
+        self.fixed_floors_at(x).chain(cabin).filter(|&y| y >= from && y <= to).min_by(f32::total_cmp)
+    }
+
+    /// The floor a small step up or down from `spot`: a platform and the cabin beside it may lie half a tile apart.
+    pub(super) fn step_from(&self, spot: Spot) -> Option<f32> {
+        let gap = |y: f32| (y - spot.y).abs();
+        self.floors_at(spot.x).filter(|&y| gap(y) <= STEP).min_by(|&a, &b| gap(a).total_cmp(&gap(b)))
     }
 
     /// Whether there is a floor to stand on at `spot`.
@@ -314,7 +345,7 @@ impl Level {
 
     /// The floor under `spot`, or the one it is on; under the lowest floor that one.
     pub(crate) fn floor_under(&self, spot: Spot) -> Spot {
-        let below = self.landing(spot.x, spot.y - SAME_HEIGHT, f32::MAX);
+        let below = self.floors_at(spot.x).filter(|&y| y >= spot.y - SAME_HEIGHT).min_by(f32::total_cmp);
         Spot { y: below.unwrap_or(self.lowest_floor()), ..spot }
     }
 
@@ -323,11 +354,27 @@ impl Level {
         self.floors_at(spot.x).filter(|&y| y < spot.y - SAME_HEIGHT).max_by(f32::total_cmp)
     }
 
-    /// Whether one can walk from `a` to `b` without leaving the floor.
+    /// Whether one can walk from `a` to `b` without leaving the floor (through a shaft in its cabin).
     pub(crate) fn same_floor(&self, a: Spot, b: Spot) -> bool {
         let level = |y: f32| (y - a.y).abs() < SAME_HEIGHT;
-        let on_one = |p: &Platform| level(p.y) && p.carries(a.x) && p.carries(b.x);
-        level(b.y) && (self.long_floors().any(level) || self.platforms.iter().any(on_one))
+        if !level(b.y) {
+            return false;
+        }
+        if self.long_floors().any(level) {
+            return true;
+        }
+        let platforms = self.platforms.iter().filter(|p| level(p.y)).map(|p| p.span);
+        let lifts = self.sections.iter().filter_map(|s| s.lift.as_ref());
+        let spans: Vec<Span> = platforms.chain(lifts.filter(|l| l.stops().any(level)).map(|l| l.shaft)).collect();
+        // From the left one on, as far as each floor leads to the next.
+        let (mut x, goal) = (a.x.min(b.x), a.x.max(b.x));
+        while x < goal {
+            let Some(end) = spans.iter().filter(|s| s.carries(x)).map(|s| s.x1 + LEDGE).max_by(f32::total_cmp) else {
+                return false;
+            };
+            x = end;
+        }
+        true
     }
 
     /// What the character standing at `spot` stands at.
@@ -396,7 +443,7 @@ impl Level {
     /// The section at `x`; the level's start belongs to the first, its end to the last.
     fn section_at(&self, x: f32) -> SectionIx {
         let k = ((x - START) / SECTION_W).floor().max(0.0) as usize;
-        SectionIx(k.min(self.sections.saturating_sub(1)))
+        SectionIx(k.min(self.sections.len().saturating_sub(1)))
     }
 
     /// How the sections meet at `x`, a neighbor's look reaching `reach` tiles into a section from their border.
@@ -404,7 +451,7 @@ impl Level {
         let section = self.section_at(x);
         let from_left = x - (START + section.0 as f32 * SECTION_W);
         let left = section.0.checked_sub(1).map(|k| (SectionIx(k), from_left));
-        let right = (section.0 + 1 < self.sections).then(|| (SectionIx(section.0 + 1), SECTION_W - from_left));
+        let right = (section.0 + 1 < self.sections.len()).then(|| (SectionIx(section.0 + 1), SECTION_W - from_left));
         match left.into_iter().chain(right).find(|&(_, gap)| gap < reach) {
             Some((other, gap)) => SectionMix { section, other, share: 0.5 * (1.0 - gap / reach) },
             None => SectionMix { section, other: section, share: 0.0 },

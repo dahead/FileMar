@@ -12,7 +12,7 @@ use super::course::Stand;
 use super::labels::WayOn;
 use super::player::{Brush, PoseKind};
 use super::{Overlay, Plat, Then};
-use crate::model::{Arrangement, Exhibit, FILE_W, Facing, LevelEnd, OpeningKind, Spot};
+use crate::model::{Arrangement, Exhibit, FILE_W, Facing, LevelEnd, OpeningKind, Pace, Spot};
 use crate::theme as tp;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::Place;
@@ -190,8 +190,9 @@ impl Plat {
             return true;
         }
         let dt = self.player.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let mut input = self.player.key_input();
-        if input.dir.is_some() || input.jump_pressed {
+        let pace = if self.prefs.motion.transitions_off() { Pace::AtOnce } else { Pace::Moving };
+        let mut input = self.player.key_input(pace);
+        if input.dir.is_some() || input.jump_pressed || input.climb.is_some() {
             self.player.auto = None;
             self.screen.moved_once = true;
         } else if let Some(auto) = self.player.auto_input(vcx, &self.course, now) {

@@ -1,6 +1,7 @@
 //! Laying a level out: the files fill rows of platforms, the folders rows of openings, both in the list's order and
 //! always from left to right. A section takes as many rows as the level has storeys on that side before the next
-//! section starts. A platform carries one to four slots of one zone; gaps and some platforms' raised height are
+//! section starts. Left of its items each section has a lift, and on the ground a spring where platforms lie over
+//! it; every row of platforms starts right at the shaft, so the cabin and the spring lead onto it. A platform carries one to four slots of one zone; gaps and some platforms' raised height are
 //! decided by the folder's seed, so a folder always looks the same.
 
 use super::level::{
@@ -8,6 +9,7 @@ use super::level::{
     ZoneSign,
 };
 use super::opening::{OPENING_W, Opening};
+use super::section::{Lift, Section, Spring};
 use super::spot::Spot;
 use super::storey::{Direction, Storey, Storeys};
 use super::zone::ZoneName;
@@ -24,6 +26,8 @@ const NARROW_SHARE: f32 = 0.5;
 /// How often a platform is raised, and how far (tiles).
 const RAISED_SHARE: f32 = 0.38;
 const RAISE: f32 = 0.5;
+/// The width of the spring's slot at the start of a section's ground.
+const SPRING_W: f32 = FILE_W;
 /// How many openings a tunnel has in a section.
 const OPENINGS: usize = (STRETCH_W / OPENING_W) as usize;
 
@@ -121,27 +125,44 @@ impl Arrangement {
                 _ => groups.push(Group { name: e.zone, files: vec![file] }),
             }
         }
-        let rows = deck_rows(&groups, seed);
-        let shares = self.storeys.shared(folders.len().div_ceil(OPENINGS), rows.len());
+        let shares =
+            self.storeys.shared(folders.len().div_ceil(OPENINGS), |above| self.rows(&groups, above, seed).len());
+        let rows = self.rows(&groups, shares.above, seed);
         let mut level = Level {
             width: START + shares.sections as f32 * SECTION_W + END,
             tunnels: shares.tunnels,
-            sections: shares.sections,
             zones: groups.iter().map(|g| Zone { name: g.name, pos: g.files[0].pos }).collect(),
             ..Level::default()
         };
-        for (section, rows) in rows.chunks(shares.above).enumerate() {
+        let mut sections = rows.chunks(shares.above);
+        for section in 0..shares.sections {
+            let rows = sections.next().unwrap_or_default();
+            let start = stretch_start(section);
+            // The heights of the platforms beside the shaft, and the highest of them.
+            let mut beside: Vec<f32> = Vec::new();
             // The zones that have their sign in this section.
             let mut signed = None;
             for (k, row) in rows.iter().enumerate() {
                 let storey = Storey::above(self.direction.storey_of(k, rows.len()));
-                for deck in &row.0 {
-                    place_deck(&mut level, deck, storey, stretch_start(section));
+                let sprung = storey == Storey::GROUND && rows.len() > 1;
+                let start = if sprung { start + SPRING_W } else { start };
+                for (n, deck) in row.0.iter().enumerate() {
+                    let y = place_deck(&mut level, deck, storey, start);
+                    if n == 0 && storey > Storey::GROUND {
+                        beside.push(y);
+                    }
                     if signed.replace(deck.zone) != Some(deck.zone) {
                         sign_deck(&mut level, deck.zone);
                     }
                 }
             }
+            let spring = beside.iter().copied().min_by(f32::total_cmp).map(|top| {
+                let slot = Span { x0: start, x1: start + SPRING_W };
+                Spring { slot, spot: Spot::on_ground(f32::midpoint(slot.x0, slot.x1)), top }
+            });
+            let shaft = Span { x0: start - SHAFT_W, x1: start };
+            let lift = Lift::new(shaft, beside.into_iter().chain(level.long_floors()).collect());
+            level.sections.push(Section { lift, spring });
         }
         let mut last = ZoneName::None;
         for (section, folders) in folders.chunks(OPENINGS * shares.tunnels.max(1)).enumerate() {
@@ -164,6 +185,26 @@ impl Arrangement {
         }
         level
     }
+
+    /// The files of `groups` in rows, for sections with `above` storeys of files. The row on the ground leaves room
+    /// for the spring wherever platforms lie over it.
+    fn rows(self, groups: &[Group], above: usize, seed: u32) -> Vec<DeckRow> {
+        let ground = self.direction.storey_of(0, above);
+        let width = |row: usize| if above > 1 && row % above == ground { STRETCH_W - SPRING_W } else { STRETCH_W };
+        let mut rows = deck_rows(groups, width, seed);
+        // In a section that is not full the last row may be the one on the ground: what the spring takes the room of
+        // goes on to a row of its own.
+        let left = rows.len() % above;
+        if left > 1
+            && self.direction.storey_of(left - 1, left) == 0
+            && let Some(last) = rows.last_mut()
+            && last.end() > STRETCH_W - SPRING_W
+            && let Some(deck) = last.0.pop()
+        {
+            rows.push(DeckRow(vec![Deck { x: 0.0, ..deck }]));
+        }
+        rows
+    }
 }
 
 /// Where the items of section `section` start, right of its lift shaft.
@@ -171,8 +212,8 @@ fn stretch_start(section: usize) -> f32 {
     START + section as f32 * SECTION_W + SHAFT_W
 }
 
-/// Shares the files of `groups` out to platforms, row by row.
-fn deck_rows(groups: &[Group], seed: u32) -> Vec<DeckRow> {
+/// Shares the files of `groups` out to platforms, row by row; `width` says how wide each row may get.
+fn deck_rows(groups: &[Group], width: impl Fn(usize) -> f32, seed: u32) -> Vec<DeckRow> {
     let mut rows: Vec<DeckRow> = Vec::new();
     let mut row = DeckRow::default();
     let mut made = 0;
@@ -186,7 +227,7 @@ fn deck_rows(groups: &[Group], seed: u32) -> Vec<DeckRow> {
                 false => GAP_WIDE,
             };
             let x = row.end() + gap;
-            let room = ((STRETCH_W - x) / FILE_W).max(0.0) as usize;
+            let room = ((width(rows.len()) - x) / FILE_W).max(0.0) as usize;
             if room == 0 {
                 rows.push(std::mem::take(&mut row));
                 continue;
@@ -210,8 +251,8 @@ fn deck_rows(groups: &[Group], seed: u32) -> Vec<DeckRow> {
     rows
 }
 
-/// Puts `deck` into `level` on `storey`, its row starting at `x`; the ground is never raised.
-fn place_deck(level: &mut Level, deck: &Deck, storey: Storey, x: f32) {
+/// Puts `deck` into `level` on `storey`, its row starting at `x`, and returns its height; the ground is never raised.
+fn place_deck(level: &mut Level, deck: &Deck, storey: Storey, x: f32) -> f32 {
     let x0 = x + deck.x;
     let raise = if deck.raised && storey > Storey::GROUND { RAISE } else { 0.0 };
     let y = storey.floor() - raise;
@@ -234,6 +275,7 @@ fn place_deck(level: &mut Level, deck: &Deck, storey: Storey, x: f32) {
         };
     }
     level.secrets.extend(secret);
+    y
 }
 
 /// Hangs the sign of `zone` over the platform placed last.

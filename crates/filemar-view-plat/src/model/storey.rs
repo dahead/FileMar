@@ -6,6 +6,8 @@
 pub(crate) const GROUND: f32 = 11.0;
 /// How far a storey's floor lies above the one below it (tiles).
 pub(crate) const STOREY_H: f32 = 3.25;
+/// How far apart two heights count as the same (tiles).
+pub(super) const SAME_HEIGHT: f32 = 0.01;
 /// How much room (tiles) the topmost storey needs above its floor: half a tile a platform may be raised, a file and
 /// its zone's sign.
 pub(crate) const TOP_ROOM: f32 = 2.8;
@@ -62,12 +64,13 @@ impl Storeys {
         Storeys((above_lowest + 1).clamp(Self::MIN, Self::MAX))
     }
 
-    /// Shares them out between `folder_rows` rows of folders and `file_rows` rows of files so that the level gets as
-    /// few sections as possible, with as few tunnels as that takes; the ground is always there.
-    pub(super) fn shared(self, folder_rows: usize, file_rows: usize) -> Shares {
+    /// Shares them out between `folder_rows` rows of folders and the rows of files so that the level gets as few
+    /// sections as possible, with as few tunnels as that takes; the ground is always there. `file_rows` says how many
+    /// rows the files take with so many storeys for them.
+    pub(super) fn shared(self, folder_rows: usize, file_rows: impl Fn(usize) -> usize) -> Shares {
         let with = |tunnels: usize| {
             let above = self.0 - tunnels;
-            let sections = folder_rows.div_ceil(tunnels.max(1)).max(file_rows.div_ceil(above)).max(1);
+            let sections = folder_rows.div_ceil(tunnels.max(1)).max(file_rows(above).div_ceil(above)).max(1);
             Shares { tunnels, above, sections }
         };
         if folder_rows == 0 {

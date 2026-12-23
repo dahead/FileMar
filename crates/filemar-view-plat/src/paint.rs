@@ -98,6 +98,9 @@ impl Plat {
         self.paint.px = k / scale;
         let shown = LevelWindow { size: size_shown, px: self.paint.px };
         let extent = Extent::of(&self.course.level);
+        // A level just come to has its cabins in place.
+        let at_once = reduce || self.camera.cam.is_none();
+        moving |= self.cabins.follow(&self.course.level, &self.player.body, now, at_once);
         moving |= self.camera.follow(shown, self.player.body, extent, now, reduce);
         moving |= self.flights.tick(now);
         let mut draws = std::mem::take(&mut self.paint.draws);
@@ -112,7 +115,7 @@ impl Plat {
         let frame = match pose.map(|p| p.kind) {
             Some(PoseKind::Tag) => CharacterFrame::Blinking,
             Some(PoseKind::Interact) => CharacterFrame::Interacting,
-            None if !b.grounded() => CharacterFrame::InAir,
+            None if b.airborne() => CharacterFrame::InAir,
             None if b.vx().abs() > 0.5 => CharacterFrame::running(b.walked()),
             None => CharacterFrame::Standing,
         };
@@ -135,6 +138,7 @@ impl Plat {
             objects: &draws,
             openings: &openings,
             platforms: &platforms,
+            cabins: &self.cabins,
             thumbs: &thumbs,
             player: match &self.player.lifted {
                 // Held by the pointer: the character hangs from it.
@@ -144,6 +148,7 @@ impl Plat {
             frame,
             facing: b.facing(),
             carrying: !self.pack.carried.is_empty(),
+            launched: b.launched(),
             iris: iris.opening,
             accent: vcx.core.palette().accent.to_pixel(),
             time: now as f32,

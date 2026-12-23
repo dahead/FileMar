@@ -3,9 +3,10 @@
 //! ground and on platforms in several storeys above it, those of a group (of "Group by", or of the sort: a letter, a
 //! year, a type, a size class) on platforms of their own; subfolders are round openings in tunnels under the ground.
 //! The level's left end leads up to the parent folder. A folder with more items than one level holds is cut into parts
-//! joined at their ends. [`level`] is a level and answers questions about it, [`plan`] lays one out, [`storey`] counts
+//! joined at their ends. [`level`] is a level and answers questions about it, [`plan`] lays one out, [`section`] is a
+//! stretch of it with its lift and spring, [`storey`] counts
 //! its storeys, [`spot`] is a place to stand, [`opening`] a folder's opening, [`body`] moves the character (forgiving
-//! jumps, dropping through floors), [`reach`] checks that everything in a level can be reached, [`kind`] picks a
+//! jumps, dropping through floors, lifts and springs), [`reach`] checks that everything in a level can be reached, [`kind`] picks a
 //! folder's theme family, [`exhibit`] says what an item is shown as, [`zone`] names the zones, [`settings`] holds the
 //! view's preferences and keys.
 
@@ -16,11 +17,12 @@ mod level;
 mod opening;
 mod plan;
 mod reach;
+mod section;
 mod settings;
 mod spot;
 mod storey;
 mod zone;
-pub(crate) use body::{Body, Facing, Input};
+pub(crate) use body::{Body, Cabin, Facing, Input, Pace};
 pub(crate) use exhibit::{Exhibit, FileProblem, MarkShape, OpeningKind};
 pub(crate) use kind::{Content, Family, Ground, ThemeId, classify};
 pub(crate) use level::{
@@ -30,6 +32,7 @@ pub(crate) use level::{
 pub(crate) use opening::{OPENING_W, bubbles};
 pub(crate) use plan::{Arrangement, Entry, EntryKind};
 pub(crate) use reach::check as check_reach;
+pub(crate) use section::{Climb, Lift, Spring};
 pub(crate) use settings::{Action, PlatPixels, PlatSettings};
 pub(crate) use spot::Spot;
 pub(crate) use storey::{Direction, GROUND, STOREY_H, Storeys, TOP_ROOM};

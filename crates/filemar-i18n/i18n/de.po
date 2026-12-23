@@ -4156,7 +4156,7 @@ msgid "plat.key_discard"
 msgstr "In den Papierkorb werfen"
 
 msgid "plat.key_down"
-msgstr "Eine Etage nach unten fallen"
+msgstr "Eine Etage nach unten fallen, Aufzug nach unten"
 
 msgid "plat.key_drop"
 msgstr "In den Ordner ablegen, vor dem du stehst"
@@ -4202,6 +4202,9 @@ msgstr "Schnellreise"
 
 msgid "plat.key_turn"
 msgstr "Füllrichtung umkehren"
+
+msgid "plat.key_up"
+msgstr "Aufzug nach oben, von der Feder hochwerfen lassen"
 
 msgid "plat.keys"
 msgstr "Jump’n’Run-Tasten"

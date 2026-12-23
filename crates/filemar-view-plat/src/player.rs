@@ -3,7 +3,7 @@
 
 use super::auto;
 use super::prefs::Prefs;
-use crate::model::{Action, Body, Facing, Input, Spot};
+use crate::model::{Action, Body, Climb, Facing, Input, Pace, Spot};
 use crate::theme as tp;
 use filemar_core::keys::Key;
 use filemar_fs::listing::ItemIx;
@@ -65,7 +65,7 @@ struct Typed {
 }
 
 /// The character and how it is steered: its body, the held actions and the ones pressed since the
-/// last step (jump, drop), whether it runs, when the last frame moved something (`None`: standing still), the
+/// last step (jump, up, drop), whether it runs, when the last frame moved something (`None`: standing still), the
 /// click-to-move goal and the item it reached that is to be opened or entered now, the pose struck last,
 /// type-ahead, whether the mouse holds it, and the brush of the tag key held down.
 #[derive(Default)]
@@ -109,12 +109,20 @@ impl PlayerControl {
         }
     }
 
-    /// The input of the keys held and pressed since the last step (the pressed ones are used up).
-    pub(crate) fn key_input(&mut self) -> Input {
+    /// The input of the keys held and pressed since the last step (the pressed ones are used up); lifts and springs
+    /// go at `pace`.
+    pub(crate) fn key_input(&mut self, pace: Pace) -> Input {
         let (held, pressed) = (self.held, self.pressed);
         let dir = match (held.contains(Action::Left), held.contains(Action::Right)) {
             (true, false) => Some(Facing::Left),
             (false, true) => Some(Facing::Right),
+            _ => None,
+        };
+        // A key let go again before the frame counts as well.
+        let asked = |a: Action| held.contains(a) || pressed.contains(a);
+        let climb = match (asked(Action::Up), asked(Action::Down)) {
+            (true, false) => Some(Climb::Up),
+            (false, true) => Some(Climb::Down),
             _ => None,
         };
         self.pressed.clear();
@@ -124,6 +132,9 @@ impl PlayerControl {
             jump_held: held.contains(Action::Jump),
             jump_pressed: pressed.contains(Action::Jump),
             drop: pressed.contains(Action::Down),
+            climb,
+            up_pressed: pressed.contains(Action::Up),
+            pace,
         }
     }
 

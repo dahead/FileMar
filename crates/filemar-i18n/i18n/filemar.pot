@@ -4203,6 +4203,9 @@ msgstr ""
 msgid "plat.key_turn"
 msgstr ""
 
+msgid "plat.key_up"
+msgstr ""
+
 msgid "plat.keys"
 msgstr ""
 

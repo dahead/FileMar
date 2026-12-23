@@ -1,6 +1,6 @@
 //! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Down drops through
-//! the floor), Enter uses what the character stands at unless an action is bound to it, and Shift always runs.
+//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up and Down take the
+//! lift, Up a spring, Down drops through the floor), Enter uses what the character stands at unless an action is bound to it, and Shift always runs.
 
 use filemar_core::keys::Key;
 use filemar_view::explore::keys::{ExploreAction, KeyBindings};
@@ -50,7 +50,9 @@ pub(crate) enum Action {
     Left,
     Right,
     Jump,
-    /// Drops through the floor to the one below.
+    /// The lift up; on a spring: be thrown up.
+    Up,
+    /// The lift down; elsewhere drops through the floor to the one below.
     Down,
     /// Uses what the character stands at: opens a file (an archive: looks into it), enters a folder, takes the way
     /// up or on.
@@ -87,6 +89,7 @@ impl ExploreAction for Action {
         Action::Left,
         Action::Right,
         Action::Jump,
+        Action::Up,
         Action::Down,
         Action::Interact,
         Action::Tag,
@@ -109,6 +112,7 @@ impl ExploreAction for Action {
             Action::Left => "left",
             Action::Right => "right",
             Action::Jump => "jump",
+            Action::Up => "up",
             Action::Down => "down",
             Action::Interact => "interact",
             Action::Tag => "tag",
@@ -132,6 +136,7 @@ impl ExploreAction for Action {
             Action::Left => Key::A,
             Action::Right => Key::D,
             Action::Jump => Key::Space,
+            Action::Up => Key::W,
             Action::Down => Key::S,
             Action::Interact => Key::E,
             Action::Tag => Key::F,
@@ -151,14 +156,15 @@ impl ExploreAction for Action {
     }
 
     fn held(self) -> bool {
-        matches!(self, Action::Left | Action::Right | Action::Jump | Action::Down)
+        matches!(self, Action::Left | Action::Right | Action::Jump | Action::Up | Action::Down)
     }
 
-    /// The arrow keys move, Down drops through the floor, Enter uses what the character stands at like Interact.
+    /// The arrow keys move, Up and Down take the lift (Down elsewhere drops through the floor), Enter uses what the character stands at like Interact.
     fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowLeft => Some(Action::Left),
             Key::ArrowRight => Some(Action::Right),
+            Key::ArrowUp => Some(Action::Up),
             Key::ArrowDown => Some(Action::Down),
             Key::Enter => Some(Action::Interact),
             _ => None,

@@ -4156,7 +4156,7 @@ msgid "plat.key_discard"
 msgstr "Throw into the trash"
 
 msgid "plat.key_down"
-msgstr "Drop down a storey"
+msgstr "Drop down a storey, lift down"
 
 msgid "plat.key_drop"
 msgstr "Drop into the folder you stand at"
@@ -4202,6 +4202,9 @@ msgstr "Fast travel"
 
 msgid "plat.key_turn"
 msgstr "Turn the filling order around"
+
+msgid "plat.key_up"
+msgstr "Lift up, be thrown up by a spring"
 
 msgid "plat.keys"
 msgstr "Platformer keys"

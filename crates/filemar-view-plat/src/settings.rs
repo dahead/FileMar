@@ -16,6 +16,7 @@ pub(crate) fn action_label(a: Action) -> &'static str {
         Action::Left => tr_mark!("plat.key_left"),
         Action::Right => tr_mark!("plat.key_right"),
         Action::Jump => tr_mark!("plat.key_jump"),
+        Action::Up => tr_mark!("plat.key_up"),
         Action::Down => tr_mark!("plat.key_down"),
         Action::Interact => tr_mark!("plat.key_interact"),
         Action::Tag => tr_mark!("plat.key_tag"),

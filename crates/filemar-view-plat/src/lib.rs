@@ -8,7 +8,8 @@
 //! inside, bubbles when something in them changed this week, a sparkling rim for links, a grate where access is
 //! denied); the files of a group (of "Group by", or of the sort) on platforms in a tint of their own with a sign over
 //! the first; hidden items in secret alcoves. Whatever the character stands at is highlighted, and one key uses it.
-//! Floors are passed from below by jumping and dropped through; when the order changes, the symbols fly to their new
+//! Floors are passed from below by jumping and dropped through; each section of the level has a lift through all its
+//! storeys and a spring that throws the character up to the top one; when the order changes, the symbols fly to their new
 //! places. The left end leads up to the parent folder, the right end on to the next part of a large folder, to the
 //! next folder beside this one or back to the start. Nothing hurts: no pits, no enemies, no timer.
 //!
@@ -19,7 +20,7 @@
 //! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
 //! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
 //! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] (in their [`zone_tint`]),
-//! [`openings`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
+//! [`openings`], [`lifts`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
 //! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew.
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
@@ -57,6 +58,7 @@ mod input;
 mod keys;
 mod kind;
 mod labels;
+mod lifts;
 mod list_view;
 mod live;
 mod map;
@@ -223,6 +225,8 @@ pub(crate) struct Plat {
     finds: finds::Finds,
     /// The symbols on their way to new places after the level was laid out anew.
     flights: flights::Flights,
+    /// Where the lifts' cabins are.
+    cabins: lifts::Cabins,
     /// The item under the pointer in the last paint and the tooltip's place (window coordinates).
     hover: filemar_view::view_parts::Hover<filemar_fs::listing::ItemIx>,
     /// The level was laid out from a folder read to its end (else nothing flies when more of it comes in).
