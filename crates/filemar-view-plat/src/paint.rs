@@ -1,6 +1,6 @@
 //! One frame of the platformer view: the level follows the list, the character moves for the time since the last
 //! frame, the camera follows with a look ahead, the level is drawn into a small image that the screen shows at a
-//! whole multiple with crisp nearest-neighbor pixels, and the text (the zones' banners, the info bubble, the bars,
+//! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the zones' banners, the info bubble, the bars,
 //! open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{self, CharacterFrame, Theme};
@@ -81,15 +81,18 @@ impl Plat {
         let area = Rect::from_bounds(bounds);
         let reduce = self.prefs.motion.transitions_off();
         self.sync(vcx);
-        // The image: a whole multiple of its pixels fills the view.
+        // The image: a whole multiple of its pixels fills the view (while the zoom glides, the size in between, and
+        // one pixel more, as the image then starts up to a pixel outside the view).
         let scale = window.scale_factor();
         let lines = self.prefs.own.pixels.lines() as f32;
         self.paint.standard = (area.height() * scale / lines).floor().max(1.0);
-        let k = self.camera.zoom.multiple(self.paint.standard);
-        let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
+        let k = self.camera.glide.multiple(self.camera.zoom, self.paint.standard, now, reduce);
+        moving |= self.camera.glide.is_moving();
+        let more = if self.camera.glide.is_moving() { 1.0 } else { 0.0 };
+        let size_shown = v2((area.width() * scale / k).max(16.0), (area.height() * scale / k).max(16.0));
+        let (w, h) = (size_shown.x.ceil() + more, size_shown.y.ceil() + more);
         self.paint.canvas.resize(w as usize, h as usize);
         self.paint.px = k / scale;
-        let size_shown = v2(self.paint.canvas.w as f32, self.paint.canvas.h as f32);
         let shown = LevelWindow { size: size_shown, px: self.paint.px };
         let width = self.course.level.width * T;
         moving |= self.camera.follow(shown, self.player.body, width, now, reduce);
@@ -121,7 +124,7 @@ impl Plat {
             level: &self.course.level,
             theme,
             tiles,
-            cam: self.camera.cam.unwrap_or_default(),
+            cam: self.camera.image_corner(),
             parallax: if reduce { 0.0 } else { 1.0 },
             seed: self.course.seed,
             objects: &draws,
@@ -148,7 +151,9 @@ impl Plat {
         if let Some(old) = self.paint.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
-        let shown = Bounds { origin: bounds.origin, size: size(px(w * self.paint.px), px(h * self.paint.px)) };
+        let outside = (self.camera.corner() - self.camera.image_corner()) * self.paint.px;
+        let origin = bounds.origin - gpui::point(px(outside.x), px(outside.y));
+        let shown = Bounds { origin, size: size(px(w * self.paint.px), px(h * self.paint.px)) };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             let _ = window.paint_image_pixelated(shown, Corners::default(), image, 0);
         });
@@ -244,16 +249,16 @@ impl Stage<'_> {
 
     /// Window position of level pixel `(x, y)`.
     pub(crate) fn screen_at(&self, x: f32, y: f32) -> V2 {
-        let cam = self.camera.cam.unwrap_or_default();
+        let corner = self.camera.corner();
         let a = self.paint.area;
-        v2(a.left() + (x - cam.x.round()) * self.paint.px, a.top() + (y - cam.y.round()) * self.paint.px)
+        v2(a.left() + (x - corner.x) * self.paint.px, a.top() + (y - corner.y) * self.paint.px)
     }
 
     /// Level pixel under window position `p`.
     pub(crate) fn level_point(&self, p: V2) -> V2 {
-        let cam = self.camera.cam.unwrap_or_default();
+        let corner = self.camera.corner();
         let a = self.paint.area;
         let k = self.paint.px.max(0.01);
-        v2((p.x - a.left()) / k + cam.x.round(), (p.y - a.top()) / k + cam.y.round())
+        v2((p.x - a.left()) / k + corner.x, (p.y - a.top()) / k + corner.y)
     }
 }

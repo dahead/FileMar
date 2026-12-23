@@ -1,10 +1,12 @@
 //! How far the platformer view is zoomed (Ctrl+wheel, Ctrl+Plus and Ctrl+Minus; Ctrl+0 goes back). The level's
 //! image is always a whole multiple of the screen's pixels, so each step is one multiple more (in: larger pixels)
 //! or less (out: smaller pixels, more of the level at once, down to one screen pixel each) than the pixel-size
-//! setting gives. Zoomed out, the character can be picked up with the mouse and put down far away. Not saved: the
+//! setting gives. On the way to another step the size glides there ([`ZoomGlide`]). Zoomed out, the character can be picked up with the mouse and put down far away. Not saved: the
 //! view starts at the setting's size.
 
+use crate::theme as tp;
 use filemar_core::zoom::{ZoomChange, ZoomLevel, ZoomStep};
+use filemar_ui_base::anim::Anim;
 
 /// How many steps beyond the setting's size zooming in goes.
 const MAX_IN: i32 = 2;
@@ -36,5 +38,39 @@ impl LevelZoom {
     /// The size against the setting's, in percent.
     pub(crate) fn level(self, standard: f32) -> ZoomLevel {
         ZoomLevel::of(self.multiple(standard), standard)
+    }
+}
+
+/// The size the level is shown at, on its way to the zoom's: screen pixels per image pixel, a whole number only at
+/// rest.
+#[derive(Default)]
+pub(crate) struct ZoomGlide {
+    /// The zoom it goes to, the setting's multiple it was given with, and the size (`None`: nothing shown yet).
+    shown: Option<(LevelZoom, f32, Anim)>,
+    moving: bool,
+}
+
+impl ZoomGlide {
+    /// The size at `now` for `zoom` with the setting's `standard` multiple. Only another zoom glides; a new setting
+    /// or view height, and any change with reduced motion (`reduce`), applies at once.
+    pub(crate) fn multiple(&mut self, zoom: LevelZoom, standard: f32, now: f64, reduce: bool) -> f32 {
+        let goal = zoom.multiple(standard);
+        let size = match self.shown {
+            Some((to, with, mut size)) if with == standard && !reduce => {
+                if to != zoom {
+                    size.set(goal, now, tp::ZOOM_GLIDE);
+                }
+                size
+            }
+            _ => Anim::new(goal),
+        };
+        self.shown = Some((zoom, standard, size));
+        self.moving = size.is_moving(now, tp::ZOOM_GLIDE);
+        size.get(now, tp::ZOOM_GLIDE)
+    }
+
+    /// Whether the size was still on its way when last asked for.
+    pub(crate) fn is_moving(&self) -> bool {
+        self.moving
     }
 }

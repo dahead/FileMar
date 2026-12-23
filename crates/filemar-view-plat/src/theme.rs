@@ -10,6 +10,8 @@ use gpui::Rgba;
 pub(crate) const LOOK_AHEAD: f32 = 2.5;
 pub(crate) const FOLLOW_X: f32 = 6.0;
 pub(crate) const FOLLOW_Y: f32 = 4.0;
+/// How long the level takes to glide to another zoom (seconds).
+pub(crate) const ZOOM_GLIDE: f32 = 0.15;
 /// How much room (tiles) the camera keeps above the character's feet where the view is too low for the whole
 /// vertical budget.
 pub(crate) const HEAD_ROOM: f32 = 6.0;

@@ -49,11 +49,12 @@ impl LevelWindow {
 /// The camera: the level pixel at the image's top left (`None`: jump to the character), what the view showed when it
 /// was placed there, when it last moved (`None`: it has settled; its own clock, as the player's `last` is already
 /// this frame's time when the camera follows), a door's closing circle and the opening one after it (start time), and
-/// how far it is zoomed.
+/// how far it is zoomed and the size on its way there.
 #[derive(Default)]
 pub(crate) struct PlatCamera {
     pub(crate) cam: Option<V2>,
     pub(crate) zoom: super::zoom::LevelZoom,
+    pub(crate) glide: super::zoom::ZoomGlide,
     window: Option<LevelWindow>,
     cam_at: Option<f64>,
     pub(crate) transition: Option<Transition>,
@@ -79,6 +80,19 @@ impl PlatCamera {
         self.window = Some(window);
         self.cam_at = (!settled).then_some(now);
         !settled
+    }
+
+    /// The level point shown at the view's top left. At rest it is a whole level pixel, so the image's pixels lie on
+    /// the screen's; while the zoom glides it is exact, as rounding to pixels of a changing size would tremble.
+    pub(crate) fn corner(&self) -> V2 {
+        let cam = self.cam.unwrap_or_default();
+        if self.glide.is_moving() { cam } else { v2(cam.x.round(), cam.y.round()) }
+    }
+
+    /// The whole level pixel the image starts with: the corner's, or the one the corner lies in.
+    pub(crate) fn image_corner(&self) -> V2 {
+        let corner = self.corner();
+        v2(corner.x.floor(), corner.y.floor())
     }
 
     /// The camera's place carried over to `window`: after a zoom or a change of the view's size it is as many window
