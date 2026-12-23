@@ -11,6 +11,7 @@ mod stop;
 use crate::clockwork;
 use crate::dates::today;
 use crate::desk::{placement, seen_from};
+use crate::exchange::{Exchange, Route, Wave};
 use crate::keeper::keeper;
 use crate::model::{
     Board, ChangeId, Furnishing, Office, OnDesk, ProjectId, Schedule, Search, Sheet as Paper, Spot, Status,
@@ -18,7 +19,7 @@ use crate::model::{
 };
 use crate::papers::{Papers, Sheets};
 use crate::prefs::OfficePrefs;
-use crate::room::{BOARD_HEIGHT, BOARD_WIDTH};
+use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, Thing};
 use crate::wall_calendar::CalendarPlace;
 use crate::wording::unnamed_project;
 use filemar_audio::sound::Sound;
@@ -26,6 +27,7 @@ use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
 use filemar_fs::tags::TagId;
+use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::App;
@@ -156,8 +158,34 @@ pub(crate) struct Pinboard {
     tags: TagList,
     sheets: Sheets<Pinned>,
     hung: Option<(Look, Hung)>,
+    /// While the sheets of another project come.
+    exchange: Option<(Exchange, Papers)>,
     revision: u64,
 }
+
+/// The sheets fall behind the desk, and the new ones come from above.
+static ROUTE: Route = Route {
+    leaving: Wave { first: 0.0, step: 0.035 },
+    // The table top hides them there.
+    end: |at| Vec3::new(at.x, 0.6, 0.25),
+    coming: Wave { first: 0.42, step: 0.07 },
+    start: |at| Vec3::new(at.x, at.y + 0.9, 0.3),
+    takes: |thing| match thing {
+        Thing::Pinned(Pinned::Plate | Pinned::Task(_) | Pinned::StickyNote(_)) => true,
+        Thing::Pinned(
+            Pinned::Pin(_) | Pinned::StickyPad | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor,
+        )
+        | Thing::LightSwitch
+        | Thing::Window
+        | Thing::Standing(_)
+        | Thing::WindingKey
+        | Thing::TimerCard
+        | Thing::Leaf(_)
+        | Thing::Document(_)
+        | Thing::Table => false,
+    },
+    left: Thing::Standing(Furnishing::Pinboard),
+};
 
 impl Pinboard {
     pub(crate) fn set_up(&mut self, prefs: Arc<OfficePrefs>, tags: TagList) {
@@ -190,6 +218,7 @@ impl Pinboard {
     pub(crate) fn leave(&mut self) {
         self.hand = None;
         self.hung = None;
+        self.exchange = None;
         self.sheets.clear();
     }
 
@@ -198,8 +227,17 @@ impl Pinboard {
         self.hand.take().is_some() || std::mem::take(&mut self.search).is_on()
     }
 
-    /// The board as it hangs now, on a screen with `scale` pixels per point, with the sheet the user writes on.
-    pub(crate) fn hang(&mut self, scale: f32, editor: Option<HeldSheet>, way: Affine3A, cx: &App) -> &Papers {
+    /// The board as it hangs at the time `now`, on a screen with `scale` pixels per point, with the sheet the user writes
+    /// on, and whether something on it moves by itself.
+    pub(crate) fn hang(
+        &mut self,
+        scale: f32,
+        editor: Option<HeldSheet>,
+        way: Affine3A,
+        now: f64,
+        motion: Motion,
+        cx: &App,
+    ) -> (&Papers, bool) {
         let keeper = keeper(cx);
         let look = Look {
             version: keeper.version(cx),
@@ -213,12 +251,28 @@ impl Pinboard {
             way,
         };
         if self.hung.as_ref().is_none_or(|(hung, _)| *hung != look) {
+            if let Some((before, hung)) = &self.hung
+                && before.board != look.board
+            {
+                let exchange = Exchange::new(&ROUTE, &hung.shown, now);
+                self.exchange = (!motion.transitions_off()).then_some((exchange, Papers::default()));
+                // The sheets that go keep their pictures.
+                self.sheets.clear();
+            }
             self.revision += 1;
             let hung = Hanging::new(&look, keeper.office(cx), &mut self.sheets).finish(self.revision);
             self.hung = Some((look, hung));
         }
         let (_, hung) = self.hung.as_ref().expect("the board was just hung");
-        &hung.shown
+        if let Some((exchange, _)) = self.exchange.take() {
+            self.revision += 1;
+            let shown = exchange.shown(&hung.shown, now, self.revision);
+            self.exchange = shown.map(|shown| (exchange, shown));
+        }
+        match &self.exchange {
+            Some((_, shown)) => (shown, true),
+            None => (&hung.shown, false),
+        }
     }
 
     fn way(&self) -> Affine3A {

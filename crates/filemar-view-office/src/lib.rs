@@ -22,6 +22,7 @@ mod desk;
 pub mod disk;
 mod documents;
 mod editor;
+mod exchange;
 mod focus;
 mod input;
 pub mod keeper;
@@ -111,6 +112,8 @@ struct OfficeView {
     grip: Option<desk::Grip>,
     /// What the user goes to it for with the next frame.
     to_visit: Option<computer::Visit>,
+    /// What the computer is to show with the next frame without the user going to it.
+    to_show: Option<computer::Visit>,
     /// The project whose files were last looked for, while it is on the desk.
     looked_for: Option<model::ProjectId>,
     /// The sheet the user writes on.

@@ -120,10 +120,7 @@ impl Computer {
     /// Shows the desktop if the pointer woke it. The keys stay where they are.
     pub(crate) fn wake(&mut self, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
         match self.activity {
-            Activity::Waking => {
-                let desktop = self.switched_on(host, window, cx);
-                desktop.update(cx, |desktop, cx| desktop.show(Visit::Look, cx));
-            }
+            Activity::Waking => self.show(Visit::Look, host, window, cx),
             Activity::Asleep | Activity::SwitchedOff | Activity::Used(_) => {}
         }
     }
@@ -137,6 +134,12 @@ impl Computer {
     pub(crate) fn visit(&mut self, visit: Visit, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
         let desktop = self.switched_on(host, window, cx);
         desktop.update(cx, |desktop, cx| desktop.visit(visit, window, cx));
+    }
+
+    /// Shows `visit`, switched on if it is off. The keys stay where they are.
+    pub(crate) fn show(&mut self, visit: Visit, host: &'static dyn ViewHost, window: &mut Window, cx: &mut App) {
+        let desktop = self.switched_on(host, window, cx);
+        desktop.update(cx, |desktop, cx| desktop.show(visit, cx));
     }
 
     pub(crate) fn switch_off(&mut self) {

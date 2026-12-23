@@ -66,6 +66,7 @@ impl ViewLife for OfficeView {
         self.carried_from = None;
         self.next_look = None;
         self.to_visit = None;
+        self.to_show = None;
         self.looked_for = None;
         self.editor = None;
         self.to_open = None;

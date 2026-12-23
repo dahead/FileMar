@@ -6,6 +6,7 @@ mod sheet;
 
 use crate::board::{block, held_paper, placed_paper};
 use crate::desk::{TABLE, seen_from, seen_place};
+use crate::exchange::{Exchange, RATE, Route, Wave};
 use crate::keeper::keeper;
 use crate::model::{
     Base, Board, ChangeId, DeskPaper, DeskSpot, DocumentKind, LyingPaper, PaperContents, Project, ProjectId,
@@ -34,8 +35,25 @@ const STEP: f32 = 0.0009;
 /// How much higher the uppermost sheet of a pile lies, and a paper that is moved.
 const PILE_HEIGHT: f32 = 0.005;
 const LIFT: f32 = 0.02;
-/// How fast a paper gets where it goes: after 1 / this many seconds about two thirds of the way are gone.
-const RATE: f32 = 9.0;
+/// The papers slide off the desk towards the user, and the new ones come from there.
+static ROUTE: Route = Route {
+    leaving: Wave { first: 0.0, step: 0.045 },
+    end: |at| Vec3::new(at.x, at.y, 2.3),
+    coming: Wave { first: 0.38, step: 0.09 },
+    start: |at| Vec3::new(at.x, at.y, 2.4),
+    takes: |thing| match thing {
+        Thing::Document(_) => true,
+        Thing::LightSwitch
+        | Thing::Window
+        | Thing::Standing(_)
+        | Thing::WindingKey
+        | Thing::TimerCard
+        | Thing::Leaf(_)
+        | Thing::Pinned(_)
+        | Thing::Table => false,
+    },
+    left: Thing::Table,
+};
 /// Pixels of a paper's picture from top to bottom: about as large as it is seen in the hand.
 const PIXELS_HIGH: f32 = 900.0;
 
@@ -169,7 +187,8 @@ const FOLDER_HEIGHT: f32 = 0.003;
 
 #[derive(Default)]
 pub(crate) struct Documents {
-    project: Option<ProjectId>,
+    /// What is on the desk; `None` until the user has seen it.
+    board: Option<Board>,
     /// The papers the user took or moved, the last one uppermost.
     raised: Vec<DeskPaper>,
     held: Option<DeskPaper>,
@@ -182,6 +201,9 @@ pub(crate) struct Documents {
     /// The papers in the room, with the poses they are made for.
     shown: Papers,
     shown_poses: Vec<Pose>,
+    /// While the papers of another project come.
+    exchange: Option<(Exchange, Papers)>,
+    revision: u64,
 }
 
 /// Where the user is when the papers are looked at.
@@ -205,14 +227,27 @@ impl Documents {
         vcx: &mut ViewMut<'_>,
         cx: &mut App,
     ) -> (&Papers, bool) {
-        if self.project != board.project() {
-            self.project = board.project();
+        if self.board != Some(board) {
+            if self.board.is_some() && !onlooker.motion.transitions_off() {
+                self.exchange = Some((Exchange::new(&ROUTE, &self.shown, onlooker.now), Papers::default()));
+            }
+            self.board = Some(board);
+            // The papers that go keep their pictures.
+            self.sheets.clear();
             (self.raised, self.held, self.dragged) = Default::default();
             self.poses.clear();
         }
         self.print(onlooker, vcx, cx);
         let is_moving = self.step(onlooker);
-        (&self.shown, is_moving)
+        if let Some((exchange, _)) = self.exchange.take() {
+            self.revision += 1;
+            let shown = exchange.shown(&self.shown, onlooker.now, self.revision);
+            self.exchange = shown.map(|shown| (exchange, shown));
+        }
+        match &self.exchange {
+            Some((_, shown)) => (shown, true),
+            None => (&self.shown, is_moving),
+        }
     }
 
     fn print(&mut self, onlooker: &Onlooker<'_>, vcx: &mut ViewMut<'_>, cx: &mut App) {
@@ -220,7 +255,7 @@ impl Documents {
         let files = self.project(cx).map(|project| shown_files(&project.papers(case))).unwrap_or_default();
         let look = Look {
             version: keeper(cx).version(cx),
-            project: self.project,
+            project: self.project_id(),
             held: self.held.clone(),
             tags: onlooker.tags.clone(),
             scale: onlooker.scale,
@@ -229,7 +264,7 @@ impl Documents {
         if self.printed.as_ref().is_some_and(|(printed, _)| *printed == look) {
             return;
         }
-        let project = self.project.and_then(|id| keeper(cx).office(cx).project(id));
+        let project = self.project(cx);
         let printed: Vec<Printed> = project
             .into_iter()
             .flat_map(|project| project.papers(case).into_iter().map(move |lying| (project, lying)))
@@ -263,7 +298,11 @@ impl Documents {
     }
 
     fn project<'a>(&self, cx: &'a App) -> Option<&'a Project> {
-        keeper(cx).office(cx).project(self.project?)
+        keeper(cx).office(cx).project(self.project_id()?)
+    }
+
+    fn project_id(&self) -> Option<ProjectId> {
+        self.board?.project()
     }
 
     fn all(&self) -> &[Printed] {
@@ -318,7 +357,8 @@ impl Documents {
     }
 
     fn show(&mut self, poses: &[Pose]) {
-        let mut papers = Papers { revision: self.shown.revision + 1, ..Papers::default() };
+        self.revision += 1;
+        let mut papers = Papers { revision: self.revision, ..Papers::default() };
         for (one, pose) in self.all().iter().zip(poses) {
             let Some(sheet) = one.sheet else { continue };
             let placement = pose.placement();
@@ -421,7 +461,7 @@ impl Documents {
     }
 
     fn keep(&self, paper: DeskPaper, spot: DeskSpot, case: PathCase, cx: &mut App) {
-        let Some(id) = self.project else { return };
+        let Some(id) = self.project_id() else { return };
         let mut put = |office: &mut crate::model::Office| {
             if let Some(project) = office.project_mut(id) {
                 project.desk.put(paper.clone(), spot, case);

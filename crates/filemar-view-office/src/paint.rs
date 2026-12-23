@@ -88,9 +88,6 @@ impl ViewPaint for OfficeView {
         let scale = window.scale_factor();
         let onlooker = Onlooker { camera, area, scale, now, motion: self.motion, tags: self.board.tags() };
         let (documents, papers_move) = self.documents.lay(self.board.board(cx), &onlooker, vcx, cx);
-        if papers_move {
-            self.unrest.stir(now);
-        }
         let around = Surroundings {
             board: self.board.board(cx),
             search: self.board.search(),
@@ -98,7 +95,12 @@ impl ViewPaint for OfficeView {
             tags: self.board.tags(),
         };
         let calendar = self.calendar.hang(around, self.desk.placement(Furnishing::WallCalendar), scale, cx);
-        let pinboard = self.board.hang(scale, held, self.desk.placement(Furnishing::Pinboard), cx);
+        let way = self.desk.placement(Furnishing::Pinboard);
+        let (pinboard, sheets_move) = self.board.hang(scale, held, way, now, self.motion, cx);
+        let papers_move = papers_move || sheets_move;
+        if papers_move {
+            self.unrest.stir(now);
+        }
         let papers = [calendar, pinboard, documents];
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
@@ -201,6 +203,9 @@ impl OfficeView {
             }
         }
         self.computer.wake(vcx.host(), window, cx);
+        if let Some(visit) = self.to_show.take() {
+            self.computer.show(visit, vcx.host(), window, cx);
+        }
         if let Some(visit) = self.to_visit.take() {
             self.viewer.go(Stand::Near(Furnishing::Monitor));
             self.computer.visit(visit, vcx.host(), window, cx);

@@ -569,9 +569,11 @@ impl OfficeView {
         self.viewer.go(Stand::Overview);
     }
 
-    /// Puts what belongs to `board` on the desk: its notes and tasks hang on the pinboard then.
-    pub(crate) fn put_on_desk(&self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
+    /// Puts what belongs to `board` on the desk: its notes and tasks hang on the pinboard then, and the computer shows a
+    /// project's files.
+    pub(crate) fn put_on_desk(&mut self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
         change_prefs(vcx, cx, |prefs| prefs.on_desk = OnDesk::from(board));
+        self.to_show = board.project().map(Visit::Project);
     }
 
     fn turn_calendar(&mut self, paging: Paging, cx: &App) {
