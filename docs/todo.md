@@ -339,10 +339,6 @@ Reported on 2026-12-22: editing a project is unattractive and not thought throug
 Reported on 2026-12-22: it is unclear what is a project and what is not, both in looks and in functions. Wanted:
 projects differ at first sight from tasks and sticky notes, and it is clear what can be done with each.
 
-## 69. Office: another alarm sound
-
-Reported on 2026-12-22: the sound of the alarm clock is ugly. It needs a better one.
-
 ## 73. Office: the calendar looks like a three-month wall calendar
 
 Decided on 2026-12-22, after a picture from the user: a tall white sheet hanging from a hole at the top, with an empty

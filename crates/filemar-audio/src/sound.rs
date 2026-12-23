@@ -14,7 +14,7 @@ const MONO: NonZeroU16 = NonZeroU16::MIN;
 pub enum Sound {
     /// The bell of a kitchen timer.
     KitchenBell,
-    /// The beeps of an alarm clock.
+    /// The soft chime of an alarm clock.
     Alarm,
     /// Something small clicks.
     Click,
@@ -204,9 +204,20 @@ impl Sound {
                 (0..STROKES).flat_map(stroke).collect()
             }
             Sound::Alarm => {
-                const BEEPS: usize = 4;
-                const STEP: f32 = 0.18;
-                (0..BEEPS).map(|beep| Part::tone(beep as f32 * STEP, 0.1, 980.0, 0.14)).collect()
+                /// A rising chord, struck like the bars of a marimba, and when it is heard.
+                const NOTES: [f32; 4] = [523.25, 659.26, 783.99, 1046.5];
+                const STEP: f32 = 0.15;
+                const TIMES: [f32; 2] = [0.0, 1.15];
+                /// The bar's partial tones: how many times as high, how strong and how long they are.
+                const PARTIALS: [(f32, f32, f32); 3] = [(1.0, 0.13, 1.4), (3.93, 0.03, 0.4), (9.2, 0.008, 0.12)];
+                let bar = |start: f32, note: f32| {
+                    PARTIALS.map(|(times, strength, length)| Part::tone(start, length, note * times, strength))
+                };
+                let chord = |start: f32| {
+                    let strokes = NOTES.into_iter().enumerate();
+                    strokes.flat_map(move |(index, note)| bar(start + index as f32 * STEP, note))
+                };
+                TIMES.into_iter().flat_map(chord).collect()
             }
             Sound::Click => vec![Part::tone(0.0, 0.025, 1900.0, 0.2)],
             Sound::Paper => {
