@@ -1,17 +1,12 @@
-//! The thumbnails on the papers ([`pictures`]). What a file is like has to be known for that; a worker reads it.
+//! The [`thumbnails`] of files, on the papers on the desk and in the computer's lists. What a file is like has to be known
+//! for that; a worker reads it.
 
-use crate::model::DeskPaper;
-use crate::print::Picture;
 use filemar_fs::listing::stat_std;
 use filemar_fs::path::LocalPath;
-use filemar_view::view_cx::ViewMut;
-use filemar_view::view_host::{LocalItem, ThumbStamp, with_icons};
-use gpui::{App, Global};
+use filemar_view::view_host::{Icon, IconGeneration, LocalItem, ThumbStamp, ViewHost, with_icons};
+use gpui::{App, EntityId, Global};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
-
-/// The size thumbnails are asked for in, in pixels.
-const PIXELS: u32 = 512;
 
 /// What is known of a file.
 #[derive(Clone, Copy, Debug)]
@@ -50,24 +45,24 @@ struct Files(HashMap<LocalPath, Known>);
 impl Global for Files {}
 
 /// What the thumbnails of `files` are made from, as far as it is known. The others are looked at.
-fn stamps(files: &[(DeskPaper, LocalPath)], cx: &mut App) -> Vec<Option<ThumbStamp>> {
+fn stamps(files: &[&LocalPath], cx: &mut App) -> Vec<Option<ThumbStamp>> {
     let known = &mut cx.default_global::<Files>().0;
     let mut unknown = Vec::new();
-    for (_, path) in files {
+    for &path in files {
         let asked = known.get(path).map_or(Some(Known::Asked), |known| known.asked_again());
         if let Some(asked) = asked {
             known.insert(path.clone(), asked);
             unknown.push(path.clone());
         }
     }
-    let stamps = files.iter().map(|(_, path)| known.get(path).and_then(|known| known.stamp())).collect();
+    let stamps = files.iter().map(|&path| known.get(path).and_then(|known| known.stamp())).collect();
     if !unknown.is_empty() {
         let look = move || {
             let stamp =
                 |path: &LocalPath| stat_std(path.as_path()).and_then(|meta| ThumbStamp::for_thumbnail_of(&meta));
             unknown.into_iter().map(|path| (stamp(&path), path)).collect::<Vec<_>>()
         };
-        filemar_ui_base::worker::run_app(cx, "office-papers", look, |seen, cx| {
+        filemar_ui_base::worker::run_app(cx, "office-thumbnails", look, |seen, cx| {
             let known = &mut cx.global_mut::<Files>().0;
             let since = Instant::now();
             let mut is_news = false;
@@ -83,24 +78,31 @@ fn stamps(files: &[(DeskPaper, LocalPath)], cx: &mut App) -> Vec<Option<ThumbSta
     stamps
 }
 
-/// The thumbnails of `files`, those that are there; the view is painted again when others arrive.
-pub(super) fn pictures(
-    files: &[(DeskPaper, LocalPath)],
-    vcx: &mut ViewMut<'_>,
+/// Who shows thumbnails: it is drawn again when those it missed arrive.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Viewer {
+    /// The list or entity.
+    pub(crate) entity: EntityId,
+    /// What its requests to the icon cache belong to.
+    pub(crate) generation: IconGeneration,
+}
+
+/// The thumbnail of each of `files` in a size of about `pixels`, as far as they are there.
+pub(crate) fn thumbnails(
+    files: &[&LocalPath],
+    pixels: u32,
+    viewer: Viewer,
+    host: &'static dyn ViewHost,
     cx: &mut App,
-) -> Vec<(DeskPaper, Picture)> {
+) -> Vec<Option<Icon>> {
     let stamps = stamps(files, cx);
-    let list = vcx.core.list_id();
-    with_icons(vcx.host(), cx, |icons, _| {
-        let generation = vcx.core.icon_generation(icons);
-        let mut found = Vec::new();
-        for ((paper, path), stamp) in files.iter().zip(stamps) {
-            let Some(stamp) = stamp else { continue };
-            let icon = icons.thumbnail(LocalItem::At(path), stamp, PIXELS, generation);
-            found.extend(icon.as_ref().and_then(Picture::of).map(|picture| (paper.clone(), picture)));
-        }
+    with_icons(host, cx, |icons, _| {
+        let thumbnail = |(path, stamp): (&&LocalPath, Option<ThumbStamp>)| {
+            icons.thumbnail(LocalItem::At(path), stamp?, pixels, viewer.generation)
+        };
+        let found = files.iter().zip(stamps).map(thumbnail).collect();
         if icons.take_missed() {
-            icons.wait(list);
+            icons.wait(viewer.entity);
         }
         found
     })

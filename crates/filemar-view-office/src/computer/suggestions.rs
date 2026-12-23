@@ -2,6 +2,7 @@
 //! accepted, discarded or put off. Nothing happens by itself.
 
 use super::Visit;
+use super::files::{LINE_ICON, item_icon};
 use super::look::Look;
 use crate::current::take_up;
 use crate::dates::{long_day, today};
@@ -162,7 +163,7 @@ impl Suggestions {
             .px(px(5.0))
             .gap(px(8.0))
             .justify_start()
-            .child(super::files::item_icon(item.kind, colors))
+            .child(item_icon(item.kind, LINE_ICON, colors))
             .child(div().flex_none().max_w(px(300.0)).truncate().child(name))
             .children(item.kinship.map(|kinship| remark(kinship_text(kinship).into()).flex_none()))
             .child(remark(folder.into()));

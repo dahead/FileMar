@@ -1,6 +1,6 @@
 //! The computer's window with files and folders ([`Files`]): those of the current project, wherever they lie, or all
 //! that a folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
-//! and a folder's are clipped to a project. All can be dragged out. A project only gathers what is there already: no new
+//! and a folder's are clipped to a project. Each shows its thumbnail if it has one. All can be dragged out. A project only gathers what is there already: no new
 //! files or folders are made here.
 
 use super::look::{Colors, Look};
@@ -12,25 +12,30 @@ use crate::disk::{disk, look_for_files};
 use crate::editor::parts::{Choice, button_over};
 use crate::keeper::keeper;
 use crate::model::{Board, ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
+use crate::thumbnails::{self, thumbnails};
 use filemar_fs::listing::{ItemKind, natural_cmp};
 use filemar_fs::path::{FileName, ItemKey, ItemPath, LocalPath, NameProblem, NameShape, Place, rename_selection};
 use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_ui_base::color::{SIGNAL_RED, hex, hex_alpha};
 use filemar_ui_base::pen::icon;
-use filemar_view::view_host::ViewHost;
+use filemar_view::view_host::{Icon, ViewHost, with_icons};
 use filemar_view::view_roles::DraggedItem;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, ScrollStrategy, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, UniformListScrollHandle, Window, div, px, uniform_list,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ObjectFit, ParentElement as _, Render, ScrollStrategy,
+    SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription,
+    UniformListScrollHandle, Window, div, img, px, relative, uniform_list,
 };
 use gpui_text_input::{InputEvent, TextInput};
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
 
-const ROW_HEIGHT: f32 = 27.0;
+const ROW_HEIGHT: f32 = 42.0;
+/// The longer side of a thumbnail, and the size of a symbol in its place.
+const THUMBNAIL: f32 = 36.0;
+const SYMBOL: f32 = 32.0;
 
 /// A file or folder in the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -45,6 +50,14 @@ impl Entry {
     fn new(path: ItemPath, kind: ItemKind, presence: Presence) -> Entry {
         let name = path.name().map_or_else(|| path.to_string(), |name| name.into_owned());
         Entry { path, name: name.into(), kind, presence }
+    }
+
+    /// Where it lies on this computer, if it can have a thumbnail.
+    fn pictured(&self) -> Option<&LocalPath> {
+        match self.presence {
+            Presence::Present if !self.kind.is_folder() => self.path.local(),
+            Presence::Present | Presence::Missing => None,
+        }
     }
 
     fn dragged(&self) -> DraggedItem {
@@ -144,12 +157,22 @@ pub(super) struct Files {
     /// What was done last, for the user to read until they do something else.
     note: Option<SharedString>,
     scroll: UniformListScrollHandle,
+    /// What the thumbnails here are asked for by.
+    thumbnails: Option<thumbnails::Viewer>,
 }
 
 impl EventEmitter<Wish> for Files {}
 
 impl Files {
-    pub(super) fn new(host: &'static dyn ViewHost, focus: FocusHandle, _: &mut Context<Self>) -> Files {
+    pub(super) fn new(host: &'static dyn ViewHost, focus: FocusHandle, cx: &mut Context<Self>) -> Files {
+        let entity = cx.entity_id();
+        let generation = with_icons(host, cx, |icons, _| Some(icons.new_folder(None)));
+        cx.on_release(move |_, cx| {
+            if let Some(generation) = generation {
+                with_icons(host, cx, |icons, _| icons.release(generation));
+            }
+        })
+        .detach();
         Files {
             host,
             focus,
@@ -159,6 +182,7 @@ impl Files {
             errand: Errand::None,
             note: None,
             scroll: UniformListScrollHandle::new(),
+            thumbnails: generation.map(|generation| thumbnails::Viewer { entity, generation }),
         }
     }
 
@@ -545,7 +569,7 @@ impl Files {
                 let show = cx.listener(move |this: &mut Self, _, _, cx| this.show_folder(path.clone(), None, cx));
                 place(("folder", index), chosen)
                     .on_click(show)
-                    .child(item_icon(ItemKind::Folder, colors))
+                    .child(item_icon(ItemKind::Folder, LINE_ICON, colors))
                     .child(div().min_w_0().truncate().child(location.label().into_owned()))
                     .into_any_element()
             })
@@ -661,13 +685,24 @@ impl Files {
         }
     }
 
-    fn rows(&self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn rows(&self, range: Range<usize>, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let entries = self.entries(cx);
-        let rows = entries.iter().enumerate().skip(range.start).take(range.len());
-        rows.map(|(index, entry)| self.row(index, entry, cx)).collect()
+        let rows: Vec<(usize, &Entry)> = entries.iter().enumerate().skip(range.start).take(range.len()).collect();
+        let mut pictures = self.pictures(&rows, window, cx);
+        rows.into_iter().map(|(index, entry)| self.row(index, entry, pictures.remove(&index), cx)).collect()
     }
 
-    fn row(&self, index: usize, entry: &Entry, cx: &mut Context<Self>) -> AnyElement {
+    /// The thumbnails of those of `rows` that have one, by the index of the row.
+    fn pictures(&self, rows: &[(usize, &Entry)], window: &Window, cx: &mut App) -> HashMap<usize, Icon> {
+        let Some(viewer) = self.thumbnails else { return HashMap::new() };
+        let (indices, paths): (Vec<usize>, Vec<&LocalPath>) =
+            rows.iter().filter_map(|(index, entry)| Some((*index, entry.pictured()?))).unzip();
+        let pixels = (THUMBNAIL * window.scale_factor()).round() as u32;
+        let icons = thumbnails(&paths, pixels, viewer, self.host, cx);
+        indices.into_iter().zip(icons).filter_map(|(index, icon)| Some((index, icon?))).collect()
+    }
+
+    fn row(&self, index: usize, entry: &Entry, picture: Option<Icon>, cx: &mut Context<Self>) -> AnyElement {
         let colors = self.look.colors();
         let path = entry.path.clone();
         let click = cx.listener(move |this: &mut Self, event: &ClickEvent, window, cx| {
@@ -713,11 +748,11 @@ impl Files {
                 Presence::Missing => 0.5,
             })
             .on_click(click)
-            .child(item_icon(entry.kind, colors))
+            .child(sight(entry.kind, picture, colors))
             .child(name)
             .children(remark.map(|remark| {
                 div()
-                    .max_w(px(230.0))
+                    .max_w(relative(0.4))
                     .min_w_0()
                     .truncate()
                     .text_size(px(11.5))
@@ -729,6 +764,15 @@ impl Files {
         }
         let (files, path) = (cx.entity(), entry.path.clone());
         disk(cx).drag_out(row, Rc::new(move |cx| files.read(cx).dragged(&path, cx))).into_any_element()
+    }
+}
+
+/// What a row shows of its file: the thumbnail, or else the symbol of its kind. Both take the same room.
+fn sight(kind: ItemKind, picture: Option<Icon>, colors: &'static Colors) -> impl IntoElement {
+    let room = div().flex().flex_none().items_center().justify_center().size(px(THUMBNAIL));
+    match picture {
+        Some(picture) => room.child(img(picture.image).size_full().object_fit(ObjectFit::ScaleDown)),
+        None => room.child(item_icon(kind, SYMBOL, colors)),
     }
 }
 
@@ -752,10 +796,12 @@ fn change(cx: &mut App, mut f: impl FnMut(&mut Office)) {
     keeper(cx).change(ChangeId::new(), &mut f, cx);
 }
 
-pub(super) fn item_icon(kind: ItemKind, colors: &Colors) -> impl IntoElement {
-    const SIZE: f32 = 18.0;
+/// The usual size of a symbol in a line of text.
+pub(super) const LINE_ICON: f32 = 18.0;
+
+pub(super) fn item_icon(kind: ItemKind, size: f32, colors: &Colors) -> impl IntoElement {
     let color = if kind.is_folder() { colors.folder } else { colors.file };
-    icon(SIZE, color, move |p| {
+    icon(size, color, move |p| {
         if kind.is_folder() {
             p.fill(&[(-6.5, 5.0), (-6.5, -5.0), (-1.5, -5.0), (0.5, -3.0), (6.5, -3.0), (6.5, 5.0)]);
         } else {
@@ -771,7 +817,7 @@ impl Render for Files {
             let text = div().p(px(18.0)).text_color(self.look.colors().inks.soft).child(self.empty_text(cx));
             div().flex_1().min_w_0().child(text).into_any_element()
         } else {
-            let rows = cx.processor(|this: &mut Self, range: Range<usize>, _, cx| this.rows(range, cx));
+            let rows = cx.processor(|this: &mut Self, range: Range<usize>, window, cx| this.rows(range, window, cx));
             uniform_list("files", count, rows).track_scroll(&self.scroll).flex_1().min_w_0().h_full().into_any_element()
         };
         div()

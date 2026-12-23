@@ -142,7 +142,7 @@ what is up today, what is planned for the next days.
   A click takes a paper into the hand, a double click shows it on the PC, and dragging moves it on the desk, where it
   stays. Files are also dragged from the PC onto the desk: at the picture's lower edge the user looks at the desk, and
   the file lies where it is let go, belonging to the project. They are managed on the PC (add, open, rename, show in the
-  folder, remove). Removing only takes the file out of the project; really deleting is a separate
+  folder, remove), whose lists show their thumbnails too. Removing only takes the file out of the project; really deleting is a separate
   warning button. The PC shows all files and skips none. A project only gathers files and folders that exist
   already; the office makes no new ones on the disk. Files can be dragged in from filemar's sidebar. Missing files
   stay, shown pale, until the user removes them or points to the new location.
@@ -235,13 +235,6 @@ end up on the wrong item.
   from 1 to 2 is taken on to 3.
 - The office's projects do it right: `Move::follow` in filemar-fs lets an item take only one rename per folder. The
   others can use it too.
-
-## 66. Office: previews of files
-
-Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name. The papers
-on the desk have them, the lists on the PC do not.
-
-- Open: whether the PC gets them too.
 
 ## 82. Office: cables for the PC and the monitor
 

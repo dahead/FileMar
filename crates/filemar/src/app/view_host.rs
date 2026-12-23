@@ -113,6 +113,10 @@ impl ItemIcons for Icons {
         Icons::new_folder(self, old)
     }
 
+    fn release(&mut self, generation: IconGeneration) {
+        Icons::release(self, generation);
+    }
+
     fn take_missed(&mut self) -> bool {
         Icons::take_missed(self)
     }

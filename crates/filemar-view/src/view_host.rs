@@ -99,6 +99,8 @@ pub struct CutMarks<'a> {
 pub trait ItemIcons {
     /// A new generation for a folder's item icons (the old one, if any, is released).
     fn new_folder(&mut self, old: Option<IconGeneration>) -> IconGeneration;
+    /// Whoever asked with `generation` went away.
+    fn release(&mut self, generation: IconGeneration);
     /// Whether an icon asked for since the last call was not ready (then the caller waits for it).
     fn take_missed(&mut self) -> bool;
     /// List `list` repaints when the icons it missed arrive.
