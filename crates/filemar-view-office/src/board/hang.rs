@@ -9,7 +9,8 @@ use crate::badge::{Badge, project_color};
 use crate::model::{Board, Office, Project, StickyNoteId, Task, TaskId};
 use crate::papers::{Content, Papers, Sheets};
 use crate::print::Print;
-use crate::room::Thing;
+use crate::room::{Thing, pane};
+
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::Rgba;
 use gpui::space::glam::Affine3A;
@@ -98,9 +99,10 @@ impl<'a> Hanging<'a> {
             self.paper(Pinned::SearchStrip, paper::search_strip(&self.look.search), hang);
         }
         self.hand();
-        // The user holds what they write on before their eyes, not on the board.
+        // The user holds what they write on before their eyes, not on the board. It is as bright as a screen, so that all
+        // on it is easy to read whatever light falls into the room.
         if let Some(HeldSheet { sheet, size, placement }) = self.look.editor {
-            let part = (shapes::held_paper(sheet, size, placement), Thing::Pinned(Pinned::Editor));
+            let part = (pane(sheet, size, placement), Thing::Pinned(Pinned::Editor));
             self.hung.shown.parts.push(part);
         }
         self.hung.shown.revision = revision;
@@ -190,10 +192,7 @@ impl<'a> Hanging<'a> {
 
     fn card_print(&self, task: &Task, size: V2) -> (Print, Match) {
         let found = Match::of(&self.look.search, self.look.search.finds_task(self.office, task));
-        let color = match task.project().and_then(|id| self.office.project(id)) {
-            Some(project) => project_color(project, &self.look.tags),
-            None => paper::frame_color(&task.tags, &self.look.tags),
-        };
+        let color = paper::task_color(task, self.office, &self.look.tags);
         (paper::task_sheet(task, color, size, self.look.today, found), found)
     }
 

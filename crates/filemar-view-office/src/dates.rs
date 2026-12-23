@@ -2,7 +2,7 @@
 
 use chrono::{Datelike, Weekday};
 use filemar_fs::day::Day;
-use filemar_i18n::{t, tf, tr_mark};
+use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_ui_base::format::date_format;
 
 /// Today, or the first day there is where the clock tells none.
@@ -56,12 +56,31 @@ pub(crate) fn weekday_and_day(day: Day) -> String {
     format!("{} {}", weekday_short(day.weekday()), short_day(day))
 }
 
+/// The short weekday with day and month in words.
+pub(crate) fn weekday_and_long_day(day: Day) -> String {
+    format!("{} {}", weekday_short(day.weekday()), day_in_words(day))
+}
+
+/// How far `day` is away.
+pub(crate) fn away(day: Day, today: Day) -> String {
+    match day.days_since(today) {
+        0 => t("office.today").to_owned(),
+        1 => t("office.tomorrow").to_owned(),
+        -1 => t("office.since_yesterday").to_owned(),
+        days @ 2.. => tn!("office.in_days", days),
+        days => tn!("office.since_days", -days),
+    }
+}
+
 /// Weekday, day and month in words.
 pub(crate) fn long_day(day: Day) -> String {
+    tf!("office.weekday_and_day", weekday_name(day.weekday()), day_in_words(day))
+}
+
+fn day_in_words(day: Day) -> String {
     let date = day.date().format(t("office.long_day_pattern")).to_string();
     // The month's name comes from the program's language, not from the pattern.
-    let date = date.replace(MONTH_PLACE, month_name(day));
-    tf!("office.weekday_and_day", weekday_name(day.weekday()), date)
+    date.replace(MONTH_PLACE, month_name(day))
 }
 
 /// Stands for the month's name in the pattern of a long day.

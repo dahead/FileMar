@@ -2,9 +2,9 @@
 //! note, the tag with the number of files and the strip that says what is looked for. A project's card lies on its side
 //! and has a broad head in its color, a task's sheet stands upright, so that they are told apart at first sight.
 
-use crate::badge::Badge;
+use crate::badge::{Badge, project_color};
 use crate::dates::weekday_and_day;
-use crate::model::{Project, Search, Status, StickyColor, StickyNote, Task, TaskTally};
+use crate::model::{Office, Project, Search, Status, StickyColor, StickyNote, Task, TaskTally};
 use crate::print::{Ink, Passage, Print, Side, arc};
 use crate::wording::{length_text, status_name, tally_text};
 use filemar_core::tags::{ItemTags, TagList};
@@ -13,7 +13,6 @@ use filemar_fs::tags::TagId;
 use filemar_i18n::{t, tf, tn};
 use filemar_ui_base::color::{RgbExt as _, RgbaExt as _, hex, hex_alpha};
 use filemar_ui_base::geom::{Rect, V2, v2};
-use filemar_ui_base::theme::mix;
 use gpui::Rgba;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -45,14 +44,15 @@ pub(crate) fn tag_color(tag: &TagId, list: &TagList) -> Rgba {
     list.color_of(tag).to_rgba()
 }
 
-/// The color of a card's frame.
-pub(crate) fn frame_color(tags: &ItemTags, list: &TagList) -> Rgba {
-    tag_colors(tags, list).next().unwrap_or(NO_TAG)
+/// The color of the edge of `task`'s sheet: that of its project, or without one that of its own tag.
+pub(crate) fn task_color(task: &Task, office: &Office, list: &TagList) -> Rgba {
+    let project = task.project().and_then(|id| office.project(id));
+    project.map_or_else(|| frame_color(&task.tags, list), |project| project_color(project, list))
 }
 
-/// The paper of a sheet framed in `frame`.
-pub(crate) fn card_paper(frame: Rgba) -> Rgba {
-    mix(frame, WHITE, 0.86)
+/// The color of a card's frame.
+fn frame_color(tags: &ItemTags, list: &TagList) -> Rgba {
+    tag_colors(tags, list).next().unwrap_or(NO_TAG)
 }
 
 pub(crate) fn sticky_paper(color: StickyColor) -> Rgba {

@@ -3,12 +3,13 @@
 
 use crate::badge::project_color;
 use crate::board::Pinned;
-use crate::board::paper::frame_color;
+use crate::board::paper::task_color;
 use crate::model::{Notes, Office, Project, ProjectId, Sheet, Status, Task, TaskId, Title, WorkingHours};
 use crate::wording::unnamed_project;
 use filemar_core::tags::{ItemTags, TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_i18n::t;
+use filemar_ui_base::geom::{V2, v2};
 use gpui::Rgba;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +24,7 @@ pub(super) struct Written {
     pub(super) title: String,
     pub(super) notes: Notes,
     pub(super) tags: ItemTags,
-    /// The color of the sheet: that of a task's own tag or else of its project.
+    /// The color of the sheet: that of the project, or of the tag of a task without one.
     pub(super) color: Rgba,
     pub(super) status: Status,
     pub(super) due: Option<Day>,
@@ -31,12 +32,11 @@ pub(super) struct Written {
 
 impl Written {
     fn of_task(task: &Task, office: &Office, list: &TagList) -> Written {
-        let project = task.project().and_then(|id| office.project(id)).filter(|_| task.tags.is_empty());
         Written {
             title: task.title.as_ref().map(Title::to_string).unwrap_or_default(),
             notes: task.notes.clone(),
             tags: task.tags.clone(),
-            color: project.map_or_else(|| frame_color(&task.tags, list), |project| project_color(project, list)),
+            color: task_color(task, office, list),
             status: task.status(),
             due: task.due,
         }
@@ -78,10 +78,11 @@ impl Subject {
         }
     }
 
-    pub(super) fn project(self) -> Option<ProjectId> {
+    /// The size the sheet is laid out in, in pixels: a project's card lies on its side, a task's sheet stands upright.
+    pub(super) fn size(self) -> V2 {
         match self {
-            Subject::Task(_) => None,
-            Subject::Project(id) => Some(id),
+            Subject::Task(_) => v2(500.0, 640.0),
+            Subject::Project(_) => v2(900.0, 620.0),
         }
     }
 

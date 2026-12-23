@@ -32,6 +32,10 @@ pub(crate) enum Writing {
     Done,
     /// They put it back and put this project on the desk.
     Leads(ProjectId),
+    /// They put it back to look at what lies on the desk.
+    ToDesk,
+    /// They put it back and take the time worked on this project.
+    ToTimes(ProjectId),
 }
 
 enum Kind {
@@ -67,7 +71,7 @@ impl Editor {
                 Kind::StickyNote(cx.new(|cx| StickyEditor::blank(board, spot, window, cx)))
             }
         };
-        let extent = kind.size();
+        let extent = kind.size(cx);
         let sheet = Sheet::new(size(px(extent.x), px(extent.y))).ok()?;
         Some(Editor { kind, sheet })
     }
@@ -104,10 +108,10 @@ impl Editor {
     /// The sheet as it is held before the eyes of `camera`, as large in the picture in `area` as its elements want to
     /// be, or as fits. It is held where the paper on the board is seen, `place` in the room, as far as all of it stays
     /// in the picture.
-    pub(crate) fn held(&self, camera: Camera, area: Rect, place: Option<Vec3>) -> HeldSheet {
+    pub(crate) fn held(&self, camera: Camera, area: Rect, place: Option<Vec3>, cx: &App) -> HeldSheet {
         /// The room left around it, in pixels.
         const MARGIN: f32 = 12.0;
-        let wanted = self.kind.size();
+        let wanted = self.kind.size(cx);
         let room = Rect::from_min_max(area.min + v2(MARGIN, MARGIN), area.max - v2(MARGIN, MARGIN));
         let size = wanted * (room.width() / wanted.x).min(room.height() / wanted.y).clamp(0.1, 1.0);
         let seen = place.and_then(|place| camera.seen_at(place, area.width() / area.height()));
@@ -135,9 +139,9 @@ impl Editor {
 
 impl Kind {
     /// The size its elements are laid out in, in pixels.
-    fn size(&self) -> V2 {
+    fn size(&self, cx: &App) -> V2 {
         match self {
-            Kind::Sheet(_) => writing_sheet::SIZE,
+            Kind::Sheet(editor) => editor.read(cx).subject().size(),
             Kind::Times(_) => times::SIZE,
             Kind::StickyNote(_) => sticky::SIZE,
         }

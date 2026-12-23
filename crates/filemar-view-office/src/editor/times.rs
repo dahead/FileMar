@@ -6,6 +6,7 @@ use crate::board::paper::{INK, PAPER, RED, SOFT_INK};
 use crate::dates::long_day;
 use crate::keeper::keeper;
 use crate::model::{ChangeId, Correction, Project, ProjectId, TimeEntry, TimeEntryId, TimeSheet, WorkTime};
+use crate::paper_font::paper_font;
 use crate::wording::length_text;
 use filemar_fs::day::Day;
 use filemar_i18n::t;
@@ -111,7 +112,7 @@ impl TimesEditor {
 }
 
 impl Render for TimesEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         const ESCAPE: &str = "escape";
         let project = keeper(cx).office(cx).project(self.project).cloned();
         let sheet = project.map(|project| self.sheet(&project, cx));
@@ -125,6 +126,7 @@ impl Render for TimesEditor {
         div()
             .size_full()
             .occlude()
+            .font_family(paper_font(window))
             .track_focus(&self.focus)
             .on_key_down(key)
             .bg(PAPER)

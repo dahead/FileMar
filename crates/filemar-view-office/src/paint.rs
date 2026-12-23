@@ -3,7 +3,7 @@
 //! outside or a clock on the desk changes.
 
 use crate::OfficeView;
-use crate::board::{HandPlace, Pinned};
+use crate::board::{HandPlace, Pinned, ToOpen};
 use crate::changes::look_again;
 use crate::clockwork;
 use crate::computer::{ScreenUse, Wish};
@@ -83,7 +83,7 @@ impl ViewPaint for OfficeView {
                 Pinned::ProjectCard if self.viewer.stand() == Stand::Desk => self.documents.place_of(&DeskPaper::About),
                 pinned => self.board.place_of(&pinned),
             });
-            editor.held(camera, area, place)
+            editor.held(camera, area, place, cx)
         });
         // While things are placed, nothing on them can be used.
         let is_placing = self.is_placing();
@@ -242,6 +242,14 @@ impl OfficeView {
             Some(Writing::Leads(project)) => {
                 self.close_editor(vcx, window, cx);
                 self.switch_to(Board::Project(project), cx);
+            }
+            Some(Writing::ToDesk) => {
+                self.close_editor(vcx, window, cx);
+                self.viewer.go(Stand::Desk);
+            }
+            Some(Writing::ToTimes(project)) => {
+                self.close_editor(vcx, window, cx);
+                self.to_open = Some(ToOpen::Times(project));
             }
         }
         if let Some(to_open) = self.to_open.take() {

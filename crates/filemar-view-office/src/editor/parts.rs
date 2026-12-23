@@ -1,12 +1,13 @@
 //! What the sheets to write on are built from: symbols drawn with a pen, buttons on paper and the month to pick a day
 //! from.
 
-use crate::board::paper::{INK, RED, SOFT_INK};
+use crate::board::paper::{INK, RED, SOFT_INK, WHITE};
 use crate::dates::{day_of_month, long_day, month_and_year, weekday_short};
 use crate::model::{Status, WorkingHours};
 use filemar_fs::day::{Day, WEEKDAYS};
-use filemar_ui_base::color::hex_alpha;
+use filemar_ui_base::color::{RgbaExt as _, hex, hex_alpha};
 use filemar_ui_base::pen::{Pen, icon};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -26,17 +27,32 @@ pub(crate) struct Inks {
     /// The ground of a button under the pointer, and of one that is chosen.
     pub(crate) hover: Rgba,
     pub(crate) chosen: Rgba,
+    /// What is read on the ground of one that is chosen.
+    pub(crate) on_chosen: Rgba,
 }
 
 /// Those for the sheets of paper.
 pub(crate) const PAPER: Inks = Inks {
     ink: INK,
     soft: SOFT_INK,
-    free: hex_alpha(0x50463A, 0.6),
+    free: RED,
     today: RED,
     hover: hex_alpha(0x000000, 0.06),
     chosen: hex_alpha(0x000000, 0.13),
+    on_chosen: INK,
 };
+
+/// The ground beside the white paper, where symbols and choices are.
+pub(super) const SIDE: Rgba = hex(0xE9E9EC);
+/// The ruled lines, and the edges of buttons.
+pub(super) const RULE: Rgba = hex(0xC9C9CF);
+const EDGE: Rgba = hex(0xB9B9C0);
+/// The line under a field that is written in.
+pub(super) const WRITTEN_RULE: Rgba = hex(0x1565D8);
+/// The usual size of a symbol.
+pub(crate) const SYMBOL: f32 = 20.0;
+/// The size of the letters on buttons.
+pub(super) const BUTTON_TEXT: f32 = 14.0;
 
 /// A small drawing that stands for something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +64,10 @@ pub(crate) enum Symbol {
     Reminder,
     Recurrence,
     Project,
+    Tasks,
     Favorite,
+    /// A star that is not given.
+    NoFavorite,
     Bin,
 }
 
@@ -116,7 +135,15 @@ impl Symbol {
             Symbol::Project => {
                 p.outline(&[(-6.5, 5.5), (-6.5, -5.5), (-1.5, -5.5), (0.5, -3.5), (6.5, -3.5), (6.5, 5.5)]);
             }
-            Symbol::Favorite => {
+            Symbol::Tasks => {
+                p.polyline(&[(-7.0, -5.0), (-5.7, -3.7), (-3.5, -6.0)]);
+                p.polyline(&[(-7.0, 0.5), (-5.7, 1.8), (-3.5, -0.5)]);
+                p.line((-6.5, 6.0), (-4.0, 6.0));
+                for y in [-5.0, 0.5, 6.0] {
+                    p.line((-1.0, y), (7.0, y));
+                }
+            }
+            Symbol::Favorite | Symbol::NoFavorite => {
                 const TIPS: usize = 5;
                 const NOTCH: f32 = 0.45;
                 let corner = |index: usize| {
@@ -124,7 +151,8 @@ impl Symbol {
                     let far = if index.is_multiple_of(2) { ROUND } else { ROUND * NOTCH };
                     (far * angle.cos(), far * angle.sin())
                 };
-                p.fill(&(0..2 * TIPS).map(corner).collect::<Vec<_>>());
+                let star: Vec<_> = (0..2 * TIPS).map(corner).collect();
+                if self == Symbol::Favorite { p.fill(&star) } else { p.outline(&star) }
             }
             Symbol::Bin => {
                 p.line((-6.5, -4.0), (6.5, -4.0));
@@ -135,8 +163,17 @@ impl Symbol {
     }
 
     pub(crate) fn element(self, color: Rgba) -> impl IntoElement {
-        const SIZE: f32 = 20.0;
-        icon(SIZE, color, move |p| self.draw(p))
+        icon(SYMBOL, color, move |p| self.draw(p))
+    }
+
+    /// In another `size`, with the bold lines that suit the large letters on a sheet.
+    pub(super) fn sized(self, size: f32, color: Rgba) -> impl IntoElement {
+        const LINE: f32 = 1.75;
+        icon(size, color, move |p| {
+            p.set_width(LINE);
+            p.set_scale(size / SYMBOL);
+            self.draw(p);
+        })
     }
 }
 
@@ -150,6 +187,14 @@ pub(crate) enum Choice {
 impl Choice {
     pub(crate) fn of(chosen: bool) -> Choice {
         if chosen { Choice::Chosen } else { Choice::Open }
+    }
+
+    /// What is written on a button that is filled with `accent` when it is chosen.
+    pub(super) fn ink(self, accent: Rgba) -> Rgba {
+        match self {
+            Choice::Chosen => accent.text_on(),
+            Choice::Open => INK,
+        }
     }
 }
 
@@ -179,10 +224,9 @@ impl Inks {
         choice: Choice,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Stateful<Div> {
-        let button = button_over(id, self.hover, click);
         match choice {
-            Choice::Chosen => button.bg(self.chosen),
-            Choice::Open => button,
+            Choice::Chosen => button_over(id, self.chosen, click).bg(self.chosen),
+            Choice::Open => button_over(id, self.hover, click),
         }
     }
 
@@ -224,6 +268,52 @@ pub(crate) fn text_button(
     PAPER.text_button(id, symbol, text, choice, click)
 }
 
+/// The ground and the ink of what is chosen on a sheet of the color `accent`.
+pub(super) fn paper_with(accent: Rgba) -> Inks {
+    Inks { chosen: accent, on_chosen: accent.text_on(), ..PAPER }
+}
+
+/// A button with an edge, to choose one of several; the chosen one is filled with `accent`. What it holds has the color
+/// of [`Choice::ink`].
+pub(super) fn choice_button(
+    id: impl Into<ElementId>,
+    choice: Choice,
+    accent: Rgba,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    const HOVER: Rgba = hex(0xEFEFF1);
+    let (ground, edge, hover) = match choice {
+        Choice::Chosen => (accent, accent, accent),
+        Choice::Open => (WHITE, EDGE, HOVER),
+    };
+    button_over(id, hover, click)
+        .justify_start()
+        .min_w_0()
+        .h(px(40.0))
+        .px(px(8.0))
+        .gap(px(8.0))
+        .border(px(1.5))
+        .border_color(edge)
+        .bg(ground)
+        .text_color(choice.ink(accent))
+        .text_size(px(BUTTON_TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+}
+
+/// A [`choice_button`] with a text, and a symbol before it.
+pub(super) fn choice_text_button(
+    id: impl Into<ElementId>,
+    symbol: Option<Symbol>,
+    text: impl Into<SharedString>,
+    choice: Choice,
+    accent: Rgba,
+    click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    choice_button(id, choice, accent, click)
+        .children(symbol.map(|symbol| symbol.sized(SYMBOL, choice.ink(accent))))
+        .child(div().min_w_0().truncate().child(text.into()))
+}
+
 /// What picking a day does; `None` is no day.
 pub(crate) type PickDay = Rc<dyn Fn(Option<Day>, &mut Window, &mut App)>;
 
@@ -237,6 +327,8 @@ pub(crate) struct MonthPicker<'a> {
     pub(crate) picked: Option<Day>,
     pub(crate) hours: &'a WorkingHours,
     pub(crate) inks: Inks,
+    /// How high a day is.
+    pub(crate) cell: f32,
     /// The button for no day.
     pub(crate) none: SharedString,
     pub(crate) pick: PickDay,
@@ -246,7 +338,6 @@ pub(crate) struct MonthPicker<'a> {
 
 impl MonthPicker<'_> {
     pub(crate) fn element(self) -> impl IntoElement {
-        const CELL: f32 = 24.0;
         let days = self.month.month();
         let first = self.hours.week_of(days.first()).first();
         let weeks = days.last().days_since(first) / WEEKDAYS as i32 + 1;
@@ -274,15 +365,18 @@ impl MonthPicker<'_> {
                 }
                 let pick = self.pick.clone();
                 let color = match () {
+                    () if self.picked == Some(day) => self.inks.on_chosen,
                     () if Some(day) == today => self.inks.today,
                     () if self.hours.works_on(day) => self.inks.ink,
                     () => self.inks.free,
                 };
                 let choice = Choice::of(self.picked == Some(day));
+                let is_today = Some(day) == today;
                 self.inks
                     .button(SharedString::from(long_day(day)), choice, move |_, window, cx| pick(Some(day), window, cx))
                     .flex_1()
-                    .h(px(CELL))
+                    .h(px(self.cell))
+                    .when(is_today, |cell| cell.border_2().border_color(self.inks.today))
                     .text_color(color)
                     .child(day_of_month(day).to_string())
                     .into_any_element()

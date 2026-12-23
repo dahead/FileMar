@@ -1,41 +1,35 @@
-//! The sheet of a task or a project to write on ([`SheetEditor`]): its pins above, the title and the notes, and at the
-//! right edge symbols for all the rest. A symbol folds out what can be chosen for it ([`Drawer`]). A new task on which nothing was written
-//! is gone again when the sheet is put back.
+//! The sheet of a task or a project to write on ([`SheetEditor`]): what stands on it and how it is changed. How it looks is
+//! up to [`task_sheet`] and [`project_card`]; what can be chosen for something is folded out ([`Drawer`]). A new task on
+//! which nothing was written is gone again when the sheet is put back.
 
 mod drawers;
+mod project_card;
+mod task_sheet;
 
 use super::Writing;
-use super::parts::{Choice, Symbol, button};
-use super::subject::{Subject, Written};
-use crate::board::paper::{INK, RED, SOFT_INK, card_paper};
+use super::parts::{BUTTON_TEXT, RULE, WRITTEN_RULE};
+use super::subject::Subject;
+use crate::board::paper::INK;
 use crate::clockwork;
-use crate::dates::short_day;
 use crate::keeper::keeper;
 use crate::model::{
-    Appointment, ChangeId, ClockTime, Note, Notes, Office, Schedule, Status, Task, TimeSlot, Title, WorkingHours,
+    Appointment, ChangeId, ClockTime, Note, Notes, Office, Schedule, Task, TimeSlot, Title, WorkingHours,
 };
-use crate::wording::status_name;
+use crate::paper_font::paper_font;
 use drawers::{recurrence_name, reminder_name};
 use filemar_audio::sound::Sound;
-use filemar_core::tags::{ItemTags, TagChange, TagList};
+use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
-use filemar_ui_base::color::{RgbExt, hex_alpha};
-use filemar_ui_base::geom::{V2, v2};
 use gpui::{
-    App, AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    px,
+    App, AppContext as _, ClickEvent, Context, Div, Entity, Focusable as _, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Render, Rgba, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
+    div, px, relative,
 };
 use gpui_text_input::{ForwardedKey, InputEvent, TextInput};
 
-/// The size it is laid out in, in pixels.
-pub(super) const SIZE: V2 = v2(430.0, 470.0);
-/// The width of the strip with the symbols.
-const RAIL: f32 = 68.0;
-
-/// What a symbol folds out.
+/// What is folded out to choose from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Drawer {
     /// The project a task belongs to.
@@ -46,50 +40,8 @@ enum Drawer {
     Due,
     Reminder,
     Recurrence,
-}
-
-impl Drawer {
-    /// Those on the sheet of `subject`.
-    fn of(subject: Subject) -> &'static [Drawer] {
-        match subject {
-            Subject::Task(_) => &[
-                Drawer::Project,
-                Drawer::Status,
-                Drawer::Day,
-                Drawer::Time,
-                Drawer::Due,
-                Drawer::Reminder,
-                Drawer::Recurrence,
-            ],
-            Subject::Project(_) => &[Drawer::Status, Drawer::Due],
-        }
-    }
-
-    fn symbol(self, status: Status) -> Symbol {
-        match self {
-            Drawer::Project => Symbol::Project,
-            Drawer::Status => Symbol::Status(status),
-            Drawer::Day => Symbol::Day,
-            Drawer::Time => Symbol::Time,
-            Drawer::Due => Symbol::Due,
-            Drawer::Reminder => Symbol::Reminder,
-            Drawer::Recurrence => Symbol::Recurrence,
-        }
-    }
-
-    /// What is set, for below the symbol.
-    fn value(self, written: &Written, task: Option<&Task>, office: &Office) -> Option<String> {
-        let appointment = task.and_then(|task| task.schedule.appointment());
-        match self {
-            Drawer::Project => Some(office.project(task?.project()?)?.name.to_string()),
-            Drawer::Status => (written.status != Status::None).then(|| status_name(written.status).to_owned()),
-            Drawer::Day => appointment.map(|a| short_day(a.day())),
-            Drawer::Time => appointment?.slot.map(|slot| slot.start().to_string()),
-            Drawer::Due => written.due.map(short_day),
-            Drawer::Reminder => appointment?.reminder.map(|reminder| t(reminder_name(reminder)).to_owned()),
-            Drawer::Recurrence => appointment?.recurrence.map(|recurrence| t(recurrence_name(recurrence)).to_owned()),
-        }
-    }
+    /// The day a project's pause ends.
+    PauseEnd,
 }
 
 /// A field for a note, with what hears of its changes.
@@ -131,8 +83,15 @@ impl SheetEditor {
         let notes: Vec<String> = written.iter().flat_map(|w| w.notes.iter().map(Note::to_string)).collect();
         let time = slot.map(|slot| slot.start().to_string()).unwrap_or_default();
 
-        let title = field(title, subject.title_hint(), window, cx);
-        let time = field(time, t("office.time_hint"), window, cx);
+        let title = cx.new(|cx| {
+            let input = field(title, subject.title_hint(), window, cx);
+            // A task may need several lines, a project's name has the head of the card.
+            match subject {
+                Subject::Task(_) => input.paragraph(),
+                Subject::Project(_) => input,
+            }
+        });
+        let time = cx.new(|cx| field(time, t("office.time_hint"), window, cx));
         let heard =
             [cx.subscribe_in(&title, window, Self::title_written), cx.subscribe_in(&time, window, Self::time_written)];
         TextInput::focus(&title, window, cx);
@@ -239,7 +198,7 @@ impl SheetEditor {
     }
 
     fn insert_note(&mut self, at: usize, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        let input = field(text, t("office.add_note"), window, cx);
+        let input = cx.new(|cx| field(text, t("office.add_note"), window, cx).paragraph());
         let written = cx.subscribe_in(&input, window, Self::note_written);
         self.notes.insert(at, NoteField { input, _written: written });
     }
@@ -353,6 +312,7 @@ impl SheetEditor {
     fn open_drawer(&mut self, drawer: Drawer, window: &mut Window, cx: &mut Context<Self>) {
         self.drawer = if self.drawer == Some(drawer) { None } else { Some(drawer) };
         let shown = match drawer {
+            Drawer::PauseEnd => None,
             Drawer::Due => self.subject.written(keeper(cx).office(cx), &self.tags).and_then(|written| written.due),
             Drawer::Day | Drawer::Time | Drawer::Reminder | Drawer::Recurrence | Drawer::Project | Drawer::Status => {
                 self.read(cx, |task| task.schedule.day()).flatten()
@@ -371,140 +331,89 @@ impl SheetEditor {
         cx.notify();
     }
 
-    /// One pin of each tag; those stuck in the sheet stand out.
-    fn pins(&self, tags: &ItemTags, cx: &mut Context<Self>) -> Div {
-        const HEAD: f32 = 16.0;
-        let pins = self.tags.iter().enumerate().map(|(index, def)| {
-            let tag: TagId = def.id();
-            let stuck = tags.contains(&tag);
-            let switch = cx.listener(move |this: &mut Self, _, _, cx| {
-                let (subject, change) = (this.subject, TagChange::Toggle(tag.clone()));
-                this.edit_office(cx, |office| subject.change_tags(office, &change));
-            });
-            let color = def.color.to_rgba();
-            let head = div().size(px(HEAD)).rounded_full().bg(color).border_2();
-            let head =
-                if stuck { head.border_color(INK) } else { head.border_color(gpui::transparent_black()).opacity(0.45) };
-            button(("pin", index), Choice::Open, switch).p(px(4.0)).child(head)
-        });
-        div().flex().flex_wrap().children(pins)
+    /// What a click on the pin of `tag` does.
+    fn switch_tag(&self, tag: TagId, cx: &mut Context<Self>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let (subject, change) = (self.subject, TagChange::Toggle(tag));
+        cx.listener(move |this: &mut Self, _, _, cx| {
+            this.edit_office(cx, |office| subject.change_tags(office, &change));
+        })
     }
 
-    fn rail(&self, written: &Written, task: Option<&Task>, cx: &mut Context<Self>) -> Div {
-        let office = keeper(cx).office(cx);
-        let symbols = Drawer::of(self.subject).iter().copied().enumerate().map(|(index, drawer)| {
-            let open = cx.listener(move |this: &mut Self, _, window, cx| this.open_drawer(drawer, window, cx));
-            let value = drawer.value(written, task, office);
-            let color = if value.is_some() { INK } else { hex_alpha(0x50463A, 0.6) };
-            let value = value
-                .map(|text| div().max_w(px(RAIL - 6.0)).truncate().text_size(px(11.0)).child(SharedString::from(text)));
-            button(("symbol", index), Choice::of(self.drawer == Some(drawer)), open)
-                .flex_col()
-                .w_full()
-                .min_h(px(46.0))
-                .child(drawer.symbol(written.status).element(color))
-                .children(value)
-        });
-        let discard = cx.listener(|this: &mut Self, _, window, cx| {
+    /// What a click on the bin does.
+    fn throw_away(&self, cx: &mut Context<Self>) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        cx.listener(|this: &mut Self, _, window, cx| {
             keeper(cx).throw_away(this.subject.sheet(), this.change, cx);
             clockwork::play(Sound::Crumple, cx);
             this.finish(Writing::Done, window);
-        });
-        let favorite = self.subject.project().and_then(|id| office.project(id)).map(|project| {
-            let (id, on) = (project.id(), project.favorite);
-            let switch = cx.listener(move |this: &mut Self, _, _, cx| {
-                this.edit_office(cx, |office| {
-                    if let Some(project) = office.project_mut(id) {
-                        project.favorite = !on;
-                    }
-                });
-            });
-            let color = if on { RED } else { hex_alpha(0x50463A, 0.6) };
-            button("favorite", Choice::Open, switch).w_full().h(px(46.0)).child(Symbol::Favorite.element(color))
-        });
-        div()
-            .flex_none()
-            .w(px(RAIL))
-            .p(px(3.0))
-            .flex()
-            .flex_col()
-            .bg(hex_alpha(0x000000, 0.035))
-            .children(symbols)
-            .children(favorite)
-            .child(div().flex_1())
-            .child(button("bin", Choice::Open, discard).w_full().h(px(40.0)).child(Symbol::Bin.element(SOFT_INK)))
+        })
     }
 
-    fn note_rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The notes, each behind a bullet of `color`, and an empty line at the end for the next.
+    fn note_rows(&self, color: Rgba, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        const TEXT: f32 = 16.0;
+        const BULLET: f32 = 8.0;
         let rows = self.notes.iter().enumerate().map(|(at, note)| {
             let key = cx.listener(move |this: &mut Self, event: &KeyDownEvent, window, cx| {
                 this.note_key(at, event, window, cx);
             });
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.0))
+            ruled(&note.input, 1.5, RULE, window, cx)
+                .flex_none()
+                .items_start()
+                .gap(px(10.0))
                 .capture_key_down(key)
-                .child(div().flex_none().text_color(SOFT_INK).child("–"))
-                .child(underlined(&note.input).flex_1().min_w_0())
+                .child(div().flex_none().size(px(BULLET)).mt(px(15.0)).bg(color))
+                .child(div().flex().flex_1().min_w_0().py(px(8.0)).child(note.input.clone()))
         });
-        div().id("notes").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().gap(px(3.0)).children(rows)
+        let rows: Vec<_> = rows.collect();
+        div()
+            .id("notes")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .text_size(px(TEXT))
+            .line_height(relative(1.35))
+            .children(rows)
     }
 }
 
 /// A text field with `text` in it that tells of the keys leading out of it.
-fn field(text: String, hint: &'static str, window: &mut Window, cx: &mut Context<SheetEditor>) -> Entity<TextInput> {
-    cx.new(|cx| {
-        let mut input = TextInput::new(window, cx).with_placeholder(hint);
-        input.options_mut().forward_keys = true;
-        input.set_text(text, cx);
-        input
-    })
+fn field(text: String, hint: &'static str, window: &mut Window, cx: &mut Context<TextInput>) -> TextInput {
+    let mut input = TextInput::new(window, cx).with_placeholder(hint);
+    let options = input.options_mut();
+    options.forward_keys = true;
+    options.placeholder_fades_text = true;
+    input.set_text(text, cx);
+    input
 }
 
-/// A field on a ruled line of the paper.
-fn underlined(input: &Entity<TextInput>) -> Div {
-    div().h(px(28.0)).flex().items_center().border_b_1().border_color(hex_alpha(0x000000, 0.16)).child(input.clone())
+/// A row for `input` on a ruled line of the paper, which is blue while the user writes there.
+fn ruled(input: &Entity<TextInput>, width: f32, color: Rgba, window: &Window, cx: &App) -> Div {
+    let is_written = input.focus_handle(cx).is_focused(window);
+    div().flex().border_b(px(width)).border_color(if is_written { WRITTEN_RULE } else { color })
 }
 
 impl Render for SheetEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        const BORDER: f32 = 4.0;
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let office = keeper(cx).office(cx);
         // One that was thrown away is put back before the next frame.
         let Some(written) = self.subject.written(office, &self.tags) else { return div() };
-        let task = self.subject.task().and_then(|id| office.task(id)).cloned();
-        let frame = written.color;
-        let drawer = self.drawer.map(|drawer| {
-            div().rounded(px(4.0)).bg(hex_alpha(0xFFFFFF, 0.55)).p(px(6.0)).child(self.drawer(
-                drawer,
-                &written,
-                task.as_ref(),
-                cx,
-            ))
-        });
-        let title = underlined(&self.title).h(px(36.0)).text_size(px(19.0)).font_weight(FontWeight::SEMIBOLD);
-        let body = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .p(px(14.0))
-            .child(self.pins(&written.tags, cx))
-            .child(title.flex_none())
-            .children(drawer)
-            .child(self.note_rows(cx));
+        let sheet = match self.subject {
+            Subject::Task(id) => {
+                office.task(id).cloned().map(|task| self.task_sheet(&written, &task, window, cx).into_any_element())
+            }
+            Subject::Project(id) => office
+                .project(id)
+                .cloned()
+                .map(|project| self.project_card(&written, &project, window, cx).into_any_element()),
+        };
         div()
             .size_full()
             .occlude()
-            .flex()
-            .bg(card_paper(frame))
-            .border(px(BORDER))
-            .border_color(frame)
+            .font_family(paper_font(window))
             .text_color(INK)
-            .text_size(px(14.0))
-            .child(body)
-            .child(self.rail(&written, task.as_ref(), cx))
+            .text_size(px(BUTTON_TEXT))
+            .children(sheet)
     }
 }

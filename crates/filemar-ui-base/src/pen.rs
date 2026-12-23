@@ -13,11 +13,18 @@ pub struct Pen<'a> {
     color: Hsla,
     /// Stroke width of the lines that do not name their own.
     width: f32,
+    /// How many points one of the drawing is wide.
+    scale: f32,
 }
 
 impl<'a> Pen<'a> {
     pub fn new(window: &'a mut Window, bounds: Bounds<Pixels>, color: impl Into<Hsla>, width: f32) -> Self {
-        Pen { window, c: bounds.center(), color: color.into(), width }
+        Pen { window, c: bounds.center(), color: color.into(), width, scale: 1.0 }
+    }
+
+    /// Draws everything that follows, line widths included, `scale` times as large.
+    pub fn set_scale(&mut self, scale: f32) {
+        self.scale = scale;
     }
 
     /// Sets the stroke width of the following lines, outlines and circles.
@@ -26,7 +33,7 @@ impl<'a> Pen<'a> {
     }
 
     fn at(&self, x: f32, y: f32) -> Point<Pixels> {
-        point(self.c.x + px(x), self.c.y + px(y))
+        point(self.c.x + px(x * self.scale), self.c.y + px(y * self.scale))
     }
 
     /// An open polyline through `points` (offsets from the center).
@@ -50,7 +57,7 @@ impl<'a> Pen<'a> {
 
     fn path(&mut self, points: &[(f32, f32)], closed: bool, width: f32) {
         let Some((&first, rest)) = points.split_first() else { return };
-        let mut builder = PathBuilder::stroke(px(width));
+        let mut builder = PathBuilder::stroke(px(width * self.scale));
         builder.move_to(self.at(first.0, first.1));
         for &(x, y) in rest {
             builder.line_to(self.at(x, y));

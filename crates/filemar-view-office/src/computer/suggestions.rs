@@ -220,7 +220,17 @@ impl Suggestions {
                 });
             });
             let prefs = PREFS.get(self.host.view_sections(cx));
-            let picker = MonthPicker { month, picked: None, hours: &prefs.hours, inks, none: "".into(), pick, turn };
+            const DAY_HEIGHT: f32 = 24.0;
+            let picker = MonthPicker {
+                month,
+                picked: None,
+                hours: &prefs.hours,
+                inks,
+                cell: DAY_HEIGHT,
+                none: "".into(),
+                pick,
+                turn,
+            };
             div().w(px(PICKER_WIDTH)).child(picker.element())
         });
         div().flex().flex_col().gap(px(4.0)).child(row).children(picker)

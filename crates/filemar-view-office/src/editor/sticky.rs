@@ -7,6 +7,7 @@ use crate::board::paper::{INK, sticky_paper};
 use crate::board::sticky_spot;
 use crate::keeper::keeper;
 use crate::model::{Board, ChangeId, Note, Office, Sheet, Spot, StickyColor, StickyNoteId};
+use crate::paper_font::paper_font;
 use filemar_i18n::t;
 use filemar_ui_base::color::hex_alpha;
 use filemar_ui_base::geom::{V2, v2};
@@ -124,7 +125,7 @@ impl StickyEditor {
 }
 
 impl Render for StickyEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         const COLORS: [StickyColor; 5] =
             [StickyColor::Yellow, StickyColor::Pink, StickyColor::Green, StickyColor::Blue, StickyColor::Orange];
         const SWATCH: f32 = 20.0;
@@ -141,6 +142,7 @@ impl Render for StickyEditor {
         div()
             .size_full()
             .occlude()
+            .font_family(paper_font(window))
             .flex()
             .flex_col()
             .bg(sticky_paper(self.color))

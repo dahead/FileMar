@@ -2808,8 +2808,14 @@ msgstr "Notiz hinzufügen"
 msgid "office.add_time"
 msgstr "+ Zeit für heute nachtragen"
 
+msgid "office.begins"
+msgstr "Beginn"
+
 msgid "office.break_over"
 msgstr "Die Pause ist vorbei"
+
+msgid "office.change"
+msgstr "Ändern"
 
 msgid "office.current_project"
 msgstr "Aktuelles Projekt"
@@ -2839,6 +2845,9 @@ msgid "office.files_changed"
 msgid_plural "office.files_changed"
 msgstr[0] "{} Datei geändert"
 msgstr[1] "{} Dateien geändert"
+
+msgid "office.fold_in"
+msgstr "Zuklappen"
 
 msgid "office.free"
 msgstr "Frei"
@@ -2908,6 +2917,11 @@ msgstr "Der Kalender zeigt sie als freie Tage."
 
 msgid "office.hours"
 msgstr "{} Std."
+
+msgid "office.in_days"
+msgid_plural "office.in_days"
+msgstr[0] "in {} Tag"
+msgstr[1] "in {} Tagen"
 
 msgid "office.interrupted"
 msgstr "Unterbrochen: {}"
@@ -3239,6 +3253,17 @@ msgstr "Suche: {}"
 msgid "office.short_day_pattern"
 msgstr "%-d.%-m."
 
+msgid "office.show_on_desk"
+msgstr "Auf dem Tisch zeigen"
+
+msgid "office.since_days"
+msgid_plural "office.since_days"
+msgstr[0] "seit {} Tag"
+msgstr[1] "seit {} Tagen"
+
+msgid "office.since_yesterday"
+msgstr "seit gestern"
+
 msgid "office.sounds"
 msgstr "Geräusche"
 
@@ -3333,8 +3358,29 @@ msgstr "Projekt zeigen"
 msgid "office.sunday"
 msgstr "Sonntag"
 
+msgid "office.symbol_day"
+msgstr "Tag"
+
+msgid "office.symbol_project"
+msgstr "Projekt"
+
+msgid "office.symbol_reminder"
+msgstr "Erinnern"
+
+msgid "office.symbol_repeat"
+msgstr "Wiederholen"
+
+msgid "office.symbol_time"
+msgstr "Uhrzeit"
+
+msgid "office.tags_give_color"
+msgstr "Tags, der erste gibt die Farbe"
+
 msgid "office.tasks_done"
 msgstr "{} von {} erledigt"
+
+msgid "office.throw_away"
+msgstr "Wegwerfen"
 
 msgid "office.thursday"
 msgstr "Donnerstag"
@@ -3356,6 +3402,9 @@ msgstr "Was steht an?"
 
 msgid "office.today"
 msgstr "heute"
+
+msgid "office.tomorrow"
+msgstr "morgen"
 
 msgid "office.tuesday"
 msgstr "Dienstag"

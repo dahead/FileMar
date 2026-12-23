@@ -52,6 +52,7 @@ const LIGHT: Colors = Colors {
         today: hex(0xC93430),
         hover: hex_alpha(0x000000, 0.06),
         chosen: hex_alpha(0x000000, 0.13),
+        on_chosen: hex(0x23262B),
     },
 };
 
@@ -74,6 +75,7 @@ const DARK: Colors = Colors {
         today: hex(0xFF7D6E),
         hover: hex_alpha(0xFFFFFF, 0.08),
         chosen: hex_alpha(0xFFFFFF, 0.17),
+        on_chosen: hex(0xD9DEE5),
     },
 };
 
