@@ -210,13 +210,10 @@ impl<'a> Hanging<'a> {
 
     /// One pin of each tag in a corner of the board.
     fn supply(&mut self) {
-        /// The pin whose sheets are looked for stands out.
-        const CHOSEN: f32 = 2.4;
-        const USUAL: f32 = 1.5;
+        const SCALE: f32 = 1.5;
         let look = self.look;
         for (at, tag, color) in supply(&look.tags) {
-            let scale = if look.search.pin() == Some(&tag) { CHOSEN } else { USUAL };
-            self.pin(at, CORK, color, scale, Pinned::Pin(tag));
+            self.pin(at, CORK, color, SCALE, Pinned::Pin(tag));
         }
     }
 

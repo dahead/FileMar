@@ -11,7 +11,7 @@
 //! and puts it back, a double click opens it, and dragging moves it. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
-use crate::board::{BoardUse, Dropped, Found, HandPlace, Pinned, ToOpen, new_project};
+use crate::board::{Dropped, Found, HandPlace, Pinned, ToOpen, new_project};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
 use crate::desk::{Grip, PlantPart, serve_neighbor};
@@ -319,7 +319,8 @@ pub(crate) enum Use {
     FetchBack,
     Go(Stand),
     Calendar(CalendarUse),
-    Board(BoardUse),
+    /// Takes a sheet from the board to write on it.
+    Write(ToOpen),
     Document(DocumentUse),
 }
 
@@ -332,9 +333,8 @@ impl Use {
             Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
             Use::Drink => sip(clockwork::water(cx).level()),
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
-            Use::Today | Use::FetchBack | Use::Document(_) => Some(Sound::Paper),
+            Use::Today | Use::FetchBack | Use::Write(_) | Use::Document(_) => Some(Sound::Paper),
             Use::Calendar(calendar_use) => calendar_use.sound(),
-            Use::Board(board_use) => board_use.sound(),
             Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
             // The tape is heard however it is moved.
             Use::PlaceThings => None,
@@ -371,14 +371,11 @@ impl OfficeView {
             return Some(Use::Document(document_use));
         }
         match thing? {
-            Thing::Standing(Furnishing::Pinboard) => {
-                self.board.pin_use(sight).map(Use::Board).or_else(|| self.closer())
-            }
             Thing::Standing(Furnishing::WallCalendar) => {
                 let found = self.calendar.use_along(sight).map(Use::Calendar);
                 found.or_else(|| self.approach(Furnishing::WallCalendar))
             }
-            Thing::Pinned(pinned) => self.board.use_of(&pinned, cx).map(Use::Board).or_else(|| self.closer()),
+            Thing::Pinned(pinned) => self.board.to_open(&pinned, cx).map(Use::Write).or_else(|| self.closer()),
             thing => self.use_of(&thing, cx),
         }
     }
@@ -414,7 +411,7 @@ impl OfficeView {
             Furnishing::Glasses => Some(Use::Go(Stand::Reading)),
             Furnishing::TearCalendar => Some(Use::Today),
             Furnishing::Plant => Some(Use::Stroke(PlantPart::Pot)),
-            Furnishing::StickyPad => self.board.use_of(&Pinned::StickyPad, cx).map(Use::Board),
+            Furnishing::StickyPad => self.board.to_open(&Pinned::StickyPad, cx).map(Use::Write),
             Furnishing::Basket => {
                 let keeper = keeper(cx);
                 let lying = keeper.basket(cx).lying(keeper.office(cx)).next();
@@ -480,7 +477,7 @@ impl OfficeView {
             return self.click_placing(sight, cx);
         }
         let found = self.use_along(sight, cx);
-        let is_free = !matches!(found, Some(Use::Board(_)));
+        let is_free = !matches!(found, Some(Use::Write(_)));
         self.free_click = is_free && self.board.is_free(sight);
         match found {
             Some(found) => self.perform(vcx, found, cx),
@@ -516,7 +513,7 @@ impl OfficeView {
             Use::FetchBack => keeper(cx).fetch_back(cx),
             Use::Go(stand) => self.viewer.go(stand),
             Use::Calendar(calendar_use) => self.use_calendar(vcx, calendar_use, cx),
-            Use::Board(board_use) => self.use_board(board_use),
+            Use::Write(sheet) => self.to_open = Some(sheet),
             Use::Document(document_use) => self.use_document(document_use, cx),
         }
     }
@@ -579,13 +576,6 @@ impl OfficeView {
     fn turn_calendar(&mut self, paging: Paging, cx: &App) {
         self.calendar.turn(paging);
         clockwork::play(Sound::Paper, cx);
-    }
-
-    fn use_board(&mut self, board_use: BoardUse) {
-        match board_use {
-            BoardUse::Open(to_open) => self.to_open = Some(to_open),
-            BoardUse::LookFor(tag) => self.board.search_mut().switch_pin(tag),
-        }
     }
 
     /// The hand moves to what is seen at the window point `at`. With a sheet at the picture's lower edge the user looks
@@ -702,7 +692,7 @@ impl OfficeView {
                 let found = match &self.chosen {
                     None => return false,
                     Some(Stop::Calendar(place)) => Some(Use::Calendar(*place)),
-                    Some(Stop::Board(pinned)) => self.board.use_of(pinned, cx).map(Use::Board),
+                    Some(Stop::Board(pinned)) => self.board.to_open(pinned, cx).map(Use::Write),
                     Some(Stop::Document(paper)) => {
                         let paper = paper.clone();
                         let used =

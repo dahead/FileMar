@@ -1,28 +1,30 @@
 //! The computer on the desk ([`Computer`]). Switched on, its screen shows a [`desktop`] with the projects' [`files`], and what
-//! filemar [suggests](suggestions); else a screen saver that stands still, so that it costs no frames, until the mouse moves over the monitor. When the timer has waited for long, it
-//! shows a [`question`]. Its pages have a dark [`look`] while the room is dark. What the user asks for
+//! filemar [suggests](suggestions); else a [screen saver](saver) until the mouse moves over the monitor. When the timer
+//! has waited for long, it shows a [`question`]. Its pages have a dark [`look`] while the room is dark. What the user asks for
 //! on the screen and what is not up to the computer reaches the view as a [`Wish`].
 
 mod desktop;
 mod files;
 mod look;
 mod question;
+mod saver;
 mod suggestions;
 
-use crate::model::{ClockTime, ProjectId};
+use crate::model::ProjectId;
 use crate::room::Brightness;
 use desktop::Desktop;
 use filemar_fs::path::{ItemPath, Place};
-use filemar_i18n::tn;
+use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::view_host::ViewHost;
 use gpui::space::Sheet;
 use gpui::{
-    AnyElement, App, AppContext as _, Entity, FontWeight, IntoElement as _, ParentElement as _, Rgba, Styled as _,
-    Window, div, px, relative, size,
+    AnyElement, App, AppContext as _, Entity, IntoElement as _, ParentElement as _, Rgba, Styled as _, Window, div, px,
+    size,
 };
 use look::Look;
+use std::time::Duration;
 
 /// The size the screen is laid out in, in pixels.
 const SIZE: V2 = v2(800.0, 457.0);
@@ -77,6 +79,14 @@ enum Activity {
     /// The pointer moved over the monitor: the next frame shows the desktop.
     Waking,
     Used(Entity<Desktop>),
+}
+
+/// Whether what is on the screen can be used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ScreenUse {
+    Open,
+    /// The user places things: the screen saver runs even if the computer is on.
+    Blocked,
 }
 
 #[derive(Default)]
@@ -169,15 +179,33 @@ impl Computer {
         }
     }
 
-    /// What the screen shows while the user places things and nothing on it can be used.
-    pub(crate) fn resting_element(&self, suggestions: usize) -> AnyElement {
-        saver(suggestions)
+    /// The desktop, if it is to be seen in this `screen_use`.
+    fn seen_desktop(&self, screen_use: ScreenUse) -> Option<&Entity<Desktop>> {
+        match screen_use {
+            ScreenUse::Open => self.desktop(),
+            ScreenUse::Blocked => None,
+        }
+    }
+
+    /// How long the screen stays as it is by itself; `None` until something happens.
+    pub(crate) fn lasts(&self, screen_use: ScreenUse, motion: Motion) -> Option<Duration> {
+        match self.seen_desktop(screen_use) {
+            Some(_) => None,
+            None => saver::lasts(motion),
+        }
     }
 
     /// What the screen shows in a room of this `brightness`. While it is off it still tells that `suggestions` wait.
-    pub(crate) fn element(&self, suggestions: usize, brightness: Brightness, cx: &mut App) -> AnyElement {
+    pub(crate) fn element(
+        &self,
+        screen_use: ScreenUse,
+        suggestions: usize,
+        brightness: Brightness,
+        motion: Motion,
+        cx: &mut App,
+    ) -> AnyElement {
         let look = Look::in_room(brightness);
-        let shown = match self.desktop() {
+        let shown = match self.seen_desktop(screen_use) {
             Some(desktop) => {
                 // Asked with every frame: a look first, so that nothing counts as changed.
                 if desktop.read(cx).look() != look {
@@ -185,34 +213,12 @@ impl Computer {
                 }
                 desktop.clone().into_any_element()
             }
-            None => saver(suggestions),
+            None => saver::element(suggestions, motion),
         };
-        div().size_full().relative().child(shown).children(question::element(look.colors(), cx)).into_any_element()
+        let question = match screen_use {
+            ScreenUse::Open => question::element(look.colors(), cx),
+            ScreenUse::Blocked => None,
+        };
+        div().size_full().relative().child(shown).children(question).into_any_element()
     }
-}
-
-/// The dark screen with the program's name, which has another place each time the light outside changes.
-fn saver(suggestions: usize) -> AnyElement {
-    /// How far the name goes from one time to the next, as parts of the way across and down.
-    const STRIDE: V2 = v2(0.37, 0.23);
-    const ACROSS: f32 = 0.7;
-    const DOWN: f32 = 0.85;
-    const MINUTES_PER_STEP: u16 = 5;
-    let step = f32::from(ClockTime::shown_now().minutes() / MINUTES_PER_STEP);
-    // There and back again.
-    let along = |stride: f32| 1.0 - ((step * stride).rem_euclid(2.0) - 1.0).abs();
-    let waiting = (suggestions > 0).then(|| {
-        let text = tn!("office.pc_suggestions_wait", suggestions);
-        div().text_size(px(17.0)).font_weight(FontWeight::NORMAL).text_color(PALE).child(text)
-    });
-    let name = div()
-        .absolute()
-        .left(relative(along(STRIDE.x) * ACROSS))
-        .top(relative(along(STRIDE.y) * DOWN))
-        .text_size(px(44.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(hex(0x5D7FA8))
-        .child("filemar")
-        .children(waiting);
-    div().size_full().relative().bg(hex(0x07090C)).child(name).into_any_element()
 }

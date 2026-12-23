@@ -6,7 +6,7 @@ use crate::OfficeView;
 use crate::board::{HandPlace, Pinned};
 use crate::changes::look_again;
 use crate::clockwork;
-use crate::computer::Wish;
+use crate::computer::{ScreenUse, Wish};
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::documents::Onlooker;
@@ -23,6 +23,7 @@ use filemar_view::view_roles::{FrameInfo, ViewPaint};
 use gpui::space::glam::Vec2;
 use gpui::space::{Pace, Ray, space_view};
 use gpui::{AnyElement, App, Bounds, CursorStyle, Hitbox, IntoElement as _, Pixels, Styled as _, Window, canvas};
+use std::time::Duration;
 
 /// How much later (seconds) than wanted the next frame may come by itself.
 const TOO_LATE: f64 = 0.1;
@@ -85,6 +86,7 @@ impl ViewPaint for OfficeView {
         });
         // While things are placed, nothing on them can be used.
         let is_placing = self.is_placing();
+        let screen_use = self.screen_use();
         let scale = window.scale_factor();
         let onlooker = Onlooker { camera, area, scale, now, motion: self.motion, tags: self.board.tags() };
         let (documents, papers_move) = self.documents.lay(self.board.board(cx), &onlooker, vcx, cx);
@@ -108,10 +110,8 @@ impl ViewPaint for OfficeView {
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
         let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk);
-        let on_screen = match is_placing {
-            true => self.computer.resting_element(suggestions),
-            false => self.computer.element(suggestions, self.room.brightness(daylight), cx),
-        };
+        let brightness = self.room.brightness(daylight);
+        let on_screen = self.computer.element(screen_use, suggestions, brightness, self.motion, cx);
         let mut view = space_view(space, camera).pace(pace).size_full().sheet(screen, on_screen);
         let is_close = self.viewer.stand() == Stand::Near(Furnishing::Timer) && !is_placing;
         let reach = if is_close { Reach::Close } else { Reach::Far };
@@ -144,7 +144,8 @@ impl ViewPaint for OfficeView {
         cx: &mut App,
     ) {
         let Some(mut picture) = self.frame.take() else { return };
-        let wait = Daylight::lasts().min(self.desk.lasts(self.motion, cx));
+        let screen = self.computer.lasts(self.screen_use(), self.motion);
+        let wait = screen.into_iter().fold(Daylight::lasts().min(self.desk.lasts(self.motion, cx)), Duration::min);
         let next = frame.now + wait.as_secs_f64();
         // Another one only where that comes too late, for a timer just started for example.
         if self.next_look.is_none_or(|at| frame.now >= at || next + TOO_LATE < at) {
@@ -169,6 +170,11 @@ impl OfficeView {
     pub(crate) fn sight(&self, at: V2, area: Rect) -> Option<Ray> {
         let at = in_picture(at, area);
         Some(self.viewer.camera()?.ray(Vec2::new(at.x, -at.y), aspect(area)))
+    }
+
+    /// While things are placed, nothing on the screen can be used.
+    fn screen_use(&self) -> ScreenUse {
+        if self.is_placing() { ScreenUse::Blocked } else { ScreenUse::Open }
     }
 
     /// Where the user holds what they carry.

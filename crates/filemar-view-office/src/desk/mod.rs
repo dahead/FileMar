@@ -268,7 +268,7 @@ impl Desk {
     pub(crate) fn elements(&mut self, card: Reach, motion: Motion, cx: &App) -> [(Sheet, AnyElement); 6] {
         let sheets = self.sheets();
         [
-            (sheets.radio, radio::element(cx)),
+            (sheets.radio, radio::element(motion, cx)),
             (sheets.card, timer::card_element(card, cx)),
             (sheets.steam, coffee::steam_element(motion, cx)),
             (sheets.leaf, tear_calendar::element()),
@@ -346,16 +346,10 @@ impl Desk {
     /// How long everything stays as it looks now.
     pub(crate) fn lasts(&self, motion: Motion, cx: &App) -> Duration {
         const SECOND: Duration = Duration::from_secs(1);
-        let clocks = if clockwork::announcement(cx).is_some_and(|call| radio::blinks(&call)) {
-            radio::BLINK
-        } else if clockwork::timer(cx).is_running() {
-            SECOND
-        } else {
-            radio::minute_lasts()
-        };
+        let timer = clockwork::timer(cx).is_running().then_some(SECOND);
         let leaves = (!self.plant.is_still()).then_some(plant::FRAME);
         let moving =
-            [water::lasts(motion, cx), coffee::lasts(motion, cx), leaves, self.tape.lasts(anim::now(), motion)];
-        moving.into_iter().flatten().fold(clocks, Duration::min)
+            [timer, water::lasts(motion, cx), coffee::lasts(motion, cx), leaves, self.tape.lasts(anim::now(), motion)];
+        moving.into_iter().flatten().fold(radio::lasts(motion, cx), Duration::min)
     }
 }

@@ -52,6 +52,8 @@ impl GlassLook {
         const WALL: f32 = 0.0016;
         const GROUND: f32 = 0.008;
         const FULL: f32 = 0.1;
+        /// So far it stands above the table, as two surfaces in the same place flicker.
+        const ABOVE_TABLE: f32 = 0.001;
         const SIDES: usize = 48;
         const GLASS: Rgba = hex(0xE4EEF0);
         const WATER: Rgba = hex(0xA9CEDC);
@@ -68,6 +70,7 @@ impl GlassLook {
         // It leans over the edge of its foot.
         let edge = Vec3::X * FOOT * self.lean.signum();
         let placement = self.lift.placement(self.stands)
+            * Affine3A::from_translation(Vec3::Y * ABOVE_TABLE)
             * Affine3A::from_translation(edge)
             * Affine3A::from_quat(Quat::from_rotation_z(-self.lean))
             * Affine3A::from_translation(-edge);

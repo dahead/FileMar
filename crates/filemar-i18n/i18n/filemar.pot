@@ -3035,12 +3035,6 @@ msgstr ""
 msgid "office.pc_is_clipped"
 msgstr ""
 
-msgid "office.pc_new_folder"
-msgstr ""
-
-msgid "office.pc_new_text"
-msgstr ""
-
 msgid "office.pc_no_files"
 msgstr ""
 
@@ -3057,6 +3051,9 @@ msgid "office.pc_reading"
 msgstr ""
 
 msgid "office.pc_rename"
+msgstr ""
+
+msgid "office.pc_select_first"
 msgstr ""
 
 msgid "office.pc_show_in_folder"

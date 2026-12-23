@@ -1,6 +1,7 @@
 //! The computer's window with files and folders ([`Files`]): those of a project, wherever they lie, or all that a
 //! folder of the disk holds. A project's files are opened, renamed, taken out of it, looked for again or deleted here,
-//! new ones are made, and a folder's are clipped to a project. All can be dragged out.
+//! and a folder's are clipped to a project. All can be dragged out. A project only gathers what is there already: no new
+//! files or folders are made here.
 
 use super::look::{Colors, Look};
 use super::{PALE, Visit, Wish};
@@ -11,12 +12,11 @@ use crate::editor::parts::{Choice, button_over};
 use crate::keeper::keeper;
 use crate::model::{ChangeId, Course, Office, Presence, Project, ProjectId, Renaming};
 use filemar_fs::listing::{ItemKind, natural_cmp};
-use filemar_fs::new_item::{NewEntry, NotCreated};
 use filemar_fs::path::{FileName, ItemKey, ItemPath, LocalPath, NameProblem, NameShape, Place, rename_selection};
 use filemar_i18n::{t, tf, tn, tr_mark};
 use filemar_ui_base::color::{SIGNAL_RED, hex, hex_alpha};
 use filemar_ui_base::pen::icon;
-use filemar_view::view_host::{LocationKind, ViewHost};
+use filemar_view::view_host::ViewHost;
 use filemar_view::view_roles::DraggedItem;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
@@ -416,52 +416,6 @@ impl Files {
         });
     }
 
-    /// The folder a new file of the shown project is made in: the project's own, else the user's documents.
-    fn folder_for_new(&self, cx: &App) -> Option<LocalPath> {
-        let project = self.shown_project(cx)?;
-        let of_kind = |kind| {
-            let location = self.host.locations(cx).iter().find(|location| location.kind == kind);
-            location.map(|location| location.path.clone())
-        };
-        project.files.home().or_else(|| of_kind(LocationKind::Documents)).or_else(|| of_kind(LocationKind::Home))
-    }
-
-    /// Makes a new file or folder for the shown project, clips it to it and lets the user write its name.
-    fn create(&mut self, entry: NewEntry, window: &mut Window, cx: &mut Context<Self>) {
-        let Shown::Project(project) = self.shown else { return };
-        let Some(folder) = self.folder_for_new(cx) else { return };
-        let new = entry.item();
-        let kind = new.kind();
-        let work = move || new.create(folder.as_path(), entry.name());
-        filemar_ui_base::worker::run_in(window, cx, "office-new", work, move |this, created, window, cx| {
-            match created {
-                Some(Ok(path)) => {
-                    let path = ItemPath::Local(LocalPath::from_system(path));
-                    this.created(project, Entry::new(path, kind, Presence::Present), window, cx);
-                }
-                Some(Err(NotCreated { name, error })) => {
-                    this.note = Some(tf!("list.cannot_create", name, error).into());
-                }
-                None => {}
-            }
-            cx.notify();
-        });
-    }
-
-    fn created(&mut self, project: ProjectId, entry: Entry, window: &mut Window, cx: &mut Context<Self>) {
-        let case = self.host.path_case();
-        if let Some(clip) = Clip::to(project, case, cx) {
-            clip.add(&[entry.dragged()], cx);
-        }
-        // The user may have gone on to something else meanwhile.
-        if matches!(self.shown, Shown::Project(shown) if shown == project) {
-            self.note = None;
-            self.selected = HashSet::from([entry.path.key(case)]);
-            self.scroll_to_selected(cx);
-            self.write_name(&entry, window, cx);
-        }
-    }
-
     /// What a drag that starts at the entry at `path` carries: all that is selected if it is, else only that entry.
     /// What is missing cannot be dragged.
     fn dragged(&self, path: &ItemPath, cx: &App) -> Vec<DraggedItem> {
@@ -635,16 +589,6 @@ impl Files {
             }
             Shown::Nothing | Shown::Project(_) | Shown::Folder(..) => None,
         };
-        let new = |id: &'static str, label: &'static str, entry: NewEntry| {
-            let make = cx.listener(move |this: &mut Self, _, window, cx| this.create(entry, window, cx));
-            inks.text_button(id, None, label, Choice::Open, make).h(px(24.0))
-        };
-        let new = self.folder_for_new(cx).is_some().then(|| {
-            [
-                new("new-text", t("office.pc_new_text"), NewEntry::TextDocument),
-                new("new-folder", t("office.pc_new_folder"), NewEntry::Folder),
-            ]
-        });
         div()
             .flex()
             .flex_none()
@@ -654,10 +598,9 @@ impl Files {
             .px(px(12.0))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(self.title(cx)))
             .children(up)
-            .children(new.into_iter().flatten())
     }
 
-    /// The buttons for what can be done, or what the user is asked in their place.
+    /// The buttons for what can be done with the selected entries, or what the user is asked in their place.
     fn tools(&self, cx: &mut Context<Self>) -> Div {
         let colors = self.look.colors();
         let inks = colors.inks;
@@ -693,15 +636,20 @@ impl Files {
                 bar.child(div().px(px(6.0)).text_color(colors.problem).child(problem.message()))
             }
             Errand::Rename(_) | Errand::None => {
-                let actions = Action::of(&self.shown).iter().enumerate().map(|(index, &action)| {
-                    let act = cx.listener(move |this: &mut Self, _, window, cx| this.act(action, window, cx));
-                    let label = match (action, self.clip_target(cx)) {
+                if selected.is_empty() {
+                    let hint = (!self.entries(cx).is_empty()).then(|| t("office.pc_select_first"));
+                    return bar.children(hint.map(|hint| div().px(px(6.0)).text_color(inks.soft).child(hint)));
+                }
+                let target = self.clip_target(cx);
+                let actions = Action::of(&self.shown).iter().enumerate().filter_map(|(index, &action)| {
+                    let label = match (action, &target) {
                         (Action::Clip, Some(project)) => tf!("office.pc_clip_to", project),
+                        (Action::Clip, None) => return None,
                         _ => action.label().to_owned(),
                     };
-                    let takes = action.takes(&selected) && (action != Action::Clip || self.clip_target(cx).is_some());
-                    let button = inks.text_button(("action", index), None, label, Choice::Open, act).h(px(25.0));
-                    if takes { button } else { button.opacity(0.35).cursor_default() }
+                    let act = cx.listener(move |this: &mut Self, _, window, cx| this.act(action, window, cx));
+                    let button = || inks.text_button(("action", index), None, label, Choice::Open, act).h(px(25.0));
+                    action.takes(&selected).then(button)
                 });
                 bar.children(actions.collect::<Vec<_>>())
             }

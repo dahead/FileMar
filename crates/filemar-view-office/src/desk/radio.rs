@@ -1,9 +1,13 @@
-//! The clock radio's display: the time in seven-segment digits, and below it what the radio calls the user for. A call blinks for a while and then stays until it is answered.
+//! The clock radio's display: the time in seven-segment digits with a colon that blinks every second (not with
+//! "Reduce motion"), and below it what the radio calls the user for. A call blinks for a while and then stays until it is
+//! answered.
 
 use crate::clockwork::{self, Announcement};
 use crate::model::ClockTime;
 use crate::print::{Ink, Print, Side};
 use crate::room::pane;
+use chrono::Local;
+use filemar_ui_base::anim::Motion;
 use filemar_ui_base::color::hex;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::glam::{Affine3A, Vec3};
@@ -20,7 +24,7 @@ const TURN: f32 = -0.16;
 const MIDDLE: Vec3 = Vec3::new(-0.032, 0.063, 0.0536);
 
 /// How long the display is lit and dark by turns, and how long it does that for a call.
-pub(super) const BLINK: Duration = Duration::from_millis(500);
+const BLINK: Duration = Duration::from_millis(500);
 const BLINKS_FOR: Duration = Duration::from_secs(60);
 
 const RED: Rgba = hex(0xFF4A36);
@@ -34,17 +38,47 @@ pub(super) fn display(sheet: Sheet, radio: Affine3A) -> Object {
     pane(sheet, SIZE, placement)
 }
 
-pub(super) fn blinks(call: &Announcement) -> bool {
+fn blinks(call: &Announcement) -> bool {
     call.age < BLINKS_FOR
 }
 
-/// How long until the clock shows another minute.
-pub(super) fn minute_lasts() -> Duration {
-    ClockTime::minute_lasts()
+/// How long the display stays as it is.
+pub(super) fn lasts(motion: Motion, cx: &App) -> Duration {
+    let time = if motion.transitions_off() { ClockTime::minute_lasts() } else { Colon::now(motion).1 };
+    match clockwork::announcement(cx) {
+        Some(call) if blinks(&call) => time.min(BLINK),
+        Some(_) | None => time,
+    }
 }
 
-pub(super) fn element(cx: &App) -> AnyElement {
-    let print = print(cx);
+/// The colon between hours and minutes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Colon {
+    Lit,
+    Dark,
+}
+
+impl Colon {
+    /// It is lit for the first half of every second and dark for the other; with it, how long it stays so.
+    fn now(motion: Motion) -> (Colon, Duration) {
+        const HALF: u32 = 500;
+        // A leap second counts on beyond the full second.
+        let millis = Local::now().timestamp_subsec_millis() % (2 * HALF);
+        let left = Duration::from_millis((HALF - millis % HALF).into());
+        let is_lit = millis < HALF || motion.transitions_off();
+        (if is_lit { Colon::Lit } else { Colon::Dark }, left)
+    }
+
+    fn color(self) -> Rgba {
+        match self {
+            Colon::Lit => RED,
+            Colon::Dark => RED_OFF,
+        }
+    }
+}
+
+pub(super) fn element(motion: Motion, cx: &App) -> AnyElement {
+    let print = print(motion, cx);
     let paint = move |bounds, (), window: &mut _, cx: &mut App| print.paint(bounds, SIZE.x, window, cx);
     canvas(|_, _, _| (), paint).size_full().into_any_element()
 }
@@ -54,7 +88,7 @@ fn meters(at: V2) -> V2 {
     at * (SIZE.x / PIXELS.x)
 }
 
-fn print(cx: &App) -> Print {
+fn print(motion: Motion, cx: &App) -> Print {
     const LEFT: f32 = 34.0;
     const LINE: f32 = 652.0;
     let mut print = Print::default();
@@ -63,18 +97,19 @@ fn print(cx: &App) -> Print {
         call.as_ref().is_some_and(|call| blinks(call) && (call.age.as_millis() / BLINK.as_millis()).is_multiple_of(2));
     print.fill(Rect::from_min_size(V2::ZERO, SIZE), if lit { LIT_GROUND } else { GROUND });
     let time = ClockTime::now().to_string();
+    let (colon, _) = Colon::now(motion);
     let Some(call) = call else {
-        digits(&mut print, &time, v2(LEFT + 90.0, 45.0), 160.0, RED, RED_OFF);
+        digits(&mut print, &time, v2(LEFT + 90.0, 45.0), 160.0, colon);
         return print;
     };
-    digits(&mut print, &time, v2(LEFT, 26.0), 118.0, RED, RED_OFF);
+    digits(&mut print, &time, v2(LEFT, 26.0), 118.0, colon);
     let ink = Ink::printed(meters(v2(36.0, 0.0)).x, AMBER);
     print.words(call.text, meters(v2(LEFT, 214.0)), Side::Start, ink, meters(v2(LINE, 0.0)).x);
     print
 }
 
-/// Draws `text` of digits and colons, `height` pixels high from `at` on.
-fn digits(print: &mut Print, text: &str, at: V2, height: f32, on: Rgba, off: Rgba) {
+/// Draws `text` of digits and a `colon`, `height` pixels high from `at` on.
+fn digits(print: &mut Print, text: &str, at: V2, height: f32, colon: Colon) {
     /// The segments lit for each digit: top, upper right, lower right, bottom, lower left, upper left, middle.
     const LIT: [[bool; 7]; 10] = {
         const fn segments(bits: u8) -> [bool; 7] {
@@ -119,13 +154,13 @@ fn digits(print: &mut Print, text: &str, at: V2, height: f32, on: Rgba, off: Rgb
         match character.to_digit(10) {
             Some(digit) => {
                 for ((corner, size), lit) in segments.into_iter().zip(LIT[digit as usize]) {
-                    bar(v2(x, at.y) + corner, size, if lit { on } else { off });
+                    bar(v2(x, at.y) + corner, size, if lit { RED } else { RED_OFF });
                 }
                 x += width + 1.5 * thick;
             }
             None => {
                 for y in [0.28, 0.64] {
-                    bar(v2(x + 0.3 * thick, at.y + y * height), v2(thick, thick), on);
+                    bar(v2(x + 0.3 * thick, at.y + y * height), v2(thick, thick), colon.color());
                 }
                 x += 2.6 * thick;
             }

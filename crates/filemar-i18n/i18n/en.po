@@ -3035,12 +3035,6 @@ msgstr "This is it"
 msgid "office.pc_is_clipped"
 msgstr "in the project"
 
-msgid "office.pc_new_folder"
-msgstr "New folder"
-
-msgid "office.pc_new_text"
-msgstr "New text document"
-
 msgid "office.pc_no_files"
 msgstr "No files yet. Open a folder of the disk on the left and add files from there."
 
@@ -3058,6 +3052,9 @@ msgstr "Reading the folder …"
 
 msgid "office.pc_rename"
 msgstr "Rename"
+
+msgid "office.pc_select_first"
+msgstr "Select a file to see what can be done with it."
 
 msgid "office.pc_show_in_folder"
 msgstr "Show in folder"

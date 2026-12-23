@@ -22,7 +22,6 @@ use crate::prefs::OfficePrefs;
 use crate::room::{BOARD_HEIGHT, BOARD_WIDTH, Thing};
 use crate::wall_calendar::CalendarPlace;
 use crate::wording::unnamed_project;
-use filemar_audio::sound::Sound;
 use filemar_core::tags::{TagChange, TagList};
 use filemar_fs::day::Day;
 use filemar_fs::path::PathCase;
@@ -69,24 +68,6 @@ pub(crate) enum Pinned {
     StickyPad,
     /// The sheet the user writes on.
     Editor,
-}
-
-/// What a click on the board does.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum BoardUse {
-    Open(ToOpen),
-    /// Looks for the sheets with this pin, or no longer.
-    LookFor(TagId),
-}
-
-impl BoardUse {
-    /// What is heard with it.
-    pub(crate) fn sound(&self) -> Option<Sound> {
-        match self {
-            BoardUse::Open(_) => Some(Sound::Paper),
-            BoardUse::LookFor(_) => None,
-        }
-    }
 }
 
 /// A sheet to write on.
@@ -293,29 +274,23 @@ impl Pinboard {
         self.hung.as_ref().map_or(&[], |(_, hung)| &hung.papers)
     }
 
-    /// The use of the pin of the supply that `ray` meets or comes close to.
-    pub(crate) fn pin_use(&self, ray: Ray) -> Option<BoardUse> {
-        self.supply_at(self.on_board(ray, CORK)?).map(BoardUse::LookFor)
-    }
-
-    /// What using `pinned` does.
-    pub(crate) fn use_of(&self, pinned: &Pinned, cx: &App) -> Option<BoardUse> {
+    /// The sheet to write on that using `pinned` leads to.
+    pub(crate) fn to_open(&self, pinned: &Pinned, cx: &App) -> Option<ToOpen> {
         match pinned {
-            Pinned::Task(task) => Some(BoardUse::Open(ToOpen::Task(*task, ChangeId::new()))),
-            Pinned::StickyNote(note) => Some(BoardUse::Open(ToOpen::StickyNote(*note))),
-            Pinned::Plate => {
-                self.board(cx).project().map(|project| BoardUse::Open(ToOpen::Project(project, ChangeId::new())))
-            }
-            Pinned::Pin(tag) => Some(BoardUse::LookFor(tag.clone())),
-            Pinned::StickyPad => Some(BoardUse::Open(ToOpen::NewStickyNote(self.board(cx), None))),
-            Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
+            Pinned::Task(task) => Some(ToOpen::Task(*task, ChangeId::new())),
+            Pinned::StickyNote(note) => Some(ToOpen::StickyNote(*note)),
+            Pinned::Plate => self.board(cx).project().map(|project| ToOpen::Project(project, ChangeId::new())),
+            Pinned::StickyPad => Some(ToOpen::NewStickyNote(self.board(cx), None)),
+            // The pins of the supply are only there to be stuck somewhere.
+            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::Editor => None,
         }
     }
 
     /// Whether `ray` meets free cork, where a new task can hang.
     pub(crate) fn is_free(&self, ray: Ray) -> bool {
-        self.on_board(ray, CORK)
-            .is_some_and(|at| is_on_cork(at) && !self.papers().iter().any(|(area, _)| area.contains(at)))
+        self.on_board(ray, CORK).is_some_and(|at| {
+            is_on_cork(at) && self.supply_at(at).is_none() && !self.papers().iter().any(|(area, _)| area.contains(at))
+        })
     }
 
     /// Hangs up a new task, with the pin `tag` if there is one.

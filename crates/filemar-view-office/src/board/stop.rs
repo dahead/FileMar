@@ -28,11 +28,11 @@ impl Pinboard {
         let is_found = |pinned: &Pinned| match pinned {
             Pinned::Task(id) => office.task(*id).is_some_and(|task| search.finds_task(office, task)),
             Pinned::StickyNote(id) => office.sticky_note(*id).is_some_and(|note| search.finds_note(note)),
-            Pinned::Plate | Pinned::Pin(_) => true,
-            Pinned::SearchStrip | Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor => false,
+            Pinned::Plate => true,
+            Pinned::Pin(_) | Pinned::SearchStrip | Pinned::HeldPlate | Pinned::StickyPad | Pinned::Editor => false,
         };
         let papers = self.papers().iter().map(|(_, paper)| paper.clone());
-        papers.chain(self.tags.iter().map(|def| Pinned::Pin(def.id()))).filter(is_found).collect()
+        papers.filter(is_found).collect()
     }
 
     /// Moves a sheet one step to a side: a task to the day before or after or to another status, a sticky note over the

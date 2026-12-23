@@ -2,7 +2,7 @@
 
 use super::join::{self, Record};
 use filemar_fs::listing::ItemKind;
-use filemar_fs::path::{ItemKey, ItemPath, LocalPath, PathCase};
+use filemar_fs::path::{ItemKey, ItemPath, PathCase};
 use filemar_fs::transfer::Move;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -112,17 +112,6 @@ impl ProjectFiles {
     /// Whether the item at `path` was added itself (not only a folder it lies in).
     pub fn contains(&self, path: &ItemPath, case: PathCase) -> bool {
         self.position(path, case).is_some()
-    }
-
-    /// The folder on this computer a new file of the project belongs into: the first folder among its files, else the
-    /// one the file added last lies in. Those that are missing do not count.
-    pub fn home(&self) -> Option<LocalPath> {
-        let present = || {
-            let there = self.0.iter().filter(|file| file.presence == Presence::Present);
-            there.filter_map(|file| Some((file.path.local()?, file.kind)))
-        };
-        let folder = present().find(|(_, kind)| kind.is_folder()).map(|(path, _)| path.clone());
-        folder.or_else(|| present().next_back()?.0.folder())
     }
 
     /// Adds the item at `path`, which is there; returns whether it is new to the project.

@@ -233,15 +233,6 @@ Reported on 2026-12-22 for the sheet on which a task is edited in the calendar: 
 gray symbols and light gray hints hardly stand out from each other. Its font is ugly too. Wanted: clear contrast and
 stronger colors.
 
-## 60. Bug: office, the bottom of the empty water glass flickers
-
-Reported on 2026-12-22, with the light on. The bottom of the empty glass flickers: jagged, star-shaped pieces of two
-surfaces show through each other.
-
-## 61. Bug: office, a dark gray bar flickers above the window sill
-
-Reported on 2026-12-22, with the light on. When the mouse moves, a dark gray bar flickers above the window sill.
-
 ## 66. Office: previews of files
 
 Reported on 2026-12-22: files have no preview. Wanted: thumbnails instead of only a symbol and a name. The papers
@@ -266,15 +257,6 @@ projects differ at first sight from tasks and sticky notes, and it is clear what
 Wished for on 2026-12-23: the project's tasks also use the room below the name plate, which is empty so far, and the
 number of the project's files is shown at the bottom right of the board.
 
-## 76. Office: everything on the pinboard is pale and hard to read
-
-Reported on 2026-12-23: name plate, sticky notes and some cards are very pale, the notes much more so than their stack
-on the desk.
-
-- Known from the code: a click on a pin of the supply looks for its color and covers everything without it with a pale
-  gray, sticky notes always, as they have no pins. In the reported pictures the orange pin is enlarged, so this was on.
-  Nothing but the larger pin says so.
-
 ## 77. Office PC: list of all projects, and making new ones
 
 Wished for on 2026-12-23: the PC shows a list of all projects, and a new project can be made there.
@@ -283,40 +265,25 @@ Wished for on 2026-12-23: the PC shows a list of all projects, and a new project
 
 Wished for on 2026-12-23: one more step closer to the PC, in which its screen fills the view.
 
-## 79. Bug: office PC, the buttons at the top do nothing
-
-Reported on 2026-12-23 for Open, Rename, Show in folder, Find again, Remove from project and Delete.
-
-- Known from the code: they need a selected file and are only grayed out without one; nothing says why.
-
-## 80. Office PC: no new files and folders
-
-Decided on 2026-12-23: "New text document" and "New folder" go away. A project is a virtual folder of files and folders
-that exist already. A new folder seemed to be made in the project but was made in Downloads.
-
 ## 81. Office: the current project is seen and changed everywhere
 
 Wished for on 2026-12-23: the user always sees which project they are in, and can manage it on the PC and with
-pinboard, calendar, alarm clock, Pomodoro timer and desk pad (files).
+pinboard, calendar, Pomodoro timer and desk pad (files). Agreed the same day:
 
-- Known from the code: the project on the desk, the one shown on the PC and the one the timer runs for are three
-  separate choices. Choosing a project on the PC changes neither desk nor pinboard.
-- Open: how it looks, and what a running timer does when the project changes.
+- There is one current project for the whole office, known everywhere by its color and name. Changing it on the PC or the
+  calendar holds for the whole room at once. So far the desk, the PC and the timer each have their own.
+- PC: title bar in the project's color, list of all projects. Pinboard: a strong name plate that opens the project's
+  sheet. Calendar: the project stands out in the list, its days are in its color. Desk pad: edge in the project's color,
+  its name on the front edge, files are dropped there. Pomodoro timer: its card shows name and color.
+- The alarm clock shows no project: the other places are enough.
+- When the project changes while the timer runs, the time so far goes to the old project and the timer goes on for the
+  new one.
+- A project's sheet becomes a card lying on its side with a broad colored head, on which status, due date, tasks,
+  number of files and time worked stand; a task's stays an upright sheet. A mockup comes first.
 
 ## 82. Office: cables for the PC and the monitor
 
 Reported on 2026-12-23: both lack a cable.
-
-## 83. Office: the colon of the clock radio blinks
-
-Reported on 2026-12-23: the colon has to go on and off every second, as on a real Casio clock radio. So far it is
-always lit.
-
-## 84. Office PC: the screen saver moves
-
-Reported on 2026-12-23: it stands still. It has to drift and bounce off the edges like the DVD screen saver.
-
-- Known from the code: it stands still on purpose, to cost no frames, and changes its place every five minutes.
 
 ## 85. Office: picture frames on the desk
 

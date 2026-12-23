@@ -2,7 +2,7 @@
 
 use filemar_ui_base::geom::{V2, v2};
 use gpui::space::glam::{Affine3A, Quat, Vec3};
-use gpui::space::{LinearRgb, Material, Mesh, Object, Picture, Sheet, Vertex};
+use gpui::space::{Body, LinearRgb, Material, Mesh, Object, Opacity, Picture, Sheet, Vertex};
 use std::sync::LazyLock;
 
 /// Its width and height in meters.
@@ -39,6 +39,9 @@ pub(crate) fn pane(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
     /// What the glass gives back of the light in the room, so little that it does not hide what the screen shows.
     const GLASS: f32 = 0.03;
     let material = Material {
+        // Covers all behind it, but is drawn with what can be seen through: when only its sheet changes, the room is
+        // not drawn anew.
+        body: Body::Glass(Opacity::FULL),
         picture: Some(Picture::Sheet(sheet)),
         glow: LinearRgb::WHITE,
         roughness: 0.4,

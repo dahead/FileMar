@@ -16,6 +16,10 @@ use std::sync::LazyLock;
 const ROCKER: Vec3 = Vec3::new(1.78, 1.12, 0.012);
 const ROCKER_TIP: f32 = 0.16;
 
+/// The window is so much higher than it was made, where its sill and the wall below it had the same upper side: two
+/// surfaces in the same place flicker.
+const WINDOW_LIFT: Vec3 = Vec3::new(0.0, 0.002, 0.0);
+
 /// The light the lamp's parts give off themselves.
 const SHADE_GLOW: LinearRgb = LinearRgb::WHITE;
 const BULB_OFF: Vec3 = Vec3::new(0.27, 0.25, 0.2);
@@ -87,7 +91,7 @@ impl Models {
             let around = |glb: &[u8], thing: Furnishing| placed(glb, from_home(thing));
             Models {
                 room: read(include_bytes!("../../models/room.glb")),
-                window: read(include_bytes!("../../models/window.glb")),
+                window: placed(include_bytes!("../../models/window.glb"), Affine3A::from_translation(WINDOW_LIFT)),
                 desk: read(include_bytes!("../../models/desk.glb")),
                 pinboard: placed(include_bytes!("../../models/pinboard.glb"), pinboard),
                 shade: read(include_bytes!("../../models/lamp_shade.glb")),

@@ -3035,12 +3035,6 @@ msgstr "Das ist sie"
 msgid "office.pc_is_clipped"
 msgstr "hängt am Projekt"
 
-msgid "office.pc_new_folder"
-msgstr "Neuer Ordner"
-
-msgid "office.pc_new_text"
-msgstr "Neues Textdokument"
-
 msgid "office.pc_no_files"
 msgstr "Noch keine Dateien. Links einen Ordner der Festplatte öffnen und Dateien anklammern."
 
@@ -3058,6 +3052,9 @@ msgstr "Ordner wird gelesen …"
 
 msgid "office.pc_rename"
 msgstr "Umbenennen"
+
+msgid "office.pc_select_first"
+msgstr "Datei auswählen, um zu sehen, was man damit tun kann."
 
 msgid "office.pc_show_in_folder"
 msgstr "Im Ordner zeigen"
