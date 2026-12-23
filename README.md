@@ -45,6 +45,8 @@
   or Terracotta, or simply the system's setting.
 - **Group by** – group a folder by type, size, a date or tag in details, list, tiles, icons, columns and the music and
   video views, with group heads that collapse their group or select all of it.
+- **Office** – a planner in a 3D office: projects with their files, tasks, notes and working time on a pinboard, a wall
+  calendar and a desk, with a timer, reminders and suggestions for what else belongs to a project.
 - **Music and video** – a music view of cover tiles that shows the playing track's spectrum or waveform, and a video
   view that shows stills as the pointer moves over a video and plays it right in its tile.
 - **Servers** – SFTP, FTP and FTPS built in on both systems, plus SMB and WebDAV; passwords are never written to disk.
@@ -103,7 +105,10 @@ filemar can also show a folder in ways that make sizes, structure and age easy t
   </tr>
   <tr>
     <td><a href="assets/readme/view-landscape.png"><img src="assets/readme/view-landscape.png" alt="3D landscape view"></a><br><b>3D landscape</b> – folders as platforms, files as blocks</td>
-    <td><a href="assets/readme/view-platformer.png"><img src="assets/readme/view-platformer.png" alt="2D platformer view"></a><br><b>Platformer</b> – run, jump and tidy up</td>
+    <td><a href="assets/readme/view-platformer.png"><img src="assets/readme/view-platformer.png" alt="2D platformer view: files stand on platforms above the ground, folders are pipes in a tunnel below it, a lift leads to every storey"></a><br><b>Platformer</b> – files on platforms, folders in tunnels: run, jump, take the lift</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="assets/readme/view-office.png"><img src="assets/readme/view-office.png" width="50%" alt="3D office with a wall calendar, a pinboard with a project's tasks and notes, and the project's papers on the desk"></a><br><b>Office</b> – projects, tasks and their files on a pinboard and a desk</td>
   </tr>
 </table>
 
