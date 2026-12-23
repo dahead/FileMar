@@ -4,7 +4,7 @@
 use crate::SPEC;
 use crate::dates::weekday_name;
 use crate::model::{
-    Arrangement, ClockTime, DrinkReminder, FreeDays, HolidayRegion, Purpose, Rhythm, Rounds, SearchInterval,
+    Arrangement, ClockTime, DrinkReminder, HolidayRegion, OnDesk, Purpose, Rhythm, Rounds, SearchInterval,
     SearchPlaces, Stretch, TimerLength, WeekStart, WorkDay, WorkEnd, WorkingHours,
 };
 use crate::wording::stretch_name;
@@ -24,7 +24,8 @@ pub(crate) const PREFS: Section<OfficePrefs> = Section::new(SPEC.id);
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct OfficePrefs {
-    pub(crate) free_days: FreeDays,
+    /// What the user works on.
+    pub(crate) on_desk: OnDesk,
     pub(crate) hours: WorkingHours,
     /// The timer's times, and what it ran for last.
     pub(crate) rhythm: Rhythm,
@@ -73,15 +74,6 @@ fn page(r: &mut dyn SettingsRows, views: &ViewSections) {
     choice_of::<WeekStart>(r, t("office.week_start"), "", prefs.hours.week_start(), |s, start| {
         _ = PREFS.change(s, |p| p.hours.set_week_start(start));
     });
-    r.toggle(
-        t("office.show_free_days"),
-        t("office.show_free_days_help"),
-        prefs.free_days == FreeDays::Shown,
-        Box::new(|s, shown| {
-            let free_days = if shown { FreeDays::Shown } else { FreeDays::Folded };
-            _ = PREFS.change(s, |p| p.free_days = free_days);
-        }),
-    );
     r.toggle(
         t("office.sounds"),
         t("office.sounds_help"),

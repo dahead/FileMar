@@ -53,7 +53,9 @@ impl ViewLife for OfficeView {
 
     fn leave(&mut self, _: &mut ViewMut<'_>, _: &mut Window) {
         self.room.leave();
+        self.calendar = Default::default();
         self.board.leave();
+        self.free_click = false;
         self.computer = Default::default();
         self.grip = None;
         self.desk.leave();

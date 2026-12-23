@@ -2796,9 +2796,6 @@ msgstr "+ Add time for today"
 msgid "office.break_over"
 msgstr "The break is over"
 
-msgid "office.day_projects"
-msgstr "Projects on this day"
-
 msgid "office.drink_half_hour"
 msgstr "After 30 min"
 
@@ -2814,8 +2811,8 @@ msgstr "After 2 hours"
 msgid "office.drinking"
 msgstr "Remind to drink"
 
-msgid "office.due"
-msgstr "Due"
+msgid "office.due_on"
+msgstr "due {}"
 
 msgid "office.file_missing"
 msgstr "missing"
@@ -2827,9 +2824,6 @@ msgid "office.files_changed"
 msgid_plural "office.files_changed"
 msgstr[0] "{} file changed"
 msgstr[1] "{} files changed"
-
-msgid "office.fold_free_days"
-msgstr "Fold free days away"
 
 msgid "office.free"
 msgstr "Free"
@@ -2906,6 +2900,9 @@ msgstr "Paused: {}"
 msgid "office.is_back"
 msgstr "Back today: {}"
 
+msgid "office.is_due"
+msgstr "due"
+
 msgid "office.kin_name"
 msgstr "names the project"
 
@@ -2933,8 +2930,8 @@ msgstr "{} min"
 msgid "office.monday"
 msgstr "Monday"
 
-msgid "office.more_tasks"
-msgid_plural "office.more_tasks"
+msgid "office.more_projects"
+msgid_plural "office.more_projects"
 msgstr[0] "+ {} more"
 msgstr[1] "+ {} more"
 
@@ -2947,14 +2944,11 @@ msgstr "New task"
 msgid "office.no_day"
 msgstr "No fixed day"
 
-msgid "office.no_files"
-msgstr "None yet"
-
 msgid "office.no_project"
 msgstr "No project"
 
-msgid "office.no_projects"
-msgstr "None yet"
+msgid "office.no_project_then"
+msgstr "No project then"
 
 msgid "office.no_reminder"
 msgstr "No reminder"
@@ -2971,8 +2965,8 @@ msgstr "Not due"
 msgid "office.note_hint"
 msgstr "Quick note …"
 
-msgid "office.nothing_due"
-msgstr "Nothing"
+msgid "office.nothing_found"
+msgstr "Nothing found"
 
 msgid "office.open_project"
 msgstr "Open the project"
@@ -3036,7 +3030,7 @@ msgid "office.pc_no_files"
 msgstr "No files yet. Open a folder of the disk on the left and add files from there."
 
 msgid "office.pc_no_project"
-msgstr "No project yet. An empty name plate below the calendar makes one."
+msgstr "No project yet. The plus sign on the calendar makes one."
 
 msgid "office.pc_open"
 msgstr "Open"
@@ -3196,38 +3190,14 @@ msgstr "filemar looks for projects and files to suggest in them."
 msgid "office.searching"
 msgstr "Search: {}"
 
-msgid "office.several_due"
-msgstr "{} due"
-
-msgid "office.sheet_day"
-msgstr "Day"
-
-msgid "office.sheet_months"
-msgstr "3 months"
-
-msgid "office.sheet_weeks"
-msgstr "3 weeks"
-
-msgid "office.sheet_year"
-msgstr "Year"
-
 msgid "office.short_day_pattern"
 msgstr "%-m/%-d"
-
-msgid "office.show_free_days"
-msgstr "Show free days"
-
-msgid "office.show_free_days_help"
-msgstr "Weekdays without work get a column in the calendar."
 
 msgid "office.sounds"
 msgstr "Sounds"
 
 msgid "office.sounds_help"
 msgstr "The timer rings, reminders chime, and paper, pins, light switches, sips and the waste basket are heard"
-
-msgid "office.status"
-msgstr "Status"
 
 msgid "office.status_done"
 msgstr "Done"
@@ -3332,11 +3302,14 @@ msgstr "Timer: {}"
 msgid "office.title_hint"
 msgstr "What is up?"
 
+msgid "office.today"
+msgstr "today"
+
 msgid "office.tuesday"
 msgstr "Tuesday"
 
-msgid "office.unfold_free_days"
-msgstr "Unfold free days"
+msgid "office.undated"
+msgstr "no date"
 
 msgid "office.untitled"
 msgstr "Task without a title"
@@ -3347,9 +3320,6 @@ msgstr "Wednesday"
 msgid "office.week_number"
 msgstr "Week {}"
 
-msgid "office.week_short"
-msgstr "Week"
-
 msgid "office.week_start"
 msgstr "The week starts on"
 
@@ -3359,17 +3329,11 @@ msgstr "{}, {}"
 msgid "office.without_project"
 msgstr "Without a project"
 
-msgid "office.without_time"
-msgstr "No time"
-
 msgid "office.work_days_help"
-msgstr "Days you work on, and from when to when. The times can also be set on the calendar's day sheet, by dragging the brown lines."
+msgstr "Days you work on, and from when to when."
 
 msgid "office.work_over"
 msgstr "Time for a break"
-
-msgid "office.working_time"
-msgstr "Working time {} to {}"
 
 msgid "office.works"
 msgstr "Work"

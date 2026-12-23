@@ -10,10 +10,10 @@ use crate::computer::Wish;
 use crate::desk::{Glasses, Reach};
 use crate::disk::look_for_files;
 use crate::editor::{Editor, Writing};
-use crate::model::{Daylight, Furnishing};
-use crate::print::load_handwriting;
+use crate::model::{Board, Daylight, Furnishing};
 use crate::scout;
 use crate::viewer::{Gait, Progress, Stand};
+use crate::wall_calendar::Surroundings;
 use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{Rect, V2};
@@ -42,7 +42,6 @@ impl ViewPaint for OfficeView {
         if !area.is_positive() {
             return;
         }
-        load_handwriting(cx);
         clockwork::is_seen(cx);
         clockwork::follow_office(cx);
         look_again(vcx.host(), cx);
@@ -77,13 +76,22 @@ impl ViewPaint for OfficeView {
         });
         // While things are placed, nothing on them can be used.
         let is_placing = self.is_placing();
-        let hung = self.board.hang(window.scale_factor(), held, cx);
+        let scale = window.scale_factor();
+        let around = Surroundings {
+            board: self.board.board(cx),
+            search: self.board.search(),
+            hours: self.board.hours(),
+            tags: self.board.tags(),
+        };
+        let calendar = self.calendar.hang(around, self.desk.placement(Furnishing::WallCalendar), scale, cx);
+        let pinboard = self.board.hang(scale, held, self.desk.placement(Furnishing::Pinboard), cx);
+        let papers = [calendar, pinboard];
         let screen = self.computer.screen();
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
-        let space = self.room.space(daylight, hung, self.computer.power(), screen, desk);
+        let space = self.room.space(daylight, &papers, self.computer.power(), screen, desk);
         let on_screen = match is_placing {
             true => self.computer.resting_element(suggestions),
             false => self.computer.element(suggestions, self.room.brightness(daylight), cx),
@@ -94,7 +102,7 @@ impl ViewPaint for OfficeView {
         for (sheet, element) in self.desk.elements(reach, self.motion, cx) {
             view = view.sheet(sheet, element);
         }
-        for (sheet, content) in &hung.contents {
+        for (sheet, content) in papers.iter().flat_map(|papers| &papers.contents) {
             let content = content.clone();
             let paint = move |bounds, (), window: &mut Window, cx: &mut App| {
                 content.print.paint(bounds, content.width, window, cx);
@@ -182,7 +190,7 @@ impl OfficeView {
             self.viewer.go(Stand::Near(Furnishing::Monitor));
             self.computer.visit(visit, vcx.host(), window, cx);
         }
-        let project = self.board.shown_project();
+        let project = self.board.board(cx).project();
         if self.looked_for != project {
             self.looked_for = project;
             if let Some(project) = project {
@@ -205,7 +213,7 @@ impl OfficeView {
             Some(Writing::Done) => self.close_editor(vcx, window, cx),
             Some(Writing::Leads(project)) => {
                 self.close_editor(vcx, window, cx);
-                self.board.show_project(project);
+                self.put_on_desk(vcx, Board::Project(project), cx);
             }
         }
         if let Some(to_open) = self.to_open.take() {

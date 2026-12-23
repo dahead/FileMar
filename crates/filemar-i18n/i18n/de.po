@@ -2796,9 +2796,6 @@ msgstr "+ Zeit für heute nachtragen"
 msgid "office.break_over"
 msgstr "Die Pause ist vorbei"
 
-msgid "office.day_projects"
-msgstr "Projekte an diesem Tag"
-
 msgid "office.drink_half_hour"
 msgstr "Nach 30 Min."
 
@@ -2814,8 +2811,8 @@ msgstr "Nach 2 Stunden"
 msgid "office.drinking"
 msgstr "Ans Trinken erinnern"
 
-msgid "office.due"
-msgstr "Fällig"
+msgid "office.due_on"
+msgstr "fällig {}"
 
 msgid "office.file_missing"
 msgstr "fehlt"
@@ -2827,9 +2824,6 @@ msgid "office.files_changed"
 msgid_plural "office.files_changed"
 msgstr[0] "{} Datei geändert"
 msgstr[1] "{} Dateien geändert"
-
-msgid "office.fold_free_days"
-msgstr "Freie Tage wegklappen"
 
 msgid "office.free"
 msgstr "Frei"
@@ -2906,6 +2900,9 @@ msgstr "Unterbrochen: {}"
 msgid "office.is_back"
 msgstr "Ab heute wieder dran: {}"
 
+msgid "office.is_due"
+msgstr "fällig"
+
 msgid "office.kin_name"
 msgstr "nennt das Projekt"
 
@@ -2933,8 +2930,8 @@ msgstr "{} Min."
 msgid "office.monday"
 msgstr "Montag"
 
-msgid "office.more_tasks"
-msgid_plural "office.more_tasks"
+msgid "office.more_projects"
+msgid_plural "office.more_projects"
 msgstr[0] "+ {} weitere"
 msgstr[1] "+ {} weitere"
 
@@ -2947,14 +2944,11 @@ msgstr "Neue Tätigkeit"
 msgid "office.no_day"
 msgstr "Ohne festen Tag"
 
-msgid "office.no_files"
-msgstr "Noch keine"
-
 msgid "office.no_project"
 msgstr "Ohne Projekt"
 
-msgid "office.no_projects"
-msgstr "Noch keine"
+msgid "office.no_project_then"
+msgstr "Kein Projekt in dieser Zeit"
 
 msgid "office.no_reminder"
 msgstr "Keine Erinnerung"
@@ -2971,8 +2965,8 @@ msgstr "Nicht fällig"
 msgid "office.note_hint"
 msgstr "Schnell notieren …"
 
-msgid "office.nothing_due"
-msgstr "Nichts"
+msgid "office.nothing_found"
+msgstr "Nichts gefunden"
 
 msgid "office.open_project"
 msgstr "Projekt öffnen"
@@ -3036,7 +3030,7 @@ msgid "office.pc_no_files"
 msgstr "Noch keine Dateien. Links einen Ordner der Festplatte öffnen und Dateien anklammern."
 
 msgid "office.pc_no_project"
-msgstr "Noch kein Projekt. Ein leeres Namensschild unter dem Kalender legt eines an."
+msgstr "Noch kein Projekt. Das Plus oben auf dem Kalender legt eines an."
 
 msgid "office.pc_open"
 msgstr "Öffnen"
@@ -3196,38 +3190,14 @@ msgstr "Darin sucht filemar nach Projekten und Dateien für Vorschläge."
 msgid "office.searching"
 msgstr "Suche: {}"
 
-msgid "office.several_due"
-msgstr "{} fällig"
-
-msgid "office.sheet_day"
-msgstr "Tag"
-
-msgid "office.sheet_months"
-msgstr "3 Monate"
-
-msgid "office.sheet_weeks"
-msgstr "3 Wochen"
-
-msgid "office.sheet_year"
-msgstr "Jahr"
-
 msgid "office.short_day_pattern"
 msgstr "%-d.%-m."
-
-msgid "office.show_free_days"
-msgstr "Freie Tage zeigen"
-
-msgid "office.show_free_days_help"
-msgstr "Wochentage ohne Arbeit bekommen im Kalender eine Spalte."
 
 msgid "office.sounds"
 msgstr "Geräusche"
 
 msgid "office.sounds_help"
 msgstr "Der Timer klingelt, Erinnerungen läuten, und Papier, Nadeln, Lichtschalter, Schlucke und Papierkorb sind zu hören"
-
-msgid "office.status"
-msgstr "Status"
 
 msgid "office.status_done"
 msgstr "Erledigt"
@@ -3332,11 +3302,14 @@ msgstr "Timer: {}"
 msgid "office.title_hint"
 msgstr "Was steht an?"
 
+msgid "office.today"
+msgstr "heute"
+
 msgid "office.tuesday"
 msgstr "Dienstag"
 
-msgid "office.unfold_free_days"
-msgstr "Freie Tage aufklappen"
+msgid "office.undated"
+msgstr "ohne Termin"
 
 msgid "office.untitled"
 msgstr "Aufgabe ohne Titel"
@@ -3347,9 +3320,6 @@ msgstr "Mittwoch"
 msgid "office.week_number"
 msgstr "KW {}"
 
-msgid "office.week_short"
-msgstr "KW"
-
 msgid "office.week_start"
 msgstr "Die Woche beginnt am"
 
@@ -3359,17 +3329,11 @@ msgstr "{}, {}"
 msgid "office.without_project"
 msgstr "Ohne Projekt"
 
-msgid "office.without_time"
-msgstr "Ohne Uhrzeit"
-
 msgid "office.work_days_help"
-msgstr "Tage, an denen du arbeitest, und von wann bis wann. Die Zeiten lassen sich auch auf dem Tagesblatt des Kalenders einstellen, indem du die braunen Linien ziehst."
+msgstr "Tage, an denen du arbeitest, und von wann bis wann."
 
 msgid "office.work_over"
 msgstr "Zeit für eine Pause"
-
-msgid "office.working_time"
-msgstr "Arbeitszeit {} bis {}"
 
 msgid "office.works"
 msgstr "Arbeit"

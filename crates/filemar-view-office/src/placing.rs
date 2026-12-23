@@ -95,7 +95,7 @@ impl OfficeView {
         let Modifiers { ctrl: false, alt: false, shift } = shortcut.modifiers else { return false };
         let chosen = match &self.chosen {
             Some(Stop::Thing(thing)) => thing.furnishing(),
-            Some(Stop::Board(_)) | None => None,
+            Some(Stop::Calendar(_) | Stop::Board(_)) | None => None,
         };
         match (shortcut.key, shift) {
             (Key::Tab, false) => self.choose_neighbor(Paging::On, area, cx),

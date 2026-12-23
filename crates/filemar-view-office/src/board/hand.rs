@@ -1,6 +1,5 @@
 //! What the user holds in their hand while the mouse button is down ([`Hand`]).
 
-use super::page::WorkLine;
 use crate::model::{ProjectId, StickyNoteId, TaskId};
 use filemar_audio::sound::Sound;
 use filemar_fs::tags::TagId;
@@ -34,35 +33,40 @@ pub(super) enum Held {
     StickyNote(StickyNoteId),
     /// One just taken from the stack on the desk.
     NewStickyNote,
-    /// The name plate of a project, in its size.
-    Plate {
-        project: ProjectId,
-        size: V2,
-    },
+    /// The name plate of a project.
+    Plate(ProjectId),
     /// A pin just taken from the supply.
     Pin(TagId),
-    /// The red frame around the shown day.
-    DateFrame,
-    /// An end of the working time.
-    WorkLine(WorkLine),
 }
 
 impl Held {
     /// What is heard when it is taken.
     pub(super) fn taken_sound(&self) -> Option<Sound> {
         match self {
-            Held::Task { .. } | Held::StickyNote(_) | Held::NewStickyNote | Held::Plate { .. } => Some(Sound::Paper),
+            Held::Task { .. } | Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) => Some(Sound::Paper),
             Held::Pin(_) => Some(Sound::Pin),
-            Held::DateFrame | Held::WorkLine(_) => None,
         }
     }
 
-    /// What is heard when it is let go on the board.
-    pub(super) fn let_go_sound(&self) -> Option<Sound> {
+    /// What is heard when it is let go.
+    pub(super) fn let_go_sound(&self) -> Sound {
         match self {
-            Held::Task { .. } | Held::Pin(_) => Some(Sound::Pin),
-            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate { .. } | Held::DateFrame => Some(Sound::Paper),
-            Held::WorkLine(_) => None,
+            Held::Task { .. } | Held::Pin(_) => Sound::Pin,
+            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) => Sound::Paper,
+        }
+    }
+
+    pub(super) fn task(&self) -> Option<TaskId> {
+        match self {
+            Held::Task { task, .. } => Some(*task),
+            Held::StickyNote(_) | Held::NewStickyNote | Held::Plate(_) | Held::Pin(_) => None,
+        }
+    }
+
+    pub(super) fn sticky_note(&self) -> Option<StickyNoteId> {
+        match self {
+            Held::StickyNote(note) => Some(*note),
+            Held::Task { .. } | Held::NewStickyNote | Held::Plate(_) | Held::Pin(_) => None,
         }
     }
 }

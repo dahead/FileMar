@@ -20,6 +20,11 @@ const ROCKER_TIP: f32 = 0.16;
 const SHADE_GLOW: LinearRgb = LinearRgb::WHITE;
 const BULB_OFF: Vec3 = Vec3::new(0.27, 0.25, 0.2);
 
+/// Where in the room the models of radio and pinboard were made, and how wide the pinboard hangs of what its model is.
+const RADIO_MADE: Vec3 = Vec3::new(0.7, 0.74, 0.28);
+const PINBOARD_MADE: Vec3 = Vec3::new(0.0, 1.48, 0.0);
+const PINBOARD_WIDTH: f32 = 0.76;
+
 /// The lamp on the desk: how far (radians) its model is turned, and the color of its lit bulb.
 const DESK_LAMP_TURN: f32 = 0.3;
 const DESK_BULB_ON: Rgba = hex(0xFFF0C4);
@@ -76,13 +81,15 @@ impl Models {
                 read(glb).iter().map(|object| object.moved(placement)).collect()
             };
             let lamp = Affine3A::from_rotation_y(DESK_LAMP_TURN);
-            // Made in their place in the room.
+            let pinboard =
+                Affine3A::from_scale(Vec3::new(PINBOARD_WIDTH, 1.0, 1.0)) * Affine3A::from_translation(-PINBOARD_MADE);
+            // Made where they are in a new office.
             let around = |glb: &[u8], thing: Furnishing| placed(glb, from_home(thing));
             Models {
                 room: read(include_bytes!("../../models/room.glb")),
                 window: read(include_bytes!("../../models/window.glb")),
                 desk: read(include_bytes!("../../models/desk.glb")),
-                pinboard: around(include_bytes!("../../models/pinboard.glb"), Furnishing::Pinboard),
+                pinboard: placed(include_bytes!("../../models/pinboard.glb"), pinboard),
                 shade: read(include_bytes!("../../models/lamp_shade.glb")),
                 bulb: read(include_bytes!("../../models/lamp_bulb.glb")),
                 rocker: read(include_bytes!("../../models/switch_rocker.glb")),
@@ -92,7 +99,7 @@ impl Models {
                 mouse: around(include_bytes!("../../models/mouse.glb"), Furnishing::Mouse),
                 tape_measure: read(include_bytes!("../../models/tape_measure.glb")),
                 tower: around(include_bytes!("../../models/tower.glb"), Furnishing::Tower),
-                radio: around(include_bytes!("../../models/radio.glb"), Furnishing::Radio),
+                radio: placed(include_bytes!("../../models/radio.glb"), Affine3A::from_translation(-RADIO_MADE)),
                 timer_lower: read(include_bytes!("../../models/timer_lower.glb")),
                 timer_upper: read(include_bytes!("../../models/timer_upper.glb")),
                 winding_key: read(include_bytes!("../../models/winding_key.glb")),

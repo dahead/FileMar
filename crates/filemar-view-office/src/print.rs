@@ -1,41 +1,15 @@
 //! What stands on a sheet of paper ([`Print`]): a list of marks measured in meters from the sheet's upper left corner,
 //! as the room is, painted at any size. A print is made once and painted in every frame.
 
-use filemar_ui_base::color::hex_alpha;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::{
     App, Bounds, Font, FontWeight, Hsla, PathBuilder, Pixels, Rgba, ShapedLine, StrikethroughStyle, TextAlign, TextRun,
-    Window, fill, point, px, radians,
+    Window, fill, point, px,
 };
-use std::borrow::Cow;
-use std::f32::consts::{FRAC_PI_2, TAU};
-use std::sync::Once;
-
-/// The hand the user writes with.
-const HANDWRITING: &str = "Caveat";
-
-/// Loads the handwriting, once for the whole program.
-pub(crate) fn load_handwriting(cx: &App) {
-    static LOADED: Once = Once::new();
-    LOADED.call_once(|| {
-        let font = Cow::Borrowed(include_bytes!("../fonts/Caveat.ttf").as_slice());
-        // Without it the texts are shown in the font GPUI falls back to.
-        let _ = cx.text_system().add_fonts(vec![font]);
-    });
-}
-
-/// How something is written.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Script {
-    /// By hand.
-    Written,
-    /// In the font of the program.
-    Printed,
-}
+use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Ink {
-    pub(crate) script: Script,
     /// The height of the letters in meters.
     pub(crate) size: f32,
     pub(crate) weight: FontWeight,
@@ -43,16 +17,12 @@ pub(crate) struct Ink {
 }
 
 impl Ink {
-    pub(crate) const fn written(size: f32, color: Rgba) -> Ink {
-        Ink { script: Script::Written, size, weight: FontWeight::BOLD, color }
-    }
-
     pub(crate) const fn printed(size: f32, color: Rgba) -> Ink {
-        Ink { script: Script::Printed, size, weight: FontWeight::SEMIBOLD, color }
+        Ink { size, weight: FontWeight::SEMIBOLD, color }
     }
 
     pub(crate) const fn strong(size: f32, color: Rgba) -> Ink {
-        Ink { script: Script::Printed, size, weight: FontWeight::BOLD, color }
+        Ink { size, weight: FontWeight::BOLD, color }
     }
 }
 
@@ -93,9 +63,6 @@ enum Mark {
         width: f32,
         color: Rgba,
     },
-    Hatch {
-        area: Rect,
-    },
     /// One line of text with its baseline at `at`.
     Words {
         text: String,
@@ -103,12 +70,6 @@ enum Mark {
         side: Side,
         ink: Ink,
         width: f32,
-    },
-    /// One line of text running upward, its middle at `at`.
-    Upward {
-        text: String,
-        at: V2,
-        ink: Ink,
     },
     /// Texts below each other, wrapped at the area's width, as far as it reaches.
     Flow {
@@ -156,20 +117,9 @@ impl Print {
         self.stroke(arc(middle, radius, 0.0, TAU), width, color);
     }
 
-    /// Slanted lines over `area`: no time for work.
-    pub(crate) fn hatch(&mut self, area: Rect) {
-        if area.is_positive() {
-            self.marks.push(Mark::Hatch { area });
-        }
-    }
-
     /// One line of text, cut off where it is wider than `width`.
     pub(crate) fn words(&mut self, text: impl Into<String>, at: V2, side: Side, ink: Ink, width: f32) {
         self.marks.push(Mark::Words { text: text.into(), at, side, ink, width });
-    }
-
-    pub(crate) fn upward(&mut self, text: impl Into<String>, at: V2, ink: Ink) {
-        self.marks.push(Mark::Upward { text: text.into(), at, ink });
     }
 
     pub(crate) fn flow(&mut self, area: Rect, passages: Vec<Passage>) {
@@ -221,7 +171,6 @@ impl PrintedPage {
             Mark::Stroke { points, width, color } => {
                 self.path(PathBuilder::stroke(px(width * self.scale)), points, *color, window);
             }
-            Mark::Hatch { area } => self.hatch(*area, window),
             Mark::Words { text, at, side, ink, width } => {
                 let line = self.fitting(text, *ink, false, width * self.scale, window);
                 let long = f32::from(line.width());
@@ -232,13 +181,6 @@ impl PrintedPage {
                     Side::End => at.x - long,
                 };
                 paint_line(&line, v2(x, at.y), window, cx);
-            }
-            Mark::Upward { text, at, ink } => {
-                let line = self.shaped(text, *ink, false, window);
-                let start = self.at(*at) + v2(0.0, f32::from(line.width()) / 2.0);
-                window.with_rotated_text(start.to_point(), radians(-FRAC_PI_2), |window| {
-                    paint_line(&line, start, window, cx);
-                });
             }
             Mark::Flow { area, passages } => self.flow(self.area(*area), passages, window, cx),
         }
@@ -255,37 +197,11 @@ impl PrintedPage {
         }
     }
 
-    fn hatch(&self, area: Rect, window: &mut Window) {
-        const GROUND: Rgba = hex_alpha(0xD9CDB6, 0.4);
-        const LINE: Rgba = hex_alpha(0x8A7C66, 0.22);
-        const STEP: f32 = 0.009;
-        const WIDTH: f32 = 0.0012;
-        window.paint_quad(fill(self.area(area).bounds(), GROUND));
-        let mut path = PathBuilder::stroke(px(WIDTH * self.scale));
-        let (long, high) = (area.width(), area.height());
-        for i in 0..((long + high) / STEP) as usize {
-            // Where the slanted line crosses the lower edge, measured from the left; it is cut at the sides.
-            let foot = i as f32 * STEP - high;
-            let (low, up) = ((-foot).max(0.0), high.min(long - foot));
-            let point = |rise: f32| self.at(v2(area.left() + foot + rise, area.bottom() - rise)).to_point();
-            if up > low {
-                path.move_to(point(low));
-                path.line_to(point(up));
-            }
-        }
-        if let Ok(path) = path.build() {
-            window.paint_path(path, LINE);
-        }
-    }
-
     fn shaped(&self, text: &str, ink: Ink, struck: bool, window: &Window) -> ShapedLine {
         const STRIKE: f32 = 0.05;
         let color = Hsla::from(ink.color);
         let size = ink.size * self.scale;
-        let font = match ink.script {
-            Script::Written => gpui::font(HANDWRITING),
-            Script::Printed => self.printed.clone(),
-        };
+        let font = self.printed.clone();
         let run = TextRun {
             len: text.len(),
             font: Font { weight: ink.weight, ..font },

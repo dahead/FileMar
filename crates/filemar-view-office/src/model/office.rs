@@ -163,20 +163,16 @@ impl Office {
         office
     }
 
-    /// Tasks of a project there is not become tasks without one, and the sticky notes of its board hang on the
-    /// calendar's.
+    /// Tasks of a project there is not become tasks without one, and the sticky notes of its board belong to
+    /// none too.
     fn let_go_of_missing_projects(&mut self) {
         let there: HashSet<ProjectId> = self.projects.iter().map(|p| p.id()).collect();
         let missing = |project: Option<ProjectId>| project.is_some_and(|id| !there.contains(&id));
         for task in self.tasks.iter_mut().filter(|t| missing(t.project())) {
             Arc::make_mut(task).set_project(None);
         }
-        // Joined field by field, a task may have lost its project and still hang only on its board.
-        for task in self.tasks.iter_mut().filter(|t| t.project().is_none() && t.schedule == Schedule::OnProject) {
-            Arc::make_mut(task).set_project(None);
-        }
         for note in self.sticky_notes.iter_mut().filter(|n| missing(n.board().project())) {
-            Arc::make_mut(note).set_board(Board::Calendar);
+            Arc::make_mut(note).set_board(Board::General);
         }
     }
 
@@ -316,7 +312,7 @@ impl Office {
         if self.project(project).is_none() {
             return Err(NoSuchProject(project));
         }
-        let mut task = Task::new(Schedule::OnProject);
+        let mut task = Task::new(Schedule::Undated);
         task.set_project(Some(project));
         task.status = status;
         let id = task.id();
@@ -381,6 +377,23 @@ impl Office {
     /// The sticky notes on a board, the topmost last.
     pub fn sticky_notes_on(&self, board: Board) -> impl Iterator<Item = &StickyNote> {
         self.sticky_notes().filter(move |n| n.board() == board)
+    }
+
+    pub fn sticky_note(&self, id: StickyNoteId) -> Option<&StickyNote> {
+        self.sticky_notes().find(|note| note.id() == id)
+    }
+
+    /// Moves a sticky note to another board, to the same spot there.
+    pub fn hand_sticky_note_to(&mut self, id: StickyNoteId, board: Board) -> Result<(), NoSuchProject> {
+        if let Some(project) = board.project()
+            && self.project(project).is_none()
+        {
+            return Err(NoSuchProject(project));
+        }
+        if let Some(note) = self.sticky_notes.iter_mut().find(|n| n.id() == id) {
+            Arc::make_mut(note).set_board(board);
+        }
+        Ok(())
     }
 
     pub fn sticky_note_mut(&mut self, id: StickyNoteId) -> Option<&mut StickyNote> {
@@ -468,7 +481,7 @@ impl Office {
     }
 
     /// Hangs up again what was thrown away. A project gets back its tasks that joined no other one meanwhile; a task
-    /// whose project is gone comes back without one, and a sticky note whose board is gone on the calendar's.
+    /// whose project is gone comes back without one, and so does a sticky note.
     pub fn restore(&mut self, discarded: Discarded) {
         match discarded {
             Discarded::Task(mut task) => {
@@ -479,7 +492,7 @@ impl Office {
                 if let Board::Project(id) = note.board()
                     && self.project(id).is_none()
                 {
-                    note.set_board(Board::Calendar);
+                    note.set_board(Board::General);
                 }
                 self.sticky_notes.push(Arc::new(note));
             }

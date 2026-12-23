@@ -8,7 +8,7 @@ mod subject;
 mod times;
 mod writing_sheet;
 
-use crate::board::{HeldSheet, Pinned, ProjectSheet, ToOpen};
+use crate::board::{HeldSheet, Pinned, ToOpen};
 use crate::keeper::keeper;
 use crate::model::{ProjectId, WorkingHours};
 use crate::viewer::before_eyes;
@@ -30,7 +30,7 @@ pub(crate) enum Writing {
     GoesOn,
     /// They put it back.
     Done,
-    /// They put it back and go to the board of this project.
+    /// They put it back and put this project on the desk.
     Leads(ProjectId),
 }
 
@@ -96,7 +96,7 @@ impl Editor {
     pub(crate) fn pinned(&self, cx: &App) -> Option<Pinned> {
         match &self.kind {
             Kind::Sheet(editor) => Some(editor.read(cx).subject().pinned()),
-            Kind::Times(_) => Some(Pinned::Project(ProjectSheet::Times)),
+            Kind::Times(_) => Some(Pinned::Plate),
             Kind::StickyNote(editor) => editor.read(cx).note().map(Pinned::StickyNote),
         }
     }

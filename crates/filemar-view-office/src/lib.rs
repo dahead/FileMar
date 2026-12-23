@@ -2,12 +2,14 @@
 //! planned next. It always shows the whole office, whatever folder the tab shows. [`model`] holds its projects, tasks
 //! and notes and their rules, UI-free.
 //!
-//! `OfficeView` only composes its parts: the [`room`] (walls, window, desk, pinboard and their light), the [`viewer`]
-//! who stands in it, walks and looks around, and the [`pointer`]. While much moves ([`unrest`]), the picture is less sharp. [`paint`] draws a frame, [`input`] turns mouse and
-//! keys into steps of the viewer and uses of the room's things. On the pinboard hang the calendar with the tasks'
-//! cards, sticky notes and pins ([`board`]), and [`editor`] is the sheet the user writes on. What stands on papers is
-//! a [`print`]. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`],
-//! and more, which the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
+//! `OfficeView` only composes its parts: the [`room`] (walls, window, desk and their light), the [`viewer`] who stands
+//! in it, walks and looks around, and the [`pointer`]. While much moves ([`unrest`]), the picture is less sharp.
+//! [`paint`] draws a frame, [`input`] turns mouse and keys into steps of the viewer and uses of the room's things. The
+//! [`wall_calendar`] shows what the projects have when, and chooses the one the user works on; its notes and tasks hang
+//! on the pinboard ([`board`]). Both are [`papers`], and what stands on them is a [`print`]. [`editor`] is the sheet the
+//! user writes on. On the [`desk`] stand the timer and the clock radio, which go by the [`clockwork`], and more, which
+//! the user can place anew ([`placing`]); [`focus`] is what the keyboard is on. The [`computer`] on the desk manages the
+//! projects' files. Files are clipped to a project with a [`clip`]. The app keeps the office for all windows
 //! ([`keeper`]) and works on the files ([`disk`]).
 
 mod board;
@@ -25,6 +27,7 @@ pub mod keeper;
 mod list_view;
 pub mod model;
 mod paint;
+mod papers;
 mod placing;
 mod pointer;
 mod prefs;
@@ -33,6 +36,7 @@ mod room;
 mod scout;
 mod unrest;
 mod viewer;
+mod wall_calendar;
 mod wording;
 
 use filemar_core::settings::{ModeId, ViewId};
@@ -84,9 +88,10 @@ struct OfficeView {
     pointer: pointer::Pointer,
     /// Whether the picture moves.
     unrest: unrest::Unrest,
+    calendar: wall_calendar::WallCalendar,
     board: board::Pinboard,
-    /// The free place on the board the last click hit: a second one makes a task there.
-    free_click: Option<filemar_ui_base::geom::V2>,
+    /// Whether the last click hit free cork: a second one makes a task there.
+    free_click: bool,
     /// What the last click hit: a second one brings it close.
     clicked: Option<room::Thing>,
     /// The computer on the desk.
@@ -103,7 +108,7 @@ struct OfficeView {
     grip: Option<desk::Grip>,
     /// What the user goes to it for with the next frame.
     to_visit: Option<computer::Visit>,
-    /// The project whose files were last looked for, while its board hangs there.
+    /// The project whose files were last looked for, while it is on the desk.
     looked_for: Option<model::ProjectId>,
     /// The sheet the user writes on.
     editor: Option<editor::Editor>,

@@ -1,30 +1,30 @@
-//! Mouse and keys in the office. A click uses what it hits: the light switch, the window and the pinboard, which
-//! come closer, a sheet to write on, a page of the calendar; beside them it leads back to the overview. A double
-//! click brings a thing close, and on free paper or cork it makes a task. Dragging takes a sheet or a pin along,
-//! elsewhere it looks around. The wheel walks towards what the pointer is on and back, and the pointer resting at
-//! the picture's edge turns the viewer, as the arrow keys do. Typing looks for sheets, 1 to 4 change the calendar's
-//! sheet, Page Up and Page Down its page, Home leads to today. Dragging the timer turns it. Close to it, where the
-//! winding key leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down what for.
-//! Sheets are dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab
-//! goes through the sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow
-//! key moves it, Delete throws it away, and Insert makes a task. Esc ends what is going on, then it leads back to
-//! the overview.
+//! Mouse and keys in the office. A click uses what it hits: the light switch, a day or a project on the calendar, a
+//! sheet to write on; calendar, pinboard and window come closer, and a click beside them leads back to the overview. A
+//! double click brings a thing close, and on free cork it makes a task. Dragging takes a sheet, a project or a pin
+//! along, elsewhere it looks around. The wheel walks towards what the pointer is on and back, and the pointer resting at
+//! the picture's edge turns the viewer, as the arrow keys do. Typing looks for projects and sheets, Page Up and Page
+//! Down turn the calendar's months, Home leads to today. Dragging the timer turns it. Close to it, where the winding key
+//! leads, the arrow keys do so too, 1 to 3 choose what it measures and Page Up and Page Down what for. Sheets are
+//! dragged into the waste basket. The tape measure begins and ends placing the things themselves. Tab goes through the
+//! sheets and things, Enter uses the chosen one, Shift+Enter brings it close, Shift with an arrow key moves it, Delete
+//! throws it away, and Insert makes a task. Esc ends what is going on, then it leads back to the overview.
 
 use crate::OfficeView;
-use crate::board::{BoardUse, Dropped, HandPlace, Pinned};
+use crate::board::{BoardUse, Dropped, Found, HandPlace, Pinned, new_project};
 use crate::clockwork;
 use crate::computer::{Power, Visit};
 use crate::desk::{Grip, PlantPart, serve_neighbor};
 use crate::disk::disk;
 use crate::focus::Stop;
 use crate::keeper::keeper;
-use crate::model::{CalendarSheet, ChangeId, Furnishing, Paging, ProjectId, Stepped, Stretch, TimerLength};
+use crate::model::{Board, ChangeId, Furnishing, OnDesk, Paging, ProjectId, Stepped, Stretch, TimerLength};
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
 use crate::pointer::Motion;
 use crate::prefs::{OfficePrefs, PREFS};
 use crate::room::Thing;
 use crate::viewer::{Stand, Turn};
+use crate::wall_calendar::CalendarUse;
 use filemar_audio::sound::Sound;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_ui_base::anim;
@@ -117,9 +117,14 @@ impl ViewMouse for OfficeView {
                     }
                 } else if let Some(sight) = sight {
                     match self.room.thing_at(sight) {
-                        Some(Thing::Pinned(pinned)) => _ = self.board.grab(&pinned, sight, cx),
+                        Some(Thing::Pinned(pinned)) => self.board.grab(&pinned, sight, cx),
+                        Some(Thing::Standing(Furnishing::WallCalendar)) => {
+                            if let Some(project) = self.calendar.use_along(sight).and_then(CalendarUse::project) {
+                                self.board.grab_plate(project, sight, cx);
+                            }
+                        }
                         Some(Thing::Standing(Furnishing::StickyPad)) => {
-                            _ = self.board.grab(&Pinned::StickyPad, sight, cx);
+                            self.board.grab(&Pinned::StickyPad, sight, cx);
                         }
                         Some(Thing::Standing(Furnishing::Timer)) => {
                             self.grip = Grip::at(sight, self.desk.placement(Furnishing::Timer), cx);
@@ -305,6 +310,7 @@ pub(crate) enum Use {
     /// Takes what was thrown away last out of the waste basket.
     FetchBack,
     Go(Stand),
+    Calendar(CalendarUse),
     Board(BoardUse),
 }
 
@@ -318,6 +324,7 @@ impl Use {
             Use::Drink => sip(clockwork::water(cx).level()),
             Use::SipCoffee => sip(clockwork::coffee(cx).level()),
             Use::Today | Use::FetchBack => Some(Sound::Paper),
+            Use::Calendar(calendar_use) => calendar_use.sound(),
             Use::Board(board_use) => board_use.sound(),
             Use::Computer | Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
             // The tape is heard however it is moved.
@@ -350,10 +357,13 @@ impl OfficeView {
     pub(crate) fn use_along(&self, sight: Ray, cx: &App) -> Option<Use> {
         match self.room.thing_at(sight)? {
             Thing::Standing(Furnishing::Pinboard) => {
-                let pin = self.board.use_at(&Pinned::Calendar, sight).filter(BoardUse::is_pin);
-                pin.map(Use::Board).or_else(|| self.closer())
+                self.board.pin_use(sight).map(Use::Board).or_else(|| self.closer())
             }
-            Thing::Pinned(pinned) => self.board.use_at(&pinned, sight).map(Use::Board).or_else(|| self.closer()),
+            Thing::Standing(Furnishing::WallCalendar) => {
+                let found = self.calendar.use_along(sight).map(Use::Calendar);
+                found.or_else(|| self.approach(Furnishing::WallCalendar))
+            }
+            Thing::Pinned(pinned) => self.board.use_of(&pinned, cx).map(Use::Board).or_else(|| self.closer()),
             thing => self.use_of(&thing, cx),
         }
     }
@@ -386,7 +396,7 @@ impl OfficeView {
             Furnishing::Glasses => Some(Use::Go(Stand::Reading)),
             Furnishing::TearCalendar => Some(Use::Today),
             Furnishing::Plant => Some(Use::Stroke(PlantPart::Pot)),
-            Furnishing::StickyPad => self.board.use_of_pad().map(Use::Board),
+            Furnishing::StickyPad => self.board.use_of(&Pinned::StickyPad, cx).map(Use::Board),
             Furnishing::Basket => {
                 let keeper = keeper(cx);
                 let lying = keeper.basket(cx).lying(keeper.office(cx)).next();
@@ -400,17 +410,20 @@ impl OfficeView {
             Furnishing::Tower => Some(Use::Tower),
             Furnishing::Timer => Some(Use::Timer),
             Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio).or_else(|| self.approach(furnishing)),
+            Furnishing::WallCalendar => self.approach(furnishing),
             Furnishing::Pinboard => self.closer(),
         }
     }
 
-    /// The project that what `sight` meets belongs to: a name plate, its board, or the computer that shows its files.
+    /// The project that what `sight` meets belongs to: its row on the calendar, its
+    /// board, or the computer that shows its files.
     pub(crate) fn project_along(&self, sight: Ray, cx: &App) -> Option<ProjectId> {
         match self.room.thing_at(sight)? {
             Thing::Standing(Furnishing::Monitor | Furnishing::Keyboard | Furnishing::Mouse) => {
                 self.computer.shown_project(cx)
             }
-            Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => self.board.project_along(sight),
+            Thing::Standing(Furnishing::Pinboard) | Thing::Pinned(_) => self.board.board(cx).project(),
+            Thing::Standing(Furnishing::WallCalendar) => self.calendar.use_along(sight)?.project(),
             Thing::Standing(_) | Thing::LightSwitch | Thing::Window => None,
             Thing::WindingKey | Thing::TimerCard | Thing::Leaf(_) => None,
         }
@@ -419,9 +432,9 @@ impl OfficeView {
     fn click(&mut self, vcx: &mut ViewMut<'_>, sight: Ray, clicks: Clicks, cx: &mut App) {
         if clicks == Clicks::Two
             // The first click may have moved the viewer on: the place it hit counts.
-            && let Some(place) = self.free_click.take()
+            && std::mem::take(&mut self.free_click)
         {
-            self.to_open = self.board.new_task(place, None, cx);
+            self.to_open = self.board.new_task(None, cx);
             clockwork::play(Sound::Paper, cx);
             return;
         }
@@ -437,16 +450,16 @@ impl OfficeView {
         }
         self.clicked = self.room.thing_at(sight);
         if self.is_placing() {
-            self.free_click = None;
+            self.free_click = false;
             return self.click_placing(sight, cx);
         }
         let found = self.use_along(sight, cx);
         let is_free = !matches!(found, Some(Use::Board(_)));
-        self.free_click = if is_free { self.board.free_place(sight) } else { None };
+        self.free_click = is_free && self.board.is_free(sight);
         match found {
             Some(found) => self.perform(vcx, found, cx),
             // A click beside everything leads back, one on the free paper right before the eyes does not.
-            None if self.free_click.is_none() && self.room.thing_at(sight).is_none() => self.viewer.go(Stand::Overview),
+            None if !self.free_click && self.room.thing_at(sight).is_none() => self.viewer.go(Stand::Overview),
             None => {}
         }
     }
@@ -468,7 +481,7 @@ impl OfficeView {
             Use::PlaceThings => self.switch_placing(cx),
             Use::Drink => clockwork::drink(cx),
             Use::SipCoffee => clockwork::sip_coffee(cx),
-            Use::Today => self.board.show_today(),
+            Use::Today => self.calendar.show_today(),
             Use::Stroke(part) => {
                 /// As far (pixels) as a hand strokes with a click.
                 const STROKE: Vec2 = Vec2::new(-10.0, 22.0);
@@ -476,21 +489,47 @@ impl OfficeView {
             }
             Use::FetchBack => keeper(cx).fetch_back(cx),
             Use::Go(stand) => self.viewer.go(stand),
-            Use::Board(board_use) => self.use_board(vcx, board_use, cx),
+            Use::Calendar(calendar_use) => self.use_calendar(vcx, calendar_use, cx),
+            Use::Board(board_use) => self.use_board(board_use),
         }
     }
 
-    fn use_board(&mut self, vcx: &mut ViewMut<'_>, board_use: BoardUse, cx: &mut App) {
+    fn use_calendar(&mut self, vcx: &mut ViewMut<'_>, calendar_use: CalendarUse, cx: &mut App) {
+        match calendar_use {
+            CalendarUse::Choose(period) => match self.calendar.choose(period, self.board.hours(), cx) {
+                Some(board) => self.take_up(vcx, board, cx),
+                None => self.viewer.go(Stand::Near(Furnishing::WallCalendar)),
+            },
+            CalendarUse::PutOnDesk(board) => self.take_up(vcx, board, cx),
+            CalendarUse::NewProject => {
+                let (sheet, on_desk) = new_project(cx);
+                change_prefs(vcx, cx, |prefs| prefs.on_desk = on_desk);
+                self.to_open = Some(sheet);
+            }
+            CalendarUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
+            CalendarUse::ShowMore => self.calendar.show_more(),
+        }
+    }
+
+    /// Puts what belongs to `board` on the desk and goes to where all of it is seen.
+    fn take_up(&mut self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
+        self.put_on_desk(vcx, board, cx);
+        self.viewer.go(Stand::Overview);
+    }
+
+    /// Puts what belongs to `board` on the desk: its notes and tasks hang on the pinboard then.
+    pub(crate) fn put_on_desk(&self, vcx: &mut ViewMut<'_>, board: Board, cx: &mut App) {
+        change_prefs(vcx, cx, |prefs| prefs.on_desk = OnDesk::from(board));
+    }
+
+    fn turn_calendar(&mut self, paging: Paging, cx: &App) {
+        self.calendar.turn(paging);
+        clockwork::play(Sound::Paper, cx);
+    }
+
+    fn use_board(&mut self, board_use: BoardUse) {
         match board_use {
-            BoardUse::Show(page) => self.board.show(page),
-            BoardUse::Turn(paging) => self.board.turn(paging),
-            BoardUse::SwitchFreeDays => change_prefs(vcx, cx, |prefs| prefs.free_days = prefs.free_days.switched()),
-            BoardUse::SwitchDayOff(day) => change_prefs(vcx, cx, |prefs| prefs.hours.switch_day_off(day)),
             BoardUse::Open(to_open) => self.to_open = Some(to_open),
-            BoardUse::ShowProject(project) => self.board.show_project(project),
-            BoardUse::ShowFiles(project, None) => self.to_visit = Some(Visit::Project(project)),
-            BoardUse::ShowFiles(project, Some(file)) => self.to_visit = Some(Visit::File(project, file)),
-            BoardUse::NewProject => self.to_open = Some(self.board.new_project(cx)),
             BoardUse::LookFor(tag) => self.board.search_mut().switch_pin(tag),
         }
     }
@@ -566,9 +605,14 @@ impl OfficeView {
             return;
         }
         self.carried_from = None;
-        match self.board.let_go(vcx.host().path_case(), cx) {
+        let on_calendar = self.sight(at, area).and_then(|sight| self.calendar.place_along(sight));
+        let dropped = match on_calendar {
+            Some(place) => self.board.let_go_on(place, vcx.host().path_case(), cx),
+            None => self.board.let_go(cx),
+        };
+        match dropped {
             Some(Dropped::Open(to_open)) => self.to_open = Some(to_open),
-            Some(Dropped::WorkLine(moved)) => change_prefs(vcx, cx, |prefs| moved.apply(&mut prefs.hours)),
+            Some(Dropped::BecamePartOf(project)) => self.put_on_desk(vcx, Board::Project(project), cx),
             Some(Dropped::Done) | None => {}
         }
     }
@@ -578,10 +622,6 @@ impl OfficeView {
         let search = self.board.search_mut();
         if Key::of(&e.keystroke) == Some(Key::Backspace) {
             return search.erase();
-        }
-        // Without a search the digits change the calendar's sheet.
-        if search.text().is_empty() && Key::of(&e.keystroke).and_then(Key::digit).is_some() {
-            return false;
         }
         let typed = e.keystroke.key_char.as_deref().filter(|text| !text.contains(char::is_control));
         let taken = typed.is_some_and(|text| search.type_text(text));
@@ -600,13 +640,14 @@ impl OfficeView {
             (Key::Tab, false) => self.choose_neighbor(Paging::On, area, cx),
             (Key::Tab, true) => self.choose_neighbor(Paging::Back, area, cx),
             (Key::Insert, false) => {
-                self.to_open = self.board.new_task_here(cx);
+                self.to_open = self.board.new_task(None, cx);
                 clockwork::play(Sound::Paper, cx);
             }
             (Key::Enter, false) => {
                 let found = match &self.chosen {
                     None => return false,
-                    Some(Stop::Board(stop)) => self.board.use_of(stop).map(Use::Board),
+                    Some(Stop::Calendar(place)) => Some(Use::Calendar(*place)),
+                    Some(Stop::Board(pinned)) => self.board.use_of(pinned, cx).map(Use::Board),
                     Some(Stop::Thing(thing)) => self.use_of(thing, cx),
                 };
                 if let Some(found) = found {
@@ -619,8 +660,8 @@ impl OfficeView {
                 self.viewer.go(stand);
             }
             (Key::Delete, false) => {
-                let Some(Stop::Board(stop)) = &self.chosen else { return false };
-                let Some(sheet) = stop.sheet(&self.board) else { return false };
+                let sheet = self.chosen.as_ref().and_then(|chosen| chosen.sheet(&self.board, cx));
+                let Some(sheet) = sheet else { return false };
                 self.choose_beside(cx);
                 keeper(cx).throw_away(sheet, ChangeId::new(), cx);
                 clockwork::play(Sound::Crumple, cx);
@@ -629,8 +670,8 @@ impl OfficeView {
                 let Some(turn) = Turn::of(key) else { return false };
                 match self.chosen.clone() {
                     None => return false,
-                    Some(Stop::Board(stop)) => return self.board.nudge(&stop, turn, cx),
-                    Some(Stop::Thing(_)) => return false,
+                    Some(Stop::Board(pinned)) => return self.board.nudge(&pinned, turn, self.calendar.day(), cx),
+                    Some(Stop::Calendar(_) | Stop::Thing(_)) => return false,
                 }
             }
             _ => return false,
@@ -641,24 +682,19 @@ impl OfficeView {
     /// A key without Ctrl or Alt; returns whether it does something.
     fn plain_key(&mut self, vcx: &mut ViewMut<'_>, e: &KeyDownEvent, cx: &mut App) -> bool {
         let Some(key) = Key::of(&e.keystroke) else { return false };
-        if let Some(sheet) = key.digit().and_then(|digit| CalendarSheet::ALL.get(usize::from(digit).checked_sub(1)?)) {
-            self.board.show_sheet(*sheet);
-            clockwork::play(Sound::Paper, cx);
-            return true;
-        }
         if let Some(turn) = Turn::of(key) {
             self.viewer.turn(turn);
             return true;
         }
         match key {
-            // A project's board has no pages.
-            Key::PageUp | Key::PageDown if self.board.shown_project().is_some() => {}
-            Key::PageUp => self.perform(vcx, Use::Board(BoardUse::Turn(Paging::Back)), cx),
-            Key::PageDown => self.perform(vcx, Use::Board(BoardUse::Turn(Paging::On)), cx),
+            Key::PageUp => self.turn_calendar(Paging::Back, cx),
+            Key::PageDown => self.turn_calendar(Paging::On, cx),
             Key::Home => self.perform(vcx, Use::Today, cx),
             Key::Enter => {
-                let Some(found) = self.board.first_found(cx) else { return false };
-                self.perform(vcx, Use::Board(found), cx);
+                let Some(Found { board, sheet }) = self.board.first_found(cx) else { return false };
+                self.put_on_desk(vcx, board, cx);
+                self.to_open = sheet;
+                clockwork::play(Sound::Paper, cx);
             }
             Key::Escape => {
                 if self.chosen.take().is_some() || self.desk.cancel() {

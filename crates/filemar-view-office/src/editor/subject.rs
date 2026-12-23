@@ -2,7 +2,6 @@
 //! due date, which are read and changed here the same way.
 
 use crate::board::Pinned;
-use crate::board::ProjectSheet;
 use crate::model::{Notes, Office, Project, ProjectId, Sheet, Status, Task, TaskId, Title, WorkingHours};
 use crate::wording::unnamed_project;
 use filemar_core::tags::{ItemTags, TagChange};
@@ -90,11 +89,11 @@ impl Subject {
         }
     }
 
-    /// What on the board its sheet is.
+    /// What on the board stands for it.
     pub(super) fn pinned(self) -> Pinned {
         match self {
             Subject::Task(id) => Pinned::Task(id),
-            Subject::Project(_) => Pinned::Project(ProjectSheet::About),
+            Subject::Project(_) => Pinned::Plate,
         }
     }
 

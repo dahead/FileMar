@@ -6,7 +6,6 @@ use crate::model::{ChangedFiles, Places};
 use filemar_fs::control::Control;
 use filemar_fs::day::Day;
 use filemar_fs::listing::{DirReader, ItemMeta, stat_std};
-use filemar_fs::path::LocalPath;
 use filemar_fs::search::{SearchOptions, walk};
 use filemar_view::view_host::ViewHost;
 use gpui::{App, Global};
@@ -31,7 +30,7 @@ struct Counted {
 
 impl Global for Counted {}
 
-/// The number of files last changed on each day, as far as it is known.
+/// The number of files of each project last changed on each day, as far as it is known.
 pub(crate) fn changed_files(cx: &App) -> Rc<ChangedFiles> {
     cx.try_global::<Counted>().map(|counted| counted.files.clone()).unwrap_or_default()
 }
@@ -76,23 +75,22 @@ pub(crate) fn look_again(host: &'static dyn ViewHost, cx: &mut App) {
 fn count(places: &Places, reader: &dyn DirReader) -> ChangedFiles {
     let options = SearchOptions { include_hidden: true, ..SearchOptions::default() };
     let mut files = ChangedFiles::default();
-    let mut take = |meta: &ItemMeta| {
+    let mut take = |project, meta: &ItemMeta| {
         if !meta.kind.is_folder()
             && let Some(day) = meta.modified.and_then(Day::of_time)
         {
-            files.count(day);
+            files.count(project, day);
         }
     };
-    for place in places.iter() {
-        let place: &LocalPath = place;
+    for &(project, ref place) in places.iter() {
         match stat_std(place.as_path()) {
             Some(meta) if meta.kind.is_folder() => {
                 walk(place, reader, &options, Control::never(), &mut |_, _, meta| {
-                    take(meta);
+                    take(project, meta);
                     true
                 });
             }
-            Some(meta) => take(&meta),
+            Some(meta) => take(project, &meta),
             None => {}
         }
     }

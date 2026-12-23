@@ -7,10 +7,11 @@ mod models;
 mod screen;
 mod sky;
 
-use crate::board::{Hung, Pinned};
+use crate::board::Pinned;
 use crate::computer::Power;
-use crate::desk::{DeskLook, LeafId, from_home};
+use crate::desk::{DeskLook, LeafId};
 use crate::model::{Daylight, Furnishing};
+use crate::papers::Papers;
 use crate::viewer::Stand;
 use gpui::space::glam::Vec3;
 use gpui::space::{Body, Object, Ray, Sheet, Space, Vertex};
@@ -21,10 +22,9 @@ use std::sync::Arc;
 
 /// Where the left wall with the window stands.
 pub(crate) const LEFT_WALL: f32 = -2.5;
-/// The pinboard's cork inside its frame, and the height of its middle.
-pub(crate) const BOARD_WIDTH: f32 = 2.42;
+/// The pinboard's cork inside its frame.
+pub(crate) const BOARD_WIDTH: f32 = 1.839;
 pub(crate) const BOARD_HEIGHT: f32 = 1.1;
-pub(crate) const BOARD_MIDDLE: f32 = 1.48;
 
 /// A lamp.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +130,7 @@ impl Thing {
     }
 }
 
-/// The room as it looks in one light, without its furnishings and what hangs on the board.
+/// The room as it looks in one light, without its furnishings and papers.
 struct Scene {
     daylight: Daylight,
     lamps: Lamps,
@@ -140,8 +140,8 @@ struct Scene {
 
 /// The room with all that is in it.
 struct Furnished {
-    /// The revision of what hangs on the board.
-    hung: u64,
+    /// The revisions of the papers in it.
+    papers: Vec<u64>,
     power: Power,
     desk: DeskLook,
     space: Arc<Space>,
@@ -167,12 +167,12 @@ impl Room {
         }
     }
 
-    /// The room in `daylight` with what hangs on the board, the computer, whose screen shows `screen`, and what goes by
+    /// The room in `daylight` with the `papers` in it, the computer, whose screen shows `screen`, and what goes by
     /// the clock on the `desk`.
     pub(crate) fn space(
         &mut self,
         daylight: Daylight,
-        hung: &Hung,
+        papers: &[&Papers],
         power: Power,
         screen: Sheet,
         desk: DeskLook,
@@ -181,8 +181,9 @@ impl Room {
         if self.scene.as_ref().is_none_or(|scene| (scene.daylight, scene.lamps) != (daylight, lamps)) {
             self.light(daylight, lamps);
         }
+        let revisions: Vec<u64> = papers.iter().map(|papers| papers.revision).collect();
         let is_same = |furnished: &&Furnished| {
-            (furnished.hung, furnished.power) == (hung.revision, power) && furnished.desk == desk
+            furnished.papers == revisions && furnished.power == power && furnished.desk == desk
         };
         if let Some(furnished) = self.furnished.as_ref().filter(is_same) {
             return furnished.space.clone();
@@ -192,16 +193,12 @@ impl Room {
         let screen =
             (screen::object(screen, desk.placement(Furnishing::Monitor)), Thing::Standing(Furnishing::Monitor));
         let furnishings = furnishings.into_iter().chain([screen]).map(|(object, thing)| (object, Some(thing)));
-        let way = desk.placement(Furnishing::Pinboard) * from_home(Furnishing::Pinboard);
-        let pinned = hung.parts.iter().map(|(object, pinned)| {
-            // The user holds what they write on before their eyes.
-            let object = if *pinned == Pinned::Editor { object.clone() } else { object.moved(way) };
-            (object, Some(Thing::Pinned(pinned.clone())))
-        });
-        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(furnishings).chain(pinned).unzip();
+        let lying = papers.iter().flat_map(|papers| papers.parts.iter().cloned());
+        let lying = lying.map(|(object, thing)| (object, Some(thing)));
+        let (objects, things): (Vec<Object>, Vec<Option<Thing>>) = room.chain(furnishings).chain(lying).unzip();
         let lighting = light::lighting(daylight, lamps, desk.placement(Furnishing::DeskLamp));
         let space = Arc::new(Space::new(objects, lighting));
-        self.furnished = Some(Furnished { hung: hung.revision, power, desk, space: space.clone(), things });
+        self.furnished = Some(Furnished { papers: revisions, power, desk, space: space.clone(), things });
         space
     }
 

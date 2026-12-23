@@ -1,17 +1,20 @@
 //! The office's domain, UI-free. The [`Office`] holds the [`Project`]s, the [`Task`]s (sheets of paper, in a project
-//! or not) and the [`StickyNote`]s. A task hangs loose on the cork, on a day of the calendar or only on its project's
-//! board ([`Schedule`]), on a day with a time, a [`Reminder`] and a [`Recurrence`] if wanted. A project has [`ProjectFile`]s and a [`TimeSheet`].
-//! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows the tasks on
-//! a [`Page`] of one of its [`CalendarSheet`]s, and a [`Search`] finds them. [`Daylight`] is what the time of day looks like outside.
+//! or not) and the [`StickyNote`]s. A task is planned for a day or not ([`Schedule`]), on a day with a time, a
+//! [`Reminder`] and a [`Recurrence`] if wanted. What the user works on is [`OnDesk`], and its notes and tasks hang on the
+//! [`Board`]. A project has [`ProjectFile`]s and a [`TimeSheet`].
+//! [`WorkingHours`] say which days and times are for work, with the public [`Holiday`]s. The calendar shows a
+//! [`Spread`] of three months, on which the user chooses a [`Period`], and lists what the projects have then
+//! ([`AgendaEntry`]). A [`Search`] finds projects, tasks and notes. [`Daylight`] is what the time of day looks like outside.
 //! The [`Pomodoro`] timer measures the time worked, and a [`Call`] is what
 //! the clock radio calls the user for. A [`WaterGlass`] reminds of drinking, a [`CoffeeCup`] steams, and
-//! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by day.
+//! what was thrown away lies in the [`WasteBasket`]. [`ChangedFiles`] are counted by project and day.
 //! The [`Furnishing`]s are the things in the room, whose places are their [`Arrangement`].
 //! A [`Survey`] of the user's folders leads to [`Suggestion`]s of projects and files.
 //!
 //! The office is kept in `projects.json`, which several filemar processes may write ([`Office::joined`]). [`History`]
 //! takes changes back, and [`Office::follow`] keeps the projects' files where filemar moves them.
 
+mod agenda;
 mod basket;
 mod calendar;
 mod call;
@@ -25,6 +28,7 @@ mod holiday;
 mod join;
 mod note;
 mod office;
+mod on_desk;
 mod pomodoro;
 mod project;
 mod project_file;
@@ -45,8 +49,9 @@ mod water;
 mod words;
 mod working_hours;
 
+pub use agenda::AgendaEntry;
 pub use basket::WasteBasket;
-pub use calendar::{CalendarSheet, FreeDays, Page, Paging, Step};
+pub use calendar::{Paging, Period, Spread};
 pub use call::Call;
 pub use changes::{ChangedFiles, Places};
 pub use clock::{ClockTime, NoClockTime, SlotError, TimeSlot};
@@ -57,6 +62,7 @@ pub use history::{ChangeId, Course, History, Renaming, Stepped};
 pub use holiday::{Holiday, HolidayRegion};
 pub use note::{Note, Notes};
 pub use office::{Discarded, Due, MergeError, NoSuchProject, Office, Sheet};
+pub use on_desk::OnDesk;
 pub use pomodoro::{Pomodoro, Purpose, Rhythm, Rounds, Stretch, TimerLength, Worked};
 pub use project::{Project, ProjectId};
 pub use project_file::{Presence, ProjectFile, ProjectFiles};

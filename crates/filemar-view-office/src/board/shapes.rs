@@ -1,7 +1,7 @@
 //! The shapes of what hangs on the board, and where it hangs: places on the cork are in meters from its upper left
-//! corner, x to the right and y down.
+//! corner, x to the right and y down. In space the board is around the origin, with the wall at z = 0.
 
-use crate::room::{BOARD_HEIGHT, BOARD_MIDDLE, BOARD_WIDTH};
+use crate::room::{BOARD_HEIGHT, BOARD_WIDTH};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::Rgba;
 use gpui::space::glam::{Affine3A, Quat, Vec3};
@@ -12,16 +12,16 @@ use std::sync::LazyLock;
 /// How far (meters) from the wall the cork's surface is.
 pub(super) const CORK: f32 = 0.022;
 
-/// The place in the room of `at` on the board, `height` in front of the wall.
-pub(super) fn in_room(at: V2, height: f32) -> Vec3 {
-    Vec3::new(at.x - BOARD_WIDTH / 2.0, BOARD_MIDDLE + BOARD_HEIGHT / 2.0 - at.y, height)
+/// The place in space of `at` on the board, `height` in front of the wall.
+pub(super) fn in_space(at: V2, height: f32) -> Vec3 {
+    Vec3::new(at.x - BOARD_WIDTH / 2.0, BOARD_HEIGHT / 2.0 - at.y, height)
 }
 
 /// The place on the board that `ray` meets `height` in front of the wall, also beside the board.
 pub(super) fn on_board(ray: Ray, height: f32) -> Option<V2> {
     let far = (height - ray.origin.z) / ray.direction.z;
     let place = ray.origin + ray.direction * far;
-    let at = v2(place.x + BOARD_WIDTH / 2.0, BOARD_MIDDLE + BOARD_HEIGHT / 2.0 - place.y);
+    let at = v2(place.x + BOARD_WIDTH / 2.0, BOARD_HEIGHT / 2.0 - place.y);
     (far > 0.0 && far.is_finite()).then_some(at)
 }
 
@@ -156,11 +156,14 @@ static SHAPES: LazyLock<Shapes> = LazyLock::new(|| {
 
 fn paper_material(sheet: Sheet) -> Material {
     /// How much light paper gives back: less than all, so that the sun on it does not outshine what is written.
-    const WHITENESS: f32 = 0.62;
+    const WHITENESS: f32 = 0.6;
+    /// The paper gives off a little light of its own, so that it is white in the shade too.
+    const GLOW: f32 = 0.09;
     Material {
         picture: Some(Picture::Sheet(sheet)),
         roughness: 0.93,
         sides: Sides::Both,
+        glow: LinearRgb::WHITE.times(GLOW),
         ..Material::matte(LinearRgb::WHITE.times(WHITENESS))
     }
 }
@@ -178,21 +181,27 @@ pub(super) fn paper(sheet: Sheet, area: Rect, height: f32, tilt: f32, lie: Lie) 
         placement: Affine3A::from_scale_rotation_translation(
             Vec3::new(size.x, size.y, 1.0),
             Quat::from_rotation_z(tilt),
-            in_room(area.center(), height),
+            in_space(area.center(), height),
         ),
+    }
+}
+
+/// A paper of `size` with `sheet` on it, its middle at `placement`.
+pub(crate) fn placed_paper(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
+    Object {
+        mesh: SHAPES.flat.clone(),
+        material: paper_material(sheet),
+        placement: placement * Affine3A::from_scale(Vec3::new(size.x, size.y, 1.0)),
     }
 }
 
 /// The paper with `sheet` on it that is seen from nearby, such as the one the viewer holds before their eyes.
 pub(crate) fn held_paper(sheet: Sheet, size: V2, placement: Affine3A) -> Object {
-    /// The paper gives off a little light of its own, so that it can be read at night too.
+    /// So that it can be read at night too.
     const GLOW: f32 = 0.4;
-    let material = Material { glow: LinearRgb::WHITE.times(GLOW), ..paper_material(sheet) };
-    Object {
-        mesh: SHAPES.flat.clone(),
-        material,
-        placement: placement * Affine3A::from_scale(Vec3::new(size.x, size.y, 1.0)),
-    }
+    let mut paper = placed_paper(sheet, size, placement);
+    paper.material.glow = LinearRgb::WHITE.times(GLOW);
+    paper
 }
 
 /// A pin of `color` stuck in at `at`, `height` in front of the wall.
@@ -206,7 +215,7 @@ pub(super) fn pin(at: V2, height: f32, color: Rgba, scale: f32) -> Object {
     Object {
         mesh: SHAPES.pin.clone(),
         material,
-        placement: Affine3A::from_scale_rotation_translation(Vec3::splat(scale), turn, in_room(at, height)),
+        placement: Affine3A::from_scale_rotation_translation(Vec3::splat(scale), turn, in_space(at, height)),
     }
 }
 

@@ -23,8 +23,8 @@ impl Base {
             Base::Table => [(-2.0, 1.56), (0.03, 0.92)],
             // Between the legs of the desk.
             Base::Floor => [(-1.88, 1.44), (0.13, 1.0)],
-            // Between window and light switch, desk and ceiling, for the middle of the pinboard.
-            Base::Wall => [(-1.1, 0.42), (0.65, 1.3)],
+            // Between window and light switch, desk and ceiling.
+            Base::Wall => [(-2.39, 1.71), (0.02, 1.93)],
         }
     }
 }
@@ -164,12 +164,14 @@ pub enum Furnishing {
     Tower,
     /// The waste basket.
     Basket,
+    /// The calendar on the wall.
+    WallCalendar,
     /// The pinboard with all that hangs on it.
     Pinboard,
 }
 
 impl Furnishing {
-    pub const ALL: [Furnishing; 16] = [
+    pub const ALL: [Furnishing; 17] = [
         Furnishing::Monitor,
         Furnishing::Keyboard,
         Furnishing::Mouse,
@@ -185,6 +187,7 @@ impl Furnishing {
         Furnishing::TapeMeasure,
         Furnishing::Tower,
         Furnishing::Basket,
+        Furnishing::WallCalendar,
         Furnishing::Pinboard,
     ];
 
@@ -196,7 +199,7 @@ impl Furnishing {
                 Base::Table
             }
             Furnishing::Tower | Furnishing::Basket => Base::Floor,
-            Furnishing::Pinboard => Base::Wall,
+            Furnishing::WallCalendar | Furnishing::Pinboard => Base::Wall,
         }
     }
 
@@ -214,19 +217,20 @@ impl Furnishing {
             Furnishing::Monitor => Place::new(-1.5145, 0.418),
             Furnishing::Keyboard => Place::new(-1.36, 0.74),
             Furnishing::Mouse => Place::new(-1.0215, 0.76),
-            Furnishing::Timer => Place::new(0.36, 0.32),
-            Furnishing::Radio => Place::new(0.7, 0.28),
-            Furnishing::StickyPad => Place::new(0.62, 0.5),
-            Furnishing::TearCalendar => Place::new(1.0, 0.27),
-            Furnishing::DeskLamp => Place::new(1.33, 0.24),
+            Furnishing::Timer => Place::new(0.4, 0.2),
+            Furnishing::Radio => Place::new(0.72, 0.18),
+            Furnishing::StickyPad => Place::new(-0.6, 0.66),
+            Furnishing::TearCalendar => Place::new(1.03, 0.17),
+            Furnishing::DeskLamp => Place::new(1.36, 0.2),
             Furnishing::Plant => Place::new(-0.86, 0.24),
-            Furnishing::Cup => Place::new(-0.13, 0.4),
-            Furnishing::Water => Place::new(-0.32, 0.36),
-            Furnishing::Glasses => Place::new(0.13, 0.52),
-            Furnishing::TapeMeasure => Place::new(-0.62, 0.62),
+            Furnishing::Cup => Place::new(-0.42, 0.27),
+            Furnishing::Water => Place::new(-0.2, 0.24),
+            Furnishing::Glasses => Place::new(-0.72, 0.84),
+            Furnishing::TapeMeasure => Place::new(-0.75, 0.5),
             Furnishing::Tower => Place::new(-1.48, 0.5),
             Furnishing::Basket => Place::new(0.98, 0.5),
-            Furnishing::Pinboard => Place::new(0.0, 1.17),
+            Furnishing::WallCalendar => Place::new(-0.9, 1.15),
+            Furnishing::Pinboard => Place::new(0.44, 1.17),
         }
     }
 
@@ -263,29 +267,38 @@ impl Furnishing {
                 const { &[Footing::new(-0.02, -0.12, 0.13), Footing::new(0.0, 0.0, 0.13), Footing::new(0.02, 0.12, 0.13)] }
             }
             Furnishing::Basket => const { &round(0.155) },
-            Furnishing::Pinboard => &[],
+            Furnishing::WallCalendar => {
+                const { &[Footing::new(0.0, -0.3, 0.3), Footing::new(0.0, 0.0, 0.3), Footing::new(0.0, 0.3, 0.3)] }
+            }
+            Furnishing::Pinboard => {
+                const { &[Footing::new(-0.36, 0.0, 0.62), Footing::new(0.0, 0.0, 0.62), Footing::new(0.36, 0.0, 0.62)] }
+            }
         }
     }
 
-    /// How far from the edges of its base its middle stays.
-    fn margin(self) -> f32 {
+    /// How far from the edges of its base its middle stays, across and along.
+    fn margins(self) -> (f32, f32) {
         /// The screen reaches further back than its foot.
         const SCREEN: f32 = 0.2;
         match self {
-            Furnishing::Monitor => SCREEN,
-            _ => self.footings().iter().map(|part| part.x.hypot(part.z) + part.radius).fold(0.0, f32::max),
+            Furnishing::Monitor => (SCREEN, SCREEN),
+            Furnishing::WallCalendar => (0.3, 0.6),
+            Furnishing::Pinboard => (0.98, 0.63),
+            _ => {
+                let around = self.footings().iter().map(|part| part.x.hypot(part.z) + part.radius).fold(0.0, f32::max);
+                (around, around)
+            }
         }
     }
 
     /// The place on its base nearest to `place`.
     fn on_base(self, place: Place) -> Place {
-        let margin = self.margin();
         // A value that is no number passes `clamp`, but is no place.
-        let within = |value: f32, (low, high): (f32, f32), home: f32| {
+        let within = |value: f32, (low, high): (f32, f32), margin: f32, home: f32| {
             if value.is_nan() { home } else { value.clamp(low + margin, high - margin) }
         };
-        let ([across, near], home) = (self.base().reach(), self.home());
-        Place { x: within(place.x, across, home.x), z: within(place.z, near, home.z), ..place }
+        let ([across, near], (aside, along), home) = (self.base().reach(), self.margins(), self.home());
+        Place { x: within(place.x, across, aside, home.x), z: within(place.z, near, along, home.z), ..place }
     }
 }
 
@@ -345,6 +358,10 @@ impl Serialize for Arrangement {
 impl<'de> Deserialize<'de> for Arrangement {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Arrangement, D::Error> {
         let stored = BTreeMap::<Furnishing, Place>::deserialize(deserializer)?;
-        Ok(stored.into_iter().fold(Arrangement::default(), |places, (thing, place)| places.held(thing, place)))
+        Ok(stored.into_iter().fold(Arrangement::default(), |places, (thing, place)| match thing.base() {
+            Base::Table | Base::Floor => places.held(thing, place),
+            // Hung when there was no calendar beside it, the pinboard may be in its way.
+            Base::Wall => places.put(thing, place),
+        }))
     }
 }

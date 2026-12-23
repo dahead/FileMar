@@ -169,8 +169,7 @@ impl StoredTime {
     }
 }
 
-/// A task; one with a `day` is planned, one without hangs loose at `spot` or, without that, only on its project's
-/// board.
+/// A task; one with a `day` is planned.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct StoredTask {
@@ -183,8 +182,6 @@ struct StoredTask {
     status: Status,
     #[serde(skip_serializing_if = "Option::is_none")]
     due: Option<Day>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    spot: Option<Spot>,
     #[serde(skip_serializing_if = "Option::is_none")]
     day: Option<Day>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -206,7 +203,6 @@ impl StoredTask {
             tags: task.tags.stored().unwrap_or_default(),
             status: task.status,
             due: task.due,
-            spot: task.schedule.spot(),
             day: task.schedule.day(),
             slot: appointment.and_then(|a| a.slot),
             reminder: appointment.and_then(|a| a.reminder),
@@ -223,7 +219,7 @@ impl StoredTask {
                 appointment.recurrence = self.recurrence;
                 Schedule::Planned(appointment)
             }
-            None => self.spot.map_or(Schedule::OnProject, Schedule::Loose),
+            None => Schedule::Undated,
         };
         Some(Task {
             id: self.id?,
@@ -238,7 +234,7 @@ impl StoredTask {
     }
 }
 
-/// A sticky note, on the board of `project` or, without one, on the calendar's.
+/// A sticky note, on the board of `project` or, without one, the general one.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct StoredStickyNote {
@@ -266,7 +262,7 @@ impl StoredStickyNote {
             id: self.id?,
             text: Note::parse(&self.text)?,
             color: self.color,
-            board: self.project.map_or(Board::Calendar, Board::Project),
+            board: self.project.map_or(Board::General, Board::Project),
             spot: self.spot,
         })
     }

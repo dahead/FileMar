@@ -11,14 +11,14 @@ use filemar_i18n::t;
 use filemar_ui_base::color::hex_alpha;
 use filemar_ui_base::geom::{V2, v2};
 use gpui::{
-    AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _,
-    Subscription, Window, div, px,
+    AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    Styled as _, Subscription, Window, div, px,
 };
 use gpui_text_input::{InputEvent, TextInput};
 
 /// The size it is laid out in, in pixels.
 pub(super) const SIZE: V2 = v2(300.0, 300.0);
-const ROWS: usize = 9;
+const ROWS: usize = 8;
 
 pub(super) struct StickyEditor {
     /// The note on the board; `None` while nothing is written on it.
@@ -42,7 +42,7 @@ impl StickyEditor {
     /// The note `id` of the board.
     pub(super) fn of(id: StickyNoteId, window: &mut Window, cx: &mut Context<Self>) -> StickyEditor {
         let note = keeper(cx).office(cx).sticky_notes().find(|note| note.id() == id);
-        let board = note.map_or(Board::Calendar, |note| note.board());
+        let board = note.map_or(Board::General, |note| note.board());
         let (color, text) = note.map_or_else(Default::default, |note| (note.color, note.text.to_string()));
         StickyEditor::new(Some(id), board, None, color, text, window, cx)
     }
@@ -152,9 +152,9 @@ impl Render for StickyEditor {
                     .min_h_0()
                     .px(px(16.0))
                     .py(px(8.0))
-                    .font_family("Caveat")
-                    .text_size(px(22.0))
-                    .line_height(px(24.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(19.0))
+                    .line_height(px(26.0))
                     .child(self.text.clone()),
             )
             .child(div().flex_none().flex().gap(px(4.0)).p(px(8.0)).children(papers))

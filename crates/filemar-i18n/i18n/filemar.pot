@@ -2796,9 +2796,6 @@ msgstr ""
 msgid "office.break_over"
 msgstr ""
 
-msgid "office.day_projects"
-msgstr ""
-
 msgid "office.drink_half_hour"
 msgstr ""
 
@@ -2814,7 +2811,7 @@ msgstr ""
 msgid "office.drinking"
 msgstr ""
 
-msgid "office.due"
+msgid "office.due_on"
 msgstr ""
 
 msgid "office.file_missing"
@@ -2827,9 +2824,6 @@ msgid "office.files_changed"
 msgid_plural "office.files_changed"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "office.fold_free_days"
-msgstr ""
 
 msgid "office.free"
 msgstr ""
@@ -2906,6 +2900,9 @@ msgstr ""
 msgid "office.is_back"
 msgstr ""
 
+msgid "office.is_due"
+msgstr ""
+
 msgid "office.kin_name"
 msgstr ""
 
@@ -2933,8 +2930,8 @@ msgstr ""
 msgid "office.monday"
 msgstr ""
 
-msgid "office.more_tasks"
-msgid_plural "office.more_tasks"
+msgid "office.more_projects"
+msgid_plural "office.more_projects"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2947,13 +2944,10 @@ msgstr ""
 msgid "office.no_day"
 msgstr ""
 
-msgid "office.no_files"
-msgstr ""
-
 msgid "office.no_project"
 msgstr ""
 
-msgid "office.no_projects"
+msgid "office.no_project_then"
 msgstr ""
 
 msgid "office.no_reminder"
@@ -2971,7 +2965,7 @@ msgstr ""
 msgid "office.note_hint"
 msgstr ""
 
-msgid "office.nothing_due"
+msgid "office.nothing_found"
 msgstr ""
 
 msgid "office.open_project"
@@ -3196,37 +3190,13 @@ msgstr ""
 msgid "office.searching"
 msgstr ""
 
-msgid "office.several_due"
-msgstr ""
-
-msgid "office.sheet_day"
-msgstr ""
-
-msgid "office.sheet_months"
-msgstr ""
-
-msgid "office.sheet_weeks"
-msgstr ""
-
-msgid "office.sheet_year"
-msgstr ""
-
 msgid "office.short_day_pattern"
-msgstr ""
-
-msgid "office.show_free_days"
-msgstr ""
-
-msgid "office.show_free_days_help"
 msgstr ""
 
 msgid "office.sounds"
 msgstr ""
 
 msgid "office.sounds_help"
-msgstr ""
-
-msgid "office.status"
 msgstr ""
 
 msgid "office.status_done"
@@ -3332,10 +3302,13 @@ msgstr ""
 msgid "office.title_hint"
 msgstr ""
 
+msgid "office.today"
+msgstr ""
+
 msgid "office.tuesday"
 msgstr ""
 
-msgid "office.unfold_free_days"
+msgid "office.undated"
 msgstr ""
 
 msgid "office.untitled"
@@ -3347,9 +3320,6 @@ msgstr ""
 msgid "office.week_number"
 msgstr ""
 
-msgid "office.week_short"
-msgstr ""
-
 msgid "office.week_start"
 msgstr ""
 
@@ -3359,16 +3329,10 @@ msgstr ""
 msgid "office.without_project"
 msgstr ""
 
-msgid "office.without_time"
-msgstr ""
-
 msgid "office.work_days_help"
 msgstr ""
 
 msgid "office.work_over"
-msgstr ""
-
-msgid "office.working_time"
 msgstr ""
 
 msgid "office.works"

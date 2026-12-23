@@ -5,7 +5,6 @@
 use super::Writing;
 use super::parts::{Choice, MonthPicker, PAPER, PickDay, Symbol, button, text_button};
 use super::subject::{Subject, Written};
-use crate::board::loose_spot;
 use crate::board::paper::{INK, RED, SOFT_INK, card_paper, frame_color};
 use crate::clockwork;
 use crate::dates::short_day;
@@ -500,13 +499,10 @@ impl SheetEditor {
     fn set_day(&mut self, day: Option<Day>, cx: &mut Context<Self>) {
         let Some(id) = self.subject.task() else { return };
         self.edit_office(cx, |office| {
-            let spot = loose_spot(office);
             if let Some(task) = office.task_mut(id) {
                 task.schedule = match day {
                     Some(day) => task.schedule.moved_to(day),
-                    // One of a project hangs on its board anyway.
-                    None if task.project().is_some() => Schedule::OnProject,
-                    None => Schedule::Loose(spot),
+                    None => Schedule::Undated,
                 };
             }
         });

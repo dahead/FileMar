@@ -1,19 +1,16 @@
-//! `Schedule`: where a task hangs, loose on the cork, on a day or only on its project's board; `Appointment`: that day with all that needs one.
+//! `Schedule`: whether a task is planned for a day; `Appointment`: that day with all that needs one.
 
 use super::clock::{ClockTime, TimeSlot};
 use super::recurrence::Recurrence;
 use super::reminder::Reminder;
-use super::spot::Spot;
 use super::working_hours::WorkingHours;
 use filemar_fs::day::Day;
 use filemar_fs::time::Timestamp;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Schedule {
-    /// Without a day, loose on the cork beside the calendar.
-    Loose(Spot),
-    /// Without a day, only on the board of its project. A task without a project never has this.
-    OnProject,
+    /// Without a day.
+    Undated,
     /// On a day of the calendar.
     Planned(Appointment),
 }
@@ -21,25 +18,8 @@ pub enum Schedule {
 impl Schedule {
     pub fn appointment(self) -> Option<Appointment> {
         match self {
-            Schedule::Loose(_) | Schedule::OnProject => None,
+            Schedule::Undated => None,
             Schedule::Planned(appointment) => Some(appointment),
-        }
-    }
-
-    /// Where the task hangs loose on the cork.
-    pub fn spot(self) -> Option<Spot> {
-        match self {
-            Schedule::Loose(spot) => Some(spot),
-            Schedule::OnProject | Schedule::Planned(_) => None,
-        }
-    }
-
-    /// The schedule of a task that left its project: one that hung only there comes loose on the cork.
-    #[must_use]
-    pub(super) fn without_project(self) -> Schedule {
-        match self {
-            Schedule::OnProject => Schedule::Loose(Spot::BESIDE_CALENDAR),
-            Schedule::Loose(_) | Schedule::Planned(_) => self,
         }
     }
 
@@ -52,7 +32,7 @@ impl Schedule {
     #[must_use]
     pub fn moved_to(self, day: Day) -> Schedule {
         Schedule::Planned(match self {
-            Schedule::Loose(_) | Schedule::OnProject => Appointment::new(day),
+            Schedule::Undated => Appointment::new(day),
             Schedule::Planned(appointment) => appointment.moved_to(day),
         })
     }

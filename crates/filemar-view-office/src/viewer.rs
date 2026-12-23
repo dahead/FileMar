@@ -54,7 +54,7 @@ impl Turn {
 /// A place in the room with something to look at.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Stand {
-    /// In front of the desk, with the whole pinboard in view.
+    /// In front of the desk, with calendar and pinboard in view.
     #[default]
     Overview,
     /// Close to the pinboard.
@@ -80,14 +80,18 @@ impl Stand {
         match (self, turn) {
             (Near(Furnishing::Monitor), Turn::Left) => Some(Window),
             (Near(Furnishing::Monitor), Turn::Right | Turn::Up) => Some(Overview),
+            (Near(Furnishing::WallCalendar), Turn::Left) => Some(Window),
+            (Near(Furnishing::WallCalendar), Turn::Right) => Some(Pinboard),
             (Near(thing), _) if thing.base() == Base::Floor => (turn != Turn::Down).then_some(UnderDesk),
             (Near(_), Turn::Up | Turn::Left | Turn::Right) => Some(Overview),
             (Near(_), Turn::Down) => Some(Desk),
-            (Overview | Desk | UnderDesk, Turn::Left) => Some(Window),
-            (Overview | Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
+            (Overview | Pinboard, Turn::Left) => Some(Near(Furnishing::WallCalendar)),
+            (Overview, Turn::Right) => Some(Pinboard),
+            (Desk | UnderDesk, Turn::Left) => Some(Window),
+            (Pinboard | Desk | UnderDesk, Turn::Right) => Some(Door),
             // The glasses are taken off.
             (Reading, Turn::Left | Turn::Right | Turn::Up | Turn::Down) => Some(Pinboard),
-            (Pinboard, Turn::Left | Turn::Up) | (Desk, Turn::Up) => Some(Overview),
+            (Pinboard, Turn::Up) | (Desk, Turn::Up) => Some(Overview),
             (Window, Turn::Right) | (Door, Turn::Left) => Some(Overview),
             (Overview | Pinboard | Window | Door, Turn::Down) | (UnderDesk, Turn::Up) => Some(Desk),
             (Desk, Turn::Down) => Some(UnderDesk),
@@ -105,20 +109,20 @@ impl Stand {
         let board = Vec3::from(placement(Furnishing::Pinboard, arrangement).translation).with_z(0.0);
         match self {
             Stand::Overview => {
-                const WIDTH: f32 = 3.74;
-                const MIDDLE: f32 = -0.47;
-                let away = (WIDTH / across).max(1.7 / seen).clamp(1.9, 4.2);
-                let x = MIDDLE + ((WIDTH - away * across) / 2.0).max(0.0) * head.x;
-                pose([x + head.x * 0.1, 1.38 - head.y * 0.05, away], [x + head.x * 0.03, 1.26, 0.0])
+                /// How much higher than what they look at the eyes are, and how much lower they look.
+                const OVER: f32 = 0.22;
+                const BELOW: f32 = 0.06;
+                let view = View { middle: Vec3::new(-0.3, 1.3, 0.0), size: v2(3.95, 1.75), least: 1.7 };
+                let Pose { eye, target } = view.pose(across, seen, head);
+                Pose { eye: eye + Vec3::Y * OVER, target: target - Vec3::Y * BELOW }
             }
             Stand::Pinboard | Stand::Near(Furnishing::Pinboard) => {
-                const BELOW: f32 = 0.08;
-                let width = BOARD_WIDTH + 0.3;
-                let fitting = width / across * if aspect < NARROW { 0.72 } else { 1.0 };
-                let away = fitting.max((BOARD_HEIGHT + 0.4) / seen).clamp(1.5, 3.9);
-                let x = ((width - away * across) / 2.0).max(0.0) * head.x;
-                pose([x + head.x * 0.12, -head.y * 0.06, away], [x + head.x * 0.04, 0.0, 0.0])
-                    .moved(board - Vec3::Y * BELOW)
+                View { middle: board, size: v2(2.05, 1.3), least: 1.0 }.pose(across, seen, head)
+            }
+            Stand::Near(Furnishing::WallCalendar) => {
+                const BELOW: f32 = 0.03;
+                let calendar = Vec3::from(placement(Furnishing::WallCalendar, arrangement).translation);
+                View { middle: calendar - Vec3::Y * BELOW, size: v2(0.8, 1.42), least: 0.8 }.pose(across, seen, head)
             }
             Stand::Reading => {
                 /// The part of the distance to the pinboard without the glasses.
@@ -178,6 +182,29 @@ impl Stand {
     }
 }
 
+/// A part of the wall to look at from straight before it.
+struct View {
+    middle: Vec3,
+    size: V2,
+    /// How close (meters) one goes at least.
+    least: f32,
+}
+
+impl View {
+    /// Where one sees all of it in a picture that takes in `across` and `seen` for each meter of distance. What a narrow
+    /// picture has no room for comes into view with the head.
+    fn pose(&self, across: f32, seen: f32, head: Vec2) -> Pose {
+        const FARTHEST: f32 = 4.2;
+        const SWAY: V2 = v2(0.08, 0.05);
+        /// The part of the head's way the eyes' target goes along.
+        const LOOK_ALONG: f32 = 0.25;
+        let away = (self.size.x / across).max(self.size.y / seen).max(self.least).min(FARTHEST);
+        let aside = ((self.size.x - away * across) / 2.0).max(0.0) * head.x;
+        let eye = self.middle + Vec3::new(aside + head.x * SWAY.x, -head.y * SWAY.y, away);
+        Pose { eye, target: self.middle + Vec3::X * (aside + head.x * SWAY.x * LOOK_ALONG) }
+    }
+}
+
 /// How a thing is looked at from nearby.
 struct CloseUp {
     /// The height of its middle over what it stands on, and how far from that the eyes are, in meters.
@@ -208,6 +235,7 @@ impl CloseUp {
             Furnishing::TapeMeasure => (0.03, 0.3, UPRIGHT),
             Furnishing::Tower => (0.22, 1.0, UPRIGHT),
             Furnishing::Basket => (0.16, 0.85, UPRIGHT),
+            Furnishing::WallCalendar => (0.0, 0.8, 0.0),
             Furnishing::Pinboard => (0.0, 1.5, 0.0),
         };
         CloseUp { height, away, up }

@@ -1,25 +1,30 @@
-//! What the keyboard is on ([`Stop`]): the sheets on the board and the things in the room, one after the other. The
-//! chosen one has a frame, which follows it while the viewer moves.
+//! What the keyboard is on ([`Stop`]): what is on the calendar and the board and the things in the room, one after the
+//! other. The chosen one has a frame, which follows it while the viewer moves.
 
 use crate::OfficeView;
-use crate::board::BoardStop;
-use crate::model::{Furnishing, Paging};
+use crate::board::{Pinboard, Pinned};
+use crate::model::{Furnishing, Paging, Sheet};
 use crate::paint::{aspect, gait};
 use crate::room::Thing;
 use crate::viewer::Stand;
+use crate::wall_calendar::CalendarUse;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use gpui::space::glam::Vec3;
 use gpui::{App, BorderStyle, Rgba, Window, px, quad};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Stop {
-    Board(BoardStop),
+    /// A place on the calendar.
+    Calendar(CalendarUse),
+    /// Something on the pinboard.
+    Board(Pinned),
     Thing(Thing),
 }
 
-/// The things of the room in the order the keyboard goes through them, after what hangs on the board.
-const THINGS: [Thing; 19] = [
+/// The things of the room in the order the keyboard goes through them, after what hangs on the wall.
+const THINGS: [Thing; 20] = [
     Thing::Standing(Furnishing::StickyPad),
+    Thing::Standing(Furnishing::WallCalendar),
     Thing::Standing(Furnishing::Pinboard),
     Thing::Standing(Furnishing::Water),
     Thing::Standing(Furnishing::Cup),
@@ -47,7 +52,17 @@ impl Stop {
             Stop::Thing(Thing::Standing(Furnishing::Tower | Furnishing::Basket)) => Stand::UnderDesk,
             Stop::Thing(Thing::Window) => Stand::Window,
             Stop::Thing(Thing::LightSwitch) => Stand::Door,
+            Stop::Calendar(_) => Stand::Near(Furnishing::WallCalendar),
             Stop::Thing(_) | Stop::Board(_) => Stand::Overview,
+        }
+    }
+
+    /// The sheet that is thrown away with it.
+    pub(crate) fn sheet(&self, board: &Pinboard, cx: &App) -> Option<Sheet> {
+        match self {
+            Stop::Calendar(place) => place.project().map(Sheet::Project),
+            Stop::Board(pinned) => board.sheet_of(pinned, cx),
+            Stop::Thing(_) => None,
         }
     }
 }
@@ -62,7 +77,9 @@ impl OfficeView {
             Thing::Standing(Furnishing::Glasses) => self.viewer.stand() != Stand::Reading,
             _ => true,
         });
-        self.board.stops(cx).into_iter().map(Stop::Board).chain(things.map(Stop::Thing)).collect()
+        let on_calendar = self.calendar.stops().into_iter().map(Stop::Calendar);
+        let on_board = self.board.stops(cx).into_iter().map(Stop::Board);
+        on_calendar.chain(on_board).chain(things.map(Stop::Thing)).collect()
     }
 
     /// Chooses the next or the one before; the first key starts at an end.
@@ -109,11 +126,8 @@ impl OfficeView {
             // All of it moves together.
             Stop::Thing(Thing::Standing(thing)) if self.is_placing() => self.room.points_of(*thing),
             Stop::Thing(thing) => self.room.points(thing),
-            Stop::Board(on_board) => match (self.board.printed_corners(on_board), on_board) {
-                (Some(corners), _) => corners.to_vec(),
-                (None, BoardStop::Pinned(pinned)) => self.room.points(&Thing::Pinned(pinned.clone())),
-                (None, BoardStop::Zone(_)) => Vec::new(),
-            },
+            Stop::Calendar(place) => self.calendar.corners(*place).map(Vec::from).unwrap_or_default(),
+            Stop::Board(pinned) => self.room.points(&Thing::Pinned(pinned.clone())),
         }
     }
 

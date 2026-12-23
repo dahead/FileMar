@@ -51,6 +51,11 @@ pub(crate) fn short_day(day: Day) -> String {
     day.date().format(t("office.short_day_pattern")).to_string()
 }
 
+/// The short weekday with day and month in numbers.
+pub(crate) fn weekday_and_day(day: Day) -> String {
+    format!("{} {}", weekday_short(day.weekday()), short_day(day))
+}
+
 /// Weekday, day and month in words.
 pub(crate) fn long_day(day: Day) -> String {
     let date = day.date().format(t("office.long_day_pattern")).to_string();

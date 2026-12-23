@@ -24,11 +24,11 @@ pub enum StickyColor {
     Orange,
 }
 
-/// The pinboard a sticky note hangs on.
+/// What hangs on the pinboard: the notes and tasks of a project, or those without one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Board {
-    /// The one with the calendar.
-    Calendar,
+    /// The one for what belongs to no project.
+    General,
     /// A project's own.
     Project(ProjectId),
 }
@@ -37,7 +37,7 @@ impl Board {
     /// The project whose own board it is.
     pub fn project(self) -> Option<ProjectId> {
         match self {
-            Board::Calendar => None,
+            Board::General => None,
             Board::Project(id) => Some(id),
         }
     }
