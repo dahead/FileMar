@@ -193,23 +193,6 @@ Open, to be settled before building:
   controls on tilted surfaces).
 - The build plan in phases.
 
-## 46. Bug: platformer view, dragging the character does not work
-
-Reported on 2026-12-19. Wanted: the character can be grabbed with the mouse, dragged and let go elsewhere (fast
-travel). For the user this does nothing. (Ctrl+wheel zooms by now.)
-
-- **Dragging the character:** cause not found yet (search stopped on 2026-12-19). According to the code a press on
-  the character lifts it, it hangs from the pointer and lands there on release; for the user this does not happen.
-- Checked and fine: the mouse events reach the view before the list's file drag (its listeners sit on the root element
-  and come after the view's in the bubble phase); the hit area around the feet uses the same camera and pixel size the
-  character is painted with; nothing resets the lift.
-- Suspicion 1: the view's tooltip lies as an element of its own over the canvas. When the character stands at the
-  file the pointer rests over, its box may catch the press, so it never reaches the view.
-- Suspicion 2: with no file selected, GPUI still starts an empty file drag after 2 pixels (with a badge, and a drop
-  into the shown folder on release); according to the code this does not disturb the character, but it is unclean.
-- Open: whether the wheel without Ctrl should zoom already (in the level it has nothing else to do, apart from
-  scrolling an open list).
-
 ## 47. Bug: platformer view, zoom stutters and the character does not stay centered
 
 Reported on 2026-12-19. The zoom (Ctrl+wheel) is poorly integrated: it stutters, is very slow, and the character does
@@ -295,9 +278,15 @@ planned, in progress, waiting, paused, done) stand over a huge empty area of cor
 
 - To be settled first, before points 52, 67 and 68 (decided on 2026-12-22): how a project looks.
 - The way it is used is bad above all: illogical and unintuitive (said on 2026-12-22).
-- Put aside on 2026-12-22, the bugs come first. No look is decided. Wanted: a simple, flexible view that covers all
-  functions of the projects, modelled on how project leaders and architects brought large plans, files, documents,
-  dates and notes together on a wall before there were PCs.
+- Wanted (said on 2026-12-22): a simple, flexible view that covers all functions of the projects, modelled on how
+  project leaders and architects brought large plans, files, documents, dates and notes together before there were PCs.
+- Decided on 2026-12-23: calendar and pinboard become two separate things, and the current project lies on the desk. The
+  calendar chooses the project, the pinboard shows the notes on it, and its documents and descriptions lie on the
+  desk. A new view shows the desk from the user's eyes, slightly from above, with the documents on it.
+- Clickable mockup, approved on 2026-12-23, to be built exactly like that: https://claude.ai/artifact/ThxnP9PyMCg1SftUYhme9V
+- Part of it (decided on 2026-12-23): the calendar's empty area at the top lists the projects of the chosen day and
+  those without a date; a day with only one project puts it on the desk at once; the project's tasks hang on the
+  pinboard beside its notes; many files of a kind lie as one pile; a click takes a sheet into the hand.
 - Turned down: a folder, a free pinboard, three status columns, a string along time, a poster, a box, a wall of photos,
   a sketchbook. Undecided: a rack of slotted cards (fits time, not the work on a project) and a large plan sheet for
   each project with documents, open points, a bar chart of dates and a title block.
