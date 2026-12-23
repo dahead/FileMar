@@ -1,5 +1,6 @@
 //! The plant on the desk ([`Plant`]): its leaves swing when they are stroked (not with "Reduce motion").
 
+use crate::repeat::Repeat;
 use filemar_ui_base::anim::Motion;
 use gpui::space::glam::{Affine3A, Vec2};
 use std::rc::Rc;
@@ -63,13 +64,12 @@ pub(super) struct Plant {
     leaves: [Leaf; Plant::LEAVES],
     /// The time (seconds) they stand as they do.
     now: f64,
-    /// When (seconds) they were last heard.
-    rustled: Option<f64>,
+    rustling: Repeat,
 }
 
 impl Default for Plant {
     fn default() -> Plant {
-        Plant { leaves: [Leaf::default(); Plant::LEAVES], now: 0.0, rustled: None }
+        Plant { leaves: [Leaf::default(); Plant::LEAVES], now: 0.0, rustling: Repeat::default() }
     }
 }
 
@@ -103,14 +103,10 @@ impl Plant {
         }
     }
 
-    /// Whether a stroke at `now` (seconds) is heard: a hand that goes on stroking rustles again only after a while.
-    pub(super) fn rustles(&mut self, now: f64) -> bool {
-        const AGAIN: f64 = 0.35;
-        let is_heard = self.rustled.is_none_or(|last| now - last >= AGAIN);
-        if is_heard {
-            self.rustled = Some(now);
-        }
-        is_heard
+    /// Whether a stroke is heard: a hand that goes on stroking rustles again only after a while.
+    pub(super) fn rustles(&mut self) -> bool {
+        const PAUSE: Duration = Duration::from_millis(350);
+        self.rustling.is_due(PAUSE)
     }
 
     /// Goes on until `now` (seconds).

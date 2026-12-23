@@ -56,6 +56,14 @@ pub enum Sound {
     TapeOut,
     /// It snaps back into its case.
     TapeBack,
+    /// A clockwork is wound up a little: its ratchet clicks a few times.
+    Ratchet,
+    /// Something light is put down on a table.
+    LightDown,
+    /// Something heavy is put down.
+    HeavyDown,
+    /// Something in a frame is hung on a wall.
+    HungUp,
 }
 
 /// When something is heard, in seconds.
@@ -437,6 +445,43 @@ impl Sound {
                 // The slide locks it.
                 Part::noise(0.44, 0.02, (900.0, 5000.0), 0.18),
                 Part::tone(0.44, 0.04, 520.0, 0.09),
+            ],
+            Sound::Ratchet => {
+                /// The clicks and how far apart they are.
+                const CLICKS: usize = 4;
+                const STEP: f32 = 0.034;
+                let click = |click: usize| {
+                    let start = click as f32 * STEP;
+                    // The pawl falls into every other tooth a little harder.
+                    let strength = if click.is_multiple_of(2) { 1.0 } else { 0.75 };
+                    [
+                        Part::noise(start, 0.012, (1800.0, 7500.0), 0.13 * strength),
+                        Part::tone(start, 0.022, 2300.0, 0.04 * strength),
+                        Part::tone(start, 0.03, 760.0, 0.05 * strength),
+                    ]
+                };
+                (0..CLICKS).flat_map(click).collect()
+            }
+            Sound::LightDown => vec![
+                Part::noise(0.0, 0.03, (350.0, 2600.0), 0.15),
+                Part::tone(0.0, 0.06, 230.0, 0.12),
+                Part::noise(0.055, 0.02, (400.0, 3000.0), 0.06),
+            ],
+            Sound::HeavyDown => vec![
+                Part::noise(0.0, 0.07, (90.0, 900.0), 0.22),
+                Part::tone(0.0, 0.16, 82.0, 0.26),
+                Part::tone(0.0, 0.09, 150.0, 0.12),
+                // The other side comes down.
+                Part::noise(0.09, 0.05, (120.0, 1200.0), 0.1),
+                Part::tone(0.09, 0.1, 95.0, 0.1),
+            ],
+            Sound::HungUp => vec![
+                // The hook slips over the nail, then the frame meets the wall.
+                Part::noise(0.0, 0.012, (2200.0, 8000.0), 0.08),
+                Part::tone(0.0, 0.04, 2900.0, 0.03),
+                Part::noise(0.1, 0.04, (220.0, 1700.0), 0.16),
+                Part::tone(0.1, 0.08, 185.0, 0.14),
+                Part::noise(0.17, 0.02, (300.0, 2000.0), 0.06),
             ],
             Sound::TapeBack => vec![
                 Part::breath(0.0, 0.2, (2200.0, 9000.0), 0.12),

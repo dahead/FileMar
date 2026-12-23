@@ -59,9 +59,8 @@ impl OfficeView {
 
     /// Lets go of the furnishing in the hand, if there is one; returns whether there was.
     pub(crate) fn put_down(&mut self, vcx: &mut ViewMut<'_>, cx: &mut App) -> bool {
-        if self.desk.held().is_none() {
-            return false;
-        }
+        let Some(thing) = self.desk.held() else { return false };
+        clockwork::play(thing.put_down_sound(), cx);
         let moved = self.desk.put_down();
         keep(vcx, moved, ChangeId::new(), cx);
         true
@@ -121,6 +120,9 @@ impl OfficeView {
                 };
                 let moved = self.desk.shift(thing, right, near);
                 self.turning = None;
+                if moved.is_some() {
+                    clockwork::play(thing.put_down_sound(), cx);
+                }
                 keep(vcx, moved, ChangeId::new(), cx);
             }
             (key, false) => return Turn::of(key).is_some_and(|turn| self.viewer.turn(turn)),

@@ -8,6 +8,7 @@ mod basket;
 mod coffee;
 mod glasses;
 mod plant;
+mod put_down;
 mod radio;
 mod sip;
 mod standing;
@@ -365,7 +366,7 @@ impl Desk {
         let push = (pixels * RATE).clamp(-MOST, MOST);
         let now = anim::now();
         self.plant.stroke(part, Vec2::new(push.y, push.x), now);
-        self.plant.rustles(now).then_some(Sound::Leaves)
+        self.plant.rustles().then_some(Sound::Leaves)
     }
 
     /// How long everything stays as it looks now.

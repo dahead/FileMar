@@ -41,6 +41,7 @@ mod placing;
 mod pointer;
 mod prefs;
 mod print;
+mod repeat;
 mod room;
 mod scout;
 mod seasons_picture;

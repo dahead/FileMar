@@ -8,6 +8,7 @@ use crate::dates::{long_day, today};
 use crate::keeper::keeper;
 use crate::model::{Call, CoffeeCup, Office, Pomodoro, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
+use crate::repeat::Repeat;
 use crate::vessel::Vessel;
 use crate::wording::stretch_over;
 use filemar_audio::sound::Sound;
@@ -33,6 +34,8 @@ struct Calling {
 pub(crate) struct Clockwork {
     host: &'static dyn ViewHost,
     timer: Pomodoro,
+    /// The ratchet of the timer that is being turned.
+    ratchet: Repeat,
     /// The first one is on the radio.
     calls: Vec<Calling>,
     /// Up to when reminders were looked for; `None` before the office was read.
@@ -58,6 +61,7 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
     cx.set_global(Clockwork {
         host,
         timer: Pomodoro::new(prefs.rhythm),
+        ratchet: Repeat::default(),
         calls: Vec::new(),
         looked: None,
         version: 0,
@@ -329,7 +333,14 @@ pub(crate) fn press_timer(cx: &mut App) {
     use_timer(cx, Pomodoro::press);
 }
 
+/// Turns the timer to `length`; its ratchet is heard with every minute it goes on.
 pub(crate) fn turn_timer(length: TimerLength, cx: &mut App) {
+    /// As long as the ratchet is heard once.
+    const PAUSE: Duration = Duration::from_millis(135);
+    let clockwork = cx.global_mut::<Clockwork>();
+    if clockwork.timer.shown(Instant::now()) != length && clockwork.ratchet.is_due(PAUSE) {
+        play(Sound::Ratchet, cx);
+    }
     use_timer(cx, |timer, now, _| timer.turn_to(length, now));
 }
 

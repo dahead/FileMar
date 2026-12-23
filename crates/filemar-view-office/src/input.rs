@@ -22,7 +22,6 @@ use crate::focus::Stop;
 use crate::keeper::keeper;
 use crate::model::{
     Base, Board, ChangeId, DeskPaper, DeskSpot, Furnishing, Paging, ProjectId, SeasonChoice, Stepped, Stretch,
-    TimerLength,
 };
 use crate::paint::{aspect, gait, in_picture};
 use crate::placing::put_back;
@@ -266,9 +265,8 @@ fn timer_key(e: &KeyDownEvent, cx: &mut App) -> bool {
     const FEW: i8 = 1;
     const MANY: i8 = 5;
     let turn = |minutes: i8, cx: &mut App| {
-        const MINUTE: f32 = 60.0;
-        let shown = clockwork::timer(cx).left(std::time::Instant::now()).as_secs_f32() / MINUTE;
-        clockwork::turn_timer(TimerLength::nearest(shown).plus(minutes), cx);
+        let shown = clockwork::timer(cx).shown(std::time::Instant::now());
+        clockwork::turn_timer(shown.plus(minutes), cx);
     };
     match Key::of(&e.keystroke) {
         Some(Key::ArrowRight) => turn(FEW, cx),

@@ -261,6 +261,11 @@ impl Pomodoro {
         }
     }
 
+    /// The time on the scale closest to the one it shows.
+    pub fn shown(&self, now: Instant) -> TimerLength {
+        TimerLength::nearest(self.left(now).as_secs_f32() / MINUTE.as_secs_f32())
+    }
+
     /// The project time runs for at the moment, and how much of it is not on the time sheet yet.
     pub fn unwritten(&self, now: Instant) -> Option<(ProjectId, Duration)> {
         let Hand::Running { left, .. } = self.hand else { return None };
