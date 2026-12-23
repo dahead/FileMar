@@ -18,6 +18,7 @@ use crate::model::{Board, Daylight, DeskPaper, Furnishing};
 use crate::scout;
 use crate::viewer::{Gait, Hand, Progress, Stand};
 use crate::wall_calendar::Surroundings;
+use filemar_audio::sound::Sound;
 use filemar_fs::path::ItemLocation;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::{Rect, V2};
@@ -117,6 +118,9 @@ impl ViewPaint for OfficeView {
         let screen = self.computer.screen(extent);
         let suggestions = scout::suggestions(vcx.host(), cx).len();
         let glasses = if self.viewer.stand() == Stand::Reading { Glasses::Worn } else { Glasses::OnDesk };
+        if std::mem::replace(&mut self.glasses, glasses) != glasses {
+            clockwork::play(glasses.sound(), cx);
+        }
         let desk = self.desk.look(camera.eye(), glasses, self.motion, cx);
         let daylight = Daylight::now();
         let space =
@@ -212,7 +216,7 @@ impl OfficeView {
                 }
                 Wish::SwitchOff => {
                     self.take_keys_back(vcx, window, cx);
-                    self.computer.switch_off();
+                    self.switch_computer_off(cx);
                     if self.viewer.stand() == Stand::Screen {
                         self.viewer.go(Stand::Near(Furnishing::Monitor));
                     }
@@ -247,6 +251,11 @@ impl OfficeView {
                 look_for_files(project, cx);
             }
         }
+    }
+
+    pub(crate) fn switch_computer_off(&mut self, cx: &App) {
+        clockwork::play(Sound::ComputerOff, cx);
+        self.computer.switch_off();
     }
 
     /// The keys go to the office again if the computer had them.

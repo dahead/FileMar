@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 /// How long a sip takes.
-const SIP: Duration = Duration::from_millis(900);
+pub(crate) const SIP: Duration = Duration::from_millis(900);
 /// A frame of it.
 const FRAME: Duration = Duration::from_millis(33);
 

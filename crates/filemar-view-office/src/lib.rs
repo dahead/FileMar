@@ -46,6 +46,7 @@ mod scout;
 mod seasons_picture;
 mod thumbnails;
 mod unrest;
+mod vessel;
 mod viewer;
 mod wall_calendar;
 mod wording;
@@ -125,6 +126,8 @@ struct OfficeView {
     chosen: Option<focus::Stop>,
     /// Where the user went under the desk from with a sheet in their hand.
     carried_from: Option<viewer::Stand>,
+    /// Where the reading glasses were in the last frame.
+    glasses: desk::Glasses,
     /// The hand that turns the timer.
     grip: Option<desk::Grip>,
     /// What the user goes to it for with the next frame.

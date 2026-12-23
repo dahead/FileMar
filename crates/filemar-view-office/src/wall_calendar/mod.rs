@@ -51,11 +51,11 @@ pub(crate) enum CalendarPlace {
 
 impl CalendarUse {
     /// What is heard with it.
-    pub(crate) fn sound(self) -> Option<Sound> {
+    pub(crate) fn sound(self) -> Sound {
         match self {
-            CalendarUse::Choose(_) | CalendarUse::PutOnDesk(_) => Some(Sound::Paper),
-            CalendarUse::NewProject | CalendarUse::ShowMore => Some(Sound::Paper),
-            CalendarUse::SwitchDayOff(_) => None,
+            CalendarUse::Choose(_) | CalendarUse::PutOnDesk(_) => Sound::Paper,
+            CalendarUse::NewProject | CalendarUse::ShowMore => Sound::Paper,
+            CalendarUse::SwitchDayOff(_) => Sound::Pen,
         }
     }
 

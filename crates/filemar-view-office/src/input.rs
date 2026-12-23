@@ -115,7 +115,7 @@ impl ViewMouse for OfficeView {
                 if !self.is_placing() {
                     let thing = self.sight(at, area).and_then(|sight| self.room.thing_at(sight));
                     self.computer.pointer_moved(thing == Some(Thing::Standing(Furnishing::Monitor)));
-                    self.stroke_leaf(before, at, area);
+                    self.stroke_leaf(before, at, area, cx);
                 }
             }
             Motion::DragBegins(from) => {
@@ -314,7 +314,7 @@ pub(crate) enum Use {
     Tower,
     /// Starts the timer or interrupts it.
     Timer,
-    /// Answers what the radio calls for.
+    /// Presses a key of the radio, which answers what it calls for.
     Radio,
     /// Begins placing the things.
     PlaceThings,
@@ -339,21 +339,20 @@ pub(crate) enum Use {
 }
 
 impl Use {
-    /// What is heard with it. The timer is heard however it is used, so it takes care of that itself.
-    fn sound(&self, cx: &App) -> Option<Sound> {
-        // An empty vessel is filled, not drunk from.
-        let sip = |level: f32| (level > 0.0).then_some(Sound::Sip);
+    /// What is heard with it, unless what is used takes care of that itself.
+    fn sound(&self) -> Option<Sound> {
         match self {
-            Use::CeilingLamp | Use::DeskLamp => Some(Sound::Switch),
+            Use::CeilingLamp => Some(Sound::Switch),
+            Use::DeskLamp => Some(Sound::LampSwitch),
+            Use::Radio => Some(Sound::Key),
             Use::Season(_) => Some(Sound::Click),
-            Use::Drink => sip(clockwork::water(cx).level()),
-            Use::SipCoffee => sip(clockwork::coffee(cx).level()),
             Use::Today | Use::FetchBack | Use::Write(_) | Use::NewTask | Use::Document(_) => Some(Sound::Paper),
-            Use::Calendar(calendar_use) => calendar_use.sound(),
-            Use::Computer | Use::ChoosePictures => None,
-            Use::Tower | Use::Timer | Use::Radio | Use::Stroke(_) | Use::Go(_) => None,
-            // The tape is heard however it is moved.
-            Use::PlaceThings => None,
+            Use::Calendar(calendar_use) => Some(calendar_use.sound()),
+            // Coming to the computer only wakes its screen.
+            Use::Computer | Use::ChoosePictures | Use::Go(_) => None,
+            // It depends on how they are, or they are used in other ways too.
+            Use::Tower | Use::Timer | Use::PlaceThings => None,
+            Use::Drink | Use::SipCoffee | Use::Stroke(_) => None,
         }
     }
 }
@@ -459,7 +458,10 @@ impl OfficeView {
             }
             Furnishing::Tower => Some(Use::Tower),
             Furnishing::Timer => Some(Use::Timer),
-            Furnishing::Radio => clockwork::announcement(cx).map(|_| Use::Radio).or_else(|| self.approach(furnishing)),
+            Furnishing::Radio => {
+                let calls = clockwork::announcement(cx).map(|_| Use::Radio);
+                calls.or_else(|| self.approach(furnishing)).or(Some(Use::Radio))
+            }
             Furnishing::WallCalendar | Furnishing::WallClock => self.approach(furnishing),
             // Without a place on it, one after the other is chosen.
             Furnishing::SeasonsPicture => Some(Use::Season(clockwork::prefs(cx).season.next())),
@@ -539,7 +541,7 @@ impl OfficeView {
     }
 
     fn perform(&mut self, vcx: &mut ViewMut<'_>, what: Use, cx: &mut App) {
-        if let Some(sound) = what.sound(cx) {
+        if let Some(sound) = what.sound() {
             clockwork::play(sound, cx);
         }
         match what {
@@ -548,8 +550,11 @@ impl OfficeView {
             Use::Computer => self.to_visit = Some(Visit::Look),
             Use::ChoosePictures => self.to_visit = Some(Visit::Frames),
             Use::Tower => match self.computer.power() {
-                Power::On => self.computer.switch_off(),
-                Power::Off => self.to_visit = Some(Visit::Look),
+                Power::On => self.switch_computer_off(cx),
+                Power::Off => {
+                    clockwork::play(Sound::ComputerOn, cx);
+                    self.to_visit = Some(Visit::Look);
+                }
             },
             Use::Timer => clockwork::press_timer(cx),
             Use::Radio => clockwork::silence(cx),
@@ -561,7 +566,7 @@ impl OfficeView {
             Use::Stroke(part) => {
                 /// As far (pixels) as a hand strokes with a click.
                 const STROKE: Vec2 = Vec2::new(-10.0, 22.0);
-                self.desk.stroke(part, STROKE);
+                self.stroke(part, STROKE, cx);
             }
             Use::FetchBack => keeper(cx).fetch_back(cx),
             Use::Go(stand) => self.viewer.go(stand),
@@ -662,12 +667,19 @@ impl OfficeView {
     }
 
     /// Strokes the leaf the pointer goes over from `before` to `at`.
-    fn stroke_leaf(&mut self, before: Option<V2>, at: V2, area: Rect) {
+    fn stroke_leaf(&mut self, before: Option<V2>, at: V2, area: Rect, cx: &App) {
         /// A pointer that hardly moves strokes nothing.
         const LEAST: f32 = 1.5;
         let Some(way) = before.map(|before| at - before).filter(|way| way.x.hypot(way.y) > LEAST) else { return };
         if let Some(Thing::Leaf(leaf)) = self.sight(at, area).and_then(|sight| self.room.thing_at(sight)) {
-            self.desk.stroke(PlantPart::Leaf(leaf), Vec2::new(way.x, way.y));
+            self.stroke(PlantPart::Leaf(leaf), Vec2::new(way.x, way.y), cx);
+        }
+    }
+
+    /// Strokes the plant with a movement of the hand of `pixels`.
+    fn stroke(&mut self, part: PlantPart, pixels: Vec2, cx: &App) {
+        if let Some(sound) = self.desk.stroke(part, pixels) {
+            clockwork::play(sound, cx);
         }
     }
 

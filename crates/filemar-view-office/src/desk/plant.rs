@@ -63,11 +63,13 @@ pub(super) struct Plant {
     leaves: [Leaf; Plant::LEAVES],
     /// The time (seconds) they stand as they do.
     now: f64,
+    /// When (seconds) they were last heard.
+    rustled: Option<f64>,
 }
 
 impl Default for Plant {
     fn default() -> Plant {
-        Plant { leaves: [Leaf::default(); Plant::LEAVES], now: 0.0 }
+        Plant { leaves: [Leaf::default(); Plant::LEAVES], now: 0.0, rustled: None }
     }
 }
 
@@ -99,6 +101,16 @@ impl Plant {
             let own = 0.7 + (index % 3) as f32 * 0.2;
             leaf.speed += Vec2::new(push.x * own, push.y) * share * SPEED;
         }
+    }
+
+    /// Whether a stroke at `now` (seconds) is heard: a hand that goes on stroking rustles again only after a while.
+    pub(super) fn rustles(&mut self, now: f64) -> bool {
+        const AGAIN: f64 = 0.35;
+        let is_heard = self.rustled.is_none_or(|last| now - last >= AGAIN);
+        if is_heard {
+            self.rustled = Some(now);
+        }
+        is_heard
     }
 
     /// Goes on until `now` (seconds).

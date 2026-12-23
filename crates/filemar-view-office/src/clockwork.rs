@@ -8,6 +8,7 @@ use crate::dates::{long_day, today};
 use crate::keeper::keeper;
 use crate::model::{Call, CoffeeCup, Office, Pomodoro, Stretch, TimerLength, WaterGlass, Worked};
 use crate::prefs::{OfficePrefs, PREFS};
+use crate::vessel::Vessel;
 use crate::wording::stretch_over;
 use filemar_audio::sound::Sound;
 use filemar_core::view_sections::ViewSections;
@@ -40,6 +41,9 @@ pub(crate) struct Clockwork {
     version: u64,
     water: WaterGlass,
     coffee: CoffeeCup,
+    /// The glass and the cup come back to the desk after a sip; the next sip takes its place.
+    _glass_back: Task<()>,
+    _cup_back: Task<()>,
     /// When the office was last seen on a screen.
     seen: Option<Instant>,
     /// Looks at what is due; another one takes its place when the timer changes.
@@ -59,6 +63,8 @@ pub fn start(host: &'static dyn ViewHost, cx: &mut App) {
         version: 0,
         water: WaterGlass::full(Instant::now()),
         coffee: CoffeeCup::fresh(Instant::now()),
+        _glass_back: Task::ready(()),
+        _cup_back: Task::ready(()),
         seen: None,
         _looks: looks(cx),
     });
@@ -269,7 +275,9 @@ pub(crate) fn water(cx: &App) -> &WaterGlass {
 
 /// Takes a sip of the water, or fills the empty glass.
 pub(crate) fn drink(cx: &mut App) {
-    cx.global_mut::<Clockwork>().water.drink(Instant::now());
+    let draught = cx.global_mut::<Clockwork>().water.drink(Instant::now());
+    let back = Vessel::Glass.hear(draught, cx);
+    cx.global_mut::<Clockwork>()._glass_back = back;
     cx.refresh_windows();
 }
 
@@ -279,7 +287,9 @@ pub(crate) fn coffee(cx: &App) -> &CoffeeCup {
 
 /// Takes a sip of the coffee, or pours a fresh one into the empty cup.
 pub(crate) fn sip_coffee(cx: &mut App) {
-    cx.global_mut::<Clockwork>().coffee.drink(Instant::now());
+    let draught = cx.global_mut::<Clockwork>().coffee.drink(Instant::now());
+    let back = Vessel::Cup.hear(draught, cx);
+    cx.global_mut::<Clockwork>()._cup_back = back;
     cx.refresh_windows();
 }
 

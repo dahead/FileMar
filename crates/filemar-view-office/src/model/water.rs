@@ -1,5 +1,6 @@
 //! The glass of water ([`WaterGlass`]) that reminds the user to drink ([`DrinkReminder`]).
 
+use super::Draught;
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -59,11 +60,13 @@ impl WaterGlass {
     }
 
     /// Takes a sip, or fills the empty glass.
-    pub fn drink(&mut self, now: Instant) {
-        *self = match self.sips.checked_sub(1) {
-            Some(left) => WaterGlass { sips: left, drunk: now, sipped: Some(now) },
-            None => WaterGlass::full(now),
+    pub fn drink(&mut self, now: Instant) -> Draught {
+        let (glass, draught) = match self.sips.checked_sub(1) {
+            Some(left) => (WaterGlass { sips: left, drunk: now, sipped: Some(now) }, Draught::Sip),
+            None => (WaterGlass::full(now), Draught::Filling),
         };
+        *self = glass;
+        draught
     }
 
     /// How full it is, 0 to 1.

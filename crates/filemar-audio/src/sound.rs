@@ -22,10 +22,34 @@ pub enum Sound {
     Paper,
     /// A pin is stuck into cork.
     Pin,
-    /// A light switch tips over.
+    /// A light switch on the wall tips over.
     Switch,
+    /// The small switch of a lamp on the desk snaps.
+    LampSwitch,
+    /// A key of a device is pressed and comes up again.
+    Key,
+    /// A computer is switched on: its button, its short beep, and its fans that begin to turn.
+    ComputerOn,
+    /// A computer is switched off: its button, and its fans that run down.
+    ComputerOff,
     /// Someone sips a drink.
     Sip,
+    /// Water runs into a glass until it is full.
+    PourWater,
+    /// Coffee runs into a cup until it is full.
+    PourCoffee,
+    /// A glass is put down on a table.
+    GlassDown,
+    /// A cup is put down on a table.
+    CupDown,
+    /// Reading glasses are unfolded and put on.
+    SpectaclesOn,
+    /// They are folded and put down on a table.
+    SpectaclesDown,
+    /// Leaves brush against each other.
+    Leaves,
+    /// A pen marks something on paper.
+    Pen,
     /// A sheet is crumpled and falls into a basket.
     Crumple,
     /// The steel tape of a tape measure is pulled out.
@@ -49,6 +73,8 @@ enum Course {
     Struck,
     /// It gets louder and fades again.
     Swelling,
+    /// It is equally loud but for its begin and its end.
+    Lasting,
 }
 
 impl Course {
@@ -56,10 +82,32 @@ impl Course {
     fn loudness(self, at: f32) -> f32 {
         /// How often a struck sound falls to a third until it ends.
         const FADE: f32 = 6.0;
+        /// The part of a lasting sound in which it begins, and the one in which it ends.
+        const RISE: f32 = 0.1;
+        const FALL: f32 = 0.2;
         match self {
             Course::Struck => (-FADE * at).exp(),
             Course::Swelling => (at * PI).sin().powi(2),
+            Course::Lasting => (at / RISE).min((1.0 - at) / FALL).clamp(0.0, 1.0),
         }
+    }
+}
+
+/// How high a tone is (vibrations per second); it glides evenly from the first to the last pitch.
+#[derive(Clone, Copy)]
+struct Pitch {
+    from: f32,
+    to: f32,
+}
+
+impl Pitch {
+    fn steady(pitch: f32) -> Pitch {
+        Pitch { from: pitch, to: pitch }
+    }
+
+    /// The vibrations until `at` (seconds) in a tone of `length`.
+    fn vibrations(self, at: f32, length: f32) -> f32 {
+        at * (self.from + (self.to - self.from) * at / length / 2.0)
     }
 }
 
@@ -77,8 +125,7 @@ enum Part {
     Tone {
         span: Span,
         course: Course,
-        /// Vibrations per second.
-        pitch: f32,
+        pitch: Pitch,
         strength: f32,
     },
     Noise {
@@ -112,7 +159,15 @@ impl Chance {
 
 impl Part {
     fn tone(start: f32, length: f32, pitch: f32, strength: f32) -> Part {
-        Part::Tone { span: Span { start, length }, course: Course::Struck, pitch, strength }
+        Part::Tone { span: Span { start, length }, course: Course::Struck, pitch: Pitch::steady(pitch), strength }
+    }
+
+    fn glide(start: f32, length: f32, course: Course, (from, to): (f32, f32), strength: f32) -> Part {
+        Part::Tone { span: Span { start, length }, course, pitch: Pitch { from, to }, strength }
+    }
+
+    fn flow(start: f32, length: f32, band: (f32, f32), strength: f32) -> Part {
+        Part::Noise { span: Span { start, length }, course: Course::Lasting, grain: Grain::Even, band, strength }
     }
 
     fn noise(start: f32, length: f32, band: (f32, f32), strength: f32) -> Part {
@@ -140,7 +195,11 @@ impl Part {
         let part_of = |index: usize| index as f32 / count as f32;
         match self {
             Part::Tone { course, pitch, strength, .. } => (0..count)
-                .map(|index| strength * course.loudness(part_of(index)) * (TAU * pitch * index as f32 / rate).sin())
+                .map(|index| {
+                    strength
+                        * course.loudness(part_of(index))
+                        * (TAU * pitch.vibrations(index as f32 / rate, self.span().length)).sin()
+                })
                 .collect(),
             Part::Noise { course, grain, band, strength, .. } => {
                 let mut noise = grain.noise(count, chance);
@@ -188,8 +247,41 @@ fn keep_band(samples: &mut [f32], (low, high): (f32, f32)) {
     }
 }
 
+/// Something runs into a vessel, which sounds higher the fuller it gets.
+struct Pouring {
+    /// How long it takes, in seconds.
+    length: f32,
+    /// How high the bubbles sound in the empty and in the full vessel, in vibrations per second.
+    bubbles: (f32, f32),
+    /// The band of the stream's own hiss, and its strength.
+    hiss: (f32, f32),
+    hiss_strength: f32,
+}
+
+impl Pouring {
+    fn parts(self, chance: &mut Chance) -> Vec<Part> {
+        /// Bubbles per second, how long one is heard, how much its pitch rises meanwhile, and how loud the loudest is.
+        const BUBBLES: f32 = 38.0;
+        const LENGTH: f32 = 0.05;
+        const RISE: f32 = 1.25;
+        const STRENGTH: f32 = 0.1;
+        /// How far a bubble is off the pitch the vessel gives, as a part of it.
+        const OFF: f32 = 0.35;
+        let count = (self.length * BUBBLES) as usize;
+        let (empty, full) = self.bubbles;
+        let mut parts = vec![Part::flow(0.0, self.length, self.hiss, self.hiss_strength)];
+        parts.extend((0..count).map(|index| {
+            let at = (index as f32 + chance.next().abs()) / count as f32;
+            let pitch = (empty + (full - empty) * at) * (1.0 + OFF * chance.next());
+            let strength = STRENGTH * chance.next().abs();
+            Part::glide(at * (self.length - LENGTH), LENGTH, Course::Struck, (pitch, pitch * RISE), strength)
+        }));
+        parts
+    }
+}
+
 impl Sound {
-    fn parts(self) -> Vec<Part> {
+    fn parts(self, chance: &mut Chance) -> Vec<Part> {
         match self {
             Sound::KitchenBell => {
                 /// The strokes of the clapper, how far apart they are, and how long the bell rings after one.
@@ -239,6 +331,91 @@ impl Sound {
                 Part::tone(0.022, 0.05, 390.0, 0.1),
                 Part::noise(0.022, 0.025, (900.0, 5000.0), 0.22),
             ],
+            Sound::LampSwitch => vec![
+                Part::noise(0.0, 0.01, (2500.0, 9000.0), 0.1),
+                Part::noise(0.03, 0.018, (1800.0, 8000.0), 0.18),
+                Part::tone(0.03, 0.035, 1150.0, 0.07),
+                Part::tone(0.03, 0.05, 480.0, 0.05),
+            ],
+            Sound::Key => vec![
+                Part::noise(0.0, 0.016, (900.0, 4500.0), 0.16),
+                Part::tone(0.0, 0.035, 620.0, 0.08),
+                // It comes up again.
+                Part::noise(0.11, 0.012, (1300.0, 6000.0), 0.08),
+                Part::tone(0.11, 0.025, 840.0, 0.04),
+            ],
+            Sound::ComputerOn => vec![
+                Part::noise(0.0, 0.02, (700.0, 4500.0), 0.17),
+                Part::tone(0.0, 0.05, 300.0, 0.1),
+                Part::glide(0.45, 0.12, Course::Lasting, (1000.0, 1000.0), 0.05),
+                Part::glide(0.1, 2.3, Course::Swelling, (70.0, 210.0), 0.05),
+                Part::breath(0.1, 2.4, (180.0, 1100.0), 0.09),
+            ],
+            Sound::ComputerOff => vec![
+                Part::noise(0.0, 0.02, (700.0, 4500.0), 0.17),
+                Part::tone(0.0, 0.05, 260.0, 0.1),
+                Part::glide(0.03, 1.5, Course::Struck, (210.0, 60.0), 0.06),
+                Part::noise(0.03, 1.5, (150.0, 900.0), 0.09),
+            ],
+            Sound::PourWater => {
+                let water =
+                    Pouring { length: 1.7, bubbles: (520.0, 1500.0), hiss: (1200.0, 5500.0), hiss_strength: 0.05 };
+                water.parts(chance)
+            }
+            Sound::PourCoffee => {
+                let coffee =
+                    Pouring { length: 1.5, bubbles: (300.0, 820.0), hiss: (600.0, 3200.0), hiss_strength: 0.06 };
+                coffee.parts(chance)
+            }
+            Sound::GlassDown => vec![
+                Part::noise(0.0, 0.03, (250.0, 1800.0), 0.13),
+                Part::tone(0.0, 0.05, 210.0, 0.1),
+                Part::tone(0.0, 0.2, 2480.0, 0.045),
+                Part::tone(0.0, 0.12, 4350.0, 0.02),
+                // The foot comes down flat.
+                Part::noise(0.045, 0.02, (300.0, 2200.0), 0.05),
+                Part::tone(0.045, 0.12, 2480.0, 0.02),
+            ],
+            Sound::CupDown => vec![
+                Part::noise(0.0, 0.035, (200.0, 1400.0), 0.17),
+                Part::tone(0.0, 0.07, 165.0, 0.14),
+                Part::tone(0.0, 0.09, 1120.0, 0.05),
+                Part::tone(0.0, 0.06, 2750.0, 0.025),
+                // The foot comes down flat.
+                Part::noise(0.05, 0.02, (250.0, 1600.0), 0.06),
+            ],
+            Sound::SpectaclesOn => vec![
+                // One temple after the other is unfolded.
+                Part::noise(0.0, 0.012, (2000.0, 8000.0), 0.08),
+                Part::tone(0.0, 0.03, 1700.0, 0.04),
+                Part::noise(0.16, 0.012, (2000.0, 8000.0), 0.09),
+                Part::tone(0.16, 0.03, 1900.0, 0.04),
+                Part::breath(0.26, 0.22, (900.0, 4000.0), 0.03),
+            ],
+            Sound::SpectaclesDown => vec![
+                Part::noise(0.0, 0.012, (2000.0, 8000.0), 0.08),
+                Part::tone(0.0, 0.03, 1800.0, 0.04),
+                Part::noise(0.13, 0.012, (2000.0, 8000.0), 0.08),
+                Part::tone(0.13, 0.03, 1600.0, 0.04),
+                // They touch the table, first with one side.
+                Part::noise(0.34, 0.025, (500.0, 3500.0), 0.12),
+                Part::tone(0.34, 0.05, 340.0, 0.07),
+                Part::noise(0.39, 0.02, (600.0, 4000.0), 0.06),
+            ],
+            Sound::Leaves => vec![
+                Part::rustle(0.0, 0.26, (1800.0, 6500.0), 0.05),
+                Part::rustle(0.12, 0.3, (1400.0, 5500.0), 0.06),
+                Part::breath(0.0, 0.4, (700.0, 2600.0), 0.02),
+            ],
+            Sound::Pen => vec![
+                // One stroke there and one back.
+                Part::noise(0.0, 0.008, (1000.0, 5000.0), 0.06),
+                Part::breath(0.0, 0.16, (2200.0, 7000.0), 0.08),
+                Part::rustle(0.0, 0.16, (2600.0, 8000.0), 0.05),
+                Part::noise(0.2, 0.008, (1000.0, 5000.0), 0.05),
+                Part::breath(0.2, 0.2, (2600.0, 8000.0), 0.09),
+                Part::rustle(0.2, 0.2, (2800.0, 8500.0), 0.05),
+            ],
             Sound::Sip => vec![
                 Part::breath(0.0, 0.34, (1100.0, 3800.0), 0.07),
                 Part::rustle(0.06, 0.28, (700.0, 2600.0), 0.06),
@@ -272,15 +449,19 @@ impl Sound {
     }
 
     fn samples(self) -> Vec<f32> {
+        /// So long (seconds) it is silent at the end: what the device still holds back when it is closed is never
+        /// heard, which is all of a short click.
+        const SILENCE: f32 = 0.25;
         let rate = RATE.get() as f32;
         let mut chance = Chance::new();
         let mut samples = Vec::new();
-        for part in self.parts() {
+        for part in self.parts(&mut chance) {
             let from = (part.span().start * rate) as usize;
             let heard = part.samples(&mut chance);
             samples.resize(samples.len().max(from + heard.len()), 0.0);
             samples[from..].iter_mut().zip(heard).for_each(|(sample, more)| *sample += more);
         }
+        samples.resize(samples.len() + (SILENCE * rate) as usize, 0.0);
         samples
     }
 
@@ -288,7 +469,8 @@ impl Sound {
     pub fn play(self) {
         // Without a thread it stays silent.
         let _ = std::thread::Builder::new().name("audio-sound".into()).spawn(move || {
-            let Ok(sink) = DeviceSinkBuilder::open_default_sink() else { return };
+            let Ok(mut sink) = DeviceSinkBuilder::open_default_sink() else { return };
+            sink.log_on_drop(false);
             let player = Player::connect_new(sink.mixer());
             player.append(SamplesBuffer::new(MONO, RATE, self.samples()));
             player.sleep_until_end();

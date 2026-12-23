@@ -1,5 +1,6 @@
 //! The cup of coffee ([`CoffeeCup`]), which steams as long as it is hot.
 
+use super::Draught;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug)]
@@ -22,11 +23,13 @@ impl CoffeeCup {
     }
 
     /// Takes a sip, or fills the empty cup with fresh coffee.
-    pub fn drink(&mut self, now: Instant) {
-        match self.sips.checked_sub(1) {
-            Some(left) => *self = CoffeeCup { sips: left, sipped: Some(now), ..*self },
-            None => *self = CoffeeCup::fresh(now),
-        }
+    pub fn drink(&mut self, now: Instant) -> Draught {
+        let (cup, draught) = match self.sips.checked_sub(1) {
+            Some(left) => (CoffeeCup { sips: left, sipped: Some(now), ..*self }, Draught::Sip),
+            None => (CoffeeCup::fresh(now), Draught::Filling),
+        };
+        *self = cup;
+        draught
     }
 
     /// How full it is, 0 to 1.

@@ -20,6 +20,7 @@ mod water;
 
 use crate::clockwork;
 use crate::model::{Arrangement, FrameCount, Furnishing, Place};
+use filemar_audio::sound::Sound;
 use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::geom::V2;
 pub(crate) use glasses::Glasses;
@@ -27,6 +28,7 @@ use gpui::space::glam::{Affine3A, Vec2, Vec3};
 use gpui::space::{LinearRgb, Object, Ray, Sheet};
 use gpui::{AnyElement, App, px, size};
 pub(crate) use plant::{LeafId, PlantPart};
+pub(crate) use sip::SIP;
 pub(crate) use standing::{TABLE, from_home, placement, seen_from, seen_place};
 use std::time::Duration;
 pub(crate) use timer::{Grip, take_up_neighbor};
@@ -355,13 +357,15 @@ impl Desk {
         self.put(thing, turned)
     }
 
-    /// Strokes the plant with a movement of the hand of `pixels`.
-    pub(crate) fn stroke(&mut self, part: PlantPart, pixels: Vec2) {
+    /// Strokes the plant with a movement of the hand of `pixels`; returns what is heard of it, if it is anything new.
+    pub(crate) fn stroke(&mut self, part: PlantPart, pixels: Vec2) -> Option<Sound> {
         /// Radians per pixel, and the most of one stroke.
         const RATE: Vec2 = Vec2::new(-0.005, 0.004);
         const MOST: Vec2 = Vec2::new(0.07, 0.05);
         let push = (pixels * RATE).clamp(-MOST, MOST);
-        self.plant.stroke(part, Vec2::new(push.y, push.x), anim::now());
+        let now = anim::now();
+        self.plant.stroke(part, Vec2::new(push.y, push.x), now);
+        self.plant.rustles(now).then_some(Sound::Leaves)
     }
 
     /// How long everything stays as it looks now.
