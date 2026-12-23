@@ -802,6 +802,7 @@ pub(super) const LINE_ICON: f32 = 18.0;
 pub(super) fn item_icon(kind: ItemKind, size: f32, colors: &Colors) -> impl IntoElement {
     let color = if kind.is_folder() { colors.folder } else { colors.file };
     icon(size, color, move |p| {
+        p.set_scale(size / LINE_ICON);
         if kind.is_folder() {
             p.fill(&[(-6.5, 5.0), (-6.5, -5.0), (-1.5, -5.0), (0.5, -3.0), (6.5, -3.0), (6.5, 5.0)]);
         } else {
