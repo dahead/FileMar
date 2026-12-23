@@ -1,11 +1,11 @@
 //! The world map and the overview. The world map shows the folder tree as levels on paths: the folders above the
-//! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down, walked-through
-//! levels filled in the default theme's color of their path in the world they lie in, the shown one ringed in the
-//! accent color; a click travels there. The arrow keys choose a folder (the shown one at first; ← → its neighbors on
-//! the same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
-//! travels there. The overview shows the whole part at a glance: every item as a mark in its
-//! kind's color and shape (colorblind-safe colors, and the shape tells the kind too), folders as rings, tagged
-//! ones ringed, the zones' names in between, the character's place marked; a click warps there.
+//! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down, walked-through levels
+//! filled in the default theme's color of their path in the world they lie in, the shown one ringed in the accent
+//! color; a click travels there. The arrow keys choose a folder (the shown one at first; ← → its neighbors on the
+//! same depth, ↑ the parent, ↓ the nearest subfolder), marked by an arrow above it, and Enter or the interact key
+//! travels there. The overview shows the whole part at a glance: every item as a mark in its kind's color and shape
+//! (colorblind-safe colors, and the shape tells the kind too), folders as rings, tagged ones ringed, the zones' names
+//! in between, the character's place marked; a click warps there.
 
 use super::act::Act;
 use super::hud::OwnHit;

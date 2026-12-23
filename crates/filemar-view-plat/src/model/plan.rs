@@ -1,8 +1,9 @@
 //! Laying a level out: the files fill rows of platforms, the folders rows of openings, both in the list's order and
 //! always from left to right. A section takes as many rows as the level has storeys on that side before the next
-//! section starts. Left of its items each section has a lift, and on the ground a spring where platforms lie over
-//! it; every row of platforms starts right at the shaft, so the cabin and the spring lead onto it. A platform carries one to four slots of one zone; gaps and some platforms' raised height are
-//! decided by the folder's seed, so a folder always looks the same.
+//! section starts. Left of its items each section has a lift, and on the ground a spring where platforms lie over it;
+//! every row of platforms starts right at the shaft, so the cabin and the spring lead onto it. A platform carries one
+//! to four slots of one zone; gaps and some platforms' raised height are decided by the folder's seed, so a folder
+//! always looks the same.
 
 use super::level::{
     END, FILE_W, Level, Object, Platform, SECTION_W, SHAFT_W, START, STRETCH_W, Secret, SignPlace, Span, Zone, ZoneIx,

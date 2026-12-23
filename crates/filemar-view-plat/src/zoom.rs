@@ -1,8 +1,8 @@
-//! How far the platformer view is zoomed (Ctrl+wheel, Ctrl+Plus and Ctrl+Minus; Ctrl+0 goes back). The level's
-//! image is always a whole multiple of the screen's pixels, so each step is one multiple more (in: larger pixels)
-//! or less (out: smaller pixels, more of the level at once, down to one screen pixel each) than the pixel-size
-//! setting gives. On the way to another step the size glides there ([`ZoomGlide`]). Zoomed out, the character can be picked up with the mouse and put down far away. Not saved: the
-//! view starts at the setting's size.
+//! How far the platformer view is zoomed (Ctrl+wheel, Ctrl+Plus and Ctrl+Minus; Ctrl+0 goes back). The level's image
+//! is always a whole multiple of the screen's pixels, so each step is one multiple more (in: larger pixels) or less
+//! (out: smaller pixels, more of the level at once, down to one screen pixel each) than the pixel-size setting gives.
+//! On the way to another step the size glides there ([`ZoomGlide`]). Zoomed out, the character can be picked up with
+//! the mouse and put down far away. Not saved: the view starts at the setting's size.
 
 use crate::theme as tp;
 use filemar_core::zoom::{ZoomChange, ZoomLevel, ZoomStep};

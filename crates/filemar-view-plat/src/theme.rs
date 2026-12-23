@@ -51,6 +51,9 @@ pub(crate) const STRIP_HEIGHT: f32 = 24.0;
 pub(crate) const STRIP_GAP: f32 = 6.0;
 pub(crate) const INFO_HEIGHT: f32 = 24.0;
 pub(crate) const BOTTOM_HEIGHT: f32 = STRIP_HEIGHT + INFO_HEIGHT;
+/// The controls hint: how far below the top bar it lies, and the least space left at its sides.
+pub(crate) const HINT_BELOW: f32 = 16.0;
+pub(crate) const HINT_MARGIN: f32 = 16.0;
 /// Label plates: padding, widest name; the plate with the name of what the character stands at: its widest, how
 /// opaque it is at least, how far above the symbol it lies (window pixels); the rename field's width.
 pub(crate) const PLATE_PAD: f32 = filemar_view::explore::plate::PAD;

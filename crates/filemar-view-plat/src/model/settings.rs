@@ -1,6 +1,7 @@
-//! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up and Down take the
-//! lift, Up a spring, Down drops through the floor), Enter uses what the character stands at unless an action is bound to it, and Shift always runs.
+//! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action (GPUI
+//! key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up and Down take the lift, Up a spring,
+//! Down drops through the floor), Enter uses what the character stands at unless an action is bound to it, and Shift
+//! always runs.
 
 use filemar_core::keys::Key;
 use filemar_view::explore::keys::{ExploreAction, KeyBindings};
@@ -159,7 +160,8 @@ impl ExploreAction for Action {
         matches!(self, Action::Left | Action::Right | Action::Jump | Action::Up | Action::Down)
     }
 
-    /// The arrow keys move, Up and Down take the lift (Down elsewhere drops through the floor), Enter uses what the character stands at like Interact.
+    /// The arrow keys move, Up and Down take the lift (Down elsewhere drops through the floor), Enter uses what the
+    /// character stands at like Interact.
     fn of_fixed(key: Key) -> Option<Action> {
         match key {
             Key::ArrowLeft => Some(Action::Left),

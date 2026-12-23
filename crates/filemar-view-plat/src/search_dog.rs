@@ -1,6 +1,6 @@
 //! The search dog in the level ([`Dog`]): while the filter has text it runs ahead to the next match in the list's
-//! order, sits down beside it and barks; when the character comes to a match, it runs on to the next one, after the last
-//! one to the first. While the match is outside the picture it waits at the picture's edge and looks that way.
+//! order, sits down beside it and barks; when the character comes to a match, it runs on to the next one, after the
+//! last one to the first. While the match is outside the picture it waits at the picture's edge and looks that way.
 //! Without a match it sits beside the character and shakes its head. A click on it brings the character to its match.
 
 use super::Stage;

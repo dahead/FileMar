@@ -2,9 +2,8 @@
 //! trash and tag views) from the shared icon cache – an image's on the painting's canvas, a video's frame on the
 //! television's screen, an album's cover in the speaker's window – shrunk to that area in the level's own pixels. A
 //! lookup never blocks: a missing thumbnail is requested from the cache's workers and the list is woken when it
-//! comes; until then the area shows its placeholder. Only a few arriving
-//! thumbnails are shrunk per frame (the rest in the next ones), so a folder full of photos streams in without a
-//! slow frame.
+//! comes; until then the area shows its placeholder. Only a few arriving thumbnails are shrunk per frame (the rest in
+//! the next ones), so a folder full of photos streams in without a slow frame.
 
 use super::render::ObjDraw;
 use super::sprites::{SpriteArea, sprites};

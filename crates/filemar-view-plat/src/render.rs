@@ -1,10 +1,10 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
 //! slower than the camera (parallax, still with reduced motion), the ground with the tunnels under it (`ground`), the
-//! folders' openings in the tunnels' walls (`openings`), the lifts and springs (`lifts`), the platforms (`platforms`), the secret areas, the ways at both
-//! ends, the objects with their looks (a flag
-//! on tagged ones, a checkered one on the file opened last, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
-//! see-through hidden ones, copies behind a stack), the search dog, the character, and the closing circle of a door's transition.
-//! Nothing here allocates once the image has its size.
+//! folders' openings in the tunnels' walls (`openings`), the lifts and springs (`lifts`), the platforms
+//! (`platforms`), the secret areas, the ways at both ends, the objects with their looks (a flag on tagged ones, a
+//! checkered one on the file opened last, an outline on the one the character stands at, sparkles on new ones,
+//! weathered old ones, see-through hidden ones, copies behind a stack), the search dog, the character, and the
+//! closing circle of a door's transition. Nothing here allocates once the image has its size.
 
 use super::art::{self, CRITTER_KEY, CharacterFrame, Theme, Tiles, WAY_H, WAY_W};
 use super::finds::FindMark;

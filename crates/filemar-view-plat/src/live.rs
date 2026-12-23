@@ -1,7 +1,7 @@
-//! The watcher's changes in the level (a new file drops in from above at its sorted place, a removed one fades
-//! where it stood, the character stays where it is) and what a worker finds out once per folder: the subfolders'
-//! entry counts and what they hold most of, which of them deny access (locked gates), which links are broken or lead back up
-//! to a folder above (loop portals), and the next folder beside this one for the way on. Search results, server
+//! The watcher's changes in the level (a new file drops in from above at its sorted place, a removed one fades where
+//! it stood, the character stays where it is) and what a worker finds out once per folder: the subfolders' entry
+//! counts and what they hold most of, which of them deny access (locked gates), which links are broken or lead back
+//! up to a folder above (loop portals), and the next folder beside this one for the way on. Search results, server
 //! folders, archives and virtual folders are not looked into.
 
 use super::Stage;

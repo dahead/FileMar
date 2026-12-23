@@ -30,10 +30,10 @@ pub(crate) struct Stand {
 }
 
 /// The level and what it was built for: the level, the part shown, what it was built for, the folder it shows
-/// (another one starts the character at the left end), the folder just left upwards (the character comes out of
-/// its opening once it is in the level), the item the character starts at when the view is switched on (the list's cursor),
-/// the seed and the world it lies in, what the character stands at (as a target of this level,
-/// and as an item that outlasts it), and how the items are arranged.
+/// (another one starts the character at the left end), the folder just left upwards (the character comes out of its
+/// opening once it is in the level), the item the character starts at when the view is switched on (the list's
+/// cursor), the seed and the world it lies in, what the character stands at (as a target of this level, and as an
+/// item that outlasts it), and how the items are arranged.
 #[derive(Default)]
 pub(crate) struct Course {
     pub(crate) level: Level,

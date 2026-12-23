@@ -1,5 +1,6 @@
-//! The tint that sets a zone apart from its neighbors, in turn in the list's order: plain, cooler, warmer. The ground wears
-//! it with a pattern of its own (rows on the cooler, dots on the warmer), platforms and the ground under files alike.
+//! The tint that sets a zone apart from its neighbors, in turn in the list's order: plain, cooler, warmer. The ground
+//! wears it with a pattern of its own (rows on the cooler, dots on the warmer), platforms and the ground under files
+//! alike.
 
 use crate::model::ZoneIx;
 use filemar_view::art::{mix, scale};

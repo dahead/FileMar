@@ -926,7 +926,7 @@ msgid "cmd.plat_find"
 msgstr "Zu Element springen …"
 
 msgid "cmd.plat_keys"
-msgstr "Tasten der Platformer-Ansicht"
+msgstr "Tasten der Jump’n’Run-Ansicht"
 
 msgid "cmd.plat_map"
 msgstr "Weltkarte"
@@ -4116,8 +4116,14 @@ msgstr "Vom Boden aus gefüllt: Dateien nach oben, Ordner nach unten"
 msgid "plat.gate_hint"
 msgstr "Verschlossen: kein Zugriff auf diesen Ordner"
 
+msgid "plat.help_click"
+msgstr "Zum Element gehen, an freier Stelle zum Boden darunter"
+
+msgid "plat.help_click_keys"
+msgstr "Klick"
+
 msgid "plat.help_ctrl_click"
-msgstr "Objekt markieren"
+msgstr "Element markieren"
 
 msgid "plat.help_ctrl_click_keys"
 msgstr "Strg+Klick"
@@ -4125,17 +4131,47 @@ msgstr "Strg+Klick"
 msgid "plat.help_dash"
 msgstr "Zum vorigen oder nächsten Element (mit Filter: Treffer)"
 
+msgid "plat.help_double_click"
+msgstr "Datei sofort öffnen oder in den Ordner gehen"
+
+msgid "plat.help_double_click_keys"
+msgstr "Doppelklick"
+
+msgid "plat.help_drag"
+msgstr "Hochheben und woanders absetzen"
+
+msgid "plat.help_drag_keys"
+msgstr "Figur ziehen"
+
+msgid "plat.help_middle_click"
+msgstr "Ordner in neuem Tab öffnen"
+
+msgid "plat.help_middle_click_keys"
+msgstr "Mittelklick"
+
 msgid "plat.help_shift"
 msgstr "Schneller laufen · beim Ablegen: verschieben statt kopieren"
 
 msgid "plat.help_shift_click"
-msgstr "Alles vom zuletzt markierten Objekt bis hier markieren"
+msgstr "Alles vom zuletzt markierten Element bis hier markieren"
 
 msgid "plat.help_shift_click_keys"
 msgstr "Umschalt+Klick"
 
 msgid "plat.help_storey"
 msgstr "Zum nächsten Element eine Etage höher oder tiefer"
+
+msgid "plat.help_type"
+msgstr "Zum Element springen, dessen Name so beginnt"
+
+msgid "plat.help_type_keys"
+msgstr "Andere Buchstaben"
+
+msgid "plat.help_wheel"
+msgstr "Level vergrößern oder verkleinern"
+
+msgid "plat.help_wheel_keys"
+msgstr "Strg+Mausrad"
 
 msgid "plat.high_contrast"
 msgstr "Beschriftungen mit hohem Kontrast"
@@ -4149,11 +4185,17 @@ msgstr "{} öffnen oder hineingehen · {} markieren · {} aufheben · {} ablegen
 msgid "plat.hint_click"
 msgstr "Element anklicken geht hin, Doppelklick öffnet sofort · einen Namen tippen springt hin"
 
+msgid "plat.hint_climb"
+msgstr "↑ ↓ oder {} {}: im Aufzug fahren, ↑ auf der Feder ganz nach oben, ↓ sonst eine Etage fallen"
+
+msgid "plat.hint_help"
+msgstr "{} alle Tasten · {} zurück zur klassischen Ansicht"
+
 msgid "plat.hint_more"
-msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht · {} alle Tasten"
+msgstr "{} Weltkarte · {} springen zu · {} Übersicht"
 
 msgid "plat.hint_move"
-msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} hochspringen · ↓ oder {} fallen"
+msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} springen"
 
 msgid "plat.key_backpack"
 msgstr "Rucksack"
@@ -4216,7 +4258,7 @@ msgid "plat.keys"
 msgstr "Jump’n’Run-Tasten"
 
 msgid "plat.keys_help"
-msgstr "Die Pfeiltasten bewegen immer auch (Unten lässt durch den Boden fallen), die Eingabetaste benutzt, wovor du stehst, Umschalt läuft schneller. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+msgstr "Die Pfeiltasten gehen immer auch (Oben und Unten fahren im Aufzug, Unten lässt sonst durch den Boden fallen), die Eingabetaste benutzt, wovor du stehst, Umschalt läuft schneller. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
 
 msgid "plat.keys_title"
 msgstr "Tasten"
@@ -4237,7 +4279,7 @@ msgid "plat.loop_portal"
 msgstr "„{}“ führt zurück zu einem Ordner über diesem"
 
 msgid "plat.map_keys"
-msgstr "← → ↑ ↓ Ordner wählen · Enter oder {} dorthin reisen · Esc oder {} schließen"
+msgstr "← → ↑ ↓ Ordner wählen · Eingabe oder {} dorthin reisen · Esc oder {} schließen"
 
 msgid "plat.no_matches"
 msgstr "Keine Treffer"
@@ -4281,16 +4323,16 @@ msgid "plat.pixels"
 msgstr "Pixelgröße"
 
 msgid "plat.pixels_help"
-msgstr "So viele Zeilen hoch wird das Level etwa gezeichnet und ganzzahlig vergrößert; Text bleibt immer scharf"
+msgstr "Kleinere Pixel zeigen mehr vom Level auf einmal. Es hat so viele Etagen, wie in die Höhe der Ansicht passen, mindestens drei; Text bleibt immer scharf"
 
 msgid "plat.pixels_large"
-msgstr "Groß (180 Zeilen)"
+msgstr "Groß"
 
 msgid "plat.pixels_medium"
-msgstr "Mittel (216 Zeilen)"
+msgstr "Mittel"
 
 msgid "plat.pixels_small"
-msgstr "Klein (288 Zeilen)"
+msgstr "Klein"
 
 msgid "plat.sign_no_date"
 msgstr "Ohne Datum"
@@ -4364,7 +4406,7 @@ msgid "plat.warp_to"
 msgstr "Zu Element springen"
 
 msgid "plat.way_hint"
-msgstr "{} zum Gehen"
+msgstr "{} Weg nehmen"
 
 msgid "plat.world_map"
 msgstr "Weltkarte"

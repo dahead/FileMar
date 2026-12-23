@@ -202,7 +202,7 @@ impl PlatHud {
         let drop = key(Action::Drop);
         let buttons = [
             (format!("{}  {drop}", t("plat.drop_copy")), PanelHit::Drop(TransferMode::Copy)),
-            (format!("{}  Shift+{drop}", t("plat.drop_move")), PanelHit::Drop(TransferMode::Move)),
+            (format!("{}  {}+{drop}", t("plat.drop_move"), t("cmd.shift")), PanelHit::Drop(TransferMode::Move)),
             (format!("{}  {}", t("plat.throw_away"), key(Action::Discard)), PanelHit::Own(OwnHit::ThrowAway)),
             (format!("{}  {}", t("plat.let_go"), Key::Delete.label()), PanelHit::LetGo),
         ];

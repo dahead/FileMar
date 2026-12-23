@@ -4116,6 +4116,12 @@ msgstr "Filled from the ground: files upwards, folders downwards"
 msgid "plat.gate_hint"
 msgstr "Locked: no access to this folder"
 
+msgid "plat.help_click"
+msgstr "Go to the item, or to the floor below a free spot"
+
+msgid "plat.help_click_keys"
+msgstr "Click"
+
 msgid "plat.help_ctrl_click"
 msgstr "Tag the item"
 
@@ -4124,6 +4130,24 @@ msgstr "Ctrl+click"
 
 msgid "plat.help_dash"
 msgstr "Go to the previous or next item (with a filter: match)"
+
+msgid "plat.help_double_click"
+msgstr "Open the file or enter the folder at once"
+
+msgid "plat.help_double_click_keys"
+msgstr "Double-click"
+
+msgid "plat.help_drag"
+msgstr "Pick it up and put it down elsewhere"
+
+msgid "plat.help_drag_keys"
+msgstr "Drag the character"
+
+msgid "plat.help_middle_click"
+msgstr "Open the folder in a new tab"
+
+msgid "plat.help_middle_click_keys"
+msgstr "Middle click"
 
 msgid "plat.help_shift"
 msgstr "Run faster · when dropping: move instead of copy"
@@ -4137,6 +4161,18 @@ msgstr "Shift+click"
 msgid "plat.help_storey"
 msgstr "Go to the nearest item a storey up or down"
 
+msgid "plat.help_type"
+msgstr "Warp to the item whose name starts that way"
+
+msgid "plat.help_type_keys"
+msgstr "Other letters"
+
+msgid "plat.help_wheel"
+msgstr "Zoom the level"
+
+msgid "plat.help_wheel_keys"
+msgstr "Ctrl+wheel"
+
 msgid "plat.high_contrast"
 msgstr "High-contrast labels"
 
@@ -4149,11 +4185,17 @@ msgstr "{} open or enter · {} tag · {} pick up · {} drop"
 msgid "plat.hint_click"
 msgstr "Click an item to go there, double-click opens it at once · typing a name warps there"
 
+msgid "plat.hint_climb"
+msgstr "↑ ↓ or {} {}: ride in the lift, ↑ on a spring to the top, ↓ elsewhere drops a storey"
+
+msgid "plat.hint_help"
+msgstr "{} all keys · {} back to the classic view"
+
 msgid "plat.hint_more"
-msgstr "{} world map · {} warp to · {} overview · {} back to the classic view · {} all keys"
+msgstr "{} world map · {} warp to · {} overview"
 
 msgid "plat.hint_move"
-msgstr "← → or {} {} run (Shift: faster) · {} jump up · ↓ or {} drop down"
+msgstr "← → or {} {} run (Shift: faster) · {} jump"
 
 msgid "plat.key_backpack"
 msgstr "Backpack"
@@ -4216,7 +4258,7 @@ msgid "plat.keys"
 msgstr "Platformer keys"
 
 msgid "plat.keys_help"
-msgstr "The arrow keys always move as well (Down drops through the floor), Enter uses what you stand at and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
+msgstr "The arrow keys always work as well (Up and Down ride the lift, Down elsewhere drops through the floor), Enter uses what you stand at and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
 
 msgid "plat.keys_title"
 msgstr "Keys"
@@ -4281,16 +4323,16 @@ msgid "plat.pixels"
 msgstr "Pixel size"
 
 msgid "plat.pixels_help"
-msgstr "The level is drawn about this many lines high, shown at a whole multiple; text always stays sharp"
+msgstr "Smaller pixels show more of the level at once. It has as many storeys as fit the view's height, at least three; text always stays sharp"
 
 msgid "plat.pixels_large"
-msgstr "Large (180 lines)"
+msgstr "Large"
 
 msgid "plat.pixels_medium"
-msgstr "Medium (216 lines)"
+msgstr "Medium"
 
 msgid "plat.pixels_small"
-msgstr "Small (288 lines)"
+msgstr "Small"
 
 msgid "plat.sign_no_date"
 msgstr "No date"
@@ -4364,7 +4406,7 @@ msgid "plat.warp_to"
 msgstr "Warp to item"
 
 msgid "plat.way_hint"
-msgstr "{} to go"
+msgstr "{} take the way"
 
 msgid "plat.world_map"
 msgstr "World map"

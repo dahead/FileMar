@@ -4116,6 +4116,12 @@ msgstr ""
 msgid "plat.gate_hint"
 msgstr ""
 
+msgid "plat.help_click"
+msgstr ""
+
+msgid "plat.help_click_keys"
+msgstr ""
+
 msgid "plat.help_ctrl_click"
 msgstr ""
 
@@ -4123,6 +4129,24 @@ msgid "plat.help_ctrl_click_keys"
 msgstr ""
 
 msgid "plat.help_dash"
+msgstr ""
+
+msgid "plat.help_double_click"
+msgstr ""
+
+msgid "plat.help_double_click_keys"
+msgstr ""
+
+msgid "plat.help_drag"
+msgstr ""
+
+msgid "plat.help_drag_keys"
+msgstr ""
+
+msgid "plat.help_middle_click"
+msgstr ""
+
+msgid "plat.help_middle_click_keys"
 msgstr ""
 
 msgid "plat.help_shift"
@@ -4137,6 +4161,18 @@ msgstr ""
 msgid "plat.help_storey"
 msgstr ""
 
+msgid "plat.help_type"
+msgstr ""
+
+msgid "plat.help_type_keys"
+msgstr ""
+
+msgid "plat.help_wheel"
+msgstr ""
+
+msgid "plat.help_wheel_keys"
+msgstr ""
+
 msgid "plat.high_contrast"
 msgstr ""
 
@@ -4147,6 +4183,12 @@ msgid "plat.hint_act"
 msgstr ""
 
 msgid "plat.hint_click"
+msgstr ""
+
+msgid "plat.hint_climb"
+msgstr ""
+
+msgid "plat.hint_help"
 msgstr ""
 
 msgid "plat.hint_more"

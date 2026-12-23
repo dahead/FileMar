@@ -1,10 +1,10 @@
-//! The bars over the level, every number with a meaning: along the top the path as breadcrumbs (a click goes
-//! there), the part of a large folder, the folder's items and size, the tagged and the carried count and the
-//! drive's free space as a gauge; along the bottom the progress strip, the zones of the whole folder spread
-//! by their position with a marker where the character is (a click warps there), over it the info bar about what the
-//! character stands at. Above them the last message,
-//! in the middle the controls until the character moved once. The messages word the backpack's answers (what was
-//! dropped or thrown away, or why not). The panels over the level are in [`super::panels`].
+//! The bars over the level, every number with a meaning: along the top the path as breadcrumbs (a click goes there),
+//! the part of a large folder, the folder's items and size, the tagged and the carried count and the drive's free
+//! space as a gauge; along the bottom the progress strip, the zones of the whole folder spread by their position with
+//! a marker where the character is (a click warps there), over it the info bar about what the character stands at.
+//! Above them the last message, in the middle the controls until the character moved once. The messages word the
+//! backpack's answers (what was dropped or thrown away, or why not). The panels over the level are in
+//! [`super::panels`].
 
 use super::act::Act;
 use super::backpack::{DropRefusal, Dropped};
@@ -179,7 +179,8 @@ impl PlatHud {
         );
     }
 
-    /// A click on the bars of a view over `area` (`None`: not on them): a breadcrumb goes there, the strip warps to that position.
+    /// A click on the bars of a view over `area` (`None`: not on them): a breadcrumb goes there, the strip warps to
+    /// that position.
     pub(crate) fn hud_click(&mut self, vcx: &ViewRead<'_>, p: V2, area: Rect) -> Option<Act> {
         if let Some(place) = self.hits.crumbs.hit(p).cloned() {
             return Some(if Some(&place) != vcx.core.place() { Act::Navigate(place) } else { Act::None });
@@ -203,10 +204,12 @@ impl PlatHud {
 fn paint_hint(a: Rect, prefs: &Prefs, pt: &mut Painter) {
     let k = |a| prefs.key_label(a);
     let lines = [
-        tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump), k(Action::Down)),
+        tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump)),
+        tf!("plat.hint_climb", k(Action::Up), k(Action::Down)),
         tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp), k(Action::Drop)),
-        tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave), k(Action::Help)),
         t("plat.hint_click").to_owned(),
+        tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview)),
+        tf!("plat.hint_help", k(Action::Help), k(Action::Leave)),
     ];
     let Plate { fill, text: color, dim } = prefs.plate;
     let refs: Vec<PlateLine<'_>> = lines
@@ -216,7 +219,8 @@ fn paint_hint(a: Rect, prefs: &Prefs, pt: &mut Painter) {
             PlateLine::new(l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim })
         })
         .collect();
-    paint_plate(pt, v2(a.center().x, a.top() + tp::HUD_HEIGHT + 16.0), &refs, fill, PlateSide::Below, tp::LIST_W);
+    let at = v2(a.center().x, a.top() + tp::HUD_HEIGHT + tp::HINT_BELOW);
+    paint_plate(pt, at, &refs, fill, PlateSide::Below, a.width() - 2.0 * tp::HINT_MARGIN);
 }
 
 impl fmt::Display for Dropped {

@@ -1,7 +1,8 @@
 //! The check of a generated level, a pure function over it: every platform can be reached from the ground by jumping
 //! alone (each jump is played with the character's own rules), the tunnels are entered by dropping and left by
 //! jumping, every lift goes to its top and back, every spring throws onto its platform, every item has a floor under
-//! it, and a route leads to it that arrives when it is run. Debug builds run it on every level they build and report what fails.
+//! it, and a route leads to it that arrives when it is run. Debug builds run it on every level they build and report
+//! what fails.
 
 use super::body::{Body, Facing, Input, JUMP_HEIGHT, Pace};
 use super::level::{Level, Platform, SHAFT_W, START, STRETCH_W};

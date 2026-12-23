@@ -63,9 +63,9 @@ struct Typed {
     at: f64,
 }
 
-/// The character and how it is steered: its body, the held actions and the ones pressed since the
-/// last step (jump, up, drop), whether it runs, when the last frame moved something (`None`: standing still), the
-/// click-to-move goal, the pose struck last, type-ahead, whether the mouse holds it, and the brush of the tag key held down.
+/// The character and how it is steered: its body, the held actions and the ones pressed since the last step (jump,
+/// up, drop), whether it runs, when the last frame moved something (`None`: standing still), the click-to-move goal,
+/// the pose struck last, type-ahead, whether the mouse holds it, and the brush of the tag key held down.
 #[derive(Default)]
 pub(crate) struct PlayerControl {
     pub(crate) body: Body,

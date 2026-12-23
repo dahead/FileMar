@@ -1,7 +1,7 @@
-//! The crisp text over the level, at the screen's own resolution: the signs of the ways at both ends, the
-//! folders' names over their openings, the stacks' counts, and notes for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any
-//! background. Files' names show only at the target (its plate) and under the pointer (the
-//! tooltip), so the level stays calm.
+//! The crisp text over the level, at the screen's own resolution: the signs of the ways at both ends, the folders'
+//! names over their openings, the stacks' counts, and notes for a folder still loading, unreadable or empty. Text
+//! sits on a plate so it reads on any background. Files' names show only at the target (its plate) and under the
+//! pointer (the tooltip), so the level stays calm.
 
 use super::Stage;
 use super::prefs::Prefs;

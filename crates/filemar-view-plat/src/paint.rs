@@ -1,7 +1,8 @@
 //! One frame of the platformer view: the level follows the list, the character moves for the time since the last
 //! frame, the camera follows with a look ahead, the level is drawn into a small image that the screen shows at a
-//! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the zones' signs, the folders' names, the
-//! plate over what the character stands at, the bars, open panels) is drawn on top at the screen's own resolution. Frames are asked for only while something moves.
+//! whole multiple (in between only while the zoom glides) with crisp nearest-neighbor pixels, and the text (the
+//! zones' signs, the folders' names, the plate over what the character stands at, the bars, open panels) is drawn on
+//! top at the screen's own resolution. Frames are asked for only while something moves.
 
 use super::art::{CharacterFrame, Look};
 use super::camera::{Extent, LevelWindow};
@@ -26,9 +27,10 @@ use std::sync::Arc;
 
 const T: f32 = TILE_PX as f32;
 
-/// What a frame is drawn with: the canvas, the background's buffers, the level image of the last frame (dropped from the atlas when the next
-/// one replaces it), the view's area, window pixels per image pixel, the objects, openings and platforms drawn, the theme, the
-/// load and content it was picked for, its look, and when the view repaints by itself for the sky.
+/// What a frame is drawn with: the canvas, the background's buffers, the level image of the last frame (dropped from
+/// the atlas when the next one replaces it), the view's area, window pixels per image pixel, the objects, openings
+/// and platforms drawn, the theme, the load and content it was picked for, its look, and when the view repaints by
+/// itself for the sky.
 #[derive(Default)]
 pub(crate) struct PlatCanvas {
     pub(crate) canvas: render::Canvas,

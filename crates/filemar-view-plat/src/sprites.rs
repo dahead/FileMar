@@ -1,9 +1,9 @@
 //! The file objects' pixel art, 24 by 24 (a file's slot is 32 pixels wide, so neighbors keep a gap), one shape per
 //! kind so the kinds differ by outline alone (not only by color): an image is a framed painting on an easel (its
 //! canvas shows the file's thumbnail), a video a television with antennas (its screen shows the video's thumbnail),
-//! audio a speaker tower (a window above its driver shows the cover), an archive a chest with a domed lid, a
-//! document a scroll between two rods, code a terminal with a keyboard, anything else a crate. Drawn by small procedures, outlined dark so they read on
-//! any ground. Built once per process.
+//! audio a speaker tower (a window above its driver shows the cover), an archive a chest with a domed lid, a document
+//! a scroll between two rods, code a terminal with a keyboard, anything else a crate. Drawn by small procedures,
+//! outlined dark so they read on any ground. Built once per process.
 
 use filemar_fs::tree::FileClass;
 use filemar_view::art::{Tex, mix, noise, scale};

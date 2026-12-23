@@ -1,8 +1,8 @@
 //! The filter's matches in the level. While the filter has text the level keeps every item (the view marks the
-//! matches itself, as the FSN view does), the search dog runs ahead from match to match: when the text changes, the matches in the list are selected and the
-//! character warps to the first one; in the level a beam of light stands over every object and opening with a match
-//! (a stack has one when a file of it matches) and the rest fades. The matches are found once per text and level;
-//! a frame only asks.
+//! matches itself, as the FSN view does), the search dog runs ahead from match to match: when the text changes, the
+//! matches in the list are selected and the character warps to the first one; in the level a beam of light stands
+//! over every object and opening with a match (a stack has one when a file of it matches) and the rest fades. The
+//! matches are found once per text and level; a frame only asks.
 
 use super::course::{BuiltFor, Course};
 use super::stacks::Exhibits;

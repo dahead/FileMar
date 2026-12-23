@@ -1,7 +1,7 @@
 //! The lifts and springs: where each cabin is this frame ([`Cabins`]: it waits at the storey the character is at and
-//! follows them there quickly), and their picture: a dark shaft cut through ground and tunnels with rails at its sides,
-//! a rope from the wheel at the top, the open cabin in the colors of what the platforms are made of, and the spring with its
-//! pad, pressed together while it waits and stretched while it throws the character.
+//! follows them there quickly), and their picture: a dark shaft cut through ground and tunnels with rails at its
+//! sides, a rope from the wheel at the top, the open cabin in the colors of what the platforms are made of, and the
+//! spring with its pad, pressed together while it waits and stretched while it throws the character.
 
 use super::material::{LiftColors, Material};
 use super::render::{Canvas, Scene, fill, put};

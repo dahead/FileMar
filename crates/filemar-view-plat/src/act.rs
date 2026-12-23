@@ -1,10 +1,11 @@
-//! What the character does: a step of movement (keys or the way it finds by itself to a goal, the parts of a large folder joined at their
-//! ends), using what it stands at with one key (a file opens, an archive is looked into, a stack fans out, a folder is
-//! entered, one with a grate tells why it is locked, a way at either end is taken), tagging (the item joins or leaves
-//! the selection, nothing else happens to it; held down, the tag key brushes the same state onto every item the
-//! character comes to), turning the order's direction around, picking files up and dropping or throwing them away, the
-//! panels, the context menu and leaving the view. Keys, clicks, panels and commands all end in an [`Act`]. Entering
-//! closes a short circle around the character before the next level, skipped with reduced motion.
+//! What the character does: a step of movement (keys or the way it finds by itself to a goal, the parts of a large
+//! folder joined at their ends), using what it stands at with one key (a file opens, an archive is looked into, a
+//! stack fans out, a folder is entered, one with a grate tells why it is locked, a way at either end is taken),
+//! tagging (the item joins or leaves the selection, nothing else happens to it; held down, the tag key brushes the
+//! same state onto every item the character comes to), turning the order's direction around, picking files up and
+//! dropping or throwing them away, the panels, the context menu and leaving the view. Keys, clicks, panels and
+//! commands all end in an [`Act`]. Entering closes a short circle around the character before the next level, skipped
+//! with reduced motion.
 
 use super::camera::Transition;
 use super::course::Stand;

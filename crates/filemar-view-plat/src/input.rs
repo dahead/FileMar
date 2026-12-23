@@ -1,12 +1,12 @@
 //! The mouse in the platformer view: a click on an item makes the character find its way there by itself, a double
-//! click opens the file or enters the folder at once, a click on the search dog goes to its match, Ctrl+click tags it, Shift+click tags
-//! everything from the item tagged last to it (with Ctrl added to what is tagged), a click on a free spot goes to the
-//! floor below it; the right button opens the context menu of the clicked item (or of the folder), the middle button
-//! opens a clicked folder in a new tab. A drag from a selected item carries the selection out of the level, one from
-//! the highlighted target (with nothing selected) carries that. Clicks on the bars (breadcrumbs, progress strip) and
-//! on open panels work as well; Ctrl+wheel zooms the level, the wheel scrolls an open list. Resting over an item shows
-//! its tooltip. A press on the character picks it up: it hangs from the pointer and is put down on the floor below
-//! where the button goes up (zoomed out, across the level).
+//! click opens the file or enters the folder at once, a click on the search dog goes to its match, Ctrl+click tags
+//! it, Shift+click tags everything from the item tagged last to it (with Ctrl added to what is tagged), a click on a
+//! free spot goes to the floor below it; the right button opens the context menu of the clicked item (or of the
+//! folder), the middle button opens a clicked folder in a new tab. A drag from a selected item carries the selection
+//! out of the level, one from the highlighted target (with nothing selected) carries that. Clicks on the bars
+//! (breadcrumbs, progress strip) and on open panels work as well; Ctrl+wheel zooms the level, the wheel scrolls an
+//! open list. Resting over an item shows its tooltip. A press on the character picks it up: it hangs from the pointer
+//! and is put down on the floor below where the button goes up (zoomed out, across the level).
 
 use super::act::Act;
 use super::player::Lifted;

@@ -1,10 +1,12 @@
 //! The background behind the level, in two layers that move slower than the camera (parallax, still with reduced
-//! motion). Each section shows a [`Scenery`] of its own: the theme's family (`model::kind`) has several, the worlds of deeper
-//! folders (mushroom forest, caves) theirs, and the sections of a level take them in turn from where the folder's seed says, so folders of one
-//! kind differ as well. Where two sections meet, their backgrounds blend over a few pixels. A scenery is drawn column by column: what a column's pixels have in common
-//! (where hills end, which house stands there) is worked out once, and only what changes with the row is left for
-//! each pixel, as this is by far the most of a frame's work; the columns are shared out among a few threads. The sceneries are drawn in [`outdoor`], [`gallery`], [`stage`],
-//! [`warehouse`], [`board`], [`mushrooms`] and [`cave`]. Outdoors the sky and the land have the light of the hour (`art`).
+//! motion). Each section shows a [`Scenery`] of its own: the theme's family (`model::kind`) has several, the worlds
+//! of deeper folders (mushroom forest, caves) theirs, and the sections of a level take them in turn from where the
+//! folder's seed says, so folders of one kind differ as well. Where two sections meet, their backgrounds blend over a
+//! few pixels. A scenery is drawn column by column: what a column's pixels have in common (where hills end, which
+//! house stands there) is worked out once, and only what changes with the row is left for each pixel, as this is by
+//! far the most of a frame's work; the columns are shared out among a few threads. The sceneries are drawn in
+//! [`outdoor`], [`gallery`], [`stage`], [`warehouse`], [`board`], [`mushrooms`] and [`cave`]. Outdoors the sky and
+//! the land have the light of the hour (`art`).
 
 mod board;
 mod cave;

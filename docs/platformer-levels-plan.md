@@ -1,6 +1,6 @@
 # Plan: real jump and run levels in the platformer view
 
-Drafted on 2026-12-23; phases 1 to 5 are built, phase 6 comes next. The numbers stay fixed.
+Drafted on 2026-12-23; all six phases are built. The numbers stay fixed.
 
 **Goals, in this order when they conflict:** (a) files are quick to see, reach and use; (b) the view looks and plays
 like a real platformer: platforms at several heights, reached by jumping, and a lift for the way up.

@@ -2,9 +2,10 @@
 //! stand on the ground and on platforms above it, the folders are openings in tunnels under it; the ground and the
 //! tunnels run from one end of the level to the other without gaps, so nobody falls out of it. Every floor is open
 //! from below: who jumps passes it and lands on top. Along its length a level is a row of sections, each with its own
-//! lift, spring (`section`) and background. At the left end is the way up to the parent folder (or back to the previous part), at the right end the
-//! way on (the next part, the next folder beside this one or the level's start), on the ground and in every tunnel.
-//! The level only answers questions about itself; [`Arrangement`](super::plan::Arrangement) lays it out.
+//! lift, spring (`section`) and background. At the left end is the way up to the parent folder (or back to the
+//! previous part), at the right end the way on (the next part, the next folder beside this one or the level's start),
+//! on the ground and in every tunnel. The level only answers questions about itself;
+//! [`Arrangement`](super::plan::Arrangement) lays it out.
 
 use super::body::Facing;
 use super::opening::Opening;

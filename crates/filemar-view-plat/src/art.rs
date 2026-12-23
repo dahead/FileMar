@@ -2,9 +2,10 @@
 //! desert, forest; a gallery, a stage, a warehouse, a circuit board in three colorings each) and how they look in the
 //! deeper worlds (mushroom forest, cave) and, under the open sky, by the hour, with their sky, background silhouettes
 //! (drawn in `backdrop`), the platforms' colors (drawn in `material`) and the ground's surface, its fill and the
-//! tunnels' brick walls drawn by small procedures; the pipes of the way up to
-//! the parent and the way on; and the character's and the search dog's frames (the subfolders' openings are drawn in `openings`, the file
-//! objects in `sprites`). Built once per process, a theme's tiles when a level with it is shown; pixels are `0xAARRGGBB` (alpha 0: see-through).
+//! tunnels' brick walls drawn by small procedures; the pipes of the way up to the parent and the way on; and the
+//! character's and the search dog's frames (the subfolders' openings are drawn in `openings`, the file objects in
+//! `sprites`). Built once per process, a theme's tiles when a level with it is shown; pixels are `0xAARRGGBB` (alpha
+//! 0: see-through).
 
 use super::pixels::{AIR, BLINK, BODY, CRITTER, DOG_LEAP, DOG_PASS, DOG_SIT, PACK, PASS, STAND, STRIDE};
 use crate::model::{DayTime, Daylight, Family, STOREY_H, TILE_PX, ThemeId, World};

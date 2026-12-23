@@ -1,31 +1,33 @@
 //! The platformer view of the list (`MODE`, levels in the UI-free [`model`]): the tab's folder is a side-scrolling
 //! level a small character runs and jumps through, drawn as pixel art in the style of the 8- and 16-bit consoles with
-//! every text crisp on top. The items stand in the list's own sort order, so folder, sort and selection are the same as
-//! in every other view and the window's commands work on them: files as the objects of their kind (a painting showing
-//! an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on the ground and on
-//! platforms in several storeys above it, related files as stacks, sparkling when changed today, weathered when
+//! every text crisp on top. The items stand in the list's own sort order, so folder, sort and selection are the same
+//! as in every other view and the window's commands work on them: files as the objects of their kind (a painting
+//! showing an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a crate) on the ground and
+//! on platforms in several storeys above it, related files as stacks, sparkling when changed today, weathered when
 //! untouched for years; folders as round openings in tunnels under the ground (the kind of file they hold most of
 //! inside, bubbles when something in them changed this week, a sparkling rim for links, a grate where access is
 //! denied); the files of a group (of "Group by", or of the sort) on platforms in a tint of their own with a sign over
-//! the first; hidden items in secret alcoves; a checkered flag on the file opened last. The deeper the folder, the deeper its
-//! world (meadow, mushroom forest, cave), and outdoors the sky follows the clock. Whatever the character stands at is highlighted, and one key uses it.
-//! Floors are passed from below by jumping and dropped through; each section of the level has a lift through all its
-//! storeys and a spring that throws the character up to the top one; when the order changes, the symbols fly to their new
-//! places. The left end leads up to the parent folder, the right end on to the next part of a large folder, to the
-//! next folder beside this one or back to the start. Nothing hurts: no pits, no enemies, no timer.
+//! the first; hidden items in secret alcoves; a checkered flag on the file opened last. The deeper the folder, the
+//! deeper its world (meadow, mushroom forest, cave), and outdoors the sky follows the clock. Whatever the character
+//! stands at is highlighted, and one key uses it. Floors are passed from below by jumping and dropped through; each
+//! section of the level has a lift through all its storeys and a spring that throws the character up to the top one;
+//! when the order changes, the symbols fly to their new places. The left end leads up to the parent folder, the right
+//! end on to the next part of a large folder, to the next folder beside this one or back to the start. Nothing hurts:
+//! no pits, no enemies, no timer.
 //!
 //! [`Plat`] only composes its parts and routes between them: the level and where the character is ([`course`]), the
-//! character and its controls ([`player`], [`auto`] the way it finds by itself to a click), the camera and the door transition ([`camera`]),
-//! the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of the shown items
-//! ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names ([`zones`]), the filter's matches ([`finds`]) and the
-//! dog that leads to them ([`search_dog`]), the bars and panels over the level ([`hud`],
-//! [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the overview) and the frame's canvas
-//! ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys into [`act`]ions; a frame is drawn
-//! by [`render`] (the level into a small image with [`backdrop`], [`ground`], [`platforms`] of a [`material`] (in their [`zone_tint`]),
-//! [`openings`], [`lifts`], [`sprites`] and [`art`]) and the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`],
-//! [`nameplate`]); [`flights`] moves the symbols when the level is laid out anew, [`puffs`] are the clouds of who
-//! vanishes and appears elsewhere and the dust of a landing, [`landings`] how it is felt; [`depth`] says which world the
-//! folder lies in, [`last_opened`] which file carries the checkered flag.
+//! character and its controls ([`player`], [`auto`] the way it finds by itself to a click), the camera and the door
+//! transition ([`camera`]), the carried files ([`backpack`], [`trash`] throws files away), the stacks and pictures of
+//! the shown items ([`stacks`], [`thumbs`]), the folder's changes and findings ([`live`]), its zones and their names
+//! ([`zones`]), the filter's matches ([`finds`]) and the dog that leads to them ([`search_dog`]), the bars and panels
+//! over the level ([`hud`], [`panels`] the warp, fast travel and backpack lists, [`map`] the world map and the
+//! overview) and the frame's canvas ([`paint`], [`kind`] picks its theme). [`input`] and [`keys`] turn mouse and keys
+//! into [`act`]ions; a frame is drawn by [`render`] (the level into a small image with [`backdrop`], [`ground`],
+//! [`platforms`] of a [`material`] (in their [`zone_tint`]), [`openings`], [`lifts`], [`sprites`] and [`art`]) and
+//! the [`Stage`] (the text on top: [`signs`], [`labels`], [`marks`], [`nameplate`]); [`flights`] moves the symbols
+//! when the level is laid out anew, [`puffs`] are the clouds of who vanishes and appears elsewhere and the dust of a
+//! landing, [`landings`] how it is felt; [`depth`] says which world the folder lies in, [`last_opened`] which file
+//! carries the checkered flag.
 
 /// The parts a frame shows and the hit tests read, borrowed from the view's state field by field (so another part
 /// can be changed beside it).
