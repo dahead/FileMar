@@ -1,0 +1,46 @@
+# Plan: a filemar release for macOS
+
+Drafted on 2026-12-24, from reading the code; nothing is built for macOS yet. The numbers stay fixed.
+
+**Goal:** first an alpha for Apple Silicon, without Apple signing and without automatic updates. All views except Office are meant to work in it.
+
+**State:** filemar has no macOS code. GPUI brings a macOS backend and a Metal renderer, but some of maynard's additions are missing there.
+
+**Decided on 2026-12-24:** Apple Silicon only; no Apple developer account, so no signing with an Apple certificate and no notarization for now; the user's Mac is there for testing; phase 12 comes before the alpha; video uses an installed ffmpeg first.
+
+## Needed first
+
+1. **Tools on the Mac:** Xcode (free, brings the Metal compiler), Rust through `rustup`, and a clone of the repository from GitHub. Building on the Mac itself is the simplest way.
+
+## The views on macOS
+
+- **Normal lists, columns, landscape, metro, timeline, space, calendar, library, music:** they use GPUI's ordinary drawing, so no extra graphics work is expected.
+- **First person:** works from the start, since it computes its picture itself. Until phase 12, which comes before the alpha, the picture is probably blurry, and looking around needs the left button held.
+- **Platformer:** works from the start, probably blurry until phase 12.
+- **Video:** needs a macOS decoder. The first one is ffmpeg, as on Linux, which has to be installed on the Mac; Apple's AVFoundation can follow later.
+- **Office** (the 3D office with projects and tasks, menu entry "Office"): the only view built on GPUI's 3D spaces, which Metal does not draw yet. Hidden on macOS until phase 13.
+
+## Phases, one commit or more each
+
+3. **Domain model:** `Os`, `PathStyle`, package kind and rsync hint get a macOS variant. File names compare without case by default, though APFS can also be case-sensitive.
+4. **Shared Unix code:** what Linux and macOS have in common (PTY, local sockets, permissions, perhaps tags and ffmpeg) moves out of `linux/`, with no change in behavior on Linux.
+5. **First start:** a `macos/` adapter that lists folders, opens files and shows places. The rest reports "not supported". Done when filemar starts on the Mac and browses folders.
+6. **Keyboard:** Cmd becomes a modifier in the shortcut model and in the settings file, with default shortcuts for macOS. Linux and Windows keep theirs.
+7. **Menu bar:** the native macOS menu bar, fed from the existing commands.
+8. **Finder integration:** icons, thumbnails, "Open with", clipboard, dragging files out, trash, volumes and ejecting.
+9. **System:** accent color, language, menu bar icon, autostart, network drives, video, and a hint when Full Disk Access is missing.
+10. **Package:** `filemar.app` with `Info.plist` and `.icns`, as a DMG or ZIP; a macOS target in the Makefile. The app gets an ad-hoc signature (`codesign -s -`), which needs no account and which Apple Silicon requires. **The alpha can go out here.**
+11. **Updates:** a new package kind that replaces the whole `.app`, since swapping only the program breaks the ad-hoc signature too. The manifest stays signed with filemar's own release key.
+12. **Metal in maynard, small parts:** crisp pixels and pointer lock, for first person and platformer. Small and independent; built before the alpha of phase 10, so that both look right from the start.
+13. **Metal in maynard, 3D spaces:** shadows, glass, sheets and mouse picking, for Office. The largest single graphics task.
+14. **Later, with a developer account (99 USD a year):** Apple signature and notarization.
+
+## What going without Apple's signature means
+
+- After downloading, macOS blocks the first start. Users allow it under System Settings → Privacy & Security → "Open Anyway"; the release notes have to say so.
+- macOS may ask again for folder access and Full Disk Access after every update, as an ad-hoc signature changes with each build.
+
+## Risks
+
+- Every phase from 5 on has to be tried on the Mac; the headless sway does not help there.
+- Phases 3, 4 and 6 touch Linux and Windows, so both are linted and Linux is started after each.
