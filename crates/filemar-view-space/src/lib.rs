@@ -142,7 +142,6 @@ pub const SPEC: ViewSpec = ViewSpec {
     commands: &[],
     make: make_of::<Space>,
     empty: empty_of::<Space>,
-    drawing: filemar_view::registry::Drawing::Flat,
     folder_look: false,
     stays_on_browse: false,
     marks_type_ahead: false,

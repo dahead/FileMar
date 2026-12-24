@@ -20,6 +20,7 @@ const SHADER_DIGEST_FILE: &str = "shaders.sha256";
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/shaders.metal");
+    println!("cargo:rerun-if-changed=src/space.metal");
     println!("cargo:rerun-if-env-changed=DOCS_RS");
     println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
 
@@ -39,7 +40,7 @@ fn main() {
     }
 
     let crate_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let shader_path = crate_dir.join("src/shaders.metal");
+    let shader_path = join_shaders(&crate_dir, &out_dir);
     let header_path = generate_shader_bindings(&crate_dir, &out_dir);
 
     #[cfg(feature = "runtime_shaders")]
@@ -227,6 +228,22 @@ fn write_placeholder_shaders(out_dir: &Path) {
     }
 }
 
+/// maynard: puts the shaders for spaces behind the window's, so that all are one source, however
+/// it is compiled.
+fn join_shaders(crate_dir: &Path, out_dir: &Path) -> PathBuf {
+    let joined: String = ["shaders.metal", "space.metal"]
+        .map(|name| {
+            let path = crate_dir.join("src").join(name);
+            fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("Failed to read {}: {error}", path.display()))
+        })
+        .join("\n");
+    let path = out_dir.join("joined_shaders.metal");
+    fs::write(&path, joined)
+        .unwrap_or_else(|error| panic!("Failed to write {}: {error}", path.display()));
+    path
+}
+
 fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
     let output_path = out_dir.join("scene.h");
     let gpui_dir = find_gpui_crate_dir();
@@ -265,6 +282,9 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
         "SurfaceInputIndex".into(),
         "SurfaceBounds".into(),
         "TransformationMatrix".into(),
+        "SpaceInputIndex".into(),
+        "SpaceTextureIndex".into(),
+        "SpacePlacement".into(),
     ]);
     config.no_includes = true;
     config.enumeration.prefix_with_name = true;
@@ -282,7 +302,10 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
     ];
 
     // Source files from this crate
-    let local_src_paths = [crate_dir.join("src/metal_renderer.rs")];
+    let local_src_paths = [
+        crate_dir.join("src/metal_renderer.rs"),
+        crate_dir.join("src/space_renderer.rs"),
+    ];
 
     for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
         println!("cargo:rerun-if-changed={}", src_path.display());
@@ -389,6 +412,9 @@ mod apple_build {
                 "metal",
                 "-gline-tables-only",
                 minimum_version_argument,
+                // maynard: surfaces of spaces are drawn where their depth equals the one drawn
+                // before.
+                "-fpreserve-invariance",
                 "-MO",
                 "-c",
             ])

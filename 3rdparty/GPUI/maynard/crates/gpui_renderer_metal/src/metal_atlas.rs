@@ -58,6 +58,7 @@ impl MetalAtlas {
             monochrome_textures: AtlasTextureList::default(),
             polychrome_textures: AtlasTextureList::default(),
             next_texture_generation: 0,
+            tiles_changed: false,
             next_frame_id: 0,
             in_flight_frames: Vec::new(),
             pending_deallocations: Vec::new(),
@@ -87,6 +88,12 @@ impl MetalAtlas {
         self.state.lock().backend.finish_frame(frame);
     }
 
+    /// maynard: whether tiles were added since the last call. They may have taken the place of
+    /// others, so what was drawn from the atlas before may look different now.
+    pub(crate) fn take_tiles_changed(&self) -> bool {
+        std::mem::take(&mut self.state.lock().backend.tiles_changed)
+    }
+
     /// Returns the GPU texture backing `id`, or `None` once every tile in it
     /// has been removed. A scene can still reference such a texture when a
     /// cached view replays a paint from before the image was dropped, so
@@ -112,6 +119,8 @@ struct MetalAtlasTextures {
     monochrome_textures: AtlasTextureList<MetalAtlasTexture>,
     polychrome_textures: AtlasTextureList<MetalAtlasTexture>,
     next_texture_generation: u64,
+    /// maynard: whether tiles were added since a frame last asked.
+    tiles_changed: bool,
     next_frame_id: u64,
     in_flight_frames: Vec<u64>,
     pending_deallocations: Vec<PendingTileDeallocation>,
@@ -169,6 +178,7 @@ impl AtlasBackend for MetalAtlasTextures {
             .texture(tile.texture_id)
             .context("looking up allocated atlas texture")?;
         texture.upload(tile.bounds.origin, &upload)?;
+        self.tiles_changed = true;
         Ok(tile)
     }
 

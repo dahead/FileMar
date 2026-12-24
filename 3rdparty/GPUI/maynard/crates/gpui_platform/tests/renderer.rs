@@ -381,8 +381,7 @@ fn tiny_tile_churn_does_not_overlap_a_live_tile() -> Result<()> {
     Ok(())
 }
 
-// maynard: spaces, which the Metal renderer does not draw.
-#[cfg(not(target_os = "macos"))]
+// maynard
 #[test]
 fn spaces_have_shadows_and_near_objects_in_front() -> Result<()> {
     use gpui::space::{

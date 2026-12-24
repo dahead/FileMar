@@ -3040,6 +3040,7 @@ dependencies = [
  "dispatch2",
  "etagere",
  "gpui",
+ "gpui_util",
  "log",
  "objc2 0.6.5",
  "objc2-core-foundation",

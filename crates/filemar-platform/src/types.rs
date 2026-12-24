@@ -210,9 +210,6 @@ pub struct Capabilities {
     /// Who draws the window's buttons.
     pub caption_buttons: CaptionButtons,
     pub menu_bar: MenuBarPlace,
-    /// The toolkit draws three-dimensional spaces here; the views built on them are left out elsewhere (macOS, whose
-    /// Metal renderer cannot yet).
-    pub draws_spaces: bool,
     /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.
     pub slash_share_lists: bool,
 }

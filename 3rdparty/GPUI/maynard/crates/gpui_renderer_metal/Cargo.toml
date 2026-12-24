@@ -30,6 +30,7 @@ block2.workspace = true
 dispatch2 = { workspace = true, features = ["block2"] }
 etagere.workspace = true
 gpui.workspace = true
+gpui_util.workspace = true
 log.workspace = true
 objc2.workspace = true
 objc2-core-foundation = { workspace = true, features = ["std", "CFCGTypes"] }
@@ -42,6 +43,7 @@ objc2-metal = { version = "0.3.2", default-features = false, features = [
     "dispatch2",
     "objc2-core-foundation",
     "MTLAllocation",
+    "MTLArgument",
     "MTLBlitCommandEncoder",
     "MTLBuffer",
     "MTLCommandBuffer",
@@ -56,6 +58,7 @@ objc2-metal = { version = "0.3.2", default-features = false, features = [
     "MTLRenderPass",
     "MTLRenderPipeline",
     "MTLResource",
+    "MTLSampler",
     "MTLTexture",
     "MTLTypes",
 ] }

@@ -79,7 +79,6 @@ pub const SPEC: ViewSpec = ViewSpec {
     commands: list_view::COMMANDS,
     make: make_of::<Fps>,
     empty: empty_of::<Fps>,
-    drawing: filemar_view::registry::Drawing::Flat,
     folder_look: false,
     stays_on_browse: false,
     marks_type_ahead: false,

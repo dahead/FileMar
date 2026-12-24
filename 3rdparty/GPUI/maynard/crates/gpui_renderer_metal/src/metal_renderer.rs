@@ -1,11 +1,11 @@
-use crate::metal_atlas::MetalAtlas;
+use crate::{metal_atlas::MetalAtlas, space_renderer::SpaceRenderer};
 use anyhow::{Context as _, Result};
 use block2::RcBlock;
 #[cfg(any(test, feature = "headless-renderer"))]
 use gpui::BgraImage;
 use gpui::{
     AtlasTextureId, Bounds, ContentMask, DevicePixels, PaintSurface, PaintedPath, PrimitiveBatch,
-    ScaledPixels, Scene, Size, quad_depth, quad_depth_scale, size,
+    ScaledPixels, Scene, Size, quad_depth, quad_depth_scale, size, space::SheetState,
 };
 use objc2::{Message, rc::Retained, runtime::ProtocolObject};
 use objc2_core_foundation::{CFRetained, CGSize};
@@ -45,6 +45,13 @@ const SHADERS_SOURCE_FILE: &str = include_str!(concat!(env!("OUT_DIR"), "/stitch
 /// Metal requires the offset a buffer is bound at to be 256-byte aligned.
 const INSTANCE_BUFFER_ALIGNMENT: usize = 256;
 const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
+/// maynard: a sheet starts out without anything on it, which is black where nothing is seen through.
+const SHEET_BACKGROUND: MTLClearColor = MTLClearColor {
+    red: 0.,
+    green: 0.,
+    blue: 0.,
+    alpha: 0.,
+};
 
 pub type Context = Arc<Mutex<InstanceBufferPool>>;
 pub type Renderer = MetalRenderer;
@@ -117,6 +124,35 @@ impl InstanceBufferPool {
     }
 }
 
+/// maynard: stands in for the window while the elements on a sheet are drawn.
+struct SheetTarget {
+    size: Size<DevicePixels>,
+    texture: Retained<ProtocolObject<dyn MTLTexture>>,
+    depth_texture: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
+}
+
+impl SheetTarget {
+    fn new(device: &ProtocolObject<dyn MTLDevice>, size: Size<DevicePixels>) -> Result<Self> {
+        let descriptor = MTLTextureDescriptor::new();
+        // SAFETY: A sheet has at least one pixel and, as its picture, at most as many as a texture.
+        unsafe {
+            descriptor.setWidth(size.width.0 as usize);
+            descriptor.setHeight(size.height.0 as usize);
+        }
+        descriptor.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
+        descriptor.setUsage(MTLTextureUsage::RenderTarget | MTLTextureUsage::ShaderRead);
+        descriptor.setStorageMode(MTLStorageMode::Private);
+        let texture = device
+            .newTextureWithDescriptor(&descriptor)
+            .context("allocating sheet render target")?;
+        Ok(Self {
+            size,
+            texture,
+            depth_texture: None,
+        })
+    }
+}
+
 pub struct MetalRenderer {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
     layer: Option<Retained<CAMetalLayer>>,
@@ -140,6 +176,12 @@ pub struct MetalRenderer {
     depth_write_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
     depth_test_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
     depth_texture: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
+    /// maynard: the shaders, for the pipelines made later.
+    library: Retained<ProtocolObject<dyn MTLLibrary>>,
+    /// maynard: made when a frame first has a space, so windows without one pay nothing.
+    space_renderer: Option<SpaceRenderer>,
+    /// maynard: what the sheets of spaces are drawn into, one after the other.
+    sheet_target: Option<SheetTarget>,
     instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
     sprite_atlas: Arc<MetalAtlas>,
     core_video_texture_cache: CFRetained<CVMetalTextureCache>,
@@ -253,12 +295,17 @@ impl MetalRenderer {
         instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
     ) -> Result<Self> {
         #[cfg(feature = "runtime_shaders")]
-        let library = device
-            .newLibraryWithSource_options_error(
-                &NSString::from_str(SHADERS_SOURCE_FILE),
-                Some(&objc2_metal::MTLCompileOptions::new()),
-            )
-            .context("building Metal library")?;
+        let library = {
+            let options = objc2_metal::MTLCompileOptions::new();
+            // maynard: surfaces of spaces are drawn where their depth equals the one drawn before.
+            options.setPreserveInvariance(true);
+            device
+                .newLibraryWithSource_options_error(
+                    &NSString::from_str(SHADERS_SOURCE_FILE),
+                    Some(&options),
+                )
+                .context("building Metal library")?
+        };
         #[cfg(not(feature = "runtime_shaders"))]
         let library = device
             .newLibraryWithData_error(&dispatch2::DispatchData::from_static_bytes(
@@ -402,6 +449,9 @@ impl MetalRenderer {
             depth_write_state,
             depth_test_state,
             depth_texture: None,
+            library,
+            space_renderer: None,
+            sheet_target: None,
             instance_buffer_pool,
             sprite_atlas,
             core_video_texture_cache,
@@ -518,6 +568,83 @@ impl MetalRenderer {
         texture: &ProtocolObject<dyn MTLTexture>,
         viewport_size: Size<DevicePixels>,
     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
+        self.draw_spaces(scene).context("drawing spaces")?;
+        let background = MTLClearColor {
+            alpha: if self.opaque { 1. } else { 0. },
+            ..SHEET_BACKGROUND
+        };
+        self.render_elements(scene, texture, viewport_size, background)
+    }
+
+    /// maynard: draws the pictures of the frame's spaces, which the frame then lays into the
+    /// window. They are submitted before the frame.
+    fn draw_spaces(&mut self, scene: &Scene) -> Result<()> {
+        let tiles_changed = self.sprite_atlas.take_tiles_changed();
+        if scene.spaces.is_empty() && self.space_renderer.is_none() {
+            return Ok(());
+        }
+        // Taken out, so that a sheet's frame does not take the window's spaces for its own. After
+        // an error it stays out, and the next frame starts anew.
+        let mut space_renderer = match self.space_renderer.take() {
+            Some(space_renderer) => space_renderer,
+            None => SpaceRenderer::new(
+                &self.device,
+                &self.library,
+                &self.command_queue,
+                self.is_apple_gpu,
+            )?,
+        };
+        self.draw_sheets(scene, tiles_changed, &mut space_renderer)?;
+        let command_buffer = self
+            .command_queue
+            .commandBuffer()
+            .context("creating command buffer")?;
+        space_renderer.draw_pictures(&scene.spaces, &command_buffer)?;
+        command_buffer.commit();
+        self.space_renderer = Some(space_renderer);
+        Ok(())
+    }
+
+    /// maynard: draws the elements on the sheets of the frame's spaces, as far as they changed,
+    /// each like a frame of its own.
+    fn draw_sheets(
+        &mut self,
+        scene: &Scene,
+        tiles_changed: bool,
+        space_renderer: &mut SpaceRenderer,
+    ) -> Result<()> {
+        for sheet in scene.spaces.iter().flat_map(|space| &space.sheets) {
+            if space_renderer.update_sheet(sheet, tiles_changed)? != SheetState::Outdated {
+                continue;
+            }
+            let size = sheet.resolution();
+            let mut target = match self
+                .sheet_target
+                .take()
+                .filter(|target| target.size == size)
+            {
+                Some(target) => target,
+                None => SheetTarget::new(&self.device, size)?,
+            };
+            mem::swap(&mut self.depth_texture, &mut target.depth_texture);
+            let rendered =
+                self.render_elements(&sheet.scene(), &target.texture, size, SHEET_BACKGROUND);
+            mem::swap(&mut self.depth_texture, &mut target.depth_texture);
+            let command_buffer = rendered?;
+            space_renderer.take_sheet_picture(sheet, &target.texture, &command_buffer)?;
+            command_buffer.commit();
+            self.sheet_target = Some(target);
+        }
+        Ok(())
+    }
+
+    fn render_elements(
+        &mut self,
+        scene: &Scene,
+        texture: &ProtocolObject<dyn MTLTexture>,
+        viewport_size: Size<DevicePixels>,
+        background: MTLClearColor,
+    ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
         let mut writer = InstanceBufferWriter::new(
             &self.device,
             &self.instance_buffer_pool,
@@ -541,6 +668,7 @@ impl MetalRenderer {
             &instance_bindings,
             texture,
             viewport_size,
+            background,
             &mut surface_textures,
         )?;
 
@@ -705,13 +833,13 @@ impl MetalRenderer {
         instance_bindings: &InstanceBindings,
         texture: &ProtocolObject<dyn MTLTexture>,
         viewport_size: Size<DevicePixels>,
+        background: MTLClearColor,
         surface_textures: &mut Vec<CFRetained<CVMetalTexture>>,
     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
         let command_queue = self.command_queue.clone();
         let command_buffer = command_queue
             .commandBuffer()
             .context("creating command buffer")?;
-        let alpha = if self.opaque { 1. } else { 0. };
         let depth_texture = self.depth_texture_matching(texture)?;
 
         let command_encoder = new_command_encoder_for_texture(
@@ -719,12 +847,7 @@ impl MetalRenderer {
             texture,
             &depth_texture,
             viewport_size,
-            MTLClearColor {
-                red: 0.,
-                green: 0.,
-                blue: 0.,
-                alpha,
-            },
+            background,
         )?;
         let depth_scale = quad_depth_scale(scene.quads.len());
         // SAFETY: Metal copies both values, which match every vertex shader's
@@ -817,8 +940,13 @@ impl MetalRenderer {
                 PrimitiveBatch::NativeViews(range) => {
                     self.draw_native_views(range, instance_bindings, &command_encoder)
                 }
-                // maynard: only the WGPU renderer draws spaces so far.
-                PrimitiveBatch::Spaces(_) => {}
+                PrimitiveBatch::Spaces(range) => {
+                    if let Some(space_renderer) = &self.space_renderer {
+                        for index in range {
+                            space_renderer.lay_into_window(index, &command_encoder);
+                        }
+                    }
+                }
                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
             }
         }
@@ -1357,7 +1485,7 @@ fn read_texture_to_image(
     }
 }
 
-fn build_pipeline_state(
+pub(crate) fn build_pipeline_state(
     device: &ProtocolObject<dyn MTLDevice>,
     library: &ProtocolObject<dyn MTLLibrary>,
     label: &str,

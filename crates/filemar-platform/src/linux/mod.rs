@@ -65,7 +65,6 @@ impl Platform for LinuxPlatform {
             system_caption: false,
             caption_buttons: crate::types::CaptionButtons::App,
             menu_bar: crate::types::MenuBarPlace::Window,
-            draws_spaces: true,
             slash_share_lists: false,
         }
     }
