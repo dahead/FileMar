@@ -17,6 +17,7 @@ mod ffmpeg_host;
 mod ffmpeg_sandbox;
 mod file_url;
 mod icons;
+mod installation;
 mod language;
 mod locations;
 mod mounts;

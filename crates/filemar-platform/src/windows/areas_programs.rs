@@ -131,11 +131,10 @@ impl System for WindowsPlatform {
         fonts::ui_font()
     }
 
-    fn installation(&self) -> Option<crate::types::Installation> {
-        let exe = std::env::current_exe().ok()?;
-        // A running program may be renamed, not replaced.
-        let swap = filemar_core::update::ProgramSwap::TwoRenames;
-        Some(crate::types::Installation { exe, kind: filemar_core::update::PackageKind::Zip, swap })
+    fn installation(&self) -> Result<filemar_core::update::Installation, filemar_core::update::NoSelfUpdate> {
+        use filemar_core::update::{Installation, NoSelfUpdate, PackageKind};
+        let exe = std::env::current_exe().map_err(|_| NoSelfUpdate::UnknownPlace)?;
+        Ok(Installation::new(exe, PackageKind::Zip))
     }
 
     fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool {

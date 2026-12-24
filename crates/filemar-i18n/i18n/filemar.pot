@@ -6597,6 +6597,9 @@ msgstr ""
 msgid "toolbar.view_wheel_next"
 msgstr ""
 
+msgid "update.app_runs_from_temporary_copy"
+msgstr ""
+
 msgid "update.download_failed"
 msgstr ""
 
@@ -6636,7 +6639,13 @@ msgstr ""
 msgid "update.package_does_not_contain"
 msgstr ""
 
+msgid "update.program_outside_app"
+msgstr ""
+
 msgid "update.program_package_does_not"
+msgstr ""
+
+msgid "update.program_place_unknown"
 msgstr ""
 
 msgid "update.release_notes_contain_no"

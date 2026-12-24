@@ -5,7 +5,6 @@ use super::UpdateFailure;
 use filemar_core::update::Release;
 use filemar_fs::control::Control;
 use filemar_fs::time::Timestamp;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
@@ -22,10 +21,9 @@ pub(crate) enum Phase {
         /// The package's size, if the manifest names it.
         total: Option<u64>,
     },
-    /// Downloaded and checked: the new program waits at `new_exe` for the restart.
+    /// Downloaded and checked: the new copy waits next to the running one for the restart.
     Ready {
         release: Release,
-        new_exe: PathBuf,
     },
     /// The last check or download failed; `release` is the update that was being downloaded, if any.
     Failed {

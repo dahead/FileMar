@@ -2,7 +2,7 @@
 //! starting it ([`InstallError`], with [`StartFailure`] for a new program that did not run). Kept in the phase and
 //! worded on the settings' updates page.
 
-use filemar_core::update::UpdateError;
+use filemar_core::update::{Installation, UpdateError};
 use filemar_i18n::{t, tf};
 use std::fmt;
 use std::io;
@@ -34,14 +34,11 @@ pub(crate) enum InstallError {
 }
 
 impl InstallError {
-    /// This failure after the old program of `program` was to be put back (`rolled`, the rollback's result).
-    pub(crate) fn rolled_back(self, rolled: io::Result<()>, program: &std::path::Path) -> InstallError {
-        match rolled {
+    /// This failure, once the old copy of `installation` has been put back.
+    pub(crate) fn roll_back(self, installation: &Installation) -> InstallError {
+        match installation.roll_back() {
             Ok(()) => self,
-            Err(error) => {
-                let old = filemar_core::update::UpdateFile::Old(filemar_fs::ids::Pid::current()).next_to(program);
-                InstallError::NotRolledBack { failure: Box::new(self), error, old }
-            }
+            Err(error) => InstallError::NotRolledBack { failure: Box::new(self), error, old: installation.old_copy() },
         }
     }
 }

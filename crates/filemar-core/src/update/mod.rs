@@ -3,7 +3,7 @@
 //! read with `std::fs`.
 //!
 //! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`)
-//! listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
+//! listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), `app` (macOS), each with size and
 //! SHA-256 of the package and of the program file inside it. Package addresses are relative to the manifest. The
 //! manifest names its target too, and a manifest of another target is refused: a validly signed manifest of another
 //! architecture would install a program that cannot run here.
@@ -11,6 +11,7 @@
 mod download;
 mod error;
 mod install;
+mod installation;
 mod location;
 mod release;
 mod signature;
@@ -18,7 +19,8 @@ mod tar;
 
 pub use download::DownloadError;
 pub use error::UpdateError;
-pub use install::{ProgramSwap, START_MARKER_ENV, UpdateFile, cleanup, confirm_start, prepare, rollback, swap};
+pub use install::{START_MARKER_ENV, UpdateFile, confirm_start, prepare};
+pub use installation::{Installation, NoSelfUpdate};
 pub use location::{HttpsUrl, UpdateLocation, UpdateSource, WebAddress};
 pub use release::{NotAVersion, Package, PackageContent, PackageKind, Target, Version};
 pub use tar::TarError;

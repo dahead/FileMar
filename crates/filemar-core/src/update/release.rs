@@ -1,9 +1,11 @@
-//! A release's version, the target it is built for, and its packages (program per target, AppImage).
+//! A release's version, the target it is built for, and its packages (program per target, AppImage, macOS app).
 
 use super::UpdateError;
+use super::installation::Swap;
 use filemar_fs::usage::{Digest, HashAlgorithm};
 use serde::Deserialize;
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 /// How far a version is: a pre-release on the way to its number, or the release itself. A development build after a
 /// release carries the next number as a pre-release, so the release of that number counts as newer.
@@ -127,13 +129,19 @@ impl fmt::Display for Target {
 /// How this copy of filemar is installed, i.e. which package can replace it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PackageKind {
-    /// Windows: `filemar.exe` from a ZIP. macOS: the ZIP of `filemar.app`, only announced so far, not installed.
+    /// Windows: `filemar.exe` from a ZIP.
     Zip,
     /// Linux: the program from a `.tar.gz`.
     Tarball,
     /// Linux: the AppImage file itself.
     AppImage,
+    /// macOS: the whole `filemar.app` from a ZIP. Its signature covers every file in it, so the program alone cannot
+    /// be replaced.
+    AppBundle,
 }
+
+/// Where the program is inside a macOS app.
+const PROGRAM_IN_APP: &str = "Contents/MacOS/filemar";
 
 impl PackageKind {
     /// Key of the package in the manifest.
@@ -142,6 +150,24 @@ impl PackageKind {
             PackageKind::Zip => "zip",
             PackageKind::Tarball => "tarball",
             PackageKind::AppImage => "appimage",
+            PackageKind::AppBundle => "app",
+        }
+    }
+
+    /// The program file of the copy at `path`: the copy itself, or a file inside the app.
+    pub(super) fn program_in(self, path: &Path) -> PathBuf {
+        match self {
+            PackageKind::Zip | PackageKind::Tarball | PackageKind::AppImage => path.to_path_buf(),
+            PackageKind::AppBundle => path.join(PROGRAM_IN_APP),
+        }
+    }
+
+    /// How a new copy takes the place of the running one: Windows renames a running program but does not replace it,
+    /// and an app is a folder, which cannot be renamed over another one.
+    pub(super) fn swap(self) -> Swap {
+        match self {
+            PackageKind::Tarball | PackageKind::AppImage => Swap::Replace,
+            PackageKind::Zip | PackageKind::AppBundle => Swap::TwoRenames,
         }
     }
 }
@@ -161,9 +187,29 @@ pub struct Package {
 /// Where the program is in a package: a file inside an archive, or the package itself.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PackageContent {
-    Zip { exe: String },
-    Tarball { exe: String },
+    Zip {
+        exe: String,
+    },
+    Tarball {
+        exe: String,
+    },
     AppImage,
+    /// The app's folder at the top of a ZIP.
+    AppBundle {
+        folder: String,
+    },
+}
+
+impl PackageContent {
+    /// The kind of package this is the content of.
+    pub(super) fn kind(&self) -> PackageKind {
+        match self {
+            PackageContent::Zip { .. } => PackageKind::Zip,
+            PackageContent::Tarball { .. } => PackageKind::Tarball,
+            PackageContent::AppImage => PackageKind::AppImage,
+            PackageContent::AppBundle { .. } => PackageKind::AppBundle,
+        }
+    }
 }
 
 /// A package as the manifest lists it.
@@ -197,6 +243,11 @@ impl PackageEntry {
             _ if exe.is_empty() => return Err(UpdateError::NoProgramName),
             PackageKind::Zip => PackageContent::Zip { exe: exe.to_owned() },
             PackageKind::Tarball => PackageContent::Tarball { exe: exe.to_owned() },
+            PackageKind::AppBundle => {
+                let folder = exe.strip_suffix(PROGRAM_IN_APP).and_then(|rest| rest.strip_suffix('/'));
+                let folder = folder.filter(|name| !name.is_empty() && !name.contains('/'));
+                PackageContent::AppBundle { folder: folder.ok_or(UpdateError::NoProgramName)?.to_owned() }
+            }
         };
         // A size of 0 is how older manifests say "not announced".
         let size = self.size.filter(|&size| size > 0);

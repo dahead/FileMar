@@ -161,12 +161,12 @@ impl Os {
         }
     }
 
-    /// The package a copy installed by a package manager would be offered: such a copy is only told about new
-    /// versions.
+    /// The package a copy that cannot replace itself (a package manager updates it) is told about.
     pub fn usual_package(self) -> filemar_core::update::PackageKind {
         match self {
             Os::Linux => filemar_core::update::PackageKind::Tarball,
-            Os::Windows | Os::MacOs => filemar_core::update::PackageKind::Zip,
+            Os::Windows => filemar_core::update::PackageKind::Zip,
+            Os::MacOs => filemar_core::update::PackageKind::AppBundle,
         }
     }
 }
@@ -680,15 +680,6 @@ pub struct PhysicalPoint {
 pub enum Handled {
     Done,
     LeftToToolkit,
-}
-
-/// How this copy of filemar is installed: the program file an update replaces and the package that can do it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Installation {
-    pub exe: std::path::PathBuf,
-    pub kind: filemar_core::update::PackageKind,
-    /// How the new program takes the place of the running one.
-    pub swap: filemar_core::update::ProgramSwap,
 }
 
 /// The trash's own id of one of its items (restore and delete it by this; Windows: its path inside

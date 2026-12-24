@@ -43,8 +43,8 @@ pub(crate) struct UpdateState {
 /// (download progress), so the page follows.
 pub(crate) trait UpdateHost {
     fn state(&self, cx: &App) -> UpdateState;
-    /// Installed by a package manager: filemar only points to the new version.
-    fn managed(&self, cx: &App) -> bool;
+    /// Why this copy cannot replace itself: filemar only points to the new version. `None` when it can.
+    fn no_self_update(&self, cx: &App) -> Option<filemar_core::update::NoSelfUpdate>;
     /// File operations are running (restarting waits for them).
     fn busy(&self, cx: &App) -> bool;
     fn check_now(&self, cx: &mut App);

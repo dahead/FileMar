@@ -1,9 +1,8 @@
-//! Preparing a downloaded package (checksums, taking the program out) and swapping it with the running program.
-//! The running one becomes `<program>.old-<pid>` and the new one takes its place ([`ProgramSwap`]: on Linux in one
-//! rename, so there is a program at the path at every moment; on Windows a running program may be renamed but not
-//! replaced). Starting processes remove the leftovers of processes that no longer run ([`cleanup`]).
+//! Preparing a downloaded package (checksums, taking the new copy of filemar out), the files an update puts next to
+//! the running copy, and how a new program confirms that it runs. Starting processes is the app's job.
 
 use super::UpdateError;
+use super::installation::remove;
 use super::release::{Package, PackageContent};
 use super::tar::TarError;
 use filemar_fs::control::Control;
@@ -13,7 +12,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-/// The files an update puts next to the program, named `<program><suffix>` so that the final rename stays on one
+/// The files an update puts next to the program (on macOS next to `filemar.app`), named `<program><suffix>` so that the final rename stays on one
 /// file system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UpdateFile {
@@ -24,7 +23,7 @@ pub enum UpdateFile {
     /// The package process `pid` downloads (`.download-<pid>`). Per process: filemar processes started from one
     /// program never share one.
     Download(Pid),
-    /// The new program process `pid` takes out of its download (`.new-<pid>`).
+    /// The new program (on macOS the app, a folder) process `pid` takes out of its download (`.new-<pid>`).
     New(Pid),
 }
 
@@ -63,7 +62,7 @@ impl UpdateFile {
     }
 
     /// The process the file belongs to; `None` for the `.started` marker, which is no one's leftover.
-    fn owner(self) -> Option<Pid> {
+    pub(super) fn owner(self) -> Option<Pid> {
         match self {
             UpdateFile::Old(pid) | UpdateFile::Download(pid) | UpdateFile::New(pid) => Some(pid),
             UpdateFile::Started => None,
@@ -71,29 +70,18 @@ impl UpdateFile {
     }
 }
 
-/// How the new program takes the place of the running one (the platform's installation says which).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ProgramSwap {
-    /// The running program gets a second name (`.old-<pid>`, a hard link), then the new one is renamed over it: one
-    /// rename, so there is a program at the path at every moment (Linux). Where no hard link can be made, as
-    /// [`ProgramSwap::TwoRenames`].
-    Replace,
-    /// The running program is renamed to `.old-<pid>`, then the new one to its path; in between there is none
-    /// (Windows: a running program may be renamed, not replaced).
-    TwoRenames,
-}
-
-/// Checks the downloaded package against the manifest and writes the program from it to `new_exe`
-/// (an AppImage is the program: it is moved there). Removes `new_exe` again on any error.
-pub fn prepare(download: &Path, package: &Package, new_exe: &Path, control: &Control) -> Result<(), UpdateError> {
-    let result = prepare_inner(download, package, new_exe, control);
+/// Checks the downloaded package against the manifest and writes the copy of filemar from it to `new`: the program
+/// file (an AppImage is the program: it is moved there), or the folder of the macOS app. Removes `new` again on any
+/// error.
+pub fn prepare(download: &Path, package: &Package, new: &Path, control: &Control) -> Result<(), UpdateError> {
+    let result = prepare_inner(download, package, new, control);
     if result.is_err() {
-        let _ = fs::remove_file(new_exe);
+        remove(new);
     }
     result
 }
 
-fn prepare_inner(download: &Path, package: &Package, new_exe: &Path, control: &Control) -> Result<(), UpdateError> {
+fn prepare_inner(download: &Path, package: &Package, new: &Path, control: &Control) -> Result<(), UpdateError> {
     // An error after a cancel is the cancel.
     let io = |e: io::Error| if control.is_cancelled() { UpdateError::Cancelled } else { UpdateError::from(e) };
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
@@ -101,18 +89,45 @@ fn prepare_inner(download: &Path, package: &Package, new_exe: &Path, control: &C
     if got != package.sha256 {
         return Err(UpdateError::PackageDamaged);
     }
-    let _ = fs::remove_file(new_exe);
+    remove(new);
     match &package.content {
-        PackageContent::AppImage => fs::rename(download, new_exe).map_err(UpdateError::Io)?,
-        PackageContent::Zip { exe } => extract_zip(download, exe, new_exe)?,
-        PackageContent::Tarball { exe } => extract_tarball(download, exe, new_exe)?,
+        PackageContent::AppImage => fs::rename(download, new).map_err(UpdateError::Io)?,
+        PackageContent::Zip { exe } => extract_zip(download, exe, new)?,
+        PackageContent::Tarball { exe } => extract_tarball(download, exe, new)?,
+        PackageContent::AppBundle { folder } => extract_app(download, folder, new)?,
     }
     if control.is_cancelled() {
         return Err(UpdateError::Cancelled);
     }
-    let got = hash(new_exe).map_err(io)?;
+    let got = hash(&package.content.kind().program_in(new)).map_err(io)?;
     if got != package.exe_sha256 {
         return Err(UpdateError::ProgramMismatch);
+    }
+    Ok(())
+}
+
+/// Takes the whole app `folder` out of its ZIP, which holds nothing else, with the executable bits.
+fn extract_app(download: &Path, folder: &str, new: &Path) -> Result<(), UpdateError> {
+    let file = File::open(download).map_err(UpdateError::Io)?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(UpdateError::Archive)?;
+    let everything = |_: &Path| true;
+    if zip.root_dir(everything).map_err(UpdateError::Archive)?.as_deref() != Some(Path::new(folder)) {
+        return Err(UpdateError::Missing(folder.to_owned()));
+    }
+    zip.extract_unwrapped_root_dir(new, everything).map_err(UpdateError::Archive)?;
+    sync_folder(new).map_err(UpdateError::Io)
+}
+
+/// Has every file below `folder` written to the disk: after a power failure the installed app is whole.
+fn sync_folder(folder: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            sync_folder(&entry.path())?;
+        } else if kind.is_file() {
+            File::open(entry.path())?.sync_all()?;
+        }
     }
     Ok(())
 }
@@ -150,47 +165,6 @@ fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> Result<(), Update
     out.into_inner().map_err(|e| UpdateError::Io(e.into_error()))?.sync_all().map_err(UpdateError::Io)
 }
 
-/// Puts `new_exe` in the place of `target` as `how` says; the old program becomes `<target>.old-<pid>` (this
-/// process). The new file gets the permissions of the old one (executable bits). On failure the old program stays
-/// in place.
-pub fn swap(target: &Path, new_exe: &Path, how: ProgramSwap) -> io::Result<()> {
-    let old = UpdateFile::Old(Pid::current()).next_to(target);
-    let _ = fs::remove_file(&old);
-    if let Ok(meta) = fs::metadata(target) {
-        fs::set_permissions(new_exe, meta.permissions())?;
-    }
-    if how == ProgramSwap::Replace && fs::hard_link(target, &old).is_ok() {
-        if let Err(e) = fs::rename(new_exe, target) {
-            let _ = fs::remove_file(&old);
-            return Err(e);
-        }
-        return Ok(());
-    }
-    fs::rename(target, &old)?;
-    if let Err(e) = fs::rename(new_exe, target) {
-        let _ = fs::rename(&old, target);
-        return Err(e);
-    }
-    Ok(())
-}
-
-/// Undoes [`swap`] (the new program could not be started): the old program goes back to `target`. With
-/// [`ProgramSwap::Replace`] in one rename over the new one; else the new one goes back to `new_exe` first, and
-/// returns to `target` when the old one cannot, so a program stays at the path. The error says that the old program
-/// is not back (it is still at `<target>.old-<pid>`).
-pub fn rollback(target: &Path, new_exe: &Path, how: ProgramSwap) -> io::Result<()> {
-    let old = UpdateFile::Old(Pid::current()).next_to(target);
-    match how {
-        ProgramSwap::Replace => fs::rename(&old, target),
-        ProgramSwap::TwoRenames => {
-            fs::rename(target, new_exe)?;
-            fs::rename(&old, target).inspect_err(|_| {
-                let _ = fs::rename(new_exe, target);
-            })
-        }
-    }
-}
-
 /// Environment variable that tells a program started after an update where to confirm that it runs.
 pub const START_MARKER_ENV: &str = "FILEMAR_UPDATE_STARTED";
 
@@ -202,36 +176,4 @@ pub fn confirm_start() {
     // SAFETY: the first thing `main` does, before any other thread exists.
     unsafe { std::env::remove_var(START_MARKER_ENV) };
     let _ = File::create(marker);
-}
-
-/// Removes the leftovers of updates next to `target`: the files of every process that no longer runs (`runs`
-/// tells, by process id) and those of `replaced`, the process this one replaced (a restart, maybe after an update),
-/// which is quitting. The files of processes that still run are theirs, whichever session or config folder they
-/// belong to. False if one is still there (Windows releases the old program file only shortly after its process
-/// ended). The `.started` marker is not touched: the old process removes it once it has seen it.
-pub fn cleanup(target: &Path, replaced: Option<Pid>, runs: impl Fn(Pid) -> bool) -> bool {
-    let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
-        return true;
-    };
-    let Ok(entries) = fs::read_dir(folder) else { return true };
-    let mut clean = true;
-    for entry in entries.flatten() {
-        let file = entry.file_name();
-        let Some(owner) = file.to_str().and_then(|file| UpdateFile::parse(name, file)).and_then(UpdateFile::owner)
-        else {
-            continue;
-        };
-        if owner != Pid::current() && (Some(owner) == replaced || !runs(owner)) {
-            clean &= remove(&entry.path());
-        }
-    }
-    clean
-}
-
-/// Removes `path`; true when it is gone (also when it never was there).
-fn remove(path: &Path) -> bool {
-    match fs::remove_file(path) {
-        Ok(()) => true,
-        Err(e) => e.kind() == io::ErrorKind::NotFound,
-    }
 }

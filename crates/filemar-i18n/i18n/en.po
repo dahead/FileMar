@@ -6597,6 +6597,9 @@ msgstr "Sort (mouse wheel or {}+click: next sort order)"
 msgid "toolbar.view_wheel_next"
 msgstr "View (mouse wheel or {}+click: next view; {}+mouse wheel over the list zooms)"
 
+msgid "update.app_runs_from_temporary_copy"
+msgstr "macOS runs this copy of filemar from a temporary place. Move filemar.app to the Applications folder in the Finder and start it there, then it can update itself."
+
 msgid "update.download_failed"
 msgstr "The download failed: {}"
 
@@ -6636,8 +6639,14 @@ msgstr "The update package is damaged"
 msgid "update.package_does_not_contain"
 msgstr "The package does not contain {}."
 
+msgid "update.program_outside_app"
+msgstr "This copy of filemar does not run from filemar.app, so it cannot replace itself."
+
 msgid "update.program_package_does_not"
 msgstr "The program in the package does not match the checksum in the release notes."
+
+msgid "update.program_place_unknown"
+msgstr "filemar cannot tell where its program file is, so it cannot replace itself."
 
 msgid "update.release_notes_contain_no"
 msgstr "The release notes contain no download address or checksums – update rejected."

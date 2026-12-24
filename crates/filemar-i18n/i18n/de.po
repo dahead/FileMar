@@ -6597,6 +6597,9 @@ msgstr "Sortieren (Mausrad oder {}+Klick: nächste Sortierung)"
 msgid "toolbar.view_wheel_next"
 msgstr "Ansicht (Mausrad oder {}+Klick: nächste Ansicht; {}+Mausrad über der Liste zoomt)"
 
+msgid "update.app_runs_from_temporary_copy"
+msgstr "macOS führt diese filemar-Kopie von einem vorübergehenden Ort aus. Bewege filemar.app im Finder in den Ordner „Programme“ und starte es dort, dann kann es sich selbst aktualisieren."
+
 msgid "update.download_failed"
 msgstr "Der Download ist fehlgeschlagen: {}"
 
@@ -6636,8 +6639,14 @@ msgstr "Das Update-Paket ist beschädigt"
 msgid "update.package_does_not_contain"
 msgstr "Das Paket enthält {} nicht."
 
+msgid "update.program_outside_app"
+msgstr "Diese filemar-Kopie läuft nicht aus filemar.app und kann sich deshalb nicht selbst ersetzen."
+
 msgid "update.program_package_does_not"
 msgstr "Das Programm im Paket passt nicht zur Prüfsumme in der Versionsinfo."
+
+msgid "update.program_place_unknown"
+msgstr "filemar kann nicht feststellen, wo seine Programmdatei liegt, und kann sich deshalb nicht selbst ersetzen."
 
 msgid "update.release_notes_contain_no"
 msgstr "Die Versionsinfo enthält keine Downloadadresse oder Prüfsummen – Update abgelehnt."

@@ -1,19 +1,18 @@
 //! How filemar is installed on Linux: from a package manager, as an AppImage or as a plain program.
 
-use crate::types::Installation;
-use filemar_core::update::{PackageKind, ProgramSwap};
+use filemar_core::update::{Installation, NoSelfUpdate, PackageKind};
 use std::path::{Path, PathBuf};
 
 /// Folders owned by a package manager (or a sandbox): such installs are updated from there, never by filemar.
 const MANAGED: [&str; 5] = ["/usr/", "/nix/", "/snap/", "/app/", "/gnu/"];
 
-pub(super) fn installation() -> Option<Installation> {
-    let exe = std::env::current_exe().ok()?;
+pub(super) fn installation() -> Result<Installation, NoSelfUpdate> {
+    let exe = std::env::current_exe().map_err(|_| NoSelfUpdate::UnknownPlace)?;
     if let Some(image) = own_appimage(&exe) {
-        return Some(Installation { exe: image, kind: PackageKind::AppImage, swap: ProgramSwap::Replace });
+        return Ok(Installation::new(image, PackageKind::AppImage));
     }
     let managed = MANAGED.iter().any(|prefix| exe.starts_with(Path::new(prefix)));
-    (!managed).then_some(Installation { exe, kind: PackageKind::Tarball, swap: ProgramSwap::Replace })
+    if managed { Err(NoSelfUpdate::PackageManager) } else { Ok(Installation::new(exe, PackageKind::Tarball)) }
 }
 
 /// The AppImage file this process runs from, the file an update replaces. The AppImage runtime mounts (or extracts)

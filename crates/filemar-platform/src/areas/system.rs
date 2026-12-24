@@ -1,6 +1,7 @@
 use crate::types::TrayCallback;
-use crate::types::{AccentColors, AccessGrant, Installation, Locale, TrayHandle, TraySpec};
+use crate::types::{AccentColors, AccessGrant, Locale, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
+use filemar_core::update::{Installation, NoSelfUpdate};
 use std::io;
 use std::path::Path;
 
@@ -40,8 +41,8 @@ pub trait System: Send + Sync {
     fn missing_grant(&self, _error: &io::Error) -> Option<AccessGrant> {
         None
     }
-    /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
-    fn installation(&self) -> Option<Installation>;
+    /// The copy of filemar that runs, which an update replaces, or why it cannot be replaced.
+    fn installation(&self) -> Result<Installation, NoSelfUpdate>;
     /// Process `pid` still runs (when that cannot be told: `true`). Cheap.
     fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool;
     /// Downloads `url` (https only, also after redirects) into `out`, checking `control` between chunks (a cancel

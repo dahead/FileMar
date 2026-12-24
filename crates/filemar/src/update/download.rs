@@ -1,13 +1,13 @@
 //! Downloading an update next to the program (`<program>.download-<pid>`, so the final rename stays on one file
-//! system), checking it against the manifest and taking the new program out (`<program>.new-<pid>`).
+//! system), checking it against the manifest and taking the new program out (`<program>.new-<pid>`). On macOS the
+//! program is the whole `filemar.app`.
 
 use super::UpdateFailure;
 use super::fetch::Limited;
 use super::inner::Inner;
 use super::state::{DownloadId, Phase};
-use filemar_core::update::{self, DownloadError, Release, UpdateError, UpdateFile, UpdateLocation};
+use filemar_core::update::{self, DownloadError, Installation, Release, UpdateError, UpdateFile, UpdateLocation};
 use filemar_fs::control::Control;
-use filemar_platform::Installation;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
@@ -20,18 +20,17 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 pub(super) fn run(inner: &Inner, id: DownloadId, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files();
-    let pid = filemar_fs::ids::Pid::current();
-    let (download, new_exe) = (UpdateFile::Download(pid).next_to(&inst.exe), UpdateFile::New(pid).next_to(&inst.exe));
+    let download = inst.file(UpdateFile::Download(filemar_fs::ids::Pid::current()));
     let result = fetch(inner, id, &release, &download, &control)
-        .and_then(|()| update::prepare(&download, &release.package, &new_exe, &control));
+        .and_then(|()| update::prepare(&download, &release.package, &inst.new_copy(), &control));
     let _ = std::fs::remove_file(&download);
     let phase = match result {
-        Ok(()) => Phase::Ready { release, new_exe: new_exe.clone() },
+        Ok(()) => Phase::Ready { release },
         Err(e) => Phase::Failed { failure: Arc::new(UpdateFailure::Update(e)), release: Some(release) },
     };
     // A cancelled or replaced download leaves the state to the newer action.
     if !inner.lock().finish_download(id, phase) {
-        let _ = std::fs::remove_file(&new_exe);
+        inst.discard_new();
         return;
     }
     inner.wake();

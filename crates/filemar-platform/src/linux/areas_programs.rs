@@ -93,7 +93,7 @@ impl System for LinuxPlatform {
         fonts::ui_font()
     }
 
-    fn installation(&self) -> Option<crate::types::Installation> {
+    fn installation(&self) -> Result<filemar_core::update::Installation, filemar_core::update::NoSelfUpdate> {
         installation::installation()
     }
 

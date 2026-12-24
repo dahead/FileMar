@@ -3,8 +3,7 @@
 
 use super::check::Source;
 use super::state::{Phase, State};
-use filemar_core::update::PackageKind;
-use filemar_platform::Installation;
+use filemar_core::update::{Installation, NoSelfUpdate, PackageKind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
@@ -28,8 +27,8 @@ pub(crate) struct Config {
 }
 
 pub(crate) struct Inner {
-    /// How filemar is installed (`None`: a package manager owns it), looked up once.
-    installation: Option<Installation>,
+    /// The copy an update replaces, or why it cannot be replaced; looked up once.
+    installation: Result<Installation, NoSelfUpdate>,
     state: Mutex<State>,
     config: Mutex<Config>,
     trigger: Condvar,
@@ -42,8 +41,8 @@ pub(crate) struct Inner {
 }
 
 impl Inner {
-    /// `installation`: how filemar is installed (`None`: a package manager owns it).
-    pub(crate) fn new(installation: Option<Installation>) -> Self {
+    /// `installation`: the copy an update replaces, or why it cannot be replaced.
+    pub(crate) fn new(installation: Result<Installation, NoSelfUpdate>) -> Self {
         Inner {
             installation,
             state: Mutex::new(State::default()),
@@ -55,9 +54,9 @@ impl Inner {
         }
     }
 
-    /// How filemar is installed (`None`: a package manager owns it).
-    pub(crate) fn installation(&self) -> Option<&Installation> {
-        self.installation.as_ref()
+    /// The copy an update replaces, or why it cannot be replaced.
+    pub(crate) fn installation(&self) -> Result<&Installation, NoSelfUpdate> {
+        self.installation.as_ref().map_err(|why| *why)
     }
 
     /// Sets the windows' waker; false when it was set already (the checking thread runs).
@@ -104,12 +103,12 @@ impl Inner {
         self.wake();
     }
 
-    /// The package kind to look for: the installed one, or the usual one of this OS for packaged installs (they are
-    /// only told about new versions).
+    /// The package kind to look for: the installed one, or the usual one of this OS for copies that cannot replace
+    /// themselves (they are only told about new versions).
     pub(crate) fn package_kind(&self) -> PackageKind {
         match &self.installation {
-            Some(inst) => inst.kind,
-            None => filemar_platform::current().capabilities().os.usual_package(),
+            Ok(inst) => inst.kind(),
+            Err(_) => filemar_platform::current().capabilities().os.usual_package(),
         }
     }
 }

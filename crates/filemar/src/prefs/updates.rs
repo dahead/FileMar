@@ -86,7 +86,7 @@ fn sources_field(
 fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mut Context<SettingsDialog>) -> Div {
     let current = filemar_core::VERSION;
     let UpdateState { phase, checked_at } = host.state(cx);
-    let managed = host.managed(cx);
+    let no_self_update = host.no_self_update(cx);
     let act = |f: fn(&dyn UpdateHost, &mut App)| {
         let host = host.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| f(host.as_ref(), cx)
@@ -108,9 +108,9 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
         Phase::UpToDate => div().child(tf!("prefs.filemar_up_date", current)).into_any_element(),
         Phase::Available(release) => {
             let mut block = release_view(release, p);
-            if managed {
+            if let Some(why) = no_self_update {
                 let platform = filemar_platform::current();
-                block = block.child(help_text(t("prefs.copy_filemar_was_installed"), p)).child(div().flex().child(
+                block = block.child(help_text(why.to_string(), p)).child(div().flex().child(
                     button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
                         filemar_ui_base::worker::spawn("open-releases", move || {
                             let page = releases_page();
@@ -198,7 +198,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                 .flex_col()
                 .gap(px(m::SETTINGS_SPACE_M))
                 .child(div().text_color(Tone::Error.color(p)).child(failure.to_string()));
-            if release.is_some() && !managed {
+            if release.is_some() && no_self_update.is_none() {
                 block = block.child(
                     div().flex().child(button("retry", t("prefs.try_again"), p).on_click(act(|h, cx| h.download(cx)))),
                 );

@@ -5,27 +5,15 @@ use super::inner::{Inner, Waker};
 use super::state::{Phase, State};
 use super::{InstallError, UpdateFailure, check, download};
 use filemar_core::settings::Settings;
-use filemar_core::update;
+use filemar_core::update::{self, Installation, NoSelfUpdate};
 use filemar_fs::ids::Pid;
 use filemar_fs::time::Timestamp;
-use filemar_platform::Installation;
 use gpui::{App, Global};
-use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub(crate) struct Updater {
     inner: Arc<Inner>,
-}
-
-/// A downloaded and checked update, waiting to replace the program.
-pub(crate) struct ReadyUpdate {
-    /// The running program's file.
-    pub(crate) program: PathBuf,
-    /// The new program next to it.
-    pub(crate) new_program: PathBuf,
-    /// How the new program takes the place of the running one.
-    pub(crate) swap: update::ProgramSwap,
 }
 
 impl Global for Updater {}
@@ -50,12 +38,12 @@ impl Updater {
         if !self.inner.set_waker(waker) {
             return;
         }
-        if let Some(inst) = self.inner.installation().cloned() {
+        if let Ok(inst) = self.inner.installation().cloned() {
             filemar_ui_base::worker::detach("update-cleanup", move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
                 for _ in 0..20 {
                     let runs = |pid| filemar_platform::current().system().process_runs(pid);
-                    if update::cleanup(&inst.exe, replaced, runs) {
+                    if inst.cleanup(replaced, runs) {
                         break;
                     }
                     std::thread::sleep(Duration::from_millis(250));
@@ -81,9 +69,9 @@ impl Updater {
         self.inner.lock()
     }
 
-    /// The program file an update replaces; `None` when a package manager updates filemar.
-    pub(crate) fn installation(&self) -> Option<&Installation> {
-        self.inner.installation()
+    /// Why this copy cannot replace itself; `None` when it can.
+    pub(crate) fn no_self_update(&self) -> Option<NoSelfUpdate> {
+        self.inner.installation().err()
     }
 
     /// Checks all sources now (also when automatic checks are off, and including a skipped version).
@@ -98,7 +86,7 @@ impl Updater {
 
     /// Downloads the available update (or retries a failed download).
     pub(crate) fn download(&self) {
-        let Some(inst) = self.inner.installation().cloned() else { return };
+        let Ok(inst) = self.inner.installation().cloned() else { return };
         let mut state = self.state();
         let release = match state.phase() {
             Phase::Available(release) | Phase::Failed { release: Some(release), .. } => release.clone(),
@@ -132,14 +120,10 @@ impl Updater {
         }
     }
 
-    /// The update ready to be installed, if there is one.
-    pub(crate) fn ready(&self) -> Option<ReadyUpdate> {
-        let installation = self.inner.installation()?;
-        let (program, swap) = (installation.exe.clone(), installation.swap);
-        match self.state().phase() {
-            Phase::Ready { new_exe, .. } => Some(ReadyUpdate { program, new_program: new_exe.clone(), swap }),
-            _ => None,
-        }
+    /// The installation whose downloaded and checked new copy waits to take its place, if there is one.
+    pub(crate) fn ready(&self) -> Option<Installation> {
+        let installation = self.inner.installation().ok()?;
+        matches!(self.state().phase(), Phase::Ready { .. }).then(|| installation.clone())
     }
 
     /// Installing failed; the update can be downloaded again.

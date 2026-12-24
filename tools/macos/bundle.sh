@@ -85,7 +85,8 @@ release = {
     "target": target,
     "date": datetime.date.today().isoformat(),
     "notes": os.environ.get("NOTES", ""),
-    "packages": {"zip": entry},
+    # filemar replaces the whole app with this ZIP's: the signature covers every file in it.
+    "packages": {"app": entry},
 }
 with open(manifest + ".tmp", "w", encoding="utf-8") as file:
     json.dump(release, file, ensure_ascii=False, indent=2)

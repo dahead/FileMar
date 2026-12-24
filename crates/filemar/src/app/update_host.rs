@@ -3,6 +3,7 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::prefs::{UpdateHost, UpdateState};
 use crate::update::Updater;
+use filemar_core::update::NoSelfUpdate;
 use gpui::App;
 use std::rc::Rc;
 
@@ -20,8 +21,8 @@ impl UpdateHost for SharedUpdates {
         UpdateState { phase: state.phase().clone(), checked_at: state.checked_at() }
     }
 
-    fn managed(&self, cx: &App) -> bool {
-        Updater::get(cx).installation().is_none()
+    fn no_self_update(&self, cx: &App) -> Option<NoSelfUpdate> {
+        Updater::get(cx).no_self_update()
     }
 
     fn busy(&self, cx: &App) -> bool {
