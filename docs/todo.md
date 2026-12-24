@@ -88,9 +88,3 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
   one expects to see the new folder. What is shown instead is still to be decided.
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
-
-## 89. `--version` on the command line
-
-- `filemar --version` prints the version and build number (`0.1.25, build 595 (97c2018)`) and quits: no window, and
-  nothing is passed to a running instance. Today the switch is unknown, so filemar starts as usual.
-- The Windows program has no console of its own, so the text has to go to the terminal it was started from.

@@ -37,9 +37,19 @@ impl CommandLine {
     }
 }
 
-/// The command line, read like Explorer's and resolved; `None` when it was handed to the system's file manager
-/// (Control Panel and other locations filemar cannot show), so this process ends.
-pub(crate) fn command_line() -> Option<CommandLine> {
+/// What the command line asks this process to do.
+pub(crate) enum Request {
+    /// Show windows, here or in the running instance.
+    Show(CommandLine),
+    /// Print the version (`--version`) and end.
+    PrintVersion,
+    /// Nothing more: the system's file manager took the command line (Control Panel and other locations filemar cannot
+    /// show), so this process ends.
+    HandedOff,
+}
+
+/// The command line, read like Explorer's and resolved.
+pub(crate) fn request() -> Request {
     let platform = filemar_platform::current();
     let raw = platform.system().raw_command_line();
     let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
@@ -48,16 +58,19 @@ pub(crate) fn command_line() -> Option<CommandLine> {
         None => launch::from_argv(argv()),
     };
     let args = launch::parse(tokens);
+    if args.has(&Switch::Version) {
+        return Request::PrintVersion;
+    }
     let target = launch::resolve(&args, &SystemLookup(filemar_platform::place_rules()));
     if target != Target::HandOff {
-        return Some(CommandLine { args, target });
+        return Request::Show(CommandLine { args, target });
     }
     let raw = raw.unwrap_or_else(|| argv().collect::<Vec<_>>().join(" "));
     match platform.system().hand_off_command_line(&raw) {
-        Ok(()) => None,
+        Ok(()) => Request::HandedOff,
         Err(e) => {
             filemar_ui_base::trace::log(&format!("cannot show {raw:?}: {e}"));
-            Some(CommandLine { args, target: Target::None })
+            Request::Show(CommandLine { args, target: Target::None })
         }
     }
 }

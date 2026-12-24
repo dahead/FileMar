@@ -2,7 +2,7 @@ use crate::types::TrayCallback;
 use crate::types::{AccentColors, AccessGrant, Locale, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use filemar_core::update::{Installation, NoSelfUpdate};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::Path;
 
 /// filemar's place in the system ([`crate::Platform::system`]).
@@ -17,6 +17,11 @@ pub trait System: Send + Sync {
     /// Hands a command line filemar cannot show (Control Panel, Recycle Bin, …) unchanged to the system's file
     /// manager (Windows: explorer.exe); unsupported elsewhere.
     fn hand_off_command_line(&self, raw: &str) -> io::Result<()>;
+    /// Writes `line` for the user of the terminal filemar was started from: to the standard output, on Windows to the
+    /// terminal's console when the output is not redirected. Fails when there is no terminal.
+    fn print_line(&self, line: &str) -> io::Result<()> {
+        writeln!(io::stdout(), "{line}")
+    }
     /// Is filemar started at login?
     fn autostart_enabled(&self) -> bool;
     /// Starts `exe` (with `Switch::Autostart`) at login, or removes the entry when `exe` is `None`.

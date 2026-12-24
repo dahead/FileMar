@@ -39,6 +39,7 @@ mod shell;
 mod sync_roots;
 mod tags;
 pub(crate) mod temp_folder;
+mod terminal_output;
 mod trash_room;
 mod tray;
 mod update;

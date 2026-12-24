@@ -1,7 +1,8 @@
 //! Windows implementation of the areas about programs and the process: launcher, system, shells.
 
 use super::{
-    WindowsPlatform, autostart, default_fm, explorer_args, folder_programs, fonts, links, pty, shell, tray, update,
+    WindowsPlatform, autostart, default_fm, explorer_args, folder_programs, fonts, links, pty, shell, terminal_output,
+    tray, update,
 };
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
@@ -153,6 +154,10 @@ impl System for WindowsPlatform {
 
     fn limit_memory(&self) {
         // Large pages need a privilege and are never used implicitly on Windows.
+    }
+
+    fn print_line(&self, line: &str) -> io::Result<()> {
+        terminal_output::print_line(line)
     }
 
     fn raw_command_line(&self) -> Option<String> {

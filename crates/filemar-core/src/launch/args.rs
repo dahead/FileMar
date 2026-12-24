@@ -15,6 +15,8 @@ pub enum Switch {
     Autostart,
     /// `--wait-instance`: a restart (update, administrator rights) – wait for the old process, bring back its tabs.
     Restart,
+    /// `--version`: print filemar's version and quit, without a window.
+    Version,
     /// Another `--switch`, lowercase; passed on, otherwise ignored.
     Other(String),
 }
@@ -23,6 +25,7 @@ const NEW_WINDOW: &str = "--new-window";
 const FROM_PID: &str = "--from-pid";
 const AUTOSTART: &str = "--autostart";
 const RESTART: &str = "--wait-instance";
+const VERSION: &str = "--version";
 
 impl Switch {
     /// The switch written `token` (any case); `None` when it does not start with `--`.
@@ -37,6 +40,7 @@ impl Switch {
             (NEW_WINDOW, None) => Switch::NewWindow,
             (AUTOSTART, None) => Switch::Autostart,
             (RESTART, None) => Switch::Restart,
+            (VERSION, None) => Switch::Version,
             (_, None) => Switch::Other(lower),
         })
     }
@@ -50,6 +54,7 @@ impl fmt::Display for Switch {
             Switch::FromPid(pid) => write!(f, "{FROM_PID}={pid}"),
             Switch::Autostart => f.write_str(AUTOSTART),
             Switch::Restart => f.write_str(RESTART),
+            Switch::Version => f.write_str(VERSION),
             Switch::Other(text) => f.write_str(text),
         }
     }
@@ -116,7 +121,7 @@ impl Args {
     pub fn from_pid(&self) -> Option<Pid> {
         self.switches.iter().find_map(|s| match s {
             Switch::FromPid(pid) => Some(*pid),
-            Switch::NewWindow | Switch::Autostart | Switch::Restart | Switch::Other(_) => None,
+            Switch::NewWindow | Switch::Autostart | Switch::Restart | Switch::Version | Switch::Other(_) => None,
         })
     }
 }

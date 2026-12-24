@@ -2,7 +2,8 @@
 //!
 //! Command line: like explorer.exe (`filemar [folder]`, `/select,<item>`, `shell:Downloads`, `::{CLSID}`, `file:`
 //! URLs, see `filemar_core::launch`) – with single instance (default) the folder opens as a tab in the running
-//! instance's most recently used window. `--new-window` opens it in a new window instead.
+//! instance's most recently used window. `--new-window` opens it in a new window instead. `--version` prints the
+//! version and build number and quits.
 //!
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
@@ -61,6 +62,7 @@ use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::store::{ConfigDir, StoredFile};
 use gpui::App;
+use program_version::ProgramVersion;
 
 fn main() {
     // Before anything else (single thread): a program started after an update tells the old one that it runs.
@@ -71,6 +73,18 @@ fn main() {
     filemar_platform::log_to(filemar_ui_base::trace::PlatformLog);
     let platform = filemar_platform::current();
     platform.system().limit_memory();
+    // Before the settings and the running instance: a process that only prints or hands off touches neither.
+    let command_line = match launch::request() {
+        launch::Request::Show(command_line) => command_line,
+        launch::Request::PrintVersion => {
+            if let Err(e) = platform.system().print_line(&ProgramVersion::RUNNING.to_string()) {
+                filemar_ui_base::trace::log(&format!("cannot print the version: {e}"));
+                std::process::exit(1);
+            }
+            return;
+        }
+        launch::Request::HandedOff => return,
+    };
     let config_dir = ConfigDir::current();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (mut settings, settings_report, nameless) = Settings::load(&config_dir, platform.path_case());
@@ -80,7 +94,6 @@ fn main() {
     for list in nameless {
         filemar_ui_base::trace::mark(&format!("settings: entries without a name left out of {}", list.key()));
     }
-    let Some(command_line) = launch::command_line() else { return };
     let instance = match settings.windows.single_instance {
         true => launch::single_instance(&command_line, &config_dir),
         false => launch::Instance::Alone,
