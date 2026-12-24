@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <b>A fast, keyboard-friendly file manager for Linux and Windows.</b><br>
+  <b>A fast, keyboard-friendly file manager for Linux and Windows, with a first alpha for macOS.</b><br>
   Familiar like Explorer, with split view, a built-in terminal, folder compare and new ways to look at your files.
 </p>
 
@@ -140,27 +140,28 @@ Also included: music and video views, icicle, timeline, calendar heatmap, librar
 
 ## Download
 
-Every release has one ZIP per system, each with its SHA-256 checksum.
+Every release has one archive per system; GitHub shows the SHA-256 checksum next to each file.
 
 | System | File |
 |---|---|
-| Linux (x86-64) | `filemar-<version>-linux-x86_64.zip` and `.sha256` |
-| Windows 10 / 11 (x64) | `filemar-<version>-windows-x86_64.zip` and `.sha256` |
+| Linux (x86-64) | `filemar-<version>-linux-x86_64.tar.gz` |
+| Windows 10 / 11 (x64) | `filemar-<version>-windows-x86_64.zip` |
+| macOS 12 or later (Apple Silicon), **alpha** | `filemar-<version>-macos-aarch64.zip` |
 
 **[Download the latest release](https://github.com/dahead/FileMar/releases/latest)**
 
 ## Install
 
-filemar is a single program file: no installer and no administrator rights needed.
+filemar is a single program file (on macOS an app): no installer and no administrator rights needed.
 
 ### Linux
 
 ```sh
-# check the download
-sha256sum -c filemar-<version>-linux-x86_64.zip.sha256
+# check the download: compare with the checksum on the release page
+sha256sum filemar-<version>-linux-x86_64.tar.gz
 
 # unpack and start
-unzip filemar-<version>-linux-x86_64.zip
+tar xf filemar-<version>-linux-x86_64.tar.gz
 ./filemar-<version>/filemar
 ```
 
@@ -178,18 +179,30 @@ without it filemar draws on the CPU. `ffmpeg` is optional too: it gives the vide
 
 ### Windows
 
-1. Check the download in PowerShell; it prints `True` when the file is intact:
+1. Check the download in PowerShell; the result must match the checksum on the release page:
    ```powershell
-   (Get-FileHash filemar-<version>-windows-x86_64.zip).Hash -eq (Get-Content filemar-<version>-windows-x86_64.zip.sha256).Split()[0]
+   (Get-FileHash filemar-<version>-windows-x86_64.zip).Hash
    ```
 2. Unpack the ZIP into a folder of your own, for example `%LOCALAPPDATA%\Programs\filemar`, so filemar can update
    itself there.
 3. Start `filemar.exe`. If SmartScreen warns about an unknown app, choose **More info → Run anyway**.
 
+### macOS (alpha)
+
+The macOS version is new and little tested, and it is not signed by Apple, so macOS blocks its first start.
+
+1. Unpack the ZIP and move `filemar.app` to the **Applications** folder; only from there can it update itself.
+2. Start it once; macOS refuses. Then choose **System Settings → Privacy & Security → Open Anyway**.
+3. To see protected folders and the trash, allow filemar under **Privacy & Security → Full Disk Access**. macOS may ask
+   again after an update.
+
+`ffmpeg` is optional (`brew install ffmpeg`): it gives the video view its stills and playback. Shortcuts use `Cmd` where
+Linux and Windows use `Ctrl`.
+
 ### After installing
 
 - **Default file manager:** Settings → General → *Open folders with filemar*. Folders and drives then open in filemar;
-  this can be undone at any time.
+  this can be undone at any time. Not available on macOS.
 - **Updates:** filemar checks for new versions by itself; *Help → Check for updates* does it right away.
 - **Getting around:** `Ctrl+Shift+P` opens the command palette, `Ctrl+P` jumps to a folder or tab, `Ctrl+Shift+D`
   splits the view, ``Ctrl+` `` opens a terminal and `Space` shows a quick look of the selected file.
