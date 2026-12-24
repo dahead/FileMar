@@ -53,14 +53,18 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDi
         r.add(cards);
     }
 
-    r.section(t("prefs.menu_bar"));
-    r.toggle(
-        AppSetting::AlwaysShowMenuBar,
-        Command::get(Cmd::AlwaysShowMenuBar).text(),
-        t("prefs.otherwise_alt_f10_shows"),
-        s.appearance.always_show_menu,
-        |s, v| s.appearance.always_show_menu = v,
-    );
+    // Where the system shows the menu bar, there is nothing to choose.
+    let always_show = Command::get(Cmd::AlwaysShowMenuBar);
+    if always_show.shown() {
+        r.section(t("prefs.menu_bar"));
+        r.toggle(
+            AppSetting::AlwaysShowMenuBar,
+            always_show.text(),
+            t("prefs.otherwise_alt_f10_shows"),
+            s.appearance.always_show_menu,
+            |s, v| s.appearance.always_show_menu = v,
+        );
+    }
 
     r.section(t("prefs.address_bar"));
     r.choice(

@@ -2687,16 +2687,31 @@ msgstr ""
 msgid "menu.copy_as"
 msgstr ""
 
+msgid "menu.hide_filemar"
+msgstr ""
+
+msgid "menu.hide_others"
+msgstr ""
+
 msgid "menu.open_in"
 msgstr ""
 
+msgid "menu.quit_filemar"
+msgstr ""
+
 msgid "menu.shelf_here"
+msgstr ""
+
+msgid "menu.show_all"
 msgstr ""
 
 msgid "menu.to_folder"
 msgstr ""
 
 msgid "menu.to_other_half"
+msgstr ""
+
+msgid "menu.window"
 msgstr ""
 
 msgid "menu.word_folder"
@@ -2718,6 +2733,9 @@ msgid "menu.word_text_file"
 msgstr ""
 
 msgid "menu.word_window"
+msgstr ""
+
+msgid "menu.zoom"
 msgstr ""
 
 msgid "metro.denied"

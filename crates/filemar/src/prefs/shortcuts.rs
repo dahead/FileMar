@@ -14,6 +14,7 @@ use filemar_core::settings::Settings;
 use filemar_core::shortcuts::CommandId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::keyboard;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -181,14 +182,17 @@ fn refusal_text(refused: Refused) -> String {
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
     r.section(t("prefs.other_keys"));
-    let mut rows: Vec<(String, &str)> = vec![
-        (FixedKey::MenuBar.keys_label(), t("prefs.use_menu_bar_keyboard")),
+    let mut rows: Vec<(String, &str)> = Vec::new();
+    if filemar_platform::current().capabilities().menu_bar == MenuBarPlace::Window {
+        rows.push((FixedKey::MenuBar.keys_label(), t("prefs.use_menu_bar_keyboard")));
+    }
+    rows.extend([
         (FixedKey::ContextMenu.keys_label(), t("prefs.open_context_menu")),
         (FixedKey::PaneSwitch.keys_label(), t("prefs.move_between_panes_dialogs")),
         (format!("{} … {}", Key::A.label(), Key::Z.label()), t("prefs.type_name_jumps_matching")),
         (t("prefs.middle_click").to_owned(), t("prefs.close_tab_shell_open")),
         (Key::Escape.label().to_owned(), t("prefs.close_dialogs_menus_search")),
-    ];
+    ]);
     if keyboard().copy_interrupts() {
         rows.push((t("prefs.ctrl_c_shell").to_owned(), t("prefs.copy_selection_without_one")));
     }

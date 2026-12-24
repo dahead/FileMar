@@ -1,5 +1,6 @@
 //! Menu bar built from the command registry: one menu per [`Menu`], separators between groups, submenus, check
-//! marks for toggles and the shortcut on the right. Menus without a ready command are not shown. Shown always
+//! marks for toggles and the shortcut on the right. On a Mac the system's menu bar shows the same rows ([`rows`],
+//! `system_menu`) and the window has none. Menus without a ready command are not shown. Shown always
 //! (setting) or after Alt / F10 (Explorer: pressing and releasing Alt alone toggles it); while only shell tabs are
 //! shown, only after Alt / F10 (F10 goes to a focused shell, so there it is Alt alone).
 //!
@@ -12,16 +13,18 @@ use super::Root;
 use super::bar_mode::BarMode;
 use super::command_state::CommandStates;
 use super::menu_request::OpenedBy;
+use super::menu_row::{MenuChoice, MenuRow};
 use super::menus;
 use super::menus::Menus;
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use super::terminal_actions::ShellTarget;
 use crate::app_state::settings_store::SettingsStore;
-use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu, Submenu};
 use crate::widgets::dropdown::below;
 use filemar_core::keys::Key;
+use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
+use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -31,6 +34,11 @@ use gpui::{
 };
 use gpui_popup::Layer;
 use gpui_popup_menu::{Direction, MenuEntry, MenuEvent, PopupMenu};
+
+/// Whether the window shows the menu bar (else the system does).
+fn in_window() -> bool {
+    filemar_platform::current().capabilities().menu_bar == MenuBarPlace::Window
+}
 
 /// Menu bar state of a window.
 #[derive(Default)]
@@ -49,7 +57,7 @@ pub(super) struct MenuBarState {
 impl MenuBarState {
     /// Shown in a window with the bars of `bar_mode`.
     fn visible(&self, bar_mode: BarMode, cx: &App) -> bool {
-        bar_mode.menu_bar(self.open, SettingsStore::read(cx).appearance.always_show_menu)
+        in_window() && bar_mode.menu_bar(self.open, SettingsStore::read(cx).appearance.always_show_menu)
     }
 
     /// Follows the Alt key; true when Alt was just released after being pressed on its own.
@@ -139,7 +147,7 @@ impl Menus {
     /// Alt pressed and released on its own gives the menu bar the keyboard (or takes it back); `modal`: a dialog or
     /// an overlay is open, where Alt alone does nothing.
     pub(super) fn modifiers_changed(&mut self, modifiers: Modifiers, modal: bool, wcx: &mut WinCx<'_, '_>) {
-        if modal {
+        if modal || !in_window() {
             self.bar_mut().alt_reset(wcx.window);
             return;
         }
@@ -268,49 +276,65 @@ impl Menus {
     }
 }
 
-/// The entries of `menu`: its commands in table order, separators between groups, submenus, no icons; what cannot run
-/// now is left out (`menu::prune`).
-pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
-    let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
+/// The rows of `menu`: its commands `wanted` keeps, in table order, with separators between groups, submenus and what
+/// is found at runtime. "Sort by" lists `columns`.
+pub(super) fn rows(
+    menu: Menu,
+    columns: &[ColumnId],
+    wanted: impl Fn(Cmd) -> bool,
+    cx: &App,
+) -> Vec<MenuRow<MenuChoice>> {
+    let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu && wanted(c.id)).collect();
     let mut out = Vec::with_capacity(items.len() + 8);
     let mut last_group = None;
     let mut i = 0;
     while i < items.len() {
         let item = items[i];
         if last_group.is_some_and(|g| g != item.group) {
-            out.push(MenuEntry::Separator);
+            out.push(MenuRow::Separator);
         }
         last_group = Some(item.group);
         if let Some(submenu) = item.submenu {
             let end = i + items[i..].iter().take_while(|c| c.submenu == Some(submenu)).count();
-            // The tags are the user's: their submenu is built from the tag list.
-            if submenu == Submenu::Tags {
-                out.push(super::tagging::tags_menu(states.read(), states.entity(), cx));
-                i = end;
-                continue;
-            }
-            let entry = if submenu == Submenu::SortBy {
-                let columns = super::sort_menu::columns(states.read(), cx);
-                let cmds = super::sort_menu::with_columns(&items[i..end], &columns);
-                fold::submenu(submenu.text(), &cmds, |c| states.entry(c.id, cx))
-            } else {
-                fold::submenu(submenu.text(), &items[i..end], |c| states.entry(c.id, cx))
-            };
-            out.push(entry);
+            out.push(match submenu {
+                // The tags are the user's: their submenu is built from the tag list.
+                Submenu::Tags => super::tagging::tags_row(cx),
+                Submenu::SortBy => submenu_row(submenu, &super::sort_menu::with_columns(&items[i..end], columns), cx),
+                _ => submenu_row(submenu, &items[i..end], cx),
+            });
             i = end;
             continue;
         }
         // "New shell ▸" / "New shell tab ▸" list the detected shells (until they are known: the plain command).
         let shells = match item.id {
-            Cmd::NewShell => super::menu_extras::new_shell_submenu(ShellTarget::Pane, states.entity(), cx),
-            Cmd::NewShellTab => super::menu_extras::new_shell_submenu(ShellTarget::Tab, states.entity(), cx),
+            Cmd::NewShell => super::menu_extras::new_shell_row(ShellTarget::Pane, cx),
+            Cmd::NewShellTab => super::menu_extras::new_shell_row(ShellTarget::Tab, cx),
             _ => None,
         };
-        out.push(shells.unwrap_or_else(|| states.entry(item.id, cx)));
+        out.push(shells.map_or_else(|| MenuRow::command(item, cx), MenuRow::from));
         i += 1;
     }
-    out.extend(super::menu_extras::extras(menu, states, cx));
-    gpui_popup_menu::prune(out.into_iter().map(MenuEntry::without_icons).collect())
+    out.extend(super::menu_extras::extras(menu, cx).into_iter().map(MenuRow::from));
+    out
+}
+
+/// `submenu` with its commands `cmds`, a separator where their part changes.
+fn submenu_row(submenu: Submenu, cmds: &[&Command], cx: &App) -> MenuRow<MenuChoice> {
+    let mut rows = Vec::with_capacity(cmds.len() + 2);
+    for (i, c) in cmds.iter().enumerate() {
+        if i > 0 && cmds[i - 1].part != c.part {
+            rows.push(MenuRow::Separator);
+        }
+        rows.push(MenuRow::command(c, cx));
+    }
+    MenuRow::submenu(submenu.text(), rows)
+}
+
+/// The entries of `menu`, without icons; what cannot run now is left out (`gpui_popup_menu::prune`).
+pub(super) fn menu_entries(menu: Menu, states: &CommandStates<'_>, cx: &App) -> Vec<MenuEntry> {
+    let columns = super::sort_menu::columns(states.read(), cx);
+    let entries = rows(menu, &columns, |_| true, cx).into_iter().map(|row| states.row_entry(row, cx).without_icons());
+    gpui_popup_menu::prune(entries.collect())
 }
 
 /// The menu bar row, or nothing while it is hidden.

@@ -532,7 +532,11 @@ pub trait Platform: 'static {
     }
     fn on_app_menu_action(&self, _callback: Box<dyn FnMut(&dyn Action)>) {}
     fn on_will_open_app_menu(&self, _callback: Box<dyn FnMut()>) {}
-    fn on_validate_app_menu_command(&self, _callback: Box<dyn FnMut(&dyn Action) -> bool>) {}
+    fn on_validate_app_menu_command(
+        &self,
+        _callback: Box<dyn FnMut(&dyn Action) -> MenuItemState>,
+    ) {
+    }
 
     /// Platform-specific diagnostic state, for [`App::debug_state`].
     fn debug_state(&self) -> serde_json::Value {

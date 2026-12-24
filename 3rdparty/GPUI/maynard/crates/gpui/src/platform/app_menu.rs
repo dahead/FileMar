@@ -1,4 +1,5 @@
-use crate::{Action, App, Platform, SharedString};
+use crate::{Action, App, Keystroke, Platform, SharedString};
+use std::rc::Rc;
 
 /// A menu of the application, either a main menu or a submenu
 #[derive(Clone)]
@@ -97,6 +98,10 @@ pub enum MenuItem {
 
         /// Whether this action is disabled
         disabled: bool,
+
+        /// maynard: the keys shown with the item and caught by the menu when no window handles them.
+        /// `None` uses the first key binding of the action.
+        shortcut: Option<Keystroke>,
     },
 }
 
@@ -127,6 +132,7 @@ impl MenuItem {
             os_action: None,
             checked: false,
             disabled: false,
+            shortcut: None,
         }
     }
 
@@ -142,7 +148,22 @@ impl MenuItem {
             os_action: Some(os_action),
             checked: false,
             disabled: false,
+            shortcut: None,
         }
+    }
+
+    /// maynard: Set the keys shown with this menu item, for applications that handle their shortcuts
+    /// without key bindings
+    ///
+    /// Only for [`MenuItem::Action`], otherwise, will be ignored
+    pub fn shortcut(mut self, keystroke: Option<Keystroke>) -> Self {
+        match &mut self {
+            MenuItem::Action { shortcut, .. } => {
+                *shortcut = keystroke;
+            }
+            MenuItem::Separator | MenuItem::Submenu(_) | MenuItem::SystemMenu(_) => {}
+        }
+        self
     }
 
     /// Returns this item unchanged.
@@ -223,12 +244,14 @@ impl Clone for MenuItem {
                 os_action,
                 checked,
                 disabled,
+                shortcut,
             } => Self::Action {
                 name: name.clone(),
                 action: action.boxed_clone(),
                 os_action: *os_action,
                 checked: *checked,
                 disabled: *disabled,
+                shortcut: shortcut.clone(),
             },
             Self::SystemMenu(os_menu) => Self::SystemMenu(os_menu.clone()),
         }
@@ -263,6 +286,53 @@ pub enum OsAction {
     Redo,
 }
 
+/// maynard: The mark in front of a menu item.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum MenuCheck {
+    /// No mark
+    Off,
+
+    /// A check mark
+    On,
+
+    /// A dash: true for some of the things the item concerns
+    Mixed,
+}
+
+/// maynard: How a menu item looks at the moment its menu opens.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct MenuItemState {
+    /// Whether the item can be chosen
+    pub enabled: bool,
+
+    /// The mark in front of it; `None` keeps the one the item was built with
+    pub check: Option<MenuCheck>,
+}
+
+pub(crate) type MenuItemStates = Rc<dyn Fn(&dyn Action, &mut App) -> Option<MenuItemState>>;
+
+impl App {
+    /// maynard: Asks `states` how the item of an action looks whenever its menu opens or its shortcut
+    /// is pressed, so the menu bar needs no rebuilding when only that changes. `None` leaves the
+    /// item enabled while its action is available. Only used on macOS.
+    pub fn on_menu_item_state(
+        &mut self,
+        states: impl Fn(&dyn Action, &mut App) -> Option<MenuItemState> + 'static,
+    ) {
+        self.menu_item_states = Some(Rc::new(states));
+    }
+
+    fn menu_item_state(&mut self, action: &dyn Action) -> MenuItemState {
+        self.menu_item_states
+            .clone()
+            .and_then(|states| states(action, self))
+            .unwrap_or_else(|| MenuItemState {
+                enabled: self.is_action_available(action),
+                check: None,
+            })
+    }
+}
+
 pub(crate) fn init_app_menus(platform: &dyn Platform, cx: &App) {
     platform.on_will_open_app_menu(Box::new({
         let cx = cx.to_async();
@@ -278,8 +348,11 @@ pub(crate) fn init_app_menus(platform: &dyn Platform, cx: &App) {
         move |action| {
             cx.app
                 .upgrade()
-                .map(|app| app.borrow_mut().update(|cx| cx.is_action_available(action)))
-                .unwrap_or(false)
+                .map(|app| app.borrow_mut().update(|cx| cx.menu_item_state(action)))
+                .unwrap_or(MenuItemState {
+                    enabled: false,
+                    check: None,
+                })
         }
     }));
 

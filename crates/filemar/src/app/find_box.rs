@@ -178,7 +178,7 @@ impl SearchUi {
             })
             .into(),
         );
-        entries.extend(super::saved_searches::go_menu(wcx.read, cx));
+        entries.extend(super::saved_searches::go_menu(wcx.read, &cx.entity(), cx));
         let at = point(e.position().x - px(14.0), e.position().y + px(14.0));
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, Some(MenuSize::wide(px(240.0))))));
     }

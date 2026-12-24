@@ -3,6 +3,7 @@
 //! The menus' and the command bar's builders read them through [`CommandStates`].
 
 use super::Root;
+use super::menu_row::{ChoiceRow, MenuChoice, MenuRow};
 use super::part::WinRead;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command, TabSlot};
@@ -63,6 +64,17 @@ impl<'a> CommandStates<'a> {
             entry = self.tab_slot_entry(entry, slot, cx);
         }
         entry.into()
+    }
+
+    /// A row of the menu bar as an entry: its commands run in the window.
+    pub(super) fn row_entry(&self, row: MenuRow<MenuChoice>, cx: &App) -> MenuEntry {
+        row.entry(&|row: ChoiceRow<MenuChoice>| match row.choice {
+            MenuChoice::Command(cmd) => self.entry(cmd, cx),
+            MenuChoice::Found(ref found) => {
+                let found = found.clone();
+                row.with(found).found_entry(self.read(), &self.entity, cx)
+            }
+        })
     }
 
     /// The entry of a number key's tab: a numbered slot is named as its tab is titled in the tab bar, the last tab

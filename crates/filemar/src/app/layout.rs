@@ -37,6 +37,7 @@ impl Render for Root {
         self.sync_chrome(window, cx);
         self.workspace.release_stray_pointer(window, cx);
         crate::drop::begin_frame(cx);
+        super::system_menu::follow(self.win_read(), window, cx);
         filemar_ui_base::trace::first_frame();
         let settings = SettingsStore::read(cx);
         let p = theme::palette(settings.appearance.theme, window, cx);

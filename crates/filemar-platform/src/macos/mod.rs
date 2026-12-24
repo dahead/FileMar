@@ -41,6 +41,7 @@ impl Platform for MacPlatform {
             system_border: false,
             system_caption: false,
             caption_buttons: crate::types::CaptionButtons::SystemLeft,
+            menu_bar: crate::types::MenuBarPlace::System,
             slash_share_lists: false,
             draws_spaces: false,
         }

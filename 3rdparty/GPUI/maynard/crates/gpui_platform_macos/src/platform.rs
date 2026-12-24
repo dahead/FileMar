@@ -11,10 +11,11 @@ use dispatch2::DispatchQueue;
 use futures::channel::oneshot;
 use gpui::{
     Action, ActivationPolicy, ActivityGuard, AnyWindowHandle, ClipboardImagePreferences,
-    ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment, KeyContext, Keymap, Menu,
-    MenuItem, OsMenu, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout,
-    PlatformTextSystem, PlatformWindow, PowerMode, Result, SystemMenuType, Task, ThermalState,
-    WindowAppearance, WindowKind, WindowParams, WindowingRequest, popup::PopupNotSupportedError,
+    ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment, KeyContext,
+    KeybindingKeystroke, Keymap, Menu, MenuCheck, MenuItem, MenuItemState, OsMenu,
+    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformTextSystem,
+    PlatformWindow, PowerMode, Result, SystemMenuType, Task, ThermalState, WindowAppearance,
+    WindowKind, WindowParams, WindowingRequest, popup::PopupNotSupportedError,
 };
 use gpui_platform_apple::{
     keychain,
@@ -31,9 +32,10 @@ use objc2::{
 use objc2_app_kit::{
     NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSAppearanceNameVibrantDark,
     NSAppearanceNameVibrantLight, NSApplication, NSApplicationActivationPolicy,
-    NSApplicationOcclusionState, NSControlStateValueOn, NSCursor, NSDocumentController,
-    NSEventModifierFlags, NSMenu, NSMenuItem, NSModalResponse, NSModalResponseOK, NSOpenPanel,
-    NSSavePanel, NSScroller, NSScrollerStyle, NSWorkspace, NSWorkspaceDidWakeNotification,
+    NSApplicationOcclusionState, NSControlStateValueMixed, NSControlStateValueOff,
+    NSControlStateValueOn, NSCursor, NSDocumentController, NSEventModifierFlags, NSMenu,
+    NSMenuItem, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel, NSScroller,
+    NSScrollerStyle, NSWorkspace, NSWorkspaceDidWakeNotification,
     NSWorkspaceScreensDidWakeNotification, NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
@@ -48,7 +50,7 @@ use std::{
     path::{Path, PathBuf},
     ptr,
     rc::Rc,
-    str,
+    slice, str,
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -183,7 +185,7 @@ pub(crate) struct MacPlatformState {
     system_power_observers_registered: bool,
     quit: Option<Box<dyn FnMut() -> bool>>,
     menu_command: Option<Box<dyn FnMut(&dyn Action)>>,
-    validate_menu_command: Option<Box<dyn FnMut(&dyn Action) -> bool>>,
+    validate_menu_command: Option<Box<dyn FnMut(&dyn Action) -> MenuItemState>>,
     will_open_menu: Option<Box<dyn FnMut()>>,
     /// Each menu item's action and whether the item is disabled, indexed by the item's tag.
     menu_actions: Vec<(Box<dyn Action>, bool)>,
@@ -333,6 +335,7 @@ impl MacPlatform {
                     os_action,
                     checked,
                     disabled,
+                    shortcut,
                 } => {
                     // Note that this is intentionally using earlier bindings, whereas typically
                     // later ones take display precedence. See the discussion on
@@ -359,6 +362,8 @@ impl MacPlatform {
                             })
                         })
                         .map(|binding| binding.keystrokes());
+                    let own_shortcut = shortcut.clone().map(KeybindingKeystroke::from_keystroke);
+                    let keystrokes = own_shortcut.as_ref().map(slice::from_ref).or(keystrokes);
 
                     let selector = match os_action {
                         Some(gpui::OsAction::Cut) => sel!(cut:),
@@ -1033,7 +1038,7 @@ impl Platform for MacPlatform {
         self.0.lock().will_open_menu = Some(callback);
     }
 
-    fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn Action) -> bool>) {
+    fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn Action) -> MenuItemState>) {
         self.0.lock().validate_menu_command = Some(callback);
     }
 
@@ -1572,7 +1577,16 @@ extern "C-unwind" fn validate_menu_item(this: &AnyObject, _: Sel, item: *mut Any
                 .map(|(action, disabled)| (action.boxed_clone(), *disabled));
             drop(lock);
             if let Some((action, disabled)) = action {
-                result = !disabled && callback(action.as_ref());
+                let state = callback(action.as_ref());
+                result = !disabled && state.enabled;
+                if let Some(check) = state.check {
+                    let value = match check {
+                        MenuCheck::Off => NSControlStateValueOff,
+                        MenuCheck::On => NSControlStateValueOn,
+                        MenuCheck::Mixed => NSControlStateValueMixed,
+                    };
+                    let _: () = msg_send![item, setState: value];
+                }
             }
             platform
                 .0

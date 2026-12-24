@@ -26,6 +26,16 @@ pub struct OwnCmd {
     code: u16,
 }
 
+impl ViewCmd {
+    /// Whether the command can mean something in view `view`: its own ones, and those several views answer.
+    pub fn is_for(self, view: ViewId) -> bool {
+        match self {
+            ViewCmd::Own(own) => own.view == view,
+            ViewCmd::Shared(_) => true,
+        }
+    }
+}
+
 impl OwnCmd {
     #[doc(hidden)]
     pub const fn new(view: ViewId, code: u16) -> Self {

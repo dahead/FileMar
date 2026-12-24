@@ -7,8 +7,10 @@ use super::Root;
 use super::dialog;
 use super::dialog::{Ask, Kind};
 use super::file_ops;
+use super::found::Found;
 use super::item_actions;
 use super::item_actions::ItemActions;
+use super::menu_row::MenuRow;
 use super::nav_pane;
 use super::part::{WinCx, WinRead, WindowRequest};
 use super::workspace;
@@ -28,7 +30,7 @@ use filemar_i18n::t;
 use filemar_ui_base::keys::AsKeystroke;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Context, Entity, WeakEntity, Window};
-use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
+use gpui_popup_menu::{MenuEntry, MenuItem};
 use std::rc::Rc;
 
 /// Whether a saved search command can run now (Edit and Delete: the active tab shows a saved search).
@@ -164,7 +166,7 @@ fn shown(read: WinRead<'_>, cx: &App) -> Option<SavedSearchId> {
 }
 
 /// The saved search the active tab shows.
-fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
+pub(super) fn shown_id(read: WinRead<'_>) -> Option<SavedSearchId> {
     match read.tabs().strip().active_tab().place() {
         Place::SavedSearch(view) => Some(view.id),
         _ => None,
@@ -221,27 +223,19 @@ fn draft(list: Option<Entity<FileList>>, cx: &App) -> SavedSearch {
     draft
 }
 
-/// "Saved searches ▸" at the end of the Go menu: one entry per search (the shown one checked).
-pub(super) fn go_menu(read: WinRead<'_>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+/// "Saved searches ▸" at the end of the Go menu: one row per search (the shown one checked).
+pub(super) fn go_rows(cx: &App) -> Vec<MenuRow<Found>> {
     let list = &SettingsStore::read(cx).search.saved_searches;
     if list.is_empty() {
         return Vec::new();
     }
-    let shown = shown_id(read);
-    let entity = cx.entity();
-    let entries = list
-        .iter()
-        .map(|s| {
-            let (entity, place) = (entity.clone(), Place::SavedSearch(SearchView::of(s.id)));
-            MenuItem::new(s.name.clone(), move |window, cx| {
-                entity
-                    .update(cx, |root, cx| root.with_part(workspace::at, window, cx, |w, wcx| w.go(place.clone(), wcx)))
-            })
-            .checked(shown == Some(s.id))
-            .into()
-        })
-        .collect();
-    vec![MenuEntry::Separator, Submenu::new(t("common.saved_searches"), entries).into()]
+    let rows = list.iter().map(|s| MenuRow::choice(Found::SavedSearch(s.id), s.name.clone(), None)).collect();
+    vec![MenuRow::Separator, MenuRow::submenu(t("common.saved_searches"), rows)]
+}
+
+/// [`go_rows`] as entries of a popup menu of the window `entity`.
+pub(super) fn go_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> Vec<MenuEntry> {
+    go_rows(cx).into_iter().map(|row| row.entry(&|row| row.found_entry(read, entity, cx))).collect()
 }
 
 /// The menu of the row of the saved search `id`: show it (here or in a new tab), rename it in place, edit, move (`moves`),

@@ -7,11 +7,13 @@
 use super::Root;
 use super::dialog::{Ask, Kind};
 use super::file_ops;
+use super::found::Found;
 use super::item_actions;
 use super::item_actions::ItemActions;
-use super::part::{WinCx, WinRead, WindowRequest};
+use super::menu_row::{MenuChoice, MenuRow};
+use super::part::{WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
-use crate::commands::{Cmd, Command, TagSlot};
+use crate::commands::{Cmd, Command, TagSlot, keymap};
 use crate::dialogs::confirm::{Confirm, Proceed};
 use crate::list::TagCheck;
 use crate::prefs::TagHost;
@@ -23,52 +25,28 @@ use filemar_fs::path::LocalPath;
 use filemar_fs::tags::{TagId, TagName};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::keys::AsKeystroke;
 use filemar_ui_base::notice::Notice;
 use gpui::{App, AppContext as _, Entity, WeakEntity, Window};
 use gpui_popup_menu::{MenuEntry, MenuItem, Submenu};
 use std::path::PathBuf;
 
 /// "Tags ▸" for the selection of the active list.
-pub(super) fn tags_menu(read: WinRead<'_>, entity: &Entity<Root>, cx: &App) -> MenuEntry {
-    let list = SettingsStore::read(cx).list.tags.clone().unwrap_or_default();
-    let (writable, selection) = read
-        .active_list()
-        .map(|l| {
-            let l = l.read(cx);
-            (l.tags_writable(), Some(l.selection_tags()))
+pub(super) fn tags_row(cx: &App) -> MenuRow<MenuChoice> {
+    let list = SettingsStore::read(cx).list.tags.as_ref();
+    let mut rows: Vec<MenuRow<MenuChoice>> = list
+        .into_iter()
+        .flat_map(|tags| tags.iter())
+        .enumerate()
+        .map(|(pos, def)| {
+            let shortcut = TagSlot::ALL.get(pos).and_then(|&slot| keymap::applying(Cmd::ToggleTag(slot), cx));
+            MenuRow::choice(MenuChoice::Found(Found::Tag(def.id())), def.name.to_string(), shortcut)
         })
-        .unwrap_or_default();
-    let selection = selection.unwrap_or_default();
-    let mut entries = Vec::with_capacity(list.len() + 2);
-    for (pos, def) in list.iter().enumerate() {
-        let (entity, tag) = (entity.clone(), def.id());
-        let mut entry = MenuItem::new(def.name.to_string(), move |window, cx| {
-            entity.update(cx, |root, cx| root.with_part(item_actions::at, window, cx, |_, wcx| toggle_tag(&tag, wcx)));
-        })
-        .dot(def.color.to_rgba())
-        .enabled(writable && !selection.is_empty());
-        entry = match selection.check(list.bit(&def.id())) {
-            TagCheck::None => entry.checked(false),
-            TagCheck::All => entry.checked(true),
-            TagCheck::Some => entry.partly_checked(),
-        };
-        if let Some(&slot) = TagSlot::ALL.get(pos) {
-            entry =
-                entry.shortcut(crate::commands::keymap::applying(Cmd::ToggleTag(slot), cx).map(AsKeystroke::keystroke));
-        }
-        entries.push(entry.into());
+        .collect();
+    if !rows.is_empty() {
+        rows.push(MenuRow::Separator);
     }
-    if !entries.is_empty() {
-        entries.push(MenuEntry::Separator);
-    }
-    for cmd in [Cmd::NewTag, Cmd::EditTags] {
-        let entity = entity.clone();
-        let run =
-            move |window: &mut Window, cx: &mut App| entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
-        entries.push(crate::command_menu::item(Command::get(cmd), run, cx).into());
-    }
-    Submenu::new(t("common.tags"), entries).into()
+    rows.extend([Cmd::NewTag, Cmd::EditTags].map(|cmd| MenuRow::command(Command::get(cmd), cx)));
+    MenuRow::submenu(t("common.tags"), rows)
 }
 
 /// "Tags ▸" for one item of the navigation pane at `path`: every tag with its color, which puts the tag on the item

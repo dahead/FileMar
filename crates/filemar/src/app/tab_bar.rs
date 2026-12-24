@@ -167,7 +167,7 @@ pub(super) fn render(
             MouseButton::Right,
             cx.listener(|root, e: &MouseDownEvent, window, cx| {
                 cx.stop_propagation();
-                let shells = super::menu_extras::new_shell_tab_entry(&cx.entity(), cx);
+                let shells = super::menu_extras::new_shell_tab_entry(root.win_read(), &cx.entity(), cx);
                 root.with_part(workspace::at, window, cx, |w, wcx| {
                     open_menu(w, e.position, wcx, |_, _, send, cx| crate::tabs::menu::new_tab_menu(send, shells, cx))
                 });
@@ -227,7 +227,7 @@ fn open_menu(
 
 /// Opens the context menu of tab `i` at `at`.
 fn open_tab_menu(w: &Workspace, i: usize, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
-    let shells = super::menu_extras::new_shell_tab_entry(&wcx.cx.entity(), wcx.cx);
+    let shells = super::menu_extras::new_shell_tab_entry(wcx.read.over(&w.tabs), &wcx.cx.entity(), wcx.cx);
     open_menu(w, at, wcx, |tabs, others, send, cx| crate::tabs::menu::tab_menu(tabs, i, others, send, shells, cx));
 }
 

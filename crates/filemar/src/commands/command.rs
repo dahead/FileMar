@@ -12,7 +12,7 @@ use crate::toolbar::Glyph;
 use filemar_core::keys::{Keyboard, KeyboardShortcut};
 use filemar_core::settings::Settings;
 use filemar_i18n::tr_mark;
-use filemar_platform::TrashName;
+use filemar_platform::{MenuBarPlace, TrashName};
 use filemar_ui_base::keys::keyboard;
 use filemar_view::view_submenu::SubmenuPart;
 use std::collections::HashMap;
@@ -177,6 +177,9 @@ pub(crate) fn set_platform() {
         unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
     } else if platform.launcher().is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
+    }
+    if platform.capabilities().menu_bar == MenuBarPlace::System {
+        unavailable.push(Cmd::AlwaysShowMenuBar);
     }
     if filemar_platform::ui_thread().native_menu().is_none() {
         unavailable.push(Cmd::ShowMoreOptions);

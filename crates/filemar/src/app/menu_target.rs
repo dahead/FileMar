@@ -155,7 +155,7 @@ impl<'a> MenuTarget<'a> {
                 let read = states.read();
                 read.active_list()
                     .is_some_and(|l| l.read(cx).tags_writable())
-                    .then(|| super::tagging::tags_menu(read, states.entity(), cx))
+                    .then(|| states.row_entry(super::tagging::tags_row(cx), cx))
             }
             // Tags are stored only on this computer.
             MenuTarget::Row { row, entity, .. } => {

@@ -2687,17 +2687,32 @@ msgstr "Zoom: {}"
 msgid "menu.copy_as"
 msgstr "Copy as"
 
+msgid "menu.hide_filemar"
+msgstr "Hide filemar"
+
+msgid "menu.hide_others"
+msgstr "Hide others"
+
 msgid "menu.open_in"
 msgstr "Open in"
 
+msgid "menu.quit_filemar"
+msgstr "Quit filemar"
+
 msgid "menu.shelf_here"
 msgstr "Shelf to here"
+
+msgid "menu.show_all"
+msgstr "Show all"
 
 msgid "menu.to_folder"
 msgstr "To folder …"
 
 msgid "menu.to_other_half"
 msgstr "To other half"
+
+msgid "menu.window"
+msgstr "Window"
 
 msgid "menu.word_folder"
 msgstr "Folder"
@@ -2719,6 +2734,9 @@ msgstr "Text file"
 
 msgid "menu.word_window"
 msgstr "Window"
+
+msgid "menu.zoom"
+msgstr "Zoom"
 
 msgid "metro.denied"
 msgstr "No access"

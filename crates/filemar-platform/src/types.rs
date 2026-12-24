@@ -181,6 +181,16 @@ pub enum CaptionButtons {
     SystemLeft,
 }
 
+/// Where the app's menu bar is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuBarPlace {
+    /// In the window, drawn by the app.
+    #[default]
+    Window,
+    /// At the top of the screen, drawn by the system (macOS).
+    System,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
     pub os: Os,
@@ -199,6 +209,7 @@ pub struct Capabilities {
     pub system_caption: bool,
     /// Who draws the window's buttons.
     pub caption_buttons: CaptionButtons,
+    pub menu_bar: MenuBarPlace,
     /// The toolkit draws three-dimensional spaces here; the views built on them are left out elsewhere (macOS, whose
     /// Metal renderer cannot yet).
     pub draws_spaces: bool,

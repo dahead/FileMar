@@ -124,6 +124,13 @@ impl<'a, T> WinRead<'a, T> {
     }
 }
 
+impl<'a> WinRead<'a, OwnTabs> {
+    /// The read with the workspace's own `tabs`.
+    pub(super) fn over(self, tabs: &'a Tabs) -> WinRead<'a> {
+        WinRead::new(tabs, self.id, self.pane, self.facts)
+    }
+}
+
 impl<'a> WinRead<'a> {
     /// What a part reads from the window's other parts (the fields its accessor does not lend out).
     pub(super) fn of(workspace: &'a Workspace, id: &'a WindowId, pane: &'a NavPane, facts: WinFacts) -> Self {

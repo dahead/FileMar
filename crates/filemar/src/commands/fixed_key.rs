@@ -4,11 +4,13 @@
 
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_i18n::{t, tf};
+use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::keyboard;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FixedKey {
-    /// F10 alone gives the menu bar the keyboard (Alt alone too, which is no shortcut).
+    /// F10 alone gives the window's menu bar the keyboard (Alt alone too, which is no shortcut); free where the
+    /// system shows the menu bar.
     MenuBar,
     /// The Menu key or Shift+F10 opens the context menu.
     ContextMenu,
@@ -23,8 +25,9 @@ impl FixedKey {
     pub(crate) fn of(shortcut: KeyboardShortcut, zoom_alias: bool) -> Option<FixedKey> {
         let m = shortcut.modifiers;
         let plain = m == Modifiers::NONE;
+        let menu_bar = filemar_platform::current().capabilities().menu_bar;
         match shortcut.key {
-            Key::F10 if plain => Some(FixedKey::MenuBar),
+            Key::F10 if plain && menu_bar == MenuBarPlace::Window => Some(FixedKey::MenuBar),
             Key::F10 if m == Modifiers::SHIFT => Some(FixedKey::ContextMenu),
             Key::Menu if plain => Some(FixedKey::ContextMenu),
             Key::Tab if !m.beyond_shift() => Some(FixedKey::PaneSwitch),
