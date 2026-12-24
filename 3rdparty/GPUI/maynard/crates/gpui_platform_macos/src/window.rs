@@ -40,7 +40,7 @@ use objc2_app_kit::NSFilenamesPboardType;
 use objc2_app_kit::{
     NSAlert, NSAlertStyle, NSAppearance, NSApplication, NSAutoresizingMaskOptions,
     NSBackingStoreType, NSBeep, NSButton, NSColor, NSDragOperation, NSDraggingContext,
-    NSDraggingImageComponent, NSDraggingImageComponentIconKey, NSDraggingItem,
+    NSDraggingImageComponent, NSDraggingImageComponentIconKey, NSDraggingItem, NSEvent,
     NSEventModifierFlags, NSEventType, NSPasteboardWriting, NSRequestUserAttentionType, NSScreen,
     NSTrackingArea, NSTrackingAreaOptions, NSView, NSViewLayerContentsPlacement,
     NSViewLayerContentsRedrawPolicy, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
@@ -74,6 +74,7 @@ use std::{
 };
 
 mod native_views;
+mod pointer_lock;
 
 const WINDOW_STATE_IVAR: &CStr = c"windowState";
 
@@ -719,6 +720,8 @@ struct MacWindowState {
     // The parent window if this window is a sheet (Dialog kind)
     sheet_parent: Option<*mut AnyObject>,
     native_views: native_views::NativeViews,
+    // maynard: held while the pointer is locked to this window.
+    pointer_lock: Option<pointer_lock::PointerLock>,
 }
 
 impl MacWindowState {
@@ -1241,6 +1244,7 @@ impl MacWindow {
                     accesskit_adapter: None,
                     sheet_parent: None,
                     native_views: native_views::NativeViews::default(),
+                    pointer_lock: None,
                 })
             });
             let mut window = Self(state, marker, view_link);
@@ -1500,6 +1504,7 @@ impl Drop for MacWindow {
         // the adapter here so the native view, its `CAMetalLayer` and the
         // renderer's command queue are actually released with the window.
         drop(this.accesskit_adapter.take());
+        this.unlock_pointer();
         this.renderer.destroy();
         let window = this.native_window;
         let sheet_parent = this.sheet_parent.take();
@@ -2560,6 +2565,19 @@ impl PlatformWindow for MacWindow {
         }
     }
 
+    // maynard: relative mouse input for first-person views.
+    fn lock_pointer(&self) -> bool {
+        self.0.lock().lock_pointer(self.1)
+    }
+
+    fn unlock_pointer(&self) {
+        self.0.lock().unlock_pointer();
+    }
+
+    fn is_pointer_locked(&self) -> bool {
+        self.0.lock().is_pointer_locked()
+    }
+
     fn can_start_external_drag(&self) -> bool {
         true
     }
@@ -3241,7 +3259,18 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
     if lock.native_views.is_delivering_press_kept_by_gpui() {
         return;
     }
-    let event = unsafe { platform_input_from_native(native_event, Some(window_height)) };
+    // maynard: a locked pointer has no moves, only motion.
+    let motion = if lock.is_pointer_locked() {
+        // SAFETY: AppKit passes a live event to the view's mouse handlers.
+        unsafe { native_event.cast::<NSEvent>().as_ref() }
+            .and_then(pointer_lock::pointer_motion_from_native)
+    } else {
+        None
+    };
+    let event = match motion {
+        Some(motion) => Some(PlatformInput::PointerMotion(motion)),
+        None => unsafe { platform_input_from_native(native_event, Some(window_height)) },
+    };
 
     if let Some(mut event) = event {
         // AppKit unhides the cursor on the next mouse movement; mirror that here.
@@ -3254,7 +3283,8 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
                 | PlatformInput::MouseExited(_)
                 | PlatformInput::Scroll(_)
                 | PlatformInput::Pinch(_)
-        ) {
+        ) && !lock.is_pointer_locked()
+        {
             lock.cursor_visible.store(true, Ordering::Relaxed);
         }
 
@@ -3626,8 +3656,12 @@ fn report_display_change(window_state: &Rc<Mutex<MacWindowState>>) {
 extern "C" fn window_did_change_key_status(this: &AnyObject, selector: Sel, _: *mut AnyObject) {
     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
     let window_state = unsafe { get_window_state(this) };
-    let lock = window_state.lock();
+    let mut lock = window_state.lock();
     let is_active = lock.native_window().isKeyWindow();
+    // maynard: the pointer is locked to the key window only.
+    if !is_active {
+        lock.unlock_pointer();
+    }
 
     // AppKit also unhides the cursor on activation changes, so mirror that here.
     lock.cursor_visible.store(true, Ordering::Relaxed);
@@ -3730,6 +3764,7 @@ extern "C" fn close_window(this: &AnyObject, _: Sel) {
             let window_state = get_window_state(this);
             let mut lock = window_state.as_ref().lock();
             let was_closed = lock.closed.swap(true, Ordering::AcqRel);
+            lock.unlock_pointer();
             (
                 (!was_closed).then_some(lock.native_view),
                 lock.close_callback.take(),

@@ -1,6 +1,6 @@
 # Plan: a filemar release for macOS
 
-Drafted on 2026-12-24, from reading the code; phases 3 to 9 are built, but nothing has been started on a Mac yet. The numbers stay fixed.
+Drafted on 2026-12-24, from reading the code; phases 3 to 9 and 12 are built, but nothing has been started on a Mac yet. The numbers stay fixed.
 
 **Goal:** first an alpha for Apple Silicon, without Apple signing and without automatic updates. All views except Office are meant to work in it.
 
@@ -15,8 +15,8 @@ Drafted on 2026-12-24, from reading the code; phases 3 to 9 are built, but nothi
 ## The views on macOS
 
 - **Normal lists, columns, landscape, metro, timeline, space, calendar, library, music:** they use GPUI's ordinary drawing, so no extra graphics work is expected.
-- **First person:** works from the start, since it computes its picture itself. Until phase 12, which comes before the alpha, the picture is probably blurry, and looking around needs the left button held.
-- **Platformer:** works from the start, probably blurry until phase 12.
+- **First person:** computes its picture itself, which is drawn with crisp pixels; a click captures the mouse for looking around.
+- **Platformer:** works from the start, with crisp pixels.
 - **Video:** needs a macOS decoder. The first one is ffmpeg, as on Linux, which has to be installed on the Mac; Apple's AVFoundation can follow later.
 - **Office** (the 3D office with projects and tasks, menu entry "Office"): the only view built on GPUI's 3D spaces, which Metal does not draw yet. Hidden on macOS until phase 13.
 
@@ -31,7 +31,7 @@ Drafted on 2026-12-24, from reading the code; phases 3 to 9 are built, but nothi
 9. **System (built, not tried on the Mac yet):** the accent color in its light and dark shade and the first of the preferred languages come from the system. The menu bar icon brings the windows back with a click; the right button, or Control and a click, opens its menu. Starting at login is a launch agent (`~/Library/LaunchAgents/filemar.plist`); turned off under Login Items in the system's settings, filemar still shows it as on. "Connect to server" mounts SMB and WebDAV shares below `/Volumes`: without a password macOS takes the keychain's or asks itself, a wrong one comes back to filemar's dialog. Network volumes are disconnected like disks, and network changes are heard at once. `ffmpeg` runs in macOS' `sandbox-exec`: no network, no writing, no other programs or system services, and of the home folder, other volumes and temporary folders only the video itself; where that does not start, it runs without. A folder or the trash that macOS' privacy protection keeps back shows where to allow Full Disk Access. "Open folders with filemar" stays unsupported. To try on the Mac: both clicks on the icon, a login with the setting on, a share with the right, a wrong and no password, a share with a space in its name, disconnecting, hover stills and playback with ffmpeg from Homebrew, `~/.Trash` without Full Disk Access.
 10. **Package:** `filemar.app` with `Info.plist` and `.icns`, as a DMG or ZIP; a macOS target in the Makefile. The app gets an ad-hoc signature (`codesign -s -`), which needs no account and which Apple Silicon requires. **The alpha can go out here.**
 11. **Updates:** a new package kind that replaces the whole `.app`, since swapping only the program breaks the ad-hoc signature too. The manifest stays signed with filemar's own release key.
-12. **Metal in maynard, small parts:** crisp pixels and pointer lock, for first person and platformer. Small and independent; built before the alpha of phase 10, so that both look right from the start.
+12. **Metal in maynard, small parts (built, not tried on the Mac yet):** the pictures of first person and platformer are enlarged with crisp pixels. In first person a click hides the pointer and holds it in place, and moving the mouse looks around without end, with macOS' own pointer speed; Esc, a panel, a menu, another window or closing the window free it where it was. Ctrl and a click is the right button on a Mac, so a weapon's second task is fired with Shift or Option. The shader has not been compiled yet, as that needs Xcode. To try on the Mac: both views on a Retina screen and an ordinary one, looking around with and without a button held, Esc, Cmd+Tab and Cmd+W while the pointer is held.
 13. **Metal in maynard, 3D spaces:** shadows, glass, sheets and mouse picking, for Office. The largest single graphics task.
 14. **Later, with a developer account (99 USD a year):** Apple signature and notarization.
 

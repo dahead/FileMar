@@ -721,6 +721,8 @@ struct PolychromeSpriteFragmentInput {
   uint sprite_id [[flat]];
   float opacity [[flat]];
   float4 tile_texel_centers [[flat]];
+  // maynard: samples the nearest texel instead of filtering, for crisp upscaled pixel art.
+  uint pixelated [[flat]];
 };
 
 vertex PolychromeSpriteFragmentInput polychrome_sprite_vertex(
@@ -745,7 +747,8 @@ vertex PolychromeSpriteFragmentInput polychrome_sprite_vertex(
       tile_position,
       sprite_id | (simple ? SIMPLE_PRIMITIVE_FLAG : 0u),
       sprite.opacity,
-      tile_texel_centers(sprite.tile, atlas_size)};
+      tile_texel_centers(sprite.tile, atlas_size),
+      sprite.pixelated};
 }
 
 fragment float4 polychrome_sprite_fragment(
@@ -757,6 +760,12 @@ fragment float4 polychrome_sprite_fragment(
   // An image drawn bigger than it is samples past its outermost texel centers.
   float2 tile_position = clamp(input.tile_position, input.tile_texel_centers.xy,
                                input.tile_texel_centers.zw);
+  if (input.pixelated != 0u) {
+    // maynard: nearest-neighbor, the linear sampler returns exactly the texel at its center.
+    float2 atlas_size =
+        float2(atlas_texture.get_width(), atlas_texture.get_height());
+    tile_position = (floor(tile_position * atlas_size) + 0.5) / atlas_size;
+  }
   float4 color = atlas_texture.sample(atlas_texture_sampler, tile_position);
   if ((input.sprite_id & SIMPLE_PRIMITIVE_FLAG) != 0u) {
     return float4(color.rgb, color.a * input.opacity);
