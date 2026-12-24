@@ -5,6 +5,7 @@ use super::cmd::Cmd;
 use super::command::{Command, CommandIx};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_core::shortcuts::{Binding, Shortcuts};
+use filemar_ui_base::keys::keyboard;
 use gpui::{App, Global};
 use std::collections::HashMap;
 
@@ -107,5 +108,5 @@ pub(crate) fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
 
 /// The shortcut in effect for `cmd`, as the user reads it.
 pub(crate) fn shortcut_label(cmd: Cmd, cx: &App) -> Option<String> {
-    applying(cmd, cx).map(KeyboardShortcut::label)
+    applying(cmd, cx).map(|shortcut| shortcut.label(keyboard()))
 }

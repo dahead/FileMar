@@ -7,7 +7,7 @@ use super::hud::PlatHud;
 use super::prefs::Prefs;
 use super::settings::action_label;
 use crate::model::Action;
-use filemar_i18n::t;
+use filemar_i18n::{t, tf};
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
 use filemar_view::explore::keys::ExploreAction;
@@ -61,19 +61,20 @@ fn rows(prefs: &Prefs) -> Vec<HelpRow> {
         keys: bindings.keys_of(a).map(|k| k.label()).collect::<Vec<_>>().join(KEY_SEPARATOR),
         does: action_label(a),
     });
-    let ctrl = t("cmd.ctrl");
+    let keyboard = filemar_ui_base::keys::keyboard();
+    let command = keyboard.command().label(keyboard);
     let more = [
         (t("cmd.shift").to_owned(), t("plat.help_shift")),
-        (format!("{ctrl}+← / {ctrl}+→"), t("plat.help_dash")),
-        (format!("{ctrl}+↑ / {ctrl}+↓"), t("plat.help_storey")),
+        (format!("{command}+← / {command}+→"), t("plat.help_dash")),
+        (format!("{command}+↑ / {command}+↓"), t("plat.help_storey")),
         (t("plat.help_type_keys").to_owned(), t("plat.help_type")),
         (t("plat.help_click_keys").to_owned(), t("plat.help_click")),
         (t("plat.help_double_click_keys").to_owned(), t("plat.help_double_click")),
-        (t("plat.help_ctrl_click_keys").to_owned(), t("plat.help_ctrl_click")),
+        (tf!("plat.help_ctrl_click_keys", command), t("plat.help_ctrl_click")),
         (t("plat.help_shift_click_keys").to_owned(), t("plat.help_shift_click")),
         (t("plat.help_middle_click_keys").to_owned(), t("plat.help_middle_click")),
         (t("plat.help_drag_keys").to_owned(), t("plat.help_drag")),
-        (t("plat.help_wheel_keys").to_owned(), t("plat.help_wheel")),
+        (tf!("plat.help_wheel_keys", command), t("plat.help_wheel")),
     ];
     actions.chain(more.map(|(keys, does)| HelpRow { keys, does })).collect()
 }

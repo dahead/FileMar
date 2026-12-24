@@ -201,16 +201,11 @@ impl Desktop {
                 clockwork::work_on(cx);
                 true
             }
-            Some(KeyboardShortcut {
-                key: Key::Enter,
-                modifiers: Modifiers { ctrl: false, alt: true, shift: false },
-            }) => {
+            Some(KeyboardShortcut { key: Key::Enter, modifiers: Modifiers::ALT }) => {
                 self.ask(Wish::SwitchExtent, window);
                 true
             }
-            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => {
-                history_key(self.host, shortcut, window, cx)
-            }
+            Some(shortcut) if shortcut.modifiers.beyond_shift() => history_key(self.host, shortcut, window, cx),
             _ => match self.page {
                 Page::Projects => self.projects.update(cx, |projects, cx| projects.key(event, window, cx)),
                 Page::Files => self.files.update(cx, |files, cx| files.key(event, window, cx)),

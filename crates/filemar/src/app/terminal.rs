@@ -24,10 +24,11 @@ pub(super) fn backtick_command(e: &KeyDownEvent, cx: &gpui::App) -> Option<crate
     use filemar_core::keys::Key;
     use filemar_ui_base::keys::Pressed;
     let m = e.keystroke.modifiers;
-    if !m.control || m.alt || m.platform || !Key::of(&e.keystroke).is_some_and(Key::is_left_of_one) {
+    if !m.control || m.alt || m.platform {
         return None;
     }
-    let cmd = if m.shift { Cmd::NewShellTab } else { Cmd::ToggleShell };
+    let key = Key::of(&e.keystroke).filter(|key| key.is_left_of_one())?;
+    let cmd = if m.shift || key.is_shifted_left_of_one() { Cmd::NewShellTab } else { Cmd::ToggleShell };
     keymap::keeps_default(cmd, cx).then_some(cmd)
 }
 
@@ -51,7 +52,7 @@ pub(super) fn tab_area(
     let hide_tip = filemar_i18n::tf!(
         "terminal.hide_shells",
         crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell, cx)
-            .map(filemar_core::keys::KeyboardShortcut::label)
+            .map(|shortcut| shortcut.label(filemar_ui_base::keys::keyboard()))
             .unwrap_or_default()
     );
     let terms = tabs.strip().tabs()[index].terms();

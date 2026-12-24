@@ -216,6 +216,7 @@ impl TextInput {
             &self.buffer,
             self.options,
             self.shape.area().map(Area::rows),
+            cx.platform_info().os,
         );
         if self.apply(action, window, cx) {
             cx.stop_propagation();
@@ -365,7 +366,13 @@ impl TextInput {
                 this.apply(key, window, cx);
             });
         };
-        let entries = super::menu::entries(&self.buffer, self.options, &texts, run);
+        let entries = super::menu::entries(
+            &self.buffer,
+            self.options,
+            &texts,
+            cx.platform_info().os,
+            run,
+        );
         let menu = PopupMenu::open(entries, self.layer, window, cx);
         let closed = cx.subscribe_in(&menu, window, |this, _, e: &MenuEvent, window, cx| {
             if *e == MenuEvent::Dismissed {

@@ -69,6 +69,22 @@ impl Key {
         }
     }
 
+    /// The key as the Mac's menus write it in a shortcut: a symbol where it has one there, else its name.
+    fn mac_symbol(self) -> &'static str {
+        match self {
+            Key::Backspace => "⌫",
+            Key::Delete => "⌦",
+            Key::Enter => "↩",
+            Key::Escape => "⎋",
+            Key::Tab => "⇥",
+            Key::PageUp => "⇞",
+            Key::PageDown => "⇟",
+            Key::Home => "↖",
+            Key::End => "↘",
+            other => other.label(),
+        }
+    }
+
     /// The number of a function key (5 for F5); `None` for every other key.
     pub fn function_number(self) -> Option<u8> {
         Some(match self {
@@ -154,24 +170,113 @@ impl Key {
     pub fn is_left_of_one(self) -> bool {
         matches!(self, Key::Backtick | Key::Tilde | Key::Caret | Key::Degree | Key::DeadCircumflex)
     }
+
+    /// The key left of 1 with Shift, reported as its shifted character (macOS reports no Shift with it).
+    pub fn is_shifted_left_of_one(self) -> bool {
+        matches!(self, Key::Tilde | Key::Degree)
+    }
+}
+
+/// Whose conventions the keyboard follows: which modifier gives commands, which ones type characters, and how
+/// shortcuts are written for people.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Keyboard {
+    /// Linux and Windows: Ctrl gives commands, and the Windows key takes no part in shortcuts.
+    #[default]
+    Pc,
+    /// macOS: Cmd gives commands, Option types further characters.
+    Mac,
+}
+
+impl Keyboard {
+    /// The modifier of commands: Ctrl, or Cmd on a Mac.
+    pub const fn command(self) -> Modifiers {
+        match self {
+            Keyboard::Pc => Modifiers::CTRL,
+            Keyboard::Mac => Modifiers::CMD,
+        }
+    }
+
+    /// The default shortcut here for one written down for a PC: on a Mac, Cmd takes the place of Ctrl, except for
+    /// switching tabs and the shell, which use Ctrl there as well (Cmd+Tab and Cmd+` are the system's).
+    pub fn default_for(self, pc: KeyboardShortcut) -> KeyboardShortcut {
+        let ctrl_everywhere = matches!(pc.key, Key::Tab | Key::PageUp | Key::PageDown | Key::Backtick);
+        match self {
+            Keyboard::Mac if pc.modifiers.ctrl && !ctrl_everywhere => {
+                let modifiers = Modifiers { ctrl: false, cmd: true, ..pc.modifiers };
+                KeyboardShortcut::new(modifiers, pc.key)
+            }
+            Keyboard::Pc | Keyboard::Mac => pc,
+        }
+    }
+
+    /// Whether a character key types text with `modifiers` held, so a shortcut needs others.
+    pub fn types_with(self, modifiers: Modifiers) -> bool {
+        !modifiers.ctrl && !modifiers.cmd && (self.alt_types() || !modifiers.alt)
+    }
+
+    /// Alt (Option) types further characters, such as @ on a German Mac.
+    pub fn alt_types(self) -> bool {
+        match self {
+            Keyboard::Pc => false,
+            Keyboard::Mac => true,
+        }
+    }
+
+    /// Copying shares Ctrl+C with interrupting the program in a shell.
+    pub fn copy_interrupts(self) -> bool {
+        self.command() == Modifiers::CTRL
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers {
-    /// The platform key never takes part in shortcuts.
     pub ctrl: bool,
     pub alt: bool,
     pub shift: bool,
+    /// The Mac's Cmd key; on Linux and Windows no key press has it.
+    pub cmd: bool,
 }
 
 impl Modifiers {
-    pub const NONE: Modifiers = Modifiers { ctrl: false, alt: false, shift: false };
-    pub const CTRL: Modifiers = Modifiers { ctrl: true, alt: false, shift: false };
-    pub const ALT: Modifiers = Modifiers { ctrl: false, alt: true, shift: false };
-    pub const SHIFT: Modifiers = Modifiers { ctrl: false, alt: false, shift: true };
+    pub const NONE: Modifiers = Modifiers { ctrl: false, alt: false, shift: false, cmd: false };
+    pub const CTRL: Modifiers = Modifiers { ctrl: true, ..Modifiers::NONE };
+    pub const ALT: Modifiers = Modifiers { alt: true, ..Modifiers::NONE };
+    pub const SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::NONE };
+    pub const CMD: Modifiers = Modifiers { cmd: true, ..Modifiers::NONE };
 
     pub const fn plus(self, other: Modifiers) -> Modifiers {
-        Modifiers { ctrl: self.ctrl || other.ctrl, alt: self.alt || other.alt, shift: self.shift || other.shift }
+        Modifiers {
+            ctrl: self.ctrl || other.ctrl,
+            alt: self.alt || other.alt,
+            shift: self.shift || other.shift,
+            cmd: self.cmd || other.cmd,
+        }
+    }
+
+    /// Ctrl, Alt or Cmd is held: more than the Shift that types capitals.
+    pub fn beyond_shift(self) -> bool {
+        self.ctrl || self.alt || self.cmd
+    }
+
+    /// The modifiers as the user reads them: "Strg+Umschalt" in German, "⇧⌘" on a Mac.
+    pub fn label(self, keyboard: Keyboard) -> String {
+        match keyboard {
+            Keyboard::Pc => {
+                let names = [
+                    (self.ctrl, tr_mark!("cmd.ctrl")),
+                    (self.alt, tr_mark!("cmd.alt")),
+                    (self.shift, tr_mark!("cmd.shift")),
+                    (self.cmd, tr_mark!("cmd.cmd")),
+                ];
+                names.into_iter().filter(|(on, _)| *on).map(|(_, id)| t(id)).collect::<Vec<_>>().join("+")
+            }
+            // In the order of the Mac's own menus.
+            Keyboard::Mac => {
+                let symbols = [(self.ctrl, '⌃'), (self.alt, '⌥'), (self.shift, '⇧'), (self.cmd, '⌘')];
+                symbols.into_iter().filter(|(on, _)| *on).map(|(_, symbol)| symbol).collect()
+            }
+        }
     }
 }
 
@@ -186,13 +291,16 @@ impl KeyboardShortcut {
         KeyboardShortcut { modifiers, key }
     }
 
-    /// The shortcut in the toolkit's keystroke notation, as the settings file stores it: "ctrl-alt-shift-<key>" with
-    /// [`Key::name`]s ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
+    /// The shortcut in the toolkit's keystroke notation, as the settings file stores it: "ctrl-alt-shift-cmd-<key>"
+    /// with [`Key::name`]s ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
     pub fn notation(self) -> String {
         let mut out = String::new();
-        for (on, name) in
-            [(self.modifiers.ctrl, "ctrl-"), (self.modifiers.alt, "alt-"), (self.modifiers.shift, "shift-")]
-        {
+        for (on, name) in [
+            (self.modifiers.ctrl, "ctrl-"),
+            (self.modifiers.alt, "alt-"),
+            (self.modifiers.shift, "shift-"),
+            (self.modifiers.cmd, "cmd-"),
+        ] {
             if on {
                 out.push_str(name);
             }
@@ -201,20 +309,18 @@ impl KeyboardShortcut {
         out
     }
 
-    /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
-    pub fn label(self) -> String {
-        let mut out = String::new();
-        for (on, id) in [
-            (self.modifiers.ctrl, tr_mark!("cmd.ctrl")),
-            (self.modifiers.alt, tr_mark!("cmd.alt")),
-            (self.modifiers.shift, tr_mark!("cmd.shift")),
-        ] {
-            if on {
-                out.push_str(t(id));
-                out.push('+');
+    /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German, "⇧⌘T" on a Mac).
+    pub fn label(self, keyboard: Keyboard) -> String {
+        let mut out = self.modifiers.label(keyboard);
+        match keyboard {
+            Keyboard::Pc => {
+                if !out.is_empty() {
+                    out.push('+');
+                }
+                out.push_str(self.key.label());
             }
+            Keyboard::Mac => out.push_str(self.key.mac_symbol()),
         }
-        out.push_str(self.key.label());
         out
     }
 
@@ -223,8 +329,12 @@ impl KeyboardShortcut {
         let mut modifiers = Modifiers::NONE;
         let mut rest = text;
         // The key is what is left once no modifier prefix matches, so "-" and "+" need no escaping.
-        const PREFIXES: [(&str, Modifiers); 3] =
-            [("ctrl-", Modifiers::CTRL), ("alt-", Modifiers::ALT), ("shift-", Modifiers::SHIFT)];
+        const PREFIXES: [(&str, Modifiers); 4] = [
+            ("ctrl-", Modifiers::CTRL),
+            ("alt-", Modifiers::ALT),
+            ("shift-", Modifiers::SHIFT),
+            ("cmd-", Modifiers::CMD),
+        ];
         while let Some((m, tail)) =
             PREFIXES.iter().find_map(|&(prefix, m)| rest.strip_prefix(prefix).filter(|t| !t.is_empty()).map(|t| (m, t)))
         {

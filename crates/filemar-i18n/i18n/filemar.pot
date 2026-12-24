@@ -556,6 +556,9 @@ msgstr ""
 msgid "cmd.cloud_settings"
 msgstr ""
 
+msgid "cmd.cmd"
+msgstr ""
+
 msgid "cmd.columns"
 msgstr ""
 

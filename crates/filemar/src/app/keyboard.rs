@@ -12,7 +12,7 @@ use crate::commands::keymap;
 use crate::commands::{Cmd, FixedKey};
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::zoom::{ZoomChange, ZoomStep};
-use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::keys::{Pressed, keyboard};
 use gpui::{App, Context, KeyDownEvent, Window};
 
 impl Root {
@@ -139,15 +139,18 @@ pub(super) fn item_command_key(renaming: bool, e: &KeyDownEvent, cx: &App) -> Op
 /// While a text field has the keyboard: `shortcut` belongs to the field, not to a command. Plain keys (Space,
 /// letters, Delete …) are text; the editing keys stay there with their modifiers – also undo and redo (Ctrl+Z,
 /// Ctrl+Y, Ctrl+Shift+Z), so they never undo or redo a file operation while the user types; and a key that types
-/// a character with its modifiers (`types_character`: AltGr, which arrives as Ctrl+Alt on Windows) is text.
+/// a character with its modifiers (`types_character`: AltGr, which arrives as Ctrl+Alt on Windows) is text. On a Mac,
+/// Option types characters and moves by words, so its keys are the field's as well.
 pub(super) fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
     let m = shortcut.modifiers;
-    let plain = !m.ctrl && !m.alt && !shortcut.key.is_function_key();
+    let plain = keyboard().types_with(m) && !shortcut.key.is_function_key();
+    // Deleting back to a word's or the line's start, never the picked items.
+    let erases = shortcut.key == Key::Backspace;
     // Alt+Left / Right are not the field's: Back / Forward.
     let arrow = matches!(shortcut.key, Key::ArrowLeft | Key::ArrowRight) && !m.alt;
     let editing = !m.shift && (arrow || matches!(shortcut.key, Key::A | Key::C | Key::X | Key::V | Key::Z | Key::Y));
-    let redo = shortcut.key == Key::Z && m.ctrl && m.shift && !m.alt;
-    types_character || plain || editing || redo
+    let redo = shortcut.key == Key::Z && m == keyboard().command().plus(Modifiers::SHIFT);
+    types_character || plain || erases || editing || redo
 }
 
 /// A text field has the keyboard focus (its key context is on the focus path).

@@ -21,13 +21,21 @@ use filemar_core::settings::TerminalPlacement;
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::{Choice, t};
 use filemar_platform::{LaunchRequest, RunAs};
-use filemar_ui_base::keys::AsKeystroke as _;
+use filemar_ui_base::keys::{AsKeystroke as _, keyboard};
 use gpui::{App, Context, Entity, KeyDownEvent, Pixels, Point, Window};
 use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
-const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::C);
-const PASTE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL, Key::V);
+fn copy_key() -> KeyboardShortcut {
+    let command = keyboard().command();
+    // Where Ctrl+C interrupts, only the one with Shift always copies.
+    let modifiers = if keyboard().copy_interrupts() { command.plus(Modifiers::SHIFT) } else { command };
+    KeyboardShortcut::new(modifiers, Key::C)
+}
+
+fn paste_key() -> KeyboardShortcut {
+    KeyboardShortcut::new(keyboard().command(), Key::V)
+}
 
 /// A shells operation a menu entry runs on shell `usize` of the active tab.
 /// What an entry of the terminal area's context menus does.
@@ -507,11 +515,11 @@ impl<'a> Shells<'a> {
                 let has_selection = terms.session(ix).is_some_and(|s| s.read(wcx.cx).view().has_selection());
                 let mut entries = vec![
                     MenuItem::new(t("common.copy"), run(ShellMenuOp::Copy(ix)))
-                        .shortcut(Some(COPY_KEY.keystroke()))
+                        .shortcut(Some(copy_key().keystroke()))
                         .enabled(has_selection)
                         .into(),
                     MenuItem::new(t("common.paste"), run(ShellMenuOp::Paste(ix)))
-                        .shortcut(Some(PASTE_KEY.keystroke()))
+                        .shortcut(Some(paste_key().keystroke()))
                         .into(),
                     MenuEntry::Separator,
                 ];

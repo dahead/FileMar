@@ -1,5 +1,6 @@
 //! The command table: every [`Command`] in menu order. Order within a menu is the menu order; `group` changes produce
-//! separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6). Each entry names its owner and its
+//! separators. Shortcuts follow Explorer and the browsers, on a Mac the Finder ([`Draft::mac`] where Cmd in the place of
+//! Ctrl is not enough). Each entry names its owner and its
 //! scope; the commands with an argument have one entry per value, made from the argument's values.
 
 use super::cmd::{Cmd, Menu, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
@@ -11,7 +12,7 @@ use super::submenu::Submenu;
 use crate::tabs::Half;
 use crate::toolbar::Glyph;
 use filemar_core::folder_colors::PaletteColor;
-use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::keys::{Key, Keyboard, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_core::toolbar::ToolbarGroup;
@@ -21,6 +22,7 @@ use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortDirection};
 use filemar_i18n::tr_mark;
+use filemar_ui_base::keys::keyboard;
 use filemar_view::view_cmd::{CmdKind, ViewCmdSpec};
 use filemar_view::view_submenu::SubmenuPart::{Second, Third};
 use std::sync::LazyLock;
@@ -87,7 +89,8 @@ pub(crate) static COMMANDS: LazyLock<Vec<Command>> = LazyLock::new(|| {
     all.extend_from_slice(VIEW_TO_TABS);
     all.extend(tabs);
     all.extend_from_slice(SHELL_TO_HELP);
-    all
+    let keyboard = keyboard();
+    all.into_iter().map(|command| command.on_keyboard(keyboard)).collect()
 });
 
 /// A view's own command as an entry of the View menu: run by the list (the shown view), a setting's toggle flipped by
@@ -160,13 +163,13 @@ static FILE_EDIT: &[Command] = &[
     c(Cmd::ExtractTo, File, 2, tr_mark!("cmd.extract_to"), None, true).by(Owner::Transfers).on(Items),
     c(Cmd::CompressToZip, File, 2, tr_mark!("cmd.compress_zip"), None, true).by(Owner::Transfers).on(Items),
     c(Cmd::ShowMoreOptions, File, 3, tr_mark!("cmd.show_more_options"), None, true).by(Owner::Items).on(Items),
-    c(Cmd::Properties, File, 3, tr_mark!("cmd.properties"), alt(Key::Enter), true).by(Owner::List).on(Items),
+    c(Cmd::Properties, File, 3, tr_mark!("cmd.properties"), alt(Key::Enter), true).mac(k(Modifiers::CMD, Key::I)).by(Owner::List).on(Items),
     c(Cmd::RestartAsAdmin, File, 4, tr_mark!("cmd.restart_filemar_administrator"), None, true).by(Owner::Workspace).on(Window),
-    c(Cmd::CloseWindow, File, 4, tr_mark!("cmd.close_window"), alt(Key::F4), true).by(Owner::Link).on(Window),
+    c(Cmd::CloseWindow, File, 4, tr_mark!("cmd.close_window"), alt(Key::F4), true).mac(k(CMD_SHIFT, Key::W)).by(Owner::Link).on(Window),
     c(Cmd::Exit, File, 4, tr_mark!("common.exit"), ctrl(Key::Q), true).by(Owner::Link).on(Window),
     // ---- Edit (undo, clipboard, organize, delete, select, marks, operations)
     c(Cmd::Undo, Edit, 0, tr_mark!("common.undo"), ctrl(Key::Z), true).by(Owner::Transfers).on(Window),
-    c(Cmd::Redo, Edit, 0, tr_mark!("cmd.redo"), ctrl(Key::Y), true).by(Owner::Transfers).on(Window),
+    c(Cmd::Redo, Edit, 0, tr_mark!("cmd.redo"), ctrl(Key::Y), true).mac(k(CMD_SHIFT, Key::Z)).by(Owner::Transfers).on(Window),
     c(Cmd::Cut, Edit, 1, tr_mark!("cmd.cut"), ctrl(Key::X), true).glyph(Glyph::Cut).by(Owner::Transfers).on(Items),
     c(Cmd::Copy, Edit, 1, tr_mark!("common.copy"), ctrl(Key::C), true).glyph(Glyph::Copy).by(Owner::Transfers).on(Items),
     c(Cmd::Paste, Edit, 1, tr_mark!("common.paste"), ctrl(Key::V), true).glyph(Glyph::Paste).by(Owner::Transfers).on(Items),
@@ -183,8 +186,8 @@ static FILE_EDIT: &[Command] = &[
     c(Cmd::ShelfCopyHere, Edit, 2, tr_mark!("cmd.shelf_copy_here"), ctrl_alt(Key::V), true).by(Owner::Shelf).on(Items),
     c(Cmd::ShelfMoveHere, Edit, 2, tr_mark!("cmd.shelf_move_here"), ctrl_alt(Key::M), true).by(Owner::Shelf).on(Items),
     c(Cmd::ClearShelf, Edit, 2, tr_mark!("cmd.clear_shelf"), None, true).by(Owner::Shelf).on(Window),
-    c(Cmd::Delete, Edit, 3, tr_mark!("common.delete"), key(Key::Delete), true).glyph(Glyph::Delete).by(Owner::Transfers).on(Items),
-    c(Cmd::DeletePermanently, Edit, 3, tr_mark!("common.delete_permanently"), shift(Key::Delete), true).by(Owner::Transfers).on(Items),
+    c(Cmd::Delete, Edit, 3, tr_mark!("common.delete"), key(Key::Delete), true).glyph(Glyph::Delete).mac(k(Modifiers::CMD, Key::Backspace)).by(Owner::Transfers).on(Items),
+    c(Cmd::DeletePermanently, Edit, 3, tr_mark!("common.delete_permanently"), shift(Key::Delete), true).mac(k(CMD_ALT, Key::Backspace)).by(Owner::Transfers).on(Items),
     c(Cmd::ReplaceWithHardLinks, Edit, 3, tr_mark!("cmd.replace_with_hard_links"), None, true).by(Owner::Compare).on(Items),
     c(Cmd::RestoreFromTrash, Edit, 3, tr_mark!("common.restore"), None, true).by(Owner::Transfers).on(Items),
     c(Cmd::EmptyTrash, Edit, 3, tr_mark!("common.empty_trash"), None, true).by(Owner::Transfers).on(Items),
@@ -216,7 +219,7 @@ static TAG_TOOLS: &[Command] = &[
 static AFTER_VIEWS: &[Command] = &[
     // ---- View: first exactly the command bar's View button (the views' modes, content, panes), then what only the
     // menu has (zoom, sort and group, menu bar, theme, full screen, refresh).
-    c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).glyph(Glyph::Eye).by(Owner::List).on(Window),
+    c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true).toggles(setting!(list.show_hidden)).glyph(Glyph::Eye).mac(k(CMD_SHIFT, Key::H)).by(Owner::List).on(Window),
     c(Cmd::DuplicateEntries, View, 1, tr_mark!("cmd.duplicate_entries"), None, true).toggles(setting!(list.show_duplicate_entries)).by(Owner::List).on(Window),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true).toggles(setting!(list.show_thumbnails)).by(Owner::List).on(Window),
     c(Cmd::ThumbnailsAhead, View, 1, tr_mark!("cmd.thumbnails_ahead"), None, true).toggles(setting!(list.thumbnails_ahead)).glyph(Glyph::ThumbnailsAhead).by(Owner::List).on(Window),
@@ -224,7 +227,7 @@ static AFTER_VIEWS: &[Command] = &[
     sub_key(Cmd::Sidebar, View, 2, Submenu::Panes, tr_mark!("common.navigation_pane"), ctrl(Key::B)).toggles(setting!(layout.show_sidebar)).glyph(Glyph::NavPane).by(Owner::Pane).on(Window),
     sub_key(Cmd::CommandBar, View, 2, Submenu::Panes, tr_mark!("common.command_bar"), ctrl_shift(Key::B)).toggles(setting!(layout.show_command_bar)).glyph(Glyph::CommandBar).by(Owner::Frame).on(Window),
     sub(Cmd::StatusBar, View, 2, Submenu::Panes, tr_mark!("cmd.status_bar"), true).toggles(setting!(layout.show_status_bar)).by(Owner::StatusBar).on(Window),
-    sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).glyph(Glyph::PreviewPane).by(Owner::Preview).on(Window),
+    sub_key(Cmd::PreviewPane, View, 2, Submenu::Panes, tr_mark!("common.preview_pane"), alt(Key::P)).toggles(setting!(layout.show_preview)).glyph(Glyph::PreviewPane).mac(k(CMD_ALT, Key::P)).by(Owner::Preview).on(Window),
     sub_key(Cmd::ShowShelf, View, 2, Submenu::Panes, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)).part(Second).by(Owner::Shelf).on(Window),
     sub(Cmd::PinShelf, View, 2, Submenu::Panes, tr_mark!("cmd.pin_shelf"), true).part(Second).by(Owner::Shelf).on(Window),
 ];
@@ -268,9 +271,9 @@ static VIEW_TO_TABS: &[Command] = &[
     c(Cmd::SaveFolderView, View, 4, tr_mark!("cmd.save_folder_view"), ctrl_shift(Key::S), true).glyph(Glyph::Save).by(Owner::List).on(Folder),
     c(Cmd::ForgetFolderView, View, 4, tr_mark!("cmd.forget_folder_view"), None, true).glyph(Glyph::Save).by(Owner::List).on(Folder),
     c(Cmd::AlwaysShowMenuBar, View, 5, tr_mark!("cmd.always_show_menu_bar"), None, true).toggles(setting!(appearance.always_show_menu)).by(Owner::Menus).on(Window),
-    c(Cmd::FullScreen, View, 7, tr_mark!("cmd.full_screen"), key(Key::F11), true).by(Owner::Frame).on(Window),
-    c(Cmd::FullScreenCycle, View, 7, tr_mark!("cmd.full_screen_current_tab"), shift(Key::F11), true).by(Owner::Frame).on(Window),
-    c(Cmd::Refresh, View, 8, tr_mark!("common.refresh"), key(Key::F5), true).by(Owner::List).on(Folder),
+    c(Cmd::FullScreen, View, 7, tr_mark!("cmd.full_screen"), key(Key::F11), true).mac(k(CTRL_CMD, Key::F)).by(Owner::Frame).on(Window),
+    c(Cmd::FullScreenCycle, View, 7, tr_mark!("cmd.full_screen_current_tab"), shift(Key::F11), true).mac(k(CTRL_CMD.plus(Modifiers::SHIFT), Key::F)).by(Owner::Frame).on(Window),
+    c(Cmd::Refresh, View, 8, tr_mark!("common.refresh"), key(Key::F5), true).mac(k(Modifiers::CMD, Key::R)).by(Owner::List).on(Folder),
     // ---- Go
     c(Cmd::Back, Go, 0, tr_mark!("common.back"), alt(Key::ArrowLeft), true).by(Owner::Navigator).on(Window),
     c(Cmd::Forward, Go, 0, tr_mark!("common.forward"), alt(Key::ArrowRight), true).by(Owner::Navigator).on(Window),
@@ -344,6 +347,10 @@ const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(modifiers, key)
 }
 
+const CMD_SHIFT: Modifiers = Modifiers::CMD.plus(Modifiers::SHIFT);
+const CMD_ALT: Modifiers = Modifiers::CMD.plus(Modifiers::ALT);
+const CTRL_CMD: Modifiers = Modifiers::CTRL.plus(Modifiers::CMD);
+
 /// Second shortcuts known from Explorer and the browsers. Not editable; they stay active while the command keeps
 /// its default shortcut (see `shortcuts_by_specificity`).
 pub(crate) static ALIASES: LazyLock<Vec<(Cmd, KeyboardShortcut)>> = LazyLock::new(|| {
@@ -352,20 +359,40 @@ pub(crate) static ALIASES: LazyLock<Vec<(Cmd, KeyboardShortcut)>> = LazyLock::ne
     let views = crate::app::views::registry()
         .commands()
         .flat_map(|c| c.aliases.iter().map(move |&alias| (Cmd::ForView(c.cmd), alias)));
-    views.chain(WINDOW_ALIASES.iter().copied()).collect()
+    let keyboard = keyboard();
+    let own = match keyboard {
+        Keyboard::Pc => PC_ALIASES,
+        Keyboard::Mac => MAC_ALIASES,
+    };
+    let usual = views.chain(WINDOW_ALIASES.iter().copied()).map(|(cmd, pc)| (cmd, keyboard.default_for(pc)));
+    usual.chain(own.iter().copied()).collect()
 });
 
-/// The window's own second shortcuts.
+/// The window's own second shortcuts, as on a PC.
 #[rustfmt::skip]
 static WINDOW_ALIASES: &[(Cmd, KeyboardShortcut)] = &[
     (Cmd::CloseTab, k(Modifiers::CTRL, Key::F4)),
     (Cmd::Filter, k(Modifiers::CTRL, Key::E)),
     (Cmd::Filter, k(Modifiers::NONE, Key::F3)),
     (Cmd::QuickJump, k(Modifiers::CTRL, Key::K)),
-    (Cmd::EnterAddress, k(Modifiers::ALT, Key::D)),
     (Cmd::EnterAddress, k(Modifiers::NONE, Key::F4)),
     (Cmd::Refresh, k(Modifiers::CTRL, Key::R)),
     (Cmd::NextTab, k(Modifiers::CTRL, Key::PageDown)),
     (Cmd::PreviousTab, k(Modifiers::CTRL, Key::PageUp)),
     (Cmd::Redo, k(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::Z)),
+];
+
+/// Second shortcuts of Linux and Windows only (Option+D types a character on a Mac).
+static PC_ALIASES: &[(Cmd, KeyboardShortcut)] = &[(Cmd::EnterAddress, k(Modifiers::ALT, Key::D))];
+
+/// Second shortcuts of the Mac only: the Finder's, and the keys commands have elsewhere.
+#[rustfmt::skip]
+static MAC_ALIASES: &[(Cmd, KeyboardShortcut)] = &[
+    (Cmd::Back, k(Modifiers::CMD, Key::OpenBracket)),
+    (Cmd::Forward, k(Modifiers::CMD, Key::CloseBracket)),
+    (Cmd::Redo, k(Modifiers::CMD, Key::Y)),
+    (Cmd::Refresh, k(Modifiers::NONE, Key::F5)),
+    (Cmd::Properties, k(Modifiers::ALT, Key::Enter)),
+    (Cmd::Delete, k(Modifiers::NONE, Key::Delete)),
+    (Cmd::DeletePermanently, k(Modifiers::SHIFT, Key::Delete)),
 ];

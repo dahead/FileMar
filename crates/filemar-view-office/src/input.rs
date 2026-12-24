@@ -35,7 +35,7 @@ use filemar_audio::sound::Sound;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_ui_base::anim;
 use filemar_ui_base::geom::{Rect, V2};
-use filemar_ui_base::keys::Pressed as _;
+use filemar_ui_base::keys::{Pressed as _, keyboard};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::ViewHost;
 use filemar_view::view_mouse::{PressTo, RowsMove, ViewMouse};
@@ -220,9 +220,7 @@ impl ViewKeys for OfficeView {
             return KeyUse::Unused;
         }
         let used = match KeyboardShortcut::of(&e.keystroke) {
-            Some(shortcut) if shortcut.modifiers.ctrl || shortcut.modifiers.alt => {
-                history_key(vcx.host(), shortcut, window, cx)
-            }
+            Some(shortcut) if shortcut.modifiers.beyond_shift() => history_key(vcx.host(), shortcut, window, cx),
             shortcut if self.is_placing() => shortcut.is_some_and(|shortcut| self.placing_key(vcx, shortcut, cx)),
             Some(shortcut) if self.chosen_key(vcx, shortcut, cx) => true,
             _ if self.viewer.stand() == Stand::Near(Furnishing::Timer) && timer_key(e, cx) => true,
@@ -245,7 +243,11 @@ pub(crate) fn history_key(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let Modifiers { ctrl: true, alt: false, shift } = shortcut.modifiers else { return false };
+    let shift = shortcut.modifiers.shift;
+    let command = keyboard().command();
+    if shortcut.modifiers != if shift { command.plus(Modifiers::SHIFT) } else { command } {
+        return false;
+    }
     let stepped = match (shortcut.key, shift) {
         (Key::Z, false) => keeper(cx).undo(cx),
         (Key::Z, true) | (Key::Y, false) => keeper(cx).redo(cx),

@@ -23,7 +23,7 @@ pub(crate) fn ctrl_wheel(step: impl Fn(ZoomStep, &mut Window, &mut App) + 'stati
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
             window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
-                if phase != DispatchPhase::Capture || !e.modifiers.control || !hitbox.is_hovered(window) {
+                if phase != DispatchPhase::Capture || !e.modifiers.secondary(cx) || !hitbox.is_hovered(window) {
                     return;
                 }
                 // The pane's scrolling and the window's list zoom stay out of it.

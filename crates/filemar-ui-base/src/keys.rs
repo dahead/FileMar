@@ -2,8 +2,13 @@
 //! [`Key`] or the [`KeyboardShortcut`] of a GPUI keystroke, so widgets, views and the keymap read presses the same way;
 //! [`AsKeystroke`] turns a shortcut back into the keystroke GPUI shows (a menu row's hint).
 
-use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
+use filemar_core::keys::{Key, Keyboard, KeyboardShortcut, Modifiers};
 use gpui::Keystroke;
+
+/// The conventions of the keyboard filemar runs with.
+pub fn keyboard() -> Keyboard {
+    filemar_platform::current().capabilities().os.keyboard()
+}
 
 /// A key value read from a GPUI keystroke.
 pub trait Pressed: Sized {
@@ -18,14 +23,14 @@ impl Pressed for Key {
 }
 
 impl Pressed for KeyboardShortcut {
-    /// `None` also with the platform key, which never takes part in shortcuts. Ctrl+Shift+= types "+" on US layouts:
+    /// `None` also with the Windows key of a PC, which never takes part in shortcuts; on a Mac that is Cmd. Ctrl+Shift+= types "+" on US layouts:
     /// both spellings of the plus key count as [`Key::Plus`].
     fn of(keystroke: &Keystroke) -> Option<KeyboardShortcut> {
         let m = keystroke.modifiers;
-        if m.platform {
+        if m.platform && keyboard() == Keyboard::Pc {
             return None;
         }
-        let mut modifiers = Modifiers { ctrl: m.control, alt: m.alt, shift: m.shift };
+        let mut modifiers = Modifiers { ctrl: m.control, alt: m.alt, shift: m.shift, cmd: m.platform };
         let key = match Key::from_name(&keystroke.key)? {
             Key::Equals if modifiers.shift => {
                 modifiers.shift = false;
@@ -47,7 +52,13 @@ impl AsKeystroke for KeyboardShortcut {
     fn keystroke(self) -> Keystroke {
         let m = self.modifiers;
         Keystroke {
-            modifiers: gpui::Modifiers { control: m.ctrl, alt: m.alt, shift: m.shift, ..gpui::Modifiers::default() },
+            modifiers: gpui::Modifiers {
+                control: m.ctrl,
+                alt: m.alt,
+                shift: m.shift,
+                platform: m.cmd,
+                ..gpui::Modifiers::default()
+            },
             key: self.key.name().into(),
             key_char: None,
         }

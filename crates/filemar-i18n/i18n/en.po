@@ -46,7 +46,7 @@ msgid "app.closed_tabs_reopen_hint_key"
 msgstr "Closed tabs can be reopened with {}."
 
 msgid "app.ctrl_zooms"
-msgstr "Ctrl+= zooms in."
+msgstr "{} zooms in."
 
 msgid "app.default_settings_loaded"
 msgstr "Default settings loaded"
@@ -555,6 +555,9 @@ msgstr "Close window"
 
 msgid "cmd.cloud_settings"
 msgstr "Cloud settings …"
+
+msgid "cmd.cmd"
+msgstr "Cmd"
 
 msgid "cmd.columns"
 msgstr "Columns"
@@ -2177,13 +2180,13 @@ msgstr "Move here"
 
 msgid "fps.dropped_copy"
 msgid_plural "fps.dropped_copy"
-msgstr[0] "Copying {} item here – Ctrl+Z undoes it"
-msgstr[1] "Copying {} items here – Ctrl+Z undoes it"
+msgstr[0] "Copying {} item here – {} undoes it"
+msgstr[1] "Copying {} items here – {} undoes it"
 
 msgid "fps.dropped_move"
 msgid_plural "fps.dropped_move"
-msgstr[0] "Moving {} item here – Ctrl+Z undoes it"
-msgstr[1] "Moving {} items here – Ctrl+Z undoes it"
+msgstr[0] "Moving {} item here – {} undoes it"
+msgstr[1] "Moving {} items here – {} undoes it"
 
 msgid "fps.empty_room"
 msgstr "An empty room – this folder holds nothing"
@@ -2784,7 +2787,7 @@ msgid "nav.type_path_e_g"
 msgstr "Type a path, e.g. ~/Documents"
 
 msgid "nav.undo_restores_pasted"
-msgstr "Ctrl+Z restores the text as pasted."
+msgstr "{} restores the text as pasted."
 
 msgid "nav.up_parent_folder"
 msgstr "Up to the parent folder"
@@ -4126,7 +4129,7 @@ msgid "plat.help_ctrl_click"
 msgstr "Tag the item"
 
 msgid "plat.help_ctrl_click_keys"
-msgstr "Ctrl+click"
+msgstr "{}+click"
 
 msgid "plat.help_dash"
 msgstr "Go to the previous or next item (with a filter: match)"
@@ -4171,7 +4174,7 @@ msgid "plat.help_wheel"
 msgstr "Zoom the level"
 
 msgid "plat.help_wheel_keys"
-msgstr "Ctrl+wheel"
+msgstr "{}+wheel"
 
 msgid "plat.high_contrast"
 msgstr "High-contrast labels"
@@ -4921,7 +4924,7 @@ msgid "prefs.last_checked"
 msgstr "Last checked at {}"
 
 msgid "prefs.letters_digits_shift_alone"
-msgstr "Letters, digits and Shift alone are for typing: add Ctrl or Alt."
+msgstr "Letters, digits and Shift alone are for typing: add {} or {}."
 
 msgid "prefs.long_paths_shortened_middle"
 msgstr "Long paths are shortened in the middle; the folder name stays visible."
@@ -6538,7 +6541,7 @@ msgid "toolbar.group_shell"
 msgstr "Shell"
 
 msgid "toolbar.group_wheel_next"
-msgstr "Group by (mouse wheel or Ctrl+click: next grouping; in the views that show groups)"
+msgstr "Group by (mouse wheel or {}+click: next grouping; in the views that show groups)"
 
 msgid "toolbar.group_zoom"
 msgstr "Zoom"
@@ -6565,10 +6568,10 @@ msgid "toolbar.sort"
 msgstr "Sort"
 
 msgid "toolbar.sort_wheel_next"
-msgstr "Sort (mouse wheel or Ctrl+click: next sort order)"
+msgstr "Sort (mouse wheel or {}+click: next sort order)"
 
 msgid "toolbar.view_wheel_next"
-msgstr "View (mouse wheel or Ctrl+click: next view; Ctrl+mouse wheel over the list zooms)"
+msgstr "View (mouse wheel or {}+click: next view; {}+mouse wheel over the list zooms)"
 
 msgid "update.download_failed"
 msgstr "The download failed: {}"

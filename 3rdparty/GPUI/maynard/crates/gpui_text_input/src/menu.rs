@@ -7,7 +7,7 @@ use super::buffer::EditBuffer;
 use super::history::{Edit, UndoStep};
 use super::keys::KeyAction;
 use super::options::FieldOptions;
-use gpui::{App, Keystroke, SharedString, Window};
+use gpui::{App, Keystroke, OperatingSystem, SharedString, Window};
 use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// What an entry of the field's menu does.
@@ -76,17 +76,18 @@ impl FieldAction {
     }
 
     /// The key that does the same in the field.
-    fn shortcut(self) -> Keystroke {
+    fn shortcut(self, os: OperatingSystem) -> Keystroke {
         let key = match self {
-            FieldAction::History(UndoStep::Undo) => "ctrl-z",
+            FieldAction::History(UndoStep::Undo) => "secondary-z",
+            FieldAction::History(UndoStep::Redo) if os == OperatingSystem::Mac => "cmd-shift-z",
             FieldAction::History(UndoStep::Redo) => "ctrl-y",
-            FieldAction::Cut => "ctrl-x",
-            FieldAction::Copy => "ctrl-c",
-            FieldAction::Paste => "ctrl-v",
+            FieldAction::Cut => "secondary-x",
+            FieldAction::Copy => "secondary-c",
+            FieldAction::Paste => "secondary-v",
             FieldAction::Delete => "delete",
-            FieldAction::SelectAll => "ctrl-a",
+            FieldAction::SelectAll => "secondary-a",
         };
-        Keystroke::parse(key).expect("the field's shortcuts are valid keystrokes")
+        Keystroke::parse_with_os(key, os).expect("the field's shortcuts are valid keystrokes")
     }
 
     /// Whether it would change something now (a password is never copied out).
@@ -117,11 +118,12 @@ impl FieldAction {
     }
 }
 
-/// The menu's entries; `run` carries out the chosen action on the field.
+/// The menu's entries with the keys of `os`; `run` carries out the chosen action on the field.
 pub(super) fn entries(
     buffer: &EditBuffer,
     options: FieldOptions,
     texts: &FieldTexts,
+    os: OperatingSystem,
     run: impl Fn(FieldAction, &mut Window, &mut App) + Clone + 'static,
 ) -> Vec<MenuEntry> {
     let mut out = Vec::new();
@@ -134,7 +136,7 @@ pub(super) fn entries(
             let item = MenuItem::new(action.label(texts), move |window, cx| {
                 run(action, window, cx)
             })
-            .shortcut(Some(action.shortcut()))
+            .shortcut(Some(action.shortcut(os)))
             .enabled(action.applies(buffer, options));
             out.push(item.into());
         }

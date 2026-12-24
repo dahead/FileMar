@@ -46,7 +46,7 @@ msgid "app.closed_tabs_reopen_hint_key"
 msgstr "Geschlossene Tabs lassen sich mit {} wieder öffnen."
 
 msgid "app.ctrl_zooms"
-msgstr "Strg+= vergrößert."
+msgstr "{} vergrößert."
 
 msgid "app.default_settings_loaded"
 msgstr "Standardeinstellungen geladen"
@@ -555,6 +555,9 @@ msgstr "Fenster schließen"
 
 msgid "cmd.cloud_settings"
 msgstr "Cloud-Einstellungen …"
+
+msgid "cmd.cmd"
+msgstr "Cmd"
 
 msgid "cmd.columns"
 msgstr "Spalten"
@@ -2177,13 +2180,13 @@ msgstr "Hierher verschieben"
 
 msgid "fps.dropped_copy"
 msgid_plural "fps.dropped_copy"
-msgstr[0] "{} Element wird hierher kopiert – Strg+Z macht es rückgängig"
-msgstr[1] "{} Elemente werden hierher kopiert – Strg+Z macht es rückgängig"
+msgstr[0] "{} Element wird hierher kopiert – {} macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher kopiert – {} macht es rückgängig"
 
 msgid "fps.dropped_move"
 msgid_plural "fps.dropped_move"
-msgstr[0] "{} Element wird hierher verschoben – Strg+Z macht es rückgängig"
-msgstr[1] "{} Elemente werden hierher verschoben – Strg+Z macht es rückgängig"
+msgstr[0] "{} Element wird hierher verschoben – {} macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher verschoben – {} macht es rückgängig"
 
 msgid "fps.empty_room"
 msgstr "Ein leerer Raum – dieser Ordner enthält nichts"
@@ -2784,7 +2787,7 @@ msgid "nav.type_path_e_g"
 msgstr "Pfad eingeben, z. B. ~/Dokumente"
 
 msgid "nav.undo_restores_pasted"
-msgstr "Strg+Z stellt den eingefügten Text wieder her."
+msgstr "{} stellt den eingefügten Text wieder her."
 
 msgid "nav.up_parent_folder"
 msgstr "Nach oben zum übergeordneten Ordner"
@@ -4126,7 +4129,7 @@ msgid "plat.help_ctrl_click"
 msgstr "Element markieren"
 
 msgid "plat.help_ctrl_click_keys"
-msgstr "Strg+Klick"
+msgstr "{}+Klick"
 
 msgid "plat.help_dash"
 msgstr "Zum vorigen oder nächsten Element (mit Filter: Treffer)"
@@ -4171,7 +4174,7 @@ msgid "plat.help_wheel"
 msgstr "Level vergrößern oder verkleinern"
 
 msgid "plat.help_wheel_keys"
-msgstr "Strg+Mausrad"
+msgstr "{}+Mausrad"
 
 msgid "plat.high_contrast"
 msgstr "Beschriftungen mit hohem Kontrast"
@@ -4921,7 +4924,7 @@ msgid "prefs.last_checked"
 msgstr "Zuletzt gesucht um {}"
 
 msgid "prefs.letters_digits_shift_alone"
-msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: Strg oder Alt dazunehmen."
+msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: {} oder {} dazunehmen."
 
 msgid "prefs.long_paths_shortened_middle"
 msgstr "Lange Pfade werden in der Mitte gekürzt; der Ordnername bleibt sichtbar."
@@ -6538,7 +6541,7 @@ msgid "toolbar.group_shell"
 msgstr "Shell"
 
 msgid "toolbar.group_wheel_next"
-msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; in den Ansichten, die Gruppen zeigen)"
+msgstr "Gruppieren nach (Mausrad oder {}+Klick: nächste Gruppierung; in den Ansichten, die Gruppen zeigen)"
 
 msgid "toolbar.group_zoom"
 msgstr "Zoom"
@@ -6565,10 +6568,10 @@ msgid "toolbar.sort"
 msgstr "Sortieren"
 
 msgid "toolbar.sort_wheel_next"
-msgstr "Sortieren (Mausrad oder Strg+Klick: nächste Sortierung)"
+msgstr "Sortieren (Mausrad oder {}+Klick: nächste Sortierung)"
 
 msgid "toolbar.view_wheel_next"
-msgstr "Ansicht (Mausrad oder Strg+Klick: nächste Ansicht; Strg+Mausrad über der Liste zoomt)"
+msgstr "Ansicht (Mausrad oder {}+Klick: nächste Ansicht; {}+Mausrad über der Liste zoomt)"
 
 msgid "update.download_failed"
 msgstr "Der Download ist fehlgeschlagen: {}"

@@ -9,10 +9,11 @@ use super::scope::Scope;
 use super::submenu::Submenu;
 use super::table::COMMANDS;
 use crate::toolbar::Glyph;
-use filemar_core::keys::KeyboardShortcut;
+use filemar_core::keys::{Keyboard, KeyboardShortcut};
 use filemar_core::settings::Settings;
 use filemar_i18n::tr_mark;
 use filemar_platform::TrashName;
+use filemar_ui_base::keys::keyboard;
 use filemar_view::view_submenu::SubmenuPart;
 use std::collections::HashMap;
 use std::sync::{LazyLock, OnceLock};
@@ -22,8 +23,11 @@ pub(crate) struct Command {
     pub(crate) id: Cmd,
     /// Label as a message id (translated by [`Command::text`]).
     pub(crate) label: &'static str,
-    /// Shortcut unless the user changed it (`commands::keymap`).
+    /// Shortcut unless the user changed it (`commands::keymap`). The entries write down the one of Linux and Windows;
+    /// [`Command::on_keyboard`] puts this system's in its place.
     pub(crate) default_shortcut: Option<KeyboardShortcut>,
+    /// The Mac's own shortcut, where it is not the usual one with Cmd for Ctrl.
+    mac_shortcut: Option<KeyboardShortcut>,
     pub(crate) menu: Menu,
     /// Commands of one group stand together; a separator divides groups. Only the menu's layout.
     pub(crate) group: u8,
@@ -67,6 +71,12 @@ impl Draft {
     /// The entry flips the boolean setting `toggle` names (the window runs and checks it, [`Kind::Toggle`]).
     pub(super) const fn toggles(mut self, toggle: Toggle) -> Self {
         self.0.kind = Kind::Toggle(toggle);
+        self
+    }
+
+    /// The entry with a shortcut of its own on a Mac.
+    pub(super) const fn mac(mut self, shortcut: KeyboardShortcut) -> Self {
+        self.0.mac_shortcut = Some(shortcut);
         self
     }
 
@@ -114,6 +124,7 @@ pub(super) const fn command(
         id,
         label,
         default_shortcut: shortcut,
+        mac_shortcut: None,
         menu,
         group,
         submenu,
@@ -198,6 +209,16 @@ impl Command {
         self.submenu.map(Submenu::text)
     }
 
+    /// The entry with the default shortcut `keyboard` gives it.
+    pub(super) fn on_keyboard(mut self, keyboard: Keyboard) -> Self {
+        let usual = self.default_shortcut.map(|pc| keyboard.default_for(pc));
+        self.default_shortcut = match keyboard {
+            Keyboard::Pc => usual,
+            Keyboard::Mac => self.mac_shortcut.or(usual),
+        };
+        self
+    }
+
     /// Shown in menus, the palette and the shortcut list: implemented, and possible on this platform.
     pub(crate) fn shown(&self) -> bool {
         self.ready && !UNAVAILABLE.get().is_some_and(|u| u.contains(&self.id))
@@ -218,7 +239,7 @@ impl Command {
     /// name ("Close  Alt+F4"); `text` alone while it has none.
     pub(crate) fn tooltip_as(&self, text: &str, cx: &gpui::App) -> String {
         match super::keymap::applying(self.id, cx) {
-            Some(keys) => format!("{text}  {}", keys.label()),
+            Some(keys) => format!("{text}  {}", keys.label(keyboard())),
             None => text.to_owned(),
         }
     }

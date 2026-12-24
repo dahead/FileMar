@@ -15,9 +15,11 @@ use crate::nav::typed::{self, Nowhere, Target};
 use crate::tabs::TabId;
 use filemar_core::address::{self, AddressProblem, Replaced};
 use filemar_core::copy_path::PathStyle;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::keys::keyboard;
 use filemar_ui_base::notice::{Notice, Severity};
 use gpui::App;
 use std::ffi::{OsStr, OsString};
@@ -96,9 +98,10 @@ impl Navigator {
         // A step of its own, so Ctrl+Z goes back to the text as pasted.
         let at = range.start;
         input.update(cx, |i, cx| i.insert_pasted(at..at + first.len(), &expanded, cx));
+        let undo = KeyboardShortcut::new(keyboard().command(), Key::Z);
         let mut lines: Vec<String> =
             replaced.iter().map(|r| tf!("nav.variable_replaced", r.written, r.value)).collect();
-        lines.push(t("nav.undo_restores_pasted").to_owned());
+        lines.push(tf!("nav.undo_restores_pasted", undo.label(keyboard())));
         edit.note = Some(Note { field: input.read(cx).text().to_owned(), lines, severity: Severity::Info });
         true
     }

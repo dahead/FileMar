@@ -5,7 +5,7 @@
 use super::Tooltip;
 use crate::toolbar::{Glyph, glyphs};
 use filemar_core::keys::KeyboardShortcut;
-use filemar_ui_base::keys::Pressed as _;
+use filemar_ui_base::keys::{Pressed as _, keyboard};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
 use gpui::{AnyView, App, IntoElement as _, Keystroke, SharedString, Window, px};
@@ -46,10 +46,10 @@ impl MenuHost for AppMenus {
         }
     }
 
-    /// A keystroke filemar never binds (one with the platform key) keeps GPUI's wording.
+    /// A keystroke filemar never binds (one with the Windows key) keeps GPUI's wording.
     fn shortcut(&self, keystroke: &Keystroke, cx: &App) -> SharedString {
         match KeyboardShortcut::of(keystroke) {
-            Some(shortcut) => shortcut.label().into(),
+            Some(shortcut) => shortcut.label(keyboard()).into(),
             None => keystroke.display(cx.platform_info().os).to_string().into(),
         }
     }

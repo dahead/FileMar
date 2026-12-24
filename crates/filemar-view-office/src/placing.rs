@@ -92,7 +92,7 @@ impl OfficeView {
     pub(crate) fn placing_key(&mut self, vcx: &mut ViewMut<'_>, shortcut: KeyboardShortcut, cx: &mut App) -> bool {
         const STEP: f32 = 0.03;
         let area = vcx.core.viewport().body();
-        let Modifiers { ctrl: false, alt: false, shift } = shortcut.modifiers else { return false };
+        let Modifiers { ctrl: false, alt: false, cmd: false, shift } = shortcut.modifiers else { return false };
         let chosen = match &self.chosen {
             Some(Stop::Thing(thing)) => thing.furnishing(),
             Some(Stop::Calendar(_) | Stop::Board(_) | Stop::Document(_)) | None => None,

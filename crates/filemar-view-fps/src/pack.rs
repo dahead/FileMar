@@ -2,9 +2,11 @@
 //! moved, both undoable jobs – or let go.
 
 use super::hud::FpsHud;
+use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::transfer::TransferMode;
 use filemar_i18n::{t, tn};
+use filemar_ui_base::keys::keyboard;
 use filemar_view::explore::carried::Carried;
 use filemar_view::view_cx::ViewMut;
 
@@ -60,11 +62,12 @@ impl Pack {
             return vcx.notify();
         };
         let n = self.inventory.drop_into(vcx, mode, target);
+        let undo = KeyboardShortcut::new(keyboard().command(), Key::Z).label(keyboard());
         hud.toast(
             vcx,
             match mode {
-                TransferMode::Copy => tn!("fps.dropped_copy", n, n),
-                TransferMode::Move => tn!("fps.dropped_move", n, n),
+                TransferMode::Copy => tn!("fps.dropped_copy", n, n, undo),
+                TransferMode::Move => tn!("fps.dropped_move", n, n, undo),
             },
         );
         vcx.notify();

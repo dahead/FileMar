@@ -257,8 +257,9 @@ impl ImageView {
                     ScrollDelta::Pixels(p) => p,
                     ScrollDelta::Lines(l) => point(line * l.x, line * l.y),
                 };
+                let zooms = e.modifiers.secondary(cx);
                 let handled = with_image(owner, image_of, |v| {
-                    if e.modifiers.control {
+                    if zooms {
                         v.zoom_at(if delta.y > px(0.0) { STEP } else { 1.0 / STEP }, e.position);
                         true
                     } else if v.geo.zoom.is_some() {

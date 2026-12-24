@@ -1,13 +1,13 @@
 //! What a key does in a text field, decided from the key and the field's state without a GPUI context; the field
 //! ([`super::TextInput::key_down`]) applies it. Alt+Left / Right are left to the window (Back / Forward in many
-//! applications); a key that types a character arrives as text through the input handler.
+//! applications), except on macOS, where they move by words; a key that types a character arrives as text through the input handler.
 
 use super::buffer::{CaretMove, EditBuffer};
 use super::event::{ForwardedKey, InputEvent};
 use super::history::{Edit, UndoStep};
 use super::lines::line_at;
 use super::options::FieldOptions;
-use gpui::{KeyDownEvent, Keystroke, Modifiers};
+use gpui::{KeyDownEvent, Keystroke, Modifiers, OperatingSystem};
 
 /// The keys a field reacts to; every other key passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,20 +136,77 @@ pub(super) fn row_step(e: &KeyDownEvent) -> Option<isize> {
     }
 }
 
-/// What `e` does in a field holding `buffer`; `rows`: the visible lines of a multi-line field.
+/// The Mac's modifiers as the keys below read them: Cmd does there what Ctrl does elsewhere, and the other way round.
+fn cmd_as_ctrl(m: Modifiers) -> Modifiers {
+    Modifiers {
+        control: m.platform,
+        platform: m.control,
+        ..m
+    }
+}
+
+/// The moving and deleting keys macOS has of its own: Option goes by words, Cmd to the ends of the line (in a field
+/// of one line, of the text) and with Up / Down to the ends of the text.
+fn mac_action(
+    key: Option<Key>,
+    m: Modifiers,
+    buffer: &EditBuffer,
+    multi_line: bool,
+) -> Option<KeyAction> {
+    if m.control || m.alt == m.platform {
+        return None;
+    }
+    let c = buffer.caret();
+    let text = 0..buffer.text().len();
+    let line = if multi_line {
+        line_at(buffer.text(), c)
+    } else {
+        text.clone()
+    };
+    let caret = |to| KeyAction::Caret {
+        to,
+        how: CaretMove::of(m),
+    };
+    let delete = |to| KeyAction::Delete {
+        to,
+        kind: Edit::Deleting,
+    };
+    Some(match key? {
+        Key::ArrowLeft if m.alt => caret(buffer.word_start(c)),
+        Key::ArrowRight if m.alt => caret(buffer.word_end(c)),
+        Key::Backspace if m.alt => delete(buffer.word_start(c)),
+        Key::Delete if m.alt => delete(buffer.word_end(c)),
+        Key::ArrowLeft if m.platform => caret(line.start),
+        Key::ArrowRight if m.platform => caret(line.end),
+        Key::ArrowUp if m.platform => caret(text.start),
+        Key::ArrowDown if m.platform => caret(text.end),
+        Key::Backspace if m.platform => delete(line.start),
+        _ => return None,
+    })
+}
+
+/// What `e` does in a field holding `buffer`; `rows`: the visible lines of a multi-line field; `os`: the system whose
+/// editing keys count.
 pub(super) fn key_action(
     e: &KeyDownEvent,
     buffer: &EditBuffer,
     options: FieldOptions,
     rows: Option<usize>,
+    os: OperatingSystem,
 ) -> KeyAction {
     // A key that types a character with its modifiers (AltGr, a dead key): the text comes through the input
     // handler. AltGr arrives as Ctrl+Alt on Windows – AltGr+A / C / X / V are letters on several layouts.
     if e.prefer_character_input {
         return KeyAction::Pass;
     }
-    let m = e.keystroke.modifiers;
+    let mut m = e.keystroke.modifiers;
     let key = Key::of(&e.keystroke);
+    if os == OperatingSystem::Mac {
+        if let Some(action) = mac_action(key, m, buffer, rows.is_some()) {
+            return action;
+        }
+        m = cmd_as_ctrl(m);
+    }
     // Alt+Left / Right are Back / Forward of the window, also from a text field.
     if m.alt && !m.control && matches!(key, Some(Key::ArrowLeft | Key::ArrowRight)) {
         return KeyAction::Pass;

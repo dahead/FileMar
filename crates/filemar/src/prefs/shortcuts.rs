@@ -9,11 +9,12 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{COMMANDS, Cmd, Command, FixedKey, Menu, keymap};
 use crate::widgets::controls::{label_column, small_button};
 use crate::widgets::{Tooltip, button};
-use filemar_core::keys::{Key, KeyboardShortcut};
+use filemar_core::keys::{Key, Modifiers};
 use filemar_core::settings::Settings;
 use filemar_core::shortcuts::CommandId;
 use filemar_i18n::t;
 use filemar_i18n::tf;
+use filemar_ui_base::keys::keyboard;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -64,7 +65,7 @@ fn row(
     cx: &mut Context<SettingsDialog>,
 ) {
     let current = keymap::shortcut(command.id, cx);
-    let current_label = current.map(KeyboardShortcut::label);
+    let current_label = current.map(|shortcut| shortcut.label(keyboard()));
     let label = match command.submenu_text() {
         Some(sub) => format!("{sub} › {}", command.text()),
         None => command.text().to_owned(),
@@ -98,7 +99,7 @@ fn row(
     }
     if current != command.default_shortcut {
         let tip = match command.default_shortcut {
-            Some(s) => tf!("prefs.reset_to", s.label()),
+            Some(s) => tf!("prefs.reset_to", s.label(keyboard())),
             None => t("prefs.reset_no_shortcut").to_owned(),
         };
         line = line.child(
@@ -115,7 +116,7 @@ fn row(
         r.add(div().text_size(px(m::FONT_SMALL)).text_color(Tone::Warning.color(p)).child(refusal_text(refused)));
     }
     if let Some(conflict) = editor.conflict_of(cmd) {
-        let text = tf!("prefs.already_used", conflict.shortcut.label(), Command::get(conflict.other).text());
+        let text = tf!("prefs.already_used", conflict.shortcut.label(keyboard()), Command::get(conflict.other).text());
         r.add(
             div()
                 .flex()
@@ -167,23 +168,30 @@ fn keycap(key: &CommandId, label: Option<&str>, recording: bool, p: &Palette) ->
 /// Why the recorded keys were refused, in words.
 fn refusal_text(refused: Refused) -> String {
     match refused.why {
-        Refusal::TypingKey => t("prefs.letters_digits_shift_alone").to_owned(),
-        Refusal::Fixed(fixed) => tf!("prefs.filemar_keeps_itself", refused.shortcut.label(), fixed.reason()),
+        Refusal::TypingKey => {
+            let keyboard = keyboard();
+            // The modifiers that make a shortcut of a letter; Option types characters on a Mac.
+            let other = if keyboard.alt_types() { Modifiers::CTRL } else { Modifiers::ALT };
+            tf!("prefs.letters_digits_shift_alone", keyboard.command().label(keyboard), other.label(keyboard))
+        }
+        Refusal::Fixed(fixed) => tf!("prefs.filemar_keeps_itself", refused.shortcut.label(keyboard()), fixed.reason()),
     }
 }
 
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
     r.section(t("prefs.other_keys"));
-    let rows: [(String, &str); 7] = [
+    let mut rows: Vec<(String, &str)> = vec![
         (FixedKey::MenuBar.keys_label(), t("prefs.use_menu_bar_keyboard")),
         (FixedKey::ContextMenu.keys_label(), t("prefs.open_context_menu")),
         (FixedKey::PaneSwitch.keys_label(), t("prefs.move_between_panes_dialogs")),
         (format!("{} … {}", Key::A.label(), Key::Z.label()), t("prefs.type_name_jumps_matching")),
         (t("prefs.middle_click").to_owned(), t("prefs.close_tab_shell_open")),
         (Key::Escape.label().to_owned(), t("prefs.close_dialogs_menus_search")),
-        (t("prefs.ctrl_c_shell").to_owned(), t("prefs.copy_selection_without_one")),
     ];
+    if keyboard().copy_interrupts() {
+        rows.push((t("prefs.ctrl_c_shell").to_owned(), t("prefs.copy_selection_without_one")));
+    }
     for (keys, text) in rows {
         if r.visible(&[&keys, text]) {
             r.add(

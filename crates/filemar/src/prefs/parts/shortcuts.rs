@@ -6,7 +6,7 @@ use crate::commands::{Cmd, Command, FixedKey, keymap};
 
 use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_core::zoom::{ZoomChange, ZoomStep};
-use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::keys::{Pressed, keyboard};
 use gpui::{App, Keystroke};
 
 /// A shortcut recorded for `cmd` that `other` has.
@@ -20,7 +20,7 @@ pub(crate) struct Conflict {
 /// Why recorded keys were not given to a command.
 #[derive(Clone, Copy)]
 pub(crate) enum Refusal {
-    /// A letter or digit without Ctrl or Alt: such keys type text.
+    /// A letter or digit without a modifier of shortcuts: such keys type text.
     TypingKey,
     /// Keys the window keeps for itself.
     Fixed(FixedKey),
@@ -88,11 +88,10 @@ impl Editor {
             self.recording = None;
             return true;
         }
-        // Keys commands never use (and the platform key) keep the recorder waiting.
+        // Keys commands never use (and the Windows key) keep the recorder waiting.
         let Some(shortcut) = KeyboardShortcut::of(ks) else { return false };
         self.recording = None;
-        let mods = shortcut.modifiers;
-        if !mods.ctrl && !mods.alt && shortcut.key.types_text() {
+        if keyboard().types_with(shortcut.modifiers) && shortcut.key.types_text() {
             self.refused = Some(Refused { cmd, shortcut, why: Refusal::TypingKey });
             return true;
         }

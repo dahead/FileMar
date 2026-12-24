@@ -117,7 +117,7 @@ impl LinkKind {
 }
 
 /// The system filemar runs on, for what differs by it without being a function of its own: the examples shown for
-/// paths, the usual update package, where to get a missing program.
+/// paths, the keyboard, the usual update package, where to get a missing program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Os {
     #[default]
@@ -141,6 +141,14 @@ impl Os {
             Os::Linux => "/home/me/site",
             Os::Windows => r"C:\Users\me\site",
             Os::MacOs => "/Users/me/site",
+        }
+    }
+
+    /// The conventions its keyboards follow.
+    pub fn keyboard(self) -> filemar_core::keys::Keyboard {
+        match self {
+            Os::Linux | Os::Windows => filemar_core::keys::Keyboard::Pc,
+            Os::MacOs => filemar_core::keys::Keyboard::Mac,
         }
     }
 

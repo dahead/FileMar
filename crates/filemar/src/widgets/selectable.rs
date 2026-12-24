@@ -126,7 +126,7 @@ pub(crate) fn label<K: Clone + PartialEq + 'static>(
         })
 }
 
-/// Ctrl+C / Ctrl+Insert copies the selected text, Ctrl+A selects all of the label with the selection; returns
+/// Ctrl+C / Ctrl+Insert (Cmd on a Mac) copies the selected text, Ctrl+A selects all of the label with the selection; returns
 /// whether the key was used (the caller then stops its propagation).
 pub(crate) fn handle_key<K: Clone + PartialEq + 'static>(
     selection: &Entity<Selectable<K>>,
@@ -134,7 +134,7 @@ pub(crate) fn handle_key<K: Clone + PartialEq + 'static>(
     cx: &mut App,
 ) -> bool {
     let m = e.keystroke.modifiers;
-    if !m.control || m.alt || m.shift {
+    if !m.secondary(cx) || m.alt || m.shift {
         return false;
     }
     match Key::of(&e.keystroke) {

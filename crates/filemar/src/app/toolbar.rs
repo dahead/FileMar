@@ -154,13 +154,15 @@ impl ToolButton {
     /// (and the collapsed Arrange group) stand out while their choice is in effect and View shows the icon of the
     /// list's mode.
     fn item(self, look: ButtonLook) -> Item {
+        let keyboard = filemar_ui_base::keys::keyboard();
+        let command = keyboard.command().label(keyboard);
         let (glyph, tip) = match self {
-            ToolButton::New => (Some(Glyph::New), tr_mark!("toolbar.new_folder_text_document")),
-            ToolButton::Sort => (Some(Glyph::Sort), tr_mark!("toolbar.sort_wheel_next")),
-            ToolButton::Group => (Some(Glyph::Group), tr_mark!("toolbar.group_wheel_next")),
-            ToolButton::View => (Some(Glyph::View), tr_mark!("toolbar.view_wheel_next")),
-            ToolButton::ShellMenu => (None, tr_mark!("toolbar.shell_menu_new_shell")),
-            ToolButton::Collapsed(group) => (Some(collapsed_glyph(group)), group.title()),
+            ToolButton::New => (Some(Glyph::New), t("toolbar.new_folder_text_document").to_owned()),
+            ToolButton::Sort => (Some(Glyph::Sort), tf!("toolbar.sort_wheel_next", command)),
+            ToolButton::Group => (Some(Glyph::Group), tf!("toolbar.group_wheel_next", command)),
+            ToolButton::View => (Some(Glyph::View), tf!("toolbar.view_wheel_next", command, command)),
+            ToolButton::ShellMenu => (None, t("toolbar.shell_menu_new_shell").to_owned()),
+            ToolButton::Collapsed(group) => (Some(collapsed_glyph(group)), t(group.title()).to_owned()),
         };
         let label = self.label();
         let item = match glyph {
@@ -177,7 +179,7 @@ impl ToolButton {
             ToolButton::Collapsed(ToolbarGroup::Arrange) => item.active(look.list.sorted || look.list.grouped),
             ToolButton::New | ToolButton::ShellMenu | ToolButton::Collapsed(_) => item,
         };
-        item.dropdown().label(label.filter(|_| !look.compact).map(t)).tooltip(t(tip))
+        item.dropdown().label(label.filter(|_| !look.compact).map(t)).tooltip(tip)
     }
 
     /// The least width of a button that is its drop-down arrow alone.
@@ -530,7 +532,7 @@ impl Menus {
     /// drop-down opens or closes.
     fn tool_pressed(&mut self, button: ToolButton, modifiers: Modifiers, wcx: &mut WinCx<'_, '_>) {
         wcx.cx.stop_propagation();
-        if let Some(what) = button.cycle().filter(|_| modifiers.control) {
+        if let Some(what) = button.cycle().filter(|_| modifiers.secondary(wcx.cx)) {
             self.tools_mut().close();
             wcx.request(WindowRequest::Cycle(what, if modifiers.shift { Step::Previous } else { Step::Next }));
         } else if self.tools().open.as_ref().is_some_and(|open| open.button == button) {
