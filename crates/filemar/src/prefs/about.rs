@@ -1,15 +1,12 @@
 //! About page: the program's logo, name, version, build number, platform and renderer.
 
 use super::rows::Rows;
+use crate::program_version::ProgramVersion;
 use crate::widgets::controls::heading;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
 use gpui::{FontWeight, Image, ImageFormat, ParentElement as _, Styled as _, div, img, px};
 use std::sync::{Arc, LazyLock};
-
-/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; set by the build
-/// script).
-const BUILD: &str = env!("FILEMAR_BUILD");
 
 /// The program icon at 256 px (the Mahr on its folder), shown large at the top of the page.
 const LOGO_PNG: &[u8] = include_bytes!("../../../../assets/linux/filemar.png");
@@ -24,7 +21,7 @@ static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| Arc::new(Image::from_bytes(
 pub(super) fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p();
     let name = filemar_core::APP_NAME;
-    let version = filemar_core::VERSION;
+    let ProgramVersion { release: version, build } = ProgramVersion::RUNNING;
     if r.visible(&[name, version, t("prefs.fast_lightweight_file_manager")]) {
         r.add(
             div()
@@ -45,8 +42,8 @@ pub(super) fn rows(r: &mut Rows, renderer: &str) {
     let platform = filemar_platform::current();
     r.section(t("prefs.version"));
     fact(r, t("prefs.version"), version);
-    if !BUILD.is_empty() {
-        fact(r, t("prefs.build"), BUILD);
+    if let Some(build) = build {
+        fact(r, t("prefs.build"), build.as_str());
     }
     fact(r, t("prefs.platform"), platform.name());
     fact(r, t("prefs.renderer"), renderer);

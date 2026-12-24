@@ -34,6 +34,7 @@ mod persist;
 mod places;
 mod prefs;
 mod preview;
+mod program_version;
 mod remote_files;
 mod runner;
 mod screen;
