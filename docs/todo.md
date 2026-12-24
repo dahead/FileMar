@@ -88,3 +88,49 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
   one expects to see the new folder. What is shown instead is still to be decided.
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
+
+## 90. macOS: find the cloud folders
+
+Points 90 to 98 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
+
+- iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs`) and the clients that keep their folders in
+  `~/Library/CloudStorage` (OneDrive, Google Drive, newer Dropbox) are not looked for, so they are missing in the
+  sidebar.
+- Nextcloud and ownCloud are looked for in `~/Library/Application Support`; to check on the Mac whether their
+  configuration lies in `~/Library/Preferences` instead.
+
+## 91. macOS: preview with Quick Look
+
+Windows shows PDF, Office and mail files in the preview through the system's preview handlers. On macOS Quick Look only
+makes the thumbnails so far; it could fill the preview as well.
+
+## 92. macOS: filemar as the default for folders
+
+"Open folders with filemar" is not supported. To find out first: whether macOS lets another program take the Finder's
+place for folders at all.
+
+## 93. macOS: import favorites from the Finder
+
+"Import from the system" in the favorites' settings finds nothing, as the folders in the Finder's sidebar are not read.
+
+## 94. macOS: follow Finder aliases
+
+An alias to a folder does not open that folder in filemar, as a `.lnk` does on Windows. Symbolic links work.
+
+## 95. macOS: list a server's shares
+
+Only Windows lists the disk shares of a server; on macOS the share has to be named. Linux lacks this too.
+
+## 96. macOS: the system's entries in the context menu
+
+Windows can show the system's own context menu. The counterpart on macOS would be the services and the Finder's quick
+actions. Linux has no such menu either.
+
+## 97. macOS: open with administrator rights
+
+Only Windows can start a file or a custom command as administrator. Linux lacks this too.
+
+## 98. macOS: windows come back after a system restart
+
+Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
+lacks this too.
