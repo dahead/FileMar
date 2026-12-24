@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Starts a program without waiting for it; a background thread reaps it when it exits.
-pub(super) fn spawn_detached<S: AsRef<OsStr>>(
+pub(crate) fn spawn_detached<S: AsRef<OsStr>>(
     program: impl AsRef<OsStr>,
     args: &[S],
     dir: Option<&Path>,

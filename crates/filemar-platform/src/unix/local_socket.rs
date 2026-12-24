@@ -1,9 +1,9 @@
-//! Local sockets on Linux: Unix sockets with a path in a folder only this user can enter
-//! (`$XDG_RUNTIME_DIR/filemar`, else `/tmp/filemar-<uid>`). Abstract sockets have no owner: every local user could
-//! connect to them or take a name first. The other end of every connection must be a process of the same user.
+//! Local sockets: Unix sockets with a path in a folder only this user can enter; the system says where that is
+//! and who is at the other end ([`SocketRules`]). The other end of every connection must be a process of the same
+//! user.
 
-use rustix::fs::{FlockOperation, Mode, flock};
-use rustix::net::sockopt::socket_peercred;
+use crate::NativeSockets;
+use rustix::fs::{FlockOperation, flock};
 use std::fs::{DirBuilder, File};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
@@ -11,10 +11,22 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Longest socket path the kernel takes (`sun_path` with its final zero).
-const MAX_PATH: usize = 107;
+/// The permission bits of group and others.
+const OTHERS: u32 = 0o077;
 
-/// Part of a name that keeps sessions apart: none on Linux (the runtime folder is the user's in every session).
+/// What differs between the systems about their local sockets.
+pub(crate) trait SocketRules {
+    /// Longest socket path the kernel takes (`sun_path` without its final zero).
+    const MAX_PATH: usize;
+
+    /// The folder for the sockets of the user `uid`; it is made when it is missing.
+    fn folder(uid: u32) -> PathBuf;
+
+    /// The user the process at the other end of `stream` runs as.
+    fn peer_uid(stream: &UnixStream) -> io::Result<u32>;
+}
+
+/// Part of a name that keeps sessions apart: none, as the sockets' folder is the user's in every session.
 pub(crate) fn session_tag() -> String {
     String::new()
 }
@@ -116,7 +128,7 @@ fn socket_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
         return Err(crate::PlatformError::NotSocketName.into());
     }
     let path = dir.join(name);
-    if path.as_os_str().len() > MAX_PATH {
+    if path.as_os_str().len() > NativeSockets::MAX_PATH {
         return Err(crate::PlatformError::SocketPathTooLong.into());
     }
     Ok(path)
@@ -124,17 +136,13 @@ fn socket_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
 
 /// Whether the process at the other end runs as this user.
 fn same_user(stream: &UnixStream) -> bool {
-    socket_peercred(stream).is_ok_and(|peer| peer.uid == rustix::process::getuid())
+    NativeSockets::peer_uid(stream).is_ok_and(|uid| uid == rustix::process::getuid().as_raw())
 }
 
 /// The folder of filemar's sockets: created for this user alone, refused when somebody else owns it or may enter.
 fn private_dir() -> io::Result<PathBuf> {
     let uid = rustix::process::getuid().as_raw();
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|dir| dir.is_absolute());
-    let dir = match runtime {
-        Some(runtime) => runtime.join(filemar_core::APP_NAME),
-        None => std::env::temp_dir().join(format!("{}-{uid}", filemar_core::APP_NAME)),
-    };
+    let dir = NativeSockets::folder(uid);
     ensure_private(&dir, uid)?;
     Ok(dir)
 }
@@ -146,7 +154,7 @@ fn ensure_private(dir: &Path, uid: u32) -> io::Result<()> {
     }
     // Not followed: a link somebody else put there is not our folder.
     let meta = std::fs::symlink_metadata(dir)?;
-    let open_to_others = Mode::from_raw_mode(meta.mode()).intersects(Mode::RWXG | Mode::RWXO);
+    let open_to_others = meta.mode() & OTHERS != 0;
     if !meta.is_dir() || meta.uid() != uid || open_to_others {
         return Err(crate::PlatformError::SocketFolderNotPrivate(dir.to_path_buf()).into());
     }

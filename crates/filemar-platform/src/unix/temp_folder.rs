@@ -15,7 +15,10 @@ impl TempRules for NativeTemp {
     }
 
     fn process_runs(&self, pid: u32) -> bool {
-        Path::new("/proc").join(pid.to_string()).exists()
+        use rustix::process::{Pid, test_kill_process};
+        let Some(pid) = i32::try_from(pid).ok().and_then(Pid::from_raw) else { return false };
+        // A process of another user refuses the signal, and so it runs.
+        matches!(test_kill_process(pid), Ok(()) | Err(rustix::io::Errno::PERM))
     }
 
     /// A real folder (not a link) that belongs to this user: safe to remove with its contents.

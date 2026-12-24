@@ -1,20 +1,16 @@
 //! The video area with the `ffmpeg` and `ffprobe` programs ([`FfmpegVideos`]): `ffprobe` tells a video's facts,
 //! one `ffmpeg` process makes the stills of the hover preview, and one writes a playing video's frames into a pipe
-//! ([`FfmpegStream`]). All run in the thumbnailers' sandbox where the system has one, read only the video and write
-//! to their standard output, with a time limit. A storyboard made once is kept in the cache folder
-//! `filemar/storyboards` and read from there afterwards.
+//! ([`FfmpegStream`]). All read only the video and write to their standard output, with a time limit; where the
+//! programs are and how they are confined is the system's ([`FfmpegHost`]). A storyboard made once is kept in the
+//! host's cache folder and read from there afterwards.
 
 use super::bounded_child::{PipedChild, output_within};
-use super::thumbnailer_sandbox as sandbox;
-use super::thumbnailers::installed;
-use super::xdg;
 use crate::areas::Videos;
 use crate::common::storyboard_cache::{StoryboardCache, StoryboardKey};
 use crate::video::{
     FrameSize, StillCount, Storyboard, VideoDecoder, VideoError, VideoFacts, VideoFrame, VideoPosition, VideoStream,
 };
 use filemar_fs::path::LocalPath;
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -32,32 +28,45 @@ const FRAME_LIMIT: Duration = Duration::from_secs(15);
 /// The frames a playing video shows in a second, whatever the file's own rate.
 const PLAY_RATE: u64 = 30;
 
-pub(super) struct FfmpegVideos;
+/// What a system knows about running `ffmpeg` and `ffprobe`.
+pub(crate) trait FfmpegHost: Send + Sync {
+    /// Whether `program` is installed.
+    fn installed(&self, program: &str) -> bool;
 
-impl FfmpegVideos {
+    /// `program` reading the video `input`, in a sandbox where the system has one. The caller adds the arguments.
+    fn reader(&self, program: &str, input: &Path) -> Command;
+
+    /// Where the storyboards are kept on disk.
+    fn storyboards(&self) -> PathBuf;
+}
+
+/// The videos as `ffmpeg` decodes them on the system `H`.
+pub(crate) struct FfmpegVideos<H>(pub(crate) H);
+
+impl<H: FfmpegHost> FfmpegVideos<H> {
     /// Whether this system can decode with `decoder` right now.
-    fn has(decoder: VideoDecoder) -> bool {
+    fn has(&self, decoder: VideoDecoder) -> bool {
         match decoder {
-            VideoDecoder::Ffmpeg => installed(FFMPEG) && installed(FFPROBE),
+            VideoDecoder::Ffmpeg => self.0.installed(FFMPEG) && self.0.installed(FFPROBE),
             VideoDecoder::MediaFoundation => false,
         }
     }
 }
 
-impl Videos for FfmpegVideos {
+impl<H: FfmpegHost> Videos for FfmpegVideos<H> {
     fn storyboard_cache(&self) -> Option<filemar_fs::cache_folder::CacheFolder> {
-        Some(filemar_fs::cache_folder::CacheFolder::at(cache_folder()))
+        Some(filemar_fs::cache_folder::CacheFolder::at(self.0.storyboards()))
     }
 
     fn decoders(&self) -> Vec<VideoDecoder> {
-        VideoDecoder::ALL.into_iter().filter(|&decoder| FfmpegVideos::has(decoder)).collect()
+        VideoDecoder::ALL.into_iter().filter(|&decoder| self.has(decoder)).collect()
     }
 
     fn facts(&self, decoder: VideoDecoder, path: &LocalPath) -> Result<VideoFacts, VideoError> {
-        if !FfmpegVideos::has(decoder) {
+        if !self.has(decoder) {
             return Err(VideoError::NoDecoder);
         }
-        let mut command = program(FFPROBE, path);
+        let mut command = self.0.reader(FFPROBE, path);
         command
             .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
             .arg("stream=width,height,sample_aspect_ratio,duration:stream_side_data=rotation:format=duration")
@@ -75,12 +84,14 @@ impl Videos for FfmpegVideos {
         still: FrameSize,
         stills: StillCount,
     ) -> Result<Storyboard, VideoError> {
-        if !FfmpegVideos::has(decoder) {
+        if !self.has(decoder) {
             return Err(VideoError::NoDecoder);
         }
         let meta = std::fs::metadata(path)?;
         let key = StoryboardKey::of(path, &meta, still, stills);
-        StoryboardCache::kept(cache().as_ref(), &key, || make_storyboard(path, facts, still, stills))
+        StoryboardCache::kept(cache(self.0.storyboards()).as_ref(), &key, || {
+            make_storyboard(self.0.reader(FFMPEG, path), path, facts, still, stills)
+        })
     }
 
     fn play(
@@ -90,10 +101,10 @@ impl Videos for FfmpegVideos {
         size: FrameSize,
         from: VideoPosition,
     ) -> Result<Box<dyn VideoStream>, VideoError> {
-        if !FfmpegVideos::has(decoder) {
+        if !self.has(decoder) {
             return Err(VideoError::NoDecoder);
         }
-        Ok(Box::new(FfmpegStream::start(path, size, from)?))
+        Ok(Box::new(FfmpegStream::start(self.0.reader(FFMPEG, path), path, size, from)?))
     }
 }
 
@@ -111,9 +122,14 @@ struct FfmpegStream {
 }
 
 impl FfmpegStream {
-    fn start(path: &Path, size: FrameSize, from: VideoPosition) -> Result<FfmpegStream, VideoError> {
+    /// Plays the video at `path` with `command`, an `ffmpeg` that may read it.
+    fn start(
+        mut command: Command,
+        path: &Path,
+        size: FrameSize,
+        from: VideoPosition,
+    ) -> Result<FfmpegStream, VideoError> {
         let frame_len = size.bgra_len().ok_or(VideoError::Unsupported)?;
-        let mut command = program(FFMPEG, path);
         command.args(["-nostdin", "-v", "error", "-ss"]);
         command.arg(format!("{:.3}", from.from_start().as_secs_f64()));
         command.args(["-an", "-sn", "-dn", "-i"]).arg(path.as_os_str());
@@ -139,35 +155,25 @@ impl VideoStream for FfmpegStream {
     }
 }
 
-/// `name` reading the video at `path`, in the sandbox where the system has one. The caller adds the arguments.
-fn program(name: &str, path: &Path) -> Command {
-    if sandbox::available() { sandbox::reader(OsStr::new(name), path) } else { Command::new(name) }
-}
-
-/// Where the storyboards are kept on disk.
-fn cache_folder() -> PathBuf {
-    xdg::cache_home().join("filemar").join("storyboards")
-}
-
-/// The storyboards on disk; `None` when their folder cannot be made (then every storyboard is made anew).
-fn cache() -> Option<StoryboardCache> {
+/// The storyboards kept in `folder`; `None` when it cannot be made (then every storyboard is made anew).
+fn cache(folder: PathBuf) -> Option<StoryboardCache> {
     use std::os::unix::fs::DirBuilderExt;
-    let folder = cache_folder();
     // The user's alone: the stills show what the user's videos hold.
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder).ok()?;
     Some(StoryboardCache::in_folder(folder))
 }
 
-/// Makes the stills with one `ffmpeg` process: it opens the file once per still, each time jumping to the key frame
-/// at the still's place and decoding that frame alone (key frames only and one thread per still: decoding up to
-/// the exact place with every core takes many times longer), scales each to `still` and sets them side by side.
+/// Makes the stills with `command`, one `ffmpeg` process that may read the video at `path`: it opens the file once
+/// per still, each time jumping to the key frame at the still's place and decoding that frame alone (key frames only
+/// and one thread per still: decoding up to the exact place with every core takes many times longer), scales each to
+/// `still` and sets them side by side.
 fn make_storyboard(
+    mut command: Command,
     path: &Path,
     facts: &VideoFacts,
     still: FrameSize,
     stills: StillCount,
 ) -> Result<Storyboard, VideoError> {
-    let mut command = program(FFMPEG, path);
     command.args(["-nostdin", "-v", "error"]);
     let mut filter = String::new();
     for index in 0..stills.get() {

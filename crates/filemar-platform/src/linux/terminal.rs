@@ -48,7 +48,7 @@ fn from_env() -> Option<Vec<String>> {
 
 pub(super) fn open(dir: &Path) -> io::Result<()> {
     if let Some(parts) = from_env() {
-        return super::spawn::spawn_detached(&parts[0], &parts[1..], Some(dir));
+        return crate::unix::spawn::spawn_detached(&parts[0], &parts[1..], Some(dir));
     }
     for terminal in TERMINALS {
         if find_on_path(terminal.name).is_none() {
@@ -63,7 +63,7 @@ pub(super) fn open(dir: &Path) -> io::Result<()> {
             }
             None => Vec::new(),
         };
-        return super::spawn::spawn_detached(terminal.name, &args, Some(dir));
+        return crate::unix::spawn::spawn_detached(terminal.name, &args, Some(dir));
     }
     Err(crate::PlatformError::NoTerminalEmulator.into())
 }

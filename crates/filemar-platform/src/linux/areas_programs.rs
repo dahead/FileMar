@@ -1,11 +1,12 @@
 //! Linux implementation of the areas about programs and the process: launcher, system, shells.
 
 use super::{
-    LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, pty, shell, terminal, tray,
-    update, xdg,
+    LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, installation, pty, shell,
+    terminal, tray, xdg,
 };
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
+use crate::unix;
 use filemar_core::machine::FontFace;
 use filemar_core::update::HttpsUrl;
 use filemar_fs::path::LocalPath;
@@ -93,7 +94,7 @@ impl System for LinuxPlatform {
     }
 
     fn installation(&self) -> Option<crate::types::Installation> {
-        update::installation()
+        installation::installation()
     }
 
     fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool {
@@ -107,7 +108,7 @@ impl System for LinuxPlatform {
         out: &mut dyn io::Write,
         control: &filemar_fs::control::Control,
     ) -> Result<(), filemar_core::update::DownloadError> {
-        update::download(url, out, control)
+        unix::download::download(url, out, control)
     }
 
     fn limit_memory(&self) {
@@ -136,13 +137,13 @@ impl System for LinuxPlatform {
     }
 
     fn host_names(&self) -> Vec<String> {
-        pty::host_names()
+        unix::pty::host_names()
     }
 }
 
 impl Shells for LinuxPlatform {
     fn shells(&self) -> Vec<filemar_core::launch::ShellInfo> {
-        pty::shells()
+        unix::pty::shells()
     }
 
     fn spawn_shell(
@@ -151,6 +152,6 @@ impl Shells for LinuxPlatform {
         dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {
-        pty::spawn(shell, dir, size)
+        unix::pty::spawn(pty::open()?, shell, dir, size)
     }
 }

@@ -1,12 +1,13 @@
 //! Linux implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
 
 use super::{
-    LinuxPlatform, clipboard, connect, details, icons, locations, netwatch, shell_folders, thumbnails, trash_room,
+    LinuxPlatform, accounts, clipboard, connect, icons, locations, netwatch, shell_folders, thumbnails, trash_room,
     udisks,
 };
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
 use crate::common::trash::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
+use crate::unix::{details, ssh_agent};
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
 use filemar_fs::path::LocalPath;
 use filemar_fs::path::PathCase;
@@ -81,7 +82,7 @@ impl Clipboard for LinuxPlatform {
 
 impl Items for LinuxPlatform {
     fn file_details(&self, path: &LocalPath) -> crate::types::FileDetails {
-        details::file_details(path)
+        details::file_details(path, &accounts::AccountFiles)
     }
 
     fn set_permissions(&self, path: &LocalPath, mode: UnixMode) -> io::Result<()> {
@@ -178,10 +179,7 @@ impl Network for LinuxPlatform {
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
-        let socket = std::env::var_os("SSH_AUTH_SOCK")
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| io::Error::from(crate::PlatformError::NoSshAgent))?;
-        Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
+        Ok(Box::new(ssh_agent::connect()?))
     }
 
     fn free_drive_letters(&self) -> Option<Vec<filemar_fs::path::DriveLetter>> {

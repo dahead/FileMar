@@ -2,9 +2,9 @@
 //! none), or with a chosen one.
 
 use super::desktop_entry::command_line;
-use super::spawn::spawn_detached;
 use crate::OpenFailure;
 use crate::types::AppInfo;
+use crate::unix::spawn::spawn_detached;
 use filemar_core::update::HttpsUrl;
 use std::ffi::{OsStr, OsString};
 use std::io;

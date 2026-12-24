@@ -1,33 +1,30 @@
 //! Linux implementation of the [`Platform`] trait.
 
 mod accent;
+mod accounts;
 mod areas_files;
 mod areas_programs;
 mod autostart;
-mod bounded_child;
 mod clipboard;
 mod connect;
+mod content_copy;
 mod default_fm;
 mod desktop_entry;
-mod details;
 mod dir_reader;
-mod ffmpeg;
-mod files;
+mod ffmpeg_host;
 mod folder_programs;
 mod fonts;
 mod icons;
-pub(crate) mod local_socket;
+mod installation;
 mod locations;
 mod mime;
 mod mime_magic;
 mod netwatch;
 mod pty;
-mod read;
 mod shell;
 mod shell_folders;
-mod spawn;
+pub(crate) mod sockets;
 mod tags;
-pub(crate) mod temp_folder;
 mod terminal;
 mod thumb_cache;
 mod thumbnailer_sandbox;
@@ -36,12 +33,13 @@ mod thumbnails;
 mod trash_room;
 mod tray;
 mod udisks;
-mod update;
 mod user_dirs;
 mod xdg;
 
 use crate::areas::Platform;
 use crate::types::Capabilities;
+use crate::unix::ffmpeg::FfmpegVideos;
+use crate::unix::files::UnixFiles;
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::NameRules;
 use filemar_fs::path::PathCase;
@@ -81,7 +79,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn files(&self) -> Arc<dyn filemar_fs::vfs::Files> {
-        Arc::new(files::LinuxFiles)
+        Arc::new(UnixFiles(content_copy::KernelCopy))
     }
 
     fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {
@@ -125,7 +123,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn videos(&self) -> &dyn crate::areas::Videos {
-        &ffmpeg::FfmpegVideos
+        &FfmpegVideos(ffmpeg_host::SandboxedFfmpeg)
     }
 
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {

@@ -8,7 +8,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Stops `child` and every process of its group (the child must lead its group, `process_group(0)`).
-pub(super) fn kill_group(child: &mut Child) {
+pub(crate) fn kill_group(child: &mut Child) {
     use rustix::process::{Pid, Signal, kill_process_group};
     // The child is not reaped yet, so its id (and the group's) cannot belong to another process.
     let _ = kill_process_group(Pid::from_child(child), Signal::KILL);
@@ -19,7 +19,7 @@ pub(super) fn kill_group(child: &mut Child) {
 /// Runs `command` and returns what it wrote to its standard output; `None` when it failed, wrote more than `most`
 /// bytes or did not end within `limit` (then it is stopped with everything it started). An error: it could not be
 /// started.
-pub(super) fn output_within(mut command: Command, limit: Duration, most: usize) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn output_within(mut command: Command, limit: Duration, most: usize) -> io::Result<Option<Vec<u8>>> {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use std::os::unix::process::CommandExt as _;
     // A group of its own: at the limit the whole group is stopped. In the sandbox that is bwrap, whose end ends
@@ -57,14 +57,14 @@ pub(super) fn output_within(mut command: Command, limit: Duration, most: usize) 
 }
 
 /// A child process whose standard output is read piece by piece. Dropping it stops it with everything it started.
-pub(super) struct PipedChild {
+pub(crate) struct PipedChild {
     child: Child,
     stdout: ChildStdout,
 }
 
 impl PipedChild {
     /// Starts `command` in a group of its own, its standard output a pipe to here.
-    pub(super) fn start(mut command: Command) -> io::Result<PipedChild> {
+    pub(crate) fn start(mut command: Command) -> io::Result<PipedChild> {
         use std::os::unix::process::CommandExt as _;
         command.process_group(0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = command.spawn()?;
@@ -79,7 +79,7 @@ impl PipedChild {
 
     /// Reads until `piece` is full or the child's output ends, and returns how many bytes were read (fewer than
     /// `piece` holds: the output ended). An error: the child wrote nothing for `limit`, or reading failed.
-    pub(super) fn fill_within(&mut self, piece: &mut [u8], limit: Duration) -> io::Result<usize> {
+    pub(crate) fn fill_within(&mut self, piece: &mut [u8], limit: Duration) -> io::Result<usize> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
         let mut filled = 0;
         while filled < piece.len() {

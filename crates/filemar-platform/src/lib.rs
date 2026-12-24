@@ -1,8 +1,8 @@
 //! Platform layer: the app's OS ports and their two adapters. All operating-system-specific code lives in
-//! `windows/` and `linux/` behind the [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
+//! `windows/`, `linux/` and `unix/` behind the [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
 //!
 //! Layout, bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` and `video` hold the ports' values; `common` what both
-//! adapters share (cfg-free); `areas` the ports (`Platform`, the area traits, `WindowChrome`); `linux` and
+//! adapters share (cfg-free); `unix` what the adapters for Unix systems share; `areas` the ports (`Platform`, the area traits, `WindowChrome`); `linux` and
 //! `windows` the adapters; `temp`, `instance` and `peers` cfg-free services over an adapter's temporary folder and
 //! local socket. This root is the facade ([`current`], [`ui_thread`], [`place_rules`]), which no adapter uses.
 //!
@@ -25,20 +25,26 @@ mod window;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
-/// Local sockets between filemar's processes: `Listener` and `Stream`, the same on both platforms.
-#[cfg(target_os = "linux")]
-pub(crate) use linux::local_socket;
+/// Local sockets between filemar's processes: `Listener` and `Stream`, the same on every platform.
+#[cfg(unix)]
+pub(crate) use unix::local_socket;
 #[cfg(windows)]
 pub(crate) use windows::local_socket;
 
 /// The temporary folder's system part (common `temp_dir::TempRules`).
-#[cfg(target_os = "linux")]
-pub(crate) use linux::temp_folder::NativeTemp;
+#[cfg(unix)]
+pub(crate) use unix::temp_folder::NativeTemp;
 #[cfg(windows)]
 pub(crate) use windows::temp_folder::NativeTemp;
+
+/// The system's part of the Unix sockets (`unix::local_socket::SocketRules`).
+#[cfg(target_os = "linux")]
+pub(crate) use linux::sockets::LinuxSockets as NativeSockets;
 
 #[cfg(target_os = "linux")]
 use linux::LinuxPlatform as Native;

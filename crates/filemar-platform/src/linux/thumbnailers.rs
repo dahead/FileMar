@@ -2,13 +2,13 @@
 //! gsf-office, …) and writing their results into the shared thumbnail cache, so filemar, Nautilus, Dolphin and
 //! the file pickers all use the same thumbnails (Thumbnail Managing Standard).
 
-use super::bounded_child::kill_group;
 use super::desktop_entry;
 use super::mime::{MimeDb, MimeType};
 use super::thumbnailer_sandbox as sandbox;
 use super::xdg;
 use crate::common::{ExecCode, ExecLine};
 use crate::types::Image;
+use crate::unix::bounded_child::kill_group;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -226,7 +226,7 @@ fn run_dir() -> Option<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
     // Counted here only; process-wide so no two thumbnailer runs share a folder.
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let base = crate::common::temp_dir::dir(&super::temp_folder::NativeTemp).ok()?.join("thumbnailer");
+    let base = crate::common::temp_dir::dir(&crate::NativeTemp).ok()?.join("thumbnailer");
     create_private_dir(&base).ok()?;
     let dir = base.join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
     // Not recursive: the folder must be new.

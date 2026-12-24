@@ -76,7 +76,8 @@ Cargo workspace, all crates in `crates/` (`members = ["crates/*"]`); `3rdparty/`
   the app hangs the player in as a service the views reach through `ViewHost::audio()`.
 - `filemar-remote` – SFTP/FTP/FTPS (russh, suppaftp, tokio) behind `filemar_fs::server::RemoteFs`; used via
   `filemar_remote::hub()`.
-- `filemar-platform` – the `Platform` trait with `linux/` and `windows/` adapters. **All OS-specific code lives
+- `filemar-platform` – the `Platform` trait with `linux/` and `windows/` adapters; `unix/` holds
+  what adapters for Unix systems share (a macOS adapter is to follow). **All OS-specific code lives
   here; the rest of the code base has no `#[cfg(target_os)]`.** Anything that may block (icons, thumbnails,
   clipboard, disk space) runs on worker threads, never the UI thread.
 - `filemar-ui-base` – UI base: animation, theme core, keys, formatting, workers, text painting.

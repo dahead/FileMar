@@ -1,6 +1,6 @@
 # Plan: a filemar release for macOS
 
-Drafted on 2026-12-24, from reading the code; phase 3 is built, nothing runs on macOS yet. The numbers stay fixed.
+Drafted on 2026-12-24, from reading the code; phases 3 and 4 are built, nothing runs on macOS yet. The numbers stay fixed.
 
 **Goal:** first an alpha for Apple Silicon, without Apple signing and without automatic updates. All views except Office are meant to work in it.
 
@@ -23,11 +23,11 @@ Drafted on 2026-12-24, from reading the code; phase 3 is built, nothing runs on 
 ## Phases, one commit or more each
 
 3. **Domain model (built):** `Os` has a macOS variant with its examples and rsync hint. `PathStyle::Unix` holds for macOS as it is, and until phase 11 brings a package kind of its own, macOS releases are announced as a ZIP. File names compare without case by default, though APFS can also be case-sensitive.
-4. **Shared Unix code:** what Linux and macOS have in common (PTY, local sockets, permissions, perhaps tags and ffmpeg) moves out of `linux/`, with no change in behavior on Linux.
-5. **First start:** a `macos/` adapter that lists folders, opens files and shows places. The rest reports "not supported". Done when filemar starts on the Mac and browses folders.
+4. **Shared Unix code (built):** `unix/` in `filemar-platform` holds what Linux and macOS have in common: PTY, local sockets, temporary folder, copying with permissions and attributes, file details, child processes, downloads, SSH agent and ffmpeg. It type-checks for `aarch64-apple-darwin`. Tags stay in `linux/`, as the Finder keeps its tags in a format of its own.
+5. **First start:** a `macos/` adapter that lists folders, opens files and shows places. The rest reports "not supported". The `trash` crate can neither list nor restore on macOS, so the shared trash code needs a split first. Done when filemar starts on the Mac and browses folders.
 6. **Keyboard:** Cmd becomes a modifier in the shortcut model and in the settings file, with default shortcuts for macOS. Linux and Windows keep theirs.
 7. **Menu bar:** the native macOS menu bar, fed from the existing commands.
-8. **Finder integration:** icons, thumbnails, "Open with", clipboard, dragging files out, trash, volumes and ejecting.
+8. **Finder integration:** tags, icons, thumbnails, "Open with", clipboard, dragging files out, trash, volumes and ejecting.
 9. **System:** accent color, language, menu bar icon, autostart, network drives, video, and a hint when Full Disk Access is missing.
 10. **Package:** `filemar.app` with `Info.plist` and `.icns`, as a DMG or ZIP; a macOS target in the Makefile. The app gets an ad-hoc signature (`codesign -s -`), which needs no account and which Apple Silicon requires. **The alpha can go out here.**
 11. **Updates:** a new package kind that replaces the whole `.app`, since swapping only the program breaks the ad-hoc signature too. The manifest stays signed with filemar's own release key.
