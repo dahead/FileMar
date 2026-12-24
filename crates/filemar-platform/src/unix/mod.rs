@@ -10,7 +10,6 @@ pub(crate) mod ffmpeg;
 pub(crate) mod files;
 pub(crate) mod local_socket;
 pub(crate) mod pty;
-pub(crate) mod read;
 pub(crate) mod spawn;
 pub(crate) mod ssh_agent;
 pub(crate) mod temp_folder;

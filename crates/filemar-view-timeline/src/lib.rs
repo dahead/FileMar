@@ -109,6 +109,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     commands: list_view::COMMANDS,
     make: make_of::<Timeline>,
     empty: empty_of::<Timeline>,
+    drawing: filemar_view::registry::Drawing::Flat,
     folder_look: true,
     stays_on_browse: false,
     marks_type_ahead: true,

@@ -1,10 +1,10 @@
 # Plan: a filemar release for macOS
 
-Drafted on 2026-12-24, from reading the code; phases 3 and 4 are built, nothing runs on macOS yet. The numbers stay fixed.
+Drafted on 2026-12-24, from reading the code; phases 3 to 5 are built, but nothing has been started on a Mac yet. The numbers stay fixed.
 
 **Goal:** first an alpha for Apple Silicon, without Apple signing and without automatic updates. All views except Office are meant to work in it.
 
-**State:** filemar has no macOS code. GPUI brings a macOS backend and a Metal renderer, but some of maynard's additions are missing there.
+**State:** filemar has a macOS adapter for a first start; the whole app type-checks for `aarch64-apple-darwin` from Linux. GPUI brings a macOS backend and a Metal renderer, but some of maynard's additions are missing there.
 
 **Decided on 2026-12-24:** Apple Silicon only; no Apple developer account, so no signing with an Apple certificate and no notarization for now; the user's Mac is there for testing; phase 12 comes before the alpha; video uses an installed ffmpeg first.
 
@@ -24,11 +24,11 @@ Drafted on 2026-12-24, from reading the code; phases 3 and 4 are built, nothing 
 
 3. **Domain model (built):** `Os` has a macOS variant with its examples and rsync hint. `PathStyle::Unix` holds for macOS as it is, and until phase 11 brings a package kind of its own, macOS releases are announced as a ZIP. File names compare without case by default, though APFS can also be case-sensitive.
 4. **Shared Unix code (built):** `unix/` in `filemar-platform` holds what Linux and macOS have in common: PTY, local sockets, temporary folder, copying with permissions and attributes, file details, child processes, downloads, SSH agent and ffmpeg. It type-checks for `aarch64-apple-darwin`. Tags stay in `linux/`, as the Finder keeps its tags in a format of its own.
-5. **First start:** a `macos/` adapter that lists folders, opens files and shows places. The rest reports "not supported". The `trash` crate can neither list nor restore on macOS, so the shared trash code needs a split first. Done when filemar starts on the Mac and browses folders.
+5. **First start (built, not tried on the Mac yet):** a `macos/` adapter lists folders, opens files, shows the user folders and volumes, starts shells and Terminal, reads owner and group, copies with attributes, and plays videos with an installed ffmpeg (without a sandbox). Deleting moves to the trash; showing the trash and undoing a delete report "not supported", as does the rest. The tabs leave room for the system's window buttons on the left, and Office is left out of the views. Done when filemar starts on the Mac and browses folders: `cargo run -- ~` in the clone.
 6. **Keyboard:** Cmd becomes a modifier in the shortcut model and in the settings file, with default shortcuts for macOS. Linux and Windows keep theirs.
 7. **Menu bar:** the native macOS menu bar, fed from the existing commands.
 8. **Finder integration:** tags, icons, thumbnails, "Open with", clipboard, dragging files out, trash, volumes and ejecting.
-9. **System:** accent color, language, menu bar icon, autostart, network drives, video, and a hint when Full Disk Access is missing.
+9. **System:** accent color, language, menu bar icon, autostart, network drives, a sandbox for ffmpeg, and a hint when Full Disk Access is missing.
 10. **Package:** `filemar.app` with `Info.plist` and `.icns`, as a DMG or ZIP; a macOS target in the Makefile. The app gets an ad-hoc signature (`codesign -s -`), which needs no account and which Apple Silicon requires. **The alpha can go out here.**
 11. **Updates:** a new package kind that replaces the whole `.app`, since swapping only the program breaks the ad-hoc signature too. The manifest stays signed with filemar's own release key.
 12. **Metal in maynard, small parts:** crisp pixels and pointer lock, for first person and platformer. Small and independent; built before the alpha of phase 10, so that both look right from the start.

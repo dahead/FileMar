@@ -1,4 +1,3 @@
-use crate::common::trash_folder;
 use crate::types::{PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored};
 use filemar_fs::path::LocalPath;
 use filemar_fs::transfer::{Trash, TrashRoom};
@@ -15,19 +14,13 @@ pub trait TrashBin: Send + Sync {
     /// `info/*.trashinfo` the id names).
     fn trash_content(&self, id: &TrashId) -> PathBuf;
     /// The items of the trash, newest first. Blocking: call it from a worker.
-    fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
-        trash_folder::list(&|id| self.trash_content(id))
-    }
+    fn trash_items(&self) -> io::Result<Vec<TrashEntry>>;
     /// Restores the trash items `ids` one by one with one listing of the trash: `each(i, what)` hears what became
     /// of `ids[i]` and returns false to stop there. An item whose original place is taken stays in the trash.
     /// Blocking.
-    fn trash_restore_each(&self, ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
-        trash_folder::restore_each(ids, each);
-    }
+    fn trash_restore_each(&self, ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool);
     /// Deletes the trash items `scope` names for good one by one (all of them: empties the trash) with one listing of
     /// the trash: `each` hears how many there are, then of each item as it starts and ends, and returns false to
     /// stop. Ids no longer in the trash are skipped. Fails only when the trash cannot be listed. Blocking.
-    fn trash_purge_each(&self, scope: &PurgeScope, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
-        trash_folder::purge_each(scope, each)
-    }
+    fn trash_purge_each(&self, scope: &PurgeScope, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()>;
 }

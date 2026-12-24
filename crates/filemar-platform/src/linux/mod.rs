@@ -21,6 +21,7 @@ mod mime;
 mod mime_magic;
 mod netwatch;
 mod pty;
+mod read;
 mod shell;
 mod shell_folders;
 pub(crate) mod sockets;
@@ -62,6 +63,8 @@ impl Platform for LinuxPlatform {
             shortcut: crate::types::LinkKind::Symlink,
             system_border: false,
             system_caption: false,
+            caption_buttons: crate::types::CaptionButtons::App,
+            draws_spaces: true,
             slash_share_lists: false,
         }
     }

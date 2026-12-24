@@ -1,0 +1,127 @@
+//! macOS implementation of the [`Platform`] trait: listing folders, places, opening files and starting programs, the
+//! embedded shells and videos through an installed `ffmpeg`. Tags, system icons, the clipboard, reading the trash,
+//! ejecting, network drives, the menu bar icon and starting at login are not built yet and answer "not supported".
+
+mod accounts;
+mod areas_files;
+mod areas_programs;
+mod content_copy;
+mod dir_reader;
+mod ffmpeg_host;
+mod locations;
+mod mounts;
+mod opener;
+mod programs;
+mod pty;
+pub(crate) mod sockets;
+mod tags;
+mod trash;
+
+use crate::areas::Platform;
+use crate::types::Capabilities;
+use crate::unix::ffmpeg::FfmpegVideos;
+use crate::unix::files::UnixFiles;
+use filemar_fs::listing::DirReader;
+use filemar_fs::path::{NameRules, PathCase};
+use std::sync::Arc;
+
+pub(crate) struct MacPlatform;
+
+impl Platform for MacPlatform {
+    fn name(&self) -> &'static str {
+        "macOS"
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            os: crate::types::Os::MacOs,
+            open_with_dialog: false,
+            trash_name: crate::types::TrashName::Trash,
+            shortcut: crate::types::LinkKind::Symlink,
+            system_border: false,
+            system_caption: false,
+            caption_buttons: crate::types::CaptionButtons::SystemLeft,
+            slash_share_lists: false,
+            draws_spaces: false,
+        }
+    }
+
+    /// As volumes are formatted by default; APFS can also tell upper from lower case.
+    fn path_case(&self) -> PathCase {
+        PathCase::Insensitive
+    }
+
+    fn name_rules(&self) -> NameRules {
+        NameRules::Posix
+    }
+
+    fn dir_reader(&self) -> Arc<dyn DirReader> {
+        Arc::new(dir_reader::MacDirReader)
+    }
+
+    fn files(&self) -> Arc<dyn filemar_fs::vfs::Files> {
+        Arc::new(UnixFiles(content_copy::CopyfileCopy))
+    }
+
+    fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {
+        Arc::new(tags::NoTags)
+    }
+
+    fn trash_bin(&self) -> &dyn crate::areas::TrashBin {
+        self
+    }
+
+    fn icons(&self) -> &dyn crate::areas::Icons {
+        self
+    }
+
+    fn launcher(&self) -> &dyn crate::areas::Launcher {
+        self
+    }
+
+    fn clipboard(&self) -> &dyn crate::areas::Clipboard {
+        self
+    }
+
+    fn places(&self) -> &dyn crate::areas::Places {
+        self
+    }
+
+    fn network(&self) -> &dyn crate::areas::Network {
+        self
+    }
+
+    fn items(&self) -> &dyn crate::areas::Items {
+        self
+    }
+
+    fn system(&self) -> &dyn crate::areas::System {
+        self
+    }
+
+    fn shells(&self) -> &dyn crate::areas::Shells {
+        self
+    }
+
+    fn videos(&self) -> &dyn crate::areas::Videos {
+        &FfmpegVideos(ffmpeg_host::InstalledFfmpeg)
+    }
+
+    fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
+        None
+    }
+
+    fn previews(&self) -> Option<&dyn crate::areas::Previews> {
+        None
+    }
+}
+
+impl crate::areas::WindowChrome for MacPlatform {
+    fn native_menu(&self) -> Option<&dyn crate::areas::NativeMenu> {
+        None
+    }
+
+    fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {
+        None
+    }
+}

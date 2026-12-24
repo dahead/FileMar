@@ -1,0 +1,145 @@
+//! macOS implementation of the areas about programs and the process: launcher, system, shells.
+
+use super::{MacPlatform, opener, programs, pty};
+use crate::areas::{Elevation, Launcher, Shells, System};
+use crate::common::unsupported;
+use crate::pty::{PtySize, SpawnedPty};
+use crate::types::{
+    AccentColors, AppInfo, AppsFor, Installation, LaunchRequest, Locale, ParentWindow, RunAs, Started, TrayCallback,
+    TrayHandle, TraySpec,
+};
+use crate::unix;
+use filemar_core::launch::ShellInfo;
+use filemar_core::machine::FontFace;
+use filemar_core::update::{DownloadError, HttpsUrl};
+use filemar_fs::control::Control;
+use filemar_fs::path::LocalPath;
+use std::io;
+use std::path::{Path, PathBuf};
+
+impl Launcher for MacPlatform {
+    fn open(&self, path: &LocalPath, _parent: Option<ParentWindow>) -> io::Result<()> {
+        opener::open(path)
+    }
+
+    fn open_url(&self, url: &HttpsUrl) -> io::Result<()> {
+        opener::open_url(url)
+    }
+
+    fn apps_for(&self, _file: AppsFor<'_>) -> Vec<AppInfo> {
+        Vec::new()
+    }
+
+    fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp> {
+        Vec::new()
+    }
+
+    fn open_with(&self, _path: &LocalPath, _app: Option<&AppInfo>, _parent: Option<ParentWindow>) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn elevation(&self) -> Option<&dyn Elevation> {
+        None
+    }
+
+    fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
+        if request.run_as != RunAs::Normal {
+            return Err(unsupported());
+        }
+        let command = std::process::Command::new(&request.program);
+        crate::common::capture(command, &request.args, request.dir.as_deref())
+    }
+
+    fn find_program(&self, name: &str) -> Option<PathBuf> {
+        programs::find(name)
+    }
+
+    fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
+        if request.run_as != RunAs::Normal {
+            return Err(unsupported());
+        }
+        opener::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
+    }
+
+    fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {
+        opener::open_terminal(dir)
+    }
+
+    fn is_elevated(&self) -> bool {
+        rustix::process::geteuid().is_root()
+    }
+}
+
+impl System for MacPlatform {
+    fn raw_command_line(&self) -> Option<String> {
+        None
+    }
+
+    fn hand_off_command_line(&self, _raw: &str) -> io::Result<()> {
+        Err(crate::PlatformError::NoFileManagerHandOff.into())
+    }
+
+    fn autostart_enabled(&self) -> bool {
+        false
+    }
+
+    fn set_autostart(&self, _exe: Option<&Path>) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn default_file_manager(&self, _exe: &Path) -> bool {
+        false
+    }
+
+    fn set_default_file_manager(&self, _exe: Option<&Path>) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn create_tray(&self, _spec: TraySpec, _on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
+        Err(unsupported())
+    }
+
+    /// GPUI's default is the system's own font.
+    fn ui_font(&self) -> Option<FontFace> {
+        None
+    }
+
+    fn ui_language(&self) -> Option<Locale> {
+        None
+    }
+
+    fn accent_colors(&self) -> Option<AccentColors> {
+        None
+    }
+
+    /// No package an update could replace yet: filemar only tells about new versions.
+    fn installation(&self) -> Option<Installation> {
+        None
+    }
+
+    fn process_runs(&self, pid: filemar_fs::ids::Pid) -> bool {
+        use crate::common::temp_dir::TempRules as _;
+        crate::NativeTemp.process_runs(pid.get())
+    }
+
+    fn download(&self, url: &HttpsUrl, out: &mut dyn io::Write, control: &Control) -> Result<(), DownloadError> {
+        unix::download::download(url, out, control)
+    }
+
+    /// Nothing to do: macOS has no transparent huge pages.
+    fn limit_memory(&self) {}
+
+    fn host_names(&self) -> Vec<String> {
+        unix::pty::host_names()
+    }
+}
+
+impl Shells for MacPlatform {
+    fn shells(&self) -> Vec<ShellInfo> {
+        unix::pty::shells()
+    }
+
+    fn spawn_shell(&self, shell: &ShellInfo, dir: &LocalPath, size: PtySize) -> io::Result<SpawnedPty> {
+        unix::pty::spawn(pty::open()?, shell, dir, size)
+    }
+}

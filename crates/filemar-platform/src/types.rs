@@ -163,6 +163,16 @@ impl Os {
     }
 }
 
+/// Who draws a window's minimize, maximize and close buttons.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CaptionButtons {
+    /// The app, at the right end of its title bar.
+    #[default]
+    App,
+    /// The system, over the left end of the app's title bar (macOS), which leaves room for them.
+    SystemLeft,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
     pub os: Os,
@@ -179,6 +189,11 @@ pub struct Capabilities {
     /// on the title bar maximize or restore the window (Windows). The app must not do it a second time there;
     /// elsewhere the app asks the compositor.
     pub system_caption: bool,
+    /// Who draws the window's buttons.
+    pub caption_buttons: CaptionButtons,
+    /// The toolkit draws three-dimensional spaces here; the views built on them are left out elsewhere (macOS, whose
+    /// Metal renderer cannot yet).
+    pub draws_spaces: bool,
     /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.
     pub slash_share_lists: bool,
 }
@@ -631,6 +646,7 @@ pub struct Installation {
 pub struct TrashId(std::ffi::OsString);
 
 impl TrashId {
+    #[cfg_attr(target_os = "macos", expect(dead_code, reason = "macOS' trash is not listed yet"))]
     pub(crate) fn new(id: std::ffi::OsString) -> Self {
         TrashId(id)
     }

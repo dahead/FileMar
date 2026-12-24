@@ -5,7 +5,8 @@ use super::{
     network, pins, place_icons, recycle, sync_roots, trash_room,
 };
 use crate::areas::{Clipboard, Icons, Items, Network, Places, TrashBin};
-use crate::common::trash::SystemTrash;
+use crate::listed_trash::folder;
+use crate::listed_trash::undo::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
 use filemar_fs::path::LocalPath;
@@ -29,6 +30,26 @@ impl TrashBin for WindowsPlatform {
         // Made on first use; one trash per system, shared by every caller.
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive, Some(recycle::deleted_ticks)))).clone()
+    }
+
+    fn trash_items(&self) -> io::Result<Vec<crate::types::TrashEntry>> {
+        folder::list(&|id| self.trash_content(id))
+    }
+
+    fn trash_restore_each(
+        &self,
+        ids: &[crate::types::TrashId],
+        each: &mut dyn FnMut(usize, crate::types::TrashRestored) -> bool,
+    ) {
+        folder::restore_each(ids, each);
+    }
+
+    fn trash_purge_each(
+        &self,
+        scope: &crate::types::PurgeScope,
+        each: &mut dyn FnMut(crate::types::TrashPurged) -> bool,
+    ) -> io::Result<()> {
+        folder::purge_each(scope, each)
     }
 }
 

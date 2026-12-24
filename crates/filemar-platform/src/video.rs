@@ -226,7 +226,7 @@ impl std::fmt::Debug for Storyboard {
 /// A decoder of videos a system may offer. Which of them a system has, [`crate::Videos::decoders`] tells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VideoDecoder {
-    /// The `ffmpeg` and `ffprobe` programs (Linux).
+    /// The `ffmpeg` and `ffprobe` programs (Linux, macOS).
     Ffmpeg,
     /// Media Foundation's source reader (Windows).
     MediaFoundation,

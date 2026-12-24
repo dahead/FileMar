@@ -1,9 +1,10 @@
-//! Platform layer: the app's OS ports and their two adapters. All operating-system-specific code lives in
-//! `windows/`, `linux/` and `unix/` behind the [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
+//! Platform layer: the app's OS ports and their adapters. All operating-system-specific code lives in
+//! `windows/`, `linux/`, `macos/` and `unix/` behind the [`Platform`] trait; the rest of the code base has no `#[cfg(target_os)]`.
 //!
-//! Layout, bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` and `video` hold the ports' values; `common` what both
-//! adapters share (cfg-free); `unix` what the adapters for Unix systems share; `areas` the ports (`Platform`, the area traits, `WindowChrome`); `linux` and
-//! `windows` the adapters; `temp`, `instance` and `peers` cfg-free services over an adapter's temporary folder and
+//! Layout, bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` and `video` hold the ports' values; `common` what the
+//! adapters share (cfg-free); `unix` what the adapters for Unix systems share; `listed_trash` what those for systems share
+//! whose trash can be listed; `areas` the ports (`Platform`, the area traits, `WindowChrome`); `linux`,
+//! `macos` and `windows` the adapters; `temp`, `instance` and `peers` cfg-free services over an adapter's temporary folder and
 //! local socket. This root is the facade ([`current`], [`ui_thread`], [`place_rules`]), which no adapter uses.
 //!
 //! Everything that may block (icons, thumbnails, locations, clipboard, disk space) is meant to run on worker
@@ -25,6 +26,10 @@ mod window;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(any(target_os = "linux", windows))]
+mod listed_trash;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -45,9 +50,13 @@ pub(crate) use windows::temp_folder::NativeTemp;
 /// The system's part of the Unix sockets (`unix::local_socket::SocketRules`).
 #[cfg(target_os = "linux")]
 pub(crate) use linux::sockets::LinuxSockets as NativeSockets;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::sockets::MacSockets as NativeSockets;
 
 #[cfg(target_os = "linux")]
 use linux::LinuxPlatform as Native;
+#[cfg(target_os = "macos")]
+use macos::MacPlatform as Native;
 #[cfg(windows)]
 use windows::WindowsPlatform as Native;
 

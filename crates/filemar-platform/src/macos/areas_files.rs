@@ -1,0 +1,182 @@
+//! macOS implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
+
+use super::trash::FileManagerTrash;
+use super::{MacPlatform, accounts, locations};
+use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
+use crate::common::{cloud_clients, unsupported};
+use crate::types::{
+    ClipboardFiles, ClipboardIntent, ConnectRequest, DiskSpace, Duplex, FileDetails, Image, Interaction, Location,
+    NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
+};
+use crate::unix::{details, ssh_agent};
+use filemar_fs::cache_folder::CacheFolder;
+use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
+use filemar_fs::path::{DriveLetter, LocalPath};
+use filemar_fs::transfer::{OpError, Trash, TrashRoom};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+impl TrashBin for MacPlatform {
+    fn trash(&self) -> Arc<dyn Trash> {
+        Arc::new(FileManagerTrash)
+    }
+
+    /// Every volume has a trash of its own; one that has none (a network share) refuses the item.
+    fn trash_room(&self, _path: &LocalPath) -> TrashRoom {
+        TrashRoom::Unlimited
+    }
+
+    fn trash_content(&self, id: &TrashId) -> PathBuf {
+        PathBuf::from(id.as_os_str())
+    }
+
+    fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
+        Err(unsupported())
+    }
+
+    fn trash_restore_each(&self, ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+        for i in 0..ids.len() {
+            if !each(i, TrashRestored::Failed(OpError::whole(unsupported()))) {
+                return;
+            }
+        }
+    }
+
+    fn trash_purge_each(&self, _scope: &PurgeScope, _each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
+        Err(unsupported())
+    }
+}
+
+/// No icons of the system's yet: filemar draws its own.
+impl Icons for MacPlatform {
+    fn type_icon(&self, _ty: &FileType, _size: u32) -> Option<Image> {
+        None
+    }
+
+    fn needs_item_icon(&self, _ext: Option<&Ext>, _kind: ItemKind, _attrs: Attrs) -> bool {
+        false
+    }
+
+    fn item_icon(&self, _path: &LocalPath, _size: u32) -> Option<Image> {
+        None
+    }
+
+    fn program_icon(&self, _program: &str, _size: u32) -> Option<Image> {
+        None
+    }
+
+    fn place_icon(&self, _place: PlaceIcon, _path: &Path, _size: u32) -> Option<Image> {
+        None
+    }
+
+    fn type_name(&self, _ty: &FileType) -> Option<String> {
+        None
+    }
+
+    /// Of images only, which filemar decodes itself.
+    fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
+        crate::common::image_thumbnail(path, size)
+    }
+
+    fn thumbnail_cache(&self) -> Option<CacheFolder> {
+        None
+    }
+}
+
+impl Clipboard for MacPlatform {
+    fn set_clipboard_files(&self, _paths: &[PathBuf], _intent: ClipboardIntent) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
+        Err(unsupported())
+    }
+}
+
+impl Items for MacPlatform {
+    fn file_details(&self, path: &LocalPath) -> FileDetails {
+        details::file_details(path, &accounts::DirectoryService)
+    }
+
+    fn set_permissions(&self, path: &LocalPath, mode: UnixMode) -> io::Result<()> {
+        details::set_permissions(path, mode)
+    }
+
+    fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
+    fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+}
+
+impl Places for MacPlatform {
+    fn eject(&self, _path: &Path) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    /// Explorer's names lead nowhere here.
+    fn shell_folder(&self, _name: &str) -> Option<PathBuf> {
+        None
+    }
+
+    fn locations(&self) -> Vec<Location> {
+        let mut all = locations::user_folders();
+        all.extend(self.cloud_locations());
+        all.extend(locations::volumes());
+        all
+    }
+
+    fn drive_locations(&self) -> Vec<Location> {
+        locations::volumes()
+    }
+
+    fn cloud_locations(&self) -> Vec<Location> {
+        let folders = filemar_core::cloud::merge(cloud_clients::folders(), self.path_case());
+        folders.into_iter().map(cloud_clients::location).collect()
+    }
+
+    fn cloud_stamp(&self) -> u64 {
+        cloud_clients::stamp()
+    }
+
+    fn system_pinned_folders(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace> {
+        locations::disk_space(path)
+    }
+}
+
+impl Network for MacPlatform {
+    fn reconnect_network(&self, _source: &NetworkSource, _interaction: Interaction) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn disconnect_network(&self, _path: &Path) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn connect_server(&self, _request: &ConnectRequest) -> io::Result<LocalPath> {
+        Err(unsupported())
+    }
+
+    /// None yet; SFTP and FTP filemar speaks itself (`filemar-remote`).
+    fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme] {
+        &[]
+    }
+
+    fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
+        Ok(Box::new(ssh_agent::connect()?))
+    }
+
+    fn free_drive_letters(&self) -> Option<Vec<DriveLetter>> {
+        None
+    }
+
+    /// Not told yet: the network monitor's regular round finds the changes.
+    fn watch_network(&self, _changed: Box<dyn Fn() + Send>) {}
+}

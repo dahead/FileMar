@@ -73,6 +73,8 @@ impl Platform for WindowsPlatform {
             shortcut: crate::types::LinkKind::ShellLink,
             system_border: true,
             system_caption: true,
+            caption_buttons: crate::types::CaptionButtons::App,
+            draws_spaces: true,
             slash_share_lists: true,
         }
     }

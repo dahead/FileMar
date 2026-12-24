@@ -1,5 +1,5 @@
 //! Pseudo terminals for the embedded shells: what [`crate::Shells::spawn_shell`] returns. The implementations
-//! are the Linux one (Unix 98 PTY) and the Windows one (ConPTY).
+//! are the one for Unix systems (their pseudo terminals) and the Windows one (ConPTY).
 
 use std::io::{self, Read, Write};
 

@@ -2,9 +2,9 @@
 
 use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb, MimeType, UNKNOWN};
+use super::read::read_regular;
 use crate::common::image_util::from_dynamic;
 use crate::types::{CloudProvider, Image, PlaceIcon};
-use crate::unix::read::read_regular;
 use filemar_fs::listing::{Ext, FileType};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

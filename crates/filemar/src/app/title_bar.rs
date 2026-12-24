@@ -1,5 +1,5 @@
 //! Own title bar (client-side decorations) with the tabs: free space moves the window, a double click on it
-//! maximizes; caption buttons on the right (Windows 11 layout on every platform). On Windows the system handles the
+//! maximizes; caption buttons on the right (Windows 11 layout), or the system's own on the left (macOS). On Windows the system handles the
 //! marked areas itself (moving, snap layouts on the maximize button); elsewhere the window asks the compositor.
 
 use super::Root;
@@ -13,6 +13,7 @@ use crate::glyphs::{self, Glyph};
 use crate::tabs::geometry::Strip;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
+use filemar_platform::CaptionButtons;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -30,10 +31,15 @@ pub(super) enum Caption {
 /// The strip the tab bar takes in the title bar (window points): between the left gap and the caption buttons.
 pub(super) fn tab_area(window: &Window) -> Strip {
     let width = f32::from(window.viewport_size().width);
-    let captions = if window.is_fullscreen() { 0.0 } else { 3.0 * m::CAPTION_BUTTON_WIDTH };
+    // A fullscreen window has no buttons, whoever draws them.
+    let (left, captions) = match filemar_platform::current().capabilities().caption_buttons {
+        _ if window.is_fullscreen() => (m::TITLE_BAR_LEFT_GAP, 0.0),
+        CaptionButtons::App => (m::TITLE_BAR_LEFT_GAP, 3.0 * m::CAPTION_BUTTON_WIDTH),
+        CaptionButtons::SystemLeft => (m::TITLE_BAR_SYSTEM_BUTTONS_GAP, 0.0),
+    };
     Strip {
-        left: m::TITLE_BAR_LEFT_GAP,
-        right: (width - captions - m::TITLE_BAR_RIGHT_GAP).max(m::TITLE_BAR_LEFT_GAP + 2.0 * m::NEW_TAB_BUTTON),
+        left,
+        right: (width - captions - m::TITLE_BAR_RIGHT_GAP).max(left + 2.0 * m::NEW_TAB_BUTTON),
         top: 0.0,
         bottom: m::TITLE_BAR_HEIGHT,
     }
@@ -81,7 +87,8 @@ impl Frame {
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
             .child(tabs);
-        if !fullscreen {
+        let own_buttons = filemar_platform::current().capabilities().caption_buttons == CaptionButtons::App;
+        if own_buttons && !fullscreen {
             for caption in [Caption::Minimize, Caption::Maximize, Caption::Close] {
                 bar = bar.child(self.caption_button(caption, maximized, p, cx));
             }

@@ -7,6 +7,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::window_list::{OpenWindow, TabBundle, Windows};
 use filemar_core::session::WindowId;
 use filemar_core::session::{WindowGeometry, WindowSession};
+use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Bounds, Pixels, Point, Task, TitlebarOptions, WindowBounds, WindowDecorations, WindowHandle,
     WindowOptions, point, px, size,
@@ -31,7 +32,7 @@ pub(crate) fn open_window_task(open: OpenWindow, cx: &mut App) -> Task<Option<Wi
         titlebar: Some(TitlebarOptions {
             title: Some(filemar_core::APP_NAME.into()),
             appears_transparent: true,
-            ..Default::default()
+            traffic_light_position: Some(point(px(m::SYSTEM_BUTTONS_ORIGIN.0), px(m::SYSTEM_BUTTONS_ORIGIN.1))),
         }),
         window_decorations: Some(WindowDecorations::Client),
         app_owns_titlebar_drag: true,

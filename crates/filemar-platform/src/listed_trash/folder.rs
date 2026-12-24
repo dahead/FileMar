@@ -3,7 +3,7 @@
 //! path of its content inside the trash (from [`crate::TrashBin::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
-use super::trash::cause;
+use crate::common::trash::cause;
 use crate::types::{PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored};
 use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::{OpCause, OpError};

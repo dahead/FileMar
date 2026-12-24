@@ -4,7 +4,7 @@
 use gpui::{Font, SharedString, Window, font};
 use std::sync::OnceLock;
 
-/// Preferred monospace families, best first (Linux and Windows names; missing ones are skipped).
+/// Preferred monospace families, best first (Linux, macOS and Windows names; missing ones are skipped).
 const CANDIDATES: &[&str] = &[
     "Cascadia Mono",
     "Iosevka Term",
@@ -14,6 +14,7 @@ const CANDIDATES: &[&str] = &[
     "Noto Sans Mono",
     "Liberation Mono",
     "Ubuntu Mono",
+    "Menlo",
     "Consolas",
     "Courier New",
     "monospace",

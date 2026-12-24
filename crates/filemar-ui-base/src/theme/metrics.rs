@@ -9,6 +9,10 @@ pub const TITLE_BAR_HEIGHT: f32 = 40.0;
 pub const CAPTION_BUTTON_WIDTH: f32 = 46.0;
 /// Free space left of the tabs: room to grab the window and to drop tabs (`filemar-ui` §3).
 pub const TITLE_BAR_LEFT_GAP: f32 = 40.0;
+/// Free space left of the tabs where the system draws its window buttons there (macOS).
+pub const TITLE_BAR_SYSTEM_BUTTONS_GAP: f32 = 84.0;
+/// Where the first of the system's window buttons lies in the title bar: centers the row in [`TITLE_BAR_HEIGHT`].
+pub const SYSTEM_BUTTONS_ORIGIN: (f32, f32) = (13.0, 13.0);
 /// Minimum free space between the last tab and the caption buttons.
 pub const TITLE_BAR_RIGHT_GAP: f32 = 48.0;
 

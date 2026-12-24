@@ -5,7 +5,8 @@ use super::{
     udisks,
 };
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
-use crate::common::trash::SystemTrash;
+use crate::listed_trash::folder;
+use crate::listed_trash::undo::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
 use crate::unix::{details, ssh_agent};
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
@@ -33,6 +34,26 @@ impl TrashBin for LinuxPlatform {
         // Made on first use; one trash per system, shared by every caller.
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
         TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive, None))).clone()
+    }
+
+    fn trash_items(&self) -> io::Result<Vec<crate::types::TrashEntry>> {
+        folder::list(&|id| self.trash_content(id))
+    }
+
+    fn trash_restore_each(
+        &self,
+        ids: &[crate::types::TrashId],
+        each: &mut dyn FnMut(usize, crate::types::TrashRestored) -> bool,
+    ) {
+        folder::restore_each(ids, each);
+    }
+
+    fn trash_purge_each(
+        &self,
+        scope: &crate::types::PurgeScope,
+        each: &mut dyn FnMut(crate::types::TrashPurged) -> bool,
+    ) -> io::Result<()> {
+        folder::purge_each(scope, each)
     }
 }
 

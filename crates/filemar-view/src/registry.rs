@@ -40,10 +40,31 @@ pub struct ModeSpec {
     pub part: SubmenuPart,
 }
 
+/// What a view needs the toolkit to draw.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Drawing {
+    /// The ordinary flat drawing, there on every system.
+    Flat,
+    /// Three-dimensional spaces, which not every system's renderer has.
+    Spaces,
+}
+
+impl Drawing {
+    /// Whether a system can show it that draws spaces or (`false`) does not.
+    fn possible(self, draws_spaces: bool) -> bool {
+        match self {
+            Drawing::Flat => true,
+            Drawing::Spaces => draws_spaces,
+        }
+    }
+}
+
 /// A view: its id, its modes in menu order, and how its state is made.
 pub struct ViewSpec {
     pub id: ViewId,
     pub modes: &'static [ModeSpec],
+    /// What it needs the toolkit to draw: a view this system cannot show is not registered.
+    pub drawing: Drawing,
     /// Its own commands, in View menu order.
     pub commands: &'static [ViewCmdSpec],
     /// A new state, made when the view is first used in a tab.
@@ -96,16 +117,17 @@ pub enum GroupUse {
 
 /// The registered views, in menu order.
 pub struct ViewRegistry {
-    specs: &'static [ViewSpec],
+    specs: Vec<&'static ViewSpec>,
 }
 
 impl ViewRegistry {
-    pub const fn new(specs: &'static [ViewSpec]) -> Self {
-        Self { specs }
+    /// Those of `specs` a system can show that draws spaces or (`draws_spaces` false) does not.
+    pub fn new(specs: &'static [ViewSpec], draws_spaces: bool) -> Self {
+        Self { specs: specs.iter().filter(|spec| spec.drawing.possible(draws_spaces)).collect() }
     }
 
-    pub fn specs(&self) -> &'static [ViewSpec] {
-        self.specs
+    pub fn specs(&self) -> &[&'static ViewSpec] {
+        &self.specs
     }
 
     /// Every mode of every view, in menu order.

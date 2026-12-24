@@ -1,5 +1,5 @@
-//! What both adapters share, free of `#[cfg]`: running programs, failures, the process' temporary folder (its
-//! system part comes in as [`temp_dir::TempRules`]), the trash through the `trash` crate, own image thumbnails, the
+//! What the adapters share, free of `#[cfg]`: running programs, failures, the process' temporary folder (its
+//! system part comes in as [`temp_dir::TempRules`]), moving to the trash through the `trash` crate, own image thumbnails, the
 //! sync clients' folders, "This PC", finding programs, the `Exec` values of freedesktop entries and the videos'
 //! stills kept on disk.
 
@@ -14,7 +14,6 @@ pub(crate) mod storyboard_cache;
 pub(crate) mod temp_dir;
 pub(crate) mod thumbnail;
 pub(crate) mod trash;
-pub(crate) mod trash_folder;
 pub(crate) mod virtual_folders;
 
 pub use error::PlatformError;
