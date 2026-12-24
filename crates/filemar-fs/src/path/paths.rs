@@ -1,4 +1,4 @@
-//! Path comparison rules. Windows compares paths case-insensitively, Linux exactly; the platform layer
+//! Path comparison rules. Windows and macOS compare paths case-insensitively, Linux exactly; the platform layer
 //! says which rule applies ([`PathCase`]), so core code stays free of `#[cfg(target_os)]`. A path's comparison key
 //! ([`PathKey`]) is what maps keyed by path use.
 
@@ -13,7 +13,7 @@ pub enum PathCase {
     /// Linux: `a.txt` and `A.txt` are different files.
     #[default]
     Sensitive,
-    /// Windows: `a.txt` and `A.txt` are the same file.
+    /// Windows and macOS (as volumes are formatted by default): `a.txt` and `A.txt` are the same file.
     Insensitive,
 }
 

@@ -92,7 +92,7 @@ impl fmt::Display for Version {
     }
 }
 
-/// The system a build runs on: `windows-x86_64`, `linux-x86_64`, `linux-aarch64` …
+/// The system a build runs on: `windows-x86_64`, `linux-x86_64`, `macos-aarch64` …
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Target {
     os: String,
@@ -127,7 +127,7 @@ impl fmt::Display for Target {
 /// How this copy of filemar is installed, i.e. which package can replace it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PackageKind {
-    /// Windows: `filemar.exe` from a ZIP.
+    /// Windows: `filemar.exe` from a ZIP. macOS: the ZIP of `filemar.app`, only announced so far, not installed.
     Zip,
     /// Linux: the program from a `.tar.gz`.
     Tarball,

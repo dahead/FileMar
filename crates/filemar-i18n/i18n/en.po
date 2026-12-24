@@ -5167,6 +5167,9 @@ msgstr "rsync"
 msgid "prefs.rsync_get_linux"
 msgstr "Install it with your distribution's package manager (package rsync)."
 
+msgid "prefs.rsync_get_macos"
+msgstr "Install it with Homebrew (brew install rsync)."
+
 msgid "prefs.rsync_get_windows"
 msgstr "Install cwRsync (itefix.net/cwrsync) or MSYS2's rsync (pacman -S rsync); filemar finds both in their usual folders, or enter the path of rsync.exe."
 

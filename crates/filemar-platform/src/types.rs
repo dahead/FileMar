@@ -74,7 +74,7 @@ pub enum Started {
 /// What the user knows the trash as, which also words the commands on it ("Empty Recycle Bin").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrashName {
-    /// "Trash" (Linux desktops).
+    /// "Trash" (Linux desktops, macOS).
     #[default]
     Trash,
     /// "Recycle Bin" (Windows).
@@ -123,13 +123,14 @@ pub enum Os {
     #[default]
     Linux,
     Windows,
+    MacOs,
 }
 
 impl Os {
     /// The address of a share as it is typed here, the example in an empty address field.
     pub fn share_example(self) -> &'static str {
         match self {
-            Os::Linux => "smb://server/share",
+            Os::Linux | Os::MacOs => "smb://server/share",
             Os::Windows => r"\\server\share",
         }
     }
@@ -139,6 +140,7 @@ impl Os {
         match self {
             Os::Linux => "/home/me/site",
             Os::Windows => r"C:\Users\me\site",
+            Os::MacOs => "/Users/me/site",
         }
     }
 
@@ -147,6 +149,7 @@ impl Os {
         match self {
             Os::Linux => filemar_i18n::tr_mark!("prefs.rsync_get_linux"),
             Os::Windows => filemar_i18n::tr_mark!("prefs.rsync_get_windows"),
+            Os::MacOs => filemar_i18n::tr_mark!("prefs.rsync_get_macos"),
         }
     }
 
@@ -155,7 +158,7 @@ impl Os {
     pub fn usual_package(self) -> filemar_core::update::PackageKind {
         match self {
             Os::Linux => filemar_core::update::PackageKind::Tarball,
-            Os::Windows => filemar_core::update::PackageKind::Zip,
+            Os::Windows | Os::MacOs => filemar_core::update::PackageKind::Zip,
         }
     }
 }

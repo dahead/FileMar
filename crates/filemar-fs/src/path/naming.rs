@@ -151,7 +151,7 @@ pub enum NameRules {
     /// Windows: besides `< > : " / \ | ? *`, control characters, reserved device names (CON, NUL, COM1, ...) and
     /// trailing dots and spaces.
     Windows,
-    /// Linux and other POSIX systems: only `/` (and NUL) are invalid.
+    /// Linux, macOS and other POSIX systems: only `/` (and NUL) are invalid.
     Posix,
 }
 

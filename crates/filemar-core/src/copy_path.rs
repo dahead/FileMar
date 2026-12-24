@@ -12,7 +12,7 @@ pub enum PathFormat {
     Name,
 }
 
-/// Path flavor of the platform: Windows (`C:\x`, `\\server\share`) or Unix (`/x`).
+/// Path flavor of the platform: Windows (`C:\x`, `\\server\share`) or Unix (`/x`, Linux and macOS).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathStyle {
     Windows,

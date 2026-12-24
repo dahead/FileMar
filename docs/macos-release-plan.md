@@ -1,6 +1,6 @@
 # Plan: a filemar release for macOS
 
-Drafted on 2026-12-24, from reading the code; nothing is built for macOS yet. The numbers stay fixed.
+Drafted on 2026-12-24, from reading the code; phase 3 is built, nothing runs on macOS yet. The numbers stay fixed.
 
 **Goal:** first an alpha for Apple Silicon, without Apple signing and without automatic updates. All views except Office are meant to work in it.
 
@@ -22,7 +22,7 @@ Drafted on 2026-12-24, from reading the code; nothing is built for macOS yet. Th
 
 ## Phases, one commit or more each
 
-3. **Domain model:** `Os`, `PathStyle`, package kind and rsync hint get a macOS variant. File names compare without case by default, though APFS can also be case-sensitive.
+3. **Domain model (built):** `Os` has a macOS variant with its examples and rsync hint. `PathStyle::Unix` holds for macOS as it is, and until phase 11 brings a package kind of its own, macOS releases are announced as a ZIP. File names compare without case by default, though APFS can also be case-sensitive.
 4. **Shared Unix code:** what Linux and macOS have in common (PTY, local sockets, permissions, perhaps tags and ffmpeg) moves out of `linux/`, with no change in behavior on Linux.
 5. **First start:** a `macos/` adapter that lists folders, opens files and shows places. The rest reports "not supported". Done when filemar starts on the Mac and browses folders.
 6. **Keyboard:** Cmd becomes a modifier in the shortcut model and in the settings file, with default shortcuts for macOS. Linux and Windows keep theirs.

@@ -5167,6 +5167,9 @@ msgstr ""
 msgid "prefs.rsync_get_linux"
 msgstr ""
 
+msgid "prefs.rsync_get_macos"
+msgstr ""
+
 msgid "prefs.rsync_get_windows"
 msgstr ""
 
